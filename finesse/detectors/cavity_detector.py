@@ -1,96 +1,9 @@
-import enum
-
 import numpy as np
 
 from finesse.components import Cavity
-from finesse.components.matrixfill import DetectorWorkspace
 from finesse.detectors.general import Detector
-
-
-@enum.unique
-class CavityProperty(enum.Enum):
-    """Properties of a cavity."""
-
-    LENGTH = 0
-    GOUY = 1
-    LOSS = 2
-    FINESSE = 3
-    FSR = 4
-    FWHM = 5
-    POLE = 6
-    MODESEP = 7
-    EIGENMODE = 8
-    STABILITY = 9
-    RESOLUTION = 10
-    W = 11
-    W0 = 12
-    Z = 13
-    ROC = 14
-
-
-### TODO (sjr) This can all be Cythonised easily, will be done
-###            when some time is spare
-class CavityPropertyDetectorWorkspace(DetectorWorkspace):
-    def __init__(self, owner, sims):
-        super().__init__(owner, sims)
-
-
-def _cp_detector_output(ws):
-    if ws.detecting == CavityProperty.LENGTH:
-        return ws.cavity.round_trip_length
-    if ws.detecting == CavityProperty.LOSS:
-        return ws.cavity.loss
-    if ws.detecting == CavityProperty.FINESSE:
-        return ws.cavity.finesse
-    if ws.detecting == CavityProperty.FSR:
-        return ws.cavity.FSR
-    if ws.detecting == CavityProperty.FWHM:
-        return ws.cavity.FWHM
-    if ws.detecting == CavityProperty.POLE:
-        return ws.cavity.pole
-    if ws.detecting == CavityProperty.GOUY:
-        if ws.direction == "x":
-            return ws.cavity.round_trip_gouy_x
-        return ws.cavity.round_trip_gouy_y
-    if ws.detecting == CavityProperty.MODESEP:
-        if ws.direction == "x":
-            return ws.cavity.mode_separation_x
-        return ws.cavity.mode_separation_y
-    if ws.detecting == CavityProperty.EIGENMODE:
-        if ws.direction == "x":
-            return ws.cavity.qx
-        return ws.cavity.qy
-    if ws.detecting == CavityProperty.STABILITY:
-        if ws.direction == "x":
-            return ws.cavity.gx
-        return ws.cavity.gy
-    if ws.detecting == CavityProperty.RESOLUTION:
-        if ws.direction == "x":
-            return ws.cavity.Sx
-        return ws.cavity.Sy
-
-    if ws.detecting in (
-        CavityProperty.W,
-        CavityProperty.W0,
-        CavityProperty.Z,
-        CavityProperty.ROC,
-    ):
-        node_q_map = ws.sim.model.last_trace
-        qx, qy, _ = node_q_map[ws.cavity.source]
-
-        if ws.direction == "x":
-            q = qx
-        else:
-            q = qy
-
-        if ws.detecting == CavityProperty.W:
-            return q.w
-        if ws.detecting == CavityProperty.W0:
-            return q.w0
-        if ws.detecting == CavityProperty.Z:
-            return q.z
-        if ws.detecting == CavityProperty.ROC:
-            return q.Rc
+from finesse.detectors.compute.gaussian import CPDetectorWorkspace, CavityProperty
+from finesse.utilities import refractive_index
 
 
 class CavityPropertyDetector(Detector):
@@ -116,7 +29,7 @@ class CavityPropertyDetector(Detector):
             conv = {
                 "length": CavityProperty.LENGTH,
                 "l": CavityProperty.LENGTH,
-                "gouy": CavityProperty.GOUY,
+                "gouy": CavityProperty.SOURCEGOUY,
                 "loss": CavityProperty.LOSS,
                 "finesse": CavityProperty.FINESSE,
                 "fsr": CavityProperty.FSR,
@@ -131,7 +44,7 @@ class CavityPropertyDetector(Detector):
                 "w": CavityProperty.W,
                 "w0": CavityProperty.W0,
                 "z": CavityProperty.Z,
-                "r": CavityProperty.ROC,
+                "r": CavityProperty.SOURCEROC,
             }
             if prop.casefold() not in conv:
                 raise ValueError(
@@ -145,7 +58,7 @@ class CavityPropertyDetector(Detector):
             dtype = np.complex128
         else:
             dtype = np.float64
-            if prop == CavityProperty.GOUY:
+            if prop == CavityProperty.SOURCEGOUY:
                 units = "radians"
             elif prop in (
                 CavityProperty.FSR,
@@ -159,7 +72,7 @@ class CavityPropertyDetector(Detector):
 
         property_to_label = {
             CavityProperty.LENGTH: "Cavity round-trip length",
-            CavityProperty.GOUY: "Cavity round-trip Gouy phase",
+            CavityProperty.SOURCEGOUY: "Cavity round-trip Gouy phase",
             CavityProperty.LOSS: "Cavity loss",
             CavityProperty.FINESSE: "Cavity finesse",
             CavityProperty.FSR: "Cavity FSR",
@@ -172,7 +85,7 @@ class CavityPropertyDetector(Detector):
             CavityProperty.W: "Beam radius of cavity eigenmode",
             CavityProperty.W0: "Waist radius of cavity eigenmode",
             CavityProperty.Z: "Distance to waist of cavity eigenmode",
-            CavityProperty.ROC: "Wavefront RoC of cavity eigenmode",
+            CavityProperty.SOURCEROC: "Wavefront RoC of cavity eigenmode",
         }
         label = property_to_label[prop]
 
@@ -209,11 +122,6 @@ class CavityPropertyDetector(Detector):
         self.__cavity = cavity
 
     def _get_workspace(self, sims):
-        ws = CavityPropertyDetectorWorkspace(self, sims)
-        ws.cavity = self.cavity
-        ws.detecting = self.detecting
-        ws.direction = self.direction
-        ws.sim = sims[0]
-
-        ws.set_output_fn(_cp_detector_output)
+        ws = CPDetectorWorkspace(self, sims)
+        ws.nr = refractive_index(self.cavity.source) or 1.0
         return ws

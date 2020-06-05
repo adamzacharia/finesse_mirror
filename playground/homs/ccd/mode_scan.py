@@ -18,7 +18,7 @@ modes maxtem=3
 cav FP ITM.p2.o
 
 ccd trns ETM.p2.o xlim=3 ylim=3 npts=300
-ad adnm ETM.p2.o 0
+#ad adnm ETM.p2.o 0
 
 xaxis ITM.phi lin -180 0 150
 """

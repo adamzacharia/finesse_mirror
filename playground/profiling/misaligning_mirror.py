@@ -15,7 +15,7 @@ m ITM 0.99 0.01 0 nITM1 nITM2
 attr ITM Rc -10
 
 gauss gL0 L0 n0 10u 0
-maxtem 6
+maxtem 4
 
 xaxis ITM xbeta lin 0 100u 100
 

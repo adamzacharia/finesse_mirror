@@ -21,6 +21,10 @@ cdef inline double waist_size(complex_t q, double nr, double lambda0) nogil:
     return sqrt(lambda0 * cimag(q) / (PI * nr))
 
 
+cdef inline double divergence(complex_t q, double nr, double lambda0) nogil:
+    return lambda0 / (waist_size(q, nr, lambda0) * PI)
+
+
 cdef inline double beam_size(complex_t q, double nr, double lambda0) nogil:
     return cabs(q) * sqrt(lambda0 / (nr * PI * cimag(q)))
 
@@ -31,6 +35,15 @@ cdef inline double z_q(complex_t q) nogil:
 
 cdef inline double z_R(complex_t q) nogil:
     return cimag(q)
+
+
+cdef inline double radius_curvature(complex_t q) nogil:
+    cdef:
+        double z = creal(q)
+        double zr = cimag(q)
+        double zr_on_z = zr / z
+
+    return z * (1 + zr_on_z * zr_on_z)
 
 
 cdef complex_t transform_q(

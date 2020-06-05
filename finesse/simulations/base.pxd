@@ -1,6 +1,8 @@
 cimport numpy as np
 from finesse.cymath cimport complex_t
 from finesse.components.matrixfill cimport ConnectorWorkspace
+from finesse.tracing.ctracer cimport TraceForest, TraceTree
+
 from cpython.ref cimport PyObject
 
 cdef struct frequency_info:
@@ -92,6 +94,9 @@ cdef class BaseSimulation:
 
         # the beam trace results
         NodeBeamParam* trace
+        # forest of changing trace trees
+        readonly TraceForest trace_forest
+        bint symmetric_tracing # are we setting opposite node beam parameter to -q*
 
         tuple _components
         tuple _detectors
@@ -169,7 +174,15 @@ cdef class BaseSimulation:
     cpdef _initialise_frequencies(self)
 
     cdef bint _initialise_knm_workspaces(self, ConnectorWorkspace ws)
+
     cdef void _determine_changing_beam_params(self)
+    # TODO (sjr) Would prefer to have the below methods in finesse.tracing.ctracer
+    #            (see commented out blocks there) but circular import nonsense
+    #            prevents that right now
+    cdef void _setup_trace_forest(self)
+    cdef void _setup_single_trace_tree(self, TraceTree tree)
+    cdef void _propagate_trace(self, TraceTree tree, set traced_ids)
+    cdef bint trace_beam(self)
 
     cdef _fill_node_info(self)
     cpdef _initialise_nodes(self)

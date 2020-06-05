@@ -317,7 +317,7 @@ class Beamsplitter(Surface):
 
         self._abcd_matrices[(from_node, to_node, direction)] = M_sym, M_num
 
-    def ABCD(self, from_node, to_node, direction="x", symbolic=False):
+    def ABCD(self, from_node, to_node, direction="x", symbolic=False, retboth=False):
         r"""Computes and returns the ABCD matrix of the beam splitter for
         the specified coupling.
 
@@ -412,14 +412,17 @@ class Beamsplitter(Surface):
         err2 : :class:`.TotalReflectionError`
             If total reflection occurs at the beamsplitter - i.e. if :math:`\sin{\alpha_2} > 1.0`.
         """
-        return super().ABCD(from_node, to_node, direction, symbolic)
+        return super().ABCD(from_node, to_node, direction, symbolic, retboth)
 
     def _get_workspace(self, sim):
         _, is_changing = self._eval_parameters()
 
         refill = (
             (sim.is_audio and sim.model.fsig.f.is_changing)
-            or self._model._trace_changed
+            # TODO (sjr) Can be smarter than this now -> add check for whether
+            #            self is in sim.trace_forest.changing_components
+            #            -> need to gather the changing components in TraceForest to do this
+            or sim.trace_forest.N_trees
             or self._angle_changed
             or sim.any_frequencies_changing
             or (len(is_changing) and is_changing.issubset(self.__changing_check))

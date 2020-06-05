@@ -208,46 +208,41 @@ class Gauss(ModelElement):
         return BeamParamSetState.USER
 
     @property
+    def is_changing(self):
+        params = (self.w0x, self.w0y, self.zx, self.zy)
+        return any(p.is_changing for p in params)
+
+    @property
     def model_entry(self):
         if not self.has_model:
             return None
 
         return self._model.gauss_commands.get(self.node)
 
-    def __inform_retrace(self):
-        if self.has_model:
-            self._model._retrace_required = True
-
     def _validate_w0(self, value):
         self.qx.w0 = value
         self.qy.w0 = value
-        self.__inform_retrace()
         return value
 
     def _validate_z(self, value):
         self.qx.z = value
         self.qy.z = value
-        self.__inform_retrace()
         return value
 
     def _validate_w0x(self, value):
         self.qx.w0 = value
-        self.__inform_retrace()
         return value
 
     def _validate_w0y(self, value):
         self.qy.w0 = value
-        self.__inform_retrace()
         return value
 
     def _validate_zx(self, value):
         self.qx.z = value
-        self.__inform_retrace()
         return value
 
     def _validate_zy(self, value):
         self.qy.w0 = value
-        self.__inform_retrace()
         return value
 
 

@@ -1,57 +1,8 @@
-import enum
-
 import numpy as np
 
-from finesse.components.matrixfill import DetectorWorkspace
 from finesse.detectors.general import Detector
-
-
-@enum.unique
-class BeamProperty(enum.Enum):
-    """Properties of a beam."""
-
-    SIZE = 0
-    WAISTSIZE = 1
-    DISTANCE = 2
-    RAYLEIGH = 3
-    GOUY = 4
-    DIVERGENCE = 5
-    ROC = 6
-    Q = 7
-
-
-### TODO (sjr) This can all be Cythonised easily, will be done
-###            when some time is spare
-class BeamPropertyDetectorWorkspace(DetectorWorkspace):
-    def __init__(self, owner, sims):
-        super().__init__(owner, sims)
-
-
-def _bp_detector_output(ws):
-    node_q_map = ws.sim.model.last_trace
-    qx, qy, _ = node_q_map[ws.node]
-
-    if ws.direction == "x":
-        q = qx
-    else:
-        q = qy
-
-    if ws.detecting == BeamProperty.SIZE:
-        return q.w
-    if ws.detecting == BeamProperty.WAISTSIZE:
-        return q.w0
-    if ws.detecting == BeamProperty.DISTANCE:
-        return q.z
-    if ws.detecting == BeamProperty.RAYLEIGH:
-        return q.zr
-    if ws.detecting == BeamProperty.GOUY:
-        return q.gouy()
-    if ws.detecting == BeamProperty.DIVERGENCE:
-        return q.divergence
-    if ws.detecting == BeamProperty.ROC:
-        return q.Rc
-    if ws.detecting == BeamProperty.Q:
-        return q
+from finesse.detectors.compute.gaussian import BPDetectorWorkspace, BeamProperty
+from finesse.utilities import refractive_index
 
 
 class BeamPropertyDetector(Detector):
@@ -130,11 +81,6 @@ class BeamPropertyDetector(Detector):
         return self.__prop
 
     def _get_workspace(self, sims):
-        ws = BeamPropertyDetectorWorkspace(self, sims)
-        ws.detecting = self.detecting
-        ws.direction = self.direction
-        ws.node = self._node
-        ws.sim = sims[0]
-
-        ws.set_output_fn(_bp_detector_output)
+        ws = BPDetectorWorkspace(self, sims)
+        ws.nr = refractive_index(self.node) or 1.0
         return ws

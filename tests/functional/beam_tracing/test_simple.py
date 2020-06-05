@@ -8,15 +8,6 @@ from finesse.gaussian import BeamParam
 from finesse.utilities.maths import transform_q
 
 
-def test_broken_connection_trace(model):
-    """Test beam tracing for a configuration with a broken connection."""
-    model.add([Laser("L0"), Mirror("M")])
-    model.L0.p1.o.q = BeamParam(q=(-1 + 1j))
-    # Don't connect the components - try a beam trace.
-    with pytest.raises(Exception):
-        model.beam_trace()
-
-
 def test_laser_to_mirror_trace(model):
     """Test beam tracing for a laser -> mirror configuration with a beam parameter set at the \
     laser."""

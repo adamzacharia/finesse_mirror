@@ -482,18 +482,6 @@ cdef void update_changing_knm_workspaces(MirrorWorkspace ws) nogil:
         double xbeta = ws.mv.xbeta
         double ybeta = ws.mv.ybeta
 
-    # FIXME (sjr) THIS IS A TEMPORARY SOLUTION TO DETERMINING CHANGING SCATTERING MATRICES
-    #             -> GET RID OF THIS WHEN A FULLY-FLEDGED, EFFICIENT DETERMINATION ALGORITHM
-    #                HAS BEEN IMPLEMENTED IN / VIA BaseSimulation._determine_changing_beam_params
-    ws.K11_ws_x.is_mm_changing = q_p1i.is_changing
-    ws.K11_ws_y.is_mm_changing = q_p1i.is_changing
-    ws.K22_ws_x.is_mm_changing = q_p2i.is_changing
-    ws.K22_ws_y.is_mm_changing = q_p2i.is_changing
-    ws.K12_ws_x.is_mm_changing = q_p1i.is_changing or q_p2i.is_changing
-    ws.K12_ws_y.is_mm_changing = q_p1i.is_changing or q_p2i.is_changing
-    ws.K21_ws_x.is_mm_changing = q_p1i.is_changing or q_p2i.is_changing
-    ws.K21_ws_y.is_mm_changing = q_p1i.is_changing or q_p2i.is_changing
-
     if ws.K11_ws_x.is_mm_changing:
         qx_p1o_matched_refl = transform_q(ws.abcd_p1p1_x, q_p1i.qx, ws.nr1, ws.nr1)
         knm_ws_recompute(&ws.K11_ws_x, qx_p1o_matched_refl, q_p1o.qx, xbeta)

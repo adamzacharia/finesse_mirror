@@ -489,12 +489,8 @@ class Connector(ModelElement):
                 [from_node, to_node],
             )
 
-    def ABCD(self, from_node, to_node, direction="x", symbolic=False):
-        """ABCD matrix computation for a generic component, simply returns
-        a 2x2 identity matrix.
-
-        This is a convenience function which prevents needing to implement an
-        identical method for a component which doesn't modify the beam parameter.
+    def ABCD(self, from_node, to_node, direction="x", symbolic=False, retboth=False):
+        """ABCD matrix computation for a generic component.
 
         Parameters
         ----------
@@ -512,7 +508,7 @@ class Connector(ModelElement):
         Returns
         -------
         out : :class:`numpy.ndarray`
-            The 2x2 identity matrix.
+            The ABCD matrix for the specified coupling and plane.
 
         Raises
         ------
@@ -529,7 +525,13 @@ class Connector(ModelElement):
                 raise M_num
 
             self._ABCD_prechecks(from_node, to_node)
+            if retboth:
+                return None, np.eye(2)
+
             return np.eye(2)
+
+        if retboth:
+            return M_sym, M_num
 
         if symbolic:
             return M_sym
@@ -658,9 +660,6 @@ class Surface(ABC, Connector):
         return value
 
     def _check_Rc(self, value):
-        if self.has_model:
-            self._model._retrace_required = True
-
         return value
 
     @calltracker

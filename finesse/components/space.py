@@ -151,7 +151,10 @@ class Space(Connector):
 
         refill = (
             (sim.is_audio and sim.model.fsig.f.is_changing)
-            or self._model._trace_changed
+            # TODO (sjr) Can be smarter than this now -> add check for whether
+            #            self is in sim.trace_forest.changing_components
+            #            -> need to gather the changing components in TraceForest to do this
+            or sim.trace_forest.N_trees
             or sim.any_frequencies_changing
             or (len(is_changing) and is_changing.issubset(self.__changing_check))
         )
@@ -176,25 +179,20 @@ class Space(Connector):
         if value < 0:
             raise ValueError("Length of a space must not be negative.")
 
-        if self.has_model:
-            self._model._retrace_required = True
-
         return value
 
     def _check_nr(self, value):
         if value <= 0:
             raise ValueError("Index of refraction must be > 0")
 
-        if self.has_model:
-            self._model._retrace_required = True
-            # FIXME (sjr) Below doesn't work as _evaluate_abcd_matrices needs to be
-            #             called as a post_setter otherwise nr is not updated to
-            #             new value yet. Maybe nr should be fixed anyway (not a model
-            #             parameter)?
-            # if isinstance(self.p1.component, Surface):
-            #    self.p1.component._evaluate_abcd_matrices()
-            # if isinstance(self.p2.component, Surface):
-            #    self.p2.component._evaluate_abcd_matrices()
+        # FIXME (sjr) Below doesn't work as _evaluate_abcd_matrices needs to be
+        #             called as a post_setter otherwise nr is not updated to
+        #             new value yet. Maybe nr should be fixed anyway (not a model
+        #             parameter)?
+        # if isinstance(self.p1.component, Surface):
+        #    self.p1.component._evaluate_abcd_matrices()
+        # if isinstance(self.p2.component, Surface):
+        #    self.p2.component._evaluate_abcd_matrices()
 
         return value
 
@@ -207,7 +205,7 @@ class Space(Connector):
 
         self._abcd_matrices[(from_node, to_node, direction)] = M_sym, M_num
 
-    def ABCD(self, from_node, to_node, direction="x", symbolic=False):
+    def ABCD(self, from_node, to_node, direction="x", symbolic=False, retboth=False):
         r"""Computes and returns the ABCD matrix of the space for
         the specified coupling.
 
@@ -252,4 +250,4 @@ class Space(Connector):
             or if `from_node` and `to_node` are both inputs or both
             outputs.
         """
-        return super().ABCD(from_node, to_node, direction, symbolic)
+        return super().ABCD(from_node, to_node, direction, symbolic, retboth)

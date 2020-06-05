@@ -180,30 +180,31 @@ class BaseTraceSolution(BaseSolution, metaclass=abc.ABCMeta):
 class SimulationTraceSolution(BaseTraceSolution):
     """Trace solution for a simulation."""
 
-    def __init__(self, name, trace_results, model, gather_info=True):
+    def __init__(
+        self, name, trace_results, model,
+    ):
         super().__init__(name, trace_results)
 
-        if gather_info:
-            self.__informative = OrderedDict()
-            self.__astigmatism = any([qx != qy for qx, qy, _ in self._data.values()])
-            for node, (qx, qy, _) in self._data.items():
-                if self.__astigmatism:
-                    self.__informative[node] = (
-                        qx,
-                        beam_radius(qx.q, qx.nr, qx.wavelength),
-                        gouy_phase(qx.q),
-                        qy,
-                        beam_radius(qy.q, qy.nr, qy.wavelength),
-                        gouy_phase(qy.q),
-                    )
-                else:
-                    self.__informative[node] = (
-                        qx,
-                        beam_radius(qx.q, qx.nr, qx.wavelength),
-                        gouy_phase(qx.q),
-                    )
+        self.__informative = OrderedDict()
+        self.__astigmatism = any([qx != qy for qx, qy in self._data.values()])
+        for node, (qx, qy) in self._data.items():
+            if self.__astigmatism:
+                self.__informative[node] = (
+                    qx,
+                    beam_radius(qx.q, qx.nr, qx.wavelength),
+                    gouy_phase(qx.q),
+                    qy,
+                    beam_radius(qy.q, qy.nr, qy.wavelength),
+                    gouy_phase(qy.q),
+                )
+            else:
+                self.__informative[node] = (
+                    qx,
+                    beam_radius(qx.q, qx.nr, qx.wavelength),
+                    gouy_phase(qx.q),
+                )
 
-            self.__ordered = self.__ordered_informative(model)
+        self.__ordered = self.__ordered_informative(model)
 
     @property
     def data_qx(self):
@@ -214,7 +215,7 @@ class SimulationTraceSolution(BaseTraceSolution):
                  tangential plane beam parameters (read-only).
         """
         qxs = OrderedDict()
-        for node, (qx, _, _) in self._data.items():
+        for node, (qx, _) in self._data.items():
             qxs[node] = qx
         return qxs
 
@@ -227,7 +228,7 @@ class SimulationTraceSolution(BaseTraceSolution):
                  sagittal plane beam parameters (read-only).
         """
         qys = OrderedDict()
-        for node, (_, qy, _) in self._data.items():
+        for node, (_, qy) in self._data.items():
             qys[node] = qy
         return qys
 

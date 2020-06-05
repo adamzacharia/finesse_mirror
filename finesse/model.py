@@ -37,7 +37,6 @@ import finesse.detectors as detectors
 
 from finesse.element import ModelElement
 from finesse.enums import (
-    BeamParamSetState,
     SpatialType,
     TraceType,
 )
@@ -52,8 +51,9 @@ from finesse.locks import Lock
 from finesse.paths import OpticalPath
 from finesse.tree import TreeNode
 from finesse.simulations import KLUSimulation, AccessSimulation
-from finesse.solutions import ABCDSolution, SimulationTraceSolution, TraceDataEntry
+from finesse.solutions import ABCDSolution, SimulationTraceSolution
 from finesse.tracing import Tracer
+from finesse.tracing.ctracer import TraceForest
 from finesse.utilities import valid_name, pairwise, ngettext
 from finesse.utilities.homs import make_modes, insert_modes, remove_modes
 from finesse.frequency import Fsig
@@ -110,10 +110,10 @@ class Model:
 
         # beam tracing attributes
         self._tracer = Tracer(self)
-        self.__gauss_commands = OrderedDict()
+        self._trace_forest = TraceForest(self)
+        self._rebuild_trace_forest = True
+        self.__gauss_commands = {}
         self.__last_trace = None
-        self._retrace_required = True
-        self._trace_changed = False
         self.__force_retrace_all = False
         self.__no_retrace = False
         self.__beam_trace_args = {
@@ -124,7 +124,6 @@ class Model:
             "store": True,
             "invalid_action": "raise",
         }
-        self.__prev_beam_trace_args = None
 
         self.__simulations = []  # list of simulations this model is associated with
 
@@ -229,6 +228,17 @@ class Model:
         new = object.__new__(type(self))
         memo[id(self)] = new
         new.after_deepcopy = []
+
+        # FIXME (sjr) Clearing the trace forest before copying for now as deepcopying
+        #             a TraceForest instance looks to be a pain to implement properly
+        #             -> can't seem to just avoid copying self._trace_forest either
+        #                at this point as KeyErrors in self.__dict__ crop up in the
+        #                cdict line then for some reason (probably need to just do
+        #                a proper deepcopying pass on all objects to make sure this
+        #                method behaves properly once and for all)
+        self._trace_forest.clear()
+        self._rebuild_trace_forest = True
+
         # need to ensure cavities are copied after everything else otherwise
         # the copy operations on the source and target nodes may result in
         # key errors on the memo as the new nodes haven't been created yet
@@ -792,7 +802,6 @@ class Model:
             changed.
         """
         self.__no_retrace = False
-        self._retrace_required = True
         self.__force_retrace_all = all_points
 
     def retrace_off(self):
@@ -930,6 +939,8 @@ class Model:
                 self._update_optical_network()
 
                 del self.__components[obj]
+
+                self._rebuild_trace_forest = True
             elif obj in self.detectors:
                 del self.__detectors[obj]
             elif obj in self.__cavities:
@@ -941,6 +952,7 @@ class Model:
                         self.__beam_trace_args["order"].remove(obj.name)
 
                 del self.__cavities[obj]
+                self._rebuild_trace_forest = True
             elif obj in self.__locks:
                 del self.__locks[obj]
             else:
@@ -1077,8 +1089,6 @@ class Model:
 
             # compute all the cavity properties (including path determination)
             obj.initialise()
-            # need to do a retrace on next beam_trace call now
-            self._retrace_required = True
 
         elif isinstance(obj, Connector):
             if obj.name in self.__components:
@@ -1159,6 +1169,8 @@ class Model:
             self.__frequency_change_callbacks.append(obj._on_frequency_change)
 
         self.__elements[obj.name] = obj
+
+        self._rebuild_trace_forest = True
 
     def __add_node_to_graph(self, node, owner):
         if self.is_built:
@@ -1827,12 +1839,6 @@ class Model:
         # beam trace regions instead of raising an exception
         self.__beam_trace_args["invalid_action"] = "mask"
 
-        # make sure a new trace is performed in BaseSimulation.initialise so that
-        # entries corresponding to previous trace aren't attempted to be accessed
-        self._trace_changed = True
-        self._retrace_required = True
-        self.__last_trace = None
-
         needs_matrix = (
             any(d.needs_fields for d in self.detectors) or self.fsig.f.value is not None
         )
@@ -2163,10 +2169,10 @@ class Model:
         mismatches = {}
 
         for mirror in mirrors:
-            qx_p1o, qy_p1o, _ = trace[mirror.p1.o]
-            qx_p1i, qy_p1i, _ = trace[mirror.p1.i]
-            qx_p2o, qy_p2o, _ = trace[mirror.p2.o]
-            qx_p2i, qy_p2i, _ = trace[mirror.p2.i]
+            qx_p1o, qy_p1o = trace[mirror.p1.o]
+            qx_p1i, qy_p1i = trace[mirror.p1.i]
+            qx_p2o, qy_p2o = trace[mirror.p2.o]
+            qx_p2i, qy_p2i = trace[mirror.p2.i]
 
             nr1 = refractive_index(mirror.p1) or 1
             nr2 = refractive_index(mirror.p2) or 1
@@ -2213,14 +2219,14 @@ class Model:
                 del mismatches[mirror]
 
         for bs in beamsplitters:
-            qx_p1i, qy_p1i, _ = trace[bs.p1.i]
-            qx_p1o, qy_p1o, _ = trace[bs.p1.o]
-            qx_p2i, qy_p2i, _ = trace[bs.p2.i]
-            qx_p2o, qy_p2o, _ = trace[bs.p2.o]
-            qx_p3i, qy_p3i, _ = trace[bs.p3.i]
-            qx_p3o, qy_p3o, _ = trace[bs.p3.o]
-            qx_p4i, qy_p4i, _ = trace[bs.p4.i]
-            qx_p4o, qy_p4o, _ = trace[bs.p4.o]
+            qx_p1i, qy_p1i = trace[bs.p1.i]
+            qx_p1o, qy_p1o = trace[bs.p1.o]
+            qx_p2i, qy_p2i = trace[bs.p2.i]
+            qx_p2o, qy_p2o = trace[bs.p2.o]
+            qx_p3i, qy_p3i = trace[bs.p3.i]
+            qx_p3o, qy_p3o = trace[bs.p3.o]
+            qx_p4i, qy_p4i = trace[bs.p4.i]
+            qx_p4o, qy_p4o = trace[bs.p4.o]
 
             nr1 = refractive_index(bs.p1) or refractive_index(bs.p2) or 1
             nr2 = refractive_index(bs.p3) or refractive_index(bs.p4) or 1
@@ -2306,7 +2312,7 @@ class Model:
             raise NodeException("Specified node does not exist within the model", node)
 
         trace = self.beam_trace(store=False)
-        qx, qy, _ = trace[node]
+        qx, qy = trace[node]
         qx_w0, qy_w0 = qx.w0, qy.w0
         qx_z, qy_z = qx.z, qy.z
 
@@ -2348,8 +2354,6 @@ class Model:
             self.__gauss_commands[node].qx = qx
         if qy is not None:
             self.__gauss_commands[node].qy = qy
-
-        self._retrace_required = True
 
     def ABCD(
         self,
@@ -2437,10 +2441,15 @@ class Model:
         startnode : :class:`.OpticalNode`, optional
             The node from which to start the trace, defaults to `None`.
 
-        order : array like, optional
-            A list of cavity instances or names on which to perform traces
-            first (items appearing earlier in this sequence take
-            precendence over later instances). Defaults to `None`.
+        order : sequence, optional; default: None
+            A priority list of dependencies to trace from earlier. These dependencies
+            can be either gauss / cavity objects or the names of these objects. If this
+            argument is not specified then beam tracing will be performed from cavities
+            first then gauss objects, in the order in which they were added to the model.
+
+        disable : sequence, optional: default: None
+            A list of dependencies to disable. These dependencies can be either gauss / cavity
+            objects or the names of these objects.
 
         set_symmetric : bool, optional
             Flag to determine whether opposite node direction
@@ -2478,21 +2487,25 @@ class Model:
         out : :class:`.SimulationTraceSolution`
             An object representing the results of the tracing routine.
         """
-        state = (startnode, order, disable, set_symmetric, store)
-        if state != self.__prev_beam_trace_args:
-            self._retrace_required = True
+        LOGGER.info("Beam trace triggered on %s", self)
 
-        if not self._retrace_required or (
-            self.__no_retrace and self.__last_trace is not None
-        ):
-            self._trace_changed = False
-            LOGGER.info(
-                "No beam trace dependent parameters have changed, skipping retrace"
+        if startnode is not None:
+            # TODO (sjr) startnode could also be a cavity node I suppose, makes it tricky
+            #            to deal with though if arbitrary cavity node -> leaning towards
+            #            disallowing this and favouring using the "order" argument instead
+            if startnode not in self.__gauss_commands:
+                raise BeamTraceException(
+                    f"Specified startnode ({startnode.full_name}) is not associated "
+                    "with any Gauss node! Unable to perform a beam trace from here."
+                )
+
+        if order is not None:
+            raise NotImplementedError(
+                "Manual ordering beam traces will be implemented shortly."
             )
-            return self.__last_trace
 
         if not self.__cavities and not self.__gauss_commands:
-            return self.__handle_invalid_trace(invalid_action, self.__cavities, store)
+            return self.__handle_invalid_trace(invalid_action, self.__cavities)
 
         cavities = list(self.__cavities.keys())
         gausses = self.__gauss_commands
@@ -2517,6 +2530,7 @@ class Model:
                 k: v for k, v in self.__gauss_commands.items() if k not in gauss_to_rm
             }
 
+        # TODO (sjr) Might be possible to move this kind of logic into the TraceForest
         cached_before_call = set()
         for cav in cavities:
             if cav._cached_ABCDx is not None or cav._cached_ABCDy is not None:
@@ -2528,145 +2542,25 @@ class Model:
             filter(lambda x: x.is_stable and not x.is_critical, cavities)
         )
         if not stable_cavities and not gausses:
-            lt = self.__handle_invalid_trace(invalid_action, cavities, store)
+            lt = self.__handle_invalid_trace(invalid_action, cavities)
             for cav in cavities:
                 if cav not in cached_before_call:
                     cav.clear_ABCD_cache()
             return lt
 
-        LOGGER.info(f"Beam trace triggered on {self!r}")
+        # Save the planet! Here we only clear and re-plant the forest if
+        # a component has been added / removed from the model since last call
+        if self._rebuild_trace_forest:
+            self._trace_forest.plant(stable_cavities, gausses, startnode)
+            self._rebuild_trace_forest = False
 
-        trace_results = OrderedDict()
-
-        for node, gauss in gausses.items():
-            qx = gauss.qx
-            qy = gauss.qy
-            entry = TraceDataEntry(qx, qy, gauss.state)
-            trace_results[node] = entry
-            # FIXME (sjr) TEMPORARY - See BaseSimulation.update_beam_parameter note
-            self._tracer._update_simulation_entry(node, entry)
-            if set_symmetric:
-                entry_opp = TraceDataEntry(qx.reverse(), qy.reverse(), gauss.state)
-                trace_results[node.opposite] = entry_opp
-                # FIXME (sjr) TEMPORARY - See BaseSimulation.update_beam_parameter note
-                self._tracer._update_simulation_entry(node.opposite, entry_opp)
-
-        for cav in cavities:
-            if not cav.is_stable or cav.is_critical:
-                LOGGER.warn(
-                    f"Cavity {cav.name} is {'critical' if cav.is_critical else 'unstable'} "
-                    f"(g= {cav.g}), skipping its trace."
-                )
-                continue
-
-            # don't set the node to cavities' eigenmode if this node
-            # is in gauss_commands => use user set param preferentially
-            if cav.source in gausses:
-                continue
-
-            if cav.source not in trace_results:
-                entry = TraceDataEntry(cav.qx, cav.qy, BeamParamSetState.AUTO)
-                trace_results[cav.source] = entry
-                # FIXME (sjr) TEMPORARY - See BaseSimulation.update_beam_parameter note
-                self._tracer._update_simulation_entry(cav.source, entry)
-                if set_symmetric:
-                    entry_opp = TraceDataEntry(
-                        cav.qx.reverse(), cav.qy.reverse(), BeamParamSetState.AUTO,
-                    )
-                    trace_results[cav.source.opposite] = entry_opp
-                    # FIXME (sjr) TEMPORARY - See BaseSimulation.update_beam_parameter note
-                    self._tracer._update_simulation_entry(
-                        cav.source.opposite, entry_opp
-                    )
-
-            LOGGER.info("Tracing the beam inside cavity: %s", cav.name)
-            # now set beam parameters of the internal nodes of the cavity
-            self._tracer.run(
-                TraceType.CAVITY_INTERNAL,
-                path=cav.path,
-                trace_results=trace_results,
-                set_symmetric=set_symmetric,
-            )
-
-        # start trace from explicitly user-defined node...
-        if startnode is not None:
-            LOGGER.info("Starting beam trace from user-defined node: %s", startnode)
-
-            self._tracer.run(
-                TraceType.SIMULATION,
-                current=startnode,
-                trace_results=trace_results,
-                from_user=True,
-                set_symmetric=set_symmetric,
-            )
-
-        # ... then start tracing from the cavities given
-        # in the order parameter...
-        if order is not None:
-            if not hasattr(order, "__getitem__"):
-                order = [order]
-
-            # replace all cavity names with cavity instances
-            for i, item in enumerate(order):
-                if isinstance(item, str):
-                    order[i] = getattr(self, item)
-
-            for cav in order:
-                if not cav.is_stable or cav.is_critical:
-                    continue
-
-                LOGGER.info("Tracing the beam from cavity: %s", cav.name)
-
-                self._tracer.run(
-                    TraceType.SIMULATION,
-                    current=cav.source,
-                    trace_results=trace_results,
-                    set_symmetric=set_symmetric,
-                )
-
-            cavities = list(set(cavities).difference(order))
-
-        # ... and then trace from the remaining cavities...
-        for cav in cavities:
-            if not cav.is_stable or cav.is_critical:
-                continue
-
-            LOGGER.info("Tracing the beam from cavity: %s", cav.name)
-
-            self._tracer.run(
-                TraceType.SIMULATION,
-                current=cav.source,
-                trace_results=trace_results,
-                set_symmetric=set_symmetric,
-            )
-
-        # ... finally trace from user defined node q values
-        for node in gausses:
-            LOGGER.info("Tracing the beam from user-set beam parameter node: %s", node)
-
-            self._tracer.run(
-                TraceType.SIMULATION,
-                current=node,
-                trace_results=trace_results,
-                from_user=True,
-                set_symmetric=set_symmetric,
-            )
-
-        self.__check_qs_set(gausses, trace_results, set_symmetric)
-
-        # only construct dictionaries with information about the beam parameter at
-        # each node when logging level is DEBUG - the info is not required otherwise
-        needs_info = LOGGER.level == 10 or not self.is_built
-        trace = SimulationTraceSolution(
-            solution_name, trace_results, self, gather_info=needs_info,
-        )
+        trace_results = self._trace_forest.full_beam_trace()
+        trace = SimulationTraceSolution(solution_name, trace_results, self)
 
         LOGGER.debug("\n%s", trace)
 
         if store:
-            self.__store_trace_results(trace)
-
-        self.__prev_beam_trace_args = state
+            self.__last_trace = trace
 
         for cav in cavities:
             if cav not in cached_before_call:
@@ -2674,14 +2568,7 @@ class Model:
 
         return trace
 
-    def __store_trace_results(self, trace_solution):
-        self.__last_trace = trace_solution
-        self._trace_changed = True
-
-        if not self.__force_retrace_all:
-            self._retrace_required = False
-
-    def __handle_invalid_trace(self, invalid_action, cavities, store):
+    def __handle_invalid_trace(self, invalid_action, cavities):
         msg = f"""Unable to perform a beam trace!
 
     - No manually set beam parameters have been specified.
@@ -2711,58 +2598,12 @@ class Model:
         elif invalid_action.casefold() == "mask":
             LOGGER.error(msg)
 
-            if store:
-                self.__store_trace_results(None)
-
             return None
         elif invalid_action.casefold() == "return_last":
             msg += "\n\nReturning the last valid beam trace solution.\n"
             LOGGER.error(msg)
 
             return self.last_trace
-
-    def __check_qs_set(
-        self, gausses, trace_results, set_symmetric, predecessors_traced=False,
-    ):
-        if len(trace_results) == len(self.optical_nodes):
-            return
-
-        diff = list(set(self.optical_nodes).difference(trace_results.keys()))
-        # if we're not setting opposite node qs to -q* ...
-        if not set_symmetric:
-            for node in diff:
-                # ... but we've encountered a node which has no successors,
-                # then set node.opposite.q to -q* as it's the only option
-                if not list(self.optical_network.successors(node.opposite.full_name)):
-                    tde = trace_results[node.opposite]
-                    trace_results[node] = TraceDataEntry(
-                        -tde.qx.conjugate(), -tde.qy.conjugate(), BeamParamSetState.AUTO
-                    )
-                    diff.remove(node)
-        for node, tde in trace_results.items():
-            if tde.qx is None or tde.qy is None:
-                diff.append(node)
-        if diff:
-            if not predecessors_traced:
-                for node in gausses:
-                    self._tracer.run(
-                        TraceType.SIMULATION,
-                        current=node.opposite,
-                        trace_results=trace_results,
-                        from_user=True,
-                        set_symmetric=set_symmetric,
-                    )
-
-                self.__check_qs_set(
-                    gausses, trace_results, set_symmetric, predecessors_traced=True,
-                )
-            else:
-                names = ", ".join([node.full_name for node in diff])
-                raise BeamTraceException(
-                    "Bug detected in beam tracing, not all "
-                    "node q values have been set! The following "
-                    f"nodes have not been set: {names}"
-                )
 
     def utility_trace(
         self,

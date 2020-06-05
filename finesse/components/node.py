@@ -518,23 +518,6 @@ class OpticalNode(Node):
         return getattr(self.port, "o" if self.is_input else "i")
 
     @property
-    def q_mode(self):
-        """The set-mode(s) of the nodes' `q` value.
-
-        :getter: Returns the `q` set-mode (read-only). If the set-modes
-                 for the tangential and sagittal planes are different then it
-                 returns a tuple of the modes for each of these parameters.
-        """
-        qsm = None
-        if self._model.last_trace is not None:
-            _, _, qsm = self._model.last_trace.get(self, (None, None, None))
-        # if beam tracing not run on the model yet then grab qsm
-        # value from gauss_commands dict of model
-        if qsm is None:
-            _, _, qsm = self._model.gauss_commands.get(self, (None, None, None))
-        return qsm
-
-    @property
     def q(self):
         """Beam parameter value at this node.
 
@@ -576,7 +559,7 @@ class OpticalNode(Node):
         gauss = self._model.gauss_commands.get(self)
 
         if gauss is None:
-            qx, _, _ = self._model.last_trace.get(self, (None, None, None))
+            qx, _ = self._model.last_trace.get(self, (None, None))
         else:
             qx = gauss.qx
 
@@ -603,7 +586,7 @@ class OpticalNode(Node):
         gauss = self._model.gauss_commands.get(self)
 
         if gauss is None:
-            _, qy, _ = self._model.last_trace.get(self, (None, None, None))
+            _, qy = self._model.last_trace.get(self, (None, None))
         else:
             qy = gauss.qy
 

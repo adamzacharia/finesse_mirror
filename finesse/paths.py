@@ -2,8 +2,6 @@
 Containers for paths traversed through a configuration.
 """
 
-from finesse.components import Space
-
 
 class OpticalPath:
     """Represents a path traversing through optical connections of a :class:`.Model` instance.
@@ -73,6 +71,8 @@ class OpticalPath:
 
         :getter: Yields the spaces in the optical path.
         """
+        from finesse.components import Space
+
         for _, to_comp in self.__path:
             if isinstance(to_comp, Space):
                 yield to_comp

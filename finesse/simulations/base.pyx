@@ -11,8 +11,11 @@ import numpy as np
 import networkx as nx
 
 from finesse.cymath cimport complex_t
+from finesse.cymath.complex cimport conj
+from finesse.cymath.gaussbeam cimport transform_q
 from finesse.frequency cimport Frequency
 from finesse.components.matrixfill cimport ConnectorWorkspace, DetectorWorkspace, ConnectorCallbacks
+from finesse.components.matrixfill cimport ConnectorWorkspace as CW
 from finesse.components.node import NodeType
 from finesse.components.modal.mirror cimport (
     MirrorWorkspace,
@@ -64,11 +67,8 @@ from finesse.components.modal.laser cimport (
 )
 
 from cpython.ref cimport PyObject
-from finesse.components.matrixfill cimport ConnectorWorkspace as CW
 from libc.stdio cimport printf
 
-cdef extern from "complex.h" nogil:
-    double complex conj(double complex z)
 
 cdef extern from "stdlib.h":
     void  free(void* ptr)
@@ -129,6 +129,7 @@ cdef class BaseSimulation:
         self.any_frequencies_changing = True
         self._c_node_info = NULL
         self.trace = NULL
+        self.symmetric_tracing = True
         self.ptr_to_refill = NULL
         self.DC = None
         self.mechanical_frequencies = {}
@@ -233,15 +234,9 @@ cdef class BaseSimulation:
 
         These updates are as follows:
 
-         * Execute a beam trace using the `beam_trace_args` of the model
-         * Computes the scattering matrices for all components
-         * Calculates the Gouy phase of spaces and Laser power coefficients
-
-        Parameters
-        ----------
-        force : bool
-            If true then scattering matrices and gouy phases are calculated
-            even if nothing has changed in the model which would require them.
+         * Execute a beam trace on the changing trace trees
+         * Computes the changing scattering matrices
+         * Calculates the Gouy phase of Spaces and Laser power coefficients
 
         Returns
         -------
@@ -249,11 +244,11 @@ cdef class BaseSimulation:
             A value of ``0`` if successful, a value of ``1`` if an error
             was raised during the beam tracing.
         """
+        cdef bint beam_trace_valid
+
         if self.is_modal and not self.is_audio:
-            # TODO (sjr) Re-factor this
-            #            -> see _determine_changing_beam_params
-            #               for beam tracing optimisation plans
-            if self.model.beam_trace(**self.model.beam_trace_args) is None:
+            beam_trace_valid = self.trace_beam()
+            if not beam_trace_valid:
                 return 1
 
             # compute the changing scattering matrices
@@ -645,9 +640,18 @@ cdef class BaseSimulation:
 
         # NOTE (sjr) Need to ensure a beam trace has been performed before
         #            the next few calls as trace data is required for these
+        cdef TraceForest model_trace_forest = self.model._trace_forest
         if self.is_modal and not self.is_audio:
-            if self.model.beam_trace(**self.model.beam_trace_args) is None:
+            symmetric_tracing = self.model.beam_trace_args["set_symmetric"]
+            trace = self.model.beam_trace(**self.model.beam_trace_args)
+            if trace is None:
                 return 1
+
+        # construct the forest of changing trace trees - need to do this
+        # here as the _get_workspace method of Connectors requires the
+        # simulation trace_forest field to be initialised when making
+        # the refill flags
+        self.trace_forest = model_trace_forest.make_changing_forest()
 
         self._initialise_nodes()
         self._initialise_frequencies()
@@ -792,16 +796,17 @@ cdef class BaseSimulation:
     cdef void _determine_changing_beam_params(self):
         cdef:
             Py_ssize_t i
-            Py_ssize_t N = len(self.nodes)
+            Py_ssize_t num_nodes = len(self.nodes)
             ConnectorWorkspace ws
 
-        # TODO (sjr) some complicated stuff, need to do a fake trace and grab the paths
-        #            which will have changing beam geometries then set is_changing flags
-        #            accordingly
-        #            -> these paths can also be used to perform a more efficient beam
-        #               tracing routine for when a "geometric" parameter is changing
-        for i in range(N):
+        # re-set all beam parameter changing flags to false initially
+        for i in range(num_nodes):
             self.trace[i].is_changing = False
+
+        LOGGER.info("Flagging changing beam parameters.")
+        # Prepare the forest for simulation by setting all the node_id attributes
+        # and flag the corresponding self.trace entries as changing
+        self._setup_trace_forest()
 
         # now tell each knm workspace whether it is changing or not
         # so that only changing scattering matrices get recomputed
@@ -818,15 +823,142 @@ cdef class BaseSimulation:
             elif isinstance(ws, IsolatorWorkspace):
                 flag_changing_isol_knm(<IsolatorWorkspace>ws)
 
-    # FIXME (sjr) THIS IS A TEMPORARY SOLUTION FOR UPDATING SIMULATION BEAM PARAMETERS
-    #             -> GET RID OF THIS WHEN A FULLY-FLEDGED, EFFICIENT BEAM TRACE PERFORMED
-    #                WITHIN THE SIMULATION ITSELF IS IMPLEMENTED
-    def update_beam_parameter(self, object node, complex_t qx, complex_t qy):
-        cdef Py_ssize_t idx = self.node_id(node)
+    cdef void _setup_trace_forest(self):
+        cdef:
+            Py_ssize_t tree_idx
+            TraceTree tree
 
-        self.trace[idx].qx = qx
-        self.trace[idx].qy = qy
-        self.trace[idx].is_changing = True
+        for tree_idx in range(self.trace_forest.N_trees):
+            tree = self.trace_forest.forest[tree_idx]
+            self._setup_single_trace_tree(tree)
+
+            # Also need to set the parent node_id as this will be used
+            # in the beam tracing propagation routine
+            if tree.parent is not None:
+                self.trace_forest.forest[tree_idx] = tree.parent
+                tree.parent.node_id = self.node_id(tree.parent.node)
+                tree.parent.opp_node_id = self.node_id(tree.parent.node.opposite)
+
+        if self.trace_forest.N_trees:
+            LOGGER.info("Determined changing trace trees:%s", self.trace_forest.draw())
+
+    cdef void _setup_single_trace_tree(self, TraceTree tree):
+        cdef:
+            TraceTree ltree = tree.left
+            TraceTree rtree = tree.right
+
+        tree.node_id = self.node_id(tree.node)
+        tree.opp_node_id = self.node_id(tree.node.opposite)
+        self.trace[tree.node_id].is_changing = True
+        self.trace[tree.opp_node_id].is_changing = True
+
+        if ltree is not None:
+            self._setup_single_trace_tree(ltree)
+        if rtree is not None:
+            self._setup_single_trace_tree(rtree)
+
+    @cython.initializedcheck(False)
+    cdef void _propagate_trace(self, TraceTree tree, set traced_ids):
+        cdef:
+            TraceTree ltree = tree.left
+            TraceTree rtree = tree.right
+
+            NodeBeamParam q1 = self.trace[tree.node_id]
+            complex_t qx1 = q1.qx
+            complex_t qy1 = q1.qy
+            complex_t qx2, qy2
+
+        if ltree is not None:
+            # TODO (sjr) These checks don't seem to slow things down much from profiling
+            #            so far but I'd prefer to have a smarter solution here to remove
+            #            all CPython interactions from this function
+            #            -> probably some way I can remove common sub-trees from self.trace_forest
+            #               straight away in self._initialise after making it
+            if ltree.node_id not in traced_ids:
+                qx2 = transform_q(tree.left_abcd_x, qx1, tree.nr, ltree.nr)
+                qy2 = transform_q(tree.left_abcd_y, qy1, tree.nr, ltree.nr)
+
+                self.trace[ltree.node_id].qx = qx2
+                self.trace[ltree.node_id].qy = qy2
+                traced_ids.add(ltree.node_id)
+                if self.symmetric_tracing and ltree.opp_node_id not in traced_ids:
+                    self.trace[ltree.opp_node_id].qx = -conj(qx2)
+                    self.trace[ltree.opp_node_id].qy = -conj(qy2)
+                    traced_ids.add(ltree.opp_node_id)
+
+            self._propagate_trace(ltree, traced_ids)
+
+        if rtree is not None:
+            if rtree.node_id not in traced_ids:
+                qx2 = transform_q(tree.right_abcd_x, qx1, tree.nr, rtree.nr)
+                qy2 = transform_q(tree.right_abcd_y, qy1, tree.nr, rtree.nr)
+
+                self.trace[rtree.node_id].qx = qx2
+                self.trace[rtree.node_id].qy = qy2
+                traced_ids.add(rtree.node_id)
+                if self.symmetric_tracing and rtree.opp_node_id not in traced_ids:
+                    self.trace[rtree.opp_node_id].qx = -conj(qx2)
+                    self.trace[rtree.opp_node_id].qy = -conj(qy2)
+                    traced_ids.add(rtree.opp_node_id)
+
+            self._propagate_trace(rtree, traced_ids)
+
+    cdef bint trace_beam(self):
+        cdef:
+            TraceTree tree
+            Py_ssize_t tree_idx
+
+            object qx_bp, qy_bp
+            complex_t qx_src, qy_src
+            Py_ssize_t source_node_id, source_opp_node_id
+
+            set traced_ids = set()
+
+            bint valid = not self.trace_forest.num_source_trees
+
+        for tree_idx in range(self.trace_forest.N_trees):
+            tree = self.trace_forest.forest[tree_idx]
+
+            if tree.is_source:
+                qx_bp = tree.dependency.qx
+                qy_bp = tree.dependency.qy
+
+                # If beam parameter at dependency is None this typically
+                # means the source cavity is no longer stable, so skip
+                # tracing from here
+                if qx_bp is None or qy_bp is None:
+                    # TODO (sjr) Should probably log a warning here
+                    continue
+
+                # TODO (sjr) If the above statement is triggered then I need to
+                #            notify the dependent sub-trees that their dependency
+                #            now has an invalid beam parameter
+                #            -> not too sure what will happen currently but I suspect
+                #               that the previous data point trace data will just be
+                #               used for these external cavity tree traces; at worst
+                #               though we may have UB occurring
+
+                # If tree is a source and beam parameter is not None then
+                # we have at least one valid dependency so the beam trace
+                # is ok
+                valid = True
+
+                source_node_id = tree.node_id
+                source_opp_node_id = tree.opp_node_id
+                if source_node_id not in traced_ids:
+                    qx_src = qx_bp.q
+                    qy_src = qy_bp.q
+                    self.trace[source_node_id].qx = qx_src
+                    self.trace[source_node_id].qy = qy_src
+                    traced_ids.add(source_node_id)
+                    if self.symmetric_tracing and source_opp_node_id not in traced_ids:
+                        self.trace[source_opp_node_id].qx = -conj(qx_src)
+                        self.trace[source_opp_node_id].qy = -conj(qy_src)
+                        traced_ids.add(source_opp_node_id)
+
+            self._propagate_trace(tree, traced_ids)
+
+        return valid
 
     cpdef _initialise_nodes(self):
         from finesse.components.node import NodeType
@@ -891,8 +1023,9 @@ cdef class BaseSimulation:
             finfo_ptr = NULL
 
             if not self.is_audio:
+                assert(n.type is NodeType.OPTICAL)
                 if self.is_modal:
-                    qx, qy, _ = self.model.last_trace[n]
+                    qx, qy = self.model.last_trace[n]
                     # NOTE set is_changing to True for all node beam params initially
                     #      so that initial scattering matrices get computed, these flags
                     #      will then be updated in _determine_changing_beam_params
@@ -1082,6 +1215,8 @@ cdef class BaseSimulation:
                 elif isinstance(ws, IsolatorWorkspace):
                     free_isol_knm_ws(<IsolatorWorkspace>ws)
             self.to_scatter_matrix_compute.clear()
+
+        self.trace_forest.clear()
 
         if self.workspaces is not None:
             self.workspaces.clear()

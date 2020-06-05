@@ -5,6 +5,7 @@ Optical cavities with associated properties.
 import cmath
 import math
 
+import networkx as nx
 import numpy as np
 
 from finesse import _CONFIG
@@ -815,6 +816,10 @@ class Cavity(ModelElement):
 
         return False
 
+    @property
+    def is_changing(self):
+        return self.any_changing_params(geometric=True)
+
     def cache_numeric_ABCDs(self):
         """Evaluates the round-trip ABCD matrices for both planes
         and caches them for use by all properties which require them.
@@ -828,3 +833,34 @@ class Cavity(ModelElement):
         """
         self._cached_ABCDx = None
         self._cached_ABCDy = None
+
+    def get_exit_nodes(self):
+        """Obtains a dictionary of `source: target` mappings
+        where source -> target and target is an exit node of
+        the cavity.
+
+        An exit node is defined to be a node that is not internal
+        to the cavity, rather it is obtained on propagation from
+        an internal node to outside the cavity.
+
+        Returns
+        -------
+        exit_nodes : dict
+            A dictionary of `source: target` mappings.
+        """
+        source_succ = nx.dfs_successors(
+            self._model.optical_network, self.source.full_name
+        )
+
+        node_from_name = lambda n: self._model.network.nodes[n]["weakref"]()
+        cav_nodes = self.path.nodes_only
+        exit_nodes = {}
+        for source_name, target_names in source_succ.items():
+            source = node_from_name(source_name)
+            if source in cav_nodes:
+                for target_name in target_names:
+                    target = node_from_name(target_name)
+                    if target not in cav_nodes:
+                        exit_nodes[source] = target
+
+        return exit_nodes

@@ -151,6 +151,8 @@ def ext_modules():
         ("components/modal/isolator.pyx", {}),
         ("detectors/compute/camera.pyx", open_mp_args),
         ("detectors/compute/power.pyx", open_mp_args),
+        ("detectors/compute/gaussian.pyx", {}),
+        ("tracing/ctracer.pyx", {}),
         ("utilities/maths.pyx", {}),
         ("analysis/runners.pyx", {}),
         ("solutions/base.pyx", {}),

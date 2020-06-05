@@ -90,9 +90,6 @@ class Lens(Connector):
         if np.isclose(value, 0.0):
             raise ValueError("Focal length of lens must be non-zero.")
 
-        if self.has_model:
-            self._model._retrace_required = True
-
         return value
 
     def __symbolise_ABCD(self, from_node, to_node, direction):
@@ -101,7 +98,7 @@ class Lens(Connector):
 
         self._abcd_matrices[(from_node, to_node, direction)] = M_sym, M_num
 
-    def ABCD(self, from_node, to_node, direction="x", symbolic=False):
+    def ABCD(self, from_node, to_node, direction="x", symbolic=False, retboth=False):
         r"""Computes and returns the ABCD matrix of the lens for
         the specified coupling.
 
@@ -136,7 +133,7 @@ class Lens(Connector):
             If either `from_node` or `to_node` are not in ``self.nodes``
             or if `from_node` and `to_node` are both inputs or both outputs.
         """
-        return super().ABCD(from_node, to_node, direction, symbolic)
+        return super().ABCD(from_node, to_node, direction, symbolic, retboth)
 
     def _fill_matrix(self, ws):
         for freq in ws.sim.frequencies:
@@ -162,7 +159,10 @@ class Lens(Connector):
 
     def _get_workspace(self, sim):
         _, is_changing = self._eval_parameters()
-        refill = self._model._trace_changed or len(is_changing)
+        # TODO (sjr) Can be smarter than this now -> add check for whether
+        #            self is in sim.trace_forest.changing_components
+        #            -> need to gather the changing components in TraceForest to do this
+        refill = sim.trace_forest.N_trees or len(is_changing)
 
         ws = LensWorkspace(self, sim, refill)
         # This assumes that nr1/nr2 cannot change during a simulation

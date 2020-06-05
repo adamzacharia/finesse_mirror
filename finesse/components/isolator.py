@@ -62,7 +62,10 @@ class Isolator(Connector):
 
     def _get_workspace(self, sim):
         _, is_changing = self._eval_parameters()
-        refill = self._model._trace_changed or len(is_changing)
+        # TODO (sjr) Can be smarter than this now -> add check for whether
+        #            self is in sim.trace_forest.changing_components
+        #            -> need to gather the changing components in TraceForest to do this
+        refill = sim.trace_forest.N_trees or len(is_changing)
 
         ws = IsolatorWorkspace(self, sim, refill)
         # This assumes that nr1/nr2 cannot change during a simulation

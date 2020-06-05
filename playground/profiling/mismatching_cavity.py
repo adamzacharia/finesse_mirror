@@ -21,14 +21,18 @@ cav FP ITM nITM2 ETM nETM1
 
 xaxis CAV L lin 1 2 100
 
-maxtem 8
+maxtem 4
 
 pd circ nETM1
+pd refl nITM1
+pd trns nETM2
 """
 
 model = finesse.Model()
 model.parse_legacy(CODE)
 
+# out = model.run()
+# out.plot()
 profile()
 
 import pykat
@@ -36,4 +40,13 @@ import pykat
 base = pykat.finesse.kat(kat_code=CODE)
 base.verbose = False
 
+# out_p = base.run()
+# out_p.plot()
+
 profile("base.run()")
+
+# import numpy as np
+
+# assert np.allclose(out['circ'], out_p['circ'])
+# assert np.allclose(out['refl'], out_p['refl'])
+# assert np.allclose(out['trns'], out_p['trns'])

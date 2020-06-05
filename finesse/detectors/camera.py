@@ -80,7 +80,7 @@ class Camera(Detector, ABC):
 
     def _common_workspace_params(self, DC):
         node_q_map = DC.model.last_trace
-        qx, qy, _ = node_q_map[self._node]
+        qx, qy = node_q_map[self._node]
 
         if self.is_waist_scaled:
             x = qx.w0 * self.x
