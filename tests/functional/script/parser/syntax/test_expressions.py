@@ -147,10 +147,10 @@ def test_expression_param_list_disambiguation__unary(parser, nobuild_parser):
         nobuild_parser.get_args(
             parser.parse(
                 """
-        model fakefield (
-            5 -5
-        )
-    """
+                model fakefield (
+                    5 -5
+                )
+                """
             )
         )
         == ([5, -5], {},)

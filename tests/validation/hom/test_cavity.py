@@ -12,22 +12,22 @@ def detuned_model_out():
     kat = Model()
     kat.parse(
         """
-l L0 P=1
-s s1 L0.p1 EOM.p1
-mod EOM f=100M midx=0.1 order=1 mod_type=pm
-s s2 EOM.p2 ITM.p1
-m ITM R=0.99 T=0.01 Rc=-2
-s sCAV ITM.p2 ETM.p1 L=1
-m ETM R=1 T=0 phi=1 Rc=2
+        l L0 P=1
+        s s1 L0.p1 EOM.p1
+        mod EOM f=100M midx=0.1 order=1 mod_type=pm
+        s s2 EOM.p2 ITM.p1
+        m ITM R=0.99 T=0.01 Rc=-2
+        s sCAV ITM.p2 ETM.p1 L=1
+        m ETM R=1 T=0 phi=1 Rc=2
 
-pd1 REFL_I ITM.p1.o &EOM.f 0
-pd1 REFL_Q ITM.p1.o &EOM.f 90
-pd Pcirc ITM.p2.o
+        pd1 REFL_I ITM.p1.o &EOM.f 0
+        pd1 REFL_Q ITM.p1.o &EOM.f 90
+        pd Pcirc ITM.p2.o
 
-xaxis ETM.phi lin -90 90 20
-cav c1 ITM.p2.o
-modes maxtem=1
-"""
+        xaxis ETM.phi lin -90 90 20
+        cav c1 ITM.p2.o
+        modes maxtem=1
+        """
     )
     kat.L0.tem(0, 0, 1, 0)
     kat.L0.tem(0, 1, 0.1, 0)

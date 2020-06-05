@@ -49,11 +49,11 @@ def test_nested_arrays(parser, nobuild_parser):
         nobuild_parser.get_args(
             parser.parse(
                 """
-        model fakefield (
-            [[1, 0], [[0, 1]], [[0, 2], [3, 3]]]
-            [[1, 0], [[0, 1]], [[0, 2], [3, 3]]]
-        )
-        """
+                model fakefield (
+                    [[1, 0], [[0, 1]], [[0, 2], [3, 3]]]
+                    [[1, 0], [[0, 1]], [[0, 2], [3, 3]]]
+                )
+                """
             )
         )
         == (

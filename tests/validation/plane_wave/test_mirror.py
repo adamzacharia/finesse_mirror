@@ -29,23 +29,23 @@ class MirrorTestCase(TestCase):
         self.kat = finesse.Model()
         self.kat.parse(
             """
-        laser l1 P=1  # Laser with 1W power at the default frequency.
-        space s1 l1.p1 m1.p1 L=1 # Space of 1m length.
-        mirror m1 R=0.5 T=0.5 phi=0  # Mirror with R=T=0.5 at zero tuning.
-        ad ad_trans m1.p2.o 0  # `amplitude' detector for light transmitted through the mirror
-        ad ad_refl m1.p1.o 0  # `amplitude' detector for light reflected from the mirror
-        """
+            laser l1 P=1  # Laser with 1W power at the default frequency.
+            space s1 l1.p1 m1.p1 L=1 # Space of 1m length.
+            mirror m1 R=0.5 T=0.5 phi=0  # Mirror with R=T=0.5 at zero tuning.
+            ad ad_trans m1.p2.o 0  # `amplitude' detector for light transmitted through the mirror
+            ad ad_refl m1.p1.o 0  # `amplitude' detector for light reflected from the mirror
+            """
         )
 
         self.reverse_kat = finesse.Model()
         self.reverse_kat.parse(
             """
-        laser l1 P=1  # Laser with 1W power at the default frequency.
-        space s1 l1.p1 m1.p2 L=1 # Space of 1m length.
-        mirror m1 R=0.5 T=0.5 phi=0  # Mirror with R=T=0.5 at zero tuning.
-        ad ad_trans m1.p1.o 0  # `amplitude' detector for light transmitted through the mirror
-        ad ad_refl m1.p2.o 0  # `amplitude' detector for light reflected from the mirror
-        """
+            laser l1 P=1  # Laser with 1W power at the default frequency.
+            space s1 l1.p1 m1.p2 L=1 # Space of 1m length.
+            mirror m1 R=0.5 T=0.5 phi=0  # Mirror with R=T=0.5 at zero tuning.
+            ad ad_trans m1.p1.o 0  # `amplitude' detector for light transmitted through the mirror
+            ad ad_refl m1.p2.o 0  # `amplitude' detector for light reflected from the mirror
+            """
         )
         print("")
 
@@ -58,8 +58,8 @@ class MirrorTestCase(TestCase):
 
         kat.parse(
             """
-        analysis xaxis m1.T lin 0.5 0 100  # Sweep mirror transmissivity from 0.5 to 0 with 100 steps
-        """
+            analysis xaxis m1.T lin 0.5 0 100  # Sweep mirror transmissivity from 0.5 to 0 with 100 steps
+            """
         )
 
         out = kat.run()
@@ -76,8 +76,8 @@ class MirrorTestCase(TestCase):
 
         kat.parse(
             """
-        analysis xaxis m1.T lin 0.5 0 100  # Sweep mirror transmissivity from 0.5 to 0 with 100 steps
-        """
+            analysis xaxis m1.T lin 0.5 0 100  # Sweep mirror transmissivity from 0.5 to 0 with 100 steps
+            """
         )
         out = kat.run()
         self.assert_allclose(
@@ -93,8 +93,8 @@ class MirrorTestCase(TestCase):
 
         kat.parse(
             """
-        analysis xaxis m1.R lin 0.5 0 100  # Sweep mirror reflectivity from 0.5 to 0 with 100 steps
-        """
+            analysis xaxis m1.R lin 0.5 0 100  # Sweep mirror reflectivity from 0.5 to 0 with 100 steps
+            """
         )
 
         out = kat.run()
@@ -111,8 +111,8 @@ class MirrorTestCase(TestCase):
 
         kat.parse(
             """
-        analysis xaxis m1.R lin 0.5 0 100  # Sweep mirror reflectivity from 0.5 to 0 with 100 steps
-        """
+            analysis xaxis m1.R lin 0.5 0 100  # Sweep mirror reflectivity from 0.5 to 0 with 100 steps
+            """
         )
         out = kat.run()
         self.assert_allclose(
@@ -130,8 +130,8 @@ class MirrorTestCase(TestCase):
 
         kat.parse(
             """
-        analysis xaxis m1.L lin 0 1 100  # Sweep mirror loss from 0 to 1 with 100 steps
-        """
+            analysis xaxis m1.L lin 0 1 100  # Sweep mirror loss from 0 to 1 with 100 steps
+            """
         )
 
         out = kat.run()
@@ -146,8 +146,8 @@ class MirrorTestCase(TestCase):
 
         kat.parse(
             """
-        analysis xaxis m1.L lin 0 1 100  # Sweep mirror loss from 0 to 1 with 100 steps
-        """
+            analysis xaxis m1.L lin 0 1 100  # Sweep mirror loss from 0 to 1 with 100 steps
+            """
         )
         out = kat.run()
         self.assert_allclose(
@@ -161,8 +161,8 @@ class MirrorTestCase(TestCase):
 
         kat.parse(
             """
-        analysis xaxis m1.phi lin 0 180 100  # Sweep mirror tuning
-        """
+            analysis xaxis m1.phi lin 0 180 100  # Sweep mirror tuning
+            """
         )
 
         out = kat.run()
@@ -176,8 +176,8 @@ class MirrorTestCase(TestCase):
 
         kat.parse(
             """
-        analysis xaxis m1.phi lin 0 180 100  # Sweep mirror tuning
-        """
+            analysis xaxis m1.phi lin 0 180 100  # Sweep mirror tuning
+            """
         )
         out = kat.run()
         self.assert_allclose(

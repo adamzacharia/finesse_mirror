@@ -11,14 +11,14 @@ def model_with_references():
     kat = finesse.Model()
     kat.parse(
         """
-    pd P ITM.p1.o
+        pd P ITM.p1.o
 
-    l L0 P=1
-    s s1 L0.p1 ITM.p1
-    m ITM R=1-&ITM.T T=&ETM.T
-    s sCAV ITM.p2 ETM.p1 L=1
-    m ETM R=1-&ETM.T T=0.01 phi=&ITM.phi
-    """
+        l L0 P=1
+        s s1 L0.p1 ITM.p1
+        m ITM R=1-&ITM.T T=&ETM.T
+        s sCAV ITM.p2 ETM.p1 L=1
+        m ETM R=1-&ETM.T T=0.01 phi=&ITM.phi
+        """
     )
 
     return kat
@@ -34,11 +34,11 @@ def test_reference(parser):
     """Test parameter reference syntax."""
     parser.parse(
         """
-    l l1
-    l l2 (
-        P=&l1.P
-    )
-    """
+        l l1
+        l l2 (
+            P=&l1.P
+        )
+        """
     )
 
 
@@ -46,13 +46,13 @@ def test_default_reference(parser):
     """Test that references to elements (and not their model parameters) return their default."""
     model = parser.parse(
         """
-    var myvar 180
-    l l1
-    l l2 (
-        P=&l1.P
-        phase=&myvar
-    )
-    """
+        var myvar 180
+        l l1
+        l l2 (
+            P=&l1.P
+            phase=&myvar
+        )
+        """
     )
 
     assert model.l2.phase.eval() == 180
@@ -66,12 +66,12 @@ def test_reference_to_element_without_default_parameter_invalid(parser):
     ):
         parser.parse(
             """
-        l l1
-        l l2 (
-            P=&l1.P
-            phase=&l1
-        )
-        """
+            l l1
+            l l2 (
+                P=&l1.P
+                phase=&l1
+            )
+            """
         )
 
 
@@ -85,7 +85,7 @@ def test_non_existent_reference_parameter_invalid(parser):
             l l1 (
                 P=&l2.P
             )
-        """
+            """
         )
 
 
@@ -99,7 +99,7 @@ def test_self_reference_parameter_invalid(parser):
             l l1 (
                 P=&l1.P
             )
-        """
+            """
         )
 
 

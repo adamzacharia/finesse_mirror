@@ -9,15 +9,15 @@ def test_no_namespace(parser):
     """Test that kat script with actions specified with and without "model" are equivalent."""
     model_with = parser.parse(
         """
-    mirror m1
-    analysis xaxis m1.phi lin 0 90 100 name=myxaxis
-    """
+        mirror m1
+        analysis xaxis m1.phi lin 0 90 100 name=myxaxis
+        """
     )
     model_without = parser.parse(
         """
-    mirror m1
-    xaxis m1.phi lin 0 90 100 name=myxaxis
-    """
+        mirror m1
+        xaxis m1.phi lin 0 90 100 name=myxaxis
+        """
     )
     assert_actions_equivalent(model_with.analysis, model_without.analysis)
 
@@ -30,10 +30,10 @@ def test_script_with_multiple_actions_is_invalid(parser):
     with pytest.raises(KatParserError):
         parser.parse(
             """
-        mirror m1
-        analysis xaxis m1.phi lin 0 90 100 name=myxaxis
-        analysis xaxis m1.phi lin 0 90 100 name=myxaxis
-        """
+            mirror m1
+            analysis xaxis m1.phi lin 0 90 100 name=myxaxis
+            analysis xaxis m1.phi lin 0 90 100 name=myxaxis
+            """
         )
 
 
@@ -61,7 +61,7 @@ def test_script_with_nested_analysis(parser):
             )
             name="myxaxis"
         )
-    """
+        """
     )
     assert model.analysis.parameter == model.analysis.parameter1 == model.m1.phi
     assert model.analysis.mode == model.analysis.mode1 == "lin"
@@ -91,7 +91,7 @@ def test_parallel_actions__parentheses(parser):
                 L0.P lin 10 100 20 name="myxaxis"
             )
         )
-    """
+        """
     )
     # First xaxis.
     assert (
@@ -136,7 +136,7 @@ def test_invalid_keyword_arguments_invalid(parser):
             pd P m1.p2.o
 
             xaxis m1.R lin 0 1 10 nonsense=true
-        """
+            """
         )
 
 
@@ -165,7 +165,7 @@ def test_nested_actions__no_parentheses_invalid_nargs(parser):
                 xaxis m1.R lin 0 1 10
                 xaxis L0.P lin 10 100 20 name="myxaxis"
             )
-        """
+            """
         )
 
 
@@ -176,28 +176,28 @@ def test_expressions_as_action_arguments(parser):
     """
     model = parser.parse(
         """
-    var f_m 1e5
+        var f_m 1e5
 
-    l pump P=1e3 f=-&f_m
-    s s1 pump.p1 m1.p1
-    m m1 T=5.9e-4 L=0
-    s scav m1.p2 m2.p1 L=5
-    m m2 T=1e-6 L=0
+        l pump P=1e3 f=-&f_m
+        s s1 pump.p1 m1.p1
+        m m1 T=5.9e-4 L=0
+        s scav m1.p2 m2.p1 L=5
+        m m2 T=1e-6 L=0
 
-    ad aor m1.p1.o f=&fsig.f-&f_m
-    ad aot m2.p2.o f=&fsig.f-&f_m
+        ad aor m1.p1.o f=&fsig.f-&f_m
+        ad aot m2.p2.o f=&fsig.f-&f_m
 
-    fsig 10
-    sgen sig1 pump.amp.i 1 0
+        fsig 10
+        sgen sig1 pump.amp.i 1 0
 
-    xaxis (
-        parameter=fsig.f
-        mode=lin
-        start=-5000+&f_m
-        stop=5000+&f_m
-        steps=300
-    )
-    """
+        xaxis (
+            parameter=fsig.f
+            mode=lin
+            start=-5000+&f_m
+            stop=5000+&f_m
+            steps=300
+        )
+        """
     )
 
     assert float(model.analysis.start) == -5000 + 1e5

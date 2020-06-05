@@ -315,7 +315,7 @@ class MultilineTestCase(KatParserTestCase):
             l l1 1 0 0 n1
             s s1 1 n1 n2
             m m1 1 0 0 n2 n3
-        """
+            """
         )
         self.assertDictEqual(
             self.parser.blocks[None]["lasers"][0],
@@ -345,7 +345,7 @@ class MultilineTestCase(KatParserTestCase):
             """
             l l1 1 0 0 n1
             s s1 1 n1 n2
-        """
+            """
         )
         self.parser.parse("m m1 1 0 0 n2 n3")
         self.assertDictEqual(
@@ -377,7 +377,7 @@ class ConstantTestCase(KatParserTestCase):
             """
             const power 100
             const name srm
-        """
+            """
         )
         self.assertDictEqual(
             self.parser.blocks[None]["constants"], {"$power": 100, "$name": "srm"}
@@ -390,7 +390,7 @@ class AttributeTestCase(KatParserTestCase):
         self.parser.parse(
             """
             attr m1 Rcx 10 Rcy 9
-        """
+            """
         )
         self.assertDictEqual(
             self.parser.blocks[None]["attributes"], {"m1": [("Rcx", 10), ("Rcy", 9)]}
@@ -403,7 +403,7 @@ class VariableTestCase(KatParserTestCase):
         self.parser.parse(
             """
             set power l1 P
-        """
+            """
         )
         self.assertDictEqual(
             self.parser.blocks[None]["variables"], {"power": ("l1", "P")}
@@ -417,7 +417,7 @@ class FunctionTestCase(KatParserTestCase):
             """
             func f = ($x - 2) * 4
             func g = ln($x+3) / (8 * $y)
-        """
+            """
         )
         self.assertDictEqual(
             self.parser.blocks[None]["functions"],
@@ -432,7 +432,7 @@ class LockTestCase(KatParserTestCase):
             """
             lock loki $DARM_err 10 1n
             lock* thor $mx1 -3 3u
-        """
+            """
         )
         self.assertDictEqual(
             self.parser.blocks[None]["locks"][0],
@@ -463,7 +463,7 @@ class PutTestCase(KatParserTestCase):
             """
             put l1 P $x1
             put* m1 phi $mx1
-        """
+            """
         )
         self.assertDictEqual(
             self.parser.blocks[None]["puts"][0],
@@ -538,7 +538,7 @@ class FTblockTestCase(KatParserTestCase):
             %%% FTblock MIRROR
             m m1 1 0 0 n2 n3
             %%% FTend MIRROR
-        """
+            """
         )
         self.assertDictEqual(
             self.parser.blocks[None]["lasers"][0],

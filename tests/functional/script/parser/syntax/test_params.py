@@ -55,7 +55,7 @@ def test_multi_line_and_single_line_modes_together_invalid(parser, nobuild_parse
             model fakefield 1 f=1 (
                 g=0
             )
-        """
+            """
         )
 
     with pytest.raises(KatParserError):
@@ -64,7 +64,7 @@ def test_multi_line_and_single_line_modes_together_invalid(parser, nobuild_parse
             model fakefield (
                 g=0
             ) 1 f=1
-        """
+            """
         )
 
 
@@ -135,10 +135,10 @@ def test_multi_line_positional_parameters(parser, nobuild_parser):
         nobuild_parser.get_args(
             parser.parse(
                 """
-            model fakefield (
-                1 0
-            )
-        """
+                model fakefield (
+                    1 0
+                )
+                """
             )
         )
         == ([1, 0], {},)
@@ -151,10 +151,10 @@ def test_multi_line_keyword_parameters(parser, nobuild_parser):
         nobuild_parser.get_args(
             parser.parse(
                 """
-            model fakefield (
-                P=1 phase=0 f=10
-            )
-        """
+                model fakefield (
+                    P=1 phase=0 f=10
+                )
+                """
             )
         )
         == ([], {"P": 1, "phase": 0, "f": 10})
@@ -167,10 +167,10 @@ def test_multi_line_positional_and_keyword_parameters(parser, nobuild_parser):
         nobuild_parser.get_args(
             parser.parse(
                 """
-            model fakefield (
-                1 phase=0 f=10
-            )
-        """
+                model fakefield (
+                    1 phase=0 f=10
+                )
+                """
             )
         )
         == ([1], {"phase": 0, "f": 10})

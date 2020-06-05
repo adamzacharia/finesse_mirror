@@ -7,18 +7,18 @@ def kat():
     kat = finesse.Model()
     kat.parse(
         """
-    l l1 P=1
-    s s1 l1.p1 m1.p1
-    m m1 R=1 T=0
-    free_mass m1_sus m1.mech mass=1
+        l l1 P=1
+        s s1 l1.p1 m1.p1
+        m m1 R=1 T=0
+        free_mass m1_sus m1.mech mass=1
 
-    fsig 1
+        fsig 1
 
-    sgen sig l1.amp.i 1 0
+        sgen sig l1.amp.i 1 0
 
-    ad z m1.mech.z &fsig.f
-    ad F_z m1.mech.F_z &fsig.f
-    """
+        ad z m1.mech.z &fsig.f
+        ad F_z m1.mech.F_z &fsig.f
+        """
     )
     return kat
 

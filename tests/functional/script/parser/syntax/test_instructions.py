@@ -27,9 +27,9 @@ def test_detectors_with_no_name_invalid(parser, nobuild_parser):
     with pytest.raises(KatParserError, match=r"'.p1.o' is not valid syntax"):
         parser.parse(
             """
-        l l1
-        pd l1.p1.o
-        """
+            l l1
+            pd l1.p1.o
+            """
         )
 
 
@@ -40,27 +40,27 @@ def test_extraneous_parentheses_invalid(parser, nobuild_parser):
             """
             laser l1 (
                 1
-        """
+            """
         )
     with pytest.raises(KatParserError, match=r"Unclosed '\('"):
         parser.parse(
             """
             laser l1 (
                 10 180 10M
-        """
+            """
         )
     with pytest.raises(KatParserError, match=r"Unclosed '\('"):
         parser.parse(
             """
             laser l1 (P=1
-        """
+            """
         )
     with pytest.raises(KatParserError, match=r"Unclosed '\('"):
         parser.parse(
             """
             laser l1 (
                 P=10 phase=180 f=10M
-        """
+            """
         )
 
 
@@ -91,7 +91,7 @@ def test_namespace_and_name_together_invalid(parser):
             laserl1 (
                 P=1
             )
-        """
+            """
         )
 
     with pytest.raises(KatParserError, match=r"las"):
@@ -104,7 +104,7 @@ def test_namespace_and_name_together_invalid(parser):
             las (
                 P=1
             )
-        """
+            """
         )
 
 
@@ -118,7 +118,7 @@ def test_parameters_together_invalid(parser, nobuild_parser):
             laser l1 (
                 P=1f=2
             )
-        """
+            """
         )
     with pytest.raises(KatParserError, match=r"unexpected token 'f'"):
         parser.parse("laser l1 P=1f=2phase=3")
@@ -128,7 +128,7 @@ def test_parameters_together_invalid(parser, nobuild_parser):
             laser l1 (
                 P=1f=2phase=3
             )
-        """
+            """
         )
 
     # Just in case "1f" above could be misconstrued as 1 femto, test a component with a
@@ -141,7 +141,7 @@ def test_parameters_together_invalid(parser, nobuild_parser):
             mirror m1 (
                 R=0.9L=0.1
             )
-        """
+            """
         )
 
     with pytest.raises(KatParserError, match=r"unexpected token '\['"):

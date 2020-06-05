@@ -11,22 +11,22 @@ def model_plane_wave():
     kat = finesse.Model()
     kat.parse(
         """
-    l L0 P=1
-    s s1 L0.p1 EOM.p1
-    mod EOM f=100M midx=0.1 order=1 mod_type=pm
-    s s2 EOM.p2 ITM.p1
-    m ITM R=0.9 T=0.1 Rc=-2
-    s sCAV ITM.p2 ETM.p1 L=1
-    m ETM R=1 T=0 phi=1 Rc=2
+        l L0 P=1
+        s s1 L0.p1 EOM.p1
+        mod EOM f=100M midx=0.1 order=1 mod_type=pm
+        s s2 EOM.p2 ITM.p1
+        m ITM R=0.9 T=0.1 Rc=-2
+        s sCAV ITM.p2 ETM.p1 L=1
+        m ETM R=1 T=0 phi=1 Rc=2
 
-    fsig 1
-    sgen sig ETM.mech.z 1 0
+        fsig 1
+        sgen sig ETM.mech.z 1 0
 
-    pd1 REFL_I ITM.p1.o &EOM.f 0
-    pd2 REFL_I_fsig ITM.p1.o &EOM.f 0 &fsig.f
+        pd1 REFL_I ITM.p1.o &EOM.f 0
+        pd2 REFL_I_fsig ITM.p1.o &EOM.f 0 &fsig.f
 
-    xaxis ETM.phi lin -10 10 10000
-    """
+        xaxis ETM.phi lin -10 10 10000
+        """
     )
 
     return kat
@@ -42,9 +42,9 @@ def sol_hom(model_plane_wave):
     kat = model_plane_wave.deepcopy()
     kat.parse(
         """
-    cav c1 ITM.p2.o
-    modes maxtem=1
-    """
+        cav c1 ITM.p2.o
+        modes maxtem=1
+        """
     )
     kat.L0.tem(0, 0, 1, 0)
     kat.L0.tem(0, 1, 0.1, 0)

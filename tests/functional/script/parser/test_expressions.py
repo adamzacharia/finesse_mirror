@@ -106,15 +106,15 @@ def test_expressions_with_references_as_non_model_parameter_arguments_are_invali
     with pytest.raises(KatParserError, match=r"not expression"):
         parser.parse(
             """
-        var order 2
-        modulator mod1 10M 0.1 1+&order.value
-        """
+            var order 2
+            modulator mod1 10M 0.1 1+&order.value
+            """
         )
     # Keyword.
     with pytest.raises(KatParserError, match=r"not expression"):
         parser.parse(
             """
-        var order 2
-        modulator mod1 10M 0.1 order=1+&order.value
-        """
+            var order 2
+            modulator mod1 10M 0.1 order=1+&order.value
+            """
         )

@@ -7,20 +7,20 @@ def solution():
     base = finesse.Model()
     base.parse(
         """
-    l L0 P=1
+        l L0 P=1
 
-    s s0 L0.p1 m1.p1
+        s s0 L0.p1 m1.p1
 
-    m m1 R=0 T=1
+        m m1 R=0 T=1
 
-    ad a00 m1.p2.o 0 n=0 m=0
-    ad a10 m1.p2.o 0 n=1 m=0
-    ad a01 m1.p2.o 0 n=0 m=1
-    pd P m1.p2.o
+        ad a00 m1.p2.o 0 n=0 m=0
+        ad a10 m1.p2.o 0 n=1 m=0
+        ad a01 m1.p2.o 0 n=0 m=1
+        pd P m1.p2.o
 
-    modes maxtem=1
-    gauss g1 L0.p1.o w0=1m z=0
-    """
+        modes maxtem=1
+        gauss g1 L0.p1.o w0=1m z=0
+        """
     )
 
     base.L0.tem(0, 0, 1, 0)

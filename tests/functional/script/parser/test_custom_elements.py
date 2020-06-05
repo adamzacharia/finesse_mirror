@@ -15,8 +15,8 @@ def test_custom_detector_registration(parser, mock_katspec_instance, custom_dete
 
     model = parser.parse(
         """
-    mirror m1
-    custom_detector ad1 m1.p1.o
-    """
+        mirror m1
+        custom_detector ad1 m1.p1.o
+        """
     )
     assert float(model.ad1.f) == 3.141

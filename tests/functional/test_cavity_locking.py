@@ -14,26 +14,26 @@ def fabry_perot_with_length_lock():
     kat = finesse.Model()
     kat.parse(
         """
-    l L0 P=1
-    s s0 L0.p1 EOM1.p1
-    mod EOM1 (
-        f=100M
-        midx=0.1
-        order=1
-        mod_type=pm
-    )
-    s s1 EOM1.p2 ITM.p1
+        l L0 P=1
+        s s0 L0.p1 EOM1.p1
+        mod EOM1 (
+            f=100M
+            midx=0.1
+            order=1
+            mod_type=pm
+        )
+        s s1 EOM1.p2 ITM.p1
 
-    m ITM R=1-&ITM.T T=0.01
-    s sCAV ITM.p2 ETM.p1 L=1
-    m ETM R=1 T=0 phi=0
+        m ITM R=1-&ITM.T T=0.01
+        s sCAV ITM.p2 ETM.p1 L=1
+        m ETM R=1 T=0 phi=0
 
-    pd1 REFL_I ITM.p2.o &EOM1.f 0
+        pd1 REFL_I ITM.p2.o &EOM1.f 0
 
-    lock lock_length REFL_I ETM.phi -1 1e-5
+        lock lock_length REFL_I ETM.phi -1 1e-5
 
-    xaxis ETM.phi lin -1 1 100
-    """
+        xaxis ETM.phi lin -1 1 100
+        """
     )
     return kat
 
@@ -70,26 +70,26 @@ def lock_action_parsed():
     kat = finesse.Model()
     kat.parse(
         """
-    l L0 P=1
-    s s0 L0.p1 EOM1.p1
-    mod EOM1 (
-        f=100M
-        midx=0.1
-        order=1
-        mod_type=pm
-    )
-    s s1 EOM1.p2 ITM.p1
+        l L0 P=1
+        s s0 L0.p1 EOM1.p1
+        mod EOM1 (
+            f=100M
+            midx=0.1
+            order=1
+            mod_type=pm
+        )
+        s s1 EOM1.p2 ITM.p1
 
-    m ITM R=1-&ITM.T T=0.01
-    s sCAV ITM.p2 ETM.p1 L=1
-    m ETM R=1 T=0 phi=0.1
+        m ITM R=1-&ITM.T T=0.01
+        s sCAV ITM.p2 ETM.p1 L=1
+        m ETM R=1 T=0 phi=0.1
 
-    pd1 REFL_I ITM.p2.o &EOM1.f 0
+        pd1 REFL_I ITM.p2.o &EOM1.f 0
 
-    lock lock_length REFL_I ETM.phi -1 1e-15
+        lock lock_length REFL_I ETM.phi -1 1e-15
 
-    run_locks lock_length
-    """
+        run_locks lock_length
+        """
     )
     return kat
 

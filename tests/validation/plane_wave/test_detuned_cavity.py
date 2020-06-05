@@ -12,19 +12,19 @@ def detuned_model_out():
     kat = Model()
     kat.parse(
         """
-    l L0 P=1
-    s s1 L0.p1 ITM.p1
+        l L0 P=1
+        s s1 L0.p1 ITM.p1
 
-    m ITM R=0.99 T=0.01
-    s sCAV ITM.p2 ETM.p1 L=1
-    m ETM R=1 T=0 phi=1
+        m ITM R=0.99 T=0.01
+        s sCAV ITM.p2 ETM.p1 L=1
+        m ETM R=1 T=0 phi=1
 
-    pd1 REFL_I ITM.p1.o &fsig.f
-    fsig 1
-    sgen sg ETM.mech.z 1 0
+        pd1 REFL_I ITM.p1.o &fsig.f
+        fsig 1
+        sgen sg ETM.mech.z 1 0
 
-    xaxis fsig.f log 1 100M 10
-    """
+        xaxis fsig.f log 1 100M 10
+        """
     )
 
     return kat.run()

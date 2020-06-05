@@ -6,32 +6,16 @@ from finesse.element import FUNCTIONS
 def test_script_with_single_analysis__empty(parser, nobuild_parser):
     """Test that a kat script with a single empty analysis correctly parses."""
     # beam_trace ()
-    assert (
-        nobuild_parser.get_args(
-            parser.parse(
-                """
-            analysis beam_trace ()
-            """
-            ),
-            namespace="analysis",
-            field="beam_trace",
-        )
-        == ([], {})
-    )
+    assert nobuild_parser.get_args(
+        parser.parse("analysis beam_trace ()"),
+        namespace="analysis",
+        field="beam_trace",
+    ) == ([], {})
 
     # beam_trace()
-    assert (
-        nobuild_parser.get_args(
-            parser.parse(
-                """
-            analysis beam_trace()
-            """
-            ),
-            namespace="analysis",
-            field="beam_trace",
-        )
-        == ([], {})
-    )
+    assert nobuild_parser.get_args(
+        parser.parse("analysis beam_trace()"), namespace="analysis", field="beam_trace",
+    ) == ([], {})
 
 
 def test_script_with_single_analysis(parser, nobuild_parser):
@@ -40,8 +24,8 @@ def test_script_with_single_analysis(parser, nobuild_parser):
         nobuild_parser.get_args(
             parser.parse(
                 """
-            analysis xaxis m1.phi lin 0 90 100 name=myxaxis
-            """
+                analysis xaxis m1.phi lin 0 90 100 name=myxaxis
+                """
             ),
             namespace="analysis",
             field="xaxis",
@@ -52,8 +36,8 @@ def test_script_with_single_analysis(parser, nobuild_parser):
         nobuild_parser.get_args(
             parser.parse(
                 """
-            analysis x2axis m1.phi lin 0 90 100 m1.phi lin -90 -180 200 name=myx2axis
-            """
+                analysis x2axis m1.phi lin 0 90 100 m1.phi lin -90 -180 200 name=myx2axis
+                """
             ),
             namespace="analysis",
             field="x2axis",
@@ -67,8 +51,8 @@ def test_script_with_single_analysis(parser, nobuild_parser):
         nobuild_parser.get_args(
             parser.parse(
                 """
-            analysis x3axis m1.phi lin 0 90 100 m1.phi lin -90 -180 200 m1.phi log -70 160 300 name=myx3axis
-            """
+                analysis x3axis m1.phi lin 0 90 100 m1.phi lin -90 -180 200 m1.phi log -70 160 300 name=myx3axis
+                """
             ),
             namespace="analysis",
             field="x3axis",
@@ -107,8 +91,8 @@ def test_script_with_nested_analysis__one_level__no_args(parser, nobuild_parser)
         nobuild_parser.get_args(
             parser.parse(
                 """
-            analysis xaxis m1.phi lin 0 90 100 on_complete=print_model name=mynested
-            """
+                analysis xaxis m1.phi lin 0 90 100 on_complete=print_model name=mynested
+                """
             ),
             namespace="analysis",
             field="xaxis",
@@ -127,8 +111,8 @@ def test_script_with_nested_analysis__one_level__empty_args(parser, nobuild_pars
         nobuild_parser.get_args(
             parser.parse(
                 """
-            analysis xaxis m1.phi lin 0 90 100 on_complete=print_model() name=mynested
-            """
+                analysis xaxis m1.phi lin 0 90 100 on_complete=print_model() name=mynested
+                """
             ),
             namespace="analysis",
             field="xaxis",
@@ -146,15 +130,15 @@ def test_script_with_nested_analysis__one_level__args(parser, nobuild_parser):
         nobuild_parser.get_args(
             parser.parse(
                 """
-            analysis xaxis (
-                m1.phi lin 0 90 100
-                on_complete=print_model (
-                    5.5e-9
-                    label="mylabel"
+                analysis xaxis (
+                    m1.phi lin 0 90 100
+                    on_complete=print_model (
+                        5.5e-9
+                        label="mylabel"
+                    )
+                    name=mynested
                 )
-                name=mynested
-            )
-            """
+                """
             ),
             namespace="analysis",
             field="xaxis",
@@ -175,23 +159,23 @@ def test_script_with_nested_analysis__two_siblings__args(parser, nobuild_parser)
         nobuild_parser.get_args(
             parser.parse(
                 """
-            analysis xaxis (
-                m1.phi lin 0 90 100
-                beam_trace(
-                    "my beam trace"
+                analysis xaxis (
+                    m1.phi lin 0 90 100
+                    beam_trace(
+                        "my beam trace"
+                    )
+                    on_step=abcd (
+                        "some string"
+                        3.141
+                        label="abcd"
+                    )
+                    on_complete=print_model (
+                        5.5e-9
+                        label="mylabel"
+                    )
+                    name=mynested
                 )
-                on_step=abcd (
-                    "some string"
-                    3.141
-                    label="abcd"
-                )
-                on_complete=print_model (
-                    5.5e-9
-                    label="mylabel"
-                )
-                name=mynested
-            )
-            """
+                """
             ),
             namespace="analysis",
             field="xaxis",
@@ -213,25 +197,25 @@ def test_script_with_nested_analysis__two_levels__args(parser, nobuild_parser):
         nobuild_parser.get_args(
             parser.parse(
                 """
-            analysis xaxis (
-                m1.phi lin 0 90 100
-                on_step=abcd (
-                    "some string"
-                    3.141
-                    print_model (
-                        "second string"
-                        9.998
-                        some_field=cos(5)
+                analysis xaxis (
+                    m1.phi lin 0 90 100
+                    on_step=abcd (
+                        "some string"
+                        3.141
+                        print_model (
+                            "second string"
+                            9.998
+                            some_field=cos(5)
+                        )
+                        label="abcd"
                     )
-                    label="abcd"
+                    on_complete=print_model (
+                        5.5e-9
+                        label="mylabel"
+                    )
+                    name=mynested
                 )
-                on_complete=print_model (
-                    5.5e-9
-                    label="mylabel"
-                )
-                name=mynested
-            )
-            """
+                """
             ),
             namespace="analysis",
             field="xaxis",
@@ -269,27 +253,27 @@ def test_script_with_nested_analysis__two_levels__parameters(parser, nobuild_par
         nobuild_parser.get_args(
             parser.parse(
                 """
-            analysis xaxis (
-                m1.phi lin 0 90 100
-                on_step=abcd (
-                    "some string"
-                    3.141
-                    xaxis (
-                        m2.phi
-                        log
-                        1
-                        1k
-                        100
+                analysis xaxis (
+                    m1.phi lin 0 90 100
+                    on_step=abcd (
+                        "some string"
+                        3.141
+                        xaxis (
+                            m2.phi
+                            log
+                            1
+                            1k
+                            100
+                        )
+                        label="abcd"
                     )
-                    label="abcd"
+                    on_complete=print_model (
+                        5.5e-9
+                        label="mylabel"
+                    )
+                    name=mynested
                 )
-                on_complete=print_model (
-                    5.5e-9
-                    label="mylabel"
-                )
-                name=mynested
-            )
-            """
+                """
             ),
             namespace="analysis",
             field="xaxis",
