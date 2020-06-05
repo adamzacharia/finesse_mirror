@@ -50,6 +50,16 @@ class InstructionDirective(ObjectDescription, metaclass=abc.ABCMeta):
             1 <= len(pieces) <= 2
         ), "Instruction must have either one or two parts, delimited by '.', e.g. 'laser' or 'model.lambda'."
 
+        if len(pieces) == 1:
+            # If this is a command like "modes" or similar (i.e. a field of the "model" namespace),
+            # then the provided instruction is a fixed field and we have to resolve its
+            # corresponding namespace.
+            namespace = self.spec.resolve_namespace(pieces[0])
+
+            if namespace is not None:
+                # Insert the resolved namespace into the provided pieces.
+                pieces = (namespace, pieces[0])
+
         self.adapter = self.spec.namespace_field_spec(*pieces)
 
     @property
@@ -278,7 +288,6 @@ class AnalysisIndex(KatIndex):
 
 
 class KatDomain(Domain):
-
     name = "kat"
     label = "Kat Domain"
     roles = {
@@ -297,7 +306,7 @@ class KatDomain(Domain):
         AnalysisIndex,
     }
     initial_data = {
-        "instructions": [],  # object list
+        "instructions": [],  # Object list.
     }
 
     def get_full_qualified_name(self, node):
@@ -334,7 +343,7 @@ class KatDomain(Domain):
 
             return make_refnode(builder, fromdocname, todocname, targ, contnode, targ)
         else:
-            print("Did not find kat script instruction xref")
+            print(f"Did not find kat script instruction for xref '{target}'")
             return None
 
     def add_instruction(self, instruction, signature):

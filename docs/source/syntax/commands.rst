@@ -2,14 +2,14 @@
 Commands
 ========
 
-.. kat:command:: model.fsig
+.. kat:command:: fsig
     :hide_namespace:
 
-.. kat:command:: model.lambda
+.. kat:command:: lambda
     :hide_namespace:
 
-.. kat:command:: model.modes
+.. kat:command:: modes
     :hide_namespace:
 
-.. kat:command:: model.startnode
+.. kat:command:: startnode
     :hide_namespace:
