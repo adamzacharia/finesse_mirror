@@ -88,7 +88,10 @@ class Laser(Connector, FrequencyGenerator):
         for f in sim.frequencies:
             if not self.f.is_changing:
                 # Don't match changing frequency bins if ours won't match
-                if not f.symbol.is_changing and (f.f == self.f.value):
+                if not f.symbol.is_changing and (
+                    f.f == self.f.value  # match potential param refs
+                    or f.f == float(self.f.value)  # match numeric values
+                ):
                     # If nothing is changing then we can just match freq values
                     return f
             else:
