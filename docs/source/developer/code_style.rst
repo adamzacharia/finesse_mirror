@@ -33,3 +33,38 @@ like ``from finesse.script import parse`` in order to take advantage of a few mi
   library, based on whether or not it starts with ``..``.
 * Less text. Instead of ``from finesse.script.parser import KatParser`` it's e.g.
   ``from .parser import KatParser``.
+
+Indentation of multi-line quotes
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+The Black formatter treats multi-line quotes (i.e. ``"""``) as parentheses. This occasionally
+leads to seemingly unintuitive reformatting, such as when embedding kat script inside Python. For
+example, this code::
+
+    parse("""
+        # some kat script
+    """)
+
+gets reformatted to::
+
+    parse(
+        """
+        # some kat script
+    """
+    )
+
+In this regard, Black is being pretty reasonable. It treats multi-line quotes the same way it treats
+parentheses that enclose text that is too long for one line, by moving the contents onto the next
+line and indenting by one more level. It cannot, however, assume that it can reformat the contents
+of the multi-line string itself, so it leaves that alone. The result is that the opening multi-line
+quotes get indented by one, but the contents and the closing multi-line quotes get kept as they are.
+
+To avoid this somewhat ugly reformatting, the solution to this is to manually indent the contents
+and closing multi-line quotes as well, if appropriate. Since kat script ignores indents, the
+following would work for the above example::
+
+    parse(
+        """
+        # some kat script
+        """
+    )
