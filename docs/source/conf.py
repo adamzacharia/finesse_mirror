@@ -51,7 +51,7 @@ release = "3.0-alpha"
 # If your documentation needs a minimal Sphinx version, state it here.
 #
 
-needs_sphinx = "2.4.4"
+needs_sphinx = "3.0.0"
 
 # Add any Sphinx extension module names here, as strings. They can be
 # extensions coming with Sphinx (named 'sphinx.ext.*') or your custom
@@ -59,21 +59,18 @@ needs_sphinx = "2.4.4"
 extensions = [
     "sphinx.ext.autodoc",
     "sphinx.ext.autosummary",
+    "sphinx.ext.coverage",
     "sphinx.ext.doctest",
     "sphinx.ext.intersphinx",
     "sphinx.ext.todo",
-    "sphinx.ext.coverage",
-    "sphinxcontrib.katex",
     "sphinx.ext.ifconfig",
     "sphinx.ext.viewcode",
     "sphinxcontrib.bibtex",
+    "sphinxcontrib.katex",
+    "finesse_sphinx",
     "numpydoc",
     "jupyter_sphinx.execute",
-    "finesse_sphinx",
 ]
-
-# Boolean indicating whether to scan all found documents for autosummary directives, and to generate stub pages for each.
-autosummary_generate = True
 
 # Add any paths that contain templates here, relative to this directory.
 templates_path = ["_templates"]
@@ -119,7 +116,8 @@ try:
     html_theme_path = [sphinx_rtd_theme.get_html_theme_path()]
 except ImportError:
     print(
-        "Error: sphinx_rtd_theme not installed, run pip install sphinx_rtd_theme (or similar) to acquire."
+        "Error: sphinx_rtd_theme not installed, run pip install sphinx_rtd_theme (or similar) to "
+        "acquire."
     )
     exit(-1)
 
@@ -446,12 +444,22 @@ intersphinx_mapping = {
 
 # If this is True, todo and todolist produce output **in the manual**,
 todo_include_todos = True
-#  show all todo items as warning on compile?
+# show all todo items as warning on compile?
 todo_emit_warnings = False
 
 # -- Options for autodoc extension -------------------------------------------
 
 # autoclass_content='both'
+
+# -- Options for autosummary extension ---------------------------------------
+
+# Boolean indicating whether to scan all found documents for autosummary directives, and to generate
+# stub pages for each.
+autosummary_generate = True
+
+# Indicate that we do not want the autosummary generator to generate and overwrite existing stub
+# files.
+autosummary_generate_overwrite = False
 
 # -- Options for numpydoc extension ------------------------------------------
 

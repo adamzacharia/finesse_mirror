@@ -351,36 +351,6 @@ class KatDomain(Domain):
 def setup(app):
     app.add_domain(KatDomain)
 
-    # Hack: no anchors are registered automatically for indexes. This is fixed in Sphinx 3.
-    # See https://github.com/sphinx-doc/sphinx/issues/3106.
-    #
-    # Once fixed, change references to these indices back from e.g. :ref:`command <commandindex>`
-    # to :ref:`command <kat-commandindex>`.
-    from sphinx.domains.std import StandardDomain
-
-    StandardDomain.initial_data["labels"]["commandindex"] = (
-        "kat-commandindex",
-        "",
-        CommandIndex.localname,
-    )
-    StandardDomain.initial_data["labels"]["elementindex"] = (
-        "kat-elementindex",
-        "",
-        ElementIndex.localname,
-    )
-    StandardDomain.initial_data["labels"]["analysisindex"] = (
-        "kat-analysisindex",
-        "",
-        AnalysisIndex.localname,
-    )
-
-    StandardDomain.initial_data["anonlabels"]["commandindex"] = ("kat-commandindex", "")
-    StandardDomain.initial_data["anonlabels"]["elementindex"] = ("kat-elementindex", "")
-    StandardDomain.initial_data["anonlabels"]["analysisindex"] = (
-        "kat-analysisindex",
-        "",
-    )
-
     return {
         "version": __version__,
         "parallel_read_safe": True,
