@@ -27,10 +27,10 @@ cdef struct mirror_connections:
     PyObject** P2i_P1o
     PyObject** P2i_P2o
 
-    PyObject*** P1i_Z
-    PyObject*** P1o_Z
-    PyObject*** P2i_Z
-    PyObject*** P2o_Z
+    PyObject*** P1i_Fz
+    PyObject*** P1o_Fz
+    PyObject*** P2i_Fz
+    PyObject*** P2o_Fz
     PyObject*** Z_P1o
     PyObject*** Z_P2o
 
@@ -40,7 +40,7 @@ cdef class MirrorConnections:
         int P2i_P2o_idx
         int P1i_P2o_idx
         int P2i_P1o_idx
-        int P1i_Z_idx, P2i_Z_idx, P1o_Z_idx, P2o_Z_idx
+        int P1i_Fz_idx, P2i_Fz_idx, P1o_Fz_idx, P2o_Fz_idx
         int Z_P1o_idx, Z_P2o_idx
 
     cdef readonly:
@@ -48,10 +48,10 @@ cdef class MirrorConnections:
         SubCCSView1DArray P2i_P2o
         SubCCSView1DArray P1i_P2o
         SubCCSView1DArray P2i_P1o
-        SubCCSView2DArray P1i_Z
-        SubCCSView2DArray P1o_Z
-        SubCCSView2DArray P2i_Z
-        SubCCSView2DArray P2o_Z
+        SubCCSView2DArray P1i_Fz
+        SubCCSView2DArray P1o_Fz
+        SubCCSView2DArray P2i_Fz
+        SubCCSView2DArray P2o_Fz
         SubCCSView2DArray Z_P1o
         SubCCSView2DArray Z_P2o
     cdef:

@@ -2,10 +2,14 @@
 Commands
 ========
 
-.. autokatscript:: model.fsig
+.. kat:command:: model.fsig
+    :hide_namespace:
 
-.. autokatscript:: model.lambda
+.. kat:command:: model.lambda
+    :hide_namespace:
 
-.. autokatscript:: model.modes
+.. kat:command:: model.modes
+    :hide_namespace:
 
-.. autokatscript:: model.startnode
+.. kat:command:: model.startnode
+    :hide_namespace:

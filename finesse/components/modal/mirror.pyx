@@ -62,17 +62,17 @@ cdef class MirrorConnections:
         self.conn_ptrs.P2i_P1o = <PyObject**>self.P2i_P1o.views
 
         Nmz = mirror.mech.z.num_frequencies # num of mechanic frequencies
-        self.P1i_Z = SubCCSView2DArray(sim.num_frequencies, Nmz)
-        self.P1o_Z = SubCCSView2DArray(sim.num_frequencies, Nmz)
-        self.P2i_Z = SubCCSView2DArray(sim.num_frequencies, Nmz)
-        self.P2o_Z = SubCCSView2DArray(sim.num_frequencies, Nmz)
+        self.P1i_Fz = SubCCSView2DArray(sim.num_frequencies, Nmz)
+        self.P1o_Fz = SubCCSView2DArray(sim.num_frequencies, Nmz)
+        self.P2i_Fz = SubCCSView2DArray(sim.num_frequencies, Nmz)
+        self.P2o_Fz = SubCCSView2DArray(sim.num_frequencies, Nmz)
         self.Z_P1o = SubCCSView2DArray(Nmz, sim.num_frequencies)
         self.Z_P2o = SubCCSView2DArray(Nmz, sim.num_frequencies)
 
-        self.conn_ptrs.P1i_Z = <PyObject***>self.P1i_Z.views
-        self.conn_ptrs.P2i_Z = <PyObject***>self.P2i_Z.views
-        self.conn_ptrs.P1o_Z = <PyObject***>self.P1o_Z.views
-        self.conn_ptrs.P2o_Z = <PyObject***>self.P2o_Z.views
+        self.conn_ptrs.P1i_Fz = <PyObject***>self.P1i_Fz.views
+        self.conn_ptrs.P2i_Fz = <PyObject***>self.P2i_Fz.views
+        self.conn_ptrs.P1o_Fz = <PyObject***>self.P1o_Fz.views
+        self.conn_ptrs.P2o_Fz = <PyObject***>self.P2o_Fz.views
         self.conn_ptrs.Z_P1o = <PyObject***>self.Z_P1o.views
         self.conn_ptrs.Z_P2o = <PyObject***>self.Z_P2o.views
 
@@ -214,7 +214,7 @@ cdef object c_mirror_fill(ConnectorWorkspace cws):
 
         if ws.sim.is_audio:
             if ws.z_mech_freqs.size == 1:
-                single_z_mechanical_frequency_signal_calc(ws, ptr_conn, freq, phi, 0, &ws.sim.DC.frequency_info[freq.audio_carrier_index])
+                single_z_mechanical_frequency_signal_calc(ws, ptr_conn, freq, phi, 0, freq.audio_carrier_index)
             else:
                 multiple_z_mechanical_freq_signal_calc(ws, ptr_conn, freq, phi)
 
@@ -247,7 +247,7 @@ cdef void multiple_z_mechanical_freq_signal_calc (
                 single_z_mechanical_frequency_signal_calc(
                     ws, conn, freq, phi,
                     j,
-                    &ws.sim.DC.frequency_info[i]
+                    i
                 )
 
 
@@ -257,7 +257,7 @@ cdef void single_z_mechanical_frequency_signal_calc (
         frequency_info_t *freq,
         double phi,
         Py_ssize_t z_freq_idx,
-        frequency_info_t *freq_car
+        Py_ssize_t carrier_index
     ):
     cdef:
         const complex_t* c_p1_i = NULL
@@ -269,25 +269,25 @@ cdef void single_z_mechanical_frequency_signal_calc (
     c_p1_i = &ws.sim.DC.out_view[ws.sim.field_fast_2(
         ws.car_p1i_rhs_idx,
         ws.car_p_num_hom,
-        freq_car.index,
+        carrier_index,
         0
     )]
     c_p2_i = &ws.sim.DC.out_view[ws.sim.field_fast_2(
         ws.car_p2i_rhs_idx,
         ws.car_p_num_hom,
-        freq_car.index,
+        carrier_index,
         0
     )]
     c_p1_o = &ws.sim.DC.out_view[ws.sim.field_fast_2(
         ws.car_p1o_rhs_idx,
         ws.car_p_num_hom,
-        freq_car.index,
+        carrier_index,
         0
     )]
     c_p2_o = &ws.sim.DC.out_view[ws.sim.field_fast_2(
         ws.car_p2o_rhs_idx,
         ws.car_p_num_hom,
-        freq_car.index,
+        carrier_index,
         0
     )]
 
@@ -299,21 +299,21 @@ cdef void single_z_mechanical_frequency_signal_calc (
     # These fill a nHOMx1 matrix to compute RP force
     # Using 0th index as this function assume there is a
     # single mechanical frequency.
-    (<SubCCSView>conn.P1i_Z[freq.index][z_freq_idx]).fill_za_zmc (
+    (<SubCCSView>conn.P1i_Fz[freq.index][z_freq_idx]).fill_za_zmc (
         -ws.field_to_Fz,
         c_p1_i, 1, 1
     )
-    (<SubCCSView>conn.P1o_Z[freq.index][z_freq_idx]).fill_za_zmc (
+    (<SubCCSView>conn.P1o_Fz[freq.index][z_freq_idx]).fill_za_zmc (
         -ws.field_to_Fz,
         c_p1_o, 1, 1
     )
     # Minus sign as we force the mirror in the opposite
     # direction from the other side
-    (<SubCCSView>conn.P2i_Z[freq.index][z_freq_idx]).fill_za_zmc (
+    (<SubCCSView>conn.P2i_Fz[freq.index][z_freq_idx]).fill_za_zmc (
         ws.field_to_Fz,
         c_p2_i, 1, 1
     )
-    (<SubCCSView>conn.P2o_Z[freq.index][z_freq_idx]).fill_za_zmc (
+    (<SubCCSView>conn.P2o_Fz[freq.index][z_freq_idx]).fill_za_zmc (
         ws.field_to_Fz,
         c_p2_o, 1, 1
     )
@@ -333,7 +333,7 @@ cdef void single_z_mechanical_frequency_signal_calc (
     #
     # phase_shift = phi * (1 + car.f / f0) + phi * (1 + freq.f/f0)
     #             = phi * (2 + (order*fsig + freq.f) / f0)
-    phase_shift = phi * (2 + (freq.f + freq_car.f)/ws.f0)
+    phase_shift = phi * (2 + (freq.f + freq.f_car)/ws.f0)
 
     # -----------------------------------------------------------------
     # Signal generation z->p1.o

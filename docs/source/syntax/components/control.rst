@@ -1,5 +1,0 @@
-=======
-Control
-=======
-
-.. autokatscript:: lock

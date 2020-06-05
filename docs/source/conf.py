@@ -51,7 +51,7 @@ release = "3.0-alpha"
 # If your documentation needs a minimal Sphinx version, state it here.
 #
 
-needs_sphinx = "2.1.1"
+needs_sphinx = "2.4.4"
 
 # Add any Sphinx extension module names here, as strings. They can be
 # extensions coming with Sphinx (named 'sphinx.ext.*') or your custom
@@ -69,7 +69,7 @@ extensions = [
     "sphinxcontrib.bibtex",
     "numpydoc",
     "jupyter_sphinx.execute",
-    "finesse_sphinx_autoparser",
+    "finesse_sphinx",
 ]
 
 # Boolean indicating whether to scan all found documents for autosummary directives, and to generate stub pages for each.
