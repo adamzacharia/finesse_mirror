@@ -214,7 +214,9 @@ class Beamsplitter(Surface):
         #            -> need to fix this in general for all model parameters by only calling
         #               the validator when performing an analysis / scan
         self._angle_changed = False
-        self.__changing_check = set((self.R, self.T, self.phi, self.alpha))
+        self.__changing_check = set(
+            (self.R, self.T, self.phi, self.alpha, self.xbeta, self.ybeta)
+        )
 
         # Set up symbolic ABCD matrices
         self._resymbolise_ABCDs()
@@ -423,7 +425,6 @@ class Beamsplitter(Surface):
             #            self is in sim.trace_forest.changing_components
             #            -> need to gather the changing components in TraceForest to do this
             or sim.trace_forest.N_trees
-            or self._angle_changed
             or sim.any_frequencies_changing
             or (len(is_changing) and is_changing.issubset(self.__changing_check))
         )

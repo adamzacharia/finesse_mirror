@@ -144,7 +144,7 @@ class Mirror(Surface):
         self._register_node_coupling("Z_P1o", self.mech.z, self.p1.o)
         self._register_node_coupling("Z_P2o", self.mech.z, self.p2.o)
 
-        self.__changing_check = set((self.R, self.T, self.phi))
+        self.__changing_check = set((self.R, self.T, self.phi, self.xbeta, self.ybeta))
 
         # Set up symbolic ABCD matrices
         self._resymbolise_ABCDs()
@@ -265,7 +265,6 @@ class Mirror(Surface):
             #            self is in sim.trace_forest.changing_components
             #            -> need to gather the changing components in TraceForest to do this
             or sim.trace_forest.N_trees
-            or self._angle_changed
             or sim.any_frequencies_changing
             or (len(is_changing) and is_changing.issubset(self.__changing_check))
         )
