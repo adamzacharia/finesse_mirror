@@ -3,8 +3,12 @@ from finesse.cymath cimport complex_t
 from finesse.cymath.complex cimport conj
 from finesse.cymath.gaussbeam cimport transform_q
 
+import logging
 from copy import copy
+
 import networkx as nx
+
+LOGGER = logging.getLogger(__name__)
 
 
 cdef class TraceForest:
@@ -149,6 +153,16 @@ cdef class TraceForest:
 
         self.gausses = copy(gausses)
         for gauss_node, gauss in self.gausses.items():
+            if gauss_node in self.all_cavity_nodes:
+                LOGGER.error(
+                    "Gauss object %s is at an internal Cavity node (%s). Ignoring "
+                    "this Gauss. Remove the corresponding Cavity object to "
+                    "propagate this Gauss object instead.",
+                    gauss.name,
+                    gauss_node.full_name,
+                )
+                continue
+
             # Find branches in trees already planted that contain the gauss node
             # or its opposite direction
             for tree_idx in range(Ntrees):
@@ -163,7 +177,6 @@ cdef class TraceForest:
                         if not fp.node.is_input:
                             fpp = fp.parent
                             if fpp is None: # parent has no parent so just remove the whole tree
-                                #self.__forest.remove(tree)
                                 trees_to_remove.add(tree)
                             else: # parent has a parent
                                 if fp == fpp.left:
@@ -174,7 +187,6 @@ cdef class TraceForest:
                                 # if the parent of parent has no remaining connections
                                 # just remove the whole tree
                                 if fpp.left is None and fpp.right is None and fpp.parent is None:
-                                    #self.__forest.remove(tree)
                                     trees_to_remove.add(tree)
                         else: # parent node is not an input (no space between parent -> gauss)
                             if found == fp.left:
@@ -182,7 +194,6 @@ cdef class TraceForest:
                             else:
                                 fp.remove_right()
                     else: # found tree has no parent so just remove the whole tree
-                        #self.__forest.remove(tree)
                         trees_to_remove.add(tree)
 
             new_tree = TraceTree.from_node(
@@ -193,7 +204,7 @@ cdef class TraceForest:
                 # then insert the gauss trace tree right after the internal
                 # cavity traces
                 if startnode is not None and gauss_node == startnode:
-                    self.__forest.insert(len(self.cavities), new_tree)
+                    self.forest.insert(len(self.cavities), new_tree)
                 else:
                     self.forest.append(new_tree)
                 self.N_trees += 1
@@ -202,6 +213,12 @@ cdef class TraceForest:
             self.forest.remove(rm_tree)
             self.N_trees -= 1
 
+    # FIXME (sjr) This method doesn't quite work in some cases:
+    #             - selecting the first predecessor is not always correct
+    #               as total reflections can occur
+    #             - rarely one may have a single Gauss set at the output of a beam
+    #               splitter node (with no path back to the BS) resulting in most
+    #               of the configuration nodes being missed
     cpdef void add_beamsplitter_branch_trees(self):
         nodes_traversed = set(self.gather_nodes())
         nominal_diff = set(self.model.optical_nodes).difference(nodes_traversed)
@@ -665,24 +682,6 @@ cdef class TraceTree:
             unicode first = self.node.full_name
             list lines = [left_pad + "o" + " " + first]
 
-        '''def fill_tree(TraceTree this, unicode lpad):
-            cdef:
-                TraceTree child
-                unicode pad
-
-            for child in (this.left, this.right):
-                if child is None:
-                    s = end + dash
-                    pad = "   "
-                else:
-                    s = branch + dash
-                    pad = pipe + "   "
-
-                if child is not None:
-                    lines.append(lpad + s + "o" + " " + child.node.full_name)
-                    fill_tree(child, lpad + pad)'''
-
-        #fill_tree(self, "")
         _draw_tree(self, "", lines)
         treestr = ""
         treestr += f"\n{left_pad}".join(lines)
@@ -690,7 +689,7 @@ cdef class TraceTree:
         return treestr
 
     def __str__(self):
-        return self.draw_tree()
+        return self.draw()
 
 cdef void _draw_tree(TraceTree tree, unicode lpad, list lines):
     cdef:
