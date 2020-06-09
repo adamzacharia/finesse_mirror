@@ -402,9 +402,7 @@ class Plotter:
                     dets, log, degrees, cmaps, figures, animations
                 )
             elif det_type == fd.CCDScanLine:
-                self.__plot_ccd_scan_lines(
-                    dets, log, degrees, cmaps, figures, animations
-                )
+                self.__plot_ccd_scan_lines(dets, log, cmaps, figures, animations)
             elif det_type == fd.FieldScanLine:
                 self.__plot_field_scan_lines(
                     dets, log, degrees, cmaps, figures, animations
@@ -746,7 +744,7 @@ class Plotter:
             Plotter._set_fig_at_detname(figures, det, fig)
 
     def __plot_ccd_scan_lines(
-        self, dets, log, degrees, cmap, figures, animations,
+        self, dets, log, cmap, figures, animations,
     ):
         if self.out.axes > 2:
             LOGGER.warning(
@@ -1068,5 +1066,8 @@ class Plotter:
 
         if show:
             Plotter.plt.show()
+
+        if not animations:
+            return figures
 
         return figures, animations
