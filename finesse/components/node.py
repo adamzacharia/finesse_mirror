@@ -106,7 +106,7 @@ class Port(Freezable):
             elif self.__type == NodeType.MECHANICAL:
                 node = MechanicalNode(name, self, **kwargs)
             elif self.__type == NodeType.ELECTRICAL:
-                node = ElectricalNode(name, self, **kwargs)
+                node = ElectricalNode(name, self, direction, **kwargs)
             else:
                 raise Exception("Unexpected node type")
 
@@ -172,7 +172,11 @@ class Port(Freezable):
 
         :getter: Returns true if this port is attached to another component (read-only).
         """
-        return self.attached_to is not None
+        first = self.nodes[0].connection
+        if first is None:
+            return False
+        else:
+            return all(first is n.connection for n in self.nodes)
 
     @property
     def attached_to(self):
@@ -241,6 +245,7 @@ class Node:
         self.__full_name = "{}.{}.{}".format(port.component.name, port.name, name)
         self.__port_name = "{}.{}".format(port.name, name)
         self.__tag_name = None
+        self.__connection = None
 
     def __deepcopy__(self, memo):
         new = object.__new__(type(self))
@@ -270,6 +275,16 @@ class Node:
 
     def __repr__(self):
         return f"<{self.__class__.__name__} {self.full_name} @ {hex(id(self))}>"
+
+    @property
+    def is_input(self):
+        """Flag indicating whether this node is an input to
+        the associated component.
+
+        :getter: Returns `True` if the field at this node
+                 goes into `self.component` (read-only).
+        """
+        return self.direction == NodeDirection.INPUT
 
     @property
     def full_name(self):
@@ -382,6 +397,45 @@ class Node:
         # return (self._model.network.has_node(self) and
         #         node in self._model.network.neighbors(self))
 
+    @property
+    def connection(self):
+        """A reference to the :class:`.Space`, :class:`.Wire`, or :class:`.Joint`
+        object attached to this node.
+
+        :getter: Returns a reference to the :class:`.Space`, :class:`.Wire`, or :class:`.Joint`
+                object attached to the node (read-only).
+        """
+        # if self.__connection is not None:
+        #    return self.__connection()
+
+        try:
+            if self.direction == NodeDirection.INPUT:
+                edges = self._model.network.in_edges(self.full_name)
+            elif self.direction == NodeDirection.OUTPUT:
+                edges = self._model.network.out_edges(self.full_name)
+            elif self.direction == NodeDirection.BIDIRECTIONAL:
+                raise NotImplementedError()
+            else:
+                raise NotImplementedError()
+
+            for edge in edges:
+                edge_data = self._model.network.get_edge_data(*edge)
+                owner = edge_data["owner"]()
+                if isinstance(
+                    owner,
+                    (
+                        finesse.components.Space,
+                        finesse.components.Wire,
+                        finesse.components.Joint,
+                    ),
+                ):
+                    # self.__connection = edge_data["owner"]
+                    return owner
+        except ComponentNotConnected:
+            pass
+
+        return None
+
 
 class MechanicalNode(Node):
     """Represents a specific mechanical degree of freedom of a component.
@@ -432,8 +486,8 @@ class ElectricalNode(Node):
         The port that this node belongs to.
     """
 
-    def __init__(self, name, port):
-        super().__init__(name, port, NodeType.ELECTRICAL, NodeDirection.BIDIRECTIONAL)
+    def __init__(self, name, port, direction):
+        super().__init__(name, port, NodeType.ELECTRICAL, direction)
         self.__frequencies = None
         self.__num_frequencies = 1
 
@@ -498,16 +552,6 @@ class OpticalNode(Node):
                 memo[id(self._model)].after_deepcopy.append(update_later)
 
         return new
-
-    @property
-    def is_input(self):
-        """Flag indicating whether this node is an input to
-        the associated component.
-
-        :getter: Returns `True` if the field at this node
-                 goes into `self.component` (read-only).
-        """
-        return self.direction == NodeDirection.INPUT
 
     @property
     def opposite(self):

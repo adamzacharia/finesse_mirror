@@ -8,6 +8,7 @@ import numpy as np
 from finesse.components.general import Connector
 from finesse.components.node import NodeDirection, NodeType
 from finesse.components.matrixfill import ConnectorWorkspace, Connections
+from finesse.element import model_parameter
 
 
 class PhotodiodeWorkspace(ConnectorWorkspace):
@@ -15,9 +16,9 @@ class PhotodiodeWorkspace(ConnectorWorkspace):
         super().__init__(owner, sim, refill, Connections(sim))
 
 
+@model_parameter("qeff", 1, 0)
 class Photodiode(Connector):
     def __init__(self, name, qeff=1):
-
         super().__init__(name)
 
         self.qeff = qeff
@@ -37,6 +38,7 @@ class Photodiode(Connector):
             ws = PhotodiodeWorkspace(self, sim, True)
             ws.I = np.eye(sim.nhoms, dtype=np.complex128)
             ws.set_fill_fn(self._fill_matrix)
+            ws.frequencies = sim.electrical_frequencies[self.p2.o].frequencies
             return ws
         else:
             return None
@@ -47,11 +49,12 @@ class Photodiode(Connector):
             # E = carrier.out[carrier.field(self.p1.i, freq.audio_carrier_index)]
             E = ws.sim.DC.get_DC_out(self.p1.i, freq.audio_carrier_index)
             is_lower_sb = freq.audio_order < 0
-            with ws.sim.component_edge_fill3(
-                ws.owner_id,
-                ws.connections.P1i_P2o_idx,
-                freq.index,
-                freq.index,
-                is_lower_sb,
-            ) as mat:
-                mat[:] = E * self.qeff * self.I
+            for efreq in ws.frequencies:
+                with ws.sim.component_edge_fill3(
+                    ws.owner_id,
+                    ws.connections.P1i_P2o_idx,
+                    freq.index,
+                    efreq.index,
+                    is_lower_sb,
+                ) as mat:
+                    mat[:] = E * ws.values.qeff

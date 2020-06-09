@@ -22,7 +22,6 @@ from finesse.components.photodiode import Photodiode
 from finesse.components.signal import SignalGenerator
 from finesse.components.space import Space
 from finesse.components.wire import Wire
-from finesse.components.electronics import FilterZPK
 from finesse.components.mechanical import PZT, Joint
 
 
@@ -48,7 +47,6 @@ __all__ = (
     "SignalGenerator",
     "Space",
     "Wire",
-    "FilterZPK",
     "PZT",
     "Joint",
 )

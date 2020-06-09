@@ -20,6 +20,7 @@ from finesse import constants
 
 from finesse.components import (
     Port,
+    Node,
     Connector,
     Space,
     Surface,
@@ -1580,7 +1581,62 @@ class Model:
         else:
             return connectors[1:]
 
-    def connect(self, A, B, name=None, L=0, nr=1, connector=None):
+    def link(self, *args):
+        def grab_between(predicate, args):
+            """
+            Yields a pair of objects with any objects matching the
+            predicate in between
+            """
+            ports = []
+            between = []
+            for i, x in enumerate(args):
+                if predicate(x):
+                    between.append(x)
+                else:
+                    ports.append(x)
+
+                if len(ports) == 2:
+                    yield tuple(ports), tuple(between)
+                    ports.pop(0)
+                    between.clear()
+
+        ports_used = []
+
+        for i, (pair, details) in enumerate(
+            grab_between(lambda x: isinstance(x, Number), args)
+        ):
+            ptype = None
+            port_pair = []
+            for i, item in enumerate(pair):
+                if isinstance(item, str):
+                    item = self.elements[item]
+
+                if isinstance(item, Port):
+                    port_pair.append(item)
+                elif isinstance(item, Node):
+                    port_pair.append(item.port)
+                elif isinstance(item, Connector):
+                    for p in item.ports:
+                        grab = (
+                            p not in ports_used
+                            and not p.is_connected
+                            and (ptype is None or ptype == p.type)
+                        )
+                        if grab:
+                            port_pair.append(p)
+                            ptype = p.type
+                            break
+
+                    if len(port_pair) != i + 1:
+                        raise Exception(
+                            f"Could not find an empty port to connect to at {item}"
+                        )
+                else:
+                    raise Exception(f"Could not handle {item} in linking")
+            self.connect(*port_pair, *details)
+            ports_used.extend(port_pair)
+
+    def connect(self, A, B, L=0, nr=1, *, name=None, connector=None):
         """
         Connects two ports in a model together. The ports should be of the same
         type, e.g. both optical ports.

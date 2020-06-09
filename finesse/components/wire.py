@@ -2,12 +2,18 @@
 Wire-type objects representing electrical connections between components.
 """
 
-import numpy as np
 import logging
 
-from finesse.components import Connector, NodeType
+from finesse.components import Connector
 
 LOGGER = logging.getLogger(__name__)
+
+from finesse.components.matrixfill import ConnectorWorkspace
+from finesse.components.node import NodeType
+
+
+class WireWorkspace(ConnectorWorkspace):
+    pass
 
 
 class Wire(Connector):
@@ -78,24 +84,35 @@ class Wire(Connector):
         self.p2._add_node("i", None, portB.o)
         self.p2._add_node("o", None, portB.i)
 
-        self._register_node_coupling(
-            self.p1.i, self.p2.o, forced_name=f"{self.name}.p1.i->{self.name}.p2.o"
-        )
-        self._register_node_coupling(
-            self.p2.i, self.p1.o, forced_name=f"{self.name}.p2.i->{self.name}.p1.o"
-        )
+        self._register_node_coupling("P1i_P2o", self.p1.i, self.p2.o)
+        self._register_node_coupling("P2i_P1o", self.p2.i, self.p1.o)
 
-    def _fill_matrix(self, sim):
-        if not sim.is_audio:
-            return
+    def _get_workspace(self, sim):
+        if sim.is_audio:
+            _, is_changing = self._eval_parameters()
 
-        _I = np.eye(sim.nhoms, dtype=np.complex128)
+            refill = (
+                (sim.is_audio and sim.model.fsig.f.is_changing)
+                or sim.any_frequencies_changing
+                or (len(is_changing) and is_changing.issubset(self.__changing_check))
+            )
 
-        with sim.component_edge_fill(self, "p1.i->p2.o", None, None) as mat:
-            mat[:] = _I
+            ws = WireWorkspace(self, sim, refill)
+            ws.frequencies = sim.electrical_frequencies[self.p1.i].frequencies
+            # Set the fill function for this simulation
+            ws.set_fill_fn(self.fill)
+            return ws
+        else:
+            return None
 
-        with sim.component_edge_fill(self, "p2.i->p1.o", None, None) as mat:
-            mat[:] = _I
+    def fill(self, ws):
+        for _ in ws.frequencies:
+            with ws.sim.component_edge_fill3(
+                ws.owner_id, ws.connections.P1i_P2o_idx, _.index, _.index, False,
+            ) as mat:
+                mat[:] = 1
 
-        # sim[(self, "p1.i->p2.o", None, None)][:] = _I
-        # sim[(self, "p2.i->p1.o", None, None)][:] = _I
+            with ws.sim.component_edge_fill3(
+                ws.owner_id, ws.connections.P2i_P1o_idx, _.index, _.index, False,
+            ) as mat:
+                mat[:] = 1
