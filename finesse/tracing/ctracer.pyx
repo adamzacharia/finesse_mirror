@@ -29,6 +29,8 @@ cdef class TraceForest:
         self.forest = []
         self.N_trees = 0
         self.num_source_trees = 0
+        self.changing_components = set()
+
         self.cavities = []
         self.gausses = {}
 
@@ -56,6 +58,8 @@ cdef class TraceForest:
         """Clears the trace forest, removing all trace trees."""
         self.forest.clear()
         self.N_trees = 0
+        self.num_source_trees = 0
+        self.changing_components.clear()
         self.cavities.clear()
         self.gausses.clear()
         self.all_cavity_nodes.clear()
@@ -300,8 +304,21 @@ cdef class TraceForest:
         changing_forest.gausses = self.gausses
         changing_forest.all_cavity_nodes = self.all_cavity_nodes
         changing_forest._count_source_trees()
+        changing_forest.gather_changing_components()
 
         return changing_forest
+
+    cpdef set gather_changing_components(self):
+        cdef:
+            Py_ssize_t tree_idx
+            TraceTree tree
+
+        for tree_idx in range(self.N_trees):
+            tree = self.forest[tree_idx]
+
+            _gather_changing_comps(tree, self.changing_components)
+
+        return self.changing_components
 
     cdef void _count_source_trees(self):
         cdef:
@@ -744,6 +761,26 @@ cdef void _gather_changing_sub_trees(TraceTree tree, list changing_trees):
         _gather_changing_sub_trees(ltree, changing_trees)
     if rtree is not None:
         _gather_changing_sub_trees(rtree, changing_trees)
+
+cdef void _gather_changing_comps(TraceTree tree, set changing_comps):
+    cdef:
+        TraceTree ltree = tree.left
+        TraceTree rtree = tree.right
+
+        object space
+
+    if tree.is_changing(recursive=False):
+        if tree.node.is_input:
+            changing_comps.add(tree.node.component)
+        else:
+            space = tree.node.space
+            if space is not None:
+                changing_comps.add(space)
+
+    if ltree is not None:
+        _gather_changing_comps(ltree, changing_comps)
+    if rtree is not None:
+        _gather_changing_comps(rtree, changing_comps)
 
 
 cdef bint is_abcd_changing(object[:, ::1] M):
