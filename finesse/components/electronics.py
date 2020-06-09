@@ -11,6 +11,48 @@ class FilterWorkspace(ConnectorWorkspace):
 
 
 @model_parameter("gain", 1, 0)
+class GainFilter(Connector):
+    def __init__(self, name, gain=1):
+        super().__init__(name)
+        self.gain = gain
+
+        self._add_port("p1", NodeType.ELECTRICAL)
+        self.p1._add_node("i", NodeDirection.INPUT)
+        self.p1._add_node("o", NodeDirection.OUTPUT)
+
+        self._add_port("p2", NodeType.ELECTRICAL)
+        self.p2._add_node("i", NodeDirection.INPUT)
+        self.p2._add_node("o", NodeDirection.OUTPUT)
+
+        self._register_node_coupling("P1_P2", self.p1.i, self.p2.o)
+        self._register_node_coupling("P2_P1", self.p2.i, self.p1.o)
+
+    def _get_workspace(self, sim):
+        if sim.is_audio:
+            refill = sim.model.fsig.f.is_changing or any(
+                p.is_changing for p in self.parameters
+            )
+            ws = FilterWorkspace(self, sim, refill)
+            ws.set_fill_fn(self.fill)
+            ws.frequencies = sim.electrical_frequencies[self.p1.i].frequencies
+            return ws
+        else:
+            return None
+
+    def fill(self, ws):
+        for _ in ws.frequencies:
+            with ws.sim.component_edge_fill3(
+                ws.owner_id, ws.connections.P1_P2_idx, 0, 0, False,
+            ) as mat:
+                mat[:] = ws.values.gain
+
+            with ws.sim.component_edge_fill3(
+                ws.owner_id, ws.connections.P2_P1_idx, 0, 0, False,
+            ) as mat:
+                mat[:] = ws.values.gain
+
+
+@model_parameter("gain", 1, 0)
 class Filter(Connector):
     def __init__(self, name, gain=1):
         super().__init__(name)

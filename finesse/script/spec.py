@@ -1144,6 +1144,7 @@ class KatSpec(metaclass=Singleton):
         ElementAdapter(("modulator", "mod"), ptype=components.Modulator,),
         ElementAdapter("photodiode", ptype=components.Photodiode),
         ElementAdapter(("variable", "var"), ptype=components.Variable),
+        ElementAdapter(("filter_gain", "gain"), ptype=electronics.GainFilter),
         ElementAdapter(("filter_zpk", "zpk"), ptype=electronics.ZPKFilter),
         ElementAdapter(("filter_butter", "butter"), ptype=electronics.ButterFilter),
         ElementAdapter(("filter_cheby1", "cheby1"), ptype=electronics.Cheby1Filter),
