@@ -3,6 +3,7 @@ Wire-type objects representing electrical connections between components.
 """
 
 import logging
+import numpy as np
 
 from finesse.components import Connector
 
@@ -10,12 +11,14 @@ LOGGER = logging.getLogger(__name__)
 
 from finesse.components.matrixfill import ConnectorWorkspace
 from finesse.components.node import NodeType
+from finesse.element import model_parameter
 
 
 class WireWorkspace(ConnectorWorkspace):
     pass
 
 
+@model_parameter("delay", 0.0, 0, validate="_check_delay", units="s")
 class Wire(Connector):
     """Represents a wire between two electrical components in the interferometer configuration.
 
@@ -28,7 +31,7 @@ class Wire(Connector):
         Ports to connect.
     """
 
-    def __init__(self, name=None, portA=None, portB=None):
+    def __init__(self, name=None, portA=None, portB=None, delay=0):
         if (portA is None) != (portB is None):
             LOGGER.warn(
                 "Can't construct a wire with only one port "
@@ -58,7 +61,7 @@ class Wire(Connector):
                 )
 
         super().__init__(name)
-
+        self.delay = delay
         self._add_to_model_namespace = False
 
         self.portA = portA
@@ -69,6 +72,12 @@ class Wire(Connector):
 
         if portA is not None and portB is not None:
             self.connect(portA, portB)
+
+    def _check_delay(self, value):
+        if value < 0:
+            raise ValueError("Delay of a wire must not be negative.")
+
+        return value
 
     def connect(self, portA, portB):
         """
@@ -115,9 +124,9 @@ class Wire(Connector):
             with ws.sim.component_edge_fill3(
                 ws.owner_id, ws.connections.P1i_P2o_idx, _.index, _.index, False,
             ) as mat:
-                mat[:] = 1
+                mat[:] = np.exp(1j * ws.values.delay * _.f)
 
             with ws.sim.component_edge_fill3(
                 ws.owner_id, ws.connections.P2i_P1o_idx, _.index, _.index, False,
             ) as mat:
-                mat[:] = 1
+                mat[:] = np.exp(1j * ws.values.delay * _.f)

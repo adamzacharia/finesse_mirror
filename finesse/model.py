@@ -1636,7 +1636,7 @@ class Model:
             self.connect(*port_pair, *details)
             ports_used.extend(port_pair)
 
-    def connect(self, A, B, L=0, nr=1, *, name=None, connector=None):
+    def connect(self, A, B, L=0, nr=1, *, delay=None, name=None, connector=None):
         """
         Connects two ports in a model together. The ports should be of the same
         type, e.g. both optical ports.
@@ -1659,15 +1659,18 @@ class Model:
 
         L : float, optional
             Length of newly created :class:`.Space` or :class:`.Wire`
-            instance.
+            instance. If connecting electronics, L will be treated as
+            a delay in seconds
 
         nr : float, optional
-            Index of refraction of newly created :class:`.Space` or
-            :class:`.Wire` instance.
+            Index of refraction of newly created :class:`.Space`.
 
         connector : :class:`.Space` or :class:`.Wire`, optional
             Existing component to use for connection. If this is None, a
             connecting :class:`.Space` or :class:`.Wire` will be created.
+
+        delay : float, optional
+            Delay time for Wires,
 
         Raises
         ------
@@ -1739,9 +1742,17 @@ class Model:
 
         if connector is None:
             if ports[0].type == NodeType.OPTICAL:
+                if delay is not None:
+                    raise Exception("Can't set delay for an optical space")
                 connector = Space(name, *ports, L=L, nr=nr)
             elif ports[0].type == NodeType.ELECTRICAL:
-                connector = Wire(name, *ports, L=L)
+                if nr != 1:
+                    raise Exception(
+                        "Can't set refractive index for an electronic connection"
+                    )
+                if delay is None:
+                    delay = L
+                connector = Wire(name, *ports, delay=delay)
             elif ports[0].type == NodeType.MECHANICAL:
                 connector = Joint(name, *ports)
         else:
