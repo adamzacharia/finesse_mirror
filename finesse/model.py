@@ -1723,14 +1723,25 @@ class Model:
                     "Don't know how to handle object of type {}".format(obj.__class__)
                 )
 
-        assert ports[0]._model == ports[1]._model
-        assert ports[0].type == ports[1].type
+        for p in ports:
+            if p.is_connected:
+                raise Exception(
+                    f"Port {p} has already been connected to something else"
+                )
+
+        if ports[0]._model is not ports[1]._model:
+            raise Exception("Port are connected to different models")
+
+        if ports[0].type != ports[1].type:
+            raise Exception(
+                f"Ports are not of the same type, {ports[0].type} cannot connect to {ports[1].type}"
+            )
 
         if connector is None:
             if ports[0].type == NodeType.OPTICAL:
                 connector = Space(name, *ports, L=L, nr=nr)
             elif ports[0].type == NodeType.ELECTRICAL:
-                connector = Wire(name, *ports)
+                connector = Wire(name, *ports, L=L)
             elif ports[0].type == NodeType.MECHANICAL:
                 connector = Joint(name, *ports)
         else:
