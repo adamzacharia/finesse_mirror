@@ -78,7 +78,7 @@ cdef class BaseSimulation:
         # Optical frequencies
         # TODO ddb - refactor to optical_frequencies at some point
         np.ndarray _input_frequencies
-        frequency_info_t[:] frequency_info
+        readonly frequency_info_t[:] frequency_info
         readonly tuple frequencies
         readonly int num_frequencies
         readonly dict frequency_map

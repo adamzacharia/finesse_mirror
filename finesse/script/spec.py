@@ -1143,6 +1143,7 @@ class KatSpec(metaclass=Singleton):
         ElementAdapter(("mirror", "m"), ptype=components.Mirror),
         ElementAdapter(("modulator", "mod"), ptype=components.Modulator,),
         ElementAdapter("photodiode", ptype=components.Photodiode),
+        ElementAdapter("photodiode1", ptype=components.Photodiode1Demod),
         ElementAdapter(("variable", "var"), ptype=components.Variable),
         ElementAdapter(("filter_gain", "gain"), ptype=electronics.GainFilter),
         ElementAdapter(("filter_zpk", "zpk"), ptype=electronics.ZPKFilter),

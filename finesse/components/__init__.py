@@ -18,7 +18,7 @@ from finesse.components.lens import Lens
 from finesse.components.mirror import Mirror
 from finesse.components.modulator import Modulator
 from finesse.components.nothing import Nothing
-from finesse.components.photodiode import Photodiode
+from finesse.components.photodiode import Photodiode, Photodiode1Demod
 from finesse.components.signal import SignalGenerator
 from finesse.components.space import Space
 from finesse.components.wire import Wire
@@ -44,6 +44,7 @@ __all__ = (
     "Modulator",
     "Nothing",
     "Photodiode",
+    "Photodiode1Demod",
     "SignalGenerator",
     "Space",
     "Wire",
