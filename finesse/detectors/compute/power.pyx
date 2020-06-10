@@ -6,7 +6,7 @@ import cython
 
 from finesse.cymath cimport complex_t
 from finesse.cymath.complex cimport conj, creal, cimag, cexp, carg, cabs
-from finesse.cymath.complex cimport crotate
+from finesse.cymath.complex cimport crotate, cnorm
 from finesse.cymath.math cimport sqrt, sin, cos, float_eq
 from finesse.cymath.homs cimport in_mask, field_index
 
@@ -395,19 +395,34 @@ cdef class ADWorkspace(DetectorWorkspace):
         self.sim = fs[0][1]
 
         if self.sim.is_modal:
-            try:
-                hom = self.sim.model.mode_index_map[(owner.n, owner.m)]
-            except KeyError:
-                raise Exception(f"HOM (n={owner.n}, m={owner.m}) not found in the model")
+            # TODO (sjr) Implement case when just n or just m is None
+            multi_field_mode = owner.n is None and owner.m is None
+            if not multi_field_mode:
+                try:
+                    hom = self.sim.model.mode_index_map[(owner.n, owner.m)]
+                except KeyError:
+                    raise Exception(
+                        f"Error in amplitude detector {owner.name}:\n"
+                        f"    HOM (n={owner.n}, m={owner.m}) not found in the model"
+                    )
+            else:
+                hom = 0
         else:
+            multi_field_mode = False
             hom = 0
 
         self.idx = self.sim.field(owner.node, fs[0][0].index, hom)
 
-        if fs[0][0].audio_order == -1:
-            self.set_output_fn(ad_conj_single_field_output)
+        if not multi_field_mode:
+            if fs[0][0].audio_order == -1:
+                self.set_output_fn(ad_conj_single_field_output)
+            else:
+                self.set_output_fn(ad_single_field_output)
         else:
-            self.set_output_fn(ad_single_field_output)
+            if fs[0][0].audio_order == -1:
+                self.set_output_fn(ad_conj_multi_field_output)
+            else:
+                self.set_output_fn(ad_multi_field_output)
 
         if owner.node.type == NodeType.OPTICAL:
             self.scaling = sqrt(0.5 * sims[0].model_data.EPSILON0_C)
@@ -417,28 +432,56 @@ cdef class ADWorkspace(DetectorWorkspace):
             self.scaling = 1
 
 
-
 ad_single_field_output = OutputFuncWrapper.make_from_ptr(c_ad_single_field_output)
-@cython.boundscheck(False)
-@cython.wraparound(False)
-@cython.initializedcheck(False)
 cdef c_ad_single_field_output(DetectorWorkspace dws):
     cdef ADWorkspace ws = <ADWorkspace> dws
     return ws.scaling * ws.sim.out_view[ws.idx]
 
 ad_conj_single_field_output = OutputFuncWrapper.make_from_ptr(c_ad_conj_single_field_output)
-@cython.boundscheck(False)
-@cython.wraparound(False)
-@cython.initializedcheck(False)
 cdef c_ad_conj_single_field_output(DetectorWorkspace dws):
     cdef ADWorkspace ws = <ADWorkspace> dws
     return ws.scaling * conj(ws.sim.out_view[ws.idx])
 
 
+ad_multi_field_output = OutputFuncWrapper.make_from_ptr(c_ad_multi_field_output)
+cdef c_ad_multi_field_output(DetectorWorkspace dws):
+    cdef:
+        ADWorkspace ws = <ADWorkspace> dws
+        complex_t field_amp = COMPLEX_0
+        complex_t fields_sum = COMPLEX_0
+        double amp = 0.0
+        double phase = 0.0
+        Py_ssize_t i # field index
 
+    for i in range(ws.sim.model_data.num_HOMs):
+        field_amp = ws.sim.out_view[ws.idx + i]
+        fields_sum += field_amp
+        amp += cnorm(field_amp)
 
+    phase = carg(fields_sum)
+    amp = sqrt(amp)
 
+    return amp * cexp(1j * phase)
 
+ad_conj_multi_field_output = OutputFuncWrapper.make_from_ptr(c_ad_conj_multi_field_output)
+cdef c_ad_conj_multi_field_output(DetectorWorkspace dws):
+    cdef:
+        ADWorkspace ws = <ADWorkspace> dws
+        complex_t field_amp = COMPLEX_0
+        complex_t fields_sum = COMPLEX_0
+        double amp = 0.0
+        double phase = 0.0
+        Py_ssize_t i # field index
+
+    for i in range(ws.sim.model_data.num_HOMs):
+        field_amp = conj(ws.sim.out_view[ws.idx + i])
+        fields_sum += field_amp
+        amp += cnorm(field_amp)
+
+    phase = carg(fields_sum)
+    amp = sqrt(amp)
+
+    return amp * cexp(1j * phase)
 
 
 cdef class PDWorkspace(DetectorWorkspace):
