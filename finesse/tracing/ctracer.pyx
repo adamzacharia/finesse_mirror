@@ -214,14 +214,24 @@ cdef class TraceForest:
                     self.forest.append(new_tree)
                 self.N_trees += 1
 
+                # if the opposite direction of gauss node is not in the forward propagated
+                # gauss tree then we need to make a tree from gauss.opposite too
+                if new_tree.find_tree_at_node(gauss_node.opposite) is None:
+                    back_new_tree = TraceTree.from_node(
+                        gauss_node.opposite, gauss, is_gauss=True, all_cavity_nodes=self.all_cavity_nodes
+                    )
+
+                    if back_new_tree is not None:
+                        if startnode is not None and gauss_node == startnode:
+                            self.forest.insert(len(self.cavities) + 1, back_new_tree)
+                        else:
+                            self.forest.append(back_new_tree)
+                    self.N_trees += 1
+
         for rm_tree in trees_to_remove:
             self.forest.remove(rm_tree)
             self.N_trees -= 1
 
-    # FIXME (sjr) This method doesn't quite work in some cases:
-    #             - rarely one may have a single Gauss set at the output of a beam
-    #               splitter node (with no path back to the BS) resulting in most
-    #               of the configuration nodes being missed
     cpdef void add_beamsplitter_branch_trees(self):
         cdef:
             double node_nr, pre_node_nr
