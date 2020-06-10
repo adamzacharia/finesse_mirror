@@ -261,10 +261,7 @@ class Mirror(Surface):
 
         refill = (
             (sim.is_audio and sim.model.fsig.f.is_changing)
-            # TODO (sjr) Can be smarter than this now -> add check for whether
-            #            self is in sim.trace_forest.changing_components
-            #            -> need to gather the changing components in TraceForest to do this
-            or sim.trace_forest.N_trees
+            or self in sim.trace_forest.changing_components
             or sim.any_frequencies_changing
             or (len(is_changing) and is_changing.issubset(self.__changing_check))
         )
