@@ -1726,19 +1726,19 @@ class Model:
                     "Don't know how to handle object of type {}".format(obj.__class__)
                 )
 
-        for p in ports:
-            if p.is_connected:
-                raise Exception(
-                    f"Port {p} has already been connected to something else"
-                )
-
         if ports[0]._model is not ports[1]._model:
             raise Exception("Port are connected to different models")
 
         if ports[0].type != ports[1].type:
             raise Exception(
-                f"Ports are not of the same type, {ports[0].type} cannot connect to {ports[1].type}"
+                f"Ports {ports[0]} and {ports[1]} are not of the same type, {ports[0].type} cannot connect to {ports[1].type}"
             )
+
+        for p in ports:
+            if p.is_connected:
+                raise Exception(
+                    f"Port {p} has already been connected to something else"
+                )
 
         if connector is None:
             if ports[0].type == NodeType.OPTICAL:

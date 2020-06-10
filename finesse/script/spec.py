@@ -1183,6 +1183,7 @@ class KatSpec(metaclass=Singleton):
         ElementAdapter("free_mass", ptype=mechanical.FreeMass),
         ElementAdapter("ligo_triple", ptype=ligo.LIGOTripleSuspension),
         ElementAdapter(("signal_generator", "sgen"), ptype=components.SignalGenerator,),
+        ElementAdapter(("zpk_actuator", "actuator"), ptype=electronics.ZPKNodeActuator),
         # Lock.
         ElementAdapter("lock", ptype=locks.Lock),
         # Gauss.
