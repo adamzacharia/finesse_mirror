@@ -149,7 +149,6 @@ cdef class TraceForest:
 
     cpdef void add_gauss_trees(self, dict gausses, object startnode):
         cdef:
-            Py_ssize_t Ntrees = len(self.forest)
             Py_ssize_t tree_idx
 
             TraceTree tree, new_tree, found, fp, fpp
@@ -170,7 +169,7 @@ cdef class TraceForest:
 
             # Find branches in trees already planted that contain the gauss node
             # or its opposite direction
-            for tree_idx in range(Ntrees):
+            for tree_idx in range(self.N_trees):
                 tree = self.forest[tree_idx]
 
                 found = tree.find_tree_at_node(gauss_node, include_opposite=True)
