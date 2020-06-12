@@ -15,7 +15,8 @@ from finesse.components.modal.mirror import (
     MirrorWorkspace,
     MirrorConnections,
 )
-from finesse.components.general import Surface, InteractionType
+from finesse.components.general import InteractionType
+from finesse.components.surface import Surface
 from finesse.components.node import NodeDirection, NodeType
 
 LOGGER = logging.getLogger(__name__)
@@ -24,7 +25,7 @@ LOGGER = logging.getLogger(__name__)
 @model_parameter("R", 0.5, Rebuild.PlaneWave, validate="_check_R", setter="set_RTL")
 @model_parameter("T", 0.5, Rebuild.PlaneWave, validate="_check_T", setter="set_RTL")
 @model_parameter("L", 0.0, Rebuild.PlaneWave, validate="_check_L", setter="set_RTL")
-@model_parameter("phi", 0, Rebuild.PlaneWave, units="degrees", validate="_check_phi")
+@model_parameter("phi", 0, Rebuild.PlaneWave, units="degrees")
 @model_parameter(
     "Rcx",
     np.inf,
@@ -41,8 +42,8 @@ LOGGER = logging.getLogger(__name__)
     validate="_check_Rc",
     post_set="_evaluate_abcd_matrices",
 )
-@model_parameter("xbeta", 0.0, Rebuild.HOM, units="radians", validate="_check_xbeta")
-@model_parameter("ybeta", 0.0, Rebuild.HOM, units="radians", validate="_check_ybeta")
+@model_parameter("xbeta", 0.0, Rebuild.HOM, units="radians")
+@model_parameter("ybeta", 0.0, Rebuild.HOM, units="radians")
 class Mirror(Surface):
     """Represents a mirror optical component with associated properties such as reflectivity, \
     tuning and radius of curvature.
