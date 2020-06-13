@@ -155,7 +155,8 @@ class Tracer:
         out : tuple of :class:`numpy.ndarray`
             The round-trip ABCD matrices in both directions.
         """
-        from finesse.components.general import InteractionType, Surface
+        from finesse.components.general import InteractionType
+        from finesse.components.surface import Surface
 
         reflection_transform = np.array([[-1.0, 0.0], [0.0, -1.0]])
 
@@ -216,7 +217,8 @@ class Tracer:
         -------
         The power in the cavity as a fraction of the input power.
         """
-        from finesse.components.general import InteractionType, Surface
+        from finesse.components.general import InteractionType
+        from finesse.components.surface import Surface
 
         cav_power = 1.0
         for i, (curr_node, to_comp) in enumerate(path):

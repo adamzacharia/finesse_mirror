@@ -11,7 +11,8 @@ from finesse.element import model_parameter, Rebuild
 from finesse.knm import KnmMatrix
 from finesse.utilities import refractive_index
 
-from finesse.components.general import Surface, InteractionType
+from finesse.components.general import InteractionType
+from finesse.components.surface import Surface
 from finesse.components.modal.beamsplitter import (
     beamsplitter_fill,
     BeamsplitterWorkspace,
@@ -25,14 +26,9 @@ LOGGER = logging.getLogger(__name__)
 @model_parameter("R", 0.5, Rebuild.PlaneWave, validate="_check_R", setter="set_RTL")
 @model_parameter("T", 0.5, Rebuild.PlaneWave, validate="_check_T", setter="set_RTL")
 @model_parameter("L", 0.0, Rebuild.PlaneWave, validate="_check_L", setter="set_RTL")
-@model_parameter("phi", 0, Rebuild.PlaneWave, units="degrees", validate="_check_phi")
+@model_parameter("phi", 0, Rebuild.PlaneWave, units="degrees")
 @model_parameter(
-    "alpha",
-    0.0,
-    Rebuild.HOM,
-    units="degrees",
-    validate="_check_alpha",
-    post_set="_evaluate_abcd_matrices",
+    "alpha", 0.0, Rebuild.HOM, units="degrees", post_set="_evaluate_abcd_matrices",
 )
 @model_parameter(
     "Rcx",
@@ -50,8 +46,8 @@ LOGGER = logging.getLogger(__name__)
     validate="_check_Rc",
     post_set="_evaluate_abcd_matrices",
 )
-@model_parameter("xbeta", 0.0, Rebuild.HOM, units="radians", validate="_check_xbeta")
-@model_parameter("ybeta", 0.0, Rebuild.HOM, units="radians", validate="_check_ybeta")
+@model_parameter("xbeta", 0.0, Rebuild.HOM, units="radians")
+@model_parameter("ybeta", 0.0, Rebuild.HOM, units="radians")
 @model_parameter("mass", np.inf, Rebuild.PlaneWave, "")
 @model_parameter("signal_gain", 0.0, Rebuild.PlaneWave, "")
 class Beamsplitter(Surface):
@@ -209,26 +205,13 @@ class Beamsplitter(Surface):
         # NOTE (pjj) temporarily moved after add_port, as validator depends on ports
         #            being present. Same fix as below.
         self.alpha = alpha
-        # NOTE (sjr) temporary fix to avoid angle_changed being True when initialising
-        #            a Beamsplitter with non-zero alpha
-        #            -> need to fix this in general for all model parameters by only calling
-        #               the validator when performing an analysis / scan
-        self._angle_changed = False
+
         self.__changing_check = set(
             (self.R, self.T, self.phi, self.alpha, self.xbeta, self.ybeta)
         )
 
         # Set up symbolic ABCD matrices
         self._resymbolise_ABCDs()
-
-    def _check_alpha(self, value):
-        self._cos_alpha = np.cos(np.radians(value))
-        nr1 = refractive_index(self.p1) or refractive_index(self.p2) or 1
-        nr2 = refractive_index(self.p3) or refractive_index(self.p4) or 1
-        self._cos_alpha_2 = np.cos(np.arcsin(nr1 / nr2 * np.sin(np.radians(value))))
-        self._angle_changed = True
-
-        return value
 
     def _resymbolise_ABCDs(self):
         # -> reflections

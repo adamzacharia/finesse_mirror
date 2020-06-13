@@ -2,6 +2,7 @@
 from finesse.cymath cimport complex_t
 from finesse.cymath.complex cimport conj
 from finesse.cymath.gaussbeam cimport transform_q
+from finesse.cymath.math cimport float_eq
 
 import logging
 from copy import copy
@@ -148,7 +149,6 @@ cdef class TraceForest:
 
     cpdef void add_gauss_trees(self, dict gausses, object startnode):
         cdef:
-            Py_ssize_t Ntrees = len(self.forest)
             Py_ssize_t tree_idx
 
             TraceTree tree, new_tree, found, fp, fpp
@@ -169,7 +169,7 @@ cdef class TraceForest:
 
             # Find branches in trees already planted that contain the gauss node
             # or its opposite direction
-            for tree_idx in range(Ntrees):
+            for tree_idx in range(self.N_trees):
                 tree = self.forest[tree_idx]
 
                 found = tree.find_tree_at_node(gauss_node, include_opposite=True)
@@ -213,17 +213,28 @@ cdef class TraceForest:
                     self.forest.append(new_tree)
                 self.N_trees += 1
 
+                # if the opposite direction of gauss node is not in the forward propagated
+                # gauss tree then we need to make a tree from gauss.opposite too
+                if new_tree.find_tree_at_node(gauss_node.opposite) is None:
+                    back_new_tree = TraceTree.from_node(
+                        gauss_node.opposite, gauss, is_gauss=True, all_cavity_nodes=self.all_cavity_nodes
+                    )
+
+                    if back_new_tree is not None:
+                        if startnode is not None and gauss_node == startnode:
+                            self.forest.insert(len(self.cavities) + 1, back_new_tree)
+                        else:
+                            self.forest.append(back_new_tree)
+                    self.N_trees += 1
+
         for rm_tree in trees_to_remove:
             self.forest.remove(rm_tree)
             self.N_trees -= 1
 
-    # FIXME (sjr) This method doesn't quite work in some cases:
-    #             - selecting the first predecessor is not always correct
-    #               as total reflections can occur
-    #             - rarely one may have a single Gauss set at the output of a beam
-    #               splitter node (with no path back to the BS) resulting in most
-    #               of the configuration nodes being missed
     cpdef void add_beamsplitter_branch_trees(self):
+        cdef:
+            double node_nr, pre_node_nr
+
         nodes_traversed = set(self.gather_nodes())
         nominal_diff = set(self.model.optical_nodes).difference(nodes_traversed)
         real_diff = set()
@@ -234,9 +245,13 @@ cdef class TraceForest:
         branch_start_nodes = {}
         for node in real_diff:
             pre = list(self.model.optical_network.predecessors(node.full_name))
+            node_nr = refractive_index(node)
             for pre_node_name in pre:
                 pre_node = self.node_from_name(pre_node_name)
-                if pre_node in real_diff:
+                pre_node_nr = refractive_index(pre_node)
+                # if predecessor node is also in the set of unreachable nodes OR
+                # the refractive index at this node is not the same then skip it
+                if pre_node in real_diff or not float_eq(node_nr, pre_node_nr):
                     continue
 
                 branch_start_nodes[pre_node] = self.find_dependency_from_node(pre_node)
@@ -370,9 +385,6 @@ cdef class TraceTree:
     trace tree depends on - either a :class:`.Cavity` or a :class:`.Gauss`
     instance."""
     def __init__(self, object node, object dependency):
-        # TODO (sjr) Make this a cythonised function to cimport at extension level
-        from finesse.utilities.components import refractive_index
-
         self.parent = None
         self.left = None
         self.right = None
@@ -391,7 +403,7 @@ cdef class TraceTree:
         self.right_abcd_x = None
         self.right_abcd_y = None
 
-        self.nr = refractive_index(self.node) or 1.0
+        self.nr = refractive_index(self.node)
 
         self.node_id = 0
         self.opp_node_id = 0
@@ -847,3 +859,14 @@ cdef void propagate(TraceTree tree, dict trace, double lambda0):
             trace[right_node.opposite] = qx2.reverse(), qy2.reverse()
 
         propagate(rtree, trace, lambda0)
+
+
+cdef double refractive_index(object port):
+    cdef:
+        object space = port.space
+        double nr = 1.0
+
+    if space is not None:
+        nr = space.nr.eval()
+
+    return nr

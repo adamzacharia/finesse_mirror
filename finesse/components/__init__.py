@@ -7,7 +7,8 @@ These include not only optical components such as mirrors and lasers but also el
 and mechanical component types found in physical interferometers.
 """
 
-from finesse.components.general import Connector, FrequencyGenerator, Surface, Variable
+from finesse.components.general import Connector, FrequencyGenerator, Variable
+from finesse.components.surface import Surface
 from finesse.components.node import Node, NodeType, NodeDirection, Port
 from finesse.components.beamsplitter import Beamsplitter
 from finesse.components.cavity import Cavity
@@ -28,8 +29,8 @@ from finesse.components.mechanical import PZT, Joint
 __all__ = (
     "Connector",
     "FrequencyGenerator",
-    "Surface",
     "Variable",
+    "Surface",
     "Node",
     "NodeType",
     "NodeDirection",

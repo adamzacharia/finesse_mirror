@@ -238,12 +238,12 @@ class KatParser(BaseKatParser):
                     model.add(comp2)
                     node2 = comp2.p1
                     nodes[space["node2"]] = (name, 1)
-                args = []
-                for k in space:
+                kwargs = {}
+                for k, v in space.items():
                     if k not in node_names:
-                        args.append(space[k])
+                        kwargs[k] = v
 
-                model.connect(node1, node2, *args)
+                model.connect(node1, node2, **kwargs)
 
         # Create detectors
         for block, d in blocks.items():
@@ -1514,7 +1514,7 @@ class _KatYACC(Parser):
 
     @_("SPACE STRING NUMBER optnum STRING STRING")
     def instruction(self, p):
-        params = ["name", "L", "n", "node1", "node2"]
+        params = ["name", "L", "nr", "node1", "node2"]
         values = [p[i] for i in range(1, len(p))]
 
         if values[2] is None:
