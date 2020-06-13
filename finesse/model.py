@@ -1735,7 +1735,7 @@ class Model:
             )
 
         for p in ports:
-            if p.is_connected:
+            if p.is_connected and p.type != NodeType.ELECTRICAL:
                 raise Exception(
                     f"Port {p} has already been connected to something else"
                 )

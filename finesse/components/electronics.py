@@ -56,7 +56,7 @@ class ZPKNodeActuator(Connector):
 
 
 @model_parameter("gain", 1, 0)
-class GainFilter(Connector):
+class Amplifier(Connector):
     def __init__(self, name, gain=1):
         super().__init__(name)
         self.gain = gain

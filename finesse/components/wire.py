@@ -45,10 +45,10 @@ class Wire(Connector):
         if portB is not None and portB.type != NodeType.ELECTRICAL:
             raise Exception("PortB argument is not an electrical port")
 
-        if portA.is_connected:
-            raise Exception(f"Port {portA} has already been connected to")
-        if portB.is_connected:
-            raise Exception(f"Port {portB} has already been connected to")
+        # if portA.is_connected:
+        #     raise Exception(f"Port {portA} has already been connected to")
+        # if portB.is_connected:
+        #     raise Exception(f"Port {portB} has already been connected to")
 
         if name is None:
             if portA is not None and portB is not None:
