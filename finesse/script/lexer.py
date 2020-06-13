@@ -232,7 +232,7 @@ class KatLexer(Lexer):
             # We've already seen a NAMESPACE token, or the namespace is implied to be 'model' and
             # the user skipped straight to the FIELD token.
             if is_namespace_token:
-                LOGGER.warning(
+                LOGGER.info(
                     f"Field token '{t.value}' is also the name of a namespace. Ensure that this is "
                     f"what you want."
                 )

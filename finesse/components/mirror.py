@@ -15,7 +15,8 @@ from finesse.components.modal.mirror import (
     MirrorWorkspace,
     MirrorConnections,
 )
-from finesse.components.general import Surface, InteractionType
+from finesse.components.general import InteractionType
+from finesse.components.surface import Surface
 from finesse.components.node import NodeDirection, NodeType
 
 LOGGER = logging.getLogger(__name__)
@@ -24,7 +25,7 @@ LOGGER = logging.getLogger(__name__)
 @model_parameter("R", 0.5, Rebuild.PlaneWave, validate="_check_R", setter="set_RTL")
 @model_parameter("T", 0.5, Rebuild.PlaneWave, validate="_check_T", setter="set_RTL")
 @model_parameter("L", 0.0, Rebuild.PlaneWave, validate="_check_L", setter="set_RTL")
-@model_parameter("phi", 0, Rebuild.PlaneWave, units="degrees", validate="_check_phi")
+@model_parameter("phi", 0, Rebuild.PlaneWave, units="degrees")
 @model_parameter(
     "Rcx",
     np.inf,
@@ -41,8 +42,8 @@ LOGGER = logging.getLogger(__name__)
     validate="_check_Rc",
     post_set="_evaluate_abcd_matrices",
 )
-@model_parameter("xbeta", 0.0, Rebuild.HOM, units="radians", validate="_check_xbeta")
-@model_parameter("ybeta", 0.0, Rebuild.HOM, units="radians", validate="_check_ybeta")
+@model_parameter("xbeta", 0.0, Rebuild.HOM, units="radians")
+@model_parameter("ybeta", 0.0, Rebuild.HOM, units="radians")
 class Mirror(Surface):
     """Represents a mirror optical component with associated properties such as reflectivity, \
     tuning and radius of curvature.
@@ -144,7 +145,7 @@ class Mirror(Surface):
         self._register_node_coupling("Z_P1o", self.mech.z, self.p1.o)
         self._register_node_coupling("Z_P2o", self.mech.z, self.p2.o)
 
-        self.__changing_check = set((self.R, self.T, self.phi))
+        self.__changing_check = set((self.R, self.T, self.phi, self.xbeta, self.ybeta))
 
         # Set up symbolic ABCD matrices
         self._resymbolise_ABCDs()
@@ -261,11 +262,7 @@ class Mirror(Surface):
 
         refill = (
             (sim.is_audio and sim.model.fsig.f.is_changing)
-            # TODO (sjr) Can be smarter than this now -> add check for whether
-            #            self is in sim.trace_forest.changing_components
-            #            -> need to gather the changing components in TraceForest to do this
-            or sim.trace_forest.N_trees
-            or self._angle_changed
+            or self in sim.trace_forest.changing_components
             or sim.any_frequencies_changing
             or (len(is_changing) and is_changing.issubset(self.__changing_check))
         )

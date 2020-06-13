@@ -20,6 +20,7 @@ from finesse import constants
 
 from finesse.components import (
     Port,
+    Node,
     Connector,
     Space,
     Surface,
@@ -1580,7 +1581,62 @@ class Model:
         else:
             return connectors[1:]
 
-    def connect(self, A, B, name=None, L=0, nr=1, connector=None):
+    def link(self, *args):
+        def grab_between(predicate, args):
+            """
+            Yields a pair of objects with any objects matching the
+            predicate in between
+            """
+            ports = []
+            between = []
+            for i, x in enumerate(args):
+                if predicate(x):
+                    between.append(x)
+                else:
+                    ports.append(x)
+
+                if len(ports) == 2:
+                    yield tuple(ports), tuple(between)
+                    ports.pop(0)
+                    between.clear()
+
+        ports_used = []
+
+        for i, (pair, details) in enumerate(
+            grab_between(lambda x: isinstance(x, Number), args)
+        ):
+            ptype = None
+            port_pair = []
+            for i, item in enumerate(pair):
+                if isinstance(item, str):
+                    item = self.elements[item]
+
+                if isinstance(item, Port):
+                    port_pair.append(item)
+                elif isinstance(item, Node):
+                    port_pair.append(item.port)
+                elif isinstance(item, Connector):
+                    for p in item.ports:
+                        grab = (
+                            p not in ports_used
+                            and not p.is_connected
+                            and (ptype is None or ptype == p.type)
+                        )
+                        if grab:
+                            port_pair.append(p)
+                            ptype = p.type
+                            break
+
+                    if len(port_pair) != i + 1:
+                        raise Exception(
+                            f"Could not find an empty port to connect to at {item}"
+                        )
+                else:
+                    raise Exception(f"Could not handle {item} in linking")
+            self.connect(*port_pair, *details)
+            ports_used.extend(port_pair)
+
+    def connect(self, A, B, L=0, nr=1, *, delay=None, name=None, connector=None):
         """
         Connects two ports in a model together. The ports should be of the same
         type, e.g. both optical ports.
@@ -1603,15 +1659,18 @@ class Model:
 
         L : float, optional
             Length of newly created :class:`.Space` or :class:`.Wire`
-            instance.
+            instance. If connecting electronics, L will be treated as
+            a delay in seconds
 
         nr : float, optional
-            Index of refraction of newly created :class:`.Space` or
-            :class:`.Wire` instance.
+            Index of refraction of newly created :class:`.Space`.
 
         connector : :class:`.Space` or :class:`.Wire`, optional
             Existing component to use for connection. If this is None, a
             connecting :class:`.Space` or :class:`.Wire` will be created.
+
+        delay : float, optional
+            Delay time for Wires,
 
         Raises
         ------
@@ -1667,14 +1726,33 @@ class Model:
                     "Don't know how to handle object of type {}".format(obj.__class__)
                 )
 
-        assert ports[0]._model == ports[1]._model
-        assert ports[0].type == ports[1].type
+        if ports[0]._model is not ports[1]._model:
+            raise Exception("Port are connected to different models")
+
+        if ports[0].type != ports[1].type:
+            raise Exception(
+                f"Ports {ports[0]} and {ports[1]} are not of the same type, {ports[0].type} cannot connect to {ports[1].type}"
+            )
+
+        for p in ports:
+            if p.is_connected and p.type != NodeType.ELECTRICAL:
+                raise Exception(
+                    f"Port {p} has already been connected to something else"
+                )
 
         if connector is None:
             if ports[0].type == NodeType.OPTICAL:
+                if delay is not None:
+                    raise Exception("Can't set delay for an optical space")
                 connector = Space(name, *ports, L=L, nr=nr)
             elif ports[0].type == NodeType.ELECTRICAL:
-                connector = Wire(name, *ports)
+                if nr != 1:
+                    raise Exception(
+                        "Can't set refractive index for an electronic connection"
+                    )
+                if delay is None:
+                    delay = L
+                connector = Wire(name, *ports, delay=delay)
             elif ports[0].type == NodeType.MECHANICAL:
                 connector = Joint(name, *ports)
         else:

@@ -7,7 +7,6 @@ from finesse.components import (
     Beamsplitter,
     Cavity,
     DirectionalBeamsplitter,
-    FilterZPK,
     Isolator,
     Laser,
     Lens,
@@ -18,6 +17,7 @@ from finesse.components import (
     Photodiode,
     SignalGenerator,
 )
+from finesse.components.electronics import ZPKFilter
 from finesse.gaussian import Gauss
 from finesse.analysis.actions import Noxaxis
 from ....util import assert_generate_reparse_equivalent
@@ -57,11 +57,11 @@ def test_directional_beamsplitter_gen_parse(parser, generator):
     assert_generate_reparse_equivalent(parser, generator, model)
 
 
-@pytest.mark.xfail(reason="FilterZPK is not supported by the parser yet.")
+@pytest.mark.xfail(reason="ZPKFilter is not supported by the parser yet.")
 def test_filter_zpk_gen_parse(parser, generator):
     """Test that kat script generated from zpk filter parses into the same component."""
     model = Model()
-    zpk = FilterZPK("zpk1", zpk=([10, 100], [100, 1000], 1))
+    zpk = ZPKFilter("zpk1", 1, [10, 100], [100, 1000])
     model.add(zpk)
     model.analysis = Noxaxis()
     assert_generate_reparse_equivalent(parser, generator, model)

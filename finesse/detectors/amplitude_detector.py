@@ -2,6 +2,7 @@
 Single-frequency amplitude and phase detector.
 """
 
+import numbers
 import logging
 
 import numpy as np
@@ -15,7 +16,7 @@ LOGGER = logging.getLogger(__name__)
 
 @model_parameter("f", None, Rebuild.Frequencies, units="Hz")
 class AmplitudeDetector(Detector):
-    """Represents an amplitude detector which calculates the amplitude and phase of light fields \
+    """Represents an amplitude detector which calculates the amplitude and phase of light fields
     at one frequency.
 
     Parameters
@@ -29,11 +30,11 @@ class AmplitudeDetector(Detector):
     f : float
         Frequency of light to detect (in Hz).
 
-    n : int, optional
-        TEM mode number in the x-direction. Defaults to 0.
+    n : int, optional; default: None
+        TEM mode number in the x-direction.
 
-    m : int, optional
-        TEM mode number in the y-direction. Defaults to 0.
+    m : int, optional; default: None
+        TEM mode number in the y-direction.
     """
 
     def __init__(self, name, node, f, n=None, m=None):
@@ -41,38 +42,31 @@ class AmplitudeDetector(Detector):
 
         self.f = f
 
-        if n is not None:
-            if n < 0:
-                raise ValueError(
-                    "Argument n of amplitude detector must be "
-                    "positive integer or None."
-                )
+        if (n is None and m is not None) or (m is None and n is not None):
+            raise NotImplementedError()
 
-            if self.has_model:
-                max_n = np.max(self._model.homs[:, 0])
-                if n > max_n:
-                    LOGGER.error(
-                        f"Mode index n = {n} is larger than the maximum "
-                        f"modelled mode index nmax = {max_n}"
-                    )
-
-        if m is not None:
-            if m < 0:
-                raise ValueError(
-                    "Argument m of amplitude detector must be "
-                    "a positive integer or None."
-                )
-
-            if self.has_model:
-                max_m = np.max(self._model.homs[:, 1])
-                if m > max_m:
-                    LOGGER.error(
-                        f"Mode index m = {m} is larger than the maximum "
-                        f"modelled mode index nmax = {max_m}"
-                    )
+        self.__check_mode_number(n, "n")
+        self.__check_mode_number(m, "m")
 
         self.__n = n
         self.__m = m
+
+    def __check_mode_number(self, k, mode_str):
+        if k is not None:
+            if (
+                not isinstance(k, numbers.Number)
+                or k < 0
+                or (
+                    hasattr(k, "is_integer")
+                    and not k.is_integer()
+                    and not isinstance(k, numbers.Integral)
+                )
+            ):
+                raise ValueError(
+                    f"Error in amplitude detector {self.name}:\n"
+                    f"    Expected argument {mode_str} to be None or a positive integer "
+                    f"but got {mode_str} = {k}"
+                )
 
     @property
     def n(self):

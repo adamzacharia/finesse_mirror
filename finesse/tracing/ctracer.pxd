@@ -4,6 +4,8 @@ cdef class TraceForest:
         list forest
         Py_ssize_t N_trees
         Py_ssize_t num_source_trees # trees from a source (cavity source node or gauss)
+        # determined in make_changing_forest, used for component matrix re-fill flag setting
+        set changing_components
 
         list cavities
         dict gausses
@@ -29,6 +31,7 @@ cdef class TraceForest:
     cdef object node_from_name(self, name)
 
     cdef TraceForest make_changing_forest(self)
+    cpdef set gather_changing_components(self)
     cdef void _count_source_trees(self)
     cpdef draw(self)
     #cdef void prepare_for_simulation(self, csimulations.BaseSimulation sim)

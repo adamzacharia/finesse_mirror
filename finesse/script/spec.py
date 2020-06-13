@@ -14,7 +14,7 @@ from collections.abc import Iterable
 import logging
 import numpy as np
 from .. import Model, components, detectors, gaussian, locks, element
-from ..components import mechanical
+from ..components import mechanical, electronics
 from ..components.ligo import suspensions as ligo
 from ..analysis import actions
 from ..element import Parameter, ParameterRef, Constant, Operation
@@ -851,6 +851,18 @@ class ModesCommandAdapter(CommandAdapter):
         model.select_modes(*args, **kwargs)
 
 
+class LinkCommandAdapter(CommandAdapter):
+    """Adapter for the "link" command."""
+
+    def __init__(self):
+        super().__init__(
+            "link", Model.link, callspec={"exclude": ["self"]},
+        )
+
+    def apply(self, model, _, *args, **kwargs):
+        model.link(*args, **kwargs)
+
+
 class StartNodeCommandAdapter(CommandAdapter):
     """Adapter for the "startnode" command."""
 
@@ -1131,7 +1143,12 @@ class KatSpec(metaclass=Singleton):
         ElementAdapter(("mirror", "m"), ptype=components.Mirror),
         ElementAdapter(("modulator", "mod"), ptype=components.Modulator,),
         ElementAdapter("photodiode", ptype=components.Photodiode),
+        ElementAdapter("photodiode1", ptype=components.Photodiode1Demod),
         ElementAdapter(("variable", "var"), ptype=components.Variable),
+        ElementAdapter(("amplifier", "amp"), ptype=electronics.Amplifier),
+        ElementAdapter(("filter_zpk", "zpk"), ptype=electronics.ZPKFilter),
+        ElementAdapter(("filter_butter", "butter"), ptype=electronics.ButterFilter),
+        ElementAdapter(("filter_cheby1", "cheby1"), ptype=electronics.Cheby1Filter),
         # Lower priority components.
         ElementAdapter(("space", "s"), ptype=components.Space),
         ElementAdapter(("cavity", "cav"), ptype=components.Cavity,),
@@ -1167,6 +1184,7 @@ class KatSpec(metaclass=Singleton):
         ElementAdapter("free_mass", ptype=mechanical.FreeMass),
         ElementAdapter("ligo_triple", ptype=ligo.LIGOTripleSuspension),
         ElementAdapter(("signal_generator", "sgen"), ptype=components.SignalGenerator,),
+        ElementAdapter(("zpk_actuator", "actuator"), ptype=electronics.ZPKNodeActuator),
         # Lock.
         ElementAdapter("lock", ptype=locks.Lock),
         # Gauss.
@@ -1216,6 +1234,7 @@ class KatSpec(metaclass=Singleton):
         LambdaCommandAdapter(),
         ModesCommandAdapter(),
         StartNodeCommandAdapter(),
+        LinkCommandAdapter(),
     ]
 
     _SUPPORTED_KEYWORDS = {
@@ -1233,6 +1252,11 @@ class KatSpec(metaclass=Singleton):
         # Modulator types.
         "am",
         "pm",
+        # Filter stuff
+        "lowpass",
+        "highpass",
+        "bandpass",
+        "bandstop",
     }
 
     _SUPPORTED_CONSTANTS = element.CONSTANTS

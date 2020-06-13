@@ -67,6 +67,11 @@ class Space(Connector):
             if portA.component._model is not portB.component._model:
                 raise Exception("Port A and B are not part of the same model")
 
+        if portA.is_connected:
+            raise Exception(f"Port {portA} has already been connected to")
+        if portB.is_connected:
+            raise Exception(f"Port {portB} has already been connected to")
+
         if name is None:
             if portA is not None and portB is not None:
                 compA = portA.component.name
@@ -81,9 +86,6 @@ class Space(Connector):
 
         self._add_to_model_namespace = True
         self._namespace = ".spaces"
-
-        self.portA = portA
-        self.portB = portB
         self.L = L
         self.nr = nr
         self._gouy_x = 0.0
@@ -101,12 +103,10 @@ class Space(Connector):
         self.phase_sig._add_node("i", NodeDirection.INPUT)
         self.phase_sig._add_node("o", NodeDirection.OUTPUT)
 
-        if portA is not None and portB is not None:
-            self.connect(portA, portB)
-
+        self.__connect(portA, portB)
         self.__changing_check = set((self.L, self.nr))
 
-    def connect(self, portA, portB):
+    def __connect(self, portA, portB):
         """
         Sets the ports of this `Space`.
 
@@ -151,10 +151,7 @@ class Space(Connector):
 
         refill = (
             (sim.is_audio and sim.model.fsig.f.is_changing)
-            # TODO (sjr) Can be smarter than this now -> add check for whether
-            #            self is in sim.trace_forest.changing_components
-            #            -> need to gather the changing components in TraceForest to do this
-            or sim.trace_forest.N_trees
+            or self in sim.trace_forest.changing_components
             or sim.any_frequencies_changing
             or (len(is_changing) and is_changing.issubset(self.__changing_check))
         )
