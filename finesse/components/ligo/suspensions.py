@@ -1,4 +1,4 @@
-from finesse.components import Connector, NodeType
+from finesse.components import Connector, NodeType, NodeDirection
 from finesse.components.mechanical import MIMOTFWorkspace, mimo_fill
 import importlib.resources as pkg_resources
 
@@ -62,14 +62,14 @@ class LIGOTripleSuspension(Connector):
         self.tst._add_node("F_pitch", None, mech_port.F_pitch)
         # Suspension point ground port
         self._add_port("gnd", NodeType.MECHANICAL)
-        self.gnd._add_node("z", None)
-        self.gnd._add_node("yaw", None)
-        self.gnd._add_node("pitch", None)
+        self.gnd._add_node("z", NodeDirection.OUTPUT)
+        self.gnd._add_node("yaw", NodeDirection.OUTPUT)
+        self.gnd._add_node("pitch", NodeDirection.OUTPUT)
         # Penultimate mass port
         self._add_port("pum", NodeType.MECHANICAL)
-        self.pum._add_node("F_z", None)
-        self.pum._add_node("F_yaw", None)
-        self.pum._add_node("F_pitch", None)
+        self.pum._add_node("F_z", NodeDirection.INPUT)
+        self.pum._add_node("F_yaw", NodeDirection.INPUT)
+        self.pum._add_node("F_pitch", NodeDirection.INPUT)
 
         global TRIPLE_DATA
         if TRIPLE_DATA is None:

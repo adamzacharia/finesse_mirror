@@ -246,26 +246,6 @@ class Joint(Connector):
                 mat[:] = self.__I
 
 
-class PZT(Connector):
-    def __init__(self, name):
-
-        super().__init__(name)
-
-        self._add_port("pzt", NodeType.ELECTRICAL)
-        self.pzt._add_node("i", NodeDirection.INPUT)
-
-        self._add_port("mech", NodeType.MECHANICAL)
-        self.mech._add_node("z")
-
-        self._register_node_coupling(self.pzt.i, self.mech.z)
-
-    def _fill_matrix(self, sim):
-        if sim.is_audio:
-            for freq in sim.frequencies:
-                with sim.component_edge_fill(self, "pzt.i->mech.z", freq, None) as mat:
-                    mat[:] = self.__I
-
-
 class FreeMassWorkspace(ConnectorWorkspace):
     pass
 
