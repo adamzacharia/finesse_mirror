@@ -38,7 +38,10 @@ def get_loops_network(model):
 
     for el in model.elements.values():
         if isinstance(el, Connector):
-            if all(p.type == NodeType.ELECTRICAL for p in el.ports if p.is_connected):
+            conn_elec_ports = tuple(
+                p.type == NodeType.ELECTRICAL for p in el.ports if p.is_connected
+            )
+            if len(conn_elec_ports) > 0 and all(conn_elec_ports):
                 if isinstance(el, SignalGenerator):
                     if is_electric(el.node.component):
                         OUT = el.node.port.full_name
