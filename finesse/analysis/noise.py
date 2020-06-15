@@ -138,14 +138,31 @@ class NoiseAnalysisWorkspace(ActionWorkspace):
 
 
 class NoiseAnalysis(Action):
-    def __init__(self, name, f, output_node, *opt_output_nodes, noises=None):
+    def __init__(
+        self,
+        name,
+        mode,
+        start,
+        stop,
+        steps,
+        output_node,
+        *opt_output_nodes,
+        noises=None,
+    ):
         super().__init__(name)
+        if mode not in ("lin", "log"):
+            raise Exception(f"mode must be lin or log")
+
+        if mode == "lin":
+            self.f = np.linspace(start, stop, steps)
+        else:
+            self.f = np.geomspace(start, stop, steps)
+
         if noises is None:
             self.noises = tuple(n.name for n in output_node.component._model.noises)
         else:
             self.noises = tuple(n.name for n in noises)
 
-        self.f = f
         self.output_nodes = tuple(
             (output_node.full_name, *(o.full_name for o in opt_output_nodes))
         )
@@ -185,6 +202,7 @@ class NoiseAnalysis(Action):
         )
         # Always ensure that the Signal frequency variable
         # is present as we always fill that
+        ws.Omega = sympy.var("Omega")
         ws.syms = M.free_symbols | set((ws.Omega,))
         # Solve set of equations (I - M)**-1
         ws.Minv = (eye(*M.shape) - M).inv()
@@ -200,7 +218,6 @@ class NoiseAnalysis(Action):
                     sympy.lambdify(ws.syms, abs(noise_tf) ** 2, "numpy", dummify=False)
                 )
         ws.values = {s: 0 for s in ws.syms}
-        ws.Omega = sympy.var("Omega")
         ws.OMEGA = ws.values[ws.Omega] = 2 * np.pi * self.f
         ws.lambdas = tuple(noise.PSD.lambdify(ws.model.fsig.f) for noise in ws.noises)
         # Get the simulations to do some calculations with in the do step
