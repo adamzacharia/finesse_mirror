@@ -159,12 +159,12 @@ def test_two_mirror_cavity_gen_parse(parser, generator):
     assert_generate_reparse_equivalent(parser, generator, model)
 
 
-def test_signal_generator_applied_to_mirror(parser, generator):
-    """Test that kat script generated from a signal generator applied to a mirror parses into the \
-    same components."""
+def test_signal_generator_applied_to_beamsplitter(parser, generator):
+    """Test that kat script generated from a signal generator applied to a beamsplitter parses \
+    into the same components."""
     model = Model()
-    mirror = Mirror(
-        "m1",
+    beamsplitter = Beamsplitter(
+        "bs1",
         R=0.9,
         T=0.09,
         L=0.01,
@@ -175,8 +175,8 @@ def test_signal_generator_applied_to_mirror(parser, generator):
         mass=10,
         signal_gain=3.141e-6,
     )
-    model.add(mirror)
-    signal_generator = SignalGenerator("sig1", mirror.phase_sig.i)
+    model.add(beamsplitter)
+    signal_generator = SignalGenerator("sig1", beamsplitter.phase_sig.i)
     model.add(signal_generator)
     model.analysis = Noxaxis()
     assert_generate_reparse_equivalent(parser, generator, model)
