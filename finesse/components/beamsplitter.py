@@ -182,11 +182,6 @@ class Beamsplitter(Surface):
         self._add_port("mech", NodeType.MECHANICAL)
         self.mech._add_node("z", NodeDirection.OUTPUT)
 
-        # Signal input
-        self._add_port("phase_sig", NodeType.ELECTRICAL)
-        self.phase_sig._add_node("i", NodeDirection.INPUT)
-        self.phase_sig._add_node("o", NodeDirection.OUTPUT)
-
         # optic to motion couplings
         self._register_node_coupling("P1i_Z", self.p1.i, self.mech.z)
         self._register_node_coupling("P2i_Z", self.p2.i, self.mech.z)

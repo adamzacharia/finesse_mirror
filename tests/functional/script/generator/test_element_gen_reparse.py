@@ -10,12 +10,10 @@ from finesse.components import (
     Isolator,
     Laser,
     Lens,
-    PZT,
     Mirror,
     Modulator,
     Nothing,
     Photodiode,
-    SignalGenerator,
 )
 from finesse.components.electronics import ZPKFilter
 from finesse.gaussian import Gauss
@@ -94,16 +92,6 @@ def test_lens_gen_parse(parser, generator):
     assert_generate_reparse_equivalent(parser, generator, model)
 
 
-@pytest.mark.xfail(reason="PZT is not supported by the parser yet.")
-def test_pzt_gen_parse(parser, generator):
-    """Test that kat script generated from PZT parses into the same component."""
-    model = Model()
-    pzt = PZT("pzt1")
-    model.add(pzt)
-    model.analysis = Noxaxis()
-    assert_generate_reparse_equivalent(parser, generator, model)
-
-
 def test_mirror_gen_parse(parser, generator):
     """Test that kat script generated from mirror parses into the same component."""
     model = Model()
@@ -166,29 +154,6 @@ def test_two_mirror_cavity_gen_parse(parser, generator):
     model.connect(m1.p1, m2.p1)
     cav = Cavity("cav", m1.p1.o, m1.p1.i)
     model.add(cav)
-    model.analysis = Noxaxis()
-    assert_generate_reparse_equivalent(parser, generator, model)
-
-
-def test_signal_generator_applied_to_mirror(parser, generator):
-    """Test that kat script generated from a signal generator applied to a mirror parses into the \
-    same components."""
-    model = Model()
-    mirror = Mirror(
-        "m1",
-        R=0.9,
-        T=0.09,
-        L=0.01,
-        phi=90,
-        Rc=1e3,
-        xbeta=0.1,
-        ybeta=0.2,
-        mass=10,
-        signal_gain=3.141e-6,
-    )
-    model.add(mirror)
-    signal_generator = SignalGenerator("sig1", mirror.phase_sig.i)
-    model.add(signal_generator)
     model.analysis = Noxaxis()
     assert_generate_reparse_equivalent(parser, generator, model)
 
