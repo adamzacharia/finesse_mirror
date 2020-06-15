@@ -101,10 +101,17 @@ class Space(Connector):
         # Modulation input
         self._add_port("phase_sig", NodeType.ELECTRICAL)
         self.phase_sig._add_node("i", NodeDirection.INPUT)
-        self.phase_sig._add_node("o", NodeDirection.OUTPUT)
 
         self.__connect(portA, portB)
         self.__changing_check = set((self.L, self.nr))
+
+    @property
+    def portA(self):
+        return self.p1
+
+    @property
+    def portB(self):
+        return self.p2
 
     def __connect(self, portA, portB):
         """

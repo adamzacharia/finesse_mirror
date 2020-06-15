@@ -131,11 +131,6 @@ class Mirror(Surface):
         self.mech._add_node("F_yaw", NodeDirection.INPUT)
         self.mech._add_node("F_pitch", NodeDirection.INPUT)
 
-        # Modulation inputs couple to the mirror's mechanical motion
-        self._add_port("phase_sig", NodeType.ELECTRICAL)
-        self.phase_sig._add_node("i", NodeDirection.INPUT)
-        self.phase_sig._add_node("o", NodeDirection.OUTPUT)
-
         # Optic to motion couplings
         self._register_node_coupling("P1i_Fz", self.p1.i, self.mech.F_z)
         self._register_node_coupling("P2i_Fz", self.p2.i, self.mech.F_z)

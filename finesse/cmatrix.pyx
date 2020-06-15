@@ -912,7 +912,7 @@ cdef class KLUMatrix(CCSMatrix):
         # return rtn
         return self.rhs_view
 
-    cpdef rgrowth(self):
+    cpdef double rgrowth(self):
         """klu_rgrowth : compute the reciprocal pivot growth
 
         Pivot growth is computed after the input matrix is permuted, scaled, and
@@ -947,7 +947,7 @@ cdef class KLUMatrix(CCSMatrix):
 
         return self.Common.rgrowth
 
-    cpdef rcond(self):
+    cpdef double rcond(self):
         """ klu_rcond: compute min(abs(diag(U))) / max(abs(diag(U)))
 
         This function returns the smallest diagonal entry of U divided by the largest, which is a very
@@ -968,7 +968,7 @@ cdef class KLUMatrix(CCSMatrix):
 
         return self.Common.rcond
 
-    cpdef condest(self):
+    cpdef double condest(self):
         """klu_condest
 
         Computes a reasonably accurate estimate of the 1-norm condition number, using

@@ -27,11 +27,9 @@ class Photodiode(Connector):
         self.p1._add_node("o", NodeDirection.OUTPUT)
 
         self._add_port("p2", NodeType.ELECTRICAL)
-        self.p2._add_node("i", NodeDirection.INPUT)
         self.p2._add_node("o", NodeDirection.OUTPUT)
 
         self._register_node_coupling("P1i_P2o", self.p1.i, self.p2.o)
-        self._register_node_coupling("P2i_P1o", self.p2.i, self.p1.o)
 
     def _get_workspace(self, sim):
         if sim.is_audio:
@@ -75,11 +73,9 @@ class Photodiode1Demod(Connector):
         self.p1._add_node("o", NodeDirection.OUTPUT)
 
         self._add_port("p2", NodeType.ELECTRICAL)
-        self.p2._add_node("i", NodeDirection.INPUT)
         self.p2._add_node("o", NodeDirection.OUTPUT)
 
         self._register_node_coupling("P1i_P2o", self.p1.i, self.p2.o)
-        self._register_node_coupling("P2i_P1o", self.p2.i, self.p1.o)
 
     def _get_workspace(self, sim):
         if sim.is_audio:

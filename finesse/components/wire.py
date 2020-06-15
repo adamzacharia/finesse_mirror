@@ -10,7 +10,7 @@ from finesse.components import Connector
 LOGGER = logging.getLogger(__name__)
 
 from finesse.components.matrixfill import ConnectorWorkspace
-from finesse.components.node import NodeType
+from finesse.components.node import NodeType, NodeDirection
 from finesse.element import model_parameter
 
 
@@ -91,15 +91,21 @@ class Wire(Connector):
         portB : :class:`.Port`, optional
             Port to connect
         """
+        if portA.nodes[0].direction == portB.nodes[0].direction:
+            raise Exception(
+                f"Can not connect two {portA.nodes[0].direction} nodes, {portA.nodes[0]} to {portB.nodes[0]}."
+            )
+
         # From the Wire's perspective the input and output
         # nodes are swapped around for its ports
-        self.p1._add_node("i", None, portA.o)
-        self.p1._add_node("o", None, portA.i)
-        self.p2._add_node("i", None, portB.o)
-        self.p2._add_node("o", None, portB.i)
+        if portA.nodes[0].direction == NodeDirection.INPUT:
+            self.p1._add_node("i", None, portB.o)
+            self.p2._add_node("o", None, portA.i)
+        else:
+            self.p1._add_node("i", None, portA.o)
+            self.p2._add_node("o", None, portB.i)
 
         self._register_node_coupling("P1i_P2o", self.p1.i, self.p2.o)
-        self._register_node_coupling("P2i_P1o", self.p2.i, self.p1.o)
 
     def _get_workspace(self, sim):
         if sim.is_audio:
@@ -123,10 +129,5 @@ class Wire(Connector):
         for _ in ws.frequencies:
             with ws.sim.component_edge_fill3(
                 ws.owner_id, ws.connections.P1i_P2o_idx, _.index, _.index, False,
-            ) as mat:
-                mat[:] = np.exp(1j * ws.values.delay * _.f)
-
-            with ws.sim.component_edge_fill3(
-                ws.owner_id, ws.connections.P2i_P1o_idx, _.index, _.index, False,
             ) as mat:
                 mat[:] = np.exp(1j * ws.values.delay * _.f)

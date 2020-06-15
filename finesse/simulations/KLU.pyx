@@ -56,7 +56,7 @@ cdef class KLUSimulation(BaseMatrixSimulation):
     cdef double rcond_diff_lim
 
     cdef solve(self):
-        cdef double rcond = self._M.rcond()
+        cdef double rcond = (<KLUMatrix>self._M).rcond()
         cdef double diff = abs((self.prev_rcond - rcond)/self.prev_rcond)
 
         #self._M.print_matrix()
@@ -70,14 +70,14 @@ cdef class KLUSimulation(BaseMatrixSimulation):
         self._M.solve()
         #self._M.print_rhs()
 
-    def rcond(self):
-        return self._M.rcond()
+    cpdef double rcond(self):
+        return (<KLUMatrix>self._M).rcond()
 
-    def condest(self):
-        return self._M.condest()
+    cpdef double condest(self):
+        return (<KLUMatrix>self._M).condest()
 
-    def rgrowth(self):
-        return self._M.rgrowth()
+    cpdef double rgrowth(self):
+        return (<KLUMatrix>self._M).rgrowth()
 
     def __enter__(self):
         """
