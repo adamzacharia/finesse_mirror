@@ -44,9 +44,9 @@ def network_model_sagnac():
     )
     model.connect(model.L0.p1, model.BS.p1)
     model.connect(model.BS.p2, model.M1.p1)
-    model.connect(model.M1.p1, model.M2.p1)
-    model.connect(model.M2.p1, model.M3.p1)
-    model.connect(model.M3.p1, model.BS.p3)
+    model.connect(model.M1.p2, model.M2.p1)
+    model.connect(model.M2.p2, model.M3.p1)
+    model.connect(model.M3.p2, model.BS.p3)
 
     model.add(PowerDetector("trns", model.BS.p4.o))
 

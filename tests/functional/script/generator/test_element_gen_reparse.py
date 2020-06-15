@@ -14,7 +14,6 @@ from finesse.components import (
     Modulator,
     Nothing,
     Photodiode,
-    SignalGenerator,
 )
 from finesse.components.electronics import ZPKFilter
 from finesse.gaussian import Gauss
@@ -155,29 +154,6 @@ def test_two_mirror_cavity_gen_parse(parser, generator):
     model.connect(m1.p1, m2.p1)
     cav = Cavity("cav", m1.p1.o, m1.p1.i)
     model.add(cav)
-    model.analysis = Noxaxis()
-    assert_generate_reparse_equivalent(parser, generator, model)
-
-
-def test_signal_generator_applied_to_beamsplitter(parser, generator):
-    """Test that kat script generated from a signal generator applied to a beamsplitter parses \
-    into the same components."""
-    model = Model()
-    beamsplitter = Beamsplitter(
-        "bs1",
-        R=0.9,
-        T=0.09,
-        L=0.01,
-        phi=90,
-        Rc=1e3,
-        xbeta=0.1,
-        ybeta=0.2,
-        mass=10,
-        signal_gain=3.141e-6,
-    )
-    model.add(beamsplitter)
-    signal_generator = SignalGenerator("sig1", beamsplitter.phase_sig.i)
-    model.add(signal_generator)
     model.analysis = Noxaxis()
     assert_generate_reparse_equivalent(parser, generator, model)
 

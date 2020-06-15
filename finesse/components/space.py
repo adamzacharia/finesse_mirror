@@ -67,11 +67,6 @@ class Space(Connector):
             if portA.component._model is not portB.component._model:
                 raise Exception("Port A and B are not part of the same model")
 
-        if portA.is_connected:
-            raise Exception(f"Port {portA} has already been connected to")
-        if portB.is_connected:
-            raise Exception(f"Port {portB} has already been connected to")
-
         if name is None:
             if portA is not None and portB is not None:
                 compA = portA.component.name
@@ -84,6 +79,8 @@ class Space(Connector):
 
         super().__init__(name, SpaceConnections)
 
+        self.__portA = portA
+        self.__portB = portB
         self._add_to_model_namespace = True
         self._namespace = ".spaces"
         self.L = L
@@ -101,19 +98,19 @@ class Space(Connector):
         # Modulation input
         self._add_port("phase_sig", NodeType.ELECTRICAL)
         self.phase_sig._add_node("i", NodeDirection.INPUT)
-
-        self.__connect(portA, portB)
+        if portA is not None and portB is not None:
+            self.connect(portA, portB)
         self.__changing_check = set((self.L, self.nr))
 
     @property
     def portA(self):
-        return self.p1
+        return self.__portA
 
     @property
     def portB(self):
-        return self.p2
+        return self.__portB
 
-    def __connect(self, portA, portB):
+    def connect(self, portA, portB):
         """
         Sets the ports of this `Space`.
 
@@ -125,6 +122,11 @@ class Space(Connector):
         portB : :class:`.Port`, optional
             Port to connect
         """
+        if portA.is_connected:
+            raise Exception(f"Port {portA} has already been connected to")
+        if portB.is_connected:
+            raise Exception(f"Port {portB} has already been connected to")
+
         # From the Space's perspective the input and output
         # nodes are swapped around for its ports
         self.p1._add_node("i", None, portA.o)
