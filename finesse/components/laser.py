@@ -50,13 +50,10 @@ class Laser(Connector, FrequencyGenerator):
         # Modulation inputs
         self._add_port("amp", NodeType.ELECTRICAL)
         self.amp._add_node("i", NodeDirection.INPUT)
-        self.amp._add_node("o", NodeDirection.OUTPUT)
         self._add_port("phs", NodeType.ELECTRICAL)
         self.phs._add_node("i", NodeDirection.INPUT)
-        self.phs._add_node("o", NodeDirection.OUTPUT)
         self._add_port("frq", NodeType.ELECTRICAL)
         self.frq._add_node("i", NodeDirection.INPUT)
-        self.frq._add_node("o", NodeDirection.OUTPUT)
 
         self._register_node_coupling("SIGAMP_P1o", self.amp.i, self.p1.o)
         self._register_node_coupling("SIGPHS_P1o", self.phs.i, self.p1.o)

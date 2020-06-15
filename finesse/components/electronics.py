@@ -27,7 +27,6 @@ class ZPKNodeActuator(Connector):
 
         self._add_port("p1", NodeType.ELECTRICAL)
         self.p1._add_node("i", NodeDirection.INPUT)
-        self.p1._add_node("o", NodeDirection.OUTPUT)
 
         self._add_port("mech", NodeType.MECHANICAL)
         self.mech._add_node("actuation", None, mechanical_node)
@@ -63,14 +62,11 @@ class Amplifier(Connector):
 
         self._add_port("p1", NodeType.ELECTRICAL)
         self.p1._add_node("i", NodeDirection.INPUT)
-        self.p1._add_node("o", NodeDirection.OUTPUT)
 
         self._add_port("p2", NodeType.ELECTRICAL)
-        self.p2._add_node("i", NodeDirection.INPUT)
         self.p2._add_node("o", NodeDirection.OUTPUT)
 
         self._register_node_coupling("P1_P2", self.p1.i, self.p2.o)
-        self._register_node_coupling("P2_P1", self.p2.i, self.p1.o)
 
     def _get_workspace(self, sim):
         if sim.is_audio:
@@ -91,10 +87,8 @@ class Amplifier(Connector):
             ) as mat:
                 mat[:] = ws.values.gain
 
-            with ws.sim.component_edge_fill3(
-                ws.owner_id, ws.connections.P2_P1_idx, 0, 0, False,
-            ) as mat:
-                mat[:] = ws.values.gain
+    def eval(self, f):
+        return float(self.gain)
 
 
 @model_parameter("gain", 1, 0)
@@ -105,14 +99,11 @@ class Filter(Connector):
 
         self._add_port("p1", NodeType.ELECTRICAL)
         self.p1._add_node("i", NodeDirection.INPUT)
-        self.p1._add_node("o", NodeDirection.OUTPUT)
 
         self._add_port("p2", NodeType.ELECTRICAL)
-        self.p2._add_node("i", NodeDirection.INPUT)
         self.p2._add_node("o", NodeDirection.OUTPUT)
 
         self._register_node_coupling("P1_P2", self.p1.i, self.p2.o)
-        self._register_node_coupling("P2_P1", self.p2.i, self.p1.o)
 
     def _get_workspace(self, sim):
         if sim.is_audio:
@@ -127,16 +118,11 @@ class Filter(Connector):
             return None
 
     def fill(self, ws):
-        Hz = ws.values.gain * self.eval(ws.sim.model_data.fsig)
+        Hz = self.eval(ws.sim.model_data.fsig)
 
         for _ in ws.frequencies:
             with ws.sim.component_edge_fill3(
                 ws.owner_id, ws.connections.P1_P2_idx, 0, 0, False,
-            ) as mat:
-                mat[:] = Hz
-
-            with ws.sim.component_edge_fill3(
-                ws.owner_id, ws.connections.P2_P1_idx, 0, 0, False,
             ) as mat:
                 mat[:] = Hz
 
@@ -153,7 +139,10 @@ class ZPKFilter(Filter):
     def eval(self, f):
         import scipy.signal as signal
 
-        return signal.freqs_zpk(self.z, self.p, self.k, 2 * np.pi * f)[1]
+        return (
+            float(self.gain)
+            * signal.freqs_zpk(self.z, self.p, self.k, 2 * np.pi * f)[1]
+        )
 
 
 @model_parameter("gain", 1, 0)
