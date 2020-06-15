@@ -70,3 +70,9 @@ class Freezable:
     def __init__(self):
         """Constructs a new instance of `Freezable` and freezes it."""
         self._freeze()
+
+    def __iter__(self):
+        return (i for key, i in self.__dict__.items() if key[0] != "_")
+
+    def items(self):
+        return ((key, i) for key, i in self.__dict__.items() if key[0] != "_")
