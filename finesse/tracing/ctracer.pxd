@@ -25,6 +25,8 @@ cdef class TraceForest:
 
     cpdef void add_beamsplitter_branch_trees(self)
 
+    cpdef set find_untraversed_nodes(self)
+
     cpdef object find_dependency_from_node(self, object node, bint include_opposite=?)
     cpdef list gather_nodes(self)
 
@@ -34,7 +36,6 @@ cdef class TraceForest:
     cpdef set gather_changing_components(self)
     cdef void _count_source_trees(self)
     cpdef draw(self)
-    #cdef void prepare_for_simulation(self, csimulations.BaseSimulation sim)
 
 
 cdef class TraceTree:
@@ -87,9 +88,6 @@ cdef class TraceTree:
 
     cdef list get_broadest_changing_subtrees(self)
     cpdef draw(self, unicode left_pad=?)
-    #cdef void prepare_for_simulation(self, csimulations.BaseSimulation sim)
 
 
 cdef bint is_abcd_changing(object[:, ::1] M)
-
-#cdef bint trace_changing_trees(csimulations.BaseSimulation sim)
