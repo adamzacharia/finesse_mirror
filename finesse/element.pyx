@@ -541,9 +541,9 @@ cdef class Parameter:
 
             return eval(f"lambda {','.join(ARGS)}: {sym_str}", refs)
         else:
-            if len(args) > 0:
-                raise Exception("Can't specify symbolic arguments to lambdify if this parameter isn't symbolic.")
-            return lambda: self.value
+            # if len(args) > 0:
+            #     raise Exception("Can't specify symbolic arguments to lambdify if this parameter isn't symbolic.")
+            return lambda *x: self.value
 
     def eval(self, bint keep_changing_symbols=False):
         """
