@@ -2,14 +2,14 @@
 
 import pytest
 from finesse import Model
-from finesse.components import SignalGenerator, Beamsplitter
+from finesse.components import SignalGenerator, Mirror
 
 
 @pytest.fixture
 def signal_generator_model():
-    """Model with a beamsplitter, not yet with a signal generator applied."""
+    """Model with a mirror, not yet with a signal generator applied."""
     model = Model()
-    model.add(Beamsplitter("bs1", T=1000e-6, L=0))
+    model.add(Mirror("m1", T=1000e-6, L=0))
     return model
 
 
