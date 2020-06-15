@@ -104,7 +104,7 @@ class Port(Freezable):
                     )
                 node = OpticalNode(name, self, direction, **kwargs)
             elif self.__type == NodeType.MECHANICAL:
-                node = MechanicalNode(name, self, **kwargs)
+                node = MechanicalNode(name, self, direction, **kwargs)
             elif self.__type == NodeType.ELECTRICAL:
                 node = ElectricalNode(name, self, direction, **kwargs)
             else:
@@ -416,7 +416,7 @@ class Node:
             elif self.direction == NodeDirection.BIDIRECTIONAL:
                 raise NotImplementedError()
             else:
-                raise NotImplementedError()
+                raise NotImplementedError(f"{self}, {self.direction}")
 
             for edge in edges:
                 edge_data = self._model.network.get_edge_data(*edge)
@@ -452,8 +452,8 @@ class MechanicalNode(Node):
         Number of mechanical frequencies to model
     """
 
-    def __init__(self, name, port):
-        super().__init__(name, port, NodeType.MECHANICAL, NodeDirection.BIDIRECTIONAL)
+    def __init__(self, name, port, direction):
+        super().__init__(name, port, NodeType.MECHANICAL, direction)
         self.__frequencies = None
         self.__num_frequencies = 1
 

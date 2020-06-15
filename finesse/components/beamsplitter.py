@@ -180,7 +180,7 @@ class Beamsplitter(Surface):
 
         # mirror motion couplings
         self._add_port("mech", NodeType.MECHANICAL)
-        self.mech._add_node("z")
+        self.mech._add_node("z", NodeDirection.OUTPUT)
 
         # Signal input
         self._add_port("phase_sig", NodeType.ELECTRICAL)

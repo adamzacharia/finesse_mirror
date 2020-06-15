@@ -6,6 +6,23 @@ import re
 from finesse.components.node import NodeType
 from finesse.components import Connector, SignalGenerator, Wire
 
+from functools import reduce
+
+
+def dfs_edges_to_paths(a, b):
+    if b[-1] in ("forward", "nontree"):
+        if b[0] == b[1]:
+            return a
+
+        if len(a) == 0:
+            a.append([b[0]])
+        if b[0] != a[-1][-1]:
+            a.append([b[0]])
+
+        a[-1].append(b[1])
+
+    return a
+
 
 def get_loops_network(model):
     """ Reduces a Model network down to an electronic loop network.
@@ -21,7 +38,10 @@ def get_loops_network(model):
 
     for el in model.elements.values():
         if isinstance(el, Connector):
-            if all(p.type == NodeType.ELECTRICAL for p in el.ports if p.is_connected):
+            conn_elec_ports = tuple(
+                p.type == NodeType.ELECTRICAL for p in el.ports if p.is_connected
+            )
+            if len(conn_elec_ports) > 0 and all(conn_elec_ports):
                 if isinstance(el, SignalGenerator):
                     if is_electric(el.node.component):
                         OUT = el.node.port.full_name
@@ -119,18 +139,13 @@ def get_loops_blockdiag_code(kat, f=sys.stdout):
     """,
         file=f,
     )
-    for o in set(out_optics):
-        for i in set(in_optics):
-            for p in networkx.simple_paths.all_simple_paths(net, o, i):
-                print(" -> ".join(p) + ";", file=f)
+    for o in set(out_optics) | set(in_sig):
+        paths = reduce(
+            dfs_edges_to_paths, networkx.dfs_labeled_edges(net, source=o), []
+        )
+        for p in paths:
+            print(" -> ".join(p) + ";", file=f)
 
-    for o in set(in_sig):
-        for i in set(in_optics):
-            for p in networkx.simple_paths.all_simple_paths(net, o, i):
-                print(" -> ".join(p) + ";", file=f)
-
-    for p in networkx.simple_cycles(net):
-        print(" -> ".join(p) + " -> " + p[0] + ";", file=f)
     print("}", file=f)
 
 
