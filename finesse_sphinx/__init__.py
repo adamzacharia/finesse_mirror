@@ -1,6 +1,9 @@
 """Finesse syntax reference documentation extension.
 
-Based on https://www.sphinx-doc.org/en/master/development/tutorials/recipe.html.
+This provides the `kat:command`, `kat:element` and `kat:analysis` directives and indices for use in
+the documentation to document and cross-reference kat-script instructions.
+
+Loosely based on https://www.sphinx-doc.org/en/master/development/tutorials/recipe.html.
 
 Author: Sean Leavey
 """
@@ -210,6 +213,7 @@ class InstructionDirective(ObjectDescription, metaclass=abc.ABCMeta):
         return lines, items
 
     def handle_signature(self, sig, signode):
+        """Use the instruction name as the signature instead of what was written in directive."""
         sig = self.adapter.full_name
         signode += addnodes.desc_name(text=sig)
         return sig
