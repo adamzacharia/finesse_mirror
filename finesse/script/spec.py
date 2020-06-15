@@ -62,7 +62,7 @@ class InstructionAdapter(metaclass=abc.ABCMeta):
 
     This is an abstract class that should be subclassed. Concrete child classes should implement the
     `apply` and `_script_template_substitutions` methods and may choose to also override other
-    methods such as `_should_dump` or `_katify_value`.
+    methods such as `_is_dumpable_given_values` or `_katify_value`.
 
     Parameters
     ----------
@@ -107,6 +107,12 @@ class InstructionAdapter(metaclass=abc.ABCMeta):
         Note: when a parameter has no explict default value, the keyword-only argument `default`
         should be left out or explicitly set to :py:attr:`inspect.Parameter.empty`.
 
+    can_parse : bool, optional
+        Whether the instruction can be parsed from kat script; defaults to True.
+
+    can_unparse : bool, optional
+        Whether the corresponding Python object can be represented in kat script; defaults to True.
+
     Raises
     ------
     ValueError
@@ -129,7 +135,15 @@ class InstructionAdapter(metaclass=abc.ABCMeta):
 
     DEFAULT_TEMPLATE_SPEC = TemplateSpec.KWARGS
 
-    def __init__(self, names, ptype, callspec, arg_proxy_map=None):
+    def __init__(
+        self,
+        names,
+        ptype,
+        callspec,
+        arg_proxy_map=None,
+        can_parse=True,
+        can_unparse=True,
+    ):
         if isinstance(names, str):
             names = [names]
 
@@ -143,6 +157,8 @@ class InstructionAdapter(metaclass=abc.ABCMeta):
         self.callspec = {**{"exclude": []}, **callspec}
 
         self._arg_proxy_map = arg_proxy_map
+        self.can_parse = can_parse
+        self.can_unparse = can_unparse
 
     @property
     def full_name(self):
@@ -357,9 +373,9 @@ class InstructionAdapter(metaclass=abc.ABCMeta):
                         f"The object {container!r} has variadic argument '{param.name}' but no "
                         f"corresponding attribute {container.__class__.__name__}.{param.name}. "
                         f"This attribute is required in order to allow generation of kat script "
-                        f"from the Python object. Alternatively, a dump map can be specified for "
-                        f"the corresponding instruction adapter to define a proxy attribute to use "
-                        f"instead of '{param.name}'."
+                        f"for {self.full_name} from the Python object. Alternatively, a dump map "
+                        f"can be specified for the instruction adapter for {self.full_name} to "
+                        f"define a proxy attribute to use instead of '{param.name}'."
                     ) from e
                 else:
                     raise
@@ -371,7 +387,7 @@ class InstructionAdapter(metaclass=abc.ABCMeta):
 
         return values
 
-    def _should_dump(self, param_values):
+    def _is_dumpable_given_values(self, param_values):
         """Hook to allow subclasses to skip the dump of a command given the provided values.
 
         Parameters
@@ -418,13 +434,19 @@ class InstructionAdapter(metaclass=abc.ABCMeta):
         None
             If the container in its current state has no kat script representation.
         """
+        if not self.can_unparse:
+            LOGGER.debug(
+                f"Ignoring {self} script generation due to can_unparse setting"
+            )
+            return
+
         if template_flags is None:
             template_flags = self.DEFAULT_TEMPLATE_SPEC
 
         # The raw (un-dereferenced) parameter values.
         param_values = self._param_values(container)
 
-        if not self._should_dump(param_values):
+        if not self._is_dumpable_given_values(param_values):
             LOGGER.debug(f"Skipping dump of {self.full_name}")
             return
 
@@ -459,6 +481,10 @@ class InstructionAdapter(metaclass=abc.ABCMeta):
         None
             If the container in its current state has no kat script representation.
         """
+        if not self.can_parse:
+            LOGGER.debug(f"Ignoring {self} syntax generation due to can_parse setting")
+            return
+
         if template_flags is None:
             template_flags = self.DEFAULT_TEMPLATE_SPEC
 
@@ -749,6 +775,12 @@ class CommandAdapter(InstructionAdapter):
 
         Note: when a parameter has no explict default value, the keyword-only argument `default`
         should be left out or explicitly set to :py:attr:`inspect.Parameter.empty`.
+
+    can_parse : bool, optional
+        Whether the instruction can be parsed from kat script; defaults to True.
+
+    can_unparse : bool, optional
+        Whether the corresponding Python object can be represented in kat script; defaults to True.
     """
 
     DEFAULT_TEMPLATE_SPEC = TemplateSpec.STANDARD
@@ -787,7 +819,7 @@ class CommandAdapter(InstructionAdapter):
             **self._build_syntax_param_mapping(),
         }
 
-    def _should_dump(self, param_values):
+    def _is_dumpable_given_values(self, param_values):
         # Don't create script when all values are None.
         return not all(
             [_value_is_none(setting) for setting, _ in param_values.values()]
@@ -856,7 +888,7 @@ class LinkCommandAdapter(CommandAdapter):
 
     def __init__(self):
         super().__init__(
-            "link", Model.link, callspec={"exclude": ["self"]},
+            "link", Model.link, callspec={"exclude": ["self"]}, can_unparse=False
         )
 
     def apply(self, model, _, *args, **kwargs):
@@ -915,6 +947,12 @@ class AnalysisAdapter(InstructionAdapter):
 
         Note: when a parameter has no explict default value, the keyword-only argument `default`
         should be left out or explicitly set to :py:attr:`inspect.Parameter.empty`.
+
+    can_parse : bool, optional
+        Whether the instruction can be parsed from kat script; defaults to True.
+
+    can_unparse : bool, optional
+        Whether the corresponding Python object can be represented in kat script; defaults to True.
     """
 
     DEFAULT_TEMPLATE_SPEC = TemplateSpec.MULTILINE
@@ -1048,6 +1086,12 @@ class ElementAdapter(InstructionAdapter):
 
         Note: when a parameter has no explict default value, the keyword-only argument `default`
         should be left out or explicitly set to :py:attr:`inspect.Parameter.empty`.
+
+    can_parse : bool, optional
+        Whether the instruction can be parsed from kat script; defaults to True.
+
+    can_unparse : bool, optional
+        Whether the corresponding Python object can be represented in kat script; defaults to True.
     """
 
     def __init__(self, names, ptype, **kwargs):
