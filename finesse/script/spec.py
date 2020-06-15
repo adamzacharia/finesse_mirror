@@ -370,12 +370,13 @@ class InstructionAdapter(metaclass=abc.ABCMeta):
                     SigParameter.VAR_KEYWORD,
                 ):
                     raise Exception(
-                        f"The object {container!r} has variadic argument '{param.name}' but no "
+                        f"The callable for the instruction '{self.full_name}' has variadic "
+                        f"argument '{param.name}' but its container, {container!r}, has no "
                         f"corresponding attribute {container.__class__.__name__}.{param.name}. "
                         f"This attribute is required in order to allow generation of kat script "
-                        f"for {self.full_name} from the Python object. Alternatively, a dump map "
-                        f"can be specified for the instruction adapter for {self.full_name} to "
-                        f"define a proxy attribute to use instead of '{param.name}'."
+                        f"for '{self.full_name}'. Alternatively, a dump map can be specified for "
+                        f"the instruction adapter for {self.full_name} to define a proxy attribute "
+                        f"to use instead of '{param.name}'."
                     ) from e
                 else:
                     raise
