@@ -10,7 +10,6 @@ from finesse.components import (
     Isolator,
     Laser,
     Lens,
-    PZT,
     Mirror,
     Modulator,
     Nothing,
@@ -90,16 +89,6 @@ def test_lens_gen_parse(parser, generator):
     model = Model()
     lens = Lens("lens1", f=5.5)
     model.add(lens)
-    model.analysis = Noxaxis()
-    assert_generate_reparse_equivalent(parser, generator, model)
-
-
-@pytest.mark.xfail(reason="PZT is not supported by the parser yet.")
-def test_pzt_gen_parse(parser, generator):
-    """Test that kat script generated from PZT parses into the same component."""
-    model = Model()
-    pzt = PZT("pzt1")
-    model.add(pzt)
     model.analysis = Noxaxis()
     assert_generate_reparse_equivalent(parser, generator, model)
 
