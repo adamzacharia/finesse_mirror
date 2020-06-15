@@ -42,7 +42,7 @@ cdef class BaseSolution(ParameterChangingTreeNode):
         return self.draw_tree(fn_name, title="Solution Tree", show_max_children=3)
 
     def __getitem__(self, key):
-        if isinstance(key, slice):
+        if isinstance(key, (slice, int)):
             return self.children[key]
         elif isinstance(key, str) or not isinstance(key, Iterable):
             rtn = tuple(child for child in self.children if child.name == str(key))

@@ -17,6 +17,7 @@ from .. import Model, components, detectors, gaussian, locks, element
 from ..components import mechanical, electronics
 from ..components.ligo import suspensions as ligo
 from ..analysis import actions
+from ..analysis import noise
 from ..element import Parameter, ParameterRef, Constant, Operation
 from ..utilities.misc import Singleton
 from ..frequency import Fsig
@@ -1232,6 +1233,8 @@ class KatSpec(metaclass=Singleton):
         ElementAdapter(("zpk_actuator", "actuator"), ptype=electronics.ZPKNodeActuator),
         # Lock.
         ElementAdapter("lock", ptype=locks.Lock),
+        # Noises.
+        ElementAdapter("noise", ptype=noise.ClassicalNoise),
         # Gauss.
         ElementAdapter(
             "gauss",
@@ -1258,6 +1261,7 @@ class KatSpec(metaclass=Singleton):
         AnalysisAdapter("x2axis", ptype=actions.X2axis),
         AnalysisAdapter("x3axis", ptype=actions.X3axis),
         # Model physics.
+        AnalysisAdapter("noise_analysis", ptype=noise.NoiseAnalysis),
         AnalysisAdapter("abcd", ptype=actions.ABCD),
         AnalysisAdapter("beam_trace", ptype=actions.BeamTrace),
         AnalysisAdapter("utility_trace", ptype=actions.UtilityTrace),
