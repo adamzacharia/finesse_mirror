@@ -23,7 +23,7 @@ def nobuild_parser(monkeypatch):
         yacc, namespace="model", field="fakefield", index=0, replace_closures=True
     ):
         """Convenience method to get args and kwargs from the YACC object."""
-        _, args, kwargs, _ = yacc.instructions[namespace][index]
+        statement = yacc.instructions[namespace][index]
 
         def recurse_closures(args, kwargs):
             # Substitute parameter and reference closures with strings.
@@ -44,9 +44,9 @@ def nobuild_parser(monkeypatch):
                     kwargs[key] = repr(value)
 
         if replace_closures:
-            recurse_closures(args, kwargs)
+            recurse_closures(statement.args, statement.kwargs)
 
-        return args, kwargs
+        return statement.args, statement.kwargs
 
     def assert_first_arg_equals(yacc, expected, evaluate=False, **kwargs):
         args, _ = get_args(yacc, **kwargs)

@@ -7,6 +7,7 @@ objects/fields.
 import abc
 from enum import Flag, auto
 from collections import defaultdict
+from dataclasses import dataclass
 from string import Template
 from inspect import Parameter as SigParameter, signature, isclass
 from difflib import get_close_matches
@@ -24,6 +25,73 @@ from ..frequency import Fsig
 from ..exceptions import KatParserError
 
 LOGGER = logging.getLogger(__name__)
+
+
+@dataclass
+class ParsedStatement:
+    """Container for parsed statements.
+
+    Statements are top level instructions, e.g. commands, elements or the analysis tree.
+
+    Parameters
+    ----------
+    namespace : str
+        The namespace.
+
+    field : str
+        The field.
+
+    args : tuple
+        The positional arguments.
+
+    kwargs : dict
+        The keyword arguments.
+
+    lineno : int
+        The line number.
+
+    user_defined_namespace : bool
+        Whether the namespace was explicitly defined by the user (True) or resolved from the field
+        (False).
+    """
+
+    namespace: str
+    field: str
+    args: tuple
+    kwargs: dict
+    lineno: int
+    user_defined_namespace: bool
+
+    def user_directive(self, adapter):
+        spec = KatSpec()
+
+        if spec.is_fixed_field_adapter(adapter):
+            # Return the field, and the namespace if the user specified it.
+            if self.user_defined_namespace:
+                return f"{self.namespace} {self.field}"
+            return self.field
+
+        # Return the namespace only.
+        return self.namespace
+
+    @classmethod
+    def nested_from_statement(cls, statement, nested_name, nested_args, nested_kwargs):
+        """Create a nested statement from the parent statement."""
+        return cls(
+            statement.namespace,  # Use the parent's namespace.
+            nested_name,
+            nested_args,
+            nested_kwargs,
+            statement.lineno,
+            False,  # Nested statements cannot have their namespace explicitly defined.
+        )
+
+    @property
+    def only_argument(self):
+        """Check that a single arg or kwarg was specified, and return it."""
+        if len(self.args) + len(self.kwargs) != 1:
+            raise ValueError(f"Exactly 1 argument must be specified for {self!s}")
+        return self.args[0] if self.args else self.kwargs.popitem()[1]
 
 
 class TemplateSpec(Flag):
@@ -176,7 +244,7 @@ class InstructionAdapter(metaclass=abc.ABCMeta):
         return self.names[-1]
 
     @abc.abstractmethod
-    def apply(self, model, field, *args, **kwargs):
+    def apply(self, model, statement):
         """The "setter" for the equivalent Python type.
 
         This is called by the parser to create or set the Python equivalent to the kat script
@@ -188,13 +256,8 @@ class InstructionAdapter(metaclass=abc.ABCMeta):
         model : :class:`.Model`
             The model to use to execute this instruction.
 
-        field : str
-            The field name.
-
-        Other Parameters
-        ----------------
-        args, kwargs
-            Anything else supported by the setter.
+        statement : ParsedStatement
+            The parsed statement.
         """
         raise NotImplementedError
 
@@ -797,22 +860,6 @@ class CommandAdapter(InstructionAdapter):
 
     DEFAULT_TEMPLATE_SPEC = TemplateSpec.STANDARD
 
-    def apply(self, model, field, value):
-        """The "setter" for the equivalent Python type.
-
-        Parameters
-        ----------
-        model : :class:`.Model`
-            The model to use to execute this instruction.
-
-        field : str
-            The field name.
-
-        value
-            The value to set.
-        """
-        setattr(model, field, value)
-
     def _script_template_substitutions(
         self, _, param_values, add_namespace=True, full=False, indent_level=0
     ):
@@ -858,8 +905,18 @@ class FsigCommandAdapter(CommandAdapter):
     def get(self, container, parameter):
         return super().get(getattr(container, "fsig"), parameter)
 
-    def apply(self, model, _, value):
-        setattr(getattr(model, "fsig"), "f", value)
+    def apply(self, model, statement):
+        """The "setter" for the equivalent Python type.
+
+        Parameters
+        ----------
+        model : :class:`.Model`
+            The model to use to execute this instruction.
+
+        statement : ParsedStatement
+            The parsed statement.
+        """
+        setattr(getattr(model, "fsig"), "f", statement.only_argument)
 
 
 class LambdaCommandAdapter(CommandAdapter):
@@ -875,7 +932,18 @@ class LambdaCommandAdapter(CommandAdapter):
             },
         )
 
-    def apply(self, model, _, value):
+    def apply(self, model, statement):
+        """The "setter" for the equivalent Python type.
+
+        Parameters
+        ----------
+        model : :class:`.Model`
+            The model to use to execute this instruction.
+
+        statement : ParsedStatement
+            The parsed statement.
+        """
+        value = statement.only_argument
         setattr(model, "lambda0", value)
         setattr(model, "epsilon", value / (2 * np.pi))
 
@@ -891,8 +959,18 @@ class ModesCommandAdapter(CommandAdapter):
     def get(self, container, parameter):
         return super().get(container, "modes_setting").get(parameter)
 
-    def apply(self, model, _, *args, **kwargs):
-        model.select_modes(*args, **kwargs)
+    def apply(self, model, statement):
+        """The "setter" for the equivalent Python type.
+
+        Parameters
+        ----------
+        model : :class:`.Model`
+            The model to use to execute this instruction.
+
+        statement : ParsedStatement
+            The parsed statement.
+        """
+        model.select_modes(*statement.args, **statement.kwargs)
 
 
 class LinkCommandAdapter(CommandAdapter):
@@ -910,8 +988,18 @@ class LinkCommandAdapter(CommandAdapter):
             singular=False,
         )
 
-    def apply(self, model, _, *args, **kwargs):
-        model.link(*args, **kwargs)
+    def apply(self, model, statement):
+        """The "setter" for the equivalent Python type.
+
+        Parameters
+        ----------
+        model : :class:`.Model`
+            The model to use to execute this instruction.
+
+        statement : ParsedStatement
+            The parsed statement.
+        """
+        model.link(*statement.args, **statement.kwargs)
 
 
 class StartNodeCommandAdapter(CommandAdapter):
@@ -926,6 +1014,19 @@ class StartNodeCommandAdapter(CommandAdapter):
                 "node": (("startnode", SigParameter.POSITIONAL_OR_KEYWORD), {}),
             },
         )
+
+    def apply(self, model, statement):
+        """The "setter" for the equivalent Python type.
+
+        Parameters
+        ----------
+        model : :class:`.Model`
+            The model to use to execute this instruction.
+
+        statement : ParsedStatement
+            The parsed statement.
+        """
+        setattr(model, statement.field, statement.only_argument)
 
 
 class AnalysisAdapter(InstructionAdapter):
@@ -985,7 +1086,7 @@ class AnalysisAdapter(InstructionAdapter):
             names, ptype, callspec={"exclude": ["self"]}, **kwargs,
         )
 
-    def apply(self, model, field, *args, **kwargs):
+    def apply(self, model, statement):
         """The "setter" for the equivalent Python type.
 
         Parameters
@@ -993,33 +1094,30 @@ class AnalysisAdapter(InstructionAdapter):
         model : :class:`.Model`
             The model to use to execute this instruction.
 
-        field : str
-            The field name.
-
-        Other Parameters
-        ----------------
-        args, kwargs
-            Anything else supported by the setter.
+        statement : ParsedStatement
+            The parsed statement.
         """
-        root_action = self._recursively_build_action(field, *args, **kwargs)
+        root_action = self._recursively_build_action(statement)
         setattr(model, "analysis", root_action)
 
     @classmethod
-    def _recursively_build_action(cls, action_name, *args, **kwargs):
+    def _recursively_build_action(cls, statement):
         spec = KatSpec()
 
-        action_type = spec.actions[action_name]
+        action_type = spec.actions[statement.field]
 
         # Ensure args and kwargs are mutable.
-        args = list(args)
-        kwargs = dict(kwargs)
+        args = list(statement.args)
+        kwargs = dict(statement.kwargs)
 
         for index, arg in enumerate(args):
             if isinstance(arg, tuple) and arg[0] in spec.actions:
                 # Build nested action.
                 nested_name, (nested_args, nested_kwargs) = arg
                 args[index] = cls._recursively_build_action(
-                    nested_name, *nested_args, **nested_kwargs
+                    ParsedStatement.nested_from_statement(
+                        statement, nested_name, nested_args, nested_kwargs
+                    )
                 )
 
         for key, kwarg in kwargs.items():
@@ -1027,7 +1125,9 @@ class AnalysisAdapter(InstructionAdapter):
                 # Build nested action.
                 nested_name, (nested_args, nested_kwargs) = kwarg
                 kwargs[key] = cls._recursively_build_action(
-                    nested_name, *nested_args, **nested_kwargs
+                    ParsedStatement.nested_from_statement(
+                        statement, nested_name, nested_args, nested_kwargs
+                    )
                 )
 
         try:
@@ -1036,7 +1136,7 @@ class AnalysisAdapter(InstructionAdapter):
             # The constructor call was invalid. Interpret the exception in the context of the action
             # spec.
             KatParserError.interpret_exception(
-                e, spec.fixed_field_adapter_by_ptype("analysis", action_type)
+                e, spec.fixed_field_adapter_by_ptype("analysis", action_type), statement
             )
             raise e
 
@@ -1126,7 +1226,7 @@ class ElementAdapter(InstructionAdapter):
             names, ptype, callspec={"exclude": ["self", "name"]}, **kwargs,
         )
 
-    def apply(self, model, field, *args, **kwargs):
+    def apply(self, model, statement):
         """The "setter" for the equivalent Python type.
 
         Parameters
@@ -1134,15 +1234,10 @@ class ElementAdapter(InstructionAdapter):
         model : :class:`.Model`
             The model to use to execute this instruction.
 
-        field : str
-            The field name.
-
-        Other Parameters
-        ----------------
-        args, kwargs
-            Anything else supported by the setter.
+        statement : ParsedStatement
+            The parsed statement.
         """
-        model.add(self.ptype(field, *args, **kwargs))
+        model.add(self.ptype(statement.field, *statement.args, **statement.kwargs))
 
     def _script_template_substitutions(
         self, container, param_values, add_namespace=True, full=False, indent_level=0
@@ -1662,6 +1757,12 @@ class KatSpec(metaclass=Singleton):
             return self.fixed_field_adapters[namespace]
         except KeyError:
             return self.variable_field_adapters[namespace]
+
+    def is_fixed_field_adapter(self, adapter):
+        for namespace in self.fixed_field_adapters:
+            if adapter.full_name in self.fixed_field_adapters[namespace]:
+                return True
+        return False
 
     def variable_field_adapter_by_ptype(self, ptype):
         """Get an adapter for a variable-field namespace by type."""

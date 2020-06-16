@@ -130,8 +130,8 @@ class KatParser(BaseKatParser):
     def _build(self, parser, model):
         """Constructs a new model or appends to an existing model using the parsed kat code."""
         parser_spec = KatSpec()
-        # Mapping of namespaces to fields to the line numbers they are defined on for instructions
-        # that can only be specified once per script.
+        # Mapping of adapter full names to fields to statements for instructions that can only be
+        # specified once per script.
         singular_instructions_added = defaultdict(dict)
 
         # Loop over instructions using the order defined in the instruction specification. This
@@ -140,43 +140,52 @@ class KatParser(BaseKatParser):
         for namespace in sorted(
             parser.instructions, key=parser_spec.namespace_priority
         ):
-            for field, args, kwargs, lineno in parser.instructions[namespace]:
+            for statement in parser.instructions[namespace]:
                 try:
-                    adapter = parser_spec.namespace_field_adapter(namespace, field)
+                    adapter = parser_spec.namespace_field_adapter(
+                        namespace, statement.field
+                    )
                 except KeyError as e:
                     raise KatParserError.with_unsupported_field(
-                        field, namespace, lineno, None, self.text,
+                        statement, self.text
                     ) from e
 
                 if adapter.singular:
-                    if field in singular_instructions_added[namespace]:
-                        raise KatParserError.with_duplicate_instruction(
+                    if (
+                        statement.field
+                        in singular_instructions_added[adapter.full_name]
+                    ):
+                        raise KatParserError.with_duplicate_statement(
                             adapter,
-                            lineno,
+                            statement,
+                            singular_instructions_added[adapter.full_name][
+                                statement.field
+                            ],
                             self.text,
-                            singular_instructions_added[namespace][field],
                         )
 
-                    singular_instructions_added[namespace][field] = lineno
+                    singular_instructions_added[adapter.full_name][
+                        statement.field
+                    ] = statement
 
                 LOGGER.debug(
-                    f"Adding '{namespace} {field}' to {model!r} (args={args}, kwargs={kwargs}"
+                    f"Adding '{namespace} {statement.field}' ({statement!s}) to {model!r}"
                 )
 
                 # Resolve parameters like a pd's node argument to point to the object reference.
-                _resolve_parameters(model, args, kwargs)
+                _resolve_parameters(model, statement.args, statement.kwargs)
 
                 if namespace == "analysis":
-                    _resolve_analysis_args(model, args, kwargs)
+                    _resolve_analysis_args(model, statement.args, statement.kwargs)
 
                 try:
                     # Do what the instruction is supposed to do: add the component to the model,
                     # set the model field, etc.
-                    adapter.apply(model, field, *args, **kwargs)
+                    adapter.apply(model, statement)
                 except Exception as e:
                     # Raise exception with bad line.
-                    raise KatParserError.with_parsed_instruction(
-                        e, adapter, lineno, self.text
+                    raise KatParserError.with_parsed_statement(
+                        e, adapter, statement, self.text
                     ) from e
 
         if model.analysis is None:
@@ -196,16 +205,16 @@ class KatParser(BaseKatParser):
                     # The reference is invalid, e.g. it refers to its own value or a non-existent
                     # component.
                     # Find the line the instruction was on.
-                    parsed_lineno = parser.parsed_instruction_lineno(namespace, el.name)
+                    statement = parser.parsed_statement(namespace, el.name)
 
-                    if parsed_lineno is None:
+                    if statement is None:
                         # Just reraise.
                         raise e
 
-                    raise KatParserError.with_parsed_instruction(
+                    raise KatParserError.with_parsed_statement(
                         e,
                         parser_spec.namespace_field_adapter(namespace, el.name),
-                        parsed_lineno,
+                        statement,
                         self.text,
                     ) from e
 
