@@ -1,6 +1,6 @@
 import finesse
 import numpy as np
-from finesse.components import NodeType, Wire
+
 from finesse.element import ModelElement, model_parameter
 from finesse.solutions.base import BaseSolution
 from finesse.analysis.actions import Action, ActionWorkspace
@@ -47,7 +47,10 @@ class NoiseSolution(BaseSolution):
         for k, v in self.noises[output_node].items():
             if noises is not None and k not in noises:
                 continue
-            ax.loglog(self.f, v, label=k)
+            if hasattr(v, "shape"):
+                ax.loglog(self.f, v, label=k)
+            else:
+                ax.loglog(self.f, v * np.ones_like(self.f), label=k)
 
         if (noises is not None and len(noises) > 1) or (show_total and noises is None):
             ax.loglog(
@@ -65,6 +68,7 @@ class NoiseSolution(BaseSolution):
 def get_loop_network(model):
     import networkx
     import sympy
+    from finesse.components import NodeType, Wire
 
     net = networkx.digraph.DiGraph()
 
@@ -74,13 +78,15 @@ def get_loop_network(model):
     optics_in = set()  # nodes going into the optics
     optics_out = set()  # nodes coming out of the optics
     Omega = sympy.var("Omega")
+    noise_nodes = tuple(n.node.full_name for n in model.noises)
+
     for i, o, d in model.network.edges(data=True):
         # Keep any edge going into an electronic element
         if (
             d["out_ref"]().type == NodeType.ELECTRICAL
             or d["in_ref"]().type == NodeType.ELECTRICAL
         ):
-            if d["in_ref"]().connection:
+            if d["in_ref"]().connection or i in noise_nodes or o in noise_nodes:
                 # Store the nodes that inject into an optical node
                 # and those optical nodes that feed into the electronics
                 if d["in_ref"]().type == NodeType.OPTICAL:
@@ -106,6 +112,8 @@ def get_loop_network(model):
 
 
 def nx_to_coo_sparse(G, nodelist=None):
+    from itertools import chain
+
     if nodelist is None:
         nodelist = list(G)
     nlen = len(nodelist)
@@ -117,13 +125,20 @@ def nx_to_coo_sparse(G, nodelist=None):
         raise Exception("Ambiguous ordering: `nodelist` contained duplicates.")
 
     index = dict(zip(nodelist, range(nlen)))
+    # build I-M sparse matrix
     coefficients = zip(
-        *(
-            (index[u], index[v], d["symbol"])
-            for u, v, d in G.edges(nodelist, data=True)
-            if u in index and v in index
+        *chain(
+            # Add in I matrix
+            ((i, i, 1) for i in range(nlen)),
+            # negative off-diagonal elements
+            (
+                (index[u], index[v], -d["symbol"])
+                for u, v, d in G.edges(nodelist, data=True)
+                if u in index and v in index
+            ),
         )
     )
+
     try:
         row, col, data = coefficients
     except ValueError:
@@ -175,7 +190,8 @@ class NoiseAnalysis(Action):
 
     def setup(self, s_prev, model: finesse.model.Model):
         import sympy
-        from sympy.matrices import SparseMatrix, eye
+        from sympy.matrices import SparseMatrix
+        from sympy import Matrix
 
         ws = NoiseAnalysisWorkspace(s_prev, model)
         ws.s_prev = s_prev
@@ -195,8 +211,9 @@ class NoiseAnalysis(Action):
         ws.loop_network = get_loop_network(model)
         ws.noises = tuple(n for n in model.noises if n.name in self.noises)
         assert len(ws.noises) > 0
+        # returns a I-M matrix for solving
         rcv = nx_to_coo_sparse(ws.loop_network)
-        nodes = tuple(ws.loop_network.nodes)
+        ws.M_nodes = nodes = tuple(ws.loop_network.nodes)
         M = SparseMatrix(
             None, {k: v for k, v in zip(tuple(zip(rcv[0], rcv[1])), rcv[2])}
         )
@@ -204,8 +221,7 @@ class NoiseAnalysis(Action):
         # is present as we always fill that
         ws.Omega = sympy.var("Omega")
         ws.syms = M.free_symbols | set((ws.Omega,))
-        # Solve set of equations (I - M)**-1
-        ws.Minv = (eye(*M.shape) - M).inv()
+        ws.Minv = Matrix(M).inv()
         # Fill up a dict of how each noise
         # couples into each output node
         ws.TF = tuple([] for i in range(len(self.output_nodes)))
@@ -213,7 +229,7 @@ class NoiseAnalysis(Action):
             for j, noise in enumerate(ws.noises):
                 noise_tf = ws.Minv[
                     nodes.index(noise.node.full_name), nodes.index(onode)
-                ]
+                ].expand()
                 ws.TF[i].append(
                     sympy.lambdify(ws.syms, abs(noise_tf) ** 2, "numpy", dummify=False)
                 )
@@ -246,6 +262,8 @@ class NoiseAnalysis(Action):
         ws.sol = NoiseSolution(
             self.name, self.f, self.output_nodes, ws.noises, ws.s_prev
         )
+        ws.sol.Minv = ws.Minv
+        ws.sol.Minv_nodes = ws.M_nodes
         self.update_symbolic_values(ws)
         v = ws.values.values()
         for i, onode in enumerate(self.output_nodes):
