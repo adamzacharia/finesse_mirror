@@ -55,7 +55,6 @@ def test_directional_beamsplitter_gen_parse(parser, generator):
     assert_generate_reparse_equivalent(parser, generator, model)
 
 
-@pytest.mark.xfail(reason="ZPKFilter is not supported by the parser yet.")
 def test_filter_zpk_gen_parse(parser, generator):
     """Test that kat script generated from zpk filter parses into the same component."""
     model = Model()
