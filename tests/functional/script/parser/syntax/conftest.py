@@ -19,9 +19,11 @@ def nobuild_parser(monkeypatch):
 
     monkeypatch.setattr(KatParser, "_build", mock_build)
 
-    def get_args(yacc, namespace="model", field="fakefield", replace_closures=True):
+    def get_args(
+        yacc, namespace="model", field="fakefield", index=0, replace_closures=True
+    ):
         """Convenience method to get args and kwargs from the YACC object."""
-        args, kwargs, _ = yacc.instructions[namespace][field]
+        _, args, kwargs, _ = yacc.instructions[namespace][index]
 
         def recurse_closures(args, kwargs):
             # Substitute parameter and reference closures with strings.

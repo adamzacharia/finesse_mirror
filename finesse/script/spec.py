@@ -114,6 +114,10 @@ class InstructionAdapter(metaclass=abc.ABCMeta):
     can_unparse : bool, optional
         Whether the corresponding Python object can be represented in kat script; defaults to True.
 
+    singular : bool, optional
+        Whether the instruction can only be specified once per script with the same field; defaults
+        to True.
+
     Raises
     ------
     ValueError
@@ -144,6 +148,7 @@ class InstructionAdapter(metaclass=abc.ABCMeta):
         arg_proxy_map=None,
         can_parse=True,
         can_unparse=True,
+        singular=True,
     ):
         if isinstance(names, str):
             names = [names]
@@ -160,6 +165,7 @@ class InstructionAdapter(metaclass=abc.ABCMeta):
         self._arg_proxy_map = arg_proxy_map
         self.can_parse = can_parse
         self.can_unparse = can_unparse
+        self.singular = singular
 
     @property
     def full_name(self):
@@ -783,6 +789,10 @@ class CommandAdapter(InstructionAdapter):
 
     can_unparse : bool, optional
         Whether the corresponding Python object can be represented in kat script; defaults to True.
+
+    singular : bool, optional
+        Whether the instruction can only be specified once per script with the same field; defaults
+        to True.
     """
 
     DEFAULT_TEMPLATE_SPEC = TemplateSpec.STANDARD
@@ -886,11 +896,18 @@ class ModesCommandAdapter(CommandAdapter):
 
 
 class LinkCommandAdapter(CommandAdapter):
-    """Adapter for the "link" command."""
+    """Adapter for the "link" command.
+
+    Link commands may be specified multiple times.
+    """
 
     def __init__(self):
         super().__init__(
-            "link", Model.link, callspec={"exclude": ["self"]}, can_unparse=False
+            "link",
+            Model.link,
+            callspec={"exclude": ["self"]},
+            can_unparse=False,
+            singular=False,
         )
 
     def apply(self, model, _, *args, **kwargs):
@@ -955,6 +972,10 @@ class AnalysisAdapter(InstructionAdapter):
 
     can_unparse : bool, optional
         Whether the corresponding Python object can be represented in kat script; defaults to True.
+
+    singular : bool, optional
+        Whether the instruction can only be specified once per script with the same field; defaults
+        to True.
     """
 
     DEFAULT_TEMPLATE_SPEC = TemplateSpec.MULTILINE
@@ -1094,6 +1115,10 @@ class ElementAdapter(InstructionAdapter):
 
     can_unparse : bool, optional
         Whether the corresponding Python object can be represented in kat script; defaults to True.
+
+    singular : bool, optional
+        Whether the instruction can only be specified once per script with the same field; defaults
+        to True.
     """
 
     def __init__(self, names, ptype, **kwargs):

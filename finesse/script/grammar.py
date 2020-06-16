@@ -164,10 +164,15 @@ class KatYACC(Parser):
     )
 
     def __init__(self):
-        self.instructions = defaultdict(dict)
         self.errors = []
-
         self._kat_spec = KatSpec()
+        # Mapping of namespaces to lists containing (field, args, kwargs, lineno).
+        self.instructions = defaultdict(list)
+
+    def parsed_instruction_lineno(self, namespace, field):
+        for this_field, _, _, lineno in self.instructions[namespace]:
+            if this_field == field:
+                return lineno
 
     @_(
         "statement NEWLINE", "input statement NEWLINE",
@@ -176,17 +181,7 @@ class KatYACC(Parser):
         _do_log("input", p)
 
         namespace, field, (args, kwargs), lineno = p.statement
-
-        if namespace in self.instructions and field in self.instructions[namespace]:
-            self.errors.append(
-                (
-                    f"Duplicate field '{field}' in namespace '{namespace}'.",
-                    lineno,
-                    None,
-                )
-            )
-
-        self.instructions[namespace][field] = args, kwargs, p.lineno
+        self.instructions[namespace].append((field, args, kwargs, p.lineno))
 
     @_("field_and_params", "NAMESPACE WHITESPACE field_and_params")
     def statement(self, p):

@@ -262,6 +262,19 @@ class KatParserError(ValueError):  # __NODOC__
         message = "\n".join(message_lines)
         return cls(message, **kwargs)
 
+    @classmethod
+    def with_duplicate_instruction(
+        cls, adapter, lineno, script, previous_lineno, **kwargs
+    ):
+        return cls.with_parsed_instruction(
+            f"The instruction '{adapter.full_name}' can only be specified once (previously "
+            f"specified on line {previous_lineno})",
+            adapter,
+            lineno,
+            script,
+            **kwargs,
+        )
+
     def _render_traceback_(self):
         """ use custom traceback in IPython/Jupyter"""
         tb = TracebackHandler()

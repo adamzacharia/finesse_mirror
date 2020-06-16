@@ -3,6 +3,7 @@
 """Finesse kat-script parser."""
 
 import logging
+from collections import defaultdict
 
 from .base import BaseKatParser
 from .spec import KatSpec
@@ -129,6 +130,9 @@ class KatParser(BaseKatParser):
     def _build(self, parser, model):
         """Constructs a new model or appends to an existing model using the parsed kat code."""
         parser_spec = KatSpec()
+        # Mapping of namespaces to fields to the line numbers they are defined on for instructions
+        # that can only be specified once per script.
+        singular_instructions_added = defaultdict(dict)
 
         # Loop over instructions using the order defined in the instruction specification. This
         # order ensures that components like mirrors get added ahead of spaces, which may reference
@@ -136,13 +140,24 @@ class KatParser(BaseKatParser):
         for namespace in sorted(
             parser.instructions, key=parser_spec.namespace_priority
         ):
-            for field, (args, kwargs, lineno) in parser.instructions[namespace].items():
+            for field, args, kwargs, lineno in parser.instructions[namespace]:
                 try:
                     spec = parser_spec.namespace_field_spec(namespace, field)
                 except KeyError as e:
                     raise KatParserError.with_unsupported_field(
                         field, namespace, lineno, None, self.text,
                     ) from e
+
+                if spec.singular:
+                    if field in singular_instructions_added[namespace]:
+                        raise KatParserError.with_duplicate_instruction(
+                            spec,
+                            lineno,
+                            self.text,
+                            singular_instructions_added[namespace][field],
+                        )
+
+                    singular_instructions_added[namespace][field] = lineno
 
                 LOGGER.debug(
                     f"Adding '{namespace} {field}' to {model!r} (args={args}, kwargs={kwargs}"
@@ -181,28 +196,17 @@ class KatParser(BaseKatParser):
                     # The reference is invalid, e.g. it refers to its own value or a non-existent
                     # component.
                     # Find the line the instruction was on.
-                    parsed = self._parsed_field(parser, namespace, el.name)
+                    parsed_lineno = parser.parsed_instruction_lineno(namespace, el.name)
 
-                    if parsed is None:
+                    if parsed_lineno is None:
                         # Just reraise.
                         raise e
-
-                    _, _, lineno = parsed
 
                     raise KatParserError.with_parsed_instruction(
                         e,
                         parser_spec.namespace_field_spec(namespace, el.name),
-                        lineno,
+                        parsed_lineno,
                         self.text,
                     ) from e
 
         return model
-
-    def _parsed_field(self, parser, namespace, field):
-        """Get the parsed instance of the specified namespace and field."""
-        if namespace in parser.instructions and field in parser.instructions[namespace]:
-            return parser.instructions[namespace][field]
-
-    def _has_parsed_field(self, parser, namespace, field):
-        """Check if the parsed script has at least one of the specified field and namespace."""
-        return self._parsed_field(parser, namespace, field) is not None
