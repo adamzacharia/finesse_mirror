@@ -142,16 +142,16 @@ class KatParser(BaseKatParser):
         ):
             for field, args, kwargs, lineno in parser.instructions[namespace]:
                 try:
-                    spec = parser_spec.namespace_field_spec(namespace, field)
+                    adapter = parser_spec.namespace_field_adapter(namespace, field)
                 except KeyError as e:
                     raise KatParserError.with_unsupported_field(
                         field, namespace, lineno, None, self.text,
                     ) from e
 
-                if spec.singular:
+                if adapter.singular:
                     if field in singular_instructions_added[namespace]:
                         raise KatParserError.with_duplicate_instruction(
-                            spec,
+                            adapter,
                             lineno,
                             self.text,
                             singular_instructions_added[namespace][field],
@@ -172,11 +172,11 @@ class KatParser(BaseKatParser):
                 try:
                     # Do what the instruction is supposed to do: add the component to the model,
                     # set the model field, etc.
-                    spec.apply(model, field, *args, **kwargs)
+                    adapter.apply(model, field, *args, **kwargs)
                 except Exception as e:
                     # Raise exception with bad line.
                     raise KatParserError.with_parsed_instruction(
-                        e, spec, lineno, self.text
+                        e, adapter, lineno, self.text
                     ) from e
 
         if model.analysis is None:
@@ -204,7 +204,7 @@ class KatParser(BaseKatParser):
 
                     raise KatParserError.with_parsed_instruction(
                         e,
-                        parser_spec.namespace_field_spec(namespace, el.name),
+                        parser_spec.namespace_field_adapter(namespace, el.name),
                         parsed_lineno,
                         self.text,
                     ) from e

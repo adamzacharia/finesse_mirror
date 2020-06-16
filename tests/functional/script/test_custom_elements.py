@@ -19,7 +19,8 @@ def test_custom_component_registration__existing_name__valid_with_flag(
     valid."""
     mock_katspec_instance.register_element("isolator", custom_element, overwrite=True)
     assert (
-        mock_katspec_instance.namespace_field_spec("isolator").ptype == custom_element
+        mock_katspec_instance.namespace_field_adapter("isolator").ptype
+        == custom_element
     )
 
 
@@ -41,7 +42,7 @@ def test_custom_detector_registration__existing_name__valid_with_flag(
         "amplitude_detector", custom_detector, overwrite=True
     )
     assert (
-        mock_katspec_instance.namespace_field_spec("amplitude_detector").ptype
+        mock_katspec_instance.namespace_field_adapter("amplitude_detector").ptype
         == custom_detector
     )
 

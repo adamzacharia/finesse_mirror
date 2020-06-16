@@ -27,8 +27,8 @@
     KatSpec.register_function
     KatSpec.register_action
     KatSpec.namespace_fields
-    KatSpec.variable_field_spec_by_ptype
-    KatSpec.fixed_field_spec_by_ptype
+    KatSpec.variable_field_adapter_by_ptype
+    KatSpec.fixed_field_adapter_by_ptype
     KatSpec.resolve_namespace
-    KatSpec.namespace_field_spec
+    KatSpec.namespace_field_adapter
     KatSpec.match_fuzzy_namespace

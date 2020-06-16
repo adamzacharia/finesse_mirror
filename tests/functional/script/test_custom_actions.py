@@ -19,6 +19,6 @@ def test_custom_action_registration__existing_name__valid_with_flag(
     valid."""
     mock_katspec_instance.register_action("xaxis", custom_action, overwrite=True)
     assert (
-        mock_katspec_instance.namespace_field_spec("analysis", "xaxis").ptype
+        mock_katspec_instance.namespace_field_adapter("analysis", "xaxis").ptype
         == custom_action
     )

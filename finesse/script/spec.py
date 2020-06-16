@@ -1036,7 +1036,7 @@ class AnalysisAdapter(InstructionAdapter):
             # The constructor call was invalid. Interpret the exception in the context of the action
             # spec.
             KatParserError.interpret_exception(
-                e, spec.fixed_field_spec_by_ptype("analysis", action_type)
+                e, spec.fixed_field_adapter_by_ptype("analysis", action_type)
             )
             raise e
 
@@ -1434,8 +1434,8 @@ class KatSpec(metaclass=Singleton):
                 sarglist = ", ".join(sargs)
                 value = f"{value.name}({sarglist})"
         elif isinstance(value, actions.Action):
-            spec = self.fixed_field_spec_by_ptype("analysis", value.__class__)
-            value = spec.script(
+            adapter = self.fixed_field_adapter_by_ptype("analysis", value.__class__)
+            value = adapter.script(
                 value, add_namespace=False, full=full, indent_level=indent_level + 1
             )
         elif isinstance(value, Iterable):
@@ -1645,8 +1645,8 @@ class KatSpec(metaclass=Singleton):
     @property
     def actions(self):
         return {
-            field: spec.ptype
-            for field, spec in self.fixed_field_adapters["analysis"].items()
+            field: adapter.ptype
+            for field, adapter in self.fixed_field_adapters["analysis"].items()
         }
 
     def namespace_priority(self, namespace):
@@ -1663,17 +1663,17 @@ class KatSpec(metaclass=Singleton):
         except KeyError:
             return self.variable_field_adapters[namespace]
 
-    def variable_field_spec_by_ptype(self, ptype):
-        """Get a spec for a variable-field namespace by type."""
-        for namespace, spec in self.variable_field_adapters.items():
-            if spec.ptype == ptype:
-                return namespace, spec
+    def variable_field_adapter_by_ptype(self, ptype):
+        """Get an adapter for a variable-field namespace by type."""
+        for namespace, adapter in self.variable_field_adapters.items():
+            if adapter.ptype == ptype:
+                return namespace, adapter
 
-    def fixed_field_spec_by_ptype(self, namespace, ptype):
-        """Get a spec for a fixed-field namespace by type and namespace."""
-        for spec in self.fixed_field_adapters[namespace].values():
-            if spec.ptype == ptype:
-                return spec
+    def fixed_field_adapter_by_ptype(self, namespace, ptype):
+        """Get an adapter for a fixed-field namespace by type and namespace."""
+        for adapter in self.fixed_field_adapters[namespace].values():
+            if adapter.ptype == ptype:
+                return adapter
 
     def resolve_namespace(self, field):
         """Determine the namespace for a given field.
@@ -1719,7 +1719,7 @@ class KatSpec(metaclass=Singleton):
             # We found a single namespace.
             return found_namespaces[0]
 
-    def namespace_field_spec(self, namespace, field=None):
+    def namespace_field_adapter(self, namespace, field=None):
         """Get the instruction spec for the specified namespace and field."""
         try:
             return self.fixed_field_adapters[namespace][field]
