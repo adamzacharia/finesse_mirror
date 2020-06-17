@@ -1770,9 +1770,9 @@ class KatSpec(metaclass=Singleton):
 
     def variable_field_adapter_by_ptype(self, ptype):
         """Get an adapter for a variable-field namespace by type."""
-        for namespace, adapter in self.variable_field_adapters.items():
+        for adapter in self.variable_field_adapters.values():
             if adapter.ptype == ptype:
-                return namespace, adapter
+                return adapter
 
     def fixed_field_adapter_by_ptype(self, namespace, ptype):
         """Get an adapter for a fixed-field namespace by type and namespace."""

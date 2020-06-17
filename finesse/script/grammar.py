@@ -169,10 +169,12 @@ class KatYACC(Parser):
         # Mapping of namespaces to lists containing ParsedStatement objects.
         self.instructions = defaultdict(list)
 
-    def parsed_statement(self, namespace, field):
-        for statement in self.instructions[namespace]:
-            if statement.field == field:
-                return statement
+    def statement_for_built_variable_field_object(self, adapter, pobj):
+        """Get the statement corresponding to the specified variable field adapter and object."""
+        for namespace in adapter.names:
+            for statement in self.instructions[namespace]:
+                if statement.field == pobj.name:
+                    return statement
 
     @_(
         "statement NEWLINE", "input statement NEWLINE",

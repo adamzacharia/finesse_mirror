@@ -119,7 +119,7 @@ class KatGenerator(BaseKatGenerator):
         return meta_lines + element_lines + command_lines + analysis_lines
 
     def element_script(self, element, **kwargs):
-        _, adapter = self._kat_spec.variable_field_adapter_by_ptype(element.__class__)
+        adapter = self._kat_spec.variable_field_adapter_by_ptype(element.__class__)
         LOGGER.debug(f"Generating script for element '{element.name}'")
         return adapter.script(element, **kwargs)
 

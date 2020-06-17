@@ -209,18 +209,20 @@ class KatParser(BaseKatParser):
                 except ValueError as e:
                     # The reference is invalid, e.g. it refers to its own value or a non-existent
                     # component.
+                    # Find the element's adapter.
+                    adapter = parser_spec.variable_field_adapter_by_ptype(el.__class__)
+
                     # Find the line the instruction was on.
-                    statement = parser.parsed_statement(namespace, el.name)
+                    statement = parser.statement_for_built_variable_field_object(
+                        adapter, el
+                    )
 
                     if statement is None:
                         # Just reraise.
                         raise e
 
                     raise KatParserError.with_parsed_statement(
-                        e,
-                        parser_spec.namespace_field_adapter(namespace, el.name),
-                        statement,
-                        self.text,
+                        e, adapter, statement, self.text
                     ) from e
 
         return model
