@@ -55,6 +55,13 @@ cdef class TraceForest:
         self.add_gauss_trees(gausses, startnode)
         self.add_beamsplitter_branch_trees()
 
+        cdef set diff = self.find_untraversed_nodes()
+        if len(diff):
+            raise RuntimeError(
+                "Bug encountered! The following optical nodes are missing from the "
+                f"model trace forest:\n{diff}"
+            )
+
     cpdef void clear(self):
         """Clears the trace forest, removing all trace trees."""
         self.forest.clear()
@@ -234,16 +241,10 @@ cdef class TraceForest:
     cpdef void add_beamsplitter_branch_trees(self):
         cdef:
             double node_nr, pre_node_nr
+            set diff = self.find_untraversed_nodes()
+            dict branch_start_nodes = {}
 
-        nodes_traversed = set(self.gather_nodes())
-        nominal_diff = set(self.model.optical_nodes).difference(nodes_traversed)
-        real_diff = set()
-        for node in nominal_diff:
-            if node.opposite not in nodes_traversed:
-                real_diff.add(node)
-
-        branch_start_nodes = {}
-        for node in real_diff:
+        for node in diff:
             pre = list(self.model.optical_network.predecessors(node.full_name))
             node_nr = refractive_index(node)
             for pre_node_name in pre:
@@ -251,7 +252,7 @@ cdef class TraceForest:
                 pre_node_nr = refractive_index(pre_node)
                 # if predecessor node is also in the set of unreachable nodes OR
                 # the refractive index at this node is not the same then skip it
-                if pre_node in real_diff or not float_eq(node_nr, pre_node_nr):
+                if pre_node in diff or not float_eq(node_nr, pre_node_nr):
                     continue
 
                 branch_start_nodes[pre_node] = self.find_dependency_from_node(pre_node)
@@ -262,6 +263,22 @@ cdef class TraceForest:
                 TraceTree.from_node(node, dependency, all_cavity_nodes=self.all_cavity_nodes)
             )
             self.N_trees += 1
+
+    cpdef set find_untraversed_nodes(self):
+        cdef:
+            set nodes_traversed = set(self.gather_nodes())
+            set nominal_diff = set(self.model.optical_nodes).difference(nodes_traversed)
+            set real_diff = set()
+            bint symmetric = self.model.beam_trace_args.get("set_symmetric", True)
+
+        if not symmetric:
+            return nominal_diff
+
+        for node in nominal_diff:
+            if node.opposite not in nodes_traversed:
+                real_diff.add(node)
+
+        return real_diff
 
     cpdef object find_dependency_from_node(self, object node, bint include_opposite=True):
         cdef:

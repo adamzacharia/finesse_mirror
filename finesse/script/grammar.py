@@ -9,7 +9,7 @@ import logging
 
 from sly import Parser
 
-from .spec import KatSpec
+from .spec import KatSpec, ParsedStatement
 from .lexer import KatLexer, KatParameterLexer
 from ..utilities.misc import option_list
 
@@ -164,35 +164,28 @@ class KatYACC(Parser):
     )
 
     def __init__(self):
-        self.instructions = defaultdict(dict)
         self.errors = []
-
         self._kat_spec = KatSpec()
+        # Mapping of namespaces to lists containing ParsedStatement objects.
+        self.instructions = defaultdict(list)
+
+    def parsed_statement(self, namespace, field):
+        for statement in self.instructions[namespace]:
+            if statement.field == field:
+                return statement
 
     @_(
         "statement NEWLINE", "input statement NEWLINE",
     )
     def input(self, p):
         _do_log("input", p)
-
-        namespace, field, (args, kwargs), lineno = p.statement
-
-        if namespace in self.instructions and field in self.instructions[namespace]:
-            self.errors.append(
-                (
-                    f"Duplicate field '{field}' in namespace '{namespace}'.",
-                    lineno,
-                    None,
-                )
-            )
-
-        self.instructions[namespace][field] = args, kwargs, p.lineno
+        self.instructions[p.statement.namespace].append(p.statement)
 
     @_("field_and_params", "NAMESPACE WHITESPACE field_and_params")
     def statement(self, p):
         _do_log("statement", p)
 
-        field, params, lineno = p.field_and_params
+        field, (args, kwargs), lineno = p.field_and_params
 
         if len(p) == 1:
             try:
@@ -220,11 +213,15 @@ class KatYACC(Parser):
                     msg = f"'{field}' was not recognised as a valid namespace.{suggestions}"
 
                     self.errors.append((msg, lineno, None))
-                    namespace = None
+
+            user_defined_namespace = False
         else:
             namespace = p.NAMESPACE
+            user_defined_namespace = True
 
-        return namespace, field, params, lineno
+        return ParsedStatement(
+            namespace, field, args, kwargs, lineno, user_defined_namespace
+        )
 
     @_(
         "FIELD empty",

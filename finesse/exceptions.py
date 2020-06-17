@@ -103,14 +103,10 @@ class TotalReflectionError(Exception):
 class KatParserError(ValueError):  # __NODOC__
     """Kat file parser error"""
 
-    # TODO: use the generator to introspect possible syntaxes for the failing instruction, and
-    # suggest this in the error message.
-    EXPECTED = {}
-
     def __init__(self, message, **kwargs):
         tb = TracebackHandler()
         if _is_interactive() and not tb.show_tb:
-            head = "     (use finesse.tb() to see the full traceback)\n"
+            head = "\t(use finesse.tb() to see the full traceback)\n"
         else:
             head = "\n"
         message = head + str(message)
@@ -121,7 +117,7 @@ class KatParserError(ValueError):  # __NODOC__
         """Create kat parser error with a message containing markers at the error positions.
 
         This should be used to indicate token errors, e.g. syntax errors, not model build errors.
-        For model build errors, use :meth:`KatParserError.with_parsed_instruction`.
+        For model build errors, use :meth:`KatParserError.with_parsed_statement`.
 
         Parameters
         ----------
@@ -130,6 +126,7 @@ class KatParserError(ValueError):  # __NODOC__
             invalid syntax begins. If the line is None, it is assumed to be at the end of the
             script. If the column is None, it is assumed to be unknown an a marker is not printed on
             the line below.
+
         script : str
             The kat script containing the invalid instructions.
 
@@ -152,11 +149,9 @@ class KatParserError(ValueError):  # __NODOC__
                 line = script.splitlines()[lineno - 1]
                 column = cls.find_column(script, index) if index is not None else None
 
-            expected = cls.expected(line)
-            expected_suffix = f", expected '{expected}'" if expected is not None else ""
             error_pos = f"{lineno}:{column}" if column is not None else f"{lineno}"
 
-            message_lines.append(f"line {error_pos}: {error_msg}{expected_suffix}")
+            message_lines.append(f"line {error_pos}: {error_msg}")
             message_lines.append(line)
 
             if column is not None:
@@ -172,29 +167,49 @@ class KatParserError(ValueError):  # __NODOC__
         return cls.with_syntax_errors(((error_msg, lineno, column),), *args, **kwargs)
 
     @classmethod
-    def with_unsupported_field(cls, field, namespace, *args, **kwargs):
+    def with_unsupported_field(cls, statement, *args, **kwargs):
+        """Create kat parser error for when an unsupported field is specified for a fixed field \
+        namespace.
+
+        Parameters
+        ----------
+        statement : :class:`~finesse.script.grammar.ParsedStatement`
+            The offending statement.
+
+        Other Parameters
+        ----------------
+        script : str
+            The kat script containing the invalid instructions.
+
+        Returns
+        -------
+        :class:`KatParserError`
+            The parser error.
+        """
         from finesse.script.spec import KatSpec
 
         kat_spec = KatSpec()
 
-        assert namespace in kat_spec.fixed_field_adapters
+        assert statement.namespace in kat_spec.fixed_field_adapters
 
         # Show available fields.
-        available_fields = ", ".join(sorted(kat_spec.namespace_fields(namespace)))
+        available_fields = ", ".join(
+            sorted(kat_spec.namespace_fields(statement.namespace))
+        )
 
         return cls.with_syntax_error(
-            f"'{field}' is not a supported field of '{namespace}' "
+            f"'{statement.field}' is not a supported field of '{statement.namespace}' "
             f"(available fields: {available_fields})",
             *args,
             **kwargs,
         )
 
     @classmethod
-    def with_parsed_instruction(
-        cls, exception_or_message, adapter, lineno, script, **kwargs
+    def with_parsed_statement(
+        cls, exception_or_message, adapter, statement, script, **kwargs
     ):
         """Create kat parser error with an existing exception or message, when handling a parsed \
-        instruction.
+        statement.
 
         This should be used to indicate parser errors, e.g. model build errors, not syntax errors.
         For syntax errors, use :meth:`KatParserError.with_syntax_errors`.
@@ -207,9 +222,8 @@ class KatParserError(ValueError):  # __NODOC__
         adapter : :class:`.spec.InstructionAdapter`
             The parsed instruction's adapter.
 
-        lineno : int
-            The line with the offending instruction. If None, the error is assumed to have occurred
-            at the end of the script.
+        statement : :class:`~finesse.script.grammar.ParsedStatement`
+            The offending statement.
 
         script : str
             The original script.
@@ -237,15 +251,16 @@ class KatParserError(ValueError):  # __NODOC__
         if isinstance(exception_or_message, TypeError) and func_substr in str(
             exception_or_message
         ):
-            cls.interpret_exception(exception_or_message, adapter)
+            cls.interpret_exception(exception_or_message, adapter, statement)
             exception_or_message = str(exception_or_message).replace(
                 func_substr, "expression"
             )
 
         if isinstance(exception_or_message, Exception):
-            cls.interpret_exception(exception_or_message, adapter)
+            cls.interpret_exception(exception_or_message, adapter, statement)
 
         error_msg = str(exception_or_message)
+        lineno = statement.lineno
 
         if lineno is None:
             # There is no lineno, as this was an end-of-file error, so assume error was on last
@@ -262,6 +277,40 @@ class KatParserError(ValueError):  # __NODOC__
         message = "\n".join(message_lines)
         return cls(message, **kwargs)
 
+    @classmethod
+    def with_duplicate_statement(
+        cls, adapter, statement, previous_statement, script, **kwargs
+    ):
+        """Create kat parser error for when a singular statement is defined more than once.
+
+        Parameters
+        ----------
+        adapter : :class:`.spec.InstructionAdapter`
+            The parsed instruction's adapter.
+
+        statement : :class:`~finesse.script.grammar.ParsedStatement`
+            The offending statement.
+
+        previous_statement : :class:`~finesse.script.grammar.ParsedStatement`
+            The previously defined statement.
+
+        script : str
+            The original script.
+
+        Returns
+        -------
+        :class:`KatParserError`
+            The parser error.
+        """
+        return cls.with_parsed_statement(
+            f"The instruction '{statement.user_directive(adapter)}' can only be specified once "
+            f"(previously specified on line {previous_statement.lineno})",
+            adapter,
+            statement,
+            script,
+            **kwargs,
+        )
+
     def _render_traceback_(self):
         """ use custom traceback in IPython/Jupyter"""
         tb = TracebackHandler()
@@ -276,22 +325,26 @@ class KatParserError(ValueError):  # __NODOC__
         column = index - last_cr
         return column
 
-    @classmethod
-    def expected(cls, line):
-        """Get the expected line syntax."""
-        for pattern, exp in cls.EXPECTED.items():
-            if exp is not None and re.match(pattern, line) is not None:
-                return exp
-
     @staticmethod
-    def interpret_exception(exception, adapter):
-        """Try to interpret the thrown exception and replace with some hints.
+    def interpret_exception(exception, adapter, statement):
+        """Try to interpret the thrown exception for a parsed statement and replace with some hints.
 
         This replaces the method part of the exception's error message (e.g. `__init__()` for
         components, or `Method.lambda0` for methods) with the namespace of the command being called.
 
         It also changes the number of arguments reported to be available for the command due to
         differences between supported kat script arguments and Python API arguments.
+
+        Parameters
+        ----------
+        exception : Exception
+            The thrown exception.
+
+        adapter : :class:`.spec.InstructionAdapter`
+            The parsed instruction's adapter.
+
+        statement : :class:`~finesse.script.grammar.ParsedStatement`
+            The offending statement.
         """
         if getattr(exception, "interpreted", False):
             # This exception was already interpreted. This prevents exceptions thrown by nested
@@ -304,8 +357,11 @@ class KatParserError(ValueError):  # __NODOC__
             # Nothing we can do.
             return
 
+        # The actual instruction the user used.
+        user_directive = statement.user_directive(adapter)
+
         # Replace the called method name with the instruction's canonical name.
-        msg = re.sub(r"(\<lambda\>|\w+)\(\)", f"'{adapter.full_name}'", args[0])
+        msg = re.sub(r"(\<lambda\>|\w+)\(\)", f"'{user_directive}'", args[0])
 
         if isinstance(exception, TypeError):
             if "positional argument" in msg:
@@ -323,7 +379,7 @@ class KatParserError(ValueError):  # __NODOC__
                     wasstr = ngettext(num_given, "was", "were", sub=False)
 
                     msg = (
-                        f"'{adapter.full_name}' takes {args_supported} positional {argstr} "
+                        f"'{user_directive}' takes {args_supported} positional {argstr} "
                         f"({arglist}) but {num_given} {wasstr} given"
                     )
                 elif len(matches) == 3:
@@ -332,7 +388,7 @@ class KatParserError(ValueError):  # __NODOC__
                     wasstr = ngettext(num_given, "was", "were", sub=False)
 
                     msg = (
-                        f"'{adapter.full_name}' takes up to {args_supported} positional "
+                        f"'{user_directive}' takes up to {args_supported} positional "
                         f"arguments ({arglist}) but {num_given} {wasstr} given"
                     )
             # Replace the message "'function' got an unexpected keyword argument 'k'".

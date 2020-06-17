@@ -63,7 +63,7 @@ class InstructionDirective(ObjectDescription, metaclass=abc.ABCMeta):
                 # Insert the resolved namespace into the provided pieces.
                 pieces = (namespace, pieces[0])
 
-        self.adapter = self.spec.namespace_field_spec(*pieces)
+        self.adapter = self.spec.namespace_field_adapter(*pieces)
 
     @property
     def doc_obj(self):

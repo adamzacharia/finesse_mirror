@@ -37,10 +37,6 @@ class KatGenerator(BaseKatGenerator):
 
     def __init__(self):
         super().__init__()
-        self._command_type_spec_map = None
-        self._element_type_spec_map = None
-        self._action_type_spec_map = None
-
         self._kat_spec = KatSpec()
 
     def _do_generate(self, model, include_meta=True, **kwargs):
@@ -82,7 +78,6 @@ class KatGenerator(BaseKatGenerator):
                 )
                 continue
 
-            LOGGER.debug(f"Dumping element '{element.name}'")
             script_line = self.element_script(element, **kwargs)
             if script_line is not None:
                 element_lines.append(script_line)
@@ -97,8 +92,7 @@ class KatGenerator(BaseKatGenerator):
                 # Save the analysis for later.
                 continue
 
-            for field, spec in fields.items():
-                LOGGER.debug(f"Dumping command '{namespace} {field}'")
+            for field in fields:
                 script_line = self.command_script(model, namespace, field, **kwargs)
                 if script_line is not None:
                     command_lines.append(script_line)
@@ -115,7 +109,6 @@ class KatGenerator(BaseKatGenerator):
                     f"actions to ignore"
                 )
             else:
-                LOGGER.debug(f"Dumping analysis 'analysis {spec.full_name}'")
                 script_line = self.analysis_script(model.analysis, **kwargs)
                 if script_line is not None:
                     analysis_lines.append(script_line)
@@ -126,16 +119,21 @@ class KatGenerator(BaseKatGenerator):
         return meta_lines + element_lines + command_lines + analysis_lines
 
     def element_script(self, element, **kwargs):
-        _, spec = self._kat_spec.variable_field_spec_by_ptype(element.__class__)
-        return spec.script(element, **kwargs)
+        _, adapter = self._kat_spec.variable_field_adapter_by_ptype(element.__class__)
+        LOGGER.debug(f"Generating script for element '{element.name}'")
+        return adapter.script(element, **kwargs)
 
     def command_script(self, model, namespace, field, **kwargs):
-        spec = self._kat_spec.fixed_field_adapters[namespace][field]
-        return spec.script(model, **kwargs)
+        adapter = self._kat_spec.fixed_field_adapters[namespace][field]
+        LOGGER.debug(f"Generating script for command '{namespace} {field}'")
+        return adapter.script(model, **kwargs)
 
     def analysis_script(self, analysis, **kwargs):
-        spec = self._kat_spec.fixed_field_spec_by_ptype("analysis", analysis.__class__)
-        return spec.script(analysis, **kwargs)
+        adapter = self._kat_spec.fixed_field_adapter_by_ptype(
+            "analysis", analysis.__class__
+        )
+        LOGGER.debug(f"Generating script for analysis 'analysis {adapter.full_name}'")
+        return adapter.script(analysis, **kwargs)
 
     def meta_info(self):
         lines = []

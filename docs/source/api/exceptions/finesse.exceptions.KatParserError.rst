@@ -17,7 +17,7 @@
     KatParserError.with_syntax_errors
     KatParserError.with_syntax_error
     KatParserError.with_unsupported_field
-    KatParserError.with_parsed_instruction
+    KatParserError.with_parsed_statement
     KatParserError.find_column
     KatParserError.expected
     KatParserError.interpret_exception

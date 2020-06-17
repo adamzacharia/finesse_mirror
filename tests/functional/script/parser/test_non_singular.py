@@ -1,0 +1,65 @@
+"""Kat parser non-singular instruction tests."""
+
+import pytest
+from finesse.script import KatParserError
+
+
+def test_non_singular_instructions_can_be_specified_multiple_times(parser):
+    """Test that non-singular instructions can be specified multiple times."""
+    parser.parse(
+        """
+        l l1
+        photodiode pd1
+        butter F 4 lowpass 100
+        amplifier G 1
+        amplifier K 2
+        amplifier L 3
+
+        link l1 pd1 F G l1.amp
+        link G.p2 K F.p1
+        link G.p2 l1.frq
+        link K.p2 L l1.frq
+        """
+    )
+
+
+def test_singular_instructions_cannot_be_specified_multiple_times__command(parser):
+    """Test that singular commands cannot be specified multiple times."""
+    with pytest.raises(
+        KatParserError, match=r"The instruction 'modes' can only be specified once"
+    ):
+        parser.parse(
+            """
+            modes maxtem=5
+            modes odd
+            modes even
+            """
+        )
+
+
+def test_singular_instructions_cannot_be_specified_multiple_times__element(parser):
+    """Test that singular elements cannot be specified multiple times."""
+    with pytest.raises(
+        KatParserError, match=r"The instruction 'laser' can only be specified once"
+    ):
+        parser.parse(
+            """
+            laser l1
+            laser l1
+            """
+        )
+
+
+def test_singular_instructions_cannot_be_specified_multiple_times__element_alias(
+    parser,
+):
+    """Test that singular elements cannot be specified multiple times, with different aliases."""
+    with pytest.raises(
+        KatParserError, match=r"The instruction 'l' can only be specified once"
+    ):
+        parser.parse(
+            """
+            laser l1
+            l l1
+            """
+        )
