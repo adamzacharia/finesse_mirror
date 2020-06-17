@@ -1454,11 +1454,11 @@ class KatSpec(metaclass=Singleton):
         self.operators = self._SUPPORTED_OPERATORS
 
         # Variable field namespace parsing priority.
-        self._variable_field_namespace_priority = []
+        self._variable_field_namespace_priority = {}
 
         # Generate the default variable field instruction map, mapping aliases to the same adapters.
-        for adapter in self._DEFAULT_ELEMENTS:
-            self.register_variable_field_adapter(adapter)
+        for priority, adapter in enumerate(self._DEFAULT_ELEMENTS):
+            self.register_variable_field_adapter(adapter, priority)
 
         # Generate the default fixed field instruction map.
         for adapter in self._DEFAULT_ANALYSES:
@@ -1566,15 +1566,19 @@ class KatSpec(metaclass=Singleton):
             The priority with which to parse this element. Lower numbers denote higher priority,
             with the number representing the index in :attr:`.KatScript.variable_field_adapters`.
             The priority can alternatively be specified as "highest" or "lowest", which makes the
-            insertion index 0 (start) or -1 (end), respectively. Defaults to "lowest".
+            priority the highest or lowest of the adapters registered so far. Defaults to "lowest".
 
         overwrite : bool, optional
             Overwrite adapter with the same name, if present. Defaults to False.
         """
-        if priority is None or priority == "lowest":
-            priority = len(self._variable_field_namespace_priority)
-        elif priority == "highest":
-            priority = 0
+        if (
+            priority is None
+            or hasattr(priority, "casefold")
+            and priority.casefold() == "lowest"
+        ):
+            priority = max(self._variable_field_namespace_priority.values()) + 1
+        elif hasattr(priority, "casefold") and priority.casefold() == "highest":
+            priority = min(self._variable_field_namespace_priority.values()) - 1
 
         names = adapter.names
 
@@ -1586,19 +1590,15 @@ class KatSpec(metaclass=Singleton):
                     )
 
                     # Remove the existing name from the priority list.
-                    self._variable_field_namespace_priority.remove(name)
+                    del self._variable_field_namespace_priority[name]
                 else:
-                    raise ValueError(
+                    raise KeyError(
                         f"Namespace '{name}' from {adapter} already exists. If you intend to "
                         f"overwrite the existing definition, set overwrite=True."
                     )
 
             self.variable_field_adapters[name] = adapter
-
-        # Add namespace priority. Do this in reverse because we add each element at the same index
-        # which pushes the existing element at that index down one.
-        for name in reversed(names):
-            self._variable_field_namespace_priority.insert(priority, name)
+            self._variable_field_namespace_priority[name] = priority
 
     def register_fixed_field_adapter(self, namespace, adapter, overwrite=False):
         """Add adapter for a fixed-field namespace.
@@ -1745,9 +1745,13 @@ class KatSpec(metaclass=Singleton):
         }
 
     def namespace_priority(self, namespace):
+        """Determine the numerical priority of the specified namespace.
+
+        Used for parsing kat script in the correct order.
+        """
         try:
-            return self._variable_field_namespace_priority.index(namespace)
-        except ValueError:
+            return self._variable_field_namespace_priority[namespace]
+        except KeyError:
             # Namespace not a variable field namespace. Assume it's a fixed field namespace, and
             # parse last.
             return float("inf")

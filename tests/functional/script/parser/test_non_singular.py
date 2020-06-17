@@ -50,10 +50,15 @@ def test_singular_instructions_cannot_be_specified_multiple_times__element(parse
         )
 
 
-def test_singular_instructions_cannot_be_specified_multiple_times__element_alias(
+def test_singular_instructions_cannot_be_specified_multiple_times__element_aliases(
     parser,
 ):
-    """Test that singular elements cannot be specified multiple times, with different aliases."""
+    """Test that singular elements cannot be specified multiple times, with different aliases.
+
+    This tests that the parser uses the order in which the statements appear in the file to
+    determine which statement is a duplicate when they both correspond to adapters with the same
+    priority.
+    """
     with pytest.raises(
         KatParserError, match=r"The instruction 'l' can only be specified once"
     ):
@@ -61,5 +66,15 @@ def test_singular_instructions_cannot_be_specified_multiple_times__element_alias
             """
             laser l1
             l l1
+            """
+        )
+
+    with pytest.raises(
+        KatParserError, match=r"The instruction 'laser' can only be specified once"
+    ):
+        parser.parse(
+            """
+            l l1
+            laser l1
             """
         )

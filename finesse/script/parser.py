@@ -134,13 +134,18 @@ class KatParser(BaseKatParser):
         # specified once per script.
         singular_instructions_added = defaultdict(dict)
 
-        # Loop over instructions using the order defined in the instruction specification. This
-        # order ensures that components like mirrors get added ahead of spaces, which may reference
-        # mirrors.
+        # Loop over statements sorted first by their corresponding adapter priority (ensuring that
+        # components like mirrors get added ahead of spaces, which may reference mirrors), then by
+        # the order in which they appeared in the file. This ensures that statements with equal
+        # priority are always parsed in order of appearance, which prevents confusing errors such as
+        # when a command gets written twice and the parser rejects the one appearing earlier in the
+        # file.
         for namespace in sorted(
             parser.instructions, key=parser_spec.namespace_priority
         ):
-            for statement in parser.instructions[namespace]:
+            for statement in sorted(
+                parser.instructions[namespace], key=lambda statement: statement.lineno
+            ):
                 try:
                     adapter = parser_spec.namespace_field_adapter(
                         namespace, statement.field

@@ -8,7 +8,7 @@ def test_custom_component_registration__existing_name__invalid_without_flag(
 ):
     """Test that registering a custom component with an existing name without the overwrite flag \
     is invalid."""
-    with pytest.raises(ValueError):
+    with pytest.raises(KeyError):
         mock_katspec_instance.register_element("isolator", custom_element)
 
 
@@ -29,7 +29,7 @@ def test_custom_detector_registration__existing_name__invalid_without_flag(
 ):
     """Test that registering a custom detector with an existing name without the overwrite flag \
     is invalid."""
-    with pytest.raises(ValueError):
+    with pytest.raises(KeyError):
         mock_katspec_instance.register_element("amplitude_detector", custom_detector)
 
 
@@ -54,20 +54,24 @@ def test_custom_component_registration_highest_priority(
     mock_katspec_instance.register_element(
         "myelement", custom_element, priority="highest"
     )
-    assert mock_katspec_instance.namespace_priority("myelement") == 0
+    # Should be one lower than the default lowest priority adapter, which is 0.
+    assert mock_katspec_instance.namespace_priority("myelement") == -1
 
 
 def test_custom_component_registration_lowest_priority(
     mock_katspec_instance, custom_element
 ):
     """Test that registering a custom component with lowest priority works."""
+    # Existing lowest priority namespace.
+    lowest_priority = max(
+        mock_katspec_instance._variable_field_namespace_priority.values()
+    )
+
     mock_katspec_instance.register_element(
         "myelement", custom_element, priority="lowest"
     )
-    assert (
-        mock_katspec_instance.namespace_priority("myelement")
-        == len(mock_katspec_instance._variable_field_namespace_priority) - 1
-    )
+    # Should be one higher than the default highest priority adapter.
+    assert mock_katspec_instance.namespace_priority("myelement") == lowest_priority + 1
 
 
 def test_custom_component_registration_mid_priority(
