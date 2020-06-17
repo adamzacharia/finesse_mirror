@@ -1766,7 +1766,7 @@ class Model:
         import matplotlib.pyplot as plt
 
         pos = nx.drawing.layout.planar_layout(self.network)
-        nx.draw(self.network, pos)
+        nx.draw(self.network, pos, with_labels=True)
         plt.show()
 
     def _register_simulation(self, sim):
