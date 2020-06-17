@@ -1198,6 +1198,7 @@ class KatSpec(metaclass=Singleton):
         # Lower priority components.
         ElementAdapter(("space", "s"), ptype=components.Space),
         ElementAdapter(("cavity", "cav"), ptype=components.Cavity,),
+        ElementAdapter(("degree_of_freedom", "dof"), ptype=components.DegreeOfFreedom,),
         # Detectors.
         ElementAdapter(
             ("amplitude_detector", "ad"), ptype=detectors.AmplitudeDetector,

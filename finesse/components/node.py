@@ -427,6 +427,7 @@ class Node:
                         finesse.components.Space,
                         finesse.components.Wire,
                         finesse.components.Joint,
+                        finesse.components.DegreeOfFreedom,
                     ),
                 ):
                     # self.__connection = edge_data["owner"]

@@ -31,7 +31,7 @@ from .electronics import (
     ButterFilter,
     Cheby1Filter,
 )
-
+from .dof import DegreeOfFreedom
 
 __all__ = (
     "Connector",
@@ -63,4 +63,5 @@ __all__ = (
     "ZPKFilter",
     "ButterFilter",
     "Cheby1Filter",
+    "DegreeOfFreedom",
 )
