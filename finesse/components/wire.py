@@ -59,14 +59,22 @@ class Wire(Connector):
         self.delay = delay
         self._add_to_model_namespace = False
 
-        self.portA = portA
-        self.portB = portB
+        self.__portA = portA
+        self.__portB = portB
 
         self._add_port("p1", NodeType.ELECTRICAL)
         self._add_port("p2", NodeType.ELECTRICAL)
 
         if portA is not None and portB is not None:
             self.connect(portA, portB)
+
+    @property
+    def portA(self):
+        return self.__portA
+
+    @property
+    def portB(self):
+        return self.__portB
 
     def _check_delay(self, value):
         if value < 0:
