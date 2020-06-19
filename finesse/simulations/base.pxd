@@ -169,7 +169,7 @@ cdef class BaseSimulation:
     cdef void compute_knm_matrices(self)
     cdef void set_gouy_phases(self)
 
-    cpdef int run(self)
+    cpdef int run(self, bint clear_fill_rhs)
 
     cpdef _initialise_frequencies(self)
 

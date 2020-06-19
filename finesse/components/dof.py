@@ -1,5 +1,5 @@
 from finesse.components.node import NodeType, NodeDirection, Node
-from finesse.components.general import Connector
+from finesse.components.general import Connector, ModelElement
 from finesse.components.matrixfill import ConnectorWorkspace, Connections
 import numpy as np
 
@@ -86,3 +86,15 @@ class DegreeOfFreedom(Connector):
         for idx in range(len(ws.drives)):
             with ws.sim.component_edge_fill3(ws.owner_id, idx, 0, 0, False,) as mat:
                 mat[:] = ws.amplitudes[idx]
+
+
+class Readout(ModelElement):
+    def __init__(self, name, node):
+        super().__init__(name)
+        self.__node = node
+        self._add_to_model_namespace = True
+        self._namespace = ".readouts"
+
+    @property
+    def node(self):
+        return self.__node

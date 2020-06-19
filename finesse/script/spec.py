@@ -1308,8 +1308,8 @@ class KatSpec(metaclass=Singleton):
         ElementAdapter("lens", ptype=components.Lens),
         ElementAdapter(("mirror", "m"), ptype=components.Mirror),
         ElementAdapter(("modulator", "mod"), ptype=components.Modulator,),
-        ElementAdapter("photodiode", ptype=components.Photodiode),
-        ElementAdapter("photodiode1", ptype=components.Photodiode1Demod),
+        ElementAdapter("signaldiode", ptype=components.Photodiode),
+        ElementAdapter("signaldiode1", ptype=components.Photodiode1Demod),
         ElementAdapter(("variable", "var"), ptype=components.Variable),
         ElementAdapter(("amplifier", "amp"), ptype=electronics.Amplifier),
         ElementAdapter(("filter_zpk", "zpk"), ptype=electronics.ZPKFilter),
@@ -1319,6 +1319,7 @@ class KatSpec(metaclass=Singleton):
         ElementAdapter(("space", "s"), ptype=components.Space),
         ElementAdapter(("cavity", "cav"), ptype=components.Cavity,),
         ElementAdapter(("degree_of_freedom", "dof"), ptype=components.DegreeOfFreedom,),
+        ElementAdapter("readout", ptype=components.Readout),
         # Detectors.
         ElementAdapter(
             ("amplitude_detector", "ad"), ptype=detectors.AmplitudeDetector,

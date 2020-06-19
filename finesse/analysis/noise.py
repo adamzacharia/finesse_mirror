@@ -5,16 +5,17 @@ from finesse.element import ModelElement, model_parameter
 from finesse.solutions.base import BaseSolution
 from finesse.analysis.actions import Action, ActionWorkspace
 from finesse.element import ParameterLocked
+from finesse.analysis.runners import run_fsig_sweep
 
 
-@model_parameter("PSD", 0, 0)
+@model_parameter("ASD", 0, 0)
 class ClassicalNoise(ModelElement):
-    def __init__(self, name, node, PSD):
+    def __init__(self, name, node, ASD):
         super().__init__(name)
         self._add_to_model_namespace = True
         self._namespace = ".noises"
         self.node = node
-        self.PSD = PSD
+        self.ASD = ASD
 
 
 class NoiseSolution(BaseSolution):
@@ -26,8 +27,8 @@ class NoiseSolution(BaseSolution):
             onode: np.zeros(f.shape, dtype=self.dtype) for onode in output_nodes
         }
 
-    def total_PSD(self, output_node):
-        return sum(v for v in self.noises[output_node].values())
+    def total_ASD(self, output_node):
+        return np.sqrt(sum(v ** 2 for v in self.noises[output_node].values()))
 
     def plot(
         self, output_node, noises=None, show_total=True, figsize_scale=1, ax=None,
@@ -54,7 +55,7 @@ class NoiseSolution(BaseSolution):
 
         if (noises is not None and len(noises) > 1) or (show_total and noises is None):
             ax.loglog(
-                self.f, self.total_PSD(output_node), c="k", ls=":", lw=3, label="Total"
+                self.f, self.total_ASD(output_node), c="k", ls=":", lw=3, label="Total"
             )
 
         ax.legend()
@@ -90,9 +91,9 @@ def get_loop_network(model):
                 # Store the nodes that inject into an optical node
                 # and those optical nodes that feed into the electronics
                 if d["in_ref"]().type == NodeType.OPTICAL:
-                    optics_out.add(o)
+                    optics_out.add(d["out_ref"]())
                 elif d["out_ref"]().type == NodeType.OPTICAL:
-                    optics_in.add(i)
+                    optics_in.add(d["in_ref"]())
                 else:
                     el = d["owner"]()
                     sym = sympy.var(el.name)
@@ -102,13 +103,22 @@ def get_loop_network(model):
                         elif el.delay == 0:
                             sym = 1
                     net.add_edge(i, o, symbol=sym)
+        elif d["in_ref"]().type == NodeType.MECHANICAL and i in noise_nodes:
+            # Mechanical noise inputs need to be included so we can project them
+            # These are really just inputs into the optical system.
+            # I guess we could also have mechanical to electrical sensors...
+            optics_in.add(d["in_ref"]())
+
+    optic_couplings = {}
     # Add in placeholds for any opto-mechanic coupling
     for i in optics_in:
         for o in optics_out:
-            net.add_edge(
-                i, o, symbol=sympy.var(f"{i.replace('.','')}__{o.replace('.','')}")
+            sym = sympy.var(
+                f"{i.full_name.replace('.','')}__{o.full_name.replace('.','')}"
             )
-    return net
+            net.add_edge(i.full_name, o.full_name, symbol=sym)
+            optic_couplings[sym] = (i, o)
+    return net, optic_couplings
 
 
 def nx_to_coo_sparse(G, nodelist=None):
@@ -208,7 +218,7 @@ class NoiseAnalysis(Action):
                     f"{repr(p)} must set as tunable " "before building the simulation"
                 )
         # Setup the symbolic sparse matrix for solving noise propagations
-        ws.loop_network = get_loop_network(model)
+        ws.loop_network, oc = get_loop_network(model)
         ws.noises = tuple(n for n in model.noises if n.name in self.noises)
         assert len(ws.noises) > 0
         # returns a I-M matrix for solving
@@ -235,11 +245,34 @@ class NoiseAnalysis(Action):
                 )
         ws.values = {s: 0 for s in ws.syms}
         ws.OMEGA = ws.values[ws.Omega] = 2 * np.pi * self.f
-        ws.lambdas = tuple(noise.PSD.lambdify(ws.model.fsig.f) for noise in ws.noises)
+        ws.lambdas = tuple(noise.ASD.lambdify(ws.model.fsig.f) for noise in ws.noises)
         # Get the simulations to do some calculations with in the do step
         ws.carrier = model.carrier_simulation
         try:
             ws.signal = model.signal_simulation
+            ws.optical_couplings = {}
+            ins = []
+            outs = []
+            # Store optical coulpings node indices for injecting later
+            for key, (inode, onode) in oc.items():
+                idx = ws.signal.field(inode, 0, 0)
+                odx = ws.signal.field(onode, 0, 0)
+                if idx in ins:
+                    x = ins.index(idx)
+                else:
+                    ins.append(idx)
+                    x = len(ins) - 1
+                if odx in outs:
+                    y = outs.index(odx)
+                else:
+                    outs.append(odx)
+                    y = len(outs) - 1
+                ws.optical_couplings[key] = (x, y)
+            ws.input_rhs_indices = np.array((tuple(ins)), dtype=int)
+            ws.output_rhs_indices = np.array((tuple(outs)), dtype=int)
+            ws.out_fsig_sweep = np.zeros(
+                (len(ins), len(self.f), len(outs)), dtype=np.complex128
+            )
         except AttributeError:
             raise Exception(
                 "Noise analysis requires a signal simulation to work, please set the model fsig.f frequency"
@@ -248,6 +281,15 @@ class NoiseAnalysis(Action):
         return ws
 
     def update_symbolic_values(self, ws):
+        run_fsig_sweep(
+            ws.carrier,
+            ws.signal,
+            self.f,
+            ws.input_rhs_indices,
+            ws.output_rhs_indices,
+            ws.out_fsig_sweep,
+            True,
+        )
         for sym in ws.syms:
             if sym is ws.Omega:
                 continue
@@ -255,8 +297,9 @@ class NoiseAnalysis(Action):
             if el:
                 ws.values[sym] = el.eval(ws.OMEGA)
             else:
-                # Should be an optics TF
-                ws.values[sym] = 1
+                # Now we loop over the actual simulation and run each point
+                i, o = ws.optical_couplings[sym]
+                ws.values[sym] = ws.out_fsig_sweep[i, :, o]
 
     def do(self, ws: NoiseAnalysisWorkspace):
         ws.sol = NoiseSolution(
@@ -265,6 +308,7 @@ class NoiseAnalysis(Action):
         ws.sol.Minv = ws.Minv
         ws.sol.Minv_nodes = ws.M_nodes
         self.update_symbolic_values(ws)
+        ws.sol.optical_tfs = ws.out_fsig_sweep
         v = ws.values.values()
         for i, onode in enumerate(self.output_nodes):
             ws.sol.noises[onode] = {}

@@ -529,7 +529,7 @@ cdef class BaseSimulation:
             elif isinstance(ws, LaserWorkspace):
                 set_tem_gouy_phases(<LaserWorkspace>ws)
 
-    cpdef int run(self):
+    cpdef int run(self, bint clear_fill_rhs):
         """Executes the simulation for model in its current state.
 
         Takes the following steps to compute an output:
@@ -558,9 +558,10 @@ cdef class BaseSimulation:
             return status
 
         # (re)-fill matrices, RHS vector, then solve the matrix
+        if clear_fill_rhs:
+            self._clear_rhs()
+            self.fill_rhs()
         self.refill()
-        self._clear_rhs()
-        self.fill_rhs()
         self.solve()
 
         # TODO ddb: if audio and quantum calcs needed

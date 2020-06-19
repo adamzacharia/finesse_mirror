@@ -5,6 +5,7 @@ import numpy as np
 import cython
 from libc.stdlib cimport free, malloc
 from cpython.ref cimport PyObject
+from finesse.cymath cimport complex_t
 
 from finesse.element cimport Parameter
 from finesse.simulations cimport BaseSimulation
@@ -12,6 +13,64 @@ from finesse.solutions.array import ArraySolution
 from finesse.solutions.array cimport ArraySolution
 
 LOGGER = logging.getLogger(__name__)
+
+@cython.boundscheck(False)
+@cython.wraparound(False)
+@cython.initializedcheck(False)
+cpdef run_fsig_sweep(
+        BaseSimulation carrier,
+        BaseSimulation signal,
+        double[::1] axis,
+        long[::1] input_rhs_indices,
+        long[::1] output_rhs_indices,
+        complex_t[:,:,::1] out,
+        bint compute_open_loop,
+    ):
+    """ Runs a simulation to sweep over a signal frequency axis.
+    It does this in an optimised way for multiple inputs and outputs.
+    It does not use detectors to compute outputs, it will just solve
+    the matrix and return transfer functions between nodes. This is
+    so it can be used internally for computing TFs without need to add
+    detectors everywhere which the user has not specified.
+    """
+    cdef:
+        int Na = len(axis)
+        int Ni = len(input_rhs_indices)
+        int No = len(output_rhs_indices)
+        int i, o, j
+        complex_t denom
+        Parameter f = signal.model.fsig.f
+
+    if out is None:
+        out = np.zeros((Na, Ni, No), dtype=np.complex_128)
+    else:
+        assert(out.shape[0] == Ni)
+        assert(out.shape[1] == Na)
+        assert(out.shape[2] == No)
+
+    for i in range(Ni):
+        for j in range(Na):
+            f.set_double_value(axis[j])
+            signal.model_data.fsig = axis[j]
+            signal._clear_rhs()
+            signal.set_source_fast_2(
+                input_rhs_indices[i], 1
+            )
+            signal.run(False)
+            if not compute_open_loop:
+                for o in range(No):
+                    out[i][j][o] = signal.out_view[output_rhs_indices[o]]
+            else:
+                for o in range(No):
+                    # We can divide out the 1/(1-H) closed loop behaviours by
+                    # using the coupling computed back into the same input node
+                    denom = signal.out_view[input_rhs_indices[i]]
+                    if denom.real == denom.imag == 0:
+                        out[i][j][o] = 0
+                    else:
+                        out[i][j][o] = signal.out_view[output_rhs_indices[o]] / denom
+
+    return out
 
 @cython.boundscheck(False)
 @cython.wraparound(False)
@@ -103,11 +162,11 @@ def run_axes_scan(
             # ------------------------------------------------------
             # DO STEP
             # ------------------------------------------------------
-            mask_this_point = carrier.run()
+            mask_this_point = carrier.run(True)
 
             if not mask_this_point and signal is not None:
                 signal.model_data.fsig = signal.model.fsig.f.value
-                mask_this_point = signal.run()
+                mask_this_point = signal.run(True)
             # ------------------------------------------------------
             # POST STEP
             # ------------------------------------------------------
