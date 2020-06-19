@@ -5,7 +5,7 @@ Wire-type objects representing electrical connections between components.
 import logging
 import numpy as np
 
-from finesse.components import Connector
+from finesse.components.general import Connector, borrows_nodes
 
 LOGGER = logging.getLogger(__name__)
 
@@ -19,6 +19,7 @@ class WireWorkspace(ConnectorWorkspace):
 
 
 @model_parameter("delay", 0.0, 0, validate="_check_delay", units="s")
+@borrows_nodes()
 class Wire(Connector):
     """Represents a wire between two electrical components in the interferometer configuration.
 
@@ -113,11 +114,12 @@ class Wire(Connector):
     def _get_workspace(self, sim):
         if sim.is_audio:
             _, is_changing = self._eval_parameters()
-
+            # Most wires are zero delay, so don't bother refilling them all the time
             refill = (
-                (sim.is_audio and sim.model.fsig.f.is_changing)
-                or sim.any_frequencies_changing
-                or (len(is_changing) and is_changing.issubset(self.__changing_check))
+                sim.is_audio
+                and (sim.model.fsig.f.is_changing or sim.any_frequencies_changing)
+                and self.delay.is_changing
+                and self.delay != 0
             )
 
             ws = WireWorkspace(self, sim, refill)

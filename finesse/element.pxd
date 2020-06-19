@@ -31,4 +31,4 @@ cdef class Parameter:
 
     cdef __cdeepcopy__(self, Parameter new, dict memo)
     cdef __update_state(self)
-    cdef set_double_value(self, double value)
+    cdef void set_double_value(self, double value)

@@ -1191,15 +1191,9 @@ class Model:
                 self.network.nodes[ref]["electrical"] = True
             else:
                 raise Exception("Type unhandled")
-        else:
-            # Spaces have duplicate optical nodes so don't complain about them
-            if not (
-                isinstance(owner, Space)
-                or isinstance(owner, Wire)
-                or isinstance(owner, Joint)
-            ):
-                if node.type == NodeType.OPTICAL:
-                    raise Exception("Node {} already added".format(node))
+
+        elif not owner._borrows_nodes and node.type == NodeType.OPTICAL:
+            raise Exception("Node {} already added".format(node))
 
     def __add_connection_to_graph(self, name, From, To, owner):
         if self.is_built:

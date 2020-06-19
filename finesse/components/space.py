@@ -6,7 +6,7 @@ import logging
 import numpy as np
 
 from finesse.element import model_parameter, Rebuild
-from finesse.components.general import Connector, InteractionType
+from finesse.components.general import Connector, InteractionType, borrows_nodes
 from finesse.components.matrixfill import ConnectionSetting
 from finesse.components.modal.space import space_fill, SpaceWorkspace, SpaceConnections
 from finesse.components.node import NodeDirection, NodeType, Port
@@ -15,6 +15,7 @@ from finesse.components.node import NodeDirection, NodeType, Port
 LOGGER = logging.getLogger(__name__)
 
 
+@borrows_nodes()
 @model_parameter(
     "L",
     0.0,

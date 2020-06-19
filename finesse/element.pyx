@@ -613,7 +613,7 @@ cdef class Parameter:
         if self.__post_setter is not None:
             self.__post_setter(self.owner)()
 
-    cdef set_double_value(self, double value):
+    cdef void set_double_value(self, double value):
         """
         UNSAFE!
         Only use when you know the parameter should be changing.

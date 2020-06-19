@@ -21,6 +21,14 @@ from finesse.utilities import check_name
 from finesse.components.matrixfill import Connections
 
 
+def borrows_nodes():
+    def func(cls):
+        cls._borrows_nodes = True
+        return cls
+
+    return func
+
+
 @enum.unique
 class CouplingType(enum.Enum):
     """An enum describing the type of coupling
@@ -171,6 +179,8 @@ class Connector(ModelElement):
     name : str
         Name of the new `Connector` instance.
     """
+
+    _borrows_nodes = False
 
     def __init__(self, name, connections_type=None):
         super().__init__(name)
