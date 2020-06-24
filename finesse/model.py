@@ -82,7 +82,11 @@ class Model:
         self.__network = nx.DiGraph()
         # need to store optical network separately for tracing correct
         # paths through optical-optical couplings only
-        self.__optical_network = nx.DiGraph()
+        self.__opt_net_view = nx.subgraph_view(
+            self.__network,
+            filter_edge=lambda i, o: self.__network[i][o]["coupling_type"]
+            == CouplingType.OPTICAL_TO_OPTICAL,
+        )
         self.__is_built = False
 
         # components and detectors
@@ -275,8 +279,6 @@ class Model:
                 memo[id(self.network.edges[e]["owner"]())]
             )
 
-        new._update_optical_network()
-
         if self.is_built:
             # If we deepcopy from a built state then make sure we clean up the model
             # state to get rid of any old data stored
@@ -329,13 +331,13 @@ class Model:
 
     @property
     def optical_network(self):
-        """A copy of the directed graph object stored by :attr:`Model.network`
-        but only containing nodes of type :class:`.OpticalNode` and only with
-        edges that have couplings to optical nodes.
+        """A read-only view of the directed graph object stored by :attr:`Model.network`
+        but only containing nodes of type :class:`.OpticalNode` and only with edges
+        that have couplings to optical nodes.
 
-        :getter: Returns the optical-only directed graph (read-only).
+        :getter: Returns the optical-only directed graph-view (read-only).
         """
-        return self.__optical_network
+        return self.__opt_net_view
 
     def to_component_network(self):
         """Generate an undirected graph containing components as the nodes of the graph and \
@@ -870,13 +872,13 @@ class Model:
                     if node.type != NodeType.OPTICAL or not node.is_input:
                         continue
 
-                    predecessors = list(self.__optical_network.predecessors(name))
+                    predecessors = list(self.network.predecessors(name))
                     if not predecessors:
                         continue
                     pre = predecessors[0]
 
                     # immediate successors of the node - always exist
-                    im_succ = list(self.optical_network.successors(name))
+                    im_succ = list(self.network.successors(name))
                     # find only the successor node which is at a different port
                     match = list(
                         filter(
@@ -887,7 +889,7 @@ class Model:
                     )[0]
 
                     # successors of the immediate successors
-                    successors = list(self.__optical_network.successors(match))
+                    successors = list(self.network.successors(match))
                     if not successors:
                         continue
                     succ = successors[0]
@@ -936,8 +938,6 @@ class Model:
 
                 for (p, s), L in pairs.items():
                     self.connect(p, s, L=L)
-
-                self._update_optical_network()
 
                 del self.__components[obj]
 
@@ -1042,8 +1042,6 @@ class Model:
                 To = obj.nodes[To_name]
                 self.__add_connection_to_graph(key, From, To, obj)
 
-            self._update_optical_network()
-
             # Need to re-calculate symbolic ABCD matrices for connected
             # surfaces now that refractive index symbols are different
             if isinstance(obj, Space):
@@ -1105,8 +1103,6 @@ class Model:
                 From = obj.nodes[From_name]
                 To = obj.nodes[To_name]
                 self.__add_connection_to_graph(key, From, To, obj)
-
-            self._update_optical_network()
 
             self.__components[obj] = len(self.__components)
 
@@ -1219,26 +1215,6 @@ class Model:
             length=1,
             coupling_type=owner.coupling_type(From, To),
         )
-
-    def _update_optical_network(self):
-        self.__optical_network = nx.DiGraph(
-            [
-                e
-                for e in self.network.edges
-                if self.network[e[0]][e[1]]["coupling_type"]
-                == CouplingType.OPTICAL_TO_OPTICAL
-            ]
-        )
-        # if only a single component exists in the network then no edges will have
-        # been added, so add the optical nodes of that component directly here
-        if not len(self.__optical_network.nodes):
-            self.__optical_network.add_nodes_from(
-                [
-                    n
-                    for n, attr_dict in self.network.nodes(data=True)
-                    if "optical" in attr_dict
-                ]
-            )
 
     def parse(self, text):
         """Parses kat script and adds the resulting objects to the model.
