@@ -395,7 +395,6 @@ cdef class ADWorkspace(DetectorWorkspace):
         self.sim = fs[0][1]
 
         if self.sim.is_modal:
-            # TODO (sjr) Implement case when just n or just m is None
             multi_field_mode = owner.n is None and owner.m is None
             if not multi_field_mode:
                 try:

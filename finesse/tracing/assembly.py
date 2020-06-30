@@ -113,7 +113,10 @@ class Assembly:
         """
         result = minimize(
             self._cost,
-            [getattr(fp.param[0], fp.param[1]) for fp in self.free_parameters],
+            [
+                getattr(getattr(fp.param[0], fp.param[1]), "value")
+                for fp in self.free_parameters
+            ],
             bounds=self._bounds,
             tol=tol,
             options=options,

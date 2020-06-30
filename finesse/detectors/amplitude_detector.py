@@ -31,10 +31,12 @@ class AmplitudeDetector(Detector):
         Frequency of light to detect (in Hz).
 
     n : int, optional; default: None
-        TEM mode number in the x-direction.
+        Tangential mode index to probe. Defaults to None such that
+        all fields of the given frequency are summed.
 
     m : int, optional; default: None
-        TEM mode number in the y-direction.
+        Sagittal mode index to probe. Defaults to None such that
+        all fields of the given frequency are summed.
     """
 
     def __init__(self, name, node, f, n=None, m=None):
@@ -43,7 +45,11 @@ class AmplitudeDetector(Detector):
         self.f = f
 
         if (n is None and m is not None) or (m is None and n is not None):
-            raise NotImplementedError()
+            raise ValueError(
+                f"Error in amplitude detector {self.name}:\n"
+                f"    Expected both OR neither of n and m to be specified but "
+                f"got n = {n} and m = {m}"
+            )
 
         self.__check_mode_number(n, "n")
         self.__check_mode_number(m, "m")
@@ -70,10 +76,18 @@ class AmplitudeDetector(Detector):
 
     @property
     def n(self):
+        """The tangential mode index to probe.
+
+        :getter: Returns the tangential mode index being probed (read-only).
+        """
         return self.__n
 
     @property
     def m(self):
+        """The sagittal mode index to probe.
+
+        :getter: Returns the sagittal mode index being probed (read-only).
+        """
         return self.__m
 
     def _get_workspace(self, sims):
