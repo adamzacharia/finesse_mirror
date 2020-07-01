@@ -11,7 +11,7 @@ cdef extern from "math.h" nogil:
     double fabs(double arg)
     double fmax(double x, double y)
 
-cdef extern from "../constants.h":
+cdef extern from "constants.h":
     double complex COMPLEX_0 # 0 + 0i
     double complex COMPLEX_1 # 1 + 0i
 

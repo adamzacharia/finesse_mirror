@@ -15,7 +15,7 @@ cdef extern from "math.h" nogil:
     double exp(double arg)
     double sqrt(double arg)
 
-cdef extern from "../constants.h":
+cdef extern from "constants.h":
     long double PI
     double TWO_ON_PI_QRT # (2/pi)^{1/4}
     double ROOT2
