@@ -23,6 +23,9 @@ def get_conda_paths():
 def make_extension(relpath, **kwargs):
     import numpy as np
 
+    root_dir = os.path.join(os.path.abspath(os.path.dirname(__file__)), "src")
+    finesse_dir = os.path.join(root_dir, "finesse")
+
     def construct_ext_name(rp):
         names = []
         leading, trailing = os.path.split(rp)
@@ -38,7 +41,7 @@ def make_extension(relpath, **kwargs):
 
         return ".".join(names)
 
-    include_dirs = [".", np.get_include()]
+    include_dirs = [finesse_dir, np.get_include()]
     library_dirs = []
 
     USR_SUITESPARSE_PATH = "/usr/include/suitesparse"
@@ -94,9 +97,6 @@ def make_extension(relpath, **kwargs):
             ela = [ela]
 
         extra_link_args = ela
-
-    root_dir = os.path.abspath(os.path.dirname(__file__))
-    finesse_dir = os.path.join(root_dir, "finesse")
 
     ext_name = "finesse." + construct_ext_name(relpath)
     sources = [os.path.join(finesse_dir, relpath)]
@@ -263,9 +263,10 @@ setup(
     long_description=read("README.md"),
     long_description_content_type="text/markdown",
     # versioning
-    use_scm_version={"write_to": "finesse/version.py"},
-    # extensions
-    packages=find_packages(),
+    use_scm_version={"write_to": "src/finesse/version.py"},
+    # packages and extensions
+    packages=find_packages("src"),
+    package_dir={"": "src"},
     ext_modules=ext_modules(),
     cmdclass={"build_ext": build_ext},
     zip_safe=False,

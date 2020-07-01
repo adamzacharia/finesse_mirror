@@ -22,7 +22,7 @@ import numpy as np
 cimport numpy as np
 from scipy.special import jn
 
-cdef extern from "../../constants.h":
+cdef extern from "constants.h":
     long double PI
     double C_LIGHT
     double DEG2RAD

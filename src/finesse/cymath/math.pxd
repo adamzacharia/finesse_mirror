@@ -10,7 +10,7 @@ cdef extern from "math.h" nogil:
     double asin(double arg)
     int isfinite(float arg)
 
-cdef extern from "../constants.h":
+cdef extern from "constants.h":
     long double PI
     double DEG2RAD
     double RAD2DEG

@@ -58,7 +58,7 @@ from finesse.components.matrixfill cimport (
 
 from finesse.simulations.base cimport BaseSimulation, NodeBeamParam
 
-cdef extern from "../../constants.h":
+cdef extern from "constants.h":
     double INV_ROOT2
     double complex COMPLEX_0
 

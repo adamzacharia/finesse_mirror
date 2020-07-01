@@ -34,7 +34,7 @@ from libc.stdlib cimport free, calloc
 
 ctypedef (double*, double*, double*, double*, double*, double*, double*, double*) ptr_tuple_8
 
-cdef extern from "../../constants.h":
+cdef extern from "constants.h":
     long double PI
     double C_LIGHT
     double DEG2RAD

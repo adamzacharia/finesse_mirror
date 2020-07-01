@@ -40,7 +40,7 @@ ctypedef (double*, double*, double*, double*, double*, double*, double*, double*
 ctypedef (double*, double*, double*, double*, double*, double*, double*, double*, double*, double*) ptr_tuple_10
 ctypedef (double*, double*, double*, double*, double*, double*, double*, double*, double*, double*, double*) ptr_tuple_11
 
-cdef extern from "../../constants.h":
+cdef extern from "constants.h":
     double complex COMPLEX_0
 
 cdef:
