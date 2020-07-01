@@ -21,7 +21,8 @@ stages:
     - conda env create -n finesse -f environment.yml
     - source activate finesse  # Needs to be "source", not "conda".
     - python --version
-    - make
+    - pip install .
+    - pip install -r requirements-test.txt
 
 # Functional test template.
 .template:test:functional: &template-test-functional
