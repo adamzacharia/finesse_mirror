@@ -19,7 +19,7 @@ from libc.stdlib cimport free, calloc
 cimport numpy as np
 import numpy as np
 
-cdef extern from "../constants.h":
+cdef extern from "constants.h":
     long double PI
 
 cdef class MIMOTFWorkspace(ConnectorWorkspace):

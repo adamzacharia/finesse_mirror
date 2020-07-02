@@ -4,7 +4,7 @@ from finesse.cymath.complex cimport conj, cexp, complex_t
 
 ctypedef (double*, double*) ptr_tuple_2
 
-cdef extern from "../../constants.h":
+cdef extern from "constants.h":
     long double PI
     double C_LIGHT
     double DEG2RAD

@@ -9,7 +9,7 @@ cdef extern from "math.h" nogil:
     double atan2(double y, double x)
     double sqrt(double arg)
 
-cdef extern from "../constants.h":
+cdef extern from "constants.h":
     long double PI
 
 

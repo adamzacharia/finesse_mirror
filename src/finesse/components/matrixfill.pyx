@@ -21,7 +21,7 @@ from cpython.ref cimport PyObject, Py_XINCREF, Py_XDECREF
 from libc.string cimport strcmp, memcpy
 from libc.stdlib cimport free, calloc
 
-cdef extern from "../constants.h":
+cdef extern from "constants.h":
     long double PI
     double C_LIGHT
     double DEG2RAD

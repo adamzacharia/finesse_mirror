@@ -75,7 +75,7 @@ cdef extern from "stdlib.h":
     void* malloc(size_t size)
     void* calloc(size_t N, size_t size)
 
-cdef extern from "../constants.h":
+cdef extern from "constants.h":
     double complex COMPLEX_0
 
 
