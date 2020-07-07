@@ -1066,7 +1066,7 @@ cdef class BaseSimulation:
 
             el._setup_changing_params()
 
-            if isinstance(el, Connector) and self.is_matrix_sim:
+            if isinstance(el, Connector):
                 ws = el._get_workspace(self)
                 if ws is None:
                     continue
