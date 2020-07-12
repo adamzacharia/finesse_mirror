@@ -8,6 +8,7 @@ cdef extern from "math.h" nogil:
     double sin(double arg)
     double sqrt(double arg)
     double asin(double arg)
+    double acos(double arg)
     int isfinite(float arg)
 
 cdef extern from "constants.h":
@@ -32,6 +33,8 @@ cdef inline double degrees(double x) nogil:
 cdef inline double radians(double x) nogil:
     return x * DEG2RAD
 
+cdef inline int sgn(double x) nogil:
+    return (0.0 < x) - (x < 0.0)
 
 cdef inline double msign(int n) nogil:
     return -1.0 if n % 2 else 1.0

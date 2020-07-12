@@ -35,6 +35,9 @@ cdef class TraceForest:
     cdef TraceForest make_changing_forest(self)
     cpdef set gather_changing_components(self)
     cdef void _count_source_trees(self)
+
+    cpdef void trim(self)
+
     cpdef draw(self)
 
 
@@ -56,6 +59,7 @@ cdef class TraceTree:
         double[:, ::1] left_abcd_y
         double[:, ::1] right_abcd_x
         double[:, ::1] right_abcd_y
+        bint is_left_surf_refl
 
         double nr
 
@@ -74,6 +78,8 @@ cdef class TraceTree:
     cpdef bint remove_left(self)
     cpdef bint remove_right(self)
 
+    cdef void trim_at_nodes(self, list nodes, bint include_opposite=?)
+
     cdef TraceTree _propagate_find_tree_at_node(
         self,
         TraceTree tree,
@@ -91,3 +97,9 @@ cdef class TraceTree:
 
 
 cdef bint is_abcd_changing(object[:, ::1] M)
+
+cpdef void update_rt_abcd(
+    TraceTree tree,
+    double[:, ::1] ABCDx,
+    double[:, ::1] ABCDy
+)

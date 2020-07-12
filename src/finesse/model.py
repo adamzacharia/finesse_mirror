@@ -234,20 +234,21 @@ class Model:
         memo[id(self)] = new
         new.after_deepcopy = []
 
-        # FIXME (sjr) Clearing the trace forest before copying for now as deepcopying
-        #             a TraceForest instance looks to be a pain to implement properly
-        #             -> can't seem to just avoid copying self._trace_forest either
-        #                at this point as KeyErrors in self.__dict__ crop up in the
-        #                cdict line then for some reason (probably need to just do
-        #                a proper deepcopying pass on all objects to make sure this
-        #                method behaves properly once and for all)
-        self._trace_forest.clear()
-        self._rebuild_trace_forest = True
+        # fields to exclude from copying straight away
+        # -> see below for cavities
+        # -> TraceForest instances are non-copyable by design so
+        #    new model must rebuild its _trace_forest by itself
+        exclude = ["_Model__cavities", "_trace_forest"]
+        sdict = {}
+        for k, v in self.__dict__.items():
+            if k in exclude:
+                sdict[k] = None
+            else:
+                sdict[k] = v
 
         # need to ensure cavities are copied after everything else otherwise
         # the copy operations on the source and target nodes may result in
         # key errors on the memo as the new nodes haven't been created yet
-        sdict = {k: v for k, v in self.__dict__.items() if k != "_Model__cavities"}
         cdict = {"_Model__cavities": self.__dict__["_Model__cavities"]}
 
         if self.is_built:
@@ -278,6 +279,14 @@ class Model:
             new.network.edges[e]["owner"] = weakref.ref(
                 memo[id(self.network.edges[e]["owner"]())]
             )
+
+        new.__opt_net_view = nx.subgraph_view(
+            new.network,
+            filter_edge=lambda i, o: new.network[i][o]["coupling_type"]
+            == CouplingType.OPTICAL_TO_OPTICAL,
+        )
+        new._trace_forest = TraceForest(new)
+        new._rebuild_trace_forest = True
 
         if self.is_built:
             # If we deepcopy from a built state then make sure we clean up the model
@@ -2584,23 +2593,11 @@ class Model:
                 k: v for k, v in self.__gauss_commands.items() if k not in gauss_to_rm
             }
 
-        # TODO (sjr) Might be possible to move this kind of logic into the TraceForest
-        cached_before_call = set()
-        for cav in cavities:
-            if cav._cached_ABCDx is not None or cav._cached_ABCDy is not None:
-                cached_before_call.add(cav)
-            else:
-                cav.cache_numeric_ABCDs()
-
         stable_cavities = list(
             filter(lambda x: x.is_stable and not x.is_critical, cavities)
         )
         if not stable_cavities and not gausses:
-            lt = self.__handle_invalid_trace(invalid_action, cavities)
-            for cav in cavities:
-                if cav not in cached_before_call:
-                    cav.clear_ABCD_cache()
-            return lt
+            return self.__handle_invalid_trace(invalid_action, cavities)
 
         # Save the planet! Here we only clear and re-plant the forest if
         # a component has been added / removed from the model since last call
@@ -2615,10 +2612,6 @@ class Model:
 
         if store:
             self.__last_trace = trace
-
-        for cav in cavities:
-            if cav not in cached_before_call:
-                cav.clear_ABCD_cache()
 
         return trace
 

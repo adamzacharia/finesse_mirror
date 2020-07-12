@@ -39,6 +39,9 @@ cdef class TraceForest:
 
         self.all_cavity_nodes = []
 
+    def __deepcopy__(self, memo):
+        raise RuntimeError("TraceForest instances cannot be copied.")
+
     cpdef void plant(self, list cavities, dict gausses, object startnode):
         """Constructs and stores all the trace trees.
 
@@ -54,6 +57,9 @@ cdef class TraceForest:
         self.add_cavity_trees(cavities)
         self.add_gauss_trees(gausses, startnode)
         self.add_beamsplitter_branch_trees()
+
+        # FIXME (sjr) Trimming not quite working yet, more debugging to do
+        #self.trim()
 
         cdef set diff = self.find_untraversed_nodes()
         if len(diff):
@@ -366,18 +372,37 @@ cdef class TraceForest:
 
         self.num_source_trees = source_trees
 
+    cpdef void trim(self):
+        cdef:
+            Py_ssize_t i, j
+            TraceTree itree, jtree
+
+            list itree_nodes = []
+
+        for i in range(self.N_trees):
+            itree = self.forest[i]
+            itree_nodes.clear()
+            _gather_nodes(itree, itree_nodes)
+
+            for j in range(i + 1, self.N_trees):
+                jtree = self.forest[j]
+
+                # TODO (sjr) Find common nodes in itree, jtree and remove these from jtree
+                jtree.trim_at_nodes(itree_nodes, True)
+
     cpdef draw(self):
         cdef:
             Py_ssize_t tree_idx
             TraceTree tree
 
-            set dependencies = set()
+            list dependencies = []
 
             all_trees_str = ""
 
         for tree_idx in range(self.N_trees):
             tree = self.forest[tree_idx]
-            dependencies.add(tree.dependency)
+            if tree.dependency not in dependencies:
+                dependencies.append(tree.dependency)
 
         for dependency in dependencies:
             all_trees_str += f"\nDependency: {dependency.name}\n\n"
@@ -419,11 +444,15 @@ cdef class TraceTree:
         self.left_abcd_y = None
         self.right_abcd_x = None
         self.right_abcd_y = None
+        self.is_left_surf_refl = False
 
         self.nr = refractive_index(self.node)
 
         self.node_id = 0
         self.opp_node_id = 0
+
+    def __deepcopy__(self, memo):
+        raise RuntimeError("TraceTree instances cannot be copied.")
 
     @staticmethod
     cdef TraceTree initialise(
@@ -446,7 +475,7 @@ cdef class TraceTree:
     def from_cavity(cls, cavity):
         """Construct a TraceTree from a cavity instance.
 
-        The resulting tree degenerates to a linked list as it
+        The resulting tree decays to a linked list as it
         just includes the internal path of the cavity.
 
         Parameters
@@ -463,25 +492,36 @@ cdef class TraceTree:
             list path = cavity.path.nodes_only
             Py_ssize_t num_nodes = len(path)
             TraceTree parent = None
-            TraceTree tree_node
             TraceTree root
 
-            object node, next_node
+            object node
 
             bint cav_is_changing = cavity.is_changing
 
+        root = TraceTree.initialise(path[0], cavity, &cav_is_changing)
+        root.is_source = True
+        parent = root
+
         cdef Py_ssize_t i
-        for i in range(num_nodes):
+        for i in range(1, num_nodes):
             node = path[i]
 
-            tree_node = TraceTree.initialise(node, cavity, &cav_is_changing)
-            if parent:
-                parent.add_left(tree_node)
-            else:
-                root = tree_node
-                root.is_source = True
+            parent = parent.add_left(TraceTree.initialise(node, cavity, &cav_is_changing))
 
-            parent = tree_node
+        # Add the final reflection ABCDs for last tree node back to source
+        # so that round-trip ABCD can be efficiently computed from root
+        parent.left_abcd_x = parent.node.component.ABCD(
+            parent.node, root.node, direction='x'
+        )
+        parent.left_abcd_y = parent.node.component.ABCD(
+            parent.node, root.node, direction='y'
+        )
+
+        # co-ordinate system transformation on reflection due
+        # to rotation around vertical axis (inversion)
+        parent.is_left_surf_refl = is_surface_refl(
+            parent.node.component, parent.node, root.node
+        )
 
         return root
 
@@ -609,6 +649,10 @@ cdef class TraceTree:
             parent_node, sub_tree.node, direction='y', retboth=True
         )
 
+        # co-ordinate system transformation on reflection due
+        # to rotation around vertical axis (inversion)
+        self.is_left_surf_refl = is_surface_refl(comp, parent_node, sub_tree.node)
+
         sub_tree.is_x_changing |= Mx_sym is not None and is_abcd_changing(Mx_sym)
         sub_tree.is_y_changing |= My_sym is not None and is_abcd_changing(My_sym)
 
@@ -649,6 +693,7 @@ cdef class TraceTree:
         self.left = None
         self.left_abcd_x = None
         self.left_abcd_y = None
+        self.is_left_surf_refl = False
 
         return True
 
@@ -661,6 +706,19 @@ cdef class TraceTree:
         self.right_abcd_y = None
 
         return True
+
+    cdef void trim_at_nodes(self, list nodes, bint include_opposite=False):
+        if self.left is not None:
+            if self.left.node in nodes or (include_opposite and self.left.node.opposite in nodes):
+                self.remove_left()
+            else:
+                self.left.trim_at_nodes(nodes, include_opposite)
+
+        if self.right is not None:
+            if self.right.node in nodes or (include_opposite and self.right.node.opposite in nodes):
+                self.remove_right()
+            else:
+                self.right.trim_at_nodes(nodes, include_opposite)
 
     cdef TraceTree _propagate_find_tree_at_node(
         self,
@@ -826,6 +884,74 @@ cdef bint is_abcd_changing(object[:, ::1] M):
     return False
 
 
+cpdef void update_rt_abcd(
+    TraceTree tree,
+    double[:, ::1] ABCDx,
+    double[:, ::1] ABCDy
+):
+    cdef:
+        TraceTree t = tree
+        Py_ssize_t i, j
+
+    # Reset round trip ABCD to identity
+    for i in range(2):
+        for j in range(2):
+            if i == j:
+                ABCDx[i][j] = 1.0
+                ABCDy[i][j] = 1.0
+            else:
+                ABCDx[i][j] = 0.0
+                ABCDy[i][j] = 0.0
+
+    # Find the bottom first as round-trip matrix is
+    # computed from multiplying each ABCD "upwards"
+    # in the internal tree
+    while t.left is not None:
+        if t.left is None:
+            break
+
+        t = t.left
+
+    while t is not None:
+        abcd_multiply(ABCDx, t.left_abcd_x, out=ABCDx, m2_refl_transform=t.is_left_surf_refl)
+        abcd_multiply(ABCDy, t.left_abcd_y, out=ABCDy)
+
+        t = t.parent
+
+
+def update_single_rt_abcd(
+    TraceTree tree,
+    double[:, ::1] ABCD,
+    unicode direction
+):
+    cdef:
+        TraceTree t = tree
+        Py_ssize_t i, j
+        bint is_x_plane = direction == 'x'
+
+    # Reset round trip ABCD to identity
+    for i in range(2):
+        for j in range(2):
+            if i == j:
+                ABCD[i][j] = 1.0
+            else:
+                ABCD[i][j] = 0.0
+
+    while t.left is not None:
+        if t.left is None:
+            break
+
+        t = t.left
+
+    while t is not None:
+        if is_x_plane:
+            abcd_multiply(ABCD, t.left_abcd_x, out=ABCD, m2_refl_transform=t.is_left_surf_refl)
+        else:
+            abcd_multiply(ABCD, t.left_abcd_y, out=ABCD)
+
+        t = t.parent
+
+
 cdef void propagate(TraceTree tree, dict trace, double lambda0):
     cdef:
         object this_node = tree.node
@@ -878,6 +1004,35 @@ cdef void propagate(TraceTree tree, dict trace, double lambda0):
         propagate(rtree, trace, lambda0)
 
 
+cdef void abcd_multiply(
+    const double[:, ::1] m1,
+    const double[:, ::1] m2,
+    double[:, ::1] out,
+    bint m2_refl_transform=False,
+):
+    cdef:
+        double A1 = m1[0][0]
+        double B1 = m1[0][1]
+        double C1 = m1[1][0]
+        double D1 = m1[1][1]
+
+        double A2 = m2[0][0]
+        double B2 = m2[0][1]
+        double C2 = m2[1][0]
+        double D2 = m2[1][1]
+
+    if m2_refl_transform:
+        A2 *= -1.0
+        B2 *= -1.0
+        C2 *= -1.0
+        D2 *= -1.0
+
+    out[0][0] = A1 * A2 + B1 * C2
+    out[0][1] = A1 * B2 + B1 * D2
+    out[1][0] = C1 * A2 + D1 * C2
+    out[1][1] = C1 * B2 + D1 * D2
+
+
 cdef double refractive_index(object port):
     cdef:
         object space = port.space
@@ -887,3 +1042,15 @@ cdef double refractive_index(object port):
         nr = space.nr.eval()
 
     return nr
+
+
+cdef bint is_surface_refl(comp, parent_node, sub_node):
+    # TODO (sjr) Want to move these imports to module level but we are
+    #            losing the war against circular dependencies right now
+    from finesse.components.general import InteractionType
+    from finesse.components.surface import Surface
+
+    return (
+        isinstance(comp, Surface) and
+        comp.interaction_type(parent_node, sub_node) == InteractionType.REFLECTION
+    )

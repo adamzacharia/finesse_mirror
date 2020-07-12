@@ -127,6 +127,8 @@ cdef class BaseSimulation:
         PyObject** ptr_to_rhs_refill
         int num_to_rhs_refill
 
+        public dict cavity_workspaces
+
         # List of workspaces for components which scatter modes
         list to_scatter_matrix_compute
 
@@ -166,6 +168,7 @@ cdef class BaseSimulation:
     cdef fill_rhs(self)
     cdef fill_qnoise_rhs(self)
 
+    cdef void update_cavities(self)
     cdef void compute_knm_matrices(self)
     cdef void set_gouy_phases(self)
 

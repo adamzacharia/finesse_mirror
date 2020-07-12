@@ -12,6 +12,7 @@ from finesse.components.matrixfill cimport (
     DetectorWorkspace,
     OutputFuncWrapper,
 )
+from finesse.components.modal.cavity cimport CavityWorkspace
 from finesse.simulations.base cimport BaseSimulation, NodeBeamParam
 
 
@@ -117,7 +118,7 @@ cdef class CPDetectorWorkspace(DetectorWorkspace):
         Plane plane
         CavityProperty detecting
 
-        object cavity
+        CavityWorkspace cav_ws
 
     cdef public:
         double nr
@@ -131,8 +132,8 @@ cdef class CPDetectorWorkspace(DetectorWorkspace):
 
             self.sim = sim
 
-        self.cavity = owner.cavity
-        self.node_index = self.sim.node_id(self.cavity.source)
+        self.cav_ws = self.sim.cavity_workspaces[owner.cavity]
+        self.node_index = self.sim.node_id(owner.cavity.source)
         self.plane = X if owner.direction == "x" else Y
         self.detecting = owner.detecting
 
@@ -148,47 +149,47 @@ cdef c_cp_detector_output(DetectorWorkspace dws):
 
         double lambda0 = ws.sim.model_data.lambda0
 
-    if ws.detecting == LENGTH:
-        return ws.cavity.round_trip_length
+    if ws.detecting == CavityProperty.LENGTH:
+        return ws.cav_ws.length.eval()
     if ws.detecting == CavityProperty.LOSS:
-        return ws.cavity.loss
+        return ws.cav_ws.loss.eval()
     if ws.detecting == CavityProperty.FINESSE:
-        return ws.cavity.finesse
+        return ws.cav_ws.finesse.eval()
     if ws.detecting == CavityProperty.FSR:
-        return ws.cavity.FSR
+        return ws.cav_ws.fsr.eval()
     if ws.detecting == CavityProperty.FWHM:
-        return ws.cavity.FWHM
+        return ws.cav_ws.fwhm.eval()
     if ws.detecting == CavityProperty.POLE:
-        return ws.cavity.pole
+        return ws.cav_ws.pole.eval()
     if ws.detecting == CavityProperty.SOURCEGOUY:
         if ws.plane == X:
-            ws.cavity.round_trip_gouy_x
-        return ws.cavity.round_trip_gouy_y
+            return ws.cav_ws.rt_gouy_x
+        return ws.cav_ws.rt_gouy_y
     if ws.detecting == CavityProperty.MODESEP:
         if ws.plane == X:
-            ws.cavity.mode_separation_x
-        return ws.cavity.mode_separation_y
-    if ws.detecting == STABILITY:
+            return ws.cav_ws.Df_x
+        return ws.cav_ws.Df_y
+    if ws.detecting == CavityProperty.STABILITY:
         if ws.plane == X:
-            return ws.cavity.gx
-        return ws.cavity.gy
-    if ws.detecting == RESOLUTION:
+            return ws.cav_ws.gx
+        return ws.cav_ws.gy
+    if ws.detecting == CavityProperty.RESOLUTION:
         if ws.plane == X:
-            return ws.cavity.Sx
-        return ws.cavity.Sy
+            return ws.cav_ws.Sx
+        return ws.cav_ws.Sy
 
     if ws.plane == X:
         q = trace_entry.qx
     else:
         q = trace_entry.qy
 
-    if ws.detecting == EIGENMODE:
+    if ws.detecting == CavityProperty.EIGENMODE:
         return q
-    if ws.detecting == W:
+    if ws.detecting == CavityProperty.W:
         return beam_size(q, ws.nr, lambda0)
-    if ws.detecting == W0:
+    if ws.detecting == CavityProperty.W0:
         return waist_size(q, ws.nr, lambda0)
-    if ws.detecting == Z:
+    if ws.detecting == CavityProperty.Z:
         return z_q(q)
-    if ws.detecting == SOURCEROC:
+    if ws.detecting == CavityProperty.SOURCEROC:
         return radius_curvature(q)

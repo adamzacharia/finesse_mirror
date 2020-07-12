@@ -3,7 +3,7 @@
 import abc
 import functools
 import re
-from itertools import combinations, tee
+from itertools import tee
 
 import numpy as np
 
@@ -29,61 +29,6 @@ def calltracker(func):
 
     wrapper.has_been_called = False
     return wrapper
-
-
-def construct_grids(**kwargs):
-    """Constructs N-dimensional meshgrids from the arguments
-    provided.
-
-    If a combination of parameters in the keyword-arguments are
-    all of type :class:`numpy.ndarray`, then a meshgrid is formed
-    from these arguments. The dictionary returned from this function
-    contains the parameter names with updated values (i.e. grids).
-
-    Note that for each combination, if any of the parameters in the
-    combo are not :class:`numpy.ndarray` instances then the entry in
-    the returned dictionary for these parameters is unchanged from
-    the value passed in.
-
-    Parameters
-    ----------
-    kwargs : keyword-arguments
-        Parameters with their value(s).
-
-    Returns
-    -------
-    formed : dict
-        A new dictionary with updated values from `kwargs`, or just
-        `kwargs` itself if the number of array-like values in `kwargs`
-        is less than two.
-
-    changed : bool
-        Flag indicating whether any meshgrids were constructed.
-    """
-    changed = False  # were any meshgrids constructed?
-    n_arrays = sum(isinstance(v, np.ndarray) for v in kwargs.values())
-    if n_arrays < 2:  # cannot form any meshgrids with fewer than 2 arrays
-        return kwargs, changed
-
-    combos = list(combinations(kwargs.items(), n_arrays))
-
-    values = {}
-    for kv_pairs in combos:
-        ks = [kvp[0] for kvp in kv_pairs]  # parameter names
-        vs = [kvp[1] for kvp in kv_pairs]  # parameter values
-
-        if all(isinstance(v, np.ndarray) for v in vs):
-            vs = np.meshgrid(*vs)
-            for k, v in zip(ks, vs):
-                values[k] = v
-
-            changed = True
-        else:
-            for k, v in zip(ks, vs):
-                if k not in values:
-                    values[k] = v
-
-    return values, changed
 
 
 def valid_name(name):

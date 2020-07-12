@@ -2,6 +2,7 @@
 Optical cavities with associated properties.
 """
 
+from copy import deepcopy
 import cmath
 import math
 
@@ -11,6 +12,8 @@ import numpy as np
 from finesse import _CONFIG
 
 import finesse.components as components
+from finesse.components.modal.cavity import CavityWorkspace
+import finesse.tracing.ctracer as ctracer
 from finesse.components.node import OpticalNode
 from finesse import constants
 from finesse.element import ModelElement
@@ -73,8 +76,28 @@ class Cavity(ModelElement):
         self.__via = via
         self.__path = None
 
-        self._cached_ABCDx = None
-        self._cached_ABCDy = None
+    def __deepcopy__(self, memo):
+        # TraceTree instances are non-copyable by design so
+        # temporarily set __tree field to None to avoid copy
+        tmp = self.__tree
+        self.__tree = None
+        new = super().__deepcopy__(memo)
+
+        memo[id(self)] = new
+
+        new.__dict__.update(deepcopy(self.__dict__, memo))
+        new_model = memo.get(id(self._model))
+        new._reset_model(new_model)
+
+        def update_later():
+            new.initialise()
+
+        new_model.after_deepcopy.append(update_later)
+
+        # Re-build the tree on self due to above - not an
+        # expensive operation so no big deal for now
+        self.__tree = tmp
+        return new
 
     @property
     def path(self):
@@ -122,15 +145,6 @@ class Cavity(ModelElement):
 
         return Mx, My
 
-    def __compute_ABCD(self, direction):
-        cached = getattr(self, f"_cached_ABCD{direction}")
-        if cached is None:
-            ABCD = getattr(getattr(self, f"_ABCD{direction}"), "M")
-        else:
-            ABCD = cached
-
-        return ABCD
-
     def __get_ABCD(self, direction):
         return getattr(self, f"ABCD{direction}")
 
@@ -141,7 +155,8 @@ class Cavity(ModelElement):
         :getter: Returns the cavity round-trip matrix in the
                  tangential plane (read-only).
         """
-        return self.__compute_ABCD("x")
+        ctracer.update_single_rt_abcd(self.__tree, self._ABCDx, "x")
+        return self._ABCDx
 
     @property
     def ABCDy(self):
@@ -150,7 +165,8 @@ class Cavity(ModelElement):
         :getter: Returns the cavity round-trip matrix in the
                  sagittal plane (read-only).
         """
-        return self.__compute_ABCD("y")
+        ctracer.update_single_rt_abcd(self.__tree, self._ABCDy, "y")
+        return self._ABCDy
 
     @property
     def round_trip_length(self):
@@ -741,15 +757,16 @@ class Cavity(ModelElement):
     def __symbolise_pole(self):
         self._pole = 0.5 * self._FWHM
 
-    def __symbolise_ABCD(self):
-        from finesse.solutions import ABCDSolution
+    def __initialise_ABCD(self):
+        self.__tree = ctracer.TraceTree.from_cavity(self)
 
-        Mx, My = self._model._tracer.run(
-            TraceType.RT_ABCD, cavity_path=self.__path, symbolic=True,
-        )
+        self._ABCDx = np.eye(2)
+        self._ABCDy = np.eye(2)
 
-        self._ABCDx = ABCDSolution(f"{self.name}_ABCDx", Mx, "x", symbolic=True)
-        self._ABCDy = ABCDSolution(f"{self.name}_ABCDy", My, "y", symbolic=True)
+        ctracer.update_rt_abcd(self.__tree, self._ABCDx, self._ABCDy)
+
+    def _get_workspace(self, sim):
+        return CavityWorkspace(self, sim)
 
     def initialise(self):
         """Initialises the symbolic equations of the cavity and calculates the
@@ -771,8 +788,8 @@ class Cavity(ModelElement):
 
         self.__path = self._model.path(self.source, target, self.via)
 
+        self.__initialise_ABCD()
         # Set up all the symbolic equations for each property
-        self.__symbolise_ABCD()
         self.__symbolise_round_trip_length()
         self.__symbolise_loss()
         self.__symbolise_finesse()
@@ -819,20 +836,6 @@ class Cavity(ModelElement):
     @property
     def is_changing(self):
         return self.any_changing_params(geometric=True)
-
-    def cache_numeric_ABCDs(self):
-        """Evaluates the round-trip ABCD matrices for both planes
-        and caches them for use by all properties which require them.
-        """
-        self._cached_ABCDx = self.ABCDx
-        self._cached_ABCDy = self.ABCDy
-
-    def clear_ABCD_cache(self):
-        """Clears the cached numeric round-trip ABCD matrices in
-        both planes.
-        """
-        self._cached_ABCDx = None
-        self._cached_ABCDy = None
 
     def get_exit_nodes(self):
         """Obtains a dictionary of `source: target` mappings

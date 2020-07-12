@@ -23,7 +23,6 @@ def run_axes_scan(
         tuple params,
         double[:] offsets,
         tuple out_shape,
-        tuple cavities,
         ArraySolution solution,
         object pre_step,
         object post_step,
@@ -75,14 +74,6 @@ def run_axes_scan(
         for i in range(Np):
             ptr_params[i] = <PyObject*>(<Parameter?>params[i])
 
-        if carrier.is_modal: # cache ABCD matrices
-            for cav in cavities:
-                # cav has changing params so cache on each loop iteration instead
-                if cav.any_changing_params(geometric=True):
-                    changing_cavs.append(cav)
-                else:
-                    cav.cache_numeric_ABCDs()
-
         Ntot = np.prod(out_shape)
 
         # Now iterate over the all the axes
@@ -119,9 +110,6 @@ def run_axes_scan(
             if post_step is not None:
                 post_step.fn_do(post_step)
 
-            if carrier.is_modal:
-                for cav in changing_cavs:
-                    cav.clear_ABCD_cache()
             # ------------------------------------------------------
 
             # Increment the index vector
@@ -133,10 +121,6 @@ def run_axes_scan(
                 else:
                     break
 
-        # Clear some ABCD matrices at the end
-        if carrier.is_modal:
-            for cav in cavities:
-                cav.clear_ABCD_cache()
     finally:
         if ptr_axes != NULL: free(ptr_axes)
         if ptr_axes_len != NULL: free(ptr_axes_len)

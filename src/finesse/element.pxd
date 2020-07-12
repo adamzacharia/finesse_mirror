@@ -12,6 +12,8 @@ cpdef enum ParameterState:
     Symbolic = 3,
     NONE =  4
 
+cdef construct_grids(dict kwargs)
+
 cdef class Parameter:
     cdef:
         object __value

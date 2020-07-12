@@ -255,7 +255,6 @@ class StepParamND(Action):
             ws.params,
             self.offsets,
             self.out_shape,
-            ws.model.cavities,
             ws.sol,
             ws.pre_step,
             ws.post_step,

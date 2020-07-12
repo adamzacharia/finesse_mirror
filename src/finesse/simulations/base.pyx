@@ -12,11 +12,13 @@ import networkx as nx
 
 from finesse.cymath cimport complex_t
 from finesse.cymath.complex cimport conj
+from finesse.cymath.math cimport float_eq
 from finesse.cymath.gaussbeam cimport transform_q
 from finesse.frequency cimport Frequency
 from finesse.components.matrixfill cimport ConnectorWorkspace, DetectorWorkspace, ConnectorCallbacks
 from finesse.components.matrixfill cimport ConnectorWorkspace as CW
 from finesse.components.node import NodeType
+from finesse.components.modal.cavity cimport CavityWorkspace
 from finesse.components.modal.mirror cimport (
     MirrorWorkspace,
     initialise_knm_workspaces as init_mirror_knm_ws,
@@ -247,6 +249,7 @@ cdef class BaseSimulation:
         cdef bint beam_trace_valid
 
         if self.is_modal and not self.is_audio:
+            self.update_cavities()
             beam_trace_valid = self.trace_beam()
             if not beam_trace_valid:
                 return 1
@@ -487,6 +490,11 @@ cdef class BaseSimulation:
         #     # Then ask components for their noise contributions
         #     if hasattr(comp, "_fill_qnoise_rhs"):
         #         comp._fill_qnoise_rhs(self)
+
+    cdef void update_cavities(self):
+        cdef CavityWorkspace ws
+        for ws in self.cavity_workspaces.values():
+            ws.update()
 
     cdef void compute_knm_matrices(self):
         cdef:
@@ -908,7 +916,10 @@ cdef class BaseSimulation:
             TraceTree tree
             Py_ssize_t tree_idx
 
-            object qx_bp, qy_bp
+            CavityWorkspace cav_ws
+            bint source_is_cav
+            double gx, gy
+
             complex_t qx_src, qy_src
             Py_ssize_t source_node_id, source_opp_node_id
 
@@ -920,15 +931,29 @@ cdef class BaseSimulation:
             tree = self.trace_forest.forest[tree_idx]
 
             if tree.is_source:
-                qx_bp = tree.dependency.qx
-                qy_bp = tree.dependency.qy
+                cav_ws = self.cavity_workspaces.get(tree.dependency)
+                source_is_cav = cav_ws is not None
+                if source_is_cav: # cavity source
+                    if not cav_ws.is_stable:
+                        gx = cav_ws.gx
+                        gy = cav_ws.gy
+                        if float_eq(gx, gy):
+                            LOGGER.warning(
+                                "Skipping beam traces from cavity %s as it is unstable "
+                                "with g = %s",
+                                tree.dependency.name,
+                                gx,
+                            )
+                        else:
+                            LOGGER.warning(
+                                "Skipping beam traces from cavity %s as it is unstable "
+                                "with gx = %s, gy = %s",
+                                tree.dependency.name,
+                                gx,
+                                gy,
+                            )
 
-                # If beam parameter at dependency is None this typically
-                # means the source cavity is no longer stable, so skip
-                # tracing from here
-                if qx_bp is None or qy_bp is None:
-                    # TODO (sjr) Should probably log a warning here
-                    continue
+                        continue
 
                 # TODO (sjr) If the above statement is triggered then I need to
                 #            notify the dependent sub-trees that their dependency
@@ -946,8 +971,13 @@ cdef class BaseSimulation:
                 source_node_id = tree.node_id
                 source_opp_node_id = tree.opp_node_id
                 if source_node_id not in traced_ids:
-                    qx_src = qx_bp.q
-                    qy_src = qy_bp.q
+                    if not source_is_cav: # gauss command
+                        qx_src = tree.dependency.qx
+                        qy_src = tree.dependency.qy
+                    else:
+                        qx_src = cav_ws.qx
+                        qy_src = cav_ws.qy
+
                     self.trace[source_node_id].qx = qx_src
                     self.trace[source_node_id].qy = qy_src
                     traced_ids.add(source_node_id)
@@ -1037,7 +1067,7 @@ cdef class BaseSimulation:
             s_f_idx   += Nsm  # keep track of how many frequencies*nodes
 
     cpdef _initialise_elements(self):
-        from finesse.components import Connector
+        from finesse.components import Connector, Cavity
         # Store all the edge owners we'll need to loop over and call fill on
         self._edge_owners = []
         # use set for unique edges
@@ -1055,6 +1085,7 @@ cdef class BaseSimulation:
         self.to_refill = []
         self.to_rhs_fill = []
         self.to_rhs_refill = []
+        self.cavity_workspaces = {}
         self.to_scatter_matrix_compute = []
 
         # Get any callbacks for the elements in the model
@@ -1093,6 +1124,8 @@ cdef class BaseSimulation:
                     # None means the component doesn't want anything
                     # to do with this simulation
                     raise Exception("Unexpected workspace type")
+            elif isinstance(el, Cavity):
+                self.cavity_workspaces[el] = el._get_workspace(self)
 
         # refil gets hammered hard so lets stick it in a type array rather than a list
         self.num_to_refill = len(self.to_refill)
@@ -1218,6 +1251,8 @@ cdef class BaseSimulation:
 
         if self.trace_forest:
             self.trace_forest.clear()
+        if self.cavity_workspaces is not None:
+            self.cavity_workspaces.clear()
         if self.workspaces is not None:
             self.workspaces.clear()
         if self.to_initial_fill is not None:
