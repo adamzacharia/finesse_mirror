@@ -32,7 +32,7 @@ cdef double* FACTORIALS = [
 ]
 
 
-cdef double factorial(int n) nogil:
+cpdef double factorial(int n) nogil:
     global FACTORIALS
 
     if n < 21:
@@ -54,7 +54,7 @@ cdef double factorial(int n) nogil:
     return exp(NATLOGS_N[n])
 
 
-cdef double hermite(int n, double x) nogil:
+cpdef double hermite(int n, double x) nogil:
     if n == 0:
         return (1.0)
     if n == 1:

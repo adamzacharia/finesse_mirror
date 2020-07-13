@@ -14,10 +14,13 @@ import networkx as nx
 import logging
 import functools
 from contextlib import contextmanager
+
 from finesse import _CONFIG
 from finesse.solutions import BaseSolution
 from finesse import constants
 
+from finesse.cymath.complex import ceq
+from finesse.cymath.gaussbeam import transform_q
 from finesse.components import (
     Port,
     Node,
@@ -2196,9 +2199,6 @@ class Model:
             If a surface has no mismatches then it will not appear in the
             resultant dictionary.
         """
-        from finesse.utilities.maths import transform_q
-        from finesse.utilities.maths import complex_equal as ceq
-        from finesse.utilities.components import refractive_index
 
         def _iter_couplings(surface, couplings, mismatches):
             for (n1, n2), (qxi, qyi, qxo, qyo, nr1, nr2) in couplings.items():
@@ -2236,8 +2236,8 @@ class Model:
             qx_p2o, qy_p2o = trace[mirror.p2.o]
             qx_p2i, qy_p2i = trace[mirror.p2.i]
 
-            nr1 = refractive_index(mirror.p1) or 1
-            nr2 = refractive_index(mirror.p2) or 1
+            nr1 = ctracer.refractive_index(mirror.p1)
+            nr2 = ctracer.refractive_index(mirror.p2)
 
             couplings = {
                 (mirror.p1.i, mirror.p1.o): (
@@ -2290,8 +2290,8 @@ class Model:
             qx_p4i, qy_p4i = trace[bs.p4.i]
             qx_p4o, qy_p4o = trace[bs.p4.o]
 
-            nr1 = refractive_index(bs.p1) or refractive_index(bs.p2) or 1
-            nr2 = refractive_index(bs.p3) or refractive_index(bs.p4) or 1
+            nr1 = ctracer.refractive_index(bs.p1)
+            nr2 = ctracer.refractive_index(bs.p3)
 
             couplings = {
                 (bs.p1.i, bs.p2.o): (qx_p1i.q, qy_p1i.q, qx_p2o.q, qy_p2o.q, nr1, nr1),

@@ -106,7 +106,7 @@ cdef complex_t u_single_plane(
     return factor * crotate(z3, creal(phase))
 
 
-cdef Py_ssize_t field_index(int n, int m, const int[:, ::1] homs) nogil:
+cpdef Py_ssize_t field_index(int n, int m, const int[:, ::1] homs) nogil:
     cdef:
         Py_ssize_t i
         Py_ssize_t N = homs.shape[0]
@@ -123,7 +123,7 @@ cdef Py_ssize_t field_index(int n, int m, const int[:, ::1] homs) nogil:
     return N
 
 
-cdef bint in_mask(int n, int m, const int[:, ::1] mask) nogil:
+cpdef bint in_mask(int n, int m, const int[:, ::1] mask) nogil:
     cdef:
         Py_ssize_t i
         Py_ssize_t Nmasks = mask.shape[0]

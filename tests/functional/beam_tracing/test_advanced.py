@@ -2,9 +2,10 @@
 with several user set nodes and cavity objects."""
 
 from collections import OrderedDict
+
+from finesse.cymath.gaussbeam import transform_q
 from finesse.gaussian import BeamParam
 from finesse.script import parse_legacy
-from finesse.utilities.maths import transform_q
 
 
 def test_michelson_trace():

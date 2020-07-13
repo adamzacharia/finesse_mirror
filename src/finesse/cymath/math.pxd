@@ -26,35 +26,35 @@ cdef extern from "constants.h":
 #    float
 #    double
 
-cdef inline double degrees(double x) nogil:
+cpdef inline double degrees(double x) nogil:
     return x * RAD2DEG
 
 
-cdef inline double radians(double x) nogil:
+cpdef inline double radians(double x) nogil:
     return x * DEG2RAD
 
-cdef inline int sgn(double x) nogil:
+cpdef inline int sgn(double x) nogil:
     return (0.0 < x) - (x < 0.0)
 
-cdef inline double msign(int n) nogil:
+cpdef inline double msign(int n) nogil:
     return -1.0 if n % 2 else 1.0
 
 
-cdef inline int nmin(int n, int m) nogil:
+cpdef inline int nmin(int n, int m) nogil:
     return n if n < m else m
 
 
-cdef inline int nmax(int n, int m) nogil:
+cpdef inline int nmax(int n, int m) nogil:
     return n if n > m else m
 
 
-cdef inline bint float_eq(double x, double y) nogil:
+cpdef inline bint float_eq(double x, double y) nogil:
     if x == 0.0 and y == 0.0:
         return 1
     else:
         return fabs(x - y) / fmax(fabs(x), fabs(y)) < 1e-13
 
 
-cdef double factorial(int n) nogil
+cpdef double factorial(int n) nogil
 
-cdef double hermite(int n, double x) nogil
+cpdef double hermite(int n, double x) nogil

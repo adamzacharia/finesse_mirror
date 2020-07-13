@@ -16,7 +16,7 @@ cdef extern from "constants.h":
     double complex COMPLEX_1 # 1 + 0i
 
 
-cdef bint ceq(complex_t z1, complex_t z2) nogil:
+cpdef bint ceq(complex_t z1, complex_t z2) nogil:
     cdef:
         double maximum
         int re = 0
@@ -42,7 +42,7 @@ cdef bint ceq(complex_t z1, complex_t z2) nogil:
     return re & im
 
 
-cdef complex_t cpow_re(complex_t z, double n) nogil:
+cpdef complex_t cpow_re(complex_t z, double n) nogil:
     if n == 0.0:
         return COMPLEX_1
 
@@ -55,7 +55,7 @@ cdef complex_t cpow_re(complex_t z, double n) nogil:
     return cexp(n * clog(z))
 
 
-cdef void couter(complex_t[::1] x, complex_t[::1] y, complex_t[:, ::1] out) nogil:
+cpdef void couter(complex_t[::1] x, complex_t[::1] y, complex_t[:, ::1] out) nogil:
     cdef:
         Py_ssize_t i, j
         Py_ssize_t N = x.shape[0]

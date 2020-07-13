@@ -1,6 +1,6 @@
 #cython: boundscheck=False, wraparound=False, initializedcheck=False
 
-cdef complex_t transform_q(
+cpdef complex_t transform_q(
     const double[:, ::1] M,
     complex_t q1,
     double nr1,

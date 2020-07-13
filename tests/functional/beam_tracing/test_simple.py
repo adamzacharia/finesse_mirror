@@ -2,10 +2,11 @@
 
 from collections import OrderedDict
 import pytest
+
+from finesse.cymath.gaussbeam import transform_q
 from finesse.components import Cavity, Laser, Mirror
 from finesse.exceptions import BeamTraceException
 from finesse.gaussian import BeamParam
-from finesse.utilities.maths import transform_q
 
 
 def test_laser_to_mirror_trace(model):

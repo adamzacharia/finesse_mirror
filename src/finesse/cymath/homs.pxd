@@ -34,5 +34,5 @@ cdef complex_t u_single_plane(
     complex_t z1, complex_t z2
 ) nogil
 
-cdef Py_ssize_t field_index(int n, int m, const int[:, ::1] homs) nogil
-cdef bint in_mask(int n, int m, const int[:, ::1] mask) nogil
+cpdef Py_ssize_t field_index(int n, int m, const int[:, ::1] homs) nogil
+cpdef bint in_mask(int n, int m, const int[:, ::1] mask) nogil

@@ -7,6 +7,8 @@ import numpy as np
 
 from finesse import _CONFIG
 
+from finesse.cymath.gaussbeam import transform_q
+from finesse.cymath.complex import ceq
 from finesse.enums import BeamParamSetState
 from finesse.element import (
     model_parameter,
@@ -15,7 +17,6 @@ from finesse.element import (
     Symbol,
     FUNCTIONS,
 )
-from finesse.utilities.maths import complex_equal, transform_q
 
 
 def transform_beam_param(ABCD, q1, nr1=1, nr2=1):
@@ -816,9 +817,9 @@ class BeamParam:
             if isinstance(q, Symbol) or (isinstance(q, BeamParam) and q.symbolic):
                 return np.allclose(self.eval(), q.eval())
 
-            return complex_equal(complex(q), self.eval())
+            return ceq(complex(q), self.eval())
 
-        return complex_equal(complex(q), self.__q)
+        return ceq(complex(q), self.__q)
 
     @property
     def real(self):

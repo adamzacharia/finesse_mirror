@@ -9,10 +9,10 @@ from copy import deepcopy
 import networkx as nx
 import numpy as np
 
+from finesse.cymath.gaussbeam import beam_size, gouy
 from finesse.components import Laser
 from finesse.solutions.base import BaseSolution
 from finesse.utilities import SI, SI_VALUE, SI_LABEL
-from finesse.utilities.maths import beam_radius, gouy_phase
 
 TraceDataEntry = namedtuple("TraceDataEntry", "qx qy set_mode")
 
@@ -159,17 +159,17 @@ class SimulationTraceSolution(BaseTraceSolution):
             if self.__astigmatism:
                 self.__informative[node] = (
                     qx,
-                    beam_radius(qx.q, qx.nr, qx.wavelength),
-                    gouy_phase(qx.q),
+                    beam_size(qx.q, qx.nr, qx.wavelength),
+                    gouy(qx.q),
                     qy,
-                    beam_radius(qy.q, qy.nr, qy.wavelength),
-                    gouy_phase(qy.q),
+                    beam_size(qy.q, qy.nr, qy.wavelength),
+                    gouy(qy.q),
                 )
             else:
                 self.__informative[node] = (
                     qx,
-                    beam_radius(qx.q, qx.nr, qx.wavelength),
-                    gouy_phase(qx.q),
+                    beam_size(qx.q, qx.nr, qx.wavelength),
+                    gouy(qx.q),
                 )
 
         self.__ordered = self.__ordered_informative(model)
@@ -260,10 +260,10 @@ class SimulationTraceSolution(BaseTraceSolution):
         else:
             headers.extend(["Beam parameter q", "Beam size [cm]", "Gouy phase [deg]"])
 
-            for node, (q, w, gouy) in data.items():
-                gouy_x = np.degrees(gouy)
+            for node, (q, w, gouyp) in data.items():
+                gouy_x = np.degrees(gouyp)
                 w /= SI_VALUE[SI.CENTI]
-                table.append([node.full_name, q, w, gouy])
+                table.append([node.full_name, q, w, gouyp])
 
         return tabulate(table, headers, tablefmt="fancy_grid", missingval="None")
 
@@ -365,10 +365,10 @@ class UtilityTraceSolution(BaseTraceSolution):
 
         w_max = 0
         g_max = 0
-        gouy = 0
+        gouyp = 0
 
         for comp, from_node in zip(data["components"], data["nodes"]):
-            gouy = data[comp]["gouy_i"]
+            gouyp = data[comp]["gouy_i"]
             gouy_ref = data[comp]["gouy_ref"]
 
             if data[comp]["is_space"]:
@@ -379,7 +379,7 @@ class UtilityTraceSolution(BaseTraceSolution):
                 g = np.rad2deg(q.gouy(_z + q.z))
                 # want to plot accumulated gouy phase so need to use
                 # a reference from where it started
-                _g = gouy + g - gouy_ref
+                _g = gouyp + g - gouy_ref
                 w = q.beamsize(_z + q.z) / SI_VALUE[w_scale]
                 w_max = max(w_max, w.max())
                 g_max = max(g_max, _g.max())

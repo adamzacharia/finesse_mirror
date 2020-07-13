@@ -5,7 +5,7 @@ import math
 
 import numpy as np
 
-from finesse.utilities.maths import zrotate
+from finesse.cymath.complex import crotate
 from finesse.element import model_parameter, Rebuild
 
 from finesse.components.general import Connector, FrequencyGenerator
@@ -75,7 +75,7 @@ class Laser(Connector, FrequencyGenerator):
         if not self._model.is_modal:
             raise ValueError(f"model is not modal, cannot set TEMs for laser: {self!r}")
 
-        self.__power_coeffs[(n, m)] = zrotate(
+        self.__power_coeffs[(n, m)] = crotate(
             complex(math.sqrt(factor), 0), math.radians(phase)
         )
 
