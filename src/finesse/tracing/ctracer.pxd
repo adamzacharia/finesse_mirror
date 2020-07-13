@@ -47,23 +47,41 @@ cdef class TraceTree:
         TraceTree left
         TraceTree right
 
+        # Either a Cavity or a Gauss
         object dependency
         object node
 
         bint is_x_changing
         bint is_y_changing
 
+        # Is this tree an internal cavity representation or directly
+        # froma Gauss command node?
         bint is_source
 
+        # Numeric views on the component ABCD matrices - the initial
+        # numeric ABCD memory for each component is only ever modified,
+        # never re-allocated, so these views will always be valid
         double[:, ::1] left_abcd_x
         double[:, ::1] left_abcd_y
         double[:, ::1] right_abcd_x
         double[:, ::1] right_abcd_y
+        # Is the left tree a reflection from a surface? Important for
+        # computing composite / round-trip ABCDs so co-ordinate transformation
+        # in x plane can be taken into account
         bint is_left_surf_refl
+
+        # Symbolic ABCD views - only to be used for utility beam tracing code
+        # such as computing a composite ABCD matrix over a path
+        object[:, ::1] sym_left_abcd_x
+        object[:, ::1] sym_left_abcd_y
+        object[:, ::1] sym_right_abcd_x
+        object[:, ::1] sym_right_abcd_y
 
         double nr
 
     cdef:
+        # Indices of the node (and opposite for symmetric tracing) to be
+        # set and used by a BaseSimulation
         Py_ssize_t node_id
         Py_ssize_t opp_node_id
 
@@ -97,6 +115,8 @@ cdef class TraceTree:
 
 
 cdef bint is_abcd_changing(object[:, ::1] M)
+
+cpdef double refractive_index(object port)
 
 cpdef void update_rt_abcd(
     TraceTree tree,

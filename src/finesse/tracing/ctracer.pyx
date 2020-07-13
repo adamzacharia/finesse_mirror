@@ -4,6 +4,9 @@ from finesse.cymath.complex cimport conj
 from finesse.cymath.gaussbeam cimport transform_q
 from finesse.cymath.math cimport float_eq
 
+cimport numpy as np
+import numpy as np
+
 import logging
 from copy import copy
 
@@ -446,6 +449,11 @@ cdef class TraceTree:
         self.right_abcd_y = None
         self.is_left_surf_refl = False
 
+        self.sym_left_abcd_x = None
+        self.sym_left_abcd_y = None
+        self.sym_right_abcd_x = None
+        self.sym_right_abcd_y = None
+
         self.nr = refractive_index(self.node)
 
         self.node_id = 0
@@ -462,7 +470,10 @@ cdef class TraceTree:
 
         cdef bint is_dep_changing
         if is_dependency_changing == NULL:
-            is_dep_changing = dependency.is_changing
+            if dependency is None:
+                is_dep_changing = False
+            else:
+                is_dep_changing = dependency.is_changing
         else:
             is_dep_changing = is_dependency_changing[0]
 
@@ -522,6 +533,26 @@ cdef class TraceTree:
         parent.is_left_surf_refl = is_surface_refl(
             parent.node.component, parent.node, root.node
         )
+
+        return root
+
+    @classmethod
+    def from_path(cls, list path):
+        cdef:
+            Py_ssize_t num_nodes = len(path)
+            TraceTree parent = None
+            TraceTree root
+
+            object node
+
+        root = TraceTree.initialise(path[0], None)
+        parent = root
+
+        cdef Py_ssize_t i
+        for i in range(1, num_nodes):
+            node = path[i]
+
+            parent = parent.add_left(TraceTree.initialise(node, None))
 
         return root
 
@@ -631,9 +662,6 @@ cdef class TraceTree:
             object comp
             object parent_node = self.node
 
-            object[:, ::1] Mx_sym
-            object[:, ::1] My_sym
-
         self.left = sub_tree
         sub_tree.parent = self
 
@@ -642,10 +670,10 @@ cdef class TraceTree:
         else:
             comp = parent_node.space
 
-        Mx_sym, self.left_abcd_x = comp.ABCD(
+        self.sym_left_abcd_x, self.left_abcd_x = comp.ABCD(
             parent_node, sub_tree.node, direction='x', retboth=True
         )
-        My_sym, self.left_abcd_y = comp.ABCD(
+        self.sym_left_abcd_y, self.left_abcd_y = comp.ABCD(
             parent_node, sub_tree.node, direction='y', retboth=True
         )
 
@@ -653,8 +681,14 @@ cdef class TraceTree:
         # to rotation around vertical axis (inversion)
         self.is_left_surf_refl = is_surface_refl(comp, parent_node, sub_tree.node)
 
-        sub_tree.is_x_changing |= Mx_sym is not None and is_abcd_changing(Mx_sym)
-        sub_tree.is_y_changing |= My_sym is not None and is_abcd_changing(My_sym)
+        sub_tree.is_x_changing |= (
+            self.sym_left_abcd_x is not None
+            and is_abcd_changing(self.sym_left_abcd_x)
+        )
+        sub_tree.is_y_changing |= (
+            self.sym_left_abcd_x is not None
+            and is_abcd_changing(self.sym_left_abcd_y)
+        )
 
         return sub_tree
 
@@ -662,9 +696,6 @@ cdef class TraceTree:
         cdef:
             object comp
             object parent_node = self.node
-
-            object[:, ::1] Mx_sym
-            object[:, ::1] My_sym
 
         self.right = sub_tree
         sub_tree.parent = self
@@ -674,15 +705,21 @@ cdef class TraceTree:
         else:
             comp = parent_node.space
 
-        Mx_sym, self.right_abcd_x = comp.ABCD(
+        self.sym_right_abcd_x, self.right_abcd_x = comp.ABCD(
             parent_node, sub_tree.node, direction='x', retboth=True
         )
-        My_sym, self.right_abcd_y = comp.ABCD(
+        self.sym_right_abcd_y, self.right_abcd_y = comp.ABCD(
             parent_node, sub_tree.node, direction='y', retboth=True
         )
 
-        sub_tree.is_x_changing |= Mx_sym is not None and is_abcd_changing(Mx_sym)
-        sub_tree.is_y_changing |= My_sym is not None and is_abcd_changing(My_sym)
+        sub_tree.is_x_changing |= (
+            self.sym_right_abcd_x is not None
+            and is_abcd_changing(self.sym_right_abcd_x)
+        )
+        sub_tree.is_y_changing |= (
+            self.sym_right_abcd_y is not None
+            and is_abcd_changing(self.sym_right_abcd_y)
+        )
 
         return sub_tree
 
@@ -883,6 +920,16 @@ cdef bint is_abcd_changing(object[:, ::1] M):
 
     return False
 
+cpdef double refractive_index(object port):
+    cdef:
+        object space = port.space
+        double nr = 1.0
+
+    if space is not None:
+        nr = space.nr.eval()
+
+    return nr
+
 
 cpdef void update_rt_abcd(
     TraceTree tree,
@@ -950,6 +997,53 @@ def update_single_rt_abcd(
             abcd_multiply(ABCD, t.left_abcd_y, out=ABCD)
 
         t = t.parent
+
+
+def compute_composite_ABCD(list path, unicode direction, bint symbolic):
+    cdef:
+        TraceTree t = TraceTree.from_path(path)
+
+        np.ndarray[double, ndim=2] M_num
+        double[:, ::1] M_num_view
+        np.ndarray[object, ndim=2] M_sym
+        object[:, ::1] M_sym_view
+
+        bint is_x_plane = direction == 'x'
+
+    if symbolic:
+        M_sym = np.eye(2, dtype=object)
+        M_sym_view = M_sym
+    else:
+        M_num = np.eye(2)
+        M_num_view = M_num
+
+    while t.left is not None:
+        if t.left is None:
+            break
+
+        t = t.left
+
+    t = t.parent
+    while t is not None:
+        if is_x_plane:
+            if symbolic:
+                sym_abcd_multiply(
+                    M_sym_view, t.sym_left_abcd_x, out=M_sym_view, m2_refl_transform=t.is_left_surf_refl
+                )
+            else:
+                abcd_multiply(M_num_view, t.left_abcd_x, out=M_num_view, m2_refl_transform=t.is_left_surf_refl)
+        else:
+            if symbolic:
+                sym_abcd_multiply(M_sym_view, t.sym_left_abcd_y, out=M_sym_view)
+            else:
+                abcd_multiply(M_num_view, t.left_abcd_y, out=M_num_view)
+
+        t = t.parent
+
+    if symbolic:
+        return M_sym
+
+    return M_num
 
 
 cdef void propagate(TraceTree tree, dict trace, double lambda0):
@@ -1032,16 +1126,80 @@ cdef void abcd_multiply(
     out[1][0] = C1 * A2 + D1 * C2
     out[1][1] = C1 * B2 + D1 * D2
 
-
-cdef double refractive_index(object port):
+cdef void sym_abcd_multiply(
+    object[:, ::1] m1,
+    object[:, ::1] m2,
+    object[:, ::1] out,
+    bint m2_refl_transform=False,
+):
     cdef:
-        object space = port.space
-        double nr = 1.0
+        object A1 = m1[0][0]
+        object B1 = m1[0][1]
+        object C1 = m1[1][0]
+        object D1 = m1[1][1]
 
-    if space is not None:
-        nr = space.nr.eval()
+        object A2 = m2[0][0]
+        object B2 = m2[0][1]
+        object C2 = m2[1][0]
+        object D2 = m2[1][1]
 
-    return nr
+    if m2_refl_transform:
+        A2 *= -1.0
+        B2 *= -1.0
+        C2 *= -1.0
+        D2 *= -1.0
+
+    out[0][0] = A1 * A2 + B1 * C2
+    out[0][1] = A1 * B2 + B1 * D2
+    out[1][0] = C1 * A2 + D1 * C2
+    out[1][1] = C1 * B2 + D1 * D2
+
+
+def compute_fractional_power(bint symbolic, TraceTree t=None, list path=None, bint is_cavity=False):
+    cdef:
+        object power = 1.0 # needs to be object for symbolic power
+        TraceTree root
+
+    # TODO (sjr) Want to move these imports to module level but we are
+    #            losing the war against circular dependencies right now
+    from finesse.components.general import InteractionType
+    from finesse.components.surface import Surface
+
+    if t is None:
+        if path is None:
+            raise ValueError("Path must not be None if t is None.")
+
+        t = TraceTree.from_path(path)
+
+    root = t
+    while t.left is not None:
+        if t.node.is_input:
+            comp = t.node.component
+        else:
+            comp = t.node.space
+
+        if isinstance(comp, Surface):
+            if comp.interaction_type(t.node, t.left.node) == InteractionType.REFLECTION:
+                if symbolic:
+                    power *= comp.R.ref
+                else:
+                    power *= comp.R.value
+            else:
+                if symbolic:
+                    power *= comp.T.ref
+                else:
+                    power *= comp.T.value
+
+        t = t.left
+
+    # Need to do final reflection from root component if the path is a cavity
+    if is_cavity:
+        if symbolic:
+            power *= root.node.component.R.ref
+        else:
+            power *= root.node.component.R.value
+
+    return power
 
 
 cdef bint is_surface_refl(comp, parent_node, sub_node):

@@ -12,7 +12,7 @@ import numpy as np
 from finesse.components import Laser
 from finesse.solutions.base import BaseSolution
 from finesse.utilities import SI, SI_VALUE, SI_LABEL
-from finesse.utilities.maths import beam_radius, gouy_phase, multiply_abcd_sequence
+from finesse.utilities.maths import beam_radius, gouy_phase
 
 TraceDataEntry = namedtuple("TraceDataEntry", "qx qy set_mode")
 
@@ -43,10 +43,6 @@ class ABCDSolution(BaseSolution):
         super().__init__(name)
         self.empty = False  # tree drawing fill circle
 
-        # NOTE _M will be an array of shape (N, 2, 2) if
-        #      symbolic is True (i.e. sequence of the symbolic
-        #      ABCD matrices gathered along the path)
-
         self._M = M
         self.__direction = direction
         self.__symbolic = symbolic
@@ -70,39 +66,11 @@ class ABCDSolution(BaseSolution):
 
     @property
     def M(self):
-        """The numeric representation of the ABCD matrix.
+        """The underlying ABCD matrix as a :class:`numpy.ndarray`.
 
-        If this object is symbolic, then the underlying array of symbolic ABCD matrices
-        is evaluated and multiplied together to give the full ABCD matrix.
-
-        Otherwise the stored numeric ABCD matrix is returned directly.
-
-        :getter: Returns the numeric ABCD matrix.
+        :getter: Returns the underlying ABCD matrix.
         """
-        if self.__symbolic:
-            ms = np.array(self._M, dtype=np.float64)
-            return multiply_abcd_sequence(ms)
-
         return self._M
-
-    # property to get the symbolic ABCD if the user wants it
-    # -> useful for symbolic ABCD stuff where they can be applied
-    #    to some beam parameter (which could also be symbolic) and
-    #    then the resulting q can be eval'd with arbitrary kwargs
-
-    @property
-    def M_sym(self):
-        """The full symbolic ABCD matrix.
-
-        Note that if this object is not symbolic then this will raise
-        an exception.
-
-        :getter: Returns the full symbolic ABCD matrix.
-        """
-        if not self.symbolic:
-            raise Exception(f"ABCD matrix {self.name} is not symbolic.")
-
-        return np.linalg.multi_dot(self._M)
 
     def eval(self, **kwargs):
         """Evaluate the symbolic ABCD matrix.

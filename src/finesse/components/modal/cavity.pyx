@@ -57,7 +57,10 @@ cdef class CavityWorkspace(ElementWorkspace):
 
         self.update_stability(cavity_plane.X)
         self.update_stability(cavity_plane.Y)
-        self.is_stable = self.gx >= 0.0 and self.gx <= 1.0
+        self.is_stable = (
+            self.gx >= 0.0 and self.gx <= 1.0 and
+            self.gy >= 0.0 and self.gy <= 1.0
+        )
 
         if qx_ok:
             self.update_rt_gouy(cavity_plane.X)

@@ -37,24 +37,24 @@ from finesse.components.general import CouplingType
 import finesse.detectors as detectors
 
 from finesse.element import ModelElement
-from finesse.enums import (
-    SpatialType,
-    TraceType,
-)
+from finesse.enums import SpatialType
 from finesse.exceptions import (
     NodeException,
     ComponentNotConnected,
     BeamTraceException,
 )
 from finesse.freeze import canFreeze, Freezable
-from finesse.gaussian import BeamParam, Gauss
+from finesse.gaussian import BeamParam, Gauss, transform_beam_param
 from finesse.locks import Lock
 from finesse.paths import OpticalPath
 from finesse.tree import TreeNode
 from finesse.simulations import KLUSimulation, AccessSimulation
-from finesse.solutions import ABCDSolution, SimulationTraceSolution
-from finesse.tracing import Tracer
-from finesse.tracing.ctracer import TraceForest
+from finesse.solutions import (
+    ABCDSolution,
+    SimulationTraceSolution,
+    UtilityTraceSolution,
+)
+import finesse.tracing.ctracer as ctracer
 from finesse.utilities import valid_name, pairwise, ngettext
 from finesse.utilities.homs import make_modes, insert_modes, remove_modes
 from finesse.frequency import Fsig
@@ -114,8 +114,7 @@ class Model:
         self.phase_config = PhaseConfig(ZERO_K00=True, ZERO_TEM00_GOUY=True)
 
         # beam tracing attributes
-        self._tracer = Tracer(self)
-        self._trace_forest = TraceForest(self)
+        self._trace_forest = ctracer.TraceForest(self)
         self._rebuild_trace_forest = True
         self.__gauss_commands = {}
         self.__last_trace = None
@@ -285,7 +284,7 @@ class Model:
             filter_edge=lambda i, o: new.network[i][o]["coupling_type"]
             == CouplingType.OPTICAL_TO_OPTICAL,
         )
-        new._trace_forest = TraceForest(new)
+        new._trace_forest = ctracer.TraceForest(new)
         new._rebuild_trace_forest = True
 
         if self.is_built:
@@ -2458,27 +2457,42 @@ class Model:
             ABCD matrix between the specified nodes (or a tuple of
             matrices for both planes if `direction` is `None`).
         """
-        ABCD_x, ABCD_y = self._tracer.run(
-            TraceType.ABCD,
-            from_node=from_node,
-            to_node=to_node,
-            via_node=via_node,
-            path=path,
-            symbolic=symbolic,
-        )
+        if path is not None:
+            if from_node is not None or to_node is not None or via_node is not None:
+                raise ValueError(
+                    "Cannot specify both path and any of "
+                    "(from_node, to_node, via_node)."
+                )
+        else:
+            if from_node is None or to_node is None:
+                raise ValueError(
+                    "One of: path OR (from_node, to_node) must be specified."
+                )
+
+            path = self.__model.path(from_node, to_node, via_node=via_node)
 
         if direction is None:
             return (
-                ABCDSolution(solution_name + "x", ABCD_x, "x", symbolic),
-                ABCDSolution(solution_name + "y", ABCD_y, "y", symbolic),
+                ABCDSolution(
+                    solution_name + "x",
+                    ctracer.compute_composite_ABCD(path.nodes_only, "x", symbolic),
+                    "x",
+                    symbolic,
+                ),
+                ABCDSolution(
+                    solution_name + "y",
+                    ctracer.compute_composite_ABCD(path.nodes_only, "y", symbolic),
+                    "y",
+                    symbolic,
+                ),
             )
 
-        if direction == "x":
-            M = ABCD_x
-        elif direction == "y":
-            M = ABCD_y
-
-        return ABCDSolution(solution_name, M, direction, symbolic)
+        return ABCDSolution(
+            solution_name,
+            ctracer.compute_composite_ABCD(path.nodes_only, direction, symbolic),
+            direction,
+            symbolic,
+        )
 
     def beam_trace(
         self,
@@ -2722,14 +2736,133 @@ class Model:
         else:
             raise ValueError("Argument direction must be None, 'x' or 'y'.")
 
-        return self._tracer.run(
-            TraceType.UTILITY,
-            path=path,
-            from_node=from_node,
-            to_node=to_node,
-            via_node=via_node,
-            q_in=q_in,
-            datax=datax,
-            datay=datay,
-            solution_name=solution_name,
-        )
+        if path is not None:
+            if from_node is not None or to_node is not None or via_node is not None:
+                raise ValueError(
+                    "Cannot specify both path and any of "
+                    "(from_node, to_node, via_node)."
+                )
+        else:
+            if from_node is None or to_node is None:
+                raise ValueError(
+                    "One of: path OR (from_node, to_node) must be specified."
+                )
+
+            path = self.__model.path(from_node, to_node, via_node=via_node)
+
+        qs_x = [q_in]
+        qs_y = [q_in]
+        L = 0.0
+        gouy_x = 0.0
+        gouy_y = 0.0
+        _gouys_x = [0.0]
+        _gouys_y = [0.0]
+        gouy_ref_x = None
+        gouy_ref_y = None
+
+        path_nodes = path.nodes_only
+        path_comps = path.components_only
+
+        if datax is not None:
+            datax["nodes"] = path_nodes
+            datax["components"] = path_comps
+        if datay is not None:
+            datay["nodes"] = path_nodes
+            datay["components"] = path_comps
+
+        for i, (curr_node, to_comp) in enumerate(path):
+            if to_comp is None:
+                break
+
+            if to_comp != path_comps[-1]:
+                next_node = path_nodes[i + 1]
+                Mabcd_x = to_comp.ABCD(curr_node, next_node, direction="x")
+                Mabcd_y = to_comp.ABCD(curr_node, next_node, direction="y")
+            else:
+                next_node = curr_node
+                Mabcd_x = np.eye(2)
+                Mabcd_y = np.eye(2)
+
+            # get the refractive indices of the spaces attached
+            # to the current and next node
+            nr1 = ctracer.refractive_index(curr_node)
+            nr2 = ctracer.refractive_index(next_node)
+
+            qx_new = transform_beam_param(Mabcd_x, qs_x[-1], nr1, nr2)
+            qy_new = transform_beam_param(Mabcd_y, qs_y[-1], nr1, nr2)
+
+            if not Mabcd_x[1, 0]:
+                gouy_x = _gouys_x[-1]
+                gouy_ref_x = None
+            if not Mabcd_y[1, 0]:
+                gouy_y = _gouys_y[-1]
+                gouy_ref_y = None
+
+            if isinstance(to_comp, Space):
+                qx = qs_x[-1]
+                qy = qs_y[-1]
+                z = np.linspace(0, to_comp.L, 1000)
+                gx = np.degrees(qx.gouy(z + qx.z))
+                gy = np.degrees(qy.gouy(z + qy.z))
+
+                if gouy_ref_x is None:
+                    gouy_ref_x = gx[0]
+                if gouy_ref_y is None:
+                    gouy_ref_y = gy[0]
+
+                _gouys_x = gouy_x + gx - gouy_ref_x
+                _gouys_y = gouy_y + gy - gouy_ref_y
+
+                if datax is not None:
+                    datax[curr_node] = {"q": qs_x[-1], "z": L, "gouy": _gouys_x[0]}
+                if datay is not None:
+                    datay[curr_node] = {"q": qs_y[-1], "z": L, "gouy": _gouys_y[0]}
+
+                L += to_comp.L
+            else:
+                if datax is not None:
+                    datax[curr_node] = {"q": qs_x[-1], "L": L, "gouy": _gouys_x[-1]}
+                if datay is not None:
+                    datay[curr_node] = {"q": qs_y[-1], "L": L, "gouy": _gouys_y[-1]}
+
+            if datax is not None:
+                datax[to_comp] = {
+                    "qin": qs_x[-1],
+                    "qout": qx_new,
+                    "z": L,
+                    "gouy": _gouys_x[-1],
+                    "gouy_i": gouy_x,
+                    "gouy_ref": gouy_ref_x,
+                    "is_space": isinstance(to_comp, Space),
+                }
+            if datay is not None:
+                datay[to_comp] = {
+                    "qin": qs_y[-1],
+                    "qout": qy_new,
+                    "z": L,
+                    "gouy": _gouys_y[-1],
+                    "gouy_i": gouy_y,
+                    "gouy_ref": gouy_ref_y,
+                    "is_space": isinstance(to_comp, Space),
+                }
+
+            qs_x.append(qx_new)
+            qs_y.append(qy_new)
+
+            if isinstance(to_comp, Space):
+                if datax is not None:
+                    datax[to_comp]["L"] = to_comp.L
+                if datay is not None:
+                    datay[to_comp]["L"] = to_comp.L
+
+        if datax is not None:
+            trace_x = UtilityTraceSolution(solution_name, datax, q_in, qx_new)
+
+        if datay is not None:
+            trace_y = UtilityTraceSolution(solution_name, datay, q_in, qy_new)
+
+        if datax is not None and datay is not None:
+            return trace_x, trace_y
+        if datax is not None:
+            return trace_x
+        return trace_y

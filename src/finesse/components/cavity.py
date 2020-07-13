@@ -17,7 +17,6 @@ import finesse.tracing.ctracer as ctracer
 from finesse.components.node import OpticalNode
 from finesse import constants
 from finesse.element import ModelElement
-from finesse.enums import TraceType
 from finesse.gaussian import BeamParam
 
 
@@ -739,8 +738,8 @@ class Cavity(ModelElement):
         self._FSR = 0.5 * constants.C_LIGHT / self._length
 
     def __symbolise_loss(self):
-        power = self._model._tracer.run(
-            TraceType.CAVPOWER, cavity_path=self.__path, symbolic=True
+        power = ctracer.compute_fractional_power(
+            symbolic=True, t=self.__tree, is_cavity=True
         )
         self._loss = 1.0 - power
 

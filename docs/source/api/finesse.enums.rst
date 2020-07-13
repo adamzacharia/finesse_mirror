@@ -13,4 +13,3 @@
 
     BeamParamSetState
     SpatialType
-    TraceType
