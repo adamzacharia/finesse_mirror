@@ -161,6 +161,8 @@ class Modulator(Connector, FrequencyGenerator):
             for f2 in sim.frequencies:
                 df = f2.f - f1.f
                 order = df / float(self.f)
+                if hasattr(order, "eval"):
+                    order = order.eval()
 
                 if not order.is_integer():
                     continue
@@ -186,6 +188,8 @@ class Modulator(Connector, FrequencyGenerator):
 
             df = f2.f - freq.f
             order = df / self.f.f.eval()
+            if hasattr(order, "eval"):
+                order = order.eval()
 
             if not order.is_integer():
                 continue
