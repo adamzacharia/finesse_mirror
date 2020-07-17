@@ -2494,6 +2494,48 @@ class Model:
             symbolic,
         )
 
+    def acc_gouy(
+        self,
+        from_node=None,
+        to_node=None,
+        via_node=None,
+        path=None,
+        q_in=None,
+        direction="x",
+        symbolic=False,
+        degrees=True,
+    ):
+        """Computes the accumulated Gouy phase along a specified path of the
+        model. Defaults are to compute the accumulated Gouy for the tangential
+        plane and return the value in degrees.
+
+        By setting the argument `symbolic` to true, this method will return a symbolic
+        representation of the accumulated Gouy phase rather than a number.
+
+        If the argument `q_in` is not specified then this value will be taken from the
+        last model beam trace entry for the start node in the path. And if no beam trace
+        has been performed on the model yet then this method will execute one (but not store
+        it) and use that to initialise `q_in`.
+        """
+        if path is not None:
+            if from_node is not None or to_node is not None or via_node is not None:
+                raise ValueError(
+                    "Cannot specify both path and any of "
+                    "(from_node, to_node, via_node)."
+                )
+        else:
+            if from_node is None or to_node is None:
+                raise ValueError(
+                    "One of: path OR (from_node, to_node) must be specified."
+                )
+
+            path = self.__model.path(from_node, to_node, via_node=via_node)
+
+        if isinstance(path, OpticalPath):
+            path_ = path.nodes_only
+
+        return ctracer.acc_gouy(path_, direction, q_in, symbolic, degrees)
+
     def beam_trace(
         self,
         startnode=None,

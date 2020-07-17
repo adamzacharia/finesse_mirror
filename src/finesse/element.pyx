@@ -65,6 +65,7 @@ FUNCTIONS = {
     "arctan2": lambda y, x: Operation("arctan2", np.arctan2, y, x),
     "sqrt": lambda x: Operation("sqrt", np.sqrt, x),
     "radians": lambda x: Operation("radians", np.radians, x),
+    "degrees": lambda x: Operation("degrees", np.degrees, x),
 }
 
 op_repr = {
@@ -241,6 +242,7 @@ class Symbol:
     tan = FUNCTIONS["tan"]
     sqrt = FUNCTIONS["sqrt"]
     radians = FUNCTIONS["radians"]
+    degrees = FUNCTIONS["degrees"]
 
     def __float__(self):
         return float(self.eval())

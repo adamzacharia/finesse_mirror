@@ -1046,6 +1046,74 @@ def compute_composite_ABCD(list path, unicode direction, bint symbolic):
     return M_num
 
 
+def acc_gouy(list path, unicode direction='x', q_in=None, bint symbolic=False, bint degrees=True):
+    cdef:
+        object model
+
+        TraceTree t = TraceTree.from_path(path)
+        object agouy = 0.0
+        bint is_x_plane = direction == 'x'
+
+    from finesse.gaussian import BeamParam, transform_beam_param
+
+    if t is None:
+        return agouy
+
+    model = t.node._model
+
+    if q_in is None:
+        if model.last_trace is None: # no trace yet performed so execute one
+            trace = model.beam_trace(store=False)
+        else: # just use the last model beam trace results
+            trace = model.last_trace
+
+        qx, qy = trace[t.node]
+
+        if is_x_plane:
+            q_in = qx
+        else:
+            q_in = qy
+    else:
+        if not isinstance(q_in, BeamParam):
+            q_in = BeamParam(
+                q=complex(q_in),
+                wavelength=model.lambda0,
+                nr=t.nr,
+            )
+
+    q = q_in
+    gouy_start_space = None
+    while t is not None:
+        if t.node.is_input:
+            gouy_end_space = q.gouy()
+
+            if gouy_start_space is not None:
+                agouy += gouy_end_space - gouy_start_space
+        else:
+            gouy_start_space = q.gouy()
+
+        if t.left is not None:
+            if symbolic:
+                if is_x_plane:
+                    abcd = t.sym_left_abcd_x.base
+                else:
+                    abcd = t.sym_left_abcd_y.base
+            else:
+                if is_x_plane:
+                    abcd = t.left_abcd_x.base
+                else:
+                    abcd = t.left_abcd_y.base
+
+            q = transform_beam_param(abcd, q, t.nr, t.left.nr)
+
+        t = t.left
+
+    if degrees:
+        return np.degrees(agouy)
+
+    return agouy
+
+
 cdef void propagate(TraceTree tree, dict trace, double lambda0):
     cdef:
         object this_node = tree.node
