@@ -246,7 +246,11 @@ class KatParser(BaseKatParser):
                 model.connect(node1, node2, **kwargs)
 
         # Create detectors
+        # Finesse 2 creates detectors in the order they are defined, regardless of detector type.
+        # To mimic this, we add all detectors to an extra all_detectors field of the block, and
+        # then use this to order the detectors once constructed.
         for block, d in blocks.items():
+            constructed_detectors = {}
             for name, constructor in detector_constructors.items():
                 for det in d[name]:
                     args = {}
@@ -279,7 +283,10 @@ class KatParser(BaseKatParser):
                         else:  # FieldPixel
                             constructor = constructor[1]
 
-                    model.add(constructor(**args))
+                    comp = constructor(**args)
+                    constructed_detectors[comp.name] = comp
+            for det in d["all_detectors"]:
+                model.add(constructed_detectors[det["name"]])
 
         # Gouy detector
         for block, d in blocks.items():
@@ -1421,6 +1428,7 @@ class _KatYACC(Parser):
             "x3axis": None,
             "yaxis": [],
             "lambda": None,
+            "all_detectors": [],
         }
 
     @_("instruction", "statement instruction")
@@ -1634,6 +1642,7 @@ class _KatYACC(Parser):
 
         block = self.block
         self.blocks[block]["amplitude_detectors"].append(dict(zip(params, values)))
+        self.blocks[block]["all_detectors"].append(dict(zip(params, values)))
 
     @_("BEAM_DETECTOR STRING optnum STRING")
     def instruction(self, p):
@@ -1642,6 +1651,7 @@ class _KatYACC(Parser):
 
         block = self.block
         self.blocks[block]["beam_detectors"].append(dict(zip(params, values)))
+        self.blocks[block]["all_detectors"].append(dict(zip(params, values)))
 
     @_("BEAM_PROPERTY_DETECTOR STRING STRING STRING STRING")
     def instruction(self, p):
@@ -1650,6 +1660,7 @@ class _KatYACC(Parser):
 
         block = self.block
         self.blocks[block]["beam_property_detectors"].append(dict(zip(params, values)))
+        self.blocks[block]["all_detectors"].append(dict(zip(params, values)))
 
     @_("GOUY STRING STRING string_list")
     def instruction(self, p):
@@ -1666,6 +1677,7 @@ class _KatYACC(Parser):
 
         block = self.block
         self.blocks[block]["motion_detectors"].append(dict(zip(params, values)))
+        self.blocks[block]["all_detectors"].append(dict(zip(params, values)))
 
     @_(
         "POWER_DETECTOR STRING STRING",
@@ -1700,6 +1712,7 @@ class _KatYACC(Parser):
 
         block = self.block
         self.blocks[block]["power_detectors"].append(dict(zip(params, values)))
+        self.blocks[block]["all_detectors"].append(dict(zip(params, values)))
 
     @_(
         "QUANTUM_NOISE_DETECTOR STRING STRING",
@@ -1717,9 +1730,8 @@ class _KatYACC(Parser):
             values = [values[0], *values[1], values[2]]
 
         block = self.block
-        self.blocks[block]["quantum_noise_detectors"].append(
-            OrderedDict(zip(params, values))
-        )
+        self.blocks[block]["quantum_noise_detectors"].append(dict(zip(params, values)))
+        self.blocks[block]["all_detectors"].append(dict(zip(params, values)))
 
     @_(
         "QUANTUM_SHOT_NOISE_DETECTOR STRING STRING",
@@ -1740,9 +1752,8 @@ class _KatYACC(Parser):
         values.insert(-1, True)
 
         block = self.block
-        self.blocks[block]["quantum_noise_detectors"].append(
-            OrderedDict(zip(params, values))
-        )
+        self.blocks[block]["quantum_noise_detectors"].append(dict(zip(params, values)))
+        self.blocks[block]["all_detectors"].append(dict(zip(params, values)))
 
     @_("CAVITY STRING STRING STRING STRING STRING")
     def instruction(self, p):
