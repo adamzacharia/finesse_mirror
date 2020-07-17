@@ -2500,8 +2500,9 @@ class Model:
         to_node=None,
         via_node=None,
         path=None,
-        q_in=None,
         direction="x",
+        q_in=None,
+        extra_z=None,
         symbolic=False,
         degrees=True,
     ):
@@ -2516,6 +2517,37 @@ class Model:
         last model beam trace entry for the start node in the path. And if no beam trace
         has been performed on the model yet then this method will execute one (but not store
         it) and use that to initialise `q_in`.
+
+        Parameters
+        ----------
+        from_node : :class:`.Node`
+            Node to trace from.
+
+        to_node : :class:`.Node`
+            Node to trace to.
+
+        via_node : :class:`.Node`, optional
+            Optional node to trace via.
+
+        path : :class:`.OpticalPath`, optional
+            A pre-generated path to use.
+
+        directon : str, optional
+            Plane of computation (can be 'x', 'y' or `None`), defaults to 'x'.
+
+        q_in : :class:`.BeamParam`, complex, optional
+            Beam parameter to use at starting node. If not specified then
+            this will be determined from a beam trace. Note that, if specified,
+            this can also be a symbolic beam parameter.
+
+        extra_z : float, optional
+            Optional extra distance to accumulate Gouy phase over at the end of the path.
+
+        symbolic : bool, optional; default: False
+            Flag determining whether to return a symbolic representation.
+
+        degrees : bool, optional; default: False
+            Flag determining whether to convert return value from radians to degrees.
         """
         if path is not None:
             if from_node is not None or to_node is not None or via_node is not None:
@@ -2534,7 +2566,7 @@ class Model:
         if isinstance(path, OpticalPath):
             path_ = path.nodes_only
 
-        return ctracer.acc_gouy(path_, direction, q_in, symbolic, degrees)
+        return ctracer.acc_gouy(path_, direction, q_in, extra_z, symbolic, degrees)
 
     def beam_trace(
         self,

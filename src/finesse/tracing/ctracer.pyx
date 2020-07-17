@@ -1046,7 +1046,9 @@ def compute_composite_ABCD(list path, unicode direction, bint symbolic):
     return M_num
 
 
-def acc_gouy(list path, unicode direction='x', q_in=None, bint symbolic=False, bint degrees=True):
+def acc_gouy(
+    list path, unicode direction='x', q_in=None, zextra=None, bint symbolic=False, bint degrees=True
+):
     cdef:
         object model
 
@@ -1107,6 +1109,12 @@ def acc_gouy(list path, unicode direction='x', q_in=None, bint symbolic=False, b
             q = transform_beam_param(abcd, q, t.nr, t.left.nr)
 
         t = t.left
+
+    if zextra is not None:
+        abcd_extra = np.array([[1, float(zextra)], [0, 1]])
+        q = transform_beam_param(abcd_extra, q, 1, 1)
+
+        agouy += q.gouy() - gouy_start_space
 
     if degrees:
         return np.degrees(agouy)
