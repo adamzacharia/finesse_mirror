@@ -258,7 +258,7 @@ class Beamsplitter(Surface):
                 f"{from_node.full_name} -> {to_node.full_name} in plane {direction}."
             )
             tr = TotalReflectionError(msg, from_node, to_node)
-            self._abcd_matrices[(from_node, to_node, direction)] = None, tr
+            self._abcd_matrices[(from_node, to_node, direction)] = None, tr, None
             return
 
         alpha2 = asin(sin_alpha2)
@@ -295,9 +295,17 @@ class Beamsplitter(Surface):
         M_sym = np.array([[A, 0.0], [C, D]])
         M_num = np.array(M_sym, dtype=np.float64)
 
-        self._abcd_matrices[(from_node, to_node, direction)] = M_sym, M_num
+        self._abcd_matrices[(from_node, to_node, direction)] = M_sym, M_num, None
 
-    def ABCD(self, from_node, to_node, direction="x", symbolic=False, retboth=False):
+    def ABCD(
+        self,
+        from_node,
+        to_node,
+        direction="x",
+        symbolic=False,
+        retboth=False,
+        _sim_cache=False,
+    ):
         r"""Computes and returns the ABCD matrix of the beam splitter for
         the specified coupling.
 
@@ -392,7 +400,9 @@ class Beamsplitter(Surface):
         err2 : :class:`.TotalReflectionError`
             If total reflection occurs at the beamsplitter - i.e. if :math:`\sin{\alpha_2} > 1.0`.
         """
-        return super().ABCD(from_node, to_node, direction, symbolic, retboth)
+        return super().ABCD(
+            from_node, to_node, direction, symbolic, retboth, _sim_cache
+        )
 
     def _get_workspace(self, sim):
         _, is_changing = self._eval_parameters()
@@ -415,46 +425,46 @@ class Beamsplitter(Surface):
         # Initialise the ABCD matrix memory-views
         if sim.is_modal:
             try:
-                ws.abcd_p1p2_x = self.ABCD(self.p1.i, self.p2.o, "x")
-                ws.abcd_p1p2_y = self.ABCD(self.p1.i, self.p2.o, "y")
+                ws.abcd_p1p2_x = self.ABCD(self.p1.i, self.p2.o, "x", _sim_cache=True)
+                ws.abcd_p1p2_y = self.ABCD(self.p1.i, self.p2.o, "y", _sim_cache=True)
             except TotalReflectionError:
                 ws.abcd_p1p2_x = None
                 ws.abcd_p1p2_y = None
 
                 ws.K12.data[:] = 0
             try:
-                ws.abcd_p2p1_x = self.ABCD(self.p2.i, self.p1.o, "x")
-                ws.abcd_p2p1_y = self.ABCD(self.p2.i, self.p1.o, "y")
+                ws.abcd_p2p1_x = self.ABCD(self.p2.i, self.p1.o, "x", _sim_cache=True)
+                ws.abcd_p2p1_y = self.ABCD(self.p2.i, self.p1.o, "y", _sim_cache=True)
             except TotalReflectionError:
                 ws.abcd_p2p1_x = None
                 ws.abcd_p2p1_y = None
 
                 ws.K21.data[:] = 0
             try:
-                ws.abcd_p3p4_x = self.ABCD(self.p3.i, self.p4.o, "x")
-                ws.abcd_p3p4_y = self.ABCD(self.p3.i, self.p4.o, "y")
+                ws.abcd_p3p4_x = self.ABCD(self.p3.i, self.p4.o, "x", _sim_cache=True)
+                ws.abcd_p3p4_y = self.ABCD(self.p3.i, self.p4.o, "y", _sim_cache=True)
             except TotalReflectionError:
                 ws.abcd_p3p4_x = None
                 ws.abcd_p3p4_y = None
 
                 ws.K34.data[:] = 0
             try:
-                ws.abcd_p4p3_x = self.ABCD(self.p4.i, self.p3.o, "x")
-                ws.abcd_p4p3_y = self.ABCD(self.p4.i, self.p3.o, "y")
+                ws.abcd_p4p3_x = self.ABCD(self.p4.i, self.p3.o, "x", _sim_cache=True)
+                ws.abcd_p4p3_y = self.ABCD(self.p4.i, self.p3.o, "y", _sim_cache=True)
             except TotalReflectionError:
                 ws.abcd_p4p3_x = None
                 ws.abcd_p4p3_y = None
 
                 ws.K43.data[:] = 0
 
-            ws.abcd_p1p3_x = self.ABCD(self.p1.i, self.p3.o, "x")
-            ws.abcd_p1p3_y = self.ABCD(self.p1.i, self.p3.o, "y")
-            ws.abcd_p3p1_x = self.ABCD(self.p3.i, self.p1.o, "x")
-            ws.abcd_p3p1_y = self.ABCD(self.p3.i, self.p1.o, "y")
-            ws.abcd_p2p4_x = self.ABCD(self.p2.i, self.p4.o, "x")
-            ws.abcd_p2p4_y = self.ABCD(self.p2.i, self.p4.o, "y")
-            ws.abcd_p4p2_x = self.ABCD(self.p4.i, self.p2.o, "x")
-            ws.abcd_p4p2_y = self.ABCD(self.p4.i, self.p2.o, "y")
+            ws.abcd_p1p3_x = self.ABCD(self.p1.i, self.p3.o, "x", _sim_cache=True)
+            ws.abcd_p1p3_y = self.ABCD(self.p1.i, self.p3.o, "y", _sim_cache=True)
+            ws.abcd_p3p1_x = self.ABCD(self.p3.i, self.p1.o, "x", _sim_cache=True)
+            ws.abcd_p3p1_y = self.ABCD(self.p3.i, self.p1.o, "y", _sim_cache=True)
+            ws.abcd_p2p4_x = self.ABCD(self.p2.i, self.p4.o, "x", _sim_cache=True)
+            ws.abcd_p2p4_y = self.ABCD(self.p2.i, self.p4.o, "y", _sim_cache=True)
+            ws.abcd_p4p2_x = self.ABCD(self.p4.i, self.p2.o, "x", _sim_cache=True)
+            ws.abcd_p4p2_y = self.ABCD(self.p4.i, self.p2.o, "y", _sim_cache=True)
 
         return ws
 

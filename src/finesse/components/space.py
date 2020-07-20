@@ -177,7 +177,12 @@ class Space(Connector):
         # Initialise the ABCD matrix memory-views
         if sim.is_modal:
             # All couplings and planes give same matrix
-            ws.abcd = self.ABCD(self.p1.i, self.p2.o, "x")
+            ws.abcd = self.ABCD(self.p1.i, self.p2.o, "x", _sim_cache=True)
+
+            # Call these just so matrices get cached, don't need to do anything with return
+            self.ABCD(self.p1.i, self.p2.o, "y", _sim_cache=True)
+            self.ABCD(self.p2.i, self.p1.o, "x", _sim_cache=True)
+            self.ABCD(self.p2.i, self.p1.o, "y", _sim_cache=True)
 
         return ws
 
@@ -209,9 +214,17 @@ class Space(Connector):
         M_sym = np.array([[1.0, L / nr], [0.0, 1.0]])
         M_num = np.array(M_sym, dtype=np.float64)
 
-        self._abcd_matrices[(from_node, to_node, direction)] = M_sym, M_num
+        self._abcd_matrices[(from_node, to_node, direction)] = M_sym, M_num, None
 
-    def ABCD(self, from_node, to_node, direction="x", symbolic=False, retboth=False):
+    def ABCD(
+        self,
+        from_node,
+        to_node,
+        direction="x",
+        symbolic=False,
+        retboth=False,
+        _sim_cache=False,
+    ):
         r"""Computes and returns the ABCD matrix of the space for
         the specified coupling.
 
@@ -256,4 +269,6 @@ class Space(Connector):
             or if `from_node` and `to_node` are both inputs or both
             outputs.
         """
-        return super().ABCD(from_node, to_node, direction, symbolic, retboth)
+        return super().ABCD(
+            from_node, to_node, direction, symbolic, retboth, _sim_cache
+        )

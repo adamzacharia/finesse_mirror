@@ -11,7 +11,7 @@ import numpy as np
 
 from finesse import ModelElement
 from finesse.components.node import NodeType, Port
-from finesse.element import model_parameter, Rebuild
+from finesse.element import model_parameter, Rebuild, Symbol
 from finesse.exceptions import (
     ComponentNotConnected,
     NodeException,
@@ -427,10 +427,24 @@ class Connector(ModelElement):
             ] = interaction_type
 
     def _evaluate_abcd_matrices(self):
-        for M_sym, M_num in self._abcd_matrices.values():
+        for M_sym, M_num, cM_sym in self._abcd_matrices.values():
+            if cM_sym is None:
+                M = M_sym
+            else:  # use the optimised symbolic matrix during a simulation
+                M = cM_sym
+
             # modify the existing numeric ABCD rather than re-assigning to new array
-            # so that memoryviews in component workspaces get "updated" automatically
-            M_num[:] = np.array(M_sym, dtype=np.float64)
+            # so that memoryviews in component workspaces remain valid
+            M_num[0][0] = float(M[0][0])
+            M_num[0][1] = float(M[0][1])
+            M_num[1][0] = float(M[1][0])
+            M_num[1][1] = float(M[1][1])
+
+    def _clear_sim_abcd_cache(self):
+        self._abcd_matrices = {
+            k: (M_sym, M_num, None)
+            for k, (M_sym, M_num, _) in self._abcd_matrices.items()
+        }
 
     def _ABCD_prechecks(self, from_node, to_node):
         """Performs common checks on `from_node` and `to_node`
@@ -487,7 +501,15 @@ class Connector(ModelElement):
                 [from_node, to_node],
             )
 
-    def ABCD(self, from_node, to_node, direction="x", symbolic=False, retboth=False):
+    def ABCD(
+        self,
+        from_node,
+        to_node,
+        direction="x",
+        symbolic=False,
+        retboth=False,
+        _sim_cache=False,
+    ):
         """ABCD matrix computation for a generic component.
 
         Parameters
@@ -514,8 +536,8 @@ class Connector(ModelElement):
             If either `from_node` or `to_node` are not in ``self.nodes``
             or if `from_node` and `to_node` are both inputs or both outputs.
         """
-        M_sym, M_num = self._abcd_matrices.get(
-            (from_node, to_node, direction), (None, None)
+        M_sym, M_num, _ = self._abcd_matrices.get(
+            (from_node, to_node, direction), (None, None, None)
         )
 
         if M_sym is None:
@@ -527,6 +549,24 @@ class Connector(ModelElement):
                 return None, np.eye(2)
 
             return np.eye(2)
+
+        # Make an optimised symbolic ABCD containing only changing symbols
+        # for a simulation -> this cached matrix will then be used for evaluations
+        # (see _evaluate_abcd_matrices)
+        if _sim_cache:
+            cached_M_sym = np.array(M_sym)
+            for i in range(2):
+                for j in range(2):
+                    if isinstance(cached_M_sym[i][j], Symbol):
+                        cached_M_sym[i][j] = cached_M_sym[i][j].eval(
+                            nogrids=True, keep_changing_symbols=True
+                        )
+
+            self._abcd_matrices[(from_node, to_node, direction)] = (
+                M_sym,
+                M_num,
+                cached_M_sym,
+            )
 
         if retboth:
             return M_sym, M_num

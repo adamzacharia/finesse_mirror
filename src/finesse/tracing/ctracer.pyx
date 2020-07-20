@@ -907,7 +907,7 @@ cdef void _gather_changing_comps(TraceTree tree, set changing_comps):
         _gather_changing_comps(rtree, changing_comps)
 
 
-cdef bint is_abcd_changing(object[:, ::1] M):
+cpdef bint is_abcd_changing(object[:, ::1] M):
     cdef:
         Py_ssize_t i, j
         bint is_changing

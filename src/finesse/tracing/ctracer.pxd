@@ -114,7 +114,7 @@ cdef class TraceTree:
     cpdef draw(self, unicode left_pad=?)
 
 
-cdef bint is_abcd_changing(object[:, ::1] M)
+cpdef bint is_abcd_changing(object[:, ::1] M)
 
 cpdef double refractive_index(object port)
 

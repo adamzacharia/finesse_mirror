@@ -1235,6 +1235,8 @@ cdef class BaseSimulation:
                     fcnt.frequency_info[j].f = <double>fcnt.frequencies[j].f
 
     cpdef _clear_workspace(self):
+        from finesse.components import Connector
+
         if self.to_scatter_matrix_compute is not None:
             for ws in self.to_scatter_matrix_compute:
                 if isinstance(ws, MirrorWorkspace):
@@ -1248,6 +1250,10 @@ cdef class BaseSimulation:
                 elif isinstance(ws, IsolatorWorkspace):
                     free_isol_knm_ws(<IsolatorWorkspace>ws)
             self.to_scatter_matrix_compute.clear()
+
+        for el in self.model.elements.values():
+            if isinstance(el, Connector):
+                el._clear_sim_abcd_cache()
 
         if self.trace_forest:
             self.trace_forest.clear()

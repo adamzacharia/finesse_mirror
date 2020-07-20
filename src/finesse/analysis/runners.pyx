@@ -38,7 +38,6 @@ def run_axes_scan(
         int* ptr_axes_len = NULL
         PyObject** ptr_params = NULL
         bint mask_this_point = False
-        list changing_cavs = []
         int[::1] IDX = np.zeros(Nos, dtype=np.int32)
         int Ntot
 
@@ -83,9 +82,6 @@ def run_axes_scan(
             for i in range(Np):
                 (<Parameter>ptr_params[i]).set_double_value(ptr_axes[i][IDX[i]] + offsets[i])
 
-            if carrier.is_modal:
-                for cav in changing_cavs:
-                    cav.cache_numeric_ABCDs()
             # ------------------------------------------------------
             # PRE STEP
             # ------------------------------------------------------
@@ -103,7 +99,7 @@ def run_axes_scan(
             # POST STEP
             # ------------------------------------------------------
             if mask_this_point:
-                LOGGER.error("Masking simulation outputs at index %s", IDX)
+                LOGGER.error("Masking simulation outputs at index %s", step)
 
             solution.update(step, mask_this_point)
 

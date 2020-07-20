@@ -211,8 +211,8 @@ cdef void set_gouy_phase(SpaceWorkspace ws):
         raise RuntimeError(
             f"Mismatch in space: {ws.owner.name} from p1 -> p2:"
             f"\n\tSTORED qy @ p2 = {q_p2i.qy}"
-            f"\n\tEXPECTED qu = {qy_p1o_propagated}"
-            f"\n\t\tgiven qu @ p1 = {q_p1o.qy},"
+            f"\n\tEXPECTED qy = {qy_p1o_propagated}"
+            f"\n\t\tgiven qy @ p1 = {q_p1o.qy},"
             f"\n\t\twith ABCD = {ws.abcd.base}"
         )
 

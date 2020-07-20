@@ -245,17 +245,17 @@ class Symbol:
     degrees = FUNCTIONS["degrees"]
 
     def __float__(self):
-        return float(self.eval())
+        return float(self.eval(nogrids=True))
 
     def __complex__(self):
-        return complex(self.eval())
+        return complex(self.eval(nogrids=True))
 
     def __int__(self):
-        return int(self.eval())
+        return int(self.eval(nogrids=True))
 
     @property
     def value(self):
-        return self.eval()
+        return self.eval(nogrids=True)
 
     def __str__(self):
         return display(self)
@@ -376,14 +376,14 @@ class Operation(Symbol):
         self.args = tuple(as_symbol(_) for _ in args)
         self.op = operation
 
-    def eval(self, **kwargs):
-        if "__grids_constructed" not in kwargs:
+    def eval(self, bint nogrids=False, **kwargs):
+        if not nogrids and "__grids_constructed" not in kwargs:
             formed, changed = construct_grids(kwargs)
             if changed:
                 kwargs.update(formed)
                 kwargs["__grids_constructed"] = True
 
-        return self.op(*(_.eval(**kwargs) for _ in self.args))
+        return self.op(*(_.eval(nogrids=nogrids, **kwargs) for _ in self.args))
 
     def __eq__(self, obj):
         if isinstance(obj, Operation):

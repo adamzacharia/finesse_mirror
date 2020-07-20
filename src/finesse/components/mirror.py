@@ -183,9 +183,17 @@ class Mirror(Surface):
         M_sym = np.array([[1.0, 0.0], [C, 1.0]])
         M_num = np.array(M_sym, dtype=np.float64)
 
-        self._abcd_matrices[(from_node, to_node, direction)] = M_sym, M_num
+        self._abcd_matrices[(from_node, to_node, direction)] = M_sym, M_num, None
 
-    def ABCD(self, from_node, to_node, direction="x", symbolic=False, retboth=False):
+    def ABCD(
+        self,
+        from_node,
+        to_node,
+        direction="x",
+        symbolic=False,
+        retboth=False,
+        _sim_cache=False,
+    ):
         r"""Computes and returns the ABCD matrix of the mirror for
         the specified coupling.
 
@@ -250,7 +258,9 @@ class Mirror(Surface):
             If either `from_node` or `to_node` are not in ``self.nodes``
             or if `from_node` and `to_node` are both inputs or both outputs.
         """
-        return super().ABCD(from_node, to_node, direction, symbolic, retboth)
+        return super().ABCD(
+            from_node, to_node, direction, symbolic, retboth, _sim_cache
+        )
 
     def _get_workspace(self, sim):
         _, is_changing = self._eval_parameters()
@@ -272,15 +282,15 @@ class Mirror(Surface):
 
         # Initialise the ABCD matrix memory-views
         if sim.is_modal:
-            ws.abcd_p1p1_x = self.ABCD(self.p1.i, self.p1.o, "x")
-            ws.abcd_p1p1_y = self.ABCD(self.p1.i, self.p1.o, "y")
-            ws.abcd_p2p2_x = self.ABCD(self.p2.i, self.p2.o, "x")
-            ws.abcd_p2p2_y = self.ABCD(self.p2.i, self.p2.o, "y")
+            ws.abcd_p1p1_x = self.ABCD(self.p1.i, self.p1.o, "x", _sim_cache=True)
+            ws.abcd_p1p1_y = self.ABCD(self.p1.i, self.p1.o, "y", _sim_cache=True)
+            ws.abcd_p2p2_x = self.ABCD(self.p2.i, self.p2.o, "x", _sim_cache=True)
+            ws.abcd_p2p2_y = self.ABCD(self.p2.i, self.p2.o, "y", _sim_cache=True)
 
-            ws.abcd_p1p2_x = self.ABCD(self.p1.i, self.p2.o, "x")
-            ws.abcd_p1p2_y = self.ABCD(self.p1.i, self.p2.o, "y")
-            ws.abcd_p2p1_x = self.ABCD(self.p2.i, self.p1.o, "x")
-            ws.abcd_p2p1_y = self.ABCD(self.p2.i, self.p1.o, "y")
+            ws.abcd_p1p2_x = self.ABCD(self.p1.i, self.p2.o, "x", _sim_cache=True)
+            ws.abcd_p1p2_y = self.ABCD(self.p1.i, self.p2.o, "y", _sim_cache=True)
+            ws.abcd_p2p1_x = self.ABCD(self.p2.i, self.p1.o, "x", _sim_cache=True)
+            ws.abcd_p2p1_y = self.ABCD(self.p2.i, self.p1.o, "y", _sim_cache=True)
 
         return ws
 
