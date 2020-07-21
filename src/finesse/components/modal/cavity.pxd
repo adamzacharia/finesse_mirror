@@ -10,20 +10,49 @@ cdef enum cavity_plane:
 
 cdef class CavityWorkspace(ElementWorkspace):
     cdef readonly:
+        # Round-trip ABCDs in both planes
         double[:, ::1] abcd_x
         double[:, ::1] abcd_y
 
+        # Flag for whether the internal cavity tree is
+        # in the changing forest of the simulation
         bint is_changing
-        bint is_stable
+        bint is_stable # is 0 < gx, gy < 1
 
-        # symbolic expressions
-        object length
-        object loss
-        object finesse
-        object fsr
-        object fwhm
-        object tau
-        object pole
+        # Store both symbolic and numeric expressions for
+        # the relevant cavity parameters - the symbolic
+        # fields consist of only the changing symbols if any
+        object sym_length
+        double length
+        bint length_is_changing
+
+        object sym_loss
+        double loss
+        bint loss_is_changing
+
+        object sym_finesse
+        double finesse
+        bint finesse_is_changing
+
+        object sym_fsr
+        double fsr
+        bint fsr_is_changing
+
+        object sym_fwhm
+        double fwhm
+        bint fwhm_is_changing
+
+        object sym_tau
+        double tau
+        bint tau_is_changing
+
+        object sym_pole
+        double pole
+        bint pole_is_changing
+
+        # These parameters are dependent upon the round-trip ABCD
+        # so are computed differently (via the cavity trace tree)
+        # for efficiency
 
         # round-trip Gouy phase
         double rt_gouy_x

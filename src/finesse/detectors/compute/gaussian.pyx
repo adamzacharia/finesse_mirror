@@ -150,17 +150,17 @@ cdef c_cp_detector_output(DetectorWorkspace dws):
         double lambda0 = ws.sim.model_data.lambda0
 
     if ws.detecting == CavityProperty.LENGTH:
-        return ws.cav_ws.length.eval()
+        return ws.cav_ws.length
     if ws.detecting == CavityProperty.LOSS:
-        return ws.cav_ws.loss.eval()
+        return ws.cav_ws.loss
     if ws.detecting == CavityProperty.FINESSE:
-        return ws.cav_ws.finesse.eval()
+        return ws.cav_ws.finesse
     if ws.detecting == CavityProperty.FSR:
-        return ws.cav_ws.fsr.eval()
+        return ws.cav_ws.fsr
     if ws.detecting == CavityProperty.FWHM:
-        return ws.cav_ws.fwhm.eval()
+        return ws.cav_ws.fwhm
     if ws.detecting == CavityProperty.POLE:
-        return ws.cav_ws.pole.eval()
+        return ws.cav_ws.pole
     if ws.detecting == CavityProperty.SOURCEGOUY:
         if ws.plane == X:
             return ws.cav_ws.rt_gouy_x

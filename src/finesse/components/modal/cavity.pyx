@@ -4,9 +4,11 @@ from finesse.cymath.complex cimport csqrt, creal, cimag
 from finesse.cymath.math cimport acos, sqrt, PI
 from finesse.cymath.math cimport sgn
 
-
 from finesse.simulations.base cimport BaseSimulation
 from finesse.tracing.ctracer cimport update_rt_abcd
+
+from finesse.element import Symbol
+
 
 cdef extern from "constants.h":
     double complex COMPLEX_0
@@ -38,13 +40,54 @@ cdef class CavityWorkspace(ElementWorkspace):
         self.abcd_x = owner._ABCDx
         self.abcd_y = owner._ABCDy
 
-        self.length = owner._length
-        self.loss = owner._loss
-        self.finesse = owner._finesse
-        self.fsr = owner._FSR
-        self.fwhm = owner._FWHM
-        self.tau = owner._tau
-        self.pole = owner._pole
+        self.sym_length = owner._length.eval(nogrids=True, keep_changing_symbols=True)
+        self.length_is_changing = isinstance(self.sym_length, Symbol)
+        if self.length_is_changing:
+            self.length = self.sym_length.eval(nogrids=True)
+        else:
+            self.length = self.sym_length
+
+        self.sym_loss = owner._loss.eval(nogrids=True, keep_changing_symbols=True)
+        self.loss_is_changing = isinstance(self.sym_loss, Symbol)
+        if self.loss_is_changing:
+            self.loss = self.sym_loss.eval(nogrids=True)
+        else:
+            self.loss = self.sym_loss
+
+        self.sym_finesse = owner._finesse.eval(nogrids=True, keep_changing_symbols=True)
+        self.finesse_is_changing = isinstance(self.sym_finesse, Symbol)
+        if self.finesse_is_changing:
+            self.finesse = self.sym_finesse.eval(nogrids=True)
+        else:
+            self.finesse = self.sym_finesse
+
+        self.sym_fsr = owner._FSR.eval(nogrids=True, keep_changing_symbols=True)
+        self.fsr_is_changing = isinstance(self.sym_fsr, Symbol)
+        if self.fsr_is_changing:
+            self.fsr = self.sym_fsr.eval(nogrids=True)
+        else:
+            self.fsr = self.sym_fsr
+
+        self.sym_fwhm = owner._FWHM.eval(nogrids=True, keep_changing_symbols=True)
+        self.fwhm_is_changing = isinstance(self.sym_fwhm, Symbol)
+        if self.fwhm_is_changing:
+            self.fwhm = self.sym_fwhm.eval(nogrids=True)
+        else:
+            self.fwhm = self.sym_fwhm
+
+        self.sym_tau = owner._tau.eval(nogrids=True, keep_changing_symbols=True)
+        self.tau_is_changing = isinstance(self.sym_tau, Symbol)
+        if self.tau_is_changing:
+            self.tau = self.sym_tau.eval(nogrids=True)
+        else:
+            self.tau = self.sym_tau
+
+        self.sym_pole = owner._pole.eval(nogrids=True, keep_changing_symbols=True)
+        self.pole_is_changing = isinstance(self.sym_pole, Symbol)
+        if self.pole_is_changing:
+            self.pole = self.sym_pole.eval(nogrids=True)
+        else:
+            self.pole = self.sym_pole
 
         self.__update_geometric()
 
@@ -58,8 +101,8 @@ cdef class CavityWorkspace(ElementWorkspace):
         self.update_stability(cavity_plane.X)
         self.update_stability(cavity_plane.Y)
         self.is_stable = (
-            self.gx >= 0.0 and self.gx <= 1.0 and
-            self.gy >= 0.0 and self.gy <= 1.0
+            self.gx > 0.0 and self.gx < 1.0 and
+            self.gy > 0.0 and self.gy < 1.0
         )
 
         if qx_ok:
@@ -83,6 +126,23 @@ cdef class CavityWorkspace(ElementWorkspace):
             self.Sy = 0.0
 
     cdef void update(self):
+        # Update all the changing symbolic parameters
+        if self.length_is_changing:
+            self.length = self.sym_length.eval(nogrids=True)
+        if self.loss_is_changing:
+            self.loss = self.sym_loss.eval(nogrids=True)
+        if self.finesse_is_changing:
+            self.finesse = self.sym_finesse.eval(nogrids=True)
+        if self.fsr_is_changing:
+            self.fsr = self.sym_fsr.eval(nogrids=True)
+        if self.fwhm_is_changing:
+            self.fwhm = self.sym_fwhm.eval(nogrids=True)
+        if self.tau_is_changing:
+            self.tau = self.sym_tau.eval(nogrids=True)
+        if self.pole_is_changing:
+            self.pole = self.sym_pole.eval(nogrids=True)
+
+        # Update round-trip ABCD and dependent params if necessary
         if self.is_changing:
             update_rt_abcd(self.tree, self.abcd_x, self.abcd_y)
             self.__update_geometric()
@@ -152,12 +212,11 @@ cdef class CavityWorkspace(ElementWorkspace):
     cdef void update_Df(self, cavity_plane plane):
         cdef:
             double gouy = self.rt_gouy_x if plane == cavity_plane.X else self.rt_gouy_y
-            double fsr = self.fsr.eval()
 
-            double df = 0.5 * fsr * gouy / PI
+            double df = 0.5 * self.fsr * gouy / PI
 
         if gouy > PI:
-            df = fsr - df
+            df = self.fsr - df
 
         if plane == cavity_plane.X:
             self.Df_x = df
@@ -167,12 +226,11 @@ cdef class CavityWorkspace(ElementWorkspace):
     cdef void update_S(self, cavity_plane plane):
         cdef:
             double gouy = self.rt_gouy_x if plane == cavity_plane.X else self.rt_gouy_y
-            double finesse = self.finesse.eval()
 
-            double s = 0.5 * finesse * gouy / PI
+            double s = 0.5 * self.finesse * gouy / PI
 
         if gouy > PI:
-            s = finesse - s
+            s = self.finesse - s
 
         if plane == cavity_plane.X:
             self.Sx = s
