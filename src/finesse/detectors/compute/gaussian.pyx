@@ -73,21 +73,21 @@ cdef c_bp_detector_output(DetectorWorkspace dws):
     else:
         q = trace_entry.qy
 
-    if ws.detecting == SIZE:
+    if ws.detecting == BeamProperty.SIZE:
         return beam_size(q, ws.nr, lambda0)
-    if ws.detecting == WAISTSIZE:
+    if ws.detecting == BeamProperty.WAISTSIZE:
         return waist_size(q, ws.nr, lambda0)
-    if ws.detecting == DIVERGENCE:
+    if ws.detecting == BeamProperty.DIVERGENCE:
         return divergence(q, ws.nr, lambda0)
-    if ws.detecting == DISTANCE:
+    if ws.detecting == BeamProperty.DISTANCE:
         return z_q(q)
-    if ws.detecting == RAYLEIGH:
+    if ws.detecting == BeamProperty.RAYLEIGH:
         return z_R(q)
-    if ws.detecting == GOUY:
+    if ws.detecting == BeamProperty.GOUY:
         return gouy(q)
-    if ws.detecting == ROC:
+    if ws.detecting == BeamProperty.ROC:
         return radius_curvature(q)
-    if ws.detecting == Q:
+    if ws.detecting == BeamProperty.Q:
         return q
 
 
@@ -109,6 +109,7 @@ cpdef enum CavityProperty:
     W0 = 12
     Z = 13
     SOURCEROC = 14
+    TAU = 15
 
 cdef class CPDetectorWorkspace(DetectorWorkspace):
     cdef readonly:
@@ -161,6 +162,8 @@ cdef c_cp_detector_output(DetectorWorkspace dws):
         return ws.cav_ws.fwhm
     if ws.detecting == CavityProperty.POLE:
         return ws.cav_ws.pole
+    if ws.detecting == CavityProperty.TAU:
+        return ws.cav_ws.tau
     if ws.detecting == CavityProperty.SOURCEGOUY:
         if ws.plane == X:
             return ws.cav_ws.rt_gouy_x

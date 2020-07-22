@@ -45,6 +45,7 @@ class CavityPropertyDetector(Detector):
                 "w0": CavityProperty.W0,
                 "z": CavityProperty.Z,
                 "r": CavityProperty.SOURCEROC,
+                "tau": CavityProperty.TAU,
             }
             if prop.casefold() not in conv:
                 raise ValueError(
@@ -60,6 +61,8 @@ class CavityPropertyDetector(Detector):
             dtype = np.float64
             if prop == CavityProperty.SOURCEGOUY:
                 units = "radians"
+            elif prop == CavityProperty.TAU:
+                units = "s"
             elif prop in (
                 CavityProperty.FSR,
                 CavityProperty.FWHM,
@@ -86,6 +89,7 @@ class CavityPropertyDetector(Detector):
             CavityProperty.W0: "Waist radius of cavity eigenmode",
             CavityProperty.Z: "Distance to waist of cavity eigenmode",
             CavityProperty.SOURCEROC: "Wavefront RoC of cavity eigenmode",
+            CavityProperty.TAU: "Cavity storage time",
         }
         label = property_to_label[prop]
 

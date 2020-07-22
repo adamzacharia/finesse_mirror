@@ -249,34 +249,35 @@ cdef class ArraySolution(BaseSolution):
             Py_ssize_t i
             DetectorWorkspace dws
 
-        if not mask:
-            for i in range(self.num_workspaces):
-                dws = <DetectorWorkspace> self.workspaces[i]
-                # FIXME (sjr) It would be nice to avoid having to do this but this
-                #             will require a Cython implementation which can handle
-                #             setting the array elements to np arrays (returned by
-                #             the below camera types)
-                #             -> not too necessary though as this for sure will not be
-                #                a bottleneck in any camera simulation
-                if isinstance(
-                    dws,
-                    (CCDWorkspace,
-                     CCDLineWorkspace,
-                     FieldCameraWorkspace,
-                     FieldLineWorkspace)
-                ):
-                    if not self._axes:
-                        self._outputs[dws.owner.name] = dws.get_output()
-                    # FIXME (sjr) This doesn't work for simulations with multiple axes
-                    #             currently as index is the flattened axes index I think
-                    #             so it will go out of bounds
-                    else:
-                        self._outputs[dws.owner.name][index] = dws.get_output()
+        for i in range(self.num_workspaces):
+            dws = <DetectorWorkspace> self.workspaces[i]
+            # FIXME (sjr) It would be nice to avoid having to do this but this
+            #             will require a Cython implementation which can handle
+            #             setting the array elements to np arrays (returned by
+            #             the below camera types)
+            #             -> not too necessary though as this for sure will not be
+            #                a bottleneck in any camera simulation
+            if isinstance(
+                dws,
+                (CCDWorkspace,
+                    CCDLineWorkspace,
+                    FieldCameraWorkspace,
+                    FieldLineWorkspace)
+            ):
+                # TODO (sjr) Implement output masking for these detector types
+                if not self._axes:
+                    self._outputs[dws.owner.name] = dws.get_output()
+                # FIXME (sjr) This doesn't work for simulations with multiple axes
+                #             currently as index is the flattened axes index I think
+                #             so it will go out of bounds
+                else:
+                    self._outputs[dws.owner.name][index] = dws.get_output()
+            else:
+                self.masked = mask
+                if mask:
+                    dws.flatiter[index] = np.nan
                 else:
                     dws.flatiter[index] = dws.get_output()
-        else:
-            self.masked = True
-            self._outputs[index] = np.nan
 
         self._num += 1
 

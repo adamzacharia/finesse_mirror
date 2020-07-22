@@ -41,6 +41,8 @@ def run_axes_scan(
         int[::1] IDX = np.zeros(Nos, dtype=np.int32)
         int Ntot
 
+        Parameter param
+
     if(not (Np == No == Na == Nos)):
         raise Exception("Param, offsets, axes, and out_shape lengths are not the same")
 
@@ -99,7 +101,24 @@ def run_axes_scan(
             # POST STEP
             # ------------------------------------------------------
             if mask_this_point:
-                LOGGER.error("Masking simulation outputs at index %s", step)
+                values_str = ""
+                for i in range(Np):
+                    param = <Parameter>ptr_params[i]
+                    if param.__units is not None:
+                        param_units = " " + param.__units
+                    else:
+                        param_units = ""
+
+                    values_str += (
+                        param.__full_name
+                        + " = "
+                        + str(ptr_axes[i][IDX[i]] + offsets[i])
+                        + param_units
+                    )
+                    if i != Np - 1:
+                        values_str += ", "
+
+                LOGGER.error("Masking simulation outputs at: %s", values_str)
 
             solution.update(step, mask_this_point)
 
