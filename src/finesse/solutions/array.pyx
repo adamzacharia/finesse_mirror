@@ -10,7 +10,7 @@ from collections import Iterable
 from finesse.plotting import Plotter
 from finesse.components.matrixfill cimport DetectorWorkspace
 from finesse.detectors.compute.camera cimport (
-    CCDWorkspace, CCDLineWorkspace, FieldCameraWorkspace, FieldLineWorkspace
+    CameraWorkspace, CCDWorkspace, CCDLineWorkspace, FieldCameraWorkspace, FieldLineWorkspace
 )
 from finesse.solutions.base cimport BaseSolution
 
@@ -249,31 +249,32 @@ cdef class ArraySolution(BaseSolution):
             Py_ssize_t i
             DetectorWorkspace dws
 
+            CameraWorkspace cws
+            Py_ssize_t npixels
+
+        self.masked = mask
         for i in range(self.num_workspaces):
             dws = <DetectorWorkspace> self.workspaces[i]
-            # FIXME (sjr) It would be nice to avoid having to do this but this
-            #             will require a Cython implementation which can handle
-            #             setting the array elements to np arrays (returned by
-            #             the below camera types)
-            #             -> not too necessary though as this for sure will not be
-            #                a bottleneck in any camera simulation
+
             if isinstance(
                 dws,
                 (CCDWorkspace,
                     CCDLineWorkspace,
                     FieldCameraWorkspace,
                     FieldLineWorkspace)
-            ):
-                # TODO (sjr) Implement output masking for these detector types
-                if not self._axes:
-                    self._outputs[dws.owner.name] = dws.get_output()
-                # FIXME (sjr) This doesn't work for simulations with multiple axes
-                #             currently as index is the flattened axes index I think
-                #             so it will go out of bounds
+            ): # Detector output is an array so need to flatten it and assign to correct slice
+                cws = <CameraWorkspace> dws
+                npixels = cws.xpts * cws.ypts
+
+                idx_low = index * npixels
+                idx_high = (index + 1) * npixels
+
+                if mask:
+                    dws.flatiter[idx_low:idx_high] = np.nan
                 else:
-                    self._outputs[dws.owner.name][index] = dws.get_output()
+                    dws.flatiter[idx_low:idx_high] = dws.get_output().flat[:]
+
             else:
-                self.masked = mask
                 if mask:
                     dws.flatiter[index] = np.nan
                 else:
