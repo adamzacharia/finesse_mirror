@@ -96,7 +96,9 @@ cdef class TraceTree:
     cpdef bint remove_left(self)
     cpdef bint remove_right(self)
 
-    cdef void trim_at_nodes(self, list nodes, bint include_opposite=?)
+    cdef void trim_at_nodes(
+        self, list nodes, bint include_opposite=?
+    )
 
     cdef TraceTree _propagate_find_tree_at_node(
         self,
@@ -113,6 +115,8 @@ cdef class TraceTree:
     cdef list get_broadest_changing_subtrees(self)
     cpdef draw(self, unicode left_pad=?)
 
+
+cpdef bint any_node_in_subtrees(TraceTree tree, list nodes, bint include_opposite=?)
 
 cpdef bint is_abcd_changing(object[:, ::1] M)
 

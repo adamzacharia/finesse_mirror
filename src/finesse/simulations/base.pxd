@@ -184,7 +184,7 @@ cdef class BaseSimulation:
     #            prevents that right now
     cdef void _setup_trace_forest(self)
     cdef void _setup_single_trace_tree(self, TraceTree tree)
-    cdef void _propagate_trace(self, TraceTree tree, set traced_ids)
+    cdef void _propagate_trace(self, TraceTree tree)
     cdef bint trace_beam(self)
 
     cdef _fill_node_info(self)

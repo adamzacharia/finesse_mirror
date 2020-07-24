@@ -866,7 +866,7 @@ cdef class BaseSimulation:
             self._setup_single_trace_tree(rtree)
 
     @cython.initializedcheck(False)
-    cdef void _propagate_trace(self, TraceTree tree, set traced_ids):
+    cdef void _propagate_trace(self, TraceTree tree):
         cdef:
             TraceTree ltree = tree.left
             TraceTree rtree = tree.right
@@ -877,39 +877,28 @@ cdef class BaseSimulation:
             complex_t qx2, qy2
 
         if ltree is not None:
-            # TODO (sjr) These checks don't seem to slow things down much from profiling
-            #            so far but I'd prefer to have a smarter solution here to remove
-            #            all CPython interactions from this function
-            #            -> probably some way I can remove common sub-trees from self.trace_forest
-            #               straight away in self._initialise after making it
-            if ltree.node_id not in traced_ids:
-                qx2 = transform_q(tree.left_abcd_x, qx1, tree.nr, ltree.nr)
-                qy2 = transform_q(tree.left_abcd_y, qy1, tree.nr, ltree.nr)
+            qx2 = transform_q(tree.left_abcd_x, qx1, tree.nr, ltree.nr)
+            qy2 = transform_q(tree.left_abcd_y, qy1, tree.nr, ltree.nr)
 
-                self.trace[ltree.node_id].qx = qx2
-                self.trace[ltree.node_id].qy = qy2
-                traced_ids.add(ltree.node_id)
-                if self.symmetric_tracing and ltree.opp_node_id not in traced_ids:
-                    self.trace[ltree.opp_node_id].qx = -conj(qx2)
-                    self.trace[ltree.opp_node_id].qy = -conj(qy2)
-                    traced_ids.add(ltree.opp_node_id)
+            self.trace[ltree.node_id].qx = qx2
+            self.trace[ltree.node_id].qy = qy2
+            if self.symmetric_tracing:
+                self.trace[ltree.opp_node_id].qx = -conj(qx2)
+                self.trace[ltree.opp_node_id].qy = -conj(qy2)
 
-            self._propagate_trace(ltree, traced_ids)
+            self._propagate_trace(ltree)
 
         if rtree is not None:
-            if rtree.node_id not in traced_ids:
-                qx2 = transform_q(tree.right_abcd_x, qx1, tree.nr, rtree.nr)
-                qy2 = transform_q(tree.right_abcd_y, qy1, tree.nr, rtree.nr)
+            qx2 = transform_q(tree.right_abcd_x, qx1, tree.nr, rtree.nr)
+            qy2 = transform_q(tree.right_abcd_y, qy1, tree.nr, rtree.nr)
 
-                self.trace[rtree.node_id].qx = qx2
-                self.trace[rtree.node_id].qy = qy2
-                traced_ids.add(rtree.node_id)
-                if self.symmetric_tracing and rtree.opp_node_id not in traced_ids:
-                    self.trace[rtree.opp_node_id].qx = -conj(qx2)
-                    self.trace[rtree.opp_node_id].qy = -conj(qy2)
-                    traced_ids.add(rtree.opp_node_id)
+            self.trace[rtree.node_id].qx = qx2
+            self.trace[rtree.node_id].qy = qy2
+            if self.symmetric_tracing:
+                self.trace[rtree.opp_node_id].qx = -conj(qx2)
+                self.trace[rtree.opp_node_id].qy = -conj(qy2)
 
-            self._propagate_trace(rtree, traced_ids)
+            self._propagate_trace(rtree)
 
     cdef bint trace_beam(self):
         cdef:
@@ -922,8 +911,6 @@ cdef class BaseSimulation:
 
             complex_t qx_src, qy_src
             Py_ssize_t source_node_id, source_opp_node_id
-
-            set traced_ids = set()
 
             bint valid = not self.trace_forest.num_source_trees
 
@@ -970,23 +957,20 @@ cdef class BaseSimulation:
 
                 source_node_id = tree.node_id
                 source_opp_node_id = tree.opp_node_id
-                if source_node_id not in traced_ids:
-                    if not source_is_cav: # gauss command
-                        qx_src = tree.dependency.qx
-                        qy_src = tree.dependency.qy
-                    else:
-                        qx_src = cav_ws.qx
-                        qy_src = cav_ws.qy
+                if not source_is_cav: # gauss command
+                    qx_src = tree.dependency.qx
+                    qy_src = tree.dependency.qy
+                else:
+                    qx_src = cav_ws.qx
+                    qy_src = cav_ws.qy
 
                     self.trace[source_node_id].qx = qx_src
                     self.trace[source_node_id].qy = qy_src
-                    traced_ids.add(source_node_id)
-                    if self.symmetric_tracing and source_opp_node_id not in traced_ids:
+                    if self.symmetric_tracing:
                         self.trace[source_opp_node_id].qx = -conj(qx_src)
                         self.trace[source_opp_node_id].qy = -conj(qy_src)
-                        traced_ids.add(source_opp_node_id)
 
-            self._propagate_trace(tree, traced_ids)
+            self._propagate_trace(tree)
 
         return valid
 

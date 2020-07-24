@@ -12,6 +12,10 @@ from copy import copy
 
 import networkx as nx
 
+# TODO (sjr) Probably worth making BeamParam into a cdef class now
+from finesse.gaussian import BeamParam, transform_beam_param
+
+
 LOGGER = logging.getLogger(__name__)
 
 
@@ -61,8 +65,10 @@ cdef class TraceForest:
         self.add_gauss_trees(gausses, startnode)
         self.add_beamsplitter_branch_trees()
 
-        # FIXME (sjr) Trimming not quite working yet, more debugging to do
-        #self.trim()
+        # Remove common sub-trees sequentially so that tracing algorithm
+        # doesn't need to keep track of what's already been traced
+        # -> each tree should be unique after this trimming call
+        self.trim()
 
         cdef set diff = self.find_untraversed_nodes()
         if len(diff):
@@ -111,11 +117,10 @@ cdef class TraceForest:
 
             if tree.is_source:
                 node = tree.node
-                if node not in trace and node.opposite not in trace:
-                    qx = tree.dependency.qx
-                    qy = tree.dependency.qy
-                    trace[node] = qx, qy
-                    trace[node.opposite] = qx.reverse(), qy.reverse()
+                qx = tree.dependency.qx
+                qy = tree.dependency.qy
+                trace[node] = qx, qy
+                trace[node.opposite] = qx.reverse(), qy.reverse()
 
             propagate(tree, trace, lambda0)
 
@@ -236,12 +241,16 @@ cdef class TraceForest:
                         gauss_node.opposite, gauss, is_gauss=True, all_cavity_nodes=self.all_cavity_nodes
                     )
 
-                    if back_new_tree is not None:
+                    if (
+                        back_new_tree is not None and
+                        (back_new_tree.left is not None and back_new_tree.right is not None)
+                    ):
                         if startnode is not None and gauss_node == startnode:
                             self.forest.insert(len(self.cavities) + 1, back_new_tree)
                         else:
                             self.forest.append(back_new_tree)
-                    self.N_trees += 1
+
+                        self.N_trees += 1
 
         for rm_tree in trees_to_remove:
             self.forest.remove(rm_tree)
@@ -252,6 +261,9 @@ cdef class TraceForest:
             double node_nr, pre_node_nr
             set diff = self.find_untraversed_nodes()
             dict branch_start_nodes = {}
+
+        if not diff:
+            return
 
         for node in diff:
             pre = list(self.model.optical_network.predecessors(node.full_name))
@@ -272,6 +284,8 @@ cdef class TraceForest:
                 TraceTree.from_node(node, dependency, all_cavity_nodes=self.all_cavity_nodes)
             )
             self.N_trees += 1
+
+        self.add_beamsplitter_branch_trees()
 
     cpdef set find_untraversed_nodes(self):
         cdef:
@@ -381,6 +395,9 @@ cdef class TraceForest:
             TraceTree itree, jtree
 
             list itree_nodes = []
+            set trees_to_remove = set()
+
+            list swaps = []
 
         for i in range(self.N_trees):
             itree = self.forest[i]
@@ -389,9 +406,28 @@ cdef class TraceForest:
 
             for j in range(i + 1, self.N_trees):
                 jtree = self.forest[j]
+                # jree is a cavity / gauss source ...
+                if jtree.is_source:
+                    # ... and starts from same node as itree
+                    # ... or contains a sub-tree of itree
+                    if jtree.node == itree_nodes[0] or any_node_in_subtrees(jtree, itree_nodes, True):
+                        # so don't trim anything, instead swap the tree
+                        # positions so that itree trace overwrites jtree
+                        # trace later on
+                        swaps.append((i, j))
 
-                # TODO (sjr) Find common nodes in itree, jtree and remove these from jtree
-                jtree.trim_at_nodes(itree_nodes, True)
+                else:
+                    jtree.trim_at_nodes(itree_nodes, True)
+
+                    if jtree.left is None and jtree.right is None:
+                        trees_to_remove.add(jtree)
+
+        for tree in trees_to_remove:
+            self.forest.remove(tree)
+            self.N_trees -= 1
+
+        for i, j in swaps:
+            self.forest[j], self.forest[i] = self.forest[i], self.forest[j]
 
     cpdef draw(self):
         cdef:
@@ -415,6 +451,10 @@ cdef class TraceForest:
                     all_trees_str += tree.draw(left_pad="    ") + "\n\n"
 
         return all_trees_str
+
+    def __str__(self):
+        return self.draw()
+
 
 cdef class TraceTree:
     """A binary tree data structure representing all the beam tracing
@@ -607,11 +647,14 @@ cdef class TraceTree:
             unicode nbr_name
             dict nbrsdict
 
+            set traversed = set() # the nodes traversed so far
+
             bint is_dependency_changing = dependency.is_changing
             bint check_cavities = all_cavity_nodes is not None
 
         if pre_node is not None:
             new_root = TraceTree.initialise(pre_node, dependency, &is_dependency_changing)
+            traversed.add(pre_node)
 
         node_from_name = lambda n: model.network.nodes[n]["weakref"]()
         tree = nx.dfs_tree(model.optical_network, node.full_name)
@@ -620,6 +663,11 @@ cdef class TraceTree:
 
         for i, (n_name, nbrsdict) in enumerate(tree.adjacency()):
             n = node_from_name(n_name)
+            # Tracing is symmetric so don't go back
+            if n.opposite in traversed:
+                continue
+
+            traversed.add(n)
             if check_cavities and n in all_cavity_nodes:
                 if not i:
                     break
@@ -634,6 +682,8 @@ cdef class TraceTree:
                     continue
             for j, nbr_name in enumerate(nbrsdict.keys()):
                 nbr = node_from_name(nbr_name)
+                if nbr.opposite in traversed:
+                    continue
 
                 if not j:
                     if check_cavities and nbr not in all_cavity_nodes:
@@ -744,7 +794,9 @@ cdef class TraceTree:
 
         return True
 
-    cdef void trim_at_nodes(self, list nodes, bint include_opposite=False):
+    cdef void trim_at_nodes(
+        self, list nodes, bint include_opposite=False
+    ):
         if self.left is not None:
             if self.left.node in nodes or (include_opposite and self.left.node.opposite in nodes):
                 self.remove_left()
@@ -907,6 +959,22 @@ cdef void _gather_changing_comps(TraceTree tree, set changing_comps):
         _gather_changing_comps(rtree, changing_comps)
 
 
+cpdef bint any_node_in_subtrees(TraceTree tree, list nodes, bint include_opposite=False):
+    if tree.left is not None:
+        if tree.left.node in nodes or (include_opposite and tree.left.node.opposite in nodes):
+            return True
+        else:
+            return any_node_in_subtrees(tree.left, nodes, include_opposite)
+
+    if tree.right is not None:
+        if tree.right.node in nodes or (include_opposite and tree.right.node.opposite in nodes):
+            return True
+        else:
+            return any_node_in_subtrees(tree.right, nodes, include_opposite)
+
+    return False
+
+
 cpdef bint is_abcd_changing(object[:, ::1] M):
     cdef:
         Py_ssize_t i, j
@@ -1056,8 +1124,6 @@ def acc_gouy(
         object agouy = 0.0
         bint is_x_plane = direction == 'x'
 
-    from finesse.gaussian import BeamParam, transform_beam_param
-
     if t is None:
         return agouy
 
@@ -1134,42 +1200,37 @@ cdef void propagate(TraceTree tree, dict trace, double lambda0):
         complex_t qx1_value = qs1[0].q
         complex_t qy1_value = qs1[1].q
 
-    # TODO (sjr) Probably worth making BeamParam into a cdef class now
-    from finesse.gaussian import BeamParam
-
     if ltree is not None:
-        if left_node not in trace and left_node.opposite not in trace:
-            qx2 = BeamParam(
-                q=transform_q(tree.left_abcd_x, qx1_value, tree.nr, ltree.nr),
-                wavelength=lambda0,
-                nr=ltree.nr
-            )
-            qy2 = BeamParam(
-                q=transform_q(tree.left_abcd_y, qy1_value, tree.nr, ltree.nr),
-                wavelength=lambda0,
-                nr=ltree.nr
-            )
+        qx2 = BeamParam(
+            q=transform_q(tree.left_abcd_x, qx1_value, tree.nr, ltree.nr),
+            wavelength=lambda0,
+            nr=ltree.nr
+        )
+        qy2 = BeamParam(
+            q=transform_q(tree.left_abcd_y, qy1_value, tree.nr, ltree.nr),
+            wavelength=lambda0,
+            nr=ltree.nr
+        )
 
-            trace[left_node] = qx2, qy2
-            trace[left_node.opposite] = qx2.reverse(), qy2.reverse()
+        trace[left_node] = qx2, qy2
+        trace[left_node.opposite] = qx2.reverse(), qy2.reverse()
 
         propagate(ltree, trace, lambda0)
 
     if rtree is not None:
-        if right_node not in trace and right_node.opposite not in trace:
-            qx2 = BeamParam(
-                q=transform_q(tree.right_abcd_x, qx1_value, tree.nr, rtree.nr),
-                wavelength=lambda0,
-                nr=rtree.nr
-            )
-            qy2 = BeamParam(
-                q=transform_q(tree.right_abcd_y, qy1_value, tree.nr, rtree.nr),
-                wavelength=lambda0,
-                nr=rtree.nr
-            )
+        qx2 = BeamParam(
+            q=transform_q(tree.right_abcd_x, qx1_value, tree.nr, rtree.nr),
+            wavelength=lambda0,
+            nr=rtree.nr
+        )
+        qy2 = BeamParam(
+            q=transform_q(tree.right_abcd_y, qy1_value, tree.nr, rtree.nr),
+            wavelength=lambda0,
+            nr=rtree.nr
+        )
 
-            trace[right_node] = qx2, qy2
-            trace[right_node.opposite] = qx2.reverse(), qy2.reverse()
+        trace[right_node] = qx2, qy2
+        trace[right_node.opposite] = qx2.reverse(), qy2.reverse()
 
         propagate(rtree, trace, lambda0)
 
