@@ -131,7 +131,6 @@ cdef class BaseSimulation:
         self.any_frequencies_changing = True
         self._c_node_info = NULL
         self.trace = NULL
-        self.symmetric_tracing = True
         self.ptr_to_refill = NULL
         self.DC = None
         self.mechanical_frequencies = {}
@@ -650,7 +649,6 @@ cdef class BaseSimulation:
         #            the next few calls as trace data is required for these
         cdef TraceForest model_trace_forest = self.model._trace_forest
         if self.is_modal and not self.is_audio:
-            symmetric_tracing = self.model.beam_trace_args["set_symmetric"]
             trace = self.model.beam_trace(**self.model.beam_trace_args)
             if trace is None:
                 return 1
@@ -882,7 +880,7 @@ cdef class BaseSimulation:
 
             self.trace[ltree.node_id].qx = qx2
             self.trace[ltree.node_id].qy = qy2
-            if self.symmetric_tracing:
+            if self.trace_forest.symmetric:
                 self.trace[ltree.opp_node_id].qx = -conj(qx2)
                 self.trace[ltree.opp_node_id].qy = -conj(qy2)
 
@@ -894,7 +892,7 @@ cdef class BaseSimulation:
 
             self.trace[rtree.node_id].qx = qx2
             self.trace[rtree.node_id].qy = qy2
-            if self.symmetric_tracing:
+            if self.trace_forest.symmetric:
                 self.trace[rtree.opp_node_id].qx = -conj(qx2)
                 self.trace[rtree.opp_node_id].qy = -conj(qy2)
 
@@ -966,7 +964,7 @@ cdef class BaseSimulation:
 
                     self.trace[source_node_id].qx = qx_src
                     self.trace[source_node_id].qy = qy_src
-                    if self.symmetric_tracing:
+                    if self.trace_forest.symmetric:
                         self.trace[source_opp_node_id].qx = -conj(qx_src)
                         self.trace[source_opp_node_id].qy = -conj(qy_src)
 

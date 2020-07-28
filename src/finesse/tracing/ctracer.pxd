@@ -1,5 +1,8 @@
 
 cdef class TraceForest:
+    cdef public:
+        bint symmetric # Should beam traces on this forest set opposite node q to -q*?
+
     cdef readonly:
         list forest
         Py_ssize_t N_trees
@@ -7,14 +10,16 @@ cdef class TraceForest:
         # determined in make_changing_forest, used for component matrix re-fill flag setting
         set changing_components
 
-        list cavities
+        list cavities # the stable cavities in the model
         dict gausses
+        dict priority_map # Map of cavity / gauss objects to index of priority for tracing
 
         object model
+
     cdef:
         list all_cavity_nodes
 
-    cpdef void plant(self, list cavities, dict gausses, object startnode)
+    cpdef void plant(self, list cavities, dict gausses, dict priority, object startnode)
     cpdef void clear(self)
 
     cpdef void _add_internal_cavity_trees(self, list cavities)
@@ -27,7 +32,7 @@ cdef class TraceForest:
 
     cpdef set find_untraversed_nodes(self)
 
-    cpdef object find_dependency_from_node(self, object node, bint include_opposite=?)
+    cpdef object find_dependency_from_node(self, object node)
     cpdef list gather_nodes(self)
 
     cdef object node_from_name(self, name)

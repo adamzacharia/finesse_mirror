@@ -52,7 +52,6 @@ cdef class SpaceWorkspace(ConnectorWorkspace):
         SpaceConnections sc
         SpaceValues sv
 
-        np.ndarray a
         complex_t* couplings
 
 

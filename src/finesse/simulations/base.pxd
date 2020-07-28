@@ -96,7 +96,6 @@ cdef class BaseSimulation:
         NodeBeamParam* trace
         # forest of changing trace trees
         readonly TraceForest trace_forest
-        bint symmetric_tracing # are we setting opposite node beam parameter to -q*
 
         tuple _components
         tuple _detectors

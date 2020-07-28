@@ -90,7 +90,6 @@ cdef object c_laser_fill_rhs(ConnectorWorkspace cws):
         complex_t Ein = sqrt(2 * ws.v.P / ws.sim.model_data.EPSILON0_C) * cexp(1.0j * radians(ws.v.phase))
 
         Py_ssize_t i
-        int n, m
 
     if not ws.sim.is_modal:
         ws.sim.set_source_fast(
@@ -98,13 +97,8 @@ cdef object c_laser_fill_rhs(ConnectorWorkspace cws):
         )
     else:
         for i in range(ws.sim.model_data.num_HOMs):
-            # TODO Speed up power coeffs, it should be an array filled
-            # in initilisation then just quickly multiplied here
-            n = ws.sim.model_data.homs_view[i][0]
-            m = ws.sim.model_data.homs_view[i][1]
-
             ws.sim.set_source(
-                ws.owner.p1.o, ws.fsrc_car_idx, i, Ein*ws.power_coeffs[i],
+                ws.owner.p1.o, ws.fsrc_car_idx, i, Ein * ws.power_coeffs[i],
             )
 
 

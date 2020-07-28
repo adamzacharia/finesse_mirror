@@ -127,7 +127,7 @@ class Model:
             "startnode": None,
             "order": None,
             "disable": None,
-            "set_symmetric": True,
+            "symmetric": True,
             "store": True,
             "invalid_action": "raise",
         }
@@ -2573,7 +2573,7 @@ class Model:
         startnode=None,
         order=None,
         disable=None,
-        set_symmetric=True,
+        symmetric=True,
         store=True,
         invalid_action="raise",
         solution_name="beam_trace",
@@ -2602,7 +2602,7 @@ class Model:
             A list of dependencies to disable. These dependencies can be either gauss / cavity
             objects or the names of these objects.
 
-        set_symmetric : bool, optional
+        symmetric : bool, optional
             Flag to determine whether opposite node direction
             beam parameters get set to :math:`-q^*` when
             tracing (i.e. flipping the sign of the distance
@@ -2641,18 +2641,41 @@ class Model:
         LOGGER.info("Beam trace triggered on %s", self)
 
         if startnode is not None:
-            # TODO (sjr) startnode could also be a cavity node I suppose, makes it tricky
-            #            to deal with though if arbitrary cavity node -> leaning towards
-            #            disallowing this and favouring using the "order" argument instead
             if startnode not in self.__gauss_commands:
                 raise BeamTraceException(
                     f"Specified startnode ({startnode.full_name}) is not associated "
                     "with any Gauss node! Unable to perform a beam trace from here."
                 )
 
+        priority = {}
         if order is not None:
+            if not hasattr(order, "__getitem__") or isinstance(order, str):
+                order = [order]
+
+            for i, item in enumerate(order):
+                if isinstance(item, str):
+                    if item not in self.__elements:
+                        LOGGER.warning(
+                            "Ignoring item %s in order list passed to beam_trace as "
+                            "it does not correspond to any element in the model.",
+                            item,
+                        )
+
+                    item = self.__elements[item]
+
+                if not isinstance(item, (Gauss, Cavity)):
+                    LOGGER.warning(
+                        "Ignoring item %s in order list passed to beam_trace as "
+                        "it is neither a Gauss nor Cavity object",
+                        item.name,
+                    )
+
+                priority[item] = i
+
+        if not symmetric:
             raise NotImplementedError(
-                "Manual ordering beam traces will be implemented shortly."
+                "Non-symmetric beam tracing has a couple of outstanding issues which "
+                "need to be resolved before it can be used."
             )
 
         if not self.__cavities and not self.__gauss_commands:
@@ -2687,10 +2710,18 @@ class Model:
         if not stable_cavities and not gausses:
             return self.__handle_invalid_trace(invalid_action, cavities)
 
-        # Save the planet! Here we only clear and re-plant the forest if
-        # a component has been added / removed from the model since last call
-        if self._rebuild_trace_forest:
-            self._trace_forest.plant(stable_cavities, gausses, startnode)
+        # Save the planet! Here we only clear and re-plant the forest if:
+        #  - a component has been added / removed from the model since last call
+        #  - the symmetric flag has changed since the last plant
+        #  - or the tracing priority has changed
+        self._rebuild_trace_forest |= (
+            self._trace_forest.symmetric != symmetric
+            or self._trace_forest.priority_map != priority
+        )
+        if self._rebuild_trace_forest or self._trace_forest.symmetric != symmetric:
+            LOGGER.info("Re-planting the Model trace forest.")
+            self._trace_forest.symmetric = symmetric
+            self._trace_forest.plant(stable_cavities, gausses, priority, startnode)
             self._rebuild_trace_forest = False
 
         trace_results = self._trace_forest.full_beam_trace()

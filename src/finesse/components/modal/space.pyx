@@ -57,7 +57,6 @@ cdef class SpaceWorkspace(ConnectorWorkspace):
         self.P2o_id = sim.node_id(owner.p2.o)
 
         self.couplings = <complex_t*> calloc(sim.nhoms, sizeof(complex_t))
-        self.a = np.asarray(<complex_t[:sim.nhoms]>self.couplings)
 
     def __dealloc__(self):
         if self.couplings:
