@@ -77,7 +77,6 @@ cdef class TraceForest:
         self.priority_map = priority
         self.add_cavity_trees(cavities)
         self.add_gauss_trees(gausses, startnode)
-        print(self)
         self.add_beamsplitter_branch_trees()
 
         # Remove common sub-trees sequentially so that tracing algorithm

@@ -2666,7 +2666,7 @@ class Model:
                 if not isinstance(item, (Gauss, Cavity)):
                     LOGGER.warning(
                         "Ignoring item %s in order list passed to beam_trace as "
-                        "it is neither a Gauss nor Cavity object",
+                        "it is neither a Gauss nor Cavity object.",
                         item.name,
                     )
 
@@ -2718,7 +2718,7 @@ class Model:
             self._trace_forest.symmetric != symmetric
             or self._trace_forest.priority_map != priority
         )
-        if self._rebuild_trace_forest or self._trace_forest.symmetric != symmetric:
+        if self._rebuild_trace_forest:
             LOGGER.info("Re-planting the Model trace forest.")
             self._trace_forest.symmetric = symmetric
             self._trace_forest.plant(stable_cavities, gausses, priority, startnode)
