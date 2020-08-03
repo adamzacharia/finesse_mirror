@@ -559,7 +559,7 @@ class Connector(ModelElement):
                 for j in range(2):
                     if isinstance(cached_M_sym[i][j], Symbol):
                         cached_M_sym[i][j] = cached_M_sym[i][j].eval(
-                            nogrids=True, keep_changing_symbols=True
+                            keep_changing_symbols=True
                         )
 
             self._abcd_matrices[(from_node, to_node, direction)] = (

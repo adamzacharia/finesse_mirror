@@ -186,14 +186,12 @@ cdef object c_mirror_fill(ConnectorWorkspace cws):
         int i
 
     # TODO these can all be computed in the workspace init
-    ws.f0 = C_LIGHT / ws.sim.model_data.lambda0
-    ws.k0 = 2 * PI / ws.sim.model_data.lambda0
-    ws.z_to_field = 1j * ws.k0 * _r * ws.sim.model_data.x_scale
+    ws.z_to_field = 1j * ws.sim.model_data.k0 * _r * ws.sim.model_data.x_scale
     ws.field_to_Fz = 1 / (C_LIGHT * ws.sim.model_data.x_scale)
 
     for i in range(ws.sim.num_frequencies):
         freq = &(ws.sim.frequency_info[i])
-        phase_shift = 2.0 * phi * (1 + freq.f / ws.f0)
+        phase_shift = 2.0 * phi * (1 + freq.f / ws.sim.model_data.f0)
         _tuning = cexp(1.0j * phase_shift)
         _ctuning = conj(_tuning)
 
@@ -333,7 +331,7 @@ cdef void single_z_mechanical_frequency_signal_calc (
     #
     # phase_shift = phi * (1 + car.f / f0) + phi * (1 + freq.f/f0)
     #             = phi * (2 + (order*fsig + freq.f) / f0)
-    phase_shift = phi * (2 + (freq.f + freq.f_car)/ws.f0)
+    phase_shift = phi * (2 + (freq.f + freq.f_car) / ws.sim.model_data.f0)
 
     # -----------------------------------------------------------------
     # Signal generation z->p1.o

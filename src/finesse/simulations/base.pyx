@@ -78,6 +78,8 @@ cdef extern from "stdlib.h":
     void* calloc(size_t N, size_t size)
 
 cdef extern from "constants.h":
+    long double PI
+    double C_LIGHT
     double complex COMPLEX_0
 
 
@@ -613,6 +615,8 @@ cdef class BaseSimulation:
         self.model_data = ModelData()
         self.model_data.EPSILON0_C = self.model._EPSILON0_C
         self.model_data.lambda0 = self.model.lambda0
+        self.model_data.f0 = C_LIGHT / self.model_data.lambda0
+        self.model_data.k0 = 2.0 * PI / self.model_data.lambda0
         self.model_data.homs_view = model_homs
         self.model_data.maxtem = np.max(model_homs[:, 0] + model_homs[:, 1])
         self.model_data.num_HOMs = len(model_homs)

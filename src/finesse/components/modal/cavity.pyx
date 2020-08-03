@@ -40,52 +40,52 @@ cdef class CavityWorkspace(ElementWorkspace):
         self.abcd_x = owner._ABCDx
         self.abcd_y = owner._ABCDy
 
-        self.sym_length = owner._length.eval(nogrids=True, keep_changing_symbols=True)
+        self.sym_length = owner._length.eval(keep_changing_symbols=True)
         self.length_is_changing = isinstance(self.sym_length, Symbol)
         if self.length_is_changing:
-            self.length = self.sym_length.eval(nogrids=True)
+            self.length = self.sym_length.eval()
         else:
             self.length = self.sym_length
 
-        self.sym_loss = owner._loss.eval(nogrids=True, keep_changing_symbols=True)
+        self.sym_loss = owner._loss.eval(keep_changing_symbols=True)
         self.loss_is_changing = isinstance(self.sym_loss, Symbol)
         if self.loss_is_changing:
-            self.loss = self.sym_loss.eval(nogrids=True)
+            self.loss = self.sym_loss.eval()
         else:
             self.loss = self.sym_loss
 
-        self.sym_finesse = owner._finesse.eval(nogrids=True, keep_changing_symbols=True)
+        self.sym_finesse = owner._finesse.eval(keep_changing_symbols=True)
         self.finesse_is_changing = isinstance(self.sym_finesse, Symbol)
         if self.finesse_is_changing:
-            self.finesse = self.sym_finesse.eval(nogrids=True)
+            self.finesse = self.sym_finesse.eval()
         else:
             self.finesse = self.sym_finesse
 
-        self.sym_fsr = owner._FSR.eval(nogrids=True, keep_changing_symbols=True)
+        self.sym_fsr = owner._FSR.eval(keep_changing_symbols=True)
         self.fsr_is_changing = isinstance(self.sym_fsr, Symbol)
         if self.fsr_is_changing:
-            self.fsr = self.sym_fsr.eval(nogrids=True)
+            self.fsr = self.sym_fsr.eval()
         else:
             self.fsr = self.sym_fsr
 
-        self.sym_fwhm = owner._FWHM.eval(nogrids=True, keep_changing_symbols=True)
+        self.sym_fwhm = owner._FWHM.eval(keep_changing_symbols=True)
         self.fwhm_is_changing = isinstance(self.sym_fwhm, Symbol)
         if self.fwhm_is_changing:
-            self.fwhm = self.sym_fwhm.eval(nogrids=True)
+            self.fwhm = self.sym_fwhm.eval()
         else:
             self.fwhm = self.sym_fwhm
 
-        self.sym_tau = owner._tau.eval(nogrids=True, keep_changing_symbols=True)
+        self.sym_tau = owner._tau.eval(keep_changing_symbols=True)
         self.tau_is_changing = isinstance(self.sym_tau, Symbol)
         if self.tau_is_changing:
-            self.tau = self.sym_tau.eval(nogrids=True)
+            self.tau = self.sym_tau.eval()
         else:
             self.tau = self.sym_tau
 
-        self.sym_pole = owner._pole.eval(nogrids=True, keep_changing_symbols=True)
+        self.sym_pole = owner._pole.eval(keep_changing_symbols=True)
         self.pole_is_changing = isinstance(self.sym_pole, Symbol)
         if self.pole_is_changing:
-            self.pole = self.sym_pole.eval(nogrids=True)
+            self.pole = self.sym_pole.eval()
         else:
             self.pole = self.sym_pole
 
@@ -128,19 +128,19 @@ cdef class CavityWorkspace(ElementWorkspace):
     cdef void update(self):
         # Update all the changing symbolic parameters
         if self.length_is_changing:
-            self.length = self.sym_length.eval(nogrids=True)
+            self.length = self.sym_length.eval()
         if self.loss_is_changing:
-            self.loss = self.sym_loss.eval(nogrids=True)
+            self.loss = self.sym_loss.eval()
         if self.finesse_is_changing:
-            self.finesse = self.sym_finesse.eval(nogrids=True)
+            self.finesse = self.sym_finesse.eval()
         if self.fsr_is_changing:
-            self.fsr = self.sym_fsr.eval(nogrids=True)
+            self.fsr = self.sym_fsr.eval()
         if self.fwhm_is_changing:
-            self.fwhm = self.sym_fwhm.eval(nogrids=True)
+            self.fwhm = self.sym_fwhm.eval()
         if self.tau_is_changing:
-            self.tau = self.sym_tau.eval(nogrids=True)
+            self.tau = self.sym_tau.eval()
         if self.pole_is_changing:
-            self.pole = self.sym_pole.eval(nogrids=True)
+            self.pole = self.sym_pole.eval()
 
         # Update round-trip ABCD and dependent params if necessary
         if self.is_changing:

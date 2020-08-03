@@ -179,8 +179,8 @@ cdef object c_beamsplitter_fill(ConnectorWorkspace cws):
     """
     cdef:
         BeamsplitterWorkspace ws = <BeamsplitterWorkspace>cws
-        double f0 = C_LIGHT / ws.sim.model_data.lambda0
-        double k0 = 2 * PI / ws.sim.model_data.lambda0
+        double f0 = ws.sim.model_data.f0
+        double k0 = ws.sim.model_data.k0
 
         complex_t _it = 1.0j * sqrt(ws.bv.T)
         double _r = sqrt(ws.bv.R)

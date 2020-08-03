@@ -245,17 +245,17 @@ class Symbol:
     degrees = FUNCTIONS["degrees"]
 
     def __float__(self):
-        return float(self.eval(nogrids=True))
+        return float(self.eval())
 
     def __complex__(self):
-        return complex(self.eval(nogrids=True))
+        return complex(self.eval())
 
     def __int__(self):
-        return int(self.eval(nogrids=True))
+        return int(self.eval())
 
     @property
     def value(self):
-        return self.eval(nogrids=True)
+        return self.eval()
 
     def __str__(self):
         return display(self)
@@ -376,14 +376,24 @@ class Operation(Symbol):
         self.args = tuple(as_symbol(_) for _ in args)
         self.op = operation
 
-    def eval(self, bint nogrids=False, **kwargs):
-        if not nogrids and "__grids_constructed" not in kwargs:
-            formed, changed = construct_grids(kwargs)
-            if changed:
-                kwargs.update(formed)
-                kwargs["__grids_constructed"] = True
+    def eval(self, bint grids=False, **kwargs):
+        """Evaluates the operation, substituting parameter values for those
+        in `kwargs` if present.
 
-        return self.op(*(_.eval(nogrids=nogrids, **kwargs) for _ in self.args))
+        Parameters
+        ----------
+        grids : bool, optional; default: False
+            Whether to construct meshgrids of multiple array-like parameter
+            substitutions present in `kwargs`.
+        """
+        if grids:
+            if "__grids_constructed" not in kwargs:
+                formed, changed = construct_grids(kwargs)
+                if changed:
+                    kwargs.update(formed)
+                    kwargs["__grids_constructed"] = True
+
+        return self.op(*(_.eval(grids=grids, **kwargs) for _ in self.args))
 
     def __eq__(self, obj):
         if isinstance(obj, Operation):

@@ -103,7 +103,7 @@ cdef object c_space_fill(ConnectorWorkspace cws):
     cdef:
         SpaceWorkspace ws = <SpaceWorkspace>cws
         space_connections conns = <space_connections>ws.sc.ptrs
-        double f0 = C_LIGHT / ws.sim.model_data.lambda0
+        double f0 = ws.sim.model_data.f0
         double nr = ws.sv.nr
         double L = ws.sv.L
         double pre_factor = 2 * PI * nr * L / C_LIGHT
