@@ -273,11 +273,13 @@ cdef class TraceForest:
                 # if the opposite direction of gauss node is not in the forward propagated
                 # gauss tree then we need to make a tree from gauss.opposite too
                 if new_tree.find_tree_at_node(gauss_node.opposite) is None:
+                    # backwards tree is not from the gauss node itself now
+                    # so leave is_gauss as False otherwise there would be
+                    # two sources from the same gauss node leading to problems
                     back_new_tree = TraceTree.from_node(
                         gauss_node.opposite,
                         gauss,
                         self.symmetric,
-                        is_gauss=True,
                         all_cavity_nodes=self.all_cavity_nodes
                     )
 
@@ -399,10 +401,6 @@ cdef class TraceForest:
 
         for tree_idx in range(self.N_trees):
             tree = self.forest[tree_idx]
-            # TODO (sjr) Still some improvments to make here to avoid repeated
-            #            sub-trees in different trees -> taken care of (inefficiently)
-            #            in BaseSimulation tracing routines for now, but could
-            #            definitely be smarter here
             changing_trees.extend(tree.get_broadest_changing_subtrees())
 
         changing_forest.forest = changing_trees
