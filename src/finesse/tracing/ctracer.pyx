@@ -712,7 +712,7 @@ cdef class TraceTree:
             traversed.add(pre_node)
 
         node_from_name = lambda n: model.network.nodes[n]["weakref"]()
-        tree = nx.dfs_tree(model.optical_network, node.full_name)
+        tree = nx.bfs_tree(model.optical_network, node.full_name)
         sub_trees = {}
         cdef Py_ssize_t i, j
 
