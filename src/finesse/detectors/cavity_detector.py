@@ -1,0 +1,131 @@
+import numpy as np
+
+from finesse.components import Cavity
+from finesse.detectors.general import Detector
+from finesse.detectors.compute.gaussian import CPDetectorWorkspace, CavityProperty
+from finesse.utilities import refractive_index
+
+
+class CavityPropertyDetector(Detector):
+    """Probe for detecting the properties of a cavity.
+
+    Parameters
+    ----------
+    name : str
+        Name of newly created cavity property detector.
+
+    cavity : str
+        Name of the cavity to probe.
+
+    prop : str or :class:`CavityProperty`
+        Property of the cavity to probe.
+
+    direction : str, optional; default: 'x'
+        Plane to detect in.
+    """
+
+    def __init__(self, name, cavity, prop, direction="x"):
+        if isinstance(prop, str):
+            conv = {
+                "length": CavityProperty.LENGTH,
+                "l": CavityProperty.LENGTH,
+                "gouy": CavityProperty.SOURCEGOUY,
+                "loss": CavityProperty.LOSS,
+                "finesse": CavityProperty.FINESSE,
+                "fsr": CavityProperty.FSR,
+                "fwhm": CavityProperty.FWHM,
+                "pole": CavityProperty.POLE,
+                "modesep": CavityProperty.MODESEP,
+                "q": CavityProperty.EIGENMODE,
+                "g": CavityProperty.STABILITY,
+                "stability": CavityProperty.STABILITY,
+                "s": CavityProperty.RESOLUTION,
+                "resolution": CavityProperty.RESOLUTION,
+                "w": CavityProperty.W,
+                "w0": CavityProperty.W0,
+                "z": CavityProperty.Z,
+                "r": CavityProperty.SOURCEROC,
+                "tau": CavityProperty.TAU,
+            }
+            if prop.casefold() not in conv:
+                raise ValueError(
+                    f"Unrecognised property: {prop}, expected "
+                    f"one of: {list(conv.keys())}"
+                )
+            prop = conv[prop.casefold()]
+
+        units = ""
+        if prop == CavityProperty.EIGENMODE:
+            dtype = np.complex128
+        else:
+            dtype = np.float64
+            if prop == CavityProperty.SOURCEGOUY:
+                units = "radians"
+            elif prop == CavityProperty.TAU:
+                units = "s"
+            elif prop in (
+                CavityProperty.FSR,
+                CavityProperty.FWHM,
+                CavityProperty.POLE,
+                CavityProperty.MODESEP,
+            ):
+                units = "Hz"
+            elif prop in (CavityProperty.LENGTH, CavityProperty.W, CavityProperty.W0,):
+                units = "m"
+
+        property_to_label = {
+            CavityProperty.LENGTH: "Cavity round-trip length",
+            CavityProperty.SOURCEGOUY: "Cavity round-trip Gouy phase",
+            CavityProperty.LOSS: "Cavity loss",
+            CavityProperty.FINESSE: "Cavity finesse",
+            CavityProperty.FSR: "Cavity FSR",
+            CavityProperty.FWHM: "Cavity FWHM",
+            CavityProperty.POLE: "Cavity pole frequency",
+            CavityProperty.MODESEP: "Cavity mode separation frequency",
+            CavityProperty.EIGENMODE: "Cavity eigenmode",
+            CavityProperty.STABILITY: "Stability of cavity",
+            CavityProperty.RESOLUTION: "Cavity resolution",
+            CavityProperty.W: "Beam radius of cavity eigenmode",
+            CavityProperty.W0: "Waist radius of cavity eigenmode",
+            CavityProperty.Z: "Distance to waist of cavity eigenmode",
+            CavityProperty.SOURCEROC: "Wavefront RoC of cavity eigenmode",
+            CavityProperty.TAU: "Cavity storage time",
+        }
+        label = property_to_label[prop]
+
+        Detector.__init__(self, name, dtype=dtype, unit=units, label=label)
+        self.__cavity = cavity
+        self.__prop = prop
+        self.direction = direction
+
+    @property
+    def needs_fields(self):
+        return False
+
+    @property
+    def detecting(self):
+        """The property of the cavity which is being detected.
+
+        :getter: Returns the detected property (read-only).
+        """
+        return self.__prop
+
+    @property
+    def cavity(self):
+        """The cavity instance being probed."""
+        return self.__cavity
+
+    def _set_cavity(self):
+        if not self.has_model:
+            raise RuntimeError(f"BUG DETECTED! No model associated with {self.name}")
+
+        cavity = self._model.elements.get(self.cavity, None)
+        if cavity is None or not isinstance(cavity, Cavity):
+            raise ValueError(f"No cavity of name {self.cavity} in model.")
+
+        self.__cavity = cavity
+
+    def _get_workspace(self, sims):
+        ws = CPDetectorWorkspace(self, sims)
+        ws.nr = refractive_index(self.cavity.source) or 1.0
+        return ws

@@ -1,0 +1,2967 @@
+"""
+A sub-module containing the configuration container
+class :class:`.Model` which is used for building
+and manipulating interferometer systems.
+"""
+
+from collections import OrderedDict, defaultdict
+from copy import deepcopy
+from dataclasses import dataclass
+from numbers import Number
+import weakref
+import numpy as np
+import networkx as nx
+import logging
+import functools
+from contextlib import contextmanager
+
+from finesse import _CONFIG
+from finesse.solutions import BaseSolution
+from finesse import constants
+
+from finesse.cymath.complex import ceq
+from finesse.cymath.gaussbeam import transform_q
+from finesse.components import (
+    Port,
+    Node,
+    Connector,
+    Space,
+    Surface,
+    Mirror,
+    Beamsplitter,
+    FrequencyGenerator,
+    Cavity,
+    Wire,
+    Joint,
+)
+from finesse.components.node import NodeType
+from finesse.components.general import CouplingType
+
+import finesse.detectors as detectors
+
+from finesse.element import ModelElement
+from finesse.enums import SpatialType
+from finesse.exceptions import (
+    NodeException,
+    ComponentNotConnected,
+    BeamTraceException,
+)
+from finesse.freeze import canFreeze, Freezable
+from finesse.gaussian import BeamParam, Gauss, transform_beam_param
+from finesse.locks import Lock
+from finesse.paths import OpticalPath
+from finesse.tree import TreeNode
+from finesse.simulations import KLUSimulation, AccessSimulation
+from finesse.solutions import (
+    ABCDSolution,
+    SimulationTraceSolution,
+    UtilityTraceSolution,
+)
+import finesse.tracing.ctracer as ctracer
+from finesse.utilities import valid_name, pairwise, ngettext
+from finesse.utilities.homs import make_modes, insert_modes, remove_modes
+from finesse.frequency import Fsig
+
+
+LOGGER = logging.getLogger(__name__)
+
+
+@dataclass
+class PhaseConfig:
+    ZERO_K00: bool
+    ZERO_TEM00_GOUY: bool
+
+
+@canFreeze
+class Model:
+    """Optical configuration class for handling models of interferometers.
+
+    This class stores the interferometer configuration as a directed graph and contains methods to
+    interface with this data structure.
+    """
+
+    def __init__(self):
+        # graph storage
+        self.__network = nx.DiGraph()
+        # need to store optical network separately for tracing correct
+        # paths through optical-optical couplings only
+        self.__opt_net_view = nx.subgraph_view(
+            self.__network,
+            filter_edge=lambda i, o: self.__network[i][o]["coupling_type"]
+            == CouplingType.OPTICAL_TO_OPTICAL,
+        )
+        self.__is_built = False
+
+        # components and detectors
+        self.__cavities = OrderedDict()
+        self.__components = OrderedDict()
+        self.__detectors = OrderedDict()
+
+        self.__locks = OrderedDict()
+
+        # frequency storage
+        self.__frequencies = set()
+        self.__frequency_change_callbacks = []
+        self.__freq_map = None
+        self._frequency_generators = []
+
+        # HOM related attributes
+        self.__homs = np.zeros(1, dtype=(np.intc, 2))  # [(0, 0)]
+        self.__homs_map = OrderedDict()
+        self.__spatial_type = SpatialType.PLANE
+        self.__update_homs_map()
+        self.__mode_setting = {}
+
+        self.alternate_name_map = {}
+
+        self.phase_config = PhaseConfig(ZERO_K00=True, ZERO_TEM00_GOUY=True)
+
+        # beam tracing attributes
+        self._trace_forest = ctracer.TraceForest(self)
+        self._rebuild_trace_forest = True
+        self.__gauss_commands = {}
+        self.__last_trace = None
+        self.__force_retrace_all = False
+        self.__no_retrace = False
+        self.__beam_trace_args = {
+            "startnode": None,
+            "order": None,
+            "disable": None,
+            "symmetric": True,
+            "store": True,
+            "invalid_action": "raise",
+        }
+
+        self.__simulations = []  # list of simulations this model is associated with
+
+        self.__analysis = None  # the root action
+
+        self.yaxis = None
+
+        # constants
+        config_consts = _CONFIG["constants"]
+        self.__lambda0 = config_consts.getfloat("lambda0")
+        # Arbitrary factor epsilon, for conversion between e.g. mechanical
+        # motion and modulation at a mirror's surface.
+        self.__epsilon = self.__lambda0 / (2 * np.pi)
+        # ratio of epsilon_0/c, used in converting
+        # between power and optical fields. Typically
+        # use just renormalise and use 1, putting
+        # optical fields in units of sqrt{W}
+        self._EPSILON0_C = 1
+        self._UNIT_VACUUM = 1
+        self._x_scale = config_consts.getfloat("x_scale")
+
+        self.__elements = OrderedDict()  # list of all model elements
+
+        # signal element
+        self.add(Fsig("fsig", None))
+
+        self._freeze()
+
+    def __str__(self):
+        return self.info()
+
+    def info(
+        self,
+        modes=True,
+        components=True,
+        detectors=True,
+        cavities=True,
+        locks=True,
+        meta_info=True,
+    ):
+        """Get string containing information about this model.
+
+        Parameters
+        ----------
+        modes, components, detectors, cavities, locks : bool, optional
+            Show model component information.
+
+        meta_info : bool, optional
+            Show extra model information.
+
+        Returns
+        -------
+        str
+            The model information.
+        """
+        pieces = []
+
+        if modes:
+            nmodes = ngettext(len(self.homs), "%d optical mode", "%d optical modes")
+            pieces.append(nmodes)
+
+        if components:
+            ncomponents = ngettext(
+                len(self.components), "%d component", "%d components"
+            )
+            pieces.append(ncomponents)
+
+        if detectors:
+            ndetectors = ngettext(len(self.detectors), "%d detector", "%d detectors")
+            pieces.append(ndetectors)
+
+        if cavities:
+            ncavities = ngettext(len(self.cavities), "%d cavity", "%d cavities")
+            pieces.append(ncavities)
+
+        if locks:
+            nlocks = ngettext(len(self.locks), "%d locking loop", "%d locking loops")
+            pieces.append(nlocks)
+
+        if meta_info:
+            lambdanm = round(self.lambda0 * 1e9)
+            lambdastr = f"λ={lambdanm} nm"
+            tracestatus = "traced" if self.is_traced else "untraced"
+            builtstatus = "built" if self.is_built else "unbuilt"
+            meta = ", ".join((lambdastr, tracestatus, builtstatus))
+        else:
+            meta = None
+
+        if meta is not None:
+            header = f"Model ({meta}) with:"
+        else:
+            header = f"Model with:"
+
+        text = header + "\n" + "\n".join([f"  - {piece}" for piece in pieces])
+
+        return text
+
+    def deepcopy(self):
+        return deepcopy(self)
+
+    def __deepcopy__(self, memo):
+        new = object.__new__(type(self))
+        memo[id(self)] = new
+        new.after_deepcopy = []
+
+        # fields to exclude from copying straight away
+        # -> see below for cavities
+        # -> TraceForest instances are non-copyable by design so
+        #    new model must rebuild its _trace_forest by itself
+        exclude = ["_Model__cavities", "_trace_forest"]
+        sdict = {}
+        for k, v in self.__dict__.items():
+            if k in exclude:
+                sdict[k] = None
+            else:
+                sdict[k] = v
+
+        # need to ensure cavities are copied after everything else otherwise
+        # the copy operations on the source and target nodes may result in
+        # key errors on the memo as the new nodes haven't been created yet
+        cdict = {"_Model__cavities": self.__dict__["_Model__cavities"]}
+
+        if self.is_built:
+            sdict["_Model__carrier"] = None
+            sdict["_Model__signal"] = None
+            sdict["_Model__simulations"] = []
+            sdict["_detector_workspaces"] = None
+
+        new.__dict__.update(deepcopy(sdict, memo))
+        new.__dict__.update(deepcopy(cdict, memo))
+
+        # update all the weakrefs we have in the network
+        for n in new.network.nodes:
+            new.network.nodes[n]["weakref"] = weakref.ref(
+                memo[id(self.network.nodes[n]["weakref"]())]
+            )
+            new.network.nodes[n]["owner"] = weakref.ref(
+                memo[id(self.network.nodes[n]["owner"]())]
+            )
+
+        for e in new.network.edges:
+            new.network.edges[e]["in_ref"] = weakref.ref(
+                memo[id(self.network.edges[e]["in_ref"]())]
+            )
+            new.network.edges[e]["out_ref"] = weakref.ref(
+                memo[id(self.network.edges[e]["out_ref"]())]
+            )
+            new.network.edges[e]["owner"] = weakref.ref(
+                memo[id(self.network.edges[e]["owner"]())]
+            )
+
+        new.__opt_net_view = nx.subgraph_view(
+            new.network,
+            filter_edge=lambda i, o: new.network[i][o]["coupling_type"]
+            == CouplingType.OPTICAL_TO_OPTICAL,
+        )
+        new._trace_forest = ctracer.TraceForest(new)
+        new._rebuild_trace_forest = True
+
+        if self.is_built:
+            # If we deepcopy from a built state then make sure we clean up the model
+            # state to get rid of any old data stored
+            new.unbuild()
+
+        # Final run of any later updates
+        for _ in new.after_deepcopy:
+            _()
+        del new.after_deepcopy  # cleanup as this shouldn't be kept
+
+        return new
+
+    @property
+    def analysis(self):
+        """The root action to apply to the model when :meth:`Model.run` is called.
+
+        :getter: Returns the root analysis attached to this model.
+        :setter: Sets the model's root analysis.
+        """
+        return self.__analysis
+
+    @analysis.setter
+    def analysis(self, action):
+        self.__analysis = action
+
+    @property
+    def elements(self):
+        """
+        Dictionary of all the model elements with the keys as their names
+        """
+        return self.__elements.copy()
+
+    @property
+    def network(self):
+        """The directed graph object containing the optical
+        configuration as a :class:`networkx.DiGraph` instance.
+
+        The `network` stores :class:`.Node` instances as nodes and
+        :class:`.Space` instances as edges, where the former has
+        access to its associated component via :attr:`Node.component`.
+
+        See the :mod:`networkx` documentation for further details and
+        a reference to the data structures and algorithms within this
+        module.
+
+        :getter: Returns the directed graph object containing the configuration
+                 (read-only).
+        """
+        return self.__network
+
+    @property
+    def optical_network(self):
+        """A read-only view of the directed graph object stored by :attr:`Model.network`
+        but only containing nodes of type :class:`.OpticalNode` and only with edges
+        that have couplings to optical nodes.
+
+        :getter: Returns the optical-only directed graph-view (read-only).
+        """
+        return self.__opt_net_view
+
+    def to_component_network(self):
+        """Generate an undirected graph containing components as the nodes of the graph and \
+        connections (spaces, wires, joints) between component nodes as the edges of the graph.
+
+        Returns
+        -------
+        :class:`nx.Graph`
+            The component network.
+        """
+
+        cnetwork = nx.Graph()
+
+        # Add components as nodes.
+        for component in self.components:
+            cnetwork.add_node(component.name)
+
+        # Add spaces, wires and joints as edges.
+        for u, v, data in self.network.edges(data=True):
+            # Resolve the owning object.
+            owner = data["owner"]()
+
+            if not isinstance(owner, (Space, Wire, Joint)):
+                continue
+
+            # Resolve the connected objects.
+            in_ref = data["in_ref"]()
+            out_ref = data["out_ref"]()
+
+            u = in_ref.component.name
+            v = out_ref.component.name
+
+            if u not in cnetwork.nodes or v not in cnetwork.nodes:
+                # Only add edges between components (not e.g. connections between components and
+                # spaces, like phase couplings).
+                continue
+
+            # Since the network is a graph, not a digraph, we only need to add one direction.
+            if (u, v) not in cnetwork.edges:
+                cnetwork.add_edge(u, v, connection=data["owner"])
+
+        return cnetwork
+
+    def __nodes_of(self, node_type):
+        return [
+            attr["weakref"]()
+            for _, attr in self.__network.nodes(data=True)
+            if attr["weakref"]().type == node_type
+        ]
+
+    @property
+    def optical_nodes(self):
+        """The optical nodes stored in the model.
+
+        :getter: Returns a list of all the optical nodes in the model (read-only).
+        """
+        return self.__nodes_of(NodeType.OPTICAL)
+
+    @property
+    def mechanical_nodes(self):
+        """The mechanical nodes stored in the model.
+
+        :getter: Returns a list of all the mechanical nodes in the model (read-only).
+        """
+        return self.__nodes_of(NodeType.MECHANICAL)
+
+    @property
+    def electrical_nodes(self):
+        """The electrical nodes stored in the model.
+
+        :getter: Returns a list of all the electrical nodes in the model (read-only).
+        """
+        return self.__nodes_of(NodeType.ELECTRICAL)
+
+    # NOTE: using the same naming convention as Finesse 2 for now
+    @property
+    def gauss_commands(self):
+        """A dictionary of optical nodes that have beam parameters set manually - stores
+        the nodes themselves as keys and the corresponding beam parameters as values.
+
+        :getter: Returns the dictionary of user set beam parameter nodes (read-only).
+        """
+        return self.__gauss_commands
+
+    @property
+    def lambda0(self):
+        """The default wavelength to use for the model.
+
+        :getter: Returns wavelength in meters
+        :setter: Sets the wavelength in meters
+        """
+        return self.__lambda0
+
+    @lambda0.setter
+    def lambda0(self, value):
+        self.__lambda0 = value
+
+    @property
+    def f0(self):
+        """The default frequency to use for the model.
+
+        :getter: Returns frequency in Hertz
+        """
+        return constants.C_LIGHT / self.__lambda0
+
+    @property
+    def epsilon(self):
+        """Scaling factor for mechanical motion to optical modulation.
+
+        :getter: Returns epsilon.
+        :setter: Sets epsilon.
+        """
+        return self.__epsilon
+
+    @epsilon.setter
+    def epsilon(self, value):
+        self.__epsilon = value
+
+    @property
+    def spatial_type(self):
+        """The spatial type of the model - i.e. either plane wave or
+        modal based.
+
+        :getter: The model spatial type (read-only).
+        """
+        return self.__spatial_type
+
+    @property
+    def is_modal(self):
+        """Flag indicating whether the model is modal or plane-wave.
+
+        :getter: `True` if the modal is modal, `False` if it is plane-wave.
+        """
+        return self.__spatial_type == SpatialType.MODAL
+
+    @property
+    def homs(self):
+        """An array of higher-order modes (HOMs) included in the model.
+
+        :getter: Returns a copy of the array of the HOMs in the model.
+        :setter: Sets the HOMs to be included in the model. See :meth:`Model.select_modes`
+                 for the options available.
+        """
+        return self.__homs.copy()
+
+    @homs.setter
+    def homs(self, value):
+        self.select_modes(value)
+
+    @property
+    def modes_setting(self):
+        return self.__mode_setting
+
+    @property
+    def mode_index_map(self):
+        """An ordered dictionary where the key type is the modes in the model
+        and the mapped type is the index of the mode.
+
+        :getter: Returns the map of modes to indices (read-only).
+        """
+        return self.__homs_map
+
+    def __update_homs_map(self):
+        self.__homs_map.clear()
+        for i, (n, m) in enumerate(self.__homs):
+            self.__homs_map[(n, m)] = i
+
+    # FIXME (sjr) this should be moved to _get_workspace method of CustomPD detectors
+    def __update_custom_diode_beats(self):
+        for det in self.__detectors:
+            if isinstance(det, detectors.CustomPD):
+                det.construct_beats()
+
+    def include_modes(self, modes):
+        """Inserts the mode indices in `modes` into the :attr:`.Model.homs` array
+        at the correct (sorted) position(s).
+
+        Parameters
+        ----------
+        modes : sequence, str
+            A single mode index pair or an iterable of mode indices. Each
+            element must unpack to two integer convertible values.
+        """
+        self.__homs = insert_modes(self.__homs, modes)
+
+        if self.__spatial_type == SpatialType.PLANE:
+            self.__spatial_type = SpatialType.MODAL
+            LOGGER.info(f"Turning on HOMs --> switching model: {self!r} to modal.")
+
+        self.__mode_setting["include"] = modes
+
+    def remove_modes(self, modes):
+        """Removes the mode indices in `modes` from the :attr:`.Model.homs` array.
+
+        Parameters
+        ----------
+        modes : sequence, str
+            A single mode index pair or an iterable of mode indices. Each
+            element must unpack to two integer convertible values.
+        """
+        self.__homs = remove_modes(self.__homs, modes)
+        self.__mode_setting["remove"] = modes
+
+    def switch_off_homs(self):
+        """Turns off HOMs, switching the model to a plane wave basis."""
+        LOGGER.info("Turning off HOMs --> switching model to plane wave.")
+        self.__homs = np.zeros(1, dtype=(np.intc, 2))
+        self.__spatial_type = SpatialType.PLANE
+
+    def select_modes(self, modes=None, maxtem=None, include=None, remove=None):
+        """Select the HOM indices to include in the model.
+
+        Parameters
+        ----------
+        modes : sequence, str, optional; default: None
+            Identifier for the mode indices to generate. This can be:
+
+            - An iterable of mode indices, where each element in the iterable must unpack to two
+              integer convertible values.
+
+            - A string identifying the type of modes to include, must be one of "even", "odd",
+              "tangential" (or "x") or "sagittal" (or "y").
+
+        maxtem : int, optional; default: None
+            Optional maximum mode order.
+
+        include : sequence, str, optional
+            A single mode index pair, or an iterable of mode indices, to include. Each
+            element must unpack to two integer convertible values.
+
+        remove : sequence, str, optional
+            A single mode index pair, or an iterable of mode indices, to remove. Each
+            element must unpack to two integer convertible values.
+
+        See Also
+        --------
+        Model.include_modes : Insert mode indices into :attr:`Model.homs` at the
+                              correct (sorted) positions.
+
+        Model.remove_modes : Remove mode index pairs from the model.
+
+        Examples
+        --------
+
+        See :func:`finesse.utilities.homs.make_modes`.
+        """
+        if self.__spatial_type == SpatialType.PLANE:
+            self.__spatial_type = SpatialType.MODAL
+            LOGGER.info("Turning on HOMs --> switching model to modal.")
+
+        clear_modes_setting = False
+        if modes is None:  # maxtem
+            if maxtem is None:
+                self.switch_off_homs()
+                clear_modes_setting = True
+
+            self.__homs = make_modes(maxtem=maxtem)
+
+        elif isinstance(modes, str):  # identifier
+            if modes.casefold() == "off":
+                self.switch_off_homs()
+                clear_modes_setting = True
+            else:
+                if maxtem is None:
+                    raise ValueError(
+                        "Argument maxtem must be specified for "
+                        f"modes argument of {modes}"
+                    )
+
+                self.__homs = make_modes(modes, maxtem)
+        else:  # iterable of mode indices
+            self.__homs = make_modes(modes)
+
+        if include is not None:
+            self.include_modes(include)
+
+        if remove is not None:
+            self.remove_modes(remove)
+
+        self.__update_homs_map()
+        # FIXME (sjr) this should be moved to _get_workspace method of CustomPD detectors
+        self.__update_custom_diode_beats()
+
+        # remember the modes setting for use in the unparser
+        if clear_modes_setting:
+            self.__mode_setting.clear()
+        else:
+            self.__mode_setting["modes"] = modes
+            self.__mode_setting["maxtem"] = maxtem
+            self.__mode_setting["include"] = include
+            self.__mode_setting["remove"] = remove
+
+    def add_all_ad(self, node, f=0):
+        """Adds amplitude detectors at the specified `node` and frequency `f`
+        for all Higher Order Modes in the model.
+
+        Parameters
+        ----------
+        node : :class:`.OpticalNode`
+            Node to add the detectors at.
+
+        f : scalar, :class:`.Parameter` or :class:`.ParameterRef`
+            Frequency of the field to detect.
+        """
+        node_name = node.tag
+        if node_name is None or not valid_name(node_name):
+            node_name = node.full_name.replace(".", "_")
+
+        for n, m in self.__homs:
+            self.add(
+                detectors.AmplitudeDetector(f"ad{n}{m}_{node_name}", node, f, n, m)
+            )
+
+    @property
+    def phase_level(self):
+        """An integer corresponding to the phase level given
+        to the phase command of a Finesse 2 kat script.
+
+        :getter: Returns the phase level.
+        :setter: Sets the phase level - turns on/off specific flags
+                 for the scaling of coupling coefficient and Gouy phases.
+        """
+        lvl = 0
+        if self.phase_config.ZERO_K00:
+            lvl += 1
+        if self.phase_config.ZERO_TEM00_GOUY:
+            lvl += 2
+        return lvl
+
+    @phase_level.setter
+    def phase_level(self, value):
+        if value == 0:
+            self.phase_config.ZERO_K00 = False
+            self.phase_config.ZERO_TEM00_GOUY = False
+        elif value == 1:
+            self.phase_config.ZERO_K00 = True
+            self.phase_config.ZERO_TEM00_GOUY = False
+        elif value == 2:
+            self.phase_config.ZERO_K00 = False
+            self.phase_config.ZERO_TEM00_GOUY = True
+        elif value == 3:
+            self.phase_config.ZERO_K00 = True
+            self.phase_config.ZERO_TEM00_GOUY = True
+
+    @property
+    def Nhoms(self):
+        """Number of higher-order modes (HOMs) included in the model.
+
+        :getter: Returns the number of HOMs in the model (read-only).
+        """
+        return self.__homs.shape[0]
+
+    @property
+    def frequencies(self):
+        """The frequencies stored in the model as a :class:`list`
+        instance.
+
+        :getter: Returns a list of the model frequencies (read-only).
+        """
+        return tuple(self.__frequencies)
+
+    @property
+    def source_frequencies(self):
+        """The source frequencies stored in the model as a
+        :class:`Dictionary` instance, with frequencies as keys, and a list of
+        components that depend on a given frequency as values.
+
+        :getter: Returns a dict of the model source frequencies (read-only).
+        """
+        return tuple(self.__source_frequencies.keys())
+
+    @property
+    def components(self):
+        """The components stored in the model as a tuple object.
+
+        :getter: Returns a tuple of the components in the model (read-only).
+        """
+        return tuple(self.__components.keys())
+
+    @property
+    def detectors(self):
+        """The detectors stored in the model as a tuple object.
+
+        :getter: Returns a tuple of the detectors in the model (read-only).
+        """
+        return tuple(self.__detectors.keys())
+
+    @property
+    def cavities(self):
+        """The cavities stored in the model as a tuple object.
+
+        :getter: Returns a tuple of the cavities in the model (read-only).
+        """
+        return tuple(self.__cavities.keys())
+
+    @property
+    def locks(self):
+        return tuple(self.__locks.keys())
+
+    @property
+    def is_built(self):
+        """Flag indicating whether the model has been built.
+
+        When this evaluates to `True`, the structure of the underlying matrix
+        should not be changed.
+
+        :getter: `True` if the model has been built, `False` otherwise.
+        """
+        return self.__is_built
+
+    @property
+    def beam_trace_args(self):
+        """The arguments to be passed to calls to :meth:`.Model.beam_trace` during
+        a simulation.
+
+        :getter: Beam trace method arguments for simulations.
+        """
+        return self.__beam_trace_args
+
+    @property
+    def startnode(self):
+        """The node to start tracing at.
+
+        :getter: Gets the trace start node.
+        :setter: Sets the trace start node.
+        """
+        return self.beam_trace_args["startnode"]
+
+    @startnode.setter
+    def startnode(self, node):
+        self.beam_trace_args["startnode"] = node
+
+    @property
+    def is_traced(self):
+        """Flag indicating whether the model has been traced.
+
+        :getter: `True` if the mode has been traced at least once, `False` otherwise.
+
+        Notes
+        -----
+        This property only shows that the model has had at least one previous trace, but not whether
+        a retrace has been required by a new component.
+        """
+        return self.last_trace is not None
+
+    @property
+    def last_trace(self):
+        """An instance of :class:`.SimulationTraceSolution` containing the output of the
+        most recent beam trace performed on the model. Stores nodes as keys and tuples
+        of (qx, qy, BeamParamSetState) as values.
+
+        :getter: Returns the most recent beam trace output (read-only).
+        """
+        return self.__last_trace
+
+    def force_retrace(self, all_points=False):
+        """Force a beam retrace of the model on the next
+        call (internal or otherwise) to :meth:`Model.beam_trace`.
+
+        Parameters
+        ----------
+        all_points : bool, optional
+            Forces a retrace for every data point in a scan, regardless
+            of whether a parameter which doesn't affect a trace is being
+            changed.
+        """
+        self.__no_retrace = False
+        self.__force_retrace_all = all_points
+
+    def retrace_off(self):
+        """Switch off retracing of the beam.
+
+        This forces the model to keep the first beam trace results only
+        and stop any retracing even if a parameter is changing which
+        would affect the trace.
+        """
+        self.__no_retrace = True
+
+    def tag_node(self, node, tag):
+        """Tag a node with a unique name.
+
+        Access to this node can then be performed with:
+
+            node = model.<tag_name>
+
+        Parameters
+        ----------
+        node : :class:`.Node`
+            An instance of a node already present in the model.
+
+        tag : str
+            Unique tag name of the node.
+        """
+        self.__node_exists_check(node)
+
+        if hasattr(self, tag):
+            raise Exception(f"Tagged name: {tag} already exists in the model.")
+
+        node._set_tag(tag)
+
+        self._unfreeze()
+        setattr(self, tag, node)
+        self._freeze()
+
+    def remove(self, obj):
+        """Removes an object from the model.
+
+        Parameters
+        ----------
+        obj : :class:`.Frequency` or sub-class of :class:`.ModelElement`
+            The object to remove from the model.
+
+        Raises
+        ------
+        Exception
+            If the matrix has already been built or there is no component
+            with the given name in the model.
+        """
+        if isinstance(obj, ModelElement):
+            if self.is_built:
+                raise Exception("Matrix has been built")
+
+            if obj in self.__components:
+                if isinstance(obj, Space):
+                    raise NotImplementedError()
+
+                nodes = obj.nodes
+
+                # stores (port1, port2) keys where port1 should now connect to port2
+                pairs = {}
+                for name, node in nodes.items():
+                    if node.type != NodeType.OPTICAL or not node.is_input:
+                        continue
+
+                    predecessors = list(self.network.predecessors(name))
+                    if not predecessors:
+                        continue
+                    pre = predecessors[0]
+
+                    # immediate successors of the node - always exist
+                    im_succ = list(self.network.successors(name))
+                    # find only the successor node which is at a different port
+                    match = list(
+                        filter(
+                            lambda n: self.network.nodes[n]["weakref"]().port
+                            != node.port,
+                            im_succ,
+                        )
+                    )[0]
+
+                    # successors of the immediate successors
+                    successors = list(self.network.successors(match))
+                    if not successors:
+                        continue
+                    succ = successors[0]
+
+                    p1 = self.network.nodes[pre]["weakref"]().port
+                    p2 = self.network.nodes[succ]["weakref"]().port
+
+                    # don't add the port pair again if we already did the
+                    # previous propagation from the opposite port
+                    if (p2, p1) not in pairs:
+                        p1_space = p1.space
+                        p2_space = p2.space
+                        pairs[(p1, p2)] = p1_space.L.value + p2_space.L.value
+
+                        self.network.remove_edge(pre, name)
+                        self.network.remove_edge(
+                            node.opposite.full_name,
+                            self.network.nodes[pre]["weakref"]().opposite.full_name,
+                        )
+                        self.network.remove_edge(match, succ)
+                        self.network.remove_edge(
+                            self.network.nodes[succ]["weakref"]().opposite.full_name,
+                            self.network.nodes[match]["weakref"]().opposite.full_name,
+                        )
+
+                        for n in p1.nodes:
+                            try:
+                                self.network.remove_edge(
+                                    p1_space.phase_sig.i.full_name, n.full_name
+                                )
+                            except nx.exception.NetworkXError:
+                                pass
+
+                        for n in p2.nodes:
+                            try:
+                                self.network.remove_edge(
+                                    p2_space.phase_sig.i.full_name, n.full_name
+                                )
+                            except nx.exception.NetworkXError:
+                                pass
+
+                        self.network.remove_node(name)
+
+                        del self.__elements[p1_space.name]
+                        del self.__elements[p2_space.name]
+
+                for (p, s), L in pairs.items():
+                    self.connect(p, s, L=L)
+
+                del self.__components[obj]
+
+                self._rebuild_trace_forest = True
+            elif obj in self.detectors:
+                del self.__detectors[obj]
+            elif obj in self.__cavities:
+                order = self.__beam_trace_args["order"]
+                if order is not None:
+                    if obj in order:
+                        self.__beam_trace_args["order"].remove(obj)
+                    elif obj.name in order:
+                        self.__beam_trace_args["order"].remove(obj.name)
+
+                del self.__cavities[obj]
+                self._rebuild_trace_forest = True
+            elif obj in self.__locks:
+                del self.__locks[obj]
+            else:
+                raise Exception(
+                    "Element with name {} not in this model".format(obj.name)
+                )
+
+            del self.__elements[obj.name]
+
+            if hasattr(self, obj.name):
+                delattr(self, obj.name)
+
+    def reduce_get_attr(self, attr):
+        """
+
+        Example
+        -------
+        >>> import finesse
+        >>> kat = finesse.Model()
+        >>> kat.parse_legacy(\"\"\"
+        >>> l l1 1 0 n0
+        >>> s s1 1 n0 n1
+        >>> m m1 0.5 0.5 0 n1 n2
+        >>> pd Pr n1
+        >>> pd Pt n2s
+        >>> \"\"\")
+        >>> kat.reduce_get_attr('l1.P')
+        <l1.P=1 @ 0x11aa56588>
+
+        """
+        return functools.reduce(getattr, attr.split("."), self)
+
+    def add(self, obj):
+        """Adds an element (or sequence of elements) to the model - these can be
+        :class:`.ModelElement` sub-class instances.
+
+        When the object is added, an attribute defined by `obj.name` is set within
+        the model allowing access to the object just added via `model.obj_name` where
+        `obj_name = obj.name`.
+
+        Parameters
+        ----------
+        obj : Sub-class of :class:`.ModelElement` (or sequence of)
+            The object(s) to add to the model.
+
+        Raises
+        ------
+        Exception
+            If the matrix has already been built, the component has already
+            been added to the model or `obj` is not of a valid type.
+        """
+        if hasattr(obj, "__getitem__"):
+            for o in obj:
+                self.add(o)
+            return
+
+        if self.is_built:
+            raise Exception("Matrix has been built")
+
+        try:
+            if obj._model is not None:
+                raise Exception(
+                    f"Element {obj.name} already thinks it is attached to a different model"
+                )
+        except ComponentNotConnected:
+            pass
+
+        if obj.name in self.__elements:
+            raise Exception(
+                f"An element with the name {obj.name} is already present"
+                f" in the model ({self.__elements[obj.name]})"
+            )
+
+        assert isinstance(obj, ModelElement)
+
+        obj._set_model(self)
+
+        if isinstance(obj, Space) or isinstance(obj, Wire) or isinstance(obj, Joint):
+            for node in obj.nodes.values():
+                self.__add_node_to_graph(node, obj)
+
+            for key in obj._registered_connections:
+                From, To = obj._registered_connections[key]
+                From_name, To_name = obj._registered_connections[key]
+                From = obj.nodes[From_name]
+                To = obj.nodes[To_name]
+                self.__add_connection_to_graph(key, From, To, obj)
+
+            # Need to re-calculate symbolic ABCD matrices for connected
+            # surfaces now that refractive index symbols are different
+            if isinstance(obj, Space):
+                if isinstance(obj.p1.i.component, Surface):
+                    obj.p1.i.component._resymbolise_ABCDs()
+                if isinstance(obj.p2.o.component, Surface):
+                    obj.p2.o.component._resymbolise_ABCDs()
+
+            # self.__spaces._unfreeze()
+            #
+            # if hasattr(self.__spaces, obj.name):
+            #     raise Exception(f"Space name {obj.name} already added")
+            #
+            # setattr(self.__spaces, obj.name, obj)
+            # self.__spaces._freeze()
+
+        elif isinstance(obj, detectors.Detector):
+            # Tell component to associate itself with this model
+            if obj.name in self.__detectors:
+                raise Exception(
+                    f"Detector with name {obj.name} already added to this model"
+                )
+
+            elif isinstance(obj, detectors.CustomPD):
+                obj.construct_beats()
+
+            elif isinstance(obj, detectors.CavityPropertyDetector):
+                obj._set_cavity()
+
+            if obj.node is not None and obj.node._model != self:
+                raise Exception(
+                    f"The node of detector {obj.name}, {obj.node}, is not part of {self!r}"
+                )
+
+            self.__detectors[obj] = len(self.__detectors)
+
+        elif isinstance(obj, Cavity):
+            if obj.name in self.__cavities:
+                raise Exception(
+                    f"Cavity with name {obj.name} already added to this model"
+                )
+
+            self.__cavities[obj] = len(self.__cavities)
+
+            # compute all the cavity properties (including path determination)
+            obj.initialise()
+
+        elif isinstance(obj, Connector):
+            if obj.name in self.__components:
+                raise Exception(
+                    "Element with name {} already added to this model".format(obj.name)
+                )
+
+            for _ in obj.nodes.values():
+                self.__add_node_to_graph(_, obj)
+
+            for key in obj._registered_connections:
+                From_name, To_name = obj._registered_connections[key]
+                From = obj.nodes[From_name]
+                To = obj.nodes[To_name]
+                self.__add_connection_to_graph(key, From, To, obj)
+
+            self.__components[obj] = len(self.__components)
+
+            if isinstance(obj, FrequencyGenerator):
+                self._frequency_generators.append(obj)
+
+        elif isinstance(obj, Lock):
+            self.__locks[obj] = len(self.__locks)
+
+        elif isinstance(obj, Gauss):
+            obj.qx.wavelength = self.lambda0
+            obj.qy.wavelength = self.lambda0
+
+            space = obj.node.space
+            if space is not None:
+                nr = space.nr.value
+            else:
+                nr = 1.0
+            obj.qx.nr = nr
+            obj.qy.nr = nr
+
+            self.__gauss_commands[obj.node] = obj
+
+        elif isinstance(obj, ModelElement):
+            # Model elements come in a variety of forms, which are dealt with above
+            # if the object isn't any of these the bare minimum contract is that we
+            # tell it to associate itself with this model and call _on_add to let it
+            # do some initialisation if necessary
+            pass
+        else:
+            raise Exception("Could not add object {}".format(str(obj)))
+
+        if obj._add_to_model_namespace:
+            # If the elment requests asks it will be added to the model namespace
+            if hasattr(self, obj.name):
+                raise Exception(
+                    f"Not a valid {obj.__class__.__name__} name. An attribute "
+                    f"called `{obj.name}` already exists in the Model"
+                )
+
+            parent = self
+
+            for _ in obj._namespace.split("."):
+                if len(_) > 0:
+                    if hasattr(parent, _):
+                        curr = getattr(parent, _)
+                    else:
+                        curr = Freezable()
+                    parent._unfreeze()
+                    setattr(parent, _, curr)
+                    parent._freeze()
+                    parent = curr
+
+            parent._unfreeze()
+            setattr(parent, obj.name, obj)
+            parent._freeze()
+
+        if hasattr(obj, "_on_add"):
+            obj._on_add(self)
+        if hasattr(obj, "_on_frequency_change"):
+            self.__frequency_change_callbacks.append(obj._on_frequency_change)
+
+        self.__elements[obj.name] = obj
+
+        self._rebuild_trace_forest = True
+
+    def __add_node_to_graph(self, node, owner):
+        if self.is_built:
+            raise Exception("Matrix has been built")
+
+        if not self.network.has_node(node.full_name):
+            ref = node.full_name
+            self.network.add_node(
+                ref, weakref=weakref.ref(node), owner=weakref.ref(owner)
+            )
+
+            if node.type == NodeType.OPTICAL:
+                self.network.nodes[ref]["optical"] = True
+            elif node.type == NodeType.MECHANICAL:
+                self.network.nodes[ref]["mechanical"] = True
+            elif node.type == NodeType.ELECTRICAL:
+                self.network.nodes[ref]["electrical"] = True
+            else:
+                raise Exception("Type unhandled")
+
+        elif not owner._borrows_nodes and node.type == NodeType.OPTICAL:
+            raise Exception("Node {} already added".format(node))
+
+    def __add_connection_to_graph(self, name, From, To, owner):
+        if self.is_built:
+            raise Exception("Matrix has been built")
+
+        for _ in [From, To]:
+            if not self.network.has_node(_.full_name):
+                raise Exception("Node {} hasn't been added".format(_))
+
+        self.network.add_edge(
+            From.full_name,
+            To.full_name,
+            name=name,
+            in_ref=weakref.ref(From),
+            out_ref=weakref.ref(To),
+            owner=weakref.ref(owner),
+            length=1,
+            coupling_type=owner.coupling_type(From, To),
+        )
+
+    def parse(self, text):
+        """Parses kat script and adds the resulting objects to the model.
+
+        Parameters
+        ----------
+        text : :class:`str`
+            The kat script to parse.
+        """
+        from .script import parse
+
+        parse(text, model=self)
+
+    def parse_file(self, path):
+        """Parses kat script from a file and adds the resulting objects to the model.
+
+        Parameters
+        ----------
+        path : :class:`str`
+            The kat file path to parse.
+        """
+        from .script import parse_file
+
+        parse_file(path, model=self)
+
+    def parse_legacy(self, text):
+        """Parses legacy (Finesse 2) kat script and adds the resulting objects to the model.
+
+        Parameters
+        ----------
+        text : :class:`str`
+            The kat script to parse.
+        """
+        from .script import parse_legacy
+
+        parse_legacy(text, model=self)
+
+    def parse_legacy_file(self, path):
+        """Parses legacy (Finesse 2) kat script from a file and adds the resulting objects to the \
+        model.
+
+        Parameters
+        ----------
+        path : :class:`str`
+            The kat file path to parse.
+        """
+        from .script import parse_legacy_file
+
+        parse_legacy_file(path, model=self)
+
+    def unparse(self, **kwargs):
+        """Serialise the model to kat script.
+
+        Other Parameters
+        ----------------
+        include_meta : bool, optional
+            Include metadata in comments in the dumped script; defaults to True.
+
+        full : bool, optional
+            Include all supported model and element arguments in the dumped script, including
+            defaults. By default this is False so only non-default values are dumped.
+
+        template_flags, optional
+            The template flags. If not specified, the template options are determined by the adapter
+            type.
+
+        Returns
+        -------
+        str
+            The generated kat script.
+        """
+        from .script import unparse
+
+        return unparse(self, **kwargs)
+
+    def unparse_file(self, path, **kwargs):
+        """Serialise the model to kat script in a file.
+
+        Parameters
+        ----------
+        path : str
+            The kat file path to parse.
+
+        Other Parameters
+        ----------------
+        include_meta : bool, optional
+            Include metadata in comments in the dumped script; defaults to True.
+
+        full : bool, optional
+            Include all supported model and element arguments in the dumped script, including
+            defaults. By default this is False so only non-default values are dumped.
+
+        template_flags, optional
+            The template flags. If not specified, the template options are determined by the adapter
+            type.
+        """
+        from .script import unparse_file
+
+        return unparse_file(self, path, **kwargs)
+
+    def merge(
+        self, other, from_comp, from_port, to_comp, to_port, name=None, L=0, nr=1
+    ):
+        """Merges the model `other` with this model using a connection
+        at the specified ports.
+
+        .. note::
+
+            Upon completion of this method call the `Model` instance `other` will
+            be invalidated. All components and nodes within `other` will be associated
+            with **only** this model.
+
+        Parameters
+        ----------
+        other : :class:`.Model`
+            A model configuration to merge into this model instance.
+
+        from_comp : Sub-class of :class:`.Connector`
+            The component to start a connection from.
+
+        from_port : int
+            Port of `from_comp` to initiate the connection from.
+
+        to_comp : Sub-class of :class:`.Connector`
+            The component to bridge the connection to.
+
+        to_port : int
+            Port of `to_comp` to bridge the connection to.
+
+        name : str
+            Name of connecting :class:`.Space` instance.
+
+        L : float
+            Length of the connecting space.
+
+        nr : float
+            Index of refraction of the connecting space.
+        """
+        self._unfreeze()
+        self.__homs += other.homs
+
+        # combine components/detectors
+        for node in list(other.network.nodes):
+            try:
+                self.add(node.component)
+            except Exception:
+                continue
+        # combine spaces
+        for edge_tuple in list(other.network.edges):
+            for edge in edge_tuple:
+                try:
+                    self.add(edge.space)
+                except Exception:
+                    continue
+
+        # combine cavities
+        for cav in other.cavities:
+            self.add(cav)
+
+        self.__network = nx.compose(self.__network, other.network)
+
+        self.connect(from_comp, from_port, to_comp, to_port, name=name, L=L, nr=nr)
+        self._freeze()
+
+    def add_frequency(self, freq):
+        """Add a :class:`.SourceFrequency` to the model description.
+
+        Parameters
+        ----------
+        freq: :class:`.SourceFrequency`
+            The frequency to add.
+        """
+        if freq in self.__frequencies:
+            LOGGER.warn(f"Frequency {freq.name} already added to model")
+        else:
+            self.__frequencies.add(freq)
+
+    def get_frequency_object(self, frequency_value):
+        if frequency_value in self.__freq_map:
+            return self.__freq_map[frequency_value][0]
+        else:
+            return None
+
+    def chain(self, *args, start=None, port=None):
+        """
+        Utility function for connecting multiple connectable objects in
+        a sequential list together. Between each item the connection
+        details can be specified, such as length or refractive index.
+        This function also adds the elements to the model and returns
+        those as a tuple to for the user to store if required.
+
+        Examples
+        --------
+        Make a quick 1m cavity and store the added components into
+        variables::
+
+            l1, m1, m2 = ifo.chain(Laser('l1'), Mirror('m1'), 1, Mirror('m2'))
+
+        Or be more specific about connection parameters by providing a
+        dictionary. This dictionary is passed to the
+        :meth:`Model.connect` method as kwargs so see there for which
+        options you can specify. For optical connections we can set
+        lengths and refractive index of the space::
+
+            ifo.chain(
+                Laser('l1'),
+                Mirror('AR'),
+                {'L':1e-2, 'nr':1.45},
+                Mirror('HR')
+            )
+
+        A pre-constructed :class:`.Space`, :class:`.Wire` or
+        :class:`.Joint` can also be used::
+
+            ifo.chain(
+                Laser('l1'),
+                Mirror('AR'),
+                Space('scav', L=1e-2, nr=1.45),
+                Mirror('HR')
+            )
+
+        The starting point of the chain can be specfied for more
+        complicated setups like a Michelson::
+
+            ifo = Model()
+            ifo.chain(Laser('lsr'), Beamsplitter('bs'))
+
+            # connecting YARM to BS
+            ifo.chain(
+                1,
+                Mirror('itmy'),
+                1,
+                Mirror('etmy'),
+                start=ifo.bs,
+                port=2,
+            )
+
+            # connecting XARM to BS
+            ifo.chain(
+                1,
+                Mirror('itmx'),
+                1,
+                Mirror('etmx'),
+                start=ifo.bs,
+                port=3,
+            )
+
+        Parameters
+        ----------
+        start: component, optional
+            This is the component to start the chain from. If None, then
+            a completely new chain of components is generated.
+        port: int, optional (required if `start` defined)
+            The port number at the `start` component provided to start
+            the chain from. This must be a free unconnected port at the
+            `start` component or an exception will be thrown.
+
+        Returns
+        -------
+        tuple
+            A tuple containing the objects added. The `start` component
+            is never returned.
+        """
+
+        connectors = []
+        connections = []
+        was_prev_connector = False
+
+        if start is not None:
+            if start not in self.components:
+                raise Exception("Component %s is not in this model" % start)
+
+            if port is None:
+                raise Exception(
+                    "Port keyword argument must also be"
+                    "provided if specifying a start for"
+                    "the chain."
+                )
+
+            connectors.append(start)
+            was_prev_connector = True
+
+        for i, item in enumerate(args):
+            if (
+                isinstance(item, Space)
+                or isinstance(item, Wire)
+                or isinstance(item, Joint)
+            ):
+                connections.append({"connector": item})
+                was_prev_connector = False
+            elif isinstance(item, Connector):
+                if was_prev_connector:
+                    if i == 0 and start is not None:
+                        connections.append({"port": port})
+                    else:
+                        connections.append({})
+
+                connectors.append(item)
+                was_prev_connector = True
+                self.add(item)
+            elif isinstance(item, Number):
+                connections.append({"L": item})
+
+                if i == 0 and start is not None:
+                    connections[-1]["port"] = port
+
+                was_prev_connector = False
+            else:
+                connections.append(item)
+                was_prev_connector = False
+
+        pairs = list(pairwise(connectors))
+
+        # There should always be an equal number of connections
+        # for each pair of components, otherwise we are missing something...
+        assert len(pairs) == len(connections)
+
+        for (a, b), conn in zip(pairs, connections):
+            if "port" in conn:
+                port = conn["port"]
+                del conn["port"]
+            else:
+                if len(a.optical_nodes) == 2:
+                    port = a.p1
+                elif len(a.optical_nodes) == 4:
+                    port = a.p2
+                elif len(a.optical_nodes) > 4:
+                    break
+                else:
+                    raise Exception("Unhandled: " + str(a, len(a.nodes)))
+
+            if type(port) is int:
+                port = a.ports[port - 1]
+
+            self.connect(port, b.p1, **conn)
+
+        # Don't return the starting point the user specified
+        if start is None:
+            return connectors
+        else:
+            return connectors[1:]
+
+    def link(self, *args):
+        def grab_between(predicate, args):
+            """
+            Yields a pair of objects with any objects matching the
+            predicate in between
+            """
+            ports = []
+            between = []
+            for i, x in enumerate(args):
+                if predicate(x):
+                    between.append(x)
+                else:
+                    ports.append(x)
+
+                if len(ports) == 2:
+                    yield tuple(ports), tuple(between)
+                    ports.pop(0)
+                    between.clear()
+
+        ports_used = []
+
+        for i, (pair, details) in enumerate(
+            grab_between(lambda x: isinstance(x, Number), args)
+        ):
+            ptype = None
+            port_pair = []
+            for i, item in enumerate(pair):
+                if isinstance(item, str):
+                    item = self.elements[item]
+
+                if isinstance(item, Port):
+                    port_pair.append(item)
+                elif isinstance(item, Node):
+                    port_pair.append(item.port)
+                elif isinstance(item, Connector):
+                    for p in item.ports:
+                        grab = (
+                            p not in ports_used
+                            and not p.is_connected
+                            and (ptype is None or ptype == p.type)
+                        )
+                        if grab:
+                            port_pair.append(p)
+                            ptype = p.type
+                            break
+
+                    if len(port_pair) != i + 1:
+                        raise Exception(
+                            f"Could not find an empty port to connect to at {item}"
+                        )
+                else:
+                    raise Exception(f"Could not handle {item} in linking")
+            self.connect(*port_pair, *details)
+            ports_used.extend(port_pair)
+
+    def connect(self, A, B, L=0, nr=1, *, delay=None, name=None, connector=None):
+        """
+        Connects two ports in a model together. The ports should be of the same
+        type, e.g. both optical ports.
+
+        This method will also accept components from the user, in such cases it
+        will loop through the ports and use the first one in `.ports` that is
+        currently unconnected.
+
+        Parameters
+        ----------
+        A : :class:`.Connector` or :class:`.Port`
+            Index of `compA` port to connect from.
+
+        B : :class:`.Connector` or :class:`.Port`
+            Second component to connect (target).
+
+        name : str, optional
+            Name of newly created :class:`.Space` or :class:`.Wire`
+            instance.
+
+        L : float, optional
+            Length of newly created :class:`.Space` or :class:`.Wire`
+            instance. If connecting electronics, L will be treated as
+            a delay in seconds
+
+        nr : float, optional
+            Index of refraction of newly created :class:`.Space`.
+
+        connector : :class:`.Space` or :class:`.Wire`, optional
+            Existing component to use for connection. If this is None, a
+            connecting :class:`.Space` or :class:`.Wire` will be created.
+
+        delay : float, optional
+            Delay time for Wires,
+
+        Raises
+        ------
+        Exception
+            If matrix has already been built, either of `compA` or
+            `compB` are not present in the model, either of `portA` or
+            `portB` are already connected or either of `portA` or
+            `portB` are not valid options at the specified component(s).
+        """
+        if self.is_built:
+            raise Exception(
+                "Matrix has already been built, you must finish"
+                "the simulation before altering its layout."
+            )
+        ports = [None, None]
+
+        for item in [A, B]:
+            # Check if these have been added to a model, if not add to this
+            # if item._model is None:
+            try:
+                _ = item._model
+            except ComponentNotConnected:
+                if hasattr(item, "component"):
+                    # In case some port or node has been provided instead
+                    # get the actual component to add
+                    self.add(item.component)
+                else:
+                    self.add(item)
+
+        # Aim here is to try and be smart and accept some more user friendly
+        # inputs rather than always specifying the port name.
+        for i, obj in enumerate([A, B]):
+            if isinstance(obj, Port):  # User gave us a port so just use that
+                ports[i] = obj
+            elif isinstance(obj, ModelElement):
+                Np = len(obj.ports)
+                if Np == 1:
+                    ports[i] = obj.ports[0]
+                elif Np > 1:
+                    for p in obj.ports:
+                        if not p.is_connected:
+                            ports[i] = p
+                            break
+
+                    if ports[i] is None:
+                        raise Exception(
+                            "No unconnected ports left at {}".format(obj.name)
+                        )
+                else:
+                    raise Exception("Model element {} has no ports".format(obj.name))
+            else:
+                raise Exception(
+                    "Don't know how to handle object of type {}".format(obj.__class__)
+                )
+
+        if ports[0]._model is not ports[1]._model:
+            raise Exception("Port are connected to different models")
+
+        if ports[0].type != ports[1].type:
+            raise Exception(
+                f"Ports {ports[0]} and {ports[1]} are not of the same type, {ports[0].type} cannot connect to {ports[1].type}"
+            )
+
+        for p in ports:
+            if p.is_connected and p.type != NodeType.ELECTRICAL:
+                raise Exception(
+                    f"Port {p} has already been connected to something else"
+                )
+
+        if connector is None:
+            if ports[0].type == NodeType.OPTICAL:
+                if delay is not None:
+                    raise Exception("Can't set delay for an optical space")
+                connector = Space(name, *ports, L=L, nr=nr)
+            elif ports[0].type == NodeType.ELECTRICAL:
+                if nr != 1:
+                    raise Exception(
+                        "Can't set refractive index for an electronic connection"
+                    )
+                if delay is None:
+                    delay = L
+                connector = Wire(name, *ports, delay=delay)
+            elif ports[0].type == NodeType.MECHANICAL:
+                connector = Joint(name, *ports)
+        else:
+            connector.connect(*ports)
+
+        self.add(connector)
+
+    def plot_graph(self):
+        """Plots the configuration with nodes positioned using the Fruchterman-Reingold \
+        force-directed algorithm."""
+        import matplotlib.pyplot as plt
+
+        pos = nx.drawing.layout.planar_layout(self.network)
+        nx.draw(self.network, pos, with_labels=True)
+        plt.show()
+
+    def _register_simulation(self, sim):
+        self.__simulations.append(weakref.ref(sim))
+
+    def __toggle_param_locks(self, state):
+        """
+        Togglin
+        """
+        LOGGER.info(f"Toggle parameter lock to {state}")
+        for k in self.__elements:
+            el = self.__elements[k]
+            for p in el._params:
+                # if this is marked as tunable then don't lock it
+                if p.is_tunable and state is True:
+                    p._locked = False
+                    LOGGER.info(f"{repr(p)} is not being locked")
+                else:
+                    p._locked = state
+
+    def get_changing_edges_elements(self):
+        """
+        Returns
+        -------
+        tuple(set of (node1-name, node2-name) edges, dict(weakref(element):list))
+            Returns a list of the network edges that will be changing, further information
+            on the edge can be retreived directly from the model network. Also returned is
+            a dictionary of elements and which parameter is changing
+        """
+        changing_elements = defaultdict(set)
+        changing_edges = set()
+
+        for _ in self.network.edges():
+            owner = self.network.edges[_]["owner"]
+            if owner() not in changing_elements:
+                for p in owner().parameters:
+                    if p.is_changing:
+                        changing_elements[owner].add(p)
+                        changing_edges.add(_)
+        return changing_edges, changing_elements
+
+    def unbuild(self):
+        """
+        If a model has been built then this function undoes the process so
+        the model can be changed and rebuilt if required.
+        """
+        if not self.is_built:
+            raise Exception("Model has not been built")
+
+        # determine if all simulations have finished before we unbuild
+        # the model
+        for sim in self.__simulations:
+            if sim().is_matrix_sim:
+                if sim() is not None and sim().active():
+                    raise Exception(f"Simulation object {hex(id(sim))} is still active")
+
+        self.__simulations.clear()
+        del self.__carrier
+        del self.__signal
+        # To unfreeze a graph you have to rebuild it
+        self.__network = nx.DiGraph(self.__network)
+        self.__toggle_param_locks(False)
+        self.__is_built = False
+
+        # reset beam tracing behaviour to raising an exception when state is invalid
+        self.__beam_trace_args["invalid_action"] = "raise"
+
+    def run(self):
+        """
+        Runs the current analysis set for this model.
+
+        Returns
+        -------
+        sol : Solution Object
+            Solution to the analysis being performed
+        """
+        s = self.analysis.run(self)
+
+        # Return first actual solution for something rather than base
+        # unless there's multiple children
+        while type(s) is BaseSolution and len(s.children) == 1:
+            _s = s.children[0]
+            _s.parent = None
+            s.children.clear()
+            s = _s
+
+        return s
+
+    def _build(
+        self,
+        frequencies=None,
+        carrier_sim_type=KLUSimulation,
+        signal_sim_type=KLUSimulation,
+    ):
+        """
+        NOTE: Consider using :function:`finesse.model.Model.built()`
+        instead of this method.
+
+        This is the first step required to run a
+        simulation of the model. At this stage the layout and connections
+        of the model must be finalised so that the underlying sparse matrix
+        can be allocated and laid out. If this changes the model must be
+        rebuilt.
+
+        What this method returns are Simulation objects. These are the
+        matrix representation of the model which are used to generate
+        numerical outputs. The Simulation and Model objects are linked
+        together, changing the Model parameters will result in the
+        Simulation objects using the new values when they are solved.
+
+        A custom list of carrier frequencies can be specfied to run the simulations
+        with. Audio frequencies will be generated from this list separately by the code. `None` will
+        result in the default algorithm computing the required frequency bins,
+        :func:`.frequency.generate_frequency_list`, which can be
+        called by the user and added to if additional frequency bins are required.
+
+        Parameters
+        ----------
+        frequencies : list of :class:`finesse.element.Symbol`
+            Custom list of carrier frequencies can be specfied to run the simulations with.
+
+        carrier_sim_type, signal_sim_type : object of instance :class:`~.BaseSimulation`
+            The type of simulations that should be built using this model.
+
+        Returns
+        -------
+        tuple(Carrier, Signal) : :class:`.carrier_sim_type`, :class:`.signal_sim_type`
+            Two Simulation objects can be returned. The signal simulation
+            is only returned if the Model is modelling signal or noise
+            features.
+
+        Raises
+        ------
+        Exception
+            If the model is in a built state already. It must be destroyed
+            first before it can be built again.
+        """
+        if self.is_built:
+            raise Exception("Model has already been built")
+
+        nx.freeze(self.network)
+        self.__is_built = True
+        self.__toggle_param_locks(True)
+
+        self._unfreeze()
+
+        # default behaviour of a simulation should be to mask invalid
+        # beam trace regions instead of raising an exception
+        self.__beam_trace_args["invalid_action"] = "mask"
+
+        needs_matrix = (
+            any(d.needs_fields for d in self.detectors) or self.fsig.f.value is not None
+        )
+        if not needs_matrix:
+            self.__carrier = AccessSimulation(self, "carrier", frequencies=frequencies)
+        else:
+            self.__carrier = carrier_sim_type(self, "carrier", frequencies=frequencies)
+        self.__signal = None
+        self._freeze()
+
+        if self.fsig.f.value is not None:
+            self.__signal = signal_sim_type(
+                self, "signal", frequencies=frequencies, is_audio=True
+            )
+            self.__signal.DC = self.__carrier
+            sims = (self.__carrier, self.__signal)
+        else:
+            sims = (self.__carrier,)
+
+        return sims
+
+    @contextmanager
+    def built(self):
+        if self.is_built:
+            raise Exception("Model has already been built")
+
+        sims = self._build()
+
+        try:
+            for sim in sims:
+                sim.__enter__()
+
+            # TODO ddb - Temporary. I don't like this, but I don't know where to store
+            # workspaces that rely on multiple simulations. Need some higher level container
+            # that holds the simulations and outputs that rely on all of them
+            self._unfreeze()
+            self._detector_workspaces = []
+            self._freeze()
+
+            # Once the simulations are started we can tell all the detectors to
+            # prepare themselves
+            for det in self.detectors:
+                self._detector_workspaces.append(det._get_workspace(sims))
+
+            # Yield and let the caller do something with the model
+            yield sims
+
+        finally:
+            for sim in sims:
+                sim.__exit__(None, None, None)
+            if hasattr(self, "_detector_workspaces"):
+                del self._detector_workspaces
+            self.unbuild()
+
+    @property
+    def carrier_simulation(self):
+        """
+        When the model has been built this property returns the carrier simulation
+
+        Returns
+        -------
+        sim : :class:`.Simulation`
+
+        Raises
+        ------
+        If the carrier simulation isn't available an AttributeError is raised
+        """
+        if self.is_built:
+            try:
+                return self.__carrier
+            except AttributeError:
+                raise AttributeError("Model does not contain any carrier simulation")
+        else:
+            raise Exception("Model has not been built")
+
+    @property
+    def signal_simulation(self):
+        """
+        When the model has been built this property returns the signal simulation
+
+        Returns
+        -------
+        sim : :class:`.Simulation`
+
+        Raises
+        ------
+        If the signal simulation isn't available an AttributeError is raised
+        """
+        if self.is_built:
+            try:
+                return self.__signal
+            except AttributeError:
+                raise AttributeError("Model does not contain any signal simulation")
+        else:
+            raise Exception("Model has not been built")
+
+    def __node_exists_check(self, node):
+        if not self.network.has_node(node.full_name):
+            raise NodeException("Node {} is not in the model".format(node), node)
+
+    def path(self, from_node, to_node, via_node=None):
+        """Retrieves an ordered container of the path trace between the
+        specified nodes.
+
+        The return type is an :class:`.OpticalPath` instance which stores an underlying
+        list of the path data (see the documentation for :class:`.OpticalPath` for details).
+
+        Parameters
+        ----------
+        from_node : :class:`.Node`
+            Node to trace from.
+
+        to_node : :class:`.Node`
+            Node to trace to.
+
+        via_node : :class:`.Node` (or sequence of)
+            Node(s) to traverse via in the path.
+
+        Returns
+        -------
+        out : :class:`.OpticalPath`
+            A container of the nodes and components between `from_node` and `to_node`
+            in order.
+
+        Raises
+        ------
+        e1 : :class:`.NodeException`
+            If either of `from_node`, `to_node` are not contained within the model.
+
+        e2 : :obj:`networkx.NetworkXNoPath`
+            If no path can be found between `from_node` and `to_node`.
+        """
+        try:
+            self.__node_exists_check(from_node)
+            self.__node_exists_check(to_node)
+        except NodeException:
+            raise
+
+        from_node = from_node.full_name
+        to_node = to_node.full_name
+
+        if via_node is None:
+            try:
+                path = nx.shortest_path(self.optical_network, from_node, to_node)
+            except nx.exception.NetworkXNoPath:
+                raise
+
+            path_between = []
+            for node in path:
+                node_ref = self.network.nodes[node]["weakref"]()
+
+                path_between.append((node_ref, node_ref.component))
+
+            fullpath = []
+            for node, comp in path_between:
+                if node.is_input:
+                    fullpath.append((node, comp))
+                else:
+                    fullpath.append((node, node.space))
+
+            return OpticalPath(fullpath)
+
+        if not hasattr(via_node, "__getitem__"):
+            via_node = [via_node]
+
+        via_node = [via.full_name for via in via_node]
+
+        try:
+            paths = [nx.shortest_path(self.optical_network, from_node, via_node[0])]
+            # find intermediate paths
+            for i, node in enumerate(via_node[:-1]):
+                paths.append(
+                    nx.shortest_path(self.optical_network, node, via_node[i + 1])
+                )
+            paths.append(nx.shortest_path(self.optical_network, via_node[-1], to_node))
+        except nx.exception.NetworkXNoPath:
+            raise
+
+        path_between = [
+            (
+                self.network.nodes[node]["weakref"](),
+                self.network.nodes[node]["weakref"]().component,
+            )
+            for node in paths[0]
+        ]
+
+        for path in paths[1:]:
+            path_between += [
+                (
+                    self.network.nodes[node]["weakref"](),
+                    self.network.nodes[node]["weakref"]().component,
+                )
+                for node in path
+            ][
+                1:
+            ]  # don't want to repeat via node
+
+        fullpath = []
+        for node, comp in path_between:
+            if node.is_input:
+                fullpath.append((node, comp))
+            else:
+                fullpath.append((node, node.space))
+
+        return OpticalPath(fullpath)
+
+    def sub_model(self, from_node, to_node):
+        """Obtains a subgraph of the complete configuration
+        graph between the two specified nodes.
+
+        Parameters
+        ----------
+        from_node : :class:`.Node`
+            Node to trace from.
+
+        to_node : :class:`.Node`
+            Node to trace to.
+
+        Returns
+        -------
+        G : ``networkx.graphviews.SubDiGraph``
+            A SubGraph view of the subgraph between `from_node` and `to_node`.
+        """
+        try:
+            self.__node_exists_check(from_node)
+            self.__node_exists_check(to_node)
+        except NodeException:
+            raise
+
+        nodes_between_set = {
+            node
+            for path in nx.all_simple_paths(
+                self.__network, source=from_node, target=to_node
+            )
+            for node in path
+        }
+        return self.__network.subgraph(nodes_between_set)
+
+    def component_tree(self, root=None):
+        """Retrieves a tree containing the network representing the components connected to the
+        specified root.
+
+        Parameters
+        ----------
+        root : :class:`.ModelElement`
+            The component to use as the root of the tree.
+
+        Returns
+        -------
+        :class:`.TreeNode`
+            The root tree node, with connected components as branches.
+
+        Raises
+        ------
+        ValueError
+            If the specified root is not a model element.
+        """
+        from finesse.components import Laser
+
+        if root is None:
+            for root in self.components:
+                if isinstance(root, Laser):
+                    break
+        else:
+            if root not in self.components:
+                raise ValueError("Specified root is not a component.")
+        return TreeNode.from_network(self.to_component_network(), root.name)
+
+    def detect_mismatches(self, use_last_trace=True):
+        """Detect mismatches at each surface of the model.
+
+        If you want to display these mismatches in a nicely formatted
+        table then use :meth:`Model.print_mismatches`.
+
+        Parameters
+        ----------
+        use_last_trace : bool
+            Uses the results of the last beam trace if `True`, otherwise
+            re-computes a beam trace and uses this to determine mismatches.
+
+            Note that this flag has no effect if no beam trace has been
+            performed yet. In this case, a new beam trace is executed anyway.
+
+        Returns
+        -------
+        mismatches : dict
+            A dictionary of `surface : mm_couplings` where `surface`
+            is a component of type :class:`.Surface` and `mm_couplings`
+            is a dictionary of `(n1, n2) : mm` where `n1, n2` are optical
+            nodes and `mm` is the dictionary of mismatch values in the x
+            and y directions.
+
+            If a surface has no mismatches then it will not appear in the
+            resultant dictionary.
+        """
+
+        def _iter_couplings(surface, couplings, mismatches):
+            for (n1, n2), (qxi, qyi, qxo, qyo, nr1, nr2) in couplings.items():
+                qx = transform_q(surface.ABCD(n1, n2, "x"), qxi, nr1, nr2)
+                qy = transform_q(surface.ABCD(n1, n2, "y"), qyi, nr1, nr2)
+
+                mismatches[surface][(n1, n2)] = {}
+
+                if not ceq(qx, qxo):
+                    mismatches[surface][(n1, n2)]["x"] = BeamParam.mismatch(qx, qxo)
+                if not ceq(qy, qyo):
+                    mismatches[surface][(n1, n2)]["y"] = BeamParam.mismatch(qy, qyo)
+
+                if not mismatches[surface][(n1, n2)]:
+                    del mismatches[surface][(n1, n2)]
+
+        mirrors = []
+        beamsplitters = []
+
+        for comp in self.__components:
+            if isinstance(comp, Mirror):
+                mirrors.append(comp)
+            elif isinstance(comp, Beamsplitter):
+                beamsplitters.append(comp)
+
+        trace = self.last_trace
+        if trace is None or not use_last_trace:
+            trace = self.beam_trace(store=False)
+
+        mismatches = {}
+
+        for mirror in mirrors:
+            qx_p1o, qy_p1o = trace[mirror.p1.o]
+            qx_p1i, qy_p1i = trace[mirror.p1.i]
+            qx_p2o, qy_p2o = trace[mirror.p2.o]
+            qx_p2i, qy_p2i = trace[mirror.p2.i]
+
+            nr1 = ctracer.refractive_index(mirror.p1)
+            nr2 = ctracer.refractive_index(mirror.p2)
+
+            couplings = {
+                (mirror.p1.i, mirror.p1.o): (
+                    qx_p1i.q,
+                    qy_p1i.q,
+                    qx_p1o.q,
+                    qy_p1o.q,
+                    nr1,
+                    nr1,
+                ),
+                (mirror.p2.i, mirror.p2.o): (
+                    qx_p2i.q,
+                    qy_p2i.q,
+                    qx_p2o.q,
+                    qy_p2o.q,
+                    nr2,
+                    nr2,
+                ),
+                (mirror.p1.i, mirror.p2.o): (
+                    qx_p1i.q,
+                    qy_p1i.q,
+                    qx_p2o.q,
+                    qy_p2o.q,
+                    nr1,
+                    nr2,
+                ),
+                (mirror.p2.i, mirror.p1.o): (
+                    qx_p2i.q,
+                    qy_p2i.q,
+                    qx_p1o.q,
+                    qy_p1o.q,
+                    nr2,
+                    nr1,
+                ),
+            }
+
+            mismatches[mirror] = {}
+            _iter_couplings(mirror, couplings, mismatches)
+
+            if not mismatches[mirror]:
+                del mismatches[mirror]
+
+        for bs in beamsplitters:
+            qx_p1i, qy_p1i = trace[bs.p1.i]
+            qx_p1o, qy_p1o = trace[bs.p1.o]
+            qx_p2i, qy_p2i = trace[bs.p2.i]
+            qx_p2o, qy_p2o = trace[bs.p2.o]
+            qx_p3i, qy_p3i = trace[bs.p3.i]
+            qx_p3o, qy_p3o = trace[bs.p3.o]
+            qx_p4i, qy_p4i = trace[bs.p4.i]
+            qx_p4o, qy_p4o = trace[bs.p4.o]
+
+            nr1 = ctracer.refractive_index(bs.p1)
+            nr2 = ctracer.refractive_index(bs.p3)
+
+            couplings = {
+                (bs.p1.i, bs.p2.o): (qx_p1i.q, qy_p1i.q, qx_p2o.q, qy_p2o.q, nr1, nr1),
+                (bs.p2.i, bs.p1.o): (qx_p2i.q, qy_p2i.q, qx_p1o.q, qy_p1o.q, nr1, nr1),
+                (bs.p3.i, bs.p4.o): (qx_p3i.q, qy_p3i.q, qx_p4o.q, qy_p4o.q, nr2, nr2),
+                (bs.p4.i, bs.p3.o): (qx_p4i.q, qy_p4i.q, qx_p3o.q, qy_p3o.q, nr2, nr2),
+                (bs.p1.i, bs.p3.o): (qx_p1i.q, qy_p1i.q, qx_p3o.q, qy_p3o.q, nr1, nr2),
+                (bs.p3.i, bs.p1.o): (qx_p3i.q, qy_p3i.q, qx_p1o.q, qy_p1o.q, nr2, nr1),
+                (bs.p2.i, bs.p4.o): (qx_p2i.q, qy_p2i.q, qx_p4o.q, qy_p4o.q, nr1, nr2),
+                (bs.p4.i, bs.p2.o): (qx_p4i.q, qy_p4i.q, qx_p2o.q, qy_p2o.q, nr2, nr1),
+            }
+
+            mismatches[bs] = {}
+            _iter_couplings(bs, couplings, mismatches)
+
+            if not mismatches[bs]:
+                del mismatches[bs]
+
+        return mismatches
+
+    def print_mismatches(self, table_fmt="fancy_grid"):
+        """Prints the mismatches computed by :meth:`Model.detect_mismatches`
+        to an easily readable table.
+
+        Parameters
+        ----------
+        table_fmt : str, optional
+            Table format option to pass to tabulate.
+
+        Returns
+        -------
+        out : str
+            A string representation of the formatted table.
+        """
+        from tabulate import tabulate
+
+        headers = ["Coupling", "Mismatch (x)", "Mismatch (y)"]
+        table = []
+
+        mismatches = self.detect_mismatches()
+        for _, couplings in mismatches.items():
+            for (n1, n2), mm_values in couplings.items():
+                mmx = mm_values.get("x", 0)
+                mmy = mm_values.get("y", 0)
+
+                table.append([f"{n1.full_name} -> {n2.full_name}", mmx, mmy])
+
+        tb = tabulate(table, headers, tablefmt=table_fmt)
+        print(tb)
+
+        return tb
+
+    def create_mismatch(self, node, w0_mm=0, z_mm=0):
+        """Sets the beam parameters such that a mismatch of the
+        specified percentage magnitude (in terms of :math:`w_0` and :math:`z`)
+        exists at the given `node`.
+
+        Parameters
+        ----------
+        node : :class:`.OpticalNode`
+            The node to to create the mismatch at.
+
+        w0_mm : float or sequence, optional
+            The percentage magnitude of the mismatch in the waist size. This
+            can also be a two-element sequence specifying the waist size mismatches
+            for an astigmatic beam. Defaults to zero percent for both planes.
+
+        z_mm : float or sequence, optional
+            The percentage magntiude of the mismatch in the distance to
+            the waist. This can also be a two-element sequence specifying the distance
+            to waist mismatches for an astigmatic beam. Defaults to zero percent for
+            both planes.
+
+        Returns
+        -------
+        gauss : :class:`finesse.gaussian.Gauss`
+            The Gauss object created or modified via this mismatch.
+        """
+        if not self.__network.has_node(node.full_name):
+            raise NodeException("Specified node does not exist within the model", node)
+
+        trace = self.beam_trace(store=False)
+        qx, qy = trace[node]
+        qx_w0, qy_w0 = qx.w0, qy.w0
+        qx_z, qy_z = qx.z, qy.z
+
+        if not hasattr(w0_mm, "__getitem__"):
+            qx_w0 *= 1 + (w0_mm / 100)
+            qy_w0 *= 1 + (w0_mm / 100)
+        else:
+            qx_w0 *= 1 + (w0_mm[0] / 100)
+            qy_w0 *= 1 + (w0_mm[1] / 100)
+
+        if not hasattr(z_mm, "__getitem__"):
+            qx_z *= 1 + (z_mm / 100)
+            qy_z *= 1 + (z_mm / 100)
+        else:
+            qx_z *= 1 + (z_mm[0] / 100)
+            qy_z *= 1 + (z_mm[1] / 100)
+
+        qx_bp = BeamParam(w0=qx_w0, z=qx_z)
+        qy_bp = BeamParam(w0=qy_w0, z=qy_z)
+
+        if node in self.__gauss_commands:
+            self.update_gauss(node, qx_bp, qy_bp)
+        else:
+            name = f"AUTO_MM_{node.component.name}"
+            self.add(Gauss(name, node, qx=qx_bp, qy=qy_bp))
+
+        return self.__gauss_commands.get(node)
+
+    def update_gauss(self, node, qx=None, qy=None):
+        gauss = self.__gauss_commands.get(node)
+        if gauss is None:
+            raise ValueError(f"Node {node} is not in gauss_commands.")
+
+        if qx is None and qy is None:
+            LOGGER.warn("Model.update_gauss called with no change to qx, qy.")
+            return
+
+        if qx is not None:
+            self.__gauss_commands[node].qx = qx
+        if qy is not None:
+            self.__gauss_commands[node].qy = qy
+
+    def ABCD(
+        self,
+        from_node=None,
+        to_node=None,
+        via_node=None,
+        path=None,
+        direction=None,
+        symbolic=False,
+        solution_name="ABCD",
+    ):
+        """Computes the combined ABCD matrix through a given path.
+
+        It is recommended to use the `path` argument (passing a pre-computed
+        path generated with :meth:`.Model.path`) when calling this function in a loop,
+        as this avoids re-computing the path on every iteration.
+
+        Parameters
+        ----------
+        from_node : :class:`.Node`
+            Node to trace from.
+
+        to_node : :class:`.Node`
+            Node to trace to.
+
+        via_node : :class:`.Node`, optional
+            Optional node to trace via.
+
+        path : :class:`.OpticalPath`, optional
+            A pre-generated path to use.
+
+        directon : str, optional
+            Direction of ABCD matrix computation (can be 'x', 'y' or `None`), defaults
+            to `None` so that the matrices for both planes are returned.
+
+        Returns
+        -------
+        matrix : :class:`numpy.ndarray` (or two element tuple of)
+            ABCD matrix between the specified nodes (or a tuple of
+            matrices for both planes if `direction` is `None`).
+        """
+        if path is not None:
+            if from_node is not None or to_node is not None or via_node is not None:
+                raise ValueError(
+                    "Cannot specify both path and any of "
+                    "(from_node, to_node, via_node)."
+                )
+        else:
+            if from_node is None or to_node is None:
+                raise ValueError(
+                    "One of: path OR (from_node, to_node) must be specified."
+                )
+
+            path = self.__model.path(from_node, to_node, via_node=via_node)
+
+        if direction is None:
+            return (
+                ABCDSolution(
+                    solution_name + "x",
+                    ctracer.compute_composite_ABCD(path.nodes_only, "x", symbolic),
+                    "x",
+                    symbolic,
+                ),
+                ABCDSolution(
+                    solution_name + "y",
+                    ctracer.compute_composite_ABCD(path.nodes_only, "y", symbolic),
+                    "y",
+                    symbolic,
+                ),
+            )
+
+        return ABCDSolution(
+            solution_name,
+            ctracer.compute_composite_ABCD(path.nodes_only, direction, symbolic),
+            direction,
+            symbolic,
+        )
+
+    def acc_gouy(
+        self,
+        from_node=None,
+        to_node=None,
+        via_node=None,
+        path=None,
+        direction="x",
+        q_in=None,
+        extra_z=None,
+        symbolic=False,
+        degrees=True,
+    ):
+        """Computes the accumulated Gouy phase along a specified path of the
+        model. Defaults are to compute the accumulated Gouy for the tangential
+        plane and return the value in degrees.
+
+        By setting the argument `symbolic` to true, this method will return a symbolic
+        representation of the accumulated Gouy phase rather than a number.
+
+        If the argument `q_in` is not specified then this value will be taken from the
+        last model beam trace entry for the start node in the path. And if no beam trace
+        has been performed on the model yet then this method will execute one (but not store
+        it) and use that to initialise `q_in`.
+
+        Parameters
+        ----------
+        from_node : :class:`.Node`
+            Node to trace from.
+
+        to_node : :class:`.Node`
+            Node to trace to.
+
+        via_node : :class:`.Node`, optional
+            Optional node to trace via.
+
+        path : :class:`.OpticalPath`, optional
+            A pre-generated path to use.
+
+        directon : str, optional
+            Plane of computation (can be 'x', 'y' or `None`), defaults to 'x'.
+
+        q_in : :class:`.BeamParam`, complex, optional
+            Beam parameter to use at starting node. If not specified then
+            this will be determined from a beam trace. Note that, if specified,
+            this can also be a symbolic beam parameter.
+
+        extra_z : float, optional
+            Optional extra distance to accumulate Gouy phase over at the end of the path.
+
+        symbolic : bool, optional; default: False
+            Flag determining whether to return a symbolic representation.
+
+        degrees : bool, optional; default: False
+            Flag determining whether to convert return value from radians to degrees.
+        """
+        if path is not None:
+            if from_node is not None or to_node is not None or via_node is not None:
+                raise ValueError(
+                    "Cannot specify both path and any of "
+                    "(from_node, to_node, via_node)."
+                )
+        else:
+            if from_node is None or to_node is None:
+                raise ValueError(
+                    "One of: path OR (from_node, to_node) must be specified."
+                )
+
+            path = self.__model.path(from_node, to_node, via_node=via_node)
+
+        if isinstance(path, OpticalPath):
+            path_ = path.nodes_only
+
+        return ctracer.acc_gouy(path_, direction, q_in, extra_z, symbolic, degrees)
+
+    def beam_trace(
+        self,
+        startnode=None,
+        order=None,
+        disable=None,
+        symmetric=True,
+        store=True,
+        invalid_action="raise",
+        solution_name="beam_trace",
+    ):
+        """Performs a beam trace setting/updating entries for all optical
+        nodes in the :attr:`Model.last_trace` dictionary.
+
+        Sets the entries for all node-parameter pairs in :attr:`Model.gauss_commands`
+        first and computes eigenmodes for all the cavities within the model. Then the
+        beam is propagated from the starting point through the rest of the optical
+        configuration - see :ref:`tracing_manual` for details on the beam tracing
+        algorithm.
+
+        Parameters
+        ----------
+        startnode : :class:`.OpticalNode`, optional
+            The node from which to start the trace, defaults to `None`.
+
+        order : sequence, optional; default: None
+            A priority list of dependencies to trace from earlier. These dependencies
+            can be either gauss / cavity objects or the names of these objects. If this
+            argument is not specified then beam tracing will be performed from cavities
+            first then gauss objects, in the order in which they were added to the model.
+
+        disable : sequence, optional: default: None
+            A list of dependencies to disable. These dependencies can be either gauss / cavity
+            objects or the names of these objects.
+
+        symmetric : bool, optional
+            Flag to determine whether opposite node direction
+            beam parameters get set to :math:`-q^*` when
+            tracing (i.e. flipping the sign of the distance
+            to the waist). Defaults to `True`.
+
+        store : bool, optional
+            Flag to determine whether to store the results of a beam trace in
+            in the :attr:`Model.last_trace` property. Defaults to `True`.
+
+        invalid_action : str, optional
+            Specifies the action to take when an invalid beam trace is encountered
+            (i.e. when a beam trace cannot be performed due to no stable cavities nor
+            manually set beam parameters present). This can be ('raise', 'mask' or
+            'return_last').
+
+            A value of 'raise' indicates that an exception should be raised, 'mask'
+            sets the `last_trace` property to None and returns None, whilst
+            'return_last' just returns the last valid trace solution.
+
+        Raises
+        ------
+        e1 : :class:`.NodeException`
+            If there are no nodes in the configuration with
+            a beam parameter defined.
+
+        e2 : :class:`finesse.exceptions.BeamTraceException`
+            If there are no stable cavities nor manually set beam parameters present
+            in the model (and `invalid_action` is 'raise'). Or if a bug was encountered
+            during the beam tracing routine.
+
+        Returns
+        -------
+        out : :class:`.SimulationTraceSolution`
+            An object representing the results of the tracing routine.
+        """
+        LOGGER.info("Beam trace triggered on %s", self)
+
+        if startnode is not None:
+            if startnode not in self.__gauss_commands:
+                raise BeamTraceException(
+                    f"Specified startnode ({startnode.full_name}) is not associated "
+                    "with any Gauss node! Unable to perform a beam trace from here."
+                )
+
+        priority = {}
+        if order is not None:
+            if not hasattr(order, "__getitem__") or isinstance(order, str):
+                order = [order]
+
+            for i, item in enumerate(order):
+                if isinstance(item, str):
+                    if item not in self.__elements:
+                        LOGGER.warning(
+                            "Ignoring item %s in order list passed to beam_trace as "
+                            "it does not correspond to any element in the model.",
+                            item,
+                        )
+
+                    item = self.__elements[item]
+
+                if not isinstance(item, (Gauss, Cavity)):
+                    LOGGER.warning(
+                        "Ignoring item %s in order list passed to beam_trace as "
+                        "it is neither a Gauss nor Cavity object.",
+                        item.name,
+                    )
+
+                priority[item] = i
+
+        if not symmetric:
+            raise NotImplementedError(
+                "Non-symmetric beam tracing has a couple of outstanding issues which "
+                "need to be resolved before it can be used."
+            )
+
+        if not self.__cavities and not self.__gauss_commands:
+            return self.__handle_invalid_trace(invalid_action, self.__cavities)
+
+        cavities = list(self.__cavities.keys())
+        gausses = self.__gauss_commands
+
+        if disable is not None:
+            if not hasattr(disable, "__getitem__") or isinstance(disable, str):
+                disable = [disable]
+
+            gauss_to_rm = set()
+            for item in disable:
+                if isinstance(item, str):
+                    item = self.__elements.get(item)
+
+                if isinstance(item, Gauss):
+                    gauss_to_rm.add(item.node)
+                elif isinstance(item, Cavity):
+                    cavities.remove(item)
+                else:
+                    LOGGER.warn("Unrecognised item %s in disable sequence", item)
+
+            gausses = {
+                k: v for k, v in self.__gauss_commands.items() if k not in gauss_to_rm
+            }
+
+        stable_cavities = list(
+            filter(lambda x: x.is_stable and not x.is_critical, cavities)
+        )
+        if not stable_cavities and not gausses:
+            return self.__handle_invalid_trace(invalid_action, cavities)
+
+        # Save the planet! Here we only clear and re-plant the forest if:
+        #  - a component has been added / removed from the model since last call
+        #  - the symmetric flag has changed since the last plant
+        #  - or the tracing priority has changed
+        self._rebuild_trace_forest |= (
+            self._trace_forest.symmetric != symmetric
+            or self._trace_forest.priority_map != priority
+        )
+        if self._rebuild_trace_forest:
+            LOGGER.info("Re-planting the Model trace forest.")
+            self._trace_forest.symmetric = symmetric
+            self._trace_forest.plant(stable_cavities, gausses, priority, startnode)
+            self._rebuild_trace_forest = False
+
+        trace_results = self._trace_forest.full_beam_trace()
+        trace = SimulationTraceSolution(solution_name, trace_results, self)
+
+        LOGGER.debug("\n%s", trace)
+
+        if store:
+            self.__last_trace = trace
+
+        return trace
+
+    def __handle_invalid_trace(self, invalid_action, cavities):
+        msg = f"""Unable to perform a beam trace!
+
+    - No manually set beam parameters have been specified.
+            """
+
+        crit = ", ".join(
+            [f"{cav.name}: g = {cav.g}" for cav in cavities if cav.is_critical]
+        )
+        unst = ", ".join(
+            [f"{cav.name}: g = {cav.g}" for cav in cavities if not cav.is_stable]
+        )
+
+        if cavities:
+            msg += f"""
+    - All cavities included in the model are unstable / critical.
+        - Critical cavities -- {crit}
+        - Unstable cavities -- {unst}
+            """
+        else:
+            msg += """
+    - No cavities are present in the model. Note that cavity objects must be
+      explicitly added, they are NOT auto-generated from your configuration.
+            """
+
+        if invalid_action.casefold() == "raise":
+            raise BeamTraceException(msg)
+        elif invalid_action.casefold() == "mask":
+            LOGGER.error(msg)
+
+            return None
+        elif invalid_action.casefold() == "return_last":
+            msg += "\n\nReturning the last valid beam trace solution.\n"
+            LOGGER.error(msg)
+
+            return self.last_trace
+
+    def utility_trace(
+        self,
+        q_in,
+        from_node=None,
+        to_node=None,
+        via_node=None,
+        path=None,
+        direction=None,
+        solution_name="utility_trace",
+    ):
+        """Traces a beam of arbitrary geometry (specified with `q_in`) through a given path.
+
+        It is recommended to use the `path` argument (passing a pre-computed
+        path generated with :meth:`.Model.path`) when calling this function in a loop,
+        as this avoids re-computing the path on every iteration.
+
+        This method returns an object of type :class:`.UtilityTraceSolution` which
+        acts as a wrapper around a dictionary storing the results of the trace.
+
+        Parameters
+        ----------
+        q_in : :class:`.BeamParam` or complex
+            Input beam parameter at `from_node`.
+
+        from_node : :class:`.OpticalNode`, optional
+            Node to trace from.
+
+        to_node : :class:`.OpticalNode`, optional
+            Node to trace to.
+
+        via_node : :class:`.OpticalNode` (or sequence of), optional
+            Node(s) to traverse via in the path. Defaults to `None` such that
+            there are no nodes that the path is forced to traverse via.
+
+        path : :class:`.OpticalPath`, optional
+            A pre-generated path to use.
+
+        direction : str, optional
+            Direction of ABCD matrix computation (can be 'x', 'y' or `None`), defaults
+            to `None` which performs a beam trace path for both directions 'x' and 'y'.
+
+        Returns
+        -------
+        out : :class:`.UtilityTraceSolution` (or two-element tuple of)
+            An object containing the data of the beam traced along
+            the given path. If `direction = None` then a two-element
+            tuple of :class:`.UtilityTraceSolution` instances is returned, the
+            first element containing the 'x' direction trace and the
+            second element containing the 'y' direction trace.
+
+        Raises
+        ------
+        e1 : :class:`.NodeException`
+            If either of `from_node`, `to_node` are not contained within the model.
+
+        e2 : :class:`networkx.NetworkXNoPath`
+            If no path can be found between `from_node` and `to_node`.
+        """
+        if direction is None:
+            datax = OrderedDict()
+            datay = OrderedDict()
+        elif direction == "x":
+            datax = OrderedDict()
+            datay = None
+        elif direction == "y":
+            datax = None
+            datay = OrderedDict()
+        else:
+            raise ValueError("Argument direction must be None, 'x' or 'y'.")
+
+        if path is not None:
+            if from_node is not None or to_node is not None or via_node is not None:
+                raise ValueError(
+                    "Cannot specify both path and any of "
+                    "(from_node, to_node, via_node)."
+                )
+        else:
+            if from_node is None or to_node is None:
+                raise ValueError(
+                    "One of: path OR (from_node, to_node) must be specified."
+                )
+
+            path = self.__model.path(from_node, to_node, via_node=via_node)
+
+        qs_x = [q_in]
+        qs_y = [q_in]
+        L = 0.0
+        gouy_x = 0.0
+        gouy_y = 0.0
+        _gouys_x = [0.0]
+        _gouys_y = [0.0]
+        gouy_ref_x = None
+        gouy_ref_y = None
+
+        path_nodes = path.nodes_only
+        path_comps = path.components_only
+
+        if datax is not None:
+            datax["nodes"] = path_nodes
+            datax["components"] = path_comps
+        if datay is not None:
+            datay["nodes"] = path_nodes
+            datay["components"] = path_comps
+
+        for i, (curr_node, to_comp) in enumerate(path):
+            if to_comp is None:
+                break
+
+            if to_comp != path_comps[-1]:
+                next_node = path_nodes[i + 1]
+                Mabcd_x = to_comp.ABCD(curr_node, next_node, direction="x")
+                Mabcd_y = to_comp.ABCD(curr_node, next_node, direction="y")
+            else:
+                next_node = curr_node
+                Mabcd_x = np.eye(2)
+                Mabcd_y = np.eye(2)
+
+            # get the refractive indices of the spaces attached
+            # to the current and next node
+            nr1 = ctracer.refractive_index(curr_node)
+            nr2 = ctracer.refractive_index(next_node)
+
+            qx_new = transform_beam_param(Mabcd_x, qs_x[-1], nr1, nr2)
+            qy_new = transform_beam_param(Mabcd_y, qs_y[-1], nr1, nr2)
+
+            if not Mabcd_x[1, 0]:
+                gouy_x = _gouys_x[-1]
+                gouy_ref_x = None
+            if not Mabcd_y[1, 0]:
+                gouy_y = _gouys_y[-1]
+                gouy_ref_y = None
+
+            if isinstance(to_comp, Space):
+                qx = qs_x[-1]
+                qy = qs_y[-1]
+                z = np.linspace(0, to_comp.L, 1000)
+                gx = np.degrees(qx.gouy(z + qx.z))
+                gy = np.degrees(qy.gouy(z + qy.z))
+
+                if gouy_ref_x is None:
+                    gouy_ref_x = gx[0]
+                if gouy_ref_y is None:
+                    gouy_ref_y = gy[0]
+
+                _gouys_x = gouy_x + gx - gouy_ref_x
+                _gouys_y = gouy_y + gy - gouy_ref_y
+
+                if datax is not None:
+                    datax[curr_node] = {"q": qs_x[-1], "z": L, "gouy": _gouys_x[0]}
+                if datay is not None:
+                    datay[curr_node] = {"q": qs_y[-1], "z": L, "gouy": _gouys_y[0]}
+
+                L += to_comp.L
+            else:
+                if datax is not None:
+                    datax[curr_node] = {"q": qs_x[-1], "L": L, "gouy": _gouys_x[-1]}
+                if datay is not None:
+                    datay[curr_node] = {"q": qs_y[-1], "L": L, "gouy": _gouys_y[-1]}
+
+            if datax is not None:
+                datax[to_comp] = {
+                    "qin": qs_x[-1],
+                    "qout": qx_new,
+                    "z": L,
+                    "gouy": _gouys_x[-1],
+                    "gouy_i": gouy_x,
+                    "gouy_ref": gouy_ref_x,
+                    "is_space": isinstance(to_comp, Space),
+                }
+            if datay is not None:
+                datay[to_comp] = {
+                    "qin": qs_y[-1],
+                    "qout": qy_new,
+                    "z": L,
+                    "gouy": _gouys_y[-1],
+                    "gouy_i": gouy_y,
+                    "gouy_ref": gouy_ref_y,
+                    "is_space": isinstance(to_comp, Space),
+                }
+
+            qs_x.append(qx_new)
+            qs_y.append(qy_new)
+
+            if isinstance(to_comp, Space):
+                if datax is not None:
+                    datax[to_comp]["L"] = to_comp.L
+                if datay is not None:
+                    datay[to_comp]["L"] = to_comp.L
+
+        if datax is not None:
+            trace_x = UtilityTraceSolution(solution_name, datax, q_in, qx_new)
+
+        if datay is not None:
+            trace_y = UtilityTraceSolution(solution_name, datay, q_in, qy_new)
+
+        if datax is not None and datay is not None:
+            return trace_x, trace_y
+        if datax is not None:
+            return trace_x
+        return trace_y

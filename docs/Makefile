@@ -5,9 +5,9 @@ SPHINXBUILD   = sphinx-build
 SPHINXPROJ    = Finesse
 SOURCEDIR     = source
 BUILDDIR      = build
-PKGDIR        = ../finesse/
-SRCDIRS       = $(shell find ../finesse/ -type d)
-SRCFILES      = $(shell find ../finesse/ -type f -name '*')
+PKGDIR        = ../src/finesse/
+SRCDIRS       = $(shell find ../src/finesse/ -type d)
+SRCFILES      = $(shell find ../src/finesse/ -type f -name '*')
 
 # internal
 PAPEROPT_a4     = -D latex_paper_size=a4

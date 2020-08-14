@@ -1,0 +1,575 @@
+#cython: profile=True, boundscheck=False, wraparound=False, initializedcheck=False
+
+cimport numpy as np
+import numpy as np
+
+from finesse.cymath cimport complex_t
+from finesse.cymath.complex cimport conj, cexp
+from finesse.cymath.gaussbeam cimport transform_q
+from finesse.cymath.math cimport exp, sqrt, cos, sin, asin, isfinite
+from finesse.cymath.math cimport radians
+from finesse.simulations.base cimport BaseSimulation, frequency_info_t, ModelData, NodeBeamParam
+from finesse.knm cimport (
+    KnmMatrix,
+    KnmWorkspace,
+    knm_ws_init,
+    knm_ws_free,
+    knm_ws_is_changing,
+    knm_ws_recompute,
+    knm_ws_recompute_misalignment,
+    compute_knm_matrix_bh,
+    reverse_gouy_phases,
+    zero_tem00_phase,
+    flip_odd_horizontal,
+    knm_loss
+)
+from finesse.cmatrix cimport SubCCSView, SubCCSView1DArray
+from finesse.element cimport Parameter, ParameterState
+
+from ..matrixfill cimport ConnectorWorkspace, BaseCValues, FillFuncWrapper
+
+from cpython.ref cimport PyObject, Py_XINCREF, Py_XDECREF
+from libc.string cimport strcmp, memcpy
+from libc.stdlib cimport free, calloc
+
+ctypedef (double*, double*, double*, double*, double*, double*, double*, double*) ptr_tuple_8
+
+cdef extern from "constants.h":
+    long double PI
+    double C_LIGHT
+    double DEG2RAD
+
+
+cdef class MirrorValues(BaseCValues):
+    def __init__(MirrorValues self):
+        cdef ptr_tuple_8 ptr = (&self.R, &self.T, &self.L, &self.phi, &self.Rcx, &self.Rcy, &self.xbeta, &self.ybeta)
+        cdef tuple params = ("R","T","L","phi","Rcx","Rcy","xbeta","ybeta")
+        self.setup(params, sizeof(ptr), <double**>&ptr)
+
+
+cdef class MirrorConnections:
+    def __cinit__(self, object mirror, BaseSimulation sim):
+        # Only 1D arrays of views as spaces don't
+        # couple frequencies together.
+        Nf = sim.num_frequencies
+        self.P1i_P1o = SubCCSView1DArray(sim.num_frequencies)
+        self.P2i_P2o = SubCCSView1DArray(sim.num_frequencies)
+        self.P1i_P2o = SubCCSView1DArray(sim.num_frequencies)
+        self.P2i_P1o = SubCCSView1DArray(sim.num_frequencies)
+        self.conn_ptrs.P1i_P1o = <PyObject**>self.P1i_P1o.views
+        self.conn_ptrs.P2i_P2o = <PyObject**>self.P2i_P2o.views
+        self.conn_ptrs.P1i_P2o = <PyObject**>self.P1i_P2o.views
+        self.conn_ptrs.P2i_P1o = <PyObject**>self.P2i_P1o.views
+
+        Nmz = mirror.mech.z.num_frequencies # num of mechanic frequencies
+        self.P1i_Fz = SubCCSView2DArray(sim.num_frequencies, Nmz)
+        self.P1o_Fz = SubCCSView2DArray(sim.num_frequencies, Nmz)
+        self.P2i_Fz = SubCCSView2DArray(sim.num_frequencies, Nmz)
+        self.P2o_Fz = SubCCSView2DArray(sim.num_frequencies, Nmz)
+        self.Z_P1o = SubCCSView2DArray(Nmz, sim.num_frequencies)
+        self.Z_P2o = SubCCSView2DArray(Nmz, sim.num_frequencies)
+
+        self.conn_ptrs.P1i_Fz = <PyObject***>self.P1i_Fz.views
+        self.conn_ptrs.P2i_Fz = <PyObject***>self.P2i_Fz.views
+        self.conn_ptrs.P1o_Fz = <PyObject***>self.P1o_Fz.views
+        self.conn_ptrs.P2o_Fz = <PyObject***>self.P2o_Fz.views
+        self.conn_ptrs.Z_P1o = <PyObject***>self.Z_P1o.views
+        self.conn_ptrs.Z_P2o = <PyObject***>self.Z_P2o.views
+
+
+cdef class MirrorWorkspace(ConnectorWorkspace):
+    def __init__(self, owner, BaseSimulation sim, refill):
+        super().__init__(
+            owner,
+            sim,
+            refill,
+            MirrorConnections(owner, sim),
+            MirrorValues()
+        )
+        self.mc = self.connections
+        self.mv = self.values
+
+        self.P1i_id = sim.node_id(owner.p1.i)
+        self.P1o_id = sim.node_id(owner.p1.o)
+        self.P2i_id = sim.node_id(owner.p2.i)
+        self.P2o_id = sim.node_id(owner.p2.o)
+
+        if sim.DC is not None:
+            self.car_p1o_rhs_idx = sim.DC.get_node_info(owner.p1.o)['rhs_index']
+            self.car_p2o_rhs_idx = sim.DC.get_node_info(owner.p2.o)['rhs_index']
+            self.car_p1i_rhs_idx = sim.DC.get_node_info(owner.p1.i)['rhs_index']
+            self.car_p2i_rhs_idx = sim.DC.get_node_info(owner.p2.i)['rhs_index']
+            self.car_p_num_hom = sim.DC.get_node_info(owner.p1.o)['nhoms']
+            # Get a reference to the mechanical node frequencies
+            self.z_mech_freqs = sim.mechanical_frequencies[owner.mech.z].frequency_info
+
+
+mirror_fill = FillFuncWrapper.make_from_ptr(c_mirror_fill)
+cdef object c_mirror_fill(ConnectorWorkspace cws):
+    r"""
+    Fills the sub-matrix of the interferometer matrix held by `sim`, corresponding
+    to the `mirror` component.
+
+    A light field :math:`E_{\mathrm{in}}` reflected by a mirror is in general changed in phase
+    and amplitude (in the plane-wave picture):
+
+    .. math::
+        E_{\mathrm{refl}} = r\exp{\left(i\varphi\right)} E_{\mathrm{in}},
+
+    where :math:`r` is the amplitude reflectance of the mirror and :math:`\varphi = 2kx` the
+    phase shift acquired by the propagation towards and back from the mirror (:math:`x` is the
+    displacement from the reference plane - see :numref:`fig_mirror_couplings`).
+
+    .. _fig_mirror_couplings:
+    .. figure:: ../images/mirror.*
+        :align: center
+
+        Field couplings at mirror with a representation of the reference plane.
+
+    The tuning :math:`\phi` gives the displacement of the mirror expressed in radians, with respect
+    to the reference plane. A tuning of :math:`\phi = 2\pi` represents a displacement of the mirror,
+    :math:`x_m - x_0` on :numref:`fig_mirror_couplings`, by one carrier wavelength :math:`x = \lambda_0`.
+
+    A certain displacement results in different phase shifts for light fields with different frequencies. The
+    phase shift a general field acquires at the reflection on the front surface of the mirror can be written
+    as:
+
+    .. math::
+        \varphi = 2\phi\frac{\omega}{\omega_0},
+
+    where :math:`omega` is the angular frequency of the reflected light. If a second light beam hits the mirror
+    from the other direction, the phase change :math:`\varphi_2` with respect to the same tuning would be:
+
+    .. math::
+        \varphi_2 = -\varphi.
+
+    The tuning of a mirror (or beam splitter) does not represent a change in the path length but a change in the
+    position of the component. The transmitted light is thus not affected by the tuning of the mirror. Only the
+    phase shift of :math:`\pi/2` for every transmission has to be taken into account:
+
+    .. math::
+        E_{\mathrm{trans}} = i t E_{\mathrm{in}},
+
+    with :math:`t` as the amplitude transmittance of the mirror.
+
+    Putting all this together, for each frequency light field :math:`f` in the interferometer, the following
+    quantities are computed in general (including higher-order spatial modes) for the field couplings,
+
+    .. math::
+        \begin{array}{l}
+            m_{11} = r K_{11} \exp{\left(i 2\phi \left(1 + \frac{f}{f_0}\right) \right)},\\
+            m_{22} = r K_{22} \exp{\left(-i 2\phi \left(1 + \frac{f}{f_0}\right) \right)},\\
+            m_{12} = it K_{12},\\
+            m_{21} = it K_{21},
+        \end{array}
+
+    where :math:`K_{\mathrm{ij}}` are the scattering matrices for each direction (see
+    :ref:`scatter_matrices`). Here, each :math:`m_{\mathrm{ij}}` term now represents a
+    vector of the couplings of all higher-order spatial mode fields present.
+    """
+    cdef:
+        MirrorWorkspace ws = <MirrorWorkspace>cws
+        complex_t _it = 1.0j * sqrt(ws.mv.T)
+        double _r = sqrt(ws.mv.R)
+
+        double phi = radians(ws.mv.phi)
+        double phase_shift
+        double phi_c
+        double f_car
+        complex_t _tuning
+        complex_t _ctuning
+
+        Py_ssize_t _i
+        mirror_connections conn = <mirror_connections> ws.mc.conn_ptrs
+        mirror_connections *ptr_conn = <mirror_connections*>&ws.mc.conn_ptrs
+        frequency_info_t *freq
+        int i
+
+    # TODO these can all be computed in the workspace init
+    ws.z_to_field = 1j * ws.sim.model_data.k0 * _r * ws.sim.model_data.x_scale
+    ws.field_to_Fz = 1 / (C_LIGHT * ws.sim.model_data.x_scale)
+
+    for i in range(ws.sim.num_frequencies):
+        freq = &(ws.sim.frequency_info[i])
+        phase_shift = 2.0 * phi * (1 + freq.f / ws.sim.model_data.f0)
+        _tuning = cexp(1.0j * phase_shift)
+        _ctuning = conj(_tuning)
+
+        # Reflections
+        (<SubCCSView>conn.P1i_P1o[freq.index]).fill_za_zm_2(
+            _r * _tuning, ws.K11.ptr, ws.K11.stride1, ws.K11.stride2
+        )
+        (<SubCCSView>conn.P2i_P2o[freq.index]).fill_za_zm_2(
+            _r * _ctuning, ws.K22.ptr, ws.K22.stride1, ws.K22.stride2
+        )
+        # Transmission
+        (<SubCCSView>conn.P1i_P2o[freq.index]).fill_za_zm_2(
+            _it, ws.K12.ptr, ws.K12.stride1, ws.K12.stride2
+        )
+        (<SubCCSView>conn.P2i_P1o[freq.index]).fill_za_zm_2(
+            _it, ws.K21.ptr, ws.K21.stride1, ws.K21.stride2
+        )
+
+        if ws.sim.is_audio:
+            if ws.z_mech_freqs.size == 1:
+                single_z_mechanical_frequency_signal_calc(ws, ptr_conn, freq, phi, 0, freq.audio_carrier_index)
+            else:
+                multiple_z_mechanical_freq_signal_calc(ws, ptr_conn, freq, phi)
+
+
+cdef void multiple_z_mechanical_freq_signal_calc (
+        MirrorWorkspace ws,
+        mirror_connections *conn,
+        frequency_info_t *freq,
+        double phi
+    ):
+    """Computes the opto-mechanics for a mirror with multiple optical and mechanical frequencies.
+    """
+
+    cdef:
+        const complex_t* c_p1_i = NULL
+        const complex_t* c_p2_i = NULL
+        const complex_t* c_p1_o = NULL
+        const complex_t* c_p2_o = NULL
+        Py_ssize_t i, j
+        frequency_info_t c, s
+        double fs, fc, fm
+
+    for i in range(ws.sim.DC.num_frequencies): # Loop over optical DC
+        for j in range(ws.z_mech_freqs.size): # Loop over mechanical frequencies
+            fs = freq.f
+            fc = ws.sim.DC.frequency_info[i].f
+            fm = ws.z_mech_freqs[j].f
+
+            if (fc-fs == fm) or (fs-fc == fm):
+                single_z_mechanical_frequency_signal_calc(
+                    ws, conn, freq, phi,
+                    j,
+                    i
+                )
+
+
+cdef void single_z_mechanical_frequency_signal_calc (
+        MirrorWorkspace ws,
+        mirror_connections *conn,
+        frequency_info_t *freq,
+        double phi,
+        Py_ssize_t z_freq_idx,
+        Py_ssize_t carrier_index
+    ):
+    cdef:
+        const complex_t* c_p1_i = NULL
+        const complex_t* c_p2_i = NULL
+        const complex_t* c_p1_o = NULL
+        const complex_t* c_p2_o = NULL
+
+    # Get incoming/outgoing carrier field amplitudes
+    c_p1_i = &ws.sim.DC.out_view[ws.sim.field_fast_2(
+        ws.car_p1i_rhs_idx,
+        ws.car_p_num_hom,
+        carrier_index,
+        0
+    )]
+    c_p2_i = &ws.sim.DC.out_view[ws.sim.field_fast_2(
+        ws.car_p2i_rhs_idx,
+        ws.car_p_num_hom,
+        carrier_index,
+        0
+    )]
+    c_p1_o = &ws.sim.DC.out_view[ws.sim.field_fast_2(
+        ws.car_p1o_rhs_idx,
+        ws.car_p_num_hom,
+        carrier_index,
+        0
+    )]
+    c_p2_o = &ws.sim.DC.out_view[ws.sim.field_fast_2(
+        ws.car_p2o_rhs_idx,
+        ws.car_p_num_hom,
+        carrier_index,
+        0
+    )]
+
+    # -------------------------------------------------
+    # Optical to mechanical connections
+    # -------------------------------------------------
+    # - Longitudinal
+    # -------------------------------------------------
+    # These fill a nHOMx1 matrix to compute RP force
+    # Using 0th index as this function assume there is a
+    # single mechanical frequency.
+    (<SubCCSView>conn.P1i_Fz[freq.index][z_freq_idx]).fill_za_zmc (
+        -ws.field_to_Fz,
+        c_p1_i, 1, 1
+    )
+    (<SubCCSView>conn.P1o_Fz[freq.index][z_freq_idx]).fill_za_zmc (
+        -ws.field_to_Fz,
+        c_p1_o, 1, 1
+    )
+    # Minus sign as we force the mirror in the opposite
+    # direction from the other side
+    (<SubCCSView>conn.P2i_Fz[freq.index][z_freq_idx]).fill_za_zmc (
+        ws.field_to_Fz,
+        c_p2_i, 1, 1
+    )
+    (<SubCCSView>conn.P2o_Fz[freq.index][z_freq_idx]).fill_za_zmc (
+        ws.field_to_Fz,
+        c_p2_o, 1, 1
+    )
+
+    # -----------------------------------------------------------------
+    # Mechanical to optical connections
+    # -----------------------------------------------------------------
+    # - Longitudinal
+    # -----------------------------------------------------------------
+    # As the output has a mixture of both refl and transmitted we only
+    # modulate the incoming and refl'd field so we have to propagate
+    # the input
+
+    # Detuning phase is the phase the carrier picks up from reference point
+    # to the mirror surface, then scattered into a different frequency and
+    # propagated back to the reference point from the mirror surface.
+    #
+    # phase_shift = phi * (1 + car.f / f0) + phi * (1 + freq.f/f0)
+    #             = phi * (2 + (order*fsig + freq.f) / f0)
+    phase_shift = phi * (2 + (freq.f + freq.f_car) / ws.sim.model_data.f0)
+
+    # -----------------------------------------------------------------
+    # Signal generation z->p1.o
+    _tuning = cexp(1.0j * phase_shift)
+    (<SubCCSView>conn.Z_P1o[z_freq_idx][freq.index]).fill_za_zmv (
+        ws.z_to_field*_tuning,
+        ws.K11.ptr, ws.K11.stride1, ws.K11.stride2,
+        c_p1_i, 1 # 1D contiguous array from outview
+    )
+    # -----------------------------------------------------------------
+    # Signal generation z->p2.o
+    # extra 180 phase here as we're doing the opposite
+    # modulation when looked at from the other side of the mirror
+    _ctuning = conj(_tuning)
+    (<SubCCSView>conn.Z_P2o[z_freq_idx][freq.index]).fill_za_zmv (
+        -ws.z_to_field*_ctuning,
+        ws.K22.ptr, ws.K22.stride1, ws.K22.stride2,
+        c_p2_i, 1 # 1D contiguous array from outview
+    )
+
+
+
+
+cdef void initialise_knm_workspaces(MirrorWorkspace ws) nogil:
+    cdef:
+        NodeBeamParam q_p1i = ws.sim.trace[ws.P1i_id]
+        NodeBeamParam q_p1o = ws.sim.trace[ws.P1o_id]
+        NodeBeamParam q_p2i = ws.sim.trace[ws.P2i_id]
+        NodeBeamParam q_p2o = ws.sim.trace[ws.P2o_id]
+
+        # Beam parameters for matched propagation of inputs
+        complex_t qx_p1o_matched_refl, qy_p1o_matched_refl
+        complex_t qx_p2o_matched_refl, qy_p2o_matched_refl
+        complex_t qx_p1o_matched_trns, qy_p1o_matched_trns
+        complex_t qx_p2o_matched_trns, qy_p2o_matched_trns
+
+        double xbeta = ws.mv.xbeta
+        double ybeta = ws.mv.ybeta
+
+        # Geometric factors for mirror beta angles giving
+        # gamma angle for each coupling
+        double beta_factor_11 = 2.0
+        double beta_factor_22 = 2.0
+        double beta_factor_12 = -(1 - ws.nr1 / ws.nr2)
+        double beta_factor_21 = 1 - ws.nr2 / ws.nr1
+
+        double lambda0 = ws.sim.model_data.lambda0
+        int maxtem = ws.sim.model_data.maxtem
+
+    # Reflection at port p1 -> p1
+    qx_p1o_matched_refl = transform_q(ws.abcd_p1p1_x, q_p1i.qx, ws.nr1, ws.nr1)
+    knm_ws_init(
+        &ws.K11_ws_x, qx_p1o_matched_refl, q_p1o.qx, xbeta, beta_factor_11, ws.nr1, lambda0, maxtem,
+    )
+    qy_p1o_matched_refl = transform_q(ws.abcd_p1p1_y, q_p1i.qy, ws.nr1, ws.nr1)
+    knm_ws_init(
+        &ws.K11_ws_y, qy_p1o_matched_refl, q_p1o.qy, ybeta, beta_factor_11, ws.nr1, lambda0, maxtem,
+    )
+
+    # Reflection at port p2 -> p2
+    qx_p2o_matched_refl = transform_q(ws.abcd_p2p2_x, q_p2i.qx, ws.nr2, ws.nr2)
+    knm_ws_init(
+        &ws.K22_ws_x, qx_p2o_matched_refl, q_p2o.qx, xbeta, beta_factor_22, ws.nr2, lambda0, maxtem,
+    )
+    qy_p2o_matched_refl = transform_q(ws.abcd_p2p2_y, q_p2i.qy, ws.nr2, ws.nr2)
+    knm_ws_init(
+        &ws.K22_ws_y, qy_p2o_matched_refl, q_p2o.qy, ybeta, -beta_factor_22, ws.nr2, lambda0, maxtem,
+    )
+
+    # Transmission at port p1 -> p2
+    qx_p2o_matched_trns = transform_q(ws.abcd_p1p2_x, q_p1i.qx, ws.nr1, ws.nr2)
+    knm_ws_init(
+        &ws.K12_ws_x, qx_p2o_matched_trns, q_p2o.qx, xbeta, beta_factor_12, ws.nr2, lambda0, maxtem,
+    )
+    qy_p2o_matched_trns = transform_q(ws.abcd_p1p2_y, q_p1i.qy, ws.nr1, ws.nr2)
+    knm_ws_init(
+        &ws.K12_ws_y, qy_p2o_matched_trns, q_p2o.qy, ybeta, beta_factor_12, ws.nr2, lambda0, maxtem,
+    )
+
+    # Transmission at port p2 -> p1
+    qx_p1o_matched_trns = transform_q(ws.abcd_p2p1_x, q_p2i.qx, ws.nr2, ws.nr1)
+    knm_ws_init(
+        &ws.K21_ws_x, qx_p1o_matched_trns, q_p1o.qx, xbeta, -beta_factor_21, ws.nr1, lambda0, maxtem,
+    )
+    qy_p1o_matched_trns = transform_q(ws.abcd_p2p1_y, q_p2i.qy, ws.nr2, ws.nr1)
+    knm_ws_init(
+        &ws.K21_ws_y, qy_p1o_matched_trns, q_p1o.qy, ybeta, beta_factor_21, ws.nr1, lambda0, maxtem,
+    )
+
+cdef void free_knm_workspaces(MirrorWorkspace ws) nogil:
+    knm_ws_free(&ws.K11_ws_x)
+    knm_ws_free(&ws.K11_ws_y)
+    knm_ws_free(&ws.K22_ws_x)
+    knm_ws_free(&ws.K22_ws_y)
+    knm_ws_free(&ws.K12_ws_x)
+    knm_ws_free(&ws.K12_ws_y)
+    knm_ws_free(&ws.K21_ws_x)
+    knm_ws_free(&ws.K21_ws_y)
+
+cdef void flag_changing_knm_workspaces(MirrorWorkspace ws):
+    cdef:
+        NodeBeamParam q_p1i = ws.sim.trace[ws.P1i_id]
+        NodeBeamParam q_p2i = ws.sim.trace[ws.P2i_id]
+
+        bint q_p1_or_p2_changing = q_p1i.is_changing or q_p2i.is_changing
+        bint xbeta_changing = ws.owner.xbeta.is_changing
+        bint ybeta_changing = ws.owner.ybeta.is_changing
+
+    # Reflection at port p1 -> p1
+    ws.K11_ws_x.is_mm_changing = q_p1i.is_changing
+    ws.K11_ws_x.is_alignment_changing = xbeta_changing
+    ws.K11_ws_y.is_mm_changing = q_p1i.is_changing
+    ws.K11_ws_y.is_alignment_changing = ybeta_changing
+
+    # Reflection at port p2 -> p2
+    ws.K22_ws_x.is_mm_changing = q_p2i.is_changing
+    ws.K22_ws_x.is_alignment_changing = xbeta_changing
+    ws.K22_ws_y.is_mm_changing = q_p2i.is_changing
+    ws.K22_ws_y.is_alignment_changing = ybeta_changing
+
+    # Transmission at port p1 -> p2
+    ws.K12_ws_x.is_mm_changing = q_p1_or_p2_changing
+    ws.K12_ws_x.is_alignment_changing = xbeta_changing
+    ws.K12_ws_y.is_mm_changing = q_p1_or_p2_changing
+    ws.K12_ws_y.is_alignment_changing = ybeta_changing
+
+    # Transmission at port p2 -> p1
+    ws.K21_ws_x.is_mm_changing = q_p1_or_p2_changing
+    ws.K21_ws_x.is_alignment_changing = xbeta_changing
+    ws.K21_ws_y.is_mm_changing = q_p1_or_p2_changing
+    ws.K21_ws_y.is_alignment_changing = ybeta_changing
+
+
+cdef void update_changing_knm_workspaces(MirrorWorkspace ws) nogil:
+    cdef:
+        NodeBeamParam q_p1i = ws.sim.trace[ws.P1i_id]
+        NodeBeamParam q_p1o = ws.sim.trace[ws.P1o_id]
+        NodeBeamParam q_p2i = ws.sim.trace[ws.P2i_id]
+        NodeBeamParam q_p2o = ws.sim.trace[ws.P2o_id]
+
+        complex_t qx_p1o_matched_refl, qy_p1o_matched_refl
+        complex_t qx_p2o_matched_refl, qy_p2o_matched_refl
+        complex_t qx_p1o_matched_trns, qy_p1o_matched_trns
+        complex_t qx_p2o_matched_trns, qy_p2o_matched_trns
+
+        double xbeta = ws.mv.xbeta
+        double ybeta = ws.mv.ybeta
+
+    if ws.K11_ws_x.is_mm_changing:
+        qx_p1o_matched_refl = transform_q(ws.abcd_p1p1_x, q_p1i.qx, ws.nr1, ws.nr1)
+        knm_ws_recompute(&ws.K11_ws_x, qx_p1o_matched_refl, q_p1o.qx, xbeta)
+    elif ws.K11_ws_x.is_alignment_changing:
+        knm_ws_recompute_misalignment(&ws.K11_ws_x, xbeta)
+
+    if ws.K11_ws_y.is_mm_changing:
+        qy_p1o_matched_refl = transform_q(ws.abcd_p1p1_y, q_p1i.qy, ws.nr1, ws.nr1)
+        knm_ws_recompute(&ws.K11_ws_y, qy_p1o_matched_refl, q_p1o.qy, ybeta)
+    elif ws.K11_ws_y.is_alignment_changing:
+        knm_ws_recompute_misalignment(&ws.K11_ws_y, ybeta)
+
+    if ws.K22_ws_x.is_mm_changing:
+        qx_p2o_matched_refl = transform_q(ws.abcd_p2p2_x, q_p2i.qx, ws.nr2, ws.nr2)
+        knm_ws_recompute(&ws.K22_ws_x, qx_p2o_matched_refl, q_p2o.qx, xbeta)
+    elif ws.K22_ws_x.is_alignment_changing:
+        knm_ws_recompute_misalignment(&ws.K22_ws_x, xbeta)
+
+    if ws.K22_ws_y.is_mm_changing:
+        qy_p2o_matched_refl = transform_q(ws.abcd_p2p2_y, q_p2i.qy, ws.nr2, ws.nr2)
+        knm_ws_recompute(&ws.K22_ws_y, qy_p2o_matched_refl, q_p2o.qy, ybeta)
+    elif ws.K22_ws_y.is_alignment_changing:
+        knm_ws_recompute_misalignment(&ws.K22_ws_y, ybeta)
+
+    if ws.K12_ws_x.is_mm_changing:
+        qx_p2o_matched_trns = transform_q(ws.abcd_p1p2_x, q_p1i.qx, ws.nr1, ws.nr2)
+        knm_ws_recompute(&ws.K12_ws_x, qx_p2o_matched_trns, q_p2o.qx, xbeta)
+    elif ws.K12_ws_x.is_alignment_changing:
+        knm_ws_recompute_misalignment(&ws.K12_ws_x, xbeta)
+
+    if ws.K12_ws_y.is_mm_changing:
+        qy_p2o_matched_trns = transform_q(ws.abcd_p1p2_y, q_p1i.qy, ws.nr1, ws.nr2)
+        knm_ws_recompute(&ws.K12_ws_y, qy_p2o_matched_trns, q_p2o.qy, ybeta)
+    elif ws.K12_ws_y.is_alignment_changing:
+        knm_ws_recompute_misalignment(&ws.K12_ws_y, ybeta)
+
+    if ws.K21_ws_x.is_mm_changing:
+        qx_p1o_matched_trns = transform_q(ws.abcd_p2p1_x, q_p2i.qx, ws.nr2, ws.nr1)
+        knm_ws_recompute(&ws.K21_ws_x, qx_p1o_matched_trns, q_p1o.qx, xbeta)
+    elif ws.K21_ws_x.is_alignment_changing:
+        knm_ws_recompute_misalignment(&ws.K21_ws_x, xbeta)
+
+    if ws.K21_ws_y.is_mm_changing:
+        qy_p1o_matched_trns = transform_q(ws.abcd_p2p1_y, q_p2i.qy, ws.nr2, ws.nr1)
+        knm_ws_recompute(&ws.K21_ws_y, qy_p1o_matched_trns, q_p1o.qy, ybeta)
+    elif ws.K21_ws_y.is_alignment_changing:
+        knm_ws_recompute_misalignment(&ws.K21_ws_y, ybeta)
+
+
+cdef void compute_scattering_matrices(MirrorWorkspace ws):
+    # Reflection p1 -> p1
+    if knm_ws_is_changing(&ws.K11_ws_x) or knm_ws_is_changing(&ws.K11_ws_y):
+        compute_knm_matrix_bh(&ws.K11_ws_x, &ws.K11_ws_y, ws.sim.homs_view, ws.K11.data_view)
+        reverse_gouy_phases(ws.K11.data_view, ws.sim.homs_view, &ws.K11_ws_x, &ws.K11_ws_y, ws.K11.data_view)
+
+        if ws.sim.model_data.zero_K00:
+            zero_tem00_phase(ws.K11.data_view, ws.K11.data_view)
+
+        flip_odd_horizontal(ws.K11.data_view, ws.sim.homs_view, ws.K11.data_view)
+
+        knm_loss(ws.K11.data_view, ws.K11_loss)
+
+    # Reflection p2 -> p2
+    if knm_ws_is_changing(&ws.K22_ws_x) or knm_ws_is_changing(&ws.K22_ws_y):
+        compute_knm_matrix_bh(&ws.K22_ws_x, &ws.K22_ws_y, ws.sim.homs_view, ws.K22.data_view)
+        reverse_gouy_phases(ws.K22.data_view, ws.sim.homs_view, &ws.K22_ws_x, &ws.K22_ws_y, ws.K22.data_view)
+
+        if ws.sim.model_data.zero_K00:
+            zero_tem00_phase(ws.K22.data_view, ws.K22.data_view)
+
+        flip_odd_horizontal(ws.K22.data_view, ws.sim.homs_view, ws.K22.data_view)
+
+        knm_loss(ws.K22.data_view, ws.K22_loss)
+
+    # Transmission p1 -> p2
+    if knm_ws_is_changing(&ws.K12_ws_x) or knm_ws_is_changing(&ws.K12_ws_y):
+        compute_knm_matrix_bh(&ws.K12_ws_x, &ws.K12_ws_y, ws.sim.homs_view, ws.K12.data_view)
+        reverse_gouy_phases(ws.K12.data_view, ws.sim.homs_view, &ws.K12_ws_x, &ws.K12_ws_y, ws.K12.data_view)
+
+        if ws.sim.model_data.zero_K00:
+            zero_tem00_phase(ws.K12.data_view, ws.K12.data_view)
+
+        knm_loss(ws.K12.data_view, ws.K12_loss)
+
+    # Transmission p2 -> p1
+    if knm_ws_is_changing(&ws.K21_ws_x) or knm_ws_is_changing(&ws.K21_ws_y):
+        compute_knm_matrix_bh(&ws.K21_ws_x, &ws.K21_ws_y, ws.sim.homs_view, ws.K21.data_view)
+        reverse_gouy_phases(ws.K21.data_view, ws.sim.homs_view, &ws.K21_ws_x, &ws.K21_ws_y, ws.K21.data_view)
+
+        if ws.sim.model_data.zero_K00:
+            zero_tem00_phase(ws.K21.data_view, ws.K21.data_view)
+
+        knm_loss(ws.K21.data_view, ws.K21_loss)

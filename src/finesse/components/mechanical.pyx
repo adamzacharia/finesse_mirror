@@ -1,0 +1,299 @@
+
+import logging
+LOGGER = logging.getLogger(__name__)
+
+cimport cython
+import finesse.constants
+from finesse.cmatrix import SubCCSView
+from finesse.cmatrix cimport SubCCSView
+from finesse.components.matrixfill cimport ConnectorWorkspace, FillFuncWrapper
+from finesse.components.matrixfill import Connections
+from finesse.cymath cimport complex_t
+from finesse.components import Connector, NodeType, NodeDirection
+from finesse.element import model_parameter
+
+from cpython.ref cimport PyObject, Py_XINCREF, Py_XDECREF
+from libc.string cimport strcmp, memcpy
+from libc.stdlib cimport free, calloc
+
+cimport numpy as np
+import numpy as np
+
+cdef extern from "constants.h":
+    long double PI
+
+cdef class MIMOTFWorkspace(ConnectorWorkspace):
+    """Workspace that contains MIMO transfer functions stored
+    in a numerator/denominator basis.
+    """
+
+    cdef:
+        double[::1] denom
+        Py_ssize_t N_num_allocd
+        Py_ssize_t curr_num
+        double** numerators
+        int* numerator_sizes
+        complex_t curr_denom
+        complex_t s
+
+    def __cinit__(self, owner, sim, refill, unsigned int N_numerators):
+        self.N_num_allocd = N_numerators
+        self.numerators = <double**>calloc(N_numerators, sizeof(double*))
+        if not self.numerators:
+            raise MemoryError()
+        self.numerator_sizes = <int*>calloc(N_numerators, sizeof(int))
+        if not self.numerator_sizes:
+            raise MemoryError()
+        self.curr_num = 0
+        self.curr_denom = 0
+
+    def __init__(self, owner, sim, bint refill, unsigned int N_numerators):
+        super().__init__(
+            owner,
+            sim,
+            refill,
+            Connections(sim)
+        )
+
+    @property
+    def num_numerators(self):
+        return self.curr_num
+
+    def set_denominator(self, double[::1] denom):
+        self.denom = denom
+
+    def add_numerator(self, double[::1] num):
+        if self.curr_num == self.N_num_allocd:
+            raise Exception("Added more numerators than were allocated for.")
+        self.numerators[self.curr_num] = &num[0]
+        self.numerator_sizes[self.curr_num] = len(num)
+        self.curr_num += 1
+
+    cpdef void set_s(self, complex_t s):
+        self.s = s
+        self.curr_denom = eval_tf_term(s, &self.denom[0], len(self.denom))
+
+    cpdef complex_t H(self, int numerator_idx):
+        if not (0 <= numerator_idx < self.curr_num):
+            raise Exception("Unexpected index")
+
+        return eval_tf(
+            self.s,
+            self.numerators[numerator_idx],
+            self.numerator_sizes[numerator_idx],
+            self.curr_denom
+        )
+
+
+@cython.wraparound(False)
+@cython.boundscheck(False)
+@cython.initializedcheck(False)
+@cython.cdivision(True)
+cdef inline complex_t eval_tf_term(complex_t s, double* coeffs, int N):
+    cdef:
+        int i
+        complex res = 0
+    for i in range(N):
+        res = res * s + coeffs[i]
+
+    return res
+
+
+@cython.wraparound(False)
+@cython.boundscheck(False)
+@cython.initializedcheck(False)
+@cython.cdivision(True)
+cdef inline complex_t eval_tf(complex_t s, double* num, int N, complex_t den):
+    return eval_tf_term(s, num, N)/den
+
+
+@cython.wraparound(False)
+@cython.boundscheck(False)
+@cython.initializedcheck(False)
+@cython.cdivision(True)
+cpdef eval_tf_vec(const complex_t[::1] s, const double[::1] num, const double[::1] den, complex_t[::1] out):
+    cdef:
+        int i
+        complex_t oden = 0
+        int N = len(s)
+        int Nn = len(num)
+        int Nd = len(den)
+
+    if len(out) != len(s):
+        raise Exception("Length of `s` differs from output `out`")
+
+    for i in range(N):
+        out[i] = eval_tf_term(s[i], &num[0], Nn)/eval_tf_term(s[i], &den[0], Nd)
+
+    return 0
+
+mimo_fill = FillFuncWrapper.make_from_ptr(c_mimo_fill)
+@cython.wraparound(False)
+@cython.boundscheck(False)
+@cython.initializedcheck(False)
+cdef c_mimo_fill(ConnectorWorkspace cws):
+    cdef MIMOTFWorkspace ws = <MIMOTFWorkspace>cws
+    cdef complex_t s = 0
+    s.imag = 2 * PI * ws.sim.model_data.fsig
+    # Sets the complex s value for this step and precomputes the denominator
+    ws.set_s(s)
+    for i in range(ws.curr_num):
+        (<SubCCSView>ws.sim._submatrices[(ws.owner_id,i,0,0)]).fill_za(ws.H(i))
+
+
+class Joint(Connector):
+    """Represents a mechanical joint between two mechanical ports in the model.
+
+    TODO:
+        - Need some way of specifying transfer functions for coupling
+          between the two ports in question.
+
+    Parameters
+    ----------
+    name : str, optional
+        Name of newly created joint.
+
+    portA, portB : :class:`.Port`, optional
+        Ports to connect.
+
+    connections : ?
+    """
+
+    def __init__(self, name=None, portA=None, portB=None, connections=None):
+        if (portA is None) != (portB is None):
+            LOGGER.warn(
+                "Can't construct a joint with only one port "
+                "connected, ignoring ports."
+            )
+            portA = None
+            portB = None
+
+        if portA is not None and portA.type != NodeType.MECHANICAL:
+            raise Exception("PortA argument is not a mechanical port")
+        if portB is not None and portB.type != NodeType.MECHANICAL:
+            raise Exception("PortB argument is not a mechanical port")
+
+        if name is None:
+            if portA is not None and portB is not None:
+                compA = portA.component.name
+                compB = portB.component.name
+                name = f"{compA}_{portA.name}__{compB}_{portB.name}"
+            else:
+                raise ValueError(
+                    "Cannot create an unconnected wire without " "providing a name"
+                )
+
+        super().__init__(name)
+        self._add_to_model_namespace = False
+
+        self.portA = portA
+        self.portB = portB
+
+        """
+        The mechanical ports have nodes that are the motion degrees of
+        freedom, so there can potentially be many, but the usual are z,
+        yaw, pitch. We just make copies of the nodes here that are in
+        each mechanical port.
+        """
+        self._add_port("n1", NodeType.MECHANICAL)
+        self._add_port("n2", NodeType.MECHANICAL)
+
+        if portA is not None and portB is not None:
+            self.connect(portA, portB)
+
+    def connect(self, portA, portB):
+        """
+        Sets the ports of this `Joint`.
+
+        Parameters
+        ----------
+        portA : :class:`.Port`, optional
+            Port to connect
+
+        portB : :class:`.Port`, optional
+            Port to connect
+        """
+        for n in portA.nodes:
+            self.n1._add_node(n.name, None, n)
+
+        for n in portB.nodes:
+            self.n2._add_node(n.name, None, n)
+        """
+        I'm not sure of the perfect way to link up two mechanical ports.
+        For now I'm going to link up matching names. So z motion of one
+        mech port is linked to the z node of the other.
+
+        If there is only one node in a port in both then just connect
+        them up.
+        """
+        if len(portA.nodes) == len(portB.nodes) == 1:
+            self._register_node_coupling(portA.nodes[0], portB.nodes[0])
+        else:
+            for na in portA.nodes:
+                for nb in portB.nodes:
+                    if na.name == nb.name:
+                        self._register_node_coupling(na, nb)
+
+    def _on_init(self, sim):
+        # TODO: (sjr) does this need to have rows > 1 for HOM simulations?
+        self.__I = np.eye(sim.nhoms, dtype=np.complex128)
+
+    def _fill_matrix(self, sim):
+        if not sim.is_audio:
+            return
+        for c in list(self._registered_connections):
+            with sim.component_edge_fill(self, c, None, None) as mat:
+                mat[:] = self.__I
+
+
+class FreeMassWorkspace(ConnectorWorkspace):
+    pass
+
+
+@model_parameter("mass", 1, 0, "kg")
+@model_parameter("I_pitch", 1, 0, "kg·m^2")
+@model_parameter("I_yaw", 1, 0, "kg·m^2")
+class FreeMass(Connector):
+    """Simple free mass suspension of an object.
+
+    The object being suspended must have a mechanical port with
+    nodes z, pitch, and yaw and forces F_z, F_pitch, and F_yaw.
+    """
+
+    def __init__(self, name, mech_port, mass=1, I_yaw=1, I_pitch=1):
+        super().__init__(name)
+        self.mass = mass
+        self.I_yaw = I_yaw
+        self.I_pitch = I_pitch
+
+        # Add motion and force nodes to mech port.
+        # Here we duplicate the already created mechanical
+        # nodes in some other connector element
+        self._add_port("mech", NodeType.MECHANICAL)
+        self.mech._add_node("z", None, mech_port.z)
+        self.mech._add_node("yaw", None, mech_port.yaw)
+        self.mech._add_node("pitch", None, mech_port.pitch)
+        self.mech._add_node("F_z", None, mech_port.F_z)
+        self.mech._add_node("F_yaw", None, mech_port.F_yaw)
+        self.mech._add_node("F_pitch", None, mech_port.F_pitch)
+        # We just have direct coupling between DOF, no cross-couplings
+        self._register_node_coupling("F_to_Z", self.mech.F_z, self.mech.z)
+        self._register_node_coupling("F_to_YAW", self.mech.F_yaw, self.mech.yaw)
+        self._register_node_coupling("F_to_PITCH", self.mech.F_pitch, self.mech.pitch)
+
+    def _get_workspace(self, sim):
+        if sim.is_audio:
+            refill = sim.model.fsig.f.is_changing or any(p.is_changing for p in self.parameters)
+            ws = FreeMassWorkspace(self, sim, refill)
+            ws.set_fill_fn(self.fill)
+            return ws
+        else:
+            return None
+
+    def fill(self, ws):
+        f = ws.sim.model_data.fsig
+        Hz = -1 / (self.mass.value * (2*PI*f)**2)
+        with ws.sim.component_edge_fill3(
+            ws.owner_id, ws.connections.F_to_Z_idx, 0, 0, False,
+        ) as mat:
+            mat[:] = Hz
