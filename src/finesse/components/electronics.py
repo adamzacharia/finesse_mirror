@@ -126,6 +126,42 @@ class Filter(Connector):
             ) as mat:
                 mat[:] = Hz
 
+    def bode_plot(self, f=None, return_axes=False):
+        """
+        Plots Bode for this filter.
+
+        Parameters
+        ----------
+        f : optional
+            Frequencies to plot for in Hz (Not radians)
+
+        Returns
+        -------
+        axis : Matplotlib axis for plot if return_axes=True
+        """
+        import matplotlib.pyplot as plt
+        import scipy
+
+        if f is not None:
+            w = 2*np.pi*f
+        else:
+            w = None
+
+        w, mag, phase = scipy.signal.bode(self.sys)
+
+        fig, axs = plt.subplots(2, 1, sharex=True)
+        axs[0].semilogx(w/2/np.pi, mag)
+        axs[0].set_ylabel("Amplitude [dB]")
+
+        axs[1].semilogx(w/2/np.pi, phase)
+        axs[1].set_xlabel("Frequency [Hz]")
+        axs[1].set_ylabel("Phase [Deg]")
+
+        fig.suptitle(f"Bode plot for {self.name}")
+
+        if return_axes:
+            return axs
+
 
 @model_parameter("gain", 1, 0)
 class ZPKFilter(Filter):
@@ -136,6 +172,10 @@ class ZPKFilter(Filter):
         self.p = p
         self.k = k
 
+    @property
+    def sys(self):
+        return (self.z, self.p, self.k)
+
     def eval(self, f):
         import scipy.signal as signal
 
@@ -143,7 +183,6 @@ class ZPKFilter(Filter):
             float(self.gain)
             * signal.freqs_zpk(self.z, self.p, self.k, 2 * np.pi * f)[1]
         )
-
 
 @model_parameter("gain", 1, 0)
 class ButterFilter(ZPKFilter):

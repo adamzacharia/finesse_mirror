@@ -8,6 +8,37 @@ from finesse.plotting.tools import add_colorbar
 
 LOGGER = logging.getLogger(__name__)
 
+def bode(f, *Y, axs=None, return_axes=True, figsize=(6,6), **kwargs):
+    """
+    Plots a Bode for some complex value array.
+    
+    Example
+    -------
+    >>> axs = bode(f, CLG, label='CLG')
+    >>> bode(f, CHR, axs=axs, label='CHR')
+    """
+
+    import matplotlib.pyplot as plt
+    
+    if axs is None:
+        fig, axs = plt.subplots(2, 1, sharex=True, figsize=figsize)
+
+    axs[0].set_ylabel("Amplitude [dB]")
+    axs[1].set_xlabel("Frequency [Hz]")
+    axs[1].set_ylabel("Phase [Deg]")
+
+    for y in Y:
+        mag = 20.0 * np.log10(abs(y))
+        phase = np.unwrap(np.arctan2(y.imag, y.real)) * 180.0 / np.pi
+        axs[0].semilogx(f, mag, **kwargs)
+        axs[1].semilogx(f, phase, **kwargs)
+
+    if 'label' in kwargs:
+        axs[0].legend()
+        axs[1].legend()
+        
+    if return_axes:
+        return axs
 
 class Plotter:
     """Handler for plotting outputs from a simulation."""

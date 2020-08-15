@@ -7,7 +7,7 @@ and/or probe outputs.
 import logging
 
 from finesse.plotting.style import list_styles, use, context
-from finesse.plotting.plot import Plotter
+from finesse.plotting.plot import Plotter, bode
 
 LOGGER = logging.getLogger(__name__)
 
