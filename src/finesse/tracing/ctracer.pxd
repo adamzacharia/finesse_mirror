@@ -17,23 +17,23 @@ cdef class TraceForest:
         object model
 
     cdef:
-        list all_cavity_nodes
+        list node_coverage
+        list internal_cavity_nodes
 
-    cpdef void plant(self, list cavities, dict gausses, dict priority, object startnode)
     cpdef void clear(self)
 
-    cpdef void _add_internal_cavity_trees(self, list cavities)
-    cpdef void _add_external_cavity_trees(self)
-    cpdef void add_cavity_trees(self, list cavities)
+    cdef void _add_internal_cavity_trees(self, list cavities)
+    cdef void _add_external_cavity_trees(self)
+    cdef void add_cavity_trees(self, list cavities)
 
-    cpdef void add_gauss_trees(self, dict gausses, object startnode)
+    cdef void add_gauss_trees(self, dict gausses, object startnode)
 
-    cpdef void add_beamsplitter_branch_trees(self)
+    cdef int add_beamsplitter_branch_trees(self) except -1
 
     cpdef set find_untraversed_nodes(self)
 
     cpdef object find_dependency_from_node(self, object node)
-    cpdef list gather_nodes(self)
+    cpdef set gather_nodes(self)
 
     cdef object node_from_name(self, name)
 
@@ -41,7 +41,7 @@ cdef class TraceForest:
     cpdef set gather_changing_components(self)
     cdef void _count_source_trees(self)
 
-    cpdef void trim(self)
+    cdef void trim(self)
 
     cpdef draw(self)
 

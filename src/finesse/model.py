@@ -1100,6 +1100,10 @@ class Model:
             # compute all the cavity properties (including path determination)
             obj.initialise()
 
+            # Turn on HOMs if model is still plane-wave
+            if not self.is_modal:
+                self.select_modes(maxtem=0)
+
         elif isinstance(obj, Connector):
             if obj.name in self.__components:
                 raise Exception(
@@ -1135,7 +1139,20 @@ class Model:
             obj.qx.nr = nr
             obj.qy.nr = nr
 
+            current_gauss = self.__gauss_commands.get(obj.node)
+            if current_gauss is not None:
+                LOGGER.warning(
+                    "Overwriting Gauss object %s at %s with %s",
+                    current_gauss,
+                    obj.node,
+                    obj,
+                )
+
             self.__gauss_commands[obj.node] = obj
+
+            # Turn on HOMs if model is still plane-wave
+            if not self.is_modal:
+                self.select_modes(maxtem=0)
 
         elif isinstance(obj, ModelElement):
             # Model elements come in a variety of forms, which are dealt with above
