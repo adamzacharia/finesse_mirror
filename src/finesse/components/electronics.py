@@ -49,7 +49,7 @@ class ZPKNodeActuator(Connector):
         for _ in ws.frequencies:
             # Assumes only couples to first mech frequency
             with ws.sim.component_edge_fill3(
-                ws.owner_id, ws.connections.P1_ACT_idx, _.index, 0, False,
+                ws.owner_id, ws.connections.P1_ACT_idx, _.index, 0,
             ) as mat:
                 mat[:] = ws.values.gain
 
@@ -83,7 +83,7 @@ class Amplifier(Connector):
     def fill(self, ws):
         for _ in ws.frequencies:
             with ws.sim.component_edge_fill3(
-                ws.owner_id, ws.connections.P1_P2_idx, 0, 0, False,
+                ws.owner_id, ws.connections.P1_P2_idx, 0, 0,
             ) as mat:
                 mat[:] = ws.values.gain
 
@@ -122,7 +122,7 @@ class Filter(Connector):
 
         for _ in ws.frequencies:
             with ws.sim.component_edge_fill3(
-                ws.owner_id, ws.connections.P1_P2_idx, 0, 0, False,
+                ws.owner_id, ws.connections.P1_P2_idx, 0, 0,
             ) as mat:
                 mat[:] = Hz
 

@@ -83,9 +83,9 @@ def modulator_fill(object modulator, ModulatorWorkspace ws, dict values, dict cp
     factors_21 = np.multiply.outer(amps * phases, ws.K21.data)
 
     for (f1, f2), _order in cporders.items():
-        with sim.component_edge_fill3(ws.owner_id, ws.connections.P1i_P2o_idx, f1.index, f2.index, False) as mat:
+        with sim.component_edge_fill3(ws.owner_id, ws.connections.P1i_P2o_idx, f1.index, f2.index) as mat:
             mat[:] = factors_12[_order][:]
-        with sim.component_edge_fill3(ws.owner_id, ws.connections.P2i_P1o_idx, f1.index, f2.index, False) as mat:
+        with sim.component_edge_fill3(ws.owner_id, ws.connections.P2i_P1o_idx, f1.index, f2.index) as mat:
             mat[:] = factors_21[_order][:]
 
 

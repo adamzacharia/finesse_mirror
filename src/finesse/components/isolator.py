@@ -84,8 +84,7 @@ class Isolator(Connector):
                 ws.owner_id,
                 ws.connections.P1i_P2o_idx,
                 freq.index,
-                freq.index,
-                is_lower_sb,
+                freq.index
             ) as mat:
                 mat[:] = ws.K12.data
 
@@ -94,7 +93,6 @@ class Isolator(Connector):
                 ws.connections.P2i_P1o_idx,
                 freq.index,
                 freq.index,
-                is_lower_sb,
             ) as mat:
                 np.multiply(suppression, ws.K21.data, out=mat[:])
 

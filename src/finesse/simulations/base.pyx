@@ -323,11 +323,9 @@ cdef class BaseSimulation:
         return
 
     @contextlib.contextmanager
-    def component_edge_fill3(self, owner_idx, conn_idx, f1_index, f2_index, conjugate = False):
+    def component_edge_fill3(self, owner_idx, conn_idx, f1_index, f2_index):
         mat = self._submatrices[(owner_idx, conn_idx, f1_index, f2_index)]
         yield mat
-        if conjugate:
-            mat[:].imag *= -1
         return
 
     cpdef component_edge_get(self, object comp, unicode edgestr, object f1, object f2):

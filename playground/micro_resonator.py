@@ -92,8 +92,7 @@ class MicroResonator(Connector):
                         ws.owner_id,
                         ws.connections.F_2_Z_idx,
                         fi.index,
-                        fo.index,
-                        False,
+                        fo.index
                     ) as mat:
                         mat[:] = Hz(2 * np.pi * fo.f)
 

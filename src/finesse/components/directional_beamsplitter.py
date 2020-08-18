@@ -89,6 +89,6 @@ class DirectionalBeamsplitter(Connector):
                 ws.connections.P2i_P1o_idx,
             ):
                 with ws.sim.component_edge_fill3(
-                    ws.owner_id, idx, freq.index, freq.index, is_lower_sb,
+                    ws.owner_id, idx, freq.index, freq.index,
                 ) as mat:
                     mat[:] = ws.I

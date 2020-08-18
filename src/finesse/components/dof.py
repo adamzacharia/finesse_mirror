@@ -84,7 +84,7 @@ class DegreeOfFreedom(Connector):
     def __fill(self, ws):
         # All connections are just the amplitude
         for idx in range(len(ws.drives)):
-            with ws.sim.component_edge_fill3(ws.owner_id, idx, 0, 0, False,) as mat:
+            with ws.sim.component_edge_fill3(ws.owner_id, idx, 0, 0,) as mat:
                 mat[:] = ws.amplitudes[idx]
 
 

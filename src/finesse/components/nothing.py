@@ -72,7 +72,6 @@ class Nothing(Connector):
                 ws.connections.P1i_P2o_idx,
                 freq.index,
                 freq.index,
-                is_lower_sb,
             ) as mat:
                 mat[:] = ws.I
             with ws.sim.component_edge_fill3(
@@ -80,6 +79,5 @@ class Nothing(Connector):
                 ws.connections.P2i_P1o_idx,
                 freq.index,
                 freq.index,
-                is_lower_sb,
             ) as mat:
                 mat[:] = ws.I

@@ -294,6 +294,6 @@ class FreeMass(Connector):
         f = ws.sim.model_data.fsig
         Hz = -1 / (self.mass.value * (2*PI*f)**2)
         with ws.sim.component_edge_fill3(
-            ws.owner_id, ws.connections.F_to_Z_idx, 0, 0, False,
+            ws.owner_id, ws.connections.F_to_Z_idx, 0, 0,
         ) as mat:
             mat[:] = Hz

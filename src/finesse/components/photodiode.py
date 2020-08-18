@@ -63,7 +63,6 @@ class Photodiode(Connector):
                     ws.connections.P1i_DC_idx,
                     freq.index,
                     efreq.index,
-                    False,
                 ) as mat:
                     mat[:] = E.conjugate() * ws.values.qeff
                 
@@ -124,7 +123,6 @@ class Photodiode1Demod(Connector):
                 ws.connections.P1i_I_idx,
                 f.index,
                 0,
-                False,  # conjugate ourselves here
             ) as mat:
                 mat[:] = 0
 
@@ -133,7 +131,6 @@ class Photodiode1Demod(Connector):
                 ws.connections.P1i_Q_idx,
                 f.index,
                 0,
-                False,  # conjugate ourselves here
             ) as mat:
                 mat[:] = 0
 
@@ -148,7 +145,6 @@ class Photodiode1Demod(Connector):
                         ws.connections.P1i_I_idx,
                         ws.sim.DC.frequency_info[f2.index]["audio_lower_index"],
                         0,
-                        False,  # conjugate ourselves here
                     ) as mat:
                         for k in range(ws.sim.DC.model_data.num_HOMs):
                             car = ws.sim.DC.get_DC_out(self.p1.i, f1.index, k)
@@ -159,7 +155,6 @@ class Photodiode1Demod(Connector):
                         ws.connections.P1i_I_idx,
                         ws.sim.DC.frequency_info[f2.index]["audio_upper_index"],
                         0,
-                        False,
                     ) as mat:
                         for k in range(ws.sim.DC.model_data.num_HOMs):
                             car = ws.sim.DC.get_DC_out(self.p1.i, f1.index, k)
@@ -170,7 +165,6 @@ class Photodiode1Demod(Connector):
                         ws.connections.P1i_Q_idx,
                         ws.sim.DC.frequency_info[f2.index]["audio_lower_index"],
                         0,
-                        False,  # conjugate ourselves here
                     ) as mat:
                         for k in range(ws.sim.DC.model_data.num_HOMs):
                             car = ws.sim.DC.get_DC_out(self.p1.i, f1.index, k)
@@ -181,7 +175,6 @@ class Photodiode1Demod(Connector):
                         ws.connections.P1i_Q_idx,
                         ws.sim.DC.frequency_info[f2.index]["audio_upper_index"],
                         0,
-                        False,
                     ) as mat:
                         for k in range(ws.sim.DC.model_data.num_HOMs):
                             car = ws.sim.DC.get_DC_out(self.p1.i, f1.index, k)
