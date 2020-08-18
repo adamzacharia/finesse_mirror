@@ -58,14 +58,15 @@ class Photodiode(Connector):
             E = ws.sim.DC.get_DC_out(self.p1.i, freq.audio_carrier_index)
             is_lower_sb = freq.audio_order < 0
             for efreq in ws.frequencies:
-                with ws.sim.component_edge_fill3(
+                with ws.sim.component_edge_fill3 (
                     ws.owner_id,
                     ws.connections.P1i_DC_idx,
                     freq.index,
                     efreq.index,
-                    is_lower_sb,
+                    False,
                 ) as mat:
                     mat[:] = E.conjugate() * ws.values.qeff
+                
 
 
 @borrows_nodes()
