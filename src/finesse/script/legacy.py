@@ -1290,7 +1290,7 @@ class _KatComponentLEX(Lexer):
 
     tokens = {"FUNCTIONSTRING", "NUMBER", "STRING"}
     # Top level tokens.
-    FUNCTIONSTRING = r"=[^=\n]+"
+    FUNCTIONSTRING = r"=[^=\n#]+"
 
     ignore = " \t"
     ignore_comment = r"\#.*"
