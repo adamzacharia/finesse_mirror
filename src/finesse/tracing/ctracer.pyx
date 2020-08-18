@@ -328,6 +328,8 @@ cdef class TraceForest:
 
             TraceTree new_tree
 
+        from finesse.components.general import InteractionType
+
         if not diff:
             return 0
 
@@ -338,8 +340,16 @@ cdef class TraceForest:
                 pre_node = self.node_from_name(pre_node_name)
                 pre_node_nr = refractive_index(pre_node)
                 # if predecessor node is also in the set of unreachable nodes OR
-                # the refractive index at this node is not the same then skip it
-                if pre_node in diff or not float_eq(node_nr, pre_node_nr):
+                # the interaction type from pre_node -> node is a reflection and
+                # the refractive indices at these ports are not the same (total
+                # internal reflection) then skip it
+                if (
+                    pre_node in diff
+                    or (
+                        node.component.interaction_type(pre_node, node) == InteractionType.REFLECTION
+                        and not float_eq(node_nr, pre_node_nr)
+                    )
+                ):
                     continue
 
                 # otherwise we want to store the predecessor node and its associated

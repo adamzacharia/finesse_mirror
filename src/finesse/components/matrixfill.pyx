@@ -306,6 +306,8 @@ cdef class ConnectorWorkspace(ElementWorkspace):
         self.connection_settings = {}
 
     def __dealloc__(self):
+        # FIXME some strange behaviour happening here at times -> owner
+        #       seems to be invalid in certain situations
         if hasattr(self.owner, "_clear_sim_abcd_cache"):
             self.owner._clear_sim_abcd_cache()
 
