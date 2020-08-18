@@ -1143,9 +1143,9 @@ class Model:
             if current_gauss is not None:
                 LOGGER.warning(
                     "Overwriting Gauss object %s at %s with %s",
-                    current_gauss,
-                    obj.node,
-                    obj,
+                    current_gauss.name,
+                    obj.node.full_name,
+                    obj.name,
                 )
 
             self.__gauss_commands[obj.node] = obj

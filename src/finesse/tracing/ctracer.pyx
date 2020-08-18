@@ -257,6 +257,9 @@ cdef class TraceForest:
                                 fp.remove_left()
                             else:
                                 fp.remove_right()
+
+                            if fp.left is None and fp.right is None and fp.parent is None:
+                                trees_to_remove.add(tree)
                     else: # found tree has no parent so just remove the whole tree
                         trees_to_remove.add(tree)
 
@@ -282,34 +285,40 @@ cdef class TraceForest:
 
                 _gather_nodes(new_tree, self.node_coverage)
 
-                # if the opposite direction of gauss node is not in the forward propagated
-                # gauss tree then we need to make a tree from gauss.opposite too
-                if new_tree.find_tree_at_node(gauss_node.opposite) is None:
-                    # backwards tree is not from the gauss node itself now
-                    # so leave is_gauss as False otherwise there would be
-                    # two sources from the same gauss node leading to problems
-                    back_new_tree = TraceTree.from_node(
-                        gauss_node.opposite,
-                        gauss,
-                        self.symmetric,
-                        exclude=self.internal_cavity_nodes
-                    )
+            # if the opposite direction of gauss node is not in the forward propagated
+            # gauss tree then we need to make a tree from gauss.opposite too
+            if (
+                self.symmetric or
+                (
+                    new_tree is not None and
+                    new_tree.find_tree_at_node(gauss_node.opposite) is None
+                )
+            ):
+                # backwards tree is not from the gauss node itself now
+                # so leave is_gauss as False otherwise there would be
+                # two sources from the same gauss node leading to problems
+                back_new_tree = TraceTree.from_node(
+                    gauss_node.opposite,
+                    gauss,
+                    self.symmetric,
+                    exclude=self.internal_cavity_nodes
+                )
 
-                    if (
-                        back_new_tree is not None and
-                        (back_new_tree.left is not None and back_new_tree.right is not None)
-                    ):
-                        if startnode is not None and gauss_node == startnode:
-                            self.forest.insert(Ncavs + 1, back_new_tree)
+                if (
+                    back_new_tree is not None and
+                    (back_new_tree.left is not None or back_new_tree.right is not None)
+                ):
+                    if startnode is not None and gauss_node == startnode:
+                        self.forest.insert(Ncavs + 1, back_new_tree)
+                    else:
+                        if priority_index == -1 or Ncavs + priority_index >= self.N_trees:
+                            self.forest.append(back_new_tree)
                         else:
-                            if priority_index == -1 or Ncavs + priority_index >= self.N_trees:
-                                self.forest.append(back_new_tree)
-                            else:
-                                self.forest.insert(Ncavs + priority_index, back_new_tree)
+                            self.forest.insert(Ncavs + priority_index, back_new_tree)
 
-                        self.N_trees += 1
+                    self.N_trees += 1
 
-                        _gather_nodes(back_new_tree, self.node_coverage)
+                    _gather_nodes(back_new_tree, self.node_coverage)
 
         for rm_tree in trees_to_remove:
             self.forest.remove(rm_tree)
@@ -522,8 +531,9 @@ cdef class TraceForest:
                 else:
                     jtree.trim_at_nodes(itree_nodes, self.symmetric)
 
-                    if jtree.left is None and jtree.right is None:
-                        trees_to_remove.add(jtree)
+                    if not jtree.is_source:
+                        if jtree.left is None and jtree.right is None:
+                            trees_to_remove.add(jtree)
 
         for tree in trees_to_remove:
             self.forest.remove(tree)
