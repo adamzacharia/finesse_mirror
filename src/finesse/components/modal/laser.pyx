@@ -125,10 +125,11 @@ cdef object c_laser_fill_signal(ConnectorWorkspace cws):
         car = <complex_t*>&(ws.sim.DC.out_view[j])
 
         (<SubCCSView>conns.SIGAMP_P1o[0][f.index]).fill_za_zm_2(factor * 0.5, car, 1, 1)
-        frq_sig = cexp(ws.PIj_2 * (1 - f.audio_order)) / ws.sim.model_data.fsig
+
+        frq_sig =  1j * 0.5 / ws.sim.model_data.fsig
         (<SubCCSView>conns.SIGFRQ_P1o[0][f.index]).fill_za_zm_2(factor * frq_sig, car, 1, 1)
 
-        phs_sig = cexp(ws.PIj_2 * f.audio_order)
+        phs_sig = 1j * 0.5
         (<SubCCSView>conns.SIGPHS_P1o[0][f.index]).fill_za_zm_2(factor * phs_sig, car, 1, 1)
 
 

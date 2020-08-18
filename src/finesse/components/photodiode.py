@@ -50,9 +50,11 @@ class Photodiode(Connector):
             return None
 
     def _fill_matrix(self, ws):
+        """
+        Computing E.conj() * upper + E * lower.conj()
+        """
         for freq in ws.sim.frequencies:
             # Get the carrier HOMs for this frequency
-            # E = carrier.out[carrier.field(self.p1.i, freq.audio_carrier_index)]
             E = ws.sim.DC.get_DC_out(self.p1.i, freq.audio_carrier_index)
             is_lower_sb = freq.audio_order < 0
             for efreq in ws.frequencies:
@@ -63,7 +65,7 @@ class Photodiode(Connector):
                     efreq.index,
                     is_lower_sb,
                 ) as mat:
-                    mat[:] = E * ws.values.qeff
+                    mat[:] = E.conjugate() * ws.values.qeff
 
 
 @borrows_nodes()
