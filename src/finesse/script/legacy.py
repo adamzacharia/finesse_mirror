@@ -389,7 +389,7 @@ class KatParser(BaseKatParser):
                             scaling = model.lambda0 / (2 * constants.PI)
                         else:
                             raise ValueError(
-                                "Unsupported signal type '{mod_type}' at a mirror."
+                                f"Unsupported signal type '{mod_type}' at a mirror."
                             )
                     else:
                         if mod_type == "amp":
@@ -1290,7 +1290,7 @@ class _KatComponentLEX(Lexer):
 
     tokens = {"FUNCTIONSTRING", "NUMBER", "STRING"}
     # Top level tokens.
-    FUNCTIONSTRING = r"=[^=\n]+"
+    FUNCTIONSTRING = r"=[^=\n#]+"
 
     ignore = " \t"
     ignore_comment = r"\#.*"

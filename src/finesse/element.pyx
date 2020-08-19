@@ -560,7 +560,7 @@ cdef class Parameter:
         elif callable(self.__value):
             self.state = ParameterState.Unresolved
         else:
-            raise Exception("Unexpected input")
+            raise Exception(f"Unexpected input '{self.__value}'")
 
     @property
     def rebuild(self):

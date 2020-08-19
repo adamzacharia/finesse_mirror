@@ -387,11 +387,16 @@ class UtilityTraceSolution(BaseTraceSolution):
                 ax2.plot(z + _z, _g)
             else:
                 z = data[comp]["z"]
-                ax1.scatter(z, 0, marker="x", color="k")
-                ax1.text(z, 0, comp.name + "\n", ha="center", va="bottom", zorder=100)
+                if "AR" not in comp.name:
+                    ax1.scatter(z, 0, marker="x", color="k")
+                    ax1.text(
+                        z, 0, comp.name + "\n", ha="center", va="bottom", zorder=100
+                    )
 
-                ax2.scatter(z, 0, marker="x", color="k")
-                ax2.text(z, 0, comp.name + "\n", ha="center", va="bottom", zorder=100)
+                    ax2.scatter(z, 0, marker="x", color="k")
+                    ax2.text(
+                        z, 0, comp.name + "\n", ha="center", va="bottom", zorder=100
+                    )
 
         if markers is not None:
             for _, z in markers:
