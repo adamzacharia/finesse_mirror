@@ -7,6 +7,7 @@ from finesse.knm cimport KnmMatrix
 from finesse.simulations.base cimport frequency_info_t, NodeBeamParam
 from finesse.simulations cimport BaseSimulation
 from finesse.components.matrixfill cimport ConnectorWorkspace, BaseCValues, FillFuncWrapper
+from finesse.cymath.math cimport sgn
 import numpy as np
 cimport numpy as np
 cimport cython
@@ -108,7 +109,7 @@ cdef object c_laser_fill_signal(ConnectorWorkspace cws):
         LaserWorkspace ws = <LaserWorkspace>cws
         laser_connections conns = <laser_connections>ws.lc.ptrs
         Py_ssize_t i, j
-        double factor = ws.sim.model_data.EPSILON0_C * 0.5
+        double factor = ws.sim.model_data.EPSILON0_C
 
         complex_t phs_sig
         complex_t frq_sig
@@ -124,9 +125,9 @@ cdef object c_laser_fill_signal(ConnectorWorkspace cws):
         j = ws.sim.DC.field_fast(ws.node_id_car, f.audio_carrier_index, 0)
         car = <complex_t*>&(ws.sim.DC.out_view[j])
 
-        (<SubCCSView>conns.SIGAMP_P1o[0][f.index]).fill_za_zm_2(factor * 0.5, car, 1, 1)
+        (<SubCCSView>conns.SIGAMP_P1o[0][f.index]).fill_za_zm_2(factor * 0.5 * 0.5, car, 1, 1)
 
-        frq_sig =  1j * 0.5 / ws.sim.model_data.fsig
+        frq_sig =  0.5 / ws.sim.model_data.fsig * sgn(f.audio_order)
         (<SubCCSView>conns.SIGFRQ_P1o[0][f.index]).fill_za_zm_2(factor * frq_sig, car, 1, 1)
 
         phs_sig = 1j * 0.5

@@ -224,7 +224,6 @@ cdef class BaseMatrixSimulation(BaseSimulation):
                             if setting is None:
                                 # default to using full matrix if nothing set
                                 setting = ConnectionSetting.MATRIX
-
                             if setting == ConnectionSetting.DIAGONAL:
                                 SM = self._M.get_sub_diagonal_view(*iodx, smname, conjugate_fill)
                             elif setting == ConnectionSetting.MATRIX:

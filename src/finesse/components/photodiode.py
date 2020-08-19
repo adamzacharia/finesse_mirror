@@ -96,7 +96,6 @@ class Photodiode1Demod(Connector):
     def _get_workspace(self, sim):
         if sim.is_audio:
             ws = PhotodiodeWorkspace(self, sim, True)
-            ws.I = np.eye(sim.nhoms, dtype=np.complex128)
             ws.set_fill_fn(self._fill_matrix)
             ws.frequencies = sim.electrical_frequencies[self.I.o].frequencies
             ws.dc_node_id = sim.DC.node_id(self.p1.i)
@@ -108,6 +107,7 @@ class Photodiode1Demod(Connector):
         # 1/2 from demod gain
         factorI = (
             ws.values.qeff
+            * ws.sim.model_data.EPSILON0_C 
             * 0.5
             * np.exp(-1j * ws.values.phase * finesse.constants.DEG2RAD)
         )
@@ -116,30 +116,46 @@ class Photodiode1Demod(Connector):
         factorQ = 1j * factorI
         cfactorQ = factorQ.conjugate()
 
-        # zero everything
-        for f in ws.sim.frequencies:
-            with ws.sim.component_edge_fill3(
-                ws.owner_id,
-                ws.connections.P1i_I_idx,
-                f.index,
-                0,
-            ) as mat:
-                mat[:] = 0
+        for f1 in ws.sim.DC.frequencies:
+            for f2 in ws.sim.DC.frequencies:
+                df = f1.f - f2.f
+                if df == ws.values.f or -df == ws.values.f:
+                    with ws.sim.component_edge_fill3(
+                        ws.owner_id,
+                        ws.connections.P1i_I_idx,
+                        ws.sim.DC.frequency_info[f2.index]["audio_lower_index"],
+                        0,
+                    ) as mat:
+                        mat[:] = 0
 
-            with ws.sim.component_edge_fill3(
-                ws.owner_id,
-                ws.connections.P1i_Q_idx,
-                f.index,
-                0,
-            ) as mat:
-                mat[:] = 0
+                    with ws.sim.component_edge_fill3(
+                        ws.owner_id,
+                        ws.connections.P1i_I_idx,
+                        ws.sim.DC.frequency_info[f2.index]["audio_upper_index"],
+                        0,
+                    ) as mat:
+                        mat[:] = 0
+
+                    with ws.sim.component_edge_fill3(
+                        ws.owner_id,
+                        ws.connections.P1i_Q_idx,
+                        ws.sim.DC.frequency_info[f2.index]["audio_lower_index"],
+                        0,
+                    ) as mat:
+                        mat[:] = 0
+
+                    with ws.sim.component_edge_fill3(
+                        ws.owner_id,
+                        ws.connections.P1i_Q_idx,
+                        ws.sim.DC.frequency_info[f2.index]["audio_upper_index"],
+                        0,
+                    ) as mat:
+                        mat[:] = 0
 
         for f1 in ws.sim.DC.frequencies:
             for f2 in ws.sim.DC.frequencies:
                 df = f1.f - f2.f
                 if df == ws.values.f or -df == ws.values.f:
-                    # from IPython import embed
-                    # embed()
                     with ws.sim.component_edge_fill3(
                         ws.owner_id,
                         ws.connections.P1i_I_idx,
@@ -168,7 +184,7 @@ class Photodiode1Demod(Connector):
                     ) as mat:
                         for k in range(ws.sim.DC.model_data.num_HOMs):
                             car = ws.sim.DC.get_DC_out(self.p1.i, f1.index, k)
-                            mat[:][k] += factorQ * car
+                            mat[:][k] += cfactorQ * car.conjugate()
 
                     with ws.sim.component_edge_fill3(
                         ws.owner_id,

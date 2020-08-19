@@ -278,16 +278,21 @@ cdef object c_pd2_DC_output(DetectorWorkspace dws):
                     ws.z2 += (ws.DC.get_DC_out_fast(ws.dc_node_id, f1.index, k) *
                         conj(ws.DC.get_DC_out_fast(ws.dc_node_id, f2.index, k)))
 
-    phs = cexp(-1j * ws.v.phase1 * finesse.constants._DEG2RAD)
-    tmp = ws.z1 * phs + ws.z2 * conj(phs)
+    if ws.v.phase1:
+        phs = cexp(-1j * ws.v.phase1 * finesse.constants._DEG2RAD)
+        tmp = ws.z1 * phs + ws.z2 * conj(phs)
+    else:
+        tmp = ws.z1 + ws.z2
 
     if ws.v.phase2:
         tmp *= cexp(-1j * ws.v.phase2 * finesse.constants._DEG2RAD)
 
+    # Factor 1/2 from demod gain
+    # And a mystery factor of two to match up with v2
     if ws.output_real:
-        return tmp.real * ws.DC.model_data.EPSILON0_C * 0.5
+        return tmp.real * ws.DC.model_data.EPSILON0_C * 0.5 * 0.5
     else:
-        return tmp * ws.DC.model_data.EPSILON0_C * 0.5
+        return tmp * ws.DC.model_data.EPSILON0_C * 0.5 * 0.5
 
 
 pd2_AC_output = OutputFuncWrapper.make_from_ptr(c_pd2_AC_output)
@@ -300,7 +305,7 @@ cdef object c_pd2_AC_output(DetectorWorkspace dws):
         PD2Workspace ws = <PD2Workspace> dws
         frequency_info_t f1, f2
         Py_ssize_t i, j, n
-        complex_t tmp, phs, car
+        complex_t tmp, phs, car1, car2
         double df
         double f_plus = ws.v.f1 + ws.v.f2
         double f_minus = ws.v.f2 - ws.v.f1
@@ -308,16 +313,29 @@ cdef object c_pd2_AC_output(DetectorWorkspace dws):
     ws.z1 = 0
     ws.z2 = 0
 
+    # Here we loop over each of the carrier beats and apply the relevant signal sideband
+    # beats. This should be the equivalent code in signaldiodes but they fill the maxtrix
+    # instead.
     for i in range(ws.DC.num_frequencies):
         f1 = ws.DC.frequency_info[i]
         for j in range(ws.DC.num_frequencies):
             f2 = ws.DC.frequency_info[j]
             df = f1.f - f2.f
-            if df == ws.v.f1 or -df == ws.v.f1:
+            if df == -ws.v.f1:
                 for k in range(ws.DC.model_data.num_HOMs):
-                    car = ws.DC.get_DC_out_fast(ws.dc_node_id, f1.index, k)
-                    ws.z1 += car * ws.AC.get_DC_out_fast(ws.ac_node_id, f2.audio_lower_index, k)
-                    ws.z2 += ws.AC.get_DC_out_fast(ws.ac_node_id, f2.audio_upper_index, k) * conj(car)
+                    car1 = ws.DC.get_DC_out_fast(ws.dc_node_id, f1.index, k)
+                    ws.z2 += car1 * ws.AC.get_DC_out_fast(ws.ac_node_id, f2.audio_lower_index, k)
+
+                    car2 = ws.DC.get_DC_out_fast(ws.dc_node_id, f2.index, k)
+                    ws.z2 += ws.AC.get_DC_out_fast(ws.ac_node_id, f1.audio_upper_index, k) * conj(car2)
+
+            if df == ws.v.f1:
+                for k in range(ws.DC.model_data.num_HOMs):
+                    car1 = ws.DC.get_DC_out_fast(ws.dc_node_id, f1.index, k)
+                    ws.z1 += car1 * ws.AC.get_DC_out_fast(ws.ac_node_id, f2.audio_lower_index, k)
+
+                    car2 = ws.DC.get_DC_out_fast(ws.dc_node_id, f2.index, k)
+                    ws.z1 += ws.AC.get_DC_out_fast(ws.ac_node_id, f1.audio_upper_index, k) * conj(car2)
 
     phs = cexp(-1j * ws.v.phase1 * finesse.constants._DEG2RAD)
     # 1/2 from cos(X)*cos(Y) = 1/2(cos(X+Y)+cos(X-Y)) expansion
