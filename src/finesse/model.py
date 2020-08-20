@@ -240,7 +240,9 @@ class Model:
         # -> see below for cavities
         # -> TraceForest instances are non-copyable by design so
         #    new model must rebuild its _trace_forest by itself
-        exclude = ["_Model__cavities", "_trace_forest"]
+        # -> last_trace is a SimulationTraceSolution holding a ref
+        #    to _trace_forest
+        exclude = ["_Model__cavities", "_trace_forest", "_Model__last_trace"]
         sdict = {}
         for k, v in self.__dict__.items():
             if k in exclude:
@@ -289,6 +291,7 @@ class Model:
         )
         new._trace_forest = ctracer.TraceForest(new)
         new._rebuild_trace_forest = True
+        new.__last_trace = None
 
         if self.is_built:
             # If we deepcopy from a built state then make sure we clean up the model

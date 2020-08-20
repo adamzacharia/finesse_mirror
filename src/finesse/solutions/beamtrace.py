@@ -6,11 +6,9 @@ import abc
 from collections import OrderedDict, namedtuple
 from copy import deepcopy
 
-import networkx as nx
 import numpy as np
 
-from finesse.cymath.gaussbeam import beam_size, gouy
-from finesse.components import Laser
+from finesse.components import Cavity
 from finesse.solutions.base import BaseSolution
 from finesse.utilities import SI, SI_VALUE, SI_LABEL
 
@@ -148,31 +146,69 @@ class BaseTraceSolution(BaseSolution, metaclass=abc.ABCMeta):
 class SimulationTraceSolution(BaseTraceSolution):
     """Trace solution for a simulation."""
 
-    def __init__(
-        self, name, trace_results, model,
-    ):
+    def __init__(self, name, trace_results, model):
         super().__init__(name, trace_results)
+        self.__forest = model._trace_forest
 
-        self.__informative = OrderedDict()
-        self.__astigmatism = any([qx != qy for qx, qy in self._data.values()])
-        for node, (qx, qy) in self._data.items():
-            if self.__astigmatism:
-                self.__informative[node] = (
-                    qx,
-                    beam_size(qx.q, qx.nr, qx.wavelength),
-                    gouy(qx.q),
-                    qy,
-                    beam_size(qy.q, qy.nr, qy.wavelength),
-                    gouy(qy.q),
-                )
+    def __str_q(self, q=None, node=None):
+        if node is not None:
+            qx, qy = self._data[node]
+        if q is not None:
+            if isinstance(q, tuple):
+                qx, qy = q
             else:
-                self.__informative[node] = (
-                    qx,
-                    beam_size(qx.q, qx.nr, qx.wavelength),
-                    gouy(qx.q),
-                )
+                qx = qy = q
 
-        self.__ordered = self.__ordered_informative(model)
+        format_q = lambda q: f"{q.real:.2f} + {q.imag:.2f}j"
+
+        if qx != qy:
+            return f"qx = {format_q(qx)}, qy = {format_q(qy)}"
+
+        return f"q = {format_q(qx)}"
+
+    def __draw_tree(self, tree, lpad, lines):
+        branch = "├─"
+        pipe = "│"
+        end = "╰─"
+        dash = "─"
+
+        ltree = tree.left
+        rtree = tree.right
+
+        if ltree is not None:
+            s = branch + dash
+            if rtree is None:
+                s = end + dash
+                pad = "   "
+            else:
+                s = branch + dash
+                pad = pipe + "   "
+            lines.append(
+                lpad
+                + s
+                + "o"
+                + " "
+                + ltree.node.full_name
+                + ": ["
+                + self.__str_q(node=ltree.node)
+                + "]"
+            )
+            self.__draw_tree(ltree, lpad + pad, lines)
+
+        if rtree is not None:
+            s = end + dash
+            pad = "   "
+            lines.append(
+                lpad
+                + s
+                + "o"
+                + " "
+                + rtree.node.full_name
+                + ": ["
+                + self.__str_q(node=rtree.node)
+                + "]"
+            )
+            self.__draw_tree(rtree, lpad + pad, lines)
 
     @property
     def data_qx(self):
@@ -200,75 +236,34 @@ class SimulationTraceSolution(BaseTraceSolution):
             qys[node] = qy
         return qys
 
-    def print(self, path=None):
-        if path is None:
-            super().print()
-        else:
-            path_map = {node: self.__informative[node] for node in path.nodes_only}
-            print(self.__make_table(path_map))
-
-    def __ordered_informative(self, model):
-        lsr_nodes = [
-            n for n in self.__informative.keys() if isinstance(n.component, Laser)
-        ]
-        if not lsr_nodes:
-            return None
-
-        lsr_out_nodes = list(filter(lambda x: not x.is_input, lsr_nodes))
-
-        ordered = OrderedDict()
-        # traverse the network from the laser outputs
-        for lsr_node in lsr_out_nodes:
-            dfs = list(
-                nx.dfs_preorder_nodes(model.optical_network, source=lsr_node.full_name)
-            )
-
-            for node_name in dfs:
-                node = model.network.nodes[node_name]["weakref"]()
-                ordered[node] = self.__informative[node]
-
-        # tack on nodes which weren't directly reachable from a laser source traversal
-        unreachable = set(self.__informative.keys()).difference(ordered.keys())
-        for node in unreachable:
-            ordered[node] = self.__informative[node]
-
-        return ordered
-
-    def __make_table(self, data):
-        from tabulate import tabulate
-
-        table = []
-        headers = ["Optical node"]
-
-        if self.__astigmatism:
-            headers.extend(
-                [
-                    "Beam parameter qx (tangential)",
-                    "Beam size [cm]",
-                    "Gouy phase [deg]",
-                    "Beam parameter qy (sagittal)",
-                    "Beam size [cm]",
-                    "Gouy phase [deg]",
-                ]
-            )
-            for node, (qx, w_x, gouy_x, qy, w_y, gouy_y) in data.items():
-                gouy_x = np.degrees(gouy_x)
-                gouy_y = np.degrees(gouy_y)
-                w_x /= SI_VALUE[SI.CENTI]
-                w_y /= SI_VALUE[SI.CENTI]
-                table.append([node.full_name, qx, w_x, gouy_x, qy, w_y, gouy_y])
-        else:
-            headers.extend(["Beam parameter q", "Beam size [cm]", "Gouy phase [deg]"])
-
-            for node, (q, w, gouyp) in data.items():
-                gouy_x = np.degrees(gouyp)
-                w /= SI_VALUE[SI.CENTI]
-                table.append([node.full_name, q, w, gouyp])
-
-        return tabulate(table, headers, tablefmt="fancy_grid", missingval="None")
-
     def __str__(self):
-        return self.__make_table(self.__ordered)
+        all_trees = ""
+
+        cav_info = lambda cav: f"({self.__str_q(q=cav.q)}, g = {cav.g})"
+
+        for tree in self.__forest.forest:
+            lines = [
+                "    "
+                + "o"
+                + " "
+                + tree.node.full_name
+                + ": ["
+                + self.__str_q(node=tree.node)
+                + "]"
+            ]
+            self.__draw_tree(tree, "", lines)
+            tree_s = "\n    ".join(lines)
+
+            dep = tree.dependency
+            if tree.is_source and isinstance(dep, Cavity):
+                all_trees += (
+                    f"\nInternal trace of cavity: {dep.name} {cav_info(dep)}\n\n"
+                )
+            else:
+                all_trees += f"\nDependency: {dep.name}\n\n"
+            all_trees += tree_s + "\n"
+
+        return all_trees
 
 
 class UtilityTraceSolution(BaseTraceSolution):

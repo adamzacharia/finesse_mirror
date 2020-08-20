@@ -1039,17 +1039,11 @@ cdef class TraceTree:
 
     cpdef draw(self, unicode left_pad=""):
         cdef:
-            unicode branch = "├─"
-            unicode pipe = "│"
-            unicode end = "╰─"
-            unicode dash = "─"
-
             unicode first = self.node.full_name
             list lines = [left_pad + "o" + " " + first]
 
         _draw_tree(self, "", lines)
-        treestr = ""
-        treestr += f"\n{left_pad}".join(lines)
+        treestr = f"\n{left_pad}".join(lines)
 
         return treestr
 
@@ -1058,9 +1052,7 @@ cdef class TraceTree:
 
 cdef void _draw_tree(TraceTree tree, unicode lpad, list lines):
     cdef:
-        TraceTree child
         unicode pad
-
         unicode branch = "├─"
         unicode pipe = "│"
         unicode end = "╰─"
