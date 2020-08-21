@@ -22,5 +22,5 @@ class AccessSimulation(BaseSimulation):
     def __exit__(self, type_, value, traceback):
         self._unbuild()
 
-    def run(self):
+    def run(self, *args, **kwargs):
         return self.modal_update()

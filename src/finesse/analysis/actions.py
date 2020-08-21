@@ -120,6 +120,10 @@ class Action:
                 for p in params:
                     p.is_tunable = False
 
+                for el in model.elements.values():
+                    if hasattr(el, "_clear_sim_abcd_cache"):
+                        el._clear_sim_abcd_cache()
+
         return s
 
     def __str__(self):

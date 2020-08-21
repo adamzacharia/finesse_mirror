@@ -305,11 +305,11 @@ cdef class ConnectorWorkspace(ElementWorkspace):
         self.connections = connections or Connections(sim)
         self.connection_settings = {}
 
-    def __dealloc__(self):
+    #def __dealloc__(self):
         # FIXME some strange behaviour happening here at times -> owner
         #       seems to be invalid in certain situations
-        if hasattr(self.owner, "_clear_sim_abcd_cache"):
-            self.owner._clear_sim_abcd_cache()
+        #if hasattr(self.owner, "_clear_sim_abcd_cache"):
+        #    self.owner._clear_sim_abcd_cache()
 
     def set_fill_fn(self, callback):
         """ This sets the callback function that will be used by the model to
