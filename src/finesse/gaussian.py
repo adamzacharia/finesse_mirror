@@ -39,9 +39,10 @@ def transform_beam_param(ABCD, q1, nr1=1, nr2=1):
         A 2D numpy array of shape ``(2, 2)`` containing the ABCD matrix elements. Note
         that this can be a matrix of symbolic elements or a matrix of numbers.
 
-    q1 : complex, :class:`BeamParam`, symbolic
+    q1 : complex, :class:`BeamParam`, symbolic, array-like
         A complex number, :class:`BeamParam` instance or complex symbolic expression,
-        representing the beam parameter to be transformed by `ABCD`.
+        representing the beam parameter to be transformed by `ABCD`. This can also be
+        an array of beam parameters (which in turn can be symbolic or numeric again).
 
     nr1 : float, symbolic
         The index of refraction of the source medium.
@@ -51,12 +52,16 @@ def transform_beam_param(ABCD, q1, nr1=1, nr2=1):
 
     Returns
     -------
-    out : complex, :class:`BeamParam`, symbolic
+    out : complex, :class:`BeamParam`, symbolic, :class:`numpy.ndarray`
         The transformed beam parameter. If `ABCD` is symbolic then a symbolic
         expression is returned. If `q1` is a :class:`BeamParam` instance then
         a new :class:`BeamParam` instance is returned. Note that these two
         conditions couple such that a :class:`BeamParam` with a symbolic q
         attribute may be returned.
+
+        If `q1` is an array of beam parameters then an array of the above types
+        will be returned (dependent upon whether `q1` contains symbolic or numeric
+        beam parameters).
     """
     make_bp = isinstance(q1, BeamParam)
     if make_bp:
@@ -68,7 +73,7 @@ def transform_beam_param(ABCD, q1, nr1=1, nr2=1):
         q1_symbolic = isinstance(q1, Symbol)
 
     # dtype of object for ABCD indicates symbolic ABCD matrix
-    if ABCD.dtype == object or q1_symbolic:
+    if ABCD.dtype == object or q1_symbolic or isinstance(q1, np.ndarray):
         q1_factor = q1 / nr1
         A = ABCD[0][0]
         B = ABCD[0][1]
@@ -681,7 +686,7 @@ class BeamParam:
         overlap : float
             The overlap between `q1` and `q2` as defined above.
         """
-        return abs(4 * q1.imag * q2.imag) / abs(q1.conjugate() - q2) ** 2
+        return np.abs(4 * q1.imag * q2.imag) / np.abs(q1.conjugate() - q2) ** 2
 
     @staticmethod
     def mismatch(q1, q2):
@@ -692,7 +697,7 @@ class BeamParam:
 
         Added by Alexei Ciobanu on 02/05/2018
         """
-        return abs(q1 - q2) ** 2 / abs(q1 - q2.conjugate()) ** 2
+        return np.abs(q1 - q2) ** 2 / np.abs(q1 - q2.conjugate()) ** 2
 
     @staticmethod
     def overlap_contour(q1, M, t):

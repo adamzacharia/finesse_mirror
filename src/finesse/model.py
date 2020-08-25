@@ -1079,18 +1079,34 @@ class Model:
                     f"Detector with name {obj.name} already added to this model"
                 )
 
-            elif isinstance(obj, detectors.CustomPD):
-                obj.construct_beats()
-
-            elif isinstance(obj, detectors.CavityPropertyDetector):
-                obj._set_cavity()
-
             if obj.node is not None and obj.node._model != self:
                 raise Exception(
                     f"The node of detector {obj.name}, {obj.node}, is not part of {self!r}"
                 )
 
+            # TODO (sjr) Don't do this here, beats for custom / split PDs should be set
+            #            up in a new CustomPDWorkspace class as per current detector pattern
+            if isinstance(obj, detectors.CustomPD):
+                obj.construct_beats()
+
+            elif isinstance(obj, detectors.CavityPropertyDetector):
+                obj._set_cavity()
+
             self.__detectors[obj] = len(self.__detectors)
+
+            # If the detector needs the model to be Modal then
+            # switch on HOMs if still plane-wave
+            if isinstance(
+                obj,
+                (
+                    detectors.BeamPropertyDetector,
+                    detectors.CavityPropertyDetector,
+                    detectors.Gouy,
+                    detectors.KnmDetector,
+                ),
+            ):
+                if not self.is_modal:
+                    self.select_modes(maxtem=0)
 
         elif isinstance(obj, Cavity):
             if obj.name in self.__cavities:
