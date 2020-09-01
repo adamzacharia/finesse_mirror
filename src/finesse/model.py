@@ -34,7 +34,7 @@ from finesse.components import (
     Wire,
     Joint,
 )
-from finesse.components.node import NodeType
+from finesse.components.node import NodeType, OpticalNode
 from finesse.components.general import CouplingType
 
 import finesse.detectors as detectors
@@ -2591,7 +2591,7 @@ class Model:
                     "One of: path OR (from_node, to_node) must be specified."
                 )
 
-            path = self.__model.path(from_node, to_node, via_node=via_node)
+            path = self.path(from_node, to_node, via_node=via_node)
 
         if isinstance(path, OpticalPath):
             path_ = path.nodes_only
@@ -2671,6 +2671,12 @@ class Model:
         LOGGER.info("Beam trace triggered on %s", self)
 
         if startnode is not None:
+            if not isinstance(startnode, OpticalNode):
+                raise TypeError(
+                    f"Expected startnode to be of type OpticalNode but "
+                    f"got an object of type: {type(startnode)}"
+                )
+
             if startnode not in self.__gauss_commands:
                 raise BeamTraceException(
                     f"Specified startnode ({startnode.full_name}) is not associated "

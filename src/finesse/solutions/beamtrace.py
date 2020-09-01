@@ -4,7 +4,6 @@ Output data structure for non-utility beam trace executions.
 
 import abc
 from collections import OrderedDict, namedtuple
-from copy import deepcopy
 
 import numpy as np
 
@@ -140,7 +139,7 @@ class BaseTraceSolution(BaseSolution, metaclass=abc.ABCMeta):
 
     @property
     def data(self):
-        return deepcopy(self._data)
+        return self._data
 
 
 class SimulationTraceSolution(BaseTraceSolution):
