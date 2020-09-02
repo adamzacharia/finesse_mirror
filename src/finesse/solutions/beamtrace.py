@@ -8,6 +8,7 @@ from collections import OrderedDict, namedtuple
 import numpy as np
 
 from finesse.components import Cavity
+from finesse.components.node import Port, OpticalNode
 from finesse.solutions.base import BaseSolution
 from finesse.utilities import SI, SI_VALUE, SI_LABEL
 
@@ -132,10 +133,54 @@ class BaseTraceSolution(BaseSolution, metaclass=abc.ABCMeta):
         print(str(self))
 
     def __getitem__(self, node):
-        return self._data[node]
+        if isinstance(node, OpticalNode):
+            return self._data[node]
+
+        if isinstance(node, Port):
+            in_q = self._data.get(node.i, None)
+            out_q = self._data.get(node.o, None)
+
+            if in_q is None and out_q is None:
+                raise KeyError(f"Port {node} not in the trace data.")
+
+            return {"i": in_q, "o": out_q}
+
+        raise TypeError(
+            "Expected key to be of type OpticalNode or Port "
+            f"but got object of type: {type(node)}"
+        )
 
     def get(self, node, default=None):
-        return self._data.get(node, default)
+        """Gets the beam parameter(s) at the specified node / port.
+
+        Note that `node` can be an instance of :class:`.OpticalNode`, resulting in
+        this method returning qx and qy for that specific node, *or* is can be an
+        object of type :class:`.Port` - in which case a dictionary of both the
+        input and output node beam parameters are returned.
+
+        Parameters
+        ----------
+        node : :class:`.OpticalNode` or :class:`.Port`
+            The node or port to access.
+
+        default : any, optional; default: None
+            The value to return if `node` does not exist within the trace data.
+        """
+        try:
+            return self[node]
+        except KeyError:
+            return default
+        except TypeError:
+            raise
+
+    def items(self):
+        return self._data.items()
+
+    def values(self):
+        return self._data.values()
+
+    def keys(self):
+        return self._data.keys()
 
     @property
     def data(self):

@@ -2499,7 +2499,7 @@ class Model:
                     "One of: path OR (from_node, to_node) must be specified."
                 )
 
-            path = self.__model.path(from_node, to_node, via_node=via_node)
+            path = self.path(from_node, to_node, via_node=via_node)
 
         if direction is None:
             return (
@@ -2889,7 +2889,7 @@ class Model:
                     "One of: path OR (from_node, to_node) must be specified."
                 )
 
-            path = self.__model.path(from_node, to_node, via_node=via_node)
+            path = self.path(from_node, to_node, via_node=via_node)
 
         qs_x = [q_in]
         qs_y = [q_in]
