@@ -1293,13 +1293,9 @@ def acc_gouy(
     model = t.node._model
 
     if q_in is None:
-        if model.last_trace is None: # no trace yet performed so execute one
-            trace = model.beam_trace(store=False)
-        else: # just use the last model beam trace results
-            trace = model.last_trace
+        trace = model.beam_trace(store=False)
 
         qx, qy = trace[t.node]
-
         if is_x_plane:
             q_in = qx
         else:

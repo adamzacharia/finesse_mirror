@@ -58,7 +58,7 @@ from finesse.solutions import (
     UtilityTraceSolution,
 )
 import finesse.tracing.ctracer as ctracer
-from finesse.utilities import valid_name, pairwise, ngettext
+from finesse.utilities import valid_name, pairwise, ngettext, is_iterable
 from finesse.utilities.homs import make_modes, insert_modes, remove_modes
 from finesse.frequency import Fsig
 
@@ -2493,6 +2493,13 @@ class Model:
                     "Cannot specify both path and any of "
                     "(from_node, to_node, via_node)."
                 )
+
+            if not isinstance(path, OpticalPath):
+                raise TypeError(
+                    "Expected path to be of type OpticalPath (i.e. return "
+                    "value of a Model.path call), but got an object of "
+                    f"type: {type(path)}"
+                )
         else:
             if from_node is None or to_node is None:
                 raise ValueError(
@@ -2576,7 +2583,7 @@ class Model:
         symbolic : bool, optional; default: False
             Flag determining whether to return a symbolic representation.
 
-        degrees : bool, optional; default: False
+        degrees : bool, optional; default: True
             Flag determining whether to convert return value from radians to degrees.
         """
         if path is not None:
@@ -2584,6 +2591,13 @@ class Model:
                 raise ValueError(
                     "Cannot specify both path and any of "
                     "(from_node, to_node, via_node)."
+                )
+
+            if not isinstance(path, OpticalPath):
+                raise TypeError(
+                    "Expected path to be of type OpticalPath (i.e. return "
+                    "value of a Model.path call), but got an object of "
+                    f"type: {type(path)}"
                 )
         else:
             if from_node is None or to_node is None:
@@ -2593,10 +2607,9 @@ class Model:
 
             path = self.path(from_node, to_node, via_node=via_node)
 
-        if isinstance(path, OpticalPath):
-            path_ = path.nodes_only
-
-        return ctracer.acc_gouy(path_, direction, q_in, extra_z, symbolic, degrees)
+        return ctracer.acc_gouy(
+            path.nodes_only, direction, q_in, extra_z, symbolic, degrees
+        )
 
     def beam_trace(
         self,
@@ -2809,7 +2822,7 @@ class Model:
 
     def utility_trace(
         self,
-        q_in,
+        q_in=None,
         from_node=None,
         to_node=None,
         via_node=None,
@@ -2828,8 +2841,11 @@ class Model:
 
         Parameters
         ----------
-        q_in : :class:`.BeamParam` or complex
-            Input beam parameter at `from_node`.
+        q_in : :class:`.BeamParam`, complex, iterable, optional; default: None
+            Input beam parameter at first node. This can be a single value or an
+            iterable of two values for separate planes. If not specified then a beam
+            trace is performed and the corresponding beam parameter at the input
+            node is used.
 
         from_node : :class:`.OpticalNode`, optional
             Node to trace from.
@@ -2883,6 +2899,13 @@ class Model:
                     "Cannot specify both path and any of "
                     "(from_node, to_node, via_node)."
                 )
+
+            if not isinstance(path, OpticalPath):
+                raise TypeError(
+                    "Expected path to be of type OpticalPath (i.e. return "
+                    "value of a Model.path call), but got an object of "
+                    f"type: {type(path)}"
+                )
         else:
             if from_node is None or to_node is None:
                 raise ValueError(
@@ -2890,16 +2913,6 @@ class Model:
                 )
 
             path = self.path(from_node, to_node, via_node=via_node)
-
-        qs_x = [q_in]
-        qs_y = [q_in]
-        L = 0.0
-        gouy_x = 0.0
-        gouy_y = 0.0
-        _gouys_x = [0.0]
-        _gouys_y = [0.0]
-        gouy_ref_x = None
-        gouy_ref_y = None
 
         path_nodes = path.nodes_only
         path_comps = path.components_only
@@ -2910,6 +2923,27 @@ class Model:
         if datay is not None:
             datay["nodes"] = path_nodes
             datay["components"] = path_comps
+
+        if q_in is None:
+            trace = self.beam_trace(store=False)
+            first_node = path_nodes[0]
+
+            qx_in, qy_in = trace[first_node]
+        else:
+            if is_iterable(q_in):
+                qx_in, qy_in = q_in
+            else:
+                qx_in = qy_in = q_in
+
+        qs_x = [qx_in]
+        qs_y = [qy_in]
+        L = 0.0
+        gouy_x = 0.0
+        gouy_y = 0.0
+        _gouys_x = [0.0]
+        _gouys_y = [0.0]
+        gouy_ref_x = None
+        gouy_ref_y = None
 
         for i, (curr_node, to_comp) in enumerate(path):
             if to_comp is None:
