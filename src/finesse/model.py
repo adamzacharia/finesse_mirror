@@ -2607,9 +2607,29 @@ class Model:
 
             path = self.path(from_node, to_node, via_node=via_node)
 
-        return ctracer.acc_gouy(
-            path.nodes_only, direction, q_in, extra_z, symbolic, degrees
-        )
+        path_nodes = path.nodes_only
+        first_node = path_nodes[0]
+        if first_node.is_input:
+            path_nodes = path_nodes[1:]
+            first_node = path_nodes[0]
+
+        if q_in is None:
+            trace = self.beam_trace(store=False)
+
+            qx_in, qy_in = trace[first_node]
+            if direction == "x":
+                q_in = qx_in
+            else:
+                q_in = qy_in
+        else:
+            if not isinstance(q_in, BeamParam):
+                q_in = BeamParam(
+                    q=complex(q_in),
+                    wavelength=self.lambda0,
+                    nr=ctracer.refractive_index(first_node),
+                )
+
+        return ctracer.acc_gouy(path_nodes, q_in, direction, extra_z, symbolic, degrees)
 
     def beam_trace(
         self,

@@ -11,6 +11,7 @@ from finesse.components import Cavity
 from finesse.components.node import Port, OpticalNode
 from finesse.solutions.base import BaseSolution
 from finesse.utilities import SI, SI_VALUE, SI_LABEL
+from finesse.utilities.misc import is_iterable
 
 TraceDataEntry = namedtuple("TraceDataEntry", "qx qy set_mode")
 
@@ -369,8 +370,8 @@ class UtilityTraceSolution(BaseTraceSolution):
         zs = np.vectorize(lambda c: c["z"])
         return zs(data)
 
-    def plot(self, filename=None, show=True, w_scale=SI.MILLI, markers=None):
-        """Plots the beam size and Gouy phase as a function of distance
+    def plot(self, filename=None, show=True, w_scale=SI.MILLI, ignore=None):
+        """Plots the beam size and accumulated Gouy phase as a function of distance
         along the optical axis which the beam was traced through. The
         positions of components along the traced path are marked on the
         figure.
@@ -386,21 +387,24 @@ class UtilityTraceSolution(BaseTraceSolution):
         w_scale : :class:`.SI`, optional
             Distance scale for beam sizes, `SI.MILLI` by default.
 
-        markers : list, optional
-            Optional list of markers to place on the figure.
+        ignore : component, sequence, optional
+            A component or list of components which will not have their
+            markers placed on the figure.
 
         Returns
         -------
-        fig, axes : :class:`matplotlib.figure.Figure`, tuple of :class:`matplotlib.axis.Axis`
-            A tuple of the figure and another tuple containing the two axis handles.
+        fig, axes : :class:`matplotlib.figure.Figure`
+            The figure handle.
+
+        axs: tuple of :class:`matplotlib.axis.Axis`
+            Handles to the beam size axis and the accumulated Gouy phase axis.
         """
         import matplotlib.pyplot as plt
 
         data = self._data
 
-        fig = plt.figure()
-        ax1 = plt.subplot(211)
-        ax2 = plt.subplot(212)
+        fig, axs = plt.subplots(2, 1, sharex=True)
+        ax1, ax2 = axs
 
         w_max = 0
         g_max = 0
@@ -415,38 +419,36 @@ class UtilityTraceSolution(BaseTraceSolution):
                 q = data[from_node]["q"]
                 z = data[from_node]["z"]
                 _z = np.linspace(0, L, 1000)
-                g = np.rad2deg(q.gouy(_z + q.z))
+                g = np.degrees(q.gouy(_z + q.z))
                 # want to plot accumulated gouy phase so need to use
                 # a reference from where it started
                 _g = gouyp + g - gouy_ref
                 w = q.beamsize(_z + q.z) / SI_VALUE[w_scale]
                 w_max = max(w_max, w.max())
                 g_max = max(g_max, _g.max())
-                ax1.plot(z + _z, w)
+                ax1.fill_between(z + _z, w, -w, color="r")
                 ax2.plot(z + _z, _g)
-            else:
+
+        if ignore is None:
+            ignore = []
+        if not is_iterable(ignore):
+            ignore = [ignore]
+
+        for comp in data["components"]:
+            if not data[comp]["is_space"]:
                 z = data[comp]["z"]
-                if "AR" not in comp.name:
-                    ax1.scatter(z, 0, marker="x", color="k")
-                    ax1.text(
-                        z, 0, comp.name + "\n", ha="center", va="bottom", zorder=100
-                    )
+                if "AR" not in comp.name and comp not in ignore:
+                    name = comp.name
+                    name = name.replace("_", "\n")
 
-                    ax2.scatter(z, 0, marker="x", color="k")
-                    ax2.text(
-                        z, 0, comp.name + "\n", ha="center", va="bottom", zorder=100
-                    )
+                    ax1.axvline(z, 0.12, color="k", linestyle="--")
+                    ax2.axvline(z, color="k", linestyle="--")
 
-        if markers is not None:
-            for _, z in markers:
-                ax1.scatter(z, 0, marker="x", color="r")
-                ax1.text(z, 0, _ + "\n", ha="center", va="bottom", zorder=100)
+                    ax1.text(z, -w_max, name, ha="center", va="center")
 
-                ax2.scatter(z, 0, marker="x", color="r")
-                ax2.text(z, 0, _ + "\n", ha="center", va="bottom", zorder=100)
-
-        ax1.grid(True, zorder=-10)
-        ax1.set_xlim(0, None)
+        for ax in axs:
+            ax.grid(True)
+            ax.set_xlim(0, None)
 
         if w_scale is None:
             ax1.set_ylabel("Beam size [m]")
@@ -454,18 +456,15 @@ class UtilityTraceSolution(BaseTraceSolution):
             ax1.set_ylabel("Beam size [{}m]".format(SI_LABEL[w_scale]))
 
         ax1.set_xlabel("Distance [m]")
-        ax1.set_ylim(0, w_max)
-        ax2.set_xlim(0, None)
-        ax2.grid(True, zorder=-10)
-        ax2.set_ylabel("Gouy phase [deg]")
+        ax2.set_ylabel("Gouy phase\naccumulation[deg]")
         ax2.set_xlabel("Distance [m]")
         ax2.set_ylim(0, g_max)
 
-        plt.tight_layout()
+        plt.subplots_adjust(wspace=0, hspace=0)
 
         if filename is not None:
             plt.savefig(filename)
         if show:
             plt.show()
 
-        return fig, (ax1, ax2)
+        return fig, axs

@@ -1278,7 +1278,7 @@ def compute_composite_ABCD(list path, unicode direction, bint symbolic):
 
 
 def acc_gouy(
-    list path, unicode direction='x', q_in=None, zextra=None, bint symbolic=False, bint degrees=True
+    list path, q_in, unicode direction='x', zextra=None, bint symbolic=False, bint degrees=True
 ):
     cdef:
         object model
@@ -1291,22 +1291,6 @@ def acc_gouy(
         return agouy
 
     model = t.node._model
-
-    if q_in is None:
-        trace = model.beam_trace(store=False)
-
-        qx, qy = trace[t.node]
-        if is_x_plane:
-            q_in = qx
-        else:
-            q_in = qy
-    else:
-        if not isinstance(q_in, BeamParam):
-            q_in = BeamParam(
-                q=complex(q_in),
-                wavelength=model.lambda0,
-                nr=t.nr,
-            )
 
     q = q_in
     gouy_start_space = None
