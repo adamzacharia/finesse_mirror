@@ -93,8 +93,7 @@ cdef class KLUSimulation(BaseMatrixSimulation):
         # Initialising the simulation expects there to be a self._M class that handles the
         # matrix build/memory/etc. This must be set before initialising.
 
-        if self._initialise():
-            raise Exception("Initial state of model is invalid, unable to continue.")
+        self._initialise()
 
         self._M.construct()
         # Point output to RHS view which klu replaces with solution after solving

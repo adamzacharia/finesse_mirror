@@ -129,7 +129,6 @@ class Model:
             "disable": None,
             "symmetric": True,
             "store": True,
-            "invalid_action": "raise",
         }
 
         self.__simulations = []  # list of simulations this model is associated with
@@ -1848,9 +1847,6 @@ class Model:
         self.__toggle_param_locks(False)
         self.__is_built = False
 
-        # reset beam tracing behaviour to raising an exception when state is invalid
-        self.__beam_trace_args["invalid_action"] = "raise"
-
     def run(self):
         """
         Runs the current analysis set for this model.
@@ -1929,10 +1925,6 @@ class Model:
         self.__toggle_param_locks(True)
 
         self._unfreeze()
-
-        # default behaviour of a simulation should be to mask invalid
-        # beam trace regions instead of raising an exception
-        self.__beam_trace_args["invalid_action"] = "mask"
 
         needs_matrix = (
             any(d.needs_fields for d in self.detectors) or self.fsig.f.value is not None
@@ -2638,7 +2630,6 @@ class Model:
         disable=None,
         symmetric=True,
         store=True,
-        invalid_action="raise",
         solution_name="beam_trace",
     ):
         """Performs a beam trace setting/updating entries for all optical
@@ -2674,16 +2665,6 @@ class Model:
         store : bool, optional
             Flag to determine whether to store the results of a beam trace in
             in the :attr:`Model.last_trace` property. Defaults to `True`.
-
-        invalid_action : str, optional
-            Specifies the action to take when an invalid beam trace is encountered
-            (i.e. when a beam trace cannot be performed due to no stable cavities nor
-            manually set beam parameters present). This can be ('raise', 'mask' or
-            'return_last').
-
-            A value of 'raise' indicates that an exception should be raised, 'mask'
-            sets the `last_trace` property to None and returns None, whilst
-            'return_last' just returns the last valid trace solution.
 
         Raises
         ------
@@ -2748,7 +2729,7 @@ class Model:
             )
 
         if not self.__cavities and not self.__gauss_commands:
-            return self.__handle_invalid_trace(invalid_action, self.__cavities)
+            self.__handle_invalid_trace()
 
         cavities = list(self.__cavities.keys())
         gausses = self.__gauss_commands
@@ -2777,7 +2758,7 @@ class Model:
             filter(lambda x: x.is_stable and not x.is_critical, cavities)
         )
         if not stable_cavities and not gausses:
-            return self.__handle_invalid_trace(invalid_action, cavities)
+            self.__handle_invalid_trace(cavities)
 
         # Save the planet! Here we only clear and re-plant the forest if:
         #  - a component has been added / removed from the model since last call
@@ -2803,17 +2784,23 @@ class Model:
 
         return trace
 
-    def __handle_invalid_trace(self, invalid_action, cavities):
+    def __handle_invalid_trace(self, cavities=None):
         msg = f"""Unable to perform a beam trace!
 
     - No manually set beam parameters have been specified.
             """
 
+        if cavities is None:
+            cavities = []
         crit = ", ".join(
             [f"{cav.name}: g = {cav.g}" for cav in cavities if cav.is_critical]
         )
         unst = ", ".join(
-            [f"{cav.name}: g = {cav.g}" for cav in cavities if not cav.is_stable]
+            [
+                f"{cav.name}: g = {cav.g}"
+                for cav in cavities
+                if not cav.is_stable and not cav.is_critical
+            ]
         )
 
         if cavities:
@@ -2828,17 +2815,7 @@ class Model:
       explicitly added, they are NOT auto-generated from your configuration.
             """
 
-        if invalid_action.casefold() == "raise":
-            raise BeamTraceException(msg)
-        elif invalid_action.casefold() == "mask":
-            LOGGER.error(msg)
-
-            return None
-        elif invalid_action.casefold() == "return_last":
-            msg += "\n\nReturning the last valid beam trace solution.\n"
-            LOGGER.error(msg)
-
-            return self.last_trace
+        raise BeamTraceException(msg)
 
     def utility_trace(
         self,

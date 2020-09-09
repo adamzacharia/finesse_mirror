@@ -131,6 +131,7 @@ cdef class BaseSimulation:
         self.frequency_map = None
         self.nhoms = 1
         self.any_frequencies_changing = True
+        self.frequency_info = None
         self._c_node_info = NULL
         self.trace = NULL
         self.ptr_to_refill = NULL
@@ -148,7 +149,7 @@ cdef class BaseSimulation:
             free(self.trace)
         if self.ptr_to_refill != NULL:
             free(self.ptr_to_refill)
-        if len(self.frequency_info):
+        if self.frequency_info is not None and len(self.frequency_info):
             free(&(self.frequency_info[0]))
 
     cdef _initialise_submatrices(self):
@@ -652,9 +653,7 @@ cdef class BaseSimulation:
         #            the next few calls as trace data is required for these
         cdef TraceForest model_trace_forest = self.model._trace_forest
         if self.is_modal and not self.is_audio:
-            trace = self.model.beam_trace(**self.model.beam_trace_args)
-            if trace is None:
-                return 1
+            self.model.beam_trace(**self.model.beam_trace_args)
 
         # construct the forest of changing trace trees - need to do this
         # here as the _get_workspace method of Connectors requires the
