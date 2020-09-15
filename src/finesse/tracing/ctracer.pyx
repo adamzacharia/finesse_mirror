@@ -14,6 +14,7 @@ import networkx as nx
 
 # TODO (sjr) Probably worth making BeamParam into a cdef class now
 from finesse.gaussian import BeamParam, transform_beam_param
+from finesse.exceptions import TotalReflectionError
 
 
 LOGGER = logging.getLogger(__name__)
@@ -148,7 +149,7 @@ cdef class TraceForest:
 
         return trace
 
-    cdef void _add_internal_cavity_trees(self, list cavities):
+    cdef int _add_internal_cavity_trees(self, list cavities) except -1:
         cdef:
             Py_ssize_t Ncavs = len(cavities)
             Py_ssize_t cav_idx
@@ -163,8 +164,9 @@ cdef class TraceForest:
             self.N_trees += 1
 
         self.cavities = cavities
+        return 0
 
-    cdef void _add_external_cavity_trees(self):
+    cdef int _add_external_cavity_trees(self) except -1:
         cdef:
             Py_ssize_t Ncavs = len(self.cavities)
             Py_ssize_t cav_idx
@@ -199,11 +201,15 @@ cdef class TraceForest:
 
                     _gather_nodes(new_tree, self.node_coverage)
 
-    cdef void add_cavity_trees(self, list cavities):
+        return 0
+
+    cdef int add_cavity_trees(self, list cavities) except -1:
         self._add_internal_cavity_trees(cavities)
         self._add_external_cavity_trees()
 
-    cdef void add_gauss_trees(self, dict gausses, object startnode):
+        return 0
+
+    cdef int add_gauss_trees(self, dict gausses, object startnode) except -1:
         cdef:
             Py_ssize_t tree_idx
 
@@ -323,6 +329,8 @@ cdef class TraceForest:
         for rm_tree in trees_to_remove:
             self.forest.remove(rm_tree)
             self.N_trees -= 1
+
+        return 0
 
     # FIXME (sjr) This won't work for non-symmetric traces in some cases
     #             -> i.e. when there's no way to get to opposite of some
@@ -878,12 +886,15 @@ cdef class TraceTree:
         else:
             comp = parent_node.space
 
-        self.sym_left_abcd_x, self.left_abcd_x = comp.ABCD(
-            parent_node, sub_tree.node, direction='x', retboth=True
-        )
-        self.sym_left_abcd_y, self.left_abcd_y = comp.ABCD(
-            parent_node, sub_tree.node, direction='y', retboth=True
-        )
+        try:
+            self.sym_left_abcd_x, self.left_abcd_x = comp.ABCD(
+                parent_node, sub_tree.node, direction='x', retboth=True
+            )
+            self.sym_left_abcd_y, self.left_abcd_y = comp.ABCD(
+                parent_node, sub_tree.node, direction='y', retboth=True
+            )
+        except TotalReflectionError:
+            raise
 
         # co-ordinate system transformation on reflection due
         # to rotation around vertical axis (inversion)
@@ -927,12 +938,15 @@ cdef class TraceTree:
         else:
             comp = parent_node.space
 
-        self.sym_right_abcd_x, self.right_abcd_x = comp.ABCD(
-            parent_node, sub_tree.node, direction='x', retboth=True
-        )
-        self.sym_right_abcd_y, self.right_abcd_y = comp.ABCD(
-            parent_node, sub_tree.node, direction='y', retboth=True
-        )
+        try:
+            self.sym_right_abcd_x, self.right_abcd_x = comp.ABCD(
+                parent_node, sub_tree.node, direction='x', retboth=True
+            )
+            self.sym_right_abcd_y, self.right_abcd_y = comp.ABCD(
+                parent_node, sub_tree.node, direction='y', retboth=True
+            )
+        except TotalReflectionError:
+            raise
 
         sub_tree.is_x_changing |= (
             self.sym_right_abcd_x is not None

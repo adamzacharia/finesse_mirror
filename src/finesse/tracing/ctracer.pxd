@@ -22,11 +22,11 @@ cdef class TraceForest:
 
     cpdef void clear(self)
 
-    cdef void _add_internal_cavity_trees(self, list cavities)
-    cdef void _add_external_cavity_trees(self)
-    cdef void add_cavity_trees(self, list cavities)
+    cdef int _add_internal_cavity_trees(self, list cavities) except -1
+    cdef int _add_external_cavity_trees(self) except -1
+    cdef int add_cavity_trees(self, list cavities) except -1
 
-    cdef void add_gauss_trees(self, dict gausses, object startnode)
+    cdef int add_gauss_trees(self, dict gausses, object startnode) except -1
 
     cdef int add_beamsplitter_branch_trees(self) except -1
 
