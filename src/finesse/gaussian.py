@@ -353,16 +353,27 @@ class BeamParam:
         """
         return self.__symbolic
 
-    def eval(self, **kwargs):
+    def eval(self, as_bp=True, **kwargs):
         """Evaluate the symbolic beam parameter. Parameter substitutions
         can be performed via `kwargs`.
 
         Note that this simply returns :attr:`BeamParam.q` if this is not symbolic.
+
+        Parameters
+        ----------
+        as_bp : bool, optional; default: True
+            Flag indicating whether to return result as a :class:`BeamParam` instance.
         """
         if not self.symbolic:
-            return self.q
+            q = self.q
+        else:
+            q = self.q.eval(**kwargs)
+            as_bp &= not isinstance(q, np.ndarray)
 
-        return self.q.eval(**kwargs)
+        if as_bp:
+            return BeamParam(wavelength=self.wavelength, q=q, nr=self.nr)
+
+        return q
 
     @property
     def wavelength(self):

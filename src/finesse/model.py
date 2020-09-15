@@ -2542,10 +2542,8 @@ class Model:
         By setting the argument `symbolic` to true, this method will return a symbolic
         representation of the accumulated Gouy phase rather than a number.
 
-        If the argument `q_in` is not specified then this value will be taken from the
-        last model beam trace entry for the start node in the path. And if no beam trace
-        has been performed on the model yet then this method will execute one (but not store
-        it) and use that to initialise `q_in`.
+        If the argument `q_in` is not specified then this value will be determined
+        from a call to :meth:`Model.beam_trace`.
 
         Parameters
         ----------
@@ -2602,8 +2600,20 @@ class Model:
         path_nodes = path.nodes_only
         first_node = path_nodes[0]
         if first_node.is_input:
+            prev_node = first_node
             path_nodes = path_nodes[1:]
             first_node = path_nodes[0]
+
+            if q_in is not None:  # propagate q_in to next output node
+                comp = prev_node.component
+                q_in = transform_beam_param(
+                    comp.ABCD(
+                        prev_node, first_node, direction=direction, symbolic=symbolic
+                    ),
+                    q_in,
+                    ctracer.refractive_index(prev_node),
+                    ctracer.refractive_index(first_node),
+                )
 
         if q_in is None:
             trace = self.beam_trace(store=False)

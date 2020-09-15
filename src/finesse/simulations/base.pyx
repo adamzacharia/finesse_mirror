@@ -681,8 +681,6 @@ cdef class BaseSimulation:
         if self.is_matrix_sim:
             self._initialise_submatrices()
 
-        return 0
-
     cpdef _initialise_frequencies(self):
         #-------------------------------------------------------------------------------------------
         # Optical frequencies
