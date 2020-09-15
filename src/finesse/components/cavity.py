@@ -14,7 +14,7 @@ from finesse import _CONFIG
 import finesse.components as components
 from finesse.components.modal.cavity import CavityWorkspace
 import finesse.tracing.ctracer as ctracer
-from finesse.components.node import OpticalNode
+from finesse.components.node import OpticalNode, Port
 from finesse import constants
 from finesse.element import ModelElement
 from finesse.gaussian import BeamParam
@@ -43,17 +43,28 @@ class Cavity(ModelElement):
     name : str
         Name of newly created cavity.
 
-    source : :class:`.OpticalNode`
-        Node that the cavity path starts from. If no `via` node is specified, then the cavity
+    source : :class:`.OpticalNode` or :class:`.Port`
+        Node / Port that the cavity path starts from. If no `via` node is specified, then the cavity
         path will be given by the shortest path from source back to the component that owns
         source.
 
+        If a port is given then the *output* optical node of that port will be used as the source.
+
     via : :class:`.OpticalNode`, optional
         Node that the cavity path must traverse via; defaults to `None`.
+
+        Note that, unlike `source`, this cannot be a :class:`.Port` object as this would be ambiguous
+        for beamsplitter type components - i.e. determination of which node to use cannot be
+        assumed automatically.
     """
 
     def __init__(self, name, source, via=None):
         super().__init__(name)
+
+        # If the source is a port then use the output node
+        # of this port as the source for the cavity path
+        if isinstance(source, Port):
+            source = source.o
 
         if not isinstance(source, OpticalNode):
             raise TypeError("Expected source to be an OpticalNode.")
