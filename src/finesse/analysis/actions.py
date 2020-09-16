@@ -144,6 +144,29 @@ class BeamTrace(Action):
         ws.s_prev.add(ws.model.beam_trace(solution_name=self.name, **self.kwargs))
 
 
+class Scale(Action):
+    """Action for scaling simulation outputs by some fixed amount.
+    Included for compatibility with legacy Finesse code. New users
+    should apply any desired scalings manually from Python.
+
+    Parameters
+    ----------
+    detectors : dict
+        A dictionary of `detector name: scaling factor` mappings.
+    """
+
+    def __init__(self, name, scales, **kwargs):
+        super().__init__(name)
+        self.kwargs = kwargs
+        self._info.makes_solution = False
+        self.scales = scales
+
+    def do(self, ws):
+        sol = ws.s_prev[-1]
+        for det, fac in self.scales.items():
+            sol._outputs[det][()] *= fac
+
+
 class UtilityTrace(Action):
     """Action for performing a utility beam trace on a pre-defined path of a model."""
 

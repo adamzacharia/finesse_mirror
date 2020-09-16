@@ -869,6 +869,42 @@ class KatParser(BaseKatParser):
                     else:
                         setattr(component, put["parameter"], value)
 
+        scales = {}
+        for block, d in blocks.items():
+            for scale in d["scales"]:
+                v = scale["value"]
+                if isinstance(v, str):
+                    import numpy as np
+
+                    s = v.lower()
+                    if s == "deg":
+                        scale["value"] = 180 / np.pi
+                    elif s == "rad":
+                        scale["value"] = np.pi / 180
+                    elif s == "meter":
+                        scale["value"] = 2 * np.pi / model.lambda0
+                    else:
+                        LOGGER.error(
+                            f"Scale type '{v}' not recognised, not performing scaling."
+                        )
+                        scale["value"] = 1
+                comp = scale["component"]
+                if comp is not None:
+                    if comp in scales:
+                        scales[comp] *= scale["value"]
+                    else:
+                        scales[comp] = scale["value"]
+                else:
+                    for det in model.detectors:
+                        if det.name in scales:
+                            scales[det.name] *= scale["value"]
+                        else:
+                            scales[det.name] = scale["value"]
+        if len(scales) > 0:
+            analyses[0] = analysis.actions.Serial(
+                analyses[0], analysis.actions.Scale("Scale", scales)
+            )
+
         if len(analyses) > 1:
             raise NotImplementedError(
                 "Handling multiple analyses for legacy parsing not implemented yet"
@@ -921,6 +957,7 @@ class _KatLEX(Lexer):
         "QUANTUM_NOISE_DETECTOR",
         "QUANTUM_SHOT_NOISE_DETECTOR",
         "RETRACE",
+        "SCALE",
         "SET",
         "SPACE",
         "STARTNODE",
@@ -999,6 +1036,7 @@ class _KatLEX(Lexer):
     QUANTUM_SHOT_NOISE_DETECTOR = r"qshot\s"
     RETRACE = r"retrace"
     STARTNODE = r"startnode\s"
+    SCALE = r"scale\s"
     SET = r"set\s"
     SPACE = r"s\s"
     TEM = r"tem\s"
@@ -1215,6 +1253,11 @@ class _KatLEX(Lexer):
         t.value = t.value.strip()
         return t
 
+    def SCALE(self, t):
+        self.push_state(_KatComponentLEX)
+        t.value = t.value.strip()
+        return t
+
     def SET(self, t):
         self.push_state(_KatComponentLEX)
         t.value = t.value.strip()
@@ -1424,6 +1467,7 @@ class _KatYACC(Parser):
             "phase": 3,
             "retrace": None,
             "startnode": None,
+            "scales": [],
             "tems": [],
             "masks": [],
             "noplots": [],
@@ -1859,6 +1903,14 @@ class _KatYACC(Parser):
             values.append(False)
         block = self.block
         self.blocks[block]["puts"].append(dict(zip(params, values)))
+
+    @_("SCALE NUMBER optstr", "SCALE STRING optstr")
+    def instruction(self, p):
+        params = ["value", "component"]
+        values = [p[i] for i in range(1, len(p))]
+
+        block = self.block
+        self.blocks[block]["scales"].append(dict(zip(params, values)))
 
     @_("SET STRING STRING STRING")
     def instruction(self, p):
