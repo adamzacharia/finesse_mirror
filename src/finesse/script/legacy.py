@@ -514,7 +514,11 @@ class KatParser(BaseKatParser):
             # as we want to use this for camera axis sweep checking
             xax_param = xaxis["parameter"]
 
-            xaxis["parameter"] = getattr(comp, f"{xaxis['parameter']}")
+            # phase1 & f1 for a pd1 have had the 1 removed, so rename them here
+            if isinstance(comp, detectors.PowerDetectorDemod1) and xax_param[-1] == "1":
+                xax_param = xax_param[:-1]
+
+            xaxis["parameter"] = getattr(comp, xax_param)
             # cannot scan axes of Pixel, this is now done via ScanLine or Image type
             # cameras so we begin the process of transforming to one of these here
             if not (
