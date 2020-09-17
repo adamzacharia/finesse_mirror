@@ -334,7 +334,7 @@ class BeamParam:
 
             self.__q = q
         else:
-            raise Exception("Incorrect usage for gauss_param constructor")
+            raise Exception("Incorrect usage for BeamParam constructor")
 
     def __repr__(self):
         return "<%s (w0=%s, w=%s, z=%s) at %s>" % (

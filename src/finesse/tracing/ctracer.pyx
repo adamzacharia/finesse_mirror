@@ -1268,43 +1268,68 @@ def compute_composite_ABCD(list path, unicode direction, bint symbolic):
 
         t = t.left
 
-    t = t.parent
+    if symbolic:
+        return _composite_ABCD_symbolic(t, is_x_plane)
+
+    return _composite_ABCD_numeric(t, is_x_plane)
+
+
+cdef np.ndarray[double, ndim=2] _composite_ABCD_numeric(TraceTree last_branch, bint is_x_plane):
+    cdef:
+        np.ndarray[double, ndim=2] M = np.eye(2)
+        double[:, ::1] M_view = M
+
+        TraceTree t = last_branch.parent
+
     while t is not None:
         if is_x_plane:
-            if symbolic:
-                sym_abcd_multiply(
-                    M_sym_view, t.sym_left_abcd_x, out=M_sym_view, m2_refl_transform=t.is_left_surf_refl
-                )
-            else:
-                abcd_multiply(M_num_view, t.left_abcd_x, out=M_num_view, m2_refl_transform=t.is_left_surf_refl)
+            abcd_multiply(
+                M_view, t.left_abcd_x, out=M_view,
+                m2_refl_transform=t.is_left_surf_refl,
+            )
         else:
-            if symbolic:
-                sym_abcd_multiply(M_sym_view, t.sym_left_abcd_y, out=M_sym_view)
-            else:
-                abcd_multiply(M_num_view, t.left_abcd_y, out=M_num_view)
+            abcd_multiply(
+                M_view, t.left_abcd_y, out=M_view,
+            )
 
         t = t.parent
 
-    if symbolic:
-        return M_sym
+    return M
 
-    return M_num
+
+cdef np.ndarray[object, ndim=2] _composite_ABCD_symbolic(TraceTree last_branch, bint is_x_plane):
+    cdef:
+        np.ndarray[object, ndim=2] M = np.eye(2, dtype=object)
+        object[:, ::1] M_view = M
+
+        TraceTree t = last_branch.parent
+
+    while t is not None:
+        if is_x_plane:
+            sym_abcd_multiply(
+                M_view, t.sym_left_abcd_x, out=M_view,
+                m2_refl_transform=t.is_left_surf_refl,
+            )
+        else:
+            sym_abcd_multiply(
+                M_view, t.sym_left_abcd_y, out=M_view,
+            )
+
+        t = t.parent
+
+    return M
 
 
 def acc_gouy(
     list path, q_in, unicode direction='x', zextra=None, bint symbolic=False, bint degrees=True
 ):
     cdef:
-        object model
-
         TraceTree t = TraceTree.from_path(path)
         object agouy = 0.0
         bint is_x_plane = direction == 'x'
 
     if t is None:
         return agouy
-
-    model = t.node._model
 
     q = q_in
     gouy_start_space = None
@@ -1343,6 +1368,71 @@ def acc_gouy(
         return np.degrees(agouy)
 
     return agouy
+
+
+def symbolic_trace(
+    list path,
+    q_in,
+    unicode direction='x',
+):
+    cdef:
+        TraceTree t = TraceTree.from_path(path)
+        bint is_x_plane = direction == 'x'
+
+        np.ndarray[object, ndim=2] M = np.eye(2, dtype=object)
+        object[:, ::1] M_view = M
+
+        dict node_info = {}
+        dict comp_info = {}
+
+        dict info_at_node
+        dict info_at_space
+        dict info_at_comp
+
+    q = q_in
+    while t is not None:
+        info_at_node = {
+            "q": q,
+            "ABCD": _composite_ABCD_symbolic(t, is_x_plane),
+        }
+        node_info[t.node] = info_at_node
+
+        space = t.node.space
+        info_at_space = comp_info.get(space, {})
+        comp = t.node.component
+        info_at_comp = comp_info.get(comp, {})
+        if t.node.is_input:
+            # Space was traversed so compute the accumulated Gouy over it
+            if info_at_space:
+                q1 = info_at_space["q_in"]
+                q2 = q
+
+                info_at_space["acc_gouy"] = np.degrees(q2.gouy() - q1.gouy())
+            info_at_space["q_out"] = q
+            info_at_comp["q_in"] = q
+        else:
+            info_at_space["q_in"] = q
+            info_at_comp["q_out"] = q
+
+        comp_info[space] = info_at_space
+        comp_info[comp] = info_at_comp
+
+        if t.left is not None:
+            if is_x_plane:
+                abcd = t.sym_left_abcd_x.base
+            else:
+                abcd = t.sym_left_abcd_y.base
+
+            q = transform_beam_param(abcd, q, t.nr, t.left.nr)
+
+        t = t.left
+
+    total_acc_gouy = 0
+    for info in comp_info.values():
+        acc_gouy = info.get("acc_gouy", 0)
+        total_acc_gouy += acc_gouy
+
+    return node_info, comp_info, total_acc_gouy
 
 
 cdef void propagate(TraceTree tree, dict trace, double lambda0, bint symmetric):

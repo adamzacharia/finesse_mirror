@@ -56,6 +56,7 @@ from finesse.solutions import (
     ABCDSolution,
     SimulationTraceSolution,
     UtilityTraceSolution,
+    SymbolicPropagationSolution,
 )
 import finesse.tracing.ctracer as ctracer
 from finesse.utilities import valid_name, pairwise, ngettext, is_iterable
@@ -127,6 +128,7 @@ class Model:
             "startnode": None,
             "order": None,
             "disable": None,
+            "enable_only": None,
             "symmetric": True,
             "store": True,
         }
@@ -2626,18 +2628,169 @@ class Model:
         else:
             if not isinstance(q_in, BeamParam):
                 q_in = BeamParam(
-                    q=complex(q_in),
+                    q=q_in,
                     wavelength=self.lambda0,
                     nr=ctracer.refractive_index(first_node),
                 )
 
         return ctracer.acc_gouy(path_nodes, q_in, direction, extra_z, symbolic, degrees)
 
+    def cavity_mismatch(self, cav1=None, cav2=None):
+        """Computes the mismatch parameter (see :meth:`.BeamParam.mismatch` for the equation)
+        between cavities of the model.
+
+        If either / both of `cav1`, `cav2` are not specified then these will be set to
+        all the cavities of the model. This means that the default behaviour of this method
+        (specifying no args) is to compute mismatches between each cavity in the model.
+
+        Parameters
+        ----------
+        cav1 : :class:`.Cavity`, str, optional; default: None
+            A single cavity object (or its name). Defaults to None such that
+            all cavities are used.
+
+        cav2 : :class:`.Cavity`, str, optional; default: None
+            Same as `cav1`.
+
+        Returns
+        -------
+        out : tuple or dict
+            If both `cav1` and `cav2` are given then a tuple of the x, y mismatches
+            between these two cavities are returned.
+
+            Otherwise, a dict with `(c1, c2): mmx, mmy` mappings is returned, where
+            `c1`, `c2` are the cavity names and `mmx`, `mmy` are the mismatches in
+            the x, y planes for these cavities, respectively.
+        """
+        if cav1 is None:
+            cavs_outer = self.cavities
+        else:
+            if isinstance(cav1, str):
+                _c1 = self.__elements.get(cav1)
+            else:
+                _c1 = cav1
+            if not isinstance(_c1, Cavity):
+                raise ValueError(f"Invalid argument type/name for cav1: {cav1}")
+
+            cavs_outer = [_c1]
+
+        if cav2 is None:
+            cavs_inner = self.cavities
+        else:
+            if isinstance(cav2, str):
+                _c2 = self.__elements.get(cav2)
+            else:
+                _c2 = cav2
+            if not isinstance(_c2, Cavity):
+                raise ValueError(f"Invalid argument type/name for cav2: {cav2}")
+
+            cavs_inner = [_c2]
+
+        mismatches_x = {}
+        mismatches_y = {}
+        for c1 in cavs_outer:
+            trace = self.beam_trace(store=False, enable_only=c1)
+            for c2 in cavs_inner:
+                if c1 is c2:
+                    mismatches_x[(c1.name, c2.name)] = mismatches_x[
+                        (c2.name, c1.name)
+                    ] = 0
+                    mismatches_y[(c1.name, c2.name)] = mismatches_y[
+                        (c2.name, c1.name)
+                    ] = 0
+                else:
+                    q1x, q1y = trace[c2.source]
+                    q2x, q2y = c2.qx, c2.qy
+
+                    mmx = BeamParam.mismatch(q1x, q2x)
+                    mmy = BeamParam.mismatch(q1y, q2y)
+
+                    mismatches_x[(c1.name, c2.name)] = mismatches_x[
+                        (c2.name, c1.name)
+                    ] = mmx
+                    mismatches_y[(c1.name, c2.name)] = mismatches_y[
+                        (c2.name, c1.name)
+                    ] = mmy
+
+        if cav1 is not None and cav2 is not None:
+            return list(mismatches_x.values())[0], list(mismatches_y.values())[0]
+
+        return mismatches_x, mismatches_y
+
+    def symbolic_trace(
+        self,
+        from_node=None,
+        to_node=None,
+        via_node=None,
+        path=None,
+        direction="x",
+        q_in=None,
+        solution_name=None,
+        **kwargs,
+    ):
+        """Computes symbolic expressions for the beam parameter at each node in the
+        specified path and the accumulated Gouy phase for each space in the path.
+
+        The argument `q_in` can be used to specify an arbitrary input beam parameter
+        to be used at the starting node of the propagation. If not given then this
+        will be determined from a call to :meth:`Model.beam_trace`. Arguments to this
+        beam trace call can be passed via the `kwargs` of this method.
+        """
+        if path is not None:
+            if from_node is not None or to_node is not None or via_node is not None:
+                raise ValueError(
+                    "Cannot specify both path and any of "
+                    "(from_node, to_node, via_node)."
+                )
+
+            if not isinstance(path, OpticalPath):
+                raise TypeError(
+                    "Expected path to be of type OpticalPath (i.e. return "
+                    "value of a Model.path call), but got an object of "
+                    f"type: {type(path)}"
+                )
+        else:
+            if from_node is None or to_node is None:
+                raise ValueError(
+                    "One of: path OR (from_node, to_node) must be specified."
+                )
+
+            path = self.path(from_node, to_node, via_node=via_node)
+
+        path_nodes = path.nodes_only
+        first_node = path_nodes[0]
+        if q_in is None:
+            trace = self.beam_trace(store=False, **kwargs)
+
+            qx_in, qy_in = trace[first_node]
+            if direction == "x":
+                q_in = qx_in
+            else:
+                q_in = qy_in
+        else:
+            if not isinstance(q_in, BeamParam):
+                q_in = BeamParam(
+                    q=q_in,
+                    wavelength=self.lambda0,
+                    nr=ctracer.refractive_index(first_node),
+                )
+
+        node_info, comp_info, total_acc_gouy = ctracer.symbolic_trace(
+            path_nodes, q_in, direction
+        )
+        if solution_name is None:
+            solution_name = f"SymbolicTrace_{from_node.full_name}_{to_node.full_name}"
+
+        return SymbolicPropagationSolution(
+            solution_name, node_info, comp_info, total_acc_gouy
+        )
+
     def beam_trace(
         self,
         startnode=None,
         order=None,
         disable=None,
+        enable_only=None,
         symmetric=True,
         store=True,
         solution_name="beam_trace",
@@ -2663,8 +2816,15 @@ class Model:
             first then gauss objects, in the order in which they were added to the model.
 
         disable : sequence, optional: default: None
-            A list of dependencies to disable. These dependencies can be either gauss / cavity
-            objects or the names of these objects.
+            A single dependency or list of dependencies to disable. These dependencies can
+            be either gauss / cavity objects or the names of these objects.
+
+            Note that this argument is ignored if `enable_only` is specified.
+
+        enable_only : sequence, optional: default: None
+            A single dependency or list of dependencies to explicity enable, all other
+            dependencies will be switched off for the trace call. These dependencies can
+            be either gauss / cavity objects or the names of these objects.
 
         symmetric : bool, optional
             Flag to determine whether opposite node direction
@@ -2744,7 +2904,7 @@ class Model:
         cavities = list(self.__cavities.keys())
         gausses = self.__gauss_commands
 
-        if disable is not None:
+        if disable is not None and enable_only is None:
             if not hasattr(disable, "__getitem__") or isinstance(disable, str):
                 disable = [disable]
 
@@ -2758,11 +2918,34 @@ class Model:
                 elif isinstance(item, Cavity):
                     cavities.remove(item)
                 else:
-                    LOGGER.warn("Unrecognised item %s in disable sequence", item)
+                    LOGGER.warning("Unrecognised item %s in disable sequence", item)
 
             gausses = {
                 k: v for k, v in self.__gauss_commands.items() if k not in gauss_to_rm
             }
+
+        if enable_only is not None:
+            if not hasattr(enable_only, "__getitem__") or isinstance(enable_only, str):
+                enable_only = [enable_only]
+
+            for i, item in enumerate(enable_only):
+                if isinstance(item, str):
+                    item_obj = self.__elements.get(item)
+                else:
+                    item_obj = item
+
+                if not isinstance(item_obj, (Gauss, Cavity)):
+                    LOGGER.warning(
+                        "Ignoring unrecognised item %s in enable_only sequence "
+                        "passed to beam_trace.",
+                        item_obj,
+                    )
+
+                enable_only[i] = item_obj
+
+            cavities = list(filter(lambda x: x in enable_only, cavities))
+            gausses = {k: v for k, v in gausses.items() if k in enable_only}
+            priority = {k: v for k, v in priority.items() if k in priority}
 
         stable_cavities = list(
             filter(lambda x: x.is_stable and not x.is_critical, cavities)
@@ -2777,6 +2960,8 @@ class Model:
         self._rebuild_trace_forest |= (
             self._trace_forest.symmetric != symmetric
             or self._trace_forest.priority_map != priority
+            or self._trace_forest.cavities != stable_cavities
+            or self._trace_forest.gausses != gausses
         )
         if self._rebuild_trace_forest:
             LOGGER.info("Re-planting the Model trace forest.")

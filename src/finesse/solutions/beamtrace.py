@@ -8,6 +8,7 @@ from collections import OrderedDict, namedtuple
 import numpy as np
 
 from finesse.components import Cavity
+from finesse.components.general import Connector
 from finesse.components.node import Port, OpticalNode
 from finesse.solutions.base import BaseSolution
 from finesse.utilities import SI, SI_VALUE, SI_LABEL
@@ -104,6 +105,59 @@ class ABCDSolution(BaseSolution):
 
         # TODO (sjr) Evaluate each ABCD matrix in (N, 2, 2) using the given
         #            kwargs and then do np.linalg.multi_dot on result
+
+
+class SymbolicPropagationSolution(BaseSolution):
+    def __init__(self, name, node_info, comp_info, acc_gouy):
+        super().__init__(name)
+        self.node_info = node_info
+        self.comp_info = comp_info
+        self.total_acc_gouy = acc_gouy
+
+        self.empty = False
+
+    @property
+    def full_ABCD(self):
+        last_node_info = list(self._node_info.values())[-1]
+        return last_node_info["ABCD"]
+
+    def acc_gouy(self, *args, symbolic=True):
+        agouy = 0
+
+        for space in args:
+            agouy += self._comp_info[space]["acc_gouy"]
+
+        if not symbolic:
+            return agouy.eval()
+
+        return agouy
+
+    def beamsize(self, at, connector_in=True, symbolic=True):
+        if isinstance(at, OpticalNode):
+            w = self._node_info[at]["q"].w
+            if not symbolic:
+                return w.eval()
+
+            return w
+
+        if isinstance(at, Connector):
+            k = "q_in" if connector_in else "q_out"
+            w = self._comp_info[at][k].w
+            if not symbolic:
+                return w.eval()
+
+            return w
+
+        raise TypeError(f"Invalid type for at: {at}")
+
+    def __getitem__(self, key):
+        if isinstance(key, OpticalNode):
+            return self._node_info[key]
+
+        if isinstance(key, Connector):
+            return self._comp_info[key]
+
+        raise TypeError(f"Invalid type for key: {key}")
 
 
 class BaseTraceSolution(BaseSolution, metaclass=abc.ABCMeta):
