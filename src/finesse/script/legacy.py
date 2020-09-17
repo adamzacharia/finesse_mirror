@@ -1727,7 +1727,6 @@ class _KatYACC(Parser):
 
         block = self.block
         self.blocks[block]["motion_detectors"].append(dict(zip(params, values)))
-        self.blocks[block]["all_detectors"].append(dict(zip(params, values)))
 
     @_(
         "POWER_DETECTOR STRING STRING",
