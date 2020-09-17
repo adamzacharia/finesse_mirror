@@ -245,6 +245,56 @@ class KatParser(BaseKatParser):
 
                 model.connect(node1, node2, **kwargs)
 
+        # Create fsigs
+        for block, d in blocks.items():
+            for fsig in d["fsigs"]:
+                if model.fsig.f.value is None:
+                    model.fsig.f = parse_parameter(fsig["f"])
+                    model.alternate_name_map["fs"] = model.fsig.f.value
+                    model.alternate_name_map["mfs"] = model.fsig.f.value
+                elif model.fsig.f.value != parse_parameter(fsig["f"]):
+                    raise ValueError("Cannot have more than one signal frequency.")
+
+                # fsig command is specifying an input not just a frequency
+                if len(fsig.keys()) == 2:
+                    # Need to make some dummy object here to reference
+                    # the model fsig value legacy issues of dealing with
+                    # a single parameter that can have multiple names
+                    model.fsig.f = fsig["f"]
+                    model.alternate_name_map[fsig["name"]] = model.fsig
+                else:
+                    comp = model.elements[fsig["component"]]
+                    mod_type = fsig["mod_type"]
+                    scaling = 1
+                    if isinstance(comp, components.Mirror) or isinstance(
+                        comp, components.Beamsplitter
+                    ):
+                        node = comp.mech.z
+                        if mod_type is None or mod_type == "phase":
+                            scaling = model.lambda0 / (2 * constants.PI)
+                        else:
+                            raise ValueError(
+                                f"Unsupported signal type '{mod_type}' at a mirror."
+                            )
+                    else:
+                        if mod_type == "amp":
+                            node = comp.amp.i
+                        elif mod_type == "phase":
+                            node = comp.phs.i
+                        elif mod_type == "freq":
+                            node = comp.frq.i
+                        elif mod_type is None:
+                            if isinstance(comp, components.Laser):
+                                node = comp.frq.i
+                            else:
+                                node = comp.phs.i
+                        else:
+                            raise ValueError(f"Unknown signal type '{mod_type}'.")
+                    signal = components.SignalGenerator(
+                        fsig["name"], node, fsig["amp"] * scaling, fsig["phase"]
+                    )
+                    model.add(signal)
+
         # Create detectors
         # Finesse 2 creates detectors in the order they are defined, regardless of detector type.
         # To mimic this, we add all detectors to an extra all_detectors field of the block, and
@@ -256,7 +306,7 @@ class KatParser(BaseKatParser):
                     args = {}
                     for k, v in det.items():
                         if k not in node_names:
-                            args[k] = det[k]
+                            args[k] = parse_parameter(det[k])
                         else:
                             direction = "o"
                             if v.endswith("*"):
@@ -361,54 +411,6 @@ class KatParser(BaseKatParser):
                     gauss_kwargs["z"] = gauss["zx"]
 
                 model.add(gaussian.Gauss(gauss["name"], node, **gauss_kwargs))
-
-        # Create fsigs
-        for block, d in blocks.items():
-            for fsig in d["fsigs"]:
-                if model.fsig.f.value is None:
-                    model.fsig.f = parse_parameter(fsig["f"])
-                elif model.fsig.f.value != parse_parameter(fsig["f"]):
-                    raise ValueError("Cannot have more than one signal frequency.")
-
-                # fsig command is specifying an input not just a frequency
-                if len(fsig.keys()) == 2:
-                    # Need to make some dummy object here to reference
-                    # the model fsig value legacy issues of dealing with
-                    # a single parameter that can have multiple names
-                    model.fsig.f = fsig["f"]
-                    model.alternate_name_map[fsig["name"]] = model.fsig
-                else:
-                    comp = model.elements[fsig["component"]]
-                    mod_type = fsig["mod_type"]
-                    scaling = 1
-                    if isinstance(comp, components.Mirror) or isinstance(
-                        comp, components.Beamsplitter
-                    ):
-                        node = comp.mech.z
-                        if mod_type is None or mod_type == "phase":
-                            scaling = model.lambda0 / (2 * constants.PI)
-                        else:
-                            raise ValueError(
-                                f"Unsupported signal type '{mod_type}' at a mirror."
-                            )
-                    else:
-                        if mod_type == "amp":
-                            node = comp.amp.i
-                        elif mod_type == "phase":
-                            node = comp.phs.i
-                        elif mod_type == "freq":
-                            node = comp.frq.i
-                        elif mod_type is None:
-                            if isinstance(comp, components.Laser):
-                                node = comp.frq.i
-                            else:
-                                node = comp.phs.i
-                        else:
-                            raise ValueError(f"Unknown signal type '{mod_type}'.")
-                    signal = components.SignalGenerator(
-                        fsig["name"], node, fsig["amp"] * scaling, fsig["phase"]
-                    )
-                    model.add(signal)
 
         # Max TEM
         for block, d in blocks.items():
