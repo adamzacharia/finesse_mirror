@@ -10,6 +10,7 @@ import numpy as np
 from finesse.components import Cavity
 from finesse.components.general import Connector
 from finesse.components.node import Port, OpticalNode
+from finesse.element import evaluate
 from finesse.solutions.base import BaseSolution
 from finesse.utilities import SI, SI_VALUE, SI_LABEL
 from finesse.utilities.misc import is_iterable
@@ -72,92 +73,84 @@ class ABCDSolution(BaseSolution):
         """
         return self._M
 
-    def eval(self, **kwargs):
+    def eval(self):
         """Evaluate the symbolic ABCD matrix.
 
         Computes the numeric form of the ABCD matrix using
-        the ``eval`` method of each parameter reference **OR** the
-        corresponding value in `kwargs`.
-
-        Note that the arguments specified in `kwargs` must be given as
-        ``<component_name>_<param_name>``. For example, if there exists
-        a mirror called ``ITM`` then to substitute a custom value for
-        the the radius of curvature of this mirror in the x-direction, you
-        must use ``ITM_Rcx`` in the argument list to this method.
-
-        The values specified for keyword-arguments can be `np.ndarray`
-        objects. If multiple parameter substitutes are array-like then
-        this method will construct a grid of the correct dimensions over
-        which to perform the evaluations.
-
-        Parameters
-        ----------
-        kwargs : keyword-arguments, optional
-            Optional substitute parameters.
+        the ``eval`` method of each parameter reference.
 
         Returns
         -------
         out : :class:`numpy.ndarray`
             A numeric matrix for the evaluated ABCD.
         """
-        if not kwargs:
+        if not self.symbolic:
             return self.M
 
-        # TODO (sjr) Evaluate each ABCD matrix in (N, 2, 2) using the given
-        #            kwargs and then do np.linalg.multi_dot on result
+        return evaluate(self.M)
 
 
-class SymbolicPropagationSolution(BaseSolution):
-    def __init__(self, name, node_info, comp_info, acc_gouy):
+class PropagationSolution(BaseSolution):
+    def __init__(self, name, node_info, comp_info):
         super().__init__(name)
         self.node_info = node_info
         self.comp_info = comp_info
-        self.total_acc_gouy = acc_gouy
+
+        self.total_acc_gouy = 0
+        for info in comp_info.values():
+            self.total_acc_gouy += info.get("acc_gouy", 0)
 
         self.empty = False
 
     @property
     def full_ABCD(self):
-        last_node_info = list(self._node_info.values())[-1]
+        last_node_info = list(self.node_info.values())[-1]
         return last_node_info["ABCD"]
 
-    def acc_gouy(self, *args, symbolic=True):
+    def acc_gouy(self, *args):
         agouy = 0
-
         for space in args:
-            agouy += self._comp_info[space]["acc_gouy"]
-
-        if not symbolic:
-            return agouy.eval()
-
+            agouy += self.comp_info[space]["acc_gouy"]
         return agouy
 
-    def beamsize(self, at, connector_in=True, symbolic=True):
+    def q(self, at, connector_in=True):
         if isinstance(at, OpticalNode):
-            w = self._node_info[at]["q"].w
-            if not symbolic:
-                return w.eval()
-
-            return w
-
-        if isinstance(at, Connector):
+            q = self.node_info[at]["q"]
+        elif isinstance(at, Connector):
             k = "q_in" if connector_in else "q_out"
-            w = self._comp_info[at][k].w
-            if not symbolic:
-                return w.eval()
+            opp_k = "q_in" if k == "q_out" else "q_out"
+            if k not in self.comp_info[at]:
+                k = opp_k
+            q = self.comp_info[at][k]
+        else:
+            raise TypeError(f"Invalid type for at: {at}")
 
-            return w
+        return q
 
-        raise TypeError(f"Invalid type for at: {at}")
+    def beamsize(self, at, connector_in=True):
+        if isinstance(at, OpticalNode):
+            w = self.node_info[at]["q"].w
+        elif isinstance(at, Connector):
+            k = "q_in" if connector_in else "q_out"
+            opp_k = "q_in" if k == "q_out" else "q_out"
+            if k not in self.comp_info[at]:
+                k = opp_k
+            w = self.comp_info[at][k].w
+        else:
+            raise TypeError(f"Invalid type for at: {at}")
+
+        return w
 
     def __getitem__(self, key):
         if isinstance(key, OpticalNode):
-            return self._node_info[key]
+            return self.node_info[key]
 
         if isinstance(key, Connector):
-            return self._comp_info[key]
+            return self.comp_info[key]
 
         raise TypeError(f"Invalid type for key: {key}")
+
+    # TODO (sjr) Implement plotting and printing methods
 
 
 class BaseTraceSolution(BaseSolution, metaclass=abc.ABCMeta):
@@ -365,6 +358,7 @@ class SimulationTraceSolution(BaseTraceSolution):
         return all_trees
 
 
+# TODO (sjr) Get rid of this
 class UtilityTraceSolution(BaseTraceSolution):
     """Trace solution for utilities."""
 

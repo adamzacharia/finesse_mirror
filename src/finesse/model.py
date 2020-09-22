@@ -53,12 +53,11 @@ from finesse.paths import OpticalPath
 from finesse.tree import TreeNode
 from finesse.simulations import KLUSimulation, AccessSimulation
 from finesse.solutions import (
-    ABCDSolution,
     SimulationTraceSolution,
     UtilityTraceSolution,
-    SymbolicPropagationSolution,
 )
 import finesse.tracing.ctracer as ctracer
+import finesse.tracing.tools as tracetools
 from finesse.utilities import valid_name, pairwise, ngettext, is_iterable
 from finesse.utilities.homs import make_modes, insert_modes, remove_modes
 from finesse.frequency import Fsig
@@ -2447,82 +2446,13 @@ class Model:
         to_node=None,
         via_node=None,
         path=None,
-        direction=None,
+        direction="x",
         symbolic=False,
         solution_name="ABCD",
     ):
-        """Computes the combined ABCD matrix through a given path.
-
-        It is recommended to use the `path` argument (passing a pre-computed
-        path generated with :meth:`.Model.path`) when calling this function in a loop,
-        as this avoids re-computing the path on every iteration.
-
-        Parameters
-        ----------
-        from_node : :class:`.Node`
-            Node to trace from.
-
-        to_node : :class:`.Node`
-            Node to trace to.
-
-        via_node : :class:`.Node`, optional
-            Optional node to trace via.
-
-        path : :class:`.OpticalPath`, optional
-            A pre-generated path to use.
-
-        directon : str, optional
-            Direction of ABCD matrix computation (can be 'x', 'y' or `None`), defaults
-            to `None` so that the matrices for both planes are returned.
-
-        Returns
-        -------
-        matrix : :class:`numpy.ndarray` (or two element tuple of)
-            ABCD matrix between the specified nodes (or a tuple of
-            matrices for both planes if `direction` is `None`).
-        """
-        if path is not None:
-            if from_node is not None or to_node is not None or via_node is not None:
-                raise ValueError(
-                    "Cannot specify both path and any of "
-                    "(from_node, to_node, via_node)."
-                )
-
-            if not isinstance(path, OpticalPath):
-                raise TypeError(
-                    "Expected path to be of type OpticalPath (i.e. return "
-                    "value of a Model.path call), but got an object of "
-                    f"type: {type(path)}"
-                )
-        else:
-            if from_node is None or to_node is None:
-                raise ValueError(
-                    "One of: path OR (from_node, to_node) must be specified."
-                )
-
-            path = self.path(from_node, to_node, via_node=via_node)
-
-        if direction is None:
-            return (
-                ABCDSolution(
-                    solution_name + "x",
-                    ctracer.compute_composite_ABCD(path.nodes_only, "x", symbolic),
-                    "x",
-                    symbolic,
-                ),
-                ABCDSolution(
-                    solution_name + "y",
-                    ctracer.compute_composite_ABCD(path.nodes_only, "y", symbolic),
-                    "y",
-                    symbolic,
-                ),
-            )
-
-        return ABCDSolution(
-            solution_name,
-            ctracer.compute_composite_ABCD(path.nodes_only, direction, symbolic),
-            direction,
-            symbolic,
+        """See :func:`finesse.tracing.tools.compute_abcd`"""
+        return tracetools.compute_abcd(
+            from_node, to_node, via_node, path, direction, symbolic, solution_name
         )
 
     def acc_gouy(
@@ -2531,258 +2461,52 @@ class Model:
         to_node=None,
         via_node=None,
         path=None,
-        direction="x",
         q_in=None,
-        extra_z=None,
+        direction="x",
         symbolic=False,
         degrees=True,
+        **kwargs,
     ):
-        """Computes the accumulated Gouy phase along a specified path of the
-        model. Defaults are to compute the accumulated Gouy for the tangential
-        plane and return the value in degrees.
-
-        By setting the argument `symbolic` to true, this method will return a symbolic
-        representation of the accumulated Gouy phase rather than a number.
-
-        If the argument `q_in` is not specified then this value will be determined
-        from a call to :meth:`Model.beam_trace`.
-
-        Parameters
-        ----------
-        from_node : :class:`.Node`
-            Node to trace from.
-
-        to_node : :class:`.Node`
-            Node to trace to.
-
-        via_node : :class:`.Node`, optional
-            Optional node to trace via.
-
-        path : :class:`.OpticalPath`, optional
-            A pre-generated path to use.
-
-        directon : str, optional
-            Plane of computation (can be 'x', 'y' or `None`), defaults to 'x'.
-
-        q_in : :class:`.BeamParam`, complex, optional
-            Beam parameter to use at starting node. If not specified then
-            this will be determined from a beam trace. Note that, if specified,
-            this can also be a symbolic beam parameter.
-
-        extra_z : float, optional
-            Optional extra distance to accumulate Gouy phase over at the end of the path.
-
-        symbolic : bool, optional; default: False
-            Flag determining whether to return a symbolic representation.
-
-        degrees : bool, optional; default: True
-            Flag determining whether to convert return value from radians to degrees.
-        """
-        if path is not None:
-            if from_node is not None or to_node is not None or via_node is not None:
-                raise ValueError(
-                    "Cannot specify both path and any of "
-                    "(from_node, to_node, via_node)."
-                )
-
-            if not isinstance(path, OpticalPath):
-                raise TypeError(
-                    "Expected path to be of type OpticalPath (i.e. return "
-                    "value of a Model.path call), but got an object of "
-                    f"type: {type(path)}"
-                )
-        else:
-            if from_node is None or to_node is None:
-                raise ValueError(
-                    "One of: path OR (from_node, to_node) must be specified."
-                )
-
-            path = self.path(from_node, to_node, via_node=via_node)
-
-        path_nodes = path.nodes_only
-        first_node = path_nodes[0]
-        if first_node.is_input:
-            prev_node = first_node
-            path_nodes = path_nodes[1:]
-            first_node = path_nodes[0]
-
-            if q_in is not None:  # propagate q_in to next output node
-                comp = prev_node.component
-                q_in = transform_beam_param(
-                    comp.ABCD(
-                        prev_node, first_node, direction=direction, symbolic=symbolic
-                    ),
-                    q_in,
-                    ctracer.refractive_index(prev_node),
-                    ctracer.refractive_index(first_node),
-                )
-
-        if q_in is None:
-            trace = self.beam_trace(store=False)
-
-            qx_in, qy_in = trace[first_node]
-            if direction == "x":
-                q_in = qx_in
-            else:
-                q_in = qy_in
-        else:
-            if not isinstance(q_in, BeamParam):
-                q_in = BeamParam(
-                    q=q_in,
-                    wavelength=self.lambda0,
-                    nr=ctracer.refractive_index(first_node),
-                )
-
-        return ctracer.acc_gouy(path_nodes, q_in, direction, extra_z, symbolic, degrees)
+        """See :func:`finesse.tracing.tools.acc_gouy`"""
+        return tracetools.acc_gouy(
+            from_node,
+            to_node,
+            via_node,
+            path,
+            q_in,
+            direction,
+            symbolic,
+            degrees,
+            **kwargs,
+        )
 
     def cavity_mismatch(self, cav1=None, cav2=None):
-        """Computes the mismatch parameter (see :meth:`.BeamParam.mismatch` for the equation)
-        between cavities of the model.
+        """See :func:`finesse.tracing.tools.compute_cavity_mismatches`"""
+        return tracetools.compute_cavity_mismatches(self, cav1, cav2)
 
-        If either / both of `cav1`, `cav2` are not specified then these will be set to
-        all the cavities of the model. This means that the default behaviour of this method
-        (specifying no args) is to compute mismatches between each cavity in the model.
-
-        Parameters
-        ----------
-        cav1 : :class:`.Cavity`, str, optional; default: None
-            A single cavity object (or its name). Defaults to None such that
-            all cavities are used.
-
-        cav2 : :class:`.Cavity`, str, optional; default: None
-            Same as `cav1`.
-
-        Returns
-        -------
-        out : tuple or dict
-            If both `cav1` and `cav2` are given then a tuple of the x, y mismatches
-            between these two cavities are returned.
-
-            Otherwise, a dict with `(c1, c2): mmx, mmy` mappings is returned, where
-            `c1`, `c2` are the cavity names and `mmx`, `mmy` are the mismatches in
-            the x, y planes for these cavities, respectively.
-        """
-        if cav1 is None:
-            cavs_outer = self.cavities
-        else:
-            if isinstance(cav1, str):
-                _c1 = self.__elements.get(cav1)
-            else:
-                _c1 = cav1
-            if not isinstance(_c1, Cavity):
-                raise ValueError(f"Invalid argument type/name for cav1: {cav1}")
-
-            cavs_outer = [_c1]
-
-        if cav2 is None:
-            cavs_inner = self.cavities
-        else:
-            if isinstance(cav2, str):
-                _c2 = self.__elements.get(cav2)
-            else:
-                _c2 = cav2
-            if not isinstance(_c2, Cavity):
-                raise ValueError(f"Invalid argument type/name for cav2: {cav2}")
-
-            cavs_inner = [_c2]
-
-        mismatches_x = {}
-        mismatches_y = {}
-        for c1 in cavs_outer:
-            trace = self.beam_trace(store=False, enable_only=c1)
-            for c2 in cavs_inner:
-                if c1 is c2:
-                    mismatches_x[(c1.name, c2.name)] = mismatches_x[
-                        (c2.name, c1.name)
-                    ] = 0
-                    mismatches_y[(c1.name, c2.name)] = mismatches_y[
-                        (c2.name, c1.name)
-                    ] = 0
-                else:
-                    q1x, q1y = trace[c2.source]
-                    q2x, q2y = c2.qx, c2.qy
-
-                    mmx = BeamParam.mismatch(q1x, q2x)
-                    mmy = BeamParam.mismatch(q1y, q2y)
-
-                    mismatches_x[(c1.name, c2.name)] = mismatches_x[
-                        (c2.name, c1.name)
-                    ] = mmx
-                    mismatches_y[(c1.name, c2.name)] = mismatches_y[
-                        (c2.name, c1.name)
-                    ] = mmy
-
-        if cav1 is not None and cav2 is not None:
-            return list(mismatches_x.values())[0], list(mismatches_y.values())[0]
-
-        return mismatches_x, mismatches_y
-
-    def symbolic_trace(
+    def propagate_beam(
         self,
         from_node=None,
         to_node=None,
         via_node=None,
         path=None,
-        direction="x",
         q_in=None,
+        direction="x",
+        symbolic=False,
         solution_name=None,
         **kwargs,
     ):
-        """Computes symbolic expressions for the beam parameter at each node in the
-        specified path and the accumulated Gouy phase for each space in the path.
-
-        The argument `q_in` can be used to specify an arbitrary input beam parameter
-        to be used at the starting node of the propagation. If not given then this
-        will be determined from a call to :meth:`Model.beam_trace`. Arguments to this
-        beam trace call can be passed via the `kwargs` of this method.
-        """
-        if path is not None:
-            if from_node is not None or to_node is not None or via_node is not None:
-                raise ValueError(
-                    "Cannot specify both path and any of "
-                    "(from_node, to_node, via_node)."
-                )
-
-            if not isinstance(path, OpticalPath):
-                raise TypeError(
-                    "Expected path to be of type OpticalPath (i.e. return "
-                    "value of a Model.path call), but got an object of "
-                    f"type: {type(path)}"
-                )
-        else:
-            if from_node is None or to_node is None:
-                raise ValueError(
-                    "One of: path OR (from_node, to_node) must be specified."
-                )
-
-            path = self.path(from_node, to_node, via_node=via_node)
-
-        path_nodes = path.nodes_only
-        first_node = path_nodes[0]
-        if q_in is None:
-            trace = self.beam_trace(store=False, **kwargs)
-
-            qx_in, qy_in = trace[first_node]
-            if direction == "x":
-                q_in = qx_in
-            else:
-                q_in = qy_in
-        else:
-            if not isinstance(q_in, BeamParam):
-                q_in = BeamParam(
-                    q=q_in,
-                    wavelength=self.lambda0,
-                    nr=ctracer.refractive_index(first_node),
-                )
-
-        node_info, comp_info, total_acc_gouy = ctracer.symbolic_trace(
-            path_nodes, q_in, direction
-        )
-        if solution_name is None:
-            solution_name = f"SymbolicTrace_{from_node.full_name}_{to_node.full_name}"
-
-        return SymbolicPropagationSolution(
-            solution_name, node_info, comp_info, total_acc_gouy
+        """See :func:`finesse.tracing.tools.propagate_beam`"""
+        return tracetools.propagate_beam(
+            from_node,
+            to_node,
+            via_node,
+            path,
+            q_in,
+            direction,
+            symbolic,
+            solution_name,
+            **kwargs,
         )
 
     def beam_trace(
@@ -3012,6 +2736,9 @@ class Model:
 
         raise BeamTraceException(msg)
 
+    # TODO (sjr) Get rid of this function, re-factor ctracer.symbolic_trace
+    #            to allow for non symbolic propgations too. The solution
+    #            object for the symbolic_trace is a lot nicer to work with.
     def utility_trace(
         self,
         q_in=None,

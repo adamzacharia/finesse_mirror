@@ -52,3 +52,18 @@ cpdef complex_t transform_q(
     double nr,
     double lambda0
 ) nogil
+
+
+cdef void abcd_multiply(
+    const double[:, ::1] m1,
+    const double[:, ::1] m2,
+    double[:, ::1] out,
+    bint m2_refl_transform=?
+) nogil
+
+cdef void sym_abcd_multiply(
+    object[:, ::1] m1,
+    object[:, ::1] m2,
+    object[:, ::1] out,
+    bint m2_refl_transform=?
+)

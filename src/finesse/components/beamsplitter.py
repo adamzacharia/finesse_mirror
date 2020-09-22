@@ -236,21 +236,15 @@ class Beamsplitter(Surface):
 
         alpha = self.alpha.ref
 
-        # choose np ufuncs for compatibility with Symbol objects
-        radians = np.radians
-        sin = np.sin
-        cos = np.cos
-        asin = np.arcsin
-
         nr1 = refractive_index(from_node, symbolic=True) or 1
         nr2 = refractive_index(to_node, symbolic=True) or 1
 
-        alpha1 = radians(alpha)
+        alpha1 = np.radians(alpha)
         # we get alpha2 from Snell's law
         if from_node.port is self.p3 or from_node.port is self.p4:
-            sin_alpha2 = (nr2 / nr1) * sin(alpha1)
+            sin_alpha2 = (nr2 / nr1) * np.sin(alpha1)
         else:
-            sin_alpha2 = (nr1 / nr2) * sin(alpha1)
+            sin_alpha2 = (nr1 / nr2) * np.sin(alpha1)
 
         if abs(float(sin_alpha2)) > 1:
             msg = (
@@ -261,7 +255,7 @@ class Beamsplitter(Surface):
             self._abcd_matrices[(from_node, to_node, direction)] = None, tr, None
             return
 
-        alpha2 = asin(sin_alpha2)
+        alpha2 = np.arcsin(sin_alpha2)
 
         A = 1.0
         D = 1.0
@@ -269,19 +263,19 @@ class Beamsplitter(Surface):
         if self.interaction_type(from_node, to_node) == InteractionType.REFLECTION:
             if from_node.port is self.p1 or from_node.port is self.p2:
                 if direction == "x":
-                    C = -2 * nr1 / (Rc * cos(alpha1))
+                    C = -2 * nr1 / (Rc * np.cos(alpha1))
                 else:
-                    C = -2 * nr1 * cos(alpha1) / Rc
+                    C = -2 * nr1 * np.cos(alpha1) / Rc
             else:
                 if direction == "x":
-                    C = 2 * nr2 / (Rc * cos(alpha2))
+                    C = 2 * nr2 / (Rc * np.cos(alpha2))
                 else:
-                    C = 2 * nr2 * cos(alpha2) / Rc
+                    C = 2 * nr2 * np.cos(alpha2) / Rc
 
         # transmission
         else:
-            cos_alpha1 = cos(alpha1)
-            cos_alpha2 = cos(alpha2)
+            cos_alpha1 = np.cos(alpha1)
+            cos_alpha2 = np.cos(alpha2)
             delta_n = (nr2 * cos_alpha2 - nr1 * cos_alpha1) / (cos_alpha1 * cos_alpha2)
             C = delta_n / Rc
 

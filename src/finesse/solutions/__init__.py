@@ -8,7 +8,7 @@ from finesse.solutions.base import BaseSolution
 from finesse.solutions.array import ArraySolution
 from finesse.solutions.beamtrace import (
     ABCDSolution,
-    SymbolicPropagationSolution,
+    PropagationSolution,
     SimulationTraceSolution,
     UtilityTraceSolution,
     TraceDataEntry,
@@ -18,7 +18,7 @@ __all__ = (
     "BaseSolution",
     "ArraySolution",
     "ABCDSolution",
-    "SymbolicPropagationSolution",
+    "PropagationSolution",
     "SimulationTraceSolution",
     "UtilityTraceSolution",
     "TraceDataEntry",

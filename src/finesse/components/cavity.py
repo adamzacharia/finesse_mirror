@@ -749,9 +749,29 @@ class Cavity(ModelElement):
         self._FSR = 0.5 * constants.C_LIGHT / self._length
 
     def __symbolise_loss(self):
-        power = ctracer.compute_fractional_power(
-            symbolic=True, t=self.__tree, is_cavity=True
-        )
+        from finesse.components.general import InteractionType
+
+        power = 1.0
+        t = self.__tree
+        while t.left is not None:
+            if t.node.is_input:
+                comp = t.node.component
+            else:
+                comp = t.node.space
+
+            if isinstance(comp, components.Surface):
+                if (
+                    comp.interaction_type(t.node, t.left.node)
+                    == InteractionType.REFLECTION
+                ):
+                    power *= comp.R.ref
+                else:
+                    power *= comp.T.ref
+
+            t = t.left
+
+        # Need to do final reflection from root component
+        power *= self.__tree.node.component.R.ref
         self._loss = 1.0 - power
 
     def __symbolise_finesse(self):

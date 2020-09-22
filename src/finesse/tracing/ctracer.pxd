@@ -95,6 +95,9 @@ cdef class TraceTree:
         object node, object dependency, bint* is_dependency_changing=?
     )
 
+    @staticmethod
+    cdef TraceTree from_path(list path)
+
     cpdef TraceTree add_left(self, TraceTree sub_tree)
     cpdef TraceTree add_right(self, TraceTree sub_tree)
 
@@ -122,6 +125,8 @@ cdef class TraceTree:
 
 
 cpdef bint any_node_in_subtrees(TraceTree tree, list nodes, bint include_opposite=?)
+
+cpdef TraceTree get_last_left_branch(TraceTree tree)
 
 cpdef bint is_abcd_changing(object[:, ::1] M)
 
