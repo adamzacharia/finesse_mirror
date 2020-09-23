@@ -383,18 +383,15 @@ cdef tuple propagate_beam_numeric(
         # Beam parameters for computing Gouy phases over spaces
         complex_t q1, q2
 
+        # Propagated distance
+        double distance = 0.0
+
         dict node_info = {}
         dict comp_info = {}
 
         dict info_at_node, info_at_space, info_at_comp
 
     while t is not None:
-        info_at_node = {
-            "q": q,
-            "ABCD": compute_numeric_abcd(t, direction)
-        }
-        node_info[t.node] = info_at_node
-
         space = t.node.space
         info_at_space = comp_info.get(space, {})
         comp = t.node.component
@@ -408,6 +405,8 @@ cdef tuple propagate_beam_numeric(
 
                 info_at_space["acc_gouy"] = degrees(gouy(q2) - gouy(q1))
 
+                distance += space.L.value / space.nr.value
+
             info_at_space["q_out"] = q
             info_at_comp["q_in"] = q
         else:
@@ -416,6 +415,13 @@ cdef tuple propagate_beam_numeric(
 
         comp_info[space] = info_at_space
         comp_info[comp] = info_at_comp
+
+        info_at_node = {
+            "q": q,
+            "z": distance,
+            "ABCD": compute_numeric_abcd(t, direction)
+        }
+        node_info[t.node] = info_at_node
 
         if t.left is not None:
             if is_x_plane:
@@ -438,18 +444,15 @@ cdef tuple propagate_beam_symbolic(
         # Beam parameters for computing Gouy phases over spaces
         object q1, q2
 
+        # Propagated distance
+        object distance = 0.0
+
         dict node_info = {}
         dict comp_info = {}
 
         dict info_at_node, info_at_space, info_at_comp
 
     while t is not None:
-        info_at_node = {
-            "q": q,
-            "ABCD": compute_symbolic_abcd(t, direction)
-        }
-        node_info[t.node] = info_at_node
-
         space = t.node.space
         info_at_space = comp_info.get(space, {})
         comp = t.node.component
@@ -463,6 +466,8 @@ cdef tuple propagate_beam_symbolic(
 
                 info_at_space["acc_gouy"] = np.degrees(q2.gouy() - q1.gouy())
 
+                distance += space.L.ref / space.nr.ref
+
             info_at_space["q_out"] = q
             info_at_comp["q_in"] = q
         else:
@@ -471,6 +476,13 @@ cdef tuple propagate_beam_symbolic(
 
         comp_info[space] = info_at_space
         comp_info[comp] = info_at_comp
+
+        info_at_node = {
+            "q": q,
+            "z": distance,
+            "ABCD": compute_symbolic_abcd(t, direction)
+        }
+        node_info[t.node] = info_at_node
 
         if t.left is not None:
             if is_x_plane:

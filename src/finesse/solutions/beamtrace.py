@@ -2,7 +2,6 @@
 Output data structure for non-utility beam trace executions.
 """
 
-import abc
 from collections import OrderedDict, namedtuple
 
 import numpy as np
@@ -12,7 +11,6 @@ from finesse.components.general import Connector
 from finesse.components.node import Port, OpticalNode
 from finesse.element import evaluate
 from finesse.solutions.base import BaseSolution
-from finesse.utilities import SI, SI_VALUE, SI_LABEL
 from finesse.utilities.misc import is_iterable
 
 TraceDataEntry = namedtuple("TraceDataEntry", "qx qy set_mode")
@@ -91,6 +89,25 @@ class ABCDSolution(BaseSolution):
 
 
 class PropagationSolution(BaseSolution):
+    """Solution representation of a call to :func:`finesse.tracing.tools.propagate_beam`.
+
+    This class contains useful attributes and methods for accessing properties of the
+    beam that was propagated through the path specified by the above function call. If
+    this propagation call was symbolic then each property returned from this class will
+    also be symbolic - evaluate these using the ``eval`` method of the symbolic expression.
+
+    Parameters
+    ----------
+    name : str
+        Name of solution object.
+
+    node_info : dict
+        Dictionary of node beam parameter and ABCD matrix info.
+
+    comp_info : dict
+        Dictionary of component beam parameter and accumulated Gouy phase data.
+    """
+
     def __init__(self, name, node_info, comp_info):
         super().__init__(name)
         self.node_info = node_info
@@ -102,23 +119,104 @@ class PropagationSolution(BaseSolution):
 
         self.empty = False
 
+    def __get_model(self):
+        nodes = list(self.node_info.keys())
+        if not nodes:
+            return None
+
+        return nodes[0]._model
+
+    @property
+    def start_node(self):
+        """The starting node of the propagation."""
+        nodes = list(self.node_info.keys())
+        if not nodes:
+            return None
+
+        return nodes[0]
+
+    @property
+    def end_node(self):
+        """The final node of the propagation."""
+        nodes = list(self.node_info.keys())
+        if not nodes:
+            return None
+
+        return nodes[-1]
+
+    @property
+    def spaces(self):
+        """A list of all spaces traversed, in order."""
+        space_entries = dict(
+            filter(lambda x: "acc_gouy" in x[1], self.comp_info.items())
+        )
+        return list(space_entries.keys())
+
+    @property
+    def path_length(self):
+        """The optical path length of the traversed path."""
+        return sum(info["z"] for info in self.node_info.values())
+
     @property
     def full_ABCD(self):
+        """The full, composite ABCD matrix from the start to the end of the path."""
         last_node_info = list(self.node_info.values())[-1]
         return last_node_info["ABCD"]
 
     def acc_gouy(self, *args):
+        """Accumulated Gouy phase over a sequence of spaces."""
         agouy = 0
+        model = self.__get_model()
+        if model is None:
+            return agouy
+
         for space in args:
+            if isinstance(space, str):
+                space = model.elements.get(space)
+
             agouy += self.comp_info[space]["acc_gouy"]
         return agouy
 
+    def acc_gouy_up_to(self, point):
+        """Accumulated Gouy phase up to a `point` in the traversed path.
+
+        Parameters
+        ----------
+        point : :class:`.OpticalNode` or :class:`.Connector` or str
+            A node, component or name of component up to which to compute
+            the accumulated Gouy phase.
+        """
+
+        if isinstance(point, OpticalNode):
+            point = point.component
+        elif isinstance(point, str):
+            model = self.__get_model()
+            if model is None:
+                raise KeyError("Empty PropagationSolution - no path traversed!")
+            point = model.elements.get(point)
+
+        agouy = 0
+        for comp, info in self.comp_info.items():
+            if comp == point:
+                break
+
+            agouy += info.get("acc_gouy", 0)
+        return agouy
+
     def q(self, at, connector_in=True):
+        """Beam parameter at a given location of the path."""
         if isinstance(at, OpticalNode):
             q = self.node_info[at]["q"]
-        elif isinstance(at, Connector):
+        elif isinstance(at, Connector) or isinstance(at, str):
             k = "q_in" if connector_in else "q_out"
             opp_k = "q_in" if k == "q_out" else "q_out"
+
+            if isinstance(at, str):
+                model = self.__get_model()
+                if model is None:
+                    raise KeyError("Empty PropagationSolution - no path traversed!")
+                at = model.elements.get(at)
+
             if k not in self.comp_info[at]:
                 k = opp_k
             q = self.comp_info[at][k]
@@ -128,11 +226,19 @@ class PropagationSolution(BaseSolution):
         return q
 
     def beamsize(self, at, connector_in=True):
+        """Beam radius at a given location of the path."""
         if isinstance(at, OpticalNode):
             w = self.node_info[at]["q"].w
-        elif isinstance(at, Connector):
+        elif isinstance(at, Connector) or isinstance(at, str):
             k = "q_in" if connector_in else "q_out"
             opp_k = "q_in" if k == "q_out" else "q_out"
+
+            if isinstance(at, str):
+                model = self.__get_model()
+                if model is None:
+                    raise KeyError("Empty PropagationSolution - no path traversed!")
+                at = model.elements.get(at)
+
             if k not in self.comp_info[at]:
                 k = opp_k
             w = self.comp_info[at][k].w
@@ -141,44 +247,392 @@ class PropagationSolution(BaseSolution):
 
         return w
 
+    def w(self, at, connector_in=True):
+        """Identical to :meth:`PropagationSolution.beamsize`"""
+        return self.beamsize(at, connector_in=connector_in)
+
+    def waistsize(self, at, connector_in=True):
+        """Waist radius as measured from a given location of the path."""
+        if isinstance(at, OpticalNode):
+            w0 = self.node_info[at]["q"].w0
+        elif isinstance(at, Connector) or isinstance(at, str):
+            k = "q_in" if connector_in else "q_out"
+            opp_k = "q_in" if k == "q_out" else "q_out"
+
+            if isinstance(at, str):
+                model = self.__get_model()
+                if model is None:
+                    raise KeyError("Empty PropagationSolution - no path traversed!")
+                at = model.elements.get(at)
+
+            if k not in self.comp_info[at]:
+                k = opp_k
+            w0 = self.comp_info[at][k].w0
+        else:
+            raise TypeError(f"Invalid type for at: {at}")
+
+        return w0
+
+    def w0(self, at, connector_in=True):
+        """Identical to :meth:`PropagationSolution.waistsize`"""
+        return self.waistsize(at, connector_in=connector_in)
+
     def __getitem__(self, key):
         if isinstance(key, OpticalNode):
             return self.node_info[key]
 
-        if isinstance(key, Connector):
+        if isinstance(key, Connector) or isinstance(key, str):
+            if isinstance(key, str):
+                model = self.__get_model()
+                if model is None:
+                    raise KeyError("Empty PropagationSolution - no path traversed!")
+                key = model.elements.get(key)
+
             return self.comp_info[key]
 
         raise TypeError(f"Invalid type for key: {key}")
 
-    # TODO (sjr) Implement plotting and printing methods
-
-
-class BaseTraceSolution(BaseSolution, metaclass=abc.ABCMeta):
-    """Base class to store the results of a beam trace.
-
-    Concrete subclasses store beam trace results for simulations (through calls to
-    :meth:`.Model.beam_trace`) and utilities (through calls to :meth:`.Model.utility_trace`).
-
-    Parameters
-    ----------
-    trace_results : OrderedDict
-        The results of the beam trace.
-
-    model : :class:`.Model`
-        The model instance associated with the trace.
-    """
-
-    def __init__(self, name, trace_results):
-        super().__init__(name)
-        self._data = trace_results
-        self.empty = False  # tree drawing fill circle
-
-    @abc.abstractmethod
     def __str__(self):
-        raise NotImplementedError
+        from tabulate import tabulate
+
+        table = []
+        headers = [
+            "Name",
+            "z [m]",
+            "w0 [mm]",
+            "zr [m]",
+            "Beam radius [mm]",
+            "RoC [m]",
+            "Acc. Gouy [deg]",
+            "q",
+        ]
+
+        format_q = lambda q: f"{q.real:.3f} + {q.imag:.3f}j"
+
+        agouy = 0
+        for node, info in self.node_info.items():
+            name = node.full_name
+            z = info["z"]
+            q = info["q"]
+            w0 = q.w0 / 1e-3
+            zr = q.zr
+            w = q.w / 1e-3
+            Rc = q.Rc
+
+            if node.is_input:  # accumulate the Gouy phase
+                space_info = self.comp_info.get(node.space)
+                if space_info:
+                    agouy += space_info.get("acc_gouy", 0)
+
+            table.append([name, z, w0, zr, w, Rc, agouy, format_q(q)])
+
+        return tabulate(table, headers, tablefmt="fancy_grid")
 
     def print(self):
+        """Print the propagated beam properties at each node in a table format."""
         print(str(self))
+
+    def plot_beamsizes(self, filename=None, show=True, ignore=None, npts=1000):
+        """Plot the beam sizes over the propagated path.
+
+        The locations of each component will be marked on the figure, unless the
+        component is in `ignore`.
+
+        Parameters
+        ----------
+        filename : str, optional
+            Name of a file to save the figure to.
+
+        show : bool, optional; default: True
+            Whether to show the figure.
+
+        ignore : component, sequence of, optional
+            A component or sequence of components to ignore when
+            making markers.
+
+        npts : int, optional; default: 1000
+            Number of points to use for computing beam sizes over spaces.
+
+        Returns
+        -------
+        fig : Figure
+            Handle to the figure.
+
+        ax : Axis
+            Handle to the axis.
+        """
+        import matplotlib.pyplot as plt
+
+        fig, ax = plt.subplots()
+
+        w_max = 0
+        for node, info in self.node_info.items():
+            q = info["q"]
+            z = info["z"]
+
+            if not node.is_input:
+                L = node.space.L.value
+                intra_zs = np.linspace(0, L, npts)
+
+                # Compute the beamsize over the next space
+                ws = q.beamsize(q.z + intra_zs) / 1e-3
+                w_max = max(w_max, ws.max())
+
+                ax.fill_between(z + intra_zs, ws, -ws, color="r")
+
+        if ignore is None:
+            ignore = []
+        if not is_iterable(ignore):
+            ignore = [ignore]
+
+        for node, info in self.node_info.items():
+            if not node.is_input:
+                z = info["z"]
+                comp = node.component
+                if "AR" not in comp.name and comp not in ignore:
+                    name = comp.name
+                    name = name.replace("_", "\n")
+
+                    ax.axvline(z, 0.12, color="k", linestyle="--")
+                    ax.text(z, -w_max, name, ha="center", va="center")
+
+        ax.set_xlim(0, None)
+        ax.set_ylabel("Beam size [mm]")
+        ax.set_xlabel("Distance [m]")
+
+        if filename is not None:
+            fig.savefig(filename)
+        if show:
+            plt.show()
+
+        return fig, ax
+
+    def plot_acc_gouy(self, filename=None, show=True, ignore=None, npts=1000):
+        """Plot the accumulated Gouy phases over the propagated path.
+
+        The locations of each component will be marked on the figure, unless the
+        component is in `ignore`.
+
+        Parameters
+        ----------
+        filename : str, optional
+            Name of a file to save the figure to.
+
+        show : bool, optional; default: True
+            Whether to show the figure.
+
+        ignore : component, sequence of, optional
+            A component or sequence of components to ignore when
+            making markers.
+
+        npts : int, optional; default: 1000
+            Number of points to use for computing Gouy phases over spaces.
+
+        Returns
+        -------
+        fig : Figure
+            Handle to the figure.
+
+        ax : Axis
+            Handle to the axis.
+        """
+        import matplotlib.pyplot as plt
+
+        fig, ax = plt.subplots()
+
+        gouy_max = 0
+        prev_acc_gouy = 0
+        for node, info in self.node_info.items():
+            q = info["q"]
+            z = info["z"]
+
+            if not node.is_input:
+                L = node.space.L.value
+                intra_zs = np.linspace(0, L, npts)
+                # Plotting accumulated Gouy so need to compute:
+                #  - Array of Gouy phases over the output node to the next (input) node
+                #  - minus the Gouy phase at the output node (to normalise)...
+                gouy = np.degrees(q.gouy(q.z + intra_zs)) - np.degrees(q.gouy())
+                # ... then add the previous accumulated Gouy phase for continuity
+                gouy += prev_acc_gouy
+                prev_acc_gouy = gouy[-1]
+                gouy_max = max(gouy_max, gouy.max())
+
+                ax.plot(z + intra_zs, gouy)
+
+        if ignore is None:
+            ignore = []
+        if not is_iterable(ignore):
+            ignore = [ignore]
+
+        for node, info in self.node_info.items():
+            if not node.is_input:
+                z = info["z"]
+                comp = node.component
+                if "AR" not in comp.name and comp not in ignore:
+                    name = comp.name
+                    name = name.replace("_", "\n")
+
+                    ax.axvline(z, 0.12, color="k", linestyle="--")
+                    ax.text(z, 0, name, ha="center", va="center")
+
+        ax.set_xlim(0, None)
+        ax.set_ylim(0, gouy_max)
+        ax.set_ylabel("Gouy phase\naccumulation [deg]")
+        ax.set_xlabel("Distance [m]")
+
+        if filename is not None:
+            fig.savefig(filename)
+        if show:
+            plt.show()
+
+        return fig, ax
+
+    def plot(self, filename=None, show=True, ignore=None, npts=1000):
+        """Plot the beam sizes and accumulated Gouy phases over the propagated path.
+
+        The locations of each component will be marked on the figure, unless the
+        component is in `ignore`.
+
+        Parameters
+        ----------
+        filename : str, optional
+            Name of a file to save the figure to.
+
+        show : bool, optional; default: True
+            Whether to show the figure.
+
+        ignore : component, sequence of, optional
+            A component or sequence of components to ignore when
+            making markers.
+
+        npts : int, optional; default: 1000
+            Number of points to use for computing beam sizes and
+            Gouy phases over spaces.
+
+        Returns
+        -------
+        fig : Figure
+            Handle to the figure.
+
+        axs : Beam size Axis, Gouy phase Axis
+            The two axis handles.
+        """
+        import matplotlib.pyplot as plt
+
+        fig, axs = plt.subplots(2, 1, sharex=True)
+        ax_w, ax_g = axs
+
+        w_max = 0
+        gouy_max = 0
+        prev_acc_gouy = 0
+        for node, info in self.node_info.items():
+            q = info["q"]
+            z = info["z"]
+
+            if not node.is_input:
+                L = node.space.L.value
+                intra_zs = np.linspace(0, L, npts)
+                # Plotting accumulated Gouy so need to compute:
+                #  - array of Gouy phases from the output node to the next (input) node
+                #  - minus the Gouy phase at the output node (to get the accumulated
+                #    Gouy phase over this space)...
+                gouy = np.degrees(q.gouy(q.z + intra_zs)) - np.degrees(q.gouy())
+                # ... then add the previous accumulated Gouy phase for continuity
+                gouy += prev_acc_gouy
+                prev_acc_gouy = gouy[-1]
+                gouy_max = max(gouy_max, gouy.max())
+
+                # Compute the beamsize over the next space
+                ws = q.beamsize(q.z + intra_zs) / 1e-3
+                w_max = max(w_max, ws.max())
+
+                ax_w.fill_between(z + intra_zs, ws, -ws, color="r")
+                ax_g.plot(z + intra_zs, gouy)
+
+        if ignore is None:
+            ignore = []
+        if not is_iterable(ignore):
+            ignore = [ignore]
+
+        for node, info in self.node_info.items():
+            if not node.is_input:
+                z = info["z"]
+                comp = node.component
+                if "AR" not in comp.name and comp not in ignore:
+                    name = comp.name
+                    name = name.replace("_", "\n")
+
+                    ax_w.axvline(z, 0.12, color="k", linestyle="--")
+                    ax_g.axvline(z, color="k", linestyle="--")
+
+                    ax_w.text(z, -w_max, name, ha="center", va="center")
+
+        for ax in axs:
+            ax.set_xlim(0, None)
+
+        ax_g.set_ylim(0, gouy_max)
+        ax_w.set_ylabel("Beam size [mm]")
+        ax_g.set_ylabel("Gouy phase\naccumulation [deg]")
+        ax_g.set_xlabel("Distance [m]")
+
+        plt.subplots_adjust(wspace=0, hspace=0)
+
+        if filename is not None:
+            fig.savefig(filename)
+        if show:
+            plt.show()
+
+        return fig, axs
+
+
+class SimulationTraceSolution(BaseSolution):
+    """Trace solution for a simulation."""
+
+    def __init__(self, name, data):
+        super().__init__(name)
+        self._data = data
+
+        self.empty = False  # tree drawing fill circle
+
+    def items(self):
+        return self._data.items()
+
+    def values(self):
+        return self._data.values()
+
+    def keys(self):
+        return self._data.keys()
+
+    @property
+    def data(self):
+        return self._data
+
+    @property
+    def data_qx(self):
+        """A copy of the underlying `data` dictionary but with only
+        the tangential plane beam parameters selected.
+
+        :getter: Returns a dictionary of traced nodes with corresponding
+                 tangential plane beam parameters (read-only).
+        """
+        qxs = OrderedDict()
+        for node, (qx, _) in self._data.items():
+            qxs[node] = qx
+        return qxs
+
+    @property
+    def data_qy(self):
+        """A copy of the underlying `data` dictionary but with only
+        the sagittal plane beam parameters selected.
+
+        :getter: Returns a dictionary of traced nodes with corresponding
+                 sagittal plane beam parameters (read-only).
+        """
+        qys = OrderedDict()
+        for node, (_, qy) in self._data.items():
+            qys[node] = qy
+        return qys
 
     def __getitem__(self, node):
         if isinstance(node, OpticalNode):
@@ -202,7 +656,7 @@ class BaseTraceSolution(BaseSolution, metaclass=abc.ABCMeta):
         """Gets the beam parameter(s) at the specified node / port.
 
         Note that `node` can be an instance of :class:`.OpticalNode`, resulting in
-        this method returning qx and qy for that specific node, *or* is can be an
+        this method returning qx and qy for that specific node, *or* it can be an
         object of type :class:`.Port` - in which case a dictionary of both the
         input and output node beam parameters are returned.
 
@@ -220,27 +674,6 @@ class BaseTraceSolution(BaseSolution, metaclass=abc.ABCMeta):
             return default
         except TypeError:
             raise
-
-    def items(self):
-        return self._data.items()
-
-    def values(self):
-        return self._data.values()
-
-    def keys(self):
-        return self._data.keys()
-
-    @property
-    def data(self):
-        return self._data
-
-
-class SimulationTraceSolution(BaseTraceSolution):
-    """Trace solution for a simulation."""
-
-    def __init__(self, name, trace_results, model):
-        super().__init__(name, trace_results)
-        self.__forest = model._trace_forest
 
     def __str_q(self, q=None, node=None):
         if node is not None:
@@ -281,9 +714,9 @@ class SimulationTraceSolution(BaseTraceSolution):
                 + "o"
                 + " "
                 + ltree.node.full_name
-                + ": ["
+                + ": \x1b[0;32;40m["
                 + self.__str_q(node=ltree.node)
-                + "]"
+                + "]\x1b[0m"
             )
             self.__draw_tree(ltree, lpad + pad, lines)
 
@@ -296,52 +729,31 @@ class SimulationTraceSolution(BaseTraceSolution):
                 + "o"
                 + " "
                 + rtree.node.full_name
-                + ": ["
+                + ": \x1b[0;32;40m["
                 + self.__str_q(node=rtree.node)
-                + "]"
+                + "]\x1b[0m"
             )
             self.__draw_tree(rtree, lpad + pad, lines)
-
-    @property
-    def data_qx(self):
-        """A copy of the underlying `data` dictionary but with only
-        the tangential plane beam parameters selected.
-
-        :getter: Returns a dictionary of traced nodes with corresponding
-                 tangential plane beam parameters (read-only).
-        """
-        qxs = OrderedDict()
-        for node, (qx, _) in self._data.items():
-            qxs[node] = qx
-        return qxs
-
-    @property
-    def data_qy(self):
-        """A copy of the underlying `data` dictionary but with only
-        the sagittal plane beam parameters selected.
-
-        :getter: Returns a dictionary of traced nodes with corresponding
-                 sagittal plane beam parameters (read-only).
-        """
-        qys = OrderedDict()
-        for node, (_, qy) in self._data.items():
-            qys[node] = qy
-        return qys
 
     def __str__(self):
         all_trees = ""
 
         cav_info = lambda cav: f"({self.__str_q(q=cav.q)}, g = {cav.g})"
 
-        for tree in self.__forest.forest:
+        nodes = list(self._data.keys())
+        if not nodes:
+            return all_trees
+        trace_forest = nodes[0]._model._trace_forest
+
+        for tree in trace_forest.forest:
             lines = [
                 "    "
                 + "o"
                 + " "
                 + tree.node.full_name
-                + ": ["
+                + ": \x1b[0;32;40m["
                 + self.__str_q(node=tree.node)
-                + "]"
+                + "]\x1b[0m"
             ]
             self.__draw_tree(tree, "", lines)
             tree_s = "\n    ".join(lines)
@@ -357,162 +769,5 @@ class SimulationTraceSolution(BaseTraceSolution):
 
         return all_trees
 
-
-# TODO (sjr) Get rid of this
-class UtilityTraceSolution(BaseTraceSolution):
-    """Trace solution for utilities."""
-
-    def __init__(self, name, trace_results, q_in, q_out, **kwargs):
-        super().__init__(name, trace_results, **kwargs)
-        self.q_in = q_in
-        self.q_out = q_out
-
-    def __str__(self):
-        from tabulate import tabulate
-
-        table = []
-        headers = [
-            "Name",
-            "z [m]",
-            "w0 [mm]",
-            "Beam radius [mm]",
-            "RoC [m]",
-            "Acc. Gouy [deg]",
-            "q",
-        ]
-        nodes = self._data["nodes"]
-        comps = self._data["components"]
-
-        table = [
-            [
-                comp.name,
-                self._data[comp]["z"],
-                self._data[nodes[comps.index(comp)]]["q"].w0 / 1e-3,
-                self._data[nodes[comps.index(comp)]]["q"].w / 1e-3,
-                self._data[nodes[comps.index(comp)]]["q"].Rc,
-                self._data[comp]["gouy"],
-                self._data[comp]["qout"],
-            ]
-            for comp in comps
-            if not self._data[comp]["is_space"]
-        ]
-
-        return tabulate(table, headers, tablefmt="fancy_grid", missingval="None")
-
-    @property
-    def beamsizes(self):
-        """The radii of the beam at each node in the path.
-
-        :getter: Returns a :class:`numpy.ndarray` of beam sizes at each node
-                 ordered by the path sequence (read-only).
-        """
-        data = [self._data[node] for node in self._data["nodes"]]
-
-        ws = np.vectorize(lambda n: n["q"].w)
-        return ws(data)
-
-    @property
-    def distances(self):
-        data = [self._data[comp] for comp in self._data["components"]]
-
-        zs = np.vectorize(lambda c: c["z"])
-        return zs(data)
-
-    def plot(self, filename=None, show=True, w_scale=SI.MILLI, ignore=None):
-        """Plots the beam size and accumulated Gouy phase as a function of distance
-        along the optical axis which the beam was traced through. The
-        positions of components along the traced path are marked on the
-        figure.
-
-        Parameters
-        ----------
-        filename : str, optional
-            Optional name of file for saving the figure to.
-
-        show : bool, optional
-            Flag determining whether to show the figure, `True` by default.
-
-        w_scale : :class:`.SI`, optional
-            Distance scale for beam sizes, `SI.MILLI` by default.
-
-        ignore : component, sequence, optional
-            A component or list of components which will not have their
-            markers placed on the figure.
-
-        Returns
-        -------
-        fig, axes : :class:`matplotlib.figure.Figure`
-            The figure handle.
-
-        axs: tuple of :class:`matplotlib.axis.Axis`
-            Handles to the beam size axis and the accumulated Gouy phase axis.
-        """
-        import matplotlib.pyplot as plt
-
-        data = self._data
-
-        fig, axs = plt.subplots(2, 1, sharex=True)
-        ax1, ax2 = axs
-
-        w_max = 0
-        g_max = 0
-        gouyp = 0
-
-        for comp, from_node in zip(data["components"], data["nodes"]):
-            gouyp = data[comp]["gouy_i"]
-            gouy_ref = data[comp]["gouy_ref"]
-
-            if data[comp]["is_space"]:
-                L = data[comp]["L"]
-                q = data[from_node]["q"]
-                z = data[from_node]["z"]
-                _z = np.linspace(0, L, 1000)
-                g = np.degrees(q.gouy(_z + q.z))
-                # want to plot accumulated gouy phase so need to use
-                # a reference from where it started
-                _g = gouyp + g - gouy_ref
-                w = q.beamsize(_z + q.z) / SI_VALUE[w_scale]
-                w_max = max(w_max, w.max())
-                g_max = max(g_max, _g.max())
-                ax1.fill_between(z + _z, w, -w, color="r")
-                ax2.plot(z + _z, _g)
-
-        if ignore is None:
-            ignore = []
-        if not is_iterable(ignore):
-            ignore = [ignore]
-
-        for comp in data["components"]:
-            if not data[comp]["is_space"]:
-                z = data[comp]["z"]
-                if "AR" not in comp.name and comp not in ignore:
-                    name = comp.name
-                    name = name.replace("_", "\n")
-
-                    ax1.axvline(z, 0.12, color="k", linestyle="--")
-                    ax2.axvline(z, color="k", linestyle="--")
-
-                    ax1.text(z, -w_max, name, ha="center", va="center")
-
-        for ax in axs:
-            ax.grid(True)
-            ax.set_xlim(0, None)
-
-        if w_scale is None:
-            ax1.set_ylabel("Beam size [m]")
-        else:
-            ax1.set_ylabel("Beam size [{}m]".format(SI_LABEL[w_scale]))
-
-        ax1.set_xlabel("Distance [m]")
-        ax2.set_ylabel("Gouy phase\naccumulation[deg]")
-        ax2.set_xlabel("Distance [m]")
-        ax2.set_ylim(0, g_max)
-
-        plt.subplots_adjust(wspace=0, hspace=0)
-
-        if filename is not None:
-            plt.savefig(filename)
-        if show:
-            plt.show()
-
-        return fig, axs
+    def print(self):
+        print(str(self))

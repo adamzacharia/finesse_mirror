@@ -12,6 +12,4 @@
     :toctree: beamtrace/
 
     ABCDSolution
-    BaseTraceSolution
     SimulationTraceSolution
-    UtilityTraceSolution
