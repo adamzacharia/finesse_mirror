@@ -370,7 +370,7 @@ def propagate_beam(
     else:
         node_info, comp_info = propagate_beam_numeric(t, q_in, direction)
 
-    return PropagationSolution(solution_name, node_info, comp_info)
+    return PropagationSolution(solution_name, node_info, comp_info, symbolic)
 
 cdef tuple propagate_beam_numeric(
     TraceTree t,

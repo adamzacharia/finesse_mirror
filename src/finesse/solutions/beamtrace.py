@@ -9,7 +9,7 @@ import numpy as np
 from finesse.components import Cavity
 from finesse.components.general import Connector
 from finesse.components.node import Port, OpticalNode
-from finesse.element import evaluate
+from finesse.element import evaluate, Symbol
 from finesse.solutions.base import BaseSolution
 from finesse.utilities.misc import is_iterable
 
@@ -108,10 +108,11 @@ class PropagationSolution(BaseSolution):
         Dictionary of component beam parameter and accumulated Gouy phase data.
     """
 
-    def __init__(self, name, node_info, comp_info):
+    def __init__(self, name, node_info, comp_info, symbolic):
         super().__init__(name)
         self.node_info = node_info
         self.comp_info = comp_info
+        self.__symbolic = symbolic
 
         self.total_acc_gouy = 0
         for info in comp_info.values():
@@ -125,6 +126,10 @@ class PropagationSolution(BaseSolution):
             return None
 
         return nodes[0]._model
+
+    @property
+    def symbolic(self):
+        return self.__symbolic
 
     @property
     def start_node(self):
@@ -155,7 +160,21 @@ class PropagationSolution(BaseSolution):
     @property
     def path_length(self):
         """The optical path length of the traversed path."""
-        return sum(info["z"] for info in self.node_info.values())
+        nodes = list(self.node_info.keys())
+        if not nodes:
+            return 0
+
+        return self.node_info[nodes[-1]]["z"]
+
+    @property
+    def beamsizes(self):
+        """Dictionary of node to beam size mappings."""
+        return {node: info["q"].w for node, info in self.node_info.items()}
+
+    @property
+    def qs(self):
+        """Dictionary of node to beam parameter mappings."""
+        return {node: info["q"] for node, info in self.node_info.items()}
 
     @property
     def full_ABCD(self):
@@ -190,10 +209,21 @@ class PropagationSolution(BaseSolution):
         if isinstance(point, OpticalNode):
             point = point.component
         elif isinstance(point, str):
+            pname = point
             model = self.__get_model()
             if model is None:
                 raise KeyError("Empty PropagationSolution - no path traversed!")
-            point = model.elements.get(point)
+            point = model.elements.get(pname)
+            if point is None:
+                raise ValueError(f"No connector of name {pname} exists in the model")
+
+        if not isinstance(point, Connector):
+            raise TypeError(f"Invalid argument point: {point}")
+
+        if point not in self.comp_info:
+            raise ValueError(
+                f"No connector of name {point.name} exists in the propagated path"
+            )
 
         agouy = 0
         for comp, info in self.comp_info.items():
@@ -312,8 +342,9 @@ class PropagationSolution(BaseSolution):
         agouy = 0
         for node, info in self.node_info.items():
             name = node.full_name
-            z = info["z"]
-            q = info["q"]
+            z = self.__eval_z_for_display(info)
+            q = self.__eval_q_for_display(info)
+
             w0 = q.w0 / 1e-3
             zr = q.zr
             w = q.w / 1e-3
@@ -332,7 +363,33 @@ class PropagationSolution(BaseSolution):
         """Print the propagated beam properties at each node in a table format."""
         print(str(self))
 
-    def plot_beamsizes(self, filename=None, show=True, ignore=None, npts=1000):
+    def __eval_z_for_display(self, info, **kwargs):
+        z = info["z"]
+        if self.symbolic and isinstance(z, Symbol):
+            if any(is_iterable(arg) for arg in kwargs.values()):
+                raise ValueError(
+                    "Parameter substitutions for plotting / printing must "
+                    "not use arrays of values."
+                )
+            z = z.eval(**kwargs)
+
+        return z
+
+    def __eval_q_for_display(self, info, **kwargs):
+        q = info["q"]
+        if self.symbolic and q.symbolic:
+            if any(is_iterable(arg) for arg in kwargs.values()):
+                raise ValueError(
+                    "Parameter substitutions for plotting / printing must "
+                    "not use arrays of values."
+                )
+            q = q.eval(**kwargs)
+
+        return q
+
+    def plot_beamsizes(
+        self, filename=None, show=True, ignore=None, npts=1000, **kwargs
+    ):
         """Plot the beam sizes over the propagated path.
 
         The locations of each component will be marked on the figure, unless the
@@ -353,6 +410,11 @@ class PropagationSolution(BaseSolution):
         npts : int, optional; default: 1000
             Number of points to use for computing beam sizes over spaces.
 
+        kwargs : Keyword args, optional
+            Parameter substitutions to pass to the ``eval`` methods for symbolic
+            expressions. Any arguments passed here get ignored for non-symbolic
+            propagation solutions.
+
         Returns
         -------
         fig : Figure
@@ -366,11 +428,13 @@ class PropagationSolution(BaseSolution):
         fig, ax = plt.subplots()
 
         w_max = 0
+        evald_zs = {}
         for node, info in self.node_info.items():
-            q = info["q"]
-            z = info["z"]
-
             if not node.is_input:
+                z = self.__eval_z_for_display(info, **kwargs)
+                q = self.__eval_q_for_display(info, **kwargs)
+                evald_zs[node] = z  # saves needing to eval z twice if symbolic
+                # Make array of values from [0, space_length]
                 L = node.space.L.value
                 intra_zs = np.linspace(0, L, npts)
 
@@ -387,7 +451,8 @@ class PropagationSolution(BaseSolution):
 
         for node, info in self.node_info.items():
             if not node.is_input:
-                z = info["z"]
+                z = evald_zs[node]
+
                 comp = node.component
                 if "AR" not in comp.name and comp not in ignore:
                     name = comp.name
@@ -407,7 +472,7 @@ class PropagationSolution(BaseSolution):
 
         return fig, ax
 
-    def plot_acc_gouy(self, filename=None, show=True, ignore=None, npts=1000):
+    def plot_acc_gouy(self, filename=None, show=True, ignore=None, npts=1000, **kwargs):
         """Plot the accumulated Gouy phases over the propagated path.
 
         The locations of each component will be marked on the figure, unless the
@@ -428,6 +493,11 @@ class PropagationSolution(BaseSolution):
         npts : int, optional; default: 1000
             Number of points to use for computing Gouy phases over spaces.
 
+        kwargs : Keyword args, optional
+            Parameter substitutions to pass to the ``eval`` methods for symbolic
+            expressions. Any arguments passed here get ignored for non-symbolic
+            propagation solutions.
+
         Returns
         -------
         fig : Figure
@@ -442,11 +512,13 @@ class PropagationSolution(BaseSolution):
 
         gouy_max = 0
         prev_acc_gouy = 0
+        evald_zs = {}
         for node, info in self.node_info.items():
-            q = info["q"]
-            z = info["z"]
-
             if not node.is_input:
+                z = self.__eval_z_for_display(info, **kwargs)
+                q = self.__eval_q_for_display(info, **kwargs)
+                evald_zs[node] = z  # saves needing to eval z twice if symbolic
+                # Make array of values from [0, space_length]
                 L = node.space.L.value
                 intra_zs = np.linspace(0, L, npts)
                 # Plotting accumulated Gouy so need to compute:
@@ -467,7 +539,8 @@ class PropagationSolution(BaseSolution):
 
         for node, info in self.node_info.items():
             if not node.is_input:
-                z = info["z"]
+                z = evald_zs[node]
+
                 comp = node.component
                 if "AR" not in comp.name and comp not in ignore:
                     name = comp.name
@@ -488,7 +561,7 @@ class PropagationSolution(BaseSolution):
 
         return fig, ax
 
-    def plot(self, filename=None, show=True, ignore=None, npts=1000):
+    def plot(self, filename=None, show=True, ignore=None, npts=1000, **kwargs):
         """Plot the beam sizes and accumulated Gouy phases over the propagated path.
 
         The locations of each component will be marked on the figure, unless the
@@ -510,6 +583,11 @@ class PropagationSolution(BaseSolution):
             Number of points to use for computing beam sizes and
             Gouy phases over spaces.
 
+        kwargs : Keyword args, optional
+            Parameter substitutions to pass to the ``eval`` methods for symbolic
+            expressions. Any arguments passed here get ignored for non-symbolic
+            propagation solutions.
+
         Returns
         -------
         fig : Figure
@@ -526,11 +604,13 @@ class PropagationSolution(BaseSolution):
         w_max = 0
         gouy_max = 0
         prev_acc_gouy = 0
+        evald_zs = {}
         for node, info in self.node_info.items():
-            q = info["q"]
-            z = info["z"]
-
             if not node.is_input:
+                z = self.__eval_z_for_display(info, **kwargs)
+                q = self.__eval_q_for_display(info, **kwargs)
+                evald_zs[node] = z  # saves needing to eval z twice if symbolic
+                # Make array of values from [0, space_length]
                 L = node.space.L.value
                 intra_zs = np.linspace(0, L, npts)
                 # Plotting accumulated Gouy so need to compute:
@@ -557,7 +637,8 @@ class PropagationSolution(BaseSolution):
 
         for node, info in self.node_info.items():
             if not node.is_input:
-                z = info["z"]
+                z = evald_zs[node]
+
                 comp = node.component
                 if "AR" not in comp.name and comp not in ignore:
                     name = comp.name
