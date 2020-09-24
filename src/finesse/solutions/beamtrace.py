@@ -127,6 +127,29 @@ class PropagationSolution(BaseSolution):
 
         return nodes[0]._model
 
+    def __get_component(self, x):
+        if isinstance(x, str):
+            name = x
+            model = self.__get_model()
+            if model is None:
+                raise RuntimeError("Empty propagationSolution - no path traversed!")
+
+            x = model.elements.get(name)
+            if x is None:
+                raise ValueError(f"No component of name {name} exists in the model")
+
+        if not isinstance(x, Connector):
+            raise TypeError(
+                "Invalid type for component. Expected Connector " f"but got {type(x)}"
+            )
+
+        if x not in self.comp_info:
+            raise ValueError(
+                f"No component of name {x.name} exists in the propagated path"
+            )
+
+        return x
+
     @property
     def symbolic(self):
         return self.__symbolic
@@ -172,6 +195,21 @@ class PropagationSolution(BaseSolution):
         return {node: info["q"].w for node, info in self.node_info.items()}
 
     @property
+    def ws(self):
+        """Identical to :attr:`PropagationSolution.beamsizes`"""
+        return self.beamsizes
+
+    @property
+    def waistpositions(self):
+        """Dictionary of node to waist position (as measured from node) mappings."""
+        return {node: info["q"].z for node, info in self.node_info.items()}
+
+    @property
+    def z0s(self):
+        """Identical to :attr:`PropagationSolution.waistpositions`"""
+        return self.waistpositions
+
+    @property
     def qs(self):
         """Dictionary of node to beam parameter mappings."""
         return {node: info["q"] for node, info in self.node_info.items()}
@@ -208,22 +246,8 @@ class PropagationSolution(BaseSolution):
 
         if isinstance(point, OpticalNode):
             point = point.component
-        elif isinstance(point, str):
-            pname = point
-            model = self.__get_model()
-            if model is None:
-                raise KeyError("Empty PropagationSolution - no path traversed!")
-            point = model.elements.get(pname)
-            if point is None:
-                raise ValueError(f"No connector of name {pname} exists in the model")
 
-        if not isinstance(point, Connector):
-            raise TypeError(f"Invalid argument point: {point}")
-
-        if point not in self.comp_info:
-            raise ValueError(
-                f"No connector of name {point.name} exists in the propagated path"
-            )
+        point = self.__get_component(point)
 
         agouy = 0
         for comp, info in self.comp_info.items():
@@ -233,96 +257,121 @@ class PropagationSolution(BaseSolution):
             agouy += info.get("acc_gouy", 0)
         return agouy
 
-    def q(self, at, connector_in=True):
+    def q(self, at, which=None):
         """Beam parameter at a given location of the path."""
         if isinstance(at, OpticalNode):
             q = self.node_info[at]["q"]
         elif isinstance(at, Connector) or isinstance(at, str):
-            k = "q_in" if connector_in else "q_out"
-            opp_k = "q_in" if k == "q_out" else "q_out"
+            at = self.__get_component(at)
 
-            if isinstance(at, str):
-                model = self.__get_model()
-                if model is None:
-                    raise KeyError("Empty PropagationSolution - no path traversed!")
-                at = model.elements.get(at)
+            if which is None:
+                if len(self.comp_info[at]) == 1:
+                    key = list(self.comp_info[at].keys())[0]
+                    q = self.comp_info[at][key]
+                else:
+                    q = self.comp_info[at]
 
-            if k not in self.comp_info[at]:
-                k = opp_k
-            q = self.comp_info[at][k]
+            elif isinstance(which, str):
+                if which.casefold() == "in":
+                    nodes = self.comp_info[at].keys()
+                    in_node = list(filter(lambda n: n.is_input, nodes))
+                    if not in_node:
+                        raise ValueError(
+                            f"No input node entry of component {at.name} exists"
+                        )
+                    q = self.comp_info[at][in_node[0]]
+                elif which.casefold() == "out":
+                    nodes = self.comp_info[at].keys()
+                    in_node = list(filter(lambda n: not n.is_input, nodes))
+                    if not in_node:
+                        raise ValueError(
+                            f"No output node entry of component {at.name} exists"
+                        )
+                    q = self.comp_info[at][in_node[0]]
+                else:
+                    raise ValueError(
+                        "Invalid string value for argument which. Expected 'in' or "
+                        f"'out' but got {which}"
+                    )
+
+            else:
+                raise ValueError(
+                    f"Invalid value and type for argument which. Expected 'in' or "
+                    f"'out' but got {which}"
+                )
         else:
             raise TypeError(f"Invalid type for at: {at}")
 
         return q
 
-    def beamsize(self, at, connector_in=True):
+    def beamsize(self, at, which=None):
         """Beam radius at a given location of the path."""
-        if isinstance(at, OpticalNode):
-            w = self.node_info[at]["q"].w
-        elif isinstance(at, Connector) or isinstance(at, str):
-            k = "q_in" if connector_in else "q_out"
-            opp_k = "q_in" if k == "q_out" else "q_out"
+        q_ = self.q(at, which=which)
+        # Both nodes present, so return dict of beamsizes for each
+        if isinstance(q_, dict):
+            return {node: q.w for node, q in q_.items()}
 
-            if isinstance(at, str):
-                model = self.__get_model()
-                if model is None:
-                    raise KeyError("Empty PropagationSolution - no path traversed!")
-                at = model.elements.get(at)
+        return q_.w
 
-            if k not in self.comp_info[at]:
-                k = opp_k
-            w = self.comp_info[at][k].w
-        else:
-            raise TypeError(f"Invalid type for at: {at}")
-
-        return w
-
-    def w(self, at, connector_in=True):
+    def w(self, at, which=None):
         """Identical to :meth:`PropagationSolution.beamsize`"""
-        return self.beamsize(at, connector_in=connector_in)
+        return self.beamsize(at, which=which)
 
-    def waistsize(self, at, connector_in=True):
+    def waistsize(self, at, which=None):
         """Waist radius as measured from a given location of the path."""
-        if isinstance(at, OpticalNode):
-            w0 = self.node_info[at]["q"].w0
-        elif isinstance(at, Connector) or isinstance(at, str):
-            k = "q_in" if connector_in else "q_out"
-            opp_k = "q_in" if k == "q_out" else "q_out"
+        q_ = self.q(at, which=which)
+        # Both nodes present, so return dict of beamsizes for each
+        if isinstance(q_, dict):
+            return {node: q.w0 for node, q in q_.items()}
 
-            if isinstance(at, str):
-                model = self.__get_model()
-                if model is None:
-                    raise KeyError("Empty PropagationSolution - no path traversed!")
-                at = model.elements.get(at)
+        return q_.w0
 
-            if k not in self.comp_info[at]:
-                k = opp_k
-            w0 = self.comp_info[at][k].w0
-        else:
-            raise TypeError(f"Invalid type for at: {at}")
-
-        return w0
-
-    def w0(self, at, connector_in=True):
+    def w0(self, at, which=None):
         """Identical to :meth:`PropagationSolution.waistsize`"""
-        return self.waistsize(at, connector_in=connector_in)
+        return self.waistsize(at, which=which)
+
+    def waistpos(self, from_point, which=None):
+        """Waist position as measured at `from_point`."""
+        q_ = self.q(from_point, which=which)
+        if isinstance(q_, dict):
+            return {node: q.z for node, q in q_.items()}
+
+        return q_.z
+
+    def z0(self, from_point, which=None):
+        """Identical to :meth:`PropagationSolution.waistpos`"""
+        return self.waistpos(from_point, which=which)
 
     def __getitem__(self, key):
         if isinstance(key, OpticalNode):
             return self.node_info[key]
 
         if isinstance(key, Connector) or isinstance(key, str):
-            if isinstance(key, str):
-                model = self.__get_model()
-                if model is None:
-                    raise KeyError("Empty PropagationSolution - no path traversed!")
-                key = model.elements.get(key)
-
+            key = self.__get_component(key)
             return self.comp_info[key]
 
         raise TypeError(f"Invalid type for key: {key}")
 
-    def __str__(self):
+    def make_table(self, tablefmt="fancy_grid", subs=None):
+        """Construct a table showing the beam properties at each node.
+
+        Parameters
+        ----------
+        tablefmt : str, optional; default: "fancy_grid"
+            The plain-text table format to pass to tabulate.
+
+        subs : dict, optional
+            A dictionary of model parameter to value substitutions
+            to pass to the ``eval`` methods of symbolic expressions.
+
+            If this solution object is not symbolic then this argument
+            is ignored.
+
+        Returns
+        -------
+        table : str
+            The table as a string.
+        """
         from tabulate import tabulate
 
         table = []
@@ -342,8 +391,8 @@ class PropagationSolution(BaseSolution):
         agouy = 0
         for node, info in self.node_info.items():
             name = node.full_name
-            z = self.__eval_z_for_display(info)
-            q = self.__eval_q_for_display(info)
+            z = self.__eval_z_for_display(info, subs=subs)
+            q = self.__eval_q_for_display(info, subs=subs)
 
             w0 = q.w0 / 1e-3
             zr = q.zr
@@ -357,38 +406,66 @@ class PropagationSolution(BaseSolution):
 
             table.append([name, z, w0, zr, w, Rc, agouy, format_q(q)])
 
-        return tabulate(table, headers, tablefmt="fancy_grid")
+        return tabulate(table, headers, tablefmt=tablefmt)
+
+    def __str__(self):
+        return self.make_table()
 
     def print(self):
         """Print the propagated beam properties at each node in a table format."""
         print(str(self))
 
-    def __eval_z_for_display(self, info, **kwargs):
+    def __eval_z_for_display(self, info, subs=None):
         z = info["z"]
         if self.symbolic and isinstance(z, Symbol):
-            if any(is_iterable(arg) for arg in kwargs.values()):
-                raise ValueError(
-                    "Parameter substitutions for plotting / printing must "
-                    "not use arrays of values."
-                )
-            z = z.eval(**kwargs)
+            if subs is not None:
+                if not isinstance(subs, dict):
+                    raise TypeError("Expected argument subs to be of type dict")
+
+                if any(is_iterable(arg) for arg in subs.values()):
+                    raise ValueError(
+                        "Parameter substitutions for plotting / printing must "
+                        "not use arrays of values."
+                    )
+            z = z.eval(subs=subs)
 
         return z
 
-    def __eval_q_for_display(self, info, **kwargs):
+    def __eval_q_for_display(self, info, subs=None):
         q = info["q"]
         if self.symbolic and q.symbolic:
-            if any(is_iterable(arg) for arg in kwargs.values()):
-                raise ValueError(
-                    "Parameter substitutions for plotting / printing must "
-                    "not use arrays of values."
-                )
-            q = q.eval(**kwargs)
+            if subs is not None:
+                if not isinstance(subs, dict):
+                    raise TypeError("Expected argument subs to be of type dict")
+
+                if any(is_iterable(arg) for arg in subs.values()):
+                    raise ValueError(
+                        "Parameter substitutions for plotting / printing must "
+                        "not use arrays of values."
+                    )
+            q = q.eval(subs=subs)
 
         return q
 
+    def __eval_L_for_display(self, space, subs=None):
+        if self.symbolic:
+            if subs is not None:
+                if not isinstance(subs, dict):
+                    raise TypeError("Expected argument subs to be of type dict")
+
+                if any(is_iterable(arg) for arg in subs.values()):
+                    raise ValueError(
+                        "Parameter substitutions for plotting / printing must "
+                        "not use arrays of values."
+                    )
+            L = space.L.ref.eval(subs=subs)
+        else:
+            L = space.L.value
+
+        return L
+
     def plot_beamsizes(
-        self, filename=None, show=True, ignore=None, npts=1000, **kwargs
+        self, filename=None, show=True, ignore=None, npts=1000, subs=None
     ):
         """Plot the beam sizes over the propagated path.
 
@@ -410,10 +487,12 @@ class PropagationSolution(BaseSolution):
         npts : int, optional; default: 1000
             Number of points to use for computing beam sizes over spaces.
 
-        kwargs : Keyword args, optional
-            Parameter substitutions to pass to the ``eval`` methods for symbolic
-            expressions. Any arguments passed here get ignored for non-symbolic
-            propagation solutions.
+        subs : dict, optional
+            A dictionary of model parameter to value substitutions
+            to pass to the ``eval`` methods of symbolic expressions.
+
+            If this solution object is not symbolic then this argument
+            is ignored.
 
         Returns
         -------
@@ -431,11 +510,11 @@ class PropagationSolution(BaseSolution):
         evald_zs = {}
         for node, info in self.node_info.items():
             if not node.is_input:
-                z = self.__eval_z_for_display(info, **kwargs)
-                q = self.__eval_q_for_display(info, **kwargs)
+                z = self.__eval_z_for_display(info, subs=subs)
+                q = self.__eval_q_for_display(info, subs=subs)
                 evald_zs[node] = z  # saves needing to eval z twice if symbolic
                 # Make array of values from [0, space_length]
-                L = node.space.L.value
+                L = self.__eval_L_for_display(node.space, subs=subs)
                 intra_zs = np.linspace(0, L, npts)
 
                 # Compute the beamsize over the next space
@@ -472,7 +551,9 @@ class PropagationSolution(BaseSolution):
 
         return fig, ax
 
-    def plot_acc_gouy(self, filename=None, show=True, ignore=None, npts=1000, **kwargs):
+    def plot_acc_gouy(
+        self, filename=None, show=True, ignore=None, npts=1000, subs=None
+    ):
         """Plot the accumulated Gouy phases over the propagated path.
 
         The locations of each component will be marked on the figure, unless the
@@ -493,10 +574,12 @@ class PropagationSolution(BaseSolution):
         npts : int, optional; default: 1000
             Number of points to use for computing Gouy phases over spaces.
 
-        kwargs : Keyword args, optional
-            Parameter substitutions to pass to the ``eval`` methods for symbolic
-            expressions. Any arguments passed here get ignored for non-symbolic
-            propagation solutions.
+        subs : dict, optional
+            A dictionary of model parameter to value substitutions
+            to pass to the ``eval`` methods of symbolic expressions.
+
+            If this solution object is not symbolic then this argument
+            is ignored.
 
         Returns
         -------
@@ -515,11 +598,11 @@ class PropagationSolution(BaseSolution):
         evald_zs = {}
         for node, info in self.node_info.items():
             if not node.is_input:
-                z = self.__eval_z_for_display(info, **kwargs)
-                q = self.__eval_q_for_display(info, **kwargs)
+                z = self.__eval_z_for_display(info, subs=subs)
+                q = self.__eval_q_for_display(info, subs=subs)
                 evald_zs[node] = z  # saves needing to eval z twice if symbolic
                 # Make array of values from [0, space_length]
-                L = node.space.L.value
+                L = self.__eval_L_for_display(node.space, subs=subs)
                 intra_zs = np.linspace(0, L, npts)
                 # Plotting accumulated Gouy so need to compute:
                 #  - Array of Gouy phases over the output node to the next (input) node
@@ -561,7 +644,7 @@ class PropagationSolution(BaseSolution):
 
         return fig, ax
 
-    def plot(self, filename=None, show=True, ignore=None, npts=1000, **kwargs):
+    def plot(self, filename=None, show=True, ignore=None, npts=1000, subs=None):
         """Plot the beam sizes and accumulated Gouy phases over the propagated path.
 
         The locations of each component will be marked on the figure, unless the
@@ -583,10 +666,12 @@ class PropagationSolution(BaseSolution):
             Number of points to use for computing beam sizes and
             Gouy phases over spaces.
 
-        kwargs : Keyword args, optional
-            Parameter substitutions to pass to the ``eval`` methods for symbolic
-            expressions. Any arguments passed here get ignored for non-symbolic
-            propagation solutions.
+        subs : dict, optional
+            A dictionary of model parameter to value substitutions
+            to pass to the ``eval`` methods of symbolic expressions.
+
+            If this solution object is not symbolic then this argument
+            is ignored.
 
         Returns
         -------
@@ -607,11 +692,11 @@ class PropagationSolution(BaseSolution):
         evald_zs = {}
         for node, info in self.node_info.items():
             if not node.is_input:
-                z = self.__eval_z_for_display(info, **kwargs)
-                q = self.__eval_q_for_display(info, **kwargs)
+                z = self.__eval_z_for_display(info, subs=subs)
+                q = self.__eval_q_for_display(info, subs=subs)
                 evald_zs[node] = z  # saves needing to eval z twice if symbolic
                 # Make array of values from [0, space_length]
-                L = node.space.L.value
+                L = self.__eval_L_for_display(node.space, subs=subs)
                 intra_zs = np.linspace(0, L, npts)
                 # Plotting accumulated Gouy so need to compute:
                 #  - array of Gouy phases from the output node to the next (input) node

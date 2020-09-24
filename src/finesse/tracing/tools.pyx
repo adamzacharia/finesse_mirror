@@ -408,11 +408,10 @@ cdef tuple propagate_beam_numeric(
                 distance += space.L.value / space.nr.value
 
             info_at_space["q_out"] = q
-            info_at_comp["q_in"] = q
         else:
             info_at_space["q_in"] = q
-            info_at_comp["q_out"] = q
 
+        info_at_comp[t.node] = q
         comp_info[space] = info_at_space
         comp_info[comp] = info_at_comp
 
@@ -469,11 +468,10 @@ cdef tuple propagate_beam_symbolic(
                 distance += space.L.ref / space.nr.ref
 
             info_at_space["q_out"] = q
-            info_at_comp["q_in"] = q
         else:
             info_at_space["q_in"] = q
-            info_at_comp["q_out"] = q
 
+        info_at_comp[t.node] = q
         comp_info[space] = info_at_space
         comp_info[comp] = info_at_comp
 
