@@ -3,6 +3,7 @@ Output data structure for non-utility beam trace executions.
 """
 
 from collections import OrderedDict, namedtuple
+import logging
 
 import numpy as np
 
@@ -14,6 +15,8 @@ from finesse.solutions.base import BaseSolution
 from finesse.utilities.misc import is_iterable
 
 TraceDataEntry = namedtuple("TraceDataEntry", "qx qy set_mode")
+
+LOGGER = logging.getLogger(__name__)
 
 
 class ABCDSolution(BaseSolution):
@@ -152,6 +155,7 @@ class PropagationSolution(BaseSolution):
 
     @property
     def symbolic(self):
+        """Whether the propagation solution is symbolic."""
         return self.__symbolic
 
     @property
@@ -374,6 +378,11 @@ class PropagationSolution(BaseSolution):
         """
         from tabulate import tabulate
 
+        if not self.symbolic and subs is not None:
+            LOGGER.warning(
+                "Ignoring subs=%s kwarg as PropagationSolution is non-symbolic.", subs,
+            )
+
         table = []
         headers = [
             "Name",
@@ -464,35 +473,11 @@ class PropagationSolution(BaseSolution):
 
         return L
 
-    def plot_beamsizes(
-        self, filename=None, show=True, ignore=None, npts=1000, subs=None
-    ):
+    def plot_beamsizes(self, **kwargs):
         """Plot the beam sizes over the propagated path.
 
-        The locations of each component will be marked on the figure, unless the
-        component is in `ignore`.
-
-        Parameters
-        ----------
-        filename : str, optional
-            Name of a file to save the figure to.
-
-        show : bool, optional; default: True
-            Whether to show the figure.
-
-        ignore : component, sequence of, optional
-            A component or sequence of components to ignore when
-            making markers.
-
-        npts : int, optional; default: 1000
-            Number of points to use for computing beam sizes over spaces.
-
-        subs : dict, optional
-            A dictionary of model parameter to value substitutions
-            to pass to the ``eval`` methods of symbolic expressions.
-
-            If this solution object is not symbolic then this argument
-            is ignored.
+        This is just a convenience wrapper which is identical to calling
+        :meth:`PropagationSolution.plot` with ``"beamsize"`` as the arg.
 
         Returns
         -------
@@ -502,82 +487,13 @@ class PropagationSolution(BaseSolution):
         ax : Axis
             Handle to the axis.
         """
-        import matplotlib.pyplot as plt
+        return self.plot("beamsize", **kwargs)
 
-        fig, ax = plt.subplots()
-
-        w_max = 0
-        for node, info in self.node_info.items():
-            if not node.is_input:
-                z = self.__eval_z_for_display(info, subs=subs)
-                q = self.__eval_q_for_display(info, subs=subs)
-                # Make array of values from [0, space_length]
-                L = self.__eval_L_for_display(node.space, subs=subs)
-                intra_zs = np.linspace(0, L, npts)
-
-                # Compute the beamsize over the next space
-                ws = q.beamsize(q.z + intra_zs) / 1e-3
-                w_max = max(w_max, ws.max())
-
-                ax.fill_between(z + intra_zs, ws, -ws, color="r")
-
-        if ignore is None:
-            ignore = []
-        if not is_iterable(ignore):
-            ignore = [ignore]
-
-        for node, info in self.node_info.items():
-            if node.is_input:
-                z = self.__eval_z_for_display(info, subs=subs)
-
-                comp = node.component
-                if "AR" not in comp.name and comp not in ignore:
-                    name = comp.name
-                    name = name.replace("_", "\n")
-
-                    ax.axvline(z, 0.12, color="k", linestyle="--")
-                    ax.text(z, -w_max, name, ha="center", va="center")
-
-        ax.set_xlim(0, None)
-        ax.set_ylabel("Beam size [mm]")
-        ax.set_xlabel("Distance [m]")
-
-        if filename is not None:
-            fig.savefig(filename)
-        if show:
-            plt.show()
-
-        return fig, ax
-
-    def plot_acc_gouy(
-        self, filename=None, show=True, ignore=None, npts=1000, subs=None
-    ):
+    def plot_acc_gouy(self, **kwargs):
         """Plot the accumulated Gouy phases over the propagated path.
 
-        The locations of each component will be marked on the figure, unless the
-        component is in `ignore`.
-
-        Parameters
-        ----------
-        filename : str, optional
-            Name of a file to save the figure to.
-
-        show : bool, optional; default: True
-            Whether to show the figure.
-
-        ignore : component, sequence of, optional
-            A component or sequence of components to ignore when
-            making markers.
-
-        npts : int, optional; default: 1000
-            Number of points to use for computing Gouy phases over spaces.
-
-        subs : dict, optional
-            A dictionary of model parameter to value substitutions
-            to pass to the ``eval`` methods of symbolic expressions.
-
-            If this solution object is not symbolic then this argument
-            is ignored.
+        This is just a convenience wrapper which is identical to calling
+        :meth:`PropagationSolution.plot` with ``"gouy"`` as the arg.
 
         Returns
         -------
@@ -587,64 +503,45 @@ class PropagationSolution(BaseSolution):
         ax : Axis
             Handle to the axis.
         """
-        import matplotlib.pyplot as plt
+        return self.plot("gouy", **kwargs)
 
-        fig, ax = plt.subplots()
+    def plot_curvatures(self, **kwargs):
+        """Plot the wavefront curvatures over the propagated path.
 
-        gouy_max = 0
-        prev_acc_gouy = 0
-        for node, info in self.node_info.items():
-            if not node.is_input:
-                z = self.__eval_z_for_display(info, subs=subs)
-                q = self.__eval_q_for_display(info, subs=subs)
-                # Make array of values from [0, space_length]
-                L = self.__eval_L_for_display(node.space, subs=subs)
-                intra_zs = np.linspace(0, L, npts)
-                # Plotting accumulated Gouy so need to compute:
-                #  - Array of Gouy phases over the output node to the next (input) node
-                #  - minus the Gouy phase at the output node (to normalise)...
-                gouy = np.degrees(q.gouy(q.z + intra_zs)) - np.degrees(q.gouy())
-                # ... then add the previous accumulated Gouy phase for continuity
-                gouy += prev_acc_gouy
-                prev_acc_gouy = gouy[-1]
-                gouy_max = max(gouy_max, gouy.max())
+        This is just a convenience wrapper which is identical to calling
+        :meth:`PropagationSolution.plot` with ``"curvature"`` as the arg.
 
-                ax.plot(z + intra_zs, gouy)
+        Returns
+        -------
+        fig : Figure
+            Handle to the figure.
 
-        if ignore is None:
-            ignore = []
-        if not is_iterable(ignore):
-            ignore = [ignore]
+        ax : Axis
+            Handle to the axis.
+        """
+        return self.plot("curvature", **kwargs)
 
-        for node, info in self.node_info.items():
-            if node.is_input:
-                z = self.__eval_z_for_display(info, subs=subs)
+    def plot(
+        self,
+        *args,
+        filename=None,
+        show=True,
+        ignore=None,
+        name_xoffsets=None,
+        name_yoffsets=None,
+        npts=1000,
+        subs=None,
+    ):
+        """Plot any combination of the beam sizes, accumulated Gouy phases and / or
+        wavefront curvatures over the propagated path.
 
-                comp = node.component
-                if "AR" not in comp.name and comp not in ignore:
-                    name = comp.name
-                    name = name.replace("_", "\n")
-
-                    ax.axvline(z, 0.12, color="k", linestyle="--")
-                    ax.text(z, 0, name, ha="center", va="center")
-
-        ax.set_xlim(0, None)
-        ax.set_ylim(0, gouy_max)
-        ax.set_ylabel("Gouy phase\naccumulation [deg]")
-        ax.set_xlabel("Distance [m]")
-
-        if filename is not None:
-            fig.savefig(filename)
-        if show:
-            plt.show()
-
-        return fig, ax
-
-    def plot(self, filename=None, show=True, ignore=None, npts=1000, subs=None):
-        """Plot the beam sizes and accumulated Gouy phases over the propagated path.
+        The expected, valid positional arguments are any combination of:
+            - "beamsize",
+            - "gouy",
+            - "curvature".
 
         The locations of each component will be marked on the figure, unless the
-        component is in `ignore`.
+        component is in `ignore` or the component has "AR" or "HR" in its name.
 
         Parameters
         ----------
@@ -657,6 +554,16 @@ class PropagationSolution(BaseSolution):
         ignore : component, sequence of, optional
             A component or sequence of components to ignore when
             making markers.
+
+        name_xoffsets : dict, optional
+            Dictionary of component names to x-axis offsets for shifting where the
+            component name text is placed. The offset value is interpreted in terms
+            of data co-ordinates.
+
+        name_yoffsets : dict, optional
+            Dictionary of component names to y-axis offsets for shifting where the
+            component name text is placed. The offset value is interpreted in terms
+            of data co-ordinates.
 
         npts : int, optional; default: 1000
             Number of points to use for computing beam sizes and
@@ -679,40 +586,68 @@ class PropagationSolution(BaseSolution):
         """
         import matplotlib.pyplot as plt
 
-        fig, axs = plt.subplots(2, 1, sharex=True)
-        ax_w, ax_g = axs
+        if not args:
+            args = ("beamsize", "gouy")
 
-        w_max = 0
-        gouy_max = 0
+        valid_args = ("beamsize", "gouy", "curvature")
+        if any(arg not in valid_args for arg in args):
+            raise ValueError(
+                "Invalid target argument in args, expected any "
+                f"combination of {valid_args}"
+            )
+
+        if not self.symbolic and subs is not None:
+            LOGGER.warning(
+                "Ignoring subs=%s kwarg as PropagationSolution is non-symbolic.", subs,
+            )
+
+        N = len(args)
+        fig, axs = plt.subplots(N, 1, sharex=True)
+        if N == 1:
+            axs = [axs]
+
         prev_acc_gouy = 0
+        maximums = {k: 0 for k in args}
+        end_node = self.end_node
         for node, info in self.node_info.items():
-            if not node.is_input:
+            if not node.is_input and node != end_node:
                 z = self.__eval_z_for_display(info, subs=subs)
                 q = self.__eval_q_for_display(info, subs=subs)
-                # Make array of values from [0, space_length]
                 L = self.__eval_L_for_display(node.space, subs=subs)
                 intra_zs = np.linspace(0, L, npts)
-                # Plotting accumulated Gouy so need to compute:
-                #  - array of Gouy phases from the output node to the next (input) node
-                #  - minus the Gouy phase at the output node (to get the accumulated
-                #    Gouy phase over this space)...
-                gouy = np.degrees(q.gouy(q.z + intra_zs)) - np.degrees(q.gouy())
-                # ... then add the previous accumulated Gouy phase for continuity
-                gouy += prev_acc_gouy
-                prev_acc_gouy = gouy[-1]
-                gouy_max = max(gouy_max, gouy.max())
 
-                # Compute the beamsize over the next space
-                ws = q.beamsize(q.z + intra_zs) / 1e-3
-                w_max = max(w_max, ws.max())
+                for i, arg in enumerate(args):
+                    # Compute the arbitrary BeamParam quantity over the space
+                    data = getattr(q, arg)(q.z + intra_zs)
+                    if arg == "beamsize":
+                        data /= 1e-3  # scale to mm
 
-                ax_w.fill_between(z + intra_zs, ws, -ws, color="r")
-                ax_g.plot(z + intra_zs, gouy)
+                        axs[i].fill_between(z + intra_zs, data, -data, color="r")
+                    else:
+                        # Plotting accumulated Gouy so need to modify data as follows:
+                        #  - convert to degrees
+                        #  - subtract the Gouy phase directly at the output node to get
+                        #    Gouy phase accumulated over this space
+                        #  - then add previous accumulated Gouy to keep cumulative over full path
+                        if arg == "gouy":
+                            data = np.degrees(data)
+                            data -= data[0]
+                            data += prev_acc_gouy
+                            prev_acc_gouy = data[-1]
+
+                        axs[i].plot(z + intra_zs, data)
+
+                    maximums[arg] = max(maximums[arg], data.max())
 
         if ignore is None:
             ignore = []
         if not is_iterable(ignore):
             ignore = [ignore]
+
+        if name_xoffsets is None:
+            name_xoffsets = {}
+        if name_yoffsets is None:
+            name_yoffsets = {}
 
         for node, info in self.node_info.items():
             if node.is_input:
@@ -721,27 +656,54 @@ class PropagationSolution(BaseSolution):
                 comp = node.component
                 if "AR" not in comp.name and comp not in ignore:
                     name = comp.name
+                    x_offset = name_xoffsets.get(name, 0)
+                    y_offset = name_yoffsets.get(name, 0)
+                    # display the name in a nicer way
                     name = name.replace("_", "\n")
+                    n_newlines = name.count("\n")
 
-                    ax_w.axvline(z, 0.12, color="k", linestyle="--")
-                    ax_g.axvline(z, color="k", linestyle="--")
+                    for i, arg in enumerate(args):
+                        if not i:
+                            axs[i].axvline(
+                                z, 0.12 + 0.1 * n_newlines, color="k", linestyle="--"
+                            )
 
-                    ax_w.text(z, -w_max, name, ha="center", va="center")
+                            if arg == "beamsize":
+                                ytext_pos = -1 * maximums[arg]
+                            else:
+                                ytext_pos = 0
+
+                            ytext_pos += y_offset
+                            axs[i].text(
+                                z + x_offset, ytext_pos, name, ha="center", va="center"
+                            )
+                        else:
+                            axs[i].axvline(z, color="k", linestyle="--")
 
         for ax in axs:
             ax.set_xlim(0, None)
 
-        ax_g.set_ylim(0, gouy_max)
-        ax_w.set_ylabel("Beam size [mm]")
-        ax_g.set_ylabel("Gouy phase\naccumulation [deg]")
-        ax_g.set_xlabel("Distance [m]")
+        axs[-1].set_xlabel("Distance [m]")
 
-        plt.subplots_adjust(wspace=0, hspace=0)
+        ylabel_mappings = {
+            "beamsize": "Beam size [mm]",
+            "gouy": "Gouy phase\naccumulation [deg]",
+            "curvature": "Wavefront curvature [m]",
+        }
+        for i, arg in enumerate(args):
+            if arg != "beamsize":
+                axs[i].set_ylim(0 if arg == "gouy" else None, maximums[arg])
+
+            ylabel = ylabel_mappings.get(arg, arg)
+            axs[i].set_ylabel(ylabel)
 
         if filename is not None:
             fig.savefig(filename)
         if show:
             plt.show()
+
+        if N == 1:
+            return fig, axs[0]
 
         return fig, axs
 
@@ -839,6 +801,7 @@ class PropagationSolution(BaseSolution):
 
         gouy_max = 0
         w_max = 0
+        end_node = self.end_node
         for i in range(N):
             # Update animation parameters
             for param, array in anim_params.items():
@@ -846,7 +809,7 @@ class PropagationSolution(BaseSolution):
 
             prev_acc_gouy = 0
             for node, info in self.node_info.items():
-                if not node.is_input:
+                if not node.is_input and node != end_node:
                     z = self.__eval_z_for_display(info, subs=isubs)
                     q = self.__eval_q_for_display(info, subs=isubs)
                     # Make array of values from [0, space_length]

@@ -353,6 +353,16 @@ class BeamParam:
         """
         return self.__symbolic
 
+    def depends_on(self):
+        """A list of the model parameters that the symbolic beam parameter depends upon.
+
+        If this beam parameter is not symbolic, then an empty list is returned.
+        """
+        if not self.symbolic:
+            return []
+
+        return self.q.parameters()
+
     def eval(self, as_bp=True, **kwargs):
         """Evaluate the symbolic beam parameter. Parameter substitutions
         can be performed via `kwargs`.
