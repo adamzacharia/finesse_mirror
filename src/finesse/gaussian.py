@@ -267,7 +267,7 @@ class BeamParam:
         q = BeamParam(w0=w0, z=z)
         q = BeamParam(z=z, zr=zr)
         q = BeamParam(w=w, rc=rc)
-        q = BeamParam(q=c) # where c is a complex number
+        q = BeamParam(q=c) # where c is a complex number or symbol
 
     where :math:`w_0` is the radius of the beam at the waist-position
     :math:`z_0`, and :math:`z_R` is the Rayleigh range.
@@ -276,6 +276,9 @@ class BeamParam:
     changed with (for example)::
 
         q = BeamParam(wavelength, nr, w0=w0, zr=zr)
+
+    Note that BeamParam objects can also be symbolic by passing any value
+    in `*args` or `**kwargs` as a symbolic expression.
 
     Parameters
     ----------
@@ -691,34 +694,80 @@ class BeamParam:
         .. math::
             \mathcal{O} = \frac{4|\Im{\{q_1\}}\,\Im{\{q_2\}}|}{|q_1^* - q_2|^2}.
 
+        The return values is :math:`\mathcal{O} \in [0, 1]`, where 0 implies complete
+        mode mismatch and 1 indicates full mode matching.
+
         This function was provided by Paul Fulda and Antonio Perreca, which came originally
         from Chris Mueller.
 
         Parameters
         ----------
-        q1 : :class:`.BeamParam`
-            First beam parameter.
+        q1 : :class:`.BeamParam`, complex, array-like
+            First beam parameter. Note that this can be a numeric or symbolic beam parameter,
+            a complex number or an array of complex values.
 
         q2 : :class:`.BeamParam`
-            Second beam parameter.
+            Second beam parameter. Note that this can be a numeric or symbolic beam parameter,
+            a complex number or an array of complex values.
 
         Returns
         -------
-        overlap : float
+        overlap : float, array-like, :class:`.Symbol`
             The overlap between `q1` and `q2` as defined above.
         """
-        return np.abs(4 * q1.imag * q2.imag) / np.abs(q1.conjugate() - q2) ** 2
+        if isinstance(q1, BeamParam):
+            q1_q = q1.q
+        else:
+            q1_q = q1
+
+        if isinstance(q2, BeamParam):
+            q2_q = q2.q
+        else:
+            q2_q = q2
+
+        return np.abs(4 * q1_q.imag * q2_q.imag) / np.abs(q1_q.conjugate() - q2_q) ** 2
 
     @staticmethod
     def mismatch(q1, q2):
-        """
-        The mismatch parameter (1-overlap) as taken from the Bayer-Helms paper.
-        This expression for mismatch is less susceptible to float rounding than
-        just 1-overlap for tiny mismatches ( M < 1e-16 )
+        r"""
+        Computes the mode mismatch via an alternate form of :math:`1 - \mathcal{O}`, where
+        :math:`\mathcal{O}` is the overlap (see :meth:`BeamParam.overlap`).
 
-        Added by Alexei Ciobanu on 02/05/2018
+        This method is less susceptible to floating point errors than simply :math:`1 - \mathcal{O}`
+        for very small mismatches. The exact form of the quantity computed is,
+
+        .. math::
+            \mathcal{M} = \frac{|q_1 - q_2|^2}{|q_1 - q_2^*|^2}.
+
+        The return value is :math:`\mathcal{M} \in [0, 1]`, where 0 implies full mode matching
+        and 1 indicates complete mode mismatch.
+
+        Parameters
+        ----------
+        q1 : :class:`.BeamParam`
+            First beam parameter. Note that this can be a numeric or symbolic beam parameter,
+            a complex number or an array of complex values.
+
+        q2 : :class:`.BeamParam`
+            Second beam parameter. Note that this can be a numeric or symbolic beam parameter,
+            a complex number or an array of complex values.
+
+        Returns
+        -------
+        mismatch : float, array-like, :class:`.Symbol`
+            The mismatch between `q1` and `q2` as defined above.
         """
-        return np.abs(q1 - q2) ** 2 / np.abs(q1 - q2.conjugate()) ** 2
+        if isinstance(q1, BeamParam):
+            q1_q = q1.q
+        else:
+            q1_q = q1
+
+        if isinstance(q2, BeamParam):
+            q2_q = q2.q
+        else:
+            q2_q = q2
+
+        return np.abs(q1_q - q2_q) ** 2 / np.abs(q1_q - q2_q.conjugate()) ** 2
 
     @staticmethod
     def overlap_contour(q1, M, t):
@@ -780,28 +829,28 @@ class BeamParam:
         q_conj : :class:`.BeamParam`
             The complex conjugate of this `BeamParam` instance.
         """
-        return BeamParam(self.__lambda, self.__nr, self.__q.conjugate())
+        return BeamParam(self.wavelength, self.nr, self.q.conjugate())
 
     def __abs__(self):
-        return abs(self.__q)
+        return abs(self.q)
 
     def __complex__(self):
-        return self.__q
+        return self.q
 
     def __str__(self):
-        return str(self.__q)
+        return str(self.q)
 
     def __mul__(self, a):
-        return BeamParam(self.__lambda, self.__nr, q=self.__q * complex(a))
+        return BeamParam(self.wavelength, self.nr, q=self.__q * a)
 
     def __imul__(self, a):
-        self.__q *= complex(a)
+        self.__q *= a
         return self
 
     __rmul__ = __mul__
 
     def __add__(self, a):
-        return BeamParam(self.__lambda, self.__nr, self.__q + complex(a))
+        return BeamParam(self.wavelength, self.nr, self.q + a)
 
     def __iadd__(self, a):
         self.__q += complex(a)
@@ -810,30 +859,30 @@ class BeamParam:
     __radd__ = __add__
 
     def __sub__(self, a):
-        return BeamParam(self.__lambda, self.__nr, self.__q - complex(a))
+        return BeamParam(self.wavelength, self.nr, self.q - a)
 
     def __isub__(self, a):
-        self.__q -= complex(a)
+        self.__q -= a
         return self
 
     def __rsub__(self, a):
-        return BeamParam(self.__lambda, self.__nr, complex(a) - self.__q)
+        return BeamParam(self.wavelength, self.nr, a - self.q)
 
     def __div__(self, a):
-        return BeamParam(self.__lambda, self.__nr, self.__q / complex(a))
+        return BeamParam(self.wavelength, self.nr, self.q / a)
 
     def __truediv__(self, a):
-        return BeamParam(self.__lambda, self.__nr, self.__q / complex(a))
+        return BeamParam(self.wavelength, self.nr, self.q / a)
 
     def __idiv__(self, a):
-        self.__q /= complex(a)
+        self.__q /= a
         return self
 
     def __pow__(self, q):
-        return BeamParam(self.__lambda, self.__nr, self.__q ** q)
+        return BeamParam(self.wavelength, self.nr, self.q ** q)
 
     def __neg__(self):
-        return BeamParam(self.__lambda, self.__nr, -self.__q)
+        return BeamParam(self.wavelength, self.nr, -self.q)
 
     def __eq__(self, q):
         if q is None:
@@ -845,7 +894,7 @@ class BeamParam:
 
             return ceq(complex(q), self.eval())
 
-        return ceq(complex(q), self.__q)
+        return ceq(complex(q), self.q)
 
     @property
     def real(self):
@@ -878,4 +927,4 @@ class BeamParam:
     def reverse(self):
         """Reverses the direction of the beam parameter by setting
         `q.real = - q.real`."""
-        return BeamParam(self.__lambda, self.__nr, -1.0 * self.__q.conjugate())
+        return BeamParam(self.wavelength, self.nr, -1.0 * self.q.conjugate())
