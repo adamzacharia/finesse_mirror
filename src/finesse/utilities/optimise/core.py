@@ -1,8 +1,18 @@
 """Core optimisation functions."""
 
 import abc
+from dataclasses import dataclass
 from functools import reduce
 from ..misc import ngettext
+
+
+@dataclass
+class OptimiseResult:
+    """Optimisation result container."""
+
+    success: bool
+    message: str
+    niterations: int
 
 
 class BaseOptimiser(metaclass=abc.ABCMeta):
@@ -22,10 +32,28 @@ class BaseOptimiser(metaclass=abc.ABCMeta):
         self.targets.append(target)
 
     def optimise(self, **kwargs):
-        self._optimise_result = self._do_optimise(**kwargs)
+        result = self._do_optimise(**kwargs)
 
-        if self._optimise_result.success:
+        self._optimise_result = self._parse_optimise_result(result)
+
+        if self.optimisation_successful:
             self._on_success()
+
+    @abc.abstractmethod
+    def _parse_optimise_result(self, result):
+        raise NotImplementedError
+
+    @property
+    def optimisation_successful(self):
+        return self._optimise_result.success
+
+    @property
+    def niterations(self):
+        return self._optimise_result.niterations
+
+    @property
+    def optimisation_message(self):
+        return self._optimise_result.message
 
     @abc.abstractmethod
     def _do_optimise(self, **kwargs):
@@ -111,10 +139,10 @@ class BaseOptimiser(metaclass=abc.ABCMeta):
         strinfo = f"Optimisation of {self.model!r}"
 
         if self.is_optimised:
-            ntxt = ngettext(self._optimise_result.nit, "%d iteration", "%d iterations")
-            strinfo += f" finished in {ntxt} ({self._optimise_result.message})"
+            ntxt = ngettext(self.niterations, "%d iteration", "%d iterations")
+            strinfo += f" finished in {ntxt} ({self.optimisation_message})"
         elif self._optimise_result is not None:
-            strinfo += f" (could not optimise: {self._optimise_result.message})"
+            strinfo += f" (could not find optimum: {self.optimisation_message})"
         else:
             strinfo += f" (optimisation not yet attempted)"
 
@@ -134,7 +162,7 @@ class BaseOptimiser(metaclass=abc.ABCMeta):
 
     @property
     def is_optimised(self):
-        return self._optimise_result is not None and self._optimise_result.success
+        return self._optimise_result is not None and self.optimisation_successful
 
     def __str__(self):
         return self.info()

@@ -50,7 +50,8 @@ optimiser.allow(BoundedComponentPosition(item=model.l1, bounds=(0.1, 5)))
 optimiser.target(LinearAttributeQuantity(model.m1, "p2.o.q.w", target=target_beam_w))
 optimiser.target(LinearAttributeQuantity(model.m2, "p1.i.q.w", target=target_beam_w))
 
-optimiser.optimise(tol=1e-10)
+# optimiser.optimise(tol=1e-10)  # For use with derivative optimiser
+optimiser.optimise(rhoend=1e-10)
 
 print("\nAfter solving:\n")
 print(optimiser)

@@ -2,7 +2,7 @@
 
 from ..utilities.optimise.core import AttributeQuantity
 from ..utilities.optimise.bounded import (
-    BoundedOptimiser,
+    DerivativeFreeBoundedOptimiser,
     BoundedAttributeQuantity,
     BoundedQuantity,
 )
@@ -13,7 +13,7 @@ class LinearAttributeQuantity(AttributeQuantity, LinearCostTarget):
     """Attribute quantity with linear cost function."""
 
 
-class TraceOptimiser(BoundedOptimiser, IncoherentSumCostOptimiser):
+class TraceOptimiser(DerivativeFreeBoundedOptimiser, IncoherentSumCostOptimiser):
     """Model beam trace optimiser using least squares."""
 
     def __init__(self, model):

@@ -1,8 +1,7 @@
 """Bounded optimisation functions."""
 
 import abc
-from scipy.optimize import minimize
-from .core import BaseOptimiser, BaseQuantity, AttributeQuantity
+from .core import BaseOptimiser, BaseQuantity, AttributeQuantity, OptimiseResult
 
 
 class BoundedOptimiser(BaseOptimiser, metaclass=abc.ABCMeta):
@@ -28,6 +27,8 @@ class BoundedOptimiser(BaseOptimiser, metaclass=abc.ABCMeta):
         options : dict, optional
             Solver-specific options.
         """
+        from scipy.optimize import minimize
+
         return minimize(
             self._do_cost,
             x0=list(self.x.values()),
@@ -57,10 +58,45 @@ class BoundedOptimiser(BaseOptimiser, metaclass=abc.ABCMeta):
         for variable, value in zip(self.variables, values):
             variable.value = value
 
+    def _parse_optimise_result(self, result):
+        return OptimiseResult(
+            success=result.success, message=result.message, niterations=result.nit
+        )
+
     @abc.abstractmethod
     def _pre_cost(self, values):
         """Hook run before computing cost function."""
         raise NotImplementedError
+
+
+class DerivativeFreeBoundedOptimiser(BoundedOptimiser, metaclass=abc.ABCMeta):
+    def _do_optimise(self, **kwargs):
+        """Minimise difference between targets and corresponding parameter values by varying free \
+        parameters.
+
+        Other Parameters
+        ----------------
+        tol : float, optional
+            Tolerance for termination.
+
+        options : dict, optional
+            Solver-specific options.
+        """
+        from pybobyqa import solve
+
+        # Py-BOBYQA takes bounds as (lower, upper) where lower and upper are vectors of length x0,
+        # in contrast to scipy.optimize.minimize which takes a sequence of length x0 of
+        # (lower, upper) tuples.
+        bounds = list(map(list, zip(*self.bounds.values())))
+
+        return solve(self._do_cost, x0=list(self.x.values()), bounds=bounds, **kwargs,)
+
+    def _parse_optimise_result(self, result):
+        return OptimiseResult(
+            success=result.flag == result.EXIT_SUCCESS,
+            message=result.msg,
+            niterations=result.nf,
+        )
 
 
 class BoundedQuantity(BaseQuantity):
