@@ -5,7 +5,7 @@ from scipy.optimize import minimize
 from .core import BaseOptimiser, BaseQuantity, AttributeQuantity
 
 
-class BoundOptimiser(BaseOptimiser, metaclass=abc.ABCMeta):
+class BoundedOptimiser(BaseOptimiser, metaclass=abc.ABCMeta):
     """An optimiser with support for bounded variables.
 
     Concrete classes should implement a `cost` function.
