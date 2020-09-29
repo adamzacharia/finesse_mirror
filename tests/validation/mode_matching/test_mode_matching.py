@@ -54,7 +54,7 @@ def test_telescope_position_optimisation(telescope_optimiser):
     )
 
     # Solve.
-    telescope_optimiser.optimise(tol=tol)
+    telescope_optimiser.optimise(rhoend=tol)
 
     assert telescope_optimiser.is_optimised
 
