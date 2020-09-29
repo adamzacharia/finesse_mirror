@@ -9,7 +9,6 @@ from finesse.analysis.axes import (
 
 from finesse.analysis.beamtrace import (
     beam_trace,
-    utility_trace,
     abcd,
 )
 
@@ -20,6 +19,5 @@ __all__ = (
     "x2axis",
     "x3axis",
     "beam_trace",
-    "utility_trace",
     "abcd",
 )

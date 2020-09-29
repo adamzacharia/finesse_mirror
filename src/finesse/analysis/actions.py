@@ -167,21 +167,6 @@ class Scale(Action):
             sol._outputs[det][()] *= fac
 
 
-class UtilityTrace(Action):
-    """Action for performing a utility beam trace on a pre-defined path of a model."""
-
-    def __init__(self, name, q_in, **kwargs):
-        super().__init__(name)
-        self.q_in = q_in
-        self.kwargs = kwargs
-        self._info.makes_solution = True
-
-    def do(self, ws):
-        ws.s_prev.add(
-            ws.model.utility_trace(self.q_in, solution_name=self.name, **self.kwargs)
-        )
-
-
 class ABCD(Action):
     """Action to compute a composite ABCD matrix over a given path of a model."""
 
