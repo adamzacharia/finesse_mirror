@@ -539,10 +539,12 @@ class PropagationSolution(BaseSolution):
         The expected, valid positional arguments are any combination of:
             - "beamsize",
             - "gouy",
-            - "curvature".
+            - "curvature",
+
+        or "all" to plot all of the above.
 
         If no positional args are given then the beamsize (first axis) and accumulated
-        Gouy phase (second axis) will be used.
+        Gouy phase (second axis) will be plotted by default.
 
         The locations of each component will be marked on the figure, unless the
         component is in `ignore` or the component has "AR" or "HR" in its name.
@@ -596,12 +598,14 @@ class PropagationSolution(BaseSolution):
 
         if not args:
             args = ("beamsize", "gouy")
+        if "all" in args:
+            args = ("beamsize", "gouy", "curvature")
 
         valid_args = ("beamsize", "gouy", "curvature")
         if any(arg not in valid_args for arg in args):
             raise ValueError(
                 "Invalid target argument in args, expected any "
-                f"combination of {valid_args}"
+                f"combination of {valid_args} or 'all'"
             )
 
         if not self.symbolic and subs is not None:
@@ -697,7 +701,7 @@ class PropagationSolution(BaseSolution):
         ylabel_mappings = {
             "beamsize": "Beam size [mm]",
             "gouy": "Gouy phase\naccumulation [deg]",
-            "curvature": "Wavefront curvature [m]",
+            "curvature": "Wavefront curvature [1/m]",
         }
         if ylims is None:
             ylims = {}
@@ -800,10 +804,12 @@ class PropagationSolution(BaseSolution):
         The expected, valid positional arguments (i.e. `*args`) are any combination of:
             - "beamsize",
             - "gouy",
-            - "curvature".
+            - "curvature",
+
+        or "all" to animate all of the above.
 
         If no positional args are given then the beamsize (first axis) and accumulated
-        Gouy phase (second axis) will be used.
+        Gouy phase (second axis) will be animated by default.
 
         At least one model parameter substitution in `subs` must be
         array-like - this will then be the animation axis. If more than
@@ -876,12 +882,14 @@ class PropagationSolution(BaseSolution):
 
         if not args:
             args = ("beamsize", "gouy")
+        if "all" in args:
+            args = ("beamsize", "gouy", "curvature")
 
         valid_args = ("beamsize", "gouy", "curvature")
         if any(arg not in valid_args for arg in args):
             raise ValueError(
                 "Invalid target argument in args, expected any "
-                f"combination of {valid_args}"
+                f"combination of {valid_args} or 'all'"
             )
 
         anim_params = dict(filter(lambda x: is_iterable(x[1]), subs.items()))
@@ -1030,7 +1038,7 @@ class PropagationSolution(BaseSolution):
         ylabel_mappings = {
             "beamsize": "Beam size [mm]",
             "gouy": "Gouy phase\naccumulation [deg]",
-            "curvature": "Wavefront curvature [m]",
+            "curvature": "Wavefront curvature [1/m]",
         }
         if ylims is None:
             ylims = {}

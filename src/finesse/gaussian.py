@@ -683,7 +683,7 @@ class BeamParam:
             z_ = q.real
             zr_ = q.imag
 
-        return z_ * (1 + (zr_ / z) ** 2)
+        return z_ / (z_ * z_ + zr_ * zr_)
 
     @staticmethod
     def overlap(q1, q2):
