@@ -5,8 +5,8 @@ from finesse.gaussian import BeamParam
 from finesse.components import Laser, Lens, Mirror
 from finesse.tracing.optimise import (
     TraceOptimiser,
-    BoundedModelParameterVariable,
-    LinearModelParameterTarget,
+    BoundedAttributeQuantity,
+    LinearAttributeQuantity,
 )
 
 
@@ -38,19 +38,19 @@ def test_telescope_position_optimisation(telescope_optimiser):
 
     # Set parameters that can be varied.
     telescope_optimiser.allow(
-        BoundedModelParameterVariable(
+        BoundedAttributeQuantity(
             item=model.lsr, attribute="p1.o.space.L", bounds=(0.1, 1.5)
         )
     )
     telescope_optimiser.allow(
-        BoundedModelParameterVariable(
+        BoundedAttributeQuantity(
             item=model.l1, attribute="p2.o.space.L", bounds=(0.1, 1.5)
         )
     )
 
     # Set target to optimise mode matching.
     telescope_optimiser.target(
-        LinearModelParameterTarget(model.m1, "p2.o.q.w", target=1.9e-3)
+        LinearAttributeQuantity(model.m1, "p2.o.q.w", target=1.9e-3)
     )
 
     # Solve.

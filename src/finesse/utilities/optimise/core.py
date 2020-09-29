@@ -1,8 +1,8 @@
-"""Optimisation utilities."""
+"""Core optimisation functions."""
 
 import abc
-import numpy as np
-from .misc import ngettext
+from functools import reduce
+from ..misc import ngettext
 
 
 class BaseOptimiser(metaclass=abc.ABCMeta):
@@ -23,11 +23,6 @@ class BaseOptimiser(metaclass=abc.ABCMeta):
 
     def optimise(self, **kwargs):
         self._optimise_result = self._do_optimise(**kwargs)
-
-        if not self._optimise_result.success:
-            raise Exception(
-                f"unable to converge on solution: {self._optimise_result.message}"
-            )
 
         if self._optimise_result.success:
             self._on_success()
@@ -159,7 +154,7 @@ class BaseOptimiser(metaclass=abc.ABCMeta):
         pass
 
 
-class BaseOptimisationQuantity(metaclass=abc.ABCMeta):
+class BaseQuantity(metaclass=abc.ABCMeta):
     """Base class for all quantities that can be get or set during the optimisation."""
 
     def __init__(self):
@@ -183,30 +178,7 @@ class BaseOptimisationQuantity(metaclass=abc.ABCMeta):
         return f"{self.__class__.__name__}"
 
 
-class FunctionQuantity(BaseOptimisationQuantity):
-    """A function value.
-
-    Parameters
-    ----------
-    getter, setter : callable
-        The functions to get and set the value, respectively.
-    """
-
-    def __init__(self, getter, setter, **kwargs):
-        self.getter = getter
-        self.setter = setter
-        super().__init__(**kwargs)
-
-    @property
-    def value(self):
-        return self.getter()
-
-    @value.setter
-    def value(self, value):
-        self.setter(value)
-
-
-class BaseOptimisationTarget(BaseOptimisationQuantity, metaclass=abc.ABCMeta):
+class BaseTarget(BaseQuantity, metaclass=abc.ABCMeta):
     """Base class for targets."""
 
     def __init__(self, target, **kwargs):
@@ -225,10 +197,56 @@ class BaseOptimisationTarget(BaseOptimisationQuantity, metaclass=abc.ABCMeta):
         return f"{super().__str__()}->{self.target}"
 
 
-class LinearCostTarget(BaseOptimisationTarget, metaclass=abc.ABCMeta):
-    def cost(self):
-        return np.abs(self.value - self.target)
+class AttributeQuantity(BaseQuantity, metaclass=abc.ABCMeta):
+    """A quantity taken from an object's attribute.
 
+    Parameters
+    ----------
+    item : any
+        The item that possesses the attribute.
 
-class LinearCostFunctionTarget(FunctionQuantity, LinearCostTarget):
-    """Function target with linear cost."""
+    attribute : str or sequence
+        An attribute of `item` as a string, such as "P" or "p1.o.q.w", or a sequence of strings such
+        as `["p1", "o", "q", "w"]`.
+    """
+
+    def __init__(self, item, attribute, **kwargs):
+        # TODO ssl: allow real model parameter objects to be passed too.
+        self.item = item
+
+        if isinstance(attribute, str):
+            attribute = attribute.split(".")
+        self.attributes = list(attribute)
+
+        self.initial_value = self.value
+
+        super().__init__(**kwargs)
+
+    @property
+    def value(self):
+        value = self._nested_get([self.item] + self.attributes)
+
+        if callable(value):
+            value = value()
+
+        try:
+            value = value.value
+        except AttributeError:
+            pass
+
+        return value
+
+    @value.setter
+    def value(self, value):
+        setattr(
+            self._nested_get([self.item] + self.attributes[:-1]),
+            self.attributes[-1],
+            value,
+        )
+
+    @staticmethod
+    def _nested_get(attributes):
+        return reduce(getattr, attributes)
+
+    def __str__(self):
+        return f"{self.item!s}.{'.'.join(self.attributes)}"

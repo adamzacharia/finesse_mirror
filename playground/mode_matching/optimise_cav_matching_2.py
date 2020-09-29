@@ -1,11 +1,14 @@
-"""Demonstrate the optimiser for a target cavity beam size by varing lens positions."""
+"""Demonstrate the optimiser for a target cavity beam size by varing lens position.
+
+See optimise_cav_matching_1.py for an example varying space lengths instead.
+"""
 
 from finesse import Model, BeamParam
 from finesse.components import Cavity, Laser, Lens, Mirror
 from finesse.tracing.optimise import (
     TraceOptimiser,
-    BoundedModelParameterVariable,
-    LinearModelParameterTarget,
+    BoundedComponentPosition,
+    LinearAttributeQuantity,
 )
 
 
@@ -41,25 +44,13 @@ model.lsr.p1.o.q = BeamParam(w0=370e-6, z=-0.09)
 optimiser = TraceOptimiser(model=model)
 
 # Allow the spaces between the lenses to vary.
-optimiser.allow(
-    BoundedModelParameterVariable(
-        item=model.lsr, attribute="p1.o.space.L", bounds=(0.1, 5)
-    )
-)
-optimiser.allow(
-    BoundedModelParameterVariable(
-        item=model.l1, attribute="p2.o.space.L", bounds=(0.1, 5)
-    )
-)
+optimiser.allow(BoundedComponentPosition(item=model.l1, bounds=(0.1, 5)))
 
 # Set target beam size at end mirror.
-optimiser.target(LinearModelParameterTarget(model.m1, "p2.o.q.w", target=target_beam_w))
-optimiser.target(LinearModelParameterTarget(model.m2, "p1.i.q.w", target=target_beam_w))
+optimiser.target(LinearAttributeQuantity(model.m1, "p2.o.q.w", target=target_beam_w))
+optimiser.target(LinearAttributeQuantity(model.m2, "p1.i.q.w", target=target_beam_w))
 
-print("Prior to solving:\n")
-print(optimiser)
-
-optimiser.optimise(tol=1e-15)
+optimiser.optimise(tol=1e-10)
 
 print("\nAfter solving:\n")
 print(optimiser)
