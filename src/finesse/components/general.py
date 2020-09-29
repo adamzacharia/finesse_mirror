@@ -556,7 +556,7 @@ class Connector(ModelElement):
 
             self._ABCD_prechecks(from_node, to_node)
             if retboth:
-                return None, np.eye(2)
+                return np.eye(2, dtype=object), np.eye(2)
 
             return np.eye(2)
 
