@@ -529,6 +529,7 @@ class PropagationSolution(BaseSolution):
         ignore=None,
         name_xoffsets=None,
         name_yoffsets=None,
+        ylims=None,
         npts=1000,
         subs=None,
     ):
@@ -538,7 +539,12 @@ class PropagationSolution(BaseSolution):
         The expected, valid positional arguments are any combination of:
             - "beamsize",
             - "gouy",
-            - "curvature".
+            - "curvature",
+
+        or "all" to plot all of the above.
+
+        If no positional args are given then the beamsize (first axis) and accumulated
+        Gouy phase (second axis) will be plotted by default.
 
         The locations of each component will be marked on the figure, unless the
         component is in `ignore` or the component has "AR" or "HR" in its name.
@@ -565,6 +571,10 @@ class PropagationSolution(BaseSolution):
             component name text is placed. The offset value is interpreted in terms
             of data co-ordinates.
 
+        ylims : dict, optional
+            Dictionary of target names (i.e. "beamsize", "gouy" or "curvature") to
+            manual axis y-limits.
+
         npts : int, optional; default: 1000
             Number of points to use for computing beam sizes and
             Gouy phases over spaces.
@@ -581,19 +591,21 @@ class PropagationSolution(BaseSolution):
         fig : Figure
             Handle to the figure.
 
-        axs : Beam size Axis, Gouy phase Axis
-            The two axis handles.
+        axs : axes
+            The axis handles.
         """
         import matplotlib.pyplot as plt
 
         if not args:
             args = ("beamsize", "gouy")
+        if "all" in args:
+            args = ("beamsize", "gouy", "curvature")
 
         valid_args = ("beamsize", "gouy", "curvature")
         if any(arg not in valid_args for arg in args):
             raise ValueError(
                 "Invalid target argument in args, expected any "
-                f"combination of {valid_args}"
+                f"combination of {valid_args} or 'all'"
             )
 
         if not self.symbolic and subs is not None:
@@ -613,6 +625,7 @@ class PropagationSolution(BaseSolution):
             if not node.is_input and node != end_node:
                 z = self.__eval_z_for_display(info, subs=subs)
                 q = self.__eval_q_for_display(info, subs=subs)
+                # Make array of values from [0, space_length]
                 L = self.__eval_L_for_display(node.space, subs=subs)
                 intra_zs = np.linspace(0, L, npts)
 
@@ -688,11 +701,17 @@ class PropagationSolution(BaseSolution):
         ylabel_mappings = {
             "beamsize": "Beam size [mm]",
             "gouy": "Gouy phase\naccumulation [deg]",
-            "curvature": "Wavefront curvature [m]",
+            "curvature": "Wavefront curvature [1/m]",
         }
+        if ylims is None:
+            ylims = {}
         for i, arg in enumerate(args):
             if arg != "beamsize":
-                axs[i].set_ylim(0 if arg == "gouy" else None, maximums[arg])
+                ylim = ylims.get(arg, None)
+                if ylim is None:
+                    axs[i].set_ylim(0 if arg == "gouy" else None, maximums[arg])
+                else:
+                    axs[i].set_ylim(ylim[0], ylim[1])
 
             ylabel = ylabel_mappings.get(arg, arg)
             axs[i].set_ylabel(ylabel)
@@ -707,14 +726,96 @@ class PropagationSolution(BaseSolution):
 
         return fig, axs
 
-    def animate(self, subs, show=True, ignore=None, npts=200, blit=True, interval=200):
-        """Animate the beam size and accumulated Gouy phase over
-        the substitution parameters in `subs`.
+    def animate_beamsizes(self, subs, **kwargs):
+        """Animate the beam sizes over the propagated path.
+
+        This is just a convenience wrapper which is identical to calling
+        :meth:`PropagationSolution.animate` with ``"beamsize"`` as the arg.
+
+        Returns
+        -------
+        fig : Figure
+            Handle to the figure.
+
+        ax : Axis
+            Handle to the axis.
+
+        an : FuncAnimation
+            Handle to the animation.
+        """
+        return self.animate(subs, "beamsize", **kwargs)
+
+    def animate_acc_gouy(self, subs, **kwargs):
+        """Animate the accumulated Gouy phases over the propagated path.
+
+        This is just a convenience wrapper which is identical to calling
+        :meth:`PropagationSolution.animate` with ``"gouy"`` as the arg.
+
+        Returns
+        -------
+        fig : Figure
+            Handle to the figure.
+
+        ax : Axis
+            Handle to the axis.
+
+        an : FuncAnimation
+            Handle to the animation.
+        """
+        return self.animate(subs, "gouy", **kwargs)
+
+    def animate_curvatures(self, subs, **kwargs):
+        """Animate the wavefront curvatures over the propagated path.
+
+        This is just a convenience wrapper which is identical to calling
+        :meth:`PropagationSolution.animate` with ``"curvature"`` as the arg.
+
+        Returns
+        -------
+        fig : Figure
+            Handle to the figure.
+
+        ax : Axis
+            Handle to the axis.
+
+        an : FuncAnimation
+            Handle to the animation.
+        """
+        return self.animate(subs, "curvature", **kwargs)
+
+    def animate(
+        self,
+        subs,
+        *args,
+        filename=None,
+        show=True,
+        ignore=None,
+        name_xoffsets=None,
+        name_yoffsets=None,
+        ylims=None,
+        npts=200,
+        blit=True,
+        interval=200,
+    ):
+        """Animate any combination of the beam sizes, accumulated Gouy phases and / or
+        wavefront curvatures over the propagated path using the substitution parameters
+        in `subs`.
+
+        The expected, valid positional arguments (i.e. `*args`) are any combination of:
+            - "beamsize",
+            - "gouy",
+            - "curvature",
+
+        or "all" to animate all of the above.
+
+        If no positional args are given then the beamsize (first axis) and accumulated
+        Gouy phase (second axis) will be animated by default.
 
         At least one model parameter substitution in `subs` must be
         array-like - this will then be the animation axis. If more than
         one are array-like then each array must be the same size - the
-        substitutions will then be carried out simulatenously.
+        substitutions will then be carried out simulatenously. Any scalar
+        value entry in `subs` will be applied before the animation axis.
 
         Parameters
         ----------
@@ -726,12 +827,29 @@ class PropagationSolution(BaseSolution):
             If multiple substitutions are arrays then they must all be the same
             size.
 
+        filename : str, optional
+            Name of a file to save the animation to.
+
         show : bool, optional; default: True
             Whether to show the resulting animation.
 
         ignore : component, sequence of, optional
             A component or sequence of components to ignore when
             making markers.
+
+        name_xoffsets : dict, optional
+            Dictionary of component names to x-axis offsets for shifting where the
+            component name text is placed. The offset value is interpreted in terms
+            of data co-ordinates.
+
+        name_yoffsets : dict, optional
+            Dictionary of component names to y-axis offsets for shifting where the
+            component name text is placed. The offset value is interpreted in terms
+            of data co-ordinates.
+
+        ylims : dict, optional
+            Dictionary of target names (i.e. "beamsize", "gouy" or "curvature") to
+            manual axis y-limits.
 
         npts : int, optional; default: 200
             Number of points to use for computing beam sizes and
@@ -740,7 +858,7 @@ class PropagationSolution(BaseSolution):
         blit : bool, optional; default: True
             Whether blitting is used to optimize drawing.
 
-        internal : int, optional; default: 200
+        interval : int, optional; default: 200
             Delay between frames in milliseconds.
 
         Returns
@@ -748,8 +866,8 @@ class PropagationSolution(BaseSolution):
         fig : Figure
             Handle to the figure.
 
-        axs : Beam size Axis, Gouy phase Axis
-            The two axis handles.
+        axs : axes
+            The axis handles.
 
         an : FuncAnimation
             Handle to the animation.
@@ -760,6 +878,18 @@ class PropagationSolution(BaseSolution):
         if not self.symbolic:
             raise RuntimeError(
                 "Animation is only applicable to symbolic PropagationSolution objects"
+            )
+
+        if not args:
+            args = ("beamsize", "gouy")
+        if "all" in args:
+            args = ("beamsize", "gouy", "curvature")
+
+        valid_args = ("beamsize", "gouy", "curvature")
+        if any(arg not in valid_args for arg in args):
+            raise ValueError(
+                "Invalid target argument in args, expected any "
+                f"combination of {valid_args} or 'all'"
             )
 
         anim_params = dict(filter(lambda x: is_iterable(x[1]), subs.items()))
@@ -786,21 +916,20 @@ class PropagationSolution(BaseSolution):
         # accumulated Gouy phases and component positions at each node
         # for each animation point
         node_xdata = {}
-        node_ydata_ws = {}
-        node_ydata_gs = {}
+        node_ydata = {k: {} for k in args}
+
         comp_positions = {}
         for node in self.node_info:
             if not node.is_input:
                 node_xdata[node] = np.zeros((N, npts))
-                node_ydata_ws[node] = np.zeros((N, npts))
-                node_ydata_gs[node] = np.zeros((N, npts))
+                for arg in args:
+                    node_ydata[arg][node] = np.zeros((N, npts))
             else:
                 comp = node.component
                 if "AR" not in comp.name and comp not in ignore:
                     comp_positions[node] = np.ma.zeros(N)
 
-        gouy_max = 0
-        w_max = 0
+        maximums = {k: 0 for k in args}
         end_node = self.end_node
         for i in range(N):
             # Update animation parameters
@@ -816,114 +945,187 @@ class PropagationSolution(BaseSolution):
                     L = self.__eval_L_for_display(node.space, subs=isubs)
                     intra_zs = np.linspace(0, L, npts)
 
-                    # Compute the beamsize over the next space
-                    ws = q.beamsize(q.z + intra_zs) / 1e-3
-                    w_max = max(w_max, ws.max())
-
-                    # Plotting accumulated Gouy so need to compute:
-                    #  - Array of Gouy phases over the output node to the next (input) node
-                    #  - minus the Gouy phase at the output node (to normalise)...
-                    gouy = np.degrees(q.gouy(q.z + intra_zs)) - np.degrees(q.gouy())
-                    # ... then add the previous accumulated Gouy phase for continuity
-                    gouy += prev_acc_gouy
-                    prev_acc_gouy = gouy[-1]
-                    gouy_max = max(gouy_max, gouy.max())
-
                     node_xdata[node][i][:] = z + intra_zs
-                    node_ydata_ws[node][i][:] = ws
-                    node_ydata_gs[node][i][:] = gouy
+                    for arg in args:
+                        data = getattr(q, arg)(q.z + intra_zs)
+                        if arg == "beamsize":
+                            data /= 1e-3  # scale to mm
+                        elif arg == "gouy":
+                            # Plotting accumulated Gouy so need to modify data as follows:
+                            #  - convert to degrees
+                            #  - subtract the Gouy phase directly at the output node to get
+                            #    Gouy phase accumulated over this space
+                            #  - then add previous accumulated Gouy to keep cumulative over full path
+                            data = np.degrees(data)
+                            data -= data[0]
+                            data += prev_acc_gouy
+                            prev_acc_gouy = data[-1]
+
+                        maximums[arg] = max(maximums[arg], data.max())
+                        node_ydata[arg][node][i][:] = data
                 else:
                     if node in comp_positions:
                         comp_positions[node][i] = self.__eval_z_for_display(
                             info, subs=isubs
                         )
 
-        fig, axs = plt.subplots(2, 1, sharex=True)
-        ax_w, ax_g = axs
+        Np = len(args)
+        fig, axs = plt.subplots(Np, 1, sharex=True)
+        if Np == 1:
+            axs = [axs]
 
-        collections = []
-        for xdata, ydata in zip(node_xdata.values(), node_ydata_ws.values()):
-            collections.append(
-                ax_w.fill_between(xdata[0], ydata[0], -ydata[0], color="r")
-            )
+        # Lists of the various artists to animate
+        collections = []  # beam size fill shapes
+        lines = {k: [] for k in args if k != "beamsize"}
+        comp_pos_lines = []  # component position lines
+        comp_name_texts = []  # names of components
+        for i, arg in enumerate(args):
+            for xdata, ydata in zip(node_xdata.values(), node_ydata[arg].values()):
+                if arg == "beamsize":
+                    collections.append(
+                        axs[i].fill_between(xdata[0], ydata[0], -ydata[0], color="r")
+                    )
+                else:
+                    (line,) = axs[i].plot([], [])
+                    lines[arg].append(line)
 
-        lines = []
-        for _ in node_ydata_gs:
-            (line,) = ax_g.plot([], [])
-            lines.append(line)
-        Nsegs = len(lines)
+        if name_xoffsets is None:
+            name_xoffsets = {}
+        if name_yoffsets is None:
+            name_yoffsets = {}
 
-        comp_name_texts = []
+        comp_name_offsets = []
         for node, zs in comp_positions.items():
-            line1 = ax_w.axvline(zs[0], 0.12, color="k", linestyle="--")
-            line2 = ax_g.axvline(zs[0], color="k", linestyle="--")
-            lines.append(line1)
-            lines.append(line2)
+            name = node.component.name
+            x_offset = name_xoffsets.get(name, 0)
+            y_offset = name_yoffsets.get(name, 0)
+            name = name.replace("_", "\n")
+            n_newlines = name.count("\n")
 
-            ct = ax_w.text(zs[0], -w_max, node.component.name, ha="center", va="center")
-            comp_name_texts.append(ct)
+            for i, arg in enumerate(args):
+                z0 = zs[0]
+                if not i:
+                    vline = axs[i].axvline(
+                        z0, 0.12 + 0.1 * n_newlines, color="k", linestyle="--"
+                    )
+
+                    if arg == "beamsize":
+                        ytext_pos = -1 * maximums[arg]
+                    else:
+                        ytext_pos = 0
+
+                    ytext_pos += y_offset
+                    ct = axs[i].text(
+                        z0 + x_offset, ytext_pos, name, ha="center", va="center"
+                    )
+                    comp_name_texts.append(ct)
+                    comp_name_offsets.append(x_offset)
+                else:
+                    vline = axs[i].axvline(z0, color="k", linestyle="--")
+
+                comp_pos_lines.append(vline)
 
         anim_txt_former = lambda k: "\n".join(
             f"{p.component.name} {p.name} = {v[k]:.2f} {p.units}"
             for p, v in anim_params.items()
         )
-        anim_text = ax_g.text(
-            0.15, 0.9, "", ha="center", va="center", transform=ax_g.transAxes,
+        anim_text = axs[-1].text(
+            0.15, 0.9, "", ha="center", va="center", transform=axs[-1].transAxes,
         )
 
-        ax_w.set_ylabel("Beam size [mm]")
-        ax_g.set_ylim(0, gouy_max)
-        ax_g.set_ylabel("Gouy phase\naccumulation [deg]")
-        ax_g.set_xlabel("Distance [m]")
+        axs[-1].set_xlabel("Distance [m]")
+
+        ylabel_mappings = {
+            "beamsize": "Beam size [mm]",
+            "gouy": "Gouy phase\naccumulation [deg]",
+            "curvature": "Wavefront curvature [1/m]",
+        }
+        if ylims is None:
+            ylims = {}
+        for i, arg in enumerate(args):
+            if arg != "beamsize":
+                ylim = ylims.get(arg, None)
+                if ylim is None:
+                    axs[i].set_ylim(0 if arg == "gouy" else None, maximums[arg])
+                else:
+                    axs[i].set_ylim(ylim[0], ylim[1])
+
+            ylabel = ylabel_mappings.get(arg, arg)
+            axs[i].set_ylabel(ylabel)
+
+        # Set maximum propagated distance
+        max_x = 0
+        for xdata in node_xdata.values():
+            max_x = max(max_x, xdata.max())
+        for ax in axs:
+            ax.set_xlim(0, max_x)
+
+        try:
+            w_ax_index = args.index("beamsize")
+        except ValueError:
+            w_ax_index = -1
+
+        all_artists = collections + comp_pos_lines + comp_name_texts + [anim_text]
+        for arg in args:
+            if arg == "beamsize":
+                continue
+            all_artists += lines[arg]
 
         def animate(frame_index):
-            max_x = 0
-            for coll, xdata, ydata_w in zip(
-                collections, node_xdata.values(), node_ydata_ws.values(),
+            if w_ax_index != -1:
+                for coll, xdata, ydata_w in zip(
+                    collections, node_xdata.values(), node_ydata["beamsize"].values(),
+                ):
+                    dummy_coll = axs[w_ax_index].fill_between(
+                        xdata[frame_index],
+                        ydata_w[frame_index],
+                        -ydata_w[frame_index],
+                        color="r",
+                    )
+                    axs[w_ax_index].collections.clear()
+                    dummy_path = dummy_coll.get_paths()[0]
+                    path = coll.get_paths()[0]
+                    path.vertices[:, 0] = dummy_path.vertices[:, 0]
+                    path.vertices[:, 1] = dummy_path.vertices[:, 1]
+
+            for arg in args:
+                if arg == "beamsize":
+                    continue
+
+                for line, xdata, ydata in zip(
+                    lines[arg], node_xdata.values(), node_ydata[arg].values(),
+                ):
+                    line.set_xdata(xdata[frame_index])
+                    line.set_ydata(ydata[frame_index])
+
+            for j, zs in zip(
+                range(0, len(comp_pos_lines), Np), comp_positions.values()
             ):
-                dummy_coll = ax_w.fill_between(
-                    xdata[frame_index],
-                    ydata_w[frame_index],
-                    -ydata_w[frame_index],
-                    color="r",
-                )
-                ax_w.collections.clear()
-                dummy_path = dummy_coll.get_paths()[0]
-                path = coll.get_paths()[0]
-                path.vertices[:, 0] = dummy_path.vertices[:, 0]
-                path.vertices[:, 1] = dummy_path.vertices[:, 1]
+                for i in range(Np):
+                    vline = comp_pos_lines[j + i]
+                    vline.set_xdata(zs[frame_index])
 
-            for line, xdata, ydata_g in zip(
-                lines[:Nsegs], node_xdata.values(), node_ydata_gs.values(),
+            for ctname_txt, offset, zs in zip(
+                comp_name_texts, comp_name_offsets, comp_positions.values()
             ):
-                line.set_xdata(xdata[frame_index])
-                line.set_ydata(ydata_g[frame_index])
-
-                max_x = max(max_x, xdata.max())
-
-            for j, zs in zip(range(Nsegs, len(lines), 2), comp_positions.values()):
-                line1 = lines[j]
-                line2 = lines[j + 1]
-                line1.set_xdata(zs[frame_index])
-                line2.set_xdata(zs[frame_index])
-
-            for ctname_txt, zs in zip(comp_name_texts, comp_positions.values()):
-                ctname_txt.set_x(zs[frame_index])
+                ctname_txt.set_x(zs[frame_index] + offset)
 
             anim_text.set_text(anim_txt_former(frame_index))
-            ax_w.set_xlim(0, max_x)
-            ax_g.set_xlim(0, max_x)
 
-            return (
-                lines + collections + comp_name_texts + [anim_text,]
-            )
+            return all_artists
 
         an = animation.FuncAnimation(
             fig, animate, frames=N, blit=blit, interval=interval
         )
 
+        if filename is not None:
+            an.save(filename)
+
         if show:
             plt.show()
+
+        if Np == 1:
+            return fig, axs[0], an
 
         return fig, axs, an
 
