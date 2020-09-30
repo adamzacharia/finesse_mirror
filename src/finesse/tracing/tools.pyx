@@ -405,7 +405,7 @@ cdef tuple propagate_beam_numeric(
 
                 info_at_space["acc_gouy"] = degrees(gouy(q2) - gouy(q1))
 
-                distance += space.L.value / space.nr.value
+                distance += space.L.value
 
             info_at_space["q_out"] = q
         else:
@@ -465,7 +465,7 @@ cdef tuple propagate_beam_symbolic(
 
                 info_at_space["acc_gouy"] = np.degrees(q2.gouy() - q1.gouy())
 
-                distance += space.L.ref / space.nr.ref
+                distance += space.L.ref
 
             info_at_space["q_out"] = q
         else:
