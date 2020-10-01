@@ -962,11 +962,11 @@ cdef class BaseSimulation:
                     qx_src = cav_ws.qx
                     qy_src = cav_ws.qy
 
-                    self.trace[source_node_id].qx = qx_src
-                    self.trace[source_node_id].qy = qy_src
-                    if self.trace_forest.symmetric:
-                        self.trace[source_opp_node_id].qx = -conj(qx_src)
-                        self.trace[source_opp_node_id].qy = -conj(qy_src)
+                self.trace[source_node_id].qx = qx_src
+                self.trace[source_node_id].qy = qy_src
+                if self.trace_forest.symmetric:
+                    self.trace[source_opp_node_id].qx = -conj(qx_src)
+                    self.trace[source_opp_node_id].qy = -conj(qy_src)
 
             self._propagate_trace(tree)
 

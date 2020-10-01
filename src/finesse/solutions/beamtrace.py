@@ -364,8 +364,8 @@ class PropagationSolution(BaseSolution):
     def compute_distances_matrix(self, subs=None):
         """Compute the distances between each optic, relative to each other.
 
-        Returns a dict of dicts for each "delta z".
-        Use :meth:`PropagationSolution.print_distances_matrix` to print a tabulated
+        Returns a dict of dicts for each "delta z". Note that each distance value is
+        in metres. Use :meth:`PropagationSolution.print_distances_matrix` to print a tabulated
         string representation of this dict.
 
         Parameters
