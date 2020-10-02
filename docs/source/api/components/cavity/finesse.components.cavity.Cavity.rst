@@ -20,9 +20,9 @@
     Cavity.ABCDx
     Cavity.ABCDy
     Cavity.round_trip_length
-    Cavity.round_trip_gouy
-    Cavity.round_trip_gouy_x
-    Cavity.round_trip_gouy_y
+    Cavity.gouy
+    Cavity.gouy_x
+    Cavity.gouy_y
     Cavity.loss
     Cavity.finesse
     Cavity.FSR
