@@ -436,20 +436,6 @@ class Connector(ModelElement):
                 (from_node.full_name, to_node.full_name)
             ] = interaction_type
 
-    def _evaluate_abcd_matrices(self):
-        for M_sym, M_num, cM_sym in self._abcd_matrices.values():
-            if cM_sym is None:
-                M = M_sym
-            else:  # use the optimised symbolic matrix during a simulation
-                M = cM_sym
-
-            # modify the existing numeric ABCD rather than re-assigning to new array
-            # so that memoryviews in component workspaces remain valid
-            M_num[0][0] = float(M[0][0])
-            M_num[0][1] = float(M[0][1])
-            M_num[1][0] = float(M[1][0])
-            M_num[1][1] = float(M[1][1])
-
     def _clear_sim_abcd_cache(self):
         self._abcd_matrices = {
             k: (M_sym, M_num, None)
@@ -562,20 +548,21 @@ class Connector(ModelElement):
 
         # Make an optimised symbolic ABCD containing only changing symbols
         # for a simulation -> this cached matrix will then be used for evaluations
-        # (see _evaluate_abcd_matrices)
         if _sim_cache:
             cached_M_sym = np.array(M_sym)
+            is_changing = np.zeros((2, 2), dtype=np.intc)
             for i in range(2):
                 for j in range(2):
                     if isinstance(cached_M_sym[i][j], Symbol):
                         cached_M_sym[i][j] = cached_M_sym[i][j].eval(
                             keep_changing_symbols=True
                         )
+                        is_changing[i][j] = isinstance(cached_M_sym[i][j], Symbol)
 
             self._abcd_matrices[(from_node, to_node, direction)] = (
                 M_sym,
                 M_num,
-                cached_M_sym,
+                (cached_M_sym, is_changing),
             )
 
         if retboth:

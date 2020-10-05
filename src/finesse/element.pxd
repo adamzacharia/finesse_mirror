@@ -33,4 +33,11 @@ cdef class Parameter:
 
     cdef __cdeepcopy__(self, Parameter new, dict memo)
     cdef __update_state(self)
+    cdef _get_value(self)
+    cdef void _set_value(self, value)
+    cdef void set_double_value(self, double value)
+
+
+cdef class GeometricParameter(Parameter):
+    cdef void update_abcd_matrices(self)
     cdef void set_double_value(self, double value)

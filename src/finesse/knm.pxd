@@ -9,12 +9,7 @@ cdef extern from "constants.h":
 
 cdef class KnmMatrix:
     cdef:
-        # FIXME (sjr) Not too keen on making data public here but
-        #             necessary to do data[:] = 0 in Beamsplitter
-        #             for total reflection couplings
-        #             -> maybe change back to readonly and provide
-        #                a zero_all() method?
-        public np.ndarray data
+        readonly np.ndarray data
         complex_t[:, ::1] data_view
         complex_t* ptr
         int stride1

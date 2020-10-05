@@ -4,6 +4,8 @@ The fundamental elements of a Finesse model - including parameters,
 symbols and operations.
 """
 
+cimport cython
+
 from collections import defaultdict
 from enum import Flag, auto
 from itertools import combinations
@@ -648,12 +650,14 @@ cdef class Parameter:
         else:
             return self.value
 
-    @property
-    def value(self):
+    cdef _get_value(self):
         return self.__value
 
-    @value.setter
-    def value(self, value):
+    @property
+    def value(self):
+        return self._get_value()
+
+    cdef void _set_value(self, value):
         cdef bint is_symbol = isinstance(value, Symbol)
 
         setting_fn = ModelElement._setters[type(self.owner)][self.name]
@@ -694,6 +698,10 @@ cdef class Parameter:
 
         if self.__post_setter is not None:
             self.__post_setter(self.owner)()
+
+    @value.setter
+    def value(self, value):
+        self._set_value(value)
 
     cdef void set_double_value(self, double value):
         """
@@ -776,19 +784,19 @@ cdef class Parameter:
         return self.value ** power
 
     def __mul__(A, B):
-        if type(A) is Parameter:
+        if isinstance(A, Parameter):
             return A.value * B
         else:
             return A * B.value
 
     def __add__(A, B):
-        if type(A) is Parameter:
+        if isinstance(A, Parameter):
             return A.value + B
         else:
             return A + B.value
 
     def __sub__(A, B):
-        if type(A) is Parameter:
+        if isinstance(A, Parameter):
             return A.value - B
         else:
             return A - B.value
@@ -800,13 +808,13 @@ cdef class Parameter:
         return -1 * self
 
     def __floordiv__(A, B):
-        if type(A) is Parameter:
+        if isinstance(A, Parameter):
             return A.value // B
         else:
             return A // B.value
 
     def __truediv__(A, B):
-        if type(A) is Parameter:
+        if isinstance(A, Parameter):
             return A.value / B
         else:
             return A / B.value
@@ -819,6 +827,103 @@ cdef class Parameter:
 
     def __int__(self):
         return int(self.value)
+
+
+cdef class GeometricParameter(Parameter):
+    """Specialised parameter class for variables which are dependencies
+    of ABCD matrices. These include surface radii of curvature, lens focal
+    lengths, beamsplitter angles of incidence, space lengths and space
+    refractive indices.
+
+    When setting the value of a GeometricParameter, the dependent ABCD
+    matrices get updated efficiently via the `update_abcd_matrices` C method.
+    """
+    def __init__(self, name, value, units, flag, component):
+        super().__init__(name, value, units, flag, component)
+
+    def __deepcopy__(self, memo):
+        new = GeometricParameter.__new__(GeometricParameter)
+        memo[id(self)] = new
+        self.__cdeepcopy__(new, memo)
+
+        # Manually update the weakrefs to be correct
+        id_component = id(self.component)
+
+        if id_component not in memo:
+            # We need to update this reference later on
+            # This will be called when the port property
+            # is accessed. When this happens we'll peak back
+            # at the memo once it has been filled and get
+            # the new port reference. After this the refcount
+            # for this function should goto zero and be garbage
+            # collected
+            def update_later():
+                new.__component = weakref.ref(memo[id(self.component)])
+
+            new.__component = update_later  # just in case something calls
+            # this weakref in the meantime
+            memo[id(self.__component()._model)].after_deepcopy.append(update_later)
+        else:
+            new.__component = weakref.ref(memo[id(self.component)])
+
+        return new
+
+    @cython.boundscheck(False)
+    @cython.wraparound(False)
+    @cython.initializedcheck(False)
+    cdef void update_abcd_matrices(self):
+        cdef:
+            list matrix_handles = list(self.component._abcd_matrices.values())
+            Py_ssize_t N = len(matrix_handles)
+
+            object[:, ::1] M_sym # Full symbolic ABCD matrix
+            double[:, ::1] M_num # Numeric ABCD matrix
+            # The optimised (only changing symbols) symbolic ABCD
+            # and corresponding matrix of is_changing flags
+            tuple cM_sym
+            object[:, ::1] M # Actual symbolic matrix to use
+            int[:, ::1] is_changing = None
+            bint always_eval = False
+
+        # TODO (sjr) Need an extra bit of code here for when self is a refractive
+        #            index. Should check connected components on both ends of the
+        #            associated space and apend their ABCD matrix handles so that
+        #            they get updated too
+
+        cdef Py_ssize_t i, j, k
+        for i in range(N):
+            M_sym = matrix_handles[i][0]
+            M_num = matrix_handles[i][1]
+            cM_sym = matrix_handles[i][2]
+
+            if cM_sym is None:
+                M = M_sym
+                # Not in a simulation context, so evaluate all matrix elements
+                always_eval = True
+            else: # use the optimised symbolic matrix during a simulation
+                M = cM_sym[0]
+                is_changing = cM_sym[1]
+
+            for j in range(2):
+                for k in range(2):
+                    if always_eval or is_changing[j][k]:
+                        M_num[j][k] = float(M[j][k])
+
+    cdef void set_double_value(self, double value):
+        Parameter.set_double_value(self, value)
+        self.update_abcd_matrices()
+
+    # NOTE (sjr) Seems that Cython doesn't currently support overriding
+    #            of properties for cdef classes, so need to do the below
+    #            to get around this
+    @property
+    def value(self):
+        return Parameter._get_value(self)
+
+    @value.setter
+    def value(self, value):
+        Parameter._set_value(self, value)
+        self.update_abcd_matrices()
 
 
 class _parameter:
@@ -867,7 +972,7 @@ class _parameter:
 
 def model_parameter(
     name, default_value, rebuild_flag, units=None, validate=None, setter=None,
-    post_set=None, is_default=False
+    post_set=None, is_default=False, is_geometric=False,
 ):
     if validate is None:
         vld = None
@@ -895,7 +1000,7 @@ def model_parameter(
             lambda x: getattr(x, f"__param_{name}").locked,
         )
 
-        cls._param_dict[cls].append((name, default_value, units, rebuild_flag))
+        cls._param_dict[cls].append((name, default_value, units, rebuild_flag, is_geometric))
         cls._validators[cls][name] = vld
         cls._setters[cls][name] = st
         cls._post_setters[cls][name] = ps
@@ -943,8 +1048,11 @@ class ModelElement:
         # Loop through each of the parameters that have been defined
         # in the class and instantiate an object to represent them
         # for this instance of the object
-        for name, val, unit, flag in instance._param_dict[cls]:
-            p = Parameter(name, val, unit, flag, instance)
+        for name, val, unit, flag, is_geometric in instance._param_dict[cls]:
+            if is_geometric:
+                p = GeometricParameter(name, val, unit, flag, instance)
+            else:
+                p = Parameter(name, val, unit, flag, instance)
             setattr(instance, f"__param_{name}", p)
             instance._params.append(p)
 
