@@ -9,6 +9,17 @@ import os
 import shutil
 
 
+# For some reason, a map of log level names to ints is not available in the logging module.
+_LOGLEVELS = {
+    "notset": 0,
+    "debug": 10,
+    "info": 20,
+    "warning": 30,
+    "error": 40,
+    "critical": 50,
+}
+
+
 def add_log_handler(
     logger, handler, format_str="%(name)-25.25s:%(levelname)-8.8s: %(message)s"
 ):
@@ -21,6 +32,13 @@ def set_log_verbosity(level, logger=None):
     """Enable logging to stdout with a certain level"""
     if logger is None:
         logger = LOGGER
+
+    try:
+        # Convert log level name to number, if the name exists in the log level dict.
+        level = _LOGLEVELS[level.casefold()]
+    except (KeyError, AttributeError):
+        pass
+
     logger.setLevel(level)
 
 
