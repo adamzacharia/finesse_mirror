@@ -841,6 +841,8 @@ cdef class GeometricParameter(Parameter):
     def __init__(self, name, value, units, flag, component):
         super().__init__(name, value, units, flag, component)
 
+        self.is_nr = name == "nr"
+
     def __deepcopy__(self, memo):
         new = GeometricParameter.__new__(GeometricParameter)
         memo[id(self)] = new
@@ -873,8 +875,10 @@ cdef class GeometricParameter(Parameter):
     @cython.initializedcheck(False)
     cdef void update_abcd_matrices(self):
         cdef:
+            # TODO (sjr) Should probably re-organise the way these are stored
+            #            to avoid needing to make this list each time, but not
+            #            a real issue if no bottleneck is found here
             list matrix_handles = list(self.component._abcd_matrices.values())
-            Py_ssize_t N = len(matrix_handles)
 
             object[:, ::1] M_sym # Full symbolic ABCD matrix
             double[:, ::1] M_num # Numeric ABCD matrix
@@ -885,12 +889,25 @@ cdef class GeometricParameter(Parameter):
             int[:, ::1] is_changing = None
             bint always_eval = False
 
-        # TODO (sjr) Need an extra bit of code here for when self is a refractive
-        #            index. Should check connected components on both ends of the
-        #            associated space and apend their ABCD matrix handles so that
-        #            they get updated too
+        if self.is_nr: # Parameter is a refractive index
+            # NOTE (sjr) The Python interaction here looks scary at first
+            #            but none of this block actually gets run during
+            #            a simulation so have no fear
+            from finesse.components import Surface
+            if self.component.portA is not None:
+                p1_comp = self.component.portA.component
+            if self.component.portB is not None:
+                p2_comp = self.component.portB.component
+            # and if either / both ports are associated with Surfaces
+            # then append their ABCD matrices so that they get updated
+            # too (as some of them depend on nr of attached space)
+            if isinstance(p1_comp, Surface):
+                matrix_handles.extend(list(p1_comp._abcd_matrices.values()))
+            if isinstance(p2_comp, Surface):
+                matrix_handles.extend(list(p2_comp._abcd_matrices.values()))
 
         cdef Py_ssize_t i, j, k
+        cdef Py_ssize_t N = len(matrix_handles)
         for i in range(N):
             M_sym = matrix_handles[i][0]
             M_num = matrix_handles[i][1]
@@ -986,8 +1003,10 @@ def model_parameter(
     else:
         st = lambda x: getattr(x, setter)
 
-    # method which will get called after setting the value (e.g. for updating
-    # the numeric ABCD matrices stored by a component)
+    # NOTE (sjr) This doesn't actually get used anymore now that ABCDs are
+    #            updated via GeometricParameter, but leaving here anyway
+    #            in case some other post-setter is ever needed
+    # method which will get called after setting the value
     if post_set is None:
         ps = None
     else:

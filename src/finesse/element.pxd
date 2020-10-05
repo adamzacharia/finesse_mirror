@@ -39,5 +39,8 @@ cdef class Parameter:
 
 
 cdef class GeometricParameter(Parameter):
+    cdef:
+        bint is_nr
+
     cdef void update_abcd_matrices(self)
     cdef void set_double_value(self, double value)
