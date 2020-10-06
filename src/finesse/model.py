@@ -2682,7 +2682,7 @@ class Model:
 
             cavities = list(filter(lambda x: x in enable_only, cavities))
             gausses = {k: v for k, v in gausses.items() if k in enable_only}
-            priority = {k: v for k, v in priority.items() if k in priority}
+            priority = {k: v for k, v in priority.items() if k in enable_only}
 
         stable_cavities = list(
             filter(lambda x: x.is_stable and not x.is_critical, cavities)

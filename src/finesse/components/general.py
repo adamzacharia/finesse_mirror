@@ -189,7 +189,10 @@ class Connector(ModelElement):
         self.__connections = OrderedDict()
         self.__ports = OrderedDict()
         self.__interaction_types = {}
-        # stores {(from, to, dir): M_symbolic, M_numeric}
+        # ABCD matrices dict stores {
+        #   (from_node, to_node, direction):
+        #   M_symbolic, M_numeric, cached_M_symbolic, changing_elements
+        # }
         self._abcd_matrices = {}
 
         self.knm_logging = set()  # set of "Knm" strings representing matrices to log
@@ -438,8 +441,8 @@ class Connector(ModelElement):
 
     def _clear_sim_abcd_cache(self):
         self._abcd_matrices = {
-            k: (M_sym, M_num, None)
-            for k, (M_sym, M_num, _) in self._abcd_matrices.items()
+            k: (M_sym, M_num, None, np.ones((2, 2), dtype=np.intc))
+            for k, (M_sym, M_num, _, __) in self._abcd_matrices.items()
         }
 
     def _ABCD_prechecks(self, from_node, to_node):
@@ -510,11 +513,13 @@ class Connector(ModelElement):
 
         Parameters
         ----------
-        from_node : :class:`.OpticalNode`
-            Node to trace from.
+        from_node : :class:`.OpticalNode` or :class:`.Port`
+            Node to trace from. If a port is given then the
+            input optical node of the port is used by default.
 
-        to_node : :class:`.OpticalNode`
-            Node to trace to.
+        to_node : :class:`.OpticalNode` or :class:`.Port`
+            Node to trace to. If a port is given then the
+            output optical node of the port is used by default.
 
         direction : str
             Direction of ABCD matrix computation, default is 'x'. Note the
@@ -532,8 +537,13 @@ class Connector(ModelElement):
             If either `from_node` or `to_node` are not in ``self.nodes``
             or if `from_node` and `to_node` are both inputs or both outputs.
         """
-        M_sym, M_num, _ = self._abcd_matrices.get(
-            (from_node, to_node, direction), (None, None, None)
+        if isinstance(from_node, Port):
+            from_node = from_node.i
+        if isinstance(to_node, Port):
+            to_node = to_node.o
+
+        M_sym, M_num, _, __ = self._abcd_matrices.get(
+            (from_node, to_node, direction), (None, None, None, None)
         )
 
         if M_sym is None:
@@ -562,7 +572,8 @@ class Connector(ModelElement):
             self._abcd_matrices[(from_node, to_node, direction)] = (
                 M_sym,
                 M_num,
-                (cached_M_sym, is_changing),
+                cached_M_sym,
+                is_changing,
             )
 
         if retboth:
