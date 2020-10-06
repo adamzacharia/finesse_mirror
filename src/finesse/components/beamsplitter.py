@@ -240,7 +240,7 @@ class Beamsplitter(Surface):
                 f"{from_node.full_name} -> {to_node.full_name} in plane {direction}."
             )
             tr = TotalReflectionError(msg, from_node, to_node)
-            self._abcd_matrices[(from_node, to_node, direction)] = None, tr, None
+            self._abcd_matrices[(from_node, to_node, direction)] = None, tr, None, None
             return
 
         alpha2 = np.arcsin(sin_alpha2)
@@ -276,8 +276,14 @@ class Beamsplitter(Surface):
 
         M_sym = np.array([[A, 0.0], [C, D]])
         M_num = np.array(M_sym, dtype=np.float64)
+        changing = np.ones((2, 2), dtype=np.intc)
 
-        self._abcd_matrices[(from_node, to_node, direction)] = M_sym, M_num, None
+        self._abcd_matrices[(from_node, to_node, direction)] = (
+            M_sym,
+            M_num,
+            None,
+            changing,
+        )
 
     def ABCD(
         self,

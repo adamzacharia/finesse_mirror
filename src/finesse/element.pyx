@@ -878,16 +878,18 @@ cdef class GeometricParameter(Parameter):
             # TODO (sjr) Should probably re-organise the way these are stored
             #            to avoid needing to make this list each time, but not
             #            a real issue if no bottleneck is found here
-            list matrix_handles = list(self.component._abcd_matrices.values())
+            dict abcd_matrices = self.component._abcd_matrices
+            list matrix_handles = list(abcd_matrices.values())
 
-            object[:, ::1] M_sym # Full symbolic ABCD matrix
+            object full_symbolic # Full symbolic ABCD matrix
             double[:, ::1] M_num # Numeric ABCD matrix
             # The optimised (only changing symbols) symbolic ABCD
             # and corresponding matrix of is_changing flags
-            tuple cM_sym
+            object[:, ::1] cM_sym
+            # Note that this is a matrix of ones when not in a simulation
+            int[:, ::1] is_changing
+
             object[:, ::1] M # Actual symbolic matrix to use
-            int[:, ::1] is_changing = None
-            bint always_eval = False
 
         if self.is_nr: # Parameter is a refractive index
             # NOTE (sjr) The Python interaction here looks scary at first
@@ -909,21 +911,24 @@ cdef class GeometricParameter(Parameter):
         cdef Py_ssize_t i, j, k
         cdef Py_ssize_t N = len(matrix_handles)
         for i in range(N):
-            M_sym = matrix_handles[i][0]
+            full_symbolic = matrix_handles[i][0]
+            # Total reflection means no symbolic matrix is formed
+            # so ignore it and move on
+            if full_symbolic is None:
+                continue
+
             M_num = matrix_handles[i][1]
             cM_sym = matrix_handles[i][2]
+            is_changing = matrix_handles[i][3]
 
-            if cM_sym is None:
-                M = M_sym
-                # Not in a simulation context, so evaluate all matrix elements
-                always_eval = True
-            else: # use the optimised symbolic matrix during a simulation
-                M = cM_sym[0]
-                is_changing = cM_sym[1]
+            if cM_sym is None: # not in a simulation context, use full symbolic matrix
+                M = full_symbolic
+            else: # use the reduced symbolic matrix during a simulation
+                M = cM_sym
 
             for j in range(2):
                 for k in range(2):
-                    if always_eval or is_changing[j][k]:
+                    if is_changing[j][k]:
                         M_num[j][k] = float(M[j][k])
 
     cdef void set_double_value(self, double value):

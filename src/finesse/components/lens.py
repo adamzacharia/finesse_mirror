@@ -90,8 +90,14 @@ class Lens(Connector):
     def __symbolise_ABCD(self, from_node, to_node, direction):
         M_sym = np.array([[1.0, 0.0], [-1.0 / self.f.ref, 1.0]])
         M_num = np.array(M_sym, dtype=np.float64)
+        changing = np.ones((2, 2), dtype=np.intc)
 
-        self._abcd_matrices[(from_node, to_node, direction)] = M_sym, M_num, None
+        self._abcd_matrices[(from_node, to_node, direction)] = (
+            M_sym,
+            M_num,
+            None,
+            changing,
+        )
 
     def ABCD(
         self,
