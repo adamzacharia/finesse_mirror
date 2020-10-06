@@ -7,6 +7,7 @@ import operator
 import logging
 
 from sly import Parser
+from networkx import DiGraph
 
 from .spec import KatSpec, ParsedStatement
 from .lexer import KatLexer, KatParameterLexer
@@ -50,6 +51,12 @@ class BaseClosure(metaclass=abc.ABCMeta):
     def _to_model_obj(self, model):
         raise NotImplementedError
 
+    @property
+    @abc.abstractmethod
+    def targets(self):
+        """The names of the elements that this closure contains."""
+        raise NotImplementedError
+
 
 class StringClosure(BaseClosure, metaclass=abc.ABCMeta):
     """Abstract closure for strings defined in kat-script to model objects.
@@ -66,6 +73,11 @@ class StringClosure(BaseClosure, metaclass=abc.ABCMeta):
     def __init__(self, string):
         # Copy the string explicitly to avoid reference issues.
         self.string = str(string)
+
+    @property
+    def targets(self):
+        """The names of the elements that this closure contains."""
+        return [self.element]
 
     @property
     def pieces(self):
@@ -132,11 +144,16 @@ class FunctionClosure(BaseClosure):
         :class:`.element.Operation`.
     """
 
-    def __init__(self, function):
+    def __init__(self, function, targets):
         self.function = function
+        self._targets = targets
 
     def _to_model_obj(self, model):
         return self.function(model)
+
+    @property
+    def targets(self):
+        return self._targets
 
 
 class KatYACC(Parser):
@@ -163,10 +180,11 @@ class KatYACC(Parser):
     )
 
     def __init__(self):
+        # The kat script abstract syntax tree.
+        self.ast = DiGraph()
+
         self.errors = []
         self._kat_spec = KatSpec()
-        # List of ParsedStatement objects.
-        self.statements = []
 
     def statement_for_built_variable_field_object(self, adapter, pobj):
         """Get the statement corresponding to the specified variable field adapter and object."""
@@ -180,7 +198,6 @@ class KatYACC(Parser):
     )
     def input(self, p):
         _do_log("input", p)
-        self.statements.append(p.statement)
 
     @_("field_and_params", "NAMESPACE WHITESPACE field_and_params")
     def statement(self, p):
@@ -220,9 +237,21 @@ class KatYACC(Parser):
             namespace = p.NAMESPACE
             user_defined_namespace = True
 
-        return ParsedStatement(
+        statement = ParsedStatement(
             namespace, field, args, kwargs, lineno, user_defined_namespace
         )
+
+        # Add the statement as a node on the AST.
+        self.ast.add_node(statement.field, statement=statement)
+
+        # Add references as edges.
+        for arg in statement.flattened_params():
+            if isinstance(arg, BaseClosure):
+                for target in arg.targets:
+                    # Direction is important for later topological sorting.
+                    self.ast.add_edge(target, statement.field, closure=arg)
+
+        return statement
 
     @_(
         "FIELD empty",
@@ -351,15 +380,25 @@ class KatYACC(Parser):
         rhs = p.expr1
         operation = self._kat_spec.operators[p[1]]
 
-        if not callable(lhs) and not callable(rhs):
+        lhs_is_closure = isinstance(lhs, BaseClosure)
+        rhs_is_closure = isinstance(rhs, BaseClosure)
+
+        if not lhs_is_closure and not rhs_is_closure:
             # This expression has no references to other objects - eagerly evaluate.
             ret = operation(lhs, rhs)
-        elif not callable(lhs):
-            ret = FunctionClosure(lambda model: operation(lhs, rhs(model)))
-        elif not callable(rhs):
-            ret = FunctionClosure(lambda model: operation(lhs(model), rhs))
+        elif not lhs_is_closure:
+            ret = FunctionClosure(
+                lambda model: operation(lhs, rhs(model)), targets=rhs.targets
+            )
+        elif not rhs_is_closure:
+            ret = FunctionClosure(
+                lambda model: operation(lhs(model), rhs), targets=lhs.targets
+            )
         else:
-            ret = FunctionClosure(lambda model: operation(lhs(model), rhs(model)))
+            ret = FunctionClosure(
+                lambda model: operation(lhs(model), rhs(model)),
+                targets=lhs.targets + rhs.targets,
+            )
 
         _do_log("expr", p, ret)
         return ret
@@ -368,11 +407,13 @@ class KatYACC(Parser):
     def expr(self, p):
         rhs = p[1]
 
-        if not callable(rhs):
+        if not isinstance(rhs, BaseClosure):
             ret = -rhs
         else:
             operation = self._kat_spec.functions["neg"]
-            ret = FunctionClosure(lambda model: operation(rhs(model)))
+            ret = FunctionClosure(
+                lambda model: operation(rhs(model)), targets=rhs.targets
+            )
 
         _do_log("expr", p, ret)
         return ret

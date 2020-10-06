@@ -20,7 +20,7 @@ def nobuild_parser(monkeypatch):
     monkeypatch.setattr(KatParser, "_build", mock_build)
 
     def _get_statement(yacc, namespace="model", field="fakefield"):
-        for statement in yacc.statements:
+        for _, statement in yacc.ast.nodes(data="statement"):
             if statement.namespace == namespace and statement.field == field:
                 return statement
 

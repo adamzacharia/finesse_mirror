@@ -1,9 +1,9 @@
-# flake8: noqa
-
 """Finesse kat-script parser."""
 
 import logging
 from collections import defaultdict
+
+from networkx.algorithms.dag import topological_sort
 
 from .base import BaseKatParser
 from .spec import KatSpec
@@ -14,8 +14,7 @@ from .parser import (
     ModelParameterReferenceClosure,
     FunctionClosure,
 )
-from ..exceptions import KatParserError, KatReferenceError
-from .. import DEFAULT_HANDLER
+from ..exceptions import KatParserError
 
 LOGGER = logging.getLogger(__name__)
 
@@ -128,14 +127,23 @@ class KatParser(BaseKatParser):
         # specified once per script.
         self._added_singular = defaultdict(dict)
 
-        # Loop over parsed statements until there are none left. We use a while loop here because
-        # statements may depend on other statements being parsed first, and may therefore
-        # force them to be parsed first.
-        self._statements = parser.statements
-
-        while self._statements:
-            # Parse the first unparsed statement.
-            self._parse_statement(self._statements.pop(0), model)
+        # Loop over statements in topological order, i.e. the order that ensures dependent
+        # statements are parsed ahead of dependee statements.
+        for field in topological_sort(parser.ast):
+            try:
+                statement = parser.ast.nodes[field]["statement"]
+            except KeyError as e:
+                # The statement refers to another statement that's not in the current text.
+                # Check if it's already in the model (e.g. if the user is parsing into an existing
+                # model).
+                if field not in model.elements:
+                    raise KatParserError(
+                        f"Field '{field}' is referenced from a statement in the script, but is not "
+                        f"itself contained in the script and is also not in the model."
+                    ) from e
+            else:
+                # Parse the first unparsed statement.
+                self._parse_statement(statement, model)
 
         if model.analysis is None:
             # No analysis was set by the script. Default to noxaxis.
@@ -156,7 +164,9 @@ class KatParser(BaseKatParser):
                     # The reference is invalid, e.g. it refers to its own value or a non-existent
                     # component.
                     # Find the element's adapter.
-                    adapter = parser_spec.variable_field_adapter_by_ptype(el.__class__)
+                    adapter = self._parser_spec.variable_field_adapter_by_ptype(
+                        el.__class__
+                    )
 
                     # Find the line the instruction was on.
                     statement = parser.statement_for_built_variable_field_object(
@@ -197,10 +207,10 @@ class KatParser(BaseKatParser):
         LOGGER.debug(f"Adding {statement!s} to {model!r}")
 
         # Resolve parameter references like &l1.P or expressions like 1-&l1.P.
-        self._resolve_references(model, statement, statement.args, statement.kwargs)
+        self._resolve_references(model, statement.args, statement.kwargs)
 
         # Resolve parameters like a pd's node argument to point to the object reference.
-        self._resolve_parameters(model, statement, statement.args, statement.kwargs)
+        self._resolve_parameters(model, statement.args, statement.kwargs)
 
         if statement.namespace == "analysis":
             # Analysis syntax is special: its parameters need recursively parsed.
@@ -244,68 +254,37 @@ class KatParser(BaseKatParser):
 
         raise ValueError(f"No statement exists with field '{field_name}'")
 
-    def _resolve_parameters(self, model, statement, args, kwargs):
+    def _resolve_parameters(self, model, args, kwargs):
         """Resolve instruction parameters like m1.p2.o by executing closures built by the parser."""
         for index, value in enumerate(args):
             if isinstance(value, tuple):
                 # This is an action; value is (action_name, (args, kwargs)). Resolve nested
                 # args/kwargs.
-                self._resolve_parameters(model, statement, *value[1])
+                self._resolve_parameters(model, *value[1])
             elif isinstance(value, ModelParameterClosure):
-                args[index] = self._resolve_closure(value, model, statement)
+                args[index] = value(model)
 
         for key, value in kwargs.items():
             if isinstance(value, tuple):
                 # This is an action; value is (action_name, (args, kwargs)). Resolve nested
                 # args/kwargs.
-                self._resolve_parameters(model, statement, *value[1])
+                self._resolve_parameters(model, *value[1])
             elif isinstance(value, ModelParameterClosure):
-                kwargs[key] = self._resolve_closure(value, model, statement)
+                kwargs[key] = value(model)
 
-    def _resolve_references(self, model, statement, args, kwargs):
+    def _resolve_references(self, model, args, kwargs):
         for index, value in enumerate(args):
             if isinstance(value, tuple):
                 # This is an action; value is (action_name, (args, kwargs)). Resolve nested
                 # args/kwargs.
-                self._resolve_references(model, statement, *value[1])
+                self._resolve_references(model, *value[1])
             elif isinstance(value, ModelParameterReferenceClosure):
-                args[index] = self._resolve_closure(value, model, statement)
+                args[index] = value(model)
 
         for key, value in kwargs.items():
             if isinstance(value, tuple):
                 # This is an action; value is (action_name, (args, kwargs)). Resolve nested
                 # args/kwargs.
-                self._resolve_references(model, statement, *value[1])
+                self._resolve_references(model, *value[1])
             elif isinstance(value, ModelParameterReferenceClosure):
-                kwargs[key] = self._resolve_closure(value, model, statement)
-
-    def _resolve_closure(self, value, model, statement):
-        print(statement, value)
-        if statement.field == value.element:
-            # This is a self-reference. Leave it as-is for now.
-            LOGGER.debug(f"Skipping self-reference '{value}' in {statement}")
-            return
-
-        try:
-            dereference = value(model)
-        except KatReferenceError as e:
-            # A reference was made to an element that does not exist in the model (yet).
-            LOGGER.debug(f"{e}; looking for unprocessed '{e.element}' statement")
-
-            # See if we can recover by finding and parsing that element in the remaining
-            # statements now.
-            try:
-                statement = self._variable_statement_by_field(e.element)
-            except ValueError:
-                # The reference is invalid.
-                LOGGER.debug(f"Could not find unprocessed statement")
-                raise e
-            else:
-                LOGGER.debug(f"Found {e.element}; processing")
-
-            self._parse_statement(statement, model)
-
-            # Try again.
-            dereference = value(model)
-
-        return dereference
+                kwargs[key] = value(model)

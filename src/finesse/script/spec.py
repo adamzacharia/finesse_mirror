@@ -93,6 +93,27 @@ class ParsedStatement:
             raise ValueError(f"Exactly 1 argument must be specified for {self!s}")
         return self.args[0] if self.args else self.kwargs.popitem()[1]
 
+    def flattened_params(self, **kwargs):
+        return self._flatten(self.args, self.kwargs, **kwargs)
+
+    def _flatten(self, args, kwargs):
+        """Flatten sub-items from args and kwargs depth-first."""
+        for arg in args:
+            if isinstance(arg, tuple):
+                yield from self._flatten(*arg)
+            else:
+                yield arg
+
+        if isinstance(kwargs, tuple):
+            # This is probably nested arguments in an analysis statement.
+            self._flatten(*kwargs)
+        else:
+            for arg in kwargs.values():
+                if isinstance(arg, tuple):
+                    yield from self._flatten(*arg)
+                else:
+                    yield arg
+
 
 class TemplateSpec(Flag):
     """Template specification flags.
