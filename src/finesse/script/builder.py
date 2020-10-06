@@ -1,7 +1,7 @@
 """Finesse kat-script parser."""
 
 import logging
-from collections import defaultdict
+from collections import defaultdict, deque
 
 from networkx.algorithms.dag import topological_sort
 
@@ -127,9 +127,16 @@ class KatParser(BaseKatParser):
         # specified once per script.
         self._added_singular = defaultdict(dict)
 
-        # Loop over statements in topological order, i.e. the order that ensures dependent
-        # statements are parsed ahead of dependee statements.
-        for field in topological_sort(parser.ast):
+        # Get the fields to build in topological order, i.e. the order that ensures dependent
+        # statements are parsed ahead of dependee statements. There are some exceptions such as
+        # cavities which have an indirect requirement to be parsed last.
+        fields = deque(topological_sort(parser.ast))
+
+        punted = []
+
+        while fields:
+            field = fields.popleft()
+
             try:
                 statement = parser.ast.nodes[field]["statement"]
             except KeyError as e:
@@ -141,9 +148,24 @@ class KatParser(BaseKatParser):
                         f"Field '{field}' is referenced from a statement in the script, but is not "
                         f"itself contained in the script and is also not in the model."
                     ) from e
-            else:
-                # Parse the first unparsed statement.
-                self._parse_statement(statement, model)
+
+                # The field is a reference from a parsed statement that exists in the model already,
+                # so we don't need to build it.
+                continue
+
+            # FIXME: use adapter to get aliases here...
+            if statement.namespace in ("cav", "cavity") and statement not in punted:
+                # We cannot determine the dependencies for some elements, so the best we can do is
+                # build them last.
+                LOGGER.debug(
+                    f"Encountered cavity statement ({statement}), moving to back of parsing queue."
+                )
+                fields.append(field)
+                punted.append(statement)
+                continue
+
+            # Parse the first unparsed statement.
+            self._parse_statement(statement, model)
 
         if model.analysis is None:
             # No analysis was set by the script. Default to noxaxis.

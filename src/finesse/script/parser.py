@@ -88,15 +88,17 @@ class StringClosure(BaseClosure, metaclass=abc.ABCMeta):
         return self.pieces[0]
 
     def _param(self, model):
-        """Starting at the component name, drill down to the referenced field."""
+        """Convert the string representation of this parameter or element to the model object."""
         try:
             param = model.elements[self.element]
         except KeyError as e:
             # A non-existent parameter has been referenced.
             raise KatReferenceError(self.element, model, self.string) from e
 
-        for attr in self.pieces[1:]:
-            param = getattr(param, attr)
+        if len(self.pieces) > 1:
+            # Drill down to the referenced field.
+            for attr in self.pieces[1:]:
+                param = getattr(param, attr)
 
         return param
 
@@ -312,7 +314,6 @@ class KatYACC(Parser):
 
     @_(
         "KEYWORD",
-        "ID",
         "NONE",
         "BOOLEAN",
         "SINGLE_QUOTED_STRING",
@@ -326,9 +327,12 @@ class KatYACC(Parser):
         _do_log("value", p, ret)
         return ret
 
-    @_("PARAMETER")
+    @_("PARAMETER", "ID")
     def value(self, p):
-        """Convert a parameter like m1.p2.o to a lambda function that resolves to model.m1.p2.o."""
+        """Convert a parameter or ID to a closure that resolves to that model object.
+
+        e.g. m1.p2.o (PARAMETER), REFL_Q (ID).
+        """
         ret = ModelParameterClosure(p[0])
         _do_log("value", p, ret)
         return ret
