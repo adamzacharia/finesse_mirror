@@ -1,14 +1,19 @@
-=========================
-``finesse.script.parser``
-=========================
+==========================
+``finesse.script.grammar``
+==========================
 
-.. automodule:: finesse.script.parser
+.. automodule:: finesse.script.grammar
 
-.. currentmodule:: finesse.script.parser
+.. currentmodule:: finesse.script.grammar
 
 .. rubric:: Classes
 
 .. autosummary::
-    :toctree: parser/
+    :toctree: grammar/
 
-    KatParser
+    BaseClosure
+    StringClosure
+    ModelParameterClosure
+    ModelParameterReferenceClosure
+    FunctionClosure
+    KatYACC

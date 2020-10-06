@@ -173,7 +173,7 @@ class KatParserError(ValueError):  # __NODOC__
 
         Parameters
         ----------
-        statement : :class:`~finesse.script.grammar.ParsedStatement`
+        statement : :class:`~finesse.script.parser.ParsedStatement`
             The offending statement.
 
         Other Parameters
@@ -222,7 +222,7 @@ class KatParserError(ValueError):  # __NODOC__
         adapter : :class:`.spec.InstructionAdapter`
             The parsed instruction's adapter.
 
-        statement : :class:`~finesse.script.grammar.ParsedStatement`
+        statement : :class:`~finesse.script.parser.ParsedStatement`
             The offending statement.
 
         script : str
@@ -233,7 +233,7 @@ class KatParserError(ValueError):  # __NODOC__
         :class:`KatParserError`
             The parser error.
         """
-        from finesse.script.grammar import FunctionClosure
+        from finesse.script.parser import FunctionClosure
 
         message_lines = []
 
@@ -288,10 +288,10 @@ class KatParserError(ValueError):  # __NODOC__
         adapter : :class:`.spec.InstructionAdapter`
             The parsed instruction's adapter.
 
-        statement : :class:`~finesse.script.grammar.ParsedStatement`
+        statement : :class:`~finesse.script.parser.ParsedStatement`
             The offending statement.
 
-        other_statement : :class:`~finesse.script.grammar.ParsedStatement`
+        other_statement : :class:`~finesse.script.parser.ParsedStatement`
             The other statement.
 
         script : str
@@ -343,7 +343,7 @@ class KatParserError(ValueError):  # __NODOC__
         adapter : :class:`.spec.InstructionAdapter`
             The parsed instruction's adapter.
 
-        statement : :class:`~finesse.script.grammar.ParsedStatement`
+        statement : :class:`~finesse.script.parser.ParsedStatement`
             The offending statement.
         """
         if getattr(exception, "interpreted", False):

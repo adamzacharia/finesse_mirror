@@ -1,6 +1,6 @@
 """Parsing and unparsing of Finesse kat files and models."""
 
-from .parser import KatParser, KatParserError
+from .builder import KatParser, KatParserError
 from .legacy import KatParser as LegacyKatParser
 from .generator import KatGenerator
 

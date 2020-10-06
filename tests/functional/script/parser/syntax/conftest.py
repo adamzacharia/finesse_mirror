@@ -3,7 +3,7 @@
 from collections import namedtuple
 import pytest
 from finesse.script import KatParser
-from finesse.script.grammar import ModelParameterClosure
+from finesse.script.parser import ModelParameterClosure
 
 
 @pytest.fixture

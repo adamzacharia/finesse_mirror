@@ -1,311 +1,471 @@
 # flake8: noqa
 
-"""Finesse kat-script parser."""
+"""Finesse kat-script parser definition."""
 
+import abc
+import operator
 import logging
-from collections import defaultdict
 
-from .base import BaseKatParser
-from .spec import KatSpec
-from .lexer import KatLexer
-from .grammar import (
-    KatYACC,
-    ModelParameterClosure,
-    ModelParameterReferenceClosure,
-    FunctionClosure,
-)
-from ..exceptions import KatParserError, KatReferenceError
-from .. import DEFAULT_HANDLER
+from sly import Parser
+
+from .spec import KatSpec, ParsedStatement
+from .lexer import KatLexer, KatParameterLexer
+from ..exceptions import KatReferenceError
+from ..utilities.misc import option_list
 
 LOGGER = logging.getLogger(__name__)
 
 
-def _resolve_analysis_args(model, args, kwargs):
-    """Resolve analysis instruction arguments.
+# TODO: use special log formatter here?
+def _do_log(name, p, ret=None):
+    if not LOGGER.isEnabledFor(logging.DEBUG):
+        return
 
-    This resolves elements referenced by analyses, such as locks, and :class:`.FunctionClosure`
-    objects.
+    prods = []
+
+    for prod, value in zip(p._namemap, p):
+        value = str(value)
+        value = value.replace("\n", r"\n")
+        prods.append(f"{prod}={value}")
+
+    funcstr = f"{name}({', '.join(prods)})"
+    ws = " " * (60 - len(funcstr))
+    retstr = f"-> {ret}" if ret is not None else ""
+
+    LOGGER.debug(f"parser: {funcstr}{ws}{retstr}")
+
+
+class BaseClosure(metaclass=abc.ABCMeta):
+    """Abstract base closure for containing an intermediate representation of a Finesse object \
+    for later resolving.
+
+    Concrete classes should implement `_to_model_obj`, accepting a :class:`.Model` as the only
+    argument, and returning a relevant Finesse object.
     """
-    for i, value in enumerate(args):
-        if isinstance(value, tuple):
-            # This is an action; value is (action_name, (args, kwargs)). Resolve nested args/kwargs.
-            _resolve_analysis_args(model, *value[1])
-        else:
-            if isinstance(value, FunctionClosure):
-                res = value(model)
-            else:
-                # Check if the value is an element name.
-                res = model.elements.get(value)
 
-            if res:
-                args[i] = res
+    def __call__(self, model):
+        return self._to_model_obj(model)
 
-    for k, value in kwargs.items():
-        if isinstance(value, tuple):
-            # This is an action; value is (action_name, (args, kwargs)). Resolve nested args/kwargs.
-            _resolve_analysis_args(model, *value[1])
-        else:
-            if isinstance(value, FunctionClosure):
-                res = value(model)
-            else:
-                try:
-                    # Check if the value is an element name.
-                    res = model.elements.get(value)
-                except TypeError:
-                    res = None  # Ignore non hashable error
-
-            if res:
-                kwargs[k] = res
+    @abc.abstractmethod
+    def _to_model_obj(self, model):
+        raise NotImplementedError
 
 
-class KatParser(BaseKatParser):
-    """Kat script lexer, parser and builder.
+class StringClosure(BaseClosure, metaclass=abc.ABCMeta):
+    """Abstract closure for strings defined in kat-script to model objects.
 
-    Notes
-    -----
-    This object should not maintain any model- or component-specific state.
+    Instances of this class can be called with a model to return the model object reference.
+
+    Parameters
+    ----------
+    string : str
+        A string taken from kat-script that should be used to find the Finesse object, such as
+        m1.p2.o in the case of a :class:`.ModelParameterClosure`.
     """
+
+    def __init__(self, string):
+        # Copy the string explicitly to avoid reference issues.
+        self.string = str(string)
+
+    @property
+    def pieces(self):
+        return self.string.split(".")
+
+    @property
+    def element(self):
+        return self.pieces[0]
+
+    def _param(self, model):
+        """Starting at the component name, drill down to the referenced field."""
+        try:
+            param = model.elements[self.element]
+        except KeyError as e:
+            # A non-existent parameter has been referenced.
+            raise KatReferenceError(self.element, model, self.string) from e
+
+        for attr in self.pieces[1:]:
+            param = getattr(param, attr)
+
+        return param
+
+    def __repr__(self):
+        # Used for tests, such as `tests/unit/script/parser/syntax/conftest.py`.
+        return ".".join(self.pieces)
+
+
+class ModelParameterClosure(StringClosure):
+    """Closure for strings that should resolve to Finesse model parameters."""
+
+    def _to_model_obj(self, model):
+        return self._param(model)
+
+
+class ModelParameterReferenceClosure(StringClosure):
+    """Closure for strings that should resolve to Finesse model parameter references."""
+
+    def __init__(self, string):
+        super().__init__(string.lstrip("&"))
+
+    def _to_model_obj(self, model):
+        param = self._param(model)
+
+        try:
+            # If the param is a :class:`.Parameter`, return its :class:`.ParameterRef`.
+            param = param.ref
+        except AttributeError:
+            pass
+
+        return param
+
+    def __repr__(self):
+        # Used for tests, such as `tests/unit/script/parser/syntax/conftest.py`.
+        return f"&{super().__repr__()}"
+
+
+class FunctionClosure(BaseClosure):
+    """Closure for kat-script expressions that should resolve to Finesse symbolic functions.
+
+    Parameters
+    ----------
+    function : callable
+        A function that accepts a :class:`.Model` as its only argument and returns an
+        :class:`.element.Operation`.
+    """
+
+    def __init__(self, function):
+        self.function = function
+
+    def _to_model_obj(self, model):
+        return self.function(model)
+
+
+class KatYACC(Parser):
+    # Silence shift/reduce conflict warning.
+    log = logging.getLogger()
+    log.setLevel(logging.ERROR)
+
+    # Grab the tokens this parser uses from the various tokenisers.
+    tokens = set.union(
+        KatLexer.tokens, KatParameterLexer.tokens, ("MULTILINESTART", "MULTILINEEND")
+    )
+
+    literals = {"="}
+
+    # Precedence order, lowest to highest, with associativity direction.
+    precedence = (
+        ("left", "PLUS", "MINUS"),
+        ("left", "TIMES", "DIVIDE", "FLOORDIVIDE"),
+        # We choose the convention that serial exponentiation goes right to left:
+        # https://en.wikipedia.org/wiki/Order_of_operations#Serial_exponentiation.
+        ("right", "POWER"),
+        ("right", "UMINUS"),
+        ("left", "RPAREN", "RBRACKET"),
+    )
 
     def __init__(self):
-        super().__init__()
-        self.text = None
+        self.errors = []
+        self._kat_spec = KatSpec()
+        # List of ParsedStatement objects.
+        self.statements = []
 
-        self._lex = KatLexer
-        self._yacc = KatYACC
+    def statement_for_built_variable_field_object(self, adapter, pobj):
+        """Get the statement corresponding to the specified variable field adapter and object."""
+        for namespace in adapter.names:
+            for statement in self.statements:
+                if statement.namespace == namespace and statement.field == pobj.name:
+                    return statement
 
-        # State for builder.
-        self._parser_spec = None
-        self._added_singular = None
-        self._statements = None
+    @_(
+        "statement NEWLINE", "input statement NEWLINE",
+    )
+    def input(self, p):
+        _do_log("input", p)
+        self.statements.append(p.statement)
 
-    def _do_parse(self, text, model):
-        """Parses kat code into a model.
+    @_("field_and_params", "NAMESPACE WHITESPACE field_and_params")
+    def statement(self, p):
+        _do_log("statement", p)
 
-        Parameters
-        ----------
-        text : str
-            String containing the kat code to be parsed.
+        field, (args, kwargs), lineno = p.field_and_params
 
-        model : :class:`.Model`, optional
-            Model object to add components to. If not specified, a new model will be created.
+        if len(p) == 1:
+            try:
+                # Work out the namespace using the FIELD token.
+                namespace = self._kat_spec.resolve_namespace(field)
+            except ValueError as e:
+                # The namespace was ambiguous.
+                self.errors.append((str(e), lineno, None))
+                namespace = None
+            else:
+                if namespace is None:
+                    # The namespace was not found. Try to figure out what the user meant.
+                    possibilities = [
+                        f"'{guess}'"
+                        for guess in self._kat_spec.match_fuzzy_namespace(field)
+                    ]
 
-        Returns
-        -------
-        :class:`.Model`
-            The constructed model.
+                    if possibilities:
+                        suggestions = (
+                            f" Perhaps you meant {option_list(possibilities)}?"
+                        )
+                    else:
+                        suggestions = ""
 
-        Raises
-        ------
-        KatParserError
-            If an error occurs during parsing.
-        """
-        lexer = self._lex()
-        parser = self._yacc()
+                    msg = f"'{field}' was not recognised as a valid namespace.{suggestions}"
 
-        # As we have no way of detecting EOF and calling pop_state() from
-        # within the component lexer, we must ensure that all files end in a
-        # newline.
-        self.text = f"{text}\n"
+                    self.errors.append((msg, lineno, None))
 
-        tokens = lexer.tokenize(self.text)
-        parser.parse(tokens)
+            user_defined_namespace = False
+        else:
+            namespace = p.NAMESPACE
+            user_defined_namespace = True
 
-        errors = sorted(
-            lexer.errors + parser.errors,
-            key=lambda tup: tup[1] if tup[1] is not None else float("inf"),
+        return ParsedStatement(
+            namespace, field, args, kwargs, lineno, user_defined_namespace
         )
 
-        if errors:
-            raise KatParserError.with_syntax_errors(errors, self.text)
-
-        return self._build(parser, model)
-
-    def _build(self, parser, model):
-        """Constructs a new model or appends to an existing model using the parsed kat code."""
-        self._parser_spec = KatSpec()
-
-        # Mapping of adapter full names to fields to statements for instructions that can only be
-        # specified once per script.
-        self._added_singular = defaultdict(dict)
-
-        # Loop over parsed statements until there are none left. We use a while loop here because
-        # statements may depend on other statements being parsed first, and may therefore
-        # force them to be parsed first.
-        self._statements = parser.statements
-
-        while self._statements:
-            # Parse the first unparsed statement.
-            self._parse_statement(self._statements.pop(0), model)
-
-        if model.analysis is None:
-            # No analysis was set by the script. Default to noxaxis.
-            analysis = KatSpec().actions["noxaxis"]()
-            LOGGER.info(f"No analysis specified; defaulting to '{analysis.name}'.")
-            model.analysis = analysis
-
-        # UNNECESSARY?
-
-        # Resolve parameters containing references, like &l1.P or expressions like 1-&l1.P now that
-        # everything is parsed. This can't be done while each instruction is being executed above
-        # because some references may refer to elements not yet at that point instantiated.
-        for el in model.elements.values():
-            for p in el.parameters:
-                try:
-                    p.resolve()
-                except ValueError as e:
-                    # The reference is invalid, e.g. it refers to its own value or a non-existent
-                    # component.
-                    # Find the element's adapter.
-                    adapter = parser_spec.variable_field_adapter_by_ptype(el.__class__)
-
-                    # Find the line the instruction was on.
-                    statement = parser.statement_for_built_variable_field_object(
-                        adapter, el
-                    )
-
-                    if statement is None:
-                        # Just reraise.
-                        raise e
-
-                    raise KatParserError.with_parsed_statement(
-                        e, adapter, statement, self.text
-                    ) from e
-
-        # Reset state.
-        self._parser_spec = None
-        self._added_singular = None
-        self._statements = None
-
-        return model
-
-    def _parse_statement(self, statement, model):
-        adapter = self._statement_adapter(statement)
-
-        # Ensure that statements which are supposed to appear at most once do not appear more
-        # than once.
-        if adapter.singular:
-            if statement.field in self._added_singular[adapter.full_name]:
-                raise KatParserError.with_duplicate_statement(
-                    adapter,
-                    statement,
-                    self._added_singular[adapter.full_name][statement.field],
-                    self.text,
-                )
-
-            self._added_singular[adapter.full_name][statement.field] = statement
-
-        LOGGER.debug(f"Adding {statement!s} to {model!r}")
-
-        # Resolve parameter references like &l1.P or expressions like 1-&l1.P.
-        self._resolve_references(model, statement, statement.args, statement.kwargs)
-
-        # Resolve parameters like a pd's node argument to point to the object reference.
-        self._resolve_parameters(model, statement, statement.args, statement.kwargs)
-
-        if statement.namespace == "analysis":
-            # Analysis syntax is special: its parameters need recursively parsed.
-            _resolve_analysis_args(model, statement.args, statement.kwargs)
-
+    @_(
+        "FIELD empty",
+        "FIELD WHITESPACE params",
+        "FIELD MULTILINESTART params MULTILINEEND",
+        "FIELD WHITESPACE MULTILINESTART params MULTILINEEND",
+        # Allow thing() and thing ().
+        "FIELD LPAREN empty RPAREN",
+        "FIELD WHITESPACE LPAREN empty RPAREN",
+    )
+    def field_and_params(self, p):
+        # We provide the lineno explicitly here because `statement` doesn't necessarily have a
+        # terminal, and SLY doesn't track the lineno of non-terminals.
         try:
-            # Do what the instruction is supposed to do: add the component to the model,
-            # set the model field, etc.
-            adapter.apply(model, statement)
-        except Exception as e:
-            # Raise exception with bad line.
-            raise KatParserError.with_parsed_statement(
-                e, adapter, statement, self.text
-            ) from e
+            params = p.params
+        except KeyError:
+            params = [], {}
 
-    def _statement_adapter(self, statement):
+        ret = p.FIELD, params, p.lineno
+
+        _do_log("field_and_params", p, ret)
+        return ret
+
+    @_("empty")
+    def params(self, p):
+        _do_log("params", p)
+        return [], {}
+
+    @_("value_list", "key_value_dict", "value_list WHITESPACE key_value_dict")
+    def params(self, p):
+        if len(p) == 1:
+            if isinstance(p[0], dict):
+                ret = [], p[0]
+            else:
+                ret = p[0], {}
+        else:
+            ret = p[0], p[2]
+
+        _do_log("params", p, ret)
+        return ret
+
+    @_("NUMBER", "CONSTANT")
+    def expr(self, p):
+        ret = p[0]
+        _do_log("expr", p, ret)
+        return ret
+
+    @_("value", "value_list WHITESPACE value")
+    def value_list(self, p):
+        if len(p) == 1:
+            ret = [p[0]]
+        else:
+            ret = list(p[0])  # Copy.
+            ret.append(p[2])
+
+        _do_log("value_list", p, ret)
+        return ret
+
+    @_(
+        "KEYWORD",
+        "ID",
+        "NONE",
+        "BOOLEAN",
+        "SINGLE_QUOTED_STRING",
+        "DOUBLE_QUOTED_STRING",
+        "action",
+        "expr",
+        "array",
+    )
+    def value(self, p):
+        ret = p[0]
+        _do_log("value", p, ret)
+        return ret
+
+    @_("PARAMETER")
+    def value(self, p):
+        """Convert a parameter like m1.p2.o to a lambda function that resolves to model.m1.p2.o."""
+        ret = ModelParameterClosure(p[0])
+        _do_log("value", p, ret)
+        return ret
+
+    @_("key_value_dict WHITESPACE key_value_dict")
+    def key_value_dict(self, p):
+        ret = p[0]
+        ret.update(p[2])
+        _do_log("key_value_dict", p, ret)
+        return ret
+
+    @_(
+        "ID '=' value",
+        "KEYWORD '=' value",  # Allow keywords to be kwarg keys. https://chat.ligo.org/ligo/pl/u4bwwuxknfra8rnjuwrrxzz5do.
+    )
+    def key_value_dict(self, p):
+        ret = {p[0]: p.value}
+        _do_log("key_value_dict", p, ret)
+        return ret
+
+    @_(
+        "ACTION WHITESPACE params",
+        "ACTION MULTILINESTART params MULTILINEEND",
+        "ACTION WHITESPACE MULTILINESTART params MULTILINEEND",
+        # Allow action() and action ().
+        "ACTION LPAREN empty RPAREN",
+        "ACTION WHITESPACE LPAREN empty RPAREN",
+    )
+    def action(self, p):
         try:
-            return self._parser_spec.namespace_field_adapter(
-                statement.namespace, statement.field
-            )
-        except KeyError as e:
-            raise KatParserError.with_unsupported_field(statement, self.text) from e
+            params = p.params
+        except KeyError:
+            params = [], {}
 
-    def _variable_statement_by_field(self, field_name):
-        """Pop a statement from the stack by its field name.
+        ret = p.ACTION, params
+        _do_log("action", p, ret)
+        return ret
 
-        This only looks for non-singular namespaces like components, not commands.
-        """
-        for index, statement in enumerate(self._statements):
-            if statement.field != field_name:
-                continue
+    @_(
+        "expr PLUS expr",
+        "expr MINUS expr",
+        "expr TIMES expr",
+        "expr DIVIDE expr",
+        "expr FLOORDIVIDE expr",
+        "expr POWER expr",
+    )
+    def expr(self, p):
+        lhs = p.expr0
+        rhs = p.expr1
+        operation = self._kat_spec.operators[p[1]]
 
-            statement_adapter = self._statement_adapter(statement)
+        if not callable(lhs) and not callable(rhs):
+            # This expression has no references to other objects - eagerly evaluate.
+            ret = operation(lhs, rhs)
+        elif not callable(lhs):
+            ret = FunctionClosure(lambda model: operation(lhs, rhs(model)))
+        elif not callable(rhs):
+            ret = FunctionClosure(lambda model: operation(lhs(model), rhs))
+        else:
+            ret = FunctionClosure(lambda model: operation(lhs(model), rhs(model)))
 
-            if statement_adapter.singular:
-                # Can't reference a singular adapter.
-                continue
+        _do_log("expr", p, ret)
+        return ret
 
-            # Remove the statement as we return it.
-            return self._statements.pop(index)
+    @_("MINUS expr %prec UMINUS")
+    def expr(self, p):
+        rhs = p[1]
 
-        raise ValueError(f"No statement exists with field '{field_name}'")
+        if not callable(rhs):
+            ret = -rhs
+        else:
+            operation = self._kat_spec.functions["neg"]
+            ret = FunctionClosure(lambda model: operation(rhs(model)))
 
-    def _resolve_parameters(self, model, statement, args, kwargs):
-        """Resolve instruction parameters like m1.p2.o by executing closures built by the parser."""
-        for index, value in enumerate(args):
-            if isinstance(value, tuple):
-                # This is an action; value is (action_name, (args, kwargs)). Resolve nested
-                # args/kwargs.
-                self._resolve_parameters(model, statement, *value[1])
-            elif isinstance(value, ModelParameterClosure):
-                args[index] = self._resolve_closure(value, model, statement)
+        _do_log("expr", p, ret)
+        return ret
 
-        for key, value in kwargs.items():
-            if isinstance(value, tuple):
-                # This is an action; value is (action_name, (args, kwargs)). Resolve nested
-                # args/kwargs.
-                self._resolve_parameters(model, statement, *value[1])
-            elif isinstance(value, ModelParameterClosure):
-                kwargs[key] = self._resolve_closure(value, model, statement)
+    @_("PLUS expr")
+    def expr(self, p):
+        ret = p.expr
+        _do_log("expr", p, ret)
+        return ret
 
-    def _resolve_references(self, model, statement, args, kwargs):
-        for index, value in enumerate(args):
-            if isinstance(value, tuple):
-                # This is an action; value is (action_name, (args, kwargs)). Resolve nested
-                # args/kwargs.
-                self._resolve_references(model, statement, *value[1])
-            elif isinstance(value, ModelParameterReferenceClosure):
-                args[index] = self._resolve_closure(value, model, statement)
+    @_("LPAREN expr RPAREN")
+    def expr(self, p):
+        ret = p[1]
+        _do_log("expr", p, ret)
+        return ret
 
-        for key, value in kwargs.items():
-            if isinstance(value, tuple):
-                # This is an action; value is (action_name, (args, kwargs)). Resolve nested
-                # args/kwargs.
-                self._resolve_references(model, statement, *value[1])
-            elif isinstance(value, ModelParameterReferenceClosure):
-                kwargs[key] = self._resolve_closure(value, model, statement)
+    @_("FUNCTION LPAREN expr_list RPAREN")
+    def expr(self, p):
+        expr_list = p.expr_list
+        fn = p[0]
 
-    def _resolve_closure(self, value, model, statement):
-        print(statement, value)
-        if statement.field == value.element:
-            # This is a self-reference. Leave it as-is for now.
-            LOGGER.debug(f"Skipping self-reference '{value}' in {statement}")
+        if all([not callable(expr) for expr in expr_list]):
+            ret = fn(*expr_list)
+        else:
+            ret = lambda model: fn(*[expr(model) for expr in expr_list])
+
+        _do_log("expr", p, ret)
+        return ret
+
+    @_("REFERENCE")
+    def expr(self, p):
+        """Convert a reference like &l1.P to a lambda function that resolves to model.l1.P."""
+        ret = ModelParameterReferenceClosure(p[0])
+        _do_log("expr", p, ret)
+        return ret
+
+    @_("expr", "expr_list COMMA expr")
+    def expr_list(self, p):
+        if len(p) == 1:
+            ret = [p[0]]
+        else:
+            ret = list(p[0])  # Copy.
+            ret.append(p[2])
+
+        _do_log("expr_list", p, ret)
+        return ret
+
+    @_("LBRACKET RBRACKET", "LBRACKET array_values RBRACKET")
+    def array(self, p):
+        if len(p) == 2:
+            # Empty array.
+            ret = []
+        else:
+            # Already a list.
+            ret = p[1]
+
+        _do_log("array", p, ret)
+        return ret
+
+    @_("expr", "array", "array_values COMMA expr", "array_values COMMA array")
+    def array_values(self, p):
+        if len(p) == 1:
+            ret = [p[0]]
+        else:
+            ret = list(p[0])  # Copy.
+            ret.append(p[2])
+
+        _do_log("array_values", p, ret)
+        return ret
+
+    @_("")
+    def empty(self, p):
+        _do_log("empty", p)
+        pass
+
+    def error(self, t):
+        if t is None:
+            self.errors.append(("Unexpected end of file", None, None))
+            return
+        elif t.type == "ERROR":
             return
 
-        try:
-            dereference = value(model)
-        except KatReferenceError as e:
-            # A reference was made to an element that does not exist in the model (yet).
-            LOGGER.debug(f"{e}; looking for unprocessed '{e.element}' statement")
+        value = t.value
+        index = t.index
 
-            # See if we can recover by finding and parsing that element in the remaining
-            # statements now.
-            try:
-                statement = self._variable_statement_by_field(e.element)
-            except ValueError:
-                # The reference is invalid.
-                LOGGER.debug(f"Could not find unprocessed statement")
-                raise e
+        if isinstance(value, str) and value[0] == "\n":
+            # This is a newline.
+            msg = f"Got unexpected newline"
+        else:
+            if t.type == "MULTILINESTART":
+                index += 1
+                msg = f"Expressions cannot span multiple lines"
             else:
-                LOGGER.debug(f"Found {e.element}; processing")
+                msg = f"Got unexpected token '{value}' of type {t.type}"
 
-            self._parse_statement(statement, model)
-
-            # Try again.
-            dereference = value(model)
-
-        return dereference
+        self.errors.append((msg, t.lineno, index))
