@@ -9,7 +9,10 @@ import os
 import shutil
 
 
-# For some reason, a map of log level names to ints is not available in the logging module.
+APP_NAME = "finesse"
+
+# For some reason, a map of log level names to levels is not available in the logging module, so we
+# have to manually put them here.
 _LOGLEVELS = {
     "notset": 0,
     "debug": 10,
@@ -18,14 +21,6 @@ _LOGLEVELS = {
     "error": 40,
     "critical": 50,
 }
-
-
-def add_log_handler(
-    logger, handler, format_str="%(name)-25.25s:%(levelname)-8.8s: %(message)s"
-):
-    """Add log handler to specified logger."""
-    handler.setFormatter(logging.Formatter(format_str))
-    logger.addHandler(handler)
 
 
 def set_log_verbosity(level, logger=None):
@@ -45,16 +40,11 @@ def set_log_verbosity(level, logger=None):
 # Suppress warnings when code does not include a handler. This is the catch-all root logger.
 logging.getLogger().addHandler(logging.NullHandler())
 
-# Create base logger for the package.
+# Get logger for base finesse package.
 LOGGER = logging.getLogger(__name__)
-DEFAULT_HANDLER = logging.StreamHandler()
-add_log_handler(LOGGER, DEFAULT_HANDLER)
-set_log_verbosity(logging.WARNING)
 
 # Set default locale (required for number formatting in log warnings).
 locale.setlocale(locale.LC_ALL, "")
-
-APP_NAME = "finesse"
 
 
 def get_config_path():

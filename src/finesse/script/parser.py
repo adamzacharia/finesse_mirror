@@ -10,7 +10,6 @@ from .spec import KatSpec
 from .lexer import KatLexer
 from .grammar import KatYACC, ModelParameterClosure, FunctionClosure
 from ..exceptions import KatParserError
-from .. import DEFAULT_HANDLER
 
 LOGGER = logging.getLogger(__name__)
 
