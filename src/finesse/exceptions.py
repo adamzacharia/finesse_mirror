@@ -279,7 +279,7 @@ class KatParserError(ValueError):  # __NODOC__
 
     @classmethod
     def with_duplicate_statement(
-        cls, adapter, statement, previous_statement, script, **kwargs
+        cls, adapter, statement, other_statement, script, **kwargs
     ):
         """Create kat parser error for when a singular statement is defined more than once.
 
@@ -291,8 +291,8 @@ class KatParserError(ValueError):  # __NODOC__
         statement : :class:`~finesse.script.grammar.ParsedStatement`
             The offending statement.
 
-        previous_statement : :class:`~finesse.script.grammar.ParsedStatement`
-            The previously defined statement.
+        other_statement : :class:`~finesse.script.grammar.ParsedStatement`
+            The other statement.
 
         script : str
             The original script.
@@ -304,7 +304,7 @@ class KatParserError(ValueError):  # __NODOC__
         """
         return cls.with_parsed_statement(
             f"The instruction '{statement.user_directive(adapter)}' can only be specified once "
-            f"(previously specified on line {previous_statement.lineno})",
+            f"(also specified on line {other_statement.lineno})",
             adapter,
             statement,
             script,
@@ -405,6 +405,19 @@ class KatParserError(ValueError):  # __NODOC__
 
         # Label that this exception was interpreted.
         exception.interpreted = True
+
+
+class KatReferenceError(Exception):
+    """Reference to a non-existent kat script element."""
+
+    def __init__(self, element, model, kat_field):
+        super().__init__(
+            f"Element '{element}' does not exist in {model!r} (trying to access "
+            f"'{kat_field}')"
+        )
+
+        self.element = element
+        self.kat_field = kat_field
 
 
 class TracebackHandler(metaclass=Singleton):

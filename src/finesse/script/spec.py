@@ -1223,7 +1223,11 @@ class ElementAdapter(InstructionAdapter):
 
     def __init__(self, names, ptype, **kwargs):
         super().__init__(
-            names, ptype, callspec={"exclude": ["self", "name"]}, **kwargs,
+            names,
+            ptype,
+            callspec={"exclude": ["self", "name"]},
+            singular=False,
+            **kwargs,
         )
 
     def apply(self, model, statement):

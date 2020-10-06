@@ -4,13 +4,13 @@
 
 import abc
 import operator
-from collections import defaultdict
 import logging
 
 from sly import Parser
 
 from .spec import KatSpec, ParsedStatement
 from .lexer import KatLexer, KatParameterLexer
+from ..exceptions import KatReferenceError
 from ..utilities.misc import option_list
 
 LOGGER = logging.getLogger(__name__)
@@ -71,18 +71,17 @@ class StringClosure(BaseClosure, metaclass=abc.ABCMeta):
     def pieces(self):
         return self.string.split(".")
 
+    @property
+    def element(self):
+        return self.pieces[0]
+
     def _param(self, model):
         """Starting at the component name, drill down to the referenced field."""
-        element = self.pieces[0]
-
         try:
-            param = model.elements[element]
+            param = model.elements[self.element]
         except KeyError as e:
             # A non-existent parameter has been referenced.
-            raise ValueError(
-                f"Element '{element}' does not exist in the model "
-                f"(trying to access '{self.string}')"
-            ) from e
+            raise KatReferenceError(self.element, model, self.string) from e
 
         for attr in self.pieces[1:]:
             param = getattr(param, attr)
@@ -120,7 +119,7 @@ class ModelParameterReferenceClosure(StringClosure):
 
     def __repr__(self):
         # Used for tests, such as `tests/unit/script/parser/syntax/conftest.py`.
-        return f'&{".".join(self.pieces)}'
+        return f"&{super().__repr__()}"
 
 
 class FunctionClosure(BaseClosure):
@@ -166,14 +165,14 @@ class KatYACC(Parser):
     def __init__(self):
         self.errors = []
         self._kat_spec = KatSpec()
-        # Mapping of namespaces to lists containing ParsedStatement objects.
-        self.instructions = defaultdict(list)
+        # List of ParsedStatement objects.
+        self.statements = []
 
     def statement_for_built_variable_field_object(self, adapter, pobj):
         """Get the statement corresponding to the specified variable field adapter and object."""
         for namespace in adapter.names:
-            for statement in self.instructions[namespace]:
-                if statement.field == pobj.name:
+            for statement in self.statements:
+                if statement.namespace == namespace and statement.field == pobj.name:
                     return statement
 
     @_(
@@ -181,7 +180,7 @@ class KatYACC(Parser):
     )
     def input(self, p):
         _do_log("input", p)
-        self.instructions[p.statement.namespace].append(p.statement)
+        self.statements.append(p.statement)
 
     @_("field_and_params", "NAMESPACE WHITESPACE field_and_params")
     def statement(self, p):

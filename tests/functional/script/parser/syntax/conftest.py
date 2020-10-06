@@ -19,11 +19,18 @@ def nobuild_parser(monkeypatch):
 
     monkeypatch.setattr(KatParser, "_build", mock_build)
 
-    def get_args(
-        yacc, namespace="model", field="fakefield", index=0, replace_closures=True
-    ):
+    def _get_statement(yacc, namespace="model", field="fakefield"):
+        for statement in yacc.statements:
+            if statement.namespace == namespace and statement.field == field:
+                return statement
+
+        raise ValueError(
+            f"No statement with namespace '{namespace}' and field '{field}' found"
+        )
+
+    def get_args(yacc, replace_closures=True, **kwargs):
         """Convenience method to get args and kwargs from the YACC object."""
-        statement = yacc.instructions[namespace][index]
+        statement = _get_statement(yacc, **kwargs)
 
         def recurse_closures(args, kwargs):
             # Substitute parameter and reference closures with strings.
