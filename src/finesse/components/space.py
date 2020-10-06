@@ -17,14 +17,9 @@ LOGGER = logging.getLogger(__name__)
 
 @borrows_nodes()
 @model_parameter(
-    "L",
-    0.0,
-    Rebuild.PlaneWave,
-    validate="_check_L",
-    units="m",
-    post_set="_evaluate_abcd_matrices",
+    "L", 0.0, Rebuild.PlaneWave, validate="_check_L", units="m", is_geometric=True,
 )
-@model_parameter("nr", 1.0, Rebuild.PlaneWave, validate="_check_nr")
+@model_parameter("nr", 1.0, Rebuild.PlaneWave, validate="_check_nr", is_geometric=True)
 @model_parameter("gouy_x", 0, Rebuild.HOM, units="Deg")
 @model_parameter("gouy_y", 0, Rebuild.HOM, units="Deg")
 class Space(Connector):
@@ -197,15 +192,6 @@ class Space(Connector):
         if value <= 0:
             raise ValueError("Index of refraction must be > 0")
 
-        # FIXME (sjr) Below doesn't work as _evaluate_abcd_matrices needs to be
-        #             called as a post_setter otherwise nr is not updated to
-        #             new value yet. Maybe nr should be fixed anyway (not a model
-        #             parameter)?
-        # if isinstance(self.p1.component, Surface):
-        #    self.p1.component._evaluate_abcd_matrices()
-        # if isinstance(self.p2.component, Surface):
-        #    self.p2.component._evaluate_abcd_matrices()
-
         return value
 
     def __symbolise_ABCD(self, from_node, to_node, direction):
@@ -214,8 +200,14 @@ class Space(Connector):
 
         M_sym = np.array([[1.0, L / nr], [0.0, 1.0]])
         M_num = np.array(M_sym, dtype=np.float64)
+        changing = np.ones((2, 2), dtype=np.intc)
 
-        self._abcd_matrices[(from_node, to_node, direction)] = M_sym, M_num, None
+        self._abcd_matrices[(from_node, to_node, direction)] = (
+            M_sym,
+            M_num,
+            None,
+            changing,
+        )
 
     def ABCD(
         self,

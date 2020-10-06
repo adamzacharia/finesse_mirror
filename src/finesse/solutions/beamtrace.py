@@ -480,7 +480,7 @@ class PropagationSolution(BaseSolution):
             "z [m]",
             "w0 [mm]",
             "zr [m]",
-            "Beam radius [mm]",
+            "w [mm]",
             "RoC [m]",
             "Acc. Gouy [deg]",
             "q",

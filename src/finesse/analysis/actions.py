@@ -196,7 +196,7 @@ class StepParamND(Action):
 
         self.args = args
         self._info.parameters_changing = tuple(
-            f"{p.component.name}.{p.name}" if type(p) is Parameter else p
+            f"{p.component.name}.{p.name}" if isinstance(p, Parameter) else p
             for p in args[::3]
         )
 

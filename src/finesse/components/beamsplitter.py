@@ -27,24 +27,12 @@ LOGGER = logging.getLogger(__name__)
 @model_parameter("T", 0.5, Rebuild.PlaneWave, validate="_check_T", setter="set_RTL")
 @model_parameter("L", 0.0, Rebuild.PlaneWave, validate="_check_L", setter="set_RTL")
 @model_parameter("phi", 0, Rebuild.PlaneWave, units="degrees")
+@model_parameter("alpha", 0.0, Rebuild.HOM, units="degrees", is_geometric=True)
 @model_parameter(
-    "alpha", 0.0, Rebuild.HOM, units="degrees", post_set="_evaluate_abcd_matrices",
+    "Rcx", np.inf, Rebuild.HOM, units="m", validate="_check_Rc", is_geometric=True,
 )
 @model_parameter(
-    "Rcx",
-    np.inf,
-    Rebuild.HOM,
-    units="m",
-    validate="_check_Rc",
-    post_set="_evaluate_abcd_matrices",
-)
-@model_parameter(
-    "Rcy",
-    np.inf,
-    Rebuild.HOM,
-    units="m",
-    validate="_check_Rc",
-    post_set="_evaluate_abcd_matrices",
+    "Rcy", np.inf, Rebuild.HOM, units="m", validate="_check_Rc", is_geometric=True,
 )
 @model_parameter("xbeta", 0.0, Rebuild.HOM, units="radians")
 @model_parameter("ybeta", 0.0, Rebuild.HOM, units="radians")
@@ -252,7 +240,7 @@ class Beamsplitter(Surface):
                 f"{from_node.full_name} -> {to_node.full_name} in plane {direction}."
             )
             tr = TotalReflectionError(msg, from_node, to_node)
-            self._abcd_matrices[(from_node, to_node, direction)] = None, tr, None
+            self._abcd_matrices[(from_node, to_node, direction)] = None, tr, None, None
             return
 
         alpha2 = np.arcsin(sin_alpha2)
@@ -288,8 +276,14 @@ class Beamsplitter(Surface):
 
         M_sym = np.array([[A, 0.0], [C, D]])
         M_num = np.array(M_sym, dtype=np.float64)
+        changing = np.ones((2, 2), dtype=np.intc)
 
-        self._abcd_matrices[(from_node, to_node, direction)] = M_sym, M_num, None
+        self._abcd_matrices[(from_node, to_node, direction)] = (
+            M_sym,
+            M_num,
+            None,
+            changing,
+        )
 
     def ABCD(
         self,
