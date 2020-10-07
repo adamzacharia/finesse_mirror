@@ -11,7 +11,7 @@ from networkx import DiGraph
 
 from .spec import KatSpec, ParsedStatement
 from .lexer import KatLexer, KatParameterLexer
-from ..exceptions import KatReferenceError
+from ..exceptions import KatParserError, KatReferenceError
 from ..utilities.misc import option_list
 
 LOGGER = logging.getLogger(__name__)
@@ -121,15 +121,8 @@ class ModelParameterReferenceClosure(StringClosure):
         super().__init__(string.lstrip("&"))
 
     def _to_model_obj(self, model):
-        param = self._param(model)
-
-        try:
-            # If the param is a :class:`.Parameter`, return its :class:`.ParameterRef`.
-            param = param.ref
-        except AttributeError:
-            pass
-
-        return param
+        # Return the parameter's :class:`.ParameterRef`.
+        return self._param(model).ref
 
     def __repr__(self):
         # Used for tests, such as `tests/unit/script/parser/syntax/conftest.py`.
@@ -181,11 +174,14 @@ class KatYACC(Parser):
         ("left", "RPAREN", "RBRACKET"),
     )
 
-    def __init__(self):
+    def __init__(self, original_text):
+        # For error handling.
+        self.original_text = original_text
+        self.errors = []
+
         # The kat script abstract syntax tree.
         self.ast = DiGraph()
 
-        self.errors = []
         self._kat_spec = KatSpec()
 
     def statement_for_built_variable_field_object(self, adapter, pobj):
@@ -243,10 +239,22 @@ class KatYACC(Parser):
             namespace, field, args, kwargs, lineno, user_defined_namespace
         )
 
-        # Add the statement as a node on the AST.
-        self.ast.add_node(statement.field, statement=statement)
+        try:
+            # Check if there is already a statement.
+            original_statement = self.ast.nodes[statement.node_name]["statement"]
+        except KeyError:
+            # This is a unique statement.
+            pass
+        else:
+            # This is a duplicate statement.
+            raise KatParserError.with_duplicate_statement(
+                statement, original_statement, self.original_text,
+            )
 
-        # Add references as edges.
+        # Add the statement as an AST node.
+        self.ast.add_node(statement.node_name, statement=statement)
+
+        # Add references as edges. Note: only named adapters can be referenced.
         for arg in statement.flattened_params():
             if isinstance(arg, BaseClosure):
                 for target in arg.targets:

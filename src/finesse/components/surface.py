@@ -196,6 +196,13 @@ following must be specified:
 
         else:
             RTL_sum = R + T + L
+
+            try:
+                # Evaluate symbolics, if necessary.
+                RTL_sum = RTL_sum.eval()
+            except AttributeError:
+                pass
+
             if not RTL_sum == 1:
                 msg = (
                     f"Expected R + T + L = 1 in {self.name}.set_RTL but "

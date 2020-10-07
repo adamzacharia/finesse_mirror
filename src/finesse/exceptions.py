@@ -3,7 +3,7 @@
 import sys
 import traceback
 import re
-from finesse.utilities.misc import Singleton, ngettext
+from finesse.utilities.misc import Singleton, ngettext, option_list
 
 
 try:
@@ -205,9 +205,7 @@ class KatParserError(ValueError):  # __NODOC__
         )
 
     @classmethod
-    def with_parsed_statement(
-        cls, exception_or_message, adapter, statement, script, **kwargs
-    ):
+    def with_parsed_statement(cls, exception_or_message, statement, script, **kwargs):
         """Create kat parser error with an existing exception or message, when handling a parsed \
         statement.
 
@@ -218,9 +216,6 @@ class KatParserError(ValueError):  # __NODOC__
         ----------
         exception_or_message : Exception or str
             The original exception from which to make the message, or the message.
-
-        adapter : :class:`.spec.InstructionAdapter`
-            The parsed instruction's adapter.
 
         statement : :class:`~finesse.script.parser.ParsedStatement`
             The offending statement.
@@ -251,13 +246,13 @@ class KatParserError(ValueError):  # __NODOC__
         if isinstance(exception_or_message, TypeError) and func_substr in str(
             exception_or_message
         ):
-            cls.interpret_exception(exception_or_message, adapter, statement)
+            cls.interpret_exception(exception_or_message, statement)
             exception_or_message = str(exception_or_message).replace(
                 func_substr, "expression"
             )
 
         if isinstance(exception_or_message, Exception):
-            cls.interpret_exception(exception_or_message, adapter, statement)
+            cls.interpret_exception(exception_or_message, statement)
 
         error_msg = str(exception_or_message)
         lineno = statement.lineno
@@ -278,16 +273,11 @@ class KatParserError(ValueError):  # __NODOC__
         return cls(message, **kwargs)
 
     @classmethod
-    def with_duplicate_statement(
-        cls, adapter, statement, other_statement, script, **kwargs
-    ):
+    def with_duplicate_statement(cls, statement, other_statement, script, **kwargs):
         """Create kat parser error for when a singular statement is defined more than once.
 
         Parameters
         ----------
-        adapter : :class:`.spec.InstructionAdapter`
-            The parsed instruction's adapter.
-
         statement : :class:`~finesse.script.parser.ParsedStatement`
             The offending statement.
 
@@ -303,11 +293,48 @@ class KatParserError(ValueError):  # __NODOC__
             The parser error.
         """
         return cls.with_parsed_statement(
-            f"The instruction '{statement.user_directive(adapter)}' can only be specified once "
+            f"The instruction '{statement.user_directive}' can only be specified once "
             f"(also specified on line {other_statement.lineno})",
-            adapter,
             statement,
             script,
+            **kwargs,
+        )
+
+    @classmethod
+    def with_cyclic_statements(cls, cycles, **kwargs):
+        """Create kat parser error for when statements contain references to each other.
+
+        Parameters
+        ----------
+        cycles : list of lists containing :class:`~finesse.script.parser.ParsedStatement`
+            The offending statements, organised into lists of cycles, with each cycle being a list
+            of the nodes in that cycle.
+
+        Returns
+        -------
+        :class:`KatParserError`
+            The parser error.
+        """
+        statements_info = []
+
+        for cycle_statements in cycles:
+            if len(cycle_statements) == 1:
+                # This is a self-reference.
+                statements_info.append(
+                    f"'{cycle_statements[0].user_instruction}' "
+                    f"(self-reference; line {cycle_statements[0].lineno})"
+                )
+            else:
+                stmts = option_list(
+                    [f"'{stmt.user_instruction}'" for stmt in cycle_statements], "and"
+                )
+                lines = option_list([stmt.lineno for stmt in cycle_statements], "and")
+
+                statements_info.append(f"{stmts} (lines {lines})")
+
+        return cls(
+            f"There are statements containing references to each other, which are not allowed: "
+            f"{'; '.join(statements_info)}",
             **kwargs,
         )
 
@@ -326,7 +353,7 @@ class KatParserError(ValueError):  # __NODOC__
         return column
 
     @staticmethod
-    def interpret_exception(exception, adapter, statement):
+    def interpret_exception(exception, statement):
         """Try to interpret the thrown exception for a parsed statement and replace with some hints.
 
         This replaces the method part of the exception's error message (e.g. `__init__()` for
@@ -339,9 +366,6 @@ class KatParserError(ValueError):  # __NODOC__
         ----------
         exception : Exception
             The thrown exception.
-
-        adapter : :class:`.spec.InstructionAdapter`
-            The parsed instruction's adapter.
 
         statement : :class:`~finesse.script.parser.ParsedStatement`
             The offending statement.
@@ -357,11 +381,10 @@ class KatParserError(ValueError):  # __NODOC__
             # Nothing we can do.
             return
 
-        # The actual instruction the user used.
-        user_directive = statement.user_directive(adapter)
-
         # Replace the called method name with the instruction's canonical name.
-        msg = re.sub(r"(\<lambda\>|\w+)\(\)", f"'{user_directive}'", args[0])
+        msg = re.sub(r"(\<lambda\>|\w+)\(\)", f"'{statement.user_directive}'", args[0])
+
+        adapter = statement.adapter
 
         if isinstance(exception, TypeError):
             if "positional argument" in msg:
@@ -379,7 +402,7 @@ class KatParserError(ValueError):  # __NODOC__
                     wasstr = ngettext(num_given, "was", "were", sub=False)
 
                     msg = (
-                        f"'{user_directive}' takes {args_supported} positional {argstr} "
+                        f"'{statement.user_directive}' takes {args_supported} positional {argstr} "
                         f"({arglist}) but {num_given} {wasstr} given"
                     )
                 elif len(matches) == 3:
@@ -388,7 +411,7 @@ class KatParserError(ValueError):  # __NODOC__
                     wasstr = ngettext(num_given, "was", "were", sub=False)
 
                     msg = (
-                        f"'{user_directive}' takes up to {args_supported} positional "
+                        f"'{statement.user_directive}' takes up to {args_supported} positional "
                         f"arguments ({arglist}) but {num_given} {wasstr} given"
                     )
             # Replace the message "'function' got an unexpected keyword argument 'k'".
@@ -410,11 +433,13 @@ class KatParserError(ValueError):  # __NODOC__
 class KatReferenceError(Exception):
     """Reference to a non-existent kat script element."""
 
-    def __init__(self, element, model, kat_field):
-        super().__init__(
-            f"Element '{element}' does not exist in {model!r} (trying to access "
-            f"'{kat_field}')"
-        )
+    def __init__(self, element, model, kat_field=None):
+        msg = f"'{element}' does not exist in the model"
+
+        if kat_field is None:
+            msg += f" (trying to access '{kat_field}' in {model!r})"
+
+        super().__init__(msg)
 
         self.element = element
         self.kat_field = kat_field

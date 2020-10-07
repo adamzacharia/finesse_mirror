@@ -62,10 +62,26 @@ class ParsedStatement:
     lineno: int
     user_defined_namespace: bool
 
-    def user_directive(self, adapter):
-        spec = KatSpec()
+    @property
+    def node_name(self):
+        """Unique name to use as the AST node."""
+        return self.field
 
-        if spec.is_fixed_field_adapter(adapter):
+    @property
+    def user_instruction(self):
+        """The instruction (optional namespace plus required field) specified in the script."""
+        if self.user_defined_namespace:
+            return f"{self.namespace} {self.field}"
+        return self.field
+
+    @property
+    def user_directive(self):
+        """The adapter name the user specified in the script to create this statement (without args).
+
+        This returns the text the user specified when they defined the statement, rather than the
+        canonical namespace for the respective adapter.
+        """
+        if self.fixed_field:
             # Return the field, and the namespace if the user specified it.
             if self.user_defined_namespace:
                 return f"{self.namespace} {self.field}"
@@ -73,6 +89,15 @@ class ParsedStatement:
 
         # Return the namespace only.
         return self.namespace
+
+    @property
+    def adapter(self):
+        return KatSpec().namespace_field_adapter(self.namespace, self.field)
+
+    @property
+    def fixed_field(self):
+        """Whether this statement refers to a fixed field adapter."""
+        return KatSpec().is_fixed_field_adapter(self.adapter)
 
     @classmethod
     def nested_from_statement(cls, statement, nested_name, nested_args, nested_kwargs):
@@ -93,20 +118,24 @@ class ParsedStatement:
             raise ValueError(f"Exactly 1 argument must be specified for {self!s}")
         return self.args[0] if self.args else self.kwargs.popitem()[1]
 
-    def flattened_params(self, **kwargs):
-        return self._flatten(self.args, self.kwargs, **kwargs)
+    def flattened_params(self):
+        return self._flatten(self.args, self.kwargs)
 
     def _flatten(self, args, kwargs):
         """Flatten sub-items from args and kwargs depth-first."""
-        for arg in args:
-            if isinstance(arg, tuple):
-                yield from self._flatten(*arg)
-            else:
-                yield arg
+        if isinstance(args, tuple):
+            # This is probably nested arguments in an analysis statement.
+            yield from self._flatten(*args)
+        else:
+            for arg in args:
+                if isinstance(arg, tuple):
+                    yield from self._flatten(*arg)
+                else:
+                    yield arg
 
         if isinstance(kwargs, tuple):
             # This is probably nested arguments in an analysis statement.
-            self._flatten(*kwargs)
+            yield from self._flatten(*kwargs)
         else:
             for arg in kwargs.values():
                 if isinstance(arg, tuple):
@@ -1156,9 +1185,7 @@ class AnalysisAdapter(InstructionAdapter):
         except TypeError as e:
             # The constructor call was invalid. Interpret the exception in the context of the action
             # spec.
-            KatParserError.interpret_exception(
-                e, spec.fixed_field_adapter_by_ptype("analysis", action_type), statement
-            )
+            KatParserError.interpret_exception(e, statement)
             raise e
 
         return action

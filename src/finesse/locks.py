@@ -40,15 +40,17 @@ class Lock(ModelElement):
         rest is computed without locking. Defaults to false.
     """
 
-    def __init__(self, name, errsig_name, feedback_to, gain, accuracy):
+    def __init__(self, name, errsig, feedback_to, gain, accuracy):
         super().__init__(name)
-        self.__errsig_name = errsig_name
+
+        self.__errsig = errsig
         self.__feedback_to = feedback_to
         self.__gain = gain
         self.__accuracy = accuracy
 
     def _on_add(self, model):
-        self.__errsig = self._model.elements[self.__errsig_name]
+        if isinstance(self.__errsig, str):
+            self.__errsig = self._model.elements[self.__errsig]
         self.__from_detector = isinstance(self.__errsig, detectors.Detector)
 
     @property

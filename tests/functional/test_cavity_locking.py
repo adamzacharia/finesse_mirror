@@ -24,7 +24,7 @@ def fabry_perot_with_length_lock():
         )
         s s1 EOM1.p2 ITM.p1
 
-        m ITM R=1-&ITM.T T=0.01
+        m ITM R=1 T=0
         s sCAV ITM.p2 ETM.p1 L=1
         m ETM R=1 T=0 phi=0
 
@@ -80,7 +80,7 @@ def lock_action_parsed():
         )
         s s1 EOM1.p2 ITM.p1
 
-        m ITM R=1-&ITM.T T=0.01
+        m ITM R=&ETM.R T=&ETM.T
         s sCAV ITM.p2 ETM.p1 L=1
         m ETM R=1 T=0 phi=0.1
 
