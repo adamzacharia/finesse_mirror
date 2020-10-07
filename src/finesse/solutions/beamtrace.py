@@ -1373,7 +1373,10 @@ class SimulationTraceSolution(BaseSolution):
     def __str__(self):
         all_trees = ""
 
-        cav_info = lambda cav: f"({self.__str_q(q=cav.q)}, g = {cav.g})"
+        format_g = lambda gx, gy: f"gx = {gx}, gy = {gy}" if gx != gy else f"g = {gx}"
+        cav_info = (
+            lambda cav: f"({self.__str_q(q=(cav.qx, cav.qy))}, {format_g(cav.gx, cav.gy)})"
+        )
 
         nodes = list(self._data.keys())
         if not nodes:
