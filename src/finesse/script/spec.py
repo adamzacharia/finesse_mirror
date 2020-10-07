@@ -65,6 +65,11 @@ class ParsedStatement:
     @property
     def node_name(self):
         """Unique name to use as the AST node."""
+        if self.fixed_field and not self.adapter.singular:
+            # This is a command that can be specified multiple times, but has no name so we can't
+            # use that as a unique node name. Append the line number instead.
+            return f"{self.field}_{self.lineno}"
+
         return self.field
 
     @property

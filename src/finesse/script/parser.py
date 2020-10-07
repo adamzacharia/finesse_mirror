@@ -259,7 +259,7 @@ class KatYACC(Parser):
             if isinstance(arg, BaseClosure):
                 for target in arg.targets:
                     # Direction is important for later topological sorting.
-                    self.ast.add_edge(target, statement.field, closure=arg)
+                    self.ast.add_edge(target, statement.node_name, closure=arg)
 
         return statement
 
