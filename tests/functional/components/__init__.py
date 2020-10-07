@@ -125,7 +125,7 @@ class TestSurface(TestComponent, metaclass=abc.ABCMeta):
         """Test that setting a surface's Rc to a single value sets Rcx and Rcy to that value."""
         obj = component(name="cmp1")
         obj.Rc = 3.141
-        assert float(obj.Rc) == 3.141
+        assert np.all(obj.Rc == 3.141)
         assert float(obj.Rcx) == 3.141
         assert float(obj.Rcy) == 3.141
 
@@ -134,27 +134,6 @@ class TestSurface(TestComponent, metaclass=abc.ABCMeta):
         respective values."""
         obj = component(name="cmp1")
         obj.Rc = (3.141, 6.282)
-        part_a, part_b = obj.Rc
-        assert (float(part_a), float(part_b)) == (3.141, 6.282)
-        assert float(obj.Rcx) == 3.141
-        assert float(obj.Rcy) == 6.282
-
-    def test_same_rcx_and_rcy_makes_rc_return_single_number(self, component):
-        """Test that setting a surface's Rcx and Rcy to the same number makes Rc return a single \
-        number."""
-        obj = component(name="cmp1")
-        obj.Rcx = 3.141
-        obj.Rcy = 3.141
-        assert float(obj.Rc) == 3.141
-        assert float(obj.Rcx) == 3.141
-        assert float(obj.Rcy) == 3.141
-
-    def test_different_rcx_and_rcy_makes_rc_return_sequence(self, component):
-        """Test that setting a surface's Rcx and Rcy to different numbers makes Rc return a \
-        two-valued sequence."""
-        obj = component(name="cmp1")
-        obj.Rcx = 3.141
-        obj.Rcy = 6.282
         part_a, part_b = obj.Rc
         assert (float(part_a), float(part_b)) == (3.141, 6.282)
         assert float(obj.Rcx) == 3.141

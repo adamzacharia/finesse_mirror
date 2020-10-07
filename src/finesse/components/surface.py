@@ -209,31 +209,29 @@ following must be specified:
 
     @property
     def Rc(self):
-        """The radius of curvature of the mirror in metres. If the
-        mirror is astigmatic this is a tuple of the tangential and
-        sagittal radii of curvature.
+        """The radius of curvature of the mirror in metres, for
+        both the tangential and sagittal planes.
 
-        :getter: Returns the radius of curvature of the mirror in metres (a
-                 tuple of values if the mirror is astigmatic).
+        :getter: Returns values of both planes' radii of curvature as a :class:`numpy.ndarray`
+                 where the first element is the tangential plane RoC and the second
+                 element is the sagittal plane RoC.
 
         :setter: Sets the radius of curvature.
 
         Examples
         --------
-        The following sets the radii of curvature of an object `obj`, which
+        The following sets the radii of curvature of an object `m`, which
         is a sub-instance of `Surface`, in both directions to 2.5 m:
 
-        >>> obj.Rc = 2.5
+        >>> m.Rc = 2.5
 
         Whilst this would set the radius of curvature in the x-direction (tangential
-        plane) to 2.5 and the radius of curvature in the y-direction (sagittal plane)
-        to 2.7:
+        plane) to 2.5 m and the radius of curvature in the y-direction (sagittal plane)
+        to 2.7 m:
 
-        >>> obj.Rc = (2.5, 2.7)
+        >>> m.Rc = (2.5, 2.7)
         """
-        if np.isclose(self.Rcx.value, self.Rcy.value):
-            return self.Rcx
-        return (self.Rcx, self.Rcy)
+        return np.array([self.Rcx.value, self.Rcy.value])
 
     @Rc.setter
     def Rc(self, value):
@@ -243,8 +241,6 @@ following must be specified:
         except (IndexError, TypeError):
             self.Rcx = value
             self.Rcy = value
-
-        self._check_Rc(value)
 
     # NOTE this is a bit hacky but gets around using surface.R = value (etc.)
     #      directly in an axis scan without being warned
