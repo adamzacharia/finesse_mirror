@@ -6,6 +6,7 @@ should inherit from.
 from copy import copy
 from collections import OrderedDict
 import enum
+import numbers
 
 import numpy as np
 
@@ -513,13 +514,19 @@ class Connector(ModelElement):
 
         Parameters
         ----------
-        from_node : :class:`.OpticalNode` or :class:`.Port`
+        from_node : :class:`.OpticalNode` or :class:`.Port` or int
             Node to trace from. If a port is given then the
             input optical node of the port is used by default.
 
-        to_node : :class:`.OpticalNode` or :class:`.Port`
+            If an integer, x, is given then from_node will be determined
+            as ``m.p<x>.i`` where ``m`` is the mirror instance.
+
+        to_node : :class:`.OpticalNode` or :class:`.Port` or int
             Node to trace to. If a port is given then the
             output optical node of the port is used by default.
+
+            If an integer, y, is given then from_node will be determined
+            as ``m.p<y>.o`` where ``m`` is the mirror instance.
 
         direction : str
             Direction of ABCD matrix computation, default is 'x'. Note the
@@ -537,6 +544,11 @@ class Connector(ModelElement):
             If either `from_node` or `to_node` are not in ``self.nodes``
             or if `from_node` and `to_node` are both inputs or both outputs.
         """
+        if isinstance(from_node, numbers.Integral):
+            from_node = getattr(self, f"p{from_node}")
+        if isinstance(to_node, numbers.Integral):
+            to_node = getattr(self, f"p{to_node}")
+
         if isinstance(from_node, Port):
             from_node = from_node.i
         if isinstance(to_node, Port):
