@@ -91,10 +91,18 @@ def transform_beam_param(ABCD, q1, nr1=1, nr2=1):
     return q2
 
 
-@model_parameter("w0x", None, Rebuild.HOM, units="m", validate="_validate_w0x")
-@model_parameter("w0y", None, Rebuild.HOM, units="m", validate="_validate_w0y")
-@model_parameter("zx", None, Rebuild.HOM, units="m", validate="_validate_zx")
-@model_parameter("zy", None, Rebuild.HOM, units="m", validate="_validate_zy")
+@model_parameter(
+    "w0x", "Waist size (x)", None, Rebuild.HOM, units="m", validate="_validate_w0x"
+)
+@model_parameter(
+    "w0y", "Waist size (y)", None, Rebuild.HOM, units="m", validate="_validate_w0y"
+)
+@model_parameter(
+    "zx", "Distance to waist (x)", None, Rebuild.HOM, units="m", validate="_validate_zx"
+)
+@model_parameter(
+    "zy", "Distance to waist (y)", None, Rebuild.HOM, units="m", validate="_validate_zy"
+)
 class Gauss(ModelElement):
     """Beam parameter(s) at a specific node of a model."""
 

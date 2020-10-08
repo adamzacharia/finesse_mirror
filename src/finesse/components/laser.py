@@ -17,9 +17,11 @@ from finesse.components.modal.laser import (
 from finesse.components.node import NodeType, NodeDirection
 
 
-@model_parameter("P", 1, Rebuild.PlaneWave, units="W")
-@model_parameter("phase", 0, Rebuild.PlaneWave, units="degrees")
-@model_parameter("f", 0, Rebuild.Frequencies & Rebuild.PlaneWave, units="Hz")
+@model_parameter("P", "Power", 1, Rebuild.PlaneWave, units="W")
+@model_parameter("phase", "Phase", 0, Rebuild.PlaneWave, units="degrees")
+@model_parameter(
+    "f", "Frequency", 0, Rebuild.Frequencies & Rebuild.PlaneWave, units="Hz"
+)
 class Laser(Connector, FrequencyGenerator):
     """Represents a laser producing a beam with associated properties such as power and frequency.
 

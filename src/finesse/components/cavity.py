@@ -16,7 +16,7 @@ from finesse.components.modal.cavity import CavityWorkspace
 import finesse.tracing.ctracer as ctracer
 from finesse.components.node import OpticalNode, Port
 from finesse import constants
-from finesse.element import ModelElement
+from finesse.element import info_parameter, ModelElement
 from finesse.gaussian import BeamParam
 
 
@@ -24,6 +24,22 @@ from finesse.gaussian import BeamParam
 #            - optical gain eqn? simple for 2 mirror cav, but need general eqn.
 
 
+@info_parameter("FSR", "FSR", units="Hz")
+@info_parameter("loss", "Loss")
+@info_parameter("finesse", "Finesse")
+@info_parameter("FWHM", "FWHM", units="Hz")
+@info_parameter("storage_time", "Storage time", units="s")
+@info_parameter("pole", "Pole", units="Hz")
+@info_parameter("round_trip_length", "Round trip length", units="m")
+@info_parameter("w0", "Waist size", units="m")
+@info_parameter("waistpos", "Waist position", units="m")
+@info_parameter("m", "Stability (m-factor)")
+@info_parameter("g", "Stability (g-factor)")
+@info_parameter("gouy", "Round trip gouy phase", units="°")
+@info_parameter("mode_separation", "Mode separation", units="Hz")
+@info_parameter("S", "Resolution")
+@info_parameter("is_stable", "Stable")
+@info_parameter("is_critical", "Critically stable")
 class Cavity(ModelElement):
     """Represents a cavity in an interferometer configuration.
 

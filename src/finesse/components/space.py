@@ -17,11 +17,24 @@ LOGGER = logging.getLogger(__name__)
 
 @borrows_nodes()
 @model_parameter(
-    "L", 0.0, Rebuild.PlaneWave, validate="_check_L", units="m", is_geometric=True,
+    "L",
+    "Length",
+    0.0,
+    Rebuild.PlaneWave,
+    validate="_check_L",
+    units="m",
+    is_geometric=True,
 )
-@model_parameter("nr", 1.0, Rebuild.PlaneWave, validate="_check_nr", is_geometric=True)
-@model_parameter("gouy_x", 0, Rebuild.HOM, units="Deg")
-@model_parameter("gouy_y", 0, Rebuild.HOM, units="Deg")
+@model_parameter(
+    "nr",
+    "Refractive index",
+    1.0,
+    Rebuild.PlaneWave,
+    validate="_check_nr",
+    is_geometric=True,
+)
+@model_parameter("gouy_x", "Gouy phase (x)", 0, Rebuild.HOM, units="Deg")
+@model_parameter("gouy_y", "Gouy phase (y)", 0, Rebuild.HOM, units="Deg")
 class Space(Connector):
     """Represents a space between two components in the interferometer configuration, with a given \
     length and index of refraction.

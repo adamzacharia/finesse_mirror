@@ -7,18 +7,36 @@ from finesse.element import model_parameter, Rebuild
 from finesse.utilities.misc import calltracker
 
 
-@model_parameter("R", 0.5, Rebuild.PlaneWave, validate="_check_R", setter="set_RTL")
-@model_parameter("T", 0.5, Rebuild.PlaneWave, validate="_check_T", setter="set_RTL")
-@model_parameter("L", 0.0, Rebuild.PlaneWave, validate="_check_L", setter="set_RTL")
-@model_parameter("phi", 0, Rebuild.PlaneWave, units="degrees")
 @model_parameter(
-    "Rcx", np.inf, Rebuild.HOM, units="m", validate="_check_Rc", is_geometric=True,
+    "R", "Reflectivity", 0.5, Rebuild.PlaneWave, validate="_check_R", setter="set_RTL"
 )
 @model_parameter(
-    "Rcy", np.inf, Rebuild.HOM, units="m", validate="_check_Rc", is_geometric=True,
+    "T", "Transmission", 0.5, Rebuild.PlaneWave, validate="_check_T", setter="set_RTL"
 )
-@model_parameter("xbeta", 0.0, Rebuild.HOM, units="radians")
-@model_parameter("ybeta", 0.0, Rebuild.HOM, units="radians")
+@model_parameter(
+    "L", "Loss", 0.0, Rebuild.PlaneWave, validate="_check_L", setter="set_RTL"
+)
+@model_parameter("phi", "Phase", 0, Rebuild.PlaneWave, units="degrees")
+@model_parameter(
+    "Rcx",
+    "Radius of curvature (x)",
+    np.inf,
+    Rebuild.HOM,
+    units="m",
+    validate="_check_Rc",
+    is_geometric=True,
+)
+@model_parameter(
+    "Rcy",
+    "Radius of curvature (y)",
+    np.inf,
+    Rebuild.HOM,
+    units="m",
+    validate="_check_Rc",
+    is_geometric=True,
+)
+@model_parameter("xbeta", "Misalignment (x)", 0.0, Rebuild.HOM, units="radians")
+@model_parameter("ybeta", "Misalignment (y)", 0.0, Rebuild.HOM, units="radians")
 class Surface(ABC, Connector):
     """Abstract optical surface interface providing an object with common properties for \
     :class:`.Mirror` and :class:`.Beamsplitter` to inherit from.
