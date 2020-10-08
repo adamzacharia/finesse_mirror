@@ -116,3 +116,30 @@ def test_first_run(model_with_references):
 
 def test_second_parse_run(model_with_references_second_parse):
     model_with_references_second_parse.run()
+
+
+def test_geometric_parameters_as_references(parser):
+    """Test a model containing a geometric model parameter referencing another element's value.
+
+    See #172.
+    """
+    model = parser.parse(
+        """
+        l L0 P=1
+
+        s s0 L0.p1 ITM.p1
+
+        m ITM R=0.99 T=0.01 Rc=-10
+        s CAV ITM.p2 ETM.p1 L=&L    # <-------
+        m ETM R=0.99 T=0.01 Rc=10
+
+        cav FP ITM.p2.o
+
+        var L 1
+    """
+    )
+
+    # Check reference.
+    assert model.spaces.CAV.L.value == model.L.value
+    # Check value.
+    assert model.spaces.CAV.L.eval() == 1
