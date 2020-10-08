@@ -179,8 +179,13 @@ class KatYACC(Parser):
     )
 
     def __init__(self, original_text):
-        # For error handling.
+        # The original text, used to help write useful error messages.
         self.original_text = original_text
+
+        # Errors during parsing. These are stored in a running list rather than being thrown
+        # immediately because some later errors can offer more information than earlier errors, such
+        # as a missing closing bracket (where the first error would be the unexpected end of the
+        # file). The errors should be added as (error, line, column) tuples.
         self.errors = []
 
         # The kat script abstract syntax tree.
@@ -505,6 +510,9 @@ class KatYACC(Parser):
 
     def error(self, t):
         if t is None:
+            # Unexpected end of file. This is probably a lack of closing delimiter, but we want to
+            # try to recover by allowing the tokeniser to identify that so we don't throw it
+            # immediately.
             self.errors.append(("Unexpected end of file", None, None))
             return
         elif t.type == "ERROR":

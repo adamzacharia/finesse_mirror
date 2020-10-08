@@ -191,6 +191,11 @@ class KatLexer(Lexer):
 
         # For parameter lists.
         self.nesting = []
+
+        # Errors during tokenising. These are stored in a running list rather than being thrown
+        # immediately because some later errors can offer more information than earlier errors, such
+        # as a missing closing bracket (where the first error would be the unexpected end of the
+        # file). The errors should be added as (error, line, column) tuples.
         self.errors = []
 
     def tokenize(self, *args, **kwargs):

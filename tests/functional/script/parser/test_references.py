@@ -62,7 +62,7 @@ def test_default_reference(parser):
 def test_reference_to_element_without_default_parameter_invalid(parser):
     """Test that references to elements without default model parameters is invalid."""
     with pytest.raises(
-        ValueError,
+        KatParserError,
         match=r"l1 cannot be referenced because Laser has no default model parameter",
     ):
         parser.parse(

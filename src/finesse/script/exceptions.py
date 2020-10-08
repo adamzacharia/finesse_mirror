@@ -97,44 +97,6 @@ class KatParserError(FinesseException):
         return cls.with_syntax_error(msg, *args, **kwargs)
 
     @classmethod
-    def with_unsupported_field(cls, statement, *args, **kwargs):
-        """Create kat parser error for when an unsupported field is specified for a fixed field \
-        namespace.
-
-        Parameters
-        ----------
-        statement : :class:`~finesse.script.parser.ParsedStatement`
-            The offending statement.
-
-        Other Parameters
-        ----------------
-        script : str
-            The kat script containing the invalid instructions.
-
-        Returns
-        -------
-        :class:`KatParserError`
-            The parser error.
-        """
-        from finesse.script.spec import KatSpec
-
-        kat_spec = KatSpec()
-
-        assert statement.namespace in kat_spec.fixed_field_adapters
-
-        # Show available fields.
-        available_fields = ", ".join(
-            sorted(kat_spec.namespace_fields(statement.namespace))
-        )
-
-        return cls.with_syntax_error(
-            f"'{statement.field}' is not a supported field of '{statement.namespace}' "
-            f"(available fields: {available_fields})",
-            *args,
-            **kwargs,
-        )
-
-    @classmethod
     def with_parsed_statement(cls, exception_or_message, statement, script, **kwargs):
         """Create kat parser error with an existing exception or message, when handling a parsed \
         statement.

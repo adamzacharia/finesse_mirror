@@ -48,9 +48,8 @@ class KatParser(BaseKatParser):
         KatParserError
             If an error occurs during parsing.
         """
-        # As we have no way of detecting EOF and calling pop_state() from
-        # within the component lexer, we must ensure that all files end in a
-        # newline.
+        # As we have no way of detecting EOF and calling pop_state() from within the component
+        # lexer, we must ensure that all files end in a newline.
         self.text = f"{text}\n"
 
         lexer = KatLexer()
@@ -59,11 +58,12 @@ class KatParser(BaseKatParser):
         parser = KatYACC(self.text)
         parser.parse(tokens)
 
+        # Sort and throw errors from tokenisation and parsing that weren't thrown immediately (e.g.
+        # unclosed delimiters).
         errors = sorted(
             lexer.errors + parser.errors,
             key=lambda tup: tup[1] if tup[1] is not None else float("inf"),
         )
-
         if errors:
             raise KatParserError.with_syntax_errors(errors, self.text)
 
