@@ -136,7 +136,7 @@ def test_geometric_parameters_as_references(parser):
         cav FP ITM.p2.o
 
         var L 1
-    """
+        """
     )
 
     # Check reference.
