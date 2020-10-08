@@ -11,7 +11,7 @@ from networkx import DiGraph
 
 from .spec import KatSpec, ParsedStatement
 from .lexer import KatLexer, KatParameterLexer
-from ..exceptions import KatParserError, KatReferenceError
+from .exceptions import KatParserError, KatReferenceError
 from ..utilities.misc import option_list
 
 LOGGER = logging.getLogger(__name__)

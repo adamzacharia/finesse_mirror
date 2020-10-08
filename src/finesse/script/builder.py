@@ -10,7 +10,7 @@ from .base import BaseKatParser
 from .spec import KatSpec
 from .lexer import KatLexer
 from .parser import KatYACC, BaseClosure
-from ..exceptions import KatParserError, KatReferenceError
+from .exceptions import KatParserError, KatReferenceError
 
 LOGGER = logging.getLogger(__name__)
 

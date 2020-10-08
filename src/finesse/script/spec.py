@@ -14,6 +14,7 @@ from difflib import get_close_matches
 from collections.abc import Iterable
 import logging
 import numpy as np
+from .exceptions import KatParserError
 from .. import Model, components, detectors, gaussian, locks, element
 from ..components import mechanical, electronics
 from ..components.ligo import suspensions as ligo
@@ -22,7 +23,6 @@ from ..analysis import noise
 from ..element import Parameter, ParameterRef, Constant, Operation
 from ..utilities.misc import Singleton
 from ..frequency import Fsig
-from ..exceptions import KatParserError
 
 LOGGER = logging.getLogger(__name__)
 
