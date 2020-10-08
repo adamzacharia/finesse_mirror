@@ -8,6 +8,21 @@ from ..exceptions import FinesseException
 from ..utilities.misc import ngettext, option_list
 
 
+class KatReferenceError(FinesseException):
+    """Reference to a non-existent kat script element."""
+
+    def __init__(self, element, model, kat_field=None):
+        msg = f"'{element}' does not exist in the model"
+
+        if kat_field is None:
+            msg += f" (trying to access '{kat_field}' in {model!r})"
+
+        super().__init__(msg)
+
+        self.element = element
+        self.kat_field = kat_field
+
+
 class KatParserError(FinesseException):
     """Kat file parser error."""
 
@@ -64,6 +79,22 @@ class KatParserError(FinesseException):
     def with_syntax_error(cls, error_msg, lineno, column, *args, **kwargs):
         """Convenience wrapper for :meth:`.with_syntax_errors` when there is only one error."""
         return cls.with_syntax_errors(((error_msg, lineno, column),), *args, **kwargs)
+
+    @classmethod
+    def with_namespace_syntax_error(cls, exception, field, *args, **kwargs):
+        # The namespace was not found. Try to figure out what the user meant.
+        from .spec import KatSpec
+
+        possibilities = [
+            f"'{guess}'" for guess in KatSpec().match_fuzzy_namespace(field)
+        ]
+
+        msg = str(exception)
+
+        if possibilities:
+            msg += f" Perhaps you meant {option_list(possibilities)}?"
+
+        return cls.with_syntax_error(msg, *args, **kwargs)
 
     @classmethod
     def with_unsupported_field(cls, statement, *args, **kwargs):
@@ -344,16 +375,23 @@ class KatParserError(FinesseException):
         return msg
 
 
-class KatReferenceError(Exception):
-    """Reference to a non-existent kat script element."""
+class NamespaceNotFoundError(ValueError):
+    """Indicates that a namespace has not been found in those registered in :class:`.KatSpec`.
 
-    def __init__(self, element, model, kat_field=None):
-        msg = f"'{element}' does not exist in the model"
+    This is intended to be caught by code somewhere, so doesn't inherit from
+    :class:`.FinesseException`.
+    """
 
-        if kat_field is None:
-            msg += f" (trying to access '{kat_field}' in {model!r})"
 
-        super().__init__(msg)
+class FieldAmbiguousError(ValueError):
+    """Indicates that a field resolves to more than one namespace.
 
-        self.element = element
-        self.kat_field = kat_field
+    This is intended to be caught by code somewhere, so doesn't inherit from
+    :class:`.FinesseException`.
+    """
+
+    def __init__(self, field, namespaces):
+        self.field = field
+        self.namespaces = namespaces
+
+        super().__init__(f"Cannot resolve ambiguous field '{field}'.")

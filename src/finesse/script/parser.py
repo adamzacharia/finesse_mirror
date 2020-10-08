@@ -11,8 +11,12 @@ from networkx import DiGraph
 
 from .spec import KatSpec, ParsedStatement
 from .lexer import KatLexer, KatParameterLexer
-from .exceptions import KatParserError, KatReferenceError
-from ..utilities.misc import option_list
+from .exceptions import (
+    KatParserError,
+    KatReferenceError,
+    NamespaceNotFoundError,
+    FieldAmbiguousError,
+)
 
 LOGGER = logging.getLogger(__name__)
 
@@ -207,28 +211,22 @@ class KatYACC(Parser):
             try:
                 # Work out the namespace using the FIELD token.
                 namespace = self._kat_spec.resolve_namespace(field)
-            except ValueError as e:
-                # The namespace was ambiguous.
-                self.errors.append((str(e), lineno, None))
-                namespace = None
-            else:
-                if namespace is None:
-                    # The namespace was not found. Try to figure out what the user meant.
-                    possibilities = [
-                        f"'{guess}'"
-                        for guess in self._kat_spec.match_fuzzy_namespace(field)
-                    ]
+            except NamespaceNotFoundError as e:
+                raise KatParserError.with_namespace_syntax_error(
+                    e, field, lineno, None, self.original_text
+                ) from e
+            except FieldAmbiguousError as e:
+                namespace_list = ", ".join(e.namespaces)
 
-                    if possibilities:
-                        suggestions = (
-                            f" Perhaps you meant {option_list(possibilities)}?"
-                        )
-                    else:
-                        suggestions = ""
-
-                    msg = f"'{field}' was not recognised as a valid namespace.{suggestions}"
-
-                    self.errors.append((msg, lineno, None))
+                raise KatParserError.with_syntax_error(
+                    f"Cannot resolve ambiguous field '{e.field}' without an explicit namespace "
+                    f"because it is provided by multiple namespaces ({namespace_list}). Please add "
+                    f"the intended namespace before '{e.field}', e.g. "
+                    f"'{e.namespaces[0]} {e.field}'.",
+                    lineno,
+                    None,
+                    self.original_text,
+                ) from e
 
             user_defined_namespace = False
         else:
@@ -239,16 +237,12 @@ class KatYACC(Parser):
             namespace, field, args, kwargs, lineno, user_defined_namespace
         )
 
-        try:
-            statement_node = statement.node_name
-        except ValueError as e:
-            # The field was ambiguous or the namespace or field doesn't exist.
-            raise KatParserError.with_parsed_statement(
-                e, statement, self.original_text,
-            ) from e
+        statement_node = statement.node_name
 
         try:
             # Check if there is already a statement.
+            # NOTE: the node might already exist in the AST if it is a dependency of another, but in
+            # that case it won't have a statement attached to it yet.
             original_statement = self.ast.nodes[statement_node]["statement"]
         except KeyError:
             # This is a unique statement.

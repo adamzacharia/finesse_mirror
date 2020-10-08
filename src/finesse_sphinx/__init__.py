@@ -22,6 +22,7 @@ from sphinx.roles import XRefRole
 from sphinx.util.nodes import make_refnode
 from numpydoc.docscrape_sphinx import get_doc_object
 from finesse.script.spec import KatSpec
+from finesse.script.exceptions import NamespaceNotFoundError
 
 __version__ = "0.3.0"
 
@@ -57,9 +58,11 @@ class InstructionDirective(ObjectDescription, metaclass=abc.ABCMeta):
             # If this is a command like "modes" or similar (i.e. a field of the "model" namespace),
             # then the provided instruction is a fixed field and we have to resolve its
             # corresponding namespace.
-            namespace = self.spec.resolve_namespace(pieces[0])
-
-            if namespace is not None:
+            try:
+                namespace = self.spec.resolve_namespace(pieces[0])
+            except NamespaceNotFoundError:
+                pass
+            else:
                 # Insert the resolved namespace into the provided pieces.
                 pieces = (namespace, pieces[0])
 

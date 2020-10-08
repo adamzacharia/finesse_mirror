@@ -14,7 +14,7 @@ from difflib import get_close_matches
 from collections.abc import Iterable
 import logging
 import numpy as np
-from .exceptions import KatParserError
+from .exceptions import KatParserError, NamespaceNotFoundError, FieldAmbiguousError
 from .. import Model, components, detectors, gaussian, locks, element
 from ..components import mechanical, electronics
 from ..components.ligo import suspensions as ligo
@@ -1849,12 +1849,12 @@ class KatSpec(metaclass=Singleton):
         -------
         str
             The namespace corresponding to the specified field.
-        None
-            If the namespace was not found.
 
         Raises
         ------
-        ValueError
+        NamespaceNotFoundError
+            If the namespace could not be determined.
+        FieldAmbiguousError
             If the field is ambiguous, i.e. it resolves to more than one namespace.
         """
         # Search fixed fields.
@@ -1865,19 +1865,19 @@ class KatSpec(metaclass=Singleton):
 
         if found_namespaces:
             if len(found_namespaces) > 1:
-                namespace_list = ", ".join(found_namespaces)
-                raise ValueError(
-                    f"Cannot resolve ambiguous field '{field}' without an explicit namespace "
-                    f"because it is provided by multiple namespaces ({namespace_list}). Please add "
-                    f"the intended namespace before '{field}', e.g. "
-                    f"'{found_namespaces[0]} {field}'."
-                )
+                raise FieldAmbiguousError(field, found_namespaces)
 
             # We found a single namespace.
             return found_namespaces[0]
 
+        raise NamespaceNotFoundError(
+            f"Namespace for field '{field}' could not be determined."
+        )
+
     def namespace_field_adapter(self, namespace, field=None):
         """Get the instruction spec for the specified namespace and field."""
+        assert namespace is not None
+
         # NOTE: self.fixed_field_adapters is a defaultdict, so trying to access the inner dict
         # will create the outer key; this __contains__ check is therefore needed.
         if namespace in self.fixed_field_adapters:
@@ -1891,9 +1891,9 @@ class KatSpec(metaclass=Singleton):
             return self.variable_field_adapters[namespace]
 
         if field is not None:
-            thing = f"namespace {namespace} and field {field}"
+            thing = f"namespace '{namespace}' and field '{field}'"
         else:
-            thing = f"namespace {namespace}"
+            thing = f"namespace '{namespace}'"
 
         raise ValueError(f"Adapter with {thing} does not exist")
 
