@@ -597,7 +597,7 @@ class Connector(ModelElement):
         return M_num
 
 
-@model_parameter("value", 1, Rebuild.NA, is_default=True)
+@model_parameter("value", "Value", 1, Rebuild.NA, is_default=True)
 class Variable(ModelElement):
     def __init__(self, name, value):
         super().__init__(name)

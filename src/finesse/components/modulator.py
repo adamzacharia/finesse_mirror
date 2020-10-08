@@ -8,16 +8,21 @@ import numpy as np
 from finesse.components.general import InteractionType, Connector, FrequencyGenerator
 from finesse.components.node import NodeType, NodeDirection
 from finesse.components.modal.modulator import modulator_fill, ModulatorWorkspace
-from finesse.element import model_parameter, Rebuild
+from finesse.element import model_parameter, info_parameter, Rebuild
 from finesse.knm import KnmMatrix
 from finesse.utilities import refractive_index
 
 LOGGER = logging.getLogger(__name__)
 
 
-@model_parameter("f", None, Rebuild.Frequencies & Rebuild.PlaneWave, units="Hz")
-@model_parameter("midx", None, Rebuild.PlaneWave)
-@model_parameter("phase", None, Rebuild.PlaneWave, units="degrees")
+@model_parameter(
+    "f", "Frequency", None, Rebuild.Frequencies & Rebuild.PlaneWave, units="Hz"
+)
+@model_parameter("midx", "Index", None, Rebuild.PlaneWave)
+@model_parameter("phase", "Phase", None, Rebuild.PlaneWave, units="degrees")
+@info_parameter("order", "Order")
+@info_parameter("mod_type", "Modulation type")
+@info_parameter("positive_only", "Positive only")
 class Modulator(Connector, FrequencyGenerator):
     """Represents a modulator optical component with associated properties such as modulation \
     frequency, index and order.

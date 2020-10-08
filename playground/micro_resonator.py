@@ -11,9 +11,9 @@ class MicroResonatorWorkspace(ConnectorWorkspace):
     pass
 
 
-@model_parameter("mass", 1, 0, "kg")
-@model_parameter("f", 1, 0, "Hz")
-@model_parameter("Q", 1, 0)
+@model_parameter("mass", "Mass", 1, 0, "kg")
+@model_parameter("f", "Frequency", 1, 0, "Hz")
+@model_parameter("Q", "Q-factor", 1, 0)
 class MicroResonator(Connector):
     """A micro resonator mechanical object.
 
@@ -89,10 +89,7 @@ class MicroResonator(Connector):
             for fo in ws.z_frequencies.frequencies:
                 if fi.f == fo.f:
                     with ws.sim.component_edge_fill3(
-                        ws.owner_id,
-                        ws.connections.F_2_Z_idx,
-                        fi.index,
-                        fo.index
+                        ws.owner_id, ws.connections.F_2_Z_idx, fi.index, fo.index
                     ) as mat:
                         mat[:] = Hz(2 * np.pi * fo.f)
 

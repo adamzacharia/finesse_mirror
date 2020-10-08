@@ -14,7 +14,7 @@ from finesse.element import model_parameter, Rebuild
 LOGGER = logging.getLogger(__name__)
 
 
-@model_parameter("f", None, Rebuild.Frequencies, units="Hz")
+@model_parameter("f", "Frequency", None, Rebuild.Frequencies, units="Hz")
 class AmplitudeDetector(Detector):
     """Represents an amplitude detector which calculates the amplitude and phase of light fields
     at one frequency.

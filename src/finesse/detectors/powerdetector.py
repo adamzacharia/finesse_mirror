@@ -30,8 +30,8 @@ def check_is_audio(ws, f: Parameter):
         return f.value is ws.AC.model.fsig.f.value
 
 
-@model_parameter("f", None, Rebuild.Frequencies)
-@model_parameter("phase", None, Rebuild.NA)
+@model_parameter("f", "Frequency", None, Rebuild.Frequencies)
+@model_parameter("phase", "Phase", None, Rebuild.NA)
 class PowerDetectorDemod1(Detector):
     """Represents a power detector with one RF demodulation.
     It calculates the RF beat power at a node in Watts of optical power.
@@ -122,10 +122,10 @@ class PowerDetectorDemod1(Detector):
         return ws
 
 
-@model_parameter("f1", None, Rebuild.Frequencies)
-@model_parameter("phase1", None, Rebuild.NA)
-@model_parameter("f2", None, Rebuild.Frequencies)
-@model_parameter("phase2", None, Rebuild.NA)
+@model_parameter("f1", "Frequency 1", None, Rebuild.Frequencies)
+@model_parameter("phase1", "Phase 1", None, Rebuild.NA)
+@model_parameter("f2", "Frequency 2", None, Rebuild.Frequencies)
+@model_parameter("phase2", "Phase 2", None, Rebuild.NA)
 class PowerDetectorDemod2(Detector):
     """Represents a power detector with two RF demodulation.
     It calculates the RF beat power at a node in Watts of optical power.
@@ -257,24 +257,24 @@ class PowerDetector(Detector):
         return ws
 
 
-@model_parameter("f1", None, Rebuild.Frequencies)
-@model_parameter("f2", None, Rebuild.Frequencies)
-@model_parameter("f3", None, Rebuild.Frequencies)
-@model_parameter("f4", None, Rebuild.Frequencies)
-@model_parameter("f5", None, Rebuild.Frequencies)
-@model_parameter("f6", None, Rebuild.Frequencies)
-@model_parameter("f7", None, Rebuild.Frequencies)
-@model_parameter("f8", None, Rebuild.Frequencies)
-@model_parameter("f9", None, Rebuild.Frequencies)
-@model_parameter("phase1", None, Rebuild.Frequencies)
-@model_parameter("phase2", None, Rebuild.Frequencies)
-@model_parameter("phase3", None, Rebuild.Frequencies)
-@model_parameter("phase4", None, Rebuild.Frequencies)
-@model_parameter("phase5", None, Rebuild.Frequencies)
-@model_parameter("phase6", None, Rebuild.Frequencies)
-@model_parameter("phase7", None, Rebuild.Frequencies)
-@model_parameter("phase8", None, Rebuild.Frequencies)
-@model_parameter("phase9", None, Rebuild.Frequencies)
+@model_parameter("f1", "Frequency 1", None, Rebuild.Frequencies)
+@model_parameter("f2", "Frequency 2", None, Rebuild.Frequencies)
+@model_parameter("f3", "Frequency 3", None, Rebuild.Frequencies)
+@model_parameter("f4", "Frequency 4", None, Rebuild.Frequencies)
+@model_parameter("f5", "Frequency 5", None, Rebuild.Frequencies)
+@model_parameter("f6", "Frequency 6", None, Rebuild.Frequencies)
+@model_parameter("f7", "Frequency 7", None, Rebuild.Frequencies)
+@model_parameter("f8", "Frequency 8", None, Rebuild.Frequencies)
+@model_parameter("f9", "Frequency 9", None, Rebuild.Frequencies)
+@model_parameter("phase1", "Phase 1", None, Rebuild.Frequencies)
+@model_parameter("phase2", "Phase 2", None, Rebuild.Frequencies)
+@model_parameter("phase3", "Phase 3", None, Rebuild.Frequencies)
+@model_parameter("phase4", "Phase 4", None, Rebuild.Frequencies)
+@model_parameter("phase5", "Phase 5", None, Rebuild.Frequencies)
+@model_parameter("phase6", "Phase 6", None, Rebuild.Frequencies)
+@model_parameter("phase7", "Phase 7", None, Rebuild.Frequencies)
+@model_parameter("phase8", "Phase 8", None, Rebuild.Frequencies)
+@model_parameter("phase9", "Phase 9", None, Rebuild.Frequencies)
 class CustomPD(PowerDetector):
     """A custom power detector with beat coefficients describing the coupling of modes."""
 
@@ -347,24 +347,24 @@ class CustomPD(PowerDetector):
                         self._beats[i][m2][i][m1] = factor
 
 
-@model_parameter("f1", None, Rebuild.Frequencies)
-@model_parameter("f2", None, Rebuild.Frequencies)
-@model_parameter("f3", None, Rebuild.Frequencies)
-@model_parameter("f4", None, Rebuild.Frequencies)
-@model_parameter("f5", None, Rebuild.Frequencies)
-@model_parameter("f6", None, Rebuild.Frequencies)
-@model_parameter("f7", None, Rebuild.Frequencies)
-@model_parameter("f8", None, Rebuild.Frequencies)
-@model_parameter("f9", None, Rebuild.Frequencies)
-@model_parameter("phase1", None, Rebuild.Frequencies)
-@model_parameter("phase2", None, Rebuild.Frequencies)
-@model_parameter("phase3", None, Rebuild.Frequencies)
-@model_parameter("phase4", None, Rebuild.Frequencies)
-@model_parameter("phase5", None, Rebuild.Frequencies)
-@model_parameter("phase6", None, Rebuild.Frequencies)
-@model_parameter("phase7", None, Rebuild.Frequencies)
-@model_parameter("phase8", None, Rebuild.Frequencies)
-@model_parameter("phase9", None, Rebuild.Frequencies)
+@model_parameter("f1", "Frequency 1", None, Rebuild.Frequencies)
+@model_parameter("f2", "Frequency 2", None, Rebuild.Frequencies)
+@model_parameter("f3", "Frequency 3", None, Rebuild.Frequencies)
+@model_parameter("f4", "Frequency 4", None, Rebuild.Frequencies)
+@model_parameter("f5", "Frequency 5", None, Rebuild.Frequencies)
+@model_parameter("f6", "Frequency 6", None, Rebuild.Frequencies)
+@model_parameter("f7", "Frequency 7", None, Rebuild.Frequencies)
+@model_parameter("f8", "Frequency 8", None, Rebuild.Frequencies)
+@model_parameter("f9", "Frequency 9", None, Rebuild.Frequencies)
+@model_parameter("phase1", "Phase 1", None, Rebuild.Frequencies)
+@model_parameter("phase2", "Phase 2", None, Rebuild.Frequencies)
+@model_parameter("phase3", "Phase 3", None, Rebuild.Frequencies)
+@model_parameter("phase4", "Phase 4", None, Rebuild.Frequencies)
+@model_parameter("phase5", "Phase 5", None, Rebuild.Frequencies)
+@model_parameter("phase6", "Phase 6", None, Rebuild.Frequencies)
+@model_parameter("phase7", "Phase 7", None, Rebuild.Frequencies)
+@model_parameter("phase8", "Phase 8", None, Rebuild.Frequencies)
+@model_parameter("phase9", "Phase 9", None, Rebuild.Frequencies)
 class SplitPD(CustomPD):
     def __init__(self, name, node, direction, **kwargs):
         if direction == "x":

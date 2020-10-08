@@ -15,7 +15,7 @@ def test_beamsplitter_canonical__default_params__full(generator):
     mode."""
     assert (
         generator.element_script(Beamsplitter("bs1"), full=True)
-        == "beam_splitter bs1 R=0.5 T=0.5 L=0.0 phi=0 alpha=0 Rc=inf xbeta=0 ybeta=0 mass=inf signal_gain=1e-09"
+        == "beam_splitter bs1 R=0.5 T=0.5 L=0.0 phi=0 alpha=0 Rc=[inf, inf] xbeta=0 ybeta=0 mass=inf signal_gain=1e-09"
     )
 
 

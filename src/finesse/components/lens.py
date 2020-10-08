@@ -28,7 +28,13 @@ LOGGER = logging.getLogger(__name__)
 
 
 @model_parameter(
-    "f", np.inf, Rebuild.HOM, validate="_check_f", units="m", is_geometric=True,
+    "f",
+    "Focal length",
+    np.inf,
+    Rebuild.HOM,
+    validate="_check_f",
+    units="m",
+    is_geometric=True,
 )
 class Lens(Connector):
     """Represents a thin lens optical component with an associated focal length.

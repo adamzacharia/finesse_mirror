@@ -8,7 +8,7 @@ from finesse.element import ParameterLocked
 from finesse.analysis.runners import run_fsig_sweep
 
 
-@model_parameter("ASD", 0, 0)
+@model_parameter("ASD", "Amplitude spectral density", 0, 0)
 class ClassicalNoise(ModelElement):
     def __init__(self, name, node, ASD):
         super().__init__(name)

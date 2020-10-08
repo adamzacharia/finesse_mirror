@@ -497,11 +497,12 @@ def as_symbol(x):
 
 
 cdef class Parameter:
-    def __init__(self, name, value, units, flag, component):
+    def __init__(self, name, description, value, units, flag, component):
         self.__value = value
         self.__units = units
         self.__name = name
         self.__full_name = f"{component.name}.{name}"
+        self.__description = description
         self.__component = weakref.ref(component)
         self.__component_type = type(component)
         self._locked = False
@@ -516,6 +517,7 @@ cdef class Parameter:
         new.__units = self.__units
         new.__name = self.__name
         new.__full_name = self.__full_name
+        new.__description = self.__description
         new._locked = self._locked
         new.__is_tunable = self.__is_tunable
         new.state = self.state
@@ -571,6 +573,10 @@ cdef class Parameter:
     @property
     def full_name(self):
         return self.__full_name
+
+    @property
+    def description(self):
+        return self.__description
 
     @property
     def ref(self):
@@ -838,8 +844,8 @@ cdef class GeometricParameter(Parameter):
     When setting the value of a GeometricParameter, the dependent ABCD
     matrices get updated efficiently via the `update_abcd_matrices` C method.
     """
-    def __init__(self, name, value, units, flag, component):
-        super().__init__(name, value, units, flag, component)
+    def __init__(self, name, description, value, units, flag, component):
+        super().__init__(name, description, value, units, flag, component)
 
         self.is_nr = name == "nr"
 
@@ -993,9 +999,13 @@ class _parameter:
 
 
 def model_parameter(
-    name, default_value, rebuild_flag, units=None, validate=None, setter=None,
+    name, description, default_value, rebuild_flag, units=None, validate=None, setter=None,
     post_set=None, is_default=False, is_geometric=False,
 ):
+    """Decorator to register a model parameter field in the class.
+
+    Model parameters are optimised to be varied during an axis scan.
+    """
     if validate is None:
         vld = None
     else:
@@ -1024,7 +1034,7 @@ def model_parameter(
             lambda x: getattr(x, f"__param_{name}").locked,
         )
 
-        cls._param_dict[cls].append((name, default_value, units, rebuild_flag, is_geometric))
+        cls._param_dict[cls].append((name, description, default_value, units, rebuild_flag, is_geometric))
         cls._validators[cls][name] = vld
         cls._setters[cls][name] = st
         cls._post_setters[cls][name] = ps
@@ -1038,6 +1048,18 @@ def model_parameter(
             cls._default_model_parameter[cls] = name
 
         setattr(cls, name, p)
+        return cls
+
+    return func
+
+
+def info_parameter(name, description, units=None):
+    """Decorator to register an info parameter field in the class.
+
+    Info parameters are purely informative properties, and cannot be directly scanned using an axis.
+    """
+    def func(cls):
+        cls._info_param_dict[cls][name] = (description, units)
         return cls
 
     return func
@@ -1064,19 +1086,23 @@ class ModelElement:
     _post_setters = defaultdict(dict)
     _default_model_parameter = dict()
 
+    # Info parameters.
+    _info_param_dict = defaultdict(dict)
+
     def __new__(cls, name, *args, **kwargs):
         instance = super(ModelElement, cls).__new__(cls)
         instance._params = []
+        instance._info_params = instance._info_param_dict[cls]
         instance._ModelElement__name = name
 
         # Loop through each of the parameters that have been defined
         # in the class and instantiate an object to represent them
         # for this instance of the object
-        for name, val, unit, flag, is_geometric in instance._param_dict[cls]:
+        for name, description, val, unit, flag, is_geometric in instance._param_dict[cls]:
             if is_geometric:
-                p = GeometricParameter(name, val, unit, flag, instance)
+                p = GeometricParameter(name, description, val, unit, flag, instance)
             else:
-                p = Parameter(name, val, unit, flag, instance)
+                p = Parameter(name, description, val, unit, flag, instance)
             setattr(instance, f"__param_{name}", p)
             instance._params.append(p)
 
@@ -1105,6 +1131,98 @@ class ModelElement:
         # Manually update the weakrefs to be correct
         new.__model = weakref.ref(memo[id(self.__model())])
         return new
+
+    def info(self, tablefmt="fancy_grid"):
+        """Element information.
+
+        Parameters
+        ----------
+        tablefmt : str, optional; default: "fancy_grid"
+            The plain-text table format to pass to tabulate.
+
+        Returns
+        -------
+        str
+            The formatted info.
+        """
+        params = self.parameter_table(tablefmt=tablefmt)
+        info_params = self.info_parameter_table(tablefmt=tablefmt)
+
+        msg = f"{self.__class__.__name__} {self.name}\n"
+        msg += "\nParameters:\n"
+        if params is not None:
+            msg += params
+        else:
+            msg += "n/a\n"
+
+        if info_params is not None:
+            msg += "\nInformation:\n"
+            msg += self.info_parameter_table(tablefmt=tablefmt)
+
+        return msg
+
+    def parameter_table(self, tablefmt="fancy_grid"):
+        """Model parameter table.
+
+        Parameters
+        ----------
+        tablefmt : str, optional; default: "fancy_grid"
+            The plain-text table format to pass to tabulate.
+
+        Returns
+        -------
+        str
+            The formatted parameter info table.
+        None
+            If there are no parameters.
+        """
+        from tabulate import tabulate
+
+        if not self.parameters:
+            return
+
+        table = []
+        headers = ["Description", "Value"]
+
+        # Loop in reverse so we can keep the natural order of each element's parameters in its
+        # corresponding model parameter class decorators.
+        for field in reversed(self.parameters):
+            table.append([field.description, field])
+
+        return tabulate(table, headers, tablefmt=tablefmt)
+
+    def info_parameter_table(self, tablefmt="fancy_grid"):
+        """Info parameter table.
+
+        This provides a table with useful fields in addition to those contained in
+        :meth:`.parameter_table`.
+
+        Parameters
+        ----------
+        tablefmt : str, optional; default: "fancy_grid"
+            The plain-text table format to pass to tabulate.
+
+        Returns
+        -------
+        str
+            The formatted extra info table.
+        None
+            If there are no info parameters.
+        """
+        from tabulate import tabulate
+
+        if not self._info_params:
+            return
+
+        # Loop in reverse so we can keep the natural order of each element's parameters in its
+        # corresponding info parameter class decorators.
+        table = [
+            [description, getattr(self, name)]
+            for name, (description, _) in reversed(self._info_params.items())
+        ]
+        headers = ["Description", "Value"]
+
+        return tabulate(table, headers, tablefmt=tablefmt)
 
     @property
     def parameters(self):
