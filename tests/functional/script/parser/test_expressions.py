@@ -95,6 +95,7 @@ def test_expressions_with_nested_functions(parser):
     )
 
 
+@pytest.mark.xfail(message="See !33")
 def test_expressions_with_references_as_non_model_parameter_arguments_are_invalid(
     parser,
 ):

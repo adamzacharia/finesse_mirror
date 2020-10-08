@@ -1,44 +1,41 @@
 """Parser unit test fixtures."""
 
-from collections import namedtuple
 import pytest
 from finesse.script import KatParser
+from finesse.script.spec import CommandAdapter
 from finesse.script.parser import ModelParameterClosure
 
 
 @pytest.fixture
-def nobuild_parser(monkeypatch):
-    """Fixture to patch the parser to return intermediate data instead of a built model.
+def syntax_parser(monkeypatch, parser, mock_katspec_instance):
+    """Mock parser that doesn't build the model and provides a special AST reader in return."""
 
-    This mock applies a monkey patch to bypass the model building step in the parser and instead
-    return the _KatYACC object used to compile the instruction list.
-    """
+    class FakefieldAdapter(CommandAdapter):
+        def __init__(self):
+            super().__init__(
+                "fakefield", object, callspec={},
+            )
 
-    def mock_build(_self, parser, _model):
-        return parser
+        def apply(self, model, statement):
+            pass
 
-    monkeypatch.setattr(KatParser, "_build", mock_build)
+    class ASTReader:
+        def __init__(self, ast):
+            self.ast = ast
 
-    def _get_statement(yacc, namespace="model", field="fakefield"):
-        for _, statement in yacc.ast.nodes(data="statement"):
-            if statement.namespace == namespace and statement.field == field:
-                return statement
+        def __getitem__(self, node_name):
+            statement = self.ast.nodes[node_name]["statement"]
+            self._recurse_closures(statement.args, statement.kwargs)
 
-        raise ValueError(
-            f"No statement with namespace '{namespace}' and field '{field}' found"
-        )
+            return statement
 
-    def get_args(yacc, replace_closures=True, **kwargs):
-        """Convenience method to get args and kwargs from the YACC object."""
-        statement = _get_statement(yacc, **kwargs)
-
-        def recurse_closures(args, kwargs):
-            # Substitute parameter and reference closures with strings.
+        def _recurse_closures(self, args, kwargs):
+            # Substitute parameter and reference closures with strings for easy testing.
             for index, value in enumerate(args):
                 if isinstance(value, tuple):
                     # This is an action; value is (action_name, (args, kwargs)).
                     # Resolve nested args/kwargs.
-                    recurse_closures(*value[1])
+                    self._recurse_closures(*value[1])
                 elif isinstance(value, ModelParameterClosure):
                     args[index] = repr(value)
 
@@ -46,29 +43,16 @@ def nobuild_parser(monkeypatch):
                 if isinstance(value, tuple):
                     # This is an action; value is (action_name, (args, kwargs)).
                     # Resolve nested args/kwargs.
-                    recurse_closures(*value[1])
+                    self._recurse_closures(*value[1])
                 elif isinstance(value, ModelParameterClosure):
                     kwargs[key] = repr(value)
 
-        if replace_closures:
-            recurse_closures(statement.args, statement.kwargs)
+    # Add a "fakefield" element to the spec.
+    mock_katspec_instance.register_fixed_field_adapter("model", FakefieldAdapter())
 
-        return statement.args, statement.kwargs
+    # Patch the builder to just return the parser AST.
+    monkeypatch.setattr(
+        KatParser, "_build", lambda _self, parser, _model: ASTReader(parser.ast)
+    )
 
-    def assert_first_arg_equals(yacc, expected, evaluate=False, **kwargs):
-        args, _ = get_args(yacc, **kwargs)
-        assert len(
-            args
-        ), "Parsed instruction must have at least one positional argument"
-
-        value = args[0]
-
-        if evaluate and hasattr(value, "eval"):
-            value = value.eval()
-
-        assert (
-            value == expected
-        ), f"{value} ({type(value)}) != {expected} ({type(expected)})"
-
-    struct = namedtuple("MockParser", ["get_args", "assert_first_arg_equals"])
-    return struct(get_args, assert_first_arg_equals)
+    return parser

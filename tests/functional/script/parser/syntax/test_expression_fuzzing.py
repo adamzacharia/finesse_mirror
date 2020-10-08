@@ -5,7 +5,7 @@ from .....util import recursive_expressions
 
 
 @given(value=recursive_expressions())
-def test_expression_fuzzing(parser, nobuild_parser, value):
+def test_expression_fuzzing(syntax_parser, value):
     """Test that expressions parse properly."""
     note(f"Expression: {value}")
 
@@ -15,6 +15,12 @@ def test_expression_fuzzing(parser, nobuild_parser, value):
         # Not much we can do.
         return
 
-    nobuild_parser.assert_first_arg_equals(
-        parser.parse(f"model fakefield {value}"), value, evaluate=True
-    )
+    result = syntax_parser.parse(f"model fakefield {value}")
+    rval = result["fakefield"].args[0]
+
+    try:
+        rval = rval.eval()
+    except AttributeError:
+        pass
+
+    assert rval == value

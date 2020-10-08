@@ -240,8 +240,16 @@ class KatYACC(Parser):
         )
 
         try:
+            statement_node = statement.node_name
+        except ValueError as e:
+            # The field was ambiguous or the namespace or field doesn't exist.
+            raise KatParserError.with_parsed_statement(
+                e, statement, self.original_text,
+            ) from e
+
+        try:
             # Check if there is already a statement.
-            original_statement = self.ast.nodes[statement.node_name]["statement"]
+            original_statement = self.ast.nodes[statement_node]["statement"]
         except KeyError:
             # This is a unique statement.
             pass
@@ -252,14 +260,14 @@ class KatYACC(Parser):
             )
 
         # Add the statement as an AST node.
-        self.ast.add_node(statement.node_name, statement=statement)
+        self.ast.add_node(statement_node, statement=statement)
 
         # Add references as edges. Note: only named adapters can be referenced.
         for arg in statement.flattened_params():
             if isinstance(arg, BaseClosure):
                 for target in arg.targets:
                     # Direction is important for later topological sorting.
-                    self.ast.add_edge(target, statement.node_name, closure=arg)
+                    self.ast.add_edge(target, statement_node, closure=arg)
 
         return statement
 

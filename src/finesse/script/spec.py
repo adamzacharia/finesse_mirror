@@ -74,30 +74,23 @@ class ParsedStatement:
 
     @property
     def user_instruction(self):
-        """The instruction (optional namespace plus required field) specified in the script."""
-        if self.user_defined_namespace:
-            return f"{self.namespace} {self.field}"
-        return self.field
+        """The instruction (optional namespace plus required field) specified in the script.
 
-    @property
-    def user_directive(self):
-        """The adapter name the user specified in the script to create this statement (without args).
-
-        This returns the text the user specified when they defined the statement, rather than the
-        canonical namespace for the respective adapter.
+        Note: whitespace is normalised.
         """
-        if self.fixed_field:
-            # Return the field, and the namespace if the user specified it.
-            if self.user_defined_namespace:
-                return f"{self.namespace} {self.field}"
-            return self.field
-
-        # Return the namespace only.
-        return self.namespace
+        pieces = [self.field]
+        if self.user_defined_namespace:
+            pieces.insert(0, self.namespace)
+        return " ".join([piece.strip() for piece in pieces])
 
     @property
     def adapter(self):
-        return KatSpec().namespace_field_adapter(self.namespace, self.field)
+        namespace = self.namespace
+
+        if namespace is None:
+            namespace = KatSpec().resolve_namespace(self.field)
+
+        return KatSpec().namespace_field_adapter(namespace, self.field)
 
     @property
     def fixed_field(self):
@@ -1676,6 +1669,8 @@ class KatSpec(metaclass=Singleton):
         overwrite : bool, optional
             Overwrite adapter with the same name, if present. Defaults to False.
         """
+        assert namespace is not None
+
         for name in adapter.names:
             if name in self.fixed_field_adapters[namespace]:
                 if overwrite:
@@ -1688,7 +1683,7 @@ class KatSpec(metaclass=Singleton):
                         f"overwrite the existing definition, set overwrite=True."
                     )
 
-        self.fixed_field_adapters[namespace][name] = adapter
+            self.fixed_field_adapters[namespace][name] = adapter
 
     def register_element(self, names, type_, **kwargs):
         """Add support for a model element such as a component or detector.
@@ -1876,7 +1871,6 @@ class KatSpec(metaclass=Singleton):
                     f"because it is provided by multiple namespaces ({namespace_list}). Please add "
                     f"the intended namespace before '{field}', e.g. "
                     f"'{found_namespaces[0]} {field}'."
-                    f"{self.fixed_field_adapters}"
                 )
 
             # We found a single namespace.
@@ -1884,10 +1878,24 @@ class KatSpec(metaclass=Singleton):
 
     def namespace_field_adapter(self, namespace, field=None):
         """Get the instruction spec for the specified namespace and field."""
-        try:
-            return self.fixed_field_adapters[namespace][field]
-        except KeyError:
+        # NOTE: self.fixed_field_adapters is a defaultdict, so trying to access the inner dict
+        # will create the outer key; this __contains__ check is therefore needed.
+        if namespace in self.fixed_field_adapters:
+            try:
+                return self.fixed_field_adapters[namespace][field]
+            except KeyError:
+                # Not a fixed field.
+                pass
+
+        if namespace in self.variable_field_adapters:
             return self.variable_field_adapters[namespace]
+
+        if field is not None:
+            thing = f"namespace {namespace} and field {field}"
+        else:
+            thing = f"namespace {namespace}"
+
+        raise ValueError(f"Adapter with {thing} does not exist")
 
     def match_fuzzy_namespace(self, search, limit=3, cutoff=0.5):
         """Gets the namespace adapters that most closely match the specified string.

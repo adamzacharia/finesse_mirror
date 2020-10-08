@@ -27,9 +27,6 @@ class KatParser(BaseKatParser):
         super().__init__()
         self.text = None
 
-        self._lex = KatLexer
-        self._yacc = KatYACC
-
     def _do_parse(self, text, model):
         """Parses kat code into a model.
 
@@ -56,10 +53,10 @@ class KatParser(BaseKatParser):
         # newline.
         self.text = f"{text}\n"
 
-        lexer = self._lex()
+        lexer = KatLexer()
         tokens = lexer.tokenize(self.text)
 
-        parser = self._yacc(self.text)
+        parser = KatYACC(self.text)
         parser.parse(tokens)
 
         errors = sorted(

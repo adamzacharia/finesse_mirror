@@ -292,8 +292,12 @@ class KatParserError(ValueError):  # __NODOC__
         :class:`KatParserError`
             The parser error.
         """
+        if statement.lineno < other_statement.lineno:
+            # Ensure the line shown is the latter statement.
+            statement, other_statement = other_statement, statement
+
         return cls.with_parsed_statement(
-            f"The instruction '{statement.user_directive}' can only be specified once "
+            f"The instruction '{statement.user_instruction}' can only be specified once "
             f"(also specified on line {other_statement.lineno})",
             statement,
             script,
@@ -352,8 +356,8 @@ class KatParserError(ValueError):  # __NODOC__
         column = index - last_cr
         return column
 
-    @staticmethod
-    def interpret_exception(exception, statement):
+    @classmethod
+    def interpret_exception(cls, exception, statement):
         """Try to interpret the thrown exception for a parsed statement and replace with some hints.
 
         This replaces the method part of the exception's error message (e.g. `__init__()` for
@@ -375,17 +379,42 @@ class KatParserError(ValueError):  # __NODOC__
             # actions from being reinterpreted in the context of the outermost action.
             return
 
-        args = exception.args
-
-        if not args:
+        if not exception.args:
             # Nothing we can do.
             return
 
         # Replace the called method name with the instruction's canonical name.
-        msg = re.sub(r"(\<lambda\>|\w+)\(\)", f"'{statement.user_directive}'", args[0])
+        msg = re.sub(
+            r"(\<lambda\>|\w+)\(\)",
+            f"'{statement.user_instruction}'",
+            exception.args[0],
+        )
 
-        adapter = statement.adapter
+        try:
+            adapter = statement.adapter
+        except ValueError:
+            # The adapter is not available, probably because it can't be determined from the user's
+            # statement. There's not much we can do.
+            adapter = None
 
+        if adapter is not None:
+            msg = cls._format_exception_msg_with_adapter(
+                msg, exception, statement, adapter
+            )
+
+        if len(exception.args) >= 1:
+            args = (msg, *exception.args[1:])
+        else:
+            args = (msg,)
+
+        exception.args = args
+
+        # Label that this exception was interpreted.
+        exception.interpreted = True
+
+    @classmethod
+    def _format_exception_msg_with_adapter(cls, msg, exception, statement, adapter):
+        """Format an exception message where the intended adapter has been determined."""
         if isinstance(exception, TypeError):
             if "positional argument" in msg:
                 # Replace the message "'function' takes n positional arguments but m were given".
@@ -402,8 +431,8 @@ class KatParserError(ValueError):  # __NODOC__
                     wasstr = ngettext(num_given, "was", "were", sub=False)
 
                     msg = (
-                        f"'{statement.user_directive}' takes {args_supported} positional {argstr} "
-                        f"({arglist}) but {num_given} {wasstr} given"
+                        f"'{statement.user_instruction}' takes {args_supported} positional "
+                        f"{argstr} ({arglist}) but {num_given} {wasstr} given"
                     )
                 elif len(matches) == 3:
                     # There are a variable number of arguments supported by the method.
@@ -411,7 +440,7 @@ class KatParserError(ValueError):  # __NODOC__
                     wasstr = ngettext(num_given, "was", "were", sub=False)
 
                     msg = (
-                        f"'{statement.user_directive}' takes up to {args_supported} positional "
+                        f"'{statement.user_instruction}' takes up to {args_supported} positional "
                         f"arguments ({arglist}) but {num_given} {wasstr} given"
                     )
             # Replace the message "'function' got an unexpected keyword argument 'k'".
@@ -419,15 +448,7 @@ class KatParserError(ValueError):  # __NODOC__
                 kwarglist = ", ".join(adapter.signature_keyword_args)
                 msg = f"{msg} (available keyword arguments: {kwarglist})"
 
-        if len(exception.args) >= 1:
-            args = (msg, *exception.args[1:])
-        else:
-            args = (msg,)
-
-        exception.args = args
-
-        # Label that this exception was interpreted.
-        exception.interpreted = True
+        return msg
 
 
 class KatReferenceError(Exception):
