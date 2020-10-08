@@ -250,9 +250,9 @@ class FreeMassWorkspace(ConnectorWorkspace):
     pass
 
 
-@model_parameter("mass", 1, 0, "kg")
-@model_parameter("I_pitch", 1, 0, "kg·m^2")
-@model_parameter("I_yaw", 1, 0, "kg·m^2")
+@model_parameter("mass", "Mass", 1, 0, "kg")
+@model_parameter("I_pitch", "Moment of inertia (pitch)", 1, 0, "kg·m^2")
+@model_parameter("I_yaw", "Moment of inertia (yaw)", 1, 0, "kg·m^2")
 class FreeMass(Connector):
     """Simple free mass suspension of an object.
 

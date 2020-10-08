@@ -7,7 +7,7 @@ from finesse.element import model_parameter, Rebuild
 from finesse.analysis.actions import Xaxis
 
 
-@model_parameter("S", 0.0, Rebuild.PlaneWave)
+@model_parameter("S", "Power suppression", 0.0, Rebuild.PlaneWave)
 class CustomIsolator(Isolator):
     """Custom element."""
 
@@ -16,7 +16,7 @@ class CustomIsolator(Isolator):
         super().__init__(name, S)
 
 
-@model_parameter("f", None, Rebuild.Frequencies, units="Hz")
+@model_parameter("f", "Frequency", None, Rebuild.Frequencies, units="Hz")
 class CustomDetector(AmplitudeDetector):
     """Custom detector."""
 
