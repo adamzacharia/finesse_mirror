@@ -50,7 +50,7 @@ def test_telescope_position_optimisation(telescope_optimiser):
 
     # Set target to optimise mode matching.
     telescope_optimiser.target(
-        LinearAttributeQuantity(model.m1, "p2.o.q.w", target=1.9e-3)
+        LinearAttributeQuantity(model.m1, "p2.o.qx.w", target=1.9e-3)
     )
 
     # Solve.
