@@ -17,7 +17,7 @@ class PhotodiodeWorkspace(ConnectorWorkspace):
 
 
 @borrows_nodes()
-@model_parameter("qeff", 1, 0)
+@model_parameter("qeff", "Quantum efficiency", 1, 0)
 class Photodiode(Connector):
     def __init__(self, name, optical_node=None, *, qeff=1):
         super().__init__(name)
@@ -58,20 +58,16 @@ class Photodiode(Connector):
             E = ws.sim.DC.get_DC_out(self.p1.i, freq.audio_carrier_index)
             is_lower_sb = freq.audio_order < 0
             for efreq in ws.frequencies:
-                with ws.sim.component_edge_fill3 (
-                    ws.owner_id,
-                    ws.connections.P1i_DC_idx,
-                    freq.index,
-                    efreq.index,
+                with ws.sim.component_edge_fill3(
+                    ws.owner_id, ws.connections.P1i_DC_idx, freq.index, efreq.index,
                 ) as mat:
                     mat[:] = E.conjugate() * ws.values.qeff
-                
 
 
 @borrows_nodes()
-@model_parameter("qeff", 1, 0)
-@model_parameter("f", None, 0)
-@model_parameter("phase", 0, 0)
+@model_parameter("qeff", "Quantum efficiency", 1, 0)
+@model_parameter("f", "Frequency", None, 0)
+@model_parameter("phase", "Phase", 0, 0)
 class Photodiode1Demod(Connector):
     def __init__(self, name, optical_node, *, f=None, phase=0, qeff=1):
         super().__init__(name)
@@ -106,10 +102,10 @@ class Photodiode1Demod(Connector):
     def _fill_matrix(self, ws):
         # 1/2 from demod gain
         factorI = (
-            -1 # ddb - can't see why we need this minus sign.
-               # Makes us match up with pd2 in v2 and v3 though
+            -1  # ddb - can't see why we need this minus sign.
+            # Makes us match up with pd2 in v2 and v3 though
             * ws.values.qeff
-            * ws.sim.model_data.EPSILON0_C 
+            * ws.sim.model_data.EPSILON0_C
             * 0.5
             * np.exp(-1j * ws.values.phase * finesse.constants.DEG2RAD)
         )
@@ -166,9 +162,9 @@ class Photodiode1Demod(Connector):
                     ) as mat:
                         for k in range(ws.sim.DC.model_data.num_HOMs):
                             car = ws.sim.DC.get_DC_out(self.p1.i, f1.index, k)
-                            # This will apply a conjugation internally as it's 
+                            # This will apply a conjugation internally as it's
                             # a lower SB connection
-                            mat[:][k] += (factorI.conjugate() * car)
+                            mat[:][k] += factorI.conjugate() * car
 
                     with ws.sim.component_edge_fill3(
                         ws.owner_id,
@@ -189,9 +185,9 @@ class Photodiode1Demod(Connector):
                     ) as mat:
                         for k in range(ws.sim.DC.model_data.num_HOMs):
                             car = ws.sim.DC.get_DC_out(self.p1.i, f1.index, k)
-                            # This will apply a conjugation internally as it's 
+                            # This will apply a conjugation internally as it's
                             # a lower SB connection
-                            mat[:][k] += (factorI * car)
+                            mat[:][k] += factorI * car
 
                     with ws.sim.component_edge_fill3(
                         ws.owner_id,

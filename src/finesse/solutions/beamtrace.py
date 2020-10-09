@@ -7,7 +7,7 @@ import logging
 
 import numpy as np
 
-from finesse.components import Cavity
+from finesse.components import Cavity, Space
 from finesse.components.general import Connector
 from finesse.components.node import Port, OpticalNode
 from finesse.element import evaluate, Symbol
@@ -185,6 +185,11 @@ class PropagationSolution(BaseSolution):
         return list(space_entries.keys())
 
     @property
+    def components(self):
+        """A list of all components traversed, in order."""
+        return list(filter(lambda x: not isinstance(x, Space), self.comp_info.keys()))
+
+    @property
     def path_length(self):
         """The optical path length of the traversed path."""
         nodes = list(self.node_info.keys())
@@ -356,6 +361,92 @@ class PropagationSolution(BaseSolution):
 
         raise TypeError(f"Invalid type for key: {key}")
 
+    def compute_distances_matrix(self, subs=None):
+        """Compute the distances between each optic, relative to each other.
+
+        Returns a dict of dicts for each "delta z". Note that each distance value is
+        in metres. Use :meth:`PropagationSolution.print_distances_matrix` to print a tabulated
+        string representation of this dict.
+
+        Parameters
+        ----------
+        subs : dict, optional
+            A dictionary of model parameter to value substitutions
+            to pass to the ``eval`` methods of symbolic expressions.
+
+            If this solution object is not symbolic then this argument
+            is ignored.
+
+        Returns
+        -------
+        deltas : dict
+            Dict of dicts for each dz between components.
+        """
+        if not self.symbolic and subs is not None:
+            LOGGER.warning(
+                "Ignoring subs=%s kwarg as PropagationSolution is non-symbolic.", subs,
+            )
+
+        deltas = {}
+        outer_done = set()
+        for node1, info1 in self.node_info.items():
+            comp1 = node1.component
+            if comp1 in outer_done:
+                continue
+
+            inner_done = set()
+            deltas[comp1] = {}
+            for node2, info2 in self.node_info.items():
+                comp2 = node2.component
+                if comp2 in inner_done:
+                    continue
+
+                z2 = self.__eval_z_for_display(info2, subs=subs)
+                z1 = self.__eval_z_for_display(info1, subs=subs)
+                deltas[comp1][comp2] = z2 - z1
+                inner_done.add(comp2)
+
+            outer_done.add(comp1)
+
+        return deltas
+
+    def print_distances_matrix(self, scale=1, tablefmt="fancy_grid", subs=None):
+        """Print the distances between each optic, relative to each other, in a table.
+
+        Note that all distances are in metres by default. You can apply a scaling factor,
+        via the `scale` argument, to all values to change the units accordingly.
+
+        Parameters
+        ----------
+        scale : float, optional
+            Scaling factor to apply to distances. Defaults to unity such
+            that all distances are in metres.
+
+        tablefmt : str, optional; default: "fancy_grid"
+            The plain-text table format to pass to tabulate.
+
+        subs : dict, optional
+            A dictionary of model parameter to value substitutions
+            to pass to the ``eval`` methods of symbolic expressions.
+
+            If this solution object is not symbolic then this argument
+            is ignored.
+        """
+        from tabulate import tabulate
+
+        deltas = self.compute_distances_matrix(subs=subs)
+
+        table = []
+        headers = [comp.name for comp in self.components]
+
+        for comp1 in deltas:
+            entry = [comp1.name]
+            for dz in deltas[comp1].values():
+                entry.append(scale * dz)
+            table.append(entry)
+
+        print(tabulate(table, headers, tablefmt=tablefmt))
+
     def make_table(self, tablefmt="fancy_grid", subs=None):
         """Construct a table showing the beam properties at each node.
 
@@ -389,7 +480,7 @@ class PropagationSolution(BaseSolution):
             "z [m]",
             "w0 [mm]",
             "zr [m]",
-            "Beam radius [mm]",
+            "w [mm]",
             "RoC [m]",
             "Acc. Gouy [deg]",
             "q",
@@ -1282,7 +1373,10 @@ class SimulationTraceSolution(BaseSolution):
     def __str__(self):
         all_trees = ""
 
-        cav_info = lambda cav: f"({self.__str_q(q=cav.q)}, g = {cav.g})"
+        format_g = lambda gx, gy: f"gx = {gx}, gy = {gy}" if gx != gy else f"g = {gx}"
+        cav_info = (
+            lambda cav: f"({self.__str_q(q=(cav.qx, cav.qy))}, {format_g(cav.gx, cav.gy)})"
+        )
 
         nodes = list(self._data.keys())
         if not nodes:

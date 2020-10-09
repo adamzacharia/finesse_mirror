@@ -91,12 +91,18 @@ def transform_beam_param(ABCD, q1, nr1=1, nr2=1):
     return q2
 
 
-@model_parameter("w0", None, Rebuild.HOM, units="m", validate="_validate_w0")
-@model_parameter("z", None, Rebuild.HOM, units="m", validate="_validate_z")
-@model_parameter("w0x", None, Rebuild.HOM, units="m", validate="_validate_w0x")
-@model_parameter("w0y", None, Rebuild.HOM, units="m", validate="_validate_w0y")
-@model_parameter("zx", None, Rebuild.HOM, units="m", validate="_validate_zx")
-@model_parameter("zy", None, Rebuild.HOM, units="m", validate="_validate_zy")
+@model_parameter(
+    "w0x", "Waist size (x)", None, Rebuild.HOM, units="m", validate="_validate_w0x"
+)
+@model_parameter(
+    "w0y", "Waist size (y)", None, Rebuild.HOM, units="m", validate="_validate_w0y"
+)
+@model_parameter(
+    "zx", "Distance to waist (x)", None, Rebuild.HOM, units="m", validate="_validate_zx"
+)
+@model_parameter(
+    "zy", "Distance to waist (y)", None, Rebuild.HOM, units="m", validate="_validate_zy"
+)
 class Gauss(ModelElement):
     """Beam parameter(s) at a specific node of a model."""
 
@@ -104,28 +110,13 @@ class Gauss(ModelElement):
         super().__init__(name)
 
         self.__node = node
-
-        if self.__node.component.has_model:
-            wl = self.__node._model.lambda0
-
-            space = self.__node.space
-            if space is not None:
-                nr = space.nr.value
-            else:
-                nr = 1.0
-        else:
-            wl = _CONFIG["constants"].getfloat("lambda0")
-            nr = 1.0
+        wl, nr = self.__get_lambda0_nr()
 
         if "q" in kwargs:
             if len(kwargs) > 1:
                 raise ValueError("Cannot specify both q and another parameter")
 
             qx = qy = complex(kwargs["q"])
-
-            # TODO (sjr) uncomment once validation after parse / add step is implemented
-            # self.w0 = qx.w0
-            # self.z = qx.z
         elif len({"qx", "qy"} & kwargs.keys()) > 0:
             if len({"qx", "qy"} & kwargs.keys()) != 2:
                 raise ValueError("Must specify both qx and qy, or just q")
@@ -134,12 +125,6 @@ class Gauss(ModelElement):
 
             qx = kwargs["qx"]
             qy = kwargs["qy"]
-
-            # TODO (sjr) uncomment once validation after parse / add step is implemented
-            # self.w0x = qx.w0
-            # self.zx = qx.z
-            # self.w0y = qy.w0
-            # self.zy = qy.z
         elif len({"w0", "z"} & kwargs.keys()) > 0:
             if len({"w0", "z"} & kwargs.keys()) != 2:
                 raise ValueError("Must specify both w0 and z")
@@ -147,10 +132,6 @@ class Gauss(ModelElement):
                 raise ValueError("Cannot specify w0, z and another parameter")
 
             qx = qy = BeamParam(wavelength=wl, nr=nr, **kwargs)
-
-            # TODO (sjr) uncomment once validation after parse / add step is implemented
-            # self.w0 = qx.w0
-            # self.z = qx.z
         elif len({"w", "Rc"} & kwargs.keys()) > 0:
             if len({"w", "Rc"} & kwargs.keys()) != 2:
                 raise ValueError("Must specify both w and Rc")
@@ -176,12 +157,6 @@ class Gauss(ModelElement):
 
             qx = BeamParam(w0=kwargs["w0x"], z=kwargs["zx"])
             qy = BeamParam(w0=kwargs["w0y"], z=kwargs["zy"])
-
-            # TODO (sjr) uncomment once validation after parse / add step is implemented
-            # self.w0x = qx.w0
-            # self.zx = qx.z
-            # self.w0y = qy.w0
-            # self.zy = qy.z
         else:
             raise ValueError(
                 "Invalid arguments to Gauss. Expected one of:\n"
@@ -194,16 +169,64 @@ class Gauss(ModelElement):
             )
 
         if not isinstance(qx, BeamParam):
-            self.qx = BeamParam(q=qx, wavelength=wl, nr=nr)
+            self.__qx = BeamParam(q=qx, wavelength=wl, nr=nr)
         else:
-            self.qx = qx
+            self.__qx = qx
 
         if not isinstance(qy, BeamParam):
-            self.qy = BeamParam(q=qy, wavelength=wl, nr=nr)
+            self.__qy = BeamParam(q=qy, wavelength=wl, nr=nr)
         else:
-            self.qy = qy
+            self.__qy = qy
 
         self._specified_params = kwargs
+
+        self.w0x = self.__qx.w0
+        self.zx = self.__qx.z
+        self.w0y = self.__qy.w0
+        self.zy = self.__qy.z
+
+    def __get_lambda0_nr(self):
+        if self.__node.component.has_model:
+            wl = self.__node._model.lambda0
+
+            space = self.__node.space
+            if space is not None:
+                nr = space.nr.value
+            else:
+                nr = 1.0
+        else:
+            wl = _CONFIG["constants"].getfloat("lambda0")
+            nr = 1.0
+
+        return wl, nr
+
+    @property
+    def qx(self):
+        return self.__qx
+
+    @qx.setter
+    def qx(self, value):
+        if not isinstance(value, BeamParam):
+            qx = complex(value)
+            wl, nr = self.__get_lambda0_nr()
+
+            qx = BeamParam(q=qx, wavelength=wl, nr=nr)
+
+        self.__qx = qx
+
+    @property
+    def qy(self):
+        return self.__qy
+
+    @qy.setter
+    def qy(self, value):
+        if not isinstance(value, BeamParam):
+            qy = complex(value)
+            wl, nr = self.__get_lambda0_nr()
+
+            qy = BeamParam(q=qy, wavelength=wl, nr=nr)
+
+        self.__qy = qy
 
     @property
     def node(self):
@@ -225,30 +248,20 @@ class Gauss(ModelElement):
 
         return self._model.gauss_commands.get(self.node)
 
-    def _validate_w0(self, value):
-        self.qx.w0 = value
-        self.qy.w0 = value
-        return value
-
-    def _validate_z(self, value):
-        self.qx.z = value
-        self.qy.z = value
-        return value
-
     def _validate_w0x(self, value):
-        self.qx.w0 = value
+        self.__qx.w0 = value
         return value
 
     def _validate_w0y(self, value):
-        self.qy.w0 = value
+        self.__qy.w0 = value
         return value
 
     def _validate_zx(self, value):
-        self.qx.z = value
+        self.__qx.z = value
         return value
 
     def _validate_zy(self, value):
-        self.qy.w0 = value
+        self.__qy.z = value
         return value
 
 
@@ -621,16 +634,10 @@ class BeamParam:
 
         :getter: Returns the beams' radius of curvature.
         """
+        if not self.z:
+            return np.inf
 
-        def __rc(z, zr):
-            if z != 0:
-                return z * (1 + (zr / z) ** 2)
-            else:
-                return float("inf")
-
-        v = np.vectorize(__rc)
-
-        return v(self.z, self.zr)
+        return self.z * (1 + (self.zr / self.z) ** 2)
 
     def curvature(self, z=None, wavelength=None, nr=None, w0=None):
         """Curvature of the beam as a function of the optical

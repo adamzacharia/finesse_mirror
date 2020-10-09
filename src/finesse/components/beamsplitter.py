@@ -23,33 +23,41 @@ from finesse.components.node import NodeDirection, NodeType
 LOGGER = logging.getLogger(__name__)
 
 
-@model_parameter("R", 0.5, Rebuild.PlaneWave, validate="_check_R", setter="set_RTL")
-@model_parameter("T", 0.5, Rebuild.PlaneWave, validate="_check_T", setter="set_RTL")
-@model_parameter("L", 0.0, Rebuild.PlaneWave, validate="_check_L", setter="set_RTL")
-@model_parameter("phi", 0, Rebuild.PlaneWave, units="degrees")
 @model_parameter(
-    "alpha", 0.0, Rebuild.HOM, units="degrees", post_set="_evaluate_abcd_matrices",
+    "R", "Reflectivity", 0.5, Rebuild.PlaneWave, validate="_check_R", setter="set_RTL"
+)
+@model_parameter(
+    "T", "Transmission", 0.5, Rebuild.PlaneWave, validate="_check_T", setter="set_RTL"
+)
+@model_parameter(
+    "L", "Loss", 0.0, Rebuild.PlaneWave, validate="_check_L", setter="set_RTL"
+)
+@model_parameter("phi", "Phase", 0, Rebuild.PlaneWave, units="degrees")
+@model_parameter(
+    "alpha", "Angle of incidence", 0.0, Rebuild.HOM, units="degrees", is_geometric=True
 )
 @model_parameter(
     "Rcx",
+    "Radius of curvature (x)",
     np.inf,
     Rebuild.HOM,
     units="m",
     validate="_check_Rc",
-    post_set="_evaluate_abcd_matrices",
+    is_geometric=True,
 )
 @model_parameter(
     "Rcy",
+    "Radius of curvature (y)",
     np.inf,
     Rebuild.HOM,
     units="m",
     validate="_check_Rc",
-    post_set="_evaluate_abcd_matrices",
+    is_geometric=True,
 )
-@model_parameter("xbeta", 0.0, Rebuild.HOM, units="radians")
-@model_parameter("ybeta", 0.0, Rebuild.HOM, units="radians")
-@model_parameter("mass", np.inf, Rebuild.PlaneWave, "")
-@model_parameter("signal_gain", 0.0, Rebuild.PlaneWave, "")
+@model_parameter("xbeta", "Misalignment (x)", 0.0, Rebuild.HOM, units="radians")
+@model_parameter("ybeta", "Misalignment (y)", 0.0, Rebuild.HOM, units="radians")
+@model_parameter("mass", "Mass", np.inf, Rebuild.PlaneWave, "")
+@model_parameter("signal_gain", "Signal gain", 0.0, Rebuild.PlaneWave, "")
 class Beamsplitter(Surface):
     """Represents a beamsplitter optical component with associated properties such as reflectivity,
     tuning and angle of incidence.
@@ -252,7 +260,7 @@ class Beamsplitter(Surface):
                 f"{from_node.full_name} -> {to_node.full_name} in plane {direction}."
             )
             tr = TotalReflectionError(msg, from_node, to_node)
-            self._abcd_matrices[(from_node, to_node, direction)] = None, tr, None
+            self._abcd_matrices[(from_node, to_node, direction)] = None, tr, None, None
             return
 
         alpha2 = np.arcsin(sin_alpha2)
@@ -288,8 +296,14 @@ class Beamsplitter(Surface):
 
         M_sym = np.array([[A, 0.0], [C, D]])
         M_num = np.array(M_sym, dtype=np.float64)
+        changing = np.ones((2, 2), dtype=np.intc)
 
-        self._abcd_matrices[(from_node, to_node, direction)] = M_sym, M_num, None
+        self._abcd_matrices[(from_node, to_node, direction)] = (
+            M_sym,
+            M_num,
+            None,
+            changing,
+        )
 
     def ABCD(
         self,

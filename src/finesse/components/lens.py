@@ -29,11 +29,12 @@ LOGGER = logging.getLogger(__name__)
 
 @model_parameter(
     "f",
+    "Focal length",
     np.inf,
     Rebuild.HOM,
     validate="_check_f",
     units="m",
-    post_set="_evaluate_abcd_matrices",
+    is_geometric=True,
 )
 class Lens(Connector):
     """Represents a thin lens optical component with an associated focal length.
@@ -95,8 +96,14 @@ class Lens(Connector):
     def __symbolise_ABCD(self, from_node, to_node, direction):
         M_sym = np.array([[1.0, 0.0], [-1.0 / self.f.ref, 1.0]])
         M_num = np.array(M_sym, dtype=np.float64)
+        changing = np.ones((2, 2), dtype=np.intc)
 
-        self._abcd_matrices[(from_node, to_node, direction)] = M_sym, M_num, None
+        self._abcd_matrices[(from_node, to_node, direction)] = (
+            M_sym,
+            M_num,
+            None,
+            changing,
+        )
 
     def ABCD(
         self,
@@ -147,21 +154,13 @@ class Lens(Connector):
 
     def _fill_matrix(self, ws):
         for freq in ws.sim.frequencies:
-            is_lower_sb = freq.audio_order < 0
-
             with ws.sim.component_edge_fill3(
-                ws.owner_id,
-                ws.connections.P1i_P2o_idx,
-                freq.index,
-                freq.index,
+                ws.owner_id, ws.connections.P1i_P2o_idx, freq.index, freq.index,
             ) as mat:
                 mat[:] = ws.K12.data
 
             with ws.sim.component_edge_fill3(
-                ws.owner_id,
-                ws.connections.P2i_P1o_idx,
-                freq.index,
-                freq.index,
+                ws.owner_id, ws.connections.P2i_P1o_idx, freq.index, freq.index,
             ) as mat:
                 mat[:] = ws.K21.data
 

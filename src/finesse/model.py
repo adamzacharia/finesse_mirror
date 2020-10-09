@@ -2419,13 +2419,34 @@ class Model:
         return self.__gauss_commands.get(node)
 
     def update_gauss(self, node, qx=None, qy=None):
+        """Update the value of a manual beam parameter (i.e. :class:`.Gauss` object)
+        at the specified `node`.
+
+        Parameters
+        ----------
+        node : :class:`.OpticalNode`
+            The node instance to update the gauss at.
+
+        qx : :class:`.BeamParam` or complex, optional
+            Beam parameter in tangential plane.
+
+        qy : :class:`.BeamParam` or complex, optional
+            Beam parameter in sagittal plane.
+        """
+        if not isinstance(node, OpticalNode):
+            raise TypeError(
+                f"Expected argument 'node' to be of type OpticalNode "
+                f"but got value of type {type(node)}"
+            )
+
         gauss = self.__gauss_commands.get(node)
         if gauss is None:
-            raise ValueError(f"Node {node} is not in gauss_commands.")
+            raise ValueError(
+                f"Node {node.full_name} has no Gauss object associated with it."
+            )
 
         if qx is None and qy is None:
-            LOGGER.warn("Model.update_gauss called with no change to qx, qy.")
-            return
+            LOGGER.warning("Model.update_gauss called with no change to qx, qy.")
 
         if qx is not None:
             self.__gauss_commands[node].qx = qx
@@ -2661,7 +2682,7 @@ class Model:
 
             cavities = list(filter(lambda x: x in enable_only, cavities))
             gausses = {k: v for k, v in gausses.items() if k in enable_only}
-            priority = {k: v for k, v in priority.items() if k in priority}
+            priority = {k: v for k, v in priority.items() if k in enable_only}
 
         stable_cavities = list(
             filter(lambda x: x.is_stable and not x.is_critical, cavities)
