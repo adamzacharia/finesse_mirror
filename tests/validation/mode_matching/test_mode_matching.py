@@ -1,66 +1,63 @@
 """Mode matching optimiser tests."""
 
-from unittest import TestCase
 import pytest
-from numpy.testing import assert_allclose
-from finesse import Model, BeamParam
+from finesse.gaussian import BeamParam
 from finesse.components import Laser, Lens, Mirror
-from finesse.tracing.assembly import Assembly
+from finesse.tracing.optimise import (
+    TraceOptimiser,
+    BoundedAttributeQuantity,
+    LinearAttributeQuantity,
+)
 
 
-class TelescopeTestCase(TestCase):
-    """Two lens tests."""
+@pytest.fixture
+def telescope_optimiser(model):
+    model.chain(
+        Laser("lsr"),
+        1,
+        Lens("l1", f=-1),
+        1,
+        Lens("l2", f=1),
+        1,
+        Mirror("m1", Rc=-15),
+        10,
+        Mirror("m2", Rc=15),
+    )
 
-    def setUp(self):
-        self.model = Model()
+    # Set the laser parameters.
+    model.lsr.p1.o.q = BeamParam(w0=370e-6, z=-0.09)
 
-        self.model.chain(
-            Laser("lsr"),
-            1.0,
-            Lens("l1"),
-            1.0,
-            Lens("l2"),
-            1.0,
-            Mirror("m1"),
-            1.0,
-            Mirror("m2"),
+    return TraceOptimiser(model)
+
+
+def test_telescope_position_optimisation(telescope_optimiser):
+    """Test target beam size optimisation with two lenses of equal and opposite focal lengths."""
+    tol = 1e-10
+
+    model = telescope_optimiser.model
+
+    # Set parameters that can be varied.
+    telescope_optimiser.allow(
+        BoundedAttributeQuantity(
+            item=model.lsr, attribute="p1.o.space.L", bounds=(0.1, 1.5)
         )
+    )
+    telescope_optimiser.allow(
+        BoundedAttributeQuantity(
+            item=model.l1, attribute="p2.o.space.L", bounds=(0.1, 1.5)
+        )
+    )
 
-        # Create system for optimiser.
-        self.system = Assembly(self.model)
+    # Set target to optimise mode matching.
+    telescope_optimiser.target(
+        LinearAttributeQuantity(model.m1, "p2.o.qx.w", target=1.9e-3)
+    )
 
-    def test_telescope_position_optimisation(self):
-        """Test target beam size optimisation with two lenses of equal and opposite focal lengths."""
-        initial_beam_size = 0.5e-3
-        final_beam_size = 1.5e-3
-        tol = 1e-7
+    # Solve.
+    telescope_optimiser.optimise(rhoend=tol)
 
-        # Set beam waist to be at the laser.
-        self.model.lsr.p1.o.q = BeamParam(w0=initial_beam_size, z=0)
+    assert telescope_optimiser.is_optimised
 
-        # Set lens focal lengths.
-        self.model.l1.f = -1
-        self.model.l2.f = 1
-
-        # Set parameters that can be varied.
-        self.system.allow(self.model.lsr.p1.o.space, "L", bounds=(0.1, 1.5))
-        self.system.allow(self.model.l1.p2.o.space, "L", bounds=(0.1, 1.5))
-
-        # Set target beam size at mirrors beyond lenses.
-        self.system.target(self.model.m1.p1.i, "qx", "w", value=final_beam_size)
-        self.system.target(self.model.m2.p1.i, "qx", "w", value=final_beam_size)
-
-        # Solve.
-        self.system.solve(tol=1e-10)
-
-        # Check final beam is collimated.
-        print(self.model.m1.p1.i.qx.w)
-        m1diff = (self.model.m1.p1.i.qx.w - final_beam_size)/final_beam_size
-        m2diff = (self.model.m2.p1.i.qx.w - final_beam_size)/final_beam_size
-        print('Relative Diff at M1: {m1diff}, Relative Diff at M2: {m2diff}')
-        print('Max relative difference: '+str(max(m1diff,m2diff)))
-        assert abs(m1diff) < tol
-        assert abs(m2diff) < tol
-
-if __name__ == '__main__':
-    pytest.main(args=['-v', '-s'])
+    # Check the beam is now close to the target.
+    for param in telescope_optimiser.targets:
+        assert abs(param.target_difference()) <= 1e-5
