@@ -8,6 +8,14 @@
 
 .. autoclass:: Space
 
+.. rubric:: Properties
+
+.. autosummary::
+    :toctree: generated/
+
+    Space.portA
+    Space.portB
+
 .. rubric:: Methods
 
 .. autosummary::

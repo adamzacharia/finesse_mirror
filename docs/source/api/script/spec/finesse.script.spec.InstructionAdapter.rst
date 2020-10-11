@@ -13,12 +13,16 @@
 .. autosummary::
     :toctree: generated/
 
-    InstructionAdapter.signature_parameters
-    InstructionAdapter.signature_positional_args
-    InstructionAdapter.signature_keyword_args
+    InstructionAdapter.full_name
+    InstructionAdapter.short_name
+    InstructionAdapter.docstring_type
+    InstructionAdapter.signature_type
     InstructionAdapter.signature_type_excluded_args
     InstructionAdapter.signature_type_nargs
     InstructionAdapter.signature_type_extra_nargs
+    InstructionAdapter.signature_parameters
+    InstructionAdapter.signature_positional_args
+    InstructionAdapter.signature_keyword_args
 
 .. rubric:: Methods
 
@@ -29,3 +33,4 @@
     InstructionAdapter.apply
     InstructionAdapter.get
     InstructionAdapter.script
+    InstructionAdapter.syntax

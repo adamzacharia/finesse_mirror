@@ -8,6 +8,14 @@
 
 .. autoclass:: Wire
 
+.. rubric:: Properties
+
+.. autosummary::
+    :toctree: generated/
+
+    Wire.portA
+    Wire.portB
+
 .. rubric:: Methods
 
 .. autosummary::
@@ -15,3 +23,4 @@
 
     Wire.__init__
     Wire.connect
+    Wire.fill

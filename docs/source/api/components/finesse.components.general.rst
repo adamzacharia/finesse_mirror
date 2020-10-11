@@ -14,7 +14,6 @@
     FrequencyGenerator
     Connector
     Variable
-    Surface
 
 .. rubric:: Enums
 
@@ -29,4 +28,5 @@
 .. autosummary::
     :toctree: generated/
 
+    borrows_nodes
     determine_coupling_type

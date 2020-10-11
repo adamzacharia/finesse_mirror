@@ -18,6 +18,6 @@
     KatParserError.with_syntax_error
     KatParserError.with_unsupported_field
     KatParserError.with_parsed_statement
+    KatParserError.with_duplicate_statement
     KatParserError.find_column
-    KatParserError.expected
     KatParserError.interpret_exception

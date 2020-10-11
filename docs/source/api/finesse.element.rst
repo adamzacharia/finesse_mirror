@@ -16,6 +16,7 @@
     Operation
     ParameterRef
     Parameter
+    GeometricParameter
     ModelElement
 
 .. rubric:: Functions

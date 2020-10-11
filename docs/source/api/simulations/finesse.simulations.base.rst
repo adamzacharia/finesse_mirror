@@ -11,5 +11,6 @@
 .. autosummary::
     :toctree: base/
 
+    FrequencyContainer
     ModelData
     BaseSimulation

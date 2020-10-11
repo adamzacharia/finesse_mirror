@@ -10,6 +10,7 @@
     finesse.components.beamsplitter
     finesse.components.cavity
     finesse.components.directional_beamsplitter
+    finesse.components.dof
     finesse.components.electronics
     finesse.components.general
     finesse.components.isolator
@@ -26,4 +27,5 @@
     finesse.components.photodiode
     finesse.components.signal
     finesse.components.space
+    finesse.components.surface
     finesse.components.wire

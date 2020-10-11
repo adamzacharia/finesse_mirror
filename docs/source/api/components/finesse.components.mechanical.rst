@@ -13,7 +13,6 @@
 
     MIMOTFWorkspace
     Joint
-    PZT
     FreeMassWorkspace
     FreeMass
 

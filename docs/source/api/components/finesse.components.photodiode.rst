@@ -13,3 +13,4 @@
 
     PhotodiodeWorkspace
     Photodiode
+    Photodiode1Demod

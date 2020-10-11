@@ -15,6 +15,7 @@
 
     KLUMatrix.factor
     KLUMatrix.refactor
+    KLUMatrix.complex_t[::1]
     KLUMatrix.rgrowth
     KLUMatrix.rcond
     KLUMatrix.condest

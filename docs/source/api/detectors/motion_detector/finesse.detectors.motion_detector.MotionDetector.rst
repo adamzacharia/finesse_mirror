@@ -7,11 +7,3 @@
 .. rubric:: Overview
 
 .. autoclass:: MotionDetector
-
-.. rubric:: Methods
-
-.. autosummary::
-    :toctree: generated/
-
-    MotionDetector.__init__
-    MotionDetector.get_output

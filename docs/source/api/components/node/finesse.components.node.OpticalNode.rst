@@ -13,9 +13,7 @@
 .. autosummary::
     :toctree: generated/
 
-    OpticalNode.is_input
     OpticalNode.opposite
-    OpticalNode.q_mode
     OpticalNode.space
 
 .. rubric:: Methods

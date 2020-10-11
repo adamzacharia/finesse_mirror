@@ -16,7 +16,6 @@
     ABCDSolution.direction
     ABCDSolution.symbolic
     ABCDSolution.M
-    ABCDSolution.M_sym
 
 .. rubric:: Methods
 

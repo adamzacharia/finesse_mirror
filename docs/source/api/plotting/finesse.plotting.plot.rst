@@ -12,3 +12,10 @@
     :toctree: plot/
 
     Plotter
+
+.. rubric:: Functions
+
+.. autosummary::
+    :toctree: generated/
+
+    bode

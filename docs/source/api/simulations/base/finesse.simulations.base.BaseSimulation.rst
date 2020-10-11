@@ -33,4 +33,4 @@
     BaseSimulation.get_changing_edges
     BaseSimulation.run
     BaseSimulation.get_frequency_object
-    BaseSimulation.update_beam_parameter
+    BaseSimulation.get_node_info

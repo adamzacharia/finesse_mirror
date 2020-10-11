@@ -1,17 +1,18 @@
 =========================================
-``finesse.analysis.actions.UtilityTrace``
+``finesse.components.electronics.Filter``
 =========================================
 
-.. currentmodule:: finesse.analysis.actions
+.. currentmodule:: finesse.components.electronics
 
 .. rubric:: Overview
 
-.. autoclass:: UtilityTrace
+.. autoclass:: Filter
 
 .. rubric:: Methods
 
 .. autosummary::
     :toctree: generated/
 
-    UtilityTrace.__init__
-    UtilityTrace.do
+    Filter.__init__
+    Filter.fill
+    Filter.bode_plot

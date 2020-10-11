@@ -13,6 +13,7 @@
 .. autosummary::
     :toctree: generated/
 
+    Node.is_input
     Node.full_name
     Node.port_name
     Node.type
@@ -21,6 +22,7 @@
     Node.name
     Node.tag
     Node.component
+    Node.connection
 
 .. rubric:: Methods
 

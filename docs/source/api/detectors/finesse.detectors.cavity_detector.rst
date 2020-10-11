@@ -11,12 +11,4 @@
 .. autosummary::
     :toctree: cavity_detector/
 
-    CavityPropertyDetectorWorkspace
     CavityPropertyDetector
-
-.. rubric:: Enums
-
-.. autosummary::
-    :toctree: cavity_detector/
-
-    CavityProperty
