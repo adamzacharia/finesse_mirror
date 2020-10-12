@@ -1,4 +1,4 @@
-"""Kat file parser syntax error message suggestion tests."""
+"""Kat file parser syntax error message tests."""
 
 import pytest
 from finesse.script import KatParserError

@@ -14,7 +14,7 @@ from difflib import get_close_matches
 from collections.abc import Iterable
 import logging
 import numpy as np
-from .exceptions import KatParserError, NamespaceNotFoundError, FieldAmbiguousError
+from .exceptions import NamespaceNotFoundError, FieldAmbiguousError
 from .. import Model, components, detectors, gaussian, locks, element
 from ..components import mechanical, electronics
 from ..components.ligo import suspensions as ligo
@@ -74,14 +74,48 @@ class ParsedStatement:
 
     @property
     def user_instruction(self):
-        """The instruction (optional namespace plus required field) specified in the script.
+        """The full instruction as specified by the user in the script.
+
+        This is used in error messages when referring to what the user wrote.
 
         Note: whitespace is normalised.
+
+        Examples
+        --------
+        "laser l1" returns "laser l1"
+
+        "lambda" returns "lambda"
+
+        "model lambda" returns "model lambda"
         """
         pieces = [self.field]
+
         if self.user_defined_namespace:
             pieces.insert(0, self.namespace)
-        return " ".join([piece.strip() for piece in pieces])
+
+        return " ".join([piece for piece in pieces])
+
+    @property
+    def user_directive(self):
+        """The first/both part(s) of user's instruction depending on adapter type.
+
+        This is used in error messages when an error occurs with an instruction (e.g. with its
+        parameters).
+
+        Note: whitespace is normalised.
+
+        Examples
+        --------
+        "laser l1" returns "laser"
+
+        "lambda" returns "lambda"
+
+        "model lambda" returns "model lambda"
+        """
+        if self.fixed_field:
+            return self.user_instruction
+
+        return self.namespace
 
     @property
     def adapter(self):
@@ -1180,10 +1214,11 @@ class AnalysisAdapter(InstructionAdapter):
 
         try:
             action = action_type(*args, **kwargs)
-        except TypeError as e:
-            # The constructor call was invalid. Interpret the exception in the context of the action
-            # spec.
-            KatParserError.interpret_exception(e, statement)
+        except Exception as e:
+            # The constructor call was invalid. Add the current statement to the exception so an
+            # error handler can figure out the correct line.
+            e.statement = statement
+
             raise e
 
         return action

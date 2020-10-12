@@ -1,5 +1,6 @@
 """Model builder for parsed statements."""
 
+import re
 import logging
 from collections import deque
 
@@ -11,6 +12,7 @@ from .spec import KatSpec
 from .lexer import KatLexer
 from .parser import KatYACC, BaseClosure
 from .exceptions import KatParserError, KatReferenceError
+from ..utilities.misc import ngettext
 
 LOGGER = logging.getLogger(__name__)
 
@@ -139,8 +141,50 @@ class KatParser(BaseKatParser):
             # set the model field, etc.
             statement.adapter.apply(model, statement)
         except Exception as e:
+            # Actions set the particular sub-statement that caused the error.
+            statement = getattr(e, "statement", statement)
+
+            # Replace the called method name with the instruction's canonical name.
+            msg = re.sub(
+                r"(\<lambda\>|\w+)\(\)", f"'{statement.user_directive}'", e.args[0],
+            )
+
+            if isinstance(e, TypeError):
+                # Compile some patterns to use to figure out why the call failed.
+                unexpected_kwarg = re.match(
+                    fr"'{statement.user_directive}' got an unexpected keyword argument '\w+'",
+                    msg,
+                )
+                too_many_args = re.match(
+                    fr"'{statement.user_directive}' takes (\d+) positional arguments? but (\d+) "
+                    fr"were given",
+                    msg,
+                )
+
+                if unexpected_kwarg:
+                    kwarglist = ", ".join(statement.adapter.signature_keyword_args)
+                    msg = f"{msg} (available keyword arguments: {kwarglist})"
+                elif too_many_args:
+                    # Positional args issue.
+                    arglist = ", ".join(statement.adapter.signature_positional_args)
+                    supported_nargs = statement.adapter.signature_type_nargs
+                    extra_nargs = statement.adapter.signature_type_extra_nargs
+
+                    argstr = ngettext(
+                        supported_nargs, "argument", "arguments", sub=False
+                    )
+                    ngiven = int(too_many_args.group(2)) - extra_nargs
+
+                    msg = (
+                        f"'{statement.user_directive}' takes {supported_nargs} positional "
+                        f"{argstr} ({arglist}) but {ngiven} were given"
+                    )
+
+            # Update the exception message.
+            e.args = (msg, *e.args[1:]) if len(e.args) >= 1 else (msg,)
+
             # Raise exception with bad line.
-            raise KatParserError.with_parsed_statement(e, statement, self.text) from e
+            raise KatParserError.with_parsed_statement(e, statement, self.text)
 
     def _resolve_closures(self, model, args, kwargs):
         """Resolve statement closures to point to their real model targets.

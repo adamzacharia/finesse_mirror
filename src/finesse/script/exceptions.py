@@ -3,9 +3,8 @@
 For general exceptions, see :mod:`.finesse.exceptions`.
 """
 
-import re
 from ..exceptions import FinesseException
-from ..utilities.misc import ngettext, option_list
+from ..utilities.misc import option_list
 
 
 class KatReferenceError(FinesseException):
@@ -124,27 +123,14 @@ class KatParserError(FinesseException):
 
         message_lines = []
 
-        if isinstance(exception_or_message, AssertionError):
-            # Don't include the script details because it's likely not important.
-            msg = (
-                exception_or_message.args[0]
-                if exception_or_message.args
-                else "assertion error"
-            )
-            return cls(msg, **kwargs)
-
         # Detect inappropriate use of functions.
         func_substr = f"'{FunctionClosure.__name__}'"
         if isinstance(exception_or_message, TypeError) and func_substr in str(
             exception_or_message
         ):
-            cls.interpret_exception(exception_or_message, statement)
             exception_or_message = str(exception_or_message).replace(
                 func_substr, "expression"
             )
-
-        if isinstance(exception_or_message, Exception):
-            cls.interpret_exception(exception_or_message, statement)
 
         error_msg = str(exception_or_message)
         lineno = statement.lineno
@@ -241,100 +227,6 @@ class KatParserError(FinesseException):
             last_cr = 0
         column = index - last_cr
         return column
-
-    @classmethod
-    def interpret_exception(cls, exception, statement):
-        """Try to interpret the thrown exception for a parsed statement and replace with some hints.
-
-        This replaces the method part of the exception's error message (e.g. `__init__()` for
-        components, or `Method.lambda0` for methods) with the namespace of the command being called.
-
-        It also changes the number of arguments reported to be available for the command due to
-        differences between supported kat script arguments and Python API arguments.
-
-        Parameters
-        ----------
-        exception : Exception
-            The thrown exception.
-
-        statement : :class:`~finesse.script.parser.ParsedStatement`
-            The offending statement.
-        """
-        if getattr(exception, "interpreted", False):
-            # This exception was already interpreted. This prevents exceptions thrown by nested
-            # actions from being reinterpreted in the context of the outermost action.
-            return
-
-        if not exception.args:
-            # Nothing we can do.
-            return
-
-        # Replace the called method name with the instruction's canonical name.
-        msg = re.sub(
-            r"(\<lambda\>|\w+)\(\)",
-            f"'{statement.user_instruction}'",
-            exception.args[0],
-        )
-
-        try:
-            adapter = statement.adapter
-        except ValueError:
-            # The adapter is not available, probably because it can't be determined from the user's
-            # statement. There's not much we can do.
-            adapter = None
-
-        if adapter is not None:
-            msg = cls._format_exception_msg_with_adapter(
-                msg, exception, statement, adapter
-            )
-
-        if len(exception.args) >= 1:
-            args = (msg, *exception.args[1:])
-        else:
-            args = (msg,)
-
-        exception.args = args
-
-        # Label that this exception was interpreted.
-        exception.interpreted = True
-
-    @classmethod
-    def _format_exception_msg_with_adapter(cls, msg, exception, statement, adapter):
-        """Format an exception message where the intended adapter has been determined."""
-        if isinstance(exception, TypeError):
-            if "positional argument" in msg:
-                # Replace the message "'function' takes n positional arguments but m were given".
-                matches = re.findall(r"\b[0-9]+\b", msg)
-
-                args_supported = adapter.signature_type_nargs
-                argstr = ngettext(args_supported, "argument", "arguments", sub=False)
-
-                # Make list of supported arguments.
-                arglist = ", ".join(adapter.signature_positional_args)
-
-                if len(matches) == 2:
-                    num_given = int(matches[1]) - adapter.signature_type_extra_nargs
-                    wasstr = ngettext(num_given, "was", "were", sub=False)
-
-                    msg = (
-                        f"'{statement.user_instruction}' takes {args_supported} positional "
-                        f"{argstr} ({arglist}) but {num_given} {wasstr} given"
-                    )
-                elif len(matches) == 3:
-                    # There are a variable number of arguments supported by the method.
-                    num_given = int(matches[2]) - adapter.signature_type_extra_nargs
-                    wasstr = ngettext(num_given, "was", "were", sub=False)
-
-                    msg = (
-                        f"'{statement.user_instruction}' takes up to {args_supported} positional "
-                        f"arguments ({arglist}) but {num_given} {wasstr} given"
-                    )
-            # Replace the message "'function' got an unexpected keyword argument 'k'".
-            elif "unexpected keyword argument" in msg:
-                kwarglist = ", ".join(adapter.signature_keyword_args)
-                msg = f"{msg} (available keyword arguments: {kwarglist})"
-
-        return msg
 
 
 class NamespaceNotFoundError(ValueError):
