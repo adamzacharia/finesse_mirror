@@ -486,7 +486,7 @@ class Cavity(ModelElement):
         :getter: Returns a :class:`numpy.ndarray` of the cavity stability in the tangential and
                  sagittal planes, respectively. (read-only).
         """
-        return np.array([self.gx, self.gy])
+        return np.array([self.mx, self.my])
 
     def __compute_m(self, direction):
         ABCD = self.__get_ABCD(direction)

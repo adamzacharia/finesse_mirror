@@ -19,11 +19,11 @@
     :toctree: generated/
 
     calltracker
-    construct_grids
     valid_name
     check_name
     pairwise
     find
     find_nearest
+    is_iterable
     ngettext
     option_list

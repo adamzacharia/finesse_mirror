@@ -14,7 +14,6 @@
     :toctree: generated/
 
     BeamParam.symbolic
-    BeamParam.nr
     BeamParam.q
     BeamParam.w
     BeamParam.divergence
@@ -26,8 +25,10 @@
     :toctree: generated/
 
     BeamParam.__init__
+    BeamParam.depends_on
     BeamParam.eval
     BeamParam.wavelength
+    BeamParam.nr
     BeamParam.z
     BeamParam.zr
     BeamParam.beamsize

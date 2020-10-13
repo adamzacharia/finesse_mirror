@@ -8,4 +8,5 @@
     :toctree: compute/
 
     finesse.detectors.compute.camera
+    finesse.detectors.compute.gaussian
     finesse.detectors.compute.power

@@ -8,3 +8,5 @@
     :toctree: tracing/
 
     finesse.tracing.assembly
+    finesse.tracing.ctracer
+    finesse.tracing.tools

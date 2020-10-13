@@ -12,5 +12,4 @@
     :toctree: generated/
 
     beam_trace
-    utility_trace
     abcd

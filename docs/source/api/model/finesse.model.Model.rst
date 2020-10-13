@@ -75,6 +75,7 @@
     Model.add_frequency
     Model.get_frequency_object
     Model.chain
+    Model.link
     Model.connect
     Model.plot_graph
     Model.get_changing_edges_elements
@@ -89,5 +90,7 @@
     Model.create_mismatch
     Model.update_gauss
     Model.ABCD
+    Model.acc_gouy
+    Model.cavity_mismatch
+    Model.propagate_beam
     Model.beam_trace
-    Model.utility_trace

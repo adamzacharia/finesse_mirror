@@ -11,4 +11,5 @@
 .. autosummary::
     :toctree: motion_detector/
 
+    MotionDetectorWorkspace
     MotionDetector

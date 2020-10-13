@@ -1,17 +1,24 @@
 ============================================
-``finesse.components.electronics.FilterZPK``
+``finesse.components.electronics.ZPKFilter``
 ============================================
 
 .. currentmodule:: finesse.components.electronics
 
 .. rubric:: Overview
 
-.. autoclass:: FilterZPK
+.. autoclass:: ZPKFilter
+
+.. rubric:: Properties
+
+.. autosummary::
+    :toctree: generated/
+
+    ZPKFilter.sys
 
 .. rubric:: Methods
 
 .. autosummary::
     :toctree: generated/
 
-    FilterZPK.__init__
-    FilterZPK.eval
+    ZPKFilter.__init__
+    ZPKFilter.eval

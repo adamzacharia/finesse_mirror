@@ -1,8 +1,8 @@
 ======================================
-``finesse.components.general.Surface``
+``finesse.components.surface.Surface``
 ======================================
 
-.. currentmodule:: finesse.components.general
+.. currentmodule:: finesse.components.surface
 
 .. rubric:: Overview
 

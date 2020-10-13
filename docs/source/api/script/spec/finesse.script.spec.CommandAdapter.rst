@@ -7,12 +7,3 @@
 .. rubric:: Overview
 
 .. autoclass:: CommandAdapter
-
-.. rubric:: Methods
-
-.. autosummary::
-    :toctree: generated/
-
-    CommandAdapter.__init__
-    CommandAdapter.apply
-    CommandAdapter.get
