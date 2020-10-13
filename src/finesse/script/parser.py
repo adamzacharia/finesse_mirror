@@ -11,11 +11,7 @@ from networkx import DiGraph
 
 from .spec import KatSpec, ParsedStatement
 from .lexer import KatLexer, KatParameterLexer
-from .exceptions import (
-    KatParserError,
-    KatReferenceError,
-    DirectiveNotFoundError,
-)
+from .exceptions import KatParserError, KatReferenceError
 from ..utilities.misc import option_list
 
 LOGGER = logging.getLogger(__name__)
@@ -215,24 +211,8 @@ class KatYACC(Parser):
 
         try:
             statement = ParsedStatement(directive, args, kwargs, lineno, name=name)
-        except DirectiveNotFoundError as e:
-            # The directive was not recognised. Try to guess what the user meant and give
-            # suggestions.
-            possibilities = [
-                f"'{guess}'"
-                for guess in self._kat_spec.match_fuzzy_directive(directive)
-            ]
-
-            msg = str(e)
-
-            if possibilities:
-                msg += f" Perhaps you meant {option_list(possibilities)}?"
-
-            raise KatParserError.with_syntax_error(
-                msg, lineno, None, script=self.original_text
-            )
         except Exception as e:
-            # Anything else, such as InconsistentDirectiveNamingError.
+            # Anything, such as InconsistentDirectiveNamingError.
             raise KatParserError.with_syntax_error(
                 e, lineno, None, script=self.original_text
             )

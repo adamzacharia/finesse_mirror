@@ -8,6 +8,8 @@ from collections import deque
 from sly import Lexer
 
 from .spec import KatSpec
+from .exceptions import KatParserError, DirectiveNotFoundError
+from ..utilities.misc import option_list
 
 LOGGER = logging.getLogger(__name__)
 
@@ -244,6 +246,8 @@ class KatLexer(Lexer):
 
                     # Reset flags.
                     self._has_directive = False
+            else:
+                raise DirectiveNotFoundError(t.value, t.lineno, t.index)
         else:
             # We've already seen a directive, so this must be its name.
             if adapter is not None:

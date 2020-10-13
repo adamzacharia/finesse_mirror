@@ -220,8 +220,11 @@ class DirectiveNotFoundError(ValueError):
     :class:`.FinesseException`.
     """
 
-    def __init__(self, directive, **kwargs):
+    def __init__(self, directive, lineno, index, **kwargs):
         super().__init__(f"Directive '{directive}' not recognised.", **kwargs)
+        self.directive = directive
+        self.lineno = lineno
+        self.index = index
 
 
 class InconsistentDirectiveNamingError(ValueError):

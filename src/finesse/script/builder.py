@@ -11,8 +11,8 @@ from .base import BaseKatParser
 from .spec import KatSpec
 from .lexer import KatLexer
 from .parser import KatYACC, BaseClosure
-from .exceptions import KatParserError, KatReferenceError
-from ..utilities.misc import ngettext
+from .exceptions import KatParserError, KatReferenceError, DirectiveNotFoundError
+from ..utilities.misc import ngettext, option_list
 
 LOGGER = logging.getLogger(__name__)
 
@@ -58,7 +58,24 @@ class KatParser(BaseKatParser):
         tokens = lexer.tokenize(self.text)
 
         parser = KatYACC(self.text)
-        parser.parse(tokens)
+
+        try:
+            parser.parse(tokens)
+        except DirectiveNotFoundError as e:
+            # A directive was not found.
+            msg = str(e)
+
+            # Try to figure out what the user meant.
+            possibilities = [
+                f"'{guess}'" for guess in KatSpec().match_fuzzy_directive(e.directive)
+            ]
+
+            if possibilities:
+                msg += f" Perhaps you meant {option_list(possibilities)}?"
+
+            raise KatParserError.with_syntax_error(
+                msg, e.lineno, e.index, script=self.text
+            ) from e
 
         # Sort and throw errors from tokenisation and parsing that weren't thrown immediately (e.g.
         # unclosed delimiters).
