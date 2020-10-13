@@ -195,7 +195,7 @@ class KatYACC(Parser):
 
     def statement_for_built_variable_field_object(self, adapter, pobj):
         """Get the statement corresponding to the specified variable field adapter and object."""
-        for namespace in adapter.names:
+        for namespace in adapter.aliases:
             for statement in self.statements:
                 if statement.namespace == namespace and statement.field == pobj.name:
                     return statement

@@ -73,10 +73,10 @@ class InstructionDirective(ObjectDescription, metaclass=abc.ABCMeta):
         return get_doc_object(self.adapter.docstring_type)
 
     @property
-    def aliases(self):
-        names = set(self.adapter.names)
-        names.remove(self.adapter.full_name)
-        return names
+    def other_aliases(self):
+        aliases = set(self.adapter.aliases)
+        aliases.remove(self.adapter.full_name)
+        return aliases
 
     def generate_docstring(self):
         """Generate the docstring for the object.
@@ -156,7 +156,7 @@ class InstructionDirective(ObjectDescription, metaclass=abc.ABCMeta):
             else:
                 required_params.append(param)
 
-        aliases = sorted(self.aliases, key=lambda cmp: (len(cmp), cmp))
+        other_aliases = sorted(self.other_aliases, key=lambda cmp: (len(cmp), cmp))
 
         # Add description.
         add_text(" ".join(self.doc_obj["Summary"]))
@@ -182,10 +182,10 @@ class InstructionDirective(ObjectDescription, metaclass=abc.ABCMeta):
             add_param_text("Optional Parameters", optional_params)
 
         # Add aliases.
-        if aliases:
+        if other_aliases:
             add_text(":Aliases:")
             add_text("\n")
-            alias_list = ", ".join([f"``{alias}``" for alias in aliases])
+            alias_list = ", ".join([f"``{alias}``" for alias in other_aliases])
             add_text(indent(alias_list, "  "))
             add_text("\n\n")
 

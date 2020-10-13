@@ -205,7 +205,7 @@ def _to_multiline(args, indent_level=0):
 
 
 class InstructionAdapter(metaclass=abc.ABCMeta):
-    """Adapter defining a kat script instruction and how it maps to a type.
+    """Adapter defining a kat script instruction and how it maps to/from a type.
 
     This encapsulates the required information to take a kat script instruction and generate a
     corresponding Python object (e.g. a :class:`.Laser` from a `laser l1 ...` instruction) and to
@@ -217,10 +217,10 @@ class InstructionAdapter(metaclass=abc.ABCMeta):
 
     Parameters
     ----------
-    names : str or sequence
-        The instruction name(s). Additional names define aliases. The first is considered the full
-        name and is dumped in full archival mode. The last is considered the short form name and
-        used in default dump mode. Any others are only used for parsing.
+    aliases : str or sequence
+        The instruction alias(es). The first is considered the full name and is dumped in full
+        archival mode. The last is considered the short form name and used in default dump mode. Any
+        other specified names are only supported for parsing.
 
     ptype : type
         The Python type this instruction interacts with. This is used to build Python objects for
@@ -255,8 +255,8 @@ class InstructionAdapter(metaclass=abc.ABCMeta):
         following entry would remap `kwargs` to the attribute `_specified_params`:
         ``"kwargs": (("_specified_params", SigParameter.VAR_KEYWORD), {})``.
 
-        Note: when a parameter has no explict default value, the keyword-only argument `default`
-        should be left out or explicitly set to :py:attr:`inspect.Parameter.empty`.
+        Note: when a parameter has no explicit default value, the keyword-only argument `default`
+        should be left out or set to :py:attr:`inspect.Parameter.empty`.
 
     can_parse : bool, optional
         Whether the instruction can be parsed from kat script; defaults to True.
@@ -292,7 +292,7 @@ class InstructionAdapter(metaclass=abc.ABCMeta):
 
     def __init__(
         self,
-        names,
+        aliases,
         ptype,
         callspec,
         arg_proxy_map=None,
@@ -300,13 +300,13 @@ class InstructionAdapter(metaclass=abc.ABCMeta):
         can_unparse=True,
         singular=True,
     ):
-        if isinstance(names, str):
-            names = [names]
+        if isinstance(aliases, str):
+            aliases = [aliases]
 
-        if len(names) < 1:
-            raise ValueError("At least one alias must be specified in 'names'")
+        if len(aliases) < 1:
+            raise ValueError("At least one alias must be specified in 'aliases'")
 
-        self.names = names
+        self.aliases = aliases
         self.ptype = ptype
 
         # Ensure default keys are present.
@@ -319,11 +319,11 @@ class InstructionAdapter(metaclass=abc.ABCMeta):
 
     @property
     def full_name(self):
-        return self.names[0]
+        return self.aliases[0]
 
     @property
     def short_name(self):
-        return self.names[-1]
+        return self.aliases[-1]
 
     @abc.abstractmethod
     def apply(self, model, statement):
@@ -1666,25 +1666,23 @@ class KatSpec(metaclass=Singleton):
         elif hasattr(priority, "casefold") and priority.casefold() == "highest":
             priority = min(self._variable_field_namespace_priority.values()) - 1
 
-        names = adapter.names
-
-        for name in names:
-            if name in self.variable_field_adapters:
+        for alias in adapter.aliases:
+            if alias in self.variable_field_adapters:
                 if overwrite:
                     LOGGER.info(
-                        f"Overwriting existing namespace '{name}' with {adapter}"
+                        f"Overwriting existing namespace '{alias}' with {adapter}"
                     )
 
                     # Remove the existing name from the priority list.
-                    del self._variable_field_namespace_priority[name]
+                    del self._variable_field_namespace_priority[alias]
                 else:
                     raise KeyError(
-                        f"Namespace '{name}' from {adapter} already exists. If you intend to "
+                        f"Namespace '{alias}' from {adapter} already exists. If you intend to "
                         f"overwrite the existing definition, set overwrite=True."
                     )
 
-            self.variable_field_adapters[name] = adapter
-            self._variable_field_namespace_priority[name] = priority
+            self.variable_field_adapters[alias] = adapter
+            self._variable_field_namespace_priority[alias] = priority
 
     def register_fixed_field_adapter(self, namespace, adapter, overwrite=False):
         """Add adapter for a fixed-field namespace.
@@ -1706,19 +1704,19 @@ class KatSpec(metaclass=Singleton):
         """
         assert namespace is not None
 
-        for name in adapter.names:
-            if name in self.fixed_field_adapters[namespace]:
+        for alias in adapter.aliases:
+            if alias in self.fixed_field_adapters[namespace]:
                 if overwrite:
                     LOGGER.info(
-                        f"Overwriting existing {namespace} field '{name}' with {adapter}"
+                        f"Overwriting existing {namespace} field '{alias}' with {adapter}"
                     )
                 else:
                     raise ValueError(
-                        f"Field '{name}' in namespace {namespace} already exists. If you intend to "
+                        f"Field '{alias}' in namespace {namespace} already exists. If you intend to "
                         f"overwrite the existing definition, set overwrite=True."
                     )
 
-            self.fixed_field_adapters[namespace][name] = adapter
+            self.fixed_field_adapters[namespace][alias] = adapter
 
     def register_element(self, names, type_, **kwargs):
         """Add support for a model element such as a component or detector.
