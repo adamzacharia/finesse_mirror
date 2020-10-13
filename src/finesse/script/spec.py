@@ -194,7 +194,7 @@ def _value_is_none(value):
     return value is None or (hasattr(value, "value") and value.value is None)
 
 
-def to_multiline(args, indent_level=0):
+def _to_multiline(args, indent_level=0):
     """Convert arg list to multi-line arg string."""
     args = [arg.strip() for arg in args]
     indent = " " * 4
@@ -798,9 +798,9 @@ class InstructionAdapter(metaclass=abc.ABCMeta):
 
         return {
             "pos_args": " ".join(optional_as_positional),
-            "pos_args_multi": to_multiline(optional_as_positional, indent_level),
+            "pos_args_multi": _to_multiline(optional_as_positional, indent_level),
             "key_args": " ".join(optional_as_keyword),
-            "key_args_multi": to_multiline(optional_as_keyword, indent_level),
+            "key_args_multi": _to_multiline(optional_as_keyword, indent_level),
         }
 
     def _build_syntax_param_mapping(self):
@@ -870,9 +870,9 @@ class InstructionAdapter(metaclass=abc.ABCMeta):
 
         return {
             "pos_args": " ".join(optional_as_positional),
-            "pos_args_multi": to_multiline(optional_as_positional),
+            "pos_args_multi": _to_multiline(optional_as_positional),
             "key_args": " ".join(optional_as_keyword),
-            "key_args_multi": to_multiline(optional_as_keyword),
+            "key_args_multi": _to_multiline(optional_as_keyword),
         }
 
     def _katify_value(self, value, full, indent_level):
