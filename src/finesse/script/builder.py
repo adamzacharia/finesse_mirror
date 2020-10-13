@@ -90,6 +90,7 @@ class KatParser(BaseKatParser):
 
             raise KatParserError.with_cyclic_statements(cyclic_statements)
 
+        # Elements moved to last in the build queue.
         punted = []
 
         while node_names:
@@ -109,12 +110,10 @@ class KatParser(BaseKatParser):
                 # already, so we don't need to build it.
                 continue
 
-            # FIXME: use adapter to get aliases here...
-            if statement.namespace in ("cav", "cavity") and statement not in punted:
-                # We cannot determine the dependencies for some elements, so the best we can do is
-                # build them last.
+            if statement.adapter.build_last and statement not in punted:
                 LOGGER.debug(
-                    f"Encountered cavity statement ({statement}), moving to back of parsing queue."
+                    f"Encountered statement with 'build_last' flag ({statement}); moving to back "
+                    f"of parsing queue."
                 )
                 node_names.append(node_name)
                 punted.append(statement)

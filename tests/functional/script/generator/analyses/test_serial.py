@@ -109,7 +109,7 @@ def test_serial_analysis__one_child(generator, serial_analysis__one_child):
     """Test dumped canonical kat script for a serial analysis, with one child."""
     assert (
         generator.analysis_script(serial_analysis__one_child.analysis)
-        == """analysis serial (
+        == """serial (
     xaxis (
         "m1.phi"
         lin
@@ -149,7 +149,7 @@ def test_serial_analysis__one_child__full(generator, serial_analysis__one_child)
     mode."""
     assert (
         generator.analysis_script(serial_analysis__one_child.analysis, full=True)
-        == """analysis serial (
+        == """serial (
     xaxis (
         "m1.phi"
         lin
@@ -203,7 +203,7 @@ def test_serial_analysis__two_children(generator, serial_analysis__two_children)
     """Test dumped canonical kat script for a serial analysis, with two children."""
     assert (
         generator.analysis_script(serial_analysis__two_children.analysis)
-        == """analysis serial (
+        == """serial (
     xaxis (
         "m1.phi"
         lin
@@ -273,7 +273,7 @@ def test_serial_analysis__two_children__full(generator, serial_analysis__two_chi
     mode."""
     assert (
         generator.analysis_script(serial_analysis__two_children.analysis, full=True)
-        == """analysis serial (
+        == """serial (
     xaxis (
         "m1.phi"
         lin
@@ -372,7 +372,7 @@ def test_serial_analysis__nested(generator, serial_analysis__nested):
     """Test dumped canonical kat script for a serial analysis, with nested children."""
     assert (
         generator.analysis_script(serial_analysis__nested.analysis)
-        == """analysis serial (
+        == """serial (
     xaxis (
         "m1.phi"
         lin
@@ -474,7 +474,7 @@ def test_serial_analysis__nested__full(generator, serial_analysis__nested):
     archival mode."""
     assert (
         generator.analysis_script(serial_analysis__nested.analysis, full=True)
-        == """analysis serial (
+        == """serial (
     xaxis (
         "m1.phi"
         lin

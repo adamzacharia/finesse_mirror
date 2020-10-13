@@ -14,9 +14,9 @@ from .lexer import KatLexer, KatParameterLexer
 from .exceptions import (
     KatParserError,
     KatReferenceError,
-    NamespaceNotFoundError,
-    FieldAmbiguousError,
+    DirectiveNotFoundError,
 )
+from ..utilities.misc import option_list
 
 LOGGER = logging.getLogger(__name__)
 
@@ -193,62 +193,55 @@ class KatYACC(Parser):
 
         self._kat_spec = KatSpec()
 
-    def statement_for_built_variable_field_object(self, adapter, pobj):
-        """Get the statement corresponding to the specified variable field adapter and object."""
-        for namespace in adapter.aliases:
-            for statement in self.statements:
-                if statement.namespace == namespace and statement.field == pobj.name:
-                    return statement
-
     @_(
         "statement NEWLINE", "input statement NEWLINE",
     )
     def input(self, p):
         _do_log("input", p)
 
-    @_("field_and_params", "NAMESPACE WHITESPACE field_and_params")
+    @_("name_and_params", "PREAMBLE WHITESPACE name_and_params")
     def statement(self, p):
         _do_log("statement", p)
 
-        field, (args, kwargs), lineno = p.field_and_params
+        directive_or_name, (args, kwargs), lineno = p.name_and_params
 
         if len(p) == 1:
-            try:
-                # Work out the namespace using the FIELD token.
-                namespace = self._kat_spec.resolve_namespace(field)
-            except NamespaceNotFoundError as e:
-                raise KatParserError.with_namespace_syntax_error(
-                    e, field, lineno, None, self.original_text
-                ) from e
-            except FieldAmbiguousError as e:
-                namespace_list = ", ".join(e.namespaces)
-
-                raise KatParserError.with_syntax_error(
-                    f"Cannot resolve ambiguous field '{e.field}' without an explicit namespace "
-                    f"because it is provided by multiple namespaces ({namespace_list}). Please add "
-                    f"the intended namespace before '{e.field}', e.g. "
-                    f"'{e.namespaces[0]} {e.field}'.",
-                    lineno,
-                    None,
-                    self.original_text,
-                ) from e
-
-            user_defined_namespace = False
+            # This is a nameless instruction.
+            directive = directive_or_name
+            name = None
         else:
-            namespace = p.NAMESPACE
-            user_defined_namespace = True
+            directive = p.PREAMBLE
+            name = directive_or_name
 
-        statement = ParsedStatement(
-            namespace, field, args, kwargs, lineno, user_defined_namespace
-        )
+        try:
+            statement = ParsedStatement(directive, args, kwargs, lineno, name=name)
+        except DirectiveNotFoundError as e:
+            # The directive was not recognised. Try to guess what the user meant and give
+            # suggestions.
+            possibilities = [
+                f"'{guess}'"
+                for guess in self._kat_spec.match_fuzzy_directive(directive)
+            ]
 
-        statement_node = statement.node_name
+            msg = str(e)
+
+            if possibilities:
+                msg += f" Perhaps you meant {option_list(possibilities)}?"
+
+            raise KatParserError.with_syntax_error(
+                msg, lineno, None, script=self.original_text
+            )
+        except Exception as e:
+            # Anything else, such as InconsistentDirectiveNamingError.
+            raise KatParserError.with_syntax_error(
+                e, lineno, None, script=self.original_text
+            )
 
         try:
             # Check if there is already a statement.
             # NOTE: the node might already exist in the AST if it is a dependency of another, but in
             # that case it won't have a statement attached to it yet.
-            original_statement = self.ast.nodes[statement_node]["statement"]
+            original_statement = self.ast.nodes[statement.node_name]["statement"]
         except KeyError:
             # This is a unique statement.
             pass
@@ -259,27 +252,27 @@ class KatYACC(Parser):
             )
 
         # Add the statement as an AST node.
-        self.ast.add_node(statement_node, statement=statement)
+        self.ast.add_node(statement.node_name, statement=statement)
 
         # Add references as edges. Note: only named adapters can be referenced.
         for arg in statement.flattened_params():
             if isinstance(arg, BaseClosure):
                 for target in arg.targets:
                     # Direction is important for later topological sorting.
-                    self.ast.add_edge(target, statement_node, closure=arg)
+                    self.ast.add_edge(target, statement.node_name, closure=arg)
 
         return statement
 
     @_(
-        "FIELD empty",
-        "FIELD WHITESPACE params",
-        "FIELD MULTILINESTART params MULTILINEEND",
-        "FIELD WHITESPACE MULTILINESTART params MULTILINEEND",
+        "PREAMBLE empty",
+        "PREAMBLE WHITESPACE params",
+        "PREAMBLE MULTILINESTART params MULTILINEEND",
+        "PREAMBLE WHITESPACE MULTILINESTART params MULTILINEEND",
         # Allow thing() and thing ().
-        "FIELD LPAREN empty RPAREN",
-        "FIELD WHITESPACE LPAREN empty RPAREN",
+        "PREAMBLE LPAREN empty RPAREN",
+        "PREAMBLE WHITESPACE LPAREN empty RPAREN",
     )
-    def field_and_params(self, p):
+    def name_and_params(self, p):
         # We provide the lineno explicitly here because `statement` doesn't necessarily have a
         # terminal, and SLY doesn't track the lineno of non-terminals.
         try:
@@ -287,9 +280,9 @@ class KatYACC(Parser):
         except KeyError:
             params = [], {}
 
-        ret = p.FIELD, params, p.lineno
+        ret = p.PREAMBLE, params, p.lineno
 
-        _do_log("field_and_params", p, ret)
+        _do_log("name_and_params", p, ret)
         return ret
 
     @_("empty")

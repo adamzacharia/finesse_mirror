@@ -180,16 +180,16 @@ def _number_str_to_obj(value):
 class KatLexer(Lexer):
     """Kat lexer, default state."""
 
-    tokens = {NAMESPACE, FIELD, NEWLINE}
+    tokens = {PREAMBLE, NEWLINE}
 
     # Ignored patterns.
     ignore_comment = "#.*"
 
     def __init__(self):
-        # For detecting the namespace and field.
-        self._has_namespace = False
+        # For detecting the directive and name.
+        self._has_directive = False
 
-        # For parameter lists.
+        # For keeping track of parameter lists.
         self.nesting = []
 
         # Errors during tokenising. These are stored in a running list rather than being thrown
@@ -220,41 +220,50 @@ class KatLexer(Lexer):
                 self.errors.append((f"Unclosed '{character}'", lineno, index))
 
     @_(r"[a-zA-Z_][a-zA-Z0-9_]*")
-    def ID(self, t):
-        """ID token.
+    def PREAMBLE(self, t):
+        """PREAMBLE token.
 
-        Once we see the first non-namespace ID, we enter the parameter lexing state. That means
-        that "model myname" will trigger the new state, since "model" is a namespace, but
-        alternatively "myname" on its own will trigger it since "myname" is not a namespace. In the
-        latter case the "model" namespace is assumed.
+        If the PREAMBLE is a registered directive, and we've not yet seen a directive token, the
+        token is assumed to be the directive. If we've seen a directive already, we assume it's
+        instead the directive's corresponding name, whereupon we enter the parameter lexing state.
         """
-        is_namespace_token = t.value in KatSpec().namespaces
+        try:
+            adapter = KatSpec().directives[t.value]
+        except KeyError:
+            # Not a directive.
+            adapter = None
 
-        if not self._has_namespace and is_namespace_token:
-            t.type = "NAMESPACE"
-            self._has_namespace = True
+        if not self._has_directive:
+            if adapter is not None:
+                self._has_directive = True
+
+                if not adapter.named:
+                    # No need to wait for a name.
+                    LOGGER.debug("Pushing state from KatLexer to KatParameterLexer")
+                    self.push_state(KatParameterLexer)
+
+                    # Reset flags.
+                    self._has_directive = False
         else:
-            # We've already seen a NAMESPACE token, or the namespace is implied to be 'model' and
-            # the user skipped straight to the FIELD token.
-            if is_namespace_token:
-                LOGGER.info(
-                    f"Field token '{t.value}' is also the name of a namespace. Ensure that this is "
-                    f"what you want."
+            # We've already seen a directive, so this must be its name.
+            if adapter is not None:
+                LOGGER.warning(
+                    f"Name '{t.value}' is also the name of a directive, which may lead to "
+                    f"confusion."
                 )
 
-            t.type = "FIELD"
             LOGGER.debug("Pushing state from KatLexer to KatParameterLexer")
             self.push_state(KatParameterLexer)
 
             # Reset flags.
-            self._has_namespace = False
+            self._has_directive = False
 
         return t
 
     @_(r"[ \t]+")
     def WHITESPACE(self, t):
-        # Only care about whitespace if we have a namespace.
-        if self._has_namespace:
+        # Only care about whitespace if we have seen a directive.
+        if self._has_directive:
             return t
 
     @_(r"\n+")
@@ -265,7 +274,7 @@ class KatLexer(Lexer):
         command = t.value.splitlines()[0].split(" ")[0]
         self.errors.append(
             (
-                f"Instruction namespace or field '{command}' unrecognised",
+                f"Instruction directive '{command}' unrecognised",
                 self.lineno,
                 self.index,
             )

@@ -11,7 +11,7 @@ def test_array_fuzzing(syntax_parser, value):
 
     note(f"Array: {array}")
 
-    result = syntax_parser.parse(f"model fakefield {array}")
+    result = syntax_parser.parse(f"fakefield {array}")
     rval = result["fakefield"].args[0]
 
     try:

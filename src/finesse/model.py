@@ -1309,16 +1309,8 @@ class Model:
 
         Other Parameters
         ----------------
-        include_meta : bool, optional
-            Include metadata in comments in the dumped script; defaults to True.
-
-        full : bool, optional
-            Include all supported model and element arguments in the dumped script, including
-            defaults. By default this is False so only non-default values are dumped.
-
-        template_flags, optional
-            The template flags. If not specified, the template options are determined by the adapter
-            type.
+        **kwargs
+            Keyword arguments supported by :meth:`unparse`.
 
         Returns
         -------
@@ -1339,16 +1331,8 @@ class Model:
 
         Other Parameters
         ----------------
-        include_meta : bool, optional
-            Include metadata in comments in the dumped script; defaults to True.
-
-        full : bool, optional
-            Include all supported model and element arguments in the dumped script, including
-            defaults. By default this is False so only non-default values are dumped.
-
-        template_flags, optional
-            The template flags. If not specified, the template options are determined by the adapter
-            type.
+        **kwargs
+            Keyword arguments supported by :meth:`unparse_file`.
         """
         from .script import unparse_file
 

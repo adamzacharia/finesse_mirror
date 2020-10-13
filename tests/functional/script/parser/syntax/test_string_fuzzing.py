@@ -15,10 +15,10 @@ def test_strings(syntax_parser, string):
     single_string = string.replace("'", "\\'")
     double_string = string.replace('"', '\\"')
 
-    result = syntax_parser.parse(f"model fakefield '{single_string}'")
+    result = syntax_parser.parse(f"fakefield '{single_string}'")
     assert result["fakefield"].args == [string]
     assert result["fakefield"].kwargs == {}
 
-    result = syntax_parser.parse(f'model fakefield "{double_string}"')
+    result = syntax_parser.parse(f'fakefield "{double_string}"')
     assert result["fakefield"].args == [string]
     assert result["fakefield"].kwargs == {}

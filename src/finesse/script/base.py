@@ -24,8 +24,8 @@ class BaseKatParser(metaclass=abc.ABCMeta):
 
         Other Parameters
         ----------------
-        kwargs
-            Anything else supported by the parser.
+        **kwargs
+            Keyword parameters supported by :meth:`._do_parse`.
 
         Returns
         -------
@@ -56,8 +56,8 @@ class BaseKatParser(metaclass=abc.ABCMeta):
 
         Other Parameters
         ----------------
-        kwargs
-            Anything else supported by the parser.
+        **kwargs
+            Keyword parameters supported by :meth:`.parse`.
         """
         LOGGER.info(f"Parsing kat script from path: {path}")
 
@@ -82,12 +82,8 @@ class BaseKatGenerator(metaclass=abc.ABCMeta):
 
         Other Parameters
         ----------------
-        full : bool, optional
-            Include all supported model and element arguments in the dumped script, including
-            defaults. By default this is False so only non-default values are dumped.
-
-        include_meta : bool, optional
-            Include metadata in comments in the dumped script; defaults to True.
+        **kwargs
+            Keyword parameters supported by :meth:`._do_generate`.
 
         Returns
         -------
@@ -109,12 +105,8 @@ class BaseKatGenerator(metaclass=abc.ABCMeta):
 
         Other Parameters
         ----------------
-        full : bool, optional
-            Include all supported model and element arguments in the dumped script, including
-            defaults. By default this is False so only non-default values are dumped.
-
-        include_meta : bool, optional
-            Include metadata in comments in the dumped script; defaults to True.
+        **kwargs
+            Keyword parameters supported by :meth:`.dump`.
         """
         with open(path, "w") as fobj:
             fobj.writelines(self.dump(model, **kwargs))

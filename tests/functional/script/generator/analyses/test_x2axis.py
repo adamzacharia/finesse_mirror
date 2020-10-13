@@ -43,7 +43,7 @@ def test_x2axis_canonical__default_params(generator, x2axis_canonical__default_p
     """Test dumped canonical kat script for x2axis analysis, with default parameters."""
     assert (
         generator.analysis_script(x2axis_canonical__default_params.analysis)
-        == """analysis x2axis (
+        == """x2axis (
     "m1.phi"
     lin
     0
@@ -65,7 +65,7 @@ def test_x2axis_canonical__default_params__full(
     archival mode."""
     assert (
         generator.analysis_script(x2axis_canonical__default_params.analysis, full=True)
-        == """analysis x2axis (
+        == """x2axis (
     "m1.phi"
     lin
     0
@@ -90,7 +90,7 @@ def test_x2axis_canonical__custom_params(generator, x2axis_canonical__custom_par
     """Test dumped canonical kat script for x2axis analysis, with custom parameters."""
     assert (
         generator.analysis_script(x2axis_canonical__custom_params.analysis)
-        == """analysis x2axis (
+        == """x2axis (
     "m1.phi"
     lin
     0
@@ -135,7 +135,7 @@ def test_x2axis_canonical__custom_params__full(
     archival mode."""
     assert (
         generator.analysis_script(x2axis_canonical__custom_params.analysis, full=True)
-        == """analysis x2axis (
+        == """x2axis (
     "m1.phi"
     lin
     0

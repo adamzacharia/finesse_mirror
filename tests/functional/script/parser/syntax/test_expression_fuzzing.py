@@ -23,7 +23,7 @@ def test_expression_fuzzing(syntax_parser, value):
         # Not much we can do.
         assume(False)
 
-    result = syntax_parser.parse(f"model fakefield {value}")
+    result = syntax_parser.parse(f"fakefield {value}")
     rval = result["fakefield"].args[0]
 
     try:
@@ -36,32 +36,32 @@ def test_expression_fuzzing(syntax_parser, value):
 
 @given(a=FLOATS_NOINF)
 def test_expression_identity(syntax_parser, a):
-    result = syntax_parser.parse(f"model fakefield 1*{a}")
+    result = syntax_parser.parse(f"fakefield 1*{a}")
     assert result["fakefield"].args[0].eval() == a
 
 
 @given(a=FLOATS_NOINF)
 def test_expression_zero(syntax_parser, a):
-    result = syntax_parser.parse(f"model fakefield 0*{a}")
+    result = syntax_parser.parse(f"fakefield 0*{a}")
     assert result["fakefield"].args[0].eval() == 0
 
 
 @given(a=FLOATS_NOINF, b=FLOATS_NOINF)
 def test_expression_commutativity(syntax_parser, a, b):
-    result1 = syntax_parser.parse(f"model fakefield {a}*{b}")
-    result2 = syntax_parser.parse(f"model fakefield {b}*{a}")
+    result1 = syntax_parser.parse(f"fakefield {a}*{b}")
+    result2 = syntax_parser.parse(f"fakefield {b}*{a}")
     assert result1["fakefield"].args[0].eval() == result2["fakefield"].args[0].eval()
 
 
 @given(a=FLOATS_NOINF, b=FLOATS_NOINF, c=FLOATS_NOINF)
 def test_expression_associativity(syntax_parser, a, b, c):
-    result1 = syntax_parser.parse(f"model fakefield ({a}*{b})*{c}")
-    result2 = syntax_parser.parse(f"model fakefield {a}*({b}*{c})")
+    result1 = syntax_parser.parse(f"fakefield ({a}*{b})*{c}")
+    result2 = syntax_parser.parse(f"fakefield {a}*({b}*{c})")
     assert result1["fakefield"].args[0].eval() == result2["fakefield"].args[0].eval()
 
 
 @given(a=FLOATS_NOINF, b=FLOATS_NOINF, c=FLOATS_NOINF)
 def test_expression_distributivity(syntax_parser, a, b, c):
-    result1 = syntax_parser.parse(f"model fakefield {a}*({b}+{c})")
-    result2 = syntax_parser.parse(f"model fakefield ({a}*{b})+({a}*{c})")
+    result1 = syntax_parser.parse(f"fakefield {a}*({b}+{c})")
+    result2 = syntax_parser.parse(f"fakefield ({a}*{b})+({a}*{c})")
     assert result1["fakefield"].args[0].eval() == result2["fakefield"].args[0].eval()

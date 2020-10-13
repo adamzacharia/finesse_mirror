@@ -33,7 +33,7 @@ from ...data import (
     ),
 )
 def test_expressions(syntax_parser, number, expected):
-    result = syntax_parser.parse(f"model fakefield {number}")
+    result = syntax_parser.parse(f"fakefield {number}")
     assert result["fakefield"].args[0] == expected
 
 
@@ -48,7 +48,7 @@ def test_expressions(syntax_parser, number, expected):
 def test_expressions_with_empty_functions_invalid(syntax_parser, expression, message):
     """Test that functions without values are invalid."""
     with pytest.raises(KatParserError, match=message):
-        syntax_parser.parse(f"model fakefield {expression}")
+        syntax_parser.parse(f"fakefield {expression}")
 
 
 @pytest.mark.parametrize(
@@ -56,14 +56,14 @@ def test_expressions_with_empty_functions_invalid(syntax_parser, expression, mes
 )
 def test_expressions_with_unary_operators(syntax_parser, string, expected):
     """Test expressions with unary operators are correctly parsed."""
-    result = syntax_parser.parse(f"model fakefield {string}")
+    result = syntax_parser.parse(f"fakefield {string}")
     assert result["fakefield"].args == expected
 
 
 @pytest.mark.parametrize("expression,expected", PARENTHESISED_EXPRESSIONS)
 def test_expression_precedence(syntax_parser, expression, expected):
     """Test that expression precedence is respected by the parser."""
-    result = syntax_parser.parse(f"model fakefield {expression}")
+    result = syntax_parser.parse(f"fakefield {expression}")
     value = result["fakefield"].args[0]
 
     # We have to evaluate to see the results of precedence.
@@ -83,7 +83,7 @@ def test_expression_param_list_disambiguation(syntax_parser, expression, expecte
     """
     result = syntax_parser.parse(
         f"""
-        model fakefield (
+        fakefield (
             {expression}
         )
     """
@@ -103,7 +103,7 @@ def test_expression_param_list_disambiguation__unary(syntax_parser):
     # and not expressions, so these become parameter lists.
     result = syntax_parser.parse(
         f"""
-        model fakefield (
+        fakefield (
             5 -5
         )
     """

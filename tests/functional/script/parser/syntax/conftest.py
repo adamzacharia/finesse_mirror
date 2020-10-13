@@ -48,7 +48,7 @@ def syntax_parser(monkeypatch, parser, mock_katspec_instance):
                     kwargs[key] = repr(value)
 
     # Add a "fakefield" element to the spec.
-    mock_katspec_instance.register_fixed_field_adapter("model", FakefieldAdapter())
+    mock_katspec_instance.register_adapter(FakefieldAdapter())
 
     # Patch the builder to just return the parser AST.
     monkeypatch.setattr(

@@ -9,7 +9,7 @@ def test_multiline_comments(syntax_parser):
         # Some comments.
         # Some information.
 
-        model fakefield (
+        fakefield (
             [0, 0]
             "string"
             5.312
@@ -22,7 +22,7 @@ def test_multiline_comments(syntax_parser):
     syntax_parser.parse(
         """
         # After an instruction.
-        model fakefield (
+        fakefield (
             [0, 0]
             "string"
             5.312
@@ -32,7 +32,7 @@ def test_multiline_comments(syntax_parser):
 
     syntax_parser.parse(
         """
-        model fakefield (
+        fakefield (
             # Before the parameters.
             [0, 0]
             "string"
@@ -43,7 +43,7 @@ def test_multiline_comments(syntax_parser):
 
     syntax_parser.parse(
         """
-        model fakefield (
+        fakefield (
             [0, 0]   # After a parameter.
             "string"
             5.312
@@ -53,7 +53,7 @@ def test_multiline_comments(syntax_parser):
 
     syntax_parser.parse(
         """
-        model fakefield (
+        fakefield (
             [0, 0]
             "string"  # After a parameter.
             5.312
@@ -63,7 +63,7 @@ def test_multiline_comments(syntax_parser):
 
     syntax_parser.parse(
         """
-        model fakefield (
+        fakefield (
             [0, 0]
             "string"
             5.312#Right next to a parameter.
@@ -73,7 +73,7 @@ def test_multiline_comments(syntax_parser):
 
     syntax_parser.parse(
         """
-        model fakefield (
+        fakefield (
             [0, 0]
             "string"
             5.312
@@ -84,7 +84,7 @@ def test_multiline_comments(syntax_parser):
 
     syntax_parser.parse(
         """
-        model fakefield (
+        fakefield (
             [0, 0]
             "string"
             5.312
@@ -95,7 +95,7 @@ def test_multiline_comments(syntax_parser):
 
     syntax_parser.parse(
         """
-        model fakefield (
+        fakefield (
             # Before.
             [0, 0]
             # Between.
@@ -112,7 +112,7 @@ def test_multiline_comments_next_to_parameters(syntax_parser):
     """Test that comments next to parameters are correctly parsed."""
     syntax_parser.parse(
         """
-        model fakefield (
+        fakefield (
             [0, 0]#comment
             "string"#comment
             5.312#comment

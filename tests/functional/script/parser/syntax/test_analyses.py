@@ -8,11 +8,11 @@ from finesse.element import FUNCTIONS
     "statement,args,kwargs",
     (
         # Empty.
-        ("analysis xaxis ()", [], {}),
-        ("analysis xaxis()", [], {}),
+        ("xaxis ()", [], {}),
+        ("xaxis()", [], {}),
         # Not empty.
         (
-            "analysis xaxis m1.phi lin 0 90 100 name=myxaxis",
+            "xaxis m1.phi lin 0 90 100 name=myxaxis",
             ["m1.phi", "lin", 0, 90, 100],
             {"name": "myxaxis"},
         ),
@@ -29,11 +29,11 @@ def test_script_with_single_xaxis_analysis(syntax_parser, statement, args, kwarg
     "statement,args,kwargs",
     (
         # Empty.
-        ("analysis x2axis ()", [], {}),
-        ("analysis x2axis()", [], {}),
+        ("x2axis ()", [], {}),
+        ("x2axis()", [], {}),
         # Not empty.
         (
-            "analysis x2axis m1.phi lin 0 90 100 m1.phi lin -90 -180 200 name=myx2axis",
+            "x2axis m1.phi lin 0 90 100 m1.phi lin -90 -180 200 name=myx2axis",
             ["m1.phi", "lin", 0, 90, 100, "m1.phi", "lin", -90, -180, 200],
             {"name": "myx2axis"},
         ),
@@ -50,11 +50,11 @@ def test_script_with_single_x2axis_analysis(syntax_parser, statement, args, kwar
     "statement,args,kwargs",
     (
         # Empty.
-        ("analysis x3axis ()", [], {}),
-        ("analysis x3axis()", [], {}),
+        ("x3axis ()", [], {}),
+        ("x3axis()", [], {}),
         # Not empty.
         (
-            "analysis x3axis m1.phi lin 0 90 100 m1.phi lin -90 -180 200 m1.phi log -70 160 300 name=myx3axis",
+            "x3axis m1.phi lin 0 90 100 m1.phi lin -90 -180 200 m1.phi log -70 160 300 name=myx3axis",
             [
                 "m1.phi",
                 "lin",
@@ -87,17 +87,17 @@ def test_script_with_single_x3axis_analysis(syntax_parser, statement, args, kwar
     "statement,args,kwargs",
     (
         (
-            "analysis xaxis m1.phi lin 0 90 100 on_complete=print_model name=mynested",
+            "xaxis m1.phi lin 0 90 100 on_complete=print_model name=mynested",
             ["m1.phi", "lin", 0, 90, 100],
             {"on_complete": ("print_model", ([], {"name": "mynested"}))},
         ),
         (
-            "analysis xaxis m1.phi lin 0 90 100 on_complete=print_model() name=mynested",
+            "xaxis m1.phi lin 0 90 100 on_complete=print_model() name=mynested",
             ["m1.phi", "lin", 0, 90, 100],
             {"on_complete": ("print_model", ([], {})), "name": "mynested"},
         ),
         (
-            """analysis xaxis (
+            """xaxis (
                 m1.phi lin 0 90 100
                 on_complete=print_model (
                     5.5e-9
@@ -112,7 +112,7 @@ def test_script_with_single_x3axis_analysis(syntax_parser, statement, args, kwar
             },
         ),
         (
-            """analysis xaxis (
+            """xaxis (
                 m1.phi lin 0 90 100
                 beam_trace(
                     "my beam trace"
@@ -136,7 +136,7 @@ def test_script_with_single_x3axis_analysis(syntax_parser, statement, args, kwar
             },
         ),
         (
-            """analysis xaxis (
+            """xaxis (
                 m1.phi lin 0 90 100
                 on_step=abcd (
                     "some string"
@@ -178,7 +178,7 @@ def test_script_with_single_x3axis_analysis(syntax_parser, statement, args, kwar
             },
         ),
         (
-            """analysis xaxis (
+            """xaxis (
                 m1.phi lin 0 90 100
                 on_step=abcd (
                     "some string"

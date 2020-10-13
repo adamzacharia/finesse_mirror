@@ -14,7 +14,7 @@ MAX_INT = _INT_DTYPE_INFO.max
 @given(value=integers(min_value=MIN_INT, max_value=MAX_INT))
 def test_integer_fuzzing(syntax_parser, value):
     """Test that integers parse properly."""
-    result = syntax_parser.parse(f"model fakefield {value}")
+    result = syntax_parser.parse(f"fakefield {value}")
     assert result["fakefield"].args[0] == value
 
 
@@ -23,14 +23,14 @@ def test_float_fuzzing(syntax_parser, value):
     """Test that floats parse properly."""
     assume(not str(value).endswith("e"))
 
-    result = syntax_parser.parse(f"model fakefield {value}")
+    result = syntax_parser.parse(f"fakefield {value}")
     assert result["fakefield"].args[0] == value
 
 
 @given(value=complex_numbers(allow_nan=False, allow_infinity=False))
 def test_complex_fuzzing(syntax_parser, value):
     """Test that complex numbers parse properly."""
-    result = syntax_parser.parse(f"model fakefield {value}")
+    result = syntax_parser.parse(f"fakefield {value}")
     rval = result["fakefield"].args[0]
 
     try:

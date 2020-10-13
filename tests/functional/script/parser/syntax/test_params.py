@@ -26,7 +26,7 @@ from finesse.script import KatParserError
 )
 def test_parameters(syntax_parser, string, args, kwargs):
     """Test valid parameters in various styles."""
-    result = syntax_parser.parse(f"model fakefield {string}")
+    result = syntax_parser.parse(f"fakefield {string}")
     assert result["fakefield"].args == args
     assert result["fakefield"].kwargs == kwargs
 
@@ -45,7 +45,7 @@ def test_parameters(syntax_parser, string, args, kwargs):
 def test_parameters_invalid(syntax_parser, string):
     """Test invalid parameters in various styles."""
     with pytest.raises(KatParserError):
-        syntax_parser.parse(f"model fakefield {string}")
+        syntax_parser.parse(f"fakefield {string}")
 
 
 @pytest.mark.parametrize(
@@ -59,7 +59,7 @@ def test_parameters_invalid(syntax_parser, string):
 )
 def test_boolean(syntax_parser, string, args, kwargs):
     """Test that boolean parameters are correctly parsed."""
-    result = syntax_parser.parse(f"model fakefield {string}")
+    result = syntax_parser.parse(f"fakefield {string}")
     assert result["fakefield"].args == args
     assert result["fakefield"].kwargs == kwargs
 
@@ -83,7 +83,7 @@ def test_boolean(syntax_parser, string, args, kwargs):
 )
 def test_boolean_invalid(syntax_parser, string, args, kwargs):
     """Test that invalid boolean parameters are not parsed as boolean."""
-    result = syntax_parser.parse(f"model fakefield {string}")
+    result = syntax_parser.parse(f"fakefield {string}")
     if args:
         assert result["fakefield"].args != args
     if kwargs:
@@ -97,6 +97,6 @@ def test_reserved_keyword_as_keyword_argument_key(syntax_parser, mock_katspec_in
     """
     # x should be a reserved keyword.
     assert "x" in mock_katspec_instance.keywords
-    result = syntax_parser.parse("model fakefield x=1")
+    result = syntax_parser.parse("fakefield x=1")
     assert result["fakefield"].args == []
     assert result["fakefield"].kwargs == {"x": 1}

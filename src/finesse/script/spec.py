@@ -6,15 +6,13 @@ objects/fields.
 
 import abc
 from enum import Flag, auto
-from collections import defaultdict
-from dataclasses import dataclass
 from string import Template
 from inspect import Parameter as SigParameter, signature, isclass
 from difflib import get_close_matches
 from collections.abc import Iterable
 import logging
 import numpy as np
-from .exceptions import NamespaceNotFoundError, FieldAmbiguousError
+from .exceptions import InconsistentDirectiveNamingError
 from .. import Model, components, detectors, gaussian, locks, element
 from ..components import mechanical, electronics
 from ..components.ligo import suspensions as ligo
@@ -27,7 +25,6 @@ from ..frequency import Fsig
 LOGGER = logging.getLogger(__name__)
 
 
-@dataclass
 class ParsedStatement:
     """Container for parsed statements.
 
@@ -35,11 +32,8 @@ class ParsedStatement:
 
     Parameters
     ----------
-    namespace : str
-        The namespace.
-
-    field : str
-        The field.
+    directive : str
+        The directive.
 
     args : tuple
         The positional arguments.
@@ -50,28 +44,35 @@ class ParsedStatement:
     lineno : int
         The line number.
 
-    user_defined_namespace : bool
-        Whether the namespace was explicitly defined by the user (True) or resolved from the field
-        (False).
+    name : str, optional
+        The name; defaults to None.
     """
 
-    namespace: str
-    field: str
-    args: tuple
-    kwargs: dict
-    lineno: int
-    user_defined_namespace: bool
+    def __init__(self, directive, args, kwargs, lineno, name=None):
+        self.directive = directive
+        self.args = args
+        self.kwargs = kwargs
+        self.lineno = lineno
+        self.name = name
+
+        if self.adapter.named and name is None:
+            raise InconsistentDirectiveNamingError(directive, required=True)
+        elif not self.adapter.named and name is not None:
+            raise InconsistentDirectiveNamingError(directive, required=False)
 
     @property
     def node_name(self):
         """Unique name to use as the AST node."""
-        if not self.adapter.named and not self.adapter.singular:
-            # This is a command that can be specified multiple times, but has no name (e.g. `link`).
-            # This means we can't use the name as a unique node name. Append the line number
-            # instead.
-            return f"{self.field}_{self.lineno}"
+        if not self.adapter.named:
+            if not self.adapter.singular:
+                # This is a command that can be specified multiple times, but has no name (e.g. `link`).
+                # This means we can't use the name as a unique node name. Append the line number
+                # instead.
+                return f"{self.name}_{self.lineno}"
 
-        return self.field
+            return self.directive
+
+        return self.name
 
     @property
     def user_instruction(self):
@@ -89,10 +90,10 @@ class ParsedStatement:
 
         ``model lambda`` returns ``model lambda``
         """
-        pieces = [self.field]
+        pieces = [self.directive]
 
-        if self.user_defined_namespace:
-            pieces.insert(0, self.namespace)
+        if self.adapter.named:
+            pieces.append(self.name)
 
         return " ".join([piece for piece in pieces])
 
@@ -116,28 +117,11 @@ class ParsedStatement:
         if not self.adapter.named:
             return self.user_instruction
 
-        return self.namespace
+        return self.directive
 
     @property
     def adapter(self):
-        namespace = self.namespace
-
-        if namespace is None:
-            namespace = KatSpec().resolve_namespace(self.field)
-
-        return KatSpec().namespace_field_adapter(namespace, self.field)
-
-    @classmethod
-    def nested_from_statement(cls, statement, nested_name, nested_args, nested_kwargs):
-        """Create a nested statement from the parent statement."""
-        return cls(
-            statement.namespace,  # Use the parent's namespace.
-            nested_name,
-            nested_args,
-            nested_kwargs,
-            statement.lineno,
-            False,  # Nested statements cannot have their namespace explicitly defined.
-        )
+        return KatSpec().directives[self.directive]
 
     @property
     def only_argument(self):
@@ -170,6 +154,21 @@ class ParsedStatement:
                     yield from self._flatten(*arg)
                 else:
                     yield arg
+
+    def __str__(self):
+        fields = dict(
+            directive=self.directive,
+            args=self.args,
+            kwargs=self.kwargs,
+            lineno=self.lineno,
+        )
+
+        if self.adapter.named:
+            fields["name"] = self.name
+
+        kwargs = [f"{key}={value}" for key, value in fields.items()]
+
+        return f"{self.__class__.__name__}({', '.join(kwargs)})"
 
 
 class TemplateSpec(Flag):
@@ -266,24 +265,30 @@ class InstructionAdapter(metaclass=abc.ABCMeta):
     can_unparse : bool, optional
         Whether the corresponding Python object can be represented in kat script; defaults to True.
 
+    build_last : bool, optional
+        Whether to build the Python object last, regardless of dependencies. This is useful for
+        elements with implicit dependencies (see e.g. the cavity adapter). Be careful using this
+        flag because statements for other adapters that depend on statements for adapters with this
+        flag will be built first. Defaults to False.
+
     Raises
     ------
     ValueError
-        If names sequence has less than 1 entry.
+        If `aliases` sequence has less than 1 entry.
     """
 
     # Supported syntax variations for this instruction. These are used to generate both kat script
     # and syntax for use in documentation.
     TEMPLATES = {
         # Optional arguments in positional form; single-line.
-        TemplateSpec.STANDARD: Template("$namespace $field $pos_args"),
+        TemplateSpec.STANDARD: Template("$preamble $pos_args"),
         # Optional arguments in positional form; multi-line.
-        TemplateSpec.MULTILINE: Template("$namespace $field $pos_args_multi"),
+        TemplateSpec.MULTILINE: Template("$preamble $pos_args_multi"),
         # Optional arguments in keyword form; single-line.
-        TemplateSpec.KWARGS: Template("$namespace $field $key_args"),
+        TemplateSpec.KWARGS: Template("$preamble $key_args"),
         # Optional arguments in keyword form; multi-line.
         TemplateSpec.KWARGS
-        | TemplateSpec.MULTILINE: Template("$namespace $field $key_args_multi"),
+        | TemplateSpec.MULTILINE: Template("$preamble $key_args_multi"),
     }
 
     DEFAULT_TEMPLATE_SPEC = TemplateSpec.KWARGS
@@ -298,6 +303,7 @@ class InstructionAdapter(metaclass=abc.ABCMeta):
         arg_proxy_map=None,
         can_parse=True,
         can_unparse=True,
+        build_last=False,
     ):
         if isinstance(aliases, str):
             aliases = [aliases]
@@ -316,6 +322,7 @@ class InstructionAdapter(metaclass=abc.ABCMeta):
         self._arg_proxy_map = arg_proxy_map
         self.can_parse = can_parse
         self.can_unparse = can_unparse
+        self.build_last = build_last
 
     @property
     def full_name(self):
@@ -372,7 +379,7 @@ class InstructionAdapter(metaclass=abc.ABCMeta):
 
         Notes
         -----
-        This assumes that classes contain the documentation for the __init__ method, in line with
+        This assumes that classes contain the documentation for the `__init__` method, in line with
         the Numpydoc convention.
         """
         docstring_type = self.ptype
@@ -570,15 +577,8 @@ class InstructionAdapter(metaclass=abc.ABCMeta):
 
         Other Parameters
         ----------------
-        full : bool, optional
-            Include values for all arguments, including values that are set to the default; defaults
-            to False.
-
-        indent_level : int, optional
-            The indent level; defaults to 0. Used for nested analyses.
-
-        add_namespace : bool, optional
-            Add the namespace to the instruction; defaults to True.
+        **kwargs
+            Keyword parameters supported by :meth:`._script_template_substititions`.
 
         Returns
         -------
@@ -621,11 +621,8 @@ class InstructionAdapter(metaclass=abc.ABCMeta):
 
         Other Parameters
         ----------------
-        full : bool, optional
-            Use long form names.
-
-        add_namespace : bool, optional
-            Add the namespace to the instruction; defaults to True.
+        **kwargs
+            Keyword parameters supported by :meth:`._syntax_template_substitutions`.
 
         Returns
         -------
@@ -653,13 +650,13 @@ class InstructionAdapter(metaclass=abc.ABCMeta):
 
     @abc.abstractmethod
     def _script_template_substitutions(
-        self, container, param_values, add_namespace=True, full=False, indent_level=0
+        self, container, param_values, full=False, indent_level=0
     ):
-        """The substitution mapping for script templaktes."""
+        """The substitution mapping for script templates."""
         raise NotImplementedError
 
     @abc.abstractmethod
-    def _syntax_template_substitutions(self, add_namespace=True, full=False):
+    def _syntax_template_substitutions(self, full=False):
         """The substitution mapping for syntax templates."""
         raise NotImplementedError
 
@@ -883,26 +880,24 @@ class InstructionAdapter(metaclass=abc.ABCMeta):
 class CommandAdapter(InstructionAdapter):
     """Adapter for commands.
 
-    Commands always set properties of a :class:`.Model`.
+    Commands set properties of a :class:`.Model`.
     """
 
     DEFAULT_TEMPLATE_SPEC = TemplateSpec.STANDARD
 
     def _script_template_substitutions(
-        self, _, param_values, add_namespace=True, full=False, indent_level=0
+        self, _, param_values, full=False, indent_level=0
     ):
         """The substitution mapping for script templates."""
         return {
-            "namespace": "model" if add_namespace else "",
-            "field": self.full_name if full else self.short_name,
+            "preamble": self.full_name if full else self.short_name,
             **self._build_script_param_mapping(param_values, full, indent_level),
         }
 
-    def _syntax_template_substitutions(self, add_namespace=True, full=False):
+    def _syntax_template_substitutions(self, full=False):
         """The substitution mapping for syntax templates."""
         return {
-            "namespace": "model" if add_namespace else "",
-            "field": self.full_name if full else self.short_name,
+            "preamble": self.full_name if full else self.short_name,
             **self._build_syntax_param_mapping(),
         }
 
@@ -1065,7 +1060,7 @@ class StartNodeCommandAdapter(CommandAdapter):
         statement : ParsedStatement
             The parsed statement.
         """
-        setattr(model, statement.field, statement.only_argument)
+        setattr(model, statement.directive, statement.only_argument)
 
 
 class AnalysisAdapter(InstructionAdapter):
@@ -1073,9 +1068,14 @@ class AnalysisAdapter(InstructionAdapter):
 
     DEFAULT_TEMPLATE_SPEC = TemplateSpec.MULTILINE
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, name, ptype, **kwargs):
         super().__init__(
-            *args, singular=True, named=False, callspec={"exclude": ["self"]}, **kwargs,
+            name,
+            ptype,
+            singular=True,  # There can only be one top-level analysis.
+            named=False,
+            callspec={"exclude": ["self"]},
+            **kwargs,
         )
 
     def apply(self, model, statement):
@@ -1096,7 +1096,7 @@ class AnalysisAdapter(InstructionAdapter):
     def _recursively_build_action(cls, statement):
         spec = KatSpec()
 
-        action_type = spec.actions[statement.field]
+        action_type = spec.actions[statement.directive]
 
         # Ensure args and kwargs are mutable.
         args = list(statement.args)
@@ -1107,8 +1107,8 @@ class AnalysisAdapter(InstructionAdapter):
                 # Build nested action.
                 nested_name, (nested_args, nested_kwargs) = arg
                 args[index] = cls._recursively_build_action(
-                    ParsedStatement.nested_from_statement(
-                        statement, nested_name, nested_args, nested_kwargs
+                    ParsedStatement(
+                        nested_name, nested_args, nested_kwargs, statement.lineno
                     )
                 )
 
@@ -1117,8 +1117,8 @@ class AnalysisAdapter(InstructionAdapter):
                 # Build nested action.
                 nested_name, (nested_args, nested_kwargs) = kwarg
                 kwargs[key] = cls._recursively_build_action(
-                    ParsedStatement.nested_from_statement(
-                        statement, nested_name, nested_args, nested_kwargs
+                    ParsedStatement(
+                        nested_name, nested_args, nested_kwargs, statement.lineno
                     )
                 )
 
@@ -1134,20 +1134,18 @@ class AnalysisAdapter(InstructionAdapter):
         return action
 
     def _script_template_substitutions(
-        self, _, param_values, add_namespace=True, full=False, indent_level=0
+        self, _, param_values, full=False, indent_level=0
     ):
         """The substitution mapping for script templates."""
         return {
-            "namespace": "analysis" if add_namespace else "",
-            "field": self.full_name if full else self.short_name,
+            "preamble": self.full_name if full else self.short_name,
             **self._build_script_param_mapping(param_values, full, indent_level),
         }
 
-    def _syntax_template_substitutions(self, add_namespace=True, full=False):
+    def _syntax_template_substitutions(self, full=False):
         """The substitution mapping for syntax templates."""
         return {
-            "namespace": "analysis" if add_namespace else "",
-            "field": self.full_name if full else self.short_name,
+            "preamble": self.full_name if full else self.short_name,
             **self._build_syntax_param_mapping(),
         }
 
@@ -1186,33 +1184,25 @@ class ElementAdapter(InstructionAdapter):
         statement : ParsedStatement
             The parsed statement.
         """
-        model.add(self.ptype(statement.field, *statement.args, **statement.kwargs))
+        model.add(self.ptype(statement.name, *statement.args, **statement.kwargs))
 
     def _script_template_substitutions(
-        self, container, param_values, add_namespace=True, full=False, indent_level=0
+        self, container, param_values, full=False, indent_level=0
     ):
         """The substitution mapping for script templates."""
-        if add_namespace:
-            namespace = self.full_name if full else self.short_name
-        else:
-            namespace = ""
+        name = self.full_name if full else self.short_name
 
         return {
-            "namespace": namespace,
-            "field": container.name,
+            "preamble": f"{name} {container.name}",
             **self._build_script_param_mapping(param_values, full, indent_level),
         }
 
-    def _syntax_template_substitutions(self, add_namespace=True, full=False):
+    def _syntax_template_substitutions(self, full=False):
         """The substitution mapping for syntax templates."""
-        if add_namespace:
-            namespace = self.full_name if full else self.short_name
-        else:
-            namespace = ""
+        name = self.full_name if full else self.short_name
 
         return {
-            "namespace": namespace,
-            "field": "name",
+            "preamble": f"{name} name",
             **self._build_syntax_param_mapping(),
         }
 
@@ -1227,121 +1217,87 @@ class KatSpec(metaclass=Singleton):
 
     The instance of this class is a singleton. Advanced users may wish to modify the instance to add
     support for custom components, functions and actions. These are then available for parsing and
-    unparsing.
+    unparsing during the lifetime of that Python kernel.
 
-    Instructions are defined either as "variable" or "fixed" field namespaces. Elements (e.g.
-    "laser" or "pd") are variable field, whereas commands (e.g. "lambda") and actions (e.g. "xaxis")
-    are fixed field.
+    Instructions can be "named" and "singular". Elements (e.g. "laser" or "pd") have names and are
+    not singular, whereas most commands (e.g. "lambda") and actions (e.g. "xaxis") are singular
+    and unnamed. The command "link" is neither singular nor named.
 
-    Variable field namespaces have a parsing priority determined by the order they are defined in
-    _DEFAULT_ELEMENTS or by the "priority" argument passed to
-    :meth:`.KatSpec.register_variable_field_adapter`. This ensures that there is control over the
-    parsing of elements that rely on others being present already, such as spaces.
-
-    Fixed field namespaces have no explicit priority, and are always parsed *after* variable field
-    namespaces.
+    The "build_last" flag tells the kat script builder to wait until other instructions are built
+    before building it. This can be used in circumstances where implicit dependencies exist (e.g.
+    with cavities) and should not be set unless necessary.
     """
 
-    # List of default element adapters. The names defined in the adapter are used to create
-    # namespaces mapping to the adapter. The order here defines the parsing priority: earlier
-    # entries high higher priority than later entries.
+    # List of default elements in (aliases, type, kwargs) form. :class:`.InstructionAdapter` objects
+    # are created for each element and the aliases are each mapped to their corresponding adapter.
+    # Order here does not matter.
     _DEFAULT_ELEMENTS = [
-        # Higher priority components.
-        ElementAdapter(("beam_splitter", "bs"), components.Beamsplitter,),
-        ElementAdapter(
-            ("directional_beam_splitter", "dbs"), components.DirectionalBeamsplitter,
-        ),
-        ElementAdapter(("isolator", "isol"), components.Isolator),
-        ElementAdapter(("laser", "l"), components.Laser),
-        ElementAdapter("lens", components.Lens),
-        ElementAdapter(("mirror", "m"), components.Mirror),
-        ElementAdapter(("modulator", "mod"), components.Modulator,),
-        ElementAdapter("signaldiode", components.Photodiode),
-        ElementAdapter("signaldiode1", components.Photodiode1Demod),
-        ElementAdapter(("variable", "var"), components.Variable),
-        ElementAdapter(("amplifier", "amp"), electronics.Amplifier),
-        ElementAdapter(("filter_zpk", "zpk"), electronics.ZPKFilter),
-        ElementAdapter(("filter_butter", "butter"), electronics.ButterFilter),
-        ElementAdapter(("filter_cheby1", "cheby1"), electronics.Cheby1Filter),
-        # Lower priority components.
-        ElementAdapter(("space", "s"), components.Space),
-        ElementAdapter(("cavity", "cav"), components.Cavity,),
-        ElementAdapter(("degree_of_freedom", "dof"), components.DegreeOfFreedom,),
-        ElementAdapter("readout", components.Readout),
+        # Components.
+        (("amplifier", "amp"), electronics.Amplifier),
+        (("beam_splitter", "bs"), components.Beamsplitter),
+        # Cavity's `build_last` flag is set because it implicitly depends on any nodes that appear
+        # in the path from its start port back to itself, so its dependencies cannot be determined
+        # within the topological order of the AST.
+        (("cavity", "cav"), components.Cavity, {"build_last": True}),
+        (("degree_of_freedom", "dof"), components.DegreeOfFreedom),
+        (("directional_beam_splitter", "dbs"), components.DirectionalBeamsplitter),
+        (("filter_zpk", "zpk"), electronics.ZPKFilter),
+        (("filter_butter", "butter"), electronics.ButterFilter),
+        (("filter_cheby1", "cheby1"), electronics.Cheby1Filter),
+        (("isolator", "isol"), components.Isolator),
+        (("laser", "l"), components.Laser),
+        ("lens", components.Lens),
+        (("mirror", "m"), components.Mirror),
+        (("modulator", "mod"), components.Modulator),
+        ("readout", components.Readout),
+        ("signaldiode", components.Photodiode),
+        ("signaldiode1", components.Photodiode1Demod),
+        (("space", "s"), components.Space),
+        (("variable", "var"), components.Variable),
         # Detectors.
-        ElementAdapter(("amplitude_detector", "ad"), detectors.AmplitudeDetector,),
-        ElementAdapter(
-            ("beam_property_detector", "bp"), detectors.BeamPropertyDetector,
-        ),
-        ElementAdapter("ccd", detectors.CCD),
-        ElementAdapter("ccdline", detectors.CCDScanLine),
-        ElementAdapter("ccdpx", detectors.CCDPixel),
-        ElementAdapter("cp", detectors.CavityPropertyDetector),
-        ElementAdapter("fcam", detectors.FieldCamera),
-        ElementAdapter("fline", detectors.FieldScanLine),
-        ElementAdapter("fpx", detectors.FieldPixel),
-        ElementAdapter(("motion_detector", "xd"), detectors.MotionDetector,),
-        ElementAdapter(("power_detector_dc", "pd"), detectors.PowerDetector,),
-        ElementAdapter(
-            ("power_detector_demod_1", "pd1"), detectors.PowerDetectorDemod1,
-        ),
-        ElementAdapter(
-            ("power_detector_demod_2", "pd2"), detectors.PowerDetectorDemod2,
-        ),
-        ElementAdapter(("quantum_noise_detector", "qd"), None,),  # Not implemented yet.
-        ElementAdapter("quantum_shot_noise_detector", None,),  # Not implemented yet.
-        ElementAdapter("splitpd", detectors.SplitPD),
-        ElementAdapter("free_mass", mechanical.FreeMass),
-        ElementAdapter("ligo_triple", ligo.LIGOTripleSuspension),
-        ElementAdapter(("signal_generator", "sgen"), components.SignalGenerator,),
-        ElementAdapter(("zpk_actuator", "actuator"), electronics.ZPKNodeActuator),
+        (("amplitude_detector", "ad"), detectors.AmplitudeDetector),
+        (("beam_property_detector", "bp"), detectors.BeamPropertyDetector),
+        ("ccd", detectors.CCD),
+        ("ccdline", detectors.CCDScanLine),
+        ("ccdpx", detectors.CCDPixel),
+        ("cp", detectors.CavityPropertyDetector),
+        ("fcam", detectors.FieldCamera),
+        ("fline", detectors.FieldScanLine),
+        ("fpx", detectors.FieldPixel),
+        (("motion_detector", "xd"), detectors.MotionDetector),
+        (("power_detector_dc", "pd"), detectors.PowerDetector),
+        (("power_detector_demod_1", "pd1"), detectors.PowerDetectorDemod1),
+        (("power_detector_demod_2", "pd2"), detectors.PowerDetectorDemod2),
+        (("quantum_noise_detector", "qd"), None),  # Not implemented yet.
+        ("quantum_shot_noise_detector", None),  # Not implemented yet.
+        (("signal_generator", "sgen"), components.SignalGenerator),
+        ("splitpd", detectors.SplitPD),
+        (("zpk_actuator", "actuator"), electronics.ZPKNodeActuator),
+        # Mechanics.
+        ("free_mass", mechanical.FreeMass),
+        ("ligo_triple", ligo.LIGOTripleSuspension),
         # Lock.
-        ElementAdapter("lock", locks.Lock),
+        ("lock", locks.Lock),
         # Noises.
-        ElementAdapter("noise", noise.ClassicalNoise),
+        ("noise", noise.ClassicalNoise),
         # Gauss.
-        ElementAdapter(
+        (
             "gauss",
             gaussian.Gauss,
             # Use the :attr:`.Gauss._specified_params` attribute to dump the `kwargs` argument.
-            arg_proxy_map={
-                # Same as default signature.
-                "node": (("node", SigParameter.POSITIONAL_OR_KEYWORD), {}),
-                # Map kwargs argument to Gauss._specified_params.
-                "kwargs": (("_specified_params", SigParameter.VAR_KEYWORD), {}),
+            {
+                "arg_proxy_map": {
+                    # Same as default signature.
+                    "node": (("node", SigParameter.POSITIONAL_OR_KEYWORD), {}),
+                    # Map kwargs argument to Gauss._specified_params.
+                    "kwargs": (("_specified_params", SigParameter.VAR_KEYWORD), {}),
+                },
             },
         ),
     ]
 
-    # List of default analysis adapters. The names defined in the adapter are used to create
-    # "analysis" namespace fields mapping to the adapter.
-    _DEFAULT_ANALYSES = [
-        # Group actions.
-        AnalysisAdapter("parallel", actions.Parallel),
-        AnalysisAdapter("serial", actions.Serial),
-        # Axes.
-        AnalysisAdapter("noxaxis", actions.Noxaxis),
-        AnalysisAdapter("xaxis", actions.Xaxis),
-        AnalysisAdapter("x2axis", actions.X2axis),
-        AnalysisAdapter("x3axis", actions.X3axis),
-        # Model physics.
-        AnalysisAdapter("noise_analysis", noise.NoiseAnalysis),
-        AnalysisAdapter("abcd", actions.ABCD),
-        AnalysisAdapter("beam_trace", actions.BeamTrace),
-        # Utilities.
-        AnalysisAdapter("debug", actions.Debug),
-        AnalysisAdapter("plot", actions.Plot),
-        AnalysisAdapter("print", actions.Printer),
-        AnalysisAdapter("print_model", actions.PrintModel),
-        AnalysisAdapter("print_solution", actions.PrintSolution),
-        AnalysisAdapter("print_attr", actions.PrintAttr),
-        AnalysisAdapter("repr_attr", actions.ReprAttr),
-        AnalysisAdapter("run_locks", actions.RunLocks),
-    ]
-
-    # List of default command adapters. The names defined in the adapter are used to create "model"
-    # namespace fields mapping to the adapter.
-    _DEFAULT_COMMANDS = [
+    # List of default command adapters.
+    _DEFAULT_COMMAND_ADAPTERS = [
         FsigCommandAdapter(),
         LambdaCommandAdapter(),
         ModesCommandAdapter(),
@@ -1349,10 +1305,35 @@ class KatSpec(metaclass=Singleton):
         LinkCommandAdapter(),
     ]
 
+    # List of default action names and types.
+    _DEFAULT_ACTIONS = [
+        # Group actions.
+        ("parallel", actions.Parallel),
+        ("serial", actions.Serial),
+        # Axes.
+        ("noxaxis", actions.Noxaxis),
+        ("xaxis", actions.Xaxis),
+        ("x2axis", actions.X2axis),
+        ("x3axis", actions.X3axis),
+        # Model physics.
+        ("noise_analysis", noise.NoiseAnalysis),
+        ("abcd", actions.ABCD),
+        ("beam_trace", actions.BeamTrace),
+        # Utilities.
+        ("debug", actions.Debug),
+        ("plot", actions.Plot),
+        ("print", actions.Printer),
+        ("print_model", actions.PrintModel),
+        ("print_solution", actions.PrintSolution),
+        ("print_attr", actions.PrintAttr),
+        ("repr_attr", actions.ReprAttr),
+        ("run_locks", actions.RunLocks),
+    ]
+
     _SUPPORTED_KEYWORDS = {
         # None.
         "none",
-        # HOM stuff.
+        # HOM collections.
         "even",
         "odd",
         "x",
@@ -1364,7 +1345,7 @@ class KatSpec(metaclass=Singleton):
         # Modulator types.
         "am",
         "pm",
-        # Filter stuff
+        # Filter types.
         "lowpass",
         "highpass",
         "bandpass",
@@ -1387,8 +1368,7 @@ class KatSpec(metaclass=Singleton):
 
     def __init__(self):
         # Modifiable specifications. These are dynamically supported by the parser.
-        self.variable_field_adapters = {}
-        self.fixed_field_adapters = defaultdict(dict)
+        self.directives = {}
         self.functions = {}
 
         # Fixed specifications. These require explicit parser support.
@@ -1396,19 +1376,13 @@ class KatSpec(metaclass=Singleton):
         self.keywords = self._SUPPORTED_KEYWORDS
         self.operators = self._SUPPORTED_OPERATORS
 
-        # Variable field namespace parsing priority.
-        self._variable_field_namespace_priority = {}
-
-        # Generate the default variable field instruction map, mapping aliases to the same adapters.
-        for priority, adapter in enumerate(self._DEFAULT_ELEMENTS):
-            self.register_variable_field_adapter(adapter, priority)
-
-        # Generate the default fixed field instruction map.
-        for adapter in self._DEFAULT_ANALYSES:
-            self.register_fixed_field_adapter("analysis", adapter)
-        for adapter in self._DEFAULT_COMMANDS:
-            self.register_fixed_field_adapter("model", adapter)
-
+        # Add support for the default instructions, analyses and functions.
+        for elementdata in self._DEFAULT_ELEMENTS:
+            self.register_element(*elementdata)
+        for adapter in self._DEFAULT_COMMAND_ADAPTERS:
+            self.register_adapter(adapter)
+        for name, ptype in self._DEFAULT_ACTIONS:
+            self.register_analysis(name, ptype)
         for function, func in self._DEFAULT_FUNCTIONS.items():
             self._register_builtin_function(function, func)
 
@@ -1472,10 +1446,8 @@ class KatSpec(metaclass=Singleton):
                 sarglist = ", ".join(sargs)
                 value = f"{value.name}({sarglist})"
         elif isinstance(value, actions.Action):
-            adapter = self.fixed_field_adapter_by_ptype("analysis", value.__class__)
-            value = adapter.script(
-                value, add_namespace=False, full=full, indent_level=indent_level + 1
-            )
+            adapter = self.adapter_by_type(value.__class__)
+            value = adapter.script(value, full=full, indent_level=indent_level + 1)
         elif isinstance(value, Iterable):
             # Call recursively until we get a string. This will stringify lists, numpy arrays, etc.
             piecelist = ", ".join(
@@ -1491,91 +1463,39 @@ class KatSpec(metaclass=Singleton):
 
     @property
     def reserved_strings(self):
-        """All reserved strings. Primarily useful for tests."""
+        """All reserved strings.
+
+        This is primarily useful for tests.
+        """
         return list(self.keywords) + list(self.constants)
 
-    def register_variable_field_adapter(self, adapter, priority=None, overwrite=False):
-        """Add adapter for a variable-field namespace.
-
-        A variable-field namespace is one that can have any value as its field. For example, a
-        laser can have any field name, e.g. "laser l1".
+    def register_adapter(self, adapter, overwrite=False):
+        """Add parser and generator support for the specified adapter.
 
         Parameters
         ----------
         adapter : :class:`.InstructionAdapter`
-            The instruction adapter.
-
-        priority : int or str, optional
-            The priority with which to parse this element. Lower numbers denote higher priority,
-            with the number representing the index in :attr:`.KatScript.variable_field_adapters`.
-            The priority can alternatively be specified as "highest" or "lowest", which makes the
-            priority the highest or lowest of the adapters registered so far. Defaults to "lowest".
+            The adapter.
 
         overwrite : bool, optional
             Overwrite adapter with the same name, if present. Defaults to False.
         """
-        if (
-            priority is None
-            or hasattr(priority, "casefold")
-            and priority.casefold() == "lowest"
-        ):
-            priority = max(self._variable_field_namespace_priority.values()) + 1
-        elif hasattr(priority, "casefold") and priority.casefold() == "highest":
-            priority = min(self._variable_field_namespace_priority.values()) - 1
-
         for alias in adapter.aliases:
-            if alias in self.variable_field_adapters:
+            if alias in self.directives:
                 if overwrite:
                     LOGGER.info(
-                        f"Overwriting existing namespace '{alias}' with {adapter}"
+                        f"Overwriting existing directive '{alias}' with {adapter}"
                     )
-
-                    # Remove the existing name from the priority list.
-                    del self._variable_field_namespace_priority[alias]
                 else:
                     raise KeyError(
-                        f"Namespace '{alias}' from {adapter} already exists. If you intend to "
-                        f"overwrite the existing definition, set overwrite=True."
+                        f"Directive '{alias}' from {adapter} already exists (provided by "
+                        f"{self.directives[alias]}). If you intend to overwrite the existing "
+                        f"definition, set overwrite=True."
                     )
 
-            self.variable_field_adapters[alias] = adapter
-            self._variable_field_namespace_priority[alias] = priority
+            self.directives[alias] = adapter
 
-    def register_fixed_field_adapter(self, namespace, adapter, overwrite=False):
-        """Add adapter for a fixed-field namespace.
-
-        A fixed-field namespace is one that can have only specific fields. For example, the
-        "model" namespace only allows commands like "modes" and "lambda". The field names are
-        defined by the adapters' names.
-
-        Parameters
-        ----------
-        namespace : str
-            The namespace name. This is the first token in the instruction.
-
-        adapter : :class:`.InstructionAdapter`
-            The instruction adapter.
-
-        overwrite : bool, optional
-            Overwrite adapter with the same name, if present. Defaults to False.
-        """
-        assert namespace is not None
-
-        for alias in adapter.aliases:
-            if alias in self.fixed_field_adapters[namespace]:
-                if overwrite:
-                    LOGGER.info(
-                        f"Overwriting existing {namespace} field '{alias}' with {adapter}"
-                    )
-                else:
-                    raise ValueError(
-                        f"Field '{alias}' in namespace {namespace} already exists. If you intend to "
-                        f"overwrite the existing definition, set overwrite=True."
-                    )
-
-            self.fixed_field_adapters[namespace][alias] = adapter
-
-    def register_element(self, aliases, type_, **kwargs):
+    def register_element(self, aliases, ptype, element_kwargs=None, **kwargs):
         """Add support for a model element such as a component or detector.
 
         Parameters
@@ -1585,23 +1505,42 @@ class KatSpec(metaclass=Singleton):
             archival mode. The last is considered the short form name and used in default dump mode.
             Any other specified aliases are only supported for parsing.
 
-        type_ : type
+        ptype : type
             The element type. This should inherit from :class:`.ModelElement`.
+
+        element_kwargs : mapping, optional
+            Keyword arguments to pass to the adapter constructor; defaults to None.
 
         Other Parameters
         ----------------
-        priority : int or str, optional
-            The priority with which to parse this element. Lower numbers denote higher priority,
-            with the number representing the index in :attr:`.KatScript.variable_field_adapters`.
-            The priority can alternatively be specified as "highest" or "lowest", which makes the
-            insertion index 0 (start) or -1 (end), respectively. Defaults to "lowest".
-
-        overwrite : bool, optional
-            Overwrite element with the same name, if present. Defaults to False.
+        **kwargs
+            Keyword parameters supported by :meth:`register_adapter`.
         """
-        return self.register_variable_field_adapter(
-            ElementAdapter(aliases, ptype=type_), **kwargs
+        if element_kwargs is None:
+            element_kwargs = {}
+
+        return self.register_adapter(
+            ElementAdapter(aliases, ptype=ptype, **element_kwargs), **kwargs
         )
+
+    def register_analysis(self, name, ptype, **kwargs):
+        """Add support for an analysis.
+
+        Parameters
+        ----------
+        name : str
+            The analysis name.
+
+        ptype : type
+            The action type. This is instantiated with the parsed parameters when the action is
+            specified in kat script.
+
+        Other Parameters
+        ----------------
+        **kwargs
+            Keyword parameters supported by :meth:`register_adapter`.
+        """
+        self.register_adapter(AnalysisAdapter(name, ptype), **kwargs)
 
     def _register_builtin_function(self, name, func, overwrite=False):
         """Register a built-in function.
@@ -1645,155 +1584,36 @@ class KatSpec(metaclass=Singleton):
 
         Other Parameters
         ----------------
-        overwrite : bool, optional
-            Overwrite function with the same name, if present. Defaults to False.
+        **kwargs
+            Keyword parameters supported by :meth:`._register_builtin_function`.
         """
         self._register_builtin_function(
             name, lambda *args: Operation(name, func, *args), **kwargs
         )
 
-    def register_action(self, aliases, type_, **kwargs):
-        """Add support for an action.
-
-        Parameters
-        ----------
-        aliases : str or sequence
-            The instruction alias(es). The first is considered the full name and is dumped in full
-            archival mode. The last is considered the short form name and used in default dump mode.
-            Any other specified aliases are only supported for parsing.
-
-        type_ : type
-            The action type. This is instantiated with the parsed parameters when the action is
-            specified in kat script.
-
-        Other Parameters
-        ----------------
-        overwrite : bool, optional
-            Overwrite action with the same name, if present. Defaults to False.
-        """
-        self.register_fixed_field_adapter(
-            "analysis", AnalysisAdapter(aliases, ptype=type_), **kwargs
-        )
-
-    @property
-    def namespaces(self):
-        # Variable fields have to come before fixed fields.
-        return list(self.variable_field_adapters) + list(self.fixed_field_adapters)
-
     @property
     def actions(self):
         return {
-            field: adapter.ptype
-            for field, adapter in self.fixed_field_adapters["analysis"].items()
+            name: adapter.ptype
+            for name, adapter in self.directives.items()
+            if isinstance(adapter, AnalysisAdapter)
         }
 
-    def namespace_priority(self, namespace):
-        """Determine the numerical priority of the specified namespace.
-
-        Used for parsing kat script in the correct order.
-        """
-        try:
-            return self._variable_field_namespace_priority[namespace]
-        except KeyError:
-            # Namespace not a variable field namespace. Assume it's a fixed field namespace, and
-            # parse last.
-            return float("inf")
-
-    def namespace_fields(self, namespace):
-        try:
-            return self.fixed_field_adapters[namespace]
-        except KeyError:
-            return self.variable_field_adapters[namespace]
-
-    def is_fixed_field_adapter(self, adapter):
-        for namespace in self.fixed_field_adapters:
-            if adapter.full_name in self.fixed_field_adapters[namespace]:
-                return True
-        return False
-
-    def variable_field_adapter_by_ptype(self, ptype):
-        """Get an adapter for a variable-field namespace by type."""
-        for adapter in self.variable_field_adapters.values():
+    def adapter_by_type(self, ptype):
+        """Get adapter given its Python type."""
+        for adapter in self.directives.values():
             if adapter.ptype == ptype:
                 return adapter
 
-    def fixed_field_adapter_by_ptype(self, namespace, ptype):
-        """Get an adapter for a fixed-field namespace by type and namespace."""
-        for adapter in self.fixed_field_adapters[namespace].values():
-            if adapter.ptype == ptype:
-                return adapter
+        raise ValueError(f"Could not find adapter for '{ptype!r}'")
 
-    def resolve_namespace(self, field):
-        """Determine the namespace for a given field.
-
-        This will attempt to match only namespaces for which there are an explicit list of supported
-        fields, or for which there is explicit matching behaviour. If no match can be found,
-        None is returned.
-
-        Parameters
-        ----------
-        field : str
-            The field to determine the namespace for.
-
-        Returns
-        -------
-        str
-            The namespace corresponding to the specified field.
-
-        Raises
-        ------
-        NamespaceNotFoundError
-            If the namespace could not be determined.
-        FieldAmbiguousError
-            If the field is ambiguous, i.e. it resolves to more than one namespace.
-        """
-        # Search fixed fields.
-        found_namespaces = []
-        for namespace, fields in self.fixed_field_adapters.items():
-            if field in fields:
-                found_namespaces.append(namespace)
-
-        if found_namespaces:
-            if len(found_namespaces) > 1:
-                raise FieldAmbiguousError(field, found_namespaces)
-
-            # We found a single namespace.
-            return found_namespaces[0]
-
-        raise NamespaceNotFoundError(
-            f"Namespace for field '{field}' could not be determined."
-        )
-
-    def namespace_field_adapter(self, namespace, field=None):
-        """Get the instruction spec for the specified namespace and field."""
-        assert namespace is not None
-
-        # NOTE: self.fixed_field_adapters is a defaultdict, so trying to access the inner dict
-        # will create the outer key; this __contains__ check is therefore needed.
-        if namespace in self.fixed_field_adapters:
-            try:
-                return self.fixed_field_adapters[namespace][field]
-            except KeyError:
-                # Not a fixed field.
-                pass
-
-        if namespace in self.variable_field_adapters:
-            return self.variable_field_adapters[namespace]
-
-        if field is not None:
-            thing = f"namespace '{namespace}' and field '{field}'"
-        else:
-            thing = f"namespace '{namespace}'"
-
-        raise ValueError(f"Adapter with {thing} does not exist")
-
-    def match_fuzzy_namespace(self, search, limit=3, cutoff=0.5):
-        """Gets the namespace adapters that most closely match the specified string.
+    def match_fuzzy_directive(self, search, limit=3, cutoff=0.5):
+        """Get the directives that most closely match the specified string.
 
         Parameters
         ----------
         search : str
-            The namespace to search for.
+            The directive to search for.
 
         limit : int, optional
             The maximum number of matches to return.
@@ -1808,4 +1628,4 @@ class KatSpec(metaclass=Singleton):
         list
             Up to `limit` closest matches.
         """
-        return get_close_matches(search, self.namespaces, n=limit, cutoff=cutoff)
+        return get_close_matches(search, self.directives, n=limit, cutoff=cutoff)

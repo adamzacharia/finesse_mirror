@@ -75,25 +75,9 @@ class KatParserError(FinesseException):
         return cls(message, **kwargs)
 
     @classmethod
-    def with_syntax_error(cls, error_msg, lineno, column, *args, **kwargs):
+    def with_syntax_error(cls, error_msg, lineno, column, **kwargs):
         """Convenience wrapper for :meth:`.with_syntax_errors` when there is only one error."""
-        return cls.with_syntax_errors(((error_msg, lineno, column),), *args, **kwargs)
-
-    @classmethod
-    def with_namespace_syntax_error(cls, exception, field, *args, **kwargs):
-        # The namespace was not found. Try to figure out what the user meant.
-        from .spec import KatSpec
-
-        possibilities = [
-            f"'{guess}'" for guess in KatSpec().match_fuzzy_namespace(field)
-        ]
-
-        msg = str(exception)
-
-        if possibilities:
-            msg += f" Perhaps you meant {option_list(possibilities)}?"
-
-        return cls.with_syntax_error(msg, *args, **kwargs)
+        return cls.with_syntax_errors(((error_msg, lineno, column),), **kwargs)
 
     @classmethod
     def with_parsed_statement(cls, exception_or_message, statement, script, **kwargs):
@@ -229,23 +213,28 @@ class KatParserError(FinesseException):
         return column
 
 
-class NamespaceNotFoundError(ValueError):
-    """Indicates that a namespace has not been found in those registered in :class:`.KatSpec`.
+class DirectiveNotFoundError(ValueError):
+    """Indicates that a directive has not been found in those registered in :class:`.KatSpec`.
 
     This is intended to be caught by code somewhere, so doesn't inherit from
     :class:`.FinesseException`.
     """
 
+    def __init__(self, directive, **kwargs):
+        super().__init__(f"Directive '{directive}' not recognised.", **kwargs)
 
-class FieldAmbiguousError(ValueError):
-    """Indicates that a field resolves to more than one namespace.
 
-    This is intended to be caught by code somewhere, so doesn't inherit from
-    :class:`.FinesseException`.
+class InconsistentDirectiveNamingError(ValueError):
+    """Indicates that the specified statement name is inconsistent with the specified directive.
+
+    This is the case when a named directive adapter such as "laser" has no name specified, or an
+    unnamed directive adapter such as "lambda" has a name specified.
     """
 
-    def __init__(self, field, namespaces):
-        self.field = field
-        self.namespaces = namespaces
+    def __init__(self, directive, required, **kwargs):
+        if required:
+            msg = f"Directive '{directive}' requires a name"
+        else:
+            msg = f"Directive '{directive}' cannot have a name"
 
-        super().__init__(f"Cannot resolve ambiguous field '{field}'.")
+        super().__init__(msg, **kwargs)
