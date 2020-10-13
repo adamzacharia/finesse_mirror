@@ -587,7 +587,9 @@ class BeamParam:
         """
         return self.z / (self.z * self.z + self.zr * self.zr)
 
-    def __make_q_from_args(self, z=None, wavelength=None, nr=None, w0=None):
+    def __make_q_from_args(
+        self, z=None, wavelength=None, nr=None, w0=None, return_modified_args=False
+    ):
         if z is None:
             z = self.z
         else:
@@ -608,7 +610,12 @@ class BeamParam:
         else:
             w0 = np.array(w0)
 
-        return z + 1j * math.pi * w0 ** 2 / (wavelength / nr)
+        q = z + 1j * math.pi * w0 ** 2 / (wavelength / nr)
+
+        if not return_modified_args:
+            return q
+
+        return q, z, wavelength, nr, w0
 
     def beamsize(self, z=None, wavelength=None, nr=None, w0=None):
         """Computes the radius of the beam as a function of any of the
@@ -639,7 +646,9 @@ class BeamParam:
         -------
         The radius of the beam using the specified properties.
         """
-        q = self.__make_q_from_args(z, wavelength, nr, w0)
+        q, _, wavelength, nr, _ = self.__make_q_from_args(
+            z, wavelength, nr, w0, return_modified_args=True
+        )
 
         if self.symbolic:
             zr_ = q.imag()
