@@ -16,4 +16,3 @@
     NoiseSolution.__init__
     NoiseSolution.total_ASD
     NoiseSolution.plot
-    NoiseSolution.is_electric

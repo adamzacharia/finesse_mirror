@@ -28,3 +28,4 @@
     evaluate
     as_symbol
     model_parameter
+    info_parameter
