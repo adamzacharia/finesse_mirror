@@ -904,8 +904,12 @@ cdef class GeometricParameter(Parameter):
             from finesse.components import Surface
             if self.component.portA is not None:
                 p1_comp = self.component.portA.component
+            else:
+                p1_comp = None
             if self.component.portB is not None:
                 p2_comp = self.component.portB.component
+            else:
+                p2_comp = None
             # and if either / both ports are associated with Surfaces
             # then append their ABCD matrices so that they get updated
             # too (as some of them depend on nr of attached space)
