@@ -38,7 +38,7 @@ class BaseKatParser(metaclass=abc.ABCMeta):
             If an error occurs during parsing.
         """
         if model is not None:
-            LOGGER.info(f"Parsing into existing model {model}.")
+            LOGGER.info(f"Parsing into existing model {model!r}.")
         else:
             model = Model()
         return self._do_parse(text, model, **kwargs)
