@@ -65,9 +65,10 @@ class ParsedStatement:
     @property
     def node_name(self):
         """Unique name to use as the AST node."""
-        if self.fixed_field and not self.adapter.singular:
-            # This is a command that can be specified multiple times, but has no name so we can't
-            # use that as a unique node name. Append the line number instead.
+        if not self.adapter.named and not self.adapter.singular:
+            # This is a command that can be specified multiple times, but has no name (e.g. `link`).
+            # This means we can't use the name as a unique node name. Append the line number
+            # instead.
             return f"{self.field}_{self.lineno}"
 
         return self.field
@@ -82,11 +83,11 @@ class ParsedStatement:
 
         Examples
         --------
-        "laser l1" returns "laser l1"
+        ``laser l1`` returns ``laser l1``
 
-        "lambda" returns "lambda"
+        ``lambda`` returns ``lambda``
 
-        "model lambda" returns "model lambda"
+        ``model lambda`` returns ``model lambda``
         """
         pieces = [self.field]
 
@@ -106,13 +107,13 @@ class ParsedStatement:
 
         Examples
         --------
-        "laser l1" returns "laser"
+        ``laser l1`` returns ``laser``
 
-        "lambda" returns "lambda"
+        ``lambda`` returns ``lambda``
 
-        "model lambda" returns "model lambda"
+        ``model lambda`` returns ``model lambda``
         """
-        if self.fixed_field:
+        if not self.adapter.named:
             return self.user_instruction
 
         return self.namespace
@@ -125,11 +126,6 @@ class ParsedStatement:
             namespace = KatSpec().resolve_namespace(self.field)
 
         return KatSpec().namespace_field_adapter(namespace, self.field)
-
-    @property
-    def fixed_field(self):
-        """Whether this statement refers to a fixed field adapter."""
-        return KatSpec().is_fixed_field_adapter(self.adapter)
 
     @classmethod
     def nested_from_statement(cls, statement, nested_name, nested_args, nested_kwargs):
