@@ -220,13 +220,19 @@ class InstructionAdapter(metaclass=abc.ABCMeta):
     aliases : str or sequence
         The instruction alias(es). The first is considered the full name and is dumped in full
         archival mode. The last is considered the short form name and used in default dump mode. Any
-        other specified names are only supported for parsing.
+        other specified aliases are only supported for parsing.
 
     ptype : type
         The Python type this instruction interacts with. This is used to build Python objects for
         elements, analyses, etc., and to set values in the model for commands. It is also used as
         the source for the supported parameters and documentation for kat script dumping and syntax
         documentation.
+
+    singular : bool
+        Whether the instruction can only be specified once per script.
+
+    named : bool
+        Whether the instruction requires a name.
 
     callspec : mapping
         Specification to define how parameters are dumped. This should be a mapping containing:
@@ -264,10 +270,6 @@ class InstructionAdapter(metaclass=abc.ABCMeta):
     can_unparse : bool, optional
         Whether the corresponding Python object can be represented in kat script; defaults to True.
 
-    singular : bool, optional
-        Whether the instruction can only be specified once per script with the same field; defaults
-        to True.
-
     Raises
     ------
     ValueError
@@ -294,11 +296,12 @@ class InstructionAdapter(metaclass=abc.ABCMeta):
         self,
         aliases,
         ptype,
+        singular,
+        named,
         callspec,
         arg_proxy_map=None,
         can_parse=True,
         can_unparse=True,
-        singular=True,
     ):
         if isinstance(aliases, str):
             aliases = [aliases]
@@ -308,6 +311,8 @@ class InstructionAdapter(metaclass=abc.ABCMeta):
 
         self.aliases = aliases
         self.ptype = ptype
+        self.singular = singular
+        self.named = named
 
         # Ensure default keys are present.
         self.callspec = {**{"exclude": []}, **callspec}
@@ -315,7 +320,6 @@ class InstructionAdapter(metaclass=abc.ABCMeta):
         self._arg_proxy_map = arg_proxy_map
         self.can_parse = can_parse
         self.can_unparse = can_unparse
-        self.singular = singular
 
     @property
     def full_name(self):
@@ -426,7 +430,7 @@ class InstructionAdapter(metaclass=abc.ABCMeta):
 
         Returns
         -------
-        dict
+        dict`
             A mapping of parameter names to :py:class:`inspect.Parameter` objects.
         """
         params = dict(signature(self.signature_type).parameters)
@@ -884,60 +888,6 @@ class CommandAdapter(InstructionAdapter):
     """Adapter for commands.
 
     Commands always set properties of a :class:`.Model`.
-
-    Parameters
-    ----------
-    names : str or sequence
-        The instruction name(s). Additional names define aliases. The first is considered the full
-        name and is dumped in full archival mode. The last is considered the short form name and
-        used in default dump mode. Any others are only used for parsing.
-
-    ptype : type
-        The Python callable this command interacts with. This is used to set values in the model and
-        as the source for the supported parameters and documentation for kat script dumping and
-        syntax documentation.
-
-    Other Parameters
-    ----------------
-    callspec : mapping
-        Specification to define how parameters are dumped. This should be a mapping containing:
-
-            exclude
-                A list of parameter names to exclude from those found in the signature of `ptype`.
-                Note that `self` is by default excluded from the list of parameter values.
-
-    arg_proxy_map : ordered mapping, optional
-        An ordered mapping of constructor argument names to a tuple containing the positional and
-        keyword arguments to create a corresponding :py:class:`inspect.Parameter` object.
-
-        This map is used when dumping an object to kat script as an alternative to the default
-        mechanism of inspecting the Python object's signature to determine which of its attributes
-        to dump. When specified, only the attributes corresponding to entries in this map are
-        dumped. This mapping lets the kat script generator behave as if that argument really were
-        part of the constructor's signature.
-
-        For example, it may be useful to dump the attribute `w0` from an object but represent it as
-        proxy argument `winit` in the corresponding kat script command. In this case, a fake
-        :py:class:`inspect.Parameter` is created using the definition in this map to represent the
-        parameter `winit`. The entry in the mapping would then be
-        ``"winit": (("w0", SigParameter.POSITIONAL_OR_KEYWORD), {})``.
-
-        It is also possible to proxy variadic arguments to different fields. For example, the
-        following entry would remap `kwargs` to the attribute `_specified_params`:
-        ``"kwargs": (("_specified_params", SigParameter.VAR_KEYWORD), {})``.
-
-        Note: when a parameter has no explict default value, the keyword-only argument `default`
-        should be left out or explicitly set to :py:attr:`inspect.Parameter.empty`.
-
-    can_parse : bool, optional
-        Whether the instruction can be parsed from kat script; defaults to True.
-
-    can_unparse : bool, optional
-        Whether the corresponding Python object can be represented in kat script; defaults to True.
-
-    singular : bool, optional
-        Whether the instruction can only be specified once per script with the same field; defaults
-        to True.
     """
 
     DEFAULT_TEMPLATE_SPEC = TemplateSpec.STANDARD
@@ -980,6 +930,8 @@ class FsigCommandAdapter(CommandAdapter):
         super().__init__(
             "fsig",
             Fsig,
+            singular=True,
+            named=False,
             callspec={"exclude": ["self", "name"]},
             arg_proxy_map={"value": (("f", SigParameter.POSITIONAL_OR_KEYWORD), {}),},
         )
@@ -1008,6 +960,8 @@ class LambdaCommandAdapter(CommandAdapter):
         super().__init__(
             "lambda",
             Model.lambda0,
+            singular=True,
+            named=False,
             callspec={"exclude": ["self"]},
             arg_proxy_map={
                 "value": (("lambda0", SigParameter.POSITIONAL_OR_KEYWORD), {}),
@@ -1035,7 +989,11 @@ class ModesCommandAdapter(CommandAdapter):
 
     def __init__(self):
         super().__init__(
-            "modes", Model.select_modes, callspec={"exclude": ["self"]},
+            "modes",
+            Model.select_modes,
+            singular=True,
+            named=False,
+            callspec={"exclude": ["self"]},
         )
 
     def get(self, container, parameter):
@@ -1065,9 +1023,10 @@ class LinkCommandAdapter(CommandAdapter):
         super().__init__(
             "link",
             Model.link,
+            singular=False,
+            named=False,
             callspec={"exclude": ["self"]},
             can_unparse=False,
-            singular=False,
         )
 
     def apply(self, model, statement):
@@ -1091,6 +1050,8 @@ class StartNodeCommandAdapter(CommandAdapter):
         super().__init__(
             "startnode",
             Model.startnode,
+            singular=True,
+            named=False,
             callspec={"exclude": ["self"]},
             arg_proxy_map={
                 "node": (("startnode", SigParameter.POSITIONAL_OR_KEYWORD), {}),
@@ -1112,60 +1073,13 @@ class StartNodeCommandAdapter(CommandAdapter):
 
 
 class AnalysisAdapter(InstructionAdapter):
-    """Adapter for analyses.
-
-    Parameters
-    ----------
-    names : str or sequence
-        The instruction name(s). Additional names define aliases. The first is considered the full
-        name and is dumped in full archival mode. The last is considered the short form name and
-        used in default dump mode. Any others are only used for parsing.
-
-    ptype : type
-        The analysis type this instruction builds. It is also used as the source for the supported
-        parameters and documentation for kat script dumping and syntax documentation.
-
-    Other Parameters
-    ----------------
-    arg_proxy_map : ordered mapping, optional
-        An ordered mapping of constructor argument names to a tuple containing the positional and
-        keyword arguments to create a corresponding :py:class:`inspect.Parameter` object.
-
-        This map is used when dumping an object to kat script as an alternative to the default
-        mechanism of inspecting the Python object's signature to determine which of its attributes
-        to dump. When specified, only the attributes corresponding to entries in this map are
-        dumped. This mapping lets the kat script generator behave as if that argument really were
-        part of the constructor's signature.
-
-        For example, it may be useful to dump the attribute `w0` from an object but represent it as
-        proxy argument `winit` in the corresponding kat script command. In this case, a fake
-        :py:class:`inspect.Parameter` is created using the definition in this map to represent the
-        parameter `winit`. The entry in the mapping would then be
-        ``"winit": (("w0", SigParameter.POSITIONAL_OR_KEYWORD), {})``.
-
-        It is also possible to proxy variadic arguments to different fields. For example, the
-        following entry would remap `kwargs` to the attribute `_specified_params`:
-        ``"kwargs": (("_specified_params", SigParameter.VAR_KEYWORD), {})``.
-
-        Note: when a parameter has no explict default value, the keyword-only argument `default`
-        should be left out or explicitly set to :py:attr:`inspect.Parameter.empty`.
-
-    can_parse : bool, optional
-        Whether the instruction can be parsed from kat script; defaults to True.
-
-    can_unparse : bool, optional
-        Whether the corresponding Python object can be represented in kat script; defaults to True.
-
-    singular : bool, optional
-        Whether the instruction can only be specified once per script with the same field; defaults
-        to True.
-    """
+    """Adapter for analyses."""
 
     DEFAULT_TEMPLATE_SPEC = TemplateSpec.MULTILINE
 
-    def __init__(self, names, ptype, **kwargs):
+    def __init__(self, *args, **kwargs):
         super().__init__(
-            names, ptype, callspec={"exclude": ["self"]}, **kwargs,
+            *args, singular=True, named=False, callspec={"exclude": ["self"]}, **kwargs,
         )
 
     def apply(self, model, statement):
@@ -1254,60 +1168,14 @@ class ElementAdapter(InstructionAdapter):
     """Adapter for elements.
 
     Elements always get from and set to a :class:`.Model`.
-
-    Parameters
-    ----------
-    names : str or sequence
-        The instruction name(s). Additional names define aliases. The first is considered the full
-        name and is dumped in full archival mode. The last is considered the short form name and
-        used in default dump mode. Any others are only used for parsing.
-
-    ptype : type
-        The element type this instruction builds. It is also used as the source for the supported
-        parameters and documentation for kat script dumping and syntax documentation.
-
-    Other Parameters
-    ----------------
-    arg_proxy_map : ordered mapping, optional
-        An ordered mapping of constructor argument names to a tuple containing the positional and
-        keyword arguments to create a corresponding :py:class:`inspect.Parameter` object.
-
-        This map is used when dumping an object to kat script as an alternative to the default
-        mechanism of inspecting the Python object's signature to determine which of its attributes
-        to dump. When specified, only the attributes corresponding to entries in this map are
-        dumped. This mapping lets the kat script generator behave as if that argument really were
-        part of the constructor's signature.
-
-        For example, it may be useful to dump the attribute `w0` from an object but represent it as
-        proxy argument `winit` in the corresponding kat script command. In this case, a fake
-        :py:class:`inspect.Parameter` is created using the definition in this map to represent the
-        parameter `winit`. The entry in the mapping would then be
-        ``"winit": (("w0", SigParameter.POSITIONAL_OR_KEYWORD), {})``.
-
-        It is also possible to proxy variadic arguments to different fields. For example, the
-        following entry would remap `kwargs` to the attribute `_specified_params`:
-        ``"kwargs": (("_specified_params", SigParameter.VAR_KEYWORD), {})``.
-
-        Note: when a parameter has no explict default value, the keyword-only argument `default`
-        should be left out or explicitly set to :py:attr:`inspect.Parameter.empty`.
-
-    can_parse : bool, optional
-        Whether the instruction can be parsed from kat script; defaults to True.
-
-    can_unparse : bool, optional
-        Whether the corresponding Python object can be represented in kat script; defaults to True.
-
-    singular : bool, optional
-        Whether the instruction can only be specified once per script with the same field; defaults
-        to True.
     """
 
-    def __init__(self, names, ptype, **kwargs):
+    def __init__(self, *args, **kwargs):
         super().__init__(
-            names,
-            ptype,
-            callspec={"exclude": ["self", "name"]},
+            *args,
             singular=False,
+            named=True,
+            callspec={"exclude": ["self", "name"]},
             **kwargs,
         )
 
@@ -1383,69 +1251,62 @@ class KatSpec(metaclass=Singleton):
     # entries high higher priority than later entries.
     _DEFAULT_ELEMENTS = [
         # Higher priority components.
-        ElementAdapter(("beam_splitter", "bs"), ptype=components.Beamsplitter,),
+        ElementAdapter(("beam_splitter", "bs"), components.Beamsplitter,),
         ElementAdapter(
-            ("directional_beam_splitter", "dbs"),
-            ptype=components.DirectionalBeamsplitter,
+            ("directional_beam_splitter", "dbs"), components.DirectionalBeamsplitter,
         ),
-        ElementAdapter(("isolator", "isol"), ptype=components.Isolator),
-        ElementAdapter(("laser", "l"), ptype=components.Laser),
-        ElementAdapter("lens", ptype=components.Lens),
-        ElementAdapter(("mirror", "m"), ptype=components.Mirror),
-        ElementAdapter(("modulator", "mod"), ptype=components.Modulator,),
-        ElementAdapter("signaldiode", ptype=components.Photodiode),
-        ElementAdapter("signaldiode1", ptype=components.Photodiode1Demod),
-        ElementAdapter(("variable", "var"), ptype=components.Variable),
-        ElementAdapter(("amplifier", "amp"), ptype=electronics.Amplifier),
-        ElementAdapter(("filter_zpk", "zpk"), ptype=electronics.ZPKFilter),
-        ElementAdapter(("filter_butter", "butter"), ptype=electronics.ButterFilter),
-        ElementAdapter(("filter_cheby1", "cheby1"), ptype=electronics.Cheby1Filter),
+        ElementAdapter(("isolator", "isol"), components.Isolator),
+        ElementAdapter(("laser", "l"), components.Laser),
+        ElementAdapter("lens", components.Lens),
+        ElementAdapter(("mirror", "m"), components.Mirror),
+        ElementAdapter(("modulator", "mod"), components.Modulator,),
+        ElementAdapter("signaldiode", components.Photodiode),
+        ElementAdapter("signaldiode1", components.Photodiode1Demod),
+        ElementAdapter(("variable", "var"), components.Variable),
+        ElementAdapter(("amplifier", "amp"), electronics.Amplifier),
+        ElementAdapter(("filter_zpk", "zpk"), electronics.ZPKFilter),
+        ElementAdapter(("filter_butter", "butter"), electronics.ButterFilter),
+        ElementAdapter(("filter_cheby1", "cheby1"), electronics.Cheby1Filter),
         # Lower priority components.
-        ElementAdapter(("space", "s"), ptype=components.Space),
-        ElementAdapter(("cavity", "cav"), ptype=components.Cavity,),
-        ElementAdapter(("degree_of_freedom", "dof"), ptype=components.DegreeOfFreedom,),
-        ElementAdapter("readout", ptype=components.Readout),
+        ElementAdapter(("space", "s"), components.Space),
+        ElementAdapter(("cavity", "cav"), components.Cavity,),
+        ElementAdapter(("degree_of_freedom", "dof"), components.DegreeOfFreedom,),
+        ElementAdapter("readout", components.Readout),
         # Detectors.
+        ElementAdapter(("amplitude_detector", "ad"), detectors.AmplitudeDetector,),
         ElementAdapter(
-            ("amplitude_detector", "ad"), ptype=detectors.AmplitudeDetector,
+            ("beam_property_detector", "bp"), detectors.BeamPropertyDetector,
+        ),
+        ElementAdapter("ccd", detectors.CCD),
+        ElementAdapter("ccdline", detectors.CCDScanLine),
+        ElementAdapter("ccdpx", detectors.CCDPixel),
+        ElementAdapter("cp", detectors.CavityPropertyDetector),
+        ElementAdapter("fcam", detectors.FieldCamera),
+        ElementAdapter("fline", detectors.FieldScanLine),
+        ElementAdapter("fpx", detectors.FieldPixel),
+        ElementAdapter(("motion_detector", "xd"), detectors.MotionDetector,),
+        ElementAdapter(("power_detector_dc", "pd"), detectors.PowerDetector,),
+        ElementAdapter(
+            ("power_detector_demod_1", "pd1"), detectors.PowerDetectorDemod1,
         ),
         ElementAdapter(
-            ("beam_property_detector", "bp"), ptype=detectors.BeamPropertyDetector,
+            ("power_detector_demod_2", "pd2"), detectors.PowerDetectorDemod2,
         ),
-        ElementAdapter("ccd", ptype=detectors.CCD),
-        ElementAdapter("ccdline", ptype=detectors.CCDScanLine),
-        ElementAdapter("ccdpx", ptype=detectors.CCDPixel),
-        ElementAdapter("cp", ptype=detectors.CavityPropertyDetector),
-        ElementAdapter("fcam", ptype=detectors.FieldCamera),
-        ElementAdapter("fline", ptype=detectors.FieldScanLine),
-        ElementAdapter("fpx", ptype=detectors.FieldPixel),
-        ElementAdapter(("motion_detector", "xd"), ptype=detectors.MotionDetector,),
-        ElementAdapter(("power_detector_dc", "pd"), ptype=detectors.PowerDetector,),
-        ElementAdapter(
-            ("power_detector_demod_1", "pd1"), ptype=detectors.PowerDetectorDemod1,
-        ),
-        ElementAdapter(
-            ("power_detector_demod_2", "pd2"), ptype=detectors.PowerDetectorDemod2,
-        ),
-        ElementAdapter(
-            ("quantum_noise_detector", "qd"), ptype=None,  # Not implemented yet.
-        ),
-        ElementAdapter(
-            "quantum_shot_noise_detector", ptype=None,  # Not implemented yet.
-        ),
-        ElementAdapter("splitpd", ptype=detectors.SplitPD),
-        ElementAdapter("free_mass", ptype=mechanical.FreeMass),
-        ElementAdapter("ligo_triple", ptype=ligo.LIGOTripleSuspension),
-        ElementAdapter(("signal_generator", "sgen"), ptype=components.SignalGenerator,),
-        ElementAdapter(("zpk_actuator", "actuator"), ptype=electronics.ZPKNodeActuator),
+        ElementAdapter(("quantum_noise_detector", "qd"), None,),  # Not implemented yet.
+        ElementAdapter("quantum_shot_noise_detector", None,),  # Not implemented yet.
+        ElementAdapter("splitpd", detectors.SplitPD),
+        ElementAdapter("free_mass", mechanical.FreeMass),
+        ElementAdapter("ligo_triple", ligo.LIGOTripleSuspension),
+        ElementAdapter(("signal_generator", "sgen"), components.SignalGenerator,),
+        ElementAdapter(("zpk_actuator", "actuator"), electronics.ZPKNodeActuator),
         # Lock.
-        ElementAdapter("lock", ptype=locks.Lock),
+        ElementAdapter("lock", locks.Lock),
         # Noises.
-        ElementAdapter("noise", ptype=noise.ClassicalNoise),
+        ElementAdapter("noise", noise.ClassicalNoise),
         # Gauss.
         ElementAdapter(
             "gauss",
-            ptype=gaussian.Gauss,
+            gaussian.Gauss,
             # Use the :attr:`.Gauss._specified_params` attribute to dump the `kwargs` argument.
             arg_proxy_map={
                 # Same as default signature.
@@ -1460,26 +1321,26 @@ class KatSpec(metaclass=Singleton):
     # "analysis" namespace fields mapping to the adapter.
     _DEFAULT_ANALYSES = [
         # Group actions.
-        AnalysisAdapter("parallel", ptype=actions.Parallel),
-        AnalysisAdapter("serial", ptype=actions.Serial),
+        AnalysisAdapter("parallel", actions.Parallel),
+        AnalysisAdapter("serial", actions.Serial),
         # Axes.
-        AnalysisAdapter("noxaxis", ptype=actions.Noxaxis),
-        AnalysisAdapter("xaxis", ptype=actions.Xaxis),
-        AnalysisAdapter("x2axis", ptype=actions.X2axis),
-        AnalysisAdapter("x3axis", ptype=actions.X3axis),
+        AnalysisAdapter("noxaxis", actions.Noxaxis),
+        AnalysisAdapter("xaxis", actions.Xaxis),
+        AnalysisAdapter("x2axis", actions.X2axis),
+        AnalysisAdapter("x3axis", actions.X3axis),
         # Model physics.
-        AnalysisAdapter("noise_analysis", ptype=noise.NoiseAnalysis),
-        AnalysisAdapter("abcd", ptype=actions.ABCD),
-        AnalysisAdapter("beam_trace", ptype=actions.BeamTrace),
+        AnalysisAdapter("noise_analysis", noise.NoiseAnalysis),
+        AnalysisAdapter("abcd", actions.ABCD),
+        AnalysisAdapter("beam_trace", actions.BeamTrace),
         # Utilities.
-        AnalysisAdapter("debug", ptype=actions.Debug),
-        AnalysisAdapter("plot", ptype=actions.Plot),
-        AnalysisAdapter("print", ptype=actions.Printer),
-        AnalysisAdapter("print_model", ptype=actions.PrintModel),
-        AnalysisAdapter("print_solution", ptype=actions.PrintSolution),
-        AnalysisAdapter("print_attr", ptype=actions.PrintAttr),
-        AnalysisAdapter("repr_attr", ptype=actions.ReprAttr),
-        AnalysisAdapter("run_locks", ptype=actions.RunLocks),
+        AnalysisAdapter("debug", actions.Debug),
+        AnalysisAdapter("plot", actions.Plot),
+        AnalysisAdapter("print", actions.Printer),
+        AnalysisAdapter("print_model", actions.PrintModel),
+        AnalysisAdapter("print_solution", actions.PrintSolution),
+        AnalysisAdapter("print_attr", actions.PrintAttr),
+        AnalysisAdapter("repr_attr", actions.ReprAttr),
+        AnalysisAdapter("run_locks", actions.RunLocks),
     ]
 
     # List of default command adapters. The names defined in the adapter are used to create "model"
@@ -1718,15 +1579,15 @@ class KatSpec(metaclass=Singleton):
 
             self.fixed_field_adapters[namespace][alias] = adapter
 
-    def register_element(self, names, type_, **kwargs):
+    def register_element(self, aliases, type_, **kwargs):
         """Add support for a model element such as a component or detector.
 
         Parameters
         ----------
-        names : str or sequence
-            The element name(s). Additional names define aliases. The first is considered the full
-            name and is dumped in full archival mode. The last is considered the short form name and
-            used in default dump mode. Any others are only used for parsing.
+        aliases : str or sequence
+            The instruction alias(es). The first is considered the full name and is dumped in full
+            archival mode. The last is considered the short form name and used in default dump mode.
+            Any other specified aliases are only supported for parsing.
 
         type_ : type
             The element type. This should inherit from :class:`.ModelElement`.
@@ -1743,7 +1604,7 @@ class KatSpec(metaclass=Singleton):
             Overwrite element with the same name, if present. Defaults to False.
         """
         return self.register_variable_field_adapter(
-            ElementAdapter(names, ptype=type_), **kwargs
+            ElementAdapter(aliases, ptype=type_), **kwargs
         )
 
     def _register_builtin_function(self, name, func, overwrite=False):
@@ -1795,15 +1656,15 @@ class KatSpec(metaclass=Singleton):
             name, lambda *args: Operation(name, func, *args), **kwargs
         )
 
-    def register_action(self, names, type_, **kwargs):
+    def register_action(self, aliases, type_, **kwargs):
         """Add support for an action.
 
         Parameters
         ----------
-        names : str or sequence
-            The element name(s). Additional names define aliases. The first is considered the full
-            name and is dumped in full archival mode. The last is considered the short form name and
-            used in default dump mode. Any others are only used for parsing.
+        aliases : str or sequence
+            The instruction alias(es). The first is considered the full name and is dumped in full
+            archival mode. The last is considered the short form name and used in default dump mode.
+            Any other specified aliases are only supported for parsing.
 
         type_ : type
             The action type. This is instantiated with the parsed parameters when the action is
@@ -1815,7 +1676,7 @@ class KatSpec(metaclass=Singleton):
             Overwrite action with the same name, if present. Defaults to False.
         """
         self.register_fixed_field_adapter(
-            "analysis", AnalysisAdapter(names, ptype=type_), **kwargs
+            "analysis", AnalysisAdapter(aliases, ptype=type_), **kwargs
         )
 
     @property

@@ -13,7 +13,7 @@ def syntax_parser(monkeypatch, parser, mock_katspec_instance):
     class FakefieldAdapter(CommandAdapter):
         def __init__(self):
             super().__init__(
-                "fakefield", object, callspec={},
+                "fakefield", object, singular=True, named=False, callspec={},
             )
 
         def apply(self, model, statement):
