@@ -1386,7 +1386,6 @@ class KatSpec(metaclass=Singleton):
         AnalysisAdapter("noise_analysis", ptype=noise.NoiseAnalysis),
         AnalysisAdapter("abcd", ptype=actions.ABCD),
         AnalysisAdapter("beam_trace", ptype=actions.BeamTrace),
-        AnalysisAdapter("utility_trace", ptype=actions.UtilityTrace),
         # Utilities.
         AnalysisAdapter("debug", ptype=actions.Debug),
         AnalysisAdapter("plot", ptype=actions.Plot),

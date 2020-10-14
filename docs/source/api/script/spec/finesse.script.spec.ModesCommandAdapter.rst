@@ -14,4 +14,5 @@
     :toctree: generated/
 
     ModesCommandAdapter.__init__
+    ModesCommandAdapter.get
     ModesCommandAdapter.apply

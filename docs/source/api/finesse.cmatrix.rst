@@ -16,4 +16,5 @@
     SubCCSMatrixView
     SubCCSMatrixViewDiagonal
     SubCCSView1DArray
+    SubCCSView2DArray
     KLUMatrix

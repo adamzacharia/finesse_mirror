@@ -99,7 +99,7 @@ def test_fabry_perot_cav_trace(model):
     # TODO: write generic function to compute the target trace results for any given simple config.
     target = OrderedDict()
     # ITM p2
-    target[model.ITM.p2.o] = model.FPC.q
+    target[model.ITM.p2.o] = model.FPC.qx
     target[model.ITM.p2.i] = -target[model.ITM.p2.o].conjugate()
     # ETM p1
     target[model.ETM.p1.i] = transform_q(
@@ -148,7 +148,7 @@ def test_fabry_perot_cav_and_manual_trace(model):
     target[model.L0.p1.o] = BeamParam(q=L0_q)
     target[model.L0.p1.i] = -target[model.L0.p1.o].conjugate()
     # ITM p2
-    target[model.ITM.p2.o] = model.FPC.q
+    target[model.ITM.p2.o] = model.FPC.qx
     target[model.ITM.p2.i] = -target[model.ITM.p2.o].conjugate()
     # ETM p1
     target[model.ETM.p1.i] = transform_q(

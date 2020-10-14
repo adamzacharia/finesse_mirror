@@ -34,7 +34,7 @@ from finesse.components import (
     Wire,
     Joint,
 )
-from finesse.components.node import NodeType
+from finesse.components.node import NodeType, OpticalNode
 from finesse.components.general import CouplingType
 
 import finesse.detectors as detectors
@@ -47,17 +47,14 @@ from finesse.exceptions import (
     BeamTraceException,
 )
 from finesse.freeze import canFreeze, Freezable
-from finesse.gaussian import BeamParam, Gauss, transform_beam_param
+from finesse.gaussian import BeamParam, Gauss
 from finesse.locks import Lock
 from finesse.paths import OpticalPath
 from finesse.tree import TreeNode
 from finesse.simulations import KLUSimulation, AccessSimulation
-from finesse.solutions import (
-    ABCDSolution,
-    SimulationTraceSolution,
-    UtilityTraceSolution,
-)
+from finesse.solutions import SimulationTraceSolution
 import finesse.tracing.ctracer as ctracer
+import finesse.tracing.tools as tracetools
 from finesse.utilities import valid_name, pairwise, ngettext
 from finesse.utilities.homs import make_modes, insert_modes, remove_modes
 from finesse.frequency import Fsig
@@ -127,9 +124,9 @@ class Model:
             "startnode": None,
             "order": None,
             "disable": None,
+            "enable_only": None,
             "symmetric": True,
             "store": True,
-            "invalid_action": "raise",
         }
 
         self.__simulations = []  # list of simulations this model is associated with
@@ -240,9 +237,10 @@ class Model:
         # -> see below for cavities
         # -> TraceForest instances are non-copyable by design so
         #    new model must rebuild its _trace_forest by itself
-        # -> last_trace is a SimulationTraceSolution holding a ref
-        #    to _trace_forest
-        exclude = ["_Model__cavities", "_trace_forest", "_Model__last_trace"]
+        exclude = [
+            "_Model__cavities",
+            "_trace_forest",
+        ]
         sdict = {}
         for k, v in self.__dict__.items():
             if k in exclude:
@@ -1079,18 +1077,34 @@ class Model:
                     f"Detector with name {obj.name} already added to this model"
                 )
 
-            elif isinstance(obj, detectors.CustomPD):
-                obj.construct_beats()
-
-            elif isinstance(obj, detectors.CavityPropertyDetector):
-                obj._set_cavity()
-
             if obj.node is not None and obj.node._model != self:
                 raise Exception(
                     f"The node of detector {obj.name}, {obj.node}, is not part of {self!r}"
                 )
 
+            # TODO (sjr) Don't do this here, beats for custom / split PDs should be set
+            #            up in a new CustomPDWorkspace class as per current detector pattern
+            if isinstance(obj, detectors.CustomPD):
+                obj.construct_beats()
+
+            elif isinstance(obj, detectors.CavityPropertyDetector):
+                obj._set_cavity()
+
             self.__detectors[obj] = len(self.__detectors)
+
+            # If the detector needs the model to be Modal then
+            # switch on HOMs if still plane-wave
+            if isinstance(
+                obj,
+                (
+                    detectors.BeamPropertyDetector,
+                    detectors.CavityPropertyDetector,
+                    detectors.Gouy,
+                    detectors.KnmDetector,
+                ),
+            ):
+                if not self.is_modal:
+                    self.select_modes(maxtem=0)
 
         elif isinstance(obj, Cavity):
             if obj.name in self.__cavities:
@@ -1832,9 +1846,6 @@ class Model:
         self.__toggle_param_locks(False)
         self.__is_built = False
 
-        # reset beam tracing behaviour to raising an exception when state is invalid
-        self.__beam_trace_args["invalid_action"] = "raise"
-
     def run(self):
         """
         Runs the current analysis set for this model.
@@ -1913,10 +1924,6 @@ class Model:
         self.__toggle_param_locks(True)
 
         self._unfreeze()
-
-        # default behaviour of a simulation should be to mask invalid
-        # beam trace regions instead of raising an exception
-        self.__beam_trace_args["invalid_action"] = "mask"
 
         needs_matrix = (
             any(d.needs_fields for d in self.detectors) or self.fsig.f.value is not None
@@ -2186,7 +2193,7 @@ class Model:
                 raise ValueError("Specified root is not a component.")
         return TreeNode.from_network(self.to_component_network(), root.name)
 
-    def detect_mismatches(self, use_last_trace=True):
+    def detect_mismatches(self, **kwargs):
         """Detect mismatches at each surface of the model.
 
         If you want to display these mismatches in a nicely formatted
@@ -2194,12 +2201,8 @@ class Model:
 
         Parameters
         ----------
-        use_last_trace : bool
-            Uses the results of the last beam trace if `True`, otherwise
-            re-computes a beam trace and uses this to determine mismatches.
-
-            Note that this flag has no effect if no beam trace has been
-            performed yet. In this case, a new beam trace is executed anyway.
+        kwargs : Keyword arguments
+            Arguments to pass to :meth:`Model.beam_trace`.
 
         Returns
         -------
@@ -2238,9 +2241,7 @@ class Model:
             elif isinstance(comp, Beamsplitter):
                 beamsplitters.append(comp)
 
-        trace = self.last_trace
-        if trace is None or not use_last_trace:
-            trace = self.beam_trace(store=False)
+        trace = self.beam_trace(store=False)
 
         mismatches = {}
 
@@ -2418,13 +2419,34 @@ class Model:
         return self.__gauss_commands.get(node)
 
     def update_gauss(self, node, qx=None, qy=None):
+        """Update the value of a manual beam parameter (i.e. :class:`.Gauss` object)
+        at the specified `node`.
+
+        Parameters
+        ----------
+        node : :class:`.OpticalNode`
+            The node instance to update the gauss at.
+
+        qx : :class:`.BeamParam` or complex, optional
+            Beam parameter in tangential plane.
+
+        qy : :class:`.BeamParam` or complex, optional
+            Beam parameter in sagittal plane.
+        """
+        if not isinstance(node, OpticalNode):
+            raise TypeError(
+                f"Expected argument 'node' to be of type OpticalNode "
+                f"but got value of type {type(node)}"
+            )
+
         gauss = self.__gauss_commands.get(node)
         if gauss is None:
-            raise ValueError(f"Node {node} is not in gauss_commands.")
+            raise ValueError(
+                f"Node {node.full_name} has no Gauss object associated with it."
+            )
 
         if qx is None and qy is None:
-            LOGGER.warn("Model.update_gauss called with no change to qx, qy.")
-            return
+            LOGGER.warning("Model.update_gauss called with no change to qx, qy.")
 
         if qx is not None:
             self.__gauss_commands[node].qx = qx
@@ -2437,75 +2459,13 @@ class Model:
         to_node=None,
         via_node=None,
         path=None,
-        direction=None,
+        direction="x",
         symbolic=False,
         solution_name="ABCD",
     ):
-        """Computes the combined ABCD matrix through a given path.
-
-        It is recommended to use the `path` argument (passing a pre-computed
-        path generated with :meth:`.Model.path`) when calling this function in a loop,
-        as this avoids re-computing the path on every iteration.
-
-        Parameters
-        ----------
-        from_node : :class:`.Node`
-            Node to trace from.
-
-        to_node : :class:`.Node`
-            Node to trace to.
-
-        via_node : :class:`.Node`, optional
-            Optional node to trace via.
-
-        path : :class:`.OpticalPath`, optional
-            A pre-generated path to use.
-
-        directon : str, optional
-            Direction of ABCD matrix computation (can be 'x', 'y' or `None`), defaults
-            to `None` so that the matrices for both planes are returned.
-
-        Returns
-        -------
-        matrix : :class:`numpy.ndarray` (or two element tuple of)
-            ABCD matrix between the specified nodes (or a tuple of
-            matrices for both planes if `direction` is `None`).
-        """
-        if path is not None:
-            if from_node is not None or to_node is not None or via_node is not None:
-                raise ValueError(
-                    "Cannot specify both path and any of "
-                    "(from_node, to_node, via_node)."
-                )
-        else:
-            if from_node is None or to_node is None:
-                raise ValueError(
-                    "One of: path OR (from_node, to_node) must be specified."
-                )
-
-            path = self.__model.path(from_node, to_node, via_node=via_node)
-
-        if direction is None:
-            return (
-                ABCDSolution(
-                    solution_name + "x",
-                    ctracer.compute_composite_ABCD(path.nodes_only, "x", symbolic),
-                    "x",
-                    symbolic,
-                ),
-                ABCDSolution(
-                    solution_name + "y",
-                    ctracer.compute_composite_ABCD(path.nodes_only, "y", symbolic),
-                    "y",
-                    symbolic,
-                ),
-            )
-
-        return ABCDSolution(
-            solution_name,
-            ctracer.compute_composite_ABCD(path.nodes_only, direction, symbolic),
-            direction,
-            symbolic,
+        """See :func:`finesse.tracing.tools.compute_abcd`"""
+        return tracetools.compute_abcd(
+            from_node, to_node, via_node, path, direction, symbolic, solution_name
         )
 
     def acc_gouy(
@@ -2514,82 +2474,62 @@ class Model:
         to_node=None,
         via_node=None,
         path=None,
-        direction="x",
         q_in=None,
-        extra_z=None,
+        direction="x",
         symbolic=False,
         degrees=True,
+        **kwargs,
     ):
-        """Computes the accumulated Gouy phase along a specified path of the
-        model. Defaults are to compute the accumulated Gouy for the tangential
-        plane and return the value in degrees.
+        """See :func:`finesse.tracing.tools.acc_gouy`"""
+        return tracetools.acc_gouy(
+            from_node,
+            to_node,
+            via_node,
+            path,
+            q_in,
+            direction,
+            symbolic,
+            degrees,
+            **kwargs,
+        )
 
-        By setting the argument `symbolic` to true, this method will return a symbolic
-        representation of the accumulated Gouy phase rather than a number.
+    def cavity_mismatch(self, cav1=None, cav2=None):
+        """See :func:`finesse.tracing.tools.compute_cavity_mismatches`"""
+        return tracetools.compute_cavity_mismatches(self, cav1, cav2)
 
-        If the argument `q_in` is not specified then this value will be taken from the
-        last model beam trace entry for the start node in the path. And if no beam trace
-        has been performed on the model yet then this method will execute one (but not store
-        it) and use that to initialise `q_in`.
-
-        Parameters
-        ----------
-        from_node : :class:`.Node`
-            Node to trace from.
-
-        to_node : :class:`.Node`
-            Node to trace to.
-
-        via_node : :class:`.Node`, optional
-            Optional node to trace via.
-
-        path : :class:`.OpticalPath`, optional
-            A pre-generated path to use.
-
-        directon : str, optional
-            Plane of computation (can be 'x', 'y' or `None`), defaults to 'x'.
-
-        q_in : :class:`.BeamParam`, complex, optional
-            Beam parameter to use at starting node. If not specified then
-            this will be determined from a beam trace. Note that, if specified,
-            this can also be a symbolic beam parameter.
-
-        extra_z : float, optional
-            Optional extra distance to accumulate Gouy phase over at the end of the path.
-
-        symbolic : bool, optional; default: False
-            Flag determining whether to return a symbolic representation.
-
-        degrees : bool, optional; default: False
-            Flag determining whether to convert return value from radians to degrees.
-        """
-        if path is not None:
-            if from_node is not None or to_node is not None or via_node is not None:
-                raise ValueError(
-                    "Cannot specify both path and any of "
-                    "(from_node, to_node, via_node)."
-                )
-        else:
-            if from_node is None or to_node is None:
-                raise ValueError(
-                    "One of: path OR (from_node, to_node) must be specified."
-                )
-
-            path = self.__model.path(from_node, to_node, via_node=via_node)
-
-        if isinstance(path, OpticalPath):
-            path_ = path.nodes_only
-
-        return ctracer.acc_gouy(path_, direction, q_in, extra_z, symbolic, degrees)
+    def propagate_beam(
+        self,
+        from_node=None,
+        to_node=None,
+        via_node=None,
+        path=None,
+        q_in=None,
+        direction="x",
+        symbolic=False,
+        solution_name=None,
+        **kwargs,
+    ):
+        """See :func:`finesse.tracing.tools.propagate_beam`"""
+        return tracetools.propagate_beam(
+            from_node,
+            to_node,
+            via_node,
+            path,
+            q_in,
+            direction,
+            symbolic,
+            solution_name,
+            **kwargs,
+        )
 
     def beam_trace(
         self,
         startnode=None,
         order=None,
         disable=None,
+        enable_only=None,
         symmetric=True,
         store=True,
-        invalid_action="raise",
         solution_name="beam_trace",
     ):
         """Performs a beam trace setting/updating entries for all optical
@@ -2613,8 +2553,15 @@ class Model:
             first then gauss objects, in the order in which they were added to the model.
 
         disable : sequence, optional: default: None
-            A list of dependencies to disable. These dependencies can be either gauss / cavity
-            objects or the names of these objects.
+            A single dependency or list of dependencies to disable. These dependencies can
+            be either gauss / cavity objects or the names of these objects.
+
+            Note that this argument is ignored if `enable_only` is specified.
+
+        enable_only : sequence, optional: default: None
+            A single dependency or list of dependencies to explicity enable, all other
+            dependencies will be switched off for the trace call. These dependencies can
+            be either gauss / cavity objects or the names of these objects.
 
         symmetric : bool, optional
             Flag to determine whether opposite node direction
@@ -2625,16 +2572,6 @@ class Model:
         store : bool, optional
             Flag to determine whether to store the results of a beam trace in
             in the :attr:`Model.last_trace` property. Defaults to `True`.
-
-        invalid_action : str, optional
-            Specifies the action to take when an invalid beam trace is encountered
-            (i.e. when a beam trace cannot be performed due to no stable cavities nor
-            manually set beam parameters present). This can be ('raise', 'mask' or
-            'return_last').
-
-            A value of 'raise' indicates that an exception should be raised, 'mask'
-            sets the `last_trace` property to None and returns None, whilst
-            'return_last' just returns the last valid trace solution.
 
         Raises
         ------
@@ -2655,6 +2592,12 @@ class Model:
         LOGGER.info("Beam trace triggered on %s", self)
 
         if startnode is not None:
+            if not isinstance(startnode, OpticalNode):
+                raise TypeError(
+                    f"Expected startnode to be of type OpticalNode but "
+                    f"got an object of type: {type(startnode)}"
+                )
+
             if startnode not in self.__gauss_commands:
                 raise BeamTraceException(
                     f"Specified startnode ({startnode.full_name}) is not associated "
@@ -2693,12 +2636,12 @@ class Model:
             )
 
         if not self.__cavities and not self.__gauss_commands:
-            return self.__handle_invalid_trace(invalid_action, self.__cavities)
+            raise BeamTraceException(_invalid_trace_reason())
 
         cavities = list(self.__cavities.keys())
         gausses = self.__gauss_commands
 
-        if disable is not None:
+        if disable is not None and enable_only is None:
             if not hasattr(disable, "__getitem__") or isinstance(disable, str):
                 disable = [disable]
 
@@ -2712,17 +2655,40 @@ class Model:
                 elif isinstance(item, Cavity):
                     cavities.remove(item)
                 else:
-                    LOGGER.warn("Unrecognised item %s in disable sequence", item)
+                    LOGGER.warning("Unrecognised item %s in disable sequence", item)
 
             gausses = {
                 k: v for k, v in self.__gauss_commands.items() if k not in gauss_to_rm
             }
 
+        if enable_only is not None:
+            if not hasattr(enable_only, "__getitem__") or isinstance(enable_only, str):
+                enable_only = [enable_only]
+
+            for i, item in enumerate(enable_only):
+                if isinstance(item, str):
+                    item_obj = self.__elements.get(item)
+                else:
+                    item_obj = item
+
+                if not isinstance(item_obj, (Gauss, Cavity)):
+                    LOGGER.warning(
+                        "Ignoring unrecognised item %s in enable_only sequence "
+                        "passed to beam_trace.",
+                        item_obj,
+                    )
+
+                enable_only[i] = item_obj
+
+            cavities = list(filter(lambda x: x in enable_only, cavities))
+            gausses = {k: v for k, v in gausses.items() if k in enable_only}
+            priority = {k: v for k, v in priority.items() if k in enable_only}
+
         stable_cavities = list(
             filter(lambda x: x.is_stable and not x.is_critical, cavities)
         )
         if not stable_cavities and not gausses:
-            return self.__handle_invalid_trace(invalid_action, cavities)
+            raise BeamTraceException(_invalid_trace_reason(cavities))
 
         # Save the planet! Here we only clear and re-plant the forest if:
         #  - a component has been added / removed from the model since last call
@@ -2731,6 +2697,8 @@ class Model:
         self._rebuild_trace_forest |= (
             self._trace_forest.symmetric != symmetric
             or self._trace_forest.priority_map != priority
+            or self._trace_forest.cavities != stable_cavities
+            or self._trace_forest.gausses != gausses
         )
         if self._rebuild_trace_forest:
             LOGGER.info("Re-planting the Model trace forest.")
@@ -2739,7 +2707,7 @@ class Model:
             self._rebuild_trace_forest = False
 
         trace_results = self._trace_forest.full_beam_trace()
-        trace = SimulationTraceSolution(solution_name, trace_results, self)
+        trace = SimulationTraceSolution(solution_name, trace_results)
 
         LOGGER.debug("\n%s", trace)
 
@@ -2748,240 +2716,36 @@ class Model:
 
         return trace
 
-    def __handle_invalid_trace(self, invalid_action, cavities):
-        msg = f"""Unable to perform a beam trace!
 
-    - No manually set beam parameters have been specified.
-            """
+def _invalid_trace_reason(cavities=None):
+    msg = f"""Unable to perform a beam trace!
 
-        crit = ", ".join(
-            [f"{cav.name}: g = {cav.g}" for cav in cavities if cav.is_critical]
-        )
-        unst = ", ".join(
-            [f"{cav.name}: g = {cav.g}" for cav in cavities if not cav.is_stable]
-        )
-
-        if cavities:
-            msg += f"""
-    - All cavities included in the model are unstable / critical.
-        - Critical cavities -- {crit}
-        - Unstable cavities -- {unst}
-            """
-        else:
-            msg += """
-    - No cavities are present in the model. Note that cavity objects must be
-      explicitly added, they are NOT auto-generated from your configuration.
-            """
-
-        if invalid_action.casefold() == "raise":
-            raise BeamTraceException(msg)
-        elif invalid_action.casefold() == "mask":
-            LOGGER.error(msg)
-
-            return None
-        elif invalid_action.casefold() == "return_last":
-            msg += "\n\nReturning the last valid beam trace solution.\n"
-            LOGGER.error(msg)
-
-            return self.last_trace
-
-    def utility_trace(
-        self,
-        q_in,
-        from_node=None,
-        to_node=None,
-        via_node=None,
-        path=None,
-        direction=None,
-        solution_name="utility_trace",
-    ):
-        """Traces a beam of arbitrary geometry (specified with `q_in`) through a given path.
-
-        It is recommended to use the `path` argument (passing a pre-computed
-        path generated with :meth:`.Model.path`) when calling this function in a loop,
-        as this avoids re-computing the path on every iteration.
-
-        This method returns an object of type :class:`.UtilityTraceSolution` which
-        acts as a wrapper around a dictionary storing the results of the trace.
-
-        Parameters
-        ----------
-        q_in : :class:`.BeamParam` or complex
-            Input beam parameter at `from_node`.
-
-        from_node : :class:`.OpticalNode`, optional
-            Node to trace from.
-
-        to_node : :class:`.OpticalNode`, optional
-            Node to trace to.
-
-        via_node : :class:`.OpticalNode` (or sequence of), optional
-            Node(s) to traverse via in the path. Defaults to `None` such that
-            there are no nodes that the path is forced to traverse via.
-
-        path : :class:`.OpticalPath`, optional
-            A pre-generated path to use.
-
-        direction : str, optional
-            Direction of ABCD matrix computation (can be 'x', 'y' or `None`), defaults
-            to `None` which performs a beam trace path for both directions 'x' and 'y'.
-
-        Returns
-        -------
-        out : :class:`.UtilityTraceSolution` (or two-element tuple of)
-            An object containing the data of the beam traced along
-            the given path. If `direction = None` then a two-element
-            tuple of :class:`.UtilityTraceSolution` instances is returned, the
-            first element containing the 'x' direction trace and the
-            second element containing the 'y' direction trace.
-
-        Raises
-        ------
-        e1 : :class:`.NodeException`
-            If either of `from_node`, `to_node` are not contained within the model.
-
-        e2 : :class:`networkx.NetworkXNoPath`
-            If no path can be found between `from_node` and `to_node`.
+- No manually set beam parameters have been specified.
         """
-        if direction is None:
-            datax = OrderedDict()
-            datay = OrderedDict()
-        elif direction == "x":
-            datax = OrderedDict()
-            datay = None
-        elif direction == "y":
-            datax = None
-            datay = OrderedDict()
-        else:
-            raise ValueError("Argument direction must be None, 'x' or 'y'.")
 
-        if path is not None:
-            if from_node is not None or to_node is not None or via_node is not None:
-                raise ValueError(
-                    "Cannot specify both path and any of "
-                    "(from_node, to_node, via_node)."
-                )
-        else:
-            if from_node is None or to_node is None:
-                raise ValueError(
-                    "One of: path OR (from_node, to_node) must be specified."
-                )
+    if cavities is None:
+        cavities = []
+    crit = ", ".join(
+        [f"{cav.name}: g = {cav.g}" for cav in cavities if cav.is_critical]
+    )
+    unst = ", ".join(
+        [
+            f"{cav.name}: g = {cav.g}"
+            for cav in cavities
+            if not cav.is_stable and not cav.is_critical
+        ]
+    )
 
-            path = self.__model.path(from_node, to_node, via_node=via_node)
+    if cavities:
+        msg += f"""
+- All cavities included in the model are unstable / critical.
+    - Critical cavities -- {crit}
+    - Unstable cavities -- {unst}
+        """
+    else:
+        msg += """
+- No cavities are present in the model. Note that cavity objects must be
+    explicitly added, they are NOT auto-generated from your configuration.
+        """
 
-        qs_x = [q_in]
-        qs_y = [q_in]
-        L = 0.0
-        gouy_x = 0.0
-        gouy_y = 0.0
-        _gouys_x = [0.0]
-        _gouys_y = [0.0]
-        gouy_ref_x = None
-        gouy_ref_y = None
-
-        path_nodes = path.nodes_only
-        path_comps = path.components_only
-
-        if datax is not None:
-            datax["nodes"] = path_nodes
-            datax["components"] = path_comps
-        if datay is not None:
-            datay["nodes"] = path_nodes
-            datay["components"] = path_comps
-
-        for i, (curr_node, to_comp) in enumerate(path):
-            if to_comp is None:
-                break
-
-            if to_comp != path_comps[-1]:
-                next_node = path_nodes[i + 1]
-                Mabcd_x = to_comp.ABCD(curr_node, next_node, direction="x")
-                Mabcd_y = to_comp.ABCD(curr_node, next_node, direction="y")
-            else:
-                next_node = curr_node
-                Mabcd_x = np.eye(2)
-                Mabcd_y = np.eye(2)
-
-            # get the refractive indices of the spaces attached
-            # to the current and next node
-            nr1 = ctracer.refractive_index(curr_node)
-            nr2 = ctracer.refractive_index(next_node)
-
-            qx_new = transform_beam_param(Mabcd_x, qs_x[-1], nr1, nr2)
-            qy_new = transform_beam_param(Mabcd_y, qs_y[-1], nr1, nr2)
-
-            if not Mabcd_x[1, 0]:
-                gouy_x = _gouys_x[-1]
-                gouy_ref_x = None
-            if not Mabcd_y[1, 0]:
-                gouy_y = _gouys_y[-1]
-                gouy_ref_y = None
-
-            if isinstance(to_comp, Space):
-                qx = qs_x[-1]
-                qy = qs_y[-1]
-                z = np.linspace(0, to_comp.L, 1000)
-                gx = np.degrees(qx.gouy(z + qx.z))
-                gy = np.degrees(qy.gouy(z + qy.z))
-
-                if gouy_ref_x is None:
-                    gouy_ref_x = gx[0]
-                if gouy_ref_y is None:
-                    gouy_ref_y = gy[0]
-
-                _gouys_x = gouy_x + gx - gouy_ref_x
-                _gouys_y = gouy_y + gy - gouy_ref_y
-
-                if datax is not None:
-                    datax[curr_node] = {"q": qs_x[-1], "z": L, "gouy": _gouys_x[0]}
-                if datay is not None:
-                    datay[curr_node] = {"q": qs_y[-1], "z": L, "gouy": _gouys_y[0]}
-
-                L += to_comp.L
-            else:
-                if datax is not None:
-                    datax[curr_node] = {"q": qs_x[-1], "L": L, "gouy": _gouys_x[-1]}
-                if datay is not None:
-                    datay[curr_node] = {"q": qs_y[-1], "L": L, "gouy": _gouys_y[-1]}
-
-            if datax is not None:
-                datax[to_comp] = {
-                    "qin": qs_x[-1],
-                    "qout": qx_new,
-                    "z": L,
-                    "gouy": _gouys_x[-1],
-                    "gouy_i": gouy_x,
-                    "gouy_ref": gouy_ref_x,
-                    "is_space": isinstance(to_comp, Space),
-                }
-            if datay is not None:
-                datay[to_comp] = {
-                    "qin": qs_y[-1],
-                    "qout": qy_new,
-                    "z": L,
-                    "gouy": _gouys_y[-1],
-                    "gouy_i": gouy_y,
-                    "gouy_ref": gouy_ref_y,
-                    "is_space": isinstance(to_comp, Space),
-                }
-
-            qs_x.append(qx_new)
-            qs_y.append(qy_new)
-
-            if isinstance(to_comp, Space):
-                if datax is not None:
-                    datax[to_comp]["L"] = to_comp.L
-                if datay is not None:
-                    datay[to_comp]["L"] = to_comp.L
-
-        if datax is not None:
-            trace_x = UtilityTraceSolution(solution_name, datax, q_in, qx_new)
-
-        if datay is not None:
-            trace_y = UtilityTraceSolution(solution_name, datay, q_in, qy_new)
-
-        if datax is not None and datay is not None:
-            return trace_x, trace_y
-        if datax is not None:
-            return trace_x
-        return trace_y
+    return msg

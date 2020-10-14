@@ -144,19 +144,27 @@ class BeamTrace(Action):
         ws.s_prev.add(ws.model.beam_trace(solution_name=self.name, **self.kwargs))
 
 
-class UtilityTrace(Action):
-    """Action for performing a utility beam trace on a pre-defined path of a model."""
+class Scale(Action):
+    """Action for scaling simulation outputs by some fixed amount.
+    Included for compatibility with legacy Finesse code. New users
+    should apply any desired scalings manually from Python.
 
-    def __init__(self, name, q_in, **kwargs):
+    Parameters
+    ----------
+    detectors : dict
+        A dictionary of `detector name: scaling factor` mappings.
+    """
+
+    def __init__(self, name, scales, **kwargs):
         super().__init__(name)
-        self.q_in = q_in
         self.kwargs = kwargs
-        self._info.makes_solution = True
+        self._info.makes_solution = False
+        self.scales = scales
 
     def do(self, ws):
-        ws.s_prev.add(
-            ws.model.utility_trace(self.q_in, solution_name=self.name, **self.kwargs)
-        )
+        sol = ws.s_prev[-1]
+        for det, fac in self.scales.items():
+            sol._outputs[det][()] *= fac
 
 
 class ABCD(Action):
@@ -188,7 +196,7 @@ class StepParamND(Action):
 
         self.args = args
         self._info.parameters_changing = tuple(
-            f"{p.component.name}.{p.name}" if type(p) is Parameter else p
+            f"{p.component.name}.{p.name}" if isinstance(p, Parameter) else p
             for p in args[::3]
         )
 
@@ -727,7 +735,7 @@ def do_lock(ws: RunLocksWorkspace):
     iters = 0
     while recompute and iters < ws.max_iterations:
         iters += 1
-        ws.sim.run()
+        ws.sim.run(True)
         recompute = False
         for i, dws in enumerate(ws.det_ws):
             acc = ws.locks[i].accuracy

@@ -7,28 +7,36 @@ from finesse.element import model_parameter, Rebuild
 from finesse.utilities.misc import calltracker
 
 
-@model_parameter("R", 0.5, Rebuild.PlaneWave, validate="_check_R", setter="set_RTL")
-@model_parameter("T", 0.5, Rebuild.PlaneWave, validate="_check_T", setter="set_RTL")
-@model_parameter("L", 0.0, Rebuild.PlaneWave, validate="_check_L", setter="set_RTL")
-@model_parameter("phi", 0, Rebuild.PlaneWave, units="degrees")
+@model_parameter(
+    "R", "Reflectivity", 0.5, Rebuild.PlaneWave, validate="_check_R", setter="set_RTL"
+)
+@model_parameter(
+    "T", "Transmission", 0.5, Rebuild.PlaneWave, validate="_check_T", setter="set_RTL"
+)
+@model_parameter(
+    "L", "Loss", 0.0, Rebuild.PlaneWave, validate="_check_L", setter="set_RTL"
+)
+@model_parameter("phi", "Phase", 0, Rebuild.PlaneWave, units="degrees")
 @model_parameter(
     "Rcx",
+    "Radius of curvature (x)",
     np.inf,
     Rebuild.HOM,
     units="m",
     validate="_check_Rc",
-    post_set="_evaluate_abcd_matrices",
+    is_geometric=True,
 )
 @model_parameter(
     "Rcy",
+    "Radius of curvature (y)",
     np.inf,
     Rebuild.HOM,
     units="m",
     validate="_check_Rc",
-    post_set="_evaluate_abcd_matrices",
+    is_geometric=True,
 )
-@model_parameter("xbeta", 0.0, Rebuild.HOM, units="radians")
-@model_parameter("ybeta", 0.0, Rebuild.HOM, units="radians")
+@model_parameter("xbeta", "Misalignment (x)", 0.0, Rebuild.HOM, units="radians")
+@model_parameter("ybeta", "Misalignment (y)", 0.0, Rebuild.HOM, units="radians")
 class Surface(ABC, Connector):
     """Abstract optical surface interface providing an object with common properties for \
     :class:`.Mirror` and :class:`.Beamsplitter` to inherit from.
@@ -219,31 +227,29 @@ following must be specified:
 
     @property
     def Rc(self):
-        """The radius of curvature of the mirror in metres. If the
-        mirror is astigmatic this is a tuple of the tangential and
-        sagittal radii of curvature.
+        """The radius of curvature of the mirror in metres, for
+        both the tangential and sagittal planes.
 
-        :getter: Returns the radius of curvature of the mirror in metres (a
-                 tuple of values if the mirror is astigmatic).
+        :getter: Returns values of both planes' radii of curvature as a :class:`numpy.ndarray`
+                 where the first element is the tangential plane RoC and the second
+                 element is the sagittal plane RoC.
 
         :setter: Sets the radius of curvature.
 
         Examples
         --------
-        The following sets the radii of curvature of an object `obj`, which
+        The following sets the radii of curvature of an object `m`, which
         is a sub-instance of `Surface`, in both directions to 2.5 m:
 
-        >>> obj.Rc = 2.5
+        >>> m.Rc = 2.5
 
         Whilst this would set the radius of curvature in the x-direction (tangential
-        plane) to 2.5 and the radius of curvature in the y-direction (sagittal plane)
-        to 2.7:
+        plane) to 2.5 m and the radius of curvature in the y-direction (sagittal plane)
+        to 2.7 m:
 
-        >>> obj.Rc = (2.5, 2.7)
+        >>> m.Rc = (2.5, 2.7)
         """
-        if np.isclose(self.Rcx.value, self.Rcy.value):
-            return self.Rcx
-        return (self.Rcx, self.Rcy)
+        return np.array([self.Rcx.value, self.Rcy.value])
 
     @Rc.setter
     def Rc(self, value):
@@ -253,8 +259,6 @@ following must be specified:
         except (IndexError, TypeError):
             self.Rcx = value
             self.Rcy = value
-
-        self._check_Rc(value)
 
     # NOTE this is a bit hacky but gets around using surface.R = value (etc.)
     #      directly in an axis scan without being warned

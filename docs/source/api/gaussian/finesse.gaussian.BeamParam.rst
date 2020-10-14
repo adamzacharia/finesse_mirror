@@ -14,11 +14,11 @@
     :toctree: generated/
 
     BeamParam.symbolic
-    BeamParam.nr
     BeamParam.q
     BeamParam.w
     BeamParam.divergence
     BeamParam.Rc
+    BeamParam.S
 
 .. rubric:: Methods
 
@@ -26,13 +26,16 @@
     :toctree: generated/
 
     BeamParam.__init__
+    BeamParam.depends_on
     BeamParam.eval
     BeamParam.wavelength
+    BeamParam.nr
     BeamParam.z
     BeamParam.zr
+    BeamParam.w0
     BeamParam.beamsize
     BeamParam.gouy
-    BeamParam.w0
+    BeamParam.roc
     BeamParam.curvature
     BeamParam.overlap
     BeamParam.mismatch

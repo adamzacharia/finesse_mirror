@@ -11,12 +11,4 @@
 .. autosummary::
     :toctree: bpdetector/
 
-    BeamPropertyDetectorWorkspace
     BeamPropertyDetector
-
-.. rubric:: Enums
-
-.. autosummary::
-    :toctree: bpdetector/
-
-    BeamProperty

@@ -7,4 +7,6 @@
 .. autosummary::
     :toctree: tracing/
 
-    finesse.tracing.assembly
+    finesse.tracing.ctracer
+    finesse.tracing.optimise
+    finesse.tracing.tools

@@ -10,7 +10,7 @@ class FilterWorkspace(ConnectorWorkspace):
     pass
 
 
-@model_parameter("gain", 1, 0)
+@model_parameter("gain", "Gain", 1, 0)
 class ZPKNodeActuator(Connector):
     def __init__(self, name, mechanical_node, gain=1, z=[], p=[], k=1):
         super().__init__(name)
@@ -54,7 +54,7 @@ class ZPKNodeActuator(Connector):
                 mat[:] = ws.values.gain
 
 
-@model_parameter("gain", 1, 0)
+@model_parameter("gain", "Gain", 1, 0)
 class Amplifier(Connector):
     def __init__(self, name, gain=1):
         super().__init__(name)
@@ -91,7 +91,7 @@ class Amplifier(Connector):
         return float(self.gain)
 
 
-@model_parameter("gain", 1, 0)
+@model_parameter("gain", "Gain", 1, 0)
 class Filter(Connector):
     def __init__(self, name, gain=1):
         super().__init__(name)
@@ -143,7 +143,7 @@ class Filter(Connector):
         import scipy
 
         if f is not None:
-            w = 2*np.pi*f
+            w = 2 * np.pi * f
         else:
             w = None
 
@@ -152,10 +152,10 @@ class Filter(Connector):
         )
 
         fig, axs = plt.subplots(2, 1, sharex=True)
-        axs[0].semilogx(w/2/np.pi, mag)
+        axs[0].semilogx(w / 2 / np.pi, mag)
         axs[0].set_ylabel("Amplitude [dB]")
 
-        axs[1].semilogx(w/2/np.pi, phase)
+        axs[1].semilogx(w / 2 / np.pi, phase)
         axs[1].set_xlabel("Frequency [Hz]")
         axs[1].set_ylabel("Phase [Deg]")
 
@@ -165,7 +165,7 @@ class Filter(Connector):
             return axs
 
 
-@model_parameter("gain", 1, 0)
+@model_parameter("gain", "Gain", 1, 0)
 class ZPKFilter(Filter):
     def __init__(self, name, z, p, k, *, gain=1):
         super().__init__(name, gain)
@@ -186,7 +186,8 @@ class ZPKFilter(Filter):
             * signal.freqs_zpk(self.z, self.p, self.k, 2 * np.pi * f)[1]
         )
 
-@model_parameter("gain", 1, 0)
+
+@model_parameter("gain", "Gain", 1, 0)
 class ButterFilter(ZPKFilter):
     def __init__(self, name, order, btype, frequency, *, gain=1, analog=True):
         import scipy.signal as signal
@@ -201,7 +202,7 @@ class ButterFilter(ZPKFilter):
         super().__init__(name, *zpk, gain=gain)
 
 
-@model_parameter("gain", 1, 0)
+@model_parameter("gain", "Gain", 1, 0)
 class Cheby1Filter(ZPKFilter):
     def __init__(self, name, order, rp, btype, frequency, *, gain=1, analog=True):
         import scipy.signal as signal

@@ -15,6 +15,7 @@
 
     Parameter.rebuild
     Parameter.full_name
+    Parameter.description
     Parameter.ref
     Parameter.is_changing
     Parameter.units

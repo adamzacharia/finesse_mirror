@@ -3,7 +3,9 @@ Objects for connecting and registering connections between components.
 """
 
 import enum
+import logging
 import weakref
+
 import finesse
 
 from collections import OrderedDict
@@ -12,6 +14,9 @@ from finesse.exceptions import ComponentNotConnected
 from finesse.freeze import Freezable
 from finesse.gaussian import Gauss
 from finesse.utilities import check_name
+
+
+LOGGER = logging.getLogger(__name__)
 
 
 @enum.unique
@@ -573,11 +578,7 @@ class OpticalNode(Node):
                  provided is a 2-tuple then the parameter is set astigmatically
                  for the node.
         """
-        if self.qx is None:
-            return None
-        if self.qx.q == self.qy.q:
-            return self.qx
-        return (self.qx, self.qy)
+        return self.qx, self.qy
 
     @q.setter
     def q(self, value):
@@ -589,7 +590,8 @@ class OpticalNode(Node):
                 self._model.update_gauss(self, qx=value, qy=value)
 
             else:
-                name = f"g{self.component.name}"
+                node_name = self.full_name.replace(".", "_")
+                name = f"g{node_name}"
                 self._model.add(Gauss(name, self, qx=value, qy=value))
 
     @property
@@ -601,12 +603,29 @@ class OpticalNode(Node):
         :setter: Sets the beam parameter at the node in the
                  tangential plane.
         """
-        gauss = self._model.gauss_commands.get(self)
+        trace = self._model.last_trace
+        if trace is None:
+            gauss = self._model.gauss_commands.get(self)
+            # TODO (sjr) Also check in model.cavities for this node as source
+            if gauss is None:
+                raise RuntimeError(
+                    f"No stored beam trace yet performed on model and {self.full_name} "
+                    "does not have correspond to any Gauss or Cavity object - unable to "
+                    "access any beam parameter at this node."
+                )
 
-        if gauss is None:
-            qx, _ = self._model.last_trace.get(self, (None, None))
-        else:
+            LOGGER.warning(
+                "No beam trace solution yet stored in the model. Returning "
+                "qx based on Gauss object entry."
+            )
             qx = gauss.qx
+        else:
+            qx, _ = trace.get(self, (None, None))
+            if qx is None:
+                raise RuntimeError(
+                    f"Bug encountered! Could not find entry for {self.full_name} "
+                    "in last stored beam trace solution of the model."
+                )
 
         return qx
 
@@ -616,7 +635,8 @@ class OpticalNode(Node):
             self._model.update_gauss(self, qx=value)
 
         else:
-            name = f"g{self.component.name}"
+            node_name = self.full_name.replace(".", "_")
+            name = f"g{node_name}"
             self._model.add(Gauss(name, self, q=value))
 
     @property
@@ -628,12 +648,29 @@ class OpticalNode(Node):
         :setter: Sets the beam parameter at the node in the
                  sagittal plane.
         """
-        gauss = self._model.gauss_commands.get(self)
+        trace = self._model.last_trace
+        if trace is None:
+            gauss = self._model.gauss_commands.get(self)
+            # TODO (sjr) Also check in model.cavities for this node as source
+            if gauss is None:
+                raise RuntimeError(
+                    f"No stored beam trace yet performed on model and {self.full_name} "
+                    "does not have correspond to any Gauss or Cavity object - unable to "
+                    "access any beam parameter at this node."
+                )
 
-        if gauss is None:
-            _, qy = self._model.last_trace.get(self, (None, None))
-        else:
+            LOGGER.warning(
+                "No beam trace solution yet stored in the model. Returning "
+                "qy based on Gauss object entry."
+            )
             qy = gauss.qy
+        else:
+            _, qy = trace.get(self, (None, None))
+            if qy is None:
+                raise RuntimeError(
+                    f"Bug encountered! Could not find entry for {self.full_name} "
+                    "in last stored beam trace solution of the model."
+                )
 
         return qy
 
@@ -643,7 +680,8 @@ class OpticalNode(Node):
             self._model.update_gauss(self, qy=value)
 
         else:
-            name = f"g{self.component.name}"
+            node_name = self.full_name.replace(".", "_")
+            name = f"g{node_name}"
             self._model.add(Gauss(name, self, q=value))
 
     @property

@@ -16,37 +16,47 @@
     Cavity.path
     Cavity.source
     Cavity.via
-    Cavity.ABCD
-    Cavity.ABCDx
-    Cavity.ABCDy
-    Cavity.round_trip_length
-    Cavity.round_trip_gouy
-    Cavity.round_trip_gouy_x
-    Cavity.round_trip_gouy_y
+    Cavity.FSR
     Cavity.loss
     Cavity.finesse
-    Cavity.FSR
     Cavity.FWHM
     Cavity.storage_time
     Cavity.pole
-    Cavity.mode_separation
-    Cavity.mode_separation_x
-    Cavity.mode_separation_y
+    Cavity.round_trip_length
+    Cavity.ABCD
+    Cavity.ABCDx
+    Cavity.ABCDy
     Cavity.q
     Cavity.qx
     Cavity.qy
-    Cavity.S
-    Cavity.Sx
-    Cavity.Sy
+    Cavity.w0
+    Cavity.w0x
+    Cavity.w0y
+    Cavity.waistpos
+    Cavity.waistpos_x
+    Cavity.waistpos_y
+    Cavity.m
+    Cavity.mx
+    Cavity.my
     Cavity.g
     Cavity.gx
     Cavity.gy
+    Cavity.gouy
+    Cavity.gouy_x
+    Cavity.gouy_y
+    Cavity.mode_separation
+    Cavity.mode_separation_x
+    Cavity.mode_separation_y
+    Cavity.S
+    Cavity.Sx
+    Cavity.Sy
     Cavity.is_stable
     Cavity.is_stable_x
     Cavity.is_stable_y
     Cavity.is_critical
     Cavity.is_critical_x
     Cavity.is_critical_y
+    Cavity.is_changing
 
 .. rubric:: Methods
 
@@ -56,5 +66,4 @@
     Cavity.__init__
     Cavity.initialise
     Cavity.any_changing_params
-    Cavity.cache_numeric_ABCDs
-    Cavity.clear_ABCD_cache
+    Cavity.get_exit_nodes

@@ -1,7 +1,11 @@
 #cython: boundscheck=False, wraparound=False, initializedcheck=False
 from finesse.cymath cimport complex_t
 from finesse.cymath.complex cimport conj
-from finesse.cymath.gaussbeam cimport transform_q
+from finesse.cymath.gaussbeam cimport (
+    transform_q,
+    abcd_multiply,
+    sym_abcd_multiply,
+)
 from finesse.cymath.math cimport float_eq
 
 cimport numpy as np
@@ -14,6 +18,7 @@ import networkx as nx
 
 # TODO (sjr) Probably worth making BeamParam into a cdef class now
 from finesse.gaussian import BeamParam, transform_beam_param
+from finesse.exceptions import TotalReflectionError
 
 
 LOGGER = logging.getLogger(__name__)
@@ -148,7 +153,7 @@ cdef class TraceForest:
 
         return trace
 
-    cdef void _add_internal_cavity_trees(self, list cavities):
+    cdef int _add_internal_cavity_trees(self, list cavities) except -1:
         cdef:
             Py_ssize_t Ncavs = len(cavities)
             Py_ssize_t cav_idx
@@ -163,8 +168,9 @@ cdef class TraceForest:
             self.N_trees += 1
 
         self.cavities = cavities
+        return 0
 
-    cdef void _add_external_cavity_trees(self):
+    cdef int _add_external_cavity_trees(self) except -1:
         cdef:
             Py_ssize_t Ncavs = len(self.cavities)
             Py_ssize_t cav_idx
@@ -199,11 +205,15 @@ cdef class TraceForest:
 
                     _gather_nodes(new_tree, self.node_coverage)
 
-    cdef void add_cavity_trees(self, list cavities):
+        return 0
+
+    cdef int add_cavity_trees(self, list cavities) except -1:
         self._add_internal_cavity_trees(cavities)
         self._add_external_cavity_trees()
 
-    cdef void add_gauss_trees(self, dict gausses, object startnode):
+        return 0
+
+    cdef int add_gauss_trees(self, dict gausses, object startnode) except -1:
         cdef:
             Py_ssize_t tree_idx
 
@@ -323,6 +333,8 @@ cdef class TraceForest:
         for rm_tree in trees_to_remove:
             self.forest.remove(rm_tree)
             self.N_trees -= 1
+
+        return 0
 
     # FIXME (sjr) This won't work for non-symmetric traces in some cases
     #             -> i.e. when there's no way to get to opposite of some
@@ -701,8 +713,8 @@ cdef class TraceTree:
 
         return root
 
-    @classmethod
-    def from_path(cls, list path):
+    @staticmethod
+    cdef TraceTree from_path(list path):
         """Construct a TraceTree from a list of optical nodes.
 
         The resulting tree decays to a linked list as the path
@@ -878,12 +890,15 @@ cdef class TraceTree:
         else:
             comp = parent_node.space
 
-        self.sym_left_abcd_x, self.left_abcd_x = comp.ABCD(
-            parent_node, sub_tree.node, direction='x', retboth=True
-        )
-        self.sym_left_abcd_y, self.left_abcd_y = comp.ABCD(
-            parent_node, sub_tree.node, direction='y', retboth=True
-        )
+        try:
+            self.sym_left_abcd_x, self.left_abcd_x = comp.ABCD(
+                parent_node, sub_tree.node, direction='x', retboth=True
+            )
+            self.sym_left_abcd_y, self.left_abcd_y = comp.ABCD(
+                parent_node, sub_tree.node, direction='y', retboth=True
+            )
+        except TotalReflectionError:
+            raise
 
         # co-ordinate system transformation on reflection due
         # to rotation around vertical axis (inversion)
@@ -927,12 +942,15 @@ cdef class TraceTree:
         else:
             comp = parent_node.space
 
-        self.sym_right_abcd_x, self.right_abcd_x = comp.ABCD(
-            parent_node, sub_tree.node, direction='x', retboth=True
-        )
-        self.sym_right_abcd_y, self.right_abcd_y = comp.ABCD(
-            parent_node, sub_tree.node, direction='y', retboth=True
-        )
+        try:
+            self.sym_right_abcd_x, self.right_abcd_x = comp.ABCD(
+                parent_node, sub_tree.node, direction='x', retboth=True
+            )
+            self.sym_right_abcd_y, self.right_abcd_y = comp.ABCD(
+                parent_node, sub_tree.node, direction='y', retboth=True
+            )
+        except TotalReflectionError:
+            raise
 
         sub_tree.is_x_changing |= (
             self.sym_right_abcd_x is not None
@@ -1138,6 +1156,16 @@ cpdef bint any_node_in_subtrees(TraceTree tree, list nodes, bint include_opposit
     return False
 
 
+cpdef TraceTree get_last_left_branch(TraceTree tree):
+    while tree.left is not None:
+        if tree.left is None:
+            break
+
+        tree = tree.left
+
+    return tree
+
+
 cpdef bint is_abcd_changing(object[:, ::1] M):
     cdef:
         Py_ssize_t i, j
@@ -1230,127 +1258,6 @@ def update_single_rt_abcd(
         t = t.parent
 
 
-def compute_composite_ABCD(list path, unicode direction, bint symbolic):
-    cdef:
-        TraceTree t = TraceTree.from_path(path)
-
-        np.ndarray[double, ndim=2] M_num
-        double[:, ::1] M_num_view
-        np.ndarray[object, ndim=2] M_sym
-        object[:, ::1] M_sym_view
-
-        bint is_x_plane = direction == 'x'
-
-    if symbolic:
-        M_sym = np.eye(2, dtype=object)
-        M_sym_view = M_sym
-    else:
-        M_num = np.eye(2)
-        M_num_view = M_num
-
-    while t.left is not None:
-        if t.left is None:
-            break
-
-        t = t.left
-
-    t = t.parent
-    while t is not None:
-        if is_x_plane:
-            if symbolic:
-                sym_abcd_multiply(
-                    M_sym_view, t.sym_left_abcd_x, out=M_sym_view, m2_refl_transform=t.is_left_surf_refl
-                )
-            else:
-                abcd_multiply(M_num_view, t.left_abcd_x, out=M_num_view, m2_refl_transform=t.is_left_surf_refl)
-        else:
-            if symbolic:
-                sym_abcd_multiply(M_sym_view, t.sym_left_abcd_y, out=M_sym_view)
-            else:
-                abcd_multiply(M_num_view, t.left_abcd_y, out=M_num_view)
-
-        t = t.parent
-
-    if symbolic:
-        return M_sym
-
-    return M_num
-
-
-def acc_gouy(
-    list path, unicode direction='x', q_in=None, zextra=None, bint symbolic=False, bint degrees=True
-):
-    cdef:
-        object model
-
-        TraceTree t = TraceTree.from_path(path)
-        object agouy = 0.0
-        bint is_x_plane = direction == 'x'
-
-    if t is None:
-        return agouy
-
-    model = t.node._model
-
-    if q_in is None:
-        if model.last_trace is None: # no trace yet performed so execute one
-            trace = model.beam_trace(store=False)
-        else: # just use the last model beam trace results
-            trace = model.last_trace
-
-        qx, qy = trace[t.node]
-
-        if is_x_plane:
-            q_in = qx
-        else:
-            q_in = qy
-    else:
-        if not isinstance(q_in, BeamParam):
-            q_in = BeamParam(
-                q=complex(q_in),
-                wavelength=model.lambda0,
-                nr=t.nr,
-            )
-
-    q = q_in
-    gouy_start_space = None
-    while t is not None:
-        if t.node.is_input:
-            gouy_end_space = q.gouy()
-
-            if gouy_start_space is not None:
-                agouy += gouy_end_space - gouy_start_space
-        else:
-            gouy_start_space = q.gouy()
-
-        if t.left is not None:
-            if symbolic:
-                if is_x_plane:
-                    abcd = t.sym_left_abcd_x.base
-                else:
-                    abcd = t.sym_left_abcd_y.base
-            else:
-                if is_x_plane:
-                    abcd = t.left_abcd_x.base
-                else:
-                    abcd = t.left_abcd_y.base
-
-            q = transform_beam_param(abcd, q, t.nr, t.left.nr)
-
-        t = t.left
-
-    if zextra is not None:
-        abcd_extra = np.array([[1, float(zextra)], [0, 1]])
-        q = transform_beam_param(abcd_extra, q, 1, 1)
-
-        agouy += q.gouy() - gouy_start_space
-
-    if degrees:
-        return np.degrees(agouy)
-
-    return agouy
-
-
 cdef void propagate(TraceTree tree, dict trace, double lambda0, bint symmetric):
     cdef:
         object this_node = tree.node
@@ -1398,110 +1305,6 @@ cdef void propagate(TraceTree tree, dict trace, double lambda0, bint symmetric):
             trace[right_node.opposite] = qx2.reverse(), qy2.reverse()
 
         propagate(rtree, trace, lambda0, symmetric)
-
-
-cdef void abcd_multiply(
-    const double[:, ::1] m1,
-    const double[:, ::1] m2,
-    double[:, ::1] out,
-    bint m2_refl_transform=False,
-):
-    cdef:
-        double A1 = m1[0][0]
-        double B1 = m1[0][1]
-        double C1 = m1[1][0]
-        double D1 = m1[1][1]
-
-        double A2 = m2[0][0]
-        double B2 = m2[0][1]
-        double C2 = m2[1][0]
-        double D2 = m2[1][1]
-
-    if m2_refl_transform:
-        A2 *= -1.0
-        B2 *= -1.0
-        C2 *= -1.0
-        D2 *= -1.0
-
-    out[0][0] = A1 * A2 + B1 * C2
-    out[0][1] = A1 * B2 + B1 * D2
-    out[1][0] = C1 * A2 + D1 * C2
-    out[1][1] = C1 * B2 + D1 * D2
-
-cdef void sym_abcd_multiply(
-    object[:, ::1] m1,
-    object[:, ::1] m2,
-    object[:, ::1] out,
-    bint m2_refl_transform=False,
-):
-    cdef:
-        object A1 = m1[0][0]
-        object B1 = m1[0][1]
-        object C1 = m1[1][0]
-        object D1 = m1[1][1]
-
-        object A2 = m2[0][0]
-        object B2 = m2[0][1]
-        object C2 = m2[1][0]
-        object D2 = m2[1][1]
-
-    if m2_refl_transform:
-        A2 *= -1.0
-        B2 *= -1.0
-        C2 *= -1.0
-        D2 *= -1.0
-
-    out[0][0] = A1 * A2 + B1 * C2
-    out[0][1] = A1 * B2 + B1 * D2
-    out[1][0] = C1 * A2 + D1 * C2
-    out[1][1] = C1 * B2 + D1 * D2
-
-
-def compute_fractional_power(bint symbolic, TraceTree t=None, list path=None, bint is_cavity=False):
-    cdef:
-        object power = 1.0 # needs to be object for symbolic power
-        TraceTree root
-
-    # TODO (sjr) Want to move these imports to module level but we are
-    #            losing the war against circular dependencies right now
-    from finesse.components.general import InteractionType
-    from finesse.components.surface import Surface
-
-    if t is None:
-        if path is None:
-            raise ValueError("Path must not be None if t is None.")
-
-        t = TraceTree.from_path(path)
-
-    root = t
-    while t.left is not None:
-        if t.node.is_input:
-            comp = t.node.component
-        else:
-            comp = t.node.space
-
-        if isinstance(comp, Surface):
-            if comp.interaction_type(t.node, t.left.node) == InteractionType.REFLECTION:
-                if symbolic:
-                    power *= comp.R.ref
-                else:
-                    power *= comp.R.value
-            else:
-                if symbolic:
-                    power *= comp.T.ref
-                else:
-                    power *= comp.T.value
-
-        t = t.left
-
-    # Need to do final reflection from root component if the path is a cavity
-    if is_cavity:
-        if symbolic:
-            power *= root.node.component.R.ref
-        else:
-            power *= root.node.component.R.value
-
-    return power
 
 
 cdef bint is_surface_refl(comp, parent_node, sub_node):

@@ -4,6 +4,8 @@ The fundamental elements of a Finesse model - including parameters,
 symbols and operations.
 """
 
+cimport cython
+
 from collections import defaultdict
 from enum import Flag, auto
 from itertools import combinations
@@ -495,11 +497,12 @@ def as_symbol(x):
 
 
 cdef class Parameter:
-    def __init__(self, name, value, units, flag, component):
+    def __init__(self, name, description, value, units, flag, component):
         self.__value = value
         self.__units = units
         self.__name = name
         self.__full_name = f"{component.name}.{name}"
+        self.__description = description
         self.__component = weakref.ref(component)
         self.__component_type = type(component)
         self._locked = False
@@ -514,6 +517,7 @@ cdef class Parameter:
         new.__units = self.__units
         new.__name = self.__name
         new.__full_name = self.__full_name
+        new.__description = self.__description
         new._locked = self._locked
         new.__is_tunable = self.__is_tunable
         new.state = self.state
@@ -569,6 +573,10 @@ cdef class Parameter:
     @property
     def full_name(self):
         return self.__full_name
+
+    @property
+    def description(self):
+        return self.__description
 
     @property
     def ref(self):
@@ -648,12 +656,14 @@ cdef class Parameter:
         else:
             return self.value
 
-    @property
-    def value(self):
+    cdef _get_value(self):
         return self.__value
 
-    @value.setter
-    def value(self, value):
+    @property
+    def value(self):
+        return self._get_value()
+
+    cdef void _set_value(self, value):
         cdef bint is_symbol = isinstance(value, Symbol)
 
         setting_fn = ModelElement._setters[type(self.owner)][self.name]
@@ -694,6 +704,10 @@ cdef class Parameter:
 
         if self.__post_setter is not None:
             self.__post_setter(self.owner)()
+
+    @value.setter
+    def value(self, value):
+        self._set_value(value)
 
     cdef void set_double_value(self, double value):
         """
@@ -776,19 +790,19 @@ cdef class Parameter:
         return self.value ** power
 
     def __mul__(A, B):
-        if type(A) is Parameter:
+        if isinstance(A, Parameter):
             return A.value * B
         else:
             return A * B.value
 
     def __add__(A, B):
-        if type(A) is Parameter:
+        if isinstance(A, Parameter):
             return A.value + B
         else:
             return A + B.value
 
     def __sub__(A, B):
-        if type(A) is Parameter:
+        if isinstance(A, Parameter):
             return A.value - B
         else:
             return A - B.value
@@ -800,13 +814,13 @@ cdef class Parameter:
         return -1 * self
 
     def __floordiv__(A, B):
-        if type(A) is Parameter:
+        if isinstance(A, Parameter):
             return A.value // B
         else:
             return A // B.value
 
     def __truediv__(A, B):
-        if type(A) is Parameter:
+        if isinstance(A, Parameter):
             return A.value / B
         else:
             return A / B.value
@@ -819,6 +833,129 @@ cdef class Parameter:
 
     def __int__(self):
         return int(self.value)
+
+
+cdef class GeometricParameter(Parameter):
+    """Specialised parameter class for variables which are dependencies
+    of ABCD matrices. These include surface radii of curvature, lens focal
+    lengths, beamsplitter angles of incidence, space lengths and space
+    refractive indices.
+
+    When setting the value of a GeometricParameter, the dependent ABCD
+    matrices get updated efficiently via the `update_abcd_matrices` C method.
+    """
+    def __init__(self, name, description, value, units, flag, component):
+        super().__init__(name, description, value, units, flag, component)
+
+        self.is_nr = name == "nr"
+
+    def __deepcopy__(self, memo):
+        new = GeometricParameter.__new__(GeometricParameter)
+        memo[id(self)] = new
+        self.__cdeepcopy__(new, memo)
+
+        # Manually update the weakrefs to be correct
+        id_component = id(self.component)
+
+        if id_component not in memo:
+            # We need to update this reference later on
+            # This will be called when the port property
+            # is accessed. When this happens we'll peak back
+            # at the memo once it has been filled and get
+            # the new port reference. After this the refcount
+            # for this function should goto zero and be garbage
+            # collected
+            def update_later():
+                new.__component = weakref.ref(memo[id(self.component)])
+
+            new.__component = update_later  # just in case something calls
+            # this weakref in the meantime
+            memo[id(self.__component()._model)].after_deepcopy.append(update_later)
+        else:
+            new.__component = weakref.ref(memo[id(self.component)])
+
+        return new
+
+    @cython.boundscheck(False)
+    @cython.wraparound(False)
+    @cython.initializedcheck(False)
+    cdef void update_abcd_matrices(self):
+        cdef:
+            # TODO (sjr) Should probably re-organise the way these are stored
+            #            to avoid needing to make this list each time, but not
+            #            a real issue if no bottleneck is found here
+            dict abcd_matrices = self.component._abcd_matrices
+            list matrix_handles = list(abcd_matrices.values())
+
+            object full_symbolic # Full symbolic ABCD matrix
+            double[:, ::1] M_num # Numeric ABCD matrix
+            # The optimised (only changing symbols) symbolic ABCD
+            # and corresponding matrix of is_changing flags
+            object[:, ::1] cM_sym
+            # Note that this is a matrix of ones when not in a simulation
+            int[:, ::1] is_changing
+
+            object[:, ::1] M # Actual symbolic matrix to use
+
+        if self.is_nr: # Parameter is a refractive index
+            # NOTE (sjr) The Python interaction here looks scary at first
+            #            but none of this block actually gets run during
+            #            a simulation so have no fear
+            from finesse.components import Surface
+            if self.component.portA is not None:
+                p1_comp = self.component.portA.component
+            else:
+                p1_comp = None
+            if self.component.portB is not None:
+                p2_comp = self.component.portB.component
+            else:
+                p2_comp = None
+            # and if either / both ports are associated with Surfaces
+            # then append their ABCD matrices so that they get updated
+            # too (as some of them depend on nr of attached space)
+            if isinstance(p1_comp, Surface):
+                matrix_handles.extend(list(p1_comp._abcd_matrices.values()))
+            if isinstance(p2_comp, Surface):
+                matrix_handles.extend(list(p2_comp._abcd_matrices.values()))
+
+        cdef Py_ssize_t i, j, k
+        cdef Py_ssize_t N = len(matrix_handles)
+        for i in range(N):
+            full_symbolic = matrix_handles[i][0]
+            # Total reflection means no symbolic matrix is formed
+            # so ignore it and move on
+            if full_symbolic is None:
+                continue
+
+            M_num = matrix_handles[i][1]
+            cM_sym = matrix_handles[i][2]
+            is_changing = matrix_handles[i][3]
+
+            if cM_sym is None: # not in a simulation context, use full symbolic matrix
+                M = full_symbolic
+            else: # use the reduced symbolic matrix during a simulation
+                M = cM_sym
+
+            for j in range(2):
+                for k in range(2):
+                    if is_changing[j][k]:
+                        M_num[j][k] = float(M[j][k])
+
+    cdef void set_double_value(self, double value):
+        Parameter.set_double_value(self, value)
+        self.update_abcd_matrices()
+
+    # NOTE (sjr) Seems that Cython doesn't currently support overriding
+    #            of properties for cdef classes, so need to do the below
+    #            to get around this
+    @property
+    def value(self):
+        return Parameter._get_value(self)
+
+    @value.setter
+    def value(self, value):
+        Parameter._set_value(self, value)
+        self.update_abcd_matrices()
 
 
 class _parameter:
@@ -866,9 +1003,13 @@ class _parameter:
 
 
 def model_parameter(
-    name, default_value, rebuild_flag, units=None, validate=None, setter=None,
-    post_set=None, is_default=False
+    name, description, default_value, rebuild_flag, units=None, validate=None, setter=None,
+    post_set=None, is_default=False, is_geometric=False,
 ):
+    """Decorator to register a model parameter field in the class.
+
+    Model parameters are optimised to be varied during an axis scan.
+    """
     if validate is None:
         vld = None
     else:
@@ -881,8 +1022,10 @@ def model_parameter(
     else:
         st = lambda x: getattr(x, setter)
 
-    # method which will get called after setting the value (e.g. for updating
-    # the numeric ABCD matrices stored by a component)
+    # NOTE (sjr) This doesn't actually get used anymore now that ABCDs are
+    #            updated via GeometricParameter, but leaving here anyway
+    #            in case some other post-setter is ever needed
+    # method which will get called after setting the value
     if post_set is None:
         ps = None
     else:
@@ -895,7 +1038,7 @@ def model_parameter(
             lambda x: getattr(x, f"__param_{name}").locked,
         )
 
-        cls._param_dict[cls].append((name, default_value, units, rebuild_flag))
+        cls._param_dict[cls].append((name, description, default_value, units, rebuild_flag, is_geometric))
         cls._validators[cls][name] = vld
         cls._setters[cls][name] = st
         cls._post_setters[cls][name] = ps
@@ -909,6 +1052,18 @@ def model_parameter(
             cls._default_model_parameter[cls] = name
 
         setattr(cls, name, p)
+        return cls
+
+    return func
+
+
+def info_parameter(name, description, units=None):
+    """Decorator to register an info parameter field in the class.
+
+    Info parameters are purely informative properties, and cannot be directly scanned using an axis.
+    """
+    def func(cls):
+        cls._info_param_dict[cls][name] = (description, units)
         return cls
 
     return func
@@ -935,16 +1090,23 @@ class ModelElement:
     _post_setters = defaultdict(dict)
     _default_model_parameter = dict()
 
+    # Info parameters.
+    _info_param_dict = defaultdict(dict)
+
     def __new__(cls, name, *args, **kwargs):
         instance = super(ModelElement, cls).__new__(cls)
         instance._params = []
+        instance._info_params = instance._info_param_dict[cls]
         instance._ModelElement__name = name
 
         # Loop through each of the parameters that have been defined
         # in the class and instantiate an object to represent them
         # for this instance of the object
-        for name, val, unit, flag in instance._param_dict[cls]:
-            p = Parameter(name, val, unit, flag, instance)
+        for name, description, val, unit, flag, is_geometric in instance._param_dict[cls]:
+            if is_geometric:
+                p = GeometricParameter(name, description, val, unit, flag, instance)
+            else:
+                p = Parameter(name, description, val, unit, flag, instance)
             setattr(instance, f"__param_{name}", p)
             instance._params.append(p)
 
@@ -973,6 +1135,98 @@ class ModelElement:
         # Manually update the weakrefs to be correct
         new.__model = weakref.ref(memo[id(self.__model())])
         return new
+
+    def info(self, tablefmt="fancy_grid"):
+        """Element information.
+
+        Parameters
+        ----------
+        tablefmt : str, optional; default: "fancy_grid"
+            The plain-text table format to pass to tabulate.
+
+        Returns
+        -------
+        str
+            The formatted info.
+        """
+        params = self.parameter_table(tablefmt=tablefmt)
+        info_params = self.info_parameter_table(tablefmt=tablefmt)
+
+        msg = f"{self.__class__.__name__} {self.name}\n"
+        msg += "\nParameters:\n"
+        if params is not None:
+            msg += params
+        else:
+            msg += "n/a\n"
+
+        if info_params is not None:
+            msg += "\nInformation:\n"
+            msg += self.info_parameter_table(tablefmt=tablefmt)
+
+        return msg
+
+    def parameter_table(self, tablefmt="fancy_grid"):
+        """Model parameter table.
+
+        Parameters
+        ----------
+        tablefmt : str, optional; default: "fancy_grid"
+            The plain-text table format to pass to tabulate.
+
+        Returns
+        -------
+        str
+            The formatted parameter info table.
+        None
+            If there are no parameters.
+        """
+        from tabulate import tabulate
+
+        if not self.parameters:
+            return
+
+        table = []
+        headers = ["Description", "Value"]
+
+        # Loop in reverse so we can keep the natural order of each element's parameters in its
+        # corresponding model parameter class decorators.
+        for field in reversed(self.parameters):
+            table.append([field.description, field])
+
+        return tabulate(table, headers, tablefmt=tablefmt)
+
+    def info_parameter_table(self, tablefmt="fancy_grid"):
+        """Info parameter table.
+
+        This provides a table with useful fields in addition to those contained in
+        :meth:`.parameter_table`.
+
+        Parameters
+        ----------
+        tablefmt : str, optional; default: "fancy_grid"
+            The plain-text table format to pass to tabulate.
+
+        Returns
+        -------
+        str
+            The formatted extra info table.
+        None
+            If there are no info parameters.
+        """
+        from tabulate import tabulate
+
+        if not self._info_params:
+            return
+
+        # Loop in reverse so we can keep the natural order of each element's parameters in its
+        # corresponding info parameter class decorators.
+        table = [
+            [description, getattr(self, name)]
+            for name, (description, _) in reversed(self._info_params.items())
+        ]
+        headers = ["Description", "Value"]
+
+        return tabulate(table, headers, tablefmt=tablefmt)
 
     @property
     def parameters(self):

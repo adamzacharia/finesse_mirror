@@ -8,6 +8,7 @@
     :toctree: modal/
 
     finesse.components.modal.beamsplitter
+    finesse.components.modal.cavity
     finesse.components.modal.isolator
     finesse.components.modal.laser
     finesse.components.modal.lens

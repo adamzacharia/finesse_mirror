@@ -154,6 +154,7 @@ def ext_modules():
         ("detectors/compute/power.pyx", open_mp_args),
         ("detectors/compute/gaussian.pyx", {}),
         ("tracing/ctracer.pyx", {}),
+        ("tracing/tools.pyx", {}),
         ("analysis/runners.pyx", {}),
         ("solutions/base.pyx", {}),
         ("solutions/array.pyx", {}),

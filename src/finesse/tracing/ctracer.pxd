@@ -22,11 +22,11 @@ cdef class TraceForest:
 
     cpdef void clear(self)
 
-    cdef void _add_internal_cavity_trees(self, list cavities)
-    cdef void _add_external_cavity_trees(self)
-    cdef void add_cavity_trees(self, list cavities)
+    cdef int _add_internal_cavity_trees(self, list cavities) except -1
+    cdef int _add_external_cavity_trees(self) except -1
+    cdef int add_cavity_trees(self, list cavities) except -1
 
-    cdef void add_gauss_trees(self, dict gausses, object startnode)
+    cdef int add_gauss_trees(self, dict gausses, object startnode) except -1
 
     cdef int add_beamsplitter_branch_trees(self) except -1
 
@@ -95,6 +95,9 @@ cdef class TraceTree:
         object node, object dependency, bint* is_dependency_changing=?
     )
 
+    @staticmethod
+    cdef TraceTree from_path(list path)
+
     cpdef TraceTree add_left(self, TraceTree sub_tree)
     cpdef TraceTree add_right(self, TraceTree sub_tree)
 
@@ -122,6 +125,8 @@ cdef class TraceTree:
 
 
 cpdef bint any_node_in_subtrees(TraceTree tree, list nodes, bint include_opposite=?)
+
+cpdef TraceTree get_last_left_branch(TraceTree tree)
 
 cpdef bint is_abcd_changing(object[:, ::1] M)
 

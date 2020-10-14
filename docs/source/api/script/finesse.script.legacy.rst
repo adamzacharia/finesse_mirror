@@ -19,5 +19,6 @@
 .. autosummary::
     :toctree: generated/
 
+    select_powerdetector
     get_const
     find_column

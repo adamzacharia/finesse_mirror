@@ -1,5 +1,5 @@
 # path to package source code relative to package root
-package_source_path: finesse
+package_source_path: src\finesse
 
 # path to package documentation source relative to package root
 docs_source_path: docs\source

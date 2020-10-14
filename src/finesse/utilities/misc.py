@@ -99,6 +99,22 @@ def find_nearest(x, value, index=False):
     return x[idx]
 
 
+def is_iterable(obj):
+    """Reliable check for whether an object is iterable.
+
+    Returns
+    -------
+    flag : bool
+        True if `obj` is iterable, False otherwise.
+    """
+    try:
+        iter(obj)
+    except Exception:
+        return False
+    else:
+        return True
+
+
 def ngettext(n, fsingle, fplural, sub=True):
     """Get the singular or plural form of the specified messages based on n.
 

@@ -645,12 +645,6 @@ cdef void zero_tem00_phase(
     out : contiguous array, optional
         Optional matrix in which store the computed results. If not specified
         then a new :class:`numpy.ndarray` is returned.
-
-    Returns
-    -------
-    knm_matrix : :class:`numpy.ndarray`
-        The matrix of coupling coefficient values, with phases modified, as a
-        numpy array. If `out` is specified then this array object is returned.
     """
     cdef:
         Py_ssize_t i, j
@@ -684,12 +678,6 @@ cdef void flip_odd_horizontal(
     out : contiguous array, optional
         Optional matrix in which store the computed results. If not specified
         then a new :class:`numpy.ndarray` is returned.
-
-    Returns
-    -------
-    knm_matrix : :class:`numpy.ndarray`
-        The matrix of coupling coefficient values, with flipped values, as a numpy
-        array. If `out` is specified then this array object is returned.
     """
     cdef:
         Py_ssize_t i, j
@@ -743,12 +731,6 @@ cdef void reverse_gouy_phases(
     out : contiguous array, optional
         Optional matrix in which store the computed results. If not specified
         then a new :class:`numpy.ndarray` is returned.
-
-    Returns
-    -------
-    knm_matrix : :class:`numpy.ndarray`
-        The matrix of coupling coefficient values, with reversed Gouy phases, as a numpy
-        array. If `out` is specified then this array object is returned.
     """
     cdef:
         Py_ssize_t i, j
@@ -789,12 +771,6 @@ cdef void knm_loss(
     out : contiguous array, optional
         Optional array in which store the computed results. If not specified
         then a new :class:`numpy.ndarray` is returned.
-
-    Returns
-    -------
-    losses : :class:`numpy.ndarray`
-        The array of losses from each mode to the other modes. If `out` is
-        specified then this array object is returned.
     """
     cdef:
         Py_ssize_t i, j

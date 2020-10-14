@@ -13,6 +13,7 @@
 .. autosummary::
     :toctree: generated/
 
+    SimulationTraceSolution.data
     SimulationTraceSolution.data_qx
     SimulationTraceSolution.data_qy
 
@@ -22,4 +23,8 @@
     :toctree: generated/
 
     SimulationTraceSolution.__init__
+    SimulationTraceSolution.items
+    SimulationTraceSolution.values
+    SimulationTraceSolution.keys
+    SimulationTraceSolution.get
     SimulationTraceSolution.print

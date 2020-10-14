@@ -6,6 +6,7 @@ should inherit from.
 from copy import copy
 from collections import OrderedDict
 import enum
+import numbers
 
 import numpy as np
 
@@ -189,7 +190,10 @@ class Connector(ModelElement):
         self.__connections = OrderedDict()
         self.__ports = OrderedDict()
         self.__interaction_types = {}
-        # stores {(from, to, dir): M_symbolic, M_numeric}
+        # ABCD matrices dict stores {
+        #   (from_node, to_node, direction):
+        #   M_symbolic, M_numeric, cached_M_symbolic, changing_elements
+        # }
         self._abcd_matrices = {}
 
         self.knm_logging = set()  # set of "Knm" strings representing matrices to log
@@ -436,24 +440,10 @@ class Connector(ModelElement):
                 (from_node.full_name, to_node.full_name)
             ] = interaction_type
 
-    def _evaluate_abcd_matrices(self):
-        for M_sym, M_num, cM_sym in self._abcd_matrices.values():
-            if cM_sym is None:
-                M = M_sym
-            else:  # use the optimised symbolic matrix during a simulation
-                M = cM_sym
-
-            # modify the existing numeric ABCD rather than re-assigning to new array
-            # so that memoryviews in component workspaces remain valid
-            M_num[0][0] = float(M[0][0])
-            M_num[0][1] = float(M[0][1])
-            M_num[1][0] = float(M[1][0])
-            M_num[1][1] = float(M[1][1])
-
     def _clear_sim_abcd_cache(self):
         self._abcd_matrices = {
-            k: (M_sym, M_num, None)
-            for k, (M_sym, M_num, _) in self._abcd_matrices.items()
+            k: (M_sym, M_num, None, np.ones((2, 2), dtype=np.intc))
+            for k, (M_sym, M_num, _, __) in self._abcd_matrices.items()
         }
 
     def _ABCD_prechecks(self, from_node, to_node):
@@ -524,11 +514,19 @@ class Connector(ModelElement):
 
         Parameters
         ----------
-        from_node : :class:`.OpticalNode`
-            Node to trace from.
+        from_node : :class:`.OpticalNode` or :class:`.Port` or int
+            Node to trace from. If a port is given then the
+            input optical node of the port is used by default.
 
-        to_node : :class:`.OpticalNode`
-            Node to trace to.
+            If an integer, x, is given then from_node will be determined
+            as ``m.p<x>.i`` where ``m`` is the mirror instance.
+
+        to_node : :class:`.OpticalNode` or :class:`.Port` or int
+            Node to trace to. If a port is given then the
+            output optical node of the port is used by default.
+
+            If an integer, y, is given then from_node will be determined
+            as ``m.p<y>.o`` where ``m`` is the mirror instance.
 
         direction : str
             Direction of ABCD matrix computation, default is 'x'. Note the
@@ -546,8 +544,18 @@ class Connector(ModelElement):
             If either `from_node` or `to_node` are not in ``self.nodes``
             or if `from_node` and `to_node` are both inputs or both outputs.
         """
-        M_sym, M_num, _ = self._abcd_matrices.get(
-            (from_node, to_node, direction), (None, None, None)
+        if isinstance(from_node, numbers.Integral):
+            from_node = getattr(self, f"p{from_node}")
+        if isinstance(to_node, numbers.Integral):
+            to_node = getattr(self, f"p{to_node}")
+
+        if isinstance(from_node, Port):
+            from_node = from_node.i
+        if isinstance(to_node, Port):
+            to_node = to_node.o
+
+        M_sym, M_num, _, __ = self._abcd_matrices.get(
+            (from_node, to_node, direction), (None, None, None, None)
         )
 
         if M_sym is None:
@@ -556,26 +564,28 @@ class Connector(ModelElement):
 
             self._ABCD_prechecks(from_node, to_node)
             if retboth:
-                return None, np.eye(2)
+                return np.eye(2, dtype=object), np.eye(2)
 
             return np.eye(2)
 
         # Make an optimised symbolic ABCD containing only changing symbols
         # for a simulation -> this cached matrix will then be used for evaluations
-        # (see _evaluate_abcd_matrices)
         if _sim_cache:
             cached_M_sym = np.array(M_sym)
+            is_changing = np.zeros((2, 2), dtype=np.intc)
             for i in range(2):
                 for j in range(2):
                     if isinstance(cached_M_sym[i][j], Symbol):
                         cached_M_sym[i][j] = cached_M_sym[i][j].eval(
                             keep_changing_symbols=True
                         )
+                        is_changing[i][j] = isinstance(cached_M_sym[i][j], Symbol)
 
             self._abcd_matrices[(from_node, to_node, direction)] = (
                 M_sym,
                 M_num,
                 cached_M_sym,
+                is_changing,
             )
 
         if retboth:
@@ -587,7 +597,7 @@ class Connector(ModelElement):
         return M_num
 
 
-@model_parameter("value", 1, Rebuild.NA, is_default=True)
+@model_parameter("value", "Value", 1, Rebuild.NA, is_default=True)
 class Variable(ModelElement):
     def __init__(self, name, value):
         super().__init__(name)

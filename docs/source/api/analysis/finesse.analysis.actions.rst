@@ -15,7 +15,7 @@
     AnalysisStepInfo
     Action
     BeamTrace
-    UtilityTrace
+    Scale
     ABCD
     StepParamNDWorkspace
     StepParamND

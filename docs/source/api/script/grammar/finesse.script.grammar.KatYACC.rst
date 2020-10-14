@@ -14,6 +14,7 @@
     :toctree: generated/
 
     KatYACC.__init__
+    KatYACC.statement_for_built_variable_field_object
     KatYACC.input
     KatYACC.statement
     KatYACC.field_and_params

@@ -11,4 +11,10 @@
 .. autosummary::
     :toctree: electronics/
 
-    FilterZPK
+    FilterWorkspace
+    ZPKNodeActuator
+    Amplifier
+    Filter
+    ZPKFilter
+    ButterFilter
+    Cheby1Filter

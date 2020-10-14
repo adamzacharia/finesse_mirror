@@ -11,4 +11,5 @@
 .. autosummary::
     :toctree: wire/
 
+    WireWorkspace
     Wire

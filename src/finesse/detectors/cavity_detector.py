@@ -119,11 +119,12 @@ class CavityPropertyDetector(Detector):
         if not self.has_model:
             raise RuntimeError(f"BUG DETECTED! No model associated with {self.name}")
 
-        cavity = self._model.elements.get(self.cavity, None)
-        if cavity is None or not isinstance(cavity, Cavity):
-            raise ValueError(f"No cavity of name {self.cavity} in model.")
+        if not isinstance(self.cavity, Cavity):
+            cavity = self._model.elements.get(self.cavity, None)
+            if cavity is None or not isinstance(cavity, Cavity):
+                raise ValueError(f"No cavity of name {self.cavity} in model.")
 
-        self.__cavity = cavity
+            self.__cavity = cavity
 
     def _get_workspace(self, sims):
         ws = CPDetectorWorkspace(self, sims)

@@ -478,7 +478,7 @@ class CCDPixel(CCDCamera, Pixel):
         return ws
 
 
-@model_parameter("f", 0, Rebuild.Frequencies, units="Hz")
+@model_parameter("f", "Frequency", 0, Rebuild.Frequencies, units="Hz")
 class ComplexCamera(Camera, ABC):
     """Abstract type for cameras which detect pixel amplitude and phase.
 
@@ -534,7 +534,7 @@ class ComplexCamera(Camera, ABC):
         return freq
 
 
-@model_parameter("f", 0, Rebuild.Frequencies, units="Hz")
+@model_parameter("f", "Frequency", 0, Rebuild.Frequencies, units="Hz")
 class FieldCamera(ComplexCamera, Image):
     r"""Camera for detecting the full image of the beam in terms of amplitude and phase.
 
@@ -585,7 +585,7 @@ class FieldCamera(ComplexCamera, Image):
         return ws
 
 
-@model_parameter("f", 0, Rebuild.Frequencies, units="Hz")
+@model_parameter("f", "Frequency", 0, Rebuild.Frequencies, units="Hz")
 class FieldScanLine(ComplexCamera, ScanLine):
     r"""Camera for detecting a slice of the beam in terms of amplitude and phase.
 
@@ -645,7 +645,7 @@ class FieldScanLine(ComplexCamera, ScanLine):
         return ws
 
 
-@model_parameter("f", 0, Rebuild.Frequencies, units="Hz")
+@model_parameter("f", "Frequency", 0, Rebuild.Frequencies, units="Hz")
 class FieldPixel(ComplexCamera, Pixel):
     """Camera for detecting a single pixel of the beam in terms of the amplitude and phase.
 

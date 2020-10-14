@@ -11,4 +11,5 @@
 .. autosummary::
     :toctree: generated/
 
+    run_fsig_sweep
     run_axes_scan

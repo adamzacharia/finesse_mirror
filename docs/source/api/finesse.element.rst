@@ -16,6 +16,7 @@
     Operation
     ParameterRef
     Parameter
+    GeometricParameter
     ModelElement
 
 .. rubric:: Functions
@@ -27,3 +28,4 @@
     evaluate
     as_symbol
     model_parameter
+    info_parameter

@@ -20,7 +20,7 @@ from finesse.utilities import refractive_index
 LOGGER = logging.getLogger(__name__)
 
 
-@model_parameter("S", 0.0, Rebuild.PlaneWave)
+@model_parameter("S", "Power suppression", 0.0, Rebuild.PlaneWave)
 class Isolator(Connector):
     """Represents an isolator optical component with a suppression factor.
 
@@ -81,18 +81,12 @@ class Isolator(Connector):
             is_lower_sb = freq.audio_order < 0
 
             with ws.sim.component_edge_fill3(
-                ws.owner_id,
-                ws.connections.P1i_P2o_idx,
-                freq.index,
-                freq.index
+                ws.owner_id, ws.connections.P1i_P2o_idx, freq.index, freq.index
             ) as mat:
                 mat[:] = ws.K12.data
 
             with ws.sim.component_edge_fill3(
-                ws.owner_id,
-                ws.connections.P2i_P1o_idx,
-                freq.index,
-                freq.index,
+                ws.owner_id, ws.connections.P2i_P1o_idx, freq.index, freq.index,
             ) as mat:
                 np.multiply(suppression, ws.K21.data, out=mat[:])
 

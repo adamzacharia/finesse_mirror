@@ -175,22 +175,22 @@ def assert_cavities_equivalent(cav_a, cav_b):
     assert (
         cav_a.round_trip_length == cav_b.round_trip_length
     ), f"{cav_a!r} round trip length != {cav_b!r} round trip length"
-    assert (
-        cav_a.round_trip_gouy == cav_b.round_trip_gouy
+    assert np.all(
+        cav_a.gouy == cav_b.gouy
     ), f"{cav_a!r} round trip gouy != {cav_b!r} round trip gouy"
     assert cav_a.FSR == cav_b.FSR, f"{cav_a!r} FSR != {cav_b!r} FSR"
     assert cav_a.loss == cav_b.loss, f"{cav_a!r} loss != {cav_b!r} loss"
     assert cav_a.finesse == cav_b.finesse, f"{cav_a!r} finesse != {cav_b!r} finesse"
     assert cav_a.FWHM == cav_b.FWHM, f"{cav_a!r} FWHM != {cav_b!r} FWHM"
     assert cav_a.pole == cav_b.pole, f"{cav_a!r} pole != {cav_b!r} pole"
-    assert (
+    assert np.all(
         cav_a.mode_separation == cav_b.mode_separation
     ), f"{cav_a!r} mode separation != {cav_b!r} mode separation"
-    assert cav_a.S == cav_b.S, f"{cav_a!r} resolution != {cav_b!r} resolution"
+    assert np.all(cav_a.S == cav_b.S), f"{cav_a!r} resolution != {cav_b!r} resolution"
     assert np.all(cav_a.ABCDx == cav_b.ABCDx), f"{cav_a!r} ABCDx != {cav_b!r} ABCDx"
     assert np.all(cav_a.ABCDy == cav_b.ABCDy), f"{cav_a!r} ABCDy != {cav_b!r} ABCDy"
-    assert cav_a.q == cav_b.q, f"{cav_a!r} q != {cav_b!r} q"
-    assert cav_a.g == cav_b.g, f"{cav_a!r} g != {cav_b!r} g"
+    assert np.all(cav_a.q == cav_b.q), f"{cav_a!r} q != {cav_b!r} q"
+    assert np.all(cav_a.g == cav_b.g), f"{cav_a!r} g != {cav_b!r} g"
 
 
 def assert_gauss_commands_equivalent(gauss_a, gauss_b):

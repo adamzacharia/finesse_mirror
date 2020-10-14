@@ -98,13 +98,13 @@ def test_equivalent_cavities_gouy(equivalent_cavities):
     """
     (_, cav_linear), (_, cav_triple), (_, cav_quad) = equivalent_cavities
 
-    assert cav_linear.round_trip_gouy_x != 0
-    assert cav_linear.round_trip_gouy_x != cav_triple.round_trip_gouy_x
-    assert cav_linear.round_trip_gouy_x == cav_quad.round_trip_gouy_x
+    assert cav_linear.gouy_x != 0
+    assert cav_linear.gouy_x != cav_triple.gouy_x
+    assert cav_linear.gouy_x == cav_quad.gouy_x
 
-    assert cav_linear.round_trip_gouy_y != 0
-    assert cav_linear.round_trip_gouy_y == cav_triple.round_trip_gouy_y
-    assert cav_linear.round_trip_gouy_y == cav_quad.round_trip_gouy_y
+    assert cav_linear.gouy_y != 0
+    assert cav_linear.gouy_y == cav_triple.gouy_y
+    assert cav_linear.gouy_y == cav_quad.gouy_y
 
 
 def test_equivalent_cavities_power_and_loss(equivalent_cavities):

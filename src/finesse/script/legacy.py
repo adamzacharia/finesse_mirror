@@ -245,6 +245,56 @@ class KatParser(BaseKatParser):
 
                 model.connect(node1, node2, **kwargs)
 
+        # Create fsigs
+        for block, d in blocks.items():
+            for fsig in d["fsigs"]:
+                if model.fsig.f.value is None:
+                    model.fsig.f = parse_parameter(fsig["f"])
+                    model.alternate_name_map["fs"] = model.fsig.f.value
+                    model.alternate_name_map["mfs"] = model.fsig.f.value
+                elif model.fsig.f.value != parse_parameter(fsig["f"]):
+                    raise ValueError("Cannot have more than one signal frequency.")
+
+                # fsig command is specifying an input not just a frequency
+                if len(fsig.keys()) == 2:
+                    # Need to make some dummy object here to reference
+                    # the model fsig value legacy issues of dealing with
+                    # a single parameter that can have multiple names
+                    model.fsig.f = fsig["f"]
+                    model.alternate_name_map[fsig["name"]] = model.fsig
+                else:
+                    comp = model.elements[fsig["component"]]
+                    mod_type = fsig["mod_type"]
+                    scaling = 1
+                    if isinstance(comp, components.Mirror) or isinstance(
+                        comp, components.Beamsplitter
+                    ):
+                        node = comp.mech.z
+                        if mod_type is None or mod_type == "phase":
+                            scaling = model.lambda0 / (2 * constants.PI)
+                        else:
+                            raise ValueError(
+                                f"Unsupported signal type '{mod_type}' at a mirror."
+                            )
+                    else:
+                        if mod_type == "amp":
+                            node = comp.amp.i
+                        elif mod_type == "phase":
+                            node = comp.phs.i
+                        elif mod_type == "freq":
+                            node = comp.frq.i
+                        elif mod_type is None:
+                            if isinstance(comp, components.Laser):
+                                node = comp.frq.i
+                            else:
+                                node = comp.phs.i
+                        else:
+                            raise ValueError(f"Unknown signal type '{mod_type}'.")
+                    signal = components.SignalGenerator(
+                        fsig["name"], node, fsig["amp"] * scaling, fsig["phase"]
+                    )
+                    model.add(signal)
+
         # Create detectors
         # Finesse 2 creates detectors in the order they are defined, regardless of detector type.
         # To mimic this, we add all detectors to an extra all_detectors field of the block, and
@@ -256,7 +306,7 @@ class KatParser(BaseKatParser):
                     args = {}
                     for k, v in det.items():
                         if k not in node_names:
-                            args[k] = det[k]
+                            args[k] = parse_parameter(det[k])
                         else:
                             direction = "o"
                             if v.endswith("*"):
@@ -362,54 +412,6 @@ class KatParser(BaseKatParser):
 
                 model.add(gaussian.Gauss(gauss["name"], node, **gauss_kwargs))
 
-        # Create fsigs
-        for block, d in blocks.items():
-            for fsig in d["fsigs"]:
-                if model.fsig.f.value is None:
-                    model.fsig.f = parse_parameter(fsig["f"])
-                elif model.fsig.f.value != parse_parameter(fsig["f"]):
-                    raise ValueError("Cannot have more than one signal frequency.")
-
-                # fsig command is specifying an input not just a frequency
-                if len(fsig.keys()) == 2:
-                    # Need to make some dummy object here to reference
-                    # the model fsig value legacy issues of dealing with
-                    # a single parameter that can have multiple names
-                    model.fsig.f = fsig["f"]
-                    model.alternate_name_map[fsig["name"]] = model.fsig
-                else:
-                    comp = model.elements[fsig["component"]]
-                    mod_type = fsig["mod_type"]
-                    scaling = 1
-                    if isinstance(comp, components.Mirror) or isinstance(
-                        comp, components.Beamsplitter
-                    ):
-                        node = comp.mech.z
-                        if mod_type is None or mod_type == "phase":
-                            scaling = model.lambda0 / (2 * constants.PI)
-                        else:
-                            raise ValueError(
-                                f"Unsupported signal type '{mod_type}' at a mirror."
-                            )
-                    else:
-                        if mod_type == "amp":
-                            node = comp.amp.i
-                        elif mod_type == "phase":
-                            node = comp.phs.i
-                        elif mod_type == "freq":
-                            node = comp.frq.i
-                        elif mod_type is None:
-                            if isinstance(comp, components.Laser):
-                                node = comp.frq.i
-                            else:
-                                node = comp.phs.i
-                        else:
-                            raise ValueError(f"Unknown signal type '{mod_type}'.")
-                    signal = components.SignalGenerator(
-                        fsig["name"], node, fsig["amp"] * scaling, fsig["phase"]
-                    )
-                    model.add(signal)
-
         # Max TEM
         for block, d in blocks.items():
             maxtem = parse_parameter(d["maxtem"])
@@ -514,7 +516,11 @@ class KatParser(BaseKatParser):
             # as we want to use this for camera axis sweep checking
             xax_param = xaxis["parameter"]
 
-            xaxis["parameter"] = getattr(comp, f"{xaxis['parameter']}")
+            # phase1 & f1 for a pd1 have had the 1 removed, so rename them here
+            if isinstance(comp, detectors.PowerDetectorDemod1) and xax_param[-1] == "1":
+                xax_param = xax_param[:-1]
+
+            xaxis["parameter"] = getattr(comp, xax_param)
             # cannot scan axes of Pixel, this is now done via ScanLine or Image type
             # cameras so we begin the process of transforming to one of these here
             if not (
@@ -865,6 +871,42 @@ class KatParser(BaseKatParser):
                     else:
                         setattr(component, put["parameter"], value)
 
+        scales = {}
+        for block, d in blocks.items():
+            for scale in d["scales"]:
+                v = scale["value"]
+                if isinstance(v, str):
+                    import numpy as np
+
+                    s = v.lower()
+                    if s == "deg":
+                        scale["value"] = 180 / np.pi
+                    elif s == "rad":
+                        scale["value"] = np.pi / 180
+                    elif s == "meter":
+                        scale["value"] = 2 * np.pi / model.lambda0
+                    else:
+                        LOGGER.error(
+                            f"Scale type '{v}' not recognised, not performing scaling."
+                        )
+                        scale["value"] = 1
+                comp = scale["component"]
+                if comp is not None:
+                    if comp in scales:
+                        scales[comp] *= scale["value"]
+                    else:
+                        scales[comp] = scale["value"]
+                else:
+                    for det in model.detectors:
+                        if det.name in scales:
+                            scales[det.name] *= scale["value"]
+                        else:
+                            scales[det.name] = scale["value"]
+        if len(scales) > 0:
+            analyses[0] = analysis.actions.Serial(
+                analyses[0], analysis.actions.Scale("Scale", scales)
+            )
+
         if len(analyses) > 1:
             raise NotImplementedError(
                 "Handling multiple analyses for legacy parsing not implemented yet"
@@ -917,6 +959,7 @@ class _KatLEX(Lexer):
         "QUANTUM_NOISE_DETECTOR",
         "QUANTUM_SHOT_NOISE_DETECTOR",
         "RETRACE",
+        "SCALE",
         "SET",
         "SPACE",
         "STARTNODE",
@@ -995,6 +1038,7 @@ class _KatLEX(Lexer):
     QUANTUM_SHOT_NOISE_DETECTOR = r"qshot\s"
     RETRACE = r"retrace"
     STARTNODE = r"startnode\s"
+    SCALE = r"scale\s"
     SET = r"set\s"
     SPACE = r"s\s"
     TEM = r"tem\s"
@@ -1211,6 +1255,11 @@ class _KatLEX(Lexer):
         t.value = t.value.strip()
         return t
 
+    def SCALE(self, t):
+        self.push_state(_KatComponentLEX)
+        t.value = t.value.strip()
+        return t
+
     def SET(self, t):
         self.push_state(_KatComponentLEX)
         t.value = t.value.strip()
@@ -1420,6 +1469,7 @@ class _KatYACC(Parser):
             "phase": 3,
             "retrace": None,
             "startnode": None,
+            "scales": [],
             "tems": [],
             "masks": [],
             "noplots": [],
@@ -1677,7 +1727,6 @@ class _KatYACC(Parser):
 
         block = self.block
         self.blocks[block]["motion_detectors"].append(dict(zip(params, values)))
-        self.blocks[block]["all_detectors"].append(dict(zip(params, values)))
 
     @_(
         "POWER_DETECTOR STRING STRING",
@@ -1855,6 +1904,14 @@ class _KatYACC(Parser):
             values.append(False)
         block = self.block
         self.blocks[block]["puts"].append(dict(zip(params, values)))
+
+    @_("SCALE NUMBER optstr", "SCALE STRING optstr")
+    def instruction(self, p):
+        params = ["value", "component"]
+        values = [p[i] for i in range(1, len(p))]
+
+        block = self.block
+        self.blocks[block]["scales"].append(dict(zip(params, values)))
 
     @_("SET STRING STRING STRING")
     def instruction(self, p):

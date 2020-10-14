@@ -18,7 +18,7 @@ class WireWorkspace(ConnectorWorkspace):
     pass
 
 
-@model_parameter("delay", 0.0, 0, validate="_check_delay", units="s")
+@model_parameter("delay", "Delay", 0.0, 0, validate="_check_delay", units="s")
 @borrows_nodes()
 class Wire(Connector):
     """Represents a wire between two electrical components in the interferometer configuration.

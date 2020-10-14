@@ -39,9 +39,10 @@ def transform_beam_param(ABCD, q1, nr1=1, nr2=1):
         A 2D numpy array of shape ``(2, 2)`` containing the ABCD matrix elements. Note
         that this can be a matrix of symbolic elements or a matrix of numbers.
 
-    q1 : complex, :class:`BeamParam`, symbolic
+    q1 : complex, :class:`BeamParam`, symbolic, array-like
         A complex number, :class:`BeamParam` instance or complex symbolic expression,
-        representing the beam parameter to be transformed by `ABCD`.
+        representing the beam parameter to be transformed by `ABCD`. This can also be
+        an array of beam parameters (which in turn can be symbolic or numeric again).
 
     nr1 : float, symbolic
         The index of refraction of the source medium.
@@ -51,12 +52,16 @@ def transform_beam_param(ABCD, q1, nr1=1, nr2=1):
 
     Returns
     -------
-    out : complex, :class:`BeamParam`, symbolic
+    out : complex, :class:`BeamParam`, symbolic, :class:`numpy.ndarray`
         The transformed beam parameter. If `ABCD` is symbolic then a symbolic
         expression is returned. If `q1` is a :class:`BeamParam` instance then
         a new :class:`BeamParam` instance is returned. Note that these two
         conditions couple such that a :class:`BeamParam` with a symbolic q
         attribute may be returned.
+
+        If `q1` is an array of beam parameters then an array of the above types
+        will be returned (dependent upon whether `q1` contains symbolic or numeric
+        beam parameters).
     """
     make_bp = isinstance(q1, BeamParam)
     if make_bp:
@@ -68,7 +73,7 @@ def transform_beam_param(ABCD, q1, nr1=1, nr2=1):
         q1_symbolic = isinstance(q1, Symbol)
 
     # dtype of object for ABCD indicates symbolic ABCD matrix
-    if ABCD.dtype == object or q1_symbolic:
+    if ABCD.dtype == object or q1_symbolic or isinstance(q1, np.ndarray):
         q1_factor = q1 / nr1
         A = ABCD[0][0]
         B = ABCD[0][1]
@@ -86,20 +91,116 @@ def transform_beam_param(ABCD, q1, nr1=1, nr2=1):
     return q2
 
 
-@model_parameter("w0", None, Rebuild.HOM, units="m", validate="_validate_w0")
-@model_parameter("z", None, Rebuild.HOM, units="m", validate="_validate_z")
-@model_parameter("w0x", None, Rebuild.HOM, units="m", validate="_validate_w0x")
-@model_parameter("w0y", None, Rebuild.HOM, units="m", validate="_validate_w0y")
-@model_parameter("zx", None, Rebuild.HOM, units="m", validate="_validate_zx")
-@model_parameter("zy", None, Rebuild.HOM, units="m", validate="_validate_zy")
+@model_parameter(
+    "w0x", "Waist size (x)", None, Rebuild.HOM, units="m", validate="_validate_w0x"
+)
+@model_parameter(
+    "w0y", "Waist size (y)", None, Rebuild.HOM, units="m", validate="_validate_w0y"
+)
+@model_parameter(
+    "zx", "Distance to waist (x)", None, Rebuild.HOM, units="m", validate="_validate_zx"
+)
+@model_parameter(
+    "zy", "Distance to waist (y)", None, Rebuild.HOM, units="m", validate="_validate_zy"
+)
 class Gauss(ModelElement):
-    """Beam parameter(s) at a specific node of a model."""
+    """Beam parameter at a specific node of a model."""
 
     def __init__(self, name, node, **kwargs):
         super().__init__(name)
 
         self.__node = node
+        wl, nr = self.__get_lambda0_nr()
 
+        if "q" in kwargs:
+            if len(kwargs) > 1:
+                raise ValueError("Cannot specify both q and another parameter")
+
+            qx = qy = complex(kwargs["q"])
+        elif len({"qx", "qy"} & kwargs.keys()) > 0:
+            if len({"qx", "qy"} & kwargs.keys()) != 2:
+                raise ValueError("Must specify both qx and qy, or just q")
+            elif len(kwargs) != 2:
+                raise ValueError("Cannot specify qx, qy and another parameter")
+
+            qx = kwargs["qx"]
+            qy = kwargs["qy"]
+        elif len({"w0", "z"} & kwargs.keys()) > 0:
+            if len({"w0", "z"} & kwargs.keys()) != 2:
+                raise ValueError("Must specify both w0 and z")
+            elif len(kwargs) != 2:
+                raise ValueError("Cannot specify w0, z and another parameter")
+
+            qx = qy = BeamParam(wavelength=wl, nr=nr, **kwargs)
+        elif len({"w", "Rc"} & kwargs.keys()) > 0:
+            if len({"w", "Rc"} & kwargs.keys()) != 2:
+                raise ValueError("Must specify both w and Rc")
+            elif len(kwargs) != 2:
+                raise ValueError("Cannot specify w, Rc and another parameter")
+
+            qx = qy = BeamParam(wavelength=wl, nr=nr, w=kwargs["w"], rc=kwargs["Rc"])
+        elif len({"w", "S"} & kwargs.keys()) > 0:
+            if len({"w", "S"} & kwargs.keys()) != 2:
+                raise ValueError("Must specify both w and S")
+            elif len(kwargs) != 2:
+                raise ValueError("Cannot specify w, S and another parameter")
+
+            qx = qy = BeamParam(wavelength=wl, nr=nr, w=kwargs["w"], S=kwargs["S"])
+        elif len({"wx", "Rcx", "wy", "Rcy"} & kwargs.keys()) > 0:
+            if len({"wx", "Rcx", "wy", "Rcy"} & kwargs.keys()) != 4:
+                raise ValueError("Must specify all of w[x|y], Rc[x|y]")
+            elif len(kwargs) != 4:
+                raise ValueError("Cannot specify w[x|y], Rc[x|y] and another parameter")
+
+            qx = BeamParam(wavelength=wl, nr=nr, w=kwargs["wx"], rc=kwargs["Rcx"])
+            qy = BeamParam(wavelength=wl, nr=nr, w=kwargs["wy"], rc=kwargs["Rcy"])
+        elif len({"wx", "Sx", "wy", "Sy"} & kwargs.keys()) > 0:
+            if len({"wx", "Sx", "wy", "Sy"} & kwargs.keys()) != 4:
+                raise ValueError("Must specify all of w[x|y], S[x|y]")
+            elif len(kwargs) != 4:
+                raise ValueError("Cannot specify w[x|y], S[x|y] and another parameter")
+
+            qx = BeamParam(wavelength=wl, nr=nr, w=kwargs["wx"], S=kwargs["Sx"])
+            qy = BeamParam(wavelength=wl, nr=nr, w=kwargs["wy"], S=kwargs["Sy"])
+        elif len({"w0x", "w0y", "zx", "zy"} & kwargs.keys()) > 0:
+            if len({"w0x", "w0y", "zx", "zy"} & kwargs.keys()) != 4:
+                raise ValueError("Must specify all of w0[x|y] and z[x|y]")
+            elif len(kwargs) != 4:
+                raise ValueError("Cannot specify w0[x|y], z[x|y] and another parameter")
+
+            qx = BeamParam(w0=kwargs["w0x"], z=kwargs["zx"])
+            qy = BeamParam(w0=kwargs["w0y"], z=kwargs["zy"])
+        else:
+            raise ValueError(
+                "Invalid arguments to Gauss. Expected one of:\n"
+                " - q\n"
+                " - w0, z\n"
+                " - w, Rc\n"
+                " - w, S\n"
+                " - qx, qy\n"
+                " - w0x, zx, w0y, zy\n"
+                " - wx, Rcx, wy, Rcy\n"
+                " - wx, Sx, wy, Sy\n"
+            )
+
+        if not isinstance(qx, BeamParam):
+            self.__qx = BeamParam(q=qx, wavelength=wl, nr=nr)
+        else:
+            self.__qx = qx
+
+        if not isinstance(qy, BeamParam):
+            self.__qy = BeamParam(q=qy, wavelength=wl, nr=nr)
+        else:
+            self.__qy = qy
+
+        self._specified_params = kwargs
+
+        self.w0x = self.__qx.w0
+        self.zx = self.__qx.z
+        self.w0y = self.__qy.w0
+        self.zy = self.__qy.z
+
+    def __get_lambda0_nr(self):
         if self.__node.component.has_model:
             wl = self.__node._model.lambda0
 
@@ -112,93 +213,35 @@ class Gauss(ModelElement):
             wl = _CONFIG["constants"].getfloat("lambda0")
             nr = 1.0
 
-        if "q" in kwargs:
-            if len(kwargs) > 1:
-                raise ValueError("Cannot specify both q and another parameter")
+        return wl, nr
 
-            qx = qy = complex(kwargs["q"])
+    @property
+    def qx(self):
+        return self.__qx
 
-            # TODO (sjr) uncomment once validation after parse / add step is implemented
-            # self.w0 = qx.w0
-            # self.z = qx.z
-        elif len({"qx", "qy"} & kwargs.keys()) > 0:
-            if len({"qx", "qy"} & kwargs.keys()) != 2:
-                raise ValueError("Must specify both qx and qy, or just q")
-            elif len(kwargs) != 2:
-                raise ValueError("Cannot specify qx, qy and another parameter")
+    @qx.setter
+    def qx(self, value):
+        if not isinstance(value, BeamParam):
+            qx = complex(value)
+            wl, nr = self.__get_lambda0_nr()
 
-            qx = kwargs["qx"]
-            qy = kwargs["qy"]
+            qx = BeamParam(q=qx, wavelength=wl, nr=nr)
 
-            # TODO (sjr) uncomment once validation after parse / add step is implemented
-            # self.w0x = qx.w0
-            # self.zx = qx.z
-            # self.w0y = qy.w0
-            # self.zy = qy.z
-        elif len({"w0", "z"} & kwargs.keys()) > 0:
-            if len({"w0", "z"} & kwargs.keys()) != 2:
-                raise ValueError("Must specify both w0 and z")
-            elif len(kwargs) != 2:
-                raise ValueError("Cannot specify w0, z and another parameter")
+        self.__qx = qx
 
-            qx = qy = BeamParam(wavelength=wl, nr=nr, **kwargs)
+    @property
+    def qy(self):
+        return self.__qy
 
-            # TODO (sjr) uncomment once validation after parse / add step is implemented
-            # self.w0 = qx.w0
-            # self.z = qx.z
-        elif len({"w", "Rc"} & kwargs.keys()) > 0:
-            if len({"w", "Rc"} & kwargs.keys()) != 2:
-                raise ValueError("Must specify both w and Rc")
-            elif len(kwargs) != 2:
-                raise ValueError("Cannot specify w, Rc and another parameter")
+    @qy.setter
+    def qy(self, value):
+        if not isinstance(value, BeamParam):
+            qy = complex(value)
+            wl, nr = self.__get_lambda0_nr()
 
-            qx = qy = BeamParam(wavelength=wl, nr=nr, w=kwargs["w"], rc=kwargs["Rc"])
-        elif len({"wx", "Rcx", "wy", "Rcy"} & kwargs.keys()) > 0:
-            if len({"wx", "Rcx", "wy", "Rcy"} & kwargs.keys()) != 4:
-                raise ValueError("Must specify all wx, Rcx, wy, and Rcy")
-            elif len(kwargs) != 4:
-                raise ValueError(
-                    "Cannot specify wx, Rcx, wy, Rcy and another parameter"
-                )
+            qy = BeamParam(q=qy, wavelength=wl, nr=nr)
 
-            qx = BeamParam(wavelength=wl, nr=nr, w=kwargs["wx"], rc=kwargs["Rcx"])
-            qy = BeamParam(wavelength=wl, nr=nr, w=kwargs["wy"], rc=kwargs["Rcy"])
-        elif len({"w0x", "w0y", "zx", "zy"} & kwargs.keys()) > 0:
-            if len({"w0x", "w0y", "zx", "zy"} & kwargs.keys()) != 4:
-                raise ValueError("Must specify all of w0[xy] and z[xy]")
-            elif len(kwargs) != 4:
-                raise ValueError("Cannot specify w0[xy], z[xy] and another parameter")
-
-            qx = BeamParam(w0=kwargs["w0x"], z=kwargs["zx"])
-            qy = BeamParam(w0=kwargs["w0y"], z=kwargs["zy"])
-
-            # TODO (sjr) uncomment once validation after parse / add step is implemented
-            # self.w0x = qx.w0
-            # self.zx = qx.z
-            # self.w0y = qy.w0
-            # self.zy = qy.z
-        else:
-            raise ValueError(
-                "Invalid arguments to Gauss. Expected one of:\n"
-                " - q\n"
-                " - w0, z\n"
-                " - w, Rc\n"
-                " - qx, qy\n"
-                " - w0x, zx, w0y, zy\n"
-                " - wx, Rcx, wy, Rcy\n"
-            )
-
-        if not isinstance(qx, BeamParam):
-            self.qx = BeamParam(q=qx, wavelength=wl, nr=nr)
-        else:
-            self.qx = qx
-
-        if not isinstance(qy, BeamParam):
-            self.qy = BeamParam(q=qy, wavelength=wl, nr=nr)
-        else:
-            self.qy = qy
-
-        self._specified_params = kwargs
+        self.__qy = qy
 
     @property
     def node(self):
@@ -220,41 +263,43 @@ class Gauss(ModelElement):
 
         return self._model.gauss_commands.get(self.node)
 
-    def _validate_w0(self, value):
-        self.qx.w0 = value
-        self.qy.w0 = value
-        return value
-
-    def _validate_z(self, value):
-        self.qx.z = value
-        self.qy.z = value
-        return value
-
     def _validate_w0x(self, value):
-        self.qx.w0 = value
+        if not value > 0:
+            raise ValueError("Waist size must be a positive number.")
+
+        self.__qx.w0 = value
         return value
 
     def _validate_w0y(self, value):
-        self.qy.w0 = value
+        if not value > 0:
+            raise ValueError("Waist size must be a positive number.")
+
+        self.__qy.w0 = value
         return value
 
     def _validate_zx(self, value):
-        self.qx.z = value
+        self.__qx.z = value
         return value
 
     def _validate_zy(self, value):
-        self.qy.w0 = value
+        self.__qy.z = value
         return value
 
 
 class BeamParam:
     r"""Gaussian beam complex parameter.
 
-    `BeamParam` is effectively a complex number with extra
-    functionality to determine beam parameters. The wavelength
-    of light and index of refraction of the medium default to
-    :math:`\lambda = 1064\,\mathrm{nm}` and :math:`n_r = 1`,
-    respectively.
+    This can be a symbolic beam parameter or numeric. For example,
+    if :func:`transform_beam_param` is called using a symbolic ABCD
+    matrix then a symbolic `BeamParam` instance will be created
+    automatically.
+
+    The wavelength of the laser beam defaults to the current value for
+    ``lambda0`` in the config file being used, if it is not given as an
+    argument during construction of a BeamParam.
+
+    The index of refraction of the associated medium defaults to unity, if
+    it is not given as an argument during construction of a BeamParam.
 
     The following are legal initialisations of a `BeamParam`
     object::
@@ -262,27 +307,44 @@ class BeamParam:
         q = BeamParam(w0=w0, z=z)
         q = BeamParam(z=z, zr=zr)
         q = BeamParam(w=w, rc=rc)
-        q = BeamParam(q=c) # where c is a complex number
+        q = BeamParam(w=w, S=S)
+        q = BeamParam(q=c) # where c is a complex number or symbol
 
-    where :math:`w_0` is the radius of the beam at the waist-position
-    :math:`z_0`, and :math:`z_R` is the Rayleigh range.
+    Descriptions of these variables are as follows:
+
+    - :math:`z` --- distance to the waist position (in metres). Negative
+    values indicate a beam converging to the waist, positive is a beam
+    diverging from the waist.
+    - :math:`w_0` --- radius of the beam at the waist (in metres).
+    - :math:`zr` --- Rayleigh range of the beam (in metres).
+    - :math:`w` --- radius of the beam at the current position (in metres).
+    - :math:`rc` --- radius of curvature of the wavefront (in metres).
+    - :math:`S` --- curvature (or defocus) of the wavefront (in metres).
+    - :math:`q` --- the complex beam parameter itself.
 
     The default wavelength and refractive index values can also be
     changed with (for example)::
 
         q = BeamParam(wavelength, nr, w0=w0, zr=zr)
 
+    Note that BeamParam objects can also be symbolic by passing any value
+    in `*args` or `**kwargs` as a symbolic expression.
+
     Parameters
     ----------
     wavelength : float, optional
-        Wavelength of the beam light, defaults to 1064 nm.
+        Wavelength of the beam light, defaults to the value given for
+        ``lambda0`` in the config file being used.
 
     nr : float, optional
         Refractive index, defaults to unity.
     """
 
-    def __init__(self, wavelength=1064e-9, nr=1, *args, **kwargs):
-        self.__lambda = wavelength
+    def __init__(self, wavelength=None, nr=1, *args, **kwargs):
+        if wavelength is not None:
+            self.__lambda = wavelength
+        else:
+            self.__lambda = _CONFIG["constants"].getfloat("lambda0")
         self.__nr = nr
         self.__symbolic = False
 
@@ -315,8 +377,13 @@ class BeamParam:
             elif "z" in kwargs and "zr" in kwargs:
                 q = kwargs["z"] + 1j * kwargs["zr"]
             elif "rc" in kwargs and "w" in kwargs:
-                one_q = 1 / kwargs["rc"] - 1j * wavelength / (
-                    math.pi * nr * kwargs["w"] ** 2
+                one_q = 1 / kwargs["rc"] - 1j * self.__lambda / (
+                    math.pi * self.__nr * kwargs["w"] ** 2
+                )
+                q = 1 / one_q
+            elif "S" in kwargs and "w" in kwargs:
+                one_q = kwargs["S"] - 1j * self.__lambda / (
+                    math.pi * self.__nr * kwargs["w"] ** 2
                 )
                 q = 1 / one_q
             else:
@@ -329,7 +396,7 @@ class BeamParam:
 
             self.__q = q
         else:
-            raise Exception("Incorrect usage for gauss_param constructor")
+            raise Exception("Incorrect usage for BeamParam constructor")
 
     def __repr__(self):
         return "<%s (w0=%s, w=%s, z=%s) at %s>" % (
@@ -348,16 +415,40 @@ class BeamParam:
         """
         return self.__symbolic
 
-    def eval(self, **kwargs):
-        """Evaluate the symbolic beam parameter. Parameter substitutions
-        can be performed via `kwargs`.
+    def depends_on(self):
+        """A list of the model parameters that the symbolic beam parameter depends upon.
 
-        Note that this simply returns :attr:`BeamParam.q` if this is not symbolic.
+        If this beam parameter is not symbolic, then an empty list is returned.
         """
         if not self.symbolic:
-            return self.q
+            return []
 
-        return self.q.eval(**kwargs)
+        return self.q.parameters()
+
+    def eval(self, as_bp=True, subs=None):
+        """Evaluate the symbolic beam parameter. Parameter substitutions
+        can be performed via the substitution dict `subs`.
+
+        Note that this simply returns :attr:`BeamParam.q` if this is not symbolic.
+
+        Parameters
+        ----------
+        as_bp : bool, optional; default: True
+            Flag indicating whether to return result as a :class:`BeamParam` instance.
+
+        subs : dict, optional; default: None
+            Dictionary of parameter substitutions.
+        """
+        if not self.symbolic:
+            q = self.q
+        else:
+            q = self.q.eval(subs=subs)
+            as_bp &= not isinstance(q, np.ndarray)
+
+        if as_bp:
+            return BeamParam(wavelength=self.wavelength, q=q, nr=self.nr)
+
+        return q
 
     @property
     def wavelength(self):
@@ -441,116 +532,6 @@ class BeamParam:
             self.__lambda / (self.__nr * math.pi * self.zr)
         )
 
-    def beamsize(self, z=None, wavelength=None, nr=None, w0=None):
-        """Computes the radius of the beam at a specified distance from/to
-        the beam waist position.
-
-        Parameters
-        ----------
-        z : float, optional
-            Distance along optical axis relative to waist, defaults
-            to waist-position.
-
-        wavelength : float, optional
-            Wavelength of the beam to use, defaults to the stored value.
-
-        nr : float, optional
-            Refractive index to use, defaults to the stored value.
-
-        w0 : float, optional
-            Waist-size of the beam, defaults to the stored value.
-
-        Returns
-        -------
-        float
-            The radius of the beam using the specified properties.
-        """
-        if z is None:
-            z = self.z
-        else:
-            z = np.array(z)
-
-        if wavelength is None:
-            wavelength = self.wavelength
-        else:
-            wavelength = np.array(wavelength)
-
-        if nr is None:
-            nr = self.nr
-        else:
-            nr = np.array(nr)
-
-        if w0 is None:
-            w0 = self.w0
-        else:
-            w0 = np.array(w0)
-
-        q = z + 1j * math.pi * w0 ** 2 / (wavelength / nr)
-
-        if self.__symbolic:
-            zr_ = q.imag()
-        else:
-            zr_ = q.imag
-
-        return np.abs(q) * np.sqrt(wavelength / (nr * math.pi * zr_))
-
-    def gouy(self, z=None, wavelength=None, nr=None, w0=None):
-        """Computes the Gouy-phase at a specified distance from/to
-        the beam waist position.
-
-        Parameters
-        ----------
-        z : float, optional
-            Distance along optical axis relative to waist, defaults
-            to waist-position.
-
-        wavelength : float, optional
-            Wavelength of the beam to use, defaults to the stored value.
-
-        nr : float, optional
-            Refractive index to use, defaults to the stored value.
-
-        w0 : float, optional
-            Waist-size of the beam, defaults to the stored value.
-
-        Returns
-        -------
-        float
-            The accumulated Gouy phase using the specified properties.
-        """
-        if z is None:
-            z = self.z
-        else:
-            z = np.array(z)
-
-        if wavelength is None:
-            wavelength = self.wavelength
-        else:
-            wavelength = np.array(wavelength)
-
-        if nr is None:
-            nr = self.nr
-        else:
-            nr = np.array(nr)
-
-        if w0 is None:
-            w0 = self.w0
-        else:
-            w0 = np.array(w0)
-
-        q = z + 1j * math.pi * w0 ** 2 / (wavelength / nr)
-
-        if self.__symbolic:
-            atan2 = FUNCTIONS["arctan2"]
-            z_ = q.real()
-            zr_ = q.imag()
-        else:
-            atan2 = np.arctan2
-            z_ = q.real
-            zr_ = q.imag
-
-        return atan2(z_, zr_)
-
     @property
     def divergence(self):
         r"""Divergence of the beam.
@@ -592,39 +573,23 @@ class BeamParam:
 
         :getter: Returns the beams' radius of curvature.
         """
+        if not self.z:
+            return np.inf
 
-        def __rc(z, zr):
-            if z != 0:
-                return z * (1 + (zr / z) ** 2)
-            else:
-                return float("inf")
+        return self.z * (1 + (self.zr / self.z) ** 2)
 
-        v = np.vectorize(__rc)
+    @property
+    def S(self):
+        """Defocus (wavefront curvature) of the Gaussian beam, equivalent to
+        the reciprocal of :attr:`BeamParam.Rc`.
 
-        return v(self.z, self.zr)
-
-    def curvature(self, z=None, wavelength=None, nr=None, w0=None):
-        """Curvature of the beam as a function of the optical
-        axis distance.
-
-        Parameters
-        ----------
-        z : array like, optional
-            Optical axis distance, defaults to ``self.z``.
-
-        wavelength : float, optional
-            Beam wavelength, defaults to ``self.wavelength``.
-
-        nr : float, optional
-            Index of refraction, defaults to ``self.nr``.
-
-        w0 : float, optional
-            Waist-size of the beam, defaults to ``self.w0``.
-
-        Returns
-        -------
-        Curvature of the beam.
+        :getter: Returns the defocus of the beam parameter.
         """
+        return self.z / (self.z * self.z + self.zr * self.zr)
+
+    def __make_q_from_args(
+        self, z=None, wavelength=None, nr=None, w0=None, return_modified_args=False
+    ):
         if z is None:
             z = self.z
         else:
@@ -645,16 +610,171 @@ class BeamParam:
         else:
             w0 = np.array(w0)
 
-        q = z + 1j * math.pi * w0 ** 2 / (wavelength * nr)
+        q = z + 1j * math.pi * w0 ** 2 / (wavelength / nr)
 
-        if self.__symbolic:
+        if not return_modified_args:
+            return q
+
+        return q, z, wavelength, nr, w0
+
+    def beamsize(self, z=None, wavelength=None, nr=None, w0=None):
+        """Computes the radius of the beam as a function of any of the
+        dependent arguments.
+
+        Calling this method with no arguments is equivalent to
+        accessing :attr:`BeamParam.w`.
+
+        Parameters
+        ----------
+        z : float, optional
+            Distance along optical axis relative to waist, defaults
+            to :attr:`BeamParam.z` for this beam parameter.
+
+        wavelength : float, optional
+            Wavelength of the beam to use, defaults to :attr:`BeamParam.wavelength`
+            for this beam parameter.
+
+        nr : float, optional
+            Refractive index to use, defaults to :attr:`BeamParam.nr` for
+            this beam parameter.
+
+        w0 : float, optional
+            Waist-size of the beam, defaults :attr:`BeamParam.w0` for this
+            beam parameter.
+
+        Returns
+        -------
+        The radius of the beam using the specified properties.
+        """
+        q, _, wavelength, nr, _ = self.__make_q_from_args(
+            z, wavelength, nr, w0, return_modified_args=True
+        )
+
+        if self.symbolic:
+            zr_ = q.imag()
+        else:
+            zr_ = q.imag
+
+        return np.abs(q) * np.sqrt(wavelength / (nr * math.pi * zr_))
+
+    def gouy(self, z=None, wavelength=None, nr=None, w0=None):
+        """Computes the Gouy-phase as a function of any of the
+        dependent arguments.
+
+        Parameters
+        ----------
+        z : float, optional
+            Distance along optical axis relative to waist, defaults
+            to :attr:`BeamParam.z` for this beam parameter.
+
+        wavelength : float, optional
+            Wavelength of the beam to use, defaults to :attr:`BeamParam.wavelength`
+            for this beam parameter.
+
+        nr : float, optional
+            Refractive index to use, defaults to :attr:`BeamParam.nr` for
+            this beam parameter.
+
+        w0 : float, optional
+            Waist-size of the beam, defaults :attr:`BeamParam.w0` for this
+            beam parameter.
+
+        Returns
+        -------
+        The accumulated Gouy phase using the specified properties.
+        """
+        q = self.__make_q_from_args(z, wavelength, nr, w0)
+
+        if self.symbolic:
+            atan2 = FUNCTIONS["arctan2"]
+            z_ = q.real()
+            zr_ = q.imag()
+        else:
+            atan2 = np.arctan2
+            z_ = q.real
+            zr_ = q.imag
+
+        return atan2(z_, zr_)
+
+    def roc(self, z=None, wavelength=None, nr=None, w0=None):
+        """Radius of curvature of the beam as a function of any of the
+        dependent arguments.
+
+        Calling this method with no arguments is equivalent to
+        accessing :attr:`BeamParam.Rc`.
+
+        Parameters
+        ----------
+        z : float, optional
+            Distance along optical axis relative to waist, defaults
+            to :attr:`BeamParam.z` for this beam parameter.
+
+        wavelength : float, optional
+            Wavelength of the beam to use, defaults to :attr:`BeamParam.wavelength`
+            for this beam parameter.
+
+        nr : float, optional
+            Refractive index to use, defaults to :attr:`BeamParam.nr` for
+            this beam parameter.
+
+        w0 : float, optional
+            Waist-size of the beam, defaults :attr:`BeamParam.w0` for this
+            beam parameter.
+
+        Returns
+        -------
+        Radius of curvature of the beam using the specified properties.
+        """
+        q = self.__make_q_from_args(z, wavelength, nr, w0)
+
+        if self.symbolic:
             z_ = q.real()
             zr_ = q.imag()
         else:
             z_ = q.real
             zr_ = q.imag
 
-        return z_ * (1 + (zr_ / z) ** 2)
+        return z_ * (1 + (zr_ / z_) ** 2)
+
+    def curvature(self, z=None, wavelength=None, nr=None, w0=None):
+        """Curvature of the beam wavefront as a function of any of the
+        dependent arguments.
+
+        Calling this method with no arguments is equivalent to
+        accessing :attr:`BeamParam.S`.
+
+        Parameters
+        ----------
+        z : float, optional
+            Distance along optical axis relative to waist, defaults
+            to :attr:`BeamParam.z` for this beam parameter.
+
+        wavelength : float, optional
+            Wavelength of the beam to use, defaults to :attr:`BeamParam.wavelength`
+            for this beam parameter.
+
+        nr : float, optional
+            Refractive index to use, defaults to :attr:`BeamParam.nr` for
+            this beam parameter.
+
+        w0 : float, optional
+            Waist-size of the beam, defaults :attr:`BeamParam.w0` for this
+            beam parameter.
+
+        Returns
+        -------
+        Curvature of the beam using the specified properties.
+        """
+        q = self.__make_q_from_args(z, wavelength, nr, w0)
+
+        if self.symbolic:
+            z_ = q.real()
+            zr_ = q.imag()
+        else:
+            z_ = q.real
+            zr_ = q.imag
+
+        return z_ / (z_ * z_ + zr_ * zr_)
 
     @staticmethod
     def overlap(q1, q2):
@@ -665,34 +785,80 @@ class BeamParam:
         .. math::
             \mathcal{O} = \frac{4|\Im{\{q_1\}}\,\Im{\{q_2\}}|}{|q_1^* - q_2|^2}.
 
+        The return values is :math:`\mathcal{O} \in [0, 1]`, where 0 implies complete
+        mode mismatch and 1 indicates full mode matching.
+
         This function was provided by Paul Fulda and Antonio Perreca, which came originally
         from Chris Mueller.
 
         Parameters
         ----------
-        q1 : :class:`.BeamParam`
-            First beam parameter.
+        q1 : :class:`.BeamParam`, complex, array-like
+            First beam parameter. Note that this can be a numeric or symbolic beam parameter,
+            a complex number or an array of complex values.
 
         q2 : :class:`.BeamParam`
-            Second beam parameter.
+            Second beam parameter. Note that this can be a numeric or symbolic beam parameter,
+            a complex number or an array of complex values.
 
         Returns
         -------
-        overlap : float
+        overlap : float, array-like, :class:`.Symbol`
             The overlap between `q1` and `q2` as defined above.
         """
-        return abs(4 * q1.imag * q2.imag) / abs(q1.conjugate() - q2) ** 2
+        if isinstance(q1, BeamParam):
+            q1_q = q1.q
+        else:
+            q1_q = q1
+
+        if isinstance(q2, BeamParam):
+            q2_q = q2.q
+        else:
+            q2_q = q2
+
+        return np.abs(4 * q1_q.imag * q2_q.imag) / np.abs(q1_q.conjugate() - q2_q) ** 2
 
     @staticmethod
     def mismatch(q1, q2):
-        """
-        The mismatch parameter (1-overlap) as taken from the Bayer-Helms paper.
-        This expression for mismatch is less susceptible to float rounding than
-        just 1-overlap for tiny mismatches ( M < 1e-16 )
+        r"""
+        Computes the mode mismatch via an alternate form of :math:`1 - \mathcal{O}`, where
+        :math:`\mathcal{O}` is the overlap (see :meth:`BeamParam.overlap`).
 
-        Added by Alexei Ciobanu on 02/05/2018
+        This method is less susceptible to floating point errors than simply :math:`1 - \mathcal{O}`
+        for very small mismatches. The exact form of the quantity computed is,
+
+        .. math::
+            \mathcal{M} = \frac{|q_1 - q_2|^2}{|q_1 - q_2^*|^2}.
+
+        The return value is :math:`\mathcal{M} \in [0, 1]`, where 0 implies full mode matching
+        and 1 indicates complete mode mismatch.
+
+        Parameters
+        ----------
+        q1 : :class:`.BeamParam`
+            First beam parameter. Note that this can be a numeric or symbolic beam parameter,
+            a complex number or an array of complex values.
+
+        q2 : :class:`.BeamParam`
+            Second beam parameter. Note that this can be a numeric or symbolic beam parameter,
+            a complex number or an array of complex values.
+
+        Returns
+        -------
+        mismatch : float, array-like, :class:`.Symbol`
+            The mismatch between `q1` and `q2` as defined above.
         """
-        return abs(q1 - q2) ** 2 / abs(q1 - q2.conjugate()) ** 2
+        if isinstance(q1, BeamParam):
+            q1_q = q1.q
+        else:
+            q1_q = q1
+
+        if isinstance(q2, BeamParam):
+            q2_q = q2.q
+        else:
+            q2_q = q2
+
+        return np.abs(q1_q - q2_q) ** 2 / np.abs(q1_q - q2_q.conjugate()) ** 2
 
     @staticmethod
     def overlap_contour(q1, M, t):
@@ -754,28 +920,28 @@ class BeamParam:
         q_conj : :class:`.BeamParam`
             The complex conjugate of this `BeamParam` instance.
         """
-        return BeamParam(self.__lambda, self.__nr, self.__q.conjugate())
+        return BeamParam(self.wavelength, self.nr, self.q.conjugate())
 
     def __abs__(self):
-        return abs(self.__q)
+        return abs(self.q)
 
     def __complex__(self):
-        return self.__q
+        return self.q
 
     def __str__(self):
-        return str(self.__q)
+        return str(self.q)
 
     def __mul__(self, a):
-        return BeamParam(self.__lambda, self.__nr, q=self.__q * complex(a))
+        return BeamParam(self.wavelength, self.nr, q=self.__q * a)
 
     def __imul__(self, a):
-        self.__q *= complex(a)
+        self.__q *= a
         return self
 
     __rmul__ = __mul__
 
     def __add__(self, a):
-        return BeamParam(self.__lambda, self.__nr, self.__q + complex(a))
+        return BeamParam(self.wavelength, self.nr, self.q + a)
 
     def __iadd__(self, a):
         self.__q += complex(a)
@@ -784,30 +950,30 @@ class BeamParam:
     __radd__ = __add__
 
     def __sub__(self, a):
-        return BeamParam(self.__lambda, self.__nr, self.__q - complex(a))
+        return BeamParam(self.wavelength, self.nr, self.q - a)
 
     def __isub__(self, a):
-        self.__q -= complex(a)
+        self.__q -= a
         return self
 
     def __rsub__(self, a):
-        return BeamParam(self.__lambda, self.__nr, complex(a) - self.__q)
+        return BeamParam(self.wavelength, self.nr, a - self.q)
 
     def __div__(self, a):
-        return BeamParam(self.__lambda, self.__nr, self.__q / complex(a))
+        return BeamParam(self.wavelength, self.nr, self.q / a)
 
     def __truediv__(self, a):
-        return BeamParam(self.__lambda, self.__nr, self.__q / complex(a))
+        return BeamParam(self.wavelength, self.nr, self.q / a)
 
     def __idiv__(self, a):
-        self.__q /= complex(a)
+        self.__q /= a
         return self
 
     def __pow__(self, q):
-        return BeamParam(self.__lambda, self.__nr, self.__q ** q)
+        return BeamParam(self.wavelength, self.nr, self.q ** q)
 
     def __neg__(self):
-        return BeamParam(self.__lambda, self.__nr, -self.__q)
+        return BeamParam(self.wavelength, self.nr, -self.q)
 
     def __eq__(self, q):
         if q is None:
@@ -819,7 +985,7 @@ class BeamParam:
 
             return ceq(complex(q), self.eval())
 
-        return ceq(complex(q), self.__q)
+        return ceq(complex(q), self.q)
 
     @property
     def real(self):
@@ -850,6 +1016,6 @@ class BeamParam:
         self.zr = value
 
     def reverse(self):
-        """Reverses the direction of the beam parameter by setting
-        `q.real = - q.real`."""
-        return BeamParam(self.__lambda, self.__nr, -1.0 * self.__q.conjugate())
+        """Returns the reversed beam parameter - i.e. this beam parameter
+        with the sign of the distance to waist flipped."""
+        return BeamParam(self.wavelength, self.nr, -1.0 * self.q.conjugate())

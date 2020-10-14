@@ -26,24 +26,6 @@ def beam_trace(model, **kwargs):
     return analysis.run(model).get(analysis.name)
 
 
-def utility_trace(model, q_in, **kwargs):
-    """Executes a :class:`.UtilityTrace` analysis on a model.
-
-    Parameters
-    ----------
-    kwargs : dict
-        Arguments to pass to the utility trace routine. See
-        :meth:`Model.utility_trace` for the options available.
-
-    Returns
-    -------
-    out : :class:`UtilityTraceSolution`
-        The solution object for the utility beam trace on the model.
-    """
-    analysis = finesse.analysis.actions.UtilityTrace("utility_trace", q_in, **kwargs)
-    return analysis.run(model).get(analysis.name)
-
-
 def abcd(model, **kwargs):
     """Executes a :class:`.ABCD` analysis on a model.
 
