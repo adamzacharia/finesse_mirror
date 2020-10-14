@@ -866,7 +866,7 @@ class Cavity(ModelElement):
             self._length += comp.L.ref
 
     def __symbolise_FSR(self):
-        self._FSR = 0.5 * constants.C_LIGHT / self._length
+        self._FSR = constants.C_LIGHT / self._length
 
     def __symbolise_loss(self):
         from finesse.components.general import InteractionType
