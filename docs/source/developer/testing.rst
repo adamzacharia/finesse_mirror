@@ -12,10 +12,11 @@ Pytest
 ******
 
 `Pytest <https://docs.pytest.org/>`__ is a framework for writing tests and provides a number of
-useful features over the standard library's `unittest`. Pytest strongly encourages the use of
+useful features over the standard library's ``unittest``. Pytest strongly encourages the use of
 `"fixtures" <https://docs.pytest.org/en/latest/fixture.html>`__ with tests, which are functions
-which set up test resources to be provided to tests themselves. For more information, refer to the
-`Pytest documentation <https://docs.pytest.org/en/latest/contents.html>`__.
+which set up test resources to be provided to tests themselves. Fixtures are often used in Finesse 3
+testing to set up models, which individual test functions then check. For more information, refer to
+the `Pytest documentation <https://docs.pytest.org/en/latest/contents.html>`__.
 
 Pytest is installed as part of the development dependencies for Finesse 3.
 
@@ -27,11 +28,23 @@ following command from the project root directory:
 
 .. code:: bash
 
-    pytest tests
+    pytest
 
-Pytest's CLI can run combinations of tests or individual tests by specifying subdirectories or using
-certain flags. For instance, `functional tests <Functional tests_>`_ can be run with ``pytest
-tests/functional``. See ``pytest -h`` for more details.
+Pytest's CLI can run individual or combinations of tests by specifying specific subdirectories,
+modules or even particular functions. For instance, `functional tests <Functional tests_>`_ can be
+run with ``pytest tests/functional``. Individual test functions inside a module can be run by adding
+two colons and the name of the function after the path to the module, e.g. ``pytest
+tests/some/package/some/module.py::test_thing``.
+
+See ``pytest -h`` for more details.
+
+Displaying output and logs during tests
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Output from ``print`` statements is normally ignored by pytest, however it can be forced to collect
+and display this output by passing the ``-s`` flag. Logs are also switched off by default, but
+passing the ``--log-level`` argument with the relevant log level (e.g. ``--log-level=debug``)
+switches this on.
 
 Types of test
 *************

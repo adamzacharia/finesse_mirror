@@ -196,6 +196,7 @@ REQUIRES = [
     "sly",
     "h5py",
     "click",
+    "click-default-group",
     "tabulate",
     "deprecated",
 ]

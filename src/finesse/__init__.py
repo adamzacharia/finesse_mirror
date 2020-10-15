@@ -1,41 +1,22 @@
 # flake8: noqa
 
-"""Finesse is a Python package for simulating interferometers in the frequency-domain."""
+"""Finesse is a Python package for simulating interferometers in the frequency domain."""
 
 import configparser
 import logging
 import locale
 import os
 import shutil
+from pathlib import Path
 
 
-APP_NAME = "finesse"
+try:
+    from .version import version as __version__
+except ImportError:
+    raise Exception("Could not find version.py. Ensure you have run setup.")
 
-# For some reason, a map of log level names to levels is not available in the logging module, so we
-# have to manually put them here.
-_LOGLEVELS = {
-    "notset": 0,
-    "debug": 10,
-    "info": 20,
-    "warning": 30,
-    "error": 40,
-    "critical": 50,
-}
-
-
-def set_log_verbosity(level, logger=None):
-    """Enable logging to stdout with a certain level"""
-    if logger is None:
-        logger = LOGGER
-
-    try:
-        # Convert log level name to number, if the name exists in the log level dict.
-        level = _LOGLEVELS[level.casefold()]
-    except (KeyError, AttributeError):
-        pass
-
-    logger.setLevel(level)
-
+PROGRAM = __name__
+DESCRIPTION = "Simulation program for laser interferometers."
 
 # Suppress warnings when code does not include a handler. This is the catch-all root logger.
 logging.getLogger().addHandler(logging.NullHandler())
@@ -48,7 +29,7 @@ locale.setlocale(locale.LC_ALL, "")
 
 
 def get_config_path():
-    r"""Retrieves the path to the config folder for Finesse.
+    r"""Retrieves the path to the config directory for Finesse.
 
     .. rubric:: Windows
 
@@ -60,40 +41,38 @@ def get_config_path():
 
     Returns
     -------
-    path : str
-        The path to the Finesse config folder.
+    path : :py:class:`pathlib.Path`
+        The path to the Finesse config directory.
     """
-    return os.path.join(
+    config_dir = Path(
         os.environ.get("APPDATA")
         or os.environ.get("XDG_CONFIG_HOME")
-        or os.path.join(os.environ["HOME"], ".config"),
-        "finesse",
+        or Path(os.environ["HOME"]) / ".config"
     )
+
+    return config_dir / "finesse"
 
 
 def __write_config_file():
     configpath = get_config_path()
+    configpath.mkdir(exist_ok=True)
 
-    os.makedirs(configpath, exist_ok=True)
-
-    # make the package config file - any changes made to __generate_default_config_file
-    # will correspondingly change the contents of the package finesse.ini file
+    # Make the package config file - any changes made to __generate_default_config_file
+    # will correspondingly change the contents of the package finesse.ini file.
     default_ini_file = os.path.join(os.path.dirname(__file__), "finesse.ini")
     LOGGER.info("Generating default config file.")
     __generate_default_config_file(default_ini_file)
 
-    # update the default config file stored in users config path
-    confpath_default_ini_file = os.path.join(configpath, "default.ini")
-    LOGGER.info(
-        "Copying default ini file from package to %s", confpath_default_ini_file
-    )
+    # Update the default config file stored in users config path.
+    confpath_default_ini_file = configpath / "default.ini"
+    LOGGER.info(f"Copying default ini file from package to {confpath_default_ini_file}")
     shutil.copyfile(default_ini_file, confpath_default_ini_file)
 
-    confpath_usr_ini_file = os.path.join(configpath, "usr.ini")
-    # make a copy of the default config file to use as users config file
+    confpath_usr_ini_file = configpath / "usr.ini"
+    # Make a copy of the default config file to use as users config file
     # if it doesn't already exist -- this ensures that any changes a user
-    # makes to their config file (in configpath) are preserved
-    if not os.path.exists(confpath_usr_ini_file):
+    # makes to their config file (in configpath) are preserved.
+    if not confpath_usr_ini_file.is_file():
         shutil.copyfile(default_ini_file, confpath_usr_ini_file)
 
 
@@ -118,14 +97,14 @@ def __read_config_file():
     # should always exist and will contain all up to date options. This ensures
     # that all options loaded from _CONFIG will be initialised, even if the user
     # has deleted an option (or multiple options) from their local config file.
-    package_ini_file = os.path.join(os.path.dirname(__file__), "finesse.ini")
-    with open(package_ini_file) as pif:
+    package_ini_file = Path(__file__).parent / "finesse.ini"
+    with package_ini_file.open() as pif:
         config.read_file(pif)
 
     configpath = get_config_path()
-    default_ini_file = os.path.join(configpath, "default.ini")
-    usr_ini_file = os.path.join(configpath, "usr.ini")
-    local_ini_file = "finesse.ini"
+    default_ini_file = configpath / "default.ini"
+    usr_ini_file = configpath / "usr.ini"
+    local_ini_file = Path.cwd() / "finesse.ini"
 
     # Attempt to read in a config file starting with configpath/default.ini,
     # then configpath/usr.ini and finally finesse.ini in local directory. Any
@@ -133,30 +112,15 @@ def __read_config_file():
     parsed = config.read([default_ini_file, usr_ini_file, local_ini_file])
     if not parsed:
         LOGGER.warn(
-            "Could not find a finesse config file in:\n"
-            "    1) the current working directory (i.e. %s), OR\n"
-            "    2) the config path (i.e. %s)\n\n"
-            "Falling back to the package config file.",
-            os.path.join(os.getcwd(), "finesse.ini"),
-            configpath,
+            f"Could not find a finesse config file in:\n"
+            f"    1) the current working directory (i.e. {local_ini_file}), OR\n"
+            f"    2) the config path (i.e. {configpath})\n\n"
+            f"Falling back to the package config file."
         )
     else:
         LOGGER.info(f"Parsed config options from the following files: {parsed}")
 
     return config
-
-
-__write_config_file()
-_CONFIG = __read_config_file()
-
-# TODO: decide what is to be exposed by "import finesse"
-from finesse.constants import values as constants
-from finesse.element import ModelElement, Parameter, model_parameter, Rebuild
-from finesse.gaussian import BeamParam
-from finesse.model import Model
-from finesse.enums import SpatialType
-from finesse.plotting import init as init_plotting
-from finesse.exceptions import TracebackHandler
 
 
 def show_tracebacks(show_tb=True):
@@ -177,16 +141,14 @@ def tb():
     tb.show_last()
 
 
-# Set version.
-try:
-    from .version import version as __version__
-except ImportError:
-    # Fallback to default.
-    __version__ = "?.?.?"
-    LOGGER.debug(
-        f"Can't determine Finesse version. Falling back to default, {__version__}."
-    )
+__write_config_file()
+_CONFIG = __read_config_file()
 
-
-PROGRAM = "finesse"
-DESCRIPTION = "Simulation program for laser interferometers."
+# TODO: decide what is to be exposed by "import finesse"
+from finesse.constants import values as constants
+from finesse.element import ModelElement, Parameter, model_parameter, Rebuild
+from finesse.gaussian import BeamParam
+from finesse.model import Model
+from finesse.enums import SpatialType
+from finesse.plotting import init as init_plotting
+from finesse.exceptions import TracebackHandler

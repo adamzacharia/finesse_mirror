@@ -157,16 +157,16 @@ class Model:
         self._freeze()
 
     def __str__(self):
-        return self.info()
+        pieces = [
+            f"λ={round(self.lambda0 * 1e9)} nm",
+            "traced" if self.is_traced else "untraced",
+            "built" if self.is_built else "unbuilt",
+        ]
+
+        return f"Model({', '.join(pieces)})"
 
     def info(
-        self,
-        modes=True,
-        components=True,
-        detectors=True,
-        cavities=True,
-        locks=True,
-        meta_info=True,
+        self, modes=True, components=True, detectors=True, cavities=True, locks=True,
     ):
         """Get string containing information about this model.
 
@@ -174,9 +174,6 @@ class Model:
         ----------
         modes, components, detectors, cavities, locks : bool, optional
             Show model component information.
-
-        meta_info : bool, optional
-            Show extra model information.
 
         Returns
         -------
@@ -207,21 +204,7 @@ class Model:
             nlocks = ngettext(len(self.locks), "%d locking loop", "%d locking loops")
             pieces.append(nlocks)
 
-        if meta_info:
-            lambdanm = round(self.lambda0 * 1e9)
-            lambdastr = f"λ={lambdanm} nm"
-            tracestatus = "traced" if self.is_traced else "untraced"
-            builtstatus = "built" if self.is_built else "unbuilt"
-            meta = ", ".join((lambdastr, tracestatus, builtstatus))
-        else:
-            meta = None
-
-        if meta is not None:
-            header = f"Model ({meta}) with:"
-        else:
-            header = f"Model with:"
-
-        text = header + "\n" + "\n".join([f"  - {piece}" for piece in pieces])
+        text = str(self) + "\n" + "\n".join([f"  - {piece}" for piece in pieces])
 
         return text
 
@@ -2480,6 +2463,54 @@ class Model:
     def cavity_mismatch(self, cav1=None, cav2=None):
         """See :func:`finesse.tracing.tools.compute_cavity_mismatches`"""
         return tracetools.compute_cavity_mismatches(self, cav1, cav2)
+
+    def print_cavity_mismatches(self, direction=None, tablefmt="fancy_grid"):
+        """Prints the mismatches between each cavity in an easily readable table format.
+
+        Parameters
+        ----------
+        direction : str, optional; default: None
+            The plane to compute mismatches in, "x" for tangential, "y" for sagittal. If
+            not given then tables for both planes will be printed.
+
+        table_fmt : str, optional
+            Table format option to pass to tabulate.
+        """
+        if not self.cavities:
+            LOGGER.warning("No cavities present in the model.")
+            return
+
+        from tabulate import tabulate
+
+        mmx, mmy = self.cavity_mismatch()
+
+        headers = [cav.name for cav in self.cavities]
+        table_x = []
+        table_y = []
+
+        for cav1 in self.cavities:
+            row_x = [cav1.name]
+            row_y = [cav1.name]
+            for cav2 in self.cavities:
+                row_x.append(mmx[(cav1.name, cav2.name)])
+                row_y.append(mmy[(cav1.name, cav2.name)])
+
+            table_x.append(row_x)
+            table_y.append(row_y)
+
+        if direction is None:
+            direction = "x", "y"
+
+        if "x" in direction:
+            headers_x = headers.copy()
+            headers_x.insert(0, "(Tangential plane)")
+            tbx = tabulate(table_x, headers_x, tablefmt=tablefmt)
+            print(tbx)
+        if "y" in direction:
+            headers_y = headers.copy()
+            headers_y.insert(0, " (Sagittal plane) ")
+            tby = tabulate(table_y, headers_y, tablefmt=tablefmt)
+            print(tby)
 
     def propagate_beam(
         self,
