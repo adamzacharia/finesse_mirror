@@ -246,6 +246,41 @@ def run(
 @cli.command()
 @click.argument("file", type=click.File("r"))
 @click.option(
+    "--direction",
+    type=click.Choice(("x", "y")),
+    help="Direction to compute mismatches in. If not specified, both 'x' and 'y' are computed.",
+)
+@click.option(
+    "--legacy",
+    is_flag=True,
+    default=False,
+    help="Parse kat files using the legacy Finesse 2 syntax.",
+)
+@click.pass_context
+def mismatches(ctx, file, direction, legacy):
+    """Mismatch tools."""
+    state = ctx.ensure_object(KatState)
+    state.print_banner(file)
+
+    from finesse.script import parse_file, parse_legacy_file
+
+    try:
+        if legacy:
+            model = parse_legacy_file(file.name)
+        else:
+            model = parse_file(file.name)
+    except Exception as error:
+        state.print_error(f"PARSING ERROR:", error)
+
+    try:
+        model.print_cavity_mismatches(direction=direction)
+    except Exception as error:
+        state.print_error("TRACE ERROR:", error)
+
+
+@cli.command()
+@click.argument("file", type=click.File("r"))
+@click.option(
     "--from", "from_", help="Start node.",
 )
 @click.option(
