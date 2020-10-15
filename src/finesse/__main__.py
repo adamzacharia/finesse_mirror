@@ -172,12 +172,6 @@ def cli(ctx):
     help="Display results as figure.",
 )
 @click.option(
-    "--save-figure",
-    type=click.File("wb", lazy=False),
-    multiple=True,
-    help="Save image of figure to file. Can be specified multiple times.",
-)
-@click.option(
     "--trace/--no-trace",
     default=False,
     show_default=True,
@@ -191,7 +185,7 @@ def cli(ctx):
 )
 @click.pass_context
 def run(
-    ctx, file, plot, save_figure, trace, legacy,
+    ctx, file, plot, trace, legacy,
 ):
     """Run a Finesse script."""
     state = ctx.ensure_object(KatState)
@@ -226,21 +220,9 @@ def run(
         state.print("Solution:", fg="green", bold=True)
         state.print(solution, indent=1)
 
-        if plot or save_figure:
-            import matplotlib.pyplot as plt
-
+        if plot:
             init_plotting()
-
-            figures = solution.plot(show=False)
-
-            # Save each figure.
-            for output, target in zip(figures, save_figure):
-                fig = figures[output]
-                fig.savefig(target)
-                state.print(f"Saved {output!s} plot to {target.name}", fg="green")
-
-            if plot:
-                plt.show()
+            solution.plot(show=plot)
 
 
 @cli.command()
