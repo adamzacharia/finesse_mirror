@@ -2480,6 +2480,54 @@ class Model:
         """See :func:`finesse.tracing.tools.compute_cavity_mismatches`"""
         return tracetools.compute_cavity_mismatches(self, cav1, cav2)
 
+    def print_cavity_mismatches(self, direction=None, tablefmt="fancy_grid"):
+        """Prints the mismatches between each cavity in an easily readable table format.
+
+        Parameters
+        ----------
+        direction : str, optional; default: None
+            The plane to compute mismatches in, "x" for tangential, "y" for sagittal. If
+            not given then tables for both planes will be printed.
+
+        table_fmt : str, optional
+            Table format option to pass to tabulate.
+        """
+        if not self.cavities:
+            LOGGER.warning("No cavities present in the model.")
+            return
+
+        from tabulate import tabulate
+
+        mmx, mmy = self.cavity_mismatch()
+
+        headers = [cav.name for cav in self.cavities]
+        table_x = []
+        table_y = []
+
+        for cav1 in self.cavities:
+            row_x = [cav1.name]
+            row_y = [cav1.name]
+            for cav2 in self.cavities:
+                row_x.append(mmx[(cav1.name, cav2.name)])
+                row_y.append(mmy[(cav1.name, cav2.name)])
+
+            table_x.append(row_x)
+            table_y.append(row_y)
+
+        if direction is None:
+            direction = "x", "y"
+
+        if "x" in direction:
+            headers_x = headers.copy()
+            headers_x.insert(0, "(Tangential plane)")
+            tbx = tabulate(table_x, headers_x, tablefmt=tablefmt)
+            print(tbx)
+        if "y" in direction:
+            headers_y = headers.copy()
+            headers_y.insert(0, " (Sagittal plane) ")
+            tby = tabulate(table_y, headers_y, tablefmt=tablefmt)
+            print(tby)
+
     def propagate_beam(
         self,
         from_node=None,
