@@ -157,16 +157,16 @@ class Model:
         self._freeze()
 
     def __str__(self):
-        return self.info()
+        pieces = [
+            f"λ={round(self.lambda0 * 1e9)} nm",
+            "traced" if self.is_traced else "untraced",
+            "built" if self.is_built else "unbuilt",
+        ]
+
+        return f"Model({', '.join(pieces)})"
 
     def info(
-        self,
-        modes=True,
-        components=True,
-        detectors=True,
-        cavities=True,
-        locks=True,
-        meta_info=True,
+        self, modes=True, components=True, detectors=True, cavities=True, locks=True,
     ):
         """Get string containing information about this model.
 
@@ -174,9 +174,6 @@ class Model:
         ----------
         modes, components, detectors, cavities, locks : bool, optional
             Show model component information.
-
-        meta_info : bool, optional
-            Show extra model information.
 
         Returns
         -------
@@ -207,21 +204,7 @@ class Model:
             nlocks = ngettext(len(self.locks), "%d locking loop", "%d locking loops")
             pieces.append(nlocks)
 
-        if meta_info:
-            lambdanm = round(self.lambda0 * 1e9)
-            lambdastr = f"λ={lambdanm} nm"
-            tracestatus = "traced" if self.is_traced else "untraced"
-            builtstatus = "built" if self.is_built else "unbuilt"
-            meta = ", ".join((lambdastr, tracestatus, builtstatus))
-        else:
-            meta = None
-
-        if meta is not None:
-            header = f"Model ({meta}) with:"
-        else:
-            header = f"Model with:"
-
-        text = header + "\n" + "\n".join([f"  - {piece}" for piece in pieces])
+        text = str(self) + "\n" + "\n".join([f"  - {piece}" for piece in pieces])
 
         return text
 
