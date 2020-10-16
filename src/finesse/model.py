@@ -1335,7 +1335,7 @@ class Model:
         """
         from .script import unparse_file
 
-        return unparse_file(self, path, **kwargs)
+        return unparse_file(path, self, **kwargs)
 
     def merge(
         self, other, from_comp, from_port, to_comp, to_port, name=None, L=0, nr=1
