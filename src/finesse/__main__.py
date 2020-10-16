@@ -395,3 +395,15 @@ def normalize(ctx, file):
 
     state.print("Normalized kat script:", fg="green", bold=True)
     state.print(model.unparse())
+
+
+@cli.command()
+@verbose_option
+@quiet_option
+@click.pass_context
+def shell(ctx):
+    """Start an interactive Finesse shell."""
+    from finesse.script.shell import KatShell
+
+    repl = KatShell()
+    repl.cmdloop()
