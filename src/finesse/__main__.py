@@ -13,6 +13,56 @@ from click_default_group import (
 from . import __version__, PROGRAM, DESCRIPTION
 
 
+class ClickLogColorFormatter(logging.Formatter):
+    """Stdout log formatter with colors."""
+
+    PREFIX_FORMAT = "{short_name:>25s} [{record.levelname:>8s}]:"
+
+    STYLES = {
+        "critical": {"fg": "red",},
+        "error": {"fg": "red",},
+        "warning": {"fg": "yellow",},
+        "info": {"fg": "green",},
+        "debug": {"fg": "blue",},
+    }
+
+    def format(self, record):
+        if record.exc_info:
+            # Skip formatting of exception info.
+            return super().format(record)
+
+        level = record.levelname.casefold()
+        msg = record.getMessage()
+
+        if level in self.STYLES:
+            # Remove "finesse." prefix.
+            short_name = (
+                record.name[8:] if record.name.startswith("finesse.") else record.name
+            )
+
+            prefix = click.style(
+                self.PREFIX_FORMAT.format(short_name=short_name, record=record),
+                **self.STYLES[level],
+            )
+            msg = "\n".join(f"{prefix} {line}" for line in msg.splitlines())
+
+        return msg
+
+
+class ClickLogHandler(logging.Handler):
+    """Log handler that prints logs in a color-supporting platform-independent way."""
+
+    # Use stderr instead of stdout.
+    _USE_STDERR = True
+
+    def emit(self, record):
+        try:
+            msg = self.format(record)
+            click.echo(msg, err=self._USE_STDERR)
+        except Exception:
+            self.handleError(record)
+
+
 class KatState:
     """Shared state for all CLI subcommands.
 
@@ -25,8 +75,8 @@ class KatState:
     def __init__(self):
         # Set up the Finesse logger.
         self.logger = logging.getLogger(PROGRAM)
-        handler = logging.StreamHandler()
-        handler.setFormatter(logging.Formatter("[%(name)30s] %(message)s"))
+        handler = ClickLogHandler()
+        handler.setFormatter(ClickLogColorFormatter())
         self.logger.addHandler(handler)
 
         self.verbosity = self.VERBOSITY_DEFAULT
@@ -129,8 +179,7 @@ def print_banner(ctx, option, value):
     state.print_banner(exit_=True)
 
 
-@click.group(cls=DefaultGroup, default="run", default_if_no_args=True, help=DESCRIPTION)
-@click.option(
+verbose_option = click.option(
     "-v",
     "--verbose",
     count=True,
@@ -139,7 +188,8 @@ def print_banner(ctx, option, value):
     is_eager=True,
     help="Increase verbosity of log output (can be specified multiple times).",
 )
-@click.option(
+
+quiet_option = click.option(
     "-q",
     "--quiet",
     count=True,
@@ -148,6 +198,9 @@ def print_banner(ctx, option, value):
     is_eager=True,
     help="Decrease verbosity of log output (can be specified multiple times).",
 )
+
+
+@click.group(cls=DefaultGroup, default="run", default_if_no_args=True, help=DESCRIPTION)
 @click.option(
     "--banner",
     is_flag=True,
@@ -183,6 +236,8 @@ def cli(ctx):
     default=False,
     help="Parse kat files using the legacy Finesse 2 syntax.",
 )
+@verbose_option
+@quiet_option
 @click.pass_context
 def run(
     ctx, file, plot, trace, legacy,
@@ -238,6 +293,8 @@ def run(
     default=False,
     help="Parse kat files using the legacy Finesse 2 syntax.",
 )
+@verbose_option
+@quiet_option
 @click.pass_context
 def mismatches(ctx, file, direction, legacy):
     """Mismatch tools."""
@@ -285,6 +342,8 @@ def mismatches(ctx, file, direction, legacy):
     default=False,
     help="Parse kat files using the legacy Finesse 2 syntax.",
 )
+@verbose_option
+@quiet_option
 @click.pass_context
 def trace(ctx, file, from_, to, plot, save_figure, legacy):
     """Tracing tools."""
@@ -319,6 +378,8 @@ def trace(ctx, file, from_, to, plot, save_figure, legacy):
 
 @cli.command()
 @click.argument("file", type=click.File("r"))
+@verbose_option
+@quiet_option
 @click.pass_context
 def normalize(ctx, file):
     """Normalize kat script."""
