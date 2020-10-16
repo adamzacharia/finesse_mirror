@@ -130,9 +130,16 @@ def show_tracebacks(show_tb=True):
     ----------
     show_tb : bool, optional
         Whether to show tracebacks; defaults to True.
+
+    Returns
+    -------
+    bool
+        The previous setting value.
     """
     tb = TracebackHandler()
+    old = tb.show_tb
     tb.show_tb = show_tb
+    return old
 
 
 def tb():
