@@ -1319,7 +1319,7 @@ class Model:
         """
         from .script import unparse_file
 
-        return unparse_file(self, path, **kwargs)
+        return unparse_file(path, self, **kwargs)
 
     def merge(
         self, other, from_comp, from_port, to_comp, to_port, name=None, L=0, nr=1
@@ -2420,46 +2420,6 @@ class Model:
         if qy is not None:
             self.__gauss_commands[node].qy = qy
 
-    def ABCD(
-        self,
-        from_node=None,
-        to_node=None,
-        via_node=None,
-        path=None,
-        direction="x",
-        symbolic=False,
-        solution_name="ABCD",
-    ):
-        """See :func:`finesse.tracing.tools.compute_abcd`"""
-        return tracetools.compute_abcd(
-            from_node, to_node, via_node, path, direction, symbolic, solution_name
-        )
-
-    def acc_gouy(
-        self,
-        from_node=None,
-        to_node=None,
-        via_node=None,
-        path=None,
-        q_in=None,
-        direction="x",
-        symbolic=False,
-        degrees=True,
-        **kwargs,
-    ):
-        """See :func:`finesse.tracing.tools.acc_gouy`"""
-        return tracetools.acc_gouy(
-            from_node,
-            to_node,
-            via_node,
-            path,
-            q_in,
-            direction,
-            symbolic,
-            degrees,
-            **kwargs,
-        )
-
     def cavity_mismatch(self, cav1=None, cav2=None):
         """See :func:`finesse.tracing.tools.compute_cavity_mismatches`"""
         return tracetools.compute_cavity_mismatches(self, cav1, cav2)
@@ -2512,6 +2472,97 @@ class Model:
             tby = tabulate(table_y, headers_y, tablefmt=tablefmt)
             print(tby)
 
+    def __optical_node_from_str(self, name, dir_if_port="o", reject_ports=False):
+        args = name.split(".")
+        if len(args) == 2:  # name is a port string
+            if reject_ports:
+                raise ValueError(
+                    f"Via port {name} is ambiguous, cannot safely assume node "
+                    "direction. Please specify the full node string instead."
+                )
+            name += "." + dir_if_port
+        else:
+            if len(args) != 3:
+                raise ValueError(f"Unexpected port or node name format: {name}")
+
+        return self.network.nodes[name]["weakref"]()
+
+    def __parse_path_nodes(self, from_node, to_node, via_node):
+        if from_node is not None and not isinstance(from_node, OpticalNode):
+            if isinstance(from_node, Port):
+                from_node = from_node.o
+            elif isinstance(from_node, str):
+                from_node = self.__optical_node_from_str(from_node, dir_if_port="o")
+            else:
+                raise TypeError("Unexpected type for from_node.")
+
+        if to_node is not None and not isinstance(to_node, OpticalNode):
+            if isinstance(to_node, Port):
+                to_node = to_node.i
+            elif isinstance(to_node, str):
+                to_node = self.__optical_node_from_str(to_node, dir_if_port="i")
+            else:
+                raise TypeError("Unexpected type for to_node.")
+
+        if via_node is not None and not isinstance(via_node, OpticalNode):
+            if isinstance(via_node, Port):
+                raise ValueError(
+                    f"Via port {via_node} is ambiguous, cannot safely assume node "
+                    "direction. Please specify the optical node instead."
+                )
+            elif isinstance(via_node, str):
+                via_node = self.__optical_node_from_str(via_node, reject_ports=True)
+            else:
+                raise TypeError("Unexpected type for via_node.")
+
+        return from_node, to_node, via_node
+
+    def ABCD(
+        self,
+        from_node=None,
+        to_node=None,
+        via_node=None,
+        path=None,
+        direction="x",
+        symbolic=False,
+        solution_name="ABCD",
+    ):
+        """See :func:`finesse.tracing.tools.compute_abcd`
+
+        .. note::
+
+            The only difference to the above function is that any of `from_node`, `to_node`,
+            `via_node` can be specified as strings.
+        """
+        fn, tn, vn = self.__parse_path_nodes(from_node, to_node, via_node)
+        return tracetools.compute_abcd(
+            fn, tn, vn, path, direction, symbolic, solution_name
+        )
+
+    def acc_gouy(
+        self,
+        from_node=None,
+        to_node=None,
+        via_node=None,
+        path=None,
+        q_in=None,
+        direction="x",
+        symbolic=False,
+        degrees=True,
+        **kwargs,
+    ):
+        """See :func:`finesse.tracing.tools.acc_gouy`
+
+        .. note::
+
+            The only difference to the above function is that any of `from_node`, `to_node`,
+            `via_node` can be specified as strings.
+        """
+        fn, tn, vn = self.__parse_path_nodes(from_node, to_node, via_node)
+        return tracetools.acc_gouy(
+            fn, tn, vn, path, q_in, direction, symbolic, degrees, **kwargs,
+        )
+
     def propagate_beam(
         self,
         from_node=None,
@@ -2524,17 +2575,16 @@ class Model:
         solution_name=None,
         **kwargs,
     ):
-        """See :func:`finesse.tracing.tools.propagate_beam`"""
+        """See :func:`finesse.tracing.tools.propagate_beam`
+
+        .. note::
+
+            The only difference to the above function is that any of `from_node`, `to_node`,
+            `via_node` can be specified as strings.
+        """
+        fn, tn, vn = self.__parse_path_nodes(from_node, to_node, via_node)
         return tracetools.propagate_beam(
-            from_node,
-            to_node,
-            via_node,
-            path,
-            q_in,
-            direction,
-            symbolic,
-            solution_name,
-            **kwargs,
+            fn, tn, vn, path, q_in, direction, symbolic, solution_name, **kwargs,
         )
 
     def beam_trace(
