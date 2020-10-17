@@ -179,6 +179,25 @@ def print_banner(ctx, option, value):
     state.print_banner(exit_=True)
 
 
+def parse_path(state, path, legacy=False, **error_kwargs):
+    from finesse.script import parse_file, parse_legacy_file
+
+    try:
+        if legacy:
+            return parse_legacy_file(path)
+        else:
+            return parse_file(path)
+    except Exception as error:
+        state.print_error(f"PARSING ERROR:", error, **error_kwargs)
+
+
+legacy_option = click.option(
+    "--legacy",
+    is_flag=True,
+    default=False,
+    help="Parse kat files using the legacy Finesse 2 syntax.",
+)
+
 verbose_option = click.option(
     "-v",
     "--verbose",
@@ -246,16 +265,7 @@ def run(
     state = ctx.ensure_object(KatState)
     state.print_banner(file)
 
-    from finesse import init_plotting
-    from finesse.script import parse_file, parse_legacy_file
-
-    try:
-        if legacy:
-            model = parse_legacy_file(file.name)
-        else:
-            model = parse_file(file.name)
-    except Exception as error:
-        state.print_error(f"PARSING ERROR:", error)
+    model = parse_path(state, file.name, legacy=legacy)
 
     try:
         solution = model.run()
@@ -276,8 +286,26 @@ def run(
         state.print(solution, indent=1)
 
         if plot:
+            from finesse import init_plotting
+
             init_plotting()
             solution.plot(show=plot)
+
+
+@cli.command()
+@click.argument("file", type=click.File("r"))
+@legacy_option
+@verbose_option
+@quiet_option
+@click.pass_context
+def info(ctx, file, legacy):
+    """Print information about a model parsed from a script."""
+    state = ctx.ensure_object(KatState)
+    state.print_banner(file)
+
+    model = parse_path(state, file.name, legacy=legacy)
+
+    state.print(model.info())
 
 
 @cli.command()
@@ -287,12 +315,7 @@ def run(
     type=click.Choice(("x", "y")),
     help="Direction to compute mismatches in. If not specified, both 'x' and 'y' are computed.",
 )
-@click.option(
-    "--legacy",
-    is_flag=True,
-    default=False,
-    help="Parse kat files using the legacy Finesse 2 syntax.",
-)
+@legacy_option
 @verbose_option
 @quiet_option
 @click.pass_context
@@ -301,15 +324,7 @@ def mismatches(ctx, file, direction, legacy):
     state = ctx.ensure_object(KatState)
     state.print_banner(file)
 
-    from finesse.script import parse_file, parse_legacy_file
-
-    try:
-        if legacy:
-            model = parse_legacy_file(file.name)
-        else:
-            model = parse_file(file.name)
-    except Exception as error:
-        state.print_error(f"PARSING ERROR:", error)
+    model = parse_path(state, file.name, legacy=legacy)
 
     try:
         model.print_cavity_mismatches(direction=direction)
@@ -336,12 +351,7 @@ def mismatches(ctx, file, direction, legacy):
     type=click.File("wb", lazy=False),
     help="Save image of figure to file.",
 )
-@click.option(
-    "--legacy",
-    is_flag=True,
-    default=False,
-    help="Parse kat files using the legacy Finesse 2 syntax.",
-)
+@legacy_option
 @verbose_option
 @quiet_option
 @click.pass_context
@@ -350,16 +360,7 @@ def trace(ctx, file, from_, to, plot, save_figure, legacy):
     state = ctx.ensure_object(KatState)
     state.print_banner(file)
 
-    from finesse import init_plotting
-    from finesse.script import parse_file, parse_legacy_file
-
-    try:
-        if legacy:
-            model = parse_legacy_file(file.name)
-        else:
-            model = parse_file(file.name)
-    except Exception as error:
-        state.print_error(f"PARSING ERROR:", error)
+    model = parse_path(state, file.name, legacy=legacy)
 
     try:
         trace_solution = model.propagate_beam(from_, to)
@@ -370,6 +371,8 @@ def trace(ctx, file, from_, to, plot, save_figure, legacy):
     state.print(trace_solution)
 
     if plot or save_figure:
+        from finesse import init_plotting
+
         init_plotting()
 
         filename = save_figure.name if save_figure is not None else None
@@ -378,20 +381,16 @@ def trace(ctx, file, from_, to, plot, save_figure, legacy):
 
 @cli.command()
 @click.argument("file", type=click.File("r"))
+@legacy_option
 @verbose_option
 @quiet_option
 @click.pass_context
-def normalize(ctx, file):
+def normalize(ctx, file, legacy):
     """Normalize kat script."""
     # Get state object to set verbosity, etc.
     state = ctx.ensure_object(KatState)
 
-    from finesse.script import parse_file
-
-    try:
-        model = parse_file(file.name)
-    except Exception as error:
-        state.print_error(f"PARSING ERROR:", error)
+    model = parse_path(state, file.name, legacy=legacy)
 
     state.print("Normalized kat script:", fg="green", bold=True)
     state.print(model.unparse())
