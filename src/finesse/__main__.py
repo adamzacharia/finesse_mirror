@@ -80,6 +80,7 @@ class KatState:
         self.logger.addHandler(handler)
 
         self.verbosity = self.VERBOSITY_DEFAULT
+        self.debug = False
 
         # Log the version now that we've set everything up.
         self.logger.debug(f"{PROGRAM} {__version__}")
@@ -115,11 +116,21 @@ class KatState:
         if exit_:
             sys.exit(exit_code)
 
-    def print_error(self, title, traceback=None, exit_=True, exit_code=1, **kwargs):
-        if traceback is not None:
+    def print_error(
+        self, title, exception_or_msg=None, exit_=True, exit_code=1, **kwargs
+    ):
+        if exception_or_msg is not None:
             self.print(title, error=True, fg="red", bold=True)
+
+            if self.debug and isinstance(exception_or_msg, BaseException):
+                # Print the full traceback.
+                import traceback
+
+                # FIXME: use click stream.
+                exception_or_msg = traceback.format_exc()
+
             self.print(
-                traceback,
+                exception_or_msg,
                 indent=1,
                 error=True,
                 fg="red",
@@ -170,6 +181,14 @@ def set_verbosity(ctx, option, value):
     state.verbosity = state.VERBOSITY_DEFAULT + offset
 
 
+def set_debug(ctx, option, value):
+    if not value:
+        return
+
+    state = ctx.ensure_object(KatState)
+    state.debug = value
+
+
 def print_banner(ctx, option, value):
     """Print the Finesse banner then exit."""
     if not value:
@@ -218,6 +237,16 @@ quiet_option = click.option(
     help="Decrease verbosity of log output (can be specified multiple times).",
 )
 
+debug_option = click.option(
+    "--debug",
+    is_flag=True,
+    default=False,
+    callback=set_debug,
+    expose_value=False,
+    is_eager=True,
+    help="Enable debug mode (print tracebacks).",
+)
+
 
 @click.group(cls=DefaultGroup, default="run", default_if_no_args=True, help=DESCRIPTION)
 @click.option(
@@ -257,6 +286,7 @@ def cli(ctx):
 )
 @verbose_option
 @quiet_option
+@debug_option
 @click.pass_context
 def run(
     ctx, file, plot, trace, legacy,
@@ -297,6 +327,7 @@ def run(
 @legacy_option
 @verbose_option
 @quiet_option
+@debug_option
 @click.pass_context
 def info(ctx, file, legacy):
     """Print information about a model parsed from a script."""
@@ -318,6 +349,7 @@ def info(ctx, file, legacy):
 @legacy_option
 @verbose_option
 @quiet_option
+@debug_option
 @click.pass_context
 def mismatches(ctx, file, direction, legacy):
     """Mismatch tools."""
@@ -341,6 +373,20 @@ def mismatches(ctx, file, direction, legacy):
     "--to", help="Stop node.",
 )
 @click.option(
+    "--symbolic",
+    is_flag=True,
+    default=False,
+    show_default=True,
+    help="Perform symbolic trace computation.",
+)
+@click.option(
+    "--print-distances",
+    is_flag=True,
+    default=False,
+    show_default=True,
+    help="Print component distances matrix.",
+)
+@click.option(
     "--plot/--no-plot",
     default=True,
     show_default=True,
@@ -354,8 +400,9 @@ def mismatches(ctx, file, direction, legacy):
 @legacy_option
 @verbose_option
 @quiet_option
+@debug_option
 @click.pass_context
-def trace(ctx, file, from_, to, plot, save_figure, legacy):
+def trace(ctx, file, from_, to, symbolic, print_distances, plot, save_figure, legacy):
     """Tracing tools."""
     state = ctx.ensure_object(KatState)
     state.print_banner(file)
@@ -363,12 +410,16 @@ def trace(ctx, file, from_, to, plot, save_figure, legacy):
     model = parse_path(state, file.name, legacy=legacy)
 
     try:
-        trace_solution = model.propagate_beam(from_, to)
+        trace_solution = model.propagate_beam(from_, to, symbolic=symbolic)
     except Exception as error:
         state.print_error("TRACE ERROR:", error)
 
     state.print("Trace:", fg="green", bold=True)
     state.print(trace_solution)
+
+    if print_distances:
+        # FIXME: print using state.
+        trace_solution.print_distances_matrix()
 
     if plot or save_figure:
         from finesse import init_plotting
@@ -384,6 +435,7 @@ def trace(ctx, file, from_, to, plot, save_figure, legacy):
 @legacy_option
 @verbose_option
 @quiet_option
+@debug_option
 @click.pass_context
 def normalize(ctx, file, legacy):
     """Normalize kat script."""
