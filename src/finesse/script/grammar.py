@@ -11,7 +11,7 @@ from sly import Parser
 
 from .spec import KatSpec, ParsedStatement
 from .lexer import KatLexer, KatParameterLexer
-from ..utilities.misc import option_list
+from ..utilities import option_list
 
 LOGGER = logging.getLogger(__name__)
 

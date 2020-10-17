@@ -3,7 +3,7 @@
 import sys
 import traceback
 import re
-from finesse.utilities.misc import Singleton, ngettext
+from finesse.utilities import ngettext, Singleton
 
 
 try:
