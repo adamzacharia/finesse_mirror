@@ -32,3 +32,22 @@ def option_list(sequence, final_sep="or"):
 
     commasep = ", ".join(sequence[:-1])
     return f"{commasep} {final_sep} {sequence[-1]}"
+
+
+def format_section(header, body, ruler=True, ruler_char="="):
+    """Format text in sections."""
+    text = f"{header}\n"
+
+    if ruler:
+        text += f"{ruler_char * len(header)}\n"
+
+    if body:
+        text += f"\n{body}\n"
+
+    return text
+
+
+def format_bullet_list(items, indent=4, bullet_char="-"):
+    """Format items into a bullet list."""
+    pre = " " * indent
+    return "\n".join([f"{pre}{bullet_char} {item}" for item in items])

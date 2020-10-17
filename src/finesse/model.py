@@ -180,31 +180,51 @@ class Model:
         str
             The model information.
         """
+        from .utilities import format_section, format_bullet_list
+
         pieces = []
 
         if modes:
-            nmodes = ngettext(len(self.homs), "%d optical mode", "%d optical modes")
-            pieces.append(nmodes)
+            pieces.append(
+                format_section(
+                    ngettext(len(self.homs), "%d optical mode", "%d optical modes"),
+                    format_bullet_list(self.homs),
+                )
+            )
 
         if components:
-            ncomponents = ngettext(
-                len(self.components), "%d component", "%d components"
+            pieces.append(
+                format_section(
+                    ngettext(len(self.components), "%d component", "%d components"),
+                    format_bullet_list(self.components),
+                )
             )
-            pieces.append(ncomponents)
 
         if detectors:
-            ndetectors = ngettext(len(self.detectors), "%d detector", "%d detectors")
-            pieces.append(ndetectors)
+            pieces.append(
+                format_section(
+                    ngettext(len(self.detectors), "%d detector", "%d detectors"),
+                    format_bullet_list(self.detectors),
+                )
+            )
 
         if cavities:
-            ncavities = ngettext(len(self.cavities), "%d cavity", "%d cavities")
-            pieces.append(ncavities)
+            pieces.append(
+                format_section(
+                    ngettext(len(self.cavities), "%d cavity", "%d cavities"),
+                    format_bullet_list(self.cavities),
+                )
+            )
 
         if locks:
-            nlocks = ngettext(len(self.locks), "%d locking loop", "%d locking loops")
-            pieces.append(nlocks)
+            pieces.append(
+                format_section(
+                    ngettext(len(self.locks), "%d locking loop", "%d locking loops"),
+                    format_bullet_list(self.locks),
+                )
+            )
 
-        text = str(self) + "\n" + "\n".join([f"  - {piece}" for piece in pieces])
+        text = str(self) + "\n\n" + "\n".join(pieces)
 
         return text
 
