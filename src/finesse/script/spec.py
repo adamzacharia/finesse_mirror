@@ -1316,6 +1316,7 @@ class KatSpec(metaclass=Singleton):
         ElementAdapter(("filter_butter", "butter"), ptype=electronics.ButterFilter),
         ElementAdapter(("filter_cheby1", "cheby1"), ptype=electronics.Cheby1Filter),
         # Lower priority components.
+        ElementAdapter(("nothing"), ptype=components.Nothing),
         ElementAdapter(("space", "s"), ptype=components.Space),
         ElementAdapter(("cavity", "cav"), ptype=components.Cavity,),
         ElementAdapter(("degree_of_freedom", "dof"), ptype=components.DegreeOfFreedom,),
