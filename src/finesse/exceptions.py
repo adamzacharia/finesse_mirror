@@ -2,7 +2,7 @@
 
 import sys
 import traceback
-from .utilities.misc import Singleton
+from .utilities import Singleton
 
 
 try:

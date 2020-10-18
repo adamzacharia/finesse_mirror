@@ -4,7 +4,7 @@ For general exceptions, see :mod:`.finesse.exceptions`.
 """
 
 from ..exceptions import FinesseException
-from ..utilities.misc import option_list
+from ..utilities import option_list
 
 
 class KatReferenceError(FinesseException):

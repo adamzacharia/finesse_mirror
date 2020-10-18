@@ -7,14 +7,15 @@ a brief description of the contents of each.
 """
 
 # TODO: sort out which things get imported at the module level here
-from finesse.utilities.components import refractive_index
-from finesse.utilities.homs import make_modes, insert_modes
+from .components import refractive_index
+from .homs import make_modes, insert_modes
+from .text import ngettext, option_list, format_section, format_bullet_list
 from finesse.utilities.misc import (
     check_name,
     pairwise,
     valid_name,
-    ngettext,
     is_iterable,
+    Singleton,
 )
 from finesse.utilities.units import SI, SI_LABEL, SI_VALUE
 
@@ -22,11 +23,15 @@ __all__ = (
     "refractive_index",
     "make_modes",
     "insert_modes",
+    "ngettext",
+    "option_list",
+    "format_section",
+    "format_bullet_list",
     "check_name",
     "pairwise",
     "valid_name",
-    "ngettext",
     "is_iterable",
+    "Singleton",
     "SI",
     "SI_LABEL",
     "SI_VALUE",

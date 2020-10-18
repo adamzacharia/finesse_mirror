@@ -976,12 +976,12 @@ class Cavity(ModelElement):
             )
             M1, M2 = comps[0], comps[-1]
 
-            if sgn(M1.Rcx.value) == sgn(M2.Rcx.value) and sgn(M1.Rcy.value) == sgn(
-                M2.Rcy.value
-            ):
+            R1x, R1y = M1.Rcx.value, M1.Rcy.value
+            R2x, R2y = M2.Rcx.value, M1.Rcy.value
+            if sgn(R1x) == sgn(R2x) and sgn(R1y) == sgn(R2y) and not self.is_stable:
                 LOGGER.warning(
                     "The signs of the radii of curvature of mirrors "
-                    "%s and %s in the Fabry-Perot cavity %s are equal.",
+                    "%s and %s in the unstable Fabry-Perot cavity %s are equal.",
                     M1.name,
                     M2.name,
                     self.name,

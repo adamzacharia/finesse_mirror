@@ -3,7 +3,7 @@
 import abc
 from dataclasses import dataclass
 from functools import reduce
-from ..misc import ngettext
+from .. import ngettext
 
 
 @dataclass
