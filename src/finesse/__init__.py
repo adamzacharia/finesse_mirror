@@ -123,22 +123,26 @@ def __read_config_file():
     return config
 
 
-def show_tracebacks(show_tb=True):
-    """Configure whether to show tracebacks in full form or just as a single error message.
+def show_tracebacks(show_tb=None):
+    """Get or set whether to show tracebacks in full form or just as a single error message.
 
     Parameters
     ----------
     show_tb : bool, optional
-        Whether to show tracebacks; defaults to True.
+        Set whether to show tracebacks; defaults to None, which doesn't change the current setting.
 
     Returns
     -------
     bool
-        The previous setting value.
+        The current setting value (if `show_tb` was set) or the previous setting value (if `show_tb`
+        was set).
     """
     tb = TracebackHandler()
     old = tb.show_tb
-    tb.show_tb = show_tb
+
+    if show_tb is not None:
+        tb.show_tb = show_tb
+
     return old
 
 
