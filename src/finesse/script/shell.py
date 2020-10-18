@@ -21,11 +21,17 @@ class KatShell(cmd.Cmd):
     solution = None
 
     def __init__(self, *args, **kwargs):
+        # Set kat script directives as commands.
         for directive in KatSpec().directives:
             setattr(
                 self.__class__, f"do_{directive}", self._wrap_kat_directive(directive)
             )
             setattr(self.__class__, f"help_{directive}", self._wrap_kat_help(directive))
+
+        # Set help for magic methods.
+        for attr in dir(self):
+            if attr.startswith("_magic_"):
+                setattr(self.__class__, f"help_{attr[7:]}", self._wrap_magic_help(attr))
 
         super().__init__(*args, **kwargs)
 
@@ -56,9 +62,22 @@ class KatShell(cmd.Cmd):
 
         return wrapper
 
-    def preloop(self):
+    @classmethod
+    def _wrap_magic_help(cls, method):
+        def wrapper(*args):
+            shell = args[0]
+            print(
+                getattr(cls, method).__doc__, file=shell.stdout,
+            )
+
+        return wrapper
+
+    def _reset(self):
         self.model = Model()
         self.parser = KatParser()
+
+    def preloop(self):
+        self._reset()
 
     def close(self):
         self.model = None
@@ -82,38 +101,33 @@ class KatShell(cmd.Cmd):
         item = getattr(self.model, arg, self.model)
         print(f"{item.info()}", file=self.stdout)
 
-    def help_info(self):
-        """Help for the '!info' command."""
-        print(f"{self._magic_info.__doc__}", file=self.stdout)
+    def _magic_get(self, arg):
+        """Get a model element attribute."""
+        print(self.model.reduce_get_attr(arg), file=self.stdout)
+
+    def _magic_set(self, arg):
+        """Set an attribute of the model or a model element."""
+        self.model.reduce_set_attr(*arg.split())
 
     def _magic_load(self, arg):
         """Parse the specified kat file into the current model."""
         self.model.parse_file(arg)
 
-    def help_load(self):
-        """Help for the '!load' command."""
-        print(f"{self._magic_load.__doc__}", file=self.stdout)
-
     def _magic_save(self, arg):
         """Save the current model to file."""
         self.model.unparse_file(arg)
 
-    def help_save(self):
-        """Help for the '!save' command."""
-        print(f"{self._magic_save.__doc__}", file=self.stdout)
-
     def _magic_run(self, arg):
         """Run the analysis."""
-        self.solution = self.model.run()
+        try:
+            self.solution = self.model.run()
+        except FinesseException as e:
+            print(e, file=self.stdout)
 
-    def help_run(self):
-        """Help for the '!run' command."""
-        print(f"{self._magic_run.__doc__}", file=self.stdout)
+    def _magic_reset(self, arg):
+        """Reset the model."""
+        self._reset()
 
     def _magic_plot(self, arg):
         """Plot the solution."""
         self.solution.plot()
-
-    def help_plot(self):
-        """Help for the '!plot' command."""
-        print(f"{self._magic_plot.__doc__}", file=self.stdout)
