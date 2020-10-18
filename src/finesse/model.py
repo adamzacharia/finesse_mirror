@@ -12,7 +12,6 @@ import weakref
 import numpy as np
 import networkx as nx
 import logging
-import functools
 from contextlib import contextmanager
 
 from finesse import _CONFIG
@@ -999,7 +998,20 @@ class Model:
         <l1.P=1 @ 0x11aa56588>
 
         """
-        return functools.reduce(getattr, attr.split("."), self)
+        return self._do_reduce_attr(attr.split("."))
+
+    def reduce_set_attr(self, attr, value):
+        attrs = attr.split(".")
+
+        # Set the final attribute.
+        setattr(
+            self._do_reduce_attr(attrs[:-1]), attrs[-1], value,
+        )
+
+    def _do_reduce_attr(self, attrs):
+        from functools import reduce
+
+        return reduce(getattr, attrs, self)
 
     def add(self, obj):
         """Adds an element (or sequence of elements) to the model - these can be
