@@ -273,7 +273,13 @@ setup(
     cmdclass={"build_ext": build_ext},
     zip_safe=False,
     package_data={
-        "finesse": ["plotting/style/*.mplstyle", "cmath/*.pxd", "simulations/*.pxd"]
+        "finesse": [
+            "plotting/style/*.mplstyle",
+            "cmath/*.pxd",
+            "simulations/*.pxd",
+            "finesse.ini.dist",  # Default config file.
+            "usr.ini.dist",  # Default user config file.
+        ]
     },
     # requirements
     python_requires=">=3.7",

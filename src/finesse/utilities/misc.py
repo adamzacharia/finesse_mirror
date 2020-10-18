@@ -115,6 +115,37 @@ def is_iterable(obj):
         return True
 
 
+def graph_layouts():
+    """Available NetworkX graph plotting layouts."""
+    import inspect
+    import networkx
+
+    # Excluded layouts.
+    excluded = (
+        "rescale",
+        # These layouts need the network to first be grouped into sets.
+        "bipartite",
+        "multipartite_layout",
+    )
+    layouts = {}
+    suffix = "_layout"
+
+    for name, func in inspect.getmembers(networkx.drawing.layout, inspect.isfunction):
+        if name.startswith("_") or not name.endswith(suffix):
+            # Not a public layout.
+            continue
+
+        # Strip the "_layout" part.
+        name = name[: -len(suffix)]
+
+        if name in excluded:
+            continue
+
+        layouts[name] = func
+
+    return layouts
+
+
 class Singleton(abc.ABCMeta):
     """Metaclass implementing the singleton pattern.
 

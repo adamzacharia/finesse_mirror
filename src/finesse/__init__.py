@@ -6,8 +6,8 @@ import configparser
 import logging
 import locale
 import os
-import shutil
 from pathlib import Path
+import importlib.resources
 
 
 try:
@@ -50,75 +50,50 @@ def get_config_path():
         or Path(os.environ["HOME"]) / ".config"
     )
 
-    return config_dir / "finesse"
+    return config_dir / PROGRAM
 
 
-def __write_config_file():
-    configpath = get_config_path()
-    configpath.mkdir(exist_ok=True)
+def write_user_config_files(force=False):
+    """Copy the default config files to the user's config directory."""
+    # Load the default config.
+    default_config = importlib.resources.read_binary(__package__, "finesse.ini.dist")
 
-    # Make the package config file - any changes made to __generate_default_config_file
-    # will correspondingly change the contents of the package finesse.ini file.
-    default_ini_file = os.path.join(os.path.dirname(__file__), "finesse.ini")
-    LOGGER.info("Generating default config file.")
-    __generate_default_config_file(default_ini_file)
+    # Copy the default package config file contents into the user's default config path.
+    LOGGER.info(f"Writing default config file to {CONFIG_PATHS['user_default']}.")
+    CONFIG_PATHS["user_default"].parent.mkdir(parents=True, exist_ok=True)
+    with CONFIG_PATHS["user_default"].open("wb") as fobj:
+        fobj.write(default_config)
 
-    # Update the default config file stored in users config path.
-    confpath_default_ini_file = configpath / "default.ini"
-    LOGGER.info(f"Copying default ini file from package to {confpath_default_ini_file}")
-    shutil.copyfile(default_ini_file, confpath_default_ini_file)
-
-    confpath_usr_ini_file = configpath / "usr.ini"
-    # Make a copy of the default config file to use as users config file
-    # if it doesn't already exist -- this ensures that any changes a user
-    # makes to their config file (in configpath) are preserved.
-    if not confpath_usr_ini_file.is_file():
-        shutil.copyfile(default_ini_file, confpath_usr_ini_file)
-
-
-def __generate_default_config_file(path):
-    config = configparser.ConfigParser()
-
-    # TODO (sjr) add more config options here as and when they are needed
-    config["plotting"] = {"mpl_backend": "", "style": ""}
-    config["constants"] = {"lambda0": 1064e-9, "x_scale": 1e-9}
-
-    config["locks"] = {"locksteps": 10000}
-    config["klu"] = {"rcond_diff_lim": 0.1}
-
-    with open(path, "w") as configfile:
-        config.write(configfile)
-
-
-def __read_config_file():
-    config = configparser.ConfigParser()
-
-    # Initialise the configuration options using the package config file as this
-    # should always exist and will contain all up to date options. This ensures
-    # that all options loaded from _CONFIG will be initialised, even if the user
-    # has deleted an option (or multiple options) from their local config file.
-    package_ini_file = Path(__file__).parent / "finesse.ini"
-    with package_ini_file.open() as pif:
-        config.read_file(pif)
-
-    configpath = get_config_path()
-    default_ini_file = configpath / "default.ini"
-    usr_ini_file = configpath / "usr.ini"
-    local_ini_file = Path.cwd() / "finesse.ini"
-
-    # Attempt to read in a config file starting with configpath/default.ini,
-    # then configpath/usr.ini and finally finesse.ini in local directory. Any
-    # file successfully loaded takes precedence over the files previously parsed.
-    parsed = config.read([default_ini_file, usr_ini_file, local_ini_file])
-    if not parsed:
-        LOGGER.warn(
-            f"Could not find a finesse config file in:\n"
-            f"    1) the current working directory (i.e. {local_ini_file}), OR\n"
-            f"    2) the config path (i.e. {configpath})\n\n"
-            f"Falling back to the package config file."
+    if force or not CONFIG_PATHS["user_custom"].is_file():
+        # Load the barebone user config.
+        default_usr_config = importlib.resources.read_binary(
+            __package__, "usr.ini.dist"
         )
-    else:
-        LOGGER.info(f"Parsed config options from the following files: {parsed}")
+        # Copy the barebone user config file contents into the user's user config path.
+        LOGGER.info(f"Writing user config file to {CONFIG_PATHS['user_custom']}.")
+        CONFIG_PATHS["user_custom"].parent.mkdir(parents=True, exist_ok=True)
+        with CONFIG_PATHS["user_custom"].open("wb") as fobj:
+            fobj.write(default_usr_config)
+
+
+def __read_config():
+    config = configparser.ConfigParser()
+    parsed = config.read(CONFIG_PATHS.values())
+
+    if not parsed:
+        LOGGER.error(
+            f"Could not find a finesse config file in:\n"
+            f"    1) the current working directory (i.e. {CONFIG_PATHS['current_directory']}),\n"
+            f"    2) the custom user config path (i.e. {CONFIG_PATHS['user_custom']}), OR\n"
+            f"    3) the default user config path (i.e. {CONFIG_PATHS['user_default']})\n\n"
+            f"{PROGRAM} cannot continue with a configuration, and so will now exit."
+        )
+
+        import sys
+
+        sys.exit(1)
+
+    LOGGER.info(f"Parsed config options from the following files: {parsed}")
 
     return config
 
@@ -152,8 +127,16 @@ def tb():
     tb.show_last()
 
 
-__write_config_file()
-_CONFIG = __read_config_file()
+_USER_CONFIG_PATH = get_config_path()
+# Config file paths, in ascending order of priority (highest last).
+CONFIG_PATHS = {
+    "user_default": _USER_CONFIG_PATH / "default.ini",
+    "user_custom": _USER_CONFIG_PATH / "usr.ini",
+    "current_directory": Path.cwd() / "finesse.ini",
+}
+
+write_user_config_files()
+_CONFIG = __read_config()
 
 # TODO: decide what is to be exposed by "import finesse"
 from finesse.constants import values as constants
