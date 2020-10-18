@@ -98,7 +98,7 @@ class KatShell(cmd.Cmd):
     def _magic_info(self, arg):
         """Show information about the current model (if no argument is specified) or a particular \
         model element (if its name is specified as an argument)."""
-        item = getattr(self.model, arg, self.model)
+        item = self.model.reduce_get_attr(arg)
         print(f"{item.info()}", file=self.stdout)
 
     def _magic_get(self, arg):
