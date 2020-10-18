@@ -10,7 +10,7 @@ from click_default_group import (
     DefaultGroup,
 )  # https://github.com/pallets/click/issues/430
 
-from . import __version__, PROGRAM, DESCRIPTION, show_tracebacks
+from . import __version__, PROGRAM, DESCRIPTION, CONFIG_PATHS, show_tracebacks
 from .utilities import graph_layouts
 
 
@@ -255,7 +255,7 @@ debug_option = click.option(
 )
 
 
-@click.group(cls=DefaultGroup, default="run", default_if_no_args=True, help=DESCRIPTION)
+@click.group(cls=DefaultGroup, default="run", help=DESCRIPTION)
 @click.option(
     "--banner",
     is_flag=True,
@@ -322,6 +322,84 @@ def run(
 
             init_plotting()
             solution.plot(show=plot)
+
+
+@cli.command()
+@click.option(
+    "--dump/--no-dump",
+    is_flag=True,
+    default=False,
+    show_default=True,
+    help="Show the current configuration.",
+)
+@click.option(
+    "--paths",
+    is_flag=True,
+    default=False,
+    show_default=True,
+    help="Show the paths used to build the configuration.",
+)
+@verbose_option
+@quiet_option
+@debug_option
+@click.pass_context
+def config(ctx, dump, paths):
+    """Configuration information."""
+    from pprint import pformat
+    from . import _CONFIG, CONFIG_PATHS
+
+    state = ctx.ensure_object(KatState)
+
+    config = pformat(
+        {section: dict(_CONFIG[section]) for section in _CONFIG.sections()}
+    )
+
+    if dump:
+        state.print("Current configuration:", fg="green", bold=True)
+        state.print(config)
+
+    if paths:
+        state.print(
+            "Configuration paths (1 = highest priority):", fg="green", bold=True
+        )
+
+        for priority, path in enumerate(reversed(CONFIG_PATHS.values()), start=1):
+            fg = "green" if path.exists() else "red"
+            pathstr = click.format_filename(str(path))
+            state.print(f"{priority}: {pathstr}", indent=1, fg=fg)
+
+
+@cli.command()
+@verbose_option
+@quiet_option
+@debug_option
+@click.pass_context
+def config_edit(ctx):
+    """Open the user configuration in the system default editor."""
+    state = ctx.ensure_object(KatState)
+
+    state.print("Opening user configuration in system editor...", fg="green", bold=True)
+    click.edit(filename=CONFIG_PATHS["user_custom"], extension=".ini")
+
+
+@cli.command()
+@click.confirmation_option(
+    prompt=(
+        f"Are you sure you wish to reset the user configuration at {CONFIG_PATHS['user_custom']}?"
+    )
+)
+@verbose_option
+@quiet_option
+@debug_option
+@click.pass_context
+def config_reset(ctx):
+    """Reset the user configuration."""
+    from . import write_user_config_files
+
+    state = ctx.ensure_object(KatState)
+    write_user_config_files(force=True)
+
+    state.print(f"Successfully reset user configuration.", fg="green", bold=True)
 
 
 @cli.command()
