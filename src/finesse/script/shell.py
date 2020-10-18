@@ -69,18 +69,12 @@ class KatShell(cmd.Cmd):
         """Handler for commands starting with "!"."""
         cmd, arg, line = self.parseline(arg)
 
-        if cmd == "info":
-            self._magic_info(arg)
-        elif cmd == "load":
-            self._magic_load(arg)
-        elif cmd == "save":
-            self._magic_save(arg)
-        elif cmd == "run":
-            self._magic_run(arg)
-        elif cmd == "plot":
-            self._magic_plot(arg)
-        else:
+        try:
+            func = getattr(self, f"_magic_{cmd}")
+        except AttributeError:
             print(f"*** Unknown syntax: !{line}", file=self.stdout)
+        else:
+            func(arg)
 
     def _magic_info(self, arg):
         """Show information about the current model (if no argument is specified) or a particular \
