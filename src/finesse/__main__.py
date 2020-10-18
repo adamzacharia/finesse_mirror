@@ -451,6 +451,7 @@ def normalize(ctx, file, legacy):
 @cli.command()
 @verbose_option
 @quiet_option
+@debug_option
 @click.pass_context
 def shell(ctx):
     """Start an interactive Finesse shell."""
