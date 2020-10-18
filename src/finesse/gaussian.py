@@ -123,8 +123,8 @@ class Gauss(ModelElement):
             elif len(kwargs) != 2:
                 raise ValueError("Cannot specify qx, qy and another parameter")
 
-            qx = kwargs["qx"]
-            qy = kwargs["qy"]
+            qx = complex(kwargs["qx"])
+            qy = complex(kwargs["qy"])
         elif len({"w0", "z"} & kwargs.keys()) > 0:
             if len({"w0", "z"} & kwargs.keys()) != 2:
                 raise ValueError("Must specify both w0 and z")
