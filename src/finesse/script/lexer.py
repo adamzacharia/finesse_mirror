@@ -9,7 +9,7 @@ from sly import Lexer
 
 from .spec import KatSpec
 from .exceptions import KatParserError, DirectiveNotFoundError
-from ..utilities.misc import option_list
+from ..utilities import option_list
 
 LOGGER = logging.getLogger(__name__)
 

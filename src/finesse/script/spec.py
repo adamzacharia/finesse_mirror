@@ -1252,7 +1252,6 @@ class KatSpec(metaclass=Singleton):
         ("readout", components.Readout),
         ("signaldiode", components.Photodiode),
         ("signaldiode1", components.Photodiode1Demod),
-        (("space", "s"), components.Space),
         (("variable", "var"), components.Variable),
         # Detectors.
         (("amplitude_detector", "ad"), detectors.AmplitudeDetector),
@@ -1273,6 +1272,9 @@ class KatSpec(metaclass=Singleton):
         (("signal_generator", "sgen"), components.SignalGenerator),
         ("splitpd", detectors.SplitPD),
         (("zpk_actuator", "actuator"), electronics.ZPKNodeActuator),
+        # Connectors.
+        (("space", "s"), components.Space),
+        ("nothing", components.Nothing),
         # Mechanics.
         ("free_mass", mechanical.FreeMass),
         ("ligo_triple", ligo.LIGOTripleSuspension),

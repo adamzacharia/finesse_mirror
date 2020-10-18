@@ -12,7 +12,7 @@ from .spec import KatSpec
 from .lexer import KatLexer
 from .parser import KatYACC, BaseClosure
 from .exceptions import KatParserError, KatReferenceError, DirectiveNotFoundError
-from ..utilities.misc import ngettext, option_list
+from ..utilities import ngettext, option_list
 
 LOGGER = logging.getLogger(__name__)
 
