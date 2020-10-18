@@ -470,12 +470,17 @@ def trace(ctx, file, from_, to, symbolic, print_distances, plot, save_figure, le
     default=200,
     help="Delay between frames in milliseconds.",
 )
+@click.option(
+    "--save-figure",
+    type=click.File("wb", lazy=False),
+    help="Save image of figure to file.",
+)
 @legacy_option
 @verbose_option
 @quiet_option
 @debug_option
 @click.pass_context
-def trace_animation(ctx, file, from_, to, params, props, interval, legacy):
+def trace_animation(ctx, file, from_, to, params, props, interval, save_figure, legacy):
     """Animate a trace."""
     state = ctx.ensure_object(KatState)
     state.print_banner(file)
@@ -495,7 +500,9 @@ def trace_animation(ctx, file, from_, to, params, props, interval, legacy):
         return param, func(start, stop, step)
 
     parameters = dict(parse_param_sweep(*param) for param in params)
-    trace_solution.animate(parameters, *props, interval=interval)
+    trace_solution.animate(
+        parameters, *props, interval=interval, filename=save_figure.name
+    )
 
 
 @cli.command()
