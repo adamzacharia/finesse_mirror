@@ -10,7 +10,7 @@ from click_default_group import (
     DefaultGroup,
 )  # https://github.com/pallets/click/issues/430
 
-from . import __version__, PROGRAM, DESCRIPTION
+from . import __version__, PROGRAM, DESCRIPTION, show_tracebacks
 
 
 class ClickLogColorFormatter(logging.Formatter):
@@ -80,7 +80,6 @@ class KatState:
         self.logger.addHandler(handler)
 
         self.verbosity = self.VERBOSITY_DEFAULT
-        self.debug = False
 
         # Log the version now that we've set everything up.
         self.logger.debug(f"{PROGRAM} {__version__}")
@@ -102,6 +101,14 @@ class KatState:
         Returns True if the verbosity is enough for INFO or DEBUG messages to be displayed.
         """
         return self.verbosity <= self.VERBOSITY_DEFAULT
+
+    @property
+    def debug(self):
+        return show_tracebacks()
+
+    @debug.setter
+    def debug(self, value):
+        show_tracebacks(value)
 
     def print(
         self, text, indent=0, error=False, exit_=False, exit_code=False, **kwargs
@@ -295,7 +302,7 @@ def run(
     state = ctx.ensure_object(KatState)
     state.print_banner(file)
 
-    model = parse_path(state, file.name, legacy=legacy)
+    model = parse_path(state, file, legacy=legacy)
 
     try:
         solution = model.run()
@@ -334,7 +341,7 @@ def info(ctx, file, legacy):
     state = ctx.ensure_object(KatState)
     state.print_banner(file)
 
-    model = parse_path(state, file.name, legacy=legacy)
+    model = parse_path(state, file, legacy=legacy)
 
     state.print(model.info())
 
@@ -356,7 +363,7 @@ def mismatches(ctx, file, direction, legacy):
     state = ctx.ensure_object(KatState)
     state.print_banner(file)
 
-    model = parse_path(state, file.name, legacy=legacy)
+    model = parse_path(state, file, legacy=legacy)
 
     try:
         model.print_cavity_mismatches(direction=direction)
@@ -407,7 +414,7 @@ def trace(ctx, file, from_, to, symbolic, print_distances, plot, save_figure, le
     state = ctx.ensure_object(KatState)
     state.print_banner(file)
 
-    model = parse_path(state, file.name, legacy=legacy)
+    model = parse_path(state, file, legacy=legacy)
 
     try:
         trace_solution = model.propagate_beam(from_, to, symbolic=symbolic)
@@ -426,23 +433,29 @@ def trace(ctx, file, from_, to, symbolic, print_distances, plot, save_figure, le
 
         init_plotting()
 
-        filename = save_figure.name if save_figure is not None else None
-        trace_solution.plot(show=plot, filename=filename)
+        fobj = save_figure if save_figure is not None else None
+        trace_solution.plot(show=plot, filename=fobj)
 
 
 @cli.command()
-@click.argument("file", type=click.File("r"))
+@click.argument("input_file", type=click.File("r"))
+@click.argument("output_file", type=click.File("w"), default="-")
 @legacy_option
 @verbose_option
 @quiet_option
 @debug_option
 @click.pass_context
-def normalize(ctx, file, legacy):
-    """Normalize kat script."""
+def convert(ctx, input_file, output_file, legacy):
+    """Convert and normalize kat script to canonical form.
+
+    This can be used to convert Finesse 2 or Finesse 3 scripts to canonical Finesse 3 form. Note
+    that some Finesse 2 instructions are not supported. The resulting script is arranged in standard
+    order and with standard spacing.
+
+    If OUTPUT_FILE is not specified, it defaults to stdout.
+    """
     # Get state object to set verbosity, etc.
     state = ctx.ensure_object(KatState)
 
-    model = parse_path(state, file.name, legacy=legacy)
-
-    state.print("Normalized kat script:", fg="green", bold=True)
-    state.print(model.unparse())
+    model = parse_path(state, input_file, legacy=legacy)
+    model.unparse_file(output_file)
