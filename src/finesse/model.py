@@ -1120,6 +1120,9 @@ class Model:
             # compute all the cavity properties (including path determination)
             obj.initialise()
 
+            if not obj.is_stable:
+                LOGGER.warning("Cavity (%s) added to the model is unstable.", obj.name)
+
             # Turn on HOMs if model is still plane-wave
             if not self.is_modal:
                 self.select_modes(maxtem=0)
