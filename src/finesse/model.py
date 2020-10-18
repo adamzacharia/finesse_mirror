@@ -2103,6 +2103,10 @@ class Model:
         e2 : :obj:`networkx.NetworkXNoPath`
             If no path can be found between `from_node` and `to_node`.
         """
+        from_node, to_node, via_node = self.__parse_path_nodes(
+            from_node, to_node, via_node
+        )
+
         try:
             self.__node_exists_check(from_node)
             self.__node_exists_check(to_node)
