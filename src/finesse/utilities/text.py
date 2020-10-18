@@ -24,6 +24,8 @@ def ngettext(n, fsingle, fplural, sub=True):
 
 def option_list(sequence, final_sep="or"):
     """Build a list from `sequence` with commas and a final "or"."""
+    sequence = list(sequence)
+
     if len(sequence) <= 1:
         return "".join(sequence)
 

@@ -11,6 +11,7 @@ from click_default_group import (
 )  # https://github.com/pallets/click/issues/430
 
 from . import __version__, PROGRAM, DESCRIPTION, show_tracebacks
+from .utilities import graph_layouts
 
 
 class ClickLogColorFormatter(logging.Formatter):
@@ -331,19 +332,59 @@ def run(
 
 @cli.command()
 @click.argument("file", type=click.File("r"))
+@click.option(
+    "--summary/--no-summary", is_flag=True, default=True, help="Show summary."
+)
+@click.option("--components", is_flag=True, default=False, help="Show component tree.")
 @legacy_option
 @verbose_option
 @quiet_option
 @debug_option
 @click.pass_context
-def info(ctx, file, legacy):
+def info(ctx, file, summary, components, legacy):
     """Print information about a model parsed from a script."""
     state = ctx.ensure_object(KatState)
     state.print_banner(file)
 
     model = parse_path(state, file, legacy=legacy)
 
-    state.print(model.info())
+    if summary:
+        state.print("Summary:", fg="green", bold=True)
+        state.print(model.info())
+
+    if components:
+        state.print("Components:", fg="green", bold=True)
+        state.print(model.component_tree())
+
+
+@cli.command()
+@click.argument("file", type=click.File("r"))
+@click.option(
+    "-t",
+    "--type",
+    "network_type",
+    type=click.Choice(("full", "components", "optical")),
+    default="full",
+    help="Network to plot.",
+)
+@click.option(
+    "--layout",
+    type=click.Choice(graph_layouts().keys()),
+    default="planar",
+    help="Graph layout algorithm to use.",
+)
+@legacy_option
+@verbose_option
+@quiet_option
+@debug_option
+@click.pass_context
+def graph(ctx, file, network_type, layout, legacy):
+    """Show the parsed model graph."""
+    state = ctx.ensure_object(KatState)
+    state.print_banner(file)
+
+    model = parse_path(state, file, legacy=legacy)
+    model.plot_graph(network=network_type, layout=layout)
 
 
 @cli.command()
