@@ -438,6 +438,67 @@ def trace(ctx, file, from_, to, symbolic, print_distances, plot, save_figure, le
 
 
 @cli.command()
+@click.argument("file", type=click.File("r"))
+@click.option(
+    "--from", "from_", help="Start node.",
+)
+@click.option(
+    "--to", help="Stop node.",
+)
+@click.option(
+    "-p",
+    "--parameter",
+    "params",
+    type=(str, click.Choice(("lin", "log")), float, float, int),
+    multiple=True,
+    help=(
+        "Model parameter to animate in the form '<param> lin|log <start> <stop> <step>' (can be "
+        "specified multiple times)."
+    ),
+)
+@click.option(
+    "--property",
+    "props",
+    type=click.Choice(("beamsize", "gouy", "curvature", "all")),
+    multiple=True,
+    help="Property to animate (can be specified multiple times).",
+)
+@click.option(
+    "-i",
+    "--interval",
+    type=float,
+    default=200,
+    help="Delay between frames in milliseconds.",
+)
+@legacy_option
+@verbose_option
+@quiet_option
+@debug_option
+@click.pass_context
+def trace_animation(ctx, file, from_, to, params, props, interval, legacy):
+    """Animate a trace."""
+    state = ctx.ensure_object(KatState)
+    state.print_banner(file)
+
+    model = parse_path(state, file, legacy=legacy)
+
+    try:
+        trace_solution = model.propagate_beam(from_, to, symbolic=True)
+    except Exception as error:
+        state.print_error("TRACE ERROR:", error)
+
+    def parse_param_sweep(param, scale, start, stop, step):
+        import numpy as np
+
+        param = model.reduce_get_attr(param)
+        func = np.linspace if scale == "lin" else np.logspace
+        return param, func(start, stop, step)
+
+    parameters = dict(parse_param_sweep(*param) for param in params)
+    trace_solution.animate(parameters, *props, interval=interval)
+
+
+@cli.command()
 @click.argument("input_file", type=click.File("r"))
 @click.argument("output_file", type=click.File("w"), default="-")
 @legacy_option
