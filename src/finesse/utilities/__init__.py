@@ -15,6 +15,7 @@ from finesse.utilities.misc import (
     pairwise,
     valid_name,
     is_iterable,
+    graph_layouts,
     Singleton,
 )
 from finesse.utilities.units import SI, SI_LABEL, SI_VALUE
@@ -31,6 +32,7 @@ __all__ = (
     "pairwise",
     "valid_name",
     "is_iterable",
+    "graph_layouts",
     "Singleton",
     "SI",
     "SI_LABEL",

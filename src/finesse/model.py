@@ -1777,13 +1777,41 @@ class Model:
 
         self.add(connector)
 
-    def plot_graph(self):
-        """Plots the configuration with nodes positioned using the Fruchterman-Reingold \
-        force-directed algorithm."""
+    def plot_graph(self, network="full", layout="planar"):
+        """Plot the node network.
+
+        Parameters
+        ----------
+        layout : str, optional
+            The layout type to use. Any layout algorithm provided by :mod:`nx.drawing.layout` is
+            supported. Defaults to 'spring'.
+        """
+        from .utilities import graph_layouts, option_list
         import matplotlib.pyplot as plt
 
-        pos = nx.drawing.layout.planar_layout(self.network)
-        nx.draw(self.network, pos, with_labels=True)
+        ncmp = network.casefold()
+        if ncmp == "full":
+            network = self.network
+        elif ncmp == "components":
+            network = self.to_component_network()
+        elif ncmp == "optical":
+            network = self.optical_network
+        else:
+            raise ValueError(f"Unrecognised network type: '{network}'.")
+
+        layouts = graph_layouts()
+
+        try:
+            posfunc = layouts[layout.casefold()]
+        except KeyError:
+            choices = option_list(layouts)
+
+            raise ValueError(
+                f"Layout '{layout}' is not available in NetworkX (choose from {choices})."
+            )
+
+        pos = posfunc(network)
+        nx.draw(network, pos, with_labels=True)
         plt.show()
 
     def _register_simulation(self, sim):

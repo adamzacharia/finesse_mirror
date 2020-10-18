@@ -10,7 +10,8 @@ from click_default_group import (
     DefaultGroup,
 )  # https://github.com/pallets/click/issues/430
 
-from . import __version__, PROGRAM, DESCRIPTION, show_tracebacks
+from . import __version__, PROGRAM, DESCRIPTION, CONFIG_PATHS, show_tracebacks
+from .utilities import graph_layouts
 
 
 class ClickLogColorFormatter(logging.Formatter):
@@ -217,13 +218,14 @@ def parse_path(state, path, legacy=False, **error_kwargs):
         state.print_error(f"PARSING ERROR:", error, **error_kwargs)
 
 
+input_file_argument = click.argument("input_file", type=click.File("r"))
+output_file_argument = click.argument("output_file", type=click.File("w"), default="-")
 legacy_option = click.option(
     "--legacy",
     is_flag=True,
     default=False,
     help="Parse kat files using the legacy Finesse 2 syntax.",
 )
-
 verbose_option = click.option(
     "-v",
     "--verbose",
@@ -233,7 +235,6 @@ verbose_option = click.option(
     is_eager=True,
     help="Increase verbosity of log output (can be specified multiple times).",
 )
-
 quiet_option = click.option(
     "-q",
     "--quiet",
@@ -243,7 +244,6 @@ quiet_option = click.option(
     is_eager=True,
     help="Decrease verbosity of log output (can be specified multiple times).",
 )
-
 debug_option = click.option(
     "--debug",
     is_flag=True,
@@ -255,7 +255,7 @@ debug_option = click.option(
 )
 
 
-@click.group(cls=DefaultGroup, default="run", default_if_no_args=True, help=DESCRIPTION)
+@click.group(cls=DefaultGroup, default="run", help=DESCRIPTION)
 @click.option(
     "--banner",
     is_flag=True,
@@ -272,7 +272,7 @@ def cli(ctx):
 
 
 @cli.command()
-@click.argument("file", type=click.File("r"))
+@input_file_argument
 @click.option(
     "--plot/--no-plot",
     default=True,
@@ -285,24 +285,19 @@ def cli(ctx):
     show_default=True,
     help="Displays the results of a beam trace of the model.",
 )
-@click.option(
-    "--legacy",
-    is_flag=True,
-    default=False,
-    help="Parse kat files using the legacy Finesse 2 syntax.",
-)
+@legacy_option
 @verbose_option
 @quiet_option
 @debug_option
 @click.pass_context
 def run(
-    ctx, file, plot, trace, legacy,
+    ctx, input_file, plot, trace, legacy,
 ):
     """Run a Finesse script."""
     state = ctx.ensure_object(KatState)
-    state.print_banner(file)
+    state.print_banner(input_file)
 
-    model = parse_path(state, file, legacy=legacy)
+    model = parse_path(state, input_file, legacy=legacy)
 
     try:
         solution = model.run()
@@ -330,24 +325,160 @@ def run(
 
 
 @cli.command()
-@click.argument("file", type=click.File("r"))
+@click.option(
+    "--dump/--no-dump",
+    is_flag=True,
+    default=False,
+    show_default=True,
+    help="Show the current configuration.",
+)
+@click.option(
+    "--paths",
+    is_flag=True,
+    default=False,
+    show_default=True,
+    help="Show the paths used to build the configuration.",
+)
+@verbose_option
+@quiet_option
+@debug_option
+@click.pass_context
+def config(ctx, dump, paths):
+    """Configuration information."""
+    from pprint import pformat
+    from . import _CONFIG, CONFIG_PATHS
+
+    state = ctx.ensure_object(KatState)
+
+    config = pformat(
+        {section: dict(_CONFIG[section]) for section in _CONFIG.sections()}
+    )
+
+    if dump:
+        state.print("Current configuration:", fg="green", bold=True)
+        state.print(config)
+
+    if paths:
+        state.print(
+            "Configuration paths (1 = highest priority):", fg="green", bold=True
+        )
+
+        for priority, path in enumerate(reversed(CONFIG_PATHS.values()), start=1):
+            fg = "green" if path.exists() else "red"
+            pathstr = click.format_filename(str(path))
+            state.print(f"{priority}: {pathstr}", indent=1, fg=fg)
+
+
+@cli.command()
+@verbose_option
+@quiet_option
+@debug_option
+@click.pass_context
+def config_edit(ctx):
+    """Open the user configuration in the system default editor."""
+    state = ctx.ensure_object(KatState)
+
+    state.print("Opening user configuration in system editor...", fg="green", bold=True)
+    click.edit(filename=CONFIG_PATHS["user_custom"], extension=".ini")
+
+
+@cli.command()
+@click.confirmation_option(
+    prompt=(
+        f"Are you sure you wish to reset the user configuration at {CONFIG_PATHS['user_custom']}?"
+    )
+)
+@verbose_option
+@quiet_option
+@debug_option
+@click.pass_context
+def config_reset(ctx):
+    """Reset the user configuration."""
+    from . import write_user_config_files
+
+    state = ctx.ensure_object(KatState)
+    write_user_config_files(force=True)
+
+    state.print(f"Successfully reset user configuration.", fg="green", bold=True)
+
+
+@cli.command()
+@input_file_argument
+@click.option(
+    "--summary/--no-summary", is_flag=True, default=True, help="Show summary."
+)
 @legacy_option
 @verbose_option
 @quiet_option
 @debug_option
 @click.pass_context
-def info(ctx, file, legacy):
+def info(ctx, input_file, summary, legacy):
     """Print information about a model parsed from a script."""
     state = ctx.ensure_object(KatState)
-    state.print_banner(file)
+    state.print_banner(input_file)
 
-    model = parse_path(state, file, legacy=legacy)
+    model = parse_path(state, input_file, legacy=legacy)
 
-    state.print(model.info())
+    if summary:
+        state.print("Summary:", fg="green", bold=True)
+        state.print(model.info())
 
 
 @cli.command()
-@click.argument("file", type=click.File("r"))
+@input_file_argument
+@click.option(
+    "--from", "from_", help="Start node.",
+)
+@click.option(
+    "--to", help="Stop node.",
+)
+@legacy_option
+@verbose_option
+@quiet_option
+@debug_option
+@click.pass_context
+def path(ctx, input_file, from_, to, legacy):
+    """Print information about a path through the parsed model."""
+    state = ctx.ensure_object(KatState)
+    state.print_banner(input_file)
+
+    model = parse_path(state, input_file, legacy=legacy)
+
+    state.print(model.path(from_, to))
+
+
+@cli.command()
+@input_file_argument
+@click.option(
+    "-t",
+    "--type",
+    "network_type",
+    type=click.Choice(("full", "components", "optical")),
+    default="full",
+    help="Network to plot.",
+)
+@click.option(
+    "--layout",
+    type=click.Choice(graph_layouts().keys()),
+    default="planar",
+    help="Graph layout algorithm to use.",
+)
+@legacy_option
+@verbose_option
+@quiet_option
+@debug_option
+@click.pass_context
+def graph(ctx, input_file, network_type, layout, legacy):
+    """Show the parsed model graph."""
+    state = ctx.ensure_object(KatState)
+    state.print_banner(input_file)
+
+    model = parse_path(state, input_file, legacy=legacy)
+    model.plot_graph(network=network_type, layout=layout)
+
+
+@cli.command()
+@input_file_argument
 @click.option(
     "--direction",
     type=click.Choice(("x", "y")),
@@ -358,12 +489,12 @@ def info(ctx, file, legacy):
 @quiet_option
 @debug_option
 @click.pass_context
-def mismatches(ctx, file, direction, legacy):
+def mismatches(ctx, input_file, direction, legacy):
     """Mismatch tools."""
     state = ctx.ensure_object(KatState)
-    state.print_banner(file)
+    state.print_banner(input_file)
 
-    model = parse_path(state, file, legacy=legacy)
+    model = parse_path(state, input_file, legacy=legacy)
 
     try:
         model.print_cavity_mismatches(direction=direction)
@@ -372,7 +503,7 @@ def mismatches(ctx, file, direction, legacy):
 
 
 @cli.command()
-@click.argument("file", type=click.File("r"))
+@input_file_argument
 @click.option(
     "--from", "from_", help="Start node.",
 )
@@ -409,12 +540,14 @@ def mismatches(ctx, file, direction, legacy):
 @quiet_option
 @debug_option
 @click.pass_context
-def trace(ctx, file, from_, to, symbolic, print_distances, plot, save_figure, legacy):
+def trace(
+    ctx, input_file, from_, to, symbolic, print_distances, plot, save_figure, legacy
+):
     """Tracing tools."""
     state = ctx.ensure_object(KatState)
-    state.print_banner(file)
+    state.print_banner(input_file)
 
-    model = parse_path(state, file, legacy=legacy)
+    model = parse_path(state, input_file, legacy=legacy)
 
     try:
         trace_solution = model.propagate_beam(from_, to, symbolic=symbolic)
@@ -438,7 +571,7 @@ def trace(ctx, file, from_, to, symbolic, print_distances, plot, save_figure, le
 
 
 @cli.command()
-@click.argument("file", type=click.File("r"))
+@input_file_argument
 @click.option(
     "--from", "from_", help="Start node.",
 )
@@ -480,12 +613,14 @@ def trace(ctx, file, from_, to, symbolic, print_distances, plot, save_figure, le
 @quiet_option
 @debug_option
 @click.pass_context
-def trace_animation(ctx, file, from_, to, params, props, interval, save_figure, legacy):
+def trace_animation(
+    ctx, input_file, from_, to, params, props, interval, save_figure, legacy
+):
     """Animate a trace."""
     state = ctx.ensure_object(KatState)
-    state.print_banner(file)
+    state.print_banner(input_file)
 
-    model = parse_path(state, file, legacy=legacy)
+    model = parse_path(state, input_file, legacy=legacy)
 
     try:
         trace_solution = model.propagate_beam(from_, to, symbolic=True)
@@ -506,8 +641,8 @@ def trace_animation(ctx, file, from_, to, params, props, interval, save_figure, 
 
 
 @cli.command()
-@click.argument("input_file", type=click.File("r"))
-@click.argument("output_file", type=click.File("w"), default="-")
+@input_file_argument
+@output_file_argument
 @legacy_option
 @verbose_option
 @quiet_option
