@@ -447,7 +447,7 @@ class Model:
 
     @lambda0.setter
     def lambda0(self, value):
-        self.__lambda0 = value
+        self.__lambda0 = float(value)
 
     @property
     def f0(self):
