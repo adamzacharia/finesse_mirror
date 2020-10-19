@@ -13,3 +13,4 @@ concepts required for running a Finesse model.
     installation
     key_concepts
     simple_example
+    migrating_from_Finesse_2
