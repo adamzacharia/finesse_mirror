@@ -1,4 +1,5 @@
 # -*- coding: utf-8 -*-
+# flake8: noqa
 #
 # Configuration file for the Sphinx documentation builder.
 #
@@ -14,8 +15,6 @@
 #
 
 import datetime
-import os
-import sys
 
 import sphinxcontrib.katex as katex
 
@@ -69,7 +68,7 @@ extensions = [
     "sphinxcontrib.katex",
     "finesse_sphinx",
     "numpydoc",
-    "jupyter_sphinx.execute",
+    "jupyter_sphinx",
 ]
 
 # Add any paths that contain templates here, relative to this directory.
@@ -131,6 +130,7 @@ html_theme_options = {
     "navigation_depth": 4,
 }
 
+
 # explicitly include __init__ method in documentation
 # -> alternative to autoclass_content='both' below which
 #    produced duplicate autosummaries in some cases
@@ -141,7 +141,7 @@ def skip(app, what, name, obj, skip, options):
 
 
 def setup(app):
-    app.add_stylesheet("theme_overrides.css")
+    app.add_css_file("theme_overrides.css")
     app.connect("autodoc-skip-member", skip)
 
 
@@ -206,7 +206,7 @@ latex_elements = {
     "extraclassoptions": "openany,oneside",
     # Additional stuff for the LaTeX preamble.
     #
-    "preamble": """
+    "preamble": r"""
     \\usepackage{verbatim}
     \\usepackage{amsmath, amssymb}
     \\PassOptionsToPackage{dvipsnames,svgnames}{xcolor}
