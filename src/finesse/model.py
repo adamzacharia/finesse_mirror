@@ -1115,6 +1115,7 @@ class Model:
                     detectors.BeamPropertyDetector,
                     detectors.CavityPropertyDetector,
                     detectors.Gouy,
+                    detectors.AstigmatismDetector,
                     detectors.KnmDetector,
                 ),
             ):

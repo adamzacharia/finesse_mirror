@@ -7,6 +7,7 @@ from finesse.cymath.gaussbeam cimport (
     z_q,
     z_R,
     radius_curvature,
+    overlap,
 )
 from finesse.components.matrixfill cimport (
     DetectorWorkspace,
@@ -196,3 +197,36 @@ cdef c_cp_detector_output(DetectorWorkspace dws):
         return z_q(q)
     if ws.detecting == CavityProperty.SOURCEROC:
         return radius_curvature(q)
+
+
+### astigmatism detector ###
+
+cdef class AstigmatismDetectorWorkspace(DetectorWorkspace):
+    cdef readonly:
+        BaseSimulation sim
+        Py_ssize_t node_index
+
+    def __init__(self, owner, sims):
+        super().__init__(owner, sims)
+
+        for sim in sims:
+            if sim.is_audio:
+                continue
+
+            self.sim = sim
+
+        self.node_index = self.sim.node_id(owner.node)
+
+        self.set_output_fn(astig_detector_output)
+
+astig_detector_output = OutputFuncWrapper.make_from_ptr(c_astig_detector_output)
+cdef c_astig_detector_output(DetectorWorkspace dws):
+    cdef:
+        AstigmatismDetectorWorkspace ws = <AstigmatismDetectorWorkspace> dws
+        NodeBeamParam trace_entry = ws.sim.trace[ws.node_index]
+        complex_t qx, qy
+
+    qx = trace_entry.qx
+    qy = trace_entry.qy
+
+    return overlap(qx, qy)
