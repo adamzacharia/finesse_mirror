@@ -1280,6 +1280,12 @@ class Model:
         ----------
         text : :class:`str`
             The kat script to parse.
+
+        See Also
+        --------
+        parse_legacy : Parse Finesse 2 style files.
+        parse_file : Parse a file
+        parse_legacy_file : Parse a Finesse 2 style file
         """
         from .script import parse
 
@@ -1292,6 +1298,10 @@ class Model:
         ----------
         path : :class:`str`
             The kat file path to parse.
+
+        See Also
+        --------
+        parse : Base parse function.
         """
         from .script import parse_file
 
@@ -1304,6 +1314,10 @@ class Model:
         ----------
         text : :class:`str`
             The kat script to parse.
+
+        See Also
+        --------
+        parse : Base parse function.
         """
         from .script import parse_legacy
 
@@ -1317,6 +1331,10 @@ class Model:
         ----------
         path : :class:`str`
             The kat file path to parse.
+
+        See Also
+        --------
+        parse : Base parse function.
         """
         from .script import parse_legacy_file
 
