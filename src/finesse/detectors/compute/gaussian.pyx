@@ -229,4 +229,4 @@ cdef c_astig_detector_output(DetectorWorkspace dws):
     qx = trace_entry.qx
     qy = trace_entry.qy
 
-    return overlap(qx, qy)
+    return 1.0 - overlap(qx, qy)
