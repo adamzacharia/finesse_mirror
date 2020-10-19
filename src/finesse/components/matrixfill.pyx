@@ -33,15 +33,15 @@ cdef class FillFuncWrapper:
     allows a direct C call to the function from other
     cdef functions.
 
-    Example
-    -------
+    Examples
+    --------
     Create a C function then wrap it using this class:
 
-    >>>> cdef void c_fill(ConnectorWorkspace ptr_ws):
-    >>>>    cdef MirrorWorkspace ws = <MirrorWorkspace>ptr_ws
-    >>>>    ...
-    >>>>
-    >>>> fill = FillFuncWrapper.make_from_ptr(c_fill)
+    >>> cdef void c_fill(ConnectorWorkspace ptr_ws):
+    >>>    cdef MirrorWorkspace ws = <MirrorWorkspace>ptr_ws
+    >>>    ...
+    >>>
+    >>> fill = FillFuncWrapper.make_from_ptr(c_fill)
     """
     def __cinit__(self):
        self.func = NULL
@@ -59,15 +59,15 @@ cdef class OutputFuncWrapper:
     allows a direct C call to the function from other
     cdef functions.
 
-    Example
-    -------
+    Examples
+    --------
     Create a C function then wrap it using this class:
 
-    >>>> cdef void c_output(DetectorWorkspace ptr_ws):
-    >>>>    cdef PDWorkspace ws = <PDWorkspace>ptr_ws
-    >>>>    ...
-    >>>>
-    >>>> fill = OutputFuncWrapper.make_from_ptr(c_fill)
+    >>> cdef void c_output(DetectorWorkspace ptr_ws):
+    >>>    cdef PDWorkspace ws = <PDWorkspace>ptr_ws
+    >>>    ...
+    >>>
+    >>> fill = OutputFuncWrapper.make_from_ptr(c_fill)
     """
     def __cinit__(self):
        self.func = NULL

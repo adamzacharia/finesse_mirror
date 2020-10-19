@@ -17,8 +17,8 @@ def matrix_stack(arr, dtype=None):
     This allows using the matrix-multiply "@" operator for many more constructions, as it multiplies
     only in the last-two-axis. Similarly, np.linalg.inv() also inverts only in the last two axis.
 
-    Example
-    -------
+    Examples
+    --------
     >>> matrix_stack([
         [np.linspace(1, 10, 10), 0],
         [2, np.linspace(1, 10, 10)]

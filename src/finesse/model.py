@@ -981,10 +981,10 @@ class Model:
                 delattr(self, obj.name)
 
     def reduce_get_attr(self, attr):
-        """
+        """Get an attribute of the model using a string path representation like `l1.p1.o.q`.
 
-        Example
-        -------
+        Examples
+        --------
         >>> import finesse
         >>> kat = finesse.Model()
         >>> kat.parse_legacy(\"\"\"
@@ -996,11 +996,11 @@ class Model:
         >>> \"\"\")
         >>> kat.reduce_get_attr('l1.P')
         <l1.P=1 @ 0x11aa56588>
-
         """
         return self._do_reduce_attr(attr.split("."))
 
     def reduce_set_attr(self, attr, value):
+        """Set an attribute of the model using a string path representation like `l1.p1.o.q`."""
         attrs = attr.split(".")
 
         # Set the final attribute.
