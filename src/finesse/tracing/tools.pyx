@@ -7,6 +7,7 @@ from finesse.cymath cimport complex_t
 from finesse.cymath.math cimport degrees
 from finesse.cymath.gaussbeam cimport (
     transform_q,
+    overlap,
     abcd_multiply,
     sym_abcd_multiply,
     gouy,
@@ -23,6 +24,7 @@ from finesse.paths import OpticalPath
 from finesse.solutions import (
     ABCDSolution,
     PropagationSolution,
+    AstigmatismSolution,
 )
 
 ### Composite ABCD matrices ###
@@ -34,7 +36,7 @@ def compute_abcd(
     path=None,
     unicode direction="x",
     bint symbolic=False,
-    solution_name="ABCD",
+    solution_name=None,
 ):
     """Computes the composite ABCD matrix through a given path.
 
@@ -79,6 +81,11 @@ def compute_abcd(
         M = compute_symbolic_abcd(t, direction)
     else:
         M = compute_numeric_abcd(t, direction)
+
+    if solution_name is None:
+        solution_name = f"ABCD_{from_node.full_name}_{to_node.full_name}_{direction}"
+        if symbolic:
+            solution_name += "_sym"
 
     return ABCDSolution(solution_name, M, direction, symbolic)
 
@@ -362,13 +369,15 @@ def propagate_beam(
 
     q_in = make_input_q(q_in, t.node, direction, **kwargs)
 
-    if solution_name is None:
-        solution_name = f"Propagation_{from_node.full_name}_{to_node.full_name}"
-
     if symbolic:
         node_info, comp_info = propagate_beam_symbolic(t, q_in, direction)
     else:
         node_info, comp_info = propagate_beam_numeric(t, q_in, direction)
+
+    if solution_name is None:
+        solution_name = f"Propagation_{from_node.full_name}_{to_node.full_name}_{direction}"
+        if symbolic:
+            solution_name += "_sym"
 
     return PropagationSolution(solution_name, node_info, comp_info, symbolic)
 
@@ -491,6 +500,134 @@ cdef tuple propagate_beam_symbolic(
         t = t.left
 
     return node_info, comp_info
+
+### Astigmatism in a path
+
+def astigmatism(
+    from_node=None,
+    to_node=None,
+    via_node=None,
+    path=None,
+    qx_in=None,
+    qy_in=None,
+    bint symbolic=False,
+    solution_name=None,
+    **kwargs,
+):
+    """Computes the astigmatism in a given path of a model.
+
+    Parameters
+    ----------
+    from_node : :class:`.Node`
+        Node to trace from.
+
+    to_node : :class:`.Node`
+        Node to trace to.
+
+    via_node : :class:`.Node`, optional
+        Optional node to trace via.
+
+    path : :class:`.OpticalPath`, optional
+        A pre-generated path to use.
+
+    qx_in : :class:`.BeamParam`, complex, optional
+        Beam parameter, in the tangential plane, to use at starting node. If not
+        specified then this will be determined from a beam trace. Note that,
+        if specified, this can also be a symbolic beam parameter.
+
+    qy_in : :class:`.BeamParam`, complex, optional
+        Beam parameter, in the sagittal plane, to use at starting node. If not
+        specified then this will be determined from a beam trace. Note that,
+        if specified, this can also be a symbolic beam parameter.
+
+    symbolic : bool, optional; default: False
+        Flag determining whether to return a symbolic representation.
+    """
+    path = make_path(from_node, to_node, via_node, path)
+    cdef TraceTree t = TraceTree.from_path(path.nodes_only)
+
+    qx_in = make_input_q(qx_in, t.node, "x", **kwargs)
+    qy_in = make_input_q(qy_in, t.node, "y", **kwargs)
+
+    if solution_name is None:
+        solution_name = f"Astigmatism_{from_node.full_name}_{to_node.full_name}"
+        if symbolic:
+            solution_name += "_sym"
+
+    if symbolic:
+        node_info = astigmatism_symbolic(t, qx_in, qy_in)
+    else:
+        node_info = astigmatism_numeric(t, qx_in, qy_in)
+
+    return AstigmatismSolution(solution_name, node_info, symbolic)
+
+cdef dict astigmatism_numeric(TraceTree t, qx_in, qy_in):
+    cdef:
+        object qx = qx_in
+        object qy = qy_in
+
+        # Propagated distance
+        double distance = 0.0
+
+        object first_node = t.node
+        dict node_info = {}
+
+        dict info_at_node
+
+    while t is not None:
+        if t.node.is_input:
+            if t.node != first_node:
+                distance += t.node.space.L.value
+
+        info_at_node = {
+            "qx": qx,
+            "qy": qy,
+            "O": overlap(qx.q, qy.q),
+            "z": distance,
+        }
+        node_info[t.node] = info_at_node
+
+        if t.left is not None:
+            qx = transform_beam_param(t.left_abcd_x.base, qx, t.nr, t.left.nr)
+            qy = transform_beam_param(t.left_abcd_y.base, qy, t.nr, t.left.nr)
+
+        t = t.left
+
+    return node_info
+
+cdef dict astigmatism_symbolic(TraceTree t, qx_in, qy_in):
+    cdef:
+        object qx = qx_in
+        object qy = qy_in
+
+        # Propagated distance
+        object distance = 0.0
+
+        object first_node = t.node
+        dict node_info = {}
+
+        dict info_at_node
+
+    while t is not None:
+        if t.node.is_input:
+            if t.node != first_node:
+                distance += t.node.space.L.ref
+
+        info_at_node = {
+            "qx": qx,
+            "qy": qy,
+            "O": BeamParam.overlap(qx, qy),
+            "z": distance,
+        }
+        node_info[t.node] = info_at_node
+
+        if t.left is not None:
+            qx = transform_beam_param(t.sym_left_abcd_x.base, qx, t.nr, t.left.nr)
+            qy = transform_beam_param(t.sym_left_abcd_y.base, qy, t.nr, t.left.nr)
+
+        t = t.left
+
+    return node_info
 
 ### Computing mode mismatches ###
 

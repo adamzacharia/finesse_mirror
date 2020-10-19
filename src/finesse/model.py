@@ -2608,7 +2608,7 @@ class Model:
         path=None,
         direction="x",
         symbolic=False,
-        solution_name="ABCD",
+        solution_name=None,
     ):
         """See :func:`finesse.tracing.tools.compute_abcd`
 
@@ -2668,6 +2668,30 @@ class Model:
         fn, tn, vn = self.__parse_path_nodes(from_node, to_node, via_node)
         return tracetools.propagate_beam(
             fn, tn, vn, path, q_in, direction, symbolic, solution_name, **kwargs,
+        )
+
+    def astigmatism(
+        self,
+        from_node=None,
+        to_node=None,
+        via_node=None,
+        path=None,
+        qx_in=None,
+        qy_in=None,
+        symbolic=False,
+        solution_name=None,
+        **kwargs,
+    ):
+        """See :func:`finesse.tracing.tools.astigmatism`
+
+        .. note::
+
+            The only difference to the above function is that any of `from_node`, `to_node`,
+            `via_node` can be specified as strings.
+        """
+        fn, tn, vn = self.__parse_path_nodes(from_node, to_node, via_node)
+        return tracetools.astigmatism(
+            fn, tn, vn, path, qx_in, qy_in, symbolic, solution_name, **kwargs,
         )
 
     def beam_trace(

@@ -1221,6 +1221,66 @@ class PropagationSolution(BaseSolution):
         return fig, axs, an
 
 
+# TODO (sjr) Might be better to have this store ps_x, ps_y (PropagationSolution
+#            instances for both planes), then accessing qs uses that code
+class AstigmatismSolution(BaseSolution):
+    """Solution representation of a call to :func:`finesse.tracing.tools.astigmatism`.
+
+    Parameters
+    ----------
+    name : str
+        Name of solution object.
+
+    node_info : dict
+        Dictionary of node beam parameter info.
+
+    symbolic : bool
+        Flag indicating whether the astigmatism call was symbolic.
+    """
+
+    def __init__(self, name, node_info, symbolic):
+        super().__init__(name)
+        self.node_info = node_info
+        self.__symbolic = symbolic
+
+        self.empty = False
+
+    def __get_model(self):
+        nodes = list(self.node_info.keys())
+        if not nodes:
+            return None
+
+        return nodes[0]._model
+
+    def qx(self, at):
+        """Tangential beam parameter at a given node of the path."""
+        if isinstance(at, OpticalNode):
+            qx = self.node_info[at]["qx"]
+        else:
+            raise TypeError(f"Invalid type for at: {at}")
+
+        return qx
+
+    def qy(self, at):
+        """Sagittal beam parameter at a given node of the path."""
+        if isinstance(at, OpticalNode):
+            qy = self.node_info[at]["qy"]
+        else:
+            raise TypeError(f"Invalid type for at: {at}")
+
+        return qy
+
+    def overlap(self, at):
+        """Overlap between tangential and sagittal beam parameters
+        at a given node of the path."""
+        if isinstance(at, OpticalNode):
+            O = self.node_info[at]["O"]
+        else:
+            raise TypeError(f"Invalid type for at: {at}")
+
+        return O
+
+
 class SimulationTraceSolution(BaseSolution):
     """Trace solution for a simulation."""
 
