@@ -2525,7 +2525,9 @@ class Model:
         """See :func:`finesse.tracing.tools.compute_cavity_mismatches`"""
         return tracetools.compute_cavity_mismatches(self, cav1, cav2)
 
-    def print_cavity_mismatches(self, direction=None, tablefmt="fancy_grid"):
+    def print_cavity_mismatches(
+        self, direction=None, percent=False, tablefmt="fancy_grid"
+    ):
         """Prints the mismatches between each cavity in an easily readable table format.
 
         Parameters
@@ -2533,6 +2535,10 @@ class Model:
         direction : str, optional; default: None
             The plane to compute mismatches in, "x" for tangential, "y" for sagittal. If
             not given then tables for both planes will be printed.
+
+        percent : bool, optional; default: False
+            Whether mismatch values are displayed in terms of percentage. Defaults to
+            False such that the values are given as fractional mismatches.
 
         table_fmt : str, optional
             Table format option to pass to tabulate.
@@ -2549,12 +2555,13 @@ class Model:
         table_x = []
         table_y = []
 
+        scale = 100 if percent else 1
         for cav1 in self.cavities:
             row_x = [cav1.name]
             row_y = [cav1.name]
             for cav2 in self.cavities:
-                row_x.append(mmx[(cav1.name, cav2.name)])
-                row_y.append(mmy[(cav1.name, cav2.name)])
+                row_x.append(scale * mmx[(cav1.name, cav2.name)])
+                row_y.append(scale * mmy[(cav1.name, cav2.name)])
 
             table_x.append(row_x)
             table_y.append(row_y)
