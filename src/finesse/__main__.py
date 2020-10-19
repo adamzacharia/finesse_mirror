@@ -224,7 +224,7 @@ legacy_option = click.option(
     "--legacy",
     is_flag=True,
     default=False,
-    help="Parse kat files using the legacy Finesse 2 syntax.",
+    help="Specify that the input file uses Finesse 2 syntax.",
 )
 verbose_option = click.option(
     "-v",

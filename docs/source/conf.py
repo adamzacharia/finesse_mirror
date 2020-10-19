@@ -66,6 +66,7 @@ extensions = [
     "sphinx.ext.viewcode",
     "sphinxcontrib.bibtex",
     "sphinxcontrib.katex",
+    "sphinx_click",
     "finesse_sphinx",
     "numpydoc",
     "jupyter_sphinx",
