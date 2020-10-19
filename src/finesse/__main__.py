@@ -198,7 +198,7 @@ def set_debug(ctx, option, value):
 
 
 def print_banner(ctx, option, value):
-    """Print the Finesse banner then exit."""
+    """Show the Finesse banner and exit."""
     if not value:
         return
 
@@ -263,7 +263,7 @@ debug_option = click.option(
     callback=print_banner,
     expose_value=False,
     is_eager=True,
-    help="Print the Finesse banner and exit.",
+    help=print_banner.__doc__,
 )
 @click.version_option(version=__version__, prog_name=PROGRAM)
 @click.pass_context
