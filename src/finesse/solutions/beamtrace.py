@@ -642,8 +642,8 @@ class PropagationSolution(BaseSolution):
 
         Parameters
         ----------
-        filename : str, optional
-            Name of a file to save the figure to.
+        filename : str or file-like, optional
+            Name of a file or existing file object to save the figure to.
 
         show : bool, optional; default: True
             Whether to show the figure.

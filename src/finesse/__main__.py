@@ -566,8 +566,7 @@ def trace(
 
         init_plotting()
 
-        fobj = save_figure if save_figure is not None else None
-        trace_solution.plot(show=plot, filename=fobj)
+        trace_solution.plot(show=plot, filename=save_figure)
 
 
 @cli.command()
@@ -605,7 +604,7 @@ def trace(
 )
 @click.option(
     "--save-figure",
-    type=click.File("wb", lazy=False),
+    type=click.Path(dir_okay=False, writable=True),
     help="Save image of figure to file.",
 )
 @legacy_option
@@ -635,9 +634,7 @@ def trace_animation(
         return param, func(start, stop, step)
 
     parameters = dict(parse_param_sweep(*param) for param in params)
-    trace_solution.animate(
-        parameters, *props, interval=interval, filename=save_figure.name
-    )
+    trace_solution.animate(parameters, *props, interval=interval, filename=save_figure)
 
 
 @cli.command()
