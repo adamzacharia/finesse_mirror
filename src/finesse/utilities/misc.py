@@ -70,7 +70,7 @@ def pairwise(iterable):
 
     Parameters
     ----------
-    iterable : Sub-class of :class:`collections.Iterable`
+    iterable : :py:class:`collections.abc.Iterable`
         An iterable object.
 
     Returns

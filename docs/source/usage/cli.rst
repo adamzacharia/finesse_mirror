@@ -29,9 +29,19 @@ instead.
    :prog: kat3 run
    :nested: none
 
+.. hint::
+
+   :option:`INPUT_FILE` may be a real file or another stream (e.g. from chaining console commands).
+   The ``-`` character may also be specified to signify that the input comes from ``stdin``.
+
 .. click:: finesse.__main__:convert
    :prog: kat3 convert
    :nested: none
+
+.. hint::
+
+   If :option:`INPUT_FILE` is a |Finesse| 2 script, you also have to specify the :option:`--legacy`
+   flag.
 
 Extracting model information
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -81,12 +91,13 @@ Configuration
 Controlling verbosity
 ---------------------
 
-Log messages created by |Finesse|'s built-in logging system can be made more visible by use of the
-:option:`--verbose` or (shorthand) :option:`-v` flags on any command. This makes not only warning
-and error messages issued by |Finesse| appear but also messages containing miscellaneous
-information. Specifying :option:`--verbose` or :option:`-v` again will in turn also make debug
-messages appear. In contrast, specifying :option:`--quiet` or :option:`-q` one or more times will
-make |Finesse| show only errors and critical errors, respectively.
+Error and warning messages issued by |Finesse|'s built-in logging system are shown by default when
+running a command via the CLI. Log messages with lower severity can be made visible through use of
+the :option:`--verbose` (or abbreviated :option:`-v`) flag on any command. Specifying it once will
+result in miscellaneous information messages becoming visible, and specifying it a further time
+(i.e. :option:`-vv`) will make debug messages become visible. In contrast, specifying
+:option:`--quiet` (or abbreviated :option:`-q`) one or more times will make |Finesse| show only
+errors and critical errors, respectively.
 
 By default, exceptions raised by |Finesse| code will display only the *message*. To also display the
 exception's corresponding *traceback*, specify the :option:`--debug` flag.
