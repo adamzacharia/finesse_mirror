@@ -9,7 +9,7 @@ from finesse.components.general import Connector, borrows_nodes
 
 LOGGER = logging.getLogger(__name__)
 
-from finesse.components.matrixfill import ConnectorWorkspace
+from finesse.components.workspace import ConnectorWorkspace
 from finesse.components.node import NodeType, NodeDirection
 from finesse.element import model_parameter
 

@@ -7,7 +7,7 @@ import numpy as np
 
 from finesse.components.general import Connector, InteractionType
 from finesse.components.node import NodeDirection, NodeType
-from finesse.components.matrixfill import ConnectorWorkspace, Connections
+from .workspace import ConnectorWorkspace, Connections
 
 
 LOGGER = logging.getLogger(__name__)
@@ -81,7 +81,6 @@ class DirectionalBeamsplitter(Connector):
 
     def _fill_matrix(self, ws):
         for freq in ws.sim.frequencies:
-            is_lower_sb = ws.sim.is_audio and (freq.audio_order < 0)
             for idx in (
                 ws.connections.P1i_P3o_idx,
                 ws.connections.P3i_P4o_idx,

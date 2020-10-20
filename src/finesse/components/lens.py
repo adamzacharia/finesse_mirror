@@ -19,13 +19,6 @@ from finesse.utilities import refractive_index
 
 LOGGER = logging.getLogger(__name__)
 
-# from finesse.components.matrixfill import ConnectorWorkspace, Connections
-
-
-# class LensWorkspace(ConnectorWorkspace):
-#    def __init__(self, owner, sim, refill):
-#        super().__init__(owner, sim, refill, Connections(sim))
-
 
 @model_parameter(
     "f",

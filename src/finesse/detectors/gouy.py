@@ -2,8 +2,7 @@
 
 import numpy as np
 
-from finesse.components import Space
-from finesse.components.matrixfill import DetectorWorkspace
+from finesse.detectors.workspace import DetectorWorkspace
 from finesse.detectors.general import Detector
 
 
@@ -35,6 +34,8 @@ class Gouy(Detector):
     """
 
     def __init__(self, name, *args, direction="x"):
+        from finesse.components import Space
+
         Detector.__init__(
             self, name, dtype=np.float64, unit="degrees", label="Gouy phase"
         )

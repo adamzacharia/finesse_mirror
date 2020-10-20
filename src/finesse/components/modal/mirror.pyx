@@ -8,7 +8,6 @@ from finesse.cymath.complex cimport conj, cexp
 from finesse.cymath.gaussbeam cimport transform_q
 from finesse.cymath.math cimport exp, sqrt, cos, sin, asin, isfinite
 from finesse.cymath.math cimport radians
-from finesse.simulations.base cimport BaseSimulation, frequency_info_t, ModelData, NodeBeamParam
 from finesse.knm cimport (
     KnmMatrix,
     KnmWorkspace,
@@ -25,8 +24,6 @@ from finesse.knm cimport (
 )
 from finesse.cmatrix cimport SubCCSView, SubCCSView1DArray
 from finesse.element cimport Parameter, ParameterState
-
-from ..matrixfill cimport ConnectorWorkspace, BaseCValues, FillFuncWrapper
 
 from cpython.ref cimport PyObject, Py_XINCREF, Py_XDECREF
 from libc.string cimport strcmp, memcpy

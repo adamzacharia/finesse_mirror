@@ -12,15 +12,12 @@ from finesse.cymath.homs cimport in_mask, field_index
 
 from finesse.simulations cimport BaseSimulation
 from finesse.simulations.base cimport frequency_info_t
-from finesse.components.matrixfill cimport (
+from finesse.detectors.workspace cimport (
     DetectorWorkspace,
     MaskedDetectorWorkspace,
-    BaseCValues,
     OutputFuncWrapper,
-    fptr_c_fill,
-    fptr_c_output,
 )
-from finesse.element cimport Parameter
+from finesse.element cimport Parameter, BaseCValues
 from finesse.components.node import NodeType
 from finesse.knm cimport KnmMatrix
 

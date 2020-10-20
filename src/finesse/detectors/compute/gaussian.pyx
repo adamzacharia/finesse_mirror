@@ -9,7 +9,7 @@ from finesse.cymath.gaussbeam cimport (
     radius_curvature,
     overlap,
 )
-from finesse.components.matrixfill cimport (
+from finesse.detectors.workspace cimport (
     DetectorWorkspace,
     OutputFuncWrapper,
 )

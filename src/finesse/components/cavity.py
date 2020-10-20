@@ -13,7 +13,6 @@ import numpy as np
 from finesse import _CONFIG
 
 import finesse.components as components
-from finesse.components.modal.cavity import CavityWorkspace
 import finesse.tracing.ctracer as ctracer
 from finesse.components.node import OpticalNode, Port
 from finesse.cymath.math import sgn
@@ -935,6 +934,8 @@ class Cavity(ModelElement):
         ctracer.update_rt_abcd(self.__tree, self._ABCDx, self._ABCDy)
 
     def _get_workspace(self, sim):
+        from finesse.components.modal.cavity import CavityWorkspace
+
         return CavityWorkspace(self, sim)
 
     def initialise(self):

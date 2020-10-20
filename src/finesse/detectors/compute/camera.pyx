@@ -51,11 +51,6 @@ from finesse.cymath.math cimport sqrt, cos, sin
 from finesse.cymath.math cimport float_eq
 from finesse.cymath.homs cimport UnmPrecomputedData, cache_unm_params, u_nm, in_mask
 
-from finesse.components.matrixfill cimport (
-    DetectorWorkspace,
-    OutputFuncWrapper,
-)
-
 from finesse.simulations.base cimport BaseSimulation, NodeBeamParam
 
 cdef extern from "constants.h":

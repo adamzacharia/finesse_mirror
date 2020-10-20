@@ -13,11 +13,7 @@ from finesse.utilities import refractive_index
 
 from finesse.components.general import InteractionType
 from finesse.components.surface import Surface
-from finesse.components.modal.beamsplitter import (
-    beamsplitter_fill,
-    BeamsplitterWorkspace,
-    BeamsplitterConnections,
-)
+
 from finesse.components.node import NodeDirection, NodeType
 
 LOGGER = logging.getLogger(__name__)
@@ -112,6 +108,8 @@ class Beamsplitter(Surface):
         mass=np.inf,
         signal_gain=1e-9,
     ):
+        from finesse.components.modal.beamsplitter import BeamsplitterConnections
+
         # NOTE this is needed (for now) as it is used in _check_phi which is currently called
         #      in Surface constructor when initialising phi value
         self._cos_alpha = 1
@@ -413,6 +411,11 @@ class Beamsplitter(Surface):
         )
 
     def _get_workspace(self, sim):
+        from finesse.components.modal.beamsplitter import (
+            beamsplitter_fill,
+            BeamsplitterWorkspace,
+        )
+
         _, is_changing = self._eval_parameters()
 
         refill = (
