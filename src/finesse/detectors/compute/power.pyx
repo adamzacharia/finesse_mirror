@@ -14,6 +14,7 @@ from finesse.simulations cimport BaseSimulation
 from finesse.simulations.base cimport frequency_info_t
 from finesse.components.matrixfill cimport (
     DetectorWorkspace,
+    MaskedDetectorWorkspace,
     BaseCValues,
     OutputFuncWrapper,
     fptr_c_fill,
@@ -355,7 +356,7 @@ cdef object c_pd2_AC_output(DetectorWorkspace dws):
 
 
 
-cdef class PD0Workspace(DetectorWorkspace):
+cdef class PD0Workspace(MaskedDetectorWorkspace):
     cdef public:
         BaseSimulation DC
         int dc_node_id
@@ -371,14 +372,42 @@ pd0_DC_output = OutputFuncWrapper.make_from_ptr(c_pd0_DC_output)
 @cython.wraparound(False)
 @cython.initializedcheck(False)
 cdef c_pd0_DC_output(DetectorWorkspace dws):
-    """This expects a `PD0Workspace` input. Fast computation of DC power at a node"""
+    """This expects a `PD0Workspace` input. Fast computation of DC power at a node."""
     cdef:
         PD0Workspace ws = <PD0Workspace> dws
         Py_ssize_t i
+        double re, im
         double tmp = 0
 
     for i in range(ws.rhs_index, ws.rhs_index + ws.size):
-        tmp += ws.DC.out_view[i].real**2 + ws.DC.out_view[i].imag**2
+        re = creal(ws.DC.out_view[i])
+        im = cimag(ws.DC.out_view[i])
+        tmp += re * re + im * im
+
+    return tmp * ws.DC.model_data.EPSILON0_C * 0.5
+
+
+pd0_DC_output_masked = OutputFuncWrapper.make_from_ptr(c_pd0_DC_output_masked)
+@cython.boundscheck(False)
+@cython.wraparound(False)
+@cython.initializedcheck(False)
+cdef c_pd0_DC_output_masked(DetectorWorkspace dws):
+    """This expects a `PD0Workspace` input. Fast computation of DC power at a node where
+    a HOM mask has been applied to the PD."""
+    cdef:
+        PD0Workspace ws = <PD0Workspace> dws
+        Py_ssize_t i, j, k
+        Py_ssize_t freq_idx
+        double re, im
+        double tmp = 0
+
+    for i in range(ws.DC.num_frequencies):
+        freq_idx = ws.rhs_index + i
+        for j in range(ws.num_HOMs):
+            k = freq_idx + ws.mode_indices[j]
+            re = creal(ws.DC.out_view[k])
+            im = cimag(ws.DC.out_view[k])
+            tmp += re * re + im * im
 
     return tmp * ws.DC.model_data.EPSILON0_C * 0.5
 

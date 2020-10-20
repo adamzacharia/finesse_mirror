@@ -59,6 +59,15 @@ cdef class DetectorWorkspace(ElementWorkspace):
 
     cpdef get_output(self)
 
+cdef class MaskedDetectorWorkspace(DetectorWorkspace):
+    cdef:
+        Py_ssize_t* mode_indices
+        readonly Py_ssize_t num_HOMs
+        readonly bint has_mask
+
+    cpdef void setup_mask(self, BaseSimulation sim)
+
+
 cdef class ConnectorWorkspace(ElementWorkspace):
     cdef:
         readonly object connections

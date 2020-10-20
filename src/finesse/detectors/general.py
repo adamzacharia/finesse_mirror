@@ -93,6 +93,10 @@ class Detector(ABC, ModelElement):
         return self.__label
 
     @property
+    def has_mask(self):
+        return len(self.mask)
+
+    @property
     def mask(self):
         """An array of HOMs to mask from the output. Any contributions from these
         modes will be zeroed when computing :meth:`.Detector.get_output`.
