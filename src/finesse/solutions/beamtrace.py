@@ -1162,18 +1162,22 @@ class PropagationSolution(BaseSolution):
                 continue
             all_artists += lines[arg]
 
+        # Need to create a dummy fig and ax for making a fill_between collection
+        # in each segment -> the actual collections then get modified using the
+        # vertices of this dummy collection during the animation
+        dummy_fig, dummy_ax = plt.subplots()
+
         def animate(frame_index):
             if w_ax_index != -1:
                 for coll, xdata, ydata_w in zip(
                     collections, node_xdata.values(), node_ydata["beamsize"].values(),
                 ):
-                    dummy_coll = axs[w_ax_index].fill_between(
+                    dummy_coll = dummy_ax.fill_between(
                         xdata[frame_index],
                         ydata_w[frame_index],
                         -ydata_w[frame_index],
                         color="r",
                     )
-                    axs[w_ax_index].collections.clear()
                     dummy_path = dummy_coll.get_paths()[0]
                     path = coll.get_paths()[0]
                     path.vertices[:, 0] = dummy_path.vertices[:, 0]
@@ -1208,6 +1212,8 @@ class PropagationSolution(BaseSolution):
         an = animation.FuncAnimation(
             fig, animate, frames=N, blit=blit, interval=interval
         )
+        # Get rid of the dummy figure now so that it doesn't get shown / saved
+        plt.close(dummy_fig)
 
         if filename is not None:
             an.save(filename)
