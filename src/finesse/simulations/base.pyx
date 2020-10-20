@@ -15,8 +15,7 @@ from finesse.cymath.complex cimport conj
 from finesse.cymath.math cimport float_eq
 from finesse.cymath.gaussbeam cimport transform_q
 from finesse.frequency cimport Frequency
-from finesse.components.matrixfill cimport ConnectorWorkspace, DetectorWorkspace, ConnectorCallbacks
-from finesse.components.matrixfill cimport ConnectorWorkspace as CW
+from finesse.components.workspace cimport ConnectorCallbacks
 from finesse.components.node import NodeType
 from finesse.components.modal.cavity cimport CavityWorkspace
 from finesse.components.modal.mirror cimport (
@@ -453,7 +452,7 @@ cdef class BaseSimulation:
             self._update_frequency_info()
 
         for i in range(self.num_to_refill):
-            ws = <CW>self.ptr_to_refill[i]
+            ws = <ConnectorWorkspace>self.ptr_to_refill[i]
             ws.update_parameter_values()
             if ws.fn_c is not None:
                 ws.fn_c.func(ws)

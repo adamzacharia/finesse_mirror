@@ -7,7 +7,7 @@ import numpy as np
 
 from finesse.components.general import Connector, InteractionType
 from finesse.components.node import NodeType, NodeDirection
-from finesse.components.matrixfill import ConnectorWorkspace, Connections
+from finesse.components.workspace import ConnectorWorkspace, Connections
 
 
 class NothingWorkspace(ConnectorWorkspace):
@@ -66,18 +66,11 @@ class Nothing(Connector):
 
     def _fill_matrix(self, ws):
         for freq in ws.sim.frequencies:
-            is_lower_sb = ws.sim.is_audio and (freq.audio_order < 0)
             with ws.sim.component_edge_fill3(
-                ws.owner_id,
-                ws.connections.P1i_P2o_idx,
-                freq.index,
-                freq.index,
+                ws.owner_id, ws.connections.P1i_P2o_idx, freq.index, freq.index,
             ) as mat:
                 mat[:] = ws.I
             with ws.sim.component_edge_fill3(
-                ws.owner_id,
-                ws.connections.P2i_P1o_idx,
-                freq.index,
-                freq.index,
+                ws.owner_id, ws.connections.P2i_P1o_idx, freq.index, freq.index,
             ) as mat:
                 mat[:] = ws.I

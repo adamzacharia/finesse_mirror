@@ -1,6 +1,6 @@
 from finesse.components.node import NodeType, NodeDirection, Node
 from finesse.components.general import Connector, ModelElement
-from finesse.components.matrixfill import ConnectorWorkspace, Connections
+from finesse.components.workspace import ConnectorWorkspace, Connections
 import numpy as np
 
 

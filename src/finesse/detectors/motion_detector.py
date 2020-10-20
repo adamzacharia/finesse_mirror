@@ -7,7 +7,7 @@ import logging
 import numpy as np
 
 from finesse.detectors.general import Detector
-from finesse.components.matrixfill import DetectorWorkspace
+from finesse.detectors.workspace import DetectorWorkspace
 
 LOGGER = logging.getLogger(__name__)
 
