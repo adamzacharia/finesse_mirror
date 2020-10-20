@@ -226,6 +226,8 @@ class Gauss(ModelElement):
             wl, nr = self.__get_lambda0_nr()
 
             qx = BeamParam(q=qx, wavelength=wl, nr=nr)
+        else:
+            qx = value
 
         self.__qx = qx
 
@@ -240,6 +242,8 @@ class Gauss(ModelElement):
             wl, nr = self.__get_lambda0_nr()
 
             qy = BeamParam(q=qy, wavelength=wl, nr=nr)
+        else:
+            qy = value
 
         self.__qy = qy
 
