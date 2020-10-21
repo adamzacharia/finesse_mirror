@@ -49,12 +49,11 @@ class Cavity(ModelElement):
     holds symbolic expressions for each physical attribute of the cavity. Numeric values
     corresponding to these attributes are obtained through the relevant properties.
 
-    Adding a Cavity to a :class:`finesse.model.Model` results in the beam parameters of all
-    nodes in the cavity path being set according to the cavity eigenmode (:attr:`Cavity.q`)
-    when a beam trace is performed (e.g. at the start of a modal based simulation). The mode
-    of the cavity is then also used as a trace starting point when setting beam parameters
-    at nodes outside of the cavity - see :ref:`tracing_manual` for details on the beam tracing
-    algorithm.
+    Adding a Cavity to a :class:`.Model` results in the beam parameters of all nodes in the cavity
+    path being set according to the cavity eigenmode (:attr:`Cavity.q`) when a beam trace is
+    performed (e.g. at the start of a modal based simulation). The mode of the cavity is then also
+    used as a trace starting point when setting beam parameters at nodes outside of the cavity - see
+    :ref:`tracing_manual` for details on the beam tracing algorithm.
 
     Parameters
     ----------

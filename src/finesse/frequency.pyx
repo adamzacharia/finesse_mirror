@@ -14,13 +14,13 @@ def generate_frequency_list(model):
     The result can be used to generate a set of frequencies bins to
     be modelled in a simulation.
 
-    This method relies on using :class:`finesse.element.Symbol`. Using
+    This method relies on using :class:`.Symbol`. Using
     symbolic statements this method attempts to isolate uniqe frequency
     bins whilst leaving those changing during a simulation present.
 
     Returns
     -------
-    List of :class:`finesse.element.Symbol`
+    List of :class:`.Symbol`
     """
 
     def unique_indices(arr):

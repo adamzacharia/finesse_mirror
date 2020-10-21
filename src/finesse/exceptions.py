@@ -132,7 +132,7 @@ class KatParserError(ValueError):  # __NODOC__
 
         Returns
         -------
-        :class:`KatParserError`
+        :class:`.KatParserError`
             The parser error.
         """
         message_lines = []
@@ -173,7 +173,7 @@ class KatParserError(ValueError):  # __NODOC__
 
         Parameters
         ----------
-        statement : :class:`~finesse.script.grammar.ParsedStatement`
+        statement : :class:`.ParsedStatement`
             The offending statement.
 
         Other Parameters
@@ -183,7 +183,7 @@ class KatParserError(ValueError):  # __NODOC__
 
         Returns
         -------
-        :class:`KatParserError`
+        :class:`.KatParserError`
             The parser error.
         """
         from finesse.script.spec import KatSpec
@@ -216,13 +216,13 @@ class KatParserError(ValueError):  # __NODOC__
 
         Parameters
         ----------
-        exception_or_message : Exception or str
+        exception_or_message : :py:class:`Exception` or str
             The original exception from which to make the message, or the message.
 
-        adapter : :class:`.spec.InstructionAdapter`
+        adapter : :class:`.InstructionAdapter`
             The parsed instruction's adapter.
 
-        statement : :class:`~finesse.script.grammar.ParsedStatement`
+        statement : :class:`.ParsedStatement`
             The offending statement.
 
         script : str
@@ -230,7 +230,7 @@ class KatParserError(ValueError):  # __NODOC__
 
         Returns
         -------
-        :class:`KatParserError`
+        :class:`.KatParserError`
             The parser error.
         """
         from finesse.script.grammar import FunctionClosure
@@ -285,13 +285,13 @@ class KatParserError(ValueError):  # __NODOC__
 
         Parameters
         ----------
-        adapter : :class:`.spec.InstructionAdapter`
+        adapter : :class:`.InstructionAdapter`
             The parsed instruction's adapter.
 
-        statement : :class:`~finesse.script.grammar.ParsedStatement`
+        statement : :class:`.ParsedStatement`
             The offending statement.
 
-        previous_statement : :class:`~finesse.script.grammar.ParsedStatement`
+        previous_statement : :class:`.ParsedStatement`
             The previously defined statement.
 
         script : str
@@ -299,7 +299,7 @@ class KatParserError(ValueError):  # __NODOC__
 
         Returns
         -------
-        :class:`KatParserError`
+        :class:`.KatParserError`
             The parser error.
         """
         return cls.with_parsed_statement(
@@ -340,10 +340,10 @@ class KatParserError(ValueError):  # __NODOC__
         exception : Exception
             The thrown exception.
 
-        adapter : :class:`.spec.InstructionAdapter`
+        adapter : :class:`.InstructionAdapter`
             The parsed instruction's adapter.
 
-        statement : :class:`~finesse.script.grammar.ParsedStatement`
+        statement : :class:`.ParsedStatement`
             The offending statement.
         """
         if getattr(exception, "interpreted", False):
@@ -414,7 +414,7 @@ class TracebackHandler(metaclass=Singleton):
     terminal or script or within IPython or JupyterLab. Depending on the environment, either
     complete tracebacks are shown or else only the error message.
 
-    The behaviour of this handler can be configured globally using :meth:`finesse.show_tracebacks`.
+    The behaviour of this handler can be configured globally using :func:`.show_tracebacks`.
 
     This is a singleton.
     """

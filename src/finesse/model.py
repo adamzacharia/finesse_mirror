@@ -359,7 +359,7 @@ class Model:
 
         Returns
         -------
-        :class:`nx.Graph`
+        :class:`networkx.Graph`
             The component network.
         """
 
@@ -706,8 +706,7 @@ class Model:
 
     @property
     def frequencies(self):
-        """The frequencies stored in the model as a :class:`list`
-        instance.
+        """The frequencies stored in the model as a :py:class:`list` instance.
 
         :getter: Returns a list of the model frequencies (read-only).
         """
@@ -715,9 +714,10 @@ class Model:
 
     @property
     def source_frequencies(self):
-        """The source frequencies stored in the model as a
-        :class:`Dictionary` instance, with frequencies as keys, and a list of
-        components that depend on a given frequency as values.
+        """The source frequencies stored in the model as a :py:class:`dict` instance.
+
+        The frequencies are the keys, and the values are list of components that depend on the given
+        frequency.
 
         :getter: Returns a dict of the model source frequencies (read-only).
         """
@@ -1279,7 +1279,7 @@ class Model:
 
         Parameters
         ----------
-        text : :class:`str`
+        text : :py:class:`str`
             The kat script to parse.
 
         See Also
@@ -1297,7 +1297,7 @@ class Model:
 
         Parameters
         ----------
-        path : :class:`str`
+        path : :py:class:`str`
             The kat file path to parse.
 
         See Also
@@ -1313,7 +1313,7 @@ class Model:
 
         Parameters
         ----------
-        text : :class:`str`
+        text : :py:class:`str`
             The kat script to parse.
 
         See Also
@@ -1330,7 +1330,7 @@ class Model:
 
         Parameters
         ----------
-        path : :class:`str`
+        path : :py:class:`str`
             The kat file path to parse.
 
         See Also
@@ -1962,10 +1962,10 @@ class Model:
 
         Parameters
         ----------
-        frequencies : list of :class:`finesse.element.Symbol`
+        frequencies : list of :class:`.Symbol`
             Custom list of carrier frequencies can be specfied to run the simulations with.
 
-        carrier_sim_type, signal_sim_type : object of instance :class:`~.BaseSimulation`
+        carrier_sim_type, signal_sim_type : object of instance :class:`.BaseSimulation`
             The type of simulations that should be built using this model.
 
         Returns
@@ -2451,7 +2451,7 @@ class Model:
 
         Returns
         -------
-        gauss : :class:`finesse.gaussian.Gauss`
+        gauss : :class:`.Gauss`
             The Gauss object created or modified via this mismatch.
         """
         if not self.__network.has_node(node.full_name):
@@ -2777,7 +2777,7 @@ class Model:
             If there are no nodes in the configuration with
             a beam parameter defined.
 
-        e2 : :class:`finesse.exceptions.BeamTraceException`
+        e2 : :class:`.BeamTraceException`
             If there are no stable cavities nor manually set beam parameters present
             in the model (and `invalid_action` is 'raise'). Or if a bug was encountered
             during the beam tracing routine.

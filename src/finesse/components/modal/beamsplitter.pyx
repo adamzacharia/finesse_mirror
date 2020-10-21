@@ -156,10 +156,10 @@ cdef object c_beamsplitter_fill(ConnectorWorkspace cws):
 
     Parameters
     ----------
-    beamsplitter : :class:`finesse.components.beamsplitter.Beamsplitter`
+    beamsplitter : :class:`.Beamsplitter`
         The beamsplitter object to fill.
 
-    sim : :class:`finesse.simulations.base.BaseSimulation`
+    sim : :class:`.BaseSimulation`
         A handle to the simulation.
 
     values : dict

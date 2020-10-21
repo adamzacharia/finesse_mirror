@@ -85,7 +85,7 @@ class Beamsplitter(Surface):
         Angle of mis-alignment in the interferometer plane (xbeta) and perpendicular to the
         interferometer plane (ybeta), respectively (in radians); defaults to `0`.
 
-    mass : :class:`.parameter`, optional
+    mass : float, optional
         Mass of the beamsplitter (in kilograms), defaults to ``numpy.inf`` to indicate a fixed
         surface.
 

@@ -25,8 +25,7 @@ LOGGER = logging.getLogger(__name__)
 
 
 cdef class TraceForest:
-    """Container class for all the invididual :class:`TraceTree` instances of
-    a model / simulation.
+    """Container class for all the invididual :class:`.TraceTree` instances of a model / simulation.
 
     An instance of this class is stored in a :class:`.Model`. Determination
     of all the trace trees is performed on a call to :meth:`.Model.beam_trace`
@@ -673,7 +672,7 @@ cdef class TraceTree:
 
         Returns
         -------
-        tree : :class:`TraceTree`
+        tree : :class:`.TraceTree`
             The tree representing the internal cavity path.
         """
         cdef:
@@ -729,7 +728,7 @@ cdef class TraceTree:
 
         Returns
         -------
-        tree : :class:`TraceTree`
+        tree : :class:`.TraceTree`
             The tree representing the node path.
         """
         cdef:
@@ -788,7 +787,7 @@ cdef class TraceTree:
 
         Returns
         -------
-        tree : :class:`TraceTree`
+        tree : :class:`.TraceTree`
             The tree of all paths from `node`.
         """
         cdef:
@@ -868,12 +867,12 @@ cdef class TraceTree:
 
         Parameters
         ----------
-        sub_tree : :class:`TraceTree`
+        sub_tree : :class:`.TraceTree`
             The tree to add to the left.
 
         Returns
         -------
-        sub_tree : :class:`TraceTree`
+        sub_tree : :class:`.TraceTree`
             The same tree that was added. This is useful for
             looping over a single branch of the tree as a parent
             tree can be set to the return of this method on each iteration.
@@ -920,12 +919,12 @@ cdef class TraceTree:
 
         Parameters
         ----------
-        sub_tree : :class:`TraceTree`
+        sub_tree : :class:`.TraceTree`
             The tree to add to the right.
 
         Returns
         -------
-        sub_tree : :class:`TraceTree`
+        sub_tree : :class:`.TraceTree`
             The same tree that was added. This is useful for
             looping over a single branch of the tree as a parent
             tree can be set to the return of this method on each iteration.

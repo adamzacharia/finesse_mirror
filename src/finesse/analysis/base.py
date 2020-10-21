@@ -55,7 +55,7 @@ always subclass the base analysis defined here.
 
 #         Parameters
 #         ----------
-#         validate : :class:`bool`, optional
+#         validate : :py:class:`bool`, optional
 #             Whether to validate the simulation results agains the constaints defined in this
 #             analysis.
 
@@ -66,7 +66,7 @@ always subclass the base analysis defined here.
 
 #         Raises
 #         ------
-#         ex : :class:`FinesseException`
+#         ex : :class:`.FinesseException`
 #             If an error occurs during the execution of the analysis.
 #         """
 #         self._pre_run(**kwargs)

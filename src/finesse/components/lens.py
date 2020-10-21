@@ -36,7 +36,7 @@ class Lens(Connector):
     -----
     The specified focal length `f` is only accurate when the lens is attached to spaces with index
     of refraction close to 1. This component exists so that one can use the intuitive focal length
-    parameter instead of having to set radii of curvature as with e.g. :class:`Mirror`.
+    parameter instead of having to set radii of curvature as with e.g. :class:`.Mirror`.
 
     Parameters
     ----------

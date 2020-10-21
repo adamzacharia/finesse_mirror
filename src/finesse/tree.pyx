@@ -40,7 +40,7 @@ cdef class TreeNode:
 
         Parameters
         ----------
-        network : :class:`nx.Graph`
+        network : :class:`networkx.Graph`
             The network that is to be represented as a tree.
 
         root : hashable

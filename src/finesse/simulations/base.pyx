@@ -577,13 +577,17 @@ cdef class BaseSimulation:
         return 0
 
     def get_frequency_object(self, frequency):
-        """
-        This returns a :class:`finesse.frequency.Frequency` object.
+        """Get the frequency object corresponding to the specified frequency.
 
         Parameters
         ----------
-        f : Number or :class:`finesse.element.Symbol`
-            Frequency to search for in this simulation
+        f : number or :class:`.Symbol`
+            Frequency to search for in this simulation.
+
+        Returns
+        -------
+        :class:`.Frequency`
+            The frequency object.
         """
         from finesse.element import Symbol
 

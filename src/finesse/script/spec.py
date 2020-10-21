@@ -405,9 +405,9 @@ class InstructionAdapter(metaclass=abc.ABCMeta):
         Where a `container` supports variadic arguments, i.e. `*args` and `**kwargs`, it must
         implement corresponding `args` and `kwargs` attributes.
 
-        Where a parameter value is either `None` or a :class:`~finesse.element.Parameter` with
-        value `None` and the parameter's default value is also `None`, the parameter is not
-        included in the mapping unless `include_empty` is set to `True`.
+        Where a parameter value is either `None` or a :class:`.Parameter` with value `None` and the
+        parameter's default value is also `None`, the parameter is not included in the mapping
+        unless `include_empty` is set to `True`.
 
         Parameters
         ----------

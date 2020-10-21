@@ -39,8 +39,8 @@ def transform_beam_param(ABCD, q1, nr1=1, nr2=1):
         A 2D numpy array of shape ``(2, 2)`` containing the ABCD matrix elements. Note
         that this can be a matrix of symbolic elements or a matrix of numbers.
 
-    q1 : complex, :class:`BeamParam`, symbolic, array-like
-        A complex number, :class:`BeamParam` instance or complex symbolic expression,
+    q1 : complex, :class:`.BeamParam`, symbolic, array-like
+        A complex number, :class:`.BeamParam` instance or complex symbolic expression,
         representing the beam parameter to be transformed by `ABCD`. This can also be
         an array of beam parameters (which in turn can be symbolic or numeric again).
 
@@ -52,11 +52,11 @@ def transform_beam_param(ABCD, q1, nr1=1, nr2=1):
 
     Returns
     -------
-    out : complex, :class:`BeamParam`, symbolic, :class:`numpy.ndarray`
+    out : complex, :class:`.BeamParam`, symbolic, :class:`numpy.ndarray`
         The transformed beam parameter. If `ABCD` is symbolic then a symbolic
-        expression is returned. If `q1` is a :class:`BeamParam` instance then
-        a new :class:`BeamParam` instance is returned. Note that these two
-        conditions couple such that a :class:`BeamParam` with a symbolic q
+        expression is returned. If `q1` is a :class:`.BeamParam` instance then
+        a new :class:`.BeamParam` instance is returned. Note that these two
+        conditions couple such that a :class:`.BeamParam` with a symbolic q
         attribute may be returned.
 
         If `q1` is an array of beam parameters then an array of the above types
@@ -317,8 +317,8 @@ class BeamParam:
     Descriptions of these variables are as follows:
 
     - :math:`z` --- distance to the waist position (in metres). Negative
-    values indicate a beam converging to the waist, positive is a beam
-    diverging from the waist.
+      values indicate a beam converging to the waist, positive is a beam
+      diverging from the waist.
     - :math:`w_0` --- radius of the beam at the waist (in metres).
     - :math:`zr` --- Rayleigh range of the beam (in metres).
     - :math:`w` --- radius of the beam at the current position (in metres).
@@ -438,7 +438,7 @@ class BeamParam:
         Parameters
         ----------
         as_bp : bool, optional; default: True
-            Flag indicating whether to return result as a :class:`BeamParam` instance.
+            Flag indicating whether to return result as a :class:`.BeamParam` instance.
 
         subs : dict, optional; default: None
             Dictionary of parameter substitutions.

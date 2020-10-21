@@ -11,15 +11,15 @@ LOGGER = logging.getLogger(__name__)
 def beam_trace(model, **kwargs):
     """Executes a :class:`.BeamTrace` analysis on a model.
 
-    Parameters
-    ----------
-    kwargs : dict
-        Arguments to pass to the beam trace routine. See
-        :meth:`Model.beam_trace` for the options available.
+    Other Parameters
+    ----------------
+    **kwargs
+        Arguments to pass to the beam trace routine. See :meth:`~.Model.beam_trace` for the
+        available options.
 
     Returns
     -------
-    out : :class:`SimulationTraceSolution`
+    out : :class:`.SimulationTraceSolution`
         The solution object for the model beam trace.
     """
     analysis = finesse.analysis.actions.BeamTrace("beam_trace", **kwargs)
@@ -29,11 +29,10 @@ def beam_trace(model, **kwargs):
 def abcd(model, **kwargs):
     """Executes a :class:`.ABCD` analysis on a model.
 
-    Parameters
-    ----------
-    kwargs : dict
-        Arguments to pass to the ABCD routine. See
-        :meth:`Model.ABCD` for the options available.
+    Other Parameters
+    ----------------
+    **kwargs
+        Arguments to pass to the ABCD routine. See :meth:`~.Model.ABCD` for the available options.
 
     Returns
     -------
