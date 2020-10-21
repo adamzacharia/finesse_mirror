@@ -12,4 +12,5 @@
     finesse.utilities.homs
     finesse.utilities.misc
     finesse.utilities.optimise
+    finesse.utilities.text
     finesse.utilities.units
