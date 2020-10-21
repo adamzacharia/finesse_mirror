@@ -173,6 +173,7 @@ def configure(plotting=False, log_level=None, tracebacks=None):
         yes           yes                          no          yes, user defined level  no
         yes           yes                          yes         yes, user defined level  no
     """
+    # NOTE: This function may be called multiple times and should be idempotent.
 
     class FinesseStreamHandler(logging.StreamHandler):
         """Finesse stream handler."""

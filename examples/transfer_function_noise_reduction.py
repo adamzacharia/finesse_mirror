@@ -1,7 +1,7 @@
 import finesse
 import matplotlib.pyplot as plt
 
-finesse.init_plotting()
+finesse.configure(plotting=True)
 
 kat = finesse.Model()
 kat.parse(

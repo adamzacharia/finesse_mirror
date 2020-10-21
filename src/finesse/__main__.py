@@ -329,9 +329,9 @@ def run(
         state.print(solution, indent=1)
 
         if plot:
-            from finesse import init_plotting
+            from finesse import configure
 
-            init_plotting()
+            configure(plotting=True)
             solution.plot(show=plot)
 
 
@@ -574,10 +574,9 @@ def trace(
         trace_solution.print_distances_matrix()
 
     if plot or save_figure:
-        from finesse import init_plotting
+        from finesse import configure
 
-        init_plotting()
-
+        configure(plotting=True)
         trace_solution.plot(show=plot, filename=save_figure)
 
 

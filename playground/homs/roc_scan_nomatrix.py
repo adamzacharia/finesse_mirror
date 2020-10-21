@@ -1,7 +1,6 @@
 import finesse
 
-finesse.init_plotting()
-
+finesse.configure(plotting=True)
 
 model = finesse.Model()
 model.parse(
