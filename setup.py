@@ -151,6 +151,7 @@ def ext_modules():
         ("components/modal/isolator.pyx", {}),
         ("components/modal/cavity.pyx", {}),
         ("detectors/workspace.pyx", {}),
+        ("detectors/compute/amplitude.pyx", {}),
         ("detectors/compute/camera.pyx", open_mp_args),
         ("detectors/compute/power.pyx", open_mp_args),
         ("detectors/compute/gaussian.pyx", {}),

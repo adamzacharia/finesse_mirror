@@ -66,13 +66,12 @@ cdef class MaskedDetectorWorkspace(DetectorWorkspace):
     This workspace provides a `mode_indices` C pointer (only accessible from
     other Cython code) which stores the non-masked HOM indices. This array
     will be initialised via a call to `setup_mask` - something which should be
-    performed in the _get_workspace method of the relevant detector.
+    performed in the _get_workspace method of the relevant detector OR the
+    __init__ method of the relevant detector workspace.
 
     If the detector mask is empty (i.e. no modes are being masked) then the
-    `mode_indices` pointer will be NULL - i.e. attributes of this workspace
-    should only be used if `has_mask` is True. This will all be taken care of
-    in the relevant _get_workspace methods where masked output functions are
-    only used if the detector is being masked.
+    `mode_indices` will simply be an array from `[0, Nhoms]` where `Nhoms` is
+    the total number of modes in the simulation.
     """
     def __init__(self, owner, sims):
         super().__init__(owner, sims)
@@ -92,28 +91,52 @@ cdef class MaskedDetectorWorkspace(DetectorWorkspace):
     cpdef void setup_mask(self, BaseSimulation sim):
         cdef:
             int[:, ::1] mask
-            Py_ssize_t N
+            Py_ssize_t N_mask
+            Py_ssize_t i
             Py_ssize_t count = 0
 
             int n, m
 
         self.has_mask = self.owner.has_mask
-        if not self.has_mask:
-            # Not strictly necessary but in case someone accidentally
-            # accesses num_HOMs for detector with empty mask array then
-            # the num_HOMs value here will be correct
+        if not self.has_mask: # no mask so just copy across all mode indices
             self.num_HOMs = sim.nhoms
-            return
+            self.mode_indices = <Py_ssize_t*> calloc(self.num_HOMs, sizeof(Py_ssize_t))
+            for i in range(sim.nhoms):
+                self.mode_indices[i] = i
+        else:
+            mask = self.owner.mask
+            N_mask = mask.shape[0]
+            if N_mask >= sim.nhoms:
+                raise RuntimeError(
+                    f"Error in detector {self.owner.name}:\n"
+                    f"    Length of mask array greater than or equal to number of modes"
+                )
 
-        mask = self.owner.mask
-        N = mask.shape[0]
-        self.num_HOMs = sim.nhoms - N
-        self.mode_indices = <Py_ssize_t*> calloc(self.num_HOMs, sizeof(Py_ssize_t))
+            self.num_HOMs = sim.nhoms - N_mask
+            self.mode_indices = <Py_ssize_t*> calloc(self.num_HOMs, sizeof(Py_ssize_t))
 
-        for i in range(sim.model_data.num_HOMs):
-            n = sim.homs_view[i][0]
-            m = sim.homs_view[i][1]
+            for i in range(sim.nhoms):
+                n = sim.homs_view[i][0]
+                m = sim.homs_view[i][1]
 
-            if not in_mask(n, m, mask):
-                self.mode_indices[count] = i
-                count += 1
+                if not in_mask(n, m, mask):
+                    if count >= self.num_HOMs:
+                        raise RuntimeError(
+                            f"Error in detector {self.owner.name}:\n"
+                            f"    One or more modes in the mask array do not exist in "
+                            "the model."
+                        )
+                    self.mode_indices[count] = i
+                    count += 1
+
+    cdef bint hom_in_modes(self, Py_ssize_t hom_idx):
+        """Check whether a HOM index is in the non-masked modes of the detector."""
+        if not self.has_mask:
+            return True
+
+        cdef Py_ssize_t i
+        for i in range(self.num_HOMs):
+            if self.mode_indices[i] == hom_idx:
+                return True
+
+        return False

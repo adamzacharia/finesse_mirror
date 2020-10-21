@@ -29,3 +29,4 @@ cdef class MaskedDetectorWorkspace(DetectorWorkspace):
         readonly bint has_mask
 
     cpdef void setup_mask(self, BaseSimulation sim)
+    cdef bint hom_in_modes(self, Py_ssize_t hom_idx)
