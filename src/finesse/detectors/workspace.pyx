@@ -73,8 +73,8 @@ cdef class MaskedDetectorWorkspace(DetectorWorkspace):
     `mode_indices` will simply be an array from `[0, Nhoms]` where `Nhoms` is
     the total number of modes in the simulation.
     """
-    def __init__(self, owner, sims):
-        super().__init__(owner, sims)
+    def __init__(self, owner, sims, values=None):
+        super().__init__(owner, sims, values)
 
         self.mode_indices = NULL
         self.num_HOMs = 0
@@ -88,7 +88,7 @@ cdef class MaskedDetectorWorkspace(DetectorWorkspace):
     @cython.boundscheck(False)
     @cython.wraparound(False)
     @cython.initializedcheck(False)
-    cpdef void setup_mask(self, BaseSimulation sim):
+    cpdef setup_mask(self, BaseSimulation sim):
         cdef:
             int[:, ::1] mask
             Py_ssize_t N_mask

@@ -105,6 +105,7 @@ class PowerDetectorDemod1(Detector):
                 ws.AC = None
                 ws.dc_node_id = sim.node_id(self._node)
 
+        ws.setup_mask(ws.DC)
         # Would there be any weird situation where AC and DC homs are different?
         ws.homs = ws.DC.model_data.homs_view
 
@@ -207,6 +208,7 @@ class PowerDetectorDemod2(Detector):
                 ws.AC = None
                 ws.dc_node_id = sim.node_id(self._node)
 
+        ws.setup_mask(ws.DC)
         # Would there be any weird situation where AC and DC homs are different?
         ws.homs = ws.DC.model_data.homs_view
 

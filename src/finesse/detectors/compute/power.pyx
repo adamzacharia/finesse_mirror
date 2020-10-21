@@ -106,8 +106,8 @@ cdef class PD1Values(BaseCValues):
         cdef tuple params = ("f", "phase")
         self.setup(params, sizeof(ptr), <double**>&ptr)
 
-# TODO (sjr) Derive from MaskedDetectorWorkspace and implement
-cdef class PD1Workspace(DetectorWorkspace):
+
+cdef class PD1Workspace(MaskedDetectorWorkspace):
     cdef public:
         bint output_real
         BaseSimulation DC
@@ -211,6 +211,7 @@ cdef object c_pd1_AC_output(DetectorWorkspace dws):
         ws.Aij += conj(tmp) * ws.AC.get_DC_out_fast(ws.ac_node_id, f1.audio_upper_index)
         # lower sideband conjugate is modelled
         ws.Aij += tmp * ws.AC.get_DC_out_fast(ws.ac_node_id, f1.audio_lower_index)
+        # TODO (sjr) Loop over HOMs needed here surely?
 
     # Factor of two because of signal scaling
     if ws.output_real:
@@ -230,6 +231,7 @@ cdef object c_pd1_DC_output(DetectorWorkspace dws):
         PD1Workspace ws = <PD1Workspace> dws
         frequency_info_t f1, f2
         Py_ssize_t i, j, k, n
+        Py_ssize_t m # mode index
         complex_t tmp
 
     ws.Aij = 0
@@ -239,18 +241,20 @@ cdef object c_pd1_DC_output(DetectorWorkspace dws):
             # Get the RHS view indices
             i = ws.pre_set_beats[0][n]
             j = ws.pre_set_beats[1][n]
-            for k in range(ws.DC.model_data.num_HOMs):
-                ws.Aij += ws.DC.out_view[i+k] * conj(ws.DC.out_view[j+k])
+            for k in range(ws.num_HOMs):
+                m = ws.mode_indices[k]
+                ws.Aij += ws.DC.out_view[i+m] * conj(ws.DC.out_view[j+m])
     else:
         # Do dumb thing and check everything if we have/can not optimise
         for i in range(ws.DC.num_frequencies):
             f1 = ws.DC.frequency_info[i]
             for j in range(ws.DC.num_frequencies):
                 f2 = ws.DC.frequency_info[j]
-                if f1.f - f2.f == ws.v.f:
-                    for k in range(ws.DC.model_data.num_HOMs):
-                        ws.Aij += (ws.DC.get_DC_out_fast(ws.dc_node_id, f1.index, k) *
-                            conj(ws.DC.get_DC_out_fast(ws.dc_node_id, f2.index, k)))
+                if float_eq(f1.f - f2.f, ws.v.f):
+                    for k in range(ws.num_HOMs):
+                        m = ws.mode_indices[k]
+                        ws.Aij += (ws.DC.get_DC_out_fast(ws.dc_node_id, f1.index, m) *
+                            conj(ws.DC.get_DC_out_fast(ws.dc_node_id, f2.index, m)))
 
     if ws.v.phase:
         tmp = ws.Aij*cexp(-1j * ws.v.phase * finesse.constants._DEG2RAD)
@@ -277,8 +281,8 @@ cdef class PD2Values(BaseCValues):
         cdef tuple params = ("f1", "phase1", "f2", "phase2")
         self.setup(params, sizeof(ptr), <double**>&ptr)
 
-# TODO (sjr) Derive from MaskedDetectorWorkspace and implement
-cdef class PD2Workspace(DetectorWorkspace):
+
+cdef class PD2Workspace(MaskedDetectorWorkspace):
     cdef public:
         bint output_real
         BaseSimulation DC
@@ -309,6 +313,7 @@ cdef object c_pd2_DC_output(DetectorWorkspace dws):
         PD2Workspace ws = <PD2Workspace> dws
         frequency_info_t f1, f2
         Py_ssize_t i, j, k, n
+        Py_ssize_t m # mode index
         complex_t tmp, phs
         double f_plus = ws.v.f1 + ws.v.f2
         double f_minus = ws.v.f2 - ws.v.f1
@@ -321,14 +326,16 @@ cdef object c_pd2_DC_output(DetectorWorkspace dws):
         for j in range(ws.DC.num_frequencies):
             f2 = ws.DC.frequency_info[j]
             if f1.f - f2.f == f_plus:
-                for k in range(ws.DC.model_data.num_HOMs):
-                    ws.z1 += (ws.DC.get_DC_out_fast(ws.dc_node_id, f1.index, k) *
-                        conj(ws.DC.get_DC_out_fast(ws.dc_node_id, f2.index, k)))
+                for k in range(ws.num_HOMs):
+                    m = ws.mode_indices[k]
+                    ws.z1 += (ws.DC.get_DC_out_fast(ws.dc_node_id, f1.index, m) *
+                        conj(ws.DC.get_DC_out_fast(ws.dc_node_id, f2.index, m)))
 
             if f1.f - f2.f == f_minus:
-                for k in range(ws.DC.model_data.num_HOMs):
-                    ws.z2 += (ws.DC.get_DC_out_fast(ws.dc_node_id, f1.index, k) *
-                        conj(ws.DC.get_DC_out_fast(ws.dc_node_id, f2.index, k)))
+                for k in range(ws.num_HOMs):
+                    m = ws.mode_indices[k]
+                    ws.z2 += (ws.DC.get_DC_out_fast(ws.dc_node_id, f1.index, m) *
+                        conj(ws.DC.get_DC_out_fast(ws.dc_node_id, f2.index, m)))
 
     if ws.v.phase1:
         phs = cexp(-1j * ws.v.phase1 * finesse.constants._DEG2RAD)
@@ -356,7 +363,8 @@ cdef object c_pd2_AC_output(DetectorWorkspace dws):
     cdef:
         PD2Workspace ws = <PD2Workspace> dws
         frequency_info_t f1, f2
-        Py_ssize_t i, j, n
+        Py_ssize_t i, j, k
+        Py_ssize_t m # mode index
         complex_t tmp, phs, car1, car2
         double df
         double f_plus = ws.v.f1 + ws.v.f2
@@ -373,21 +381,23 @@ cdef object c_pd2_AC_output(DetectorWorkspace dws):
         for j in range(ws.DC.num_frequencies):
             f2 = ws.DC.frequency_info[j]
             df = f1.f - f2.f
-            if df == -ws.v.f1:
-                for k in range(ws.DC.model_data.num_HOMs):
-                    car1 = ws.DC.get_DC_out_fast(ws.dc_node_id, f1.index, k)
-                    ws.z2 += car1 * ws.AC.get_DC_out_fast(ws.ac_node_id, f2.audio_lower_index, k)
+            if float_eq(df, -ws.v.f1):
+                for k in range(ws.num_HOMs):
+                    m = ws.mode_indices[k]
+                    car1 = ws.DC.get_DC_out_fast(ws.dc_node_id, f1.index, m)
+                    ws.z2 += car1 * ws.AC.get_DC_out_fast(ws.ac_node_id, f2.audio_lower_index, m)
 
-                    car2 = ws.DC.get_DC_out_fast(ws.dc_node_id, f2.index, k)
-                    ws.z2 += ws.AC.get_DC_out_fast(ws.ac_node_id, f1.audio_upper_index, k) * conj(car2)
+                    car2 = ws.DC.get_DC_out_fast(ws.dc_node_id, f2.index, m)
+                    ws.z2 += ws.AC.get_DC_out_fast(ws.ac_node_id, f1.audio_upper_index, m) * conj(car2)
 
-            if df == ws.v.f1:
-                for k in range(ws.DC.model_data.num_HOMs):
-                    car1 = ws.DC.get_DC_out_fast(ws.dc_node_id, f1.index, k)
-                    ws.z1 += car1 * ws.AC.get_DC_out_fast(ws.ac_node_id, f2.audio_lower_index, k)
+            elif float_eq(df, ws.v.f1):
+                for k in range(ws.num_HOMs):
+                    m = ws.mode_indices[k]
+                    car1 = ws.DC.get_DC_out_fast(ws.dc_node_id, f1.index, m)
+                    ws.z1 += car1 * ws.AC.get_DC_out_fast(ws.ac_node_id, f2.audio_lower_index, m)
 
-                    car2 = ws.DC.get_DC_out_fast(ws.dc_node_id, f2.index, k)
-                    ws.z1 += ws.AC.get_DC_out_fast(ws.ac_node_id, f1.audio_upper_index, k) * conj(car2)
+                    car2 = ws.DC.get_DC_out_fast(ws.dc_node_id, f2.index, m)
+                    ws.z1 += ws.AC.get_DC_out_fast(ws.ac_node_id, f1.audio_upper_index, m) * conj(car2)
 
     phs = cexp(-1j * ws.v.phase1 * finesse.constants._DEG2RAD)
     # 1/2 from cos(X)*cos(Y) = 1/2(cos(X+Y)+cos(X-Y)) expansion
