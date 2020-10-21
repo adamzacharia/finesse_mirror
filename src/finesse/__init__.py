@@ -161,17 +161,17 @@ def configure(plotting=False, log_level=None, tracebacks=None):
 
     The following table shows whether a log handler is configured:
 
-        ============  ====================  =================  =======================  ================
-        Interactive?  Log level specified?  Existing handler?  Add Finesse handler      Add null handler
-        ============  ====================  =================  =======================  ================
-        no            no                           no          no                       yes
-        no            no                           yes         no                       no
-        no            yes                          no          yes, user defined level  no
-        no            yes                          yes         yes, user defined level  no
-        yes           no                           no          yes, default level       no
-        yes           no                           yes         yes, default level       no
-        yes           yes                          no          yes, user defined level  no
-        yes           yes                          yes         yes, user defined level  no
+    ============  ====================  =================  =======================  ================
+    Interactive?  Log level specified?  Existing handler?  Add Finesse handler      Add null handler
+    ============  ====================  =================  =======================  ================
+    no            no                    no                 no                       yes
+    no            no                    yes                no                       no
+    no            yes                   no                 yes, user defined level  no
+    no            yes                   yes                yes, user defined level  no
+    yes           no                    no                 yes, default level       no
+    yes           no                    yes                yes, default level       no
+    yes           yes                   no                 yes, user defined level  no
+    yes           yes                   yes                yes, user defined level  no
     """
     # NOTE: This function may be called multiple times and should be idempotent.
 
