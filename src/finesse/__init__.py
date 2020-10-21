@@ -49,38 +49,29 @@ def write_user_config_files(force=False):
     """Copy the default config files to the user's config directory."""
     logger = logging.getLogger(__name__)
 
-    # Load the default config.
-    default_config = importlib.resources.read_binary(__package__, "finesse.ini.dist")
-
-    # Copy the default package config file contents into the user's default config path.
-    logger.info(f"Writing default config file to {CONFIG_PATHS['user_default']}.")
-    CONFIG_PATHS["user_default"].parent.mkdir(parents=True, exist_ok=True)
-    with CONFIG_PATHS["user_default"].open("wb") as fobj:
-        fobj.write(default_config)
-
-    if force or not CONFIG_PATHS["user_custom"].is_file():
-        # Load the barebone user config.
-        default_usr_config = importlib.resources.read_binary(
-            __package__, "usr.ini.dist"
-        )
+    if force or not USER_CONFIG_PATH.is_file():
         # Copy the barebone user config file contents into the user's user config path.
-        logger.info(f"Writing user config file to {CONFIG_PATHS['user_custom']}.")
-        CONFIG_PATHS["user_custom"].parent.mkdir(parents=True, exist_ok=True)
-        with CONFIG_PATHS["user_custom"].open("wb") as fobj:
-            fobj.write(default_usr_config)
+        logger.info(f"Writing user config file to {USER_CONFIG_PATH}.")
+        USER_CONFIG_PATH.parent.mkdir(parents=True, exist_ok=True)
+        with USER_CONFIG_PATH.open("wb") as fobj:
+            fobj.write(importlib.resources.read_binary(__package__, "usr.ini.dist"))
 
 
 def __read_config():
     logger = logging.getLogger(__name__)
     config = configparser.RawConfigParser()
-    parsed = config.read(CONFIG_PATHS.values())
+
+    # Load the bundled configuration.
+    with importlib.resources.path(__package__, "finesse.ini") as bundled:
+        # Parse all configurations, from lowest to highest priority.
+        parsed = config.read([bundled] + USER_CONFIG_PATHS)
 
     if not parsed:
         logger.error(
             f"Could not find a finesse config file in:\n"
-            f"    1) the current working directory (i.e. {CONFIG_PATHS['current_directory']}),\n"
-            f"    2) the custom user config path (i.e. {CONFIG_PATHS['user_custom']}), OR\n"
-            f"    3) the default user config path (i.e. {CONFIG_PATHS['user_default']})\n\n"
+            f"    1) the current working directory (i.e. {CURRENT_DIR_CONFIG_PATH}),\n"
+            f"    2) the custom user config path (i.e. {USER_CONFIG_PATH}), OR\n"
+            f"    3) the Finesse installation directory.\n\n"
             f"{PROGRAM} cannot continue with a configuration, and so will now exit."
         )
 
@@ -321,13 +312,13 @@ class TracebackHandler(metaclass=Singleton):
 # Set default locale (required for number formatting in log warnings).
 locale.setlocale(locale.LC_ALL, "")
 
-_USER_CONFIG_PATH = get_config_path()
-# Config file paths, in ascending order of priority (highest last).
-CONFIG_PATHS = {
-    "user_default": _USER_CONFIG_PATH / "default.ini",
-    "user_custom": _USER_CONFIG_PATH / "usr.ini",
-    "current_directory": Path.cwd() / "finesse.ini",
-}
+# User config file paths loaded, if they exist, in addition to the bundled configuration.
+USER_CONFIG_PATH = get_config_path() / "usr.ini"
+CURRENT_DIR_CONFIG_PATH = Path.cwd() / "finesse.ini"
+
+# User configuration paths, in order from lowest to highest priority (note: the bundled
+# configuration is parsed with even lower priority).
+USER_CONFIG_PATHS = [USER_CONFIG_PATH, CURRENT_DIR_CONFIG_PATH]
 
 write_user_config_files()
 _CONFIG = __read_config()

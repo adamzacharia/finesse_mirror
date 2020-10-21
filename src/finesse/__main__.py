@@ -10,7 +10,15 @@ from click_default_group import (
     DefaultGroup,
 )  # https://github.com/pallets/click/issues/430
 
-from . import __version__, PROGRAM, DESCRIPTION, CONFIG_PATHS, show_tracebacks
+from . import (
+    __version__,
+    PROGRAM,
+    DESCRIPTION,
+    USER_CONFIG_PATH,
+    USER_CONFIG_PATHS,
+    _CONFIG,
+    show_tracebacks,
+)
 from .utilities import graph_layouts
 
 
@@ -349,7 +357,6 @@ def run(
 def config(ctx, dump, paths):
     """Configuration information."""
     from pprint import pformat
-    from . import _CONFIG, CONFIG_PATHS
 
     state = ctx.ensure_object(KatState)
 
@@ -363,10 +370,12 @@ def config(ctx, dump, paths):
 
     if paths:
         state.print(
-            "Configuration paths (1 = highest priority):", fg="green", bold=True
+            "Configuration paths (1 = highest priority; green = found, red = not found):",
+            fg="green",
+            bold=True,
         )
 
-        for priority, path in enumerate(reversed(CONFIG_PATHS.values()), start=1):
+        for priority, path in enumerate(reversed(USER_CONFIG_PATHS), start=1):
             fg = "green" if path.exists() else "red"
             pathstr = click.format_filename(str(path))
             state.print(f"{priority}: {pathstr}", indent=1, fg=fg)
@@ -382,13 +391,13 @@ def config_edit(ctx):
     state = ctx.ensure_object(KatState)
 
     state.print("Opening user configuration in system editor...", fg="green", bold=True)
-    click.edit(filename=CONFIG_PATHS["user_custom"], extension=".ini")
+    click.edit(filename=USER_CONFIG_PATH, extension=".ini")
 
 
 @cli.command()
 @click.confirmation_option(
     prompt=(
-        f"Are you sure you wish to reset the user configuration at {CONFIG_PATHS['user_custom']}?"
+        f"Are you sure you wish to reset the user configuration at {USER_CONFIG_PATH}?"
     )
 )
 @verbose_option
