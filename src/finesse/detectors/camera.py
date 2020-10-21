@@ -520,19 +520,6 @@ class ComplexCamera(Camera, ABC):
         self.f = f
         self._changing_check = set((self.f,))
 
-    def _get_frequency(self, DC):
-        values, _ = self._eval_parameters()
-        freq = DC.frequency_map.get(values["f"], None)
-
-        if freq is None:
-            LOGGER.warning(
-                "Camera %s looking for a frequency %f that does not exist!",
-                self.name,
-                values["f"],
-            )
-
-        return freq
-
 
 @model_parameter("f", "Frequency", 0, Rebuild.Frequencies, units="Hz")
 class FieldCamera(ComplexCamera, Image):
@@ -574,9 +561,8 @@ class FieldCamera(ComplexCamera, Image):
         DC = sims[0]
 
         x, y, qx, qy = self._common_workspace_params(DC)
-        f = self._get_frequency(DC)
 
-        ws = FieldCameraWorkspace(self, sims, x, y, f.f, self._out)
+        ws = FieldCameraWorkspace(self, sims, x, y, self._out)
         ws.pre_compute_geometries(qx, qy)
         ws.cache()
 
@@ -634,9 +620,8 @@ class FieldScanLine(ComplexCamera, ScanLine):
         DC = sims[0]
 
         x, y, qx, qy = self._common_workspace_params(DC)
-        f = self._get_frequency(DC)
 
-        ws = FieldLineWorkspace(self, sims, x, y, f.f, self._out)
+        ws = FieldLineWorkspace(self, sims, x, y, self._out)
         ws.pre_compute_geometries(qx, qy)
         ws.cache()
 
@@ -680,9 +665,8 @@ class FieldPixel(ComplexCamera, Pixel):
         DC = sims[0]
 
         x, y, qx, qy = self._common_workspace_params(DC)
-        f = self._get_frequency(DC)
 
-        ws = FieldPixelWorkspace(self, sims, x, y, f.f)
+        ws = FieldPixelWorkspace(self, sims, x, y)
         ws.pre_compute_geometries(qx, qy)
         ws.cache()
 

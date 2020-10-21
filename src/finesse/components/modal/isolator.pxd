@@ -1,6 +1,7 @@
 from finesse.cmatrix cimport SubCCSView1DArray
 from finesse.knm cimport KnmMatrix, KnmWorkspace
-from finesse.components.matrixfill cimport ConnectorWorkspace, BaseCValues
+from finesse.components.workspace cimport ConnectorWorkspace
+from finesse.element cimport BaseCValues
 from finesse.simulations.base cimport BaseSimulation
 
 

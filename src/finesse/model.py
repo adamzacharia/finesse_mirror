@@ -359,7 +359,7 @@ class Model:
 
         Returns
         -------
-        :class:`nx.Graph`
+        :class:`networkx.Graph`
             The component network.
         """
 
@@ -706,8 +706,7 @@ class Model:
 
     @property
     def frequencies(self):
-        """The frequencies stored in the model as a :class:`list`
-        instance.
+        """The frequencies stored in the model as a :py:class:`list` instance.
 
         :getter: Returns a list of the model frequencies (read-only).
         """
@@ -715,9 +714,10 @@ class Model:
 
     @property
     def source_frequencies(self):
-        """The source frequencies stored in the model as a
-        :class:`Dictionary` instance, with frequencies as keys, and a list of
-        components that depend on a given frequency as values.
+        """The source frequencies stored in the model as a :py:class:`dict` instance.
+
+        The frequencies are the keys, and the values are list of components that depend on the given
+        frequency.
 
         :getter: Returns a dict of the model source frequencies (read-only).
         """
@@ -981,10 +981,10 @@ class Model:
                 delattr(self, obj.name)
 
     def reduce_get_attr(self, attr):
-        """
+        """Get an attribute of the model using a string path representation like `l1.p1.o.q`.
 
-        Example
-        -------
+        Examples
+        --------
         >>> import finesse
         >>> kat = finesse.Model()
         >>> kat.parse_legacy(\"\"\"
@@ -996,11 +996,11 @@ class Model:
         >>> \"\"\")
         >>> kat.reduce_get_attr('l1.P')
         <l1.P=1 @ 0x11aa56588>
-
         """
         return self._do_reduce_attr(attr.split("."))
 
     def reduce_set_attr(self, attr, value):
+        """Set an attribute of the model using a string path representation like `l1.p1.o.q`."""
         attrs = attr.split(".")
 
         # Set the final attribute.
@@ -1115,6 +1115,7 @@ class Model:
                     detectors.BeamPropertyDetector,
                     detectors.CavityPropertyDetector,
                     detectors.Gouy,
+                    detectors.AstigmatismDetector,
                     detectors.KnmDetector,
                 ),
             ):
@@ -1278,8 +1279,14 @@ class Model:
 
         Parameters
         ----------
-        text : :class:`str`
+        text : :py:class:`str`
             The kat script to parse.
+
+        See Also
+        --------
+        parse_legacy : Parse Finesse 2 style files.
+        parse_file : Parse a file
+        parse_legacy_file : Parse a Finesse 2 style file
         """
         from .script import parse
 
@@ -1290,8 +1297,12 @@ class Model:
 
         Parameters
         ----------
-        path : :class:`str`
+        path : :py:class:`str`
             The kat file path to parse.
+
+        See Also
+        --------
+        parse : Base parse function.
         """
         from .script import parse_file
 
@@ -1302,8 +1313,12 @@ class Model:
 
         Parameters
         ----------
-        text : :class:`str`
+        text : :py:class:`str`
             The kat script to parse.
+
+        See Also
+        --------
+        parse : Base parse function.
         """
         from .script import parse_legacy
 
@@ -1315,8 +1330,12 @@ class Model:
 
         Parameters
         ----------
-        path : :class:`str`
+        path : :py:class:`str`
             The kat file path to parse.
+
+        See Also
+        --------
+        parse : Base parse function.
         """
         from .script import parse_legacy_file
 
@@ -1927,10 +1946,10 @@ class Model:
 
         Parameters
         ----------
-        frequencies : list of :class:`finesse.element.Symbol`
+        frequencies : list of :class:`.Symbol`
             Custom list of carrier frequencies can be specfied to run the simulations with.
 
-        carrier_sim_type, signal_sim_type : object of instance :class:`~.BaseSimulation`
+        carrier_sim_type, signal_sim_type : object of instance :class:`.BaseSimulation`
             The type of simulations that should be built using this model.
 
         Returns
@@ -2087,6 +2106,10 @@ class Model:
         e2 : :obj:`networkx.NetworkXNoPath`
             If no path can be found between `from_node` and `to_node`.
         """
+        from_node, to_node, via_node = self.__parse_path_nodes(
+            from_node, to_node, via_node
+        )
+
         try:
             self.__node_exists_check(from_node)
             self.__node_exists_check(to_node)
@@ -2412,7 +2435,7 @@ class Model:
 
         Returns
         -------
-        gauss : :class:`finesse.gaussian.Gauss`
+        gauss : :class:`.Gauss`
             The Gauss object created or modified via this mismatch.
         """
         if not self.__network.has_node(node.full_name):
@@ -2487,7 +2510,9 @@ class Model:
         """See :func:`finesse.tracing.tools.compute_cavity_mismatches`"""
         return tracetools.compute_cavity_mismatches(self, cav1, cav2)
 
-    def print_cavity_mismatches(self, direction=None, tablefmt="fancy_grid"):
+    def print_cavity_mismatches(
+        self, direction=None, percent=False, tablefmt="fancy_grid"
+    ):
         """Prints the mismatches between each cavity in an easily readable table format.
 
         Parameters
@@ -2495,6 +2520,10 @@ class Model:
         direction : str, optional; default: None
             The plane to compute mismatches in, "x" for tangential, "y" for sagittal. If
             not given then tables for both planes will be printed.
+
+        percent : bool, optional; default: False
+            Whether mismatch values are displayed in terms of percentage. Defaults to
+            False such that the values are given as fractional mismatches.
 
         table_fmt : str, optional
             Table format option to pass to tabulate.
@@ -2511,12 +2540,13 @@ class Model:
         table_x = []
         table_y = []
 
+        scale = 100 if percent else 1
         for cav1 in self.cavities:
             row_x = [cav1.name]
             row_y = [cav1.name]
             for cav2 in self.cavities:
-                row_x.append(mmx[(cav1.name, cav2.name)])
-                row_y.append(mmy[(cav1.name, cav2.name)])
+                row_x.append(scale * mmx[(cav1.name, cav2.name)])
+                row_y.append(scale * mmy[(cav1.name, cav2.name)])
 
             table_x.append(row_x)
             table_y.append(row_y)
@@ -2588,7 +2618,7 @@ class Model:
         path=None,
         direction="x",
         symbolic=False,
-        solution_name="ABCD",
+        solution_name=None,
     ):
         """See :func:`finesse.tracing.tools.compute_abcd`
 
@@ -2650,6 +2680,30 @@ class Model:
             fn, tn, vn, path, q_in, direction, symbolic, solution_name, **kwargs,
         )
 
+    def astigmatism(
+        self,
+        from_node=None,
+        to_node=None,
+        via_node=None,
+        path=None,
+        qx_in=None,
+        qy_in=None,
+        symbolic=False,
+        solution_name=None,
+        **kwargs,
+    ):
+        """See :func:`finesse.tracing.tools.astigmatism`
+
+        .. note::
+
+            The only difference to the above function is that any of `from_node`, `to_node`,
+            `via_node` can be specified as strings.
+        """
+        fn, tn, vn = self.__parse_path_nodes(from_node, to_node, via_node)
+        return tracetools.astigmatism(
+            fn, tn, vn, path, qx_in, qy_in, symbolic, solution_name, **kwargs,
+        )
+
     def beam_trace(
         self,
         startnode=None,
@@ -2707,7 +2761,7 @@ class Model:
             If there are no nodes in the configuration with
             a beam parameter defined.
 
-        e2 : :class:`finesse.exceptions.BeamTraceException`
+        e2 : :class:`.BeamTraceException`
             If there are no stable cavities nor manually set beam parameters present
             in the model (and `invalid_action` is 'raise'). Or if a bug was encountered
             during the beam tracing routine.

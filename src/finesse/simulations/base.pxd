@@ -1,6 +1,6 @@
 cimport numpy as np
 from finesse.cymath cimport complex_t
-from finesse.components.matrixfill cimport ConnectorWorkspace
+from finesse.components.workspace cimport ConnectorWorkspace
 from finesse.tracing.ctracer cimport TraceForest, TraceTree
 
 from cpython.ref cimport PyObject

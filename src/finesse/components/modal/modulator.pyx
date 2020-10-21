@@ -2,8 +2,6 @@ from finesse.cymath cimport complex_t
 from finesse.cymath.complex cimport conj, cexp
 from finesse.cymath.math cimport exp, sqrt, cos, sin, asin, isfinite
 from finesse.cymath.math cimport radians
-from finesse.components.matrixfill cimport ConnectorWorkspace, BaseCValues, FillFuncWrapper
-from finesse.components.matrixfill import Connections
 from finesse.simulations.base cimport frequency_info_t, BaseSimulation, NodeBeamParam
 
 from finesse.knm cimport (
@@ -29,6 +27,7 @@ cdef extern from "constants.h":
 
 cdef class ModulatorWorkspace(ConnectorWorkspace):
     def __init__(self, object owner, BaseSimulation sim, bint refill):
+        from finesse.components.workspace import Connections
         super().__init__(owner, sim, refill, Connections(sim))
 
         self.P1i_id = sim.node_id(owner.p1.i)

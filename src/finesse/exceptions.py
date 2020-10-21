@@ -124,7 +124,7 @@ class TracebackHandler(metaclass=Singleton):
     terminal or script or within IPython or JupyterLab. Depending on the environment, either
     complete tracebacks are shown or else only the error message.
 
-    The behaviour of this handler can be configured globally using :meth:`finesse.show_tracebacks`.
+    The behaviour of this handler can be configured globally using :func:`.show_tracebacks`.
 
     This is a singleton.
     """

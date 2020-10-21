@@ -18,6 +18,9 @@
     Parameter
     GeometricParameter
     ModelElement
+    ElementValues
+    BaseCValues
+    ElementWorkspace
 
 .. rubric:: Functions
 

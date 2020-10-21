@@ -3,7 +3,7 @@ Direct probing of coupling coefficients.
 """
 
 from finesse.detectors.general import Detector
-from finesse.detectors.compute.power import (
+from finesse.detectors.compute.amplitude import (
     KnmDetectorWorkspace,
     knm_detector_output,
 )

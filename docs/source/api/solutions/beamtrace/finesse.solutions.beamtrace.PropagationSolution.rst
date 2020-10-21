@@ -53,3 +53,5 @@
     PropagationSolution.animate_acc_gouy
     PropagationSolution.animate_curvatures
     PropagationSolution.animate
+    PropagationSolution.qx
+    PropagationSolution.qy

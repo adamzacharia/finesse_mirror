@@ -1,5 +1,5 @@
 from finesse.cymath cimport complex_t
-from finesse.components.matrixfill cimport ElementWorkspace
+from finesse.element cimport ElementWorkspace
 from finesse.tracing.ctracer cimport TraceTree
 
 

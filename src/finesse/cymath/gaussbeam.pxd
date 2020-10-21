@@ -4,9 +4,11 @@ cdef extern from "complex.h" nogil:
     double cabs(double complex z)
     double cimag(double complex z)
     double creal(double complex z)
+    double complex conj(double complex z)
 
 cdef extern from "math.h" nogil:
     double atan2(double y, double x)
+    double fabs(double arg)
     double sqrt(double arg)
 
 cdef extern from "constants.h":
@@ -52,6 +54,12 @@ cpdef complex_t transform_q(
     double nr,
     double lambda0
 ) nogil
+
+cpdef inline double overlap(complex_t qx, complex_t qy) nogil:
+    cdef:
+        double d = cabs(conj(qx) - qy)
+
+    return fabs(4 * cimag(qx) * cimag(qy)) / (d * d)
 
 
 cdef void abcd_multiply(

@@ -18,7 +18,7 @@ from finesse.simulations.basematrix import BaseMatrixSimulation
 LOGGER = logging.getLogger(__name__)
 
 from finesse.detectors.general import Detector
-from finesse.components.matrixfill import DetectorWorkspace
+from finesse.detectors.workspace import DetectorWorkspace
 
 class KLUStatWorkspace(DetectorWorkspace):
     pass

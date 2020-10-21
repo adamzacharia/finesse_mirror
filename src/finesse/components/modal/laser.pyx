@@ -6,7 +6,6 @@ from finesse.cmatrix cimport SubCCSView, SubCCSView1DArray
 from finesse.knm cimport KnmMatrix
 from finesse.simulations.base cimport frequency_info_t, NodeBeamParam
 from finesse.simulations cimport BaseSimulation
-from finesse.components.matrixfill cimport ConnectorWorkspace, BaseCValues, FillFuncWrapper
 from finesse.cymath.math cimport sgn
 import numpy as np
 cimport numpy as np
@@ -71,10 +70,10 @@ cdef object c_laser_fill_rhs(ConnectorWorkspace cws):
     Parameters
     ----------
 
-    laser : :class:`finesse.components.laser.Laser`
+    laser : :class:`.Laser`
         The laser object to fill.
 
-    sim : :class:`finesse.simulations.base.BaseSimulation`
+    sim : :class:`.BaseSimulation`
         A handle to the simulation.
 
     values : dict

@@ -16,6 +16,7 @@
     Cavity.path
     Cavity.source
     Cavity.via
+    Cavity.is_fabry_perot
     Cavity.FSR
     Cavity.loss
     Cavity.finesse

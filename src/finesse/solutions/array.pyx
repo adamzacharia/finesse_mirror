@@ -8,7 +8,7 @@ import cython
 
 from collections import Iterable
 from finesse.plotting import Plotter
-from finesse.components.matrixfill cimport DetectorWorkspace
+from finesse.detectors.workspace cimport DetectorWorkspace
 from finesse.detectors.compute.camera cimport (
     CameraWorkspace, CCDWorkspace, CCDLineWorkspace, FieldCameraWorkspace, FieldLineWorkspace
 )

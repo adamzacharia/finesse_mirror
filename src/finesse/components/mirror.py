@@ -77,7 +77,7 @@ class Mirror(Surface):
         The radius of curvature of the mirror (in metres); defaults to a flat mirror (`Rc=np.inf`).
         Astigmatic mirrors can also be set with `Rc=(Rcx, Rcy)`.
 
-    mass : :class:`.parameter`, optional
+    mass : float, optional
         Mass of the mirror (in kilograms); defaults to ``numpy.inf`` to indicate a fixed surface.
 
     signal_gain : float, optional
