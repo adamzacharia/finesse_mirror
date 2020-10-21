@@ -432,13 +432,13 @@ epub_exclude_files = ["search.html"]
 
 # -- Options for intersphinx extension ---------------------------------------
 
-# Example configuration for intersphinx: refer to the Python standard library.
+# URLs up to but excluding the "objects.inv" part.
 intersphinx_mapping = {
-    "https://docs.python.org/": None,
-    "numpy": ("https://docs.scipy.org/doc/numpy/", None),
+    "https://docs.python.org/3/": None,
+    "numpy": ("https://numpy.org/doc/stable/", None),
     "scipy": ("https://docs.scipy.org/doc/scipy/reference/", None),
     "matplotlib": ("https://matplotlib.org/", None),
-    "networkx": ("https://networkx.github.io/documentation/stable/", None),
+    "networkx": ("https://networkx.org/documentation/stable/", None),
 }
 
 # -- Options for todo extension ----------------------------------------------
