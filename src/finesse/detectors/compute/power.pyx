@@ -62,13 +62,10 @@ cdef c_pd0_DC_output(DetectorWorkspace dws):
     cdef:
         PD0Workspace ws = <PD0Workspace> dws
         Py_ssize_t i
-        double re, im
         double tmp = 0
 
     for i in range(ws.rhs_index, ws.rhs_index + ws.size):
-        re = creal(ws.DC.out_view[i])
-        im = cimag(ws.DC.out_view[i])
-        tmp += re * re + im * im
+        tmp += cnorm(ws.DC.out_view[i])
 
     return tmp * ws.DC.model_data.EPSILON0_C * 0.5
 
@@ -80,16 +77,13 @@ cdef c_pd0_DC_output_masked(DetectorWorkspace dws):
         PD0Workspace ws = <PD0Workspace> dws
         Py_ssize_t i, j, k
         Py_ssize_t freq_idx
-        double re, im
         double tmp = 0
 
     for i in range(ws.DC.num_frequencies):
         freq_idx = ws.rhs_index + i
         for j in range(ws.num_HOMs):
             k = freq_idx + ws.mode_indices[j]
-            re = creal(ws.DC.out_view[k])
-            im = cimag(ws.DC.out_view[k])
-            tmp += re * re + im * im
+            tmp += cnorm(ws.DC.out_view[k])
 
     return tmp * ws.DC.model_data.EPSILON0_C * 0.5
 
