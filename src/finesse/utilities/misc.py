@@ -5,6 +5,7 @@ import functools
 import re
 from itertools import tee
 from contextlib import contextmanager
+from functools import partial
 
 import numpy as np
 
@@ -175,21 +176,39 @@ def graph_layouts():
         "bipartite",
         "multipartite_layout",
     )
+
     layouts = {}
     suffix = "_layout"
 
-    for name, func in inspect.getmembers(networkx.drawing.layout, inspect.isfunction):
-        if name.startswith("_") or not name.endswith(suffix):
-            # Not a public layout.
-            continue
+    def find_layouts(members):
+        for name, func in members:
+            if name.startswith("_") or not name.endswith(suffix):
+                # Not a public layout.
+                continue
 
-        # Strip the "_layout" part.
-        name = name[: -len(suffix)]
+            # Strip the "_layout" part.
+            name = name[: -len(suffix)]
 
-        if name in excluded:
-            continue
+            if name in excluded:
+                continue
 
-        layouts[name] = func
+            layouts[name] = func
+
+    # NetworkX's built-in layouts.
+    find_layouts(inspect.getmembers(networkx.drawing.layout, inspect.isfunction))
+
+    # pygraphviz layouts, if it's installed.
+    try:
+        import pygraphviz  # noqa: F401
+    except ImportError:
+        # Not installed.
+        pass
+    else:
+        for layout in ["neato", "dot", "fdp", "sfdp", "circo"]:
+            # Returns callable that can be called like `networkx.drawing.layout` members.
+            layouts[layout] = partial(
+                networkx.drawing.nx_agraph.pygraphviz_layout, prog=layout
+            )
 
     return layouts
 
