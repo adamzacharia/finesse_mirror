@@ -17,7 +17,7 @@ from finesse.detectors.compute import (
 )
 from finesse.detectors.compute.power import PD0Workspace, PD1Workspace, PD2Workspace
 from finesse.detectors.general import Detector
-from finesse.element import model_parameter, Rebuild, ParameterState, Parameter
+from finesse.parameter import model_parameter, Rebuild, ParameterState, Parameter
 
 LOGGER = logging.getLogger(__name__)
 

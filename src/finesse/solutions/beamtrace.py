@@ -10,7 +10,7 @@ import numpy as np
 from finesse.components import Cavity, Space
 from finesse.components.general import Connector
 from finesse.components.node import Port, OpticalNode
-from finesse.element import evaluate, Symbol
+from finesse.symbols import evaluate, Symbol
 from finesse.solutions.base import BaseSolution
 from finesse.utilities.misc import is_iterable
 

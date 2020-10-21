@@ -6,7 +6,7 @@ from abc import ABC
 
 import numpy as np
 
-from finesse import ModelElement
+from finesse.element import ModelElement
 from finesse.components import Node
 from finesse.utilities import make_modes, insert_modes
 

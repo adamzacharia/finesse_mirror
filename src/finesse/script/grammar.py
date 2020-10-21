@@ -130,7 +130,7 @@ class FunctionClosure(BaseClosure):
     ----------
     function : callable
         A function that accepts a :class:`.Model` as its only argument and returns an
-        :class:`.element.Operation`.
+        :class:`.symbols.Operation`.
     """
 
     def __init__(self, function):

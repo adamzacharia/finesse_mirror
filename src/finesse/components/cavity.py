@@ -17,7 +17,8 @@ import finesse.tracing.ctracer as ctracer
 from finesse.components.node import OpticalNode, Port
 from finesse.cymath.math import sgn
 from finesse import constants
-from finesse.element import info_parameter, ModelElement
+from finesse.element import ModelElement
+from finesse.parameter import info_parameter
 from finesse.gaussian import BeamParam
 
 LOGGER = logging.getLogger(__name__)

@@ -16,7 +16,7 @@ from hypothesis.strategies import (
 from finesse.components import Cavity
 from finesse.detectors.general import Detector
 from finesse.gaussian import Gauss
-from finesse.element import OPERATORS
+from finesse.symbols import OPERATORS
 
 
 # Available mathematical operators.

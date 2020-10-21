@@ -3,7 +3,7 @@
 import pytest
 from finesse import Model
 from finesse.components import Laser
-from finesse.element import Constant
+from finesse.symbols import Constant
 from ...util import assert_parameters_equivalent
 
 

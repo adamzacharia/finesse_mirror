@@ -1,0 +1,665 @@
+cimport cython
+
+from copy import deepcopy
+import logging
+import numbers
+import regex as re
+import weakref
+
+from finesse.element import ModelElement
+from finesse.exceptions import ComponentNotConnected, ParameterLocked
+from finesse.symbols import Symbol, FUNCTIONS
+
+
+LOGGER = logging.getLogger(__name__)
+c_reference = re.compile(r"([a-zA-Z][a-zA-Z0-9_]*).([a-zA-Z][a-zA-Z0-9_]*)")
+
+
+class ParameterRef(Symbol):
+    """
+    A symbolic instance of a parameter in the model. A parameter
+    is owned by some model element, which can be used to connect
+    its value to other aspects of the simulation.
+    """
+
+    def __init__(self, param):
+        self.__param = weakref.ref(param)
+        self.__name = f"{self.owner.name}.{self.parameter.name}"
+
+    @property
+    def parameter(self):
+        return self.__param()
+
+    @property
+    def name(self):
+        return self.__name
+
+    @property
+    def owner(self):
+        return self.parameter.component
+
+    def __eq__(self, obj):
+        if isinstance(obj, ParameterRef):
+            if obj.parameter is self.parameter:
+                return True
+        elif isinstance(obj, Parameter):
+            if obj is self.parameter:
+                return True
+
+    def __hash__(self):
+        return hash(self.parameter)
+
+    def __deepcopy__(self, memo):
+        cls = self.__class__
+        result = cls.__new__(cls)
+        memo[id(self)] = result
+        result.__dict__.update(deepcopy(self.__dict__, memo))
+        owner_id = id(self.parameter.owner)
+        new_model = memo.get(id(self.parameter.owner._model))
+
+        # We need to update this reference later on
+        # This will be called when the port property
+        # is accessed. When this happens we'll peak back
+        # at the memo once it has been filled and get
+        # the new port reference. After this the refcount
+        # for this function should goto zero and be garbage
+        # collected
+        def update_later():
+            result.__param = weakref.ref(
+                getattr(memo[owner_id], self.parameter.name)
+            )
+
+        result.__param = update_later  # just in case something calls this weakref in the meantime
+        new_model.after_deepcopy.append(update_later)
+
+        return result
+
+    def eval(self, keep_changing_symbols=False, subs=None, **kwargs):
+        #print(self)
+        kw_name = self.name.replace(".", "_")
+        kw_value = kwargs.get(kw_name)
+        if kw_value is not None:
+            return kw_value
+
+        p = self.parameter
+
+        if keep_changing_symbols and p.is_changing:
+            return self
+        if subs is not None and self in subs:
+            return subs[self]
+        if hasattr(p.value, "eval"):
+            return p.value.eval()
+        return p.value
+
+
+cdef class Parameter:
+    def __init__(self, name, description, value, units, flag, component):
+        self.__value = value
+        self.__units = units
+        self.__name = name
+        self.__full_name = f"{component.name}.{name}"
+        self.__description = description
+        self.__component = weakref.ref(component)
+        self.__component_type = type(component)
+        self._locked = False
+        self.__rebuild_flag = flag
+        self.__is_tunable = False
+        self.__update_state()
+        self.__validator = fn = ModelElement._validators[self.__component_type][self.name]
+        self.__post_setter = ModelElement._post_setters[self.__component_type][self.name]
+        self.__resolving = False
+
+    cdef __cdeepcopy__(self, Parameter new, dict memo):
+        new.__units = self.__units
+        new.__name = self.__name
+        new.__full_name = self.__full_name
+        new.__description = self.__description
+        new._locked = self._locked
+        new.__is_tunable = self.__is_tunable
+        new.state = self.state
+        new.__rebuild_flag = self.__rebuild_flag
+        new.__value = deepcopy(self.__value, memo)
+        new.__component_type = self.__component_type
+        new.__validator = self.__validator
+        new.__post_setter = self.__post_setter
+
+    def __deepcopy__(self, memo):
+        new = Parameter.__new__(Parameter)
+        memo[id(self)] = new
+        self.__cdeepcopy__(new, memo)
+
+        # Manually update the weakrefs to be correct
+        id_component = id(self.component)
+
+        if id_component not in memo:
+            # We need to update this reference later on
+            # This will be called when the port property
+            # is accessed. When this happens we'll peak back
+            # at the memo once it has been filled and get
+            # the new port reference. After this the refcount
+            # for this function should goto zero and be garbage
+            # collected
+            def update_later():
+                new.__component = weakref.ref(memo[id(self.component)])
+
+            new.__component = update_later  # just in case something calls
+            # this weakref in the meantime
+            memo[id(self.__component()._model)].after_deepcopy.append(update_later)
+        else:
+            new.__component = weakref.ref(memo[id(self.component)])
+
+        return new
+
+    cdef __update_state(self):
+        if isinstance(self.__value, (float, int)):
+            self.state = ParameterState.Numeric
+        elif self.__value is None:
+            self.state = ParameterState.NONE
+        elif isinstance(self.__value, Symbol):
+            self.state = ParameterState.Symbolic
+        elif callable(self.__value):
+            self.state = ParameterState.Unresolved
+        else:
+            raise Exception(f"Unexpected input '{self.__value}'")
+
+    @property
+    def rebuild(self):
+        return self.__rebuild_flag
+
+    @property
+    def full_name(self):
+        return self.__full_name
+
+    @property
+    def description(self):
+        return self.__description
+
+    @property
+    def ref(self):
+        return ParameterRef(self)
+
+    @property
+    def is_changing(self):
+        if self.state == ParameterState.Symbolic:
+            return self.value.is_changing
+        else:
+            return self.__is_tunable
+
+    @property
+    def is_tunable(self):
+        return self.__is_tunable
+
+    @is_tunable.setter
+    def is_tunable(self, bint value):
+        if self._locked:
+            raise ParameterLocked()
+        if self.state == ParameterState.Symbolic:
+            raise Exception(
+                f"Tunable state of {repr(self)} cannot be set to True when its value is symbolic."
+            )
+
+        self.__is_tunable = value
+
+    def resolve(self):
+        self.__resolving = True
+
+        if callable(self.value):
+            self.value = self.value(self.component._model)
+
+        self.__resolving = False
+        self.__update_state()
+
+    def lambdify(self, *args):
+        """Returns a lambda function that returns the value of this parameter.
+
+        Parameters in a symbolic function can be kept as variables by passing
+        the Parameter object as optional arguments. The returned lambda function
+        will then have len(args) arguments - effectively subsituting values at
+        call time.
+        """
+        if self.state == ParameterState.Symbolic:
+            refs = {**self.component._model.elements, **FUNCTIONS}
+            sym_str = str(self.value)
+            ARGS = []
+            for i, arg in enumerate(args):
+                ARGS.append(arg.full_name.replace('.','__'))
+                sym_str = c_reference.sub(ARGS[-1], sym_str)
+
+            return eval(f"lambda {','.join(ARGS)}: {sym_str}", refs)
+        else:
+            # if len(args) > 0:
+            #     raise Exception("Can't specify symbolic arguments to lambdify if this parameter isn't symbolic.")
+            return lambda *x: self.value
+
+    def eval(self, bint keep_changing_symbols=False):
+        """
+        Evaluates the value of this parameter. If the parameter
+        is dependant on some symbolic statement this will evaluate
+        that. If it is not the value itself is returned. This method
+        should be used when filling in matrices for computing solutions
+        of a model.
+        """
+        if self.state == ParameterState.Unresolved:
+            self.resolve()
+
+        if self.state == ParameterState.Symbolic:
+            y = self.value.eval(keep_changing_symbols=keep_changing_symbols)
+            if self.__validator is None:
+                return y
+            else:
+                return self.__validator(self.owner, y)
+
+        else:
+            return self.value
+
+    cdef _get_value(self):
+        return self.__value
+
+    @property
+    def value(self):
+        return self._get_value()
+
+    cdef void _set_value(self, value):
+        cdef bint is_symbol = isinstance(value, Symbol)
+
+        setting_fn = ModelElement._setters[type(self.owner)][self.name]
+        if setting_fn is not None and not self.__resolving and not is_symbol:
+            handle = setting_fn(self.owner)
+            if not handle.has_been_called:
+                oname = self.owner.name
+                LOGGER.warning(
+                    "Direct setting of %s.%s is not recommended. You should "
+                    "use %s.%s to set this parameter.",
+                    oname,
+                    self.name,
+                    oname,
+                    handle.__name__,
+                )
+
+        if self.locked:
+            raise ParameterLocked()
+
+        if is_symbol:
+            for p in value.parameters():
+                if p == self.ref:
+                    raise ValueError(f"Cannot set value of {self.component.name}.{self.name} to refer to itself")
+
+        if self.__is_tunable and self.state == ParameterState.Symbolic:
+            LOGGER.warn(
+                f"{repr(self)}: Setting `is_tunable` to False as new "
+                "value is symbolic, is_tunable was previously True."
+            )
+            self.__is_tunable = False
+
+        if self.__validator is None or not isinstance(value, numbers.Number):
+            self.__value = value
+        else:
+            self.__value = self.__validator(self.owner, value)
+
+        self.__update_state()
+
+        if self.__post_setter is not None:
+            self.__post_setter(self.owner)()
+
+    @value.setter
+    def value(self, value):
+        self._set_value(value)
+
+    cdef void set_double_value(self, double value):
+        """
+        UNSAFE!
+        Only use when you know the parameter should be changing.
+        """
+        if self.__validator is None:
+            self.__value = value
+        else:
+            self.__value = self.__validator(self.owner, value)
+
+        if self.__post_setter is not None:
+            self.__post_setter(self.owner)()
+
+    @property
+    def units(self):
+        if self.__units is None:
+            return ""
+        return self.__units
+
+    @property
+    def name(self):
+        return self.__name
+
+    @property
+    def full_name(self):
+        """
+        :getter: The full name of the parameter: {component name}.{parameter name}.
+        """
+        return f"{self.component.name}.{self.name}"
+
+    @property
+    def component(self):
+        return self.__component()
+
+    @property
+    def owner(self):
+        return self.__component()
+
+    @property
+    def locked(self):
+        return self._locked
+
+    @property
+    def _model(self):
+        """
+        Returns the model that this component is connected to. Raises an exception if
+        it is not connected to anything to stop code accidently using unconnected
+        components by accident.
+
+        Returns
+        -------
+        :class:`.model.Model`
+
+        Raises
+        ------
+        :class:`.exceptions.ComponentNotConnected`
+        """
+        if self.__component() is None:
+            raise ComponentNotConnected("Lost weak reference")
+        else:
+            return self.__component()._model
+
+    def _set(self, value):
+        self.value = value
+
+    def __str__(self):
+        units = self.units
+        if units:
+            units = " " + units
+        return f"{self.value}{units}"
+
+    def __repr__(self):
+        if self.__component() is None:
+            return f"<LOST WEAKREF.{self.name}={self.value}>"
+        else:
+            return f"<{self.__component().name}.{self.name}={self.value} @ {hex(id(self))}>"
+
+    def __pow__(self, power, order):
+        return self.value ** power
+
+    def __mul__(A, B):
+        if isinstance(A, Parameter):
+            return A.value * B
+        else:
+            return A * B.value
+
+    def __add__(A, B):
+        if isinstance(A, Parameter):
+            return A.value + B
+        else:
+            return A + B.value
+
+    def __sub__(A, B):
+        if isinstance(A, Parameter):
+            return A.value - B
+        else:
+            return A - B.value
+
+    def __pos__(self):
+        return self
+
+    def __neg__(self):
+        return -1 * self
+
+    def __floordiv__(A, B):
+        if isinstance(A, Parameter):
+            return A.value // B
+        else:
+            return A // B.value
+
+    def __truediv__(A, B):
+        if isinstance(A, Parameter):
+            return A.value / B
+        else:
+            return A / B.value
+
+    def __complex__(self):
+        return complex(self.value)
+
+    def __float__(self):
+        return float(self.value)
+
+    def __int__(self):
+        return int(self.value)
+
+
+cdef class GeometricParameter(Parameter):
+    """Specialised parameter class for variables which are dependencies
+    of ABCD matrices. These include surface radii of curvature, lens focal
+    lengths, beamsplitter angles of incidence, space lengths and space
+    refractive indices.
+
+    When setting the value of a GeometricParameter, the dependent ABCD
+    matrices get updated efficiently via the `update_abcd_matrices` C method.
+    """
+    def __init__(self, name, description, value, units, flag, component):
+        super().__init__(name, description, value, units, flag, component)
+
+        self.is_nr = name == "nr"
+
+    def __deepcopy__(self, memo):
+        new = GeometricParameter.__new__(GeometricParameter)
+        memo[id(self)] = new
+        self.__cdeepcopy__(new, memo)
+
+        # Manually update the weakrefs to be correct
+        id_component = id(self.component)
+
+        if id_component not in memo:
+            # We need to update this reference later on
+            # This will be called when the port property
+            # is accessed. When this happens we'll peak back
+            # at the memo once it has been filled and get
+            # the new port reference. After this the refcount
+            # for this function should goto zero and be garbage
+            # collected
+            def update_later():
+                new.__component = weakref.ref(memo[id(self.component)])
+
+            new.__component = update_later  # just in case something calls
+            # this weakref in the meantime
+            memo[id(self.__component()._model)].after_deepcopy.append(update_later)
+        else:
+            new.__component = weakref.ref(memo[id(self.component)])
+
+        return new
+
+    @cython.boundscheck(False)
+    @cython.wraparound(False)
+    @cython.initializedcheck(False)
+    cdef void update_abcd_matrices(self):
+        cdef:
+            # TODO (sjr) Should probably re-organise the way these are stored
+            #            to avoid needing to make this list each time, but not
+            #            a real issue if no bottleneck is found here
+            dict abcd_matrices = self.component._abcd_matrices
+            list matrix_handles = list(abcd_matrices.values())
+
+            object full_symbolic # Full symbolic ABCD matrix
+            double[:, ::1] M_num # Numeric ABCD matrix
+            # The optimised (only changing symbols) symbolic ABCD
+            # and corresponding matrix of is_changing flags
+            object[:, ::1] cM_sym
+            # Note that this is a matrix of ones when not in a simulation
+            int[:, ::1] is_changing
+
+            object[:, ::1] M # Actual symbolic matrix to use
+
+        if self.is_nr: # Parameter is a refractive index
+            # NOTE (sjr) The Python interaction here looks scary at first
+            #            but none of this block actually gets run during
+            #            a simulation so have no fear
+            from finesse.components import Surface
+            if self.component.portA is not None:
+                p1_comp = self.component.portA.component
+            else:
+                p1_comp = None
+            if self.component.portB is not None:
+                p2_comp = self.component.portB.component
+            else:
+                p2_comp = None
+            # and if either / both ports are associated with Surfaces
+            # then append their ABCD matrices so that they get updated
+            # too (as some of them depend on nr of attached space)
+            if isinstance(p1_comp, Surface):
+                matrix_handles.extend(list(p1_comp._abcd_matrices.values()))
+            if isinstance(p2_comp, Surface):
+                matrix_handles.extend(list(p2_comp._abcd_matrices.values()))
+
+        cdef Py_ssize_t i, j, k
+        cdef Py_ssize_t N = len(matrix_handles)
+        for i in range(N):
+            full_symbolic = matrix_handles[i][0]
+            # Total reflection means no symbolic matrix is formed
+            # so ignore it and move on
+            if full_symbolic is None:
+                continue
+
+            M_num = matrix_handles[i][1]
+            cM_sym = matrix_handles[i][2]
+            is_changing = matrix_handles[i][3]
+
+            if cM_sym is None: # not in a simulation context, use full symbolic matrix
+                M = full_symbolic
+            else: # use the reduced symbolic matrix during a simulation
+                M = cM_sym
+
+            for j in range(2):
+                for k in range(2):
+                    if is_changing[j][k]:
+                        M_num[j][k] = float(M[j][k])
+
+    cdef void set_double_value(self, double value):
+        Parameter.set_double_value(self, value)
+        self.update_abcd_matrices()
+
+    # NOTE (sjr) Seems that Cython doesn't currently support overriding
+    #            of properties for cdef classes, so need to do the below
+    #            to get around this
+    @property
+    def value(self):
+        return Parameter._get_value(self)
+
+    @value.setter
+    def value(self, value):
+        Parameter._set_value(self, value)
+        self.update_abcd_matrices()
+
+
+class _parameter:
+    """
+    Descriptor class for declaring a simulation parameter. A simulation parameter
+    is one that can be changed during a simulation and affect the resulting outputs.
+    The idea is that output dependant variables should be marked as having been changed
+    or will be changed during a simulation run. This allows us to then optimise parts of
+    the model, as we can determine what will or will not be changing. This descriptor is
+    paired with the :class:Parameter.
+
+    Parameters can then be superficially locked once a model has been built so accidentally
+    changing some parameter that isn't expected to change can flag a warning.
+    """
+
+    def __init__(self, fget, fset, flocked, doc=None):
+        self.fget = fget
+        self.fset = fset
+        self.flocked = flocked
+
+        if doc is None and fget is not None:
+            doc = fget.__doc__
+        self.__doc__ = doc
+
+    def __get__(self, obj, objtype=None):
+        if obj is None:
+            return self
+        else:
+            return self.fget(obj)
+
+    def __set__(self, obj, value):
+        if self.flocked(obj):
+            raise ParameterLocked()
+        else:
+            self.fset(obj, value)
+
+    def __delete__(self, obj):
+        raise AttributeError("can't delete parameter")
+
+    def getter(self, fget):
+        return type(self)(fget, self.fset, self.fdel, self.__doc__)
+
+    def setter(self, fset):
+        return type(self)(self.fget, fset, self.fdel, self.__doc__)
+
+
+def model_parameter(
+    name, description, default_value, rebuild_flag, units=None, validate=None, setter=None,
+    post_set=None, is_default=False, is_geometric=False,
+):
+    """Decorator to register a model parameter field in the class.
+
+    Model parameters are optimised to be varied during an axis scan.
+    """
+    if validate is None:
+        vld = None
+    else:
+        vld = lambda x, v: getattr(x, validate)(v)
+
+    # setter is the name of a method which will be the only method that can
+    # be used to set the parameter (direct setting will be forbidden)
+    if setter is None:
+        st = None
+    else:
+        st = lambda x: getattr(x, setter)
+
+    # NOTE (sjr) This doesn't actually get used anymore now that ABCDs are
+    #            updated via GeometricParameter, but leaving here anyway
+    #            in case some other post-setter is ever needed
+    # method which will get called after setting the value
+    if post_set is None:
+        ps = None
+    else:
+        ps = lambda x: getattr(x, post_set)
+
+    def func(cls):
+        p = _parameter(
+            lambda x: getattr(x, f"__param_{name}"),
+            lambda x, v: getattr(x, f"__param_{name}")._set(v),
+            lambda x: getattr(x, f"__param_{name}").locked,
+        )
+
+        cls._param_dict[cls].append((name, description, default_value, units, rebuild_flag, is_geometric))
+        cls._validators[cls][name] = vld
+        cls._setters[cls][name] = st
+        cls._post_setters[cls][name] = ps
+
+        if is_default:
+            if cls in cls._default_model_parameter:
+                raise ValueError(
+                    f"is_default cannot be set for more than one model parameter on {cls!r}"
+                )
+
+            cls._default_model_parameter[cls] = name
+
+        setattr(cls, name, p)
+        return cls
+
+    return func
+
+
+def info_parameter(name, description, units=None):
+    """Decorator to register an info parameter field in the class.
+
+    Info parameters are purely informative properties, and cannot be directly scanned using an axis.
+    """
+    def func(cls):
+        cls._info_param_dict[cls][name] = (description, units)
+        return cls
+
+    return func

@@ -7,7 +7,7 @@ from libc.stdlib cimport free, malloc
 from cpython.ref cimport PyObject
 from finesse.cymath cimport complex_t
 
-from finesse.element cimport Parameter
+from finesse.parameter cimport Parameter
 from finesse.simulations cimport BaseSimulation
 from finesse.solutions.array import ArraySolution
 from finesse.solutions.array cimport ArraySolution
