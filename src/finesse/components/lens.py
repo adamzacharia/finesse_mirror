@@ -14,7 +14,7 @@ from finesse.components.modal.lens import (
 )
 from finesse.components.general import Connector, InteractionType
 from finesse.components.node import NodeDirection, NodeType
-from finesse.element import model_parameter, Rebuild
+from finesse.parameter import model_parameter, Rebuild
 from finesse.utilities import refractive_index
 
 LOGGER = logging.getLogger(__name__)

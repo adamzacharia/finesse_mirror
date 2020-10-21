@@ -1,7 +1,7 @@
 """Expression katification unit tests."""
 
 import pytest
-from finesse.element import FUNCTIONS, CONSTANTS
+from finesse.symbols import FUNCTIONS, CONSTANTS
 from finesse.components import Laser
 
 # Functions by argument.

@@ -1,10 +1,11 @@
 import finesse
 import numpy as np
 
-from finesse.element import ModelElement, model_parameter
+from finesse.exceptions import ParameterLocked
+from finesse.element import ModelElement
+from finesse.parameter import model_parameter
 from finesse.solutions.base import BaseSolution
 from finesse.analysis.actions import Action, ActionWorkspace
-from finesse.element import ParameterLocked
 from finesse.analysis.runners import run_fsig_sweep
 
 

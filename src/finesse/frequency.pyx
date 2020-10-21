@@ -4,7 +4,10 @@ import copy
 import weakref
 import numpy as np
 
-from finesse.element import ModelElement, model_parameter, Rebuild, Symbol
+from finesse.element import ModelElement
+from finesse.parameter cimport Rebuild
+from finesse.parameter import model_parameter
+from finesse.symbols import Symbol
 from finesse.simulations cimport BaseSimulation
 
 

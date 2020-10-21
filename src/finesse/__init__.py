@@ -140,7 +140,7 @@ _CONFIG = __read_config()
 
 # TODO: decide what is to be exposed by "import finesse"
 from finesse.constants import values as constants
-from finesse.element import ModelElement, Parameter, model_parameter, Rebuild
+from finesse.parameter import Parameter, Rebuild, model_parameter
 from finesse.gaussian import BeamParam
 from finesse.model import Model
 from finesse.enums import SpatialType

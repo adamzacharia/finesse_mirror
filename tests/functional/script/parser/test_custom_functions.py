@@ -1,6 +1,6 @@
 """Kat file parser custom function tests."""
 
-from finesse.element import CONSTANTS
+from finesse.symbols import CONSTANTS
 
 
 def test_custom_function_registration__one_arg(

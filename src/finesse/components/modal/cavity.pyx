@@ -7,7 +7,7 @@ from finesse.cymath.math cimport sgn
 from finesse.simulations.base cimport BaseSimulation
 from finesse.tracing.ctracer cimport update_rt_abcd
 
-from finesse.element import Symbol
+from finesse.symbols import Symbol
 
 
 cdef extern from "constants.h":

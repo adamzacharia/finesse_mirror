@@ -9,7 +9,7 @@ import finesse
 from finesse.components.general import Connector, borrows_nodes
 from finesse.components.node import NodeDirection, NodeType
 from finesse.components.workspace import ConnectorWorkspace
-from finesse.element import model_parameter
+from finesse.parameter import model_parameter
 
 
 class PhotodiodeWorkspace(ConnectorWorkspace):
