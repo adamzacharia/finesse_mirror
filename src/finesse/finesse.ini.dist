@@ -3,6 +3,10 @@
 # Put user configuration into the 'usr.ini' file in the same directory as this file. You can
 # add and override settings below there.
 
+[logging]
+# The log format used by default whenever logging is configured by Finesse.
+log_format = %(name)25s [%(levelname)8s]: %(message)s
+
 [plotting]
 mpl_backend =
 style =

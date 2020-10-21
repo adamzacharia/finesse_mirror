@@ -17,6 +17,9 @@ from .utilities import graph_layouts
 class ClickLogColorFormatter(logging.Formatter):
     """Stdout log formatter with colors."""
 
+    # Log prefix format.
+    # NOTE: this is NOT a :py:class:`logging.Formatter` compatible format string, but rather a
+    # format specific to this class.
     PREFIX_FORMAT = "{short_name:>25s} [{record.levelname:>8s}]:"
 
     STYLES = {

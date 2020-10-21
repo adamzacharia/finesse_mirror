@@ -1,5 +1,6 @@
 """Miscellaneous utility functions for any part of Finesse."""
 
+import logging
 import abc
 import functools
 import re
@@ -161,6 +162,79 @@ def opened_file(fobj, mode):
     finally:
         if close:
             fobj.close()
+
+
+@contextmanager
+def printed_logs(logger=None, level=None, stream=None, tracebacks=None):
+    """Print log messages issued in the encapsulated context to the specified stream.
+
+    Parameters
+    ----------
+    logger : :py:class:`logging.Logger`, optional
+        The logger to print log messages for; defaults to the root Finesse logger.
+
+    level : str or int, optional
+        The minimum log levels to print. The standard log levels "debug", "info", "warning", "error"
+        and "critical" are supported, as are their corresponding level numbers (see
+        :py:mod:`logging`).
+
+    stream : :py:class:`io.IOBase`, optional
+        The stream to print logs to. Defaults to that of :py:class:`logging.Logger` (`stderr`).
+
+    tracebacks : bool, optional
+        Whether to show full tracebacks for :class:`parsing errors <.KatParserError>` raised within
+        the encapsulated context. Defaults to `None`, which leaves the current value (which is by
+        default determined by the environment in which Finesse is running) unchanged.
+
+    Examples
+    --------
+
+        >>> from finesse import Model
+        >>> from finesse.utilities import printed_logs
+        >>> model = Model()
+        >>> with printed_logs(level="debug"):
+        >>>     model.parse("laser l1 P=1")
+    """
+    from .. import show_tracebacks, PROGRAM, _CONFIG
+
+    if logger is None:
+        logger = logging.getLogger(PROGRAM)
+
+    old_level = None
+    old_tracebacks = None
+
+    if level is not None:
+        old_level = logger.level
+
+        try:
+            # Convert level name to uppercase.
+            level = level.upper()
+        except AttributeError:
+            # Probably a number.
+            pass
+
+        logger.setLevel(level)
+
+    if tracebacks is not None:
+        old_tracebacks = show_tracebacks(tracebacks)
+
+    log_format = _CONFIG["logging"]["log_format"]
+
+    handler = logging.StreamHandler(stream=stream)
+    handler.setFormatter(logging.Formatter(log_format))
+    logger.addHandler(handler)
+
+    # Run the code in the context.
+    yield
+
+    if level is not None:
+        logger.setLevel(old_level)
+
+    if old_tracebacks is not None:
+        show_tracebacks(old_tracebacks)
+
+    logger.removeHandler(handler)
+    handler.close()
 
 
 def graph_layouts():
