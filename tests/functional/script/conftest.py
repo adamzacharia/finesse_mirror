@@ -3,7 +3,7 @@
 import pytest
 from finesse.components import Isolator
 from finesse.detectors import AmplitudeDetector
-from finesse.element import model_parameter, Rebuild
+from finesse.parameter import model_parameter, Rebuild
 from finesse.analysis.actions import Xaxis
 
 

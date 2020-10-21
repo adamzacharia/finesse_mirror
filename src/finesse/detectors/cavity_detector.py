@@ -17,7 +17,7 @@ class CavityPropertyDetector(Detector):
     cavity : str
         Name of the cavity to probe.
 
-    prop : str or :class:`CavityProperty`
+    prop : str or :class:`.CavityProperty`
         Property of the cavity to probe.
 
     direction : str, optional; default: 'x'

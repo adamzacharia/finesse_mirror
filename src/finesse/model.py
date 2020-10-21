@@ -12,7 +12,6 @@ import weakref
 import numpy as np
 import networkx as nx
 import logging
-import functools
 from contextlib import contextmanager
 
 from finesse import _CONFIG
@@ -157,16 +156,16 @@ class Model:
         self._freeze()
 
     def __str__(self):
-        return self.info()
+        pieces = [
+            f"λ={round(self.lambda0 * 1e9)} nm",
+            "traced" if self.is_traced else "untraced",
+            "built" if self.is_built else "unbuilt",
+        ]
+
+        return f"Model({', '.join(pieces)})"
 
     def info(
-        self,
-        modes=True,
-        components=True,
-        detectors=True,
-        cavities=True,
-        locks=True,
-        meta_info=True,
+        self, modes=True, components=True, detectors=True, cavities=True, locks=True,
     ):
         """Get string containing information about this model.
 
@@ -175,53 +174,56 @@ class Model:
         modes, components, detectors, cavities, locks : bool, optional
             Show model component information.
 
-        meta_info : bool, optional
-            Show extra model information.
-
         Returns
         -------
         str
             The model information.
         """
+        from .utilities import format_section, format_bullet_list
+
         pieces = []
 
         if modes:
-            nmodes = ngettext(len(self.homs), "%d optical mode", "%d optical modes")
-            pieces.append(nmodes)
+            pieces.append(
+                format_section(
+                    ngettext(len(self.homs), "%d optical mode", "%d optical modes"),
+                    format_bullet_list(self.homs),
+                )
+            )
 
         if components:
-            ncomponents = ngettext(
-                len(self.components), "%d component", "%d components"
+            pieces.append(
+                format_section(
+                    ngettext(len(self.components), "%d component", "%d components"),
+                    format_bullet_list(self.components),
+                )
             )
-            pieces.append(ncomponents)
 
         if detectors:
-            ndetectors = ngettext(len(self.detectors), "%d detector", "%d detectors")
-            pieces.append(ndetectors)
+            pieces.append(
+                format_section(
+                    ngettext(len(self.detectors), "%d detector", "%d detectors"),
+                    format_bullet_list(self.detectors),
+                )
+            )
 
         if cavities:
-            ncavities = ngettext(len(self.cavities), "%d cavity", "%d cavities")
-            pieces.append(ncavities)
+            pieces.append(
+                format_section(
+                    ngettext(len(self.cavities), "%d cavity", "%d cavities"),
+                    format_bullet_list(self.cavities),
+                )
+            )
 
         if locks:
-            nlocks = ngettext(len(self.locks), "%d locking loop", "%d locking loops")
-            pieces.append(nlocks)
+            pieces.append(
+                format_section(
+                    ngettext(len(self.locks), "%d locking loop", "%d locking loops"),
+                    format_bullet_list(self.locks),
+                )
+            )
 
-        if meta_info:
-            lambdanm = round(self.lambda0 * 1e9)
-            lambdastr = f"λ={lambdanm} nm"
-            tracestatus = "traced" if self.is_traced else "untraced"
-            builtstatus = "built" if self.is_built else "unbuilt"
-            meta = ", ".join((lambdastr, tracestatus, builtstatus))
-        else:
-            meta = None
-
-        if meta is not None:
-            header = f"Model ({meta}) with:"
-        else:
-            header = f"Model with:"
-
-        text = header + "\n" + "\n".join([f"  - {piece}" for piece in pieces])
+        text = str(self) + "\n\n" + "\n".join(pieces)
 
         return text
 
@@ -357,7 +359,7 @@ class Model:
 
         Returns
         -------
-        :class:`nx.Graph`
+        :class:`networkx.Graph`
             The component network.
         """
 
@@ -445,7 +447,7 @@ class Model:
 
     @lambda0.setter
     def lambda0(self, value):
-        self.__lambda0 = value
+        self.__lambda0 = float(value)
 
     @property
     def f0(self):
@@ -704,8 +706,7 @@ class Model:
 
     @property
     def frequencies(self):
-        """The frequencies stored in the model as a :class:`list`
-        instance.
+        """The frequencies stored in the model as a :py:class:`list` instance.
 
         :getter: Returns a list of the model frequencies (read-only).
         """
@@ -713,9 +714,10 @@ class Model:
 
     @property
     def source_frequencies(self):
-        """The source frequencies stored in the model as a
-        :class:`Dictionary` instance, with frequencies as keys, and a list of
-        components that depend on a given frequency as values.
+        """The source frequencies stored in the model as a :py:class:`dict` instance.
+
+        The frequencies are the keys, and the values are list of components that depend on the given
+        frequency.
 
         :getter: Returns a dict of the model source frequencies (read-only).
         """
@@ -979,10 +981,10 @@ class Model:
                 delattr(self, obj.name)
 
     def reduce_get_attr(self, attr):
-        """
+        """Get an attribute of the model using a string path representation like `l1.p1.o.q`.
 
-        Example
-        -------
+        Examples
+        --------
         >>> import finesse
         >>> kat = finesse.Model()
         >>> kat.parse_legacy(\"\"\"
@@ -994,9 +996,22 @@ class Model:
         >>> \"\"\")
         >>> kat.reduce_get_attr('l1.P')
         <l1.P=1 @ 0x11aa56588>
-
         """
-        return functools.reduce(getattr, attr.split("."), self)
+        return self._do_reduce_attr(attr.split("."))
+
+    def reduce_set_attr(self, attr, value):
+        """Set an attribute of the model using a string path representation like `l1.p1.o.q`."""
+        attrs = attr.split(".")
+
+        # Set the final attribute.
+        setattr(
+            self._do_reduce_attr(attrs[:-1]), attrs[-1], value,
+        )
+
+    def _do_reduce_attr(self, attrs):
+        from functools import reduce
+
+        return reduce(getattr, attrs, self)
 
     def add(self, obj):
         """Adds an element (or sequence of elements) to the model - these can be
@@ -1100,6 +1115,7 @@ class Model:
                     detectors.BeamPropertyDetector,
                     detectors.CavityPropertyDetector,
                     detectors.Gouy,
+                    detectors.AstigmatismDetector,
                     detectors.KnmDetector,
                 ),
             ):
@@ -1116,6 +1132,9 @@ class Model:
 
             # compute all the cavity properties (including path determination)
             obj.initialise()
+
+            if not obj.is_stable:
+                LOGGER.warning("Cavity (%s) added to the model is unstable.", obj.name)
 
             # Turn on HOMs if model is still plane-wave
             if not self.is_modal:
@@ -1260,8 +1279,14 @@ class Model:
 
         Parameters
         ----------
-        text : :class:`str`
+        text : :py:class:`str`
             The kat script to parse.
+
+        See Also
+        --------
+        parse_legacy : Parse Finesse 2 style files.
+        parse_file : Parse a file
+        parse_legacy_file : Parse a Finesse 2 style file
         """
         from .script import parse
 
@@ -1272,8 +1297,12 @@ class Model:
 
         Parameters
         ----------
-        path : :class:`str`
+        path : :py:class:`str`
             The kat file path to parse.
+
+        See Also
+        --------
+        parse : Base parse function.
         """
         from .script import parse_file
 
@@ -1284,8 +1313,12 @@ class Model:
 
         Parameters
         ----------
-        text : :class:`str`
+        text : :py:class:`str`
             The kat script to parse.
+
+        See Also
+        --------
+        parse : Base parse function.
         """
         from .script import parse_legacy
 
@@ -1297,8 +1330,12 @@ class Model:
 
         Parameters
         ----------
-        path : :class:`str`
+        path : :py:class:`str`
             The kat file path to parse.
+
+        See Also
+        --------
+        parse : Base parse function.
         """
         from .script import parse_legacy_file
 
@@ -1352,7 +1389,7 @@ class Model:
         """
         from .script import unparse_file
 
-        return unparse_file(self, path, **kwargs)
+        return unparse_file(path, self, **kwargs)
 
     def merge(
         self, other, from_comp, from_port, to_comp, to_port, name=None, L=0, nr=1
@@ -1775,13 +1812,67 @@ class Model:
 
         self.add(connector)
 
-    def plot_graph(self):
-        """Plots the configuration with nodes positioned using the Fruchterman-Reingold \
-        force-directed algorithm."""
+    def get_network(self, network="full"):
+        """Get specified network.
+
+        Parameters
+        ----------
+        network : str, optional
+            The network type to export: full (nodes, ports and components), "components" (just
+            components), or "optical" (the optical subnetwork).
+
+        Returns
+        -------
+        :class:`networkx.DiGraph`
+            The network.
+
+        Raises
+        ------
+        ValueError
+            If the specified network is unknown.
+        """
+        ncmp = network.casefold()
+
+        if ncmp == "full":
+            return self.network
+        elif ncmp == "components":
+            return self.to_component_network()
+        elif ncmp == "optical":
+            return self.optical_network
+
+        raise ValueError(f"Unrecognised network type: '{network}'.")
+
+    def plot_graph(self, layout="planar", **kwargs):
+        """Plot the node network.
+
+        Parameters
+        ----------
+        layout : str, optional
+            The layout type to use. Any layout algorithm provided by :mod:`nx.drawing.layout` is
+            supported. Defaults to 'spring'.
+
+        Other Parameters
+        ----------------
+        **kwargs
+            Keywords supported by :meth:`~Model.get_network`.
+        """
+        from .utilities import graph_layouts, option_list
         import matplotlib.pyplot as plt
 
-        pos = nx.drawing.layout.planar_layout(self.network)
-        nx.draw(self.network, pos, with_labels=True)
+        network = self.get_network(**kwargs)
+        layouts = graph_layouts()
+
+        try:
+            posfunc = layouts[layout.casefold()]
+        except KeyError:
+            choices = option_list(layouts)
+
+            raise ValueError(
+                f"Layout '{layout}' is not available in NetworkX (choose from {choices})."
+            )
+
+        pos = posfunc(network)
+        nx.draw(network, pos, with_labels=True)
         plt.show()
 
     def _register_simulation(self, sim):
@@ -1897,10 +1988,10 @@ class Model:
 
         Parameters
         ----------
-        frequencies : list of :class:`finesse.element.Symbol`
+        frequencies : list of :class:`.Symbol`
             Custom list of carrier frequencies can be specfied to run the simulations with.
 
-        carrier_sim_type, signal_sim_type : object of instance :class:`~.BaseSimulation`
+        carrier_sim_type, signal_sim_type : object of instance :class:`.BaseSimulation`
             The type of simulations that should be built using this model.
 
         Returns
@@ -2057,6 +2148,10 @@ class Model:
         e2 : :obj:`networkx.NetworkXNoPath`
             If no path can be found between `from_node` and `to_node`.
         """
+        from_node, to_node, via_node = self.__parse_path_nodes(
+            from_node, to_node, via_node
+        )
+
         try:
             self.__node_exists_check(from_node)
             self.__node_exists_check(to_node)
@@ -2382,7 +2477,7 @@ class Model:
 
         Returns
         -------
-        gauss : :class:`finesse.gaussian.Gauss`
+        gauss : :class:`.Gauss`
             The Gauss object created or modified via this mismatch.
         """
         if not self.__network.has_node(node.full_name):
@@ -2453,6 +2548,110 @@ class Model:
         if qy is not None:
             self.__gauss_commands[node].qy = qy
 
+    def cavity_mismatch(self, cav1=None, cav2=None):
+        """See :func:`finesse.tracing.tools.compute_cavity_mismatches`"""
+        return tracetools.compute_cavity_mismatches(self, cav1, cav2)
+
+    def print_cavity_mismatches(
+        self, direction=None, percent=False, tablefmt="fancy_grid"
+    ):
+        """Prints the mismatches between each cavity in an easily readable table format.
+
+        Parameters
+        ----------
+        direction : str, optional; default: None
+            The plane to compute mismatches in, "x" for tangential, "y" for sagittal. If
+            not given then tables for both planes will be printed.
+
+        percent : bool, optional; default: False
+            Whether mismatch values are displayed in terms of percentage. Defaults to
+            False such that the values are given as fractional mismatches.
+
+        table_fmt : str, optional
+            Table format option to pass to tabulate.
+        """
+        if not self.cavities:
+            LOGGER.warning("No cavities present in the model.")
+            return
+
+        from tabulate import tabulate
+
+        mmx, mmy = self.cavity_mismatch()
+
+        headers = [cav.name for cav in self.cavities]
+        table_x = []
+        table_y = []
+
+        scale = 100 if percent else 1
+        for cav1 in self.cavities:
+            row_x = [cav1.name]
+            row_y = [cav1.name]
+            for cav2 in self.cavities:
+                row_x.append(scale * mmx[(cav1.name, cav2.name)])
+                row_y.append(scale * mmy[(cav1.name, cav2.name)])
+
+            table_x.append(row_x)
+            table_y.append(row_y)
+
+        if direction is None:
+            direction = "x", "y"
+
+        if "x" in direction:
+            headers_x = headers.copy()
+            headers_x.insert(0, "(Tangential plane)")
+            tbx = tabulate(table_x, headers_x, tablefmt=tablefmt)
+            print(tbx)
+        if "y" in direction:
+            headers_y = headers.copy()
+            headers_y.insert(0, " (Sagittal plane) ")
+            tby = tabulate(table_y, headers_y, tablefmt=tablefmt)
+            print(tby)
+
+    def __optical_node_from_str(self, name, dir_if_port="o", reject_ports=False):
+        args = name.split(".")
+        if len(args) == 2:  # name is a port string
+            if reject_ports:
+                raise ValueError(
+                    f"Via port {name} is ambiguous, cannot safely assume node "
+                    "direction. Please specify the full node string instead."
+                )
+            name += "." + dir_if_port
+        else:
+            if len(args) != 3:
+                raise ValueError(f"Unexpected port or node name format: {name}")
+
+        return self.network.nodes[name]["weakref"]()
+
+    def __parse_path_nodes(self, from_node, to_node, via_node):
+        if from_node is not None and not isinstance(from_node, OpticalNode):
+            if isinstance(from_node, Port):
+                from_node = from_node.o
+            elif isinstance(from_node, str):
+                from_node = self.__optical_node_from_str(from_node, dir_if_port="o")
+            else:
+                raise TypeError("Unexpected type for from_node.")
+
+        if to_node is not None and not isinstance(to_node, OpticalNode):
+            if isinstance(to_node, Port):
+                to_node = to_node.i
+            elif isinstance(to_node, str):
+                to_node = self.__optical_node_from_str(to_node, dir_if_port="i")
+            else:
+                raise TypeError("Unexpected type for to_node.")
+
+        if via_node is not None and not isinstance(via_node, OpticalNode):
+            if isinstance(via_node, Port):
+                raise ValueError(
+                    f"Via port {via_node} is ambiguous, cannot safely assume node "
+                    "direction. Please specify the optical node instead."
+                )
+            elif isinstance(via_node, str):
+                via_node = self.__optical_node_from_str(via_node, reject_ports=True)
+            else:
+                raise TypeError("Unexpected type for via_node.")
+
+        return from_node, to_node, via_node
+
     def ABCD(
         self,
         from_node=None,
@@ -2461,11 +2660,18 @@ class Model:
         path=None,
         direction="x",
         symbolic=False,
-        solution_name="ABCD",
+        solution_name=None,
     ):
-        """See :func:`finesse.tracing.tools.compute_abcd`"""
+        """See :func:`finesse.tracing.tools.compute_abcd`
+
+        .. note::
+
+            The only difference to the above function is that any of `from_node`, `to_node`,
+            `via_node` can be specified as strings.
+        """
+        fn, tn, vn = self.__parse_path_nodes(from_node, to_node, via_node)
         return tracetools.compute_abcd(
-            from_node, to_node, via_node, path, direction, symbolic, solution_name
+            fn, tn, vn, path, direction, symbolic, solution_name
         )
 
     def acc_gouy(
@@ -2480,22 +2686,17 @@ class Model:
         degrees=True,
         **kwargs,
     ):
-        """See :func:`finesse.tracing.tools.acc_gouy`"""
-        return tracetools.acc_gouy(
-            from_node,
-            to_node,
-            via_node,
-            path,
-            q_in,
-            direction,
-            symbolic,
-            degrees,
-            **kwargs,
-        )
+        """See :func:`finesse.tracing.tools.acc_gouy`
 
-    def cavity_mismatch(self, cav1=None, cav2=None):
-        """See :func:`finesse.tracing.tools.compute_cavity_mismatches`"""
-        return tracetools.compute_cavity_mismatches(self, cav1, cav2)
+        .. note::
+
+            The only difference to the above function is that any of `from_node`, `to_node`,
+            `via_node` can be specified as strings.
+        """
+        fn, tn, vn = self.__parse_path_nodes(from_node, to_node, via_node)
+        return tracetools.acc_gouy(
+            fn, tn, vn, path, q_in, direction, symbolic, degrees, **kwargs,
+        )
 
     def propagate_beam(
         self,
@@ -2509,17 +2710,40 @@ class Model:
         solution_name=None,
         **kwargs,
     ):
-        """See :func:`finesse.tracing.tools.propagate_beam`"""
+        """See :func:`finesse.tracing.tools.propagate_beam`
+
+        .. note::
+
+            The only difference to the above function is that any of `from_node`, `to_node`,
+            `via_node` can be specified as strings.
+        """
+        fn, tn, vn = self.__parse_path_nodes(from_node, to_node, via_node)
         return tracetools.propagate_beam(
-            from_node,
-            to_node,
-            via_node,
-            path,
-            q_in,
-            direction,
-            symbolic,
-            solution_name,
-            **kwargs,
+            fn, tn, vn, path, q_in, direction, symbolic, solution_name, **kwargs,
+        )
+
+    def astigmatism(
+        self,
+        from_node=None,
+        to_node=None,
+        via_node=None,
+        path=None,
+        qx_in=None,
+        qy_in=None,
+        symbolic=False,
+        solution_name=None,
+        **kwargs,
+    ):
+        """See :func:`finesse.tracing.tools.astigmatism`
+
+        .. note::
+
+            The only difference to the above function is that any of `from_node`, `to_node`,
+            `via_node` can be specified as strings.
+        """
+        fn, tn, vn = self.__parse_path_nodes(from_node, to_node, via_node)
+        return tracetools.astigmatism(
+            fn, tn, vn, path, qx_in, qy_in, symbolic, solution_name, **kwargs,
         )
 
     def beam_trace(
@@ -2579,7 +2803,7 @@ class Model:
             If there are no nodes in the configuration with
             a beam parameter defined.
 
-        e2 : :class:`finesse.exceptions.BeamTraceException`
+        e2 : :class:`.BeamTraceException`
             If there are no stable cavities nor manually set beam parameters present
             in the model (and `invalid_action` is 'raise'). Or if a bug was encountered
             during the beam tracing routine.

@@ -7,17 +7,13 @@ import logging
 import numpy as np
 
 from finesse.exceptions import TotalReflectionError
-from finesse.element import model_parameter, Rebuild
+from finesse.parameter import model_parameter, Rebuild
 from finesse.knm import KnmMatrix
 from finesse.utilities import refractive_index
 
 from finesse.components.general import InteractionType
 from finesse.components.surface import Surface
-from finesse.components.modal.beamsplitter import (
-    beamsplitter_fill,
-    BeamsplitterWorkspace,
-    BeamsplitterConnections,
-)
+
 from finesse.components.node import NodeDirection, NodeType
 
 LOGGER = logging.getLogger(__name__)
@@ -89,7 +85,7 @@ class Beamsplitter(Surface):
         Angle of mis-alignment in the interferometer plane (xbeta) and perpendicular to the
         interferometer plane (ybeta), respectively (in radians); defaults to `0`.
 
-    mass : :class:`.parameter`, optional
+    mass : float, optional
         Mass of the beamsplitter (in kilograms), defaults to ``numpy.inf`` to indicate a fixed
         surface.
 
@@ -112,6 +108,8 @@ class Beamsplitter(Surface):
         mass=np.inf,
         signal_gain=1e-9,
     ):
+        from finesse.components.modal.beamsplitter import BeamsplitterConnections
+
         # NOTE this is needed (for now) as it is used in _check_phi which is currently called
         #      in Surface constructor when initialising phi value
         self._cos_alpha = 1
@@ -413,6 +411,11 @@ class Beamsplitter(Surface):
         )
 
     def _get_workspace(self, sim):
+        from finesse.components.modal.beamsplitter import (
+            beamsplitter_fill,
+            BeamsplitterWorkspace,
+        )
+
         _, is_changing = self._eval_parameters()
 
         refill = (

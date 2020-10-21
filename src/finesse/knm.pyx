@@ -46,10 +46,10 @@ cdef class KnmMatrix:
         A 2D array of complex values corresponding to the underlying
         buffer of scattering matrix data.
 
-    model : :class:`finesse.model.Model`
+    model : :class:`.Model`
         The model associated with the matrix.
 
-    component : :class:`finesse.components.general.Connector`
+    component : :class:`.Connector`
         The component that the scattering matrix belongs to.
 
     kdir : str

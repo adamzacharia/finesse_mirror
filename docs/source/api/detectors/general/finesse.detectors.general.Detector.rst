@@ -19,6 +19,7 @@
     Detector.dtype_shape
     Detector.unit
     Detector.label
+    Detector.has_mask
 
 .. rubric:: Methods
 

@@ -11,7 +11,7 @@ from sly import Parser
 
 from .spec import KatSpec, ParsedStatement
 from .lexer import KatLexer, KatParameterLexer
-from ..utilities.misc import option_list
+from ..utilities import option_list
 
 LOGGER = logging.getLogger(__name__)
 
@@ -130,7 +130,7 @@ class FunctionClosure(BaseClosure):
     ----------
     function : callable
         A function that accepts a :class:`.Model` as its only argument and returns an
-        :class:`.element.Operation`.
+        :class:`.symbols.Operation`.
     """
 
     def __init__(self, function):

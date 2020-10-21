@@ -1,23 +1,25 @@
 from finesse.cymath cimport complex_t
 from finesse.cymath.homs cimport UnmPrecomputedData
 
-from finesse.components.matrixfill cimport DetectorWorkspace
-from finesse.simulations.base cimport BaseSimulation
+from finesse.detectors.workspace cimport (
+    DetectorWorkspace,
+    MaskedDetectorWorkspace,
+    OutputFuncWrapper,
+)
+from finesse.element cimport BaseCValues
+from finesse.simulations.base cimport BaseSimulation, frequency_info_t
 
 
 cdef enum ScanningAxis:
     XAXIS,
     YAXIS
 
-cdef class CameraWorkspace(DetectorWorkspace):
+cdef class CameraWorkspace(MaskedDetectorWorkspace):
     cdef:
         BaseSimulation DC
         Py_ssize_t node_id
 
         UnmPrecomputedData upd
-
-        double[::1] frequencies
-        const int[:, ::1] mask
 
         # TODO (sjr) unm_cache can get pretty large in memory for high res.
         #            beam image + lots of modes
@@ -44,6 +46,7 @@ cdef class CameraWorkspace(DetectorWorkspace):
     cpdef pre_compute_geometries(self, complex_t qx, complex_t qy)
     cpdef cache(self)
 
+### CCD type camera workspaces ###
 
 cdef class CCDWorkspace(CameraWorkspace):
     cdef:
@@ -54,19 +57,31 @@ cdef class CCDLineWorkspace(CameraWorkspace):
     cdef:
         double[::1] out
 
+# NOTE (sjr) Just here for completion / type checking, doesn't need to store anything
+#            extra beyond CameraWorkspace as it just computes a single pixel intensity
+cdef class CCDPixelWorkspace(CameraWorkspace):
+    pass
 
-cdef class FieldCameraWorkspace(CameraWorkspace):
+### Field / complex camera type workspaces ###
+
+cdef class ComplexCameraValues(BaseCValues):
+    cdef public:
+        double f
+
+cdef class ComplexCameraWorkspace(CameraWorkspace):
+    cdef:
+        ComplexCameraValues v
+
+cdef class FieldCameraWorkspace(ComplexCameraWorkspace):
     cdef:
         complex_t[:, ::1] out
-        double f
 
 
-cdef class FieldLineWorkspace(CameraWorkspace):
+cdef class FieldLineWorkspace(ComplexCameraWorkspace):
     cdef:
         complex_t[::1] out
-        double f
 
-
-cdef class FieldPixelWorkspace(CameraWorkspace):
-    cdef:
-        double f
+# NOTE (sjr) Again just here for completion / type checking, doesn't need to store anything
+#            extra beyond CameraWorkspace as it just computes a single pixel field
+cdef class FieldPixelWorkspace(ComplexCameraWorkspace):
+    pass

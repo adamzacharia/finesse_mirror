@@ -17,7 +17,6 @@
     finesse.components.laser
     finesse.components.lens
     finesse.components.ligo
-    finesse.components.matrixfill
     finesse.components.mechanical
     finesse.components.mirror
     finesse.components.modal
@@ -29,3 +28,4 @@
     finesse.components.space
     finesse.components.surface
     finesse.components.wire
+    finesse.components.workspace

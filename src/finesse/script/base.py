@@ -4,6 +4,7 @@ import abc
 import logging
 
 from .. import Model
+from ..utilities import opened_file
 
 LOGGER = logging.getLogger(__name__)
 
@@ -12,7 +13,7 @@ class BaseKatParser(metaclass=abc.ABCMeta):
     """Base kat parser defining the interface that concrete parsers should implement."""
 
     def parse(self, text, model=None, **kwargs):
-        """Parses kat code into a model.
+        """Parse kat code into a model.
 
         Parameters
         ----------
@@ -44,12 +45,14 @@ class BaseKatParser(metaclass=abc.ABCMeta):
         return self._do_parse(text, model, **kwargs)
 
     def parse_file(self, path, model=None, **kwargs):
-        """Parses kat code from a file into a model.
+        """Parse kat code from a file into a model.
 
         Parameters
         ----------
-        path : str
-            The path to load kat script from.
+        path : str or :py:class:`io.FileIO`
+            The path or file object to read kat script from. If an open file object is passed, it
+            will be read from and left open. If a path is passed, it will be opened, read from, then
+            closed.
 
         model : :class:`.Model`, optional
             Model object to add components to. If not specified, a new model will be created.
@@ -59,9 +62,8 @@ class BaseKatParser(metaclass=abc.ABCMeta):
         kwargs
             Anything else supported by the parser.
         """
-        LOGGER.info(f"Parsing kat script from path: {path}")
-
-        with open(path, "r") as fobj:
+        with opened_file(path, "r") as fobj:
+            LOGGER.info(f"Parsing kat script from {fobj.name}")
             return self.parse(fobj.read(), model=model, **kwargs)
 
     @abc.abstractmethod
@@ -73,7 +75,7 @@ class BaseKatGenerator(metaclass=abc.ABCMeta):
     """Base kat generator defining the interface that concrete generators should implement."""
 
     def dump(self, model, **kwargs):
-        """Serialise model to kat script and return as a string.
+        """Serialize model to kat script and return as a string.
 
         Parameters
         ----------
@@ -97,12 +99,14 @@ class BaseKatGenerator(metaclass=abc.ABCMeta):
         return "\n".join(self._do_generate(model, **kwargs))
 
     def dump_file(self, path, model, **kwargs):
-        """Serialise model to kat script and store in a file.
+        """Serialize model to kat script and write to a file.
 
         Parameters
         ----------
-        path : str
-            The path to save the kat script to.
+        path : str or :py:class:`io.FileIO`
+            The path or file object to write kat script to. If an open file object is passed, it
+            will be written to and left open. If a path is passed, it will be opened, written to,
+            then closed.
 
         model : :class:`.Model`
             The model to serialise.
@@ -116,7 +120,8 @@ class BaseKatGenerator(metaclass=abc.ABCMeta):
         include_meta : bool, optional
             Include metadata in comments in the dumped script; defaults to True.
         """
-        with open(path, "w") as fobj:
+        with opened_file(path, "w") as fobj:
+            LOGGER.info(f"Dumping kat script to {fobj.name}")
             fobj.writelines(self.dump(model, **kwargs))
 
     @abc.abstractmethod

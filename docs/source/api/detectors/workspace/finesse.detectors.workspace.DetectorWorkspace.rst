@@ -1,8 +1,8 @@
-===================================================
-``finesse.components.matrixfill.DetectorWorkspace``
-===================================================
+=================================================
+``finesse.detectors.workspace.DetectorWorkspace``
+=================================================
 
-.. currentmodule:: finesse.components.matrixfill
+.. currentmodule:: finesse.detectors.workspace
 
 .. rubric:: Overview
 

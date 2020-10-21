@@ -7,9 +7,9 @@ import logging
 
 import numpy as np
 
-from finesse.detectors.compute.power import ADWorkspace
+from finesse.detectors.compute.amplitude import ADWorkspace
 from finesse.detectors.general import Detector
-from finesse.element import model_parameter, Rebuild
+from finesse.parameter import model_parameter, Rebuild
 
 LOGGER = logging.getLogger(__name__)
 

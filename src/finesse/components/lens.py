@@ -14,17 +14,10 @@ from finesse.components.modal.lens import (
 )
 from finesse.components.general import Connector, InteractionType
 from finesse.components.node import NodeDirection, NodeType
-from finesse.element import model_parameter, Rebuild
+from finesse.parameter import model_parameter, Rebuild
 from finesse.utilities import refractive_index
 
 LOGGER = logging.getLogger(__name__)
-
-# from finesse.components.matrixfill import ConnectorWorkspace, Connections
-
-
-# class LensWorkspace(ConnectorWorkspace):
-#    def __init__(self, owner, sim, refill):
-#        super().__init__(owner, sim, refill, Connections(sim))
 
 
 @model_parameter(
@@ -43,7 +36,7 @@ class Lens(Connector):
     -----
     The specified focal length `f` is only accurate when the lens is attached to spaces with index
     of refraction close to 1. This component exists so that one can use the intuitive focal length
-    parameter instead of having to set radii of curvature as with e.g. :class:`Mirror`.
+    parameter instead of having to set radii of curvature as with e.g. :class:`.Mirror`.
 
     Parameters
     ----------

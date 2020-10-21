@@ -4,6 +4,7 @@ Optical cavities with associated properties.
 
 from copy import deepcopy
 import cmath
+import logging
 import math
 
 import networkx as nx
@@ -12,13 +13,15 @@ import numpy as np
 from finesse import _CONFIG
 
 import finesse.components as components
-from finesse.components.modal.cavity import CavityWorkspace
 import finesse.tracing.ctracer as ctracer
 from finesse.components.node import OpticalNode, Port
+from finesse.cymath.math import sgn
 from finesse import constants
-from finesse.element import info_parameter, ModelElement
+from finesse.element import ModelElement
+from finesse.parameter import info_parameter
 from finesse.gaussian import BeamParam
 
+LOGGER = logging.getLogger(__name__)
 
 # TODO (sjr) Add Cavity.gain property
 #            - optical gain eqn? simple for 2 mirror cav, but need general eqn.
@@ -47,12 +50,11 @@ class Cavity(ModelElement):
     holds symbolic expressions for each physical attribute of the cavity. Numeric values
     corresponding to these attributes are obtained through the relevant properties.
 
-    Adding a Cavity to a :class:`finesse.model.Model` results in the beam parameters of all
-    nodes in the cavity path being set according to the cavity eigenmode (:attr:`Cavity.q`)
-    when a beam trace is performed (e.g. at the start of a modal based simulation). The mode
-    of the cavity is then also used as a trace starting point when setting beam parameters
-    at nodes outside of the cavity - see :ref:`tracing_manual` for details on the beam tracing
-    algorithm.
+    Adding a Cavity to a :class:`.Model` results in the beam parameters of all nodes in the cavity
+    path being set according to the cavity eigenmode (:attr:`Cavity.q`) when a beam trace is
+    performed (e.g. at the start of a modal based simulation). The mode of the cavity is then also
+    used as a trace starting point when setting beam parameters at nodes outside of the cavity - see
+    :ref:`tracing_manual` for details on the beam tracing algorithm.
 
     Parameters
     ----------
@@ -153,6 +155,22 @@ class Cavity(ModelElement):
         :getter: Returns the cavity via node (read-only).
         """
         return self.__via
+
+    @property
+    def is_fabry_perot(self):
+        """Flag indicating whether the cavity is a Fabry-Perot cavity.
+
+        :getter: Returns true if the cavity is a Fabry-Perot, false otherwise (read-only).
+        """
+        if self.path is None:
+            return False
+
+        unique_spaces = set(self.path.spaces)
+        # cavity is Fabry-Perot if there's only one space in the path
+        if len(unique_spaces) == 1:
+            return True
+
+        return False
 
     ### Non-geometric properties ###
 
@@ -594,7 +612,7 @@ class Cavity(ModelElement):
         B = ABCD[0][1]
         g = getattr(self, f"g{direction}")
 
-        psi = 2 * math.acos(np.sign(B) * math.sqrt(g))
+        psi = 2 * math.acos(sgn(B) * math.sqrt(g))
 
         if deg:
             return math.degrees(psi)
@@ -866,7 +884,7 @@ class Cavity(ModelElement):
             self._length += comp.L.ref
 
     def __symbolise_FSR(self):
-        self._FSR = 0.5 * constants.C_LIGHT / self._length
+        self._FSR = constants.C_LIGHT / self._length
 
     def __symbolise_loss(self):
         from finesse.components.general import InteractionType
@@ -916,6 +934,8 @@ class Cavity(ModelElement):
         ctracer.update_rt_abcd(self.__tree, self._ABCDx, self._ABCDy)
 
     def _get_workspace(self, sim):
+        from finesse.components.modal.cavity import CavityWorkspace
+
         return CavityWorkspace(self, sim)
 
     def initialise(self):
@@ -947,6 +967,26 @@ class Cavity(ModelElement):
         self.__symbolise_FWHM()
         self.__symbolise_storage_time()
         self.__symbolise_pole()
+
+        if self.is_fabry_perot:
+            comps = list(
+                filter(
+                    lambda x: isinstance(x, components.Surface),
+                    self.path.components_only,
+                )
+            )
+            M1, M2 = comps[0], comps[-1]
+
+            R1x, R1y = M1.Rcx.value, M1.Rcy.value
+            R2x, R2y = M2.Rcx.value, M1.Rcy.value
+            if sgn(R1x) == sgn(R2x) and sgn(R1y) == sgn(R2y) and not self.is_stable:
+                LOGGER.warning(
+                    "The signs of the radii of curvature of mirrors "
+                    "%s and %s in the unstable Fabry-Perot cavity %s are equal.",
+                    M1.name,
+                    M2.name,
+                    self.name,
+                )
 
     def any_changing_params(self, geometric=False):
         """Determines whether any parameter of any component inside the

@@ -14,7 +14,7 @@ from finesse.components.modal.isolator import (
 )
 from finesse.components.general import Connector, InteractionType
 from finesse.components.node import NodeDirection, NodeType
-from finesse.element import model_parameter, Rebuild
+from finesse.parameter import model_parameter, Rebuild
 from finesse.utilities import refractive_index
 
 LOGGER = logging.getLogger(__name__)
@@ -78,8 +78,6 @@ class Isolator(Connector):
         suppression = 10 ** (-values["S"] / 20)
 
         for freq in ws.sim.frequencies:
-            is_lower_sb = freq.audio_order < 0
-
             with ws.sim.component_edge_fill3(
                 ws.owner_id, ws.connections.P1i_P2o_idx, freq.index, freq.index
             ) as mat:

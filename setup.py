@@ -133,13 +133,15 @@ def ext_modules():
         ("tree.pyx", {}),
         ("constants.pyx", {}),
         ("frequency.pyx", {}),
+        ("symbols.pyx", {}),
+        ("parameter.pyx", {}),
         ("element.pyx", {}),
         ("cmatrix.pyx", cmatrix_args),
         ("simulations/base.pyx", {}),
         ("simulations/basematrix.pyx", {}),
         ("simulations/KLU.pyx", {}),
         ("knm.pyx", open_mp_args),
-        ("components/matrixfill.pyx", {}),
+        ("components/workspace.pyx", {}),
         ("components/mechanical.pyx", {}),
         ("components/modal/mirror.pyx", {}),
         ("components/modal/beamsplitter.pyx", {}),
@@ -150,6 +152,8 @@ def ext_modules():
         ("components/modal/modulator.pyx", {}),
         ("components/modal/isolator.pyx", {}),
         ("components/modal/cavity.pyx", {}),
+        ("detectors/workspace.pyx", {}),
+        ("detectors/compute/amplitude.pyx", {}),
         ("detectors/compute/camera.pyx", open_mp_args),
         ("detectors/compute/power.pyx", open_mp_args),
         ("detectors/compute/gaussian.pyx", {}),
@@ -196,6 +200,7 @@ REQUIRES = [
     "sly",
     "h5py",
     "click",
+    "click-default-group",
     "tabulate",
     "deprecated",
 ]
@@ -216,7 +221,8 @@ EXTRAS = {
         "flake8",
         "flake8-bugbear",
         "hypothesis",
-    ]
+    ],
+    "graphviz": ["pygraphviz",],
 }
 
 CLASSIFIERS = [
@@ -272,7 +278,13 @@ setup(
     cmdclass={"build_ext": build_ext},
     zip_safe=False,
     package_data={
-        "finesse": ["plotting/style/*.mplstyle", "cmath/*.pxd", "simulations/*.pxd"]
+        "finesse": [
+            "plotting/style/*.mplstyle",
+            "cmath/*.pxd",
+            "simulations/*.pxd",
+            "finesse.ini.dist",  # Default config file.
+            "usr.ini.dist",  # Default user config file.
+        ]
     },
     # requirements
     python_requires=">=3.7",

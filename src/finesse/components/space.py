@@ -5,9 +5,9 @@ Space-type objects representing physical distances between components.
 import logging
 import numpy as np
 
-from finesse.element import model_parameter, Rebuild
+from finesse.parameter import model_parameter, Rebuild
 from finesse.components.general import Connector, InteractionType, borrows_nodes
-from finesse.components.matrixfill import ConnectionSetting
+from finesse.components.workspace import ConnectionSetting
 from finesse.components.modal.space import space_fill, SpaceWorkspace, SpaceConnections
 from finesse.components.node import NodeDirection, NodeType, Port
 

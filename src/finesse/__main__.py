@@ -1,60 +1,99 @@
 """Finesse command line interface"""
 
+import sys
 import logging
 import datetime
+import textwrap
 
 import click
+from click_default_group import (
+    DefaultGroup,
+)  # https://github.com/pallets/click/issues/430
 
-from . import __version__, PROGRAM, DESCRIPTION, set_log_verbosity
-import finesse.analysis as analysis
-from finesse import Model, init_plotting
+from . import __version__, PROGRAM, DESCRIPTION, CONFIG_PATHS, show_tracebacks
+from .utilities import graph_layouts
 
-LOGGER = logging.getLogger(__name__)
+
+class ClickLogColorFormatter(logging.Formatter):
+    """Stdout log formatter with colors."""
+
+    PREFIX_FORMAT = "{short_name:>25s} [{record.levelname:>8s}]:"
+
+    STYLES = {
+        "critical": {"fg": "red",},
+        "error": {"fg": "red",},
+        "warning": {"fg": "yellow",},
+        "info": {"fg": "green",},
+        "debug": {"fg": "blue",},
+    }
+
+    def format(self, record):
+        if record.exc_info:
+            # Skip formatting of exception info.
+            return super().format(record)
+
+        level = record.levelname.casefold()
+        msg = record.getMessage()
+
+        if level in self.STYLES:
+            # Remove "finesse." prefix.
+            short_name = (
+                record.name[8:] if record.name.startswith("finesse.") else record.name
+            )
+
+            prefix = click.style(
+                self.PREFIX_FORMAT.format(short_name=short_name, record=record),
+                **self.STYLES[level],
+            )
+            msg = "\n".join(f"{prefix} {line}" for line in msg.splitlines())
+
+        return msg
+
+
+class ClickLogHandler(logging.Handler):
+    """Log handler that prints logs in a color-supporting platform-independent way."""
+
+    # Use stderr instead of stdout.
+    _USE_STDERR = True
+
+    def emit(self, record):
+        try:
+            msg = self.format(record)
+            click.echo(msg, err=self._USE_STDERR)
+        except Exception:
+            self.handleError(record)
 
 
 class KatState:
-    """Shared state for all CLI subcommands."""
+    """Shared state for all CLI subcommands.
 
-    VERBOSITY_QUIET = 0  # still shows errors
-    VERBOSITY_WARN = 1  # show warnings
-    VERBOSITY_INFO = 2  # show info
-    VERBOSITY_DEBUG = 3  # show debug
+    This object gets built by Click when the CLI is called and encapsulates global settings for
+    use by individual commands/groups.
+    """
 
-    VERBOSITY_DEFAULT = VERBOSITY_WARN
+    VERBOSITY_DEFAULT = logging.WARNING
 
     def __init__(self):
-        self._verbosity = None
+        # Set up the Finesse logger.
+        self.logger = logging.getLogger(PROGRAM)
+        handler = ClickLogHandler()
+        handler.setFormatter(ClickLogColorFormatter())
+        self.logger.addHandler(handler)
 
-        # Default values.
         self.verbosity = self.VERBOSITY_DEFAULT
+
+        # Log the version now that we've set everything up.
+        self.logger.debug(f"{PROGRAM} {__version__}")
 
     @property
     def verbosity(self):
         """Log verbosity on stdout"""
-        return self._verbosity
+        return self.logger.getEffectiveLevel()
 
     @verbosity.setter
     def verbosity(self, verbosity):
-        verbosity = int(verbosity)
-
-        if verbosity < self.VERBOSITY_QUIET:
-            verbosity = self.VERBOSITY_QUIET
-
-        self._verbosity = verbosity
-        self.update_log_verbosity()
-
-        # Write some debug info now that we've set up the logger.
-        LOGGER.debug("init %s %s", PROGRAM, __version__)
-
-    @property
-    def verbosity_log_level(self):
-        """Verbosity level for logger."""
-        level = logging.ERROR - 10 * self.verbosity
-
-        if level < 0:
-            level = 0
-
-        return level
+        verbosity = min(logging.CRITICAL, max(logging.DEBUG, verbosity))
+        self.logger.setLevel(verbosity)
 
     @property
     def verbose(self):
@@ -62,79 +101,457 @@ class KatState:
 
         Returns True if the verbosity is enough for INFO or DEBUG messages to be displayed.
         """
-        return self.verbosity >= self.VERBOSITY_INFO
+        return self.verbosity <= self.VERBOSITY_DEFAULT
 
-    def update_log_verbosity(self):
-        """Update logger verbosity level from this object's verbosity settings"""
-        set_log_verbosity(self.verbosity_log_level)
+    @property
+    def debug(self):
+        return show_tracebacks()
 
-    def print_banner(self, kat_file=None):
+    @debug.setter
+    def debug(self, value):
+        show_tracebacks(value)
+
+    def print(
+        self, text, indent=0, error=False, exit_=False, exit_code=False, **kwargs
+    ):
+        text = str(text)
+
+        if indent > 0:
+            text = textwrap.indent(text, " " * 4)
+
+        click.secho(text, err=error, **kwargs)
+
+        if exit_:
+            sys.exit(exit_code)
+
+    def print_error(
+        self, title, exception_or_msg=None, exit_=True, exit_code=1, **kwargs
+    ):
+        if exception_or_msg is not None:
+            self.print(title, error=True, fg="red", bold=True)
+
+            if self.debug and isinstance(exception_or_msg, BaseException):
+                # Print the full traceback.
+                import traceback
+
+                # FIXME: use click stream.
+                exception_or_msg = traceback.format_exc()
+
+            self.print(
+                exception_or_msg,
+                indent=1,
+                error=True,
+                fg="red",
+                exit_=True,
+                exit_code=1,
+                **kwargs,
+            )
+        else:
+            self.print(title, error=True, fg="red", exit_=True, exit_code=1, **kwargs)
+
+    def print_banner(self, kat_file=None, **kwargs):
         """Print Finesse banner."""
         if not self.verbose:
             return
 
-        if kat_file:
-            input_file = kat_file.name
-
+        input_file = f"Input file: {kat_file.name}" if kat_file else ""
         timenow = datetime.datetime.now().strftime("%d %B %Y, %H:%M:%S")
-        click.echo(
-            """------------------------------------------------------------------------
-                     FINESSE {}
+
+        self.print(
+            f"""------------------------------------------------------------------------
+                     FINESSE {__version__}
         o_.-=.       Frequency domain INterferomEter Simulation SoftwarE
         (\\'\".\\|                         http://www.gwoptics.org/finesse/
         .>' (_--.
-    _=/d   ,^\\       Input file {input_file}
+    _=/d   ,^\\       {input_file}
     ~~ \\)-'   '
     / |
-    '  '                                         {time}
-------------------------------------------------------------------------""".format(
-                __version__, time=timenow, input_file=input_file
-            )
+    '  '                                       {timenow}
+------------------------------------------------------------------------""",
+            **kwargs,
         )
 
 
 def set_verbosity(ctx, option, value):
     """Callback to set stdout verbosity for root CLI command."""
+    if not value:
+        return
+
     state = ctx.ensure_object(KatState)
 
-    if option.name == "verbose" and value:
-        state.verbosity = state.VERBOSITY_DEBUG
-    elif option.name == "quiet" and value:
-        state.verbosity = state.VERBOSITY_QUIET
+    if option.name == "verbose":
+        offset = -10 * value
+    elif option.name == "quiet":
+        offset = 10 * value
+    else:
+        raise ValueError("Unsupported option.")
+
+    state.verbosity = state.VERBOSITY_DEFAULT + offset
 
 
-@click.command(help=DESCRIPTION)
-@click.argument("file", type=click.File())
-@click.option(
-    "--start",
-    type=float,
-    help="Simulation start value. If specified, this overrides the start value "
-    "specified in the parsed file.",
+def set_debug(ctx, option, value):
+    if not value:
+        return
+
+    state = ctx.ensure_object(KatState)
+    state.debug = value
+
+
+def print_banner(ctx, option, value):
+    """Show the Finesse banner and exit."""
+    if not value:
+        return
+
+    state = ctx.ensure_object(KatState)
+    state.print_banner(exit_=True)
+
+
+def parse_path(state, path, legacy=False, **error_kwargs):
+    from finesse.script import parse_file, parse_legacy_file
+
+    try:
+        if legacy:
+            return parse_legacy_file(path)
+        else:
+            return parse_file(path)
+    except Exception as error:
+        state.print_error(f"PARSING ERROR:", error, **error_kwargs)
+
+
+input_file_argument = click.argument("input_file", type=click.File("r"))
+output_file_argument = click.argument("output_file", type=click.File("w"), default="-")
+graph_layout_argument = click.option(
+    "--layout",
+    type=click.Choice(graph_layouts().keys()),
+    default="planar",
+    help="Graph layout algorithm to use.",
 )
-@click.option(
-    "--stop",
-    type=float,
-    help="Simulation stop value. If specified, this overrides the stop value "
-    "specified in the parsed file.",
+network_type_argument = click.option(
+    "-t",
+    "--type",
+    "network_type",
+    type=click.Choice(("full", "components", "optical")),
+    default="full",
+    help="Network to plot.",
 )
-@click.option(
-    "--steps",
-    type=int,
-    help="Number of steps to simulate between --start and --stop. If specified, "
-    "this overrides the number of steps specified in the parsed file.",
-)
-@click.option(
+legacy_option = click.option(
     "--legacy",
     is_flag=True,
     default=False,
-    help="Parse kat files using the legacy Finesse 2 syntax."
-    "this overrides the number of steps specified in the parsed file.",
+    help="Specify that the input file uses Finesse 2 syntax.",
+)
+verbose_option = click.option(
+    "-v",
+    "--verbose",
+    count=True,
+    callback=set_verbosity,
+    expose_value=False,
+    is_eager=True,
+    help="Increase verbosity of log output (can be specified multiple times).",
+)
+quiet_option = click.option(
+    "-q",
+    "--quiet",
+    count=True,
+    callback=set_verbosity,
+    expose_value=False,
+    is_eager=True,
+    help="Decrease verbosity of log output (can be specified multiple times).",
+)
+debug_option = click.option(
+    "--debug",
+    is_flag=True,
+    default=False,
+    callback=set_debug,
+    expose_value=False,
+    is_eager=True,
+    help="Enable debug mode (print tracebacks).",
+)
+
+
+@click.group(cls=DefaultGroup, default="run", help=DESCRIPTION)
+@click.option(
+    "--banner",
+    is_flag=True,
+    default=False,
+    callback=print_banner,
+    expose_value=False,
+    is_eager=True,
+    help=print_banner.__doc__,
+)
+@click.version_option(version=__version__, prog_name=PROGRAM)
+@click.pass_context
+def cli(ctx):
+    pass
+
+
+@cli.command()
+@input_file_argument
+@click.option(
+    "--plot/--no-plot",
+    default=True,
+    show_default=True,
+    help="Display results as figure.",
 )
 @click.option(
-    "--ignore-block",
-    "ignored_blocks",
-    multiple=True,
-    help="Ignore the specified block. Can be specified multiple times.",
+    "--trace/--no-trace",
+    default=False,
+    show_default=True,
+    help="Displays the results of a beam trace of the model.",
+)
+@legacy_option
+@verbose_option
+@quiet_option
+@debug_option
+@click.pass_context
+def run(
+    ctx, input_file, plot, trace, legacy,
+):
+    """Run a Finesse script."""
+    state = ctx.ensure_object(KatState)
+    state.print_banner(input_file)
+
+    model = parse_path(state, input_file, legacy=legacy)
+
+    try:
+        solution = model.run()
+    except Exception as error:
+        state.print_error("ANALYSIS ERROR:", error)
+
+    if trace:
+        try:
+            trace_solution = model.beam_trace()
+        except Exception as error:
+            state.print_error("TRACE ERROR:", error)
+
+        state.print("Trace:", fg="green", bold=True)
+        state.print(trace_solution)
+
+    if solution is not None:
+        state.print("Solution:", fg="green", bold=True)
+        state.print(solution, indent=1)
+
+        if plot:
+            from finesse import init_plotting
+
+            init_plotting()
+            solution.plot(show=plot)
+
+
+@cli.command()
+@click.option(
+    "--dump/--no-dump",
+    is_flag=True,
+    default=False,
+    show_default=True,
+    help="Show the current configuration.",
+)
+@click.option(
+    "--paths",
+    is_flag=True,
+    default=False,
+    show_default=True,
+    help="Show the paths used to build the configuration.",
+)
+@verbose_option
+@quiet_option
+@debug_option
+@click.pass_context
+def config(ctx, dump, paths):
+    """Configuration information."""
+    from pprint import pformat
+    from . import _CONFIG, CONFIG_PATHS
+
+    state = ctx.ensure_object(KatState)
+
+    config = pformat(
+        {section: dict(_CONFIG[section]) for section in _CONFIG.sections()}
+    )
+
+    if dump:
+        state.print("Current configuration:", fg="green", bold=True)
+        state.print(config)
+
+    if paths:
+        state.print(
+            "Configuration paths (1 = highest priority):", fg="green", bold=True
+        )
+
+        for priority, path in enumerate(reversed(CONFIG_PATHS.values()), start=1):
+            fg = "green" if path.exists() else "red"
+            pathstr = click.format_filename(str(path))
+            state.print(f"{priority}: {pathstr}", indent=1, fg=fg)
+
+
+@cli.command()
+@verbose_option
+@quiet_option
+@debug_option
+@click.pass_context
+def config_edit(ctx):
+    """Open the user configuration in the system default editor."""
+    state = ctx.ensure_object(KatState)
+
+    state.print("Opening user configuration in system editor...", fg="green", bold=True)
+    click.edit(filename=CONFIG_PATHS["user_custom"], extension=".ini")
+
+
+@cli.command()
+@click.confirmation_option(
+    prompt=(
+        f"Are you sure you wish to reset the user configuration at {CONFIG_PATHS['user_custom']}?"
+    )
+)
+@verbose_option
+@quiet_option
+@debug_option
+@click.pass_context
+def config_reset(ctx):
+    """Reset the user configuration."""
+    from . import write_user_config_files
+
+    state = ctx.ensure_object(KatState)
+    write_user_config_files(force=True)
+
+    state.print(f"Successfully reset user configuration.", fg="green", bold=True)
+
+
+@cli.command()
+@input_file_argument
+@click.option(
+    "--summary/--no-summary", is_flag=True, default=True, help="Show summary."
+)
+@legacy_option
+@verbose_option
+@quiet_option
+@debug_option
+@click.pass_context
+def info(ctx, input_file, summary, legacy):
+    """Print information about a model parsed from a script."""
+    state = ctx.ensure_object(KatState)
+    state.print_banner(input_file)
+
+    model = parse_path(state, input_file, legacy=legacy)
+
+    if summary:
+        state.print("Summary:", fg="green", bold=True)
+        state.print(model.info())
+
+
+@cli.command()
+@input_file_argument
+@click.option(
+    "--from", "from_", help="Start node.",
+)
+@click.option(
+    "--to", help="Stop node.",
+)
+@legacy_option
+@verbose_option
+@quiet_option
+@debug_option
+@click.pass_context
+def path(ctx, input_file, from_, to, legacy):
+    """Print information about a path through the parsed model."""
+    state = ctx.ensure_object(KatState)
+    state.print_banner(input_file)
+
+    model = parse_path(state, input_file, legacy=legacy)
+
+    state.print(model.path(from_, to))
+
+
+@cli.command()
+@input_file_argument
+@network_type_argument
+@graph_layout_argument
+@click.option(
+    "--graphviz",
+    is_flag=True,
+    default=False,
+    show_default=True,
+    help="Generate layout and display using Graphviz.",
+)
+@legacy_option
+@verbose_option
+@quiet_option
+@debug_option
+@click.pass_context
+def graph(ctx, input_file, network_type, layout, graphviz, legacy):
+    """Show the parsed model graph."""
+    state = ctx.ensure_object(KatState)
+    state.print_banner(input_file)
+
+    model = parse_path(state, input_file, legacy=legacy)
+
+    if graphviz:
+        from networkx.drawing.nx_agraph import view_pygraphviz
+
+        graphviz_layouts = ("neato", "dot", "fdp", "sfdp", "circo")
+        gvlayout = layout.casefold()
+
+        if gvlayout not in graphviz_layouts:
+            state.print_error(
+                f"When --graphviz is specified, --layout must be one of "
+                f"{', '.join(graphviz_layouts)}."
+            )
+
+        network = model.get_network(network_type)
+
+        try:
+            view_pygraphviz(network, prog=gvlayout)
+        except ImportError as e:
+            state.print_error("Dependency not installed", e)
+    else:
+        model.plot_graph(layout=layout, network=network_type)
+
+
+@cli.command()
+@input_file_argument
+@click.option(
+    "--direction",
+    type=click.Choice(("x", "y")),
+    help="Direction to compute mismatches in. If not specified, both 'x' and 'y' are computed.",
+)
+@legacy_option
+@verbose_option
+@quiet_option
+@debug_option
+@click.pass_context
+def mismatches(ctx, input_file, direction, legacy):
+    """Mismatch tools."""
+    state = ctx.ensure_object(KatState)
+    state.print_banner(input_file)
+
+    model = parse_path(state, input_file, legacy=legacy)
+
+    try:
+        model.print_cavity_mismatches(direction=direction)
+    except Exception as error:
+        state.print_error("TRACE ERROR:", error)
+
+
+@cli.command()
+@input_file_argument
+@click.option(
+    "--from", "from_", help="Start node.",
+)
+@click.option(
+    "--to", help="Stop node.",
+)
+@click.option(
+    "--symbolic",
+    is_flag=True,
+    default=False,
+    show_default=True,
+    help="Perform symbolic trace computation.",
+)
+@click.option(
+    "--print-distances",
+    is_flag=True,
+    default=False,
+    show_default=True,
+    help="Print component distances matrix.",
 )
 @click.option(
     "--plot/--no-plot",
@@ -145,107 +562,129 @@ def set_verbosity(ctx, option, value):
 @click.option(
     "--save-figure",
     type=click.File("wb", lazy=False),
-    multiple=True,
-    help="Save image of figure to file. Can be specified multiple times.",
+    help="Save image of figure to file.",
 )
-@click.option(
-    "--kat2-compare",
-    is_flag=True,
-    default=False,
-    help="Simulate using both this tool and Finesse 2, and overlay the results.",
-)
-@click.option(
-    "--kat2-path",
-    type=click.Path(exists=True),
-    envvar="KATPATH",
-    help="Path to Finesse 2 directory for --kat2-compare. If not specified, the "
-    "environment variable KATPATH is searched.",
-)
-@click.option(
-    "--trace/--no-trace",
-    default=True,
-    show_default=True,
-    help="Displays the results of a beam trace of the model.",
-)
-@click.option(
-    "-v",
-    "--verbose",
-    is_flag=True,
-    default=False,
-    callback=set_verbosity,
-    expose_value=False,
-    is_eager=True,
-    help="Increase verbose output.",
-)
-@click.option(
-    "-q",
-    "--quiet",
-    is_flag=True,
-    default=False,
-    callback=set_verbosity,
-    expose_value=False,
-    help="Silence output.",
-)
-@click.version_option(version=__version__, prog_name=PROGRAM)
+@legacy_option
+@verbose_option
+@quiet_option
+@debug_option
 @click.pass_context
-def cli(
-    ctx,
-    file,
-    start,
-    stop,
-    steps,
-    legacy,
-    ignored_blocks,
-    plot,
-    save_figure,
-    kat2_compare,
-    kat2_path,
-    trace,
+def trace(
+    ctx, input_file, from_, to, symbolic, print_distances, plot, save_figure, legacy
 ):
-    """Base CLI command group"""
+    """Tracing tools."""
+    state = ctx.ensure_object(KatState)
+    state.print_banner(input_file)
+
+    model = parse_path(state, input_file, legacy=legacy)
+
+    try:
+        trace_solution = model.propagate_beam(from_, to, symbolic=symbolic)
+    except Exception as error:
+        state.print_error("TRACE ERROR:", error)
+
+    state.print("Trace:", fg="green", bold=True)
+    state.print(trace_solution)
+
+    if print_distances:
+        # FIXME: print using state.
+        trace_solution.print_distances_matrix()
+
+    if plot or save_figure:
+        from finesse import init_plotting
+
+        init_plotting()
+
+        trace_solution.plot(show=plot, filename=save_figure)
+
+
+@cli.command()
+@input_file_argument
+@click.option(
+    "--from", "from_", help="Start node.",
+)
+@click.option(
+    "--to", help="Stop node.",
+)
+@click.option(
+    "-p",
+    "--parameter",
+    "params",
+    type=(str, click.Choice(("lin", "log")), float, float, int),
+    multiple=True,
+    help=(
+        "Model parameter to animate in the form '<param> lin|log <start> <stop> <step>' (can be "
+        "specified multiple times)."
+    ),
+)
+@click.option(
+    "--property",
+    "props",
+    type=click.Choice(("beamsize", "gouy", "curvature", "all")),
+    multiple=True,
+    help="Property to animate (can be specified multiple times).",
+)
+@click.option(
+    "-i",
+    "--interval",
+    type=float,
+    default=200,
+    help="Delay between frames in milliseconds.",
+)
+@click.option(
+    "--save-figure",
+    type=click.Path(dir_okay=False, writable=True),
+    help="Save image of figure to file.",
+)
+@legacy_option
+@verbose_option
+@quiet_option
+@debug_option
+@click.pass_context
+def trace_animation(
+    ctx, input_file, from_, to, params, props, interval, save_figure, legacy
+):
+    """Animate a trace."""
+    state = ctx.ensure_object(KatState)
+    state.print_banner(input_file)
+
+    model = parse_path(state, input_file, legacy=legacy)
+
+    try:
+        trace_solution = model.propagate_beam(from_, to, symbolic=True)
+    except Exception as error:
+        state.print_error("TRACE ERROR:", error)
+
+    def parse_param_sweep(param, scale, start, stop, step):
+        import numpy as np
+
+        param = model.reduce_get_attr(param)
+        func = np.linspace if scale == "lin" else np.logspace
+        return param, func(start, stop, step)
+
+    parameters = dict(parse_param_sweep(*param) for param in params)
+    trace_solution.animate(parameters, *props, interval=interval, filename=save_figure)
+
+
+@cli.command()
+@input_file_argument
+@output_file_argument
+@legacy_option
+@verbose_option
+@quiet_option
+@debug_option
+@click.pass_context
+def convert(ctx, input_file, output_file, legacy):
+    """Convert and normalize kat script to canonical form.
+
+    This can be used to convert Finesse 2 or Finesse 3 scripts to canonical Finesse 3 form. Note
+    that some Finesse 2 instructions are not supported. The resulting script is arranged in standard
+    order and with standard spacing.
+
+    If OUTPUT_FILE is not specified, it defaults to stdout.
+    """
     # Get state object to set verbosity, etc.
     state = ctx.ensure_object(KatState)
 
-    # Print Finesse banner, if verbosity allows.
-    state.print_banner(file)
-
-    if kat2_compare:
-        raise NotImplementedError("This feature is not yet available.")
-
-    try:
-        kat = Model()
-        if legacy:
-            kat.parse_legacy_file(file.name)
-        else:
-            kat.parse_file(file.name)
-    except Exception as error:
-        click.echo(f"PARSING ERROR:\n\t{error}", err=True)
-        return
-
-    if trace and kat.is_modal:
-        raise NotImplementedError(
-            "This will need to create a new analysis using Parallel or something"
-        )
-        # kat.actions.append(analysis.beamtrace.BeamTrace(kat.model))
-
-    try:
-        solutions = kat.run()
-    except Exception as error:
-        click.echo(f"ANALYSIS ERROR:\n\t{error}", err=True)
-        return
-
-    if not isinstance(solutions, dict):
-        solutions = {kat.actions[0]: solutions}
-
-    if plot:
-        init_plotting()
-
-    for a, solution in solutions.items():
-        if isinstance(a, analysis.axes.BaseXAxis):
-            print(solution)
-
-            if plot:
-                solution.plot()
-
-        elif isinstance(a, analysis.beamtrace.BeamTrace):
-            print(solution)
+    model = parse_path(state, input_file, legacy=legacy)
+    model.unparse_file(output_file)
