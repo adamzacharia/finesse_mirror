@@ -13,3 +13,4 @@
 
     BPDetectorWorkspace
     CPDetectorWorkspace
+    AstigmatismDetectorWorkspace

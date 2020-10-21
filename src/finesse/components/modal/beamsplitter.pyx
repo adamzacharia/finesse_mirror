@@ -11,7 +11,6 @@ from finesse.cymath.gaussbeam cimport transform_q
 from finesse.cymath.math cimport exp, sqrt, cos, sin, asin
 from finesse.cymath.math cimport radians
 
-from finesse.simulations.base cimport BaseSimulation, frequency_info_t, NodeBeamParam
 from finesse.knm cimport (
     KnmMatrix,
     KnmWorkspace,
@@ -29,8 +28,6 @@ from finesse.knm cimport (
 )
 from finesse.cmatrix cimport SubCCSView, SubCCSView1DArray, SubCCSView2DArray
 from finesse.element cimport Parameter, ParameterState
-
-from ..matrixfill cimport ConnectorWorkspace, BaseCValues, FillFuncWrapper
 
 from cpython.ref cimport PyObject, Py_XINCREF, Py_XDECREF
 from libc.string cimport strcmp, memcpy
@@ -159,10 +156,10 @@ cdef object c_beamsplitter_fill(ConnectorWorkspace cws):
 
     Parameters
     ----------
-    beamsplitter : :class:`finesse.components.beamsplitter.Beamsplitter`
+    beamsplitter : :class:`.Beamsplitter`
         The beamsplitter object to fill.
 
-    sim : :class:`finesse.simulations.base.BaseSimulation`
+    sim : :class:`.BaseSimulation`
         A handle to the simulation.
 
     values : dict

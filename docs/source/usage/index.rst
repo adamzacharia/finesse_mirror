@@ -16,3 +16,4 @@ advanced usage via the new script syntax and Python API.
     syntax
     nodesystem/index
     homs/index
+    cli

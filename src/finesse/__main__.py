@@ -198,7 +198,7 @@ def set_debug(ctx, option, value):
 
 
 def print_banner(ctx, option, value):
-    """Print the Finesse banner then exit."""
+    """Show the Finesse banner and exit."""
     if not value:
         return
 
@@ -224,7 +224,7 @@ legacy_option = click.option(
     "--legacy",
     is_flag=True,
     default=False,
-    help="Parse kat files using the legacy Finesse 2 syntax.",
+    help="Specify that the input file uses Finesse 2 syntax.",
 )
 verbose_option = click.option(
     "-v",
@@ -263,7 +263,7 @@ debug_option = click.option(
     callback=print_banner,
     expose_value=False,
     is_eager=True,
-    help="Print the Finesse banner and exit.",
+    help=print_banner.__doc__,
 )
 @click.version_option(version=__version__, prog_name=PROGRAM)
 @click.pass_context
@@ -566,8 +566,7 @@ def trace(
 
         init_plotting()
 
-        fobj = save_figure if save_figure is not None else None
-        trace_solution.plot(show=plot, filename=fobj)
+        trace_solution.plot(show=plot, filename=save_figure)
 
 
 @cli.command()
@@ -605,7 +604,7 @@ def trace(
 )
 @click.option(
     "--save-figure",
-    type=click.File("wb", lazy=False),
+    type=click.Path(dir_okay=False, writable=True),
     help="Save image of figure to file.",
 )
 @legacy_option
@@ -635,9 +634,7 @@ def trace_animation(
         return param, func(start, stop, step)
 
     parameters = dict(parse_param_sweep(*param) for param in params)
-    trace_solution.animate(
-        parameters, *props, interval=interval, filename=save_figure.name
-    )
+    trace_solution.animate(parameters, *props, interval=interval, filename=save_figure)
 
 
 @cli.command()

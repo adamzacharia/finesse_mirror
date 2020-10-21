@@ -1,8 +1,8 @@
-====================================================
-``finesse.components.matrixfill.ConnectorWorkspace``
-====================================================
+===================================================
+``finesse.components.workspace.ConnectorWorkspace``
+===================================================
 
-.. currentmodule:: finesse.components.matrixfill
+.. currentmodule:: finesse.components.workspace
 
 .. rubric:: Overview
 

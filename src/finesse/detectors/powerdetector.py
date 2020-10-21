@@ -9,6 +9,7 @@ import numpy as np
 import finesse.detectors._pdtypes as pdtypes
 from finesse.detectors.compute import (
     pd0_DC_output,
+    pd0_DC_output_masked,
     pd1_DC_output,
     pd1_AC_output,
     pd2_DC_output,
@@ -104,6 +105,7 @@ class PowerDetectorDemod1(Detector):
                 ws.AC = None
                 ws.dc_node_id = sim.node_id(self._node)
 
+        ws.setup_mask(ws.DC)
         # Would there be any weird situation where AC and DC homs are different?
         ws.homs = ws.DC.model_data.homs_view
 
@@ -206,6 +208,7 @@ class PowerDetectorDemod2(Detector):
                 ws.AC = None
                 ws.dc_node_id = sim.node_id(self._node)
 
+        ws.setup_mask(ws.DC)
         # Would there be any weird situation where AC and DC homs are different?
         ws.homs = ws.DC.model_data.homs_view
 
@@ -249,11 +252,15 @@ class PowerDetector(Detector):
                 ni = ws.DC.get_node_info(self.node)
                 ws.rhs_index = ni["rhs_index"]
                 ws.size = ni["nfreqs"] * ni["nhoms"]
+                ws.setup_mask(ws.DC)
 
         if ws.DC is None:
             raise Exception("Could not find a DC simulation")
 
-        ws.set_output_fn(pd0_DC_output)
+        if ws.has_mask:
+            ws.set_output_fn(pd0_DC_output_masked)
+        else:
+            ws.set_output_fn(pd0_DC_output)
         return ws
 
 

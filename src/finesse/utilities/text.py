@@ -4,7 +4,7 @@
 def ngettext(n, fsingle, fplural, sub=True):
     """Get the singular or plural form of the specified messages based on n.
 
-    Simplified version of the Python standard library function :class:`gettext.ngettext`.
+    Simplified version of the Python standard library function :py:class:`gettext.ngettext`.
 
     Parameters
     ----------

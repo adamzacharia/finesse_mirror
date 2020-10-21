@@ -13,7 +13,7 @@ class BeamPropertyDetector(Detector):
     name : str
         Name of newly created detector.
 
-    prop : str or :class:`BeamProperty`
+    prop : str or :class:`.BeamProperty`
         The property of the beam to detect.
 
     node : :class:`.OpticalNode`

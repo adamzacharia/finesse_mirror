@@ -15,8 +15,6 @@ from finesse.knm cimport (
     zero_tem00_phase,
 )
 
-from ..matrixfill cimport ConnectorWorkspace, BaseCValues
-
 from cpython.ref cimport PyObject
 
 ctypedef (double*, ) ptr_tuple_1

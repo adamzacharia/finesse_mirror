@@ -158,6 +158,8 @@ class DigraphSimulationBase(BaseSimulation):
 
             (element, connection_name, ifreq, ofreq)
 
+        Parameters
+        ----------
         element : finesse.component.Connector
             Is the object reference that created the requests
         connection_name : str

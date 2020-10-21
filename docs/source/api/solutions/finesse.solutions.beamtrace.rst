@@ -13,4 +13,5 @@
 
     ABCDSolution
     PropagationSolution
+    AstigmatismSolution
     SimulationTraceSolution

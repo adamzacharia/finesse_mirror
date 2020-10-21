@@ -642,8 +642,8 @@ class PropagationSolution(BaseSolution):
 
         Parameters
         ----------
-        filename : str, optional
-            Name of a file to save the figure to.
+        filename : str or file-like, optional
+            Name of a file or existing file object to save the figure to.
 
         show : bool, optional; default: True
             Whether to show the figure.
@@ -1162,18 +1162,22 @@ class PropagationSolution(BaseSolution):
                 continue
             all_artists += lines[arg]
 
+        # Need to create a dummy fig and ax for making a fill_between collection
+        # in each segment -> the actual collections then get modified using the
+        # vertices of this dummy collection during the animation
+        dummy_fig, dummy_ax = plt.subplots()
+
         def animate(frame_index):
             if w_ax_index != -1:
                 for coll, xdata, ydata_w in zip(
                     collections, node_xdata.values(), node_ydata["beamsize"].values(),
                 ):
-                    dummy_coll = axs[w_ax_index].fill_between(
+                    dummy_coll = dummy_ax.fill_between(
                         xdata[frame_index],
                         ydata_w[frame_index],
                         -ydata_w[frame_index],
                         color="r",
                     )
-                    axs[w_ax_index].collections.clear()
                     dummy_path = dummy_coll.get_paths()[0]
                     path = coll.get_paths()[0]
                     path.vertices[:, 0] = dummy_path.vertices[:, 0]
@@ -1208,6 +1212,8 @@ class PropagationSolution(BaseSolution):
         an = animation.FuncAnimation(
             fig, animate, frames=N, blit=blit, interval=interval
         )
+        # Get rid of the dummy figure now so that it doesn't get shown / saved
+        plt.close(dummy_fig)
 
         if filename is not None:
             an.save(filename)
@@ -1219,6 +1225,66 @@ class PropagationSolution(BaseSolution):
             return fig, axs[0], an
 
         return fig, axs, an
+
+
+# TODO (sjr) Might be better to have this store ps_x, ps_y (PropagationSolution
+#            instances for both planes), then accessing qs uses that code
+class AstigmatismSolution(BaseSolution):
+    """Solution representation of a call to :func:`finesse.tracing.tools.astigmatism`.
+
+    Parameters
+    ----------
+    name : str
+        Name of solution object.
+
+    node_info : dict
+        Dictionary of node beam parameter info.
+
+    symbolic : bool
+        Flag indicating whether the astigmatism call was symbolic.
+    """
+
+    def __init__(self, name, node_info, symbolic):
+        super().__init__(name)
+        self.node_info = node_info
+        self.__symbolic = symbolic
+
+        self.empty = False
+
+    def __get_model(self):
+        nodes = list(self.node_info.keys())
+        if not nodes:
+            return None
+
+        return nodes[0]._model
+
+    def qx(self, at):
+        """Tangential beam parameter at a given node of the path."""
+        if isinstance(at, OpticalNode):
+            qx = self.node_info[at]["qx"]
+        else:
+            raise TypeError(f"Invalid type for at: {at}")
+
+        return qx
+
+    def qy(self, at):
+        """Sagittal beam parameter at a given node of the path."""
+        if isinstance(at, OpticalNode):
+            qy = self.node_info[at]["qy"]
+        else:
+            raise TypeError(f"Invalid type for at: {at}")
+
+        return qy
+
+    def overlap(self, at):
+        """Overlap between tangential and sagittal beam parameters
+        at a given node of the path."""
+        if isinstance(at, OpticalNode):
+            O = self.node_info[at]["O"]
+        else:
+            raise TypeError(f"Invalid type for at: {at}")
+
+        return O
 
 
 class SimulationTraceSolution(BaseSolution):

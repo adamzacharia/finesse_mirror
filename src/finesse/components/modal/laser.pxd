@@ -4,7 +4,8 @@ from finesse.cymath cimport complex_t
 from finesse.cymath.complex cimport conj, cexp
 from finesse.simulations.base cimport frequency_info_t, ModelData
 from finesse.simulations cimport BaseSimulation
-from finesse.components.matrixfill cimport ConnectorWorkspace, BaseCValues, FillFuncWrapper
+from finesse.components.workspace cimport ConnectorWorkspace, FillFuncWrapper
+from finesse.element cimport BaseCValues
 
 import numpy as np
 cimport numpy as np

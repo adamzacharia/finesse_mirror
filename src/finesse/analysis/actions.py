@@ -369,7 +369,7 @@ class Xaxis(XNaxis):
 
     Parameters
     ----------
-    param : :class:`.ModelParameter`
+    param : :class:`.Parameter`
         Parameter of component to scan.
     mode : str
         'lin' or 'log' for linear or logarithmic step sizes.
@@ -379,9 +379,6 @@ class Xaxis(XNaxis):
         Number of steps between start and end.
     offset : float, optional
         Offset to scanned values. For a given xaxis point, `param` will be set to `x[i] + offset`.
-
-    Other Parameters
-    ----------------
     name : str, optional
         Name used for storage of the results; defaults to "xaxis".
     """

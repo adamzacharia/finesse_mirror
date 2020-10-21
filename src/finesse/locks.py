@@ -19,10 +19,9 @@ class Lock(ModelElement):
 
     errsig : Any
         An error signal parameter or an object capable of producing a real-type error signal. This
-        is typically a demodulated :class:`finesse.detectors.PowerDetector` instance (or the name of
-        the instance).
+        is typically a demodulated :class:`.PowerDetector` instance (or the name of the instance).
 
-    feedback_to : :class:`finesse.element.Parameter`
+    feedback_to : :class:`.Parameter`
         A parameter of the model to apply the locks' feedback signal to.
 
     gain : float

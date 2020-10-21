@@ -6,8 +6,8 @@ cimport cython
 import finesse.constants
 from finesse.cmatrix import SubCCSView
 from finesse.cmatrix cimport SubCCSView
-from finesse.components.matrixfill cimport ConnectorWorkspace, FillFuncWrapper
-from finesse.components.matrixfill import Connections
+from finesse.components.workspace cimport ConnectorWorkspace, FillFuncWrapper
+from finesse.components.workspace import Connections
 from finesse.cymath cimport complex_t
 from finesse.components import Connector, NodeType, NodeDirection
 from finesse.element import model_parameter
