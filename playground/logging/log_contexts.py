@@ -1,7 +1,7 @@
 """Example showing how to switch on logging within a context."""
 
 from finesse.script import parse
-from finesse.utilities import printed_log_messages
+from finesse.utilities import printed_logs
 
 
 script = """
@@ -15,6 +15,6 @@ print("Parsing without printed log messages...")
 print(parse(script))
 print()
 
-with printed_log_messages(level="info"):
+with printed_logs(level="info"):
     print("Parsing with printed log messages...")
     print(parse(script))
