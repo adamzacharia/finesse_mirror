@@ -1796,7 +1796,37 @@ class Model:
 
         self.add(connector)
 
-    def plot_graph(self, network="full", layout="planar"):
+    def get_network(self, network="full"):
+        """Get specified network.
+
+        Parameters
+        ----------
+        network : str, optional
+            The network type to export: full (nodes, ports and components), "components" (just
+            components), or "optical" (the optical subnetwork).
+
+        Returns
+        -------
+        :class:`networkx.DiGraph`
+            The network.
+
+        Raises
+        ------
+        ValueError
+            If the specified network is unknown.
+        """
+        ncmp = network.casefold()
+
+        if ncmp == "full":
+            return self.network
+        elif ncmp == "components":
+            return self.to_component_network()
+        elif ncmp == "optical":
+            return self.optical_network
+
+        raise ValueError(f"Unrecognised network type: '{network}'.")
+
+    def plot_graph(self, layout="planar", **kwargs):
         """Plot the node network.
 
         Parameters
@@ -1804,20 +1834,16 @@ class Model:
         layout : str, optional
             The layout type to use. Any layout algorithm provided by :mod:`nx.drawing.layout` is
             supported. Defaults to 'spring'.
+
+        Other Parameters
+        ----------------
+        **kwargs
+            Keywords supported by :meth:`~Model.get_network`.
         """
         from .utilities import graph_layouts, option_list
         import matplotlib.pyplot as plt
 
-        ncmp = network.casefold()
-        if ncmp == "full":
-            network = self.network
-        elif ncmp == "components":
-            network = self.to_component_network()
-        elif ncmp == "optical":
-            network = self.optical_network
-        else:
-            raise ValueError(f"Unrecognised network type: '{network}'.")
-
+        network = self.get_network(**kwargs)
         layouts = graph_layouts()
 
         try:

@@ -1,10 +1,12 @@
 """
 Actions
 """
+
+from finesse.exceptions import ParameterLocked
 from finesse.solutions import BaseSolution
 from finesse.analysis.runners import run_axes_scan
 from finesse.solutions import ArraySolution
-from finesse.element import ParameterLocked, Parameter
+from finesse.parameter import Parameter
 
 import regex as re
 import logging

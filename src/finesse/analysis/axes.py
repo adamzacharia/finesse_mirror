@@ -2,7 +2,7 @@
 
 import logging
 
-from finesse.element import Parameter
+from finesse.parameter import Parameter
 import finesse.analysis.actions as ac
 
 LOGGER = logging.getLogger(__name__)

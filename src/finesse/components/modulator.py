@@ -8,7 +8,7 @@ import numpy as np
 from finesse.components.general import InteractionType, Connector, FrequencyGenerator
 from finesse.components.node import NodeType, NodeDirection
 from finesse.components.modal.modulator import modulator_fill, ModulatorWorkspace
-from finesse.element import model_parameter, info_parameter, Rebuild
+from finesse.parameter import model_parameter, info_parameter, Rebuild
 from finesse.knm import KnmMatrix
 from finesse.utilities import refractive_index
 

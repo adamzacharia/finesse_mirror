@@ -11,7 +11,7 @@ LOGGER = logging.getLogger(__name__)
 
 from finesse.components.workspace import ConnectorWorkspace
 from finesse.components.node import NodeType, NodeDirection
-from finesse.element import model_parameter
+from finesse.parameter import model_parameter
 
 
 class WireWorkspace(ConnectorWorkspace):

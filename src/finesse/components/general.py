@@ -10,14 +10,15 @@ import numbers
 
 import numpy as np
 
-from finesse import ModelElement
+from finesse.element import ModelElement
 from finesse.components.node import NodeType, Port
-from finesse.element import model_parameter, Rebuild, Symbol
+from finesse.symbols import Symbol
 from finesse.exceptions import (
     ComponentNotConnected,
     NodeException,
     TotalReflectionError,
 )
+from finesse.parameter import model_parameter, Rebuild
 from finesse.utilities import check_name
 
 

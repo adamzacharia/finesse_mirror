@@ -17,7 +17,7 @@ from finesse.detectors.workspace cimport (
     MaskedDetectorWorkspace,
     OutputFuncWrapper,
 )
-from finesse.element cimport Parameter, BaseCValues
+from finesse.element cimport BaseCValues
 
 cimport finesse.constants
 
