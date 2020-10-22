@@ -440,7 +440,7 @@ class InstructionAdapter(metaclass=abc.ABCMeta):
 
         # Remove the excluded args.
         for key in self.signature_type_excluded_args:
-            params.pop(key)
+            del params[key]
 
         return params
 
