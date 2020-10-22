@@ -39,6 +39,11 @@ class Photodiode(Connector):
 
         self._register_node_coupling("P1i_DC", self.p1.i, self.DC.o)
 
+    @property
+    def optical_node(self):
+        if self.p1.i.component != self:
+            return self.p1.i
+
     def _get_workspace(self, sim):
         if sim.is_audio:
             ws = PhotodiodeWorkspace(self, sim, True)
