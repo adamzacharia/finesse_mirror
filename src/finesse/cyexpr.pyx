@@ -55,15 +55,24 @@ cdef int cy_expr_init(
     ex.expr = te_compile(op_str.encode("UTF-8"), ex.variables, Nparams, &err)
 
     if not ex.expr:
+        error_loc_str = "    {m: <{pos}}^".format(m='', pos=str(err - 1))
         raise RuntimeError(
-            f"Internal cy_expr parsing error on {op_str} at location {err}"
+            "Bug encountered! Internal cy_expr parsing error on:\n"
+           f"    {op_str}\n" +
+            error_loc_str +
+           f"\nError near here"
         )
 
     return 0
 
 cdef void cy_expr_free(cy_expr* ex) nogil:
-    if ex.expr != NULL: te_free(ex.expr)
-    if ex.variables != NULL: free(ex.variables)
+    if ex != NULL:
+        if ex.expr != NULL:
+            te_free(ex.expr)
+        if ex.variables != NULL:
+            free(ex.variables)
+
+        free(ex)
 
 cdef double cy_expr_eval(cy_expr* ex) nogil:
     return te_eval(ex.expr)

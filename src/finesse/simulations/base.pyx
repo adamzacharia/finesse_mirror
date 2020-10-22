@@ -505,6 +505,10 @@ cdef class BaseSimulation:
             IsolatorWorkspace isws
 
         for ws in self.to_scatter_matrix_compute:
+            # FIXME (sjr) Only call update_parameter_values for Mirror, Beamsplitter
+            #            as the others don't need updated Values (i.e. no xbeta, ybeta
+            #            and ABCD matrices get auto re-evald anyway if a dependent param
+            #            changes)
             ws.update_parameter_values()
             if isinstance(ws, MirrorWorkspace):
                 mws = <MirrorWorkspace> ws
@@ -530,6 +534,10 @@ cdef class BaseSimulation:
     cdef void set_gouy_phases(self):
         cdef ConnectorWorkspace ws
         for ws in self.workspaces:
+            # FIXME (sjr) Don't need update_parameter_values call here as
+            #             we don't support nr changes during sim, and qs,
+            #             ABCD matrices get re-evald anyway when a dependent
+            #             param changes
             ws.update_parameter_values()
             if isinstance(ws, SpaceWorkspace):
                 set_gouy_phase(<SpaceWorkspace>ws)

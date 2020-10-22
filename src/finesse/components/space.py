@@ -94,8 +94,6 @@ class Space(Connector):
         self._namespace = ".spaces"
         self.L = L
         self.nr = nr
-        self._gouy_x = 0.0
-        self._gouy_y = 0.0
         # Gouy needs to always be tunable, will need to be fixed later
         # When we can tell if the q along the space is changing or not
         self.gouy_x.is_tunable = True
