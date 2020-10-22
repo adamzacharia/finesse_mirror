@@ -10,7 +10,6 @@ import numbers
 
 import numpy as np
 
-from finesse.element import ModelElement
 from finesse.components.node import NodeType, Port
 from finesse.symbols import Symbol
 from finesse.exceptions import (
@@ -20,6 +19,7 @@ from finesse.exceptions import (
 )
 from finesse.parameter import model_parameter, Rebuild
 from finesse.utilities import check_name
+from finesse.element import ModelElement
 
 
 def borrows_nodes():

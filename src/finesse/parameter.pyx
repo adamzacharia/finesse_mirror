@@ -6,7 +6,7 @@ import numbers
 import regex as re
 import weakref
 
-from finesse.element import ModelElement
+#from finesse.element import ModelElement
 from finesse.exceptions import ComponentNotConnected, ParameterLocked
 from finesse.symbols import Symbol, FUNCTIONS
 
@@ -94,6 +94,8 @@ class ParameterRef(Symbol):
 
 cdef class Parameter:
     def __init__(self, name, description, value, units, flag, component):
+        from finesse.element import ModelElement
+
         self.__value = value
         self.__units = units
         self.__name = name
@@ -260,6 +262,8 @@ cdef class Parameter:
         return self._get_value()
 
     cdef void _set_value(self, value):
+        from finesse.element import ModelElement
+
         cdef bint is_symbol = isinstance(value, Symbol)
 
         setting_fn = ModelElement._setters[type(self.owner)][self.name]

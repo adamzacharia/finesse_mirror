@@ -135,6 +135,7 @@ def ext_modules():
         ("frequency.pyx", {}),
         ("symbols.pyx", {}),
         ("parameter.pyx", {}),
+        ("cyexpr.pyx", {}),
         ("element.pyx", {}),
         ("cmatrix.pyx", cmatrix_args),
         ("simulations/base.pyx", {}),

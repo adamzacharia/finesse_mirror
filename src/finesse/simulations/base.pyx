@@ -1112,6 +1112,12 @@ cdef class BaseSimulation:
             elif isinstance(el, Cavity):
                 self.cavity_workspaces[el] = el._get_workspace(self)
 
+        # Compile cy_exprs for changing symbolics, these are stored
+        # in ElementWorkspace.chprm_expr which is used for fast evaluating
+        # of the changing symbolic expressions
+        for ws in self.workspaces:
+            ws.compile_cy_exprs(self)
+
         # refil gets hammered hard so lets stick it in a type array rather than a list
         self.num_to_refill = len(self.to_refill)
         self.ptr_to_refill = <PyObject**> malloc(self.num_to_refill * sizeof(PyObject*))
