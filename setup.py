@@ -222,7 +222,8 @@ EXTRAS = {
         "flake8",
         "flake8-bugbear",
         "hypothesis",
-    ]
+    ],
+    "graphviz": ["pygraphviz",],
 }
 
 CLASSIFIERS = [
