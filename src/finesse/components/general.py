@@ -11,6 +11,7 @@ import numbers
 import numpy as np
 
 from finesse.components.node import NodeType, Port
+from finesse.components.modal.variable import VariableWorkspace
 from finesse.symbols import Symbol
 from finesse.exceptions import (
     ComponentNotConnected,
@@ -609,3 +610,6 @@ class Variable(ModelElement):
         return "<'{}' @ {} ({})>".format(
             self.name, hex(id(self)), self.__class__.__name__
         )
+
+    def _get_workspace(self, sim):
+        return VariableWorkspace(self)

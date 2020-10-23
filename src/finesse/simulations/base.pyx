@@ -14,6 +14,7 @@ from finesse.cymath cimport complex_t
 from finesse.cymath.complex cimport conj
 from finesse.cymath.math cimport float_eq
 from finesse.cymath.gaussbeam cimport transform_q
+from finesse.element cimport ElementWorkspace
 from finesse.frequency cimport Frequency
 from finesse.components.workspace cimport ConnectorCallbacks
 from finesse.components.node import NodeType
@@ -562,6 +563,10 @@ cdef class BaseSimulation:
             0 if success
             -1 if modal update failed
         """
+        cdef ElementWorkspace ews
+        for ews in self.variable_workspaces:
+            ews.update_parameter_values()
+
         # if not self.model.is_built:
         #     raise Exception("Model has not been built")
         cdef int status
@@ -1060,7 +1065,7 @@ cdef class BaseSimulation:
             s_f_idx   += Nsm  # keep track of how many frequencies*nodes
 
     cpdef _initialise_elements(self):
-        from finesse.components import Connector, Cavity
+        from finesse.components import Connector, Cavity, Variable
         # Store all the edge owners we'll need to loop over and call fill on
         self._edge_owners = []
         # use set for unique edges
@@ -1074,6 +1079,7 @@ cdef class BaseSimulation:
         # over. Maybe once we have all the lists filled we can covert them into some PyObject
         # memoryview
         self.workspaces = []
+        self.variable_workspaces = []
         self.to_initial_fill = []
         self.to_refill = []
         self.to_rhs_fill = []
@@ -1117,6 +1123,10 @@ cdef class BaseSimulation:
                     # None means the component doesn't want anything
                     # to do with this simulation
                     raise Exception("Unexpected workspace type")
+            elif isinstance(el, Variable):
+                ws = el._get_workspace(self)
+                if ws is not None:
+                    self.variable_workspaces.append(ws)
             elif isinstance(el, Cavity):
                 self.cavity_workspaces[el] = el._get_workspace(self)
 
@@ -1124,6 +1134,8 @@ cdef class BaseSimulation:
         # in ElementWorkspace.chprm_expr which is used for fast evaluating
         # of the changing symbolic expressions
         for ws in self.workspaces:
+            ws.compile_cy_exprs(self)
+        for vws in self.variable_workspaces:
             ws.compile_cy_exprs(self)
 
         # refil gets hammered hard so lets stick it in a type array rather than a list
@@ -1260,6 +1272,8 @@ cdef class BaseSimulation:
             self.cavity_workspaces.clear()
         if self.workspaces is not None:
             self.workspaces.clear()
+        if self.variable_workspaces is not None:
+            self.variable_workspaces.clear()
         if self.to_initial_fill is not None:
             self.to_initial_fill.clear()
         if self.to_refill is not None:

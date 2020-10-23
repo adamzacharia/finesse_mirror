@@ -117,6 +117,7 @@ cdef class BaseSimulation:
         list _set_gouy_phases
 
         public list workspaces
+        public list variable_workspaces
         list to_initial_fill
         list to_refill
         PyObject** ptr_to_refill

@@ -25,7 +25,8 @@ cdef int cy_expr_init(
     if not ex.variables:
         raise MemoryError()
 
-    cdef list workspaces = sim.workspaces
+    cdef list conn_workspaces = sim.workspaces
+    cdef list var_workspaces = sim.variable_workspaces
 
     cdef Py_ssize_t i
     cdef Py_ssize_t pindex
@@ -41,7 +42,7 @@ cdef int cy_expr_init(
         pname = param_name.replace(".", "_").lower()
         op_str = op_str.replace(param_name, pname)
 
-        ws = get_conn_ws(workspaces, p.owner)
+        ws = get_associated_workspace(conn_workspaces, var_workspaces, p.owner)
         if ws is None:
             raise ValueError(
                 "Bug encountered! Could not find a workspace corresponding "
@@ -78,13 +79,22 @@ cdef double cy_expr_eval(cy_expr* ex) nogil:
     return te_eval(ex.expr)
 
 
-cdef ElementWorkspace get_conn_ws(list workspaces, object connector):
+cdef ElementWorkspace get_associated_workspace(
+    list connector_workspaces,
+    list variable_workspaces,
+    object connector,
+):
     cdef:
-        Py_ssize_t N = len(workspaces)
+        Py_ssize_t Nc = len(connector_workspaces)
+        Py_ssize_t Nv = len(variable_workspaces)
         Py_ssize_t i
 
-    for i in range(N):
-        if workspaces[i].owner is connector:
-            return workspaces[i]
+    for i in range(Nc):
+        if connector_workspaces[i].owner is connector:
+            return connector_workspaces[i]
+
+    for i in range(Nv):
+        if variable_workspaces[i].owner is connector:
+            return variable_workspaces[i]
 
     return None
