@@ -6,6 +6,7 @@ from finesse.cmatrix cimport SubCCSView, SubCCSView1DArray, SubCCSView2DArray
 from finesse.knm cimport KnmMatrix
 from finesse.simulations.base cimport frequency_info_t, ModelData, NodeBeamParam
 from finesse.simulations cimport BaseSimulation
+from finesse.symbols import Symbol
 
 import numpy as np
 cimport numpy as np
@@ -60,6 +61,53 @@ cdef class SpaceWorkspace(ConnectorWorkspace):
     def __dealloc__(self):
         if self.couplings:
             free(self.couplings)
+
+        cdef Py_ssize_t i ,j
+
+        if self.sym_abcd != NULL:
+            for i in range(2):
+                for j in range(2):
+                    if self.sym_abcd[2 * i + j] != NULL:
+                        cy_expr_free(self.sym_abcd[2 * i + j])
+
+            free(self.sym_abcd)
+            self.sym_abcd = NULL
+
+    cpdef compile_abcd_cy_exprs(self):
+        cdef:
+            object space = self.owner
+
+        self.sym_abcd = <cy_expr**> calloc(4, sizeof(cy_expr*))
+
+        cdef Py_ssize_t i, j
+        cdef object[:, ::1] M_sym = list(space._abcd_matrices.values())[0][0]
+
+        for i in range(2):
+            for j in range(2):
+                if isinstance(M_sym[i][j], Symbol):
+                    ch_sym = M_sym[i][j].eval(keep_changing_symbols=True)
+                    if isinstance(ch_sym, Symbol):
+                        self.sym_abcd[2 * i + j] = cy_expr_new()
+                        cy_expr_init(self.sym_abcd[2 * i + j], ch_sym, self.sim)
+
+
+    @cython.boundscheck(False)
+    @cython.wraparound(False)
+    @cython.initializedcheck(False)
+    cpdef update_parameter_values(self):
+        ConnectorWorkspace.update_parameter_values(self)
+
+        cdef double* abcd_ptr = <double*>&self.abcd[0][0]
+
+        cdef Py_ssize_t i
+        for i in range(4):
+            if self.sym_abcd[i] != NULL:
+                abcd_ptr[i] = cy_expr_eval(self.sym_abcd[i])
+
+            #for j in range(2):
+            #    if self.sym_abcd[2 * i + j] != NULL:
+            #        self.abcd[i][j] = cy_expr_eval(self.sym_abcd[2 * i + j])
+
 
 space_fill = FillFuncWrapper.make_from_ptr(c_space_fill)
 cdef object c_space_fill(ConnectorWorkspace cws):
@@ -176,7 +224,7 @@ cdef object c_space_fill(ConnectorWorkspace cws):
 
 
 @cython.initializedcheck(False)
-cdef void set_gouy_phase(SpaceWorkspace ws):
+cdef int set_gouy_phase(SpaceWorkspace ws) except -1:
     cdef:
         NodeBeamParam q_p1o = ws.sim.trace[ws.P1i_id]
         NodeBeamParam q_p2i = ws.sim.trace[ws.P2o_id]
@@ -187,7 +235,7 @@ cdef void set_gouy_phase(SpaceWorkspace ws):
         complex_t qy_p1o_propagated
 
     if not q_p1o.is_changing and not q_p2i.is_changing:
-        return
+        return 0
 
     qx_p1o_propagated = transform_q(
         ws.abcd, q_p1o.qx, nr, nr
@@ -220,3 +268,5 @@ cdef void set_gouy_phase(SpaceWorkspace ws):
     ws.owner.gouy_y = degrees(
         fabs(gouy(q_p2i.qy) - gouy(q_p1o.qy))
     )
+
+    return 0

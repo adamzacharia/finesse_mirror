@@ -158,7 +158,7 @@ cdef class BaseSimulation:
 
     cpdef Py_ssize_t node_id(self, object node)
 
-    cpdef int modal_update(self)
+    cpdef int modal_update(self) except -1
 
     cpdef component_edge_get(self, object comp, unicode edgestr, object f1, object f2)
 
@@ -171,9 +171,9 @@ cdef class BaseSimulation:
 
     cdef void update_cavities(self)
     cdef void compute_knm_matrices(self)
-    cdef void set_gouy_phases(self)
+    cdef int set_gouy_phases(self) except -1
 
-    cpdef int run(self, bint clear_fill_rhs)
+    cpdef int run(self, bint clear_fill_rhs) except -1
 
     cpdef _initialise_frequencies(self)
 

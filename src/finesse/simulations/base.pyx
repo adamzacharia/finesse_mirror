@@ -233,7 +233,7 @@ cdef class BaseSimulation:
         else:
             return self.nodes_idx[node.full_name]
 
-    cpdef int modal_update(self):
+    cpdef int modal_update(self) except -1:
         """Updates HOM related dependencies / properties of the model.
 
         These updates are as follows:
@@ -262,7 +262,7 @@ cdef class BaseSimulation:
 
             # update the changing Gouy phases at spaces
             # and TEM Gouy phases at lasers
-            self.set_gouy_phases()
+            return self.set_gouy_phases()
 
         return 0
 
@@ -532,7 +532,7 @@ cdef class BaseSimulation:
                 update_isol_knm_ws(isws)
                 compute_isol_knm(isws)
 
-    cdef void set_gouy_phases(self):
+    cdef int set_gouy_phases(self) except -1:
         cdef ConnectorWorkspace ws
         for ws in self.workspaces:
             # FIXME (sjr) Don't need update_parameter_values call here as
@@ -541,11 +541,14 @@ cdef class BaseSimulation:
             #             param changes
             ws.update_parameter_values()
             if isinstance(ws, SpaceWorkspace):
-                set_gouy_phase(<SpaceWorkspace>ws)
+                if set_gouy_phase(<SpaceWorkspace>ws) == -1:
+                    return -1
             elif isinstance(ws, LaserWorkspace):
                 set_tem_gouy_phases(<LaserWorkspace>ws)
 
-    cpdef int run(self, bint clear_fill_rhs):
+        return 0
+
+    cpdef int run(self, bint clear_fill_rhs) except -1:
         """Executes the simulation for model in its current state.
 
         Takes the following steps to compute an output:
@@ -561,16 +564,19 @@ cdef class BaseSimulation:
         -------
         integer
             0 if success
-            -1 if modal update failed
+            1 if modal update failed
+            -1 if exception raised
         """
         cdef ElementWorkspace ews
         for ews in self.variable_workspaces:
             ews.update_parameter_values()
 
-        # if not self.model.is_built:
-        #     raise Exception("Model has not been built")
-        cdef int status
+        cdef ConnectorWorkspace ws
+        for ws in self.workspaces:
+            ws.update_parameter_values()
+
         # update HOM stuff
+        cdef int status
         status = self.modal_update()
         # immediately return if invalid beam trace region encountered
         # no need to go ahead and fill or solve as they won't be used
@@ -1135,6 +1141,11 @@ cdef class BaseSimulation:
         # of the changing symbolic expressions
         for ws in self.workspaces:
             ws.compile_cy_exprs(self)
+            # Also compile the changing ABCD matrix elements, these are
+            # stored in the relevant cy_expr** field of the associated
+            # workspace -> note that the cy_expr* element is NULL for non
+            # changing elements
+            ws.compile_abcd_cy_exprs()
         for vws in self.variable_workspaces:
             ws.compile_cy_exprs(self)
 
@@ -1246,8 +1257,6 @@ cdef class BaseSimulation:
                     fcnt.frequency_info[j].f = <double>fcnt.frequencies[j].f
 
     cpdef _clear_workspace(self):
-        from finesse.components import Connector
-
         if self.to_scatter_matrix_compute is not None:
             for ws in self.to_scatter_matrix_compute:
                 if isinstance(ws, MirrorWorkspace):
@@ -1261,10 +1270,6 @@ cdef class BaseSimulation:
                 elif isinstance(ws, IsolatorWorkspace):
                     free_isol_knm_ws(<IsolatorWorkspace>ws)
             self.to_scatter_matrix_compute.clear()
-
-        for el in self.model.elements.values():
-            if isinstance(el, Connector):
-                el._clear_sim_abcd_cache()
 
         if self.trace_forest:
             self.trace_forest.clear()

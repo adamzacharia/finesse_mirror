@@ -480,27 +480,18 @@ cdef class GeometricParameter(Parameter):
     @cython.wraparound(False)
     @cython.initializedcheck(False)
     cdef void update_abcd_matrices(self):
+        """Method for updating dependent ABCD matrices of the parameter *outside*
+        of a simulation."""
         cdef:
-            # TODO (sjr) Should probably re-organise the way these are stored
-            #            to avoid needing to make this list each time, but not
-            #            a real issue if no bottleneck is found here
             dict abcd_matrices = self.component._abcd_matrices
             list matrix_handles = list(abcd_matrices.values())
 
             object full_symbolic # Full symbolic ABCD matrix
             double[:, ::1] M_num # Numeric ABCD matrix
-            # The optimised (only changing symbols) symbolic ABCD
-            # and corresponding matrix of is_changing flags
-            object[:, ::1] cM_sym
-            # Note that this is a matrix of ones when not in a simulation
-            int[:, ::1] is_changing
 
-            object[:, ::1] M # Actual symbolic matrix to use
+            object[:, ::1] M_sym # Actual symbolic matrix to use
 
         if self.is_nr: # Parameter is a refractive index
-            # NOTE (sjr) The Python interaction here looks scary at first
-            #            but none of this block actually gets run during
-            #            a simulation so have no fear
             from finesse.components import Surface
             if self.component.portA is not None:
                 p1_comp = self.component.portA.component
@@ -527,23 +518,20 @@ cdef class GeometricParameter(Parameter):
             if full_symbolic is None:
                 continue
 
+            M_sym = full_symbolic
             M_num = matrix_handles[i][1]
-            cM_sym = matrix_handles[i][2]
-            is_changing = matrix_handles[i][3]
-
-            if cM_sym is None: # not in a simulation context, use full symbolic matrix
-                M = full_symbolic
-            else: # use the reduced symbolic matrix during a simulation
-                M = cM_sym
 
             for j in range(2):
                 for k in range(2):
-                    if is_changing[j][k]:
-                        M_num[j][k] = float(M[j][k])
+                    M_num[j][k] = float(M_sym[j][k])
 
     cdef void set_double_value(self, double value):
         Parameter.set_double_value(self, value)
-        self.update_abcd_matrices()
+        # If the parameter is changing that means we're in a simulation so
+        # don't call update_abcd_matrices as ABCD matrix elements are updated
+        # in an optimised way with cy_expr pointers during a simulation
+        if not self.is_changing:
+            self.update_abcd_matrices()
 
     # NOTE (sjr) Seems that Cython doesn't currently support overriding
     #            of properties for cdef classes, so need to do the below
@@ -555,7 +543,9 @@ cdef class GeometricParameter(Parameter):
     @value.setter
     def value(self, value):
         Parameter._set_value(self, value)
-        self.update_abcd_matrices()
+        # NOTE (sjr) See above comment in set_double_value for logic behind condition here
+        if not self.is_changing:
+            self.update_abcd_matrices()
 
 
 class _parameter:

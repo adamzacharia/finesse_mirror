@@ -28,6 +28,7 @@ from finesse.knm cimport (
 )
 from finesse.cmatrix cimport SubCCSView, SubCCSView1DArray, SubCCSView2DArray
 from finesse.parameter cimport Parameter, ParameterState
+from finesse.symbols import Symbol
 
 from cpython.ref cimport PyObject, Py_XINCREF, Py_XDECREF
 from libc.string cimport strcmp, memcpy
@@ -105,6 +106,121 @@ cdef class BeamsplitterWorkspace(ConnectorWorkspace):
             self.car_p4o_rhs_idx = sim.DC.get_node_info(owner.p4.o)['rhs_index']
             self.car_p4i_rhs_idx = sim.DC.get_node_info(owner.p4.i)['rhs_index']
             self.car_p_num_hom = sim.DC.get_node_info(owner.p1.o)['nhoms']
+
+    def __dealloc__(self):
+        cdef cy_expr** all_elements[16]
+        all_elements[:] = [
+            self.sym_abcd_p1p2_x, self.sym_abcd_p1p2_y,
+            self.sym_abcd_p2p1_x, self.sym_abcd_p2p1_y,
+            self.sym_abcd_p3p4_x, self.sym_abcd_p3p4_y,
+            self.sym_abcd_p4p3_x, self.sym_abcd_p4p3_y,
+            self.sym_abcd_p1p3_x, self.sym_abcd_p1p3_y,
+            self.sym_abcd_p3p1_x, self.sym_abcd_p3p1_y,
+            self.sym_abcd_p2p4_x, self.sym_abcd_p2p4_y,
+            self.sym_abcd_p4p2_x, self.sym_abcd_p4p2_y,
+
+        ]
+
+        cdef Py_ssize_t k, i ,j
+        for k in range(16):
+            if all_elements[k] == NULL:
+                continue
+
+            for i in range(2):
+                for j in range(2):
+                    if all_elements[k][2 * i + j] != NULL:
+                        cy_expr_free(all_elements[k][2 * i + j])
+
+            free(all_elements[k])
+            all_elements[k] = NULL
+
+    cpdef compile_abcd_cy_exprs(self):
+        cdef:
+            object mirror = self.owner
+            list abcd_handles = list(mirror._abcd_matrices.values())
+
+        self.sym_abcd_p1p2_x = <cy_expr**> calloc(4, sizeof(cy_expr*))
+        self.sym_abcd_p1p2_y = <cy_expr**> calloc(4, sizeof(cy_expr*))
+        self.sym_abcd_p2p1_x = <cy_expr**> calloc(4, sizeof(cy_expr*))
+        self.sym_abcd_p2p1_y = <cy_expr**> calloc(4, sizeof(cy_expr*))
+        self.sym_abcd_p3p4_x = <cy_expr**> calloc(4, sizeof(cy_expr*))
+        self.sym_abcd_p3p4_y = <cy_expr**> calloc(4, sizeof(cy_expr*))
+        self.sym_abcd_p4p3_x = <cy_expr**> calloc(4, sizeof(cy_expr*))
+        self.sym_abcd_p4p3_y = <cy_expr**> calloc(4, sizeof(cy_expr*))
+
+        self.sym_abcd_p1p3_x = <cy_expr**> calloc(4, sizeof(cy_expr*))
+        self.sym_abcd_p1p3_y = <cy_expr**> calloc(4, sizeof(cy_expr*))
+        self.sym_abcd_p3p1_x = <cy_expr**> calloc(4, sizeof(cy_expr*))
+        self.sym_abcd_p3p1_y = <cy_expr**> calloc(4, sizeof(cy_expr*))
+        self.sym_abcd_p2p4_x = <cy_expr**> calloc(4, sizeof(cy_expr*))
+        self.sym_abcd_p2p4_y = <cy_expr**> calloc(4, sizeof(cy_expr*))
+        self.sym_abcd_p4p2_x = <cy_expr**> calloc(4, sizeof(cy_expr*))
+        self.sym_abcd_p4p2_y = <cy_expr**> calloc(4, sizeof(cy_expr*))
+
+        cdef cy_expr** all_elements[16]
+        all_elements[:] = [
+            self.sym_abcd_p1p2_x, self.sym_abcd_p1p2_y,
+            self.sym_abcd_p2p1_x, self.sym_abcd_p2p1_y,
+            self.sym_abcd_p3p4_x, self.sym_abcd_p3p4_y,
+            self.sym_abcd_p4p3_x, self.sym_abcd_p4p3_y,
+            self.sym_abcd_p1p3_x, self.sym_abcd_p1p3_y,
+            self.sym_abcd_p3p1_x, self.sym_abcd_p3p1_y,
+            self.sym_abcd_p2p4_x, self.sym_abcd_p2p4_y,
+            self.sym_abcd_p4p2_x, self.sym_abcd_p4p2_y,
+        ]
+
+        cdef Py_ssize_t k, i, j
+        cdef object[:, ::1] M_sym
+        for k in range(16):
+            # TODO (sjr) Need to look into total reflection cases more as not sure
+            #            all is handled properly here
+            if abcd_handles[k][0] is None:
+                continue
+
+            M_sym = abcd_handles[k][0]
+
+            for i in range(2):
+                for j in range(2):
+                    if isinstance(M_sym[i][j], Symbol):
+                        ch_sym = M_sym[i][j].eval(keep_changing_symbols=True)
+                        if isinstance(ch_sym, Symbol):
+                            all_elements[k][2 * i + j] = cy_expr_new()
+                            cy_expr_init(all_elements[k][2 * i + j], ch_sym, self.sim)
+
+    @cython.boundscheck(False)
+    @cython.wraparound(False)
+    @cython.initializedcheck(False)
+    cpdef update_parameter_values(self):
+        ConnectorWorkspace.update_parameter_values(self)
+
+        cdef cy_expr** all_elements[16]
+        all_elements[:] = [
+            self.sym_abcd_p1p2_x, self.sym_abcd_p1p2_y,
+            self.sym_abcd_p2p1_x, self.sym_abcd_p2p1_y,
+            self.sym_abcd_p3p4_x, self.sym_abcd_p3p4_y,
+            self.sym_abcd_p4p3_x, self.sym_abcd_p4p3_y,
+            self.sym_abcd_p1p3_x, self.sym_abcd_p1p3_y,
+            self.sym_abcd_p3p1_x, self.sym_abcd_p3p1_y,
+            self.sym_abcd_p2p4_x, self.sym_abcd_p2p4_y,
+            self.sym_abcd_p4p2_x, self.sym_abcd_p4p2_y,
+        ]
+        cdef double* all_views[16]
+        all_views[:] = [
+            <double*>&self.sym_abcd_p1p2_x[0][0], <double*>&self.sym_abcd_p1p2_y[0][0],
+            <double*>&self.sym_abcd_p2p1_x[0][0], <double*>&self.sym_abcd_p2p1_y[0][0],
+            <double*>&self.sym_abcd_p3p4_x[0][0], <double*>&self.sym_abcd_p3p4_y[0][0],
+            <double*>&self.sym_abcd_p4p3_x[0][0], <double*>&self.sym_abcd_p4p3_y[0][0],
+            <double*>&self.sym_abcd_p1p3_x[0][0], <double*>&self.sym_abcd_p1p3_y[0][0],
+            <double*>&self.sym_abcd_p3p1_x[0][0], <double*>&self.sym_abcd_p3p1_y[0][0],
+            <double*>&self.sym_abcd_p2p4_x[0][0], <double*>&self.sym_abcd_p2p4_y[0][0],
+            <double*>&self.sym_abcd_p4p2_x[0][0], <double*>&self.sym_abcd_p4p2_y[0][0],
+        ]
+
+        cdef Py_ssize_t k, i
+        for k in range(16):
+            for i in range(4):
+                if all_elements[k][i] != NULL:
+                    all_views[k][i] = cy_expr_eval(all_elements[k][i])
 
 
 beamsplitter_fill = FillFuncWrapper.make_from_ptr(c_beamsplitter_fill)

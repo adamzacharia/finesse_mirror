@@ -6,6 +6,14 @@ from finesse.simulations cimport BaseSimulation
 from finesse.element cimport BaseCValues
 from finesse.components.workspace cimport ConnectorWorkspace, FillFuncWrapper
 
+from finesse.cyexpr cimport (
+    cy_expr,
+    cy_expr_new,
+    cy_expr_init,
+    cy_expr_free,
+    cy_expr_eval,
+)
+
 from cpython.ref cimport PyObject
 
 import numpy as np
@@ -138,6 +146,25 @@ cdef class BeamsplitterWorkspace(ConnectorWorkspace):
         Py_ssize_t P4i_id
         Py_ssize_t P4o_id
 
+        # Changing expressions of each ABCD matrix
+        cy_expr** sym_abcd_p1p2_x
+        cy_expr** sym_abcd_p1p2_y
+        cy_expr** sym_abcd_p2p1_x
+        cy_expr** sym_abcd_p2p1_y
+        cy_expr** sym_abcd_p3p4_x
+        cy_expr** sym_abcd_p3p4_y
+        cy_expr** sym_abcd_p4p3_x
+        cy_expr** sym_abcd_p4p3_y
+
+        cy_expr** sym_abcd_p1p3_x
+        cy_expr** sym_abcd_p1p3_y
+        cy_expr** sym_abcd_p3p1_x
+        cy_expr** sym_abcd_p3p1_y
+        cy_expr** sym_abcd_p2p4_x
+        cy_expr** sym_abcd_p2p4_y
+        cy_expr** sym_abcd_p4p2_x
+        cy_expr** sym_abcd_p4p2_y
+
         KnmWorkspace K12_ws_x
         KnmWorkspace K12_ws_y
         KnmWorkspace K21_ws_x
@@ -155,6 +182,9 @@ cdef class BeamsplitterWorkspace(ConnectorWorkspace):
         KnmWorkspace K24_ws_y
         KnmWorkspace K42_ws_x
         KnmWorkspace K42_ws_y
+
+    cpdef compile_abcd_cy_exprs(self)
+    cpdef update_parameter_values(self)
 
 
 cdef object c_beamsplitter_fill(ConnectorWorkspace cws)

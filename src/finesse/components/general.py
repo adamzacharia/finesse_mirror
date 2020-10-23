@@ -12,7 +12,6 @@ import numpy as np
 
 from finesse.components.node import NodeType, Port
 from finesse.components.modal.variable import VariableWorkspace
-from finesse.symbols import Symbol
 from finesse.exceptions import (
     ComponentNotConnected,
     NodeException,
@@ -194,8 +193,7 @@ class Connector(ModelElement):
         self.__ports = OrderedDict()
         self.__interaction_types = {}
         # ABCD matrices dict stores {
-        #   (from_node, to_node, direction):
-        #   M_symbolic, M_numeric, cached_M_symbolic, changing_elements
+        #   (from_node, to_node, direction): M_symbolic, M_numeric,
         # }
         self._abcd_matrices = {}
 
@@ -443,12 +441,6 @@ class Connector(ModelElement):
                 (from_node.full_name, to_node.full_name)
             ] = interaction_type
 
-    def _clear_sim_abcd_cache(self):
-        self._abcd_matrices = {
-            k: (M_sym, M_num, None, np.ones((2, 2), dtype=np.intc))
-            for k, (M_sym, M_num, _, __) in self._abcd_matrices.items()
-        }
-
     def _ABCD_prechecks(self, from_node, to_node):
         """Performs common checks on `from_node` and `to_node`
         before allowing an ABCD matrix computation to proceed.
@@ -505,13 +497,7 @@ class Connector(ModelElement):
             )
 
     def ABCD(
-        self,
-        from_node,
-        to_node,
-        direction="x",
-        symbolic=False,
-        retboth=False,
-        _sim_cache=False,
+        self, from_node, to_node, direction="x", symbolic=False, retboth=False,
     ):
         """ABCD matrix computation for a generic component.
 
@@ -557,8 +543,8 @@ class Connector(ModelElement):
         if isinstance(to_node, Port):
             to_node = to_node.o
 
-        M_sym, M_num, _, __ = self._abcd_matrices.get(
-            (from_node, to_node, direction), (None, None, None, None)
+        M_sym, M_num = self._abcd_matrices.get(
+            (from_node, to_node, direction), (None, None)
         )
 
         if M_sym is None:
@@ -570,26 +556,6 @@ class Connector(ModelElement):
                 return np.eye(2, dtype=object), np.eye(2)
 
             return np.eye(2)
-
-        # Make an optimised symbolic ABCD containing only changing symbols
-        # for a simulation -> this cached matrix will then be used for evaluations
-        if _sim_cache:
-            cached_M_sym = np.array(M_sym)
-            is_changing = np.zeros((2, 2), dtype=np.intc)
-            for i in range(2):
-                for j in range(2):
-                    if isinstance(cached_M_sym[i][j], Symbol):
-                        cached_M_sym[i][j] = cached_M_sym[i][j].eval(
-                            keep_changing_symbols=True
-                        )
-                        is_changing[i][j] = isinstance(cached_M_sym[i][j], Symbol)
-
-            self._abcd_matrices[(from_node, to_node, direction)] = (
-                M_sym,
-                M_num,
-                cached_M_sym,
-                is_changing,
-            )
 
         if retboth:
             return M_sym, M_num

@@ -1,5 +1,7 @@
 #cython: profile=True, boundscheck=False, wraparound=False, initializedcheck=False
 
+cimport cython
+
 cimport numpy as np
 import numpy as np
 
@@ -23,6 +25,7 @@ from finesse.knm cimport (
     knm_loss
 )
 from finesse.cmatrix cimport SubCCSView, SubCCSView1DArray
+from finesse.symbols import Symbol
 
 from cpython.ref cimport PyObject, Py_XINCREF, Py_XDECREF
 from libc.string cimport strcmp, memcpy
@@ -98,6 +101,92 @@ cdef class MirrorWorkspace(ConnectorWorkspace):
             self.car_p_num_hom = sim.DC.get_node_info(owner.p1.o)['nhoms']
             # Get a reference to the mechanical node frequencies
             self.z_mech_freqs = sim.mechanical_frequencies[owner.mech.z].frequency_info
+
+    def __dealloc__(self):
+        cdef cy_expr** all_elements[8]
+        all_elements[:] = [
+            self.sym_abcd_p1p1_x, self.sym_abcd_p1p1_y,
+            self.sym_abcd_p2p2_x, self.sym_abcd_p2p2_y,
+            self.sym_abcd_p1p2_x, self.sym_abcd_p1p2_y,
+            self.sym_abcd_p2p1_x, self.sym_abcd_p2p1_y
+        ]
+
+        cdef Py_ssize_t k, i ,j
+        for k in range(8):
+            if all_elements[k] == NULL:
+                continue
+
+            for i in range(2):
+                for j in range(2):
+                    if all_elements[k][2 * i + j] != NULL:
+                        cy_expr_free(all_elements[k][2 * i + j])
+
+            free(all_elements[k])
+            all_elements[k] = NULL
+
+    cpdef compile_abcd_cy_exprs(self):
+        cdef:
+            object mirror = self.owner
+            list abcd_handles = list(mirror._abcd_matrices.values())
+
+        self.sym_abcd_p1p1_x = <cy_expr**> calloc(4, sizeof(cy_expr*))
+        self.sym_abcd_p1p1_y = <cy_expr**> calloc(4, sizeof(cy_expr*))
+        self.sym_abcd_p2p2_x = <cy_expr**> calloc(4, sizeof(cy_expr*))
+        self.sym_abcd_p2p2_y = <cy_expr**> calloc(4, sizeof(cy_expr*))
+
+        self.sym_abcd_p1p2_x = <cy_expr**> calloc(4, sizeof(cy_expr*))
+        self.sym_abcd_p1p2_y = <cy_expr**> calloc(4, sizeof(cy_expr*))
+        self.sym_abcd_p2p1_x = <cy_expr**> calloc(4, sizeof(cy_expr*))
+        self.sym_abcd_p2p1_y = <cy_expr**> calloc(4, sizeof(cy_expr*))
+
+        # TODO (sjr) Store this as a field
+        cdef cy_expr** all_elements[8]
+        all_elements[:] = [
+            self.sym_abcd_p1p1_x, self.sym_abcd_p1p1_y,
+            self.sym_abcd_p2p2_x, self.sym_abcd_p2p2_y,
+            self.sym_abcd_p1p2_x, self.sym_abcd_p1p2_y,
+            self.sym_abcd_p2p1_x, self.sym_abcd_p2p1_y
+        ]
+
+        cdef Py_ssize_t k, i, j
+        cdef object[:, ::1] M_sym
+        for k in range(8):
+            M_sym = abcd_handles[k][0]
+
+            for i in range(2):
+                for j in range(2):
+                    if isinstance(M_sym[i][j], Symbol):
+                        ch_sym = M_sym[i][j].eval(keep_changing_symbols=True)
+                        if isinstance(ch_sym, Symbol):
+                            all_elements[k][2 * i + j] = cy_expr_new()
+                            cy_expr_init(all_elements[k][2 * i + j], ch_sym, self.sim)
+
+    @cython.boundscheck(False)
+    @cython.wraparound(False)
+    @cython.initializedcheck(False)
+    cpdef update_parameter_values(self):
+        ConnectorWorkspace.update_parameter_values(self)
+
+        cdef cy_expr** all_elements[8]
+        all_elements[:] = [
+            self.sym_abcd_p1p1_x, self.sym_abcd_p1p1_y,
+            self.sym_abcd_p2p2_x, self.sym_abcd_p2p2_y,
+            self.sym_abcd_p1p2_x, self.sym_abcd_p1p2_y,
+            self.sym_abcd_p2p1_x, self.sym_abcd_p2p1_y
+        ]
+        cdef double* all_views[8]
+        all_views[:] = [
+            <double*>&self.abcd_p1p1_x[0][0], <double*>&self.abcd_p1p1_y[0][0],
+            <double*>&self.abcd_p2p2_x[0][0], <double*>&self.abcd_p2p2_y[0][0],
+            <double*>&self.abcd_p1p2_x[0][0], <double*>&self.abcd_p1p2_y[0][0],
+            <double*>&self.abcd_p2p1_x[0][0], <double*>&self.abcd_p2p1_y[0][0]
+        ]
+
+        cdef Py_ssize_t k, i
+        for k in range(8):
+            for i in range(4):
+                if all_elements[k][i] != NULL:
+                    all_views[k][i] = cy_expr_eval(all_elements[k][i])
 
 
 mirror_fill = FillFuncWrapper.make_from_ptr(c_mirror_fill)

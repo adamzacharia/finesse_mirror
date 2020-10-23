@@ -1,9 +1,18 @@
+from libc.stdlib cimport free, calloc
+
 from finesse.cmatrix cimport SubCCSView1DArray
 from finesse.knm cimport KnmMatrix, KnmWorkspace
 from finesse.components.workspace cimport ConnectorWorkspace
 from finesse.element cimport BaseCValues
 from finesse.simulations.base cimport BaseSimulation
 
+from finesse.cyexpr cimport (
+    cy_expr,
+    cy_expr_new,
+    cy_expr_init,
+    cy_expr_free,
+    cy_expr_eval,
+)
 
 from cpython.ref cimport PyObject
 
@@ -55,10 +64,19 @@ cdef class LensWorkspace(ConnectorWorkspace):
         Py_ssize_t P2i_id
         Py_ssize_t P2o_id
 
+        # Changing expressions of each ABCD matrix
+        cy_expr** sym_abcd_p1p2_x
+        cy_expr** sym_abcd_p1p2_y
+        cy_expr** sym_abcd_p2p1_x
+        cy_expr** sym_abcd_p2p1_y
+
         KnmWorkspace K12_ws_x
         KnmWorkspace K12_ws_y
         KnmWorkspace K21_ws_x
         KnmWorkspace K21_ws_y
+
+    cpdef compile_abcd_cy_exprs(self)
+    cpdef update_parameter_values(self)
 
 
 cdef void initialise_knm_workspaces(LensWorkspace ws) nogil

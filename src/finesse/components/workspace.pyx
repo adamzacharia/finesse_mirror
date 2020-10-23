@@ -74,3 +74,6 @@ cdef class ConnectorWorkspace(ElementWorkspace):
             raise ValueError(f"Callback {callback} should be callable or a FillFuncWrapper")
 
         self.callback_flag = <ConnectorCallbacks> (self.callback_flag | ConnectorCallbacks.FILL_RHS)
+
+    cpdef compile_abcd_cy_exprs(self):
+        pass

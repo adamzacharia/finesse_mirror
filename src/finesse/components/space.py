@@ -157,10 +157,7 @@ class Space(Connector):
         self._register_node_coupling("SIGPHS_P2o", self.phase_sig.i, self.p2.o)
 
         # Set up symbolic ABCD matrices
-        self.__symbolise_ABCD(self.p1.i, self.p2.o, "x")
-        self.__symbolise_ABCD(self.p1.i, self.p2.o, "y")
-        self.__symbolise_ABCD(self.p2.i, self.p1.o, "x")
-        self.__symbolise_ABCD(self.p2.i, self.p1.o, "y")
+        self.__symbolise_ABCDs()
 
     def _get_workspace(self, sim):
         _, is_changing = self._eval_parameters()
@@ -184,12 +181,7 @@ class Space(Connector):
         # Initialise the ABCD matrix memory-views
         if sim.is_modal:
             # All couplings and planes give same matrix
-            ws.abcd = self.ABCD(self.p1.i, self.p2.o, "x", _sim_cache=True)
-
-            # Call these just so matrices get cached, don't need to do anything with return
-            self.ABCD(self.p1.i, self.p2.o, "y", _sim_cache=True)
-            self.ABCD(self.p2.i, self.p1.o, "x", _sim_cache=True)
-            self.ABCD(self.p2.i, self.p1.o, "y", _sim_cache=True)
+            ws.abcd = self.ABCD(self.p1.i, self.p2.o, "x")
 
         return ws
 
@@ -205,29 +197,34 @@ class Space(Connector):
 
         return value
 
-    def __symbolise_ABCD(self, from_node, to_node, direction):
+    def __symbolise_ABCDs(self):
         L = self.L.ref
         nr = self.nr.ref
 
         M_sym = np.array([[1.0, L / nr], [0.0, 1.0]])
         M_num = np.array(M_sym, dtype=np.float64)
-        changing = np.ones((2, 2), dtype=np.intc)
 
-        self._abcd_matrices[(from_node, to_node, direction)] = (
+        # Make sure all couplings get given the same block of
+        # memory (as ABCDs always the same in both planes and directions)
+        self._abcd_matrices[(self.p1.i, self.p2.o, "x")] = (
             M_sym,
             M_num,
-            None,
-            changing,
+        )
+        self._abcd_matrices[(self.p1.i, self.p2.o, "y")] = (
+            M_sym,
+            M_num,
+        )
+        self._abcd_matrices[(self.p2.i, self.p1.o, "x")] = (
+            M_sym,
+            M_num,
+        )
+        self._abcd_matrices[(self.p2.i, self.p1.o, "y")] = (
+            M_sym,
+            M_num,
         )
 
     def ABCD(
-        self,
-        from_node,
-        to_node,
-        direction="x",
-        symbolic=False,
-        retboth=False,
-        _sim_cache=False,
+        self, from_node, to_node, direction="x", symbolic=False, retboth=False,
     ):
         r"""Computes and returns the ABCD matrix of the space for
         the specified coupling.
@@ -273,6 +270,4 @@ class Space(Connector):
             or if `from_node` and `to_node` are both inputs or both
             outputs.
         """
-        return super().ABCD(
-            from_node, to_node, direction, symbolic, retboth, _sim_cache
-        )
+        return super().ABCD(from_node, to_node, direction, symbolic, retboth,)

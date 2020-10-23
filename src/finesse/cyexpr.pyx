@@ -29,7 +29,7 @@ cdef int cy_expr_init(
     cdef list var_workspaces = sim.variable_workspaces
 
     cdef Py_ssize_t i
-    cdef Py_ssize_t pindex
+    cdef int pindex
     cdef str param_name, pname
     cdef Parameter p
     cdef ElementWorkspace ws
@@ -49,7 +49,13 @@ cdef int cy_expr_init(
                 f"to the connector of name {p.owner.name}."
             )
 
-        pindex = (<BaseCValues>ws.values).params.index(p.name)
+        pindex = get_chprm_index(ws, p.name)
+        if pindex == -1:
+            raise ValueError(
+                "Bug encountered! Could not find index corresponding "
+                f"to the changing parameter of name {p.name}."
+            )
+
         ex.variables[i] = te_variable(pname.encode("UTF-8"), ws.chprm_target[pindex])
 
     cdef int err
@@ -77,6 +83,18 @@ cdef void cy_expr_free(cy_expr* ex) nogil:
 
 cdef double cy_expr_eval(cy_expr* ex) nogil:
     return te_eval(ex.expr)
+
+
+cdef int get_chprm_index(ElementWorkspace ws, pname):
+    cdef:
+        int i
+        int N = ws.num_changing_parameters
+
+    for i in range(N):
+        if (<Parameter>ws.chprm[i]).name == pname:
+            return i
+
+    return -1
 
 
 cdef ElementWorkspace get_associated_workspace(

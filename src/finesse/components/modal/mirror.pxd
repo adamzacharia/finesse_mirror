@@ -6,6 +6,14 @@ from finesse.simulations cimport BaseSimulation
 from finesse.element cimport BaseCValues
 from finesse.components.workspace cimport ConnectorWorkspace, FillFuncWrapper
 
+from finesse.cyexpr cimport (
+    cy_expr,
+    cy_expr_new,
+    cy_expr_init,
+    cy_expr_free,
+    cy_expr_eval,
+)
+
 from cpython.ref cimport PyObject
 
 import numpy as np
@@ -102,6 +110,17 @@ cdef class MirrorWorkspace(ConnectorWorkspace):
         Py_ssize_t P2i_id
         Py_ssize_t P2o_id
 
+        # Changing expressions of each ABCD matrix
+        cy_expr** sym_abcd_p1p1_x
+        cy_expr** sym_abcd_p1p1_y
+        cy_expr** sym_abcd_p2p2_x
+        cy_expr** sym_abcd_p2p2_y
+
+        cy_expr** sym_abcd_p1p2_x
+        cy_expr** sym_abcd_p1p2_y
+        cy_expr** sym_abcd_p2p1_x
+        cy_expr** sym_abcd_p2p1_y
+
         KnmWorkspace K11_ws_x
         KnmWorkspace K11_ws_y
         KnmWorkspace K22_ws_x
@@ -111,6 +130,9 @@ cdef class MirrorWorkspace(ConnectorWorkspace):
         KnmWorkspace K12_ws_y
         KnmWorkspace K21_ws_x
         KnmWorkspace K21_ws_y
+
+    cpdef compile_abcd_cy_exprs(self)
+    cpdef update_parameter_values(self)
 
 
 cdef void initialise_knm_workspaces(MirrorWorkspace ws) nogil

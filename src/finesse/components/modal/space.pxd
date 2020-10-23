@@ -6,6 +6,14 @@ from finesse.simulations cimport BaseSimulation
 from finesse.components.workspace cimport ConnectorWorkspace, FillFuncWrapper
 from finesse.element cimport BaseCValues
 
+from finesse.cyexpr cimport (
+    cy_expr,
+    cy_expr_new,
+    cy_expr_init,
+    cy_expr_free,
+    cy_expr_eval,
+)
+
 from cpython.ref cimport PyObject
 
 import numpy as np
@@ -53,9 +61,15 @@ cdef class SpaceWorkspace(ConnectorWorkspace):
         SpaceConnections sc
         SpaceValues sv
 
+        # Changing expressions of each ABCD matrix
+        cy_expr** sym_abcd
+
         complex_t* couplings
+
+    cpdef compile_abcd_cy_exprs(self)
+    cpdef update_parameter_values(self)
 
 
 cdef object c_space_fill(ConnectorWorkspace cws)
 
-cdef void set_gouy_phase(SpaceWorkspace ws)
+cdef int set_gouy_phase(SpaceWorkspace ws) except -1
