@@ -1,6 +1,6 @@
 """Kat file parser analysis (action tree) building tests."""
 
-from finesse.element import FUNCTIONS
+from finesse.symbols import FUNCTIONS
 
 
 def test_script_with_single_analysis__empty(parser, nobuild_parser):

@@ -23,7 +23,6 @@ from finesse.knm cimport (
     knm_loss
 )
 from finesse.cmatrix cimport SubCCSView, SubCCSView1DArray
-from finesse.element cimport Parameter, ParameterState
 
 from cpython.ref cimport PyObject, Py_XINCREF, Py_XDECREF
 from libc.string cimport strcmp, memcpy

@@ -589,7 +589,7 @@ cdef class BaseSimulation:
         :class:`.Frequency`
             The frequency object.
         """
-        from finesse.element import Symbol
+        from finesse.symbols import Symbol
 
         if isinstance(frequency, Symbol):
             if frequency.is_changing:

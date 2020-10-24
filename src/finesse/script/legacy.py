@@ -8,7 +8,7 @@ import re
 
 from sly import Lexer, Parser
 
-from .. import Model, analysis, components, constants, detectors, element, gaussian
+from .. import Model, analysis, components, constants, detectors, symbols, gaussian
 from ..frequency import Frequency
 from .base import BaseKatParser
 
@@ -182,7 +182,7 @@ class KatParser(BaseKatParser):
         for block, d in blocks.items():
             for f in d["frequencies"]:
                 model.add_frequency(
-                    Frequency(f["name"], model, element.Constant(f["f"]))
+                    Frequency(f["name"], model, symbols.Constant(f["f"]))
                 )
 
         # Next construct all frequencies & normal components,

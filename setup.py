@@ -133,6 +133,8 @@ def ext_modules():
         ("tree.pyx", {}),
         ("constants.pyx", {}),
         ("frequency.pyx", {}),
+        ("symbols.pyx", {}),
+        ("parameter.pyx", {}),
         ("element.pyx", {}),
         ("cmatrix.pyx", cmatrix_args),
         ("simulations/base.pyx", {}),
@@ -219,7 +221,8 @@ EXTRAS = {
         "flake8",
         "flake8-bugbear",
         "hypothesis",
-    ]
+    ],
+    "graphviz": ["pygraphviz",],
 }
 
 CLASSIFIERS = [

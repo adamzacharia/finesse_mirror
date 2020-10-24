@@ -9,7 +9,7 @@ from ....util import (
     assert_model_elements_equivalent,
     assert_detectors_equivalent,
 )
-from finesse.element import ParameterState
+from finesse.parameter import ParameterState
 
 
 @pytest.fixture(scope="module")

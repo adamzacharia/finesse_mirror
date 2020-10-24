@@ -330,7 +330,7 @@ configure()
 
 # TODO: decide what is to be exposed by "import finesse"
 from .constants import values as constants
-from .element import ModelElement, Parameter, model_parameter, Rebuild
+from .parameter import Parameter, Rebuild, model_parameter
 from .gaussian import BeamParam
 from .model import Model
 from .enums import SpatialType

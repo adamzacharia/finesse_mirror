@@ -10,13 +10,9 @@ from finesse import _CONFIG
 from finesse.cymath.gaussbeam import transform_q
 from finesse.cymath.complex import ceq
 from finesse.enums import BeamParamSetState
-from finesse.element import (
-    model_parameter,
-    Rebuild,
-    ModelElement,
-    Symbol,
-    FUNCTIONS,
-)
+from finesse.element import ModelElement
+from finesse.parameter import Rebuild, model_parameter
+from finesse.symbols import Symbol, FUNCTIONS
 
 
 def transform_beam_param(ABCD, q1, nr1=1, nr2=1):
