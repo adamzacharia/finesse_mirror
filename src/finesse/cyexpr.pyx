@@ -56,10 +56,12 @@ cdef int cy_expr_init(
                 f"to the changing parameter of name {p.name}."
             )
 
-        ex.variables[i] = te_variable(pname.encode("UTF-8"), ws.chprm_target[pindex])
+        byte_param_str = pname.encode("UTF-8")
+        ex.variables[i] = te_variable(byte_param_str, ws.chprm_target[pindex])
 
     cdef int err
-    ex.expr = te_compile(op_str.encode("UTF-8"), ex.variables, Nparams, &err)
+    byte_op_str = op_str.encode("UTF-8")
+    ex.expr = te_compile(byte_op_str, ex.variables, Nparams, &err)
 
     if not ex.expr:
         error_loc_str = "    {m: <{pos}}^".format(m='', pos=str(err - 1))
