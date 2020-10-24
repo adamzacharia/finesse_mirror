@@ -2,7 +2,6 @@
 
 import re
 
-from . import is_interactive, TracebackHandler
 from .utilities import ngettext
 
 
@@ -84,6 +83,8 @@ class KatParserError(ValueError):
     """Kat file parser error"""
 
     def __init__(self, message, **kwargs):
+        from .environment import is_interactive, TracebackHandler
+
         tb = TracebackHandler()
         if is_interactive() and not tb.show_tb:
             head = "\t(use finesse.tb() to see the full traceback)\n"
@@ -293,6 +294,8 @@ class KatParserError(ValueError):
 
     def _render_traceback_(self):
         """Use custom traceback in IPython/Jupyter"""
+        from .environment import TracebackHandler
+
         tb = TracebackHandler()
         tb.store_tb()
         return tb.get_stb()

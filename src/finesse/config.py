@@ -1,0 +1,230 @@
+"""Configuration tools."""
+
+# NOTE: this module gets imported by `finesse` directly, so cannot itself import from `finesse`
+# and cannot import packages that themselves import from `finesse`.
+import os
+from pathlib import Path
+import importlib.resources
+from configparser import RawConfigParser
+import logging
+
+from .utilities import option_list, Singleton
+
+
+def configure(plotting=False, log_level=None, tracebacks=None):
+    """Configure common Finesse runtime options.
+
+    Parameters
+    ----------
+    plotting : bool, optional
+        Initialize Finesse plot theme for display.
+
+    log_level : str, optional
+        Print log messages to :py:attr:`sys.stderr` with the specified level. The standard log
+        levels "debug", "info", "warning", "error" and "critical" are supported, as are their
+        corresponding level numbers (see :py:mod:`logging`). If not specified, the logging system
+        may still be set up depending on the the environment in which you are running Finesse (see
+        notes).
+
+    tracebacks : bool, optional
+        Show full tracebacks for parser errors. If not specified, the traceback setting will be
+        determined depending on the environment in which you run Finesse.
+
+    Notes
+    -----
+    Even if `log_level` is not specified, if Finesse is being run from an interactive environment
+    (determined via :func:`is_interactive`), logging may still be configured to send log messages
+    with level `warning` or higher to :py:attr:`sys.stderr`. Furthermore, if Finesse is not being
+    run in an interactive environment and no handler is configured, a
+    :py:class:`logging.NullHandler` is added to avoid warnings being issued of uncaught log
+    messages (see https://docs.python.org/3.9/howto/logging.html#configuring-logging-for-a-library).
+
+    The following table shows whether a log handler is configured:
+
+    ============  ====================  =================  =======================  ================
+    Interactive?  Log level specified?  Existing handler?  Add Finesse handler      Add null handler
+    ============  ====================  =================  =======================  ================
+    no            no                    no                 no                       yes
+    no            no                    yes                no                       no
+    no            yes                   no                 yes, user defined level  no
+    no            yes                   yes                yes, user defined level  no
+    yes           no                    no                 yes, default level       no
+    yes           no                    yes                yes, default level       no
+    yes           yes                   no                 yes, user defined level  no
+    yes           yes                   yes                yes, user defined level  no
+    """
+    # NOTE: Before modifying this function, note that this function may be called multiple times and
+    # should therefore remain idempotent.
+
+    from .environment import is_interactive, show_tracebacks
+
+    class FinesseStreamHandler(logging.StreamHandler):
+        """Finesse stream handler."""
+
+    config = FinesseConfig()
+    logger = logging.getLogger(__name__)
+
+    has_other_handler = False
+    default_handler = None
+    for hdlr in logger.handlers:
+        if hdlr.__class__ is FinesseStreamHandler:
+            # A handler has already been configured by this function.
+            if default_handler:
+                # We've already seen this handler type!
+                raise Exception(
+                    f"Cannot have multiple instances of {FinesseStreamHandler}"
+                )
+
+            default_handler = hdlr
+        else:
+            # There is already some other handler configured.
+            has_other_handler = True
+
+    cfg_level = None
+    add_null = False
+
+    if has_other_handler:
+        # There is another handler configured, not by Finesse.
+        if log_level is not None:
+            # Configure the Finesse logger with the specified level.
+            cfg_level = log_level
+    else:
+        if is_interactive():
+            # Configure with the user's specified level if specified, otherwise default to warning.
+            cfg_level = log_level if log_level is not None else "warning"
+        else:
+            if log_level is not None:
+                cfg_level = log_level
+            else:
+                add_null = True
+
+    if cfg_level is not None:
+        # Configure the Finesse stream handler.
+        if default_handler is None:
+            # Create and add the handler to the logging system
+            default_handler = FinesseStreamHandler()
+            default_handler.setFormatter(
+                logging.Formatter(config["logging"]["log_format"])
+            )
+            logger.addHandler(default_handler)
+
+        try:
+            # Convert level name to uppercase.
+            cfg_level = cfg_level.upper()
+        except AttributeError:
+            # Probably a number.
+            pass
+
+        default_handler.setLevel(cfg_level)
+
+    if add_null:
+        # If we got here, the user is not running interactively and has not specified a log level.
+        # We still add a catch-all log handler to the root Finesse logger to prevent warnings being
+        # issued in the event that the user has not configured any other root logger. See
+        # https://docs.python.org/3.9/howto/logging.html#configuring-logging-for-a-library.
+        logger.addHandler(logging.NullHandler())
+
+    if plotting:
+        from finesse.plotting import init as init_plotting
+
+        init_plotting(mode="display")
+
+    if tracebacks is None:
+        tracebacks = is_interactive()
+
+    show_tracebacks(tracebacks)
+
+
+class FinesseConfig(RawConfigParser, metaclass=Singleton):
+    """The built-in and user configuration for Finesse.
+
+    This is a singleton.
+    """
+
+    # Order in which user configs are loaded.
+    _USER_CONFIG_LOAD_ORDER = ["user_config_path", "cwd_config_path"]
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self._write_user_config()
+        self._load_finesse_configs()
+
+    @classmethod
+    def user_config_paths(cls):
+        return {
+            config: getattr(cls, config)() for config in cls._USER_CONFIG_LOAD_ORDER
+        }
+
+    @classmethod
+    def user_config_path(cls):
+        return cls.user_config_dir() / "usr.ini"
+
+    @classmethod
+    def cwd_config_path(cls):
+        return Path.cwd() / "finesse.ini"
+
+    @classmethod
+    def user_config_dir(cls):
+        r"""The path to the user's config directory for Finesse.
+
+        .. rubric:: Windows
+
+            ``%APPDATA%\Roaming\finesse``
+
+        .. rubric:: Unix (including Mac OS X)
+
+            ``~/.config/finesse``
+
+        Returns
+        -------
+        path : :py:class:`pathlib.Path`
+            The path to the Finesse config directory.
+        """
+        config_dir = Path(
+            os.environ.get("APPDATA")
+            or os.environ.get("XDG_CONFIG_HOME")
+            or Path(os.environ["HOME"]) / ".config"
+        )
+
+        return config_dir / "finesse"
+
+    @classmethod
+    def _write_user_config(cls, force=False):
+        """Copy the default config files to the user's config directory."""
+        logger = logging.getLogger(__name__)
+        user_config_path = cls.user_config_path()
+
+        if force or not user_config_path.is_file():
+            # Copy the barebone user config file contents into the user's user config path.
+            logger.info(f"Writing user config file to {user_config_path}.")
+            user_config_path.parent.mkdir(parents=True, exist_ok=True)
+            with user_config_path.open("wb") as fobj:
+                fobj.write(importlib.resources.read_binary(__package__, "usr.ini.dist"))
+
+    def _load_finesse_configs(self):
+        """Read the built-in and any user configuration files.
+
+        The built-in configuration is loaded first, then the user configuration files are loaded in
+        the order specified in :attr:`.USER_PATHS`. This means user configuration options can
+        overwrite built-in options, and options from later paths in :attr:`.USER_PATHS` can
+        overwrite options from earlier paths.
+        """
+        user_config_paths = self.user_config_paths().values()
+
+        # Load the bundled configuration.
+        self.read_string(
+            importlib.resources.read_text(__package__, "finesse.ini"),
+            source="<bundled finesse.ini>",
+        )
+
+        # Parse all configurations, from lowest to highest priority.
+        parsed = self.read(user_config_paths)
+
+        if not parsed:
+            paths = option_list(user_config_paths)
+
+            raise ConfigNotFoundError(f"Could not find user config files at {paths}.")
+
+
+class ConfigNotFoundError(Exception):
+    """Indicates a Finesse configuration could not be loaded."""

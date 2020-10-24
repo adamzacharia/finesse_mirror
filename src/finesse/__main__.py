@@ -9,16 +9,15 @@ import click
 from click_default_group import (
     DefaultGroup,
 )  # https://github.com/pallets/click/issues/430
+import tabulate
 
 from . import (
     __version__,
     PROGRAM,
     DESCRIPTION,
-    USER_CONFIG_PATH,
-    USER_CONFIG_PATHS,
-    _CONFIG,
-    show_tracebacks,
 )
+from .config import FinesseConfig
+from .environment import show_tracebacks
 from .utilities import graph_layouts
 
 
@@ -245,6 +244,12 @@ network_type_argument = click.option(
     default="full",
     help="Network to plot.",
 )
+table_format_argument = click.option(
+    "--table-format",
+    type=click.Choice(tabulate.tabulate_formats),
+    default="fancy_grid",
+    help="Table format to use.",
+)
 legacy_option = click.option(
     "--legacy",
     is_flag=True,
@@ -351,36 +356,28 @@ def run(
 
 @cli.command()
 @click.option(
+    "--paths",
+    is_flag=True,
+    default=True,
+    show_default=True,
+    help="Show the paths used to build the configuration.",
+)
+@click.option(
     "--dump/--no-dump",
     is_flag=True,
     default=False,
     show_default=True,
-    help="Show the current configuration.",
+    help="Show the current configuration in a table.",
 )
-@click.option(
-    "--paths",
-    is_flag=True,
-    default=False,
-    show_default=True,
-    help="Show the paths used to build the configuration.",
-)
+@table_format_argument
 @verbose_option
 @quiet_option
 @debug_option
 @click.pass_context
-def config(ctx, dump, paths):
+def config(ctx, paths, dump, table_format):
     """Configuration information."""
-    from pprint import pformat
-
     state = ctx.ensure_object(KatState)
-
-    config = pformat(
-        {section: dict(_CONFIG[section]) for section in _CONFIG.sections()}
-    )
-
-    if dump:
-        state.print("Current configuration:", fg="green", bold=True)
-        state.print(config)
+    config = FinesseConfig()
 
     if paths:
         state.print(
@@ -389,10 +386,22 @@ def config(ctx, dump, paths):
             bold=True,
         )
 
-        for priority, path in enumerate(reversed(USER_CONFIG_PATHS), start=1):
+        configs = FinesseConfig.user_config_paths().items()
+
+        for priority, (_, path) in enumerate(reversed(configs), start=1):
             fg = "green" if path.exists() else "red"
             pathstr = click.format_filename(str(path))
             state.print(f"{priority}: {pathstr}", indent=1, fg=fg)
+
+    if dump:
+        rows = []
+        for section in config.sections():
+            _section = click.style(section, fg="green", bold=True)
+            for option, value in config.items(section):
+                option = click.style(option, fg="blue", bold=True)
+                rows.append((_section, option, value))
+
+        state.print(tabulate.tabulate(rows, tablefmt=table_format))
 
 
 @cli.command()
@@ -405,13 +414,14 @@ def config_edit(ctx):
     state = ctx.ensure_object(KatState)
 
     state.print("Opening user configuration in system editor...", fg="green", bold=True)
-    click.edit(filename=USER_CONFIG_PATH, extension=".ini")
+    click.edit(filename=FinesseConfig.user_config_path(), extension=".ini")
 
 
 @cli.command()
 @click.confirmation_option(
     prompt=(
-        f"Are you sure you wish to reset the user configuration at {USER_CONFIG_PATH}?"
+        f"Are you sure you wish to reset the user configuration at "
+        f"{FinesseConfig.user_config_path()}?"
     )
 )
 @verbose_option

@@ -5,8 +5,7 @@ Gaussian beam related tools and utilities.
 import math
 import numpy as np
 
-from finesse import _CONFIG
-
+from finesse.config import FinesseConfig
 from finesse.cymath.gaussbeam import transform_q
 from finesse.cymath.complex import ceq
 from finesse.enums import BeamParamSetState
@@ -206,7 +205,7 @@ class Gauss(ModelElement):
             else:
                 nr = 1.0
         else:
-            wl = _CONFIG["constants"].getfloat("lambda0")
+            wl = FinesseConfig()["constants"].getfloat("lambda0")
             nr = 1.0
 
         return wl, nr
@@ -344,7 +343,7 @@ class BeamParam:
         if wavelength is not None:
             self.__lambda = wavelength
         else:
-            self.__lambda = _CONFIG["constants"].getfloat("lambda0")
+            self.__lambda = FinesseConfig()["constants"].getfloat("lambda0")
         self.__nr = nr
         self.__symbolic = False
 

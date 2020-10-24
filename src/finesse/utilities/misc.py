@@ -196,7 +196,8 @@ def printed_logs(logger=None, level=None, stream=None, tracebacks=None):
         >>> with printed_logs(level="debug"):
         >>>     model.parse("laser l1 P=1")
     """
-    from .. import show_tracebacks, PROGRAM, _CONFIG
+    from .. import show_tracebacks, PROGRAM
+    from ..config import FinesseConfig
 
     if logger is None:
         logger = logging.getLogger(PROGRAM)
@@ -219,7 +220,7 @@ def printed_logs(logger=None, level=None, stream=None, tracebacks=None):
     if tracebacks is not None:
         old_tracebacks = show_tracebacks(tracebacks)
 
-    log_format = _CONFIG["logging"]["log_format"]
+    log_format = FinesseConfig()["logging"]["log_format"]
 
     handler = logging.StreamHandler(stream=stream)
     handler.setFormatter(logging.Formatter(log_format))

@@ -14,10 +14,8 @@ import networkx as nx
 import logging
 from contextlib import contextmanager
 
-from finesse import _CONFIG
-from finesse.solutions import BaseSolution
-from finesse import constants
-
+from finesse.config import FinesseConfig
+from finesse.constants import values as constants
 from finesse.cymath.complex import ceq
 from finesse.cymath.gaussbeam import transform_q
 from finesse.components import (
@@ -35,9 +33,7 @@ from finesse.components import (
 )
 from finesse.components.node import NodeType, OpticalNode
 from finesse.components.general import CouplingType
-
 import finesse.detectors as detectors
-
 from finesse.element import ModelElement
 from finesse.enums import SpatialType
 from finesse.exceptions import (
@@ -51,7 +47,7 @@ from finesse.locks import Lock
 from finesse.paths import OpticalPath
 from finesse.tree import TreeNode
 from finesse.simulations import KLUSimulation, AccessSimulation
-from finesse.solutions import SimulationTraceSolution
+from finesse.solutions import BaseSolution, SimulationTraceSolution
 import finesse.tracing.ctracer as ctracer
 import finesse.tracing.tools as tracetools
 from finesse.utilities import valid_name, pairwise, ngettext
@@ -135,7 +131,7 @@ class Model:
         self.yaxis = None
 
         # constants
-        config_consts = _CONFIG["constants"]
+        config_consts = FinesseConfig()["constants"]
         self.__lambda0 = config_consts.getfloat("lambda0")
         # Arbitrary factor epsilon, for conversion between e.g. mechanical
         # motion and modulation at a mirror's surface.
