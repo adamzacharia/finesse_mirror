@@ -34,32 +34,38 @@ def configure(plotting=False, log_level=None, tracebacks=None):
     -----
     Even if `log_level` is not specified, if Finesse is being run from an interactive environment
     (determined via :func:`is_interactive`), logging may still be configured to send log messages
-    with level `warning` or higher to :py:attr:`sys.stderr`. Furthermore, if Finesse is not being
+    with level `warning` or higher to :py:attr:`sys.stderr`. In contrast, if Finesse is not being
     run in an interactive environment and no handler is configured, a
     :py:class:`logging.NullHandler` is added to avoid warnings being issued of uncaught log
     messages (see https://docs.python.org/3.9/howto/logging.html#configuring-logging-for-a-library).
 
-    The following table shows whether a log handler is configured:
+    The following table shows the log handler configured in various circumstances:
 
-    ============  ====================  =================  =======================  ================
-    Interactive?  Log level specified?  Existing handler?  Add Finesse handler      Add null handler
-    ============  ====================  =================  =======================  ================
-    no            no                    no                 no                       yes
-    no            no                    yes                no                       no
-    no            yes                   no                 yes, user defined level  no
-    no            yes                   yes                yes, user defined level  no
-    yes           no                    no                 yes, default level       no
-    yes           no                    yes                yes, default level       no
-    yes           yes                   no                 yes, user defined level  no
-    yes           yes                   yes                yes, user defined level  no
+    +--------------+------------+----------+----------------------------------------------------+
+    | Interactive? | Log level  | Existing | Added handler and level                            |
+    |              | specified? | handler? |                                                    |
+    +==============+============+==========+====================================================+
+    | no           | no         | no       | :py:class:`~logging.NullHandler`                   |
+    +--------------+------------+----------+----------------------------------------------------+
+    | no           | no         | yes      | `-`                                                |
+    +--------------+------------+----------+----------------------------------------------------+
+    | no           | yes        | no       | :class:`.FinesseStreamHandler`, user defined level |
+    +--------------+------------+----------+----------------------------------------------------+
+    | no           | yes        | yes      | :class:`.FinesseStreamHandler`, user defined level |
+    +--------------+------------+----------+----------------------------------------------------+
+    | yes          | no         | no       | :class:`.FinesseStreamHandler`, default level      |
+    +--------------+------------+----------+----------------------------------------------------+
+    | yes          | no         | yes      | :class:`.FinesseStreamHandler`, default level      |
+    +--------------+------------+----------+----------------------------------------------------+
+    | yes          | yes        | no       | :class:`.FinesseStreamHandler`, user defined level |
+    +--------------+------------+----------+----------------------------------------------------+
+    | yes          | yes        | yes      | :class:`.FinesseStreamHandler`, user defined level |
+    +--------------+------------+----------+----------------------------------------------------+
     """
     # NOTE: Before modifying this function, note that this function may be called multiple times and
     # should therefore remain idempotent.
 
     from .environment import is_interactive, show_tracebacks
-
-    class FinesseStreamHandler(logging.StreamHandler):
-        """Finesse stream handler."""
 
     config = FinesseConfig()
     logger = logging.getLogger(__name__)
@@ -133,6 +139,15 @@ def configure(plotting=False, log_level=None, tracebacks=None):
         tracebacks = is_interactive()
 
     show_tracebacks(tracebacks)
+
+
+class FinesseStreamHandler(logging.StreamHandler):
+    """Finesse stream handler.
+
+    This class is identical to the Python :py:class:`~logging.StreamHandler`. It is used as a way
+    to distinguish between user logging handlers and the one automatically configured by
+    :func:`.configure`.
+    """
 
 
 class FinesseConfig(RawConfigParser, metaclass=Singleton):
