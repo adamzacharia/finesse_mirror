@@ -7,7 +7,7 @@ import logging
 import numpy as np
 
 from finesse.exceptions import TotalReflectionError
-from finesse.element import model_parameter, Rebuild
+from finesse.parameter import model_parameter, Rebuild
 from finesse.knm import KnmMatrix
 from finesse.utilities import refractive_index
 

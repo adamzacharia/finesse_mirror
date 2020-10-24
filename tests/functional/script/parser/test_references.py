@@ -36,9 +36,7 @@ def test_reference(parser):
     parser.parse(
         """
         l l1
-        l l2 (
-            P=&l1.P
-        )
+        l l2 P=&l1.P
         """
     )
 
@@ -49,10 +47,7 @@ def test_default_reference(parser):
         """
         var myvar 180
         l l1
-        l l2 (
-            P=&l1.P
-            phase=&myvar
-        )
+        l l2 P=&l1.P phase=&myvar
         """
     )
 
@@ -68,10 +63,7 @@ def test_reference_to_element_without_default_parameter_invalid(parser):
         parser.parse(
             """
             l l1
-            l l2 (
-                P=&l1.P
-                phase=&l1
-            )
+            l l2 P=&l1.P phase=&l1
             """
         )
 
@@ -79,17 +71,33 @@ def test_reference_to_element_without_default_parameter_invalid(parser):
 def test_non_existent_reference_parameter_invalid(parser):
     """Test a component parameter that references a non-existent component is invalid."""
     with pytest.raises(KatReferenceError, match=r"'l2' does not exist in the model"):
-        parser.parse(
-            """
-            l l1 (
-                P=&l2.P
-            )
-            """
-        )
+        parser.parse("l l1 P=&l2.P")
 
 
-def test_self_reference_parameter_invalid(parser):
-    """Test a component parameter that references itself is invalid."""
+def test_parameter_reference_to_self_invalid(parser):
+    """Test that a component parameter that references itself is invalid."""
+    with pytest.raises(
+        KatParserError,
+        match=(
+            r"There are statements containing references to each other, which are not allowed"
+        ),
+    ):
+        parser.parse("l l1 P=&l1.P")
+
+
+def test_cyclic_parameter_references_on_one_element_invalid(parser):
+    """Test that parameter A.x that references A.y where A.y references A.x is invalid."""
+    with pytest.raises(
+        KatParserError,
+        match=(
+            r"There are statements containing references to each other, which are not allowed"
+        ),
+    ):
+        parser.parse("mirror m1 R=1-&m1.T T=1-&m1.R")
+
+
+def test_cyclic_parameter_references_between_two_elements_invalid(parser):
+    """Test that parameter A.x that references B.x where B.x references A.x is invalid."""
     with pytest.raises(
         KatParserError,
         match=(
@@ -98,9 +106,8 @@ def test_self_reference_parameter_invalid(parser):
     ):
         parser.parse(
             """
-            l l1 (
-                P=&l1.P
-            )
+            mirror m1 R=&m2.R T=&m2.T
+            mirror m2 R=&m1.R T=&m1.T
             """
         )
 

@@ -3,7 +3,7 @@ import numpy as np
 from finesse.components.general import Connector
 from finesse.components.workspace import ConnectorWorkspace
 from finesse.components.node import NodeDirection, NodeType
-from finesse.element import model_parameter
+from finesse.parameter import model_parameter
 
 
 class FilterWorkspace(ConnectorWorkspace):

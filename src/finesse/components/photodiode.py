@@ -9,7 +9,7 @@ import finesse
 from finesse.components.general import Connector, borrows_nodes
 from finesse.components.node import NodeDirection, NodeType
 from finesse.components.workspace import ConnectorWorkspace
-from finesse.element import model_parameter
+from finesse.parameter import model_parameter
 
 
 class PhotodiodeWorkspace(ConnectorWorkspace):
@@ -38,6 +38,11 @@ class Photodiode(Connector):
         self.DC._add_node("o", NodeDirection.OUTPUT)
 
         self._register_node_coupling("P1i_DC", self.p1.i, self.DC.o)
+
+    @property
+    def optical_node(self):
+        if self.p1.i.component != self:
+            return self.p1.i
 
     def _get_workspace(self, sim):
         if sim.is_audio:

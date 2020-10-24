@@ -2,7 +2,7 @@
 
 import math
 from finesse import constants
-from finesse.element import FUNCTIONS, CONSTANTS, Constant
+from finesse.symbols import FUNCTIONS, CONSTANTS, Constant
 
 
 def test_symbols_with_numbers():

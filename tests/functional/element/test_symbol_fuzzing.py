@@ -4,7 +4,7 @@ import math
 import cmath
 from hypothesis import given
 from hypothesis.strategies import floats, complex_numbers
-from finesse.element import FUNCTIONS
+from finesse.symbols import FUNCTIONS
 
 
 @given(number=floats(allow_infinity=False, allow_nan=False))

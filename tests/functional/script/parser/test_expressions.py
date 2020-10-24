@@ -6,7 +6,7 @@ These are tests of the expression functions themselves, not their syntax. For sy
 
 import pytest
 from finesse.script import KatParserError
-from finesse.element import FUNCTIONS, CONSTANTS, Constant
+from finesse.symbols import FUNCTIONS, CONSTANTS, Constant
 
 
 def test_expressions_with_numbers(parser):

@@ -13,12 +13,12 @@ from collections.abc import Iterable
 import logging
 import numpy as np
 from .exceptions import InconsistentDirectiveNamingError
-from .. import Model, components, detectors, gaussian, locks, element
+from .. import Model, components, detectors, gaussian, locks, symbols
 from ..components import mechanical, electronics
 from ..components.ligo import suspensions as ligo
 from ..analysis import actions
 from ..analysis import noise
-from ..element import Parameter, ParameterRef, Constant, Operation
+from ..parameter import Parameter, ParameterRef
 from ..utilities.misc import Singleton
 from ..frequency import Fsig
 
@@ -440,7 +440,7 @@ class InstructionAdapter(metaclass=abc.ABCMeta):
 
         # Remove the excluded args.
         for key in self.signature_type_excluded_args:
-            params.pop(key)
+            del params[key]
 
         return params
 
@@ -1354,19 +1354,19 @@ class KatSpec(metaclass=Singleton):
         "bandstop",
     }
 
-    _SUPPORTED_CONSTANTS = element.CONSTANTS
+    _SUPPORTED_CONSTANTS = symbols.CONSTANTS
 
     _SUPPORTED_OPERATORS = {
-        "+": element.OPERATORS["__add__"],
-        "-": element.OPERATORS["__sub__"],
-        "*": element.OPERATORS["__mul__"],
-        "**": element.OPERATORS["__pow__"],
-        "/": element.OPERATORS["__truediv__"],
-        "//": element.OPERATORS["__floordiv__"],
+        "+": symbols.OPERATORS["__add__"],
+        "-": symbols.OPERATORS["__sub__"],
+        "*": symbols.OPERATORS["__mul__"],
+        "**": symbols.OPERATORS["__pow__"],
+        "/": symbols.OPERATORS["__truediv__"],
+        "//": symbols.OPERATORS["__floordiv__"],
     }
 
     # Built-in functions.
-    _DEFAULT_FUNCTIONS = element.FUNCTIONS
+    _DEFAULT_FUNCTIONS = symbols.FUNCTIONS
 
     def __init__(self):
         # Modifiable specifications. These are dynamically supported by the parser.
@@ -1408,7 +1408,7 @@ class KatSpec(metaclass=Singleton):
         """
 
         def constant_name(search):
-            """Look up a :class:`.element.Constant` name by its instance."""
+            """Look up a :class:`.symbols.Constant` name by its instance."""
             # Check for a constant directly supported by the parser.
             for name, constant in self.constants.items():
                 if search == constant:
@@ -1429,10 +1429,10 @@ class KatSpec(metaclass=Singleton):
             value = f"&{value.name}"
         elif isinstance(value, (components.Port, components.Node)):
             value = value.full_name
-        elif isinstance(value, Constant):
+        elif isinstance(value, symbols.Constant):
             # Convert constant to kat script equivalent.
             value = constant_name(value)
-        elif isinstance(value, Operation):
+        elif isinstance(value, symbols.Operation):
             # This is an Operation.
             sargs = (
                 self.katify_value(arg, full=full, indent_level=indent_level)
@@ -1547,7 +1547,7 @@ class KatSpec(metaclass=Singleton):
     def _register_builtin_function(self, name, func, overwrite=False):
         """Register a built-in function.
 
-        Built-in functions already have :class:`.Operation` wrappers.
+        Built-in functions already have :class:`.symbols.Operation` wrappers.
 
         Parameters
         ----------
@@ -1590,7 +1590,7 @@ class KatSpec(metaclass=Singleton):
             Keyword parameters supported by :meth:`._register_builtin_function`.
         """
         self._register_builtin_function(
-            name, lambda *args: Operation(name, func, *args), **kwargs
+            name, lambda *args: symbols.Operation(name, func, *args), **kwargs
         )
 
     @property

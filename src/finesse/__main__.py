@@ -220,6 +220,20 @@ def parse_path(state, path, legacy=False, **error_kwargs):
 
 input_file_argument = click.argument("input_file", type=click.File("r"))
 output_file_argument = click.argument("output_file", type=click.File("w"), default="-")
+graph_layout_argument = click.option(
+    "--layout",
+    type=click.Choice(graph_layouts().keys()),
+    default="planar",
+    help="Graph layout algorithm to use.",
+)
+network_type_argument = click.option(
+    "-t",
+    "--type",
+    "network_type",
+    type=click.Choice(("full", "components", "optical")),
+    default="full",
+    help="Network to plot.",
+)
 legacy_option = click.option(
     "--legacy",
     is_flag=True,
@@ -449,32 +463,47 @@ def path(ctx, input_file, from_, to, legacy):
 
 @cli.command()
 @input_file_argument
+@network_type_argument
+@graph_layout_argument
 @click.option(
-    "-t",
-    "--type",
-    "network_type",
-    type=click.Choice(("full", "components", "optical")),
-    default="full",
-    help="Network to plot.",
-)
-@click.option(
-    "--layout",
-    type=click.Choice(graph_layouts().keys()),
-    default="planar",
-    help="Graph layout algorithm to use.",
+    "--graphviz",
+    is_flag=True,
+    default=False,
+    show_default=True,
+    help="Generate layout and display using Graphviz.",
 )
 @legacy_option
 @verbose_option
 @quiet_option
 @debug_option
 @click.pass_context
-def graph(ctx, input_file, network_type, layout, legacy):
+def graph(ctx, input_file, network_type, layout, graphviz, legacy):
     """Show the parsed model graph."""
     state = ctx.ensure_object(KatState)
     state.print_banner(input_file)
 
     model = parse_path(state, input_file, legacy=legacy)
-    model.plot_graph(network=network_type, layout=layout)
+
+    if graphviz:
+        from networkx.drawing.nx_agraph import view_pygraphviz
+
+        graphviz_layouts = ("neato", "dot", "fdp", "sfdp", "circo")
+        gvlayout = layout.casefold()
+
+        if gvlayout not in graphviz_layouts:
+            state.print_error(
+                f"When --graphviz is specified, --layout must be one of "
+                f"{', '.join(graphviz_layouts)}."
+            )
+
+        network = model.get_network(network_type)
+
+        try:
+            view_pygraphviz(network, prog=gvlayout)
+        except ImportError as e:
+            state.print_error("Dependency not installed", e)
+    else:
+        model.plot_graph(layout=layout, network=network_type)
 
 
 @cli.command()

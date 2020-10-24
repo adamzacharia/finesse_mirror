@@ -1,7 +1,7 @@
 """Kat file parser analysis (action tree) building tests."""
 
 import pytest
-from finesse.element import FUNCTIONS
+from finesse.symbols import FUNCTIONS
 
 
 @pytest.mark.parametrize(

@@ -3,7 +3,7 @@ from abc import ABC
 import numpy as np
 
 from finesse.components.general import Connector
-from finesse.element import model_parameter, Rebuild
+from finesse.parameter import model_parameter, Rebuild
 from finesse.utilities.misc import calltracker
 
 
