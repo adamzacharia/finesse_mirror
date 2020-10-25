@@ -25,8 +25,6 @@ ctypedef (double*, ) ptr_tuple_1
 
 cdef class LensValues(BaseCValues):
     def __init__(LensValues self):
-        # NOTE (sjr) May need separation into fx, fy if
-        #            we add support for astigmatic lenses
         cdef ptr_tuple_1 ptr = (&self.f, )
         cdef tuple params = ("f", )
         self.setup(params, sizeof(ptr), <double**>&ptr)
@@ -58,54 +56,32 @@ cdef class LensWorkspace(ConnectorWorkspace):
         self.P2i_id = sim.node_id(owner.p2.i)
         self.P2o_id = sim.node_id(owner.p2.o)
 
+        self.sym_abcd_Cx = NULL
+        self.sym_abcd_Cy = NULL
+
     def __dealloc__(self):
-        cdef cy_expr** all_elements[4]
-        all_elements[:] = [
-            self.sym_abcd_p1p2_x, self.sym_abcd_p1p2_y,
-            self.sym_abcd_p2p1_x, self.sym_abcd_p2p1_y
-        ]
-
-        cdef Py_ssize_t k, i ,j
-        for k in range(4):
-            if all_elements[k] == NULL:
-                continue
-
-            for i in range(2):
-                for j in range(2):
-                    if all_elements[k][2 * i + j] != NULL:
-                        cy_expr_free(all_elements[k][2 * i + j])
-
-            free(all_elements[k])
-            all_elements[k] = NULL
+        cy_expr_free(self.sym_abcd_Cx)
+        cy_expr_free(self.sym_abcd_Cy)
 
     cpdef compile_abcd_cy_exprs(self):
         cdef:
-            object lens = self.owner
-            list abcd_handles = list(lens._abcd_matrices.values())
+            dict abcd_handles = self.owner._abcd_matrices
+            cdef object[:, ::1] Mx_sym = abcd_handles["x"][0]
+            cdef object[:, ::1] My_sym = abcd_handles["y"][0]
 
-        self.sym_abcd_p1p2_x = <cy_expr**> calloc(4, sizeof(cy_expr*))
-        self.sym_abcd_p1p2_y = <cy_expr**> calloc(4, sizeof(cy_expr*))
-        self.sym_abcd_p2p1_x = <cy_expr**> calloc(4, sizeof(cy_expr*))
-        self.sym_abcd_p2p1_y = <cy_expr**> calloc(4, sizeof(cy_expr*))
+        # NOTE (sjr) Only element C of a Lens ABCD matrix can possibly change
 
-        cdef cy_expr** all_elements[4]
-        all_elements[:] = [
-            self.sym_abcd_p1p2_x, self.sym_abcd_p1p2_y,
-            self.sym_abcd_p2p1_x, self.sym_abcd_p2p1_y
-        ]
+        if isinstance(Mx_sym[1][0], Symbol):
+            ch_sym = Mx_sym[1][0].eval(keep_changing_symbols=True)
+            if isinstance(ch_sym, Symbol):
+                self.sym_abcd_Cx = cy_expr_new()
+                cy_expr_init(self.sym_abcd_Cx, ch_sym, self.sim)
 
-        cdef Py_ssize_t k, i, j
-        cdef object[:, ::1] M_sym
-        for k in range(4):
-            M_sym = abcd_handles[k][0]
-
-            for i in range(2):
-                for j in range(2):
-                    if isinstance(M_sym[i][j], Symbol):
-                        ch_sym = M_sym[i][j].eval(keep_changing_symbols=True)
-                        if isinstance(ch_sym, Symbol):
-                            all_elements[k][2 * i + j] = cy_expr_new()
-                            cy_expr_init(all_elements[k][2 * i + j], ch_sym, self.sim)
+        if isinstance(My_sym[1][0], Symbol):
+            ch_sym = My_sym[1][0].eval(keep_changing_symbols=True)
+            if isinstance(ch_sym, Symbol):
+                self.sym_abcd_Cy = cy_expr_new()
+                cy_expr_init(self.sym_abcd_Cy, ch_sym, self.sim)
 
     @cython.boundscheck(False)
     @cython.wraparound(False)
@@ -113,22 +89,11 @@ cdef class LensWorkspace(ConnectorWorkspace):
     cpdef update_parameter_values(self):
         ConnectorWorkspace.update_parameter_values(self)
 
-        cdef cy_expr** all_elements[4]
-        all_elements[:] = [
-            self.sym_abcd_p1p2_x, self.sym_abcd_p1p2_y,
-            self.sym_abcd_p2p1_x, self.sym_abcd_p2p1_y
-        ]
-        cdef double* all_views[4]
-        all_views[:] = [
-            <double*>&self.abcd_p1p2_x[0][0], <double*>&self.abcd_p1p2_y[0][0],
-            <double*>&self.abcd_p2p1_x[0][0], <double*>&self.abcd_p2p1_y[0][0]
-        ]
+        if self.sym_abcd_Cx != NULL:
+            self.abcd_x[1][0] = cy_expr_eval(self.sym_abcd_Cx)
 
-        cdef Py_ssize_t k, i
-        for k in range(4):
-            for i in range(4):
-                if all_elements[k][i] != NULL:
-                    all_views[k][i] = cy_expr_eval(all_elements[k][i])
+        if self.sym_abcd_Cy != NULL:
+            self.abcd_y[1][0] = cy_expr_eval(self.sym_abcd_Cy)
 
 
 # TODO (sjr) make c_lens_fill function?
@@ -148,21 +113,21 @@ cdef void initialise_knm_workspaces(LensWorkspace ws) nogil:
         int maxtem = ws.sim.model_data.maxtem
 
     # Transmission at port p1 -> p2
-    qx_p2o_matched_trns = transform_q(ws.abcd_p1p2_x, q_p1i.qx, ws.nr1, ws.nr2)
+    qx_p2o_matched_trns = transform_q(ws.abcd_x, q_p1i.qx, ws.nr1, ws.nr2)
     knm_ws_init(
         &ws.K12_ws_x, qx_p2o_matched_trns, q_p2o.qx, 0, 0, ws.nr2, lambda0, maxtem,
     )
-    qy_p2o_matched_trns = transform_q(ws.abcd_p1p2_y, q_p1i.qy, ws.nr1, ws.nr2)
+    qy_p2o_matched_trns = transform_q(ws.abcd_y, q_p1i.qy, ws.nr1, ws.nr2)
     knm_ws_init(
         &ws.K12_ws_y, qy_p2o_matched_trns, q_p2o.qy, 0, 0, ws.nr2, lambda0, maxtem,
     )
 
     # Transmission at port p2 -> p1
-    qx_p1o_matched_trns = transform_q(ws.abcd_p2p1_x, q_p2i.qx, ws.nr2, ws.nr1)
+    qx_p1o_matched_trns = transform_q(ws.abcd_x, q_p2i.qx, ws.nr2, ws.nr1)
     knm_ws_init(
         &ws.K21_ws_x, qx_p1o_matched_trns, q_p1o.qx, 0, 0, ws.nr1, lambda0, maxtem,
     )
-    qy_p1o_matched_trns = transform_q(ws.abcd_p2p1_y, q_p2i.qy, ws.nr2, ws.nr1)
+    qy_p1o_matched_trns = transform_q(ws.abcd_y, q_p2i.qy, ws.nr2, ws.nr1)
     knm_ws_init(
         &ws.K21_ws_y, qy_p1o_matched_trns, q_p1o.qy, 0, 0, ws.nr1, lambda0, maxtem,
     )
@@ -200,19 +165,19 @@ cdef void update_changing_knm_workspaces(LensWorkspace ws) nogil:
         complex_t qx_p2o_matched_trns, qy_p2o_matched_trns
 
     if ws.K12_ws_x.is_mm_changing:
-        qx_p2o_matched_trns = transform_q(ws.abcd_p1p2_x, q_p1i.qx, ws.nr1, ws.nr2)
+        qx_p2o_matched_trns = transform_q(ws.abcd_x, q_p1i.qx, ws.nr1, ws.nr2)
         knm_ws_recompute_mismatch(&ws.K12_ws_x, qx_p2o_matched_trns, q_p2o.qx)
 
     if ws.K12_ws_y.is_mm_changing:
-        qy_p2o_matched_trns = transform_q(ws.abcd_p1p2_y, q_p1i.qy, ws.nr1, ws.nr2)
+        qy_p2o_matched_trns = transform_q(ws.abcd_y, q_p1i.qy, ws.nr1, ws.nr2)
         knm_ws_recompute_mismatch(&ws.K12_ws_y, qy_p2o_matched_trns, q_p2o.qy)
 
     if ws.K21_ws_x.is_mm_changing:
-        qx_p1o_matched_trns = transform_q(ws.abcd_p2p1_x, q_p2i.qx, ws.nr2, ws.nr1)
+        qx_p1o_matched_trns = transform_q(ws.abcd_x, q_p2i.qx, ws.nr2, ws.nr1)
         knm_ws_recompute_mismatch(&ws.K21_ws_x, qx_p1o_matched_trns, q_p1o.qx)
 
     if ws.K21_ws_y.is_mm_changing:
-        qy_p1o_matched_trns = transform_q(ws.abcd_p2p1_y, q_p2i.qy, ws.nr2, ws.nr1)
+        qy_p1o_matched_trns = transform_q(ws.abcd_y, q_p2i.qy, ws.nr2, ws.nr1)
         knm_ws_recompute_mismatch(&ws.K21_ws_y, qy_p1o_matched_trns, q_p1o.qy)
 
 

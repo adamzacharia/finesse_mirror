@@ -110,16 +110,15 @@ cdef class MirrorWorkspace(ConnectorWorkspace):
         Py_ssize_t P2i_id
         Py_ssize_t P2o_id
 
-        # Changing expressions of each ABCD matrix
-        cy_expr** sym_abcd_p1p1_x
-        cy_expr** sym_abcd_p1p1_y
-        cy_expr** sym_abcd_p2p2_x
-        cy_expr** sym_abcd_p2p2_y
+        # Only elements C of ABCD matrices can change, store pointers
+        # to compiled changing expression for these elements here
+        # -> size 8 as there are 8 different coupling, plane combos
+        # -> order of these corresponds exactly to order of matrix views above
+        cy_expr* sym_abcd_Cs[8]
 
-        cy_expr** sym_abcd_p1p2_x
-        cy_expr** sym_abcd_p1p2_y
-        cy_expr** sym_abcd_p2p1_x
-        cy_expr** sym_abcd_p2p1_y
+        # Direct pointer access to C element of each ABCD matrix for
+        # convenience in updating
+        double* abcd_Cs[8]
 
         KnmWorkspace K11_ws_x
         KnmWorkspace K11_ws_y

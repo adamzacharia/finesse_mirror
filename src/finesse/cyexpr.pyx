@@ -61,6 +61,7 @@ cdef int cy_expr_init(
 
     cdef int err
     byte_op_str = op_str.encode("UTF-8")
+    ex.expression = byte_op_str
     ex.expr = te_compile(byte_op_str, ex.variables, Nparams, &err)
 
     if not ex.expr:
@@ -82,6 +83,7 @@ cdef void cy_expr_free(cy_expr* ex) nogil:
             free(ex.variables)
 
         free(ex)
+        ex = NULL
 
 cdef double cy_expr_eval(cy_expr* ex) nogil:
     return te_eval(ex.expr)

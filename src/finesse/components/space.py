@@ -180,8 +180,7 @@ class Space(Connector):
 
         # Initialise the ABCD matrix memory-views
         if sim.is_modal:
-            # All couplings and planes give same matrix
-            ws.abcd = self.ABCD(self.p1.i, self.p2.o, "x")
+            _, ws.abcd = self._abcd_matrices["all"]
 
         return ws
 
@@ -204,24 +203,9 @@ class Space(Connector):
         M_sym = np.array([[1.0, L / nr], [0.0, 1.0]])
         M_num = np.array(M_sym, dtype=np.float64)
 
-        # Make sure all couplings get given the same block of
-        # memory (as ABCDs always the same in both planes and directions)
-        self._abcd_matrices[(self.p1.i, self.p2.o, "x")] = (
-            M_sym,
-            M_num,
-        )
-        self._abcd_matrices[(self.p1.i, self.p2.o, "y")] = (
-            M_sym,
-            M_num,
-        )
-        self._abcd_matrices[(self.p2.i, self.p1.o, "x")] = (
-            M_sym,
-            M_num,
-        )
-        self._abcd_matrices[(self.p2.i, self.p1.o, "y")] = (
-            M_sym,
-            M_num,
-        )
+        # Put into a dict as GeometricParameter.update_abcd_matrices (method for
+        # updating ABCDs outside of a simulation) expects this type
+        self._abcd_matrices["all"] = M_sym, M_num
 
     def ABCD(
         self, from_node, to_node, direction="x", symbolic=False, retboth=False,
@@ -270,4 +254,15 @@ class Space(Connector):
             or if `from_node` and `to_node` are both inputs or both
             outputs.
         """
-        return super().ABCD(from_node, to_node, direction, symbolic, retboth,)
+        self._parse_from_to_nodes(from_node, to_node)
+        self.check_coupling(from_node, to_node)
+
+        M_sym, M_num = self._abcd_matrices["all"]
+
+        if retboth:
+            return M_sym, M_num
+
+        if symbolic:
+            return M_sym
+
+        return M_num

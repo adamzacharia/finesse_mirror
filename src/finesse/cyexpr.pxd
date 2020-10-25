@@ -27,6 +27,8 @@ cdef struct cy_expr:
     te_expr* expr
     te_variable* variables
 
+    const char* expression
+
 cdef cy_expr* cy_expr_new() nogil
 
 cdef int cy_expr_init(

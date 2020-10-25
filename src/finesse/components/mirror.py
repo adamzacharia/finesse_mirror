@@ -263,7 +263,18 @@ class Mirror(Surface):
             If either `from_node` or `to_node` are not in ``self.nodes``
             or if `from_node` and `to_node` are both inputs or both outputs.
         """
-        return super().ABCD(from_node, to_node, direction, symbolic, retboth)
+        from_node, to_node = self._parse_from_to_nodes(from_node, to_node)
+        self.check_coupling(from_node, to_node)
+
+        M_sym, M_num = self._abcd_matrices[(from_node, to_node, direction)]
+
+        if retboth:
+            return M_sym, M_num
+
+        if symbolic:
+            return M_sym
+
+        return M_num
 
     def _get_workspace(self, sim):
         _, is_changing = self._eval_parameters()

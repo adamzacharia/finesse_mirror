@@ -55,14 +55,15 @@ cdef class SpaceWorkspace(ConnectorWorkspace):
         Py_ssize_t P2i_id
         Py_ssize_t P2o_id
 
-        # ABCD matrix views
+        # ABCD matrix view (note same for all couplings)
         double[:, ::1] abcd
     cdef:
         SpaceConnections sc
         SpaceValues sv
 
-        # Changing expressions of each ABCD matrix
-        cy_expr** sym_abcd
+        # Only element B of ABCD matrix can change, store pointer
+        # to compiled changing expression for this element here
+        cy_expr* sym_abcd_B
 
         complex_t* couplings
 

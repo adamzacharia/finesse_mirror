@@ -57,39 +57,25 @@ cdef class SpaceWorkspace(ConnectorWorkspace):
         self.P2o_id = sim.node_id(owner.p2.o)
 
         self.couplings = <complex_t*> calloc(sim.nhoms, sizeof(complex_t))
+        self.sym_abcd_B = NULL
 
     def __dealloc__(self):
         if self.couplings:
             free(self.couplings)
 
-        cdef Py_ssize_t i ,j
-
-        if self.sym_abcd != NULL:
-            for i in range(2):
-                for j in range(2):
-                    if self.sym_abcd[2 * i + j] != NULL:
-                        cy_expr_free(self.sym_abcd[2 * i + j])
-
-            free(self.sym_abcd)
-            self.sym_abcd = NULL
+        cy_expr_free(self.sym_abcd_B)
 
     cpdef compile_abcd_cy_exprs(self):
         cdef:
             object space = self.owner
+            cdef object[:, ::1] M_sym = list(space._abcd_matrices.values())[0][0]
 
-        self.sym_abcd = <cy_expr**> calloc(4, sizeof(cy_expr*))
-
-        cdef Py_ssize_t i, j
-        cdef object[:, ::1] M_sym = list(space._abcd_matrices.values())[0][0]
-
-        for i in range(2):
-            for j in range(2):
-                if isinstance(M_sym[i][j], Symbol):
-                    ch_sym = M_sym[i][j].eval(keep_changing_symbols=True)
-                    if isinstance(ch_sym, Symbol):
-                        self.sym_abcd[2 * i + j] = cy_expr_new()
-                        cy_expr_init(self.sym_abcd[2 * i + j], ch_sym, self.sim)
-
+        # NOTE (sjr) Only element B of a Space ABCD matrix can possibly change
+        if isinstance(M_sym[0][1], Symbol):
+            ch_sym = M_sym[0][1].eval(keep_changing_symbols=True)
+            if isinstance(ch_sym, Symbol):
+                self.sym_abcd_B = cy_expr_new()
+                cy_expr_init(self.sym_abcd_B, ch_sym, self.sim)
 
     @cython.boundscheck(False)
     @cython.wraparound(False)
@@ -97,16 +83,8 @@ cdef class SpaceWorkspace(ConnectorWorkspace):
     cpdef update_parameter_values(self):
         ConnectorWorkspace.update_parameter_values(self)
 
-        cdef double* abcd_ptr = <double*>&self.abcd[0][0]
-
-        cdef Py_ssize_t i
-        for i in range(4):
-            if self.sym_abcd[i] != NULL:
-                abcd_ptr[i] = cy_expr_eval(self.sym_abcd[i])
-
-            #for j in range(2):
-            #    if self.sym_abcd[2 * i + j] != NULL:
-            #        self.abcd[i][j] = cy_expr_eval(self.sym_abcd[2 * i + j])
+        if self.sym_abcd_B != NULL:
+            self.abcd[0][1] = cy_expr_eval(self.sym_abcd_B)
 
 
 space_fill = FillFuncWrapper.make_from_ptr(c_space_fill)

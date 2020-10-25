@@ -441,8 +441,10 @@ cdef class GeometricParameter(Parameter):
     lengths, beamsplitter angles of incidence, space lengths and space
     refractive indices.
 
-    When setting the value of a GeometricParameter, the dependent ABCD
-    matrices get updated efficiently via the `update_abcd_matrices` C method.
+    When setting the value of a GeometricParameter *outside of a simulation*, the dependent ABCD
+    matrices get updated via the `update_abcd_matrices` C method. Inside a simulation,
+    the ABCD matrix elements are updated in a much more efficient way via the connector
+    workspaces.
     """
     def __init__(self, name, description, value, units, flag, component):
         super().__init__(name, description, value, units, flag, component)

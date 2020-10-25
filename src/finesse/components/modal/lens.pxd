@@ -47,13 +47,9 @@ cdef class LensWorkspace(ConnectorWorkspace):
         double nr1
         double nr2
 
-        # NOTE (sjr) x, y give same matrices currently but leaving as is for now
-        #            in case we add support for astigmatic lenses
-        # ABCD matrix views
-        double[:, ::1] abcd_p1p2_x
-        double[:, ::1] abcd_p1p2_y
-        double[:, ::1] abcd_p2p1_x
-        double[:, ::1] abcd_p2p1_y
+        # ABCD matrix views (note same for forward & backward propagations)
+        double[:, ::1] abcd_x
+        double[:, ::1] abcd_y
     cdef:
         LensValues lv
         LensConnections lc
@@ -64,11 +60,10 @@ cdef class LensWorkspace(ConnectorWorkspace):
         Py_ssize_t P2i_id
         Py_ssize_t P2o_id
 
-        # Changing expressions of each ABCD matrix
-        cy_expr** sym_abcd_p1p2_x
-        cy_expr** sym_abcd_p1p2_y
-        cy_expr** sym_abcd_p2p1_x
-        cy_expr** sym_abcd_p2p1_y
+        # Only elements C of ABCD matrices can change, store pointers
+        # to compiled changing expression for these elements here
+        cy_expr* sym_abcd_Cx
+        cy_expr* sym_abcd_Cy
 
         KnmWorkspace K12_ws_x
         KnmWorkspace K12_ws_y
