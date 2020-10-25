@@ -9,7 +9,7 @@ def test_non_singular_instructions_can_be_specified_multiple_times(parser):
     parser.parse(
         """
         l l1
-        photodiode pd1
+        signaldiode pd1
         butter F 4 lowpass 100
         amplifier G 1
         amplifier K 2
