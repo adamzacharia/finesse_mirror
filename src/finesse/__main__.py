@@ -233,7 +233,7 @@ output_file_argument = click.argument("output_file", type=click.File("w"), defau
 graph_layout_argument = click.option(
     "--layout",
     type=click.Choice(graph_layouts().keys()),
-    default="planar",
+    default="spring",
     help="Graph layout algorithm to use.",
 )
 network_type_argument = click.option(
@@ -525,7 +525,10 @@ def graph(ctx, input_file, network_type, layout, graphviz, legacy):
         except ImportError as e:
             state.print_error("Dependency not installed", e)
     else:
-        model.plot_graph(layout=layout, network=network_type)
+        try:
+            model.plot_graph(layout=layout, network=network_type)
+        except Exception as e:
+            state.print_error(e)
 
 
 @cli.command()

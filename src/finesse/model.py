@@ -1867,7 +1867,14 @@ class Model:
                 f"Layout '{layout}' is not available in NetworkX (choose from {choices})."
             )
 
-        pos = posfunc(network)
+        try:
+            pos = posfunc(network)
+        except nx.NetworkXException as e:
+            if "G is not planar" in str(e):
+                raise Exception(
+                    "Graph cannot be represented with a planar layout. Try a different layout."
+                ) from e
+
         nx.draw(network, pos, with_labels=True)
         plt.show()
 
