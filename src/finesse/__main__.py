@@ -430,10 +430,8 @@ def config_edit(ctx):
 @click.pass_context
 def config_reset(ctx):
     """Reset the user configuration."""
-    from . import write_user_config_files
-
     state = ctx.ensure_object(KatState)
-    write_user_config_files(force=True)
+    FinesseConfig.write_user_config(force=True)
 
     state.print(f"Successfully reset user configuration.", fg="green", bold=True)
 

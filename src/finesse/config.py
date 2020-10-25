@@ -161,7 +161,7 @@ class FinesseConfig(RawConfigParser, metaclass=Singleton):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self._write_user_config()
+        self.write_user_config()
         self._load_finesse_configs()
 
     @classmethod
@@ -204,7 +204,7 @@ class FinesseConfig(RawConfigParser, metaclass=Singleton):
         return config_dir / "finesse"
 
     @classmethod
-    def _write_user_config(cls, force=False):
+    def write_user_config(cls, force=False):
         """Copy the default config files to the user's config directory."""
         logger = logging.getLogger(__name__)
         user_config_path = cls.user_config_path()
