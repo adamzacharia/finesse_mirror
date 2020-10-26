@@ -169,6 +169,8 @@ cdef class BaseSimulation:
     cdef fill_rhs(self)
     cdef fill_qnoise_rhs(self)
 
+    cdef void update_all_parameter_values(self)
+
     cdef void update_cavities(self)
     cdef void compute_knm_matrices(self)
     cdef int set_gouy_phases(self) except -1

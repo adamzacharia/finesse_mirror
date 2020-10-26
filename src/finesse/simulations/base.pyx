@@ -454,6 +454,8 @@ cdef class BaseSimulation:
 
         for i in range(self.num_to_refill):
             ws = <ConnectorWorkspace>self.ptr_to_refill[i]
+            # TODO (sjr) Probably don't need this update call for now
+            #            (see start of self.run method)
             ws.update_parameter_values()
             if ws.fn_c is not None:
                 ws.fn_c.func(ws)
@@ -491,6 +493,25 @@ cdef class BaseSimulation:
         #     if hasattr(comp, "_fill_qnoise_rhs"):
         #         comp._fill_qnoise_rhs(self)
 
+    cdef void update_all_parameter_values(self):
+        cdef:
+            ElementWorkspace ews
+            ConnectorWorkspace ws
+
+            Py_ssize_t i
+            # TODO (sjr) Should probably cache these or move away from
+            #            lists for best performance
+            Py_ssize_t Nvws = len(self.variable_workspaces)
+            Py_ssize_t Ncws = len(self.workspaces)
+
+        for i in range(Nvws):
+            ews = self.variable_workspaces[i]
+            ews.update_parameter_values()
+
+        for i in range(Ncws):
+            ws = self.workspaces[i]
+            ws.update_parameter_values()
+
     cdef void update_cavities(self):
         cdef CavityWorkspace ws
         for ws in self.cavity_workspaces.values():
@@ -506,11 +527,6 @@ cdef class BaseSimulation:
             IsolatorWorkspace isws
 
         for ws in self.to_scatter_matrix_compute:
-            # FIXME (sjr) Only call update_parameter_values for Mirror, Beamsplitter
-            #            as the others don't need updated Values (i.e. no xbeta, ybeta
-            #            and ABCD matrices get auto re-evald anyway if a dependent param
-            #            changes)
-            ws.update_parameter_values()
             if isinstance(ws, MirrorWorkspace):
                 mws = <MirrorWorkspace> ws
                 update_mirror_knm_ws(mws)
@@ -535,11 +551,6 @@ cdef class BaseSimulation:
     cdef int set_gouy_phases(self) except -1:
         cdef ConnectorWorkspace ws
         for ws in self.workspaces:
-            # FIXME (sjr) Don't need update_parameter_values call here as
-            #             we don't support nr changes during sim, and qs,
-            #             ABCD matrices get re-evald anyway when a dependent
-            #             param changes
-            ws.update_parameter_values()
             if isinstance(ws, SpaceWorkspace):
                 if set_gouy_phase(<SpaceWorkspace>ws) == -1:
                     return -1
@@ -567,13 +578,13 @@ cdef class BaseSimulation:
             1 if modal update failed
             -1 if exception raised
         """
-        cdef ElementWorkspace ews
-        for ews in self.variable_workspaces:
-            ews.update_parameter_values()
-
-        cdef ConnectorWorkspace ws
-        for ws in self.workspaces:
-            ws.update_parameter_values()
+        # NOTE (sjr) Just updating all parameter values on each call to run for
+        #            now. This may not be the most optimal thing to do, but it
+        #            avoids duplicating these parameter update calls in different
+        #            places (e.g. refill, compute_knm_matrices, set_gouy_phases) and
+        #            should be safe in that no parameters get accidentally missed at
+        #            any data point.
+        self.update_all_parameter_values()
 
         # update HOM stuff
         cdef int status
@@ -687,6 +698,8 @@ cdef class BaseSimulation:
         self._initialise_frequencies()
         self._fill_node_info()
         self._initialise_elements()
+
+        self.update_all_parameter_values()
 
         if self.is_modal and not self.is_audio:
             # compute all the initial:

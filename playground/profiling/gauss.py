@@ -55,20 +55,23 @@ m SRMAR R=0 L=50n
 # cavities
 cav cavARM ITM.p2.o
 
+bp w_bs w BS.p2.i
+
 lambda 1550n
 """
 )
 
-IFO.select_modes(maxtem=0)
-IFO.add(
-    finesse.detectors.Gouy(
-        "gsrc",
-        IFO.elements["lZM2_ITMlens"],
-        IFO.elements["lZM1_ZM2"],
-        IFO.elements["lBS_ZM1"],
-        IFO.elements["l_SRC"],
-    )
-)
+# TODO (sjr) Uncomment once Gouy detector output is cythonised
+# IFO.select_modes(maxtem=0)
+# IFO.add(
+#    finesse.detectors.Gouy(
+#        "gsrc",
+#        IFO.elements["lZM2_ITMlens"],
+#        IFO.elements["lZM1_ZM2"],
+#        IFO.elements["lBS_ZM1"],
+#        IFO.elements["l_SRC"],
+#    )
+# )
 
 profile(
     """
@@ -77,5 +80,5 @@ analysis.x2axis(
     IFO.ZM2.Rcx, "lin", -200, 200, 199
 
 )
-"""
+""",
 )
