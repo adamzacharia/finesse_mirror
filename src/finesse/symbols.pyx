@@ -67,7 +67,7 @@ op_repr = {
     operator.pos: "-{}",
     operator.abs: "|{}|",
     np.conj: "conj({})",
-    np.sqrt: "√({})",
+    np.sqrt: "sqrt({})",
 }
 
 

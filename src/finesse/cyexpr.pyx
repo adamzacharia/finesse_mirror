@@ -18,7 +18,7 @@ cdef int cy_expr_init(
     object sim
 ) except -1:
     cdef str op_str = str(operation)
-    cdef list params = operation.parameters()
+    cdef list params = operation.parameters() # get the dependent parameter-refs
     cdef int Nparams = len(params)
 
     ex.variables = <te_variable*> malloc(Nparams * sizeof(te_variable))
@@ -37,11 +37,24 @@ cdef int cy_expr_init(
         pref = params[i] # the ParameterRef object
         p = pref.parameter
 
-        # Get name into a form corresponding to tinyexpr variable grammar
+        # Get name into a form corresponding to tinyexpr variable grammar, rules
+        # are *start with lowercase letter* followed by any combination of:
+        # - lower case letters a through z,
+        # - digits 0 through 9,
+        # - and underscore,
         param_name = pref.name
-        pname = param_name.replace(".", "_").lower()
+        pname = param_name.replace(".", "_").lower() # i.e. replace "comp.PaRaM" with "comp_param"
+        # replace the corresponding parameter name in the operation string
         op_str = op_str.replace(param_name, pname)
+        # Also need to replace "quantity**n" with "quantity^n" as te expects powers in this form
+        op_str = op_str.replace("**", "^")
 
+        # NOTE (sjr) Need to get workspace corresponding to the parameter currently
+        #            as there is no double value field in Parameter that we can take
+        #            an address of at the moment
+        #            TODO (sjr) *If we do end up storing a double value in Parameter* then
+        #                       all this can be replaced and second arg to te_variable
+        #                       below can then just be the address of this double field
         ws = get_associated_workspace(conn_workspaces, var_workspaces, p.owner)
         if ws is None:
             raise ValueError(
@@ -49,6 +62,9 @@ cdef int cy_expr_init(
                 f"to the connector of name {p.owner.name}."
             )
 
+        # Get the index of the changing parameter corresponding to its name
+        # in the chprm field of ElementWorkspace
+        # NOTE (sjr) Again (as above), don't need this if we implement a double value field in Parameter
         pindex = get_chprm_index(ws, p.name)
         if pindex == -1:
             raise ValueError(
@@ -56,10 +72,13 @@ cdef int cy_expr_init(
                 f"to the changing parameter of name {p.name}."
             )
 
+        # Need to make a byte string to correspond to char* in C
         byte_param_str = pname.encode("UTF-8")
         ex.variables[i] = te_variable(byte_param_str, ws.chprm_target[pindex])
 
-    cdef int err
+    cdef int err # position of parsing error in operation expression
+    # Again make byte str of operation expression, and store it
+    # in cy_expr instance for info / debugging purposes later
     byte_op_str = op_str.encode("UTF-8")
     ex.expression = byte_op_str
     ex.expr = te_compile(byte_op_str, ex.variables, Nparams, &err)
