@@ -22,6 +22,21 @@
  * 3. This notice may not be removed or altered from any source distribution.
  */
 
+
+/* NOTE
+ *
+ * This source version of TINYEXPR has been altered.
+ *
+ * The following has been added to the source:
+ *
+ *  - degrees and radians function support added
+ *  - function returning INFINITY added so that "inf" gets parsed to this
+ *  - "arccos" lookup added, corresponding exactly to acos
+ *  - "arcsin" lookup added, corresponding exactly to asin
+ *  - "arctan2" lookup added, corresponding exactly to atan2
+ *
+ */
+
 /* COMPILE TIME OPTIONS */
 
 /* Exponentiation associativity:
@@ -49,6 +64,13 @@ For log = natural log uncomment the next line. */
 #define INFINITY (1.0/0.0)
 #endif
 
+#ifndef DEG2RAD
+#define DEG2RAD (3.14159265358979323846/180)
+#endif
+
+#ifndef RAD2DEG
+#define RAD2DEG 180/3.14159265358979323846
+#endif
 
 typedef double (*te_fun2)(double, double);
 
@@ -119,6 +141,7 @@ void te_free(te_expr *n) {
 
 static double pi(void) {return 3.14159265358979323846;}
 static double e(void) {return 2.71828182845904523536;}
+static double inf(void) {return INFINITY;}
 static double fac(double a) {/* simplest version of fac */
     if (a < 0.0)
         return NAN;
@@ -148,37 +171,45 @@ static double ncr(double n, double r) {
     return result;
 }
 static double npr(double n, double r) {return ncr(n, r) * fac(r);}
+static double degrees(double x) { return RAD2DEG * x; }
+static double radians(double x) { return DEG2RAD * x; }
 
 static const te_variable functions[] = {
     /* must be in alphabetical order */
-    {"abs", fabs,     TE_FUNCTION1 | TE_FLAG_PURE, 0},
-    {"acos", acos,    TE_FUNCTION1 | TE_FLAG_PURE, 0},
-    {"asin", asin,    TE_FUNCTION1 | TE_FLAG_PURE, 0},
-    {"atan", atan,    TE_FUNCTION1 | TE_FLAG_PURE, 0},
-    {"atan2", atan2,  TE_FUNCTION2 | TE_FLAG_PURE, 0},
-    {"ceil", ceil,    TE_FUNCTION1 | TE_FLAG_PURE, 0},
-    {"cos", cos,      TE_FUNCTION1 | TE_FLAG_PURE, 0},
-    {"cosh", cosh,    TE_FUNCTION1 | TE_FLAG_PURE, 0},
-    {"e", e,          TE_FUNCTION0 | TE_FLAG_PURE, 0},
-    {"exp", exp,      TE_FUNCTION1 | TE_FLAG_PURE, 0},
-    {"fac", fac,      TE_FUNCTION1 | TE_FLAG_PURE, 0},
-    {"floor", floor,  TE_FUNCTION1 | TE_FLAG_PURE, 0},
-    {"ln", log,       TE_FUNCTION1 | TE_FLAG_PURE, 0},
+    {"abs", fabs,         TE_FUNCTION1 | TE_FLAG_PURE, 0},
+    {"acos", acos,        TE_FUNCTION1 | TE_FLAG_PURE, 0},
+    {"arccos", acos,      TE_FUNCTION1 | TE_FLAG_PURE, 0},
+    {"arcsin", asin,      TE_FUNCTION1 | TE_FLAG_PURE, 0},
+    {"arctan2", atan2,    TE_FUNCTION2 | TE_FLAG_PURE, 0},
+    {"asin", asin,        TE_FUNCTION1 | TE_FLAG_PURE, 0},
+    {"atan", atan,        TE_FUNCTION1 | TE_FLAG_PURE, 0},
+    {"atan2", atan2,      TE_FUNCTION2 | TE_FLAG_PURE, 0},
+    {"ceil", ceil,        TE_FUNCTION1 | TE_FLAG_PURE, 0},
+    {"cos", cos,          TE_FUNCTION1 | TE_FLAG_PURE, 0},
+    {"cosh", cosh,        TE_FUNCTION1 | TE_FLAG_PURE, 0},
+    {"degrees", degrees,  TE_FUNCTION1 | TE_FLAG_PURE, 0},
+    {"e", e,              TE_FUNCTION0 | TE_FLAG_PURE, 0},
+    {"exp", exp,          TE_FUNCTION1 | TE_FLAG_PURE, 0},
+    {"fac", fac,          TE_FUNCTION1 | TE_FLAG_PURE, 0},
+    {"floor", floor,      TE_FUNCTION1 | TE_FLAG_PURE, 0},
+    {"inf", inf,          TE_FUNCTION0 | TE_FLAG_PURE, 0},
+    {"ln", log,           TE_FUNCTION1 | TE_FLAG_PURE, 0},
 #ifdef TE_NAT_LOG
-    {"log", log,      TE_FUNCTION1 | TE_FLAG_PURE, 0},
+    {"log", log,          TE_FUNCTION1 | TE_FLAG_PURE, 0},
 #else
-    {"log", log10,    TE_FUNCTION1 | TE_FLAG_PURE, 0},
+    {"log", log10,        TE_FUNCTION1 | TE_FLAG_PURE, 0},
 #endif
-    {"log10", log10,  TE_FUNCTION1 | TE_FLAG_PURE, 0},
-    {"ncr", ncr,      TE_FUNCTION2 | TE_FLAG_PURE, 0},
-    {"npr", npr,      TE_FUNCTION2 | TE_FLAG_PURE, 0},
-    {"pi", pi,        TE_FUNCTION0 | TE_FLAG_PURE, 0},
-    {"pow", pow,      TE_FUNCTION2 | TE_FLAG_PURE, 0},
-    {"sin", sin,      TE_FUNCTION1 | TE_FLAG_PURE, 0},
-    {"sinh", sinh,    TE_FUNCTION1 | TE_FLAG_PURE, 0},
-    {"sqrt", sqrt,    TE_FUNCTION1 | TE_FLAG_PURE, 0},
-    {"tan", tan,      TE_FUNCTION1 | TE_FLAG_PURE, 0},
-    {"tanh", tanh,    TE_FUNCTION1 | TE_FLAG_PURE, 0},
+    {"log10", log10,      TE_FUNCTION1 | TE_FLAG_PURE, 0},
+    {"ncr", ncr,          TE_FUNCTION2 | TE_FLAG_PURE, 0},
+    {"npr", npr,          TE_FUNCTION2 | TE_FLAG_PURE, 0},
+    {"pi", pi,            TE_FUNCTION0 | TE_FLAG_PURE, 0},
+    {"pow", pow,          TE_FUNCTION2 | TE_FLAG_PURE, 0},
+    {"radians", radians,  TE_FUNCTION1 | TE_FLAG_PURE, 0},
+    {"sin", sin,          TE_FUNCTION1 | TE_FLAG_PURE, 0},
+    {"sinh", sinh,        TE_FUNCTION1 | TE_FLAG_PURE, 0},
+    {"sqrt", sqrt,        TE_FUNCTION1 | TE_FLAG_PURE, 0},
+    {"tan", tan,          TE_FUNCTION1 | TE_FLAG_PURE, 0},
+    {"tanh", tanh,        TE_FUNCTION1 | TE_FLAG_PURE, 0},
     {0, 0, 0, 0}
 };
 
