@@ -7,7 +7,7 @@ cdef extern from "tinyexpr.h" nogil:
         const void* address
 
     cdef te_expr* te_compile(
-        const char* cy_expr,
+        const char* expression,
         const te_variable* variables,
         int var_count,
         int* error
@@ -20,7 +20,7 @@ cdef extern from "tinyexpr.h" nogil:
 
 from .parameter cimport Parameter
 
-# Wrapper for tinexpr's expression and variables
+# Wrapper for tinyexpr's expression and variables
 # -> an array of ptrs to these get stored in ElementWorkspace
 #    for fast evaluation of changing symbolic parameters
 cdef struct cy_expr:

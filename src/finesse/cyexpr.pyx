@@ -2,6 +2,17 @@
 # distutils: include_dirs = src/finesse/
 # cython: profile=True
 
+"""Compiled symbolic expressions used internally via parameters and element workspaces.
+
+This sub-module only exposes C code so can only be used by other Cython
+extensions. The symbolic expression struct ``cy_expr`` is used in workspaces
+(see :class:`.ElementWorkspace`) and parameter code (see :class:`.Parameter`)
+for quick evaluation of changing symbolic expressions.
+
+The ``cy_expr`` struct, and associated functions, are wrappers around the C
+based math parsing and evaluation engine, `tinyexpr <https://github.com/codeplea/tinyexpr>`_.
+"""
+
 from libc.stdlib cimport malloc, free
 
 from .element cimport BaseCValues, ElementWorkspace
