@@ -138,16 +138,9 @@ cdef object c_laser_fill_qnoise_rhs(ConnectorWorkspace cws):
 
         Py_ssize_t i
 
-    if not ws.sim.is_modal:
-        for f in range(ws.sim.num_frequencies):
-            ws.sim.set_source_fast(
-                    ws.node_id, f, 0, qn, "quantum_noise"
-                    )
-    else:
-        for i in range(ws.sim.model_data.num_HOMs):
-            ws.sim.set_source(
-                ws.owner.p1.o, ws.fsrc_car_idx, i, qn * ws.power_coeffs[i], "quantum_noise"
-            )
+    for i in range(ws.sim.num_frequencies):
+        for j in range(ws.sim.model_data.num_HOMs):
+            ws.sim.set_source_fast(ws.node_id, i, j, qn, "quantum_noise")
 
 
 laser_fill_signal = FillFuncWrapper.make_from_ptr(c_laser_fill_signal)

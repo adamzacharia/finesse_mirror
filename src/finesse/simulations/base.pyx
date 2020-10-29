@@ -482,30 +482,31 @@ cdef class BaseSimulation:
 
     cdef fill_qnoise_rhs(self):
         cdef ConnectorWorkspace ws
+        cdef frequency_info_t freq
+        from finesse.components.node import NodeType
+
+        if self.is_modal:
+            Nhom = self.homs_view.shape[0]
+        else:
+            Nhom = 1
+
+        for comp in self._components:
+            # Fill in all open port vacuum contributions
+            for port in comp.ports:
+                if port.type != NodeType.OPTICAL or port.is_connected:
+                    continue
+                for i in range(self.num_frequencies):
+                    freq = self.frequency_info[i]
+                    qn = self.model._UNIT_VACUUM / 2 * (1 + freq.f_car / self.model.f0)
+                    for hom in range(Nhom):
+                        self.set_source(port.i, freq.index, hom, qn, "quantum_noise")
+
+        # Then ask components for their noise contributions
         for ws in self.to_qnoise_rhs_fill:
             if ws.fn_qnoise_rhs_c is not None:
                 ws.fn_qnoise_rhs_c.func(ws)
             elif ws.fn_qnoise_rhs_py is not None:
                 ws.fn_qnoise_rhs_py(ws)
-        # from finesse.components.node import NodeType
-
-        # if self.is_modal:
-        #     Nhom = self.homs_view.shape[0]
-        # else:
-        #     Nhom = 1
-
-        # for comp in self._components:
-        #     # Fill in all open port vacuum contributions
-        #     for port in comp.ports:
-        #         if port.type != NodeType.OPTICAL or port.is_connected:
-        #             continue
-        #         for freq in self.frequencies:
-        #             for hom in range(Nhom):
-        #                 idx = self.field(port.i, freq.index, hom)
-        #                 self._Mq[idx] = self.model._UNIT_VACUUM / 2 * (1 + freq.carrier.f / self.model.f0)
-        #     # Then ask components for their noise contributions
-        #     if hasattr(comp, "_fill_qnoise_rhs"):
-        #         comp._fill_qnoise_rhs(self)
 
     cdef void update_all_parameter_values(self):
         cdef:
