@@ -35,18 +35,18 @@ printed log level::
 
 Logs with level at or above that which you specify will from this point onwards be displayed.
 
-Option 2: wrap your code in a :func:`~finesse.utilities.printed_logs` context
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+Option 2: wrap your code in a :func:`~finesse.utilities.logs` context
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-The context manager :func:`finesse.utilities.printed_logs` provides a quick way to turn on verbose
+The context manager :func:`finesse.utilities.logs` provides a quick way to turn on verbose
 logging for a small block of code::
 
     from finesse import Model
-    from finesse.utilities import printed_logs
+    from finesse.utilities import logs
 
     model = Model()
 
-    with printed_logs(level="info"):
+    with logs(level="info"):
         model.parse("laser l1 P=1")  # Info messages emitted by this call get printed to stderr.
 
 Option 3: configure via the Python :py:mod:`logging` module

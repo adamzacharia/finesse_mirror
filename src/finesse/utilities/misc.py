@@ -166,8 +166,8 @@ def opened_file(fobj, mode):
 
 
 @contextmanager
-def printed_logs(logger=None, level=None, stream=None, tracebacks=None):
-    """Print log messages issued in the encapsulated context to the specified stream.
+def logs(logger=None, level=None, handler=None, tracebacks=None):
+    """Print log messages issued in the encapsulated context.
 
     Parameters
     ----------
@@ -179,8 +179,9 @@ def printed_logs(logger=None, level=None, stream=None, tracebacks=None):
         and "critical" are supported, as are their corresponding level numbers (see
         :py:mod:`logging`).
 
-    stream : :py:class:`io.IOBase`, optional
-        The stream to print logs to. Defaults to that of :py:class:`logging.Logger` (`stderr`).
+    handler : :py:class:`logging.Handler`, optional
+        The log handler to use. If not specified, defaults to a :py:class:`logging.StreamHandler`
+        printing to `stderr`.
 
     tracebacks : bool, optional
         Whether to show full tracebacks for :class:`parsing errors <.KatParserError>` raised within
@@ -191,9 +192,9 @@ def printed_logs(logger=None, level=None, stream=None, tracebacks=None):
     --------
 
         >>> from finesse import Model
-        >>> from finesse.utilities import printed_logs
+        >>> from finesse.utilities import logs
         >>> model = Model()
-        >>> with printed_logs(level="debug"):
+        >>> with logs(level="debug"):
         >>>     model.parse("laser l1 P=1")
     """
     from .. import show_tracebacks, PROGRAM
@@ -222,7 +223,9 @@ def printed_logs(logger=None, level=None, stream=None, tracebacks=None):
 
     log_format = FinesseConfig()["logging"]["log_format"]
 
-    handler = logging.StreamHandler(stream=stream)
+    if handler is None:
+        handler = logging.StreamHandler()
+
     handler.setFormatter(logging.Formatter(log_format))
     logger.addHandler(handler)
 
