@@ -28,6 +28,7 @@ from finesse.knm cimport (
 )
 from finesse.cmatrix cimport SubCCSView, SubCCSView1DArray, SubCCSView2DArray
 from finesse.parameter cimport Parameter, ParameterState
+from finesse.symbols import Symbol
 
 from cpython.ref cimport PyObject, Py_XINCREF, Py_XDECREF
 from libc.string cimport strcmp, memcpy
@@ -105,6 +106,108 @@ cdef class BeamsplitterWorkspace(ConnectorWorkspace):
             self.car_p4o_rhs_idx = sim.DC.get_node_info(owner.p4.o)['rhs_index']
             self.car_p4i_rhs_idx = sim.DC.get_node_info(owner.p4.i)['rhs_index']
             self.car_p_num_hom = sim.DC.get_node_info(owner.p1.o)['nhoms']
+
+        self.sym_abcd_elements[:] = [
+            <cy_expr**> calloc(4, sizeof(cy_expr*)), <cy_expr**> calloc(4, sizeof(cy_expr*)),
+            <cy_expr**> calloc(4, sizeof(cy_expr*)), <cy_expr**> calloc(4, sizeof(cy_expr*)),
+            <cy_expr**> calloc(4, sizeof(cy_expr*)), <cy_expr**> calloc(4, sizeof(cy_expr*)),
+            <cy_expr**> calloc(4, sizeof(cy_expr*)), <cy_expr**> calloc(4, sizeof(cy_expr*)),
+            <cy_expr**> calloc(4, sizeof(cy_expr*)), <cy_expr**> calloc(4, sizeof(cy_expr*)),
+            <cy_expr**> calloc(4, sizeof(cy_expr*)), <cy_expr**> calloc(4, sizeof(cy_expr*)),
+            <cy_expr**> calloc(4, sizeof(cy_expr*)), <cy_expr**> calloc(4, sizeof(cy_expr*)),
+            <cy_expr**> calloc(4, sizeof(cy_expr*)), <cy_expr**> calloc(4, sizeof(cy_expr*)),
+        ]
+        self.abcd_elements[:] = [
+                NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL,
+                NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL
+            ]
+
+    def __dealloc__(self):
+        cdef Py_ssize_t k, i
+        for k in range(16):
+            if self.sym_abcd_elements[k] == NULL:
+                continue
+
+            for i in range(4):
+                cy_expr_free(self.sym_abcd_elements[k][i])
+
+            free(self.sym_abcd_elements[k])
+            self.sym_abcd_elements[k] = NULL
+
+    cpdef compile_abcd_cy_exprs(self):
+        cdef:
+            object beamsplitter = self.owner
+            list abcd_handles = list(beamsplitter._abcd_matrices.values())
+
+        if self.sim.is_modal:
+            # Check for total reflections first
+            if self.abcd_p1p2_x is None:
+                self.abcd_elements[0] = NULL
+                self.abcd_elements[1] = NULL
+            else:
+                self.abcd_elements[0] = <double*>&self.abcd_p1p2_x[0][0]
+                self.abcd_elements[1] = <double*>&self.abcd_p1p2_y[0][0]
+            if self.abcd_p2p1_x is None:
+                self.abcd_elements[2] = NULL
+                self.abcd_elements[3] = NULL
+            else:
+                self.abcd_elements[2] = <double*>&self.abcd_p2p1_x[0][0]
+                self.abcd_elements[3] = <double*>&self.abcd_p2p1_y[0][0]
+            if self.abcd_p3p4_x is None:
+                self.abcd_elements[4] = NULL
+                self.abcd_elements[5] = NULL
+            else:
+                self.abcd_elements[4] = <double*>&self.abcd_p3p4_x[0][0]
+                self.abcd_elements[5] = <double*>&self.abcd_p3p4_y[0][0]
+            if self.abcd_p4p3_x is None:
+                self.abcd_elements[6] = NULL
+                self.abcd_elements[7] = NULL
+            else:
+                self.abcd_elements[6] = <double*>&self.abcd_p4p3_x[0][0]
+                self.abcd_elements[7] = <double*>&self.abcd_p4p3_y[0][0]
+
+            self.abcd_elements[8:16] = [
+                <double*>&self.abcd_p1p3_x[0][0], <double*>&self.abcd_p1p3_y[0][0],
+                <double*>&self.abcd_p3p1_x[0][0], <double*>&self.abcd_p3p1_y[0][0],
+                <double*>&self.abcd_p2p4_x[0][0], <double*>&self.abcd_p2p4_y[0][0],
+                <double*>&self.abcd_p4p2_x[0][0], <double*>&self.abcd_p4p2_y[0][0],
+            ]
+
+        cdef Py_ssize_t k, i, j
+        cdef object[:, ::1] M_sym
+        for k in range(16):
+            if abcd_handles[k][0] is None:
+                continue
+
+            M_sym = abcd_handles[k][0]
+            for i in range(2):
+                for j in range(2):
+                    if isinstance(M_sym[i][j], Symbol):
+                        ch_sym = M_sym[i][j].eval(keep_changing_symbols=True)
+                        if isinstance(ch_sym, Symbol):
+                            self.sym_abcd_elements[k][2 * i + j] = cy_expr_new()
+                            cy_expr_init(
+                                self.sym_abcd_elements[k][2 * i + j],
+                                ch_sym,
+                                self.sim
+                            )
+
+    @cython.boundscheck(False)
+    @cython.wraparound(False)
+    @cython.initializedcheck(False)
+    cpdef update_parameter_values(self):
+        ConnectorWorkspace.update_parameter_values(self)
+
+        cdef Py_ssize_t k, i
+        for k in range(16):
+            if self.abcd_elements[k] == NULL:
+                continue
+
+            for i in range(4):
+                if self.sym_abcd_elements[k][i] != NULL:
+                    self.abcd_elements[k][i] = cy_expr_eval(
+                        self.sym_abcd_elements[k][i]
+                    )
 
 
 beamsplitter_fill = FillFuncWrapper.make_from_ptr(c_beamsplitter_fill)

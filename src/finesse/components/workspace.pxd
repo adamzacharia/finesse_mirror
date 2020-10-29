@@ -31,3 +31,5 @@ cdef class ConnectorWorkspace(ElementWorkspace):
         readonly BaseSimulation sim
         readonly ConnectorCallbacks callback_flag
         readonly dict connection_settings
+
+    cpdef compile_abcd_cy_exprs(self)

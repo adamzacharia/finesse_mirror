@@ -6,6 +6,14 @@ from finesse.simulations cimport BaseSimulation
 from finesse.element cimport BaseCValues
 from finesse.components.workspace cimport ConnectorWorkspace, FillFuncWrapper
 
+from finesse.cyexpr cimport (
+    cy_expr,
+    cy_expr_new,
+    cy_expr_init,
+    cy_expr_free,
+    cy_expr_eval,
+)
+
 from cpython.ref cimport PyObject
 
 import numpy as np
@@ -138,6 +146,18 @@ cdef class BeamsplitterWorkspace(ConnectorWorkspace):
         Py_ssize_t P4i_id
         Py_ssize_t P4o_id
 
+        # Changing expressions of each ABCD matrix
+        # -> size 16 as there are 16 different coupling, plane combos
+        # -> order of these corresponds exactly to order of matrix views above
+        # NOTE (sjr) Elements A, C & D can change so we will just store arrays
+        #            of pointers for every element here, rather than singling out
+        #            each element, for convenience
+        cy_expr** sym_abcd_elements[16]
+
+        # Direct pointer access to beginning of contiguous memory chunk of
+        # each ABCD matrix for speed and convenience in updating
+        double* abcd_elements[16]
+
         KnmWorkspace K12_ws_x
         KnmWorkspace K12_ws_y
         KnmWorkspace K21_ws_x
@@ -155,6 +175,9 @@ cdef class BeamsplitterWorkspace(ConnectorWorkspace):
         KnmWorkspace K24_ws_y
         KnmWorkspace K42_ws_x
         KnmWorkspace K42_ws_y
+
+    cpdef compile_abcd_cy_exprs(self)
+    cpdef update_parameter_values(self)
 
 
 cdef object c_beamsplitter_fill(ConnectorWorkspace cws)

@@ -1101,6 +1101,9 @@ class Model:
             elif isinstance(obj, detectors.CavityPropertyDetector):
                 obj._set_cavity()
 
+            elif isinstance(obj, detectors.Gouy):
+                obj._lookup_spaces()
+
             self.__detectors[obj] = len(self.__detectors)
 
             # If the detector needs the model to be Modal then
