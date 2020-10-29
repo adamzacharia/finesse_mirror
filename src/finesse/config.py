@@ -41,26 +41,26 @@ def configure(plotting=False, log_level=None, tracebacks=None):
 
     The following table shows the log handler configured in various circumstances:
 
-    +--------------+------------+----------+----------------------------------------------------+
-    | Interactive? | Log level  | Existing | Added handler and level                            |
-    |              | specified? | handler? |                                                    |
-    +==============+============+==========+====================================================+
-    | no           | no         | no       | :py:class:`~logging.NullHandler`                   |
-    +--------------+------------+----------+----------------------------------------------------+
-    | no           | no         | yes      | `-`                                                |
-    +--------------+------------+----------+----------------------------------------------------+
-    | no           | yes        | no       | :class:`.FinesseStreamHandler`, user defined level |
-    +--------------+------------+----------+----------------------------------------------------+
-    | no           | yes        | yes      | :class:`.FinesseStreamHandler`, user defined level |
-    +--------------+------------+----------+----------------------------------------------------+
-    | yes          | no         | no       | :class:`.FinesseStreamHandler`, default level      |
-    +--------------+------------+----------+----------------------------------------------------+
-    | yes          | no         | yes      | :class:`.FinesseStreamHandler`, default level      |
-    +--------------+------------+----------+----------------------------------------------------+
-    | yes          | yes        | no       | :class:`.FinesseStreamHandler`, user defined level |
-    +--------------+------------+----------+----------------------------------------------------+
-    | yes          | yes        | yes      | :class:`.FinesseStreamHandler`, user defined level |
-    +--------------+------------+----------+----------------------------------------------------+
+    +--------------+------------+----------+-----------------------------------------------------+
+    | Interactive? | Log level  | Existing | Added handler and level                             |
+    |              | specified? | handler? |                                                     |
+    +==============+============+==========+=====================================================+
+    | no           | no         | no       | :py:class:`~logging.NullHandler`                    |
+    +--------------+------------+----------+-----------------------------------------------------+
+    | no           | no         | yes      | `-`                                                 |
+    +--------------+------------+----------+-----------------------------------------------------+
+    | no           | yes        | no       | :class:`._FinesseStreamHandler`, user defined level |
+    +--------------+------------+----------+-----------------------------------------------------+
+    | no           | yes        | yes      | :class:`._FinesseStreamHandler`, user defined level |
+    +--------------+------------+----------+-----------------------------------------------------+
+    | yes          | no         | no       | :class:`._FinesseStreamHandler`, default level      |
+    +--------------+------------+----------+-----------------------------------------------------+
+    | yes          | no         | yes      | :class:`._FinesseStreamHandler`, default level      |
+    +--------------+------------+----------+-----------------------------------------------------+
+    | yes          | yes        | no       | :class:`._FinesseStreamHandler`, user defined level |
+    +--------------+------------+----------+-----------------------------------------------------+
+    | yes          | yes        | yes      | :class:`._FinesseStreamHandler`, user defined level |
+    +--------------+------------+----------+-----------------------------------------------------+
     """
     # NOTE: Before modifying this function, note that this function may be called multiple times and
     # should therefore remain idempotent.
@@ -73,12 +73,12 @@ def configure(plotting=False, log_level=None, tracebacks=None):
     has_other_handler = False
     default_handler = None
     for hdlr in logger.handlers:
-        if hdlr.__class__ is FinesseStreamHandler:
+        if type(hdlr) is _FinesseStreamHandler:
             # A handler has already been configured by this function.
             if default_handler:
                 # We've already seen this handler type!
                 raise Exception(
-                    f"Cannot have multiple instances of {FinesseStreamHandler}"
+                    f"Cannot have multiple instances of {_FinesseStreamHandler}"
                 )
 
             default_handler = hdlr
@@ -108,7 +108,7 @@ def configure(plotting=False, log_level=None, tracebacks=None):
         # Configure the Finesse stream handler.
         if default_handler is None:
             # Create and add the handler to the logging system
-            default_handler = FinesseStreamHandler()
+            default_handler = _FinesseStreamHandler()
             default_handler.setFormatter(
                 logging.Formatter(config["logging"]["log_format"])
             )
@@ -141,7 +141,7 @@ def configure(plotting=False, log_level=None, tracebacks=None):
     show_tracebacks(tracebacks)
 
 
-class FinesseStreamHandler(logging.StreamHandler):
+class _FinesseStreamHandler(logging.StreamHandler):
     """Finesse stream handler.
 
     This class is identical to the Python :py:class:`~logging.StreamHandler`. It is used as a way
