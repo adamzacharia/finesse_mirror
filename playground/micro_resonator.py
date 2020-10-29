@@ -1,6 +1,6 @@
 import finesse
 
-finesse.init_plotting()
+finesse.configure(plotting=True)
 import numpy as np
 from finesse.components.matrixfill import ConnectorWorkspace
 from finesse.element import model_parameter

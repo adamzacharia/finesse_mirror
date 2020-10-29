@@ -284,8 +284,8 @@ setup(
             "plotting/style/*.mplstyle",
             "cmath/*.pxd",
             "simulations/*.pxd",
-            "finesse.ini.dist",  # Default config file.
-            "usr.ini.dist",  # Default user config file.
+            "finesse.ini",  # Base config file.
+            "usr.ini.dist",  # Barebone user config file.
         ]
     },
     # requirements

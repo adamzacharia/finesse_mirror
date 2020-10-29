@@ -1,6 +1,10 @@
 # Finesse user configuration file.
 # Put any user-specific configuration options here.
 
+[logging]
+# The log format used by default whenever logging is configured by Finesse.
+#log_format = %(name)25s [%(levelname)8s]: %(message)s
+
 [plotting]
 #mpl_backend =
 #style =

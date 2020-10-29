@@ -10,13 +10,12 @@ import math
 import networkx as nx
 import numpy as np
 
-from finesse import _CONFIG
-
+from finesse.config import FinesseConfig
 import finesse.components as components
 import finesse.tracing.ctracer as ctracer
 from finesse.components.node import OpticalNode, Port
 from finesse.cymath.math import sgn
-from finesse import constants
+from finesse.constants import values as constants
 from finesse.element import ModelElement
 from finesse.parameter import info_parameter
 from finesse.gaussian import BeamParam
@@ -354,7 +353,7 @@ class Cavity(ModelElement):
         if self.has_model:
             lambda0 = self._model.lambda0
         else:
-            lambda0 = _CONFIG["constants"].getfloat("lambda0")
+            lambda0 = FinesseConfig()["constants"].getfloat("lambda0")
 
         return lambda0
 

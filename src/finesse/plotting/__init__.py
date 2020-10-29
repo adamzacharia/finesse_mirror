@@ -70,7 +70,7 @@ def init(mode="display", dpi=None, fmts=None):
         except NameError:
             pass
 
-    # TODO (sjr) handle plotting options in _CONFIG
+    # TODO (sjr) handle plotting options in user config
 
     if mode == "display":
         use(["default"])
@@ -87,4 +87,4 @@ def init(mode="display", dpi=None, fmts=None):
         mpl.rcParams.update({"savefig.dpi": dpi})
 
 
-__all__ = ("Plotter", "init", "list_styles", "use", "context")
+__all__ = ("Plotter", "init", "list_styles", "use", "context", "bode")
