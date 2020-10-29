@@ -400,6 +400,57 @@ cdef void single_z_mechanical_frequency_signal_calc (
     )
 
 
+mirror_fill_qnoise_rhs = FillFuncWrapper.make_from_ptr(c_mirror_fill_qnoise_rhs)
+cdef object c_mirror_fill_qnoise_rhs(ConnectorWorkspace cws):
+    r"""
+    Fills the quantum noise right hand side (RHS) vector corresponding to this `mirror`.
+
+    The field amplitude is set as
+
+    .. math::
+        a_{\mathrm{in}} = \sqrt{\frac{2P}{\epsilon_c}}~\exp{\left(i \varphi\right)},
+
+    where :math:`P` is the laser power and :math:`\varphi` is the specified phase of
+    the laser.
+
+    Parameters
+    ----------
+
+    laser : :class:`.Laser`
+        The laser object to fill.
+
+    sim : :class:`.BaseSimulation`
+        A handle to the simulation.
+
+    values : dict
+        Dictionary of evaluated model parameters.
+
+    fsrc_index : int
+        Index of source frequency bin.
+    """
+    cdef:
+        MirrorWorkspace ws = <MirrorWorkspace>cws
+        double L1
+        double L2
+
+        Py_ssize_t i, j
+
+    if ws.sim.is_modal:
+        for i in range(ws.sim.num_frequencies):
+            for j in range(ws.sim.nhoms):
+                L1 = ws.mv.R * ws.K11_loss[j] + ws.mv.T * ws.K21_loss[j]
+                L2 = ws.mv.R * ws.K22_loss[j] + ws.mv.T * ws.K12_loss[j]
+                ws.sim.set_source_fast(
+                        ws.P1o_id, i, j, (L1 + ws.mv.L) / 2, "quantum_noise"
+                        )
+                ws.sim.set_source_fast(
+                        ws.P2o_id, i, j, (L2 + ws.mv.L) / 2, "quantum_noise"
+                        )
+    else:
+        for i in range(ws.sim.num_frequencies):
+            ws.sim.set_source_fast(ws.P1o_id, i, 0, ws.mv.L / 2, "quantum_noise")
+            ws.sim.set_source_fast(ws.P2o_id, i, 0, ws.mv.L / 2, "quantum_noise")
+
 
 
 cdef void initialise_knm_workspaces(MirrorWorkspace ws) nogil:

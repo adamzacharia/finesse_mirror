@@ -41,6 +41,7 @@ cdef struct NodeBeamParam:
 
 cdef class ModelData:
     cdef readonly:
+        double UNIT_VACUUM
         double EPSILON0_C, lambda0
         double f0, k0
         int num_HOMs
@@ -124,6 +125,7 @@ cdef class BaseSimulation:
         int num_to_refill
 
         list to_rhs_fill
+        list to_qnoise_rhs_fill
         list to_rhs_refill
         PyObject** ptr_to_rhs_refill
         int num_to_rhs_refill
@@ -155,6 +157,8 @@ cdef class BaseSimulation:
 
     cpdef complex_t get_DC_out(self, object node, Py_ssize_t freq=?, Py_ssize_t hom=?)
     cdef complex_t get_DC_out_fast(self, Py_ssize_t node_id, Py_ssize_t freq=?, Py_ssize_t hom=?) nogil
+    cpdef complex_t get_key_out(self, unicode rhs_key, object node, Py_ssize_t freq=?, Py_ssize_t hom=?)
+    cdef complex_t get_key_out_fast(self, unicode rhs_key, Py_ssize_t node_id, Py_ssize_t freq=?, Py_ssize_t hom=?)
 
     cpdef Py_ssize_t node_id(self, object node)
 
@@ -196,5 +200,5 @@ cdef class BaseSimulation:
     cdef _init_frequency_info(self)
     cdef _update_frequency_info(self)
     cpdef _clear_workspace(self)
-    cdef void set_source_fast(self, Py_ssize_t node_id, Py_ssize_t freq_idx, Py_ssize_t hom_idx, complex_t value)
+    cdef void set_source_fast(self, Py_ssize_t node_id, Py_ssize_t freq_idx, Py_ssize_t hom_idx, complex_t value, unicode rhs_key=?)
     cdef void set_source_fast_2(self, Py_ssize_t rhs_idx, complex_t value)

@@ -1,6 +1,7 @@
 cimport numpy as np
 from cpython.ref cimport PyObject
 from finesse.cymath cimport complex_t
+from cython cimport view
 
 ctypedef np.npy_intp SIZE_t
 
@@ -66,16 +67,18 @@ cdef class CCSMatrix:
     cdef:
         unicode __name
         dict __indexes
+        dict rhs_indices
 
         SuiteSparse_long num_eqs
         int allocated
         int num_nodes
+        int num_rhs
 
         SuiteSparse_long   *row_idx
         SuiteSparse_long   *col_ptr
         complex_t *values
         complex_t *rhs
-        const complex_t[::1] rhs_view
+        const complex_t[:, ::1] rhs_view
 
         SuiteSparse_long   __nnz
         int[:, :] viewa
@@ -93,13 +96,14 @@ cdef class CCSMatrix:
     )
     cpdef add_submatrix(self, SuiteSparse_long _from, SuiteSparse_long _to,
                         unicode name, callback=?, type_=?)
-    cpdef void set_rhs(self, SuiteSparse_long index, complex_t value)
+    cpdef void set_rhs(self, SuiteSparse_long index, complex_t value, unicode rhs_key=?)
+    cdef int get_rhs_index(self, unicode name)
     cpdef construct(self)
     cdef np.ndarray get_matrix(self, SuiteSparse_long _from, SuiteSparse_long _to, complex_t** start_ptr)
-    cpdef clear_rhs(self)
+    cpdef clear_rhs(self, unicode rhs_key=?)
     cpdef factor(self)
     cpdef refactor(self)
-    cpdef const complex_t[::1] solve(self, int transpose=?, bint conjugate=?)
+    cpdef const complex_t[::1] solve(self, int transpose=?, bint conjugate=?, unicode rhs_key=?)
 
 
 cdef class SubCCSView:
@@ -146,7 +150,7 @@ cdef class KLUMatrix(CCSMatrix):
 
     cpdef factor(self)
     cpdef refactor(self)
-    cpdef const complex_t[::1] solve(self, int transpose=?, bint conjugate=?)
+    cpdef const complex_t[::1] solve(self, int transpose=?, bint conjugate=?, unicode rhs_key=?)
     cpdef double rgrowth(self)
     cpdef double rcond(self)
     cpdef double condest(self)

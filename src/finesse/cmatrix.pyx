@@ -54,9 +54,11 @@ cdef class CCSMatrix:
     def __init__(self, name):
         self.__name = name
         self.__indexes = {}
+        self.rhs_indices = {}
         self.sub_columns = {}
         self.num_nodes   = 0
         self.num_eqs     = 0
+        self.num_rhs     = 1
         self.allocated   = 0
 
         self.values  = NULL
@@ -70,10 +72,19 @@ cdef class CCSMatrix:
     def num_equations(self): return int(self.num_eqs)
 
     @property
+    def num_rhs(self): return int(self.num_rhs)
+
+    @property
     def indexes(self): return self.__indexes
 
     @property
     def name(self): return self.__name
+
+    cdef int get_rhs_index(self, unicode name):
+        if name not in self.rhs_indices:
+            self.rhs_indices[name] = self.num_rhs
+            self.num_rhs += 1
+        return self.rhs_indices[name]
 
     def get_sub_matrix_view(self, Py_ssize_t from_node, Py_ssize_t to_node, unicode name, bint conjugate_fill):
         mat = SubCCSMatrixView(self, from_node, to_node, name, conjugate_fill)
@@ -163,8 +174,11 @@ cdef class CCSMatrix:
 
         if callback: self.__callbacks.append(callback)
 
-    cpdef void set_rhs(self, SuiteSparse_long index, complex_t value):
-        self.rhs[index] = value
+    cpdef void set_rhs(self, SuiteSparse_long index, complex_t value, unicode rhs_key=None):
+        cdef int rhs_idx = 0;
+        if rhs_key:
+            rhs_idx = self.get_rhs_index(rhs_key)
+        self.rhs[rhs_idx * self.num_eqs + index] = value
 
     cpdef construct(self):
         """
@@ -201,8 +215,8 @@ cdef class CCSMatrix:
         self.col_ptr  = <SuiteSparse_long*> malloc(sizeof(SuiteSparse_long) * (self.num_eqs + 1))
         self.row_idx  = <SuiteSparse_long*> malloc(sizeof(SuiteSparse_long) * nnz)
         self.values   = <complex_t*>        calloc(nnz, sizeof(complex_t))
-        self.rhs      = <complex_t*>        calloc(self.num_eqs, sizeof(complex_t))
-        self.rhs_view = <complex_t[:self.num_eqs]>self.rhs
+        self.rhs      = <complex_t*>       calloc(self.num_eqs * self.num_rhs, sizeof(complex_t))
+        self.rhs_view = <const complex_t[:self.num_rhs, :self.num_eqs]>self.rhs
 
         for i, col in enumerate(self.sub_columns.values()): # For each subcolumn...
             col.start = cnnz # record index where this column starts
@@ -322,6 +336,10 @@ cdef class CCSMatrix:
         else:
             return rtnD
 
+    # TODO: remove
+    def get_rhs_view(self, unicode rhs_key):
+        return self.rhs_view[self.get_rhs_index(rhs_key)]
+
     @property
     def num_equations(self):
         """ Returns the number of equations (rows) in this matrix."""
@@ -387,10 +405,14 @@ cdef class CCSMatrix:
             value = f"{self.values[i]}"
             print(f"    {idx:{longest[0]}} = {value:{longest[1]}} : {cidx[ccol]} -> {cidx[self.row_idx[i]]}")
 
-    def print_rhs(self):
+    def print_rhs(self, unicode rhs_key=None):
         cdef int i
+        cdef int rhs_idx = 0
         cidx = {}
         C = 0
+
+        if rhs_key:
+            rhs_idx = self.get_rhs_index(rhs_key)
 
         for col in self.sub_columns:
             for mat in self.sub_columns[col].submatrices:
@@ -405,17 +427,19 @@ cdef class CCSMatrix:
         longest = np.zeros(2, dtype=np.int)
         for i in range(self.num_eqs):
             longest[0] = max(longest[0], len(f"({i})"))
-            longest[1] = max(longest[1], len(f"{self.rhs_view[i]}"))
+            longest[1] = max(longest[1], len(f"{self.rhs_view[rhs_idx][i]}"))
 
         for i in range(self.num_eqs):
             idx = f"({i})"
-            value = f"{self.rhs_view[i]}"
+            value = f"{self.rhs_view[rhs_idx][i]}"
             print(f"    {idx:{longest[0]}} = {value:{longest[1]}} : {cidx[i]}")
 
 
-    cpdef clear_rhs(self):
-        #self.rhs_view[:] = 0
-        memset(self.rhs, 0, self.num_eqs*sizeof(complex_t))
+    cpdef clear_rhs(self, unicode rhs_key=None):
+        cdef int rhs_idx = 0
+        if rhs_key:
+            rhs_idx = self.get_rhs_index(rhs_key)
+        memset(&self.rhs[rhs_idx * self.num_eqs], 0, self.num_eqs*sizeof(complex_t))
 
     cpdef factor(self):
         raise NotImplementedError()
@@ -423,7 +447,7 @@ cdef class CCSMatrix:
     cpdef refactor(self):
         raise NotImplementedError()
 
-    cpdef const complex_t[::1] solve(self, int transpose=False, bint conjugate=False):
+    cpdef const complex_t[::1] solve(self, int transpose=False, bint conjugate=False, unicode rhs_key=None):
         raise NotImplementedError()
 
 
@@ -875,7 +899,7 @@ cdef class KLUMatrix(CCSMatrix):
 
 
 
-    cpdef const complex_t[::1] solve(self, int transpose=False, bint conjugate=False):
+    cpdef const complex_t[::1] solve(self, int transpose=False, bint conjugate=False, unicode rhs_key=None):
         """
         solve(self, transpose, conjugate)
 
@@ -896,21 +920,28 @@ cdef class KLUMatrix(CCSMatrix):
             Flag determining whether to solve :math:`A^T x =b` or :math:`A^H x = b`
             for the transposed linear system.
 
+        rhs_key : str, optional
+            Which rhs vector to solve for. If unset, the default rhs vector is used.
+
         Returns
         -------
         out : np.ndarray
             The (negative) solution vector.
         """
+        cdef int rhs_idx = 0
+        if rhs_key:
+            rhs_idx = self.get_rhs_index(rhs_key)
+
         if transpose:
-            klu_zl_tsolve(self.Symbolic, self.Numeric, self.num_eqs, 1, <double*>self.rhs, conjugate, &self.Common);
+            klu_zl_tsolve(self.Symbolic, self.Numeric, self.num_eqs, 1, <double*>&self.rhs[rhs_idx * self.num_eqs], conjugate, &self.Common);
         else:
-            klu_zl_solve( self.Symbolic, self.Numeric, self.num_eqs, 1, <double*>self.rhs, &self.Common);
+            klu_zl_solve( self.Symbolic, self.Numeric, self.num_eqs, 1, <double*>&self.rhs[rhs_idx * self.num_eqs], &self.Common);
 
         # rtn = self.rhs_view.copy()
         # rtn.flags.writeable = False
 
         # return rtn
-        return self.rhs_view
+        return self.rhs_view[rhs_idx]
 
     cpdef double rgrowth(self):
         """klu_rgrowth : compute the reciprocal pivot growth

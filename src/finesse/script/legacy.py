@@ -250,8 +250,8 @@ class KatParser(BaseKatParser):
             for fsig in d["fsigs"]:
                 if model.fsig.f.value is None:
                     model.fsig.f = parse_parameter(fsig["f"])
-                    model.alternate_name_map["fs"] = model.fsig.f.value
-                    model.alternate_name_map["mfs"] = model.fsig.f.value
+                    model.alternate_name_map["fs"] = model.fsig.f.ref
+                    model.alternate_name_map["mfs"] = model.fsig.f.ref
                 elif model.fsig.f.value != parse_parameter(fsig["f"]):
                     raise ValueError("Cannot have more than one signal frequency.")
 
@@ -306,7 +306,10 @@ class KatParser(BaseKatParser):
                     args = {}
                     for k, v in det.items():
                         if k not in node_names:
-                            args[k] = parse_parameter(det[k])
+                            if isinstance(v, list):
+                                args[k] = [parse_parameter(x) for x in v]
+                            else:
+                                args[k] = parse_parameter(v)
                         else:
                             direction = "o"
                             if v.endswith("*"):
@@ -1763,39 +1766,33 @@ class _KatYACC(Parser):
         self.blocks[block]["power_detectors"].append(dict(zip(params, values)))
         self.blocks[block]["all_detectors"].append(dict(zip(params, values)))
 
-    @_(
-        "QUANTUM_NOISE_DETECTOR STRING STRING",
-        "QUANTUM_NOISE_DETECTOR STRING number_list STRING",
-    )
+    @_("QUANTUM_NOISE_DETECTOR STRING number_list STRING",)
     def instruction(self, p):
         # Parameters shared by all quantum noise detectors.
-        params = ["name", "node"]
+        params = ["name", "freqs", "phases", "node"]
         values = [p[i] for i in range(1, len(p))]
 
-        ps = ["f{}", "phase{}"]
-        if len(values) == 3:
-            for n in range(len(values[1])):
-                params.insert(n + 1, ps[n % 2].format(n // 2))
-            values = [values[0], *values[1], values[2]]
+        vals = [[], []]
+        args = p.number_list[1:]
+        for i, v in enumerate(args):
+            vals[i % 2].append(args[i])
+        values = [values[0], *vals, values[2]]
 
         block = self.block
         self.blocks[block]["quantum_noise_detectors"].append(dict(zip(params, values)))
         self.blocks[block]["all_detectors"].append(dict(zip(params, values)))
 
-    @_(
-        "QUANTUM_SHOT_NOISE_DETECTOR STRING STRING",
-        "QUANTUM_SHOT_NOISE_DETECTOR STRING number_list STRING",
-    )
+    @_("QUANTUM_SHOT_NOISE_DETECTOR STRING number_list STRING",)
     def instruction(self, p):
         # Parameters shared by all quantum noise detectors.
-        params = ["name", "node"]
+        params = ["name", "freqs", "phases", "node"]
         values = [p[i] for i in range(1, len(p))]
 
-        ps = ["f{}", "phase{}"]
-        if len(values) == 3:
-            for n in range(len(values[1])):
-                params.insert(n + 1, ps[n % 2].format(n // 2))
-            values = [values[0], *values[1], values[2]]
+        vals = [[], []]
+        args = p.number_list[1:]
+        for i, v in enumerate(args):
+            vals[i % 2].append(args[i])
+        values = [values[0], *vals, values[2]]
 
         params.insert(-1, "shot_only")
         values.insert(-1, True)

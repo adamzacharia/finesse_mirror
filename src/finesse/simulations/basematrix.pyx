@@ -8,6 +8,7 @@ import weakref
 import re
 import numpy as np
 cimport numpy as np
+cimport cython
 
 from finesse.cmatrix cimport CCSMatrix
 from finesse.components.node import NodeType
@@ -28,11 +29,11 @@ cdef class BaseMatrixSimulation(BaseSimulation):
     cdef _clear_rhs(self):
         self._M.clear_rhs()
 
-    def set_source(self, object node, int freq_idx, int hom_idx, complex value):
-        self._M.set_rhs(self.field_fast(self.node_id(node), freq_idx, hom_idx), value)
+    def set_source(self, object node, int freq_idx, int hom_idx, complex value, unicode rhs_key=None):
+        self._M.set_rhs(self.field_fast(self.node_id(node), freq_idx, hom_idx), value, rhs_key)
 
-    cdef void set_source_fast(self, Py_ssize_t node_id, Py_ssize_t freq_idx, Py_ssize_t hom_idx, complex_t value):
-        self._M.set_rhs(self.field_fast(node_id, freq_idx, hom_idx), value)
+    cdef void set_source_fast(self, Py_ssize_t node_id, Py_ssize_t freq_idx, Py_ssize_t hom_idx, complex_t value, unicode rhs_key=None):
+        self._M.set_rhs(self.field_fast(node_id, freq_idx, hom_idx), value, rhs_key)
 
     cdef void set_source_fast_2(self, Py_ssize_t rhs_idx, complex_t value):
         self._M.set_rhs(rhs_idx, value)
@@ -60,6 +61,14 @@ cdef class BaseMatrixSimulation(BaseSimulation):
         """
         raise NotImplementedError()
         #return self._Mq
+
+    @cython.boundscheck(False)
+    @cython.wraparound(False)
+    @cython.initializedcheck(False)
+    cdef complex_t get_key_out_fast(self, unicode rhs_key, Py_ssize_t node_id, Py_ssize_t freq=0, Py_ssize_t hom=0):
+        cdef Py_ssize_t field_idx = self.field_fast(node_id, freq, hom)
+
+        return self._M.rhs_view[self._M.get_rhs_index(rhs_key)][field_idx]
 
     cdef _initialise_submatrices(self):
         cdef NodeInfoEntry node_inf

@@ -227,6 +227,15 @@ cdef class BaseSimulation:
 
         return self.out_view[field_idx]
 
+    cpdef complex_t get_key_out(self, unicode rhs_key, object node, Py_ssize_t freq=0, Py_ssize_t hom=0):
+        return self.get_key_out_fast(rhs_key, self.node_id(node), freq, hom)
+
+    @cython.boundscheck(False)
+    @cython.wraparound(False)
+    @cython.initializedcheck(False)
+    cdef complex_t get_key_out_fast(self, unicode rhs_key, Py_ssize_t node_id, Py_ssize_t freq=0, Py_ssize_t hom=0):
+        raise NotImplementedError()
+
     cpdef Py_ssize_t node_id(self, object node):
         if type(node) is str:
             return self.nodes_idx[node]
@@ -472,7 +481,12 @@ cdef class BaseSimulation:
                 ws.fn_rhs_py(ws)
 
     cdef fill_qnoise_rhs(self):
-        raise NotImplementedError()
+        cdef ConnectorWorkspace ws
+        for ws in self.to_qnoise_rhs_fill:
+            if ws.fn_qnoise_rhs_c is not None:
+                ws.fn_qnoise_rhs_c.func(ws)
+            elif ws.fn_qnoise_rhs_py is not None:
+                ws.fn_qnoise_rhs_py(ws)
         # from finesse.components.node import NodeType
 
         # if self.is_modal:
@@ -602,8 +616,8 @@ cdef class BaseSimulation:
         self.solve()
 
         # TODO ddb: if audio and quantum calcs needed
-        # if self.is_audio and False:
-        #     self.fill_qnoise_rhs()
+        if self.is_audio:
+            self.fill_qnoise_rhs()
         return 0
 
     def get_frequency_object(self, frequency):
@@ -646,6 +660,7 @@ cdef class BaseSimulation:
         self.out_view = None
 
         self.model_data = ModelData()
+        self.model_data.UNIT_VACUUM = self.model._UNIT_VACUUM
         self.model_data.EPSILON0_C = self.model._EPSILON0_C
         self.model_data.lambda0 = self.model.lambda0
         self.model_data.f0 = C_LIGHT / self.model_data.lambda0
@@ -1103,6 +1118,7 @@ cdef class BaseSimulation:
         self.to_refill = []
         self.to_rhs_fill = []
         self.to_rhs_refill = []
+        self.to_qnoise_rhs_fill = []
         self.cavity_workspaces = {}
         self.to_scatter_matrix_compute = []
 
@@ -1138,6 +1154,10 @@ cdef class BaseSimulation:
                         self.to_rhs_fill.append(ws)
                         if ws.refill:
                             self.to_rhs_refill.append(ws)
+
+                    if ws.callback_flag & ConnectorCallbacks.FILL_QNOISE_RHS:
+                        self.to_qnoise_rhs_fill.append(ws)
+
                 elif ws is not None:
                     # None means the component doesn't want anything
                     # to do with this simulation
@@ -1301,7 +1321,7 @@ cdef class BaseSimulation:
         if self.to_rhs_refill is not None:
             self.to_rhs_refill.clear()
 
-    cdef void set_source_fast(self, Py_ssize_t node_id, Py_ssize_t freq_idx, Py_ssize_t hom_idx, complex_t value):
+    cdef void set_source_fast(self, Py_ssize_t node_id, Py_ssize_t freq_idx, Py_ssize_t hom_idx, complex_t value, unicode rhs_key=None):
         raise NotImplementedError()
 
     cdef void set_source_fast_2(self, Py_ssize_t rhs_idx, complex_t value):

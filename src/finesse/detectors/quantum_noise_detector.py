@@ -5,6 +5,7 @@ Photodiode quantum noise detector.
 import numpy as np
 import scipy.constants as constants
 from finesse.detectors.general import Detector
+from finesse.detectors.workspace import DetectorWorkspace
 
 
 class QuantumNoiseDetector(Detector):
@@ -58,8 +59,14 @@ class QuantumNoiseDetector(Detector):
         self.freqs = np.array(freqs)
         self.phases = np.array(phases)
         self.shot_only = shot_only
+        self._wants_rhs = True
 
-    def get_output(self, sim):
+    def _get_workspace(self, sims):
+        ws = DetectorWorkspace(self, sims)
+        ws.set_output_fn(self.get_output)
+        return ws
+
+    def get_output(self, ws):
         """Computes the output of the quantum noise detector.
 
         Parameters
@@ -76,7 +83,11 @@ class QuantumNoiseDetector(Detector):
         np.complex128
             The output of this `QuantumNoiseDetector`.
         """
-        if not sim.is_audio:
+        s = None
+        for s in ws.sims:
+            if s.is_audio:
+                sim = s
+        if s is None:
             return 0
 
         carrier = sim.DC
@@ -94,16 +105,21 @@ class QuantumNoiseDetector(Detector):
             # Compute the weighting vector w = M^-1^T s
             # This describes how quantum noise at each node in the system
             # couples to the detector
-            sim.M().set_rhs(slice(None), self.s)
-            w = -1 * sim.M().solve(transpose=True, conjugate=True)
+            for i in range(len(self.s)):
+                sim.M().set_rhs(i, self.s[i], self.name)
+            w = -1 * np.asarray(
+                sim.M().solve(transpose=True, conjugate=True, rhs_key=self.name)
+            )
 
             # Apply the quantum noise input matrix to the weighting vector
-            v = sim.Mq * w
+            Mq = sim.M().get_rhs_view("quantum_noise")
+            v = Mq * w
 
             # And finally solve the matrix with the now correct quantum noise
             # inputs
-            sim.M().set_rhs(slice(None), v)
-            v = -1 * sim.M().solve()
+            for i in range(len(v)):
+                sim.M().set_rhs(i, v[i], self.name)
+            v = -1 * np.asarray(sim.M().solve(rhs_key=self.name))
 
             rtn = np.sum(v * np.conj(self.s)).real
 
@@ -134,7 +150,7 @@ class QuantumNoiseDetector(Detector):
         for f in self.freqs:
             # Compensate for demod 0.5 factor if demodulating a signal
             # frequency as this is what a network analyser would do.
-            if np.isclose(f.f, sim.model.fsig.f):
+            if np.isclose(f.value, sim.model.fsig.f.value):
                 rtn *= 2
 
         return (
@@ -161,11 +177,11 @@ class QuantumNoiseDetector(Detector):
                 if (j >> k) & 0x01:
                     self.demod_phi[j] += self.phases[k]
                     for f in carrier.frequencies:
-                        self.demod_f[f.index][j] += self.freqs[k].f
+                        self.demod_f[f.index][j] += self.freqs[k].value
                 else:
                     self.demod_phi[j] -= self.phases[k]
                     for f in carrier.frequencies:
-                        self.demod_f[f.index][j] -= self.freqs[k].f
+                        self.demod_f[f.index][j] -= self.freqs[k].value
 
     def __fill_carrier_qnoise_contributions(self, sim, carrier):
         Nf = len(self.freqs)
@@ -211,28 +227,27 @@ class QuantumNoiseDetector(Detector):
         # For each carrier field check if the corresponding demodulated
         # frequency is a signal sideband. If so, we need to include it in the
         # selection vector.
-        self.s = np.zeros(len(sim.out), dtype=np.complex128)
+        neq = sim.M().num_equations
+        self.s = np.zeros(neq, dtype=np.complex128)
         for j, fc in enumerate(carrier.frequencies):
             for k in range(2 ** len(self.freqs)):
                 if self.demod_f_sig[j][k] >= 0:
                     # If this is a signal sideband frequency this is the
                     # product between the j'th carrier and this.
                     fs = sim.frequencies[self.demod_f_sig[j][k]]
-                    if fs.order > 0:
+                    if fs.audio_order > 0:
                         for i in range(max(sim.nhoms, 1)):
-                            c_idx = carrier.field(self._node, fc.index, i)
                             s_idx = sim.field(self._node, fs.index, i)
                             self.s[s_idx] += (
-                                carrier.out[c_idx]
+                                carrier.get_DC_out(self._node, fc.index, i)
                                 * np.sqrt(2)
                                 * np.exp(-1j * np.deg2rad(self.demod_phi[k]))
                             )
                     else:
                         for i in range(max(sim.nhoms, 1)):
-                            c_idx = carrier.field(self._node, fc.index, i)
                             s_idx = sim.field(self._node, fs.index, i)
                             self.s[s_idx] += np.conj(
-                                carrier.out[c_idx]
+                                carrier.get_DC_out(self._node, fc.index, i)
                                 * np.sqrt(2)
                                 * np.exp(-1j * np.deg2rad(self.demod_phi[k]))
                             )

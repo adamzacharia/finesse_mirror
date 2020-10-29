@@ -11,6 +11,7 @@ from finesse.parameter import model_parameter, Rebuild
 from finesse.components.general import Connector, FrequencyGenerator
 from finesse.components.modal.laser import (
     laser_fill_rhs,
+    laser_fill_qnoise_rhs,
     laser_fill_signal,
     LaserWorkspace,
 )
@@ -134,6 +135,7 @@ class Laser(Connector, FrequencyGenerator):
             # Audio sim requies matrix filling
             # for signal couplings
             ws.set_fill_fn(laser_fill_signal)
+            ws.set_fill_qnoise_rhs_fn(laser_fill_qnoise_rhs)
             fsrc = self.__find_src_freq(sim.DC)
             # Didn't find a Frequency bin for this laser in carrier simulation
             if fsrc is None:

@@ -12,6 +12,7 @@ from finesse.utilities import refractive_index
 
 from finesse.components.modal.mirror import (
     mirror_fill,
+    mirror_fill_qnoise_rhs,
     MirrorWorkspace,
     MirrorConnections,
 )
@@ -306,20 +307,9 @@ class Mirror(Surface):
             ws.abcd_p2p1_x = self.ABCD(self.p2.i, self.p1.o, "x")
             ws.abcd_p2p1_y = self.ABCD(self.p2.i, self.p1.o, "y")
 
+        if sim.is_audio:
+            ws.set_fill_qnoise_rhs_fn(mirror_fill_qnoise_rhs)
         return ws
-
-    def _fill_qnoise_rhs(self, sim):
-        if sim.is_modal:
-            for freq in sim.frequencies:
-                for k in range(sim.nhoms):
-                    L1 = self.R * self.K11_loss[k] + self.T * self.K21_loss[k]
-                    L2 = self.R * self.K22_loss[k] + self.T * self.K12_loss[k]
-                    sim.Mq[sim.field(self.p1.o, freq.index, k)] = (L1 + self.L) / 2
-                    sim.Mq[sim.field(self.p2.o, freq.index, k)] = (L2 + self.L) / 2
-        else:
-            for freq in sim.frequencies:
-                sim.Mq[sim.field(self.p1.o, freq.index, 0)] = self.L / 2
-                sim.Mq[sim.field(self.p2.o, freq.index, 0)] = self.L / 2
 
     def _allocate_knm_matrices(self, sim, ws: MirrorWorkspace):
         Is = np.eye(sim.nhoms, dtype=np.complex128)

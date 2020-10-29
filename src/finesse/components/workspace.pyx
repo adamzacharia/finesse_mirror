@@ -44,6 +44,8 @@ cdef class ConnectorWorkspace(ElementWorkspace):
         self.fn_py = None
         self.fn_rhs_c = None
         self.fn_rhs_py = None
+        self.fn_qnoise_rhs_c = None
+        self.fn_qnoise_rhs_py = None
         self.refill = refill
         self.sim = sim
         self.connections = connections or Connections(sim)
@@ -74,6 +76,20 @@ cdef class ConnectorWorkspace(ElementWorkspace):
             raise ValueError(f"Callback {callback} should be callable or a FillFuncWrapper")
 
         self.callback_flag = <ConnectorCallbacks> (self.callback_flag | ConnectorCallbacks.FILL_RHS)
+
+    def set_fill_qnoise_rhs_fn(self, callback):
+        """ This sets the callback function that will be used by the model to
+        fill the qnoise RHS vector elements. This can either be a Python
+        function, which accepts a
+        """
+        if type(callback) is FillFuncWrapper:
+            self.fn_qnoise_rhs_c = callback
+        elif callable(callback):
+            self.fn_qnoise_rhs_py = callback
+        else:
+            raise ValueError(f"Callback {callback} should be callable or a FillFuncWrapper")
+
+        self.callback_flag = <ConnectorCallbacks> (self.callback_flag | ConnectorCallbacks.FILL_QNOISE_RHS)
 
     cpdef compile_abcd_cy_exprs(self):
         pass
