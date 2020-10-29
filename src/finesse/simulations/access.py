@@ -23,4 +23,10 @@ class AccessSimulation(BaseSimulation):
         self._unbuild()
 
     def run(self, *args, **kwargs):
+        for ews in self.variable_workspaces:
+            ews.update_parameter_values()
+
+        for ws in self.workspaces:
+            ws.update_parameter_values()
+
         return self.modal_update()

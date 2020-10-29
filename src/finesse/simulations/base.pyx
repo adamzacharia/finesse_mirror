@@ -14,6 +14,7 @@ from finesse.cymath cimport complex_t
 from finesse.cymath.complex cimport conj
 from finesse.cymath.math cimport float_eq
 from finesse.cymath.gaussbeam cimport transform_q
+from finesse.element cimport ElementWorkspace
 from finesse.frequency cimport Frequency
 from finesse.components.workspace cimport ConnectorCallbacks
 from finesse.components.node import NodeType
@@ -232,7 +233,7 @@ cdef class BaseSimulation:
         else:
             return self.nodes_idx[node.full_name]
 
-    cpdef int modal_update(self):
+    cpdef int modal_update(self) except -1:
         """Updates HOM related dependencies / properties of the model.
 
         These updates are as follows:
@@ -261,7 +262,7 @@ cdef class BaseSimulation:
 
             # update the changing Gouy phases at spaces
             # and TEM Gouy phases at lasers
-            self.set_gouy_phases()
+            return self.set_gouy_phases()
 
         return 0
 
@@ -453,6 +454,8 @@ cdef class BaseSimulation:
 
         for i in range(self.num_to_refill):
             ws = <ConnectorWorkspace>self.ptr_to_refill[i]
+            # TODO (sjr) Probably don't need this update call for now
+            #            (see start of self.run method)
             ws.update_parameter_values()
             if ws.fn_c is not None:
                 ws.fn_c.func(ws)
@@ -490,6 +493,25 @@ cdef class BaseSimulation:
         #     if hasattr(comp, "_fill_qnoise_rhs"):
         #         comp._fill_qnoise_rhs(self)
 
+    cdef void update_all_parameter_values(self):
+        cdef:
+            ElementWorkspace ews
+            ConnectorWorkspace ws
+
+            Py_ssize_t i
+            # TODO (sjr) Should probably cache these or move away from
+            #            lists for best performance
+            Py_ssize_t Nvws = len(self.variable_workspaces)
+            Py_ssize_t Ncws = len(self.workspaces)
+
+        for i in range(Nvws):
+            ews = self.variable_workspaces[i]
+            ews.update_parameter_values()
+
+        for i in range(Ncws):
+            ws = self.workspaces[i]
+            ws.update_parameter_values()
+
     cdef void update_cavities(self):
         cdef CavityWorkspace ws
         for ws in self.cavity_workspaces.values():
@@ -505,7 +527,6 @@ cdef class BaseSimulation:
             IsolatorWorkspace isws
 
         for ws in self.to_scatter_matrix_compute:
-            ws.update_parameter_values()
             if isinstance(ws, MirrorWorkspace):
                 mws = <MirrorWorkspace> ws
                 update_mirror_knm_ws(mws)
@@ -527,16 +548,18 @@ cdef class BaseSimulation:
                 update_isol_knm_ws(isws)
                 compute_isol_knm(isws)
 
-    cdef void set_gouy_phases(self):
+    cdef int set_gouy_phases(self) except -1:
         cdef ConnectorWorkspace ws
         for ws in self.workspaces:
-            ws.update_parameter_values()
             if isinstance(ws, SpaceWorkspace):
-                set_gouy_phase(<SpaceWorkspace>ws)
+                if set_gouy_phase(<SpaceWorkspace>ws) == -1:
+                    return -1
             elif isinstance(ws, LaserWorkspace):
                 set_tem_gouy_phases(<LaserWorkspace>ws)
 
-    cpdef int run(self, bint clear_fill_rhs):
+        return 0
+
+    cpdef int run(self, bint clear_fill_rhs) except -1:
         """Executes the simulation for model in its current state.
 
         Takes the following steps to compute an output:
@@ -552,12 +575,19 @@ cdef class BaseSimulation:
         -------
         integer
             0 if success
-            -1 if modal update failed
+            1 if modal update failed
+            -1 if exception raised
         """
-        # if not self.model.is_built:
-        #     raise Exception("Model has not been built")
-        cdef int status
+        # NOTE (sjr) Just updating all parameter values on each call to run for
+        #            now. This may not be the most optimal thing to do, but it
+        #            avoids duplicating these parameter update calls in different
+        #            places (e.g. refill, compute_knm_matrices, set_gouy_phases) and
+        #            should be safe in that no parameters get accidentally missed at
+        #            any data point.
+        self.update_all_parameter_values()
+
         # update HOM stuff
+        cdef int status
         status = self.modal_update()
         # immediately return if invalid beam trace region encountered
         # no need to go ahead and fill or solve as they won't be used
@@ -668,6 +698,8 @@ cdef class BaseSimulation:
         self._initialise_frequencies()
         self._fill_node_info()
         self._initialise_elements()
+
+        self.update_all_parameter_values()
 
         if self.is_modal and not self.is_audio:
             # compute all the initial:
@@ -1052,7 +1084,7 @@ cdef class BaseSimulation:
             s_f_idx   += Nsm  # keep track of how many frequencies*nodes
 
     cpdef _initialise_elements(self):
-        from finesse.components import Connector, Cavity
+        from finesse.components import Connector, Cavity, Variable
         # Store all the edge owners we'll need to loop over and call fill on
         self._edge_owners = []
         # use set for unique edges
@@ -1066,6 +1098,7 @@ cdef class BaseSimulation:
         # over. Maybe once we have all the lists filled we can covert them into some PyObject
         # memoryview
         self.workspaces = []
+        self.variable_workspaces = []
         self.to_initial_fill = []
         self.to_refill = []
         self.to_rhs_fill = []
@@ -1109,8 +1142,25 @@ cdef class BaseSimulation:
                     # None means the component doesn't want anything
                     # to do with this simulation
                     raise Exception("Unexpected workspace type")
+            elif isinstance(el, Variable):
+                ws = el._get_workspace(self)
+                if ws is not None:
+                    self.variable_workspaces.append(ws)
             elif isinstance(el, Cavity):
                 self.cavity_workspaces[el] = el._get_workspace(self)
+
+        # Compile cy_exprs for changing symbolics, these are stored
+        # in ElementWorkspace.chprm_expr which is used for fast evaluating
+        # of the changing symbolic expressions
+        for ws in self.workspaces:
+            ws.compile_cy_exprs(self)
+            # Also compile the changing ABCD matrix elements, these are
+            # stored in the relevant cy_expr** field of the associated
+            # workspace -> note that the cy_expr* element is NULL for non
+            # changing elements
+            ws.compile_abcd_cy_exprs()
+        for vws in self.variable_workspaces:
+            ws.compile_cy_exprs(self)
 
         # refil gets hammered hard so lets stick it in a type array rather than a list
         self.num_to_refill = len(self.to_refill)
@@ -1220,8 +1270,6 @@ cdef class BaseSimulation:
                     fcnt.frequency_info[j].f = <double>fcnt.frequencies[j].f
 
     cpdef _clear_workspace(self):
-        from finesse.components import Connector
-
         if self.to_scatter_matrix_compute is not None:
             for ws in self.to_scatter_matrix_compute:
                 if isinstance(ws, MirrorWorkspace):
@@ -1236,16 +1284,14 @@ cdef class BaseSimulation:
                     free_isol_knm_ws(<IsolatorWorkspace>ws)
             self.to_scatter_matrix_compute.clear()
 
-        for el in self.model.elements.values():
-            if isinstance(el, Connector):
-                el._clear_sim_abcd_cache()
-
         if self.trace_forest:
             self.trace_forest.clear()
         if self.cavity_workspaces is not None:
             self.cavity_workspaces.clear()
         if self.workspaces is not None:
             self.workspaces.clear()
+        if self.variable_workspaces is not None:
+            self.variable_workspaces.clear()
         if self.to_initial_fill is not None:
             self.to_initial_fill.clear()
         if self.to_refill is not None:
