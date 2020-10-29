@@ -55,27 +55,12 @@ cav cavARM ITM.p2.o
 modes maxtem=0
 
 bp w_bs w0 BS.p2.i
-
-#xaxis lZM2_ITMlens.L lin 30 70 100
-#xaxis ITM_lens.f lin 100 1000 100
-#xaxis ZM1.Rcx lin -100 -50 100
-#x2axis ZM2.Rcx lin -100 -50 100
+gouy gsrc from_node=ITM.p1 to_node=SRM.p1
 
 lambda 1550n
 """
 )
 
-IFO.add(
-    finesse.detectors.Gouy(
-        "gsrc",
-        IFO.elements["lZM2_ITMlens"],
-        IFO.elements["lZM1_ZM2"],
-        IFO.elements["lBS_ZM1"],
-        IFO.elements["l_SRC"],
-    )
-)
-
-# out = analysis.xaxis(IFO.ITM_lens.f, "lin", 60, 90, 200)
 out = analysis.x2axis(
     IFO.ZM1.Rcx, "lin", -80, -40, 100, IFO.ZM2.Rcx, "lin", -100, -50, 100,
 )

@@ -1336,6 +1336,7 @@ class KatSpec(metaclass=Singleton):
         ElementAdapter("fcam", ptype=detectors.FieldCamera),
         ElementAdapter("fline", ptype=detectors.FieldScanLine),
         ElementAdapter("fpx", ptype=detectors.FieldPixel),
+        ElementAdapter("gouy", ptype=detectors.Gouy),
         ElementAdapter(("motion_detector", "xd"), ptype=detectors.MotionDetector,),
         ElementAdapter(("power_detector_dc", "pd"), ptype=detectors.PowerDetector,),
         ElementAdapter(

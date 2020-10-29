@@ -87,15 +87,22 @@ class Gouy(Detector):
 
             if not isinstance(item, str):
                 raise TypeError(
-                    "Unexpected type in iterable of spaces. Expected a "
+                    f"Error in Gouy detector {self.name}:\n"
+                    "    Unexpected type in iterable of spaces. Expected a "
                     f"Space or str, but got type: {type(item)}"
                 )
 
             space = self._model.elements.get(item, None)
             if space is None:
-                raise LookupError(f"No space of name {item} in model.")
+                raise LookupError(
+                    f"Error in Gouy detector {self.name}:\n"
+                    f"    No space of name {item} in model."
+                )
             if not isinstance(space, Space):
-                raise TypeError(f"Element of name {item} is not a Space.")
+                raise TypeError(
+                    f"Error in Gouy detector {self.name}:\n"
+                    f"    Element of name {item} is not a Space."
+                )
 
             self.__spaces[i] = space
 
