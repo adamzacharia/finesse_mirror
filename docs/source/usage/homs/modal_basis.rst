@@ -163,7 +163,7 @@ And then plot the results of each to show the difference:
 .. jupyter-execute::
 
     import matplotlib.pyplot as plt
-    finesse.init_plotting()
+    finesse.configure(plotting=True)
 
     fig = plt.figure()
     plt.semilogy(out_no_cav.x1, out_no_cav["trns"], label="No cavity tracing")

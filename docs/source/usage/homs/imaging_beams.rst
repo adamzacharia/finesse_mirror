@@ -61,7 +61,7 @@ on reflection from a mirror whilst tilting the mirror in the x-direction.
 .. jupyter-execute::
 
     import finesse
-    finesse.init_plotting()
+    finesse.configure(plotting=True)
 
     ifo = finesse.Model()
     ifo.parse("""

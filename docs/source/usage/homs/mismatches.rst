@@ -50,7 +50,7 @@ and then inject a mode-mismatch at the first surface of the input mirror.
 .. jupyter-execute::
 
     import finesse
-    finesse.init_plotting()
+    finesse.configure(plotting=True)
 
     model = finesse.Model()
     model.parse("""

@@ -1,7 +1,10 @@
-import finesse
 import matplotlib.pyplot as plt
+import finesse
+from finesse.config import FinesseConfig
 
-finesse.init_plotting()
+CONFIG = FinesseConfig()
+
+finesse.configure(plotting=True)
 
 kat = finesse.Model()
 kat.parse(
@@ -28,15 +31,15 @@ xaxis sig.f log 0.3 0.6 200
 """
 )
 
-finesse._CONFIG["klu"]["rcond_diff_lim"] = "10000"
+CONFIG["klu"]["rcond_diff_lim"] = "10000"
 sol = kat.run()
 plt.loglog(sol.x1, abs(sol["z1"]), label="Nothing")
 
-finesse._CONFIG["klu"]["rcond_diff_lim"] = "0.1"
+CONFIG["klu"]["rcond_diff_lim"] = "0.1"
 sol = kat.run()
 plt.loglog(sol.x1, abs(sol["z1"]), label="Default 0.1 rcond diff lim")
 
-finesse._CONFIG["klu"]["rcond_diff_lim"] = "10000000"
+CONFIG["klu"]["rcond_diff_lim"] = "10000000"
 kat.fsig.f = 0.42
 sol = kat.run()
 plt.loglog(sol.x1, abs(sol["z1"]), label="Manual factor choice")
