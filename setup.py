@@ -80,6 +80,8 @@ def make_extension(relpath, **kwargs):
 
     extra_compile_args = [
         "-O3",
+        "-Wno-unused-function",
+        "-Wno-unused-variable",
         # "-DCYTHON_WITHOUT_ASSERTIONS"
     ]
 

@@ -14,7 +14,6 @@ cdef class KnmMatrix:
         complex_t* ptr
         int stride1
         int stride2
-        readonly np.ndarray modes
         int[:, ::1] modes_view
 
         object comp

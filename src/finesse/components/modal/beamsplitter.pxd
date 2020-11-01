@@ -82,6 +82,7 @@ cdef class BeamsplitterValues(BaseCValues):
 
 cdef class BeamsplitterWorkspace(ConnectorWorkspace):
     cdef public:
+        # Complete scattering matrices for each propagation direction
         KnmMatrix K12
         KnmMatrix K21
         KnmMatrix K13
@@ -90,7 +91,12 @@ cdef class BeamsplitterWorkspace(ConnectorWorkspace):
         KnmMatrix K42
         KnmMatrix K34
         KnmMatrix K43
+        # NOTE (sjr) The above should remain as the full scattering matrices
+        #            (i.e. composite over each scattering type) whilst extra
+        #            KnmMatrix objects should be stored here for the different
+        #            types (i.e. K12_map, K12_aperture, etc.)
 
+        # Arrays of scattering losses for each mode coupling
         double[::1] K12_loss
         double[::1] K21_loss
         double[::1] K13_loss
@@ -102,10 +108,11 @@ cdef class BeamsplitterWorkspace(ConnectorWorkspace):
 
         double cos_alpha
         double cos_alpha_2
+
+        # Refractive indices of adjacent spaces
         double nr1
         double nr2
 
-        dict knm_matrices
         Py_ssize_t car_p1o_rhs_idx, car_p1i_rhs_idx
         Py_ssize_t car_p2o_rhs_idx, car_p2i_rhs_idx
         Py_ssize_t car_p3o_rhs_idx, car_p3i_rhs_idx

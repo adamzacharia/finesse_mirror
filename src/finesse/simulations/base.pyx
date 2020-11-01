@@ -145,7 +145,7 @@ cdef class BaseSimulation:
     def __dealloc__(self):
         if self._c_node_info != NULL:
             free(self._c_node_info)
-        if self.trace != NULL:
+        if self.trace != NULL and not self.is_audio:
             free(self.trace)
         if self.ptr_to_refill != NULL:
             free(self.ptr_to_refill)
@@ -548,67 +548,6 @@ cdef class BaseSimulation:
                 update_isol_knm_ws(isws)
                 compute_isol_knm(isws)
 
-    cdef void _set_audio_knm_matrices(self):
-        cdef:
-            ConnectorWorkspace ws, ws_dc
-            MirrorWorkspace mws, mws_dc
-            BeamsplitterWorkspace bws, bws_dc
-            LensWorkspace lws, lws_dc
-            ModulatorWorkspace mdws, mdws_dc
-            IsolatorWorkspace isws, isws_dc
-
-            Py_ssize_t i
-            Py_ssize_t N = len(self.to_scatter_matrix_compute)
-
-        if N != len(self.DC.to_scatter_matrix_compute):
-            raise RuntimeError(
-                "Bug encountered! Lengths of scattering matrix connector "
-                "workspaces are different between carrier and signal simulations!"
-            )
-
-        for i in range(N):
-            ws = self.to_scatter_matrix_compute[i]
-            ws_dc = self.DC.to_scatter_matrix_compute[i]
-            if type(ws) != type(ws_dc):
-                raise RuntimeError(
-                    "Bug encountered! Mismatch in types between ordered "
-                    "workspaces in carrier and signal simulations."
-                )
-
-            if isinstance(ws, MirrorWorkspace):
-                mws = <MirrorWorkspace> ws
-                mws_dc = <MirrorWorkspace> ws_dc
-                mws.K11 = mws_dc.K11
-                mws.K22 = mws_dc.K22
-                mws.K12 = mws_dc.K12
-                mws.K21 = mws_dc.K21
-            elif isinstance(ws, BeamsplitterWorkspace):
-                bws = <BeamsplitterWorkspace> ws
-                bws_dc = <BeamsplitterWorkspace> ws_dc
-                bws.K12 = bws_dc.K12
-                bws.K21 = bws_dc.K21
-                bws.K34 = bws_dc.K34
-                bws.K43 = bws_dc.K43
-                bws.K13 = bws_dc.K13
-                bws.K31 = bws_dc.K31
-                bws.K24 = bws_dc.K24
-                bws.K42 = bws_dc.K42
-            elif isinstance(ws, LensWorkspace):
-                lws = <LensWorkspace> ws
-                lws_dc = <LensWorkspace> ws_dc
-                lws.K12 = lws_dc.K12
-                lws.K21 = lws_dc.K21
-            elif isinstance(ws, ModulatorWorkspace):
-                mdws = <ModulatorWorkspace> ws
-                mdws_dc = <ModulatorWorkspace> ws_dc
-                mdws.K12 = mdws_dc.K12
-                mdws.K21 = mdws_dc.K21
-            elif isinstance(ws, IsolatorWorkspace):
-                isws = <IsolatorWorkspace> ws
-                isws_dc = <IsolatorWorkspace> ws_dc
-                isws.K12 = isws_dc.K12
-                isws.K21 = isws_dc.K21
-
     cdef int set_gouy_phases(self) except -1:
         cdef ConnectorWorkspace ws
         for ws in self.workspaces:
@@ -762,22 +701,17 @@ cdef class BaseSimulation:
 
         self.update_all_parameter_values()
 
-        if self.is_modal:
-            if not self.is_audio:
-                # compute all the initial:
-                #     - scattering matrices
-                #     - space Gouy phases
-                #     - laser tem Gouy phases
-                self.compute_knm_matrices()
-                self.set_gouy_phases()
-                # ... then determine which beam parameters will be changing
-                # so that only the items from above which change get
-                # re-computed on subsequent calls to their respective functions
-                self._determine_changing_beam_params()
-            else:
-                # Set the Knm matrices for each workspace to the corresponding
-                # carrier simulations - avoiding re-computation and copying
-                self._set_audio_knm_matrices()
+        if self.is_modal and not self.is_audio:
+            # compute all the initial:
+            #     - scattering matrices
+            #     - space Gouy phases
+            #     - laser tem Gouy phases
+            self.compute_knm_matrices()
+            self.set_gouy_phases()
+            # ... then determine which beam parameters will be changing
+            # so that only the items from above which change get
+            # re-computed on subsequent calls to their respective functions
+            self._determine_changing_beam_params()
 
         if self.is_matrix_sim:
             self._initialise_submatrices()
@@ -1081,9 +1015,24 @@ cdef class BaseSimulation:
         if not self._c_node_info:
             raise MemoryError()
 
-        self.trace = <NodeBeamParam*> calloc(self.num_nodes, sizeof(NodeBeamParam))
-        if not self.trace:
-            raise MemoryError()
+        cdef BaseSimulation DC
+        if not self.is_audio:
+            self.trace = <NodeBeamParam*> calloc(self.num_nodes, sizeof(NodeBeamParam))
+            if not self.trace:
+                raise MemoryError()
+        else:
+            # Just point audio sim trace to DC trace so that
+            # carrier simulation beam trace data get used in
+            # any necessary AC calcs without needing repeated
+            # calculations
+            DC = self.DC
+            if DC.trace == NULL:
+                raise RuntimeError(
+                    "Bug encountered! Trace data array of carrier "
+                    "simulation is not in an initialised state."
+                )
+
+            self.trace = DC.trace
 
     cdef _fill_node_info(self):
         cdef:

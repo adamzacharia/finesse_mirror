@@ -40,6 +40,7 @@ cdef class LensConnections:
 
 cdef class LensWorkspace(ConnectorWorkspace):
     cdef public:
+        # Complete scattering matrices for each propagation direction
         KnmMatrix K12
         KnmMatrix K21
 

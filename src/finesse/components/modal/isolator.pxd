@@ -31,6 +31,7 @@ cdef class IsolatorConnections:
 
 cdef class IsolatorWorkspace(ConnectorWorkspace):
     cdef public:
+        # Complete scattering matrices for each propagation direction
         KnmMatrix K12
         KnmMatrix K21
 

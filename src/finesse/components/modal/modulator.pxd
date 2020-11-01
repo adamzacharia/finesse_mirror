@@ -10,6 +10,7 @@ cimport numpy as np
 
 cdef class ModulatorWorkspace(ConnectorWorkspace):
     cdef public:
+        # Complete scattering matrices for each propagation direction
         KnmMatrix K12
         KnmMatrix K21
 
@@ -17,7 +18,6 @@ cdef class ModulatorWorkspace(ConnectorWorkspace):
         double nr1
         double nr2
 
-        dict knm_matrices
         dict coupling_orders
 
     cdef:
