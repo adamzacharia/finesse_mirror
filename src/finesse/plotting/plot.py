@@ -115,7 +115,7 @@ class Plotter:
         for figs_t in figures.values():
             if isinstance(figs_t, dict):
                 figs = list(figs_t.values())
-                if isinstance(figs[0], list):
+                if figs and isinstance(figs[0], list):
                     figs = figs[0]
             elif isinstance(figs_t, list):
                 figs = figs_t
