@@ -71,15 +71,23 @@ cdef class MirrorWorkspace(ConnectorWorkspace):
         complex_t field_to_Fz
         complex_t z_to_field
         int audio_fill_mode
+
+        # Complete scattering matrices for each propagation direction
         KnmMatrix K11
         KnmMatrix K12
         KnmMatrix K21
         KnmMatrix K22
+        # NOTE (sjr) The above should remain as the full scattering matrices
+        #            (i.e. composite over each scattering type) whilst extra
+        #            KnmMatrix objects should be stored here for the different
+        #            types (i.e. K11_map, K11_aperture, etc.)
+
+        # Arrays of scattering losses for each mode coupling
         double[::1] K11_loss
         double[::1] K12_loss
         double[::1] K21_loss
         double[::1] K22_loss
-        dict knm_matrices
+
         Py_ssize_t car_p1o_rhs_idx, car_p1i_rhs_idx
         Py_ssize_t car_p2o_rhs_idx, car_p2i_rhs_idx
         Py_ssize_t car_p_num_hom

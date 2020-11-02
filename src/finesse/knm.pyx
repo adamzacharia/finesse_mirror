@@ -46,9 +46,6 @@ cdef class KnmMatrix:
         A 2D array of complex values corresponding to the underlying
         buffer of scattering matrix data.
 
-    model : :class:`.Model`
-        The model associated with the matrix.
-
     component : :class:`.Connector`
         The component that the scattering matrix belongs to.
 
@@ -60,17 +57,15 @@ cdef class KnmMatrix:
     def __init__(
         self,
         np.ndarray[complex_t, ndim=2, mode='c'] matrix,
-        object model,
         object component,
         unicode kdir="",
     ):
         self.data = matrix
         self.comp = component
-        self.modes = model.homs
         self.kdir = kdir
 
         self.data_view = self.data
-        self.modes_view = self.modes
+        self.modes_view = component._model.homs
         self.ptr = <complex_t*>&self.data_view[0,0]
         self.stride1 = matrix[:].strides[0]//sizeof(complex_t)
         self.stride2 = matrix[:].strides[1]//sizeof(complex_t)
@@ -233,7 +228,9 @@ cdef class KnmMatrix:
 
         numrows, numcols = knm.shape
 
-        hom_ticks = [f"[{n},{m}]" for n, m in self.modes]
+        hom_ticks = []
+        for i in range(self.modes_view.shape[0]):
+            hom_ticks.append(f"[{self.modes_view[i][0]}, {self.modes_view[i][1]}]")
 
         A = np.arange(1, self.modes_view.shape[0] + 1) - 0.5
         ax.set_xticks(A)

@@ -3,7 +3,6 @@
 cimport numpy as np
 import numpy as np
 cimport cython
-from scipy.special import jn
 
 from finesse.cymath cimport complex_t
 from finesse.cymath.complex cimport conj, cexp

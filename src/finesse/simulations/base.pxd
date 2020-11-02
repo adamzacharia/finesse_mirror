@@ -177,7 +177,6 @@ cdef class BaseSimulation:
 
     cdef void update_cavities(self)
     cdef void compute_knm_matrices(self)
-    cdef void _set_audio_knm_matrices(self)
     cdef int set_gouy_phases(self) except -1
 
     cpdef int run(self, bint clear_fill_rhs) except -1
