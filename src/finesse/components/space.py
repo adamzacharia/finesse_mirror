@@ -207,11 +207,22 @@ class Space(Connector):
         # updating ABCDs outside of a simulation) expects this type
         self._abcd_matrices["all"] = M_sym, M_num
 
+    @property
+    def abcd(self):
+        """Numeric ABCD matrix.
+
+        Equivalent to any of ``space.ABCD(1, 2, "x")``, ``space.ABCD(2, 1, "x")``,
+        ``space.ABCD(1, 2, "y")``, ``space.ABCD(2, 1, "y")``.
+
+        :getter: Returns a copy of the (numeric) ABCD matrix (read-only).
+        """
+        _, M = self._abcd_matrices["x"]
+        return M.copy()
+
     def ABCD(
         self, from_node, to_node, direction="x", symbolic=False, retboth=False,
     ):
-        r"""Computes and returns the ABCD matrix of the space for
-        the specified coupling.
+        r"""Returns the ABCD matrix of the space for the specified coupling.
 
         .. _fig_abcd_space_transmission:
         .. figure:: ../images/abcd_spacet.*
@@ -228,31 +239,8 @@ class Space(Connector):
         where :math:`L` is the length of the space and :math:`n_r` is
         the index of refraction.
 
-        Parameters
-        ----------
-        from_node : :class:`.OpticalNode`
-            Node to trace from.
-
-        to_node : :class:`.OpticalNode`
-            Node to trace to.
-
-        direction : str, optional
-            Direction of ABCD matrix computation, default is 'x'. Note
-            the ABCD matrix returned is dimension-independent for a
-            space, thus this method will return the same result for both
-            'x' and 'y'.
-
-        Returns
-        -------
-        out : :class:`numpy.ndarray`
-            The ABCD matrix for this space object.
-
-        Raises
-        ------
-        err : :class:`.NodeException`
-            If either `from_node` or `to_node` are not in ``self.nodes``
-            or if `from_node` and `to_node` are both inputs or both
-            outputs.
+        See :meth:`.Connector.ABCD` for descriptions of parameters, return values and possible
+        exceptions.
         """
         self._parse_from_to_nodes(from_node, to_node)
         self.check_coupling(from_node, to_node)

@@ -95,11 +95,32 @@ class Lens(Connector):
             M_num,
         )
 
+    @property
+    def abcdx(self):
+        """Numeric ABCD matrix in the tangential plane.
+
+        Equivalent to ``lens.ABCD(1, 2, "x")`` and ``lens.ABCD(2, 1, "x")``.
+
+        :getter: Returns a copy of the (numeric) ABCD matrix for this coupling (read-only).
+        """
+        _, M = self._abcd_matrices["x"]
+        return M.copy()
+
+    @property
+    def abcdy(self):
+        """Numeric ABCD matrix in the sagittal plane.
+
+        Equivalent to ``lens.ABCD(2, 1, "y")`` and ``lens.ABCD(2, 1, "y")``.
+
+        :getter: Returns a copy of the (numeric) ABCD matrix for this coupling (read-only).
+        """
+        _, M = self._abcd_matrices["y"]
+        return M.copy()
+
     def ABCD(
         self, from_node, to_node, direction="x", symbolic=False, retboth=False,
     ):
-        r"""Computes and returns the ABCD matrix of the lens for
-        the specified coupling.
+        r"""Returns the ABCD matrix of the lens for the specified coupling.
 
         .. _fig_abcd_lens_transmission:
         .. figure:: ../images/abcd_lenst.*
@@ -115,21 +136,8 @@ class Lens(Connector):
 
         where :math:`f` is the focal length of the lens.
 
-        Parameters
-        ----------
-        from_node : :class:`.OpticalNode`
-            Node to trace from.
-
-        to_node : :class:`.OpticalNode`
-            Node to trace to.
-
-        direction: str, optional
-            Direction of ABCD matrix computation, default is 'x'.
-
-        Raises
-        ------
-        err : :class:`.ValueError`
-            If no coupling exists between `from_node` and `to_node`.
+        See :meth:`.Connector.ABCD` for descriptions of parameters, return values and possible
+        exceptions.
         """
         from_node, to_node = self._parse_from_to_nodes(from_node, to_node)
         self.check_coupling(from_node, to_node)

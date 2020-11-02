@@ -196,11 +196,98 @@ class Mirror(Surface):
             M_num,
         )
 
+    @property
+    def abcd11x(self):
+        """Numeric ABCD matrix from port 1 to port 1 in the tangential plane.
+
+        Equivalent to ``mirror.ABCD(1, 1, "x")``.
+
+        :getter: Returns a copy of the (numeric) ABCD matrix for this coupling (read-only).
+        """
+        _, M = self._abcd_matrices[(self.p1.i, self.p1.o, "x")]
+        return M.copy()
+
+    @property
+    def abcd11y(self):
+        """Numeric ABCD matrix from port 1 to port 1 in the sagittal plane.
+
+        Equivalent to ``mirror.ABCD(1, 1, "y")``.
+
+        :getter: Returns a copy of the (numeric) ABCD matrix for this coupling (read-only).
+        """
+        _, M = self._abcd_matrices[(self.p1.i, self.p1.o, "y")]
+        return M.copy()
+
+    @property
+    def abcd22x(self):
+        """Numeric ABCD matrix from port 2 to port 2 in the tangential plane.
+
+        Equivalent to ``mirror.ABCD(2, 2, "x")``.
+
+        :getter: Returns a copy of the (numeric) ABCD matrix for this coupling (read-only).
+        """
+        _, M = self._abcd_matrices[(self.p2.i, self.p2.o, "x")]
+        return M.copy()
+
+    @property
+    def abcd22y(self):
+        """Numeric ABCD matrix from port 2 to port 2 in the sagittal plane.
+
+        Equivalent to ``mirror.ABCD(2, 2, "y")``.
+
+        :getter: Returns a copy of the (numeric) ABCD matrix for this coupling (read-only).
+        """
+        _, M = self._abcd_matrices[(self.p2.i, self.p2.o, "y")]
+        return M.copy()
+
+    @property
+    def abcd12x(self):
+        """Numeric ABCD matrix from port 1 to port 2 in the tangential plane.
+
+        Equivalent to ``mirror.ABCD(1, 2, "x")``.
+
+        :getter: Returns a copy of the (numeric) ABCD matrix for this coupling (read-only).
+        """
+        _, M = self._abcd_matrices[(self.p1.i, self.p2.o, "x")]
+        return M.copy()
+
+    @property
+    def abcd12y(self):
+        """Numeric ABCD matrix from port 1 to port 2 in the sagittal plane.
+
+        Equivalent to ``mirror.ABCD(1, 2, "y")``.
+
+        :getter: Returns a copy of the (numeric) ABCD matrix for this coupling (read-only).
+        """
+        _, M = self._abcd_matrices[(self.p1.i, self.p2.o, "y")]
+        return M.copy()
+
+    @property
+    def abcd21x(self):
+        """Numeric ABCD matrix from port 2 to port 1 in the tangential plane.
+
+        Equivalent to ``mirror.ABCD(2, 1, "x")``.
+
+        :getter: Returns a copy of the (numeric) ABCD matrix for this coupling (read-only).
+        """
+        _, M = self._abcd_matrices[(self.p2.i, self.p1.o, "x")]
+        return M.copy()
+
+    @property
+    def abcd21y(self):
+        """Numeric ABCD matrix from port 2 to port 1 in the sagittal plane.
+
+        Equivalent to ``mirror.ABCD(2, 1, "y")``.
+
+        :getter: Returns a copy of the (numeric) ABCD matrix for this coupling (read-only).
+        """
+        _, M = self._abcd_matrices[(self.p2.i, self.p1.o, "y")]
+        return M.copy()
+
     def ABCD(
         self, from_node, to_node, direction="x", symbolic=False, retboth=False,
     ):
-        r"""Computes and returns the ABCD matrix of the mirror for
-        the specified coupling.
+        r"""Returns the ABCD matrix of the mirror for the specified coupling.
 
         In both cases below, the sign of the radius is defined such that :math:`R_c`
         is negative if the centre of the sphere is located in the direction of propagation.
@@ -241,27 +328,8 @@ class Mirror(Surface):
         Reflection at the back surface can be described by the same type of matrix by setting
         the :math:`C` element to :math:`C = 2n_2/R_c`.
 
-        Parameters
-        ----------
-        from_node : :class:`.OpticalNode`
-            Node to trace from.
-
-        to_node : :class:`.OpticalNode`
-            Node to trace to.
-
-        direction : str, optional
-            Direction of ABCD matrix computation, default is 'x'.
-
-        Returns
-        -------
-        out : :class:`numpy.ndarray`
-            The ABCD matrix for the mirror.
-
-        Raises
-        ------
-        err : :class:`.NodeException`
-            If either `from_node` or `to_node` are not in ``self.nodes``
-            or if `from_node` and `to_node` are both inputs or both outputs.
+        See :meth:`.Connector.ABCD` for descriptions of parameters, return values and possible
+        exceptions.
         """
         from_node, to_node = self._parse_from_to_nodes(from_node, to_node)
         self.check_coupling(from_node, to_node)

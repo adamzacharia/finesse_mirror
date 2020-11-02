@@ -462,35 +462,39 @@ class Connector(ModelElement):
 
         Parameters
         ----------
-        from_node : :class:`.OpticalNode` or :class:`.Port` or int
-            Node to trace from. If a port is given then the
-            input optical node of the port is used by default.
+        from_node : :class:`.OpticalNode` or :class:`.Port` or str or int
+            Input node. If a port, or string repr of a port, is given then
+            the *input* optical node of that port will be used.
 
-            If an integer, x, is given then from_node will be determined
-            as ``m.p<x>.i`` where ``m`` is the mirror instance.
+        to_node : :class:`.OpticalNode` or :class:`.Port` or str or int
+            Output node. If a port, or string repr of a port, is given then
+            the *output* optical node of that port will be used.
 
-        to_node : :class:`.OpticalNode` or :class:`.Port` or int
-            Node to trace to. If a port is given then the
-            output optical node of the port is used by default.
+        direction : str, optional; default: 'x'
+            Direction of ABCD matrix computation, default is 'x' for tangential plane.
 
-            If an integer, y, is given then from_node will be determined
-            as ``m.p<y>.o`` where ``m`` is the mirror instance.
+        symbolic : bool, optional; default: False
+            Whether to return the symbolic matrix (as given by equations above). Defaults
+            to False such that the numeric matrix is returned.
 
-        direction : str
-            Direction of ABCD matrix computation, default is 'x'. Note the
-            ABCD matrix returned is dimension-independent in the generic case,
-            thus this method will return the same result for both 'x' and 'y'.
+        retboth : bool, optional; default: False
+            Whether to return both the symbolic and numeric matrices as a tuple
+            in that order.
 
         Returns
         -------
-        out : :class:`numpy.ndarray`
-            The ABCD matrix for the specified coupling and plane.
+        M : :class:`numpy.ndarray`
+            The ABCD matrix of the specified coupling for the mirror. This is symbolic
+            if either of `symbolic` or `retboth` flags are True.
+
+        M2 : :class:`numpy.ndarray`
+            Only returned if `retboth` is True, otherwise just `M` above is returned. This
+            will always be the numeric matrix.
 
         Raises
         ------
-        err : :class:`.NodeException`
-            If either `from_node` or `to_node` are not in ``self.nodes``
-            or if `from_node` and `to_node` are both inputs or both outputs.
+        err : :class:`ValueError`
+            If no coupling exists between `from_node` and `to_node`.
         """
         from_node, to_node = self._parse_from_to_nodes(from_node, to_node)
         self.check_coupling(from_node, to_node)
