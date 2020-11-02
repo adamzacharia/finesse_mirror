@@ -1,8 +1,8 @@
-=======================================
-``finesse.exceptions.TracebackHandler``
-=======================================
+========================================
+``finesse.environment.TracebackHandler``
+========================================
 
-.. currentmodule:: finesse.exceptions
+.. currentmodule:: finesse.environment
 
 .. rubric:: Overview
 

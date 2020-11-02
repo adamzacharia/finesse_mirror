@@ -26,4 +26,5 @@
     find_nearest
     is_iterable
     opened_file
+    logs
     graph_layouts

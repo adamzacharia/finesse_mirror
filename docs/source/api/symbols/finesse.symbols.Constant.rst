@@ -1,8 +1,8 @@
 ============================
-``finesse.element.Constant``
+``finesse.symbols.Constant``
 ============================
 
-.. currentmodule:: finesse.element
+.. currentmodule:: finesse.symbols
 
 .. rubric:: Overview
 

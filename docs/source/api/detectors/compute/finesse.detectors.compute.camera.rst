@@ -14,6 +14,7 @@
     CameraWorkspace
     CCDWorkspace
     CCDLineWorkspace
+    ComplexCameraValues
+    ComplexCameraWorkspace
     FieldCameraWorkspace
     FieldLineWorkspace
-    FieldPixelWorkspace

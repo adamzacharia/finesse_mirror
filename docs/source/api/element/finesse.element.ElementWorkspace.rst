@@ -14,4 +14,5 @@
     :toctree: generated/
 
     ElementWorkspace.__init__
+    ElementWorkspace.compile_cy_exprs
     ElementWorkspace.update_parameter_values

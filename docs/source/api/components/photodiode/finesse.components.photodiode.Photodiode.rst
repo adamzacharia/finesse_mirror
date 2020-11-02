@@ -7,3 +7,10 @@
 .. rubric:: Overview
 
 .. autoclass:: Photodiode
+
+.. rubric:: Properties
+
+.. autosummary::
+    :toctree: generated/
+
+    Photodiode.optical_node

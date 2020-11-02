@@ -78,6 +78,7 @@
     Model.chain
     Model.link
     Model.connect
+    Model.get_network
     Model.plot_graph
     Model.get_changing_edges_elements
     Model.unbuild

@@ -1,8 +1,8 @@
 =============================
-``finesse.element.Operation``
+``finesse.symbols.Operation``
 =============================
 
-.. currentmodule:: finesse.element
+.. currentmodule:: finesse.symbols
 
 .. rubric:: Overview
 

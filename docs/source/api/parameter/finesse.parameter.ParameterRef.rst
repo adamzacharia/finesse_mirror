@@ -1,8 +1,8 @@
-================================
-``finesse.element.ParameterRef``
-================================
+==================================
+``finesse.parameter.ParameterRef``
+==================================
 
-.. currentmodule:: finesse.element
+.. currentmodule:: finesse.parameter
 
 .. rubric:: Overview
 

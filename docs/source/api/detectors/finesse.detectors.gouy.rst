@@ -11,5 +11,4 @@
 .. autosummary::
     :toctree: gouy/
 
-    GouyWorkspace
     Gouy

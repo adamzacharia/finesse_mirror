@@ -14,3 +14,4 @@
     :toctree: generated/
 
     Gouy.needs_fields
+    Gouy.spaces

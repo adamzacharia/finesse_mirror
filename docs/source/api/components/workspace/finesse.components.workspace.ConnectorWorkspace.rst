@@ -16,3 +16,4 @@
     ConnectorWorkspace.__init__
     ConnectorWorkspace.set_fill_fn
     ConnectorWorkspace.set_fill_rhs_fn
+    ConnectorWorkspace.compile_abcd_cy_exprs
