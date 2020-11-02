@@ -651,15 +651,23 @@ class Model:
 
         f : scalar, :class:`.Parameter` or :class:`.ParameterRef`
             Frequency of the field to detect.
+
+        Returns
+        -------
+        dets : list
+            A list of all the amplitude detector instances added to the model.
         """
         node_name = node.tag
         if node_name is None or not valid_name(node_name):
             node_name = node.full_name.replace(".", "_")
 
+        ads = []
         for n, m in self.__homs:
-            self.add(
-                detectors.AmplitudeDetector(f"ad{n}{m}_{node_name}", node, f, n, m)
-            )
+            ad = detectors.AmplitudeDetector(f"ad{n}{m}_{node_name}", node, f, n, m)
+            self.add(ad)
+            ads.append(ad)
+
+        return ads
 
     @property
     def phase_level(self):
