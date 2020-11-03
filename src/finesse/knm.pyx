@@ -775,5 +775,4 @@ cdef void knm_loss(
 
     for i in range(N):
         for j in range(N):
-            # TODO (sjr) this might need to be knm_mat[j][i] -- check
-            out[i] -= cnorm(knm_mat[i][j])
+            out[i] -= cnorm(knm_mat[j][i])
