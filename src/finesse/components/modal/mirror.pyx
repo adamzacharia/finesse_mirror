@@ -1,5 +1,7 @@
 #cython: profile=True, boundscheck=False, wraparound=False, initializedcheck=False
 
+cimport cython
+
 cimport numpy as np
 import numpy as np
 
@@ -8,7 +10,6 @@ from finesse.cymath.complex cimport conj, cexp
 from finesse.cymath.gaussbeam cimport transform_q
 from finesse.cymath.math cimport exp, sqrt, cos, sin, asin, isfinite
 from finesse.cymath.math cimport radians
-from finesse.simulations.base cimport BaseSimulation, frequency_info_t, ModelData, NodeBeamParam
 from finesse.knm cimport (
     KnmMatrix,
     KnmWorkspace,
@@ -24,9 +25,7 @@ from finesse.knm cimport (
     knm_loss
 )
 from finesse.cmatrix cimport SubCCSView, SubCCSView1DArray
-from finesse.element cimport Parameter, ParameterState
-
-from ..matrixfill cimport ConnectorWorkspace, BaseCValues, FillFuncWrapper
+from finesse.symbols import Symbol
 
 from cpython.ref cimport PyObject, Py_XINCREF, Py_XDECREF
 from libc.string cimport strcmp, memcpy
@@ -102,6 +101,54 @@ cdef class MirrorWorkspace(ConnectorWorkspace):
             self.car_p_num_hom = sim.DC.get_node_info(owner.p1.o)['nhoms']
             # Get a reference to the mechanical node frequencies
             self.z_mech_freqs = sim.mechanical_frequencies[owner.mech.z].frequency_info
+
+        self.sym_abcd_Cs[:] = [
+            NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL
+        ]
+        self.abcd_Cs[:] = [
+            NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL
+        ]
+
+    def __dealloc__(self):
+        cdef Py_ssize_t i
+        for i in range(8):
+            cy_expr_free(self.sym_abcd_Cs[i])
+
+    cpdef compile_abcd_cy_exprs(self):
+        cdef:
+            object mirror = self.owner
+            list abcd_handles = list(mirror._abcd_matrices.values())
+
+        if self.sim.is_modal:
+            self.abcd_Cs[:] = [
+                <double*>&self.abcd_p1p1_x[1][0], <double*>&self.abcd_p1p1_y[1][0],
+                <double*>&self.abcd_p2p2_x[1][0], <double*>&self.abcd_p2p2_y[1][0],
+                <double*>&self.abcd_p1p2_x[1][0], <double*>&self.abcd_p1p2_y[1][0],
+                <double*>&self.abcd_p2p1_x[1][0], <double*>&self.abcd_p2p1_y[1][0]
+            ]
+
+        cdef Py_ssize_t i
+        cdef object[:, ::1] M_sym
+        for i in range(8):
+            M_sym = abcd_handles[i][0]
+
+            # NOTE (sjr) Only element C of a Mirror ABCD matrix can possibly change
+            if isinstance(M_sym[1][0], Symbol):
+                ch_sym = M_sym[1][0].eval(keep_changing_symbols=True)
+                if isinstance(ch_sym, Symbol):
+                    self.sym_abcd_Cs[i] = cy_expr_new()
+                    cy_expr_init(self.sym_abcd_Cs[i], ch_sym, self.sim)
+
+    @cython.boundscheck(False)
+    @cython.wraparound(False)
+    @cython.initializedcheck(False)
+    cpdef update_parameter_values(self):
+        ConnectorWorkspace.update_parameter_values(self)
+
+        cdef Py_ssize_t i
+        for i in range(8):
+            if self.sym_abcd_Cs[i] != NULL and self.abcd_Cs[i] != NULL:
+                self.abcd_Cs[i][0] = cy_expr_eval(self.sym_abcd_Cs[i])
 
 
 mirror_fill = FillFuncWrapper.make_from_ptr(c_mirror_fill)

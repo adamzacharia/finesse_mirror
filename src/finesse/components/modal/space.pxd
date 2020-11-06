@@ -3,7 +3,16 @@ from finesse.knm cimport KnmMatrix
 from finesse.cymath cimport complex_t
 from finesse.simulations.base cimport frequency_info_t, ModelData
 from finesse.simulations cimport BaseSimulation
-from finesse.components.matrixfill cimport ConnectorWorkspace, BaseCValues
+from finesse.components.workspace cimport ConnectorWorkspace, FillFuncWrapper
+from finesse.element cimport BaseCValues
+
+from finesse.cyexpr cimport (
+    cy_expr,
+    cy_expr_new,
+    cy_expr_init,
+    cy_expr_free,
+    cy_expr_eval,
+)
 
 from cpython.ref cimport PyObject
 
@@ -46,15 +55,22 @@ cdef class SpaceWorkspace(ConnectorWorkspace):
         Py_ssize_t P2i_id
         Py_ssize_t P2o_id
 
-        # ABCD matrix views
+        # ABCD matrix view (note same for all couplings)
         double[:, ::1] abcd
     cdef:
         SpaceConnections sc
         SpaceValues sv
 
+        # Only element B of ABCD matrix can change, store pointer
+        # to compiled changing expression for this element here
+        cy_expr* sym_abcd_B
+
         complex_t* couplings
+
+    cpdef compile_abcd_cy_exprs(self)
+    cpdef update_parameter_values(self)
 
 
 cdef object c_space_fill(ConnectorWorkspace cws)
 
-cdef void set_gouy_phase(SpaceWorkspace ws)
+cdef int set_gouy_phase(SpaceWorkspace ws) except -1

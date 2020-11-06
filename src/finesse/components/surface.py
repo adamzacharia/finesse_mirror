@@ -3,7 +3,7 @@ from abc import ABC
 import numpy as np
 
 from finesse.components.general import Connector
-from finesse.element import model_parameter, Rebuild
+from finesse.parameter import model_parameter, Rebuild
 from finesse.utilities.misc import calltracker
 
 
@@ -62,10 +62,10 @@ class Surface(ABC, Connector):
         Radius of curvature (in metres); defaults to ``numpy.inf`` to indicate a planar surface. An
         astigmatic surface can be set with `Rc = (Rcx, Rcy)`.
 
-    mass : :class:`.parameter`, optional
+    mass : float, optional
         Mass of the surface (in kilograms).
 
-    signal_gain : :class:`.parameter`, optional
+    signal_gain : float, optional
         Actuator gain for applied signals (in metres / volt).
     """
 

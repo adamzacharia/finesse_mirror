@@ -1,6 +1,6 @@
 """Data for use in tests."""
 
-from finesse.element import OPERATORS, FUNCTIONS
+from finesse.symbols import OPERATORS, FUNCTIONS
 
 
 SI_PREFICES = {

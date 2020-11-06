@@ -14,10 +14,8 @@ import networkx as nx
 import logging
 from contextlib import contextmanager
 
-from finesse import _CONFIG
-from finesse.solutions import BaseSolution
-from finesse import constants
-
+from finesse.config import FinesseConfig
+from finesse.constants import values as constants
 from finesse.cymath.complex import ceq
 from finesse.cymath.gaussbeam import transform_q
 from finesse.components import (
@@ -35,9 +33,7 @@ from finesse.components import (
 )
 from finesse.components.node import NodeType, OpticalNode
 from finesse.components.general import CouplingType
-
 import finesse.detectors as detectors
-
 from finesse.element import ModelElement
 from finesse.enums import SpatialType
 from finesse.exceptions import (
@@ -51,7 +47,7 @@ from finesse.locks import Lock
 from finesse.paths import OpticalPath
 from finesse.tree import TreeNode
 from finesse.simulations import KLUSimulation, AccessSimulation
-from finesse.solutions import SimulationTraceSolution
+from finesse.solutions import BaseSolution, SimulationTraceSolution
 import finesse.tracing.ctracer as ctracer
 import finesse.tracing.tools as tracetools
 from finesse.utilities import valid_name, pairwise, ngettext
@@ -135,7 +131,7 @@ class Model:
         self.yaxis = None
 
         # constants
-        config_consts = _CONFIG["constants"]
+        config_consts = FinesseConfig()["constants"]
         self.__lambda0 = config_consts.getfloat("lambda0")
         # Arbitrary factor epsilon, for conversion between e.g. mechanical
         # motion and modulation at a mirror's surface.
@@ -359,7 +355,7 @@ class Model:
 
         Returns
         -------
-        :class:`nx.Graph`
+        :class:`networkx.Graph`
             The component network.
         """
 
@@ -655,15 +651,23 @@ class Model:
 
         f : scalar, :class:`.Parameter` or :class:`.ParameterRef`
             Frequency of the field to detect.
+
+        Returns
+        -------
+        dets : list
+            A list of all the amplitude detector instances added to the model.
         """
         node_name = node.tag
         if node_name is None or not valid_name(node_name):
             node_name = node.full_name.replace(".", "_")
 
+        ads = []
         for n, m in self.__homs:
-            self.add(
-                detectors.AmplitudeDetector(f"ad{n}{m}_{node_name}", node, f, n, m)
-            )
+            ad = detectors.AmplitudeDetector(f"ad{n}{m}_{node_name}", node, f, n, m)
+            self.add(ad)
+            ads.append(ad)
+
+        return ads
 
     @property
     def phase_level(self):
@@ -706,8 +710,7 @@ class Model:
 
     @property
     def frequencies(self):
-        """The frequencies stored in the model as a :class:`list`
-        instance.
+        """The frequencies stored in the model as a :py:class:`list` instance.
 
         :getter: Returns a list of the model frequencies (read-only).
         """
@@ -715,9 +718,10 @@ class Model:
 
     @property
     def source_frequencies(self):
-        """The source frequencies stored in the model as a
-        :class:`Dictionary` instance, with frequencies as keys, and a list of
-        components that depend on a given frequency as values.
+        """The source frequencies stored in the model as a :py:class:`dict` instance.
+
+        The frequencies are the keys, and the values are list of components that depend on the given
+        frequency.
 
         :getter: Returns a dict of the model source frequencies (read-only).
         """
@@ -981,10 +985,10 @@ class Model:
                 delattr(self, obj.name)
 
     def reduce_get_attr(self, attr):
-        """
+        """Get an attribute of the model using a string path representation like `l1.p1.o.q`.
 
-        Example
-        -------
+        Examples
+        --------
         >>> import finesse
         >>> kat = finesse.Model()
         >>> kat.parse_legacy(\"\"\"
@@ -996,11 +1000,11 @@ class Model:
         >>> \"\"\")
         >>> kat.reduce_get_attr('l1.P')
         <l1.P=1 @ 0x11aa56588>
-
         """
         return self._do_reduce_attr(attr.split("."))
 
     def reduce_set_attr(self, attr, value):
+        """Set an attribute of the model using a string path representation like `l1.p1.o.q`."""
         attrs = attr.split(".")
 
         # Set the final attribute.
@@ -1105,6 +1109,9 @@ class Model:
             elif isinstance(obj, detectors.CavityPropertyDetector):
                 obj._set_cavity()
 
+            elif isinstance(obj, detectors.Gouy):
+                obj._lookup_spaces()
+
             self.__detectors[obj] = len(self.__detectors)
 
             # If the detector needs the model to be Modal then
@@ -1115,6 +1122,7 @@ class Model:
                     detectors.BeamPropertyDetector,
                     detectors.CavityPropertyDetector,
                     detectors.Gouy,
+                    detectors.AstigmatismDetector,
                     detectors.KnmDetector,
                 ),
             ):
@@ -1278,7 +1286,7 @@ class Model:
 
         Parameters
         ----------
-        text : :class:`str`
+        text : :py:class:`str`
             The kat script to parse.
 
         See Also
@@ -1296,7 +1304,7 @@ class Model:
 
         Parameters
         ----------
-        path : :class:`str`
+        path : :py:class:`str`
             The kat file path to parse.
 
         See Also
@@ -1312,7 +1320,7 @@ class Model:
 
         Parameters
         ----------
-        text : :class:`str`
+        text : :py:class:`str`
             The kat script to parse.
 
         See Also
@@ -1329,7 +1337,7 @@ class Model:
 
         Parameters
         ----------
-        path : :class:`str`
+        path : :py:class:`str`
             The kat file path to parse.
 
         See Also
@@ -1811,7 +1819,37 @@ class Model:
 
         self.add(connector)
 
-    def plot_graph(self, network="full", layout="planar"):
+    def get_network(self, network="full"):
+        """Get specified network.
+
+        Parameters
+        ----------
+        network : str, optional
+            The network type to export: full (nodes, ports and components), "components" (just
+            components), or "optical" (the optical subnetwork).
+
+        Returns
+        -------
+        :class:`networkx.DiGraph`
+            The network.
+
+        Raises
+        ------
+        ValueError
+            If the specified network is unknown.
+        """
+        ncmp = network.casefold()
+
+        if ncmp == "full":
+            return self.network
+        elif ncmp == "components":
+            return self.to_component_network()
+        elif ncmp == "optical":
+            return self.optical_network
+
+        raise ValueError(f"Unrecognised network type: '{network}'.")
+
+    def plot_graph(self, layout="planar", **kwargs):
         """Plot the node network.
 
         Parameters
@@ -1819,20 +1857,16 @@ class Model:
         layout : str, optional
             The layout type to use. Any layout algorithm provided by :mod:`nx.drawing.layout` is
             supported. Defaults to 'spring'.
+
+        Other Parameters
+        ----------------
+        **kwargs
+            Keywords supported by :meth:`~Model.get_network`.
         """
         from .utilities import graph_layouts, option_list
         import matplotlib.pyplot as plt
 
-        ncmp = network.casefold()
-        if ncmp == "full":
-            network = self.network
-        elif ncmp == "components":
-            network = self.to_component_network()
-        elif ncmp == "optical":
-            network = self.optical_network
-        else:
-            raise ValueError(f"Unrecognised network type: '{network}'.")
-
+        network = self.get_network(**kwargs)
         layouts = graph_layouts()
 
         try:
@@ -1844,7 +1878,14 @@ class Model:
                 f"Layout '{layout}' is not available in NetworkX (choose from {choices})."
             )
 
-        pos = posfunc(network)
+        try:
+            pos = posfunc(network)
+        except nx.NetworkXException as e:
+            if "G is not planar" in str(e):
+                raise Exception(
+                    "Graph cannot be represented with a planar layout. Try a different layout."
+                ) from e
+
         nx.draw(network, pos, with_labels=True)
         plt.show()
 
@@ -1961,10 +2002,10 @@ class Model:
 
         Parameters
         ----------
-        frequencies : list of :class:`finesse.element.Symbol`
+        frequencies : list of :class:`.Symbol`
             Custom list of carrier frequencies can be specfied to run the simulations with.
 
-        carrier_sim_type, signal_sim_type : object of instance :class:`~.BaseSimulation`
+        carrier_sim_type, signal_sim_type : object of instance :class:`.BaseSimulation`
             The type of simulations that should be built using this model.
 
         Returns
@@ -2450,7 +2491,7 @@ class Model:
 
         Returns
         -------
-        gauss : :class:`finesse.gaussian.Gauss`
+        gauss : :class:`.Gauss`
             The Gauss object created or modified via this mismatch.
         """
         if not self.__network.has_node(node.full_name):
@@ -2525,7 +2566,9 @@ class Model:
         """See :func:`finesse.tracing.tools.compute_cavity_mismatches`"""
         return tracetools.compute_cavity_mismatches(self, cav1, cav2)
 
-    def print_cavity_mismatches(self, direction=None, tablefmt="fancy_grid"):
+    def print_cavity_mismatches(
+        self, direction=None, percent=False, tablefmt="fancy_grid"
+    ):
         """Prints the mismatches between each cavity in an easily readable table format.
 
         Parameters
@@ -2533,6 +2576,10 @@ class Model:
         direction : str, optional; default: None
             The plane to compute mismatches in, "x" for tangential, "y" for sagittal. If
             not given then tables for both planes will be printed.
+
+        percent : bool, optional; default: False
+            Whether mismatch values are displayed in terms of percentage. Defaults to
+            False such that the values are given as fractional mismatches.
 
         table_fmt : str, optional
             Table format option to pass to tabulate.
@@ -2549,12 +2596,13 @@ class Model:
         table_x = []
         table_y = []
 
+        scale = 100 if percent else 1
         for cav1 in self.cavities:
             row_x = [cav1.name]
             row_y = [cav1.name]
             for cav2 in self.cavities:
-                row_x.append(mmx[(cav1.name, cav2.name)])
-                row_y.append(mmy[(cav1.name, cav2.name)])
+                row_x.append(scale * mmx[(cav1.name, cav2.name)])
+                row_y.append(scale * mmy[(cav1.name, cav2.name)])
 
             table_x.append(row_x)
             table_y.append(row_y)
@@ -2626,7 +2674,7 @@ class Model:
         path=None,
         direction="x",
         symbolic=False,
-        solution_name="ABCD",
+        solution_name=None,
     ):
         """See :func:`finesse.tracing.tools.compute_abcd`
 
@@ -2688,6 +2736,30 @@ class Model:
             fn, tn, vn, path, q_in, direction, symbolic, solution_name, **kwargs,
         )
 
+    def astigmatism(
+        self,
+        from_node=None,
+        to_node=None,
+        via_node=None,
+        path=None,
+        qx_in=None,
+        qy_in=None,
+        symbolic=False,
+        solution_name=None,
+        **kwargs,
+    ):
+        """See :func:`finesse.tracing.tools.astigmatism`
+
+        .. note::
+
+            The only difference to the above function is that any of `from_node`, `to_node`,
+            `via_node` can be specified as strings.
+        """
+        fn, tn, vn = self.__parse_path_nodes(from_node, to_node, via_node)
+        return tracetools.astigmatism(
+            fn, tn, vn, path, qx_in, qy_in, symbolic, solution_name, **kwargs,
+        )
+
     def beam_trace(
         self,
         startnode=None,
@@ -2745,7 +2817,7 @@ class Model:
             If there are no nodes in the configuration with
             a beam parameter defined.
 
-        e2 : :class:`finesse.exceptions.BeamTraceException`
+        e2 : :class:`.BeamTraceException`
             If there are no stable cavities nor manually set beam parameters present
             in the model (and `invalid_action` is 'raise'). Or if a bug was encountered
             during the beam tracing routine.

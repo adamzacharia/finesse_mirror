@@ -11,14 +11,12 @@
 .. autosummary::
     :toctree: power/
 
+    PD0Workspace
     PD1Values
     PD1Workspace
     PD2Values
     PD2Workspace
-    PD0Workspace
-    ADWorkspace
     PDWorkspace
-    KnmDetectorWorkspace
 
 .. rubric:: Functions
 
@@ -27,4 +25,3 @@
 
     mixer_pd_output
     dc_pd_output
-    ad_output

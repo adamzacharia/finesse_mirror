@@ -9,7 +9,7 @@ import logging
 import numpy as np
 import gc
 
-from finesse import _CONFIG
+from finesse.config import FinesseConfig
 from finesse.cmatrix import KLUMatrix
 from finesse.cmatrix cimport KLUMatrix
 from finesse.simulations.basematrix cimport BaseMatrixSimulation
@@ -18,7 +18,7 @@ from finesse.simulations.basematrix import BaseMatrixSimulation
 LOGGER = logging.getLogger(__name__)
 
 from finesse.detectors.general import Detector
-from finesse.components.matrixfill import DetectorWorkspace
+from finesse.detectors.workspace import DetectorWorkspace
 
 class KLUStatWorkspace(DetectorWorkspace):
     pass
@@ -102,7 +102,7 @@ cdef class KLUSimulation(BaseMatrixSimulation):
         self.initial_fill()
         self._M.factor()
         self.prev_rcond = self._M.rcond()
-        self.rcond_diff_lim = float(_CONFIG['klu']['rcond_diff_lim'])
+        self.rcond_diff_lim = float(FinesseConfig()['klu']['rcond_diff_lim'])
         self.fill_rhs()
         self.solve()
 

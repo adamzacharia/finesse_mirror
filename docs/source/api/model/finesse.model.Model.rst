@@ -64,6 +64,7 @@
     Model.tag_node
     Model.remove
     Model.reduce_get_attr
+    Model.reduce_set_attr
     Model.add
     Model.parse
     Model.parse_file
@@ -77,6 +78,7 @@
     Model.chain
     Model.link
     Model.connect
+    Model.get_network
     Model.plot_graph
     Model.get_changing_edges_elements
     Model.unbuild
@@ -89,8 +91,10 @@
     Model.print_mismatches
     Model.create_mismatch
     Model.update_gauss
+    Model.cavity_mismatch
+    Model.print_cavity_mismatches
     Model.ABCD
     Model.acc_gouy
-    Model.cavity_mismatch
     Model.propagate_beam
+    Model.astigmatism
     Model.beam_trace

@@ -2,7 +2,7 @@
 
 import logging
 
-from finesse.element import Parameter
+from finesse.parameter import Parameter
 import finesse.analysis.actions as ac
 
 LOGGER = logging.getLogger(__name__)
@@ -29,7 +29,7 @@ def xaxis(
 
     Parameters
     ----------
-    param : :class:`.ModelParameter`
+    param : :class:`.Parameter`
         Parameter of component to scan.
     mode : str
         'lin' or 'log' for linear or logarithmic step sizes.
@@ -68,7 +68,7 @@ def x2axis(
 
     Parameters
     ----------
-    param1, param2 : :class:`.ModelParameter`
+    param1, param2 : :class:`.Parameter`
         Parameter of component to scan.
     mode1, mode2 : str
         'lin' or 'log' for linear or logarithmic step sizes for axis 1 and 2.
@@ -134,7 +134,7 @@ def x3axis(
 
     Parameters
     ----------
-    param1, param2, param3 : :class:`.ModelParameter`
+    param1, param2, param3 : :class:`.Parameter`
         Parameter of component to scan.
     mode1, mode2, mode3 : str
         'lin' or 'log' for linear or logarithmic step sizes for each axis.
@@ -149,7 +149,8 @@ def x3axis(
     -----
     `param3` is in the inner loop and `param1` in the outer loop.
     """
-    if (param1.owner._model is not param2.owner._model) is not param3.owner._model:
+    model = param1.owner._model
+    if any(param.owner._model is not model for param in (param1, param2, param3)):
         raise ValueError(
             f"Parameters {param1}, {param2}, and {param3}, are not from the same models."
         )

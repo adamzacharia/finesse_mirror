@@ -8,8 +8,8 @@ import numpy as np
 import finesse
 from finesse.components.general import Connector, borrows_nodes
 from finesse.components.node import NodeDirection, NodeType
-from finesse.components.matrixfill import ConnectorWorkspace
-from finesse.element import model_parameter
+from finesse.components.workspace import ConnectorWorkspace
+from finesse.parameter import model_parameter
 
 
 class PhotodiodeWorkspace(ConnectorWorkspace):
@@ -39,6 +39,11 @@ class Photodiode(Connector):
 
         self._register_node_coupling("P1i_DC", self.p1.i, self.DC.o)
 
+    @property
+    def optical_node(self):
+        if self.p1.i.component != self:
+            return self.p1.i
+
     def _get_workspace(self, sim):
         if sim.is_audio:
             ws = PhotodiodeWorkspace(self, sim, True)
@@ -56,7 +61,7 @@ class Photodiode(Connector):
         for freq in ws.sim.frequencies:
             # Get the carrier HOMs for this frequency
             E = ws.sim.DC.get_DC_out(self.p1.i, freq.audio_carrier_index)
-            is_lower_sb = freq.audio_order < 0
+            # is_lower_sb = freq.audio_order < 0
             for efreq in ws.frequencies:
                 with ws.sim.component_edge_fill3(
                     ws.owner_id, ws.connections.P1i_DC_idx, freq.index, efreq.index,
@@ -109,10 +114,10 @@ class Photodiode1Demod(Connector):
             * 0.5
             * np.exp(-1j * ws.values.phase * finesse.constants.DEG2RAD)
         )
-        cfactorI = factorI.conjugate()
+        # cfactorI = factorI.conjugate()
 
-        factorQ = 1j * factorI
-        cfactorQ = factorQ.conjugate()
+        # factorQ = 1j * factorI
+        # cfactorQ = factorQ.conjugate()
 
         for f1 in ws.sim.DC.frequencies:
             for f2 in ws.sim.DC.frequencies:

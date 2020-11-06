@@ -6,7 +6,7 @@ from finesse.cmatrix cimport SubCCSView, SubCCSView1DArray, SubCCSView2DArray
 from finesse.knm cimport KnmMatrix
 from finesse.simulations.base cimport frequency_info_t, ModelData, NodeBeamParam
 from finesse.simulations cimport BaseSimulation
-from finesse.components.matrixfill cimport ConnectorWorkspace, BaseCValues, FillFuncWrapper
+from finesse.symbols import Symbol
 
 import numpy as np
 cimport numpy as np
@@ -57,10 +57,35 @@ cdef class SpaceWorkspace(ConnectorWorkspace):
         self.P2o_id = sim.node_id(owner.p2.o)
 
         self.couplings = <complex_t*> calloc(sim.nhoms, sizeof(complex_t))
+        self.sym_abcd_B = NULL
 
     def __dealloc__(self):
         if self.couplings:
             free(self.couplings)
+
+        cy_expr_free(self.sym_abcd_B)
+
+    cpdef compile_abcd_cy_exprs(self):
+        cdef:
+            object space = self.owner
+            cdef object[:, ::1] M_sym = list(space._abcd_matrices.values())[0][0]
+
+        # NOTE (sjr) Only element B of a Space ABCD matrix can possibly change
+        if isinstance(M_sym[0][1], Symbol):
+            ch_sym = M_sym[0][1].eval(keep_changing_symbols=True)
+            if isinstance(ch_sym, Symbol):
+                self.sym_abcd_B = cy_expr_new()
+                cy_expr_init(self.sym_abcd_B, ch_sym, self.sim)
+
+    @cython.boundscheck(False)
+    @cython.wraparound(False)
+    @cython.initializedcheck(False)
+    cpdef update_parameter_values(self):
+        ConnectorWorkspace.update_parameter_values(self)
+
+        if self.sym_abcd_B != NULL:
+            self.abcd[0][1] = cy_expr_eval(self.sym_abcd_B)
+
 
 space_fill = FillFuncWrapper.make_from_ptr(c_space_fill)
 cdef object c_space_fill(ConnectorWorkspace cws):
@@ -177,7 +202,7 @@ cdef object c_space_fill(ConnectorWorkspace cws):
 
 
 @cython.initializedcheck(False)
-cdef void set_gouy_phase(SpaceWorkspace ws):
+cdef int set_gouy_phase(SpaceWorkspace ws) except -1:
     cdef:
         NodeBeamParam q_p1o = ws.sim.trace[ws.P1i_id]
         NodeBeamParam q_p2i = ws.sim.trace[ws.P2o_id]
@@ -188,7 +213,7 @@ cdef void set_gouy_phase(SpaceWorkspace ws):
         complex_t qy_p1o_propagated
 
     if not q_p1o.is_changing and not q_p2i.is_changing:
-        return
+        return 0
 
     qx_p1o_propagated = transform_q(
         ws.abcd, q_p1o.qx, nr, nr
@@ -221,3 +246,5 @@ cdef void set_gouy_phase(SpaceWorkspace ws):
     ws.owner.gouy_y = degrees(
         fabs(gouy(q_p2i.qy) - gouy(q_p1o.qy))
     )
+
+    return 0

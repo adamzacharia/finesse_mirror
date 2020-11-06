@@ -4,6 +4,7 @@ import abc
 import logging
 
 from .. import Model
+from ..utilities import opened_file
 
 LOGGER = logging.getLogger(__name__)
 
@@ -43,12 +44,12 @@ class BaseKatParser(metaclass=abc.ABCMeta):
             model = Model()
         return self._do_parse(text, model, **kwargs)
 
-    def parse_file(self, fobj, model=None, **kwargs):
+    def parse_file(self, path, model=None, **kwargs):
         """Parse kat code from a file into a model.
 
         Parameters
         ----------
-        fobj : str or IO object
+        path : str or :py:class:`io.FileIO`
             The path or file object to read kat script from. If an open file object is passed, it
             will be read from and left open. If a path is passed, it will be opened, read from, then
             closed.
@@ -61,19 +62,9 @@ class BaseKatParser(metaclass=abc.ABCMeta):
         kwargs
             Anything else supported by the parser.
         """
-        close = False
-
-        if isinstance(fobj, str):
-            fobj = open(fobj, "r")
-            close = True  # Close the file we just opened once we're done.
-
-        LOGGER.info(f"Parsing kat script from {fobj.name}")
-
-        try:
+        with opened_file(path, "r") as fobj:
+            LOGGER.info(f"Parsing kat script from {fobj.name}")
             return self.parse(fobj.read(), model=model, **kwargs)
-        finally:
-            if close:
-                fobj.close()
 
     @abc.abstractmethod
     def _do_parse(self, text, model):
@@ -107,12 +98,12 @@ class BaseKatGenerator(metaclass=abc.ABCMeta):
         """
         return "\n".join(self._do_generate(model, **kwargs))
 
-    def dump_file(self, fobj, model, **kwargs):
+    def dump_file(self, path, model, **kwargs):
         """Serialize model to kat script and write to a file.
 
         Parameters
         ----------
-        fobj : str or IO object
+        path : str or :py:class:`io.FileIO`
             The path or file object to write kat script to. If an open file object is passed, it
             will be written to and left open. If a path is passed, it will be opened, written to,
             then closed.
@@ -129,19 +120,9 @@ class BaseKatGenerator(metaclass=abc.ABCMeta):
         include_meta : bool, optional
             Include metadata in comments in the dumped script; defaults to True.
         """
-        close = False
-
-        if isinstance(fobj, str):
-            fobj = open(fobj, "w")
-            close = True  # Close the file we just opened once we're done.
-
-        LOGGER.info(f"Dumping kat script to {fobj.name}")
-
-        try:
+        with opened_file(path, "w") as fobj:
+            LOGGER.info(f"Dumping kat script to {fobj.name}")
             fobj.writelines(self.dump(model, **kwargs))
-        finally:
-            if close:
-                fobj.close()
 
     @abc.abstractmethod
     def _do_generate(self, model, **kwargs):

@@ -18,4 +18,3 @@
     BeamTraceException
     TotalReflectionError
     KatParserError
-    TracebackHandler

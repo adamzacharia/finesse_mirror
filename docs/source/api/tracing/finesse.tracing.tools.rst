@@ -14,5 +14,6 @@
     compute_abcd
     acc_gouy
     propagate_beam
+    astigmatism
     compute_cavity_mismatches
     make_input_q

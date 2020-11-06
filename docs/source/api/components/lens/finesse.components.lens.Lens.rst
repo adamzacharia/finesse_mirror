@@ -8,6 +8,14 @@
 
 .. autoclass:: Lens
 
+.. rubric:: Properties
+
+.. autosummary::
+    :toctree: generated/
+
+    Lens.abcdx
+    Lens.abcdy
+
 .. rubric:: Methods
 
 .. autosummary::

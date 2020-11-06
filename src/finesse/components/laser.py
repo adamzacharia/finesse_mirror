@@ -6,7 +6,7 @@ import math
 import numpy as np
 
 from finesse.cymath.complex import crotate
-from finesse.element import model_parameter, Rebuild
+from finesse.parameter import model_parameter, Rebuild
 
 from finesse.components.general import Connector, FrequencyGenerator
 from finesse.components.modal.laser import (

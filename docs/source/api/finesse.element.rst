@@ -11,21 +11,7 @@
 .. autosummary::
     :toctree: element/
 
-    Symbol
-    Constant
-    Operation
-    ParameterRef
-    Parameter
-    GeometricParameter
     ModelElement
-
-.. rubric:: Functions
-
-.. autosummary::
-    :toctree: generated/
-
-    display
-    evaluate
-    as_symbol
-    model_parameter
-    info_parameter
+    ElementValues
+    BaseCValues
+    ElementWorkspace

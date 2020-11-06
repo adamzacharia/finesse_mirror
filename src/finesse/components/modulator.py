@@ -8,7 +8,7 @@ import numpy as np
 from finesse.components.general import InteractionType, Connector, FrequencyGenerator
 from finesse.components.node import NodeType, NodeDirection
 from finesse.components.modal.modulator import modulator_fill, ModulatorWorkspace
-from finesse.element import model_parameter, info_parameter, Rebuild
+from finesse.parameter import model_parameter, info_parameter, Rebuild
 from finesse.knm import KnmMatrix
 from finesse.utilities import refractive_index
 
@@ -159,7 +159,13 @@ class Modulator(Connector, FrequencyGenerator):
         # doing a direct frequency index lookup to a boolean or something
         # rather than having to use `in` checks all the time.
         ws.coupling_orders = {}
-        self._allocate_knm_matrices(ws)
+
+        # Only allocate new memory for scattering matrices for the carrier
+        # simulation. Audio simulation will use the carrier Knm matrices.
+        if not sim.is_audio:
+            self.__allocate_knm_matrices(ws)
+        else:
+            self.__set_audio_ws_knm_matrix_refs(ws)
 
         for f1 in sim.frequencies:
             ws.coupling_orders[f1, f1] = 0
@@ -210,13 +216,27 @@ class Modulator(Connector, FrequencyGenerator):
         values, is_changing = self._eval_parameters()
         modulator_fill(self, ws, values, ws.coupling_orders, self.mod_type)
 
-    def _allocate_knm_matrices(self, ws):
-        sim = ws.sim
-        Is = np.eye(sim.nhoms, dtype=np.complex128)
-        ws.knm_matrices = {}
-        ws.K12 = ws.knm_matrices["K12"] = KnmMatrix(
-            Is.copy(), self._model, self, kdir="12"
-        )
-        ws.K21 = ws.knm_matrices["K21"] = KnmMatrix(
-            Is.copy(), self._model, self, kdir="21"
-        )
+    def __allocate_knm_matrices(self, ws):
+        Is = np.eye(ws.sim.nhoms, dtype=np.complex128)
+        ws.K12 = KnmMatrix(Is.copy(), self, kdir="12")
+        ws.K21 = KnmMatrix(Is.copy(), self, kdir="21")
+
+    def __set_audio_ws_knm_matrix_refs(self, ws):
+        DC = ws.sim.DC
+        DC_workspaces = list(filter(lambda x: x.owner is self, DC.workspaces))
+        if not DC_workspaces:
+            raise RuntimeError(
+                "Bug encountered! Could not find a DC simulation workspace "
+                f"associated with Modulator of name {self.name}"
+            )
+        if len(DC_workspaces) > 1:
+            raise RuntimeError(
+                "Bug encountered! Found multiple workspaces in the DC simulation "
+                f"associated with Modulator of name {self.name}"
+            )
+
+        DC_ws = DC_workspaces[0]
+
+        couplings = ["12", "21"]
+        for c in couplings:
+            setattr(ws, f"K{c}", getattr(DC_ws, f"K{c}"))

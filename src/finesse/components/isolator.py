@@ -14,7 +14,7 @@ from finesse.components.modal.isolator import (
 )
 from finesse.components.general import Connector, InteractionType
 from finesse.components.node import NodeDirection, NodeType
-from finesse.element import model_parameter, Rebuild
+from finesse.parameter import model_parameter, Rebuild
 from finesse.utilities import refractive_index
 
 LOGGER = logging.getLogger(__name__)
@@ -69,7 +69,13 @@ class Isolator(Connector):
         ws.nr1 = refractive_index(self.p1) or 1
         ws.nr2 = refractive_index(self.p2) or 1
 
-        self._allocate_knm_matrices(sim, ws)
+        # Only allocate new memory for scattering matrices for the carrier
+        # simulation. Audio simulation will use the carrier Knm matrices.
+        if not sim.is_audio:
+            self.__allocate_knm_matrices(ws)
+        else:
+            self.__set_audio_ws_knm_matrix_refs(ws)
+
         ws.set_fill_fn(self._fill_matrix)
         return ws
 
@@ -78,8 +84,6 @@ class Isolator(Connector):
         suppression = 10 ** (-values["S"] / 20)
 
         for freq in ws.sim.frequencies:
-            is_lower_sb = freq.audio_order < 0
-
             with ws.sim.component_edge_fill3(
                 ws.owner_id, ws.connections.P1i_P2o_idx, freq.index, freq.index
             ) as mat:
@@ -90,7 +94,27 @@ class Isolator(Connector):
             ) as mat:
                 np.multiply(suppression, ws.K21.data, out=mat[:])
 
-    def _allocate_knm_matrices(self, sim, ws):
-        Is = np.eye(sim.nhoms, dtype=np.complex128)
-        ws.K12 = KnmMatrix(Is.copy(), self._model, self, kdir="12")
-        ws.K21 = KnmMatrix(Is.copy(), self._model, self, kdir="21")
+    def __allocate_knm_matrices(self, ws):
+        Is = np.eye(ws.sim.nhoms, dtype=np.complex128)
+        ws.K12 = KnmMatrix(Is.copy(), self, kdir="12")
+        ws.K21 = KnmMatrix(Is.copy(), self, kdir="21")
+
+    def __set_audio_ws_knm_matrix_refs(self, ws):
+        DC = ws.sim.DC
+        DC_workspaces = list(filter(lambda x: x.owner is self, DC.workspaces))
+        if not DC_workspaces:
+            raise RuntimeError(
+                "Bug encountered! Could not find a DC simulation workspace "
+                f"associated with Isolator of name {self.name}"
+            )
+        if len(DC_workspaces) > 1:
+            raise RuntimeError(
+                "Bug encountered! Found multiple workspaces in the DC simulation "
+                f"associated with Isolator of name {self.name}"
+            )
+
+        DC_ws = DC_workspaces[0]
+
+        couplings = ["12", "21"]
+        for c in couplings:
+            setattr(ws, f"K{c}", getattr(DC_ws, f"K{c}"))

@@ -1,6 +1,7 @@
 from finesse.cmatrix cimport SubCCSView1DArray
 from finesse.knm cimport KnmMatrix, KnmWorkspace
-from finesse.components.matrixfill cimport ConnectorWorkspace, BaseCValues
+from finesse.components.workspace cimport ConnectorWorkspace
+from finesse.element cimport BaseCValues
 from finesse.simulations.base cimport BaseSimulation
 
 
@@ -30,6 +31,7 @@ cdef class IsolatorConnections:
 
 cdef class IsolatorWorkspace(ConnectorWorkspace):
     cdef public:
+        # Complete scattering matrices for each propagation direction
         KnmMatrix K12
         KnmMatrix K21
 

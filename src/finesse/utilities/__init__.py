@@ -15,6 +15,8 @@ from finesse.utilities.misc import (
     pairwise,
     valid_name,
     is_iterable,
+    opened_file,
+    logs,
     graph_layouts,
     Singleton,
 )
@@ -32,6 +34,8 @@ __all__ = (
     "pairwise",
     "valid_name",
     "is_iterable",
+    "opened_file",
+    "logs",
     "graph_layouts",
     "Singleton",
     "SI",

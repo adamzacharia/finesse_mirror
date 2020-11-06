@@ -1,13 +1,8 @@
-.. include:: /defs.hrst
+===========
+``finesse``
+===========
 
-API Documentation
-=================
-
-This reference manual details the modules, classes and functions included in |Finesse|, describing
-what they are, what they do and (where relevant) mathematical descriptions of how they work. More
-in-depth coverage of the physics behind the code can be found in the :ref:`manual`.
-
-For learning how to get started with using |Finesse|, see also :ref:`getting_started`.
+.. automodule:: finesse
 
 .. autosummary::
     :toctree: .
@@ -15,12 +10,15 @@ For learning how to get started with using |Finesse|, see also :ref:`getting_sta
     finesse.analysis
     finesse.cmatrix
     finesse.components
+    finesse.config
     finesse.constants
+    finesse.cyexpr
     finesse.cymath
     finesse.densematrix
     finesse.detectors
     finesse.element
     finesse.enums
+    finesse.environment
     finesse.exceptions
     finesse.freeze
     finesse.frequency
@@ -28,11 +26,13 @@ For learning how to get started with using |Finesse|, see also :ref:`getting_sta
     finesse.knm
     finesse.locks
     finesse.model
+    finesse.parameter
     finesse.paths
     finesse.plotting
     finesse.script
     finesse.simulations
     finesse.solutions
+    finesse.symbols
     finesse.tracing
     finesse.tree
     finesse.utilities

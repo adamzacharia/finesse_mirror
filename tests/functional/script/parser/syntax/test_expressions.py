@@ -6,7 +6,7 @@ These are tests of the expression syntax only, not the evaluated values. For val
 
 import pytest
 from finesse.script import KatParserError
-from finesse.element import CONSTANTS
+from finesse.symbols import CONSTANTS
 from ...data import (
     UNARY_INTEGERS,
     UNARY_FLOATS,

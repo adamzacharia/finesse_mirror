@@ -25,5 +25,6 @@
     find
     find_nearest
     is_iterable
-    ngettext
-    option_list
+    opened_file
+    logs
+    graph_layouts

@@ -7,17 +7,13 @@ import logging
 import numpy as np
 
 from finesse.exceptions import TotalReflectionError
-from finesse.element import model_parameter, Rebuild
+from finesse.parameter import model_parameter, Rebuild
 from finesse.knm import KnmMatrix
 from finesse.utilities import refractive_index
 
 from finesse.components.general import InteractionType
 from finesse.components.surface import Surface
-from finesse.components.modal.beamsplitter import (
-    beamsplitter_fill,
-    BeamsplitterWorkspace,
-    BeamsplitterConnections,
-)
+
 from finesse.components.node import NodeDirection, NodeType
 
 LOGGER = logging.getLogger(__name__)
@@ -89,7 +85,7 @@ class Beamsplitter(Surface):
         Angle of mis-alignment in the interferometer plane (xbeta) and perpendicular to the
         interferometer plane (ybeta), respectively (in radians); defaults to `0`.
 
-    mass : :class:`.parameter`, optional
+    mass : float, optional
         Mass of the beamsplitter (in kilograms), defaults to ``numpy.inf`` to indicate a fixed
         surface.
 
@@ -112,6 +108,8 @@ class Beamsplitter(Surface):
         mass=np.inf,
         signal_gain=1e-9,
     ):
+        from finesse.components.modal.beamsplitter import BeamsplitterConnections
+
         # NOTE this is needed (for now) as it is used in _check_phi which is currently called
         #      in Surface constructor when initialising phi value
         self._cos_alpha = 1
@@ -260,7 +258,7 @@ class Beamsplitter(Surface):
                 f"{from_node.full_name} -> {to_node.full_name} in plane {direction}."
             )
             tr = TotalReflectionError(msg, from_node, to_node)
-            self._abcd_matrices[(from_node, to_node, direction)] = None, tr, None, None
+            self._abcd_matrices[(from_node, to_node, direction)] = None, tr
             return
 
         alpha2 = np.arcsin(sin_alpha2)
@@ -296,26 +294,224 @@ class Beamsplitter(Surface):
 
         M_sym = np.array([[A, 0.0], [C, D]])
         M_num = np.array(M_sym, dtype=np.float64)
-        changing = np.ones((2, 2), dtype=np.intc)
 
         self._abcd_matrices[(from_node, to_node, direction)] = (
             M_sym,
             M_num,
-            None,
-            changing,
         )
 
+    @property
+    def abcd12x(self):
+        """Numeric ABCD matrix from port 1 to port 2 in the tangential plane.
+
+        Equivalent to ``beamsplitter.ABCD(1, 2, "x")``.
+
+        :getter: Returns a copy of the (numeric) ABCD matrix for this coupling (read-only).
+        """
+        M_sym, M = self._abcd_matrices[(self.p1.i, self.p2.o, "x")]
+        if M_sym is None:
+            raise M
+
+        return M.copy()
+
+    @property
+    def abcd12y(self):
+        """Numeric ABCD matrix from port 1 to port 2 in the sagittal plane.
+
+        Equivalent to ``beamsplitter.ABCD(1, 2, "y")``.
+
+        :getter: Returns a copy of the (numeric) ABCD matrix for this coupling (read-only).
+        """
+        M_sym, M = self._abcd_matrices[(self.p1.i, self.p2.o, "y")]
+        if M_sym is None:
+            raise M
+
+        return M.copy()
+
+    @property
+    def abcd21x(self):
+        """Numeric ABCD matrix from port 2 to port 1 in the tangential plane.
+
+        Equivalent to ``beamsplitter.ABCD(2, 1, "x")``.
+
+        :getter: Returns a copy of the (numeric) ABCD matrix for this coupling (read-only).
+        """
+        M_sym, M = self._abcd_matrices[(self.p2.i, self.p1.o, "x")]
+        if M_sym is None:
+            raise M
+
+        return M.copy()
+
+    @property
+    def abcd21y(self):
+        """Numeric ABCD matrix from port 2 to port 1 in the sagittal plane.
+
+        Equivalent to ``beamsplitter.ABCD(2, 1, "y")``.
+
+        :getter: Returns a copy of the (numeric) ABCD matrix for this coupling (read-only).
+        """
+        M_sym, M = self._abcd_matrices[(self.p2.i, self.p1.o, "y")]
+        if M_sym is None:
+            raise M
+
+        return M.copy()
+
+    @property
+    def abcd34x(self):
+        """Numeric ABCD matrix from port 3 to port 4 in the tangential plane.
+
+        Equivalent to ``beamsplitter.ABCD(3, 4, "x")``.
+
+        :getter: Returns a copy of the (numeric) ABCD matrix for this coupling (read-only).
+        """
+        M_sym, M = self._abcd_matrices[(self.p3.i, self.p4.o, "x")]
+        if M_sym is None:
+            raise M
+
+        return M.copy()
+
+    @property
+    def abcd34y(self):
+        """Numeric ABCD matrix from port 3 to port 4 in the sagittal plane.
+
+        Equivalent to ``beamsplitter.ABCD(3, 4, "y")``.
+
+        :getter: Returns a copy of the (numeric) ABCD matrix for this coupling (read-only).
+        """
+        M_sym, M = self._abcd_matrices[(self.p3.i, self.p4.o, "y")]
+        if M_sym is None:
+            raise M
+
+        return M.copy()
+
+    @property
+    def abcd43x(self):
+        """Numeric ABCD matrix from port 4 to port 3 in the tangential plane.
+
+        Equivalent to ``beamsplitter.ABCD(4, 3, "x")``.
+
+        :getter: Returns a copy of the (numeric) ABCD matrix for this coupling (read-only).
+        """
+        M_sym, M = self._abcd_matrices[(self.p4.i, self.p3.o, "x")]
+        if M_sym is None:
+            raise M
+
+        return M.copy()
+
+    @property
+    def abcd43y(self):
+        """Numeric ABCD matrix from port 4 to port 3 in the sagittal plane.
+
+        Equivalent to ``beamsplitter.ABCD(4, 3, "y")``.
+
+        :getter: Returns a copy of the (numeric) ABCD matrix for this coupling (read-only).
+        """
+        M_sym, M = self._abcd_matrices[(self.p4.i, self.p3.o, "y")]
+        if M_sym is None:
+            raise M
+
+        return M.copy()
+
+    @property
+    def abcd13x(self):
+        """Numeric ABCD matrix from port 1 to port 3 in the tangential plane.
+
+        Equivalent to ``beamsplitter.ABCD(1, 3, "x")``.
+
+        :getter: Returns a copy of the (numeric) ABCD matrix for this coupling (read-only).
+        """
+        _, M = self._abcd_matrices[(self.p1.i, self.p3.o, "x")]
+
+        return M.copy()
+
+    @property
+    def abcd13y(self):
+        """Numeric ABCD matrix from port 1 to port 3 in the sagittal plane.
+
+        Equivalent to ``beamsplitter.ABCD(1, 3, "y")``.
+
+        :getter: Returns a copy of the (numeric) ABCD matrix for this coupling (read-only).
+        """
+        _, M = self._abcd_matrices[(self.p1.i, self.p3.o, "y")]
+
+        return M.copy()
+
+    @property
+    def abcd31x(self):
+        """Numeric ABCD matrix from port 3 to port 1 in the tangential plane.
+
+        Equivalent to ``beamsplitter.ABCD(3, 1, "x")``.
+
+        :getter: Returns a copy of the (numeric) ABCD matrix for this coupling (read-only).
+        """
+        _, M = self._abcd_matrices[(self.p3.i, self.p1.o, "x")]
+
+        return M.copy()
+
+    @property
+    def abcd31y(self):
+        """Numeric ABCD matrix from port 3 to port 1 in the sagittal plane.
+
+        Equivalent to ``beamsplitter.ABCD(3, 1, "y")``.
+
+        :getter: Returns a copy of the (numeric) ABCD matrix for this coupling (read-only).
+        """
+        _, M = self._abcd_matrices[(self.p3.i, self.p1.o, "y")]
+
+        return M.copy()
+
+    @property
+    def abcd24x(self):
+        """Numeric ABCD matrix from port 2 to port 4 in the tangential plane.
+
+        Equivalent to ``beamsplitter.ABCD(2, 4, "x")``.
+
+        :getter: Returns a copy of the (numeric) ABCD matrix for this coupling (read-only).
+        """
+        _, M = self._abcd_matrices[(self.p2.i, self.p4.o, "x")]
+
+        return M.copy()
+
+    @property
+    def abcd24y(self):
+        """Numeric ABCD matrix from port 2 to port 4 in the sagittal plane.
+
+        Equivalent to ``beamsplitter.ABCD(2, 4, "y")``.
+
+        :getter: Returns a copy of the (numeric) ABCD matrix for this coupling (read-only).
+        """
+        _, M = self._abcd_matrices[(self.p2.i, self.p4.o, "y")]
+
+        return M.copy()
+
+    @property
+    def abcd42x(self):
+        """Numeric ABCD matrix from port 4 to port 2 in the tangential plane.
+
+        Equivalent to ``beamsplitter.ABCD(4, 2, "x")``.
+
+        :getter: Returns a copy of the (numeric) ABCD matrix for this coupling (read-only).
+        """
+        _, M = self._abcd_matrices[(self.p4.i, self.p2.o, "x")]
+
+        return M.copy()
+
+    @property
+    def abcd42y(self):
+        """Numeric ABCD matrix from port 4 to port 2 in the sagittal plane.
+
+        Equivalent to ``beamsplitter.ABCD(4, 2, "y")``.
+
+        :getter: Returns a copy of the (numeric) ABCD matrix for this coupling (read-only).
+        """
+        _, M = self._abcd_matrices[(self.p4.i, self.p2.o, "y")]
+
+        return M.copy()
+
     def ABCD(
-        self,
-        from_node,
-        to_node,
-        direction="x",
-        symbolic=False,
-        retboth=False,
-        _sim_cache=False,
+        self, from_node, to_node, direction="x", symbolic=False, retboth=False,
     ):
-        r"""Computes and returns the ABCD matrix of the beam splitter for
-        the specified coupling.
+        r"""Returns the ABCD matrix of the beam splitter for the specified coupling.
 
         The matrices for transmission and reflection are different for
         the sagittal and tangential planes (:math:`M_s` and :math:`M_t`),
@@ -383,36 +579,36 @@ class Beamsplitter(Surface):
         At the back surface :math:`R_c \rightarrow - R_c` and
         :math:`\alpha_1 \rightarrow - \alpha_2`.
 
-        Parameters
-        ----------
-        from_node : :class:`.OpticalNode`
-            Node to trace from.
-
-        to_node : :class:`.OpticalNode`
-            Node to trace to.
-
-        direction : str, optional
-            Direction of ABCD matrix computation, default is 'x' (tangential plane).
-
-        Returns
-        -------
-        out : :class:`numpy.ndarray`
-            The ABCD matrix for the beam splitter in the given `direction`.
+        See :meth:`.Connector.ABCD` for descriptions of parameters, return values and possible
+        exceptions.
 
         Raises
         ------
-        err1 : :class:`.NodeException`
-            If either `from_node` or `to_node` are not in ``self.nodes``
-            or if `from_node` and `to_node` are both inputs or both outputs.
-
-        err2 : :class:`.TotalReflectionError`
-            If total reflection occurs at the beamsplitter - i.e. if :math:`\sin{\alpha_2} > 1.0`.
+        tre : :class:`.TotalReflectionError`
+            If total reflection occurs for the specified coupling - i.e. if :math:`\sin{\alpha_2} > 1.0`.
         """
-        return super().ABCD(
-            from_node, to_node, direction, symbolic, retboth, _sim_cache
-        )
+        from_node, to_node = self._parse_from_to_nodes(from_node, to_node)
+        self.check_coupling(from_node, to_node)
+
+        M_sym, M_num = self._abcd_matrices[(from_node, to_node, direction)]
+        if M_sym is None:  # Symbolic M is None if refl coupling resulted in total refl.
+            # M_num is a TotalReflectionError instance
+            raise M_num
+
+        if retboth:
+            return M_sym, M_num
+
+        if symbolic:
+            return M_sym
+
+        return M_num
 
     def _get_workspace(self, sim):
+        from finesse.components.modal.beamsplitter import (
+            beamsplitter_fill,
+            BeamsplitterWorkspace,
+        )
+
         _, is_changing = self._eval_parameters()
 
         refill = (
@@ -428,51 +624,56 @@ class Beamsplitter(Surface):
         ws.nr2 = refractive_index(self.p3) or refractive_index(self.p4) or 1
 
         ws.set_fill_fn(beamsplitter_fill)
-        self._allocate_knm_matrices(ws)
+        # Only allocate new memory for scattering matrices for the carrier
+        # simulation. Audio simulation will use the carrier Knm matrices.
+        if not sim.is_audio:
+            self.__allocate_knm_matrices(ws)
+        else:
+            self.__set_audio_ws_knm_matrix_refs(ws)
 
         # Initialise the ABCD matrix memory-views
         if sim.is_modal:
             try:
-                ws.abcd_p1p2_x = self.ABCD(self.p1.i, self.p2.o, "x", _sim_cache=True)
-                ws.abcd_p1p2_y = self.ABCD(self.p1.i, self.p2.o, "y", _sim_cache=True)
+                ws.abcd_p1p2_x = self.ABCD(self.p1.i, self.p2.o, "x")
+                ws.abcd_p1p2_y = self.ABCD(self.p1.i, self.p2.o, "y")
             except TotalReflectionError:
                 ws.abcd_p1p2_x = None
                 ws.abcd_p1p2_y = None
 
                 ws.K12.data[:] = 0
             try:
-                ws.abcd_p2p1_x = self.ABCD(self.p2.i, self.p1.o, "x", _sim_cache=True)
-                ws.abcd_p2p1_y = self.ABCD(self.p2.i, self.p1.o, "y", _sim_cache=True)
+                ws.abcd_p2p1_x = self.ABCD(self.p2.i, self.p1.o, "x")
+                ws.abcd_p2p1_y = self.ABCD(self.p2.i, self.p1.o, "y")
             except TotalReflectionError:
                 ws.abcd_p2p1_x = None
                 ws.abcd_p2p1_y = None
 
                 ws.K21.data[:] = 0
             try:
-                ws.abcd_p3p4_x = self.ABCD(self.p3.i, self.p4.o, "x", _sim_cache=True)
-                ws.abcd_p3p4_y = self.ABCD(self.p3.i, self.p4.o, "y", _sim_cache=True)
+                ws.abcd_p3p4_x = self.ABCD(self.p3.i, self.p4.o, "x")
+                ws.abcd_p3p4_y = self.ABCD(self.p3.i, self.p4.o, "y")
             except TotalReflectionError:
                 ws.abcd_p3p4_x = None
                 ws.abcd_p3p4_y = None
 
                 ws.K34.data[:] = 0
             try:
-                ws.abcd_p4p3_x = self.ABCD(self.p4.i, self.p3.o, "x", _sim_cache=True)
-                ws.abcd_p4p3_y = self.ABCD(self.p4.i, self.p3.o, "y", _sim_cache=True)
+                ws.abcd_p4p3_x = self.ABCD(self.p4.i, self.p3.o, "x")
+                ws.abcd_p4p3_y = self.ABCD(self.p4.i, self.p3.o, "y")
             except TotalReflectionError:
                 ws.abcd_p4p3_x = None
                 ws.abcd_p4p3_y = None
 
                 ws.K43.data[:] = 0
 
-            ws.abcd_p1p3_x = self.ABCD(self.p1.i, self.p3.o, "x", _sim_cache=True)
-            ws.abcd_p1p3_y = self.ABCD(self.p1.i, self.p3.o, "y", _sim_cache=True)
-            ws.abcd_p3p1_x = self.ABCD(self.p3.i, self.p1.o, "x", _sim_cache=True)
-            ws.abcd_p3p1_y = self.ABCD(self.p3.i, self.p1.o, "y", _sim_cache=True)
-            ws.abcd_p2p4_x = self.ABCD(self.p2.i, self.p4.o, "x", _sim_cache=True)
-            ws.abcd_p2p4_y = self.ABCD(self.p2.i, self.p4.o, "y", _sim_cache=True)
-            ws.abcd_p4p2_x = self.ABCD(self.p4.i, self.p2.o, "x", _sim_cache=True)
-            ws.abcd_p4p2_y = self.ABCD(self.p4.i, self.p2.o, "y", _sim_cache=True)
+            ws.abcd_p1p3_x = self.ABCD(self.p1.i, self.p3.o, "x")
+            ws.abcd_p1p3_y = self.ABCD(self.p1.i, self.p3.o, "y")
+            ws.abcd_p3p1_x = self.ABCD(self.p3.i, self.p1.o, "x")
+            ws.abcd_p3p1_y = self.ABCD(self.p3.i, self.p1.o, "y")
+            ws.abcd_p2p4_x = self.ABCD(self.p2.i, self.p4.o, "x")
+            ws.abcd_p2p4_y = self.ABCD(self.p2.i, self.p4.o, "y")
+            ws.abcd_p4p2_x = self.ABCD(self.p4.i, self.p2.o, "x")
+            ws.abcd_p4p2_y = self.ABCD(self.p4.i, self.p2.o, "y")
 
         return ws
 
@@ -496,17 +697,32 @@ class Beamsplitter(Surface):
                 sim.Mq[sim.field(self.p1.o, freq.index, 0)] = self.L / 2
                 sim.Mq[sim.field(self.p2.o, freq.index, 0)] = self.L / 2
 
-    def _allocate_knm_matrices(self, ws):
-        ws.knm_matrices = {}
+    def __allocate_knm_matrices(self, ws):
         Is = np.eye(ws.sim.nhoms, dtype=np.complex128)
         losses = np.ones(ws.sim.nhoms)
 
         couplings = ["12", "21", "34", "43", "13", "31", "24", "42"]
         for c in couplings:
-            matrices = ws.knm_matrices
-            matrices[f"K{c}"] = KnmMatrix(Is.copy(), self._model, self, kdir=c)
-            matrices[f"K{c}_bh"] = KnmMatrix(Is.copy(), self._model, self, kdir=c)
-            matrices[f"K{c}_map"] = KnmMatrix(Is.copy(), self._model, self, kdir=c)
-
-            setattr(ws, f"K{c}", ws.knm_matrices[f"K{c}"])
+            setattr(ws, f"K{c}", KnmMatrix(Is.copy(), self, kdir=c))
             setattr(ws, f"K{c}_loss", losses.copy())
+
+    def __set_audio_ws_knm_matrix_refs(self, ws):
+        DC = ws.sim.DC
+        DC_workspaces = list(filter(lambda x: x.owner is self, DC.workspaces))
+        if not DC_workspaces:
+            raise RuntimeError(
+                "Bug encountered! Could not find a DC simulation workspace "
+                f"associated with Beamsplitter of name {self.name}"
+            )
+        if len(DC_workspaces) > 1:
+            raise RuntimeError(
+                "Bug encountered! Found multiple workspaces in the DC simulation "
+                f"associated with Beamsplitter of name {self.name}"
+            )
+
+        DC_ws = DC_workspaces[0]
+
+        couplings = ["12", "21", "34", "43", "13", "31", "24", "42"]
+        for c in couplings:
+            setattr(ws, f"K{c}", getattr(DC_ws, f"K{c}"))
+            setattr(ws, f"K{c}_loss", getattr(DC_ws, f"K{c}_loss"))

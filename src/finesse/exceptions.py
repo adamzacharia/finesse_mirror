@@ -1,29 +1,8 @@
 """Custom exception types raised by different Finesse functions and class methods."""
 
-import sys
-import traceback
 import re
-from finesse.utilities import ngettext, Singleton
 
-
-try:
-    from IPython.core.ultratb import AutoFormattedTB
-except ImportError:
-    AutoFormattedTB = None
-
-
-def _is_interactive():
-    """Checks if Finesse is run from an interactive shell"""
-    try:
-        shell = get_ipython().__class__.__name__
-        if shell == "ZMQInteractiveShell":
-            return True  # Jupyter notebook or qtconsole
-        elif shell == "TerminalInteractiveShell":
-            return True  # Terminal running IPython
-        else:
-            return False  # Other type (?)
-    except NameError:
-        return False  # Probably standard Python interpreter
+from .utilities import ngettext
 
 
 class FinesseException(Exception):
@@ -100,12 +79,14 @@ class TotalReflectionError(Exception):
         return (self.__from_node, self.__to_node)
 
 
-class KatParserError(ValueError):  # __NODOC__
+class KatParserError(ValueError):
     """Kat file parser error"""
 
     def __init__(self, message, **kwargs):
+        from .environment import is_interactive, TracebackHandler
+
         tb = TracebackHandler()
-        if _is_interactive() and not tb.show_tb:
+        if is_interactive() and not tb.show_tb:
             head = "\t(use finesse.tb() to see the full traceback)\n"
         else:
             head = "\n"
@@ -132,7 +113,7 @@ class KatParserError(ValueError):  # __NODOC__
 
         Returns
         -------
-        :class:`KatParserError`
+        :class:`.KatParserError`
             The parser error.
         """
         message_lines = []
@@ -173,7 +154,7 @@ class KatParserError(ValueError):  # __NODOC__
 
         Parameters
         ----------
-        statement : :class:`~finesse.script.grammar.ParsedStatement`
+        statement : :class:`.ParsedStatement`
             The offending statement.
 
         Other Parameters
@@ -183,7 +164,7 @@ class KatParserError(ValueError):  # __NODOC__
 
         Returns
         -------
-        :class:`KatParserError`
+        :class:`.KatParserError`
             The parser error.
         """
         from finesse.script.spec import KatSpec
@@ -216,13 +197,13 @@ class KatParserError(ValueError):  # __NODOC__
 
         Parameters
         ----------
-        exception_or_message : Exception or str
+        exception_or_message : :py:class:`Exception` or str
             The original exception from which to make the message, or the message.
 
-        adapter : :class:`.spec.InstructionAdapter`
+        adapter : :class:`.InstructionAdapter`
             The parsed instruction's adapter.
 
-        statement : :class:`~finesse.script.grammar.ParsedStatement`
+        statement : :class:`.ParsedStatement`
             The offending statement.
 
         script : str
@@ -230,7 +211,7 @@ class KatParserError(ValueError):  # __NODOC__
 
         Returns
         -------
-        :class:`KatParserError`
+        :class:`.KatParserError`
             The parser error.
         """
         from finesse.script.grammar import FunctionClosure
@@ -285,13 +266,13 @@ class KatParserError(ValueError):  # __NODOC__
 
         Parameters
         ----------
-        adapter : :class:`.spec.InstructionAdapter`
+        adapter : :class:`.InstructionAdapter`
             The parsed instruction's adapter.
 
-        statement : :class:`~finesse.script.grammar.ParsedStatement`
+        statement : :class:`.ParsedStatement`
             The offending statement.
 
-        previous_statement : :class:`~finesse.script.grammar.ParsedStatement`
+        previous_statement : :class:`.ParsedStatement`
             The previously defined statement.
 
         script : str
@@ -299,7 +280,7 @@ class KatParserError(ValueError):  # __NODOC__
 
         Returns
         -------
-        :class:`KatParserError`
+        :class:`.KatParserError`
             The parser error.
         """
         return cls.with_parsed_statement(
@@ -312,7 +293,9 @@ class KatParserError(ValueError):  # __NODOC__
         )
 
     def _render_traceback_(self):
-        """ use custom traceback in IPython/Jupyter"""
+        """Use custom traceback in IPython/Jupyter"""
+        from .environment import TracebackHandler
+
         tb = TracebackHandler()
         tb.store_tb()
         return tb.get_stb()
@@ -340,10 +323,10 @@ class KatParserError(ValueError):  # __NODOC__
         exception : Exception
             The thrown exception.
 
-        adapter : :class:`.spec.InstructionAdapter`
+        adapter : :class:`.InstructionAdapter`
             The parsed instruction's adapter.
 
-        statement : :class:`~finesse.script.grammar.ParsedStatement`
+        statement : :class:`.ParsedStatement`
             The offending statement.
         """
         if getattr(exception, "interpreted", False):
@@ -405,54 +388,3 @@ class KatParserError(ValueError):  # __NODOC__
 
         # Label that this exception was interpreted.
         exception.interpreted = True
-
-
-class TracebackHandler(metaclass=Singleton):
-    """Handler for user errors during parse and build.
-
-    This detects the environment within which the user is running Finesse - either a normal Python
-    terminal or script or within IPython or JupyterLab. Depending on the environment, either
-    complete tracebacks are shown or else only the error message.
-
-    The behaviour of this handler can be configured globally using :meth:`finesse.show_tracebacks`.
-
-    This is a singleton.
-    """
-
-    def __init__(self):
-        self.show_tb = False
-        self.etype = None
-        self.evalue = None
-        self.tb = None
-        self.stb = None
-        self.text = None
-
-        if AutoFormattedTB is not None:
-            a = AutoFormattedTB(mode="Context", color_scheme="Neutral", tb_offset=1)
-        else:
-            a = None
-
-        self.a = a
-
-    def store_tb(self):
-        self.etype, self.evalue, self.tb = sys.exc_info()
-
-        if AutoFormattedTB is not None:
-            self.stb = self.a.structured_traceback(
-                self.etype, self.evalue, self.tb, tb_offset=1
-            )
-            self.text = self.a.stb2text(self.stb)
-        else:
-            self.text = traceback.format_exc()
-
-    def get_stb(self):
-        if self.show_tb:
-            return self.stb
-        else:
-            return self.stb[-1:]
-
-    def get_text(self):
-        return self.text
-
-    def show_last(self):
-        print(self.text)

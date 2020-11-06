@@ -89,6 +89,7 @@ def test_non_existent_reference_parameter_invalid(parser):
         )
 
 
+@pytest.mark.xfail(reason="fixed in !33")
 def test_self_reference_parameter_invalid(parser):
     """Test a component parameter that references itself is invalid."""
     with pytest.raises(

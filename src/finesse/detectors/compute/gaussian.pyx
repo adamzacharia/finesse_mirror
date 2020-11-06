@@ -1,3 +1,5 @@
+from libc.stdlib cimport calloc, free
+
 from finesse.cymath cimport complex_t
 from finesse.cymath.gaussbeam cimport (
     gouy,
@@ -7,12 +9,14 @@ from finesse.cymath.gaussbeam cimport (
     z_q,
     z_R,
     radius_curvature,
+    overlap,
 )
-from finesse.components.matrixfill cimport (
+from finesse.detectors.workspace cimport (
     DetectorWorkspace,
     OutputFuncWrapper,
 )
 from finesse.components.modal.cavity cimport CavityWorkspace
+from finesse.components.modal.space cimport SpaceWorkspace
 from finesse.simulations.base cimport BaseSimulation, NodeBeamParam
 
 
@@ -196,3 +200,103 @@ cdef c_cp_detector_output(DetectorWorkspace dws):
         return z_q(q)
     if ws.detecting == CavityProperty.SOURCEROC:
         return radius_curvature(q)
+
+
+### astigmatism detector ###
+
+cdef class AstigmatismDetectorWorkspace(DetectorWorkspace):
+    cdef readonly:
+        BaseSimulation sim
+        Py_ssize_t node_index
+
+    def __init__(self, owner, sims):
+        super().__init__(owner, sims)
+
+        for sim in sims:
+            if sim.is_audio:
+                continue
+
+            self.sim = sim
+
+        self.node_index = self.sim.node_id(owner.node)
+
+        self.set_output_fn(astig_detector_output)
+
+astig_detector_output = OutputFuncWrapper.make_from_ptr(c_astig_detector_output)
+cdef c_astig_detector_output(DetectorWorkspace dws):
+    cdef:
+        AstigmatismDetectorWorkspace ws = <AstigmatismDetectorWorkspace> dws
+        NodeBeamParam trace_entry = ws.sim.trace[ws.node_index]
+        complex_t qx, qy
+
+    qx = trace_entry.qx
+    qy = trace_entry.qy
+
+    return 1.0 - overlap(qx, qy)
+
+
+### accumulated Gouy phase detector ###
+
+cdef class GouyDetectorWorkspace(DetectorWorkspace):
+    cdef readonly BaseSimulation sim
+    cdef double** gouy_targets
+    cdef Py_ssize_t N
+
+    def __init__(self, owner, sims):
+        super().__init__(owner, sims)
+
+        for sim in sims:
+            if sim.is_audio:
+                continue
+
+            self.sim = sim
+
+        cdef list spaces = owner.spaces
+        self.N = len(spaces)
+
+        self.gouy_targets = <double**> calloc(self.N, sizeof(double*))
+        if self.gouy_targets == NULL:
+            raise MemoryError()
+
+        cdef Plane plane = X if owner.direction == "x" else Y
+
+        cdef SpaceWorkspace sws
+        cdef Py_ssize_t i, j
+        for i in range(self.N):
+            space = spaces[i]
+            for ws in sim.workspaces:
+                if ws.owner is space:
+                    sws = <SpaceWorkspace> ws
+                    if plane == X:
+                        self.gouy_targets[i] = &(sws.sv.gouy_x)
+                    else:
+                        self.gouy_targets[i] = &(sws.sv.gouy_y)
+
+                    break
+
+            if self.gouy_targets[i] == NULL:
+                raise RuntimeError(
+                    "Bug encountered! Could not find a workspace associated "
+                    f"with the Space of name {space.name}"
+                )
+
+        self.set_output_fn(acc_gouy_detector_output)
+
+    def __dealloc__(self):
+        if self.gouy_targets != NULL:
+            free(self.gouy_targets)
+            self.gouy_targets = NULL
+
+
+acc_gouy_detector_output = OutputFuncWrapper.make_from_ptr(c_acc_gouy_detector_output)
+cdef c_acc_gouy_detector_output(DetectorWorkspace dws):
+    cdef:
+        GouyDetectorWorkspace ws = <GouyDetectorWorkspace> dws
+
+        Py_ssize_t i
+        double acc = 0.0
+
+    for i in range(ws.N):
+        acc += ws.gouy_targets[i][0]
+
+    return acc

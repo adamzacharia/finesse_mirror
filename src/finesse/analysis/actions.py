@@ -1,10 +1,12 @@
 """
 Actions
 """
+
+from finesse.exceptions import ParameterLocked
 from finesse.solutions import BaseSolution
 from finesse.analysis.runners import run_axes_scan
 from finesse.solutions import ArraySolution
-from finesse.element import ParameterLocked, Parameter
+from finesse.parameter import Parameter
 
 import regex as re
 import logging
@@ -119,10 +121,6 @@ class Action:
             finally:
                 for p in params:
                     p.is_tunable = False
-
-                for el in model.elements.values():
-                    if hasattr(el, "_clear_sim_abcd_cache"):
-                        el._clear_sim_abcd_cache()
 
         return s
 
@@ -369,7 +367,7 @@ class Xaxis(XNaxis):
 
     Parameters
     ----------
-    param : :class:`.ModelParameter`
+    param : :class:`.Parameter`
         Parameter of component to scan.
     mode : str
         'lin' or 'log' for linear or logarithmic step sizes.
@@ -379,9 +377,6 @@ class Xaxis(XNaxis):
         Number of steps between start and end.
     offset : float, optional
         Offset to scanned values. For a given xaxis point, `param` will be set to `x[i] + offset`.
-
-    Other Parameters
-    ----------------
     name : str, optional
         Name used for storage of the results; defaults to "xaxis".
     """

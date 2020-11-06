@@ -10,15 +10,14 @@ import math
 import networkx as nx
 import numpy as np
 
-from finesse import _CONFIG
-
+from finesse.config import FinesseConfig
 import finesse.components as components
-from finesse.components.modal.cavity import CavityWorkspace
 import finesse.tracing.ctracer as ctracer
 from finesse.components.node import OpticalNode, Port
 from finesse.cymath.math import sgn
-from finesse import constants
-from finesse.element import info_parameter, ModelElement
+from finesse.constants import values as constants
+from finesse.element import ModelElement
+from finesse.parameter import info_parameter
 from finesse.gaussian import BeamParam
 
 LOGGER = logging.getLogger(__name__)
@@ -50,12 +49,11 @@ class Cavity(ModelElement):
     holds symbolic expressions for each physical attribute of the cavity. Numeric values
     corresponding to these attributes are obtained through the relevant properties.
 
-    Adding a Cavity to a :class:`finesse.model.Model` results in the beam parameters of all
-    nodes in the cavity path being set according to the cavity eigenmode (:attr:`Cavity.q`)
-    when a beam trace is performed (e.g. at the start of a modal based simulation). The mode
-    of the cavity is then also used as a trace starting point when setting beam parameters
-    at nodes outside of the cavity - see :ref:`tracing_manual` for details on the beam tracing
-    algorithm.
+    Adding a Cavity to a :class:`.Model` results in the beam parameters of all nodes in the cavity
+    path being set according to the cavity eigenmode (:attr:`Cavity.q`) when a beam trace is
+    performed (e.g. at the start of a modal based simulation). The mode of the cavity is then also
+    used as a trace starting point when setting beam parameters at nodes outside of the cavity - see
+    :ref:`tracing_manual` for details on the beam tracing algorithm.
 
     Parameters
     ----------
@@ -355,7 +353,7 @@ class Cavity(ModelElement):
         if self.has_model:
             lambda0 = self._model.lambda0
         else:
-            lambda0 = _CONFIG["constants"].getfloat("lambda0")
+            lambda0 = FinesseConfig()["constants"].getfloat("lambda0")
 
         return lambda0
 
@@ -935,6 +933,8 @@ class Cavity(ModelElement):
         ctracer.update_rt_abcd(self.__tree, self._ABCDx, self._ABCDy)
 
     def _get_workspace(self, sim):
+        from finesse.components.modal.cavity import CavityWorkspace
+
         return CavityWorkspace(self, sim)
 
     def initialise(self):

@@ -26,7 +26,7 @@
     manual/index
     usage/index
     syntax/index
-    api/finesse
+    api/index
     developer/index
 
 .. toctree::

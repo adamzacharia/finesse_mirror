@@ -16,3 +16,4 @@
     finesse.components.modal.modulator
     finesse.components.modal.signal
     finesse.components.modal.space
+    finesse.components.modal.variable

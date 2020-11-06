@@ -6,7 +6,6 @@ from finesse.cmatrix cimport SubCCSView, SubCCSView1DArray
 from finesse.knm cimport KnmMatrix
 from finesse.simulations.base cimport frequency_info_t, NodeBeamParam
 from finesse.simulations cimport BaseSimulation
-from finesse.components.matrixfill cimport ConnectorWorkspace, BaseCValues, FillFuncWrapper
 from finesse.cymath.math cimport sgn
 import numpy as np
 cimport numpy as np
@@ -71,10 +70,10 @@ cdef object c_laser_fill_rhs(ConnectorWorkspace cws):
     Parameters
     ----------
 
-    laser : :class:`finesse.components.laser.Laser`
+    laser : :class:`.Laser`
         The laser object to fill.
 
-    sim : :class:`finesse.simulations.base.BaseSimulation`
+    sim : :class:`.BaseSimulation`
         A handle to the simulation.
 
     values : dict
@@ -98,8 +97,8 @@ cdef object c_laser_fill_rhs(ConnectorWorkspace cws):
         )
     else:
         for i in range(ws.sim.model_data.num_HOMs):
-            ws.sim.set_source(
-                ws.owner.p1.o, ws.fsrc_car_idx, i, Ein * ws.power_coeffs[i],
+            ws.sim.set_source_fast(
+                ws.node_id, ws.fsrc_car_idx, i, Ein * ws.power_coeffs[i],
             )
 
 
@@ -141,8 +140,8 @@ cdef void set_tem_gouy_phases(LaserWorkspace ws):
     cdef:
         NodeBeamParam q_p1o = ws.sim.trace[ws.P1o_id]
 
-        double gouy_x = gouy(q_p1o.qx)
-        double gouy_y = gouy(q_p1o.qy)
+        double gouy_x
+        double gouy_y
         double phase00 = 0.0
         double phase
 
@@ -151,6 +150,9 @@ cdef void set_tem_gouy_phases(LaserWorkspace ws):
 
     if not q_p1o.is_changing:
         return
+
+    gouy_x = gouy(q_p1o.qx)
+    gouy_y = gouy(q_p1o.qy)
 
     if ws.sim.model_data.zero_tem00_gouy:
         phase00 = 0.5 * gouy_x + 0.5 * gouy_y

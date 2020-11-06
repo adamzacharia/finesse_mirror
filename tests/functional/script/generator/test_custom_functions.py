@@ -1,6 +1,6 @@
 """Kat file generator custom function tests."""
 
-from finesse.element import CONSTANTS
+from finesse.symbols import CONSTANTS
 from finesse.components import Laser
 from finesse.script.generator import KatGenerator
 

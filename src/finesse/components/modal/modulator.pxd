@@ -1,4 +1,5 @@
-from finesse.components.matrixfill cimport ConnectorWorkspace, BaseCValues
+from finesse.components.workspace cimport ConnectorWorkspace, FillFuncWrapper
+from finesse.element cimport BaseCValues
 from finesse.cmatrix cimport SubCCSView, SubCCSView1DArray
 from finesse.knm cimport KnmMatrix, KnmWorkspace
 from finesse.simulations.base cimport frequency_info_t, ModelData, BaseSimulation
@@ -9,6 +10,7 @@ cimport numpy as np
 
 cdef class ModulatorWorkspace(ConnectorWorkspace):
     cdef public:
+        # Complete scattering matrices for each propagation direction
         KnmMatrix K12
         KnmMatrix K21
 
@@ -16,7 +18,6 @@ cdef class ModulatorWorkspace(ConnectorWorkspace):
         double nr1
         double nr2
 
-        dict knm_matrices
         dict coupling_orders
 
     cdef:

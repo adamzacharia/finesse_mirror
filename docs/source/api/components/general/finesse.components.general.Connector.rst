@@ -28,4 +28,5 @@
     Connector.__init__
     Connector.coupling_type
     Connector.interaction_type
+    Connector.check_coupling
     Connector.ABCD

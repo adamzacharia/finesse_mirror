@@ -1,9 +1,18 @@
 from finesse.cmatrix cimport SubCCSView, SubCCSView1DArray, SubCCSView2DArray
 from finesse.knm cimport KnmMatrix, KnmWorkspace
 from finesse.cymath cimport complex_t
-from finesse.simulations.base cimport frequency_info_t, ModelData
+from finesse.simulations.base cimport frequency_info_t, ModelData, NodeBeamParam
 from finesse.simulations cimport BaseSimulation
-from finesse.components.matrixfill cimport ConnectorWorkspace, BaseCValues
+from finesse.element cimport BaseCValues
+from finesse.components.workspace cimport ConnectorWorkspace, FillFuncWrapper
+
+from finesse.cyexpr cimport (
+    cy_expr,
+    cy_expr_new,
+    cy_expr_init,
+    cy_expr_free,
+    cy_expr_eval,
+)
 
 from cpython.ref cimport PyObject
 
@@ -62,15 +71,23 @@ cdef class MirrorWorkspace(ConnectorWorkspace):
         complex_t field_to_Fz
         complex_t z_to_field
         int audio_fill_mode
+
+        # Complete scattering matrices for each propagation direction
         KnmMatrix K11
         KnmMatrix K12
         KnmMatrix K21
         KnmMatrix K22
+        # NOTE (sjr) The above should remain as the full scattering matrices
+        #            (i.e. composite over each scattering type) whilst extra
+        #            KnmMatrix objects should be stored here for the different
+        #            types (i.e. K11_map, K11_aperture, etc.)
+
+        # Arrays of scattering losses for each mode coupling
         double[::1] K11_loss
         double[::1] K12_loss
         double[::1] K21_loss
         double[::1] K22_loss
-        dict knm_matrices
+
         Py_ssize_t car_p1o_rhs_idx, car_p1i_rhs_idx
         Py_ssize_t car_p2o_rhs_idx, car_p2i_rhs_idx
         Py_ssize_t car_p_num_hom
@@ -101,6 +118,16 @@ cdef class MirrorWorkspace(ConnectorWorkspace):
         Py_ssize_t P2i_id
         Py_ssize_t P2o_id
 
+        # Only elements C of ABCD matrices can change, store pointers
+        # to compiled changing expression for these elements here
+        # -> size 8 as there are 8 different coupling, plane combos
+        # -> order of these corresponds exactly to order of matrix views above
+        cy_expr* sym_abcd_Cs[8]
+
+        # Direct pointer access to C element of each ABCD matrix for
+        # convenience in updating
+        double* abcd_Cs[8]
+
         KnmWorkspace K11_ws_x
         KnmWorkspace K11_ws_y
         KnmWorkspace K22_ws_x
@@ -110,6 +137,9 @@ cdef class MirrorWorkspace(ConnectorWorkspace):
         KnmWorkspace K12_ws_y
         KnmWorkspace K21_ws_x
         KnmWorkspace K21_ws_y
+
+    cpdef compile_abcd_cy_exprs(self)
+    cpdef update_parameter_values(self)
 
 
 cdef void initialise_knm_workspaces(MirrorWorkspace ws) nogil
