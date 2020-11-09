@@ -20,3 +20,4 @@
     :toctree: generated/
 
     transform_beam_param
+    ws_overlap
