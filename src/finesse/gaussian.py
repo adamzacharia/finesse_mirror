@@ -148,6 +148,7 @@ def ws_overlap(qp, woffset, soffset, wpts=200, spts=200):
         finesse.configure(plotting=True)
 
         import finesse.gaussian as gaussian
+        from finesse.plotting.plot import ws_phase_space
 
         import matplotlib.pyplot as plt
 
@@ -158,24 +159,11 @@ def ws_overlap(qp, woffset, soffset, wpts=200, spts=200):
         # maximum offset of 1 mm in beam size and 1 cm in defocus
         W, S, OL = gaussian.ws_overlap(qp, woffset=1e-3, soffset=1e-2)
 
-        fig = plt.figure()
-
-        # Now plot the filled contours of overlap with custom levels
-        CS = plt.contourf(
+        # Now plot this as contours of overlap with custom levels
+        fig, ax = ws_phase_space(
             W, S, OL,
-            cmap=plt.cm.bone,
             levels=[0.6, 0.8, 0.84, 0.88, 0.92, 0.94, 0.96, 0.98, 0.995, 0.999],
         )
-        # And show the contour lines themselves
-        CS2 = plt.contour(W, S, OL, levels=CS.levels, colors='k', linestyles='--')
-        plt.clabel(CS2, inline=True, colors='k')
-
-        # Adjust the xtick labels to mm
-        fig.axes[0].set_xticklabels(f"{1e3*x:.2f}" for x in fig.axes[0].get_xticks())
-
-        plt.xlabel("Gaussian mode size $w$ [mm]")
-        plt.ylabel("Gaussian defocus $S$ [1/m]");
-
     """
     if not isinstance(qp, BeamParam):
         raise TypeError("Expected argument qp to be of type BeamParam.")
