@@ -31,12 +31,17 @@ from cpython.ref cimport PyObject, Py_XINCREF, Py_XDECREF
 from libc.string cimport strcmp, memcpy
 from libc.stdlib cimport free, calloc
 
+import logging
+
 ctypedef (double*, double*, double*, double*, double*, double*, double*, double*) ptr_tuple_8
 
 cdef extern from "constants.h":
     long double PI
     double C_LIGHT
     double DEG2RAD
+
+
+LOGGER = logging.getLogger(__name__)
 
 
 cdef class MirrorValues(BaseCValues):
@@ -493,11 +498,17 @@ cdef void flag_changing_knm_workspaces(MirrorWorkspace ws):
     ws.K11_ws_y.is_mm_changing = q_p1i.is_changing
     ws.K11_ws_y.is_alignment_changing = ybeta_changing
 
+    if knm_ws_is_changing(&ws.K11_ws_x) or knm_ws_is_changing(&ws.K11_ws_y):
+        LOGGER.info("%s.K11 is changing", ws.owner.name)
+
     # Reflection at port p2 -> p2
     ws.K22_ws_x.is_mm_changing = q_p2i.is_changing
     ws.K22_ws_x.is_alignment_changing = xbeta_changing
     ws.K22_ws_y.is_mm_changing = q_p2i.is_changing
     ws.K22_ws_y.is_alignment_changing = ybeta_changing
+
+    if knm_ws_is_changing(&ws.K22_ws_x) or knm_ws_is_changing(&ws.K22_ws_y):
+        LOGGER.info("%s.K22 is changing", ws.owner.name)
 
     # Transmission at port p1 -> p2
     ws.K12_ws_x.is_mm_changing = q_p1_or_p2_changing
@@ -505,12 +516,17 @@ cdef void flag_changing_knm_workspaces(MirrorWorkspace ws):
     ws.K12_ws_y.is_mm_changing = q_p1_or_p2_changing
     ws.K12_ws_y.is_alignment_changing = ybeta_changing
 
+    if knm_ws_is_changing(&ws.K12_ws_x) or knm_ws_is_changing(&ws.K12_ws_y):
+        LOGGER.info("%s.K12 is changing", ws.owner.name)
+
     # Transmission at port p2 -> p1
     ws.K21_ws_x.is_mm_changing = q_p1_or_p2_changing
     ws.K21_ws_x.is_alignment_changing = xbeta_changing
     ws.K21_ws_y.is_mm_changing = q_p1_or_p2_changing
     ws.K21_ws_y.is_alignment_changing = ybeta_changing
 
+    if knm_ws_is_changing(&ws.K21_ws_x) or knm_ws_is_changing(&ws.K21_ws_y):
+        LOGGER.info("%s.K21 is changing", ws.owner.name)
 
 cdef void update_changing_knm_workspaces(MirrorWorkspace ws) nogil:
     cdef:
