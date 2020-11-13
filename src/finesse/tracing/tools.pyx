@@ -1,5 +1,7 @@
 #cython: boundscheck=False, wraparound=False, initializedcheck=False
 
+cimport cython
+
 cimport numpy as np
 import numpy as np
 
@@ -83,7 +85,11 @@ def compute_abcd(
         M = compute_numeric_abcd(t, direction)
 
     if solution_name is None:
-        solution_name = f"ABCD_{from_node.full_name}_{to_node.full_name}_{direction}"
+        with cython.wraparound(True):
+            fn = path.nodes_only[0]
+            tn = path.nodes_only[-1]
+
+        solution_name = f"ABCD_{fn.full_name}_{tn.full_name}_{direction}"
         if symbolic:
             solution_name += "_sym"
 
@@ -375,7 +381,11 @@ def propagate_beam(
         node_info, comp_info = propagate_beam_numeric(t, q_in, direction)
 
     if solution_name is None:
-        solution_name = f"Propagation_{from_node.full_name}_{to_node.full_name}_{direction}"
+        with cython.wraparound(True):
+            fn = path.nodes_only[0]
+            tn = path.nodes_only[-1]
+
+        solution_name = f"Propagation_{fn.full_name}_{tn.full_name}_{direction}"
         if symbolic:
             solution_name += "_sym"
 
@@ -550,7 +560,11 @@ def astigmatism(
     qy_in = make_input_q(qy_in, t.node, "y", **kwargs)
 
     if solution_name is None:
-        solution_name = f"Astigmatism_{from_node.full_name}_{to_node.full_name}"
+        with cython.wraparound(True):
+            fn = path.nodes_only[0]
+            tn = path.nodes_only[-1]
+
+        solution_name = f"Astigmatism_{fn.full_name}_{tn.full_name}"
         if symbolic:
             solution_name += "_sym"
 
