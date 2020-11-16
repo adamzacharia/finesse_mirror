@@ -5,6 +5,7 @@ SPHINXBUILD   = sphinx-build
 SPHINXPROJ    = Finesse
 SOURCEDIR     = source
 BUILDDIR      = build
+RESLATE       = reslate
 PKGDIR        = ../src/finesse/
 SRCDIRS       = $(shell find ../src/finesse/ -type d)
 SRCFILES      = $(shell find ../src/finesse/ -type f -name '*')
@@ -27,36 +28,52 @@ clean:
 sourcecode:
 	$(MAKE) -C ../
 
-html: sourcecode
+apipages:
+	$(RESLATE) $(PKGDIR)
+
+clean_apipages:
+	$(RESLATE) --clean
+
+html_build: sourcecode apipages
 	$(SPHINXBUILD) -M html $(SOURCEDIR) $(BUILDDIR) $(ALLSPHINXOPTS)
 	@echo
 	@echo "Build finished. The HTML pages are in $(BUILDDIR)/html."
 
-latex: sourcecode
+html: html_build clean_apipages
+
+latex_build: sourcecode apipages
 	$(SPHINXBUILD) -M latex $(SOURCEDIR) $(BUILDDIR) $(ALLSPHINXOPTS)
 	@echo
 	@echo "Build finished. The LaTeX files are in $(BUILDDIR)/latex."
 
-latexpdf: sourcecode
+latex: latex_build clean_apipages
+
+latexpdf_build: sourcecode apipages
 	$(SPHINXBUILD) -M latex $(SOURCEDIR) $(BUILDDIR) $(ALLSPHINXOPTS)
 	@echo
 	@echo "Build finished. The LaTeX files are in $(BUILDDIR)/latex."
 	@echo "Running make on the LaTeX files in $(BUILDDIR)/latex..."
 	$(MAKE) -C $(BUILDDIR)/latex all-pdf
 
-man: sourcecode
+latexpdf: latexpdf_build clean_apipages
+
+man_build: sourcecode apipages
 	$(SPHINXBUILD) -M man $(SOURCEDIR) $(BUILDDIR) $(ALLSPHINXOPTS)
 	@echo
 	@echo "Build finished. The manual pages are in $(BUILDDIR)/man."
 
-epub: sourcecode
+man: man_build clean_apipages
+
+epub_build: sourcecode apipages
 	$(SPHINXBUILD) -M epub $(ALLSPHINXOPTS) $(BUILDDIR)/epub
 	@echo
 	@echo "Build finished. The epub file is in $(BUILDDIR)/epub."
 
-text: sourcecode
+epub: epub_build clean_apipages
+
+text_build: sourcecode apipages
 	$(SPHINXBUILD) -M text $(ALLSPHINXOPTS) $(BUILDDIR)/text
 	@echo
 	@echo "Build finished. The text files are in $(BUILDDIR)/text."
 
-# TODO: add more targets for different doc formats
+text: text_build clean_apipages
