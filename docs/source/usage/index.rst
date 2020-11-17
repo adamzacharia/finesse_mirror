@@ -14,6 +14,7 @@ advanced usage via the new script syntax and Python API.
 
     legacy_mode
     syntax
+    updating_params
     nodesystem/index
     homs/index
     logging
