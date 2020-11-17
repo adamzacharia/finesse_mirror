@@ -29,7 +29,7 @@ sourcecode:
 	$(MAKE) -C ../
 
 apipages:
-	$(RESLATE) $(PKGDIR)
+	$(RESLATE) $(PKGDIR) -v
 
 clean_apipages:
 	$(RESLATE) --clean
