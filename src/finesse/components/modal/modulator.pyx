@@ -20,10 +20,16 @@ import numpy as np
 cimport numpy as np
 from scipy.special import jn
 
+import logging
+
 cdef extern from "constants.h":
     long double PI
     double C_LIGHT
     double DEG2RAD
+
+
+LOGGER = logging.getLogger(__name__)
+
 
 cdef class ModulatorWorkspace(ConnectorWorkspace):
     def __init__(self, object owner, BaseSimulation sim, bint refill):
@@ -139,10 +145,15 @@ cdef void flag_changing_knm_workspaces(ModulatorWorkspace ws):
     ws.K12_ws_x.is_mm_changing = is_changing
     ws.K12_ws_y.is_mm_changing = is_changing
 
+    if knm_ws_is_changing(&ws.K12_ws_x) or knm_ws_is_changing(&ws.K12_ws_y):
+        LOGGER.info("%s.K12 is changing", ws.owner.name)
+
     # Transmission at port p2 -> p1
     ws.K21_ws_x.is_mm_changing = is_changing
     ws.K21_ws_y.is_mm_changing = is_changing
 
+    if knm_ws_is_changing(&ws.K21_ws_x) or knm_ws_is_changing(&ws.K21_ws_y):
+        LOGGER.info("%s.K21 is changing", ws.owner.name)
 
 cdef void update_changing_knm_workspaces(ModulatorWorkspace ws) nogil:
     cdef:

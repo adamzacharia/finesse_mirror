@@ -1,18 +1,8 @@
 # path to package source code relative to package root
-package_source_path: src\finesse
+package_source_path: src/finesse
 
 # path to package documentation source relative to package root
-docs_source_path: docs\source
-
-# should reslate do any cleaning of API doc files
-clean:
-    # default behaviour is no cleaning, only modifying
-    clean: False
-
-    # if clean is True, then only remove .rst files by default...
-    only_rst: True
-    # ... and don't remove API/index.rst if it exists
-    rm_index: False
+docs_source_path: docs/source
 
 # files and patterns to exclude from documenting
 exclude:
