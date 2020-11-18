@@ -4,7 +4,7 @@
 # builds. This means it's clear to see when we have build failures rather than failed tests.
 
 # Use Miniconda3 image so we can test installation via conda.
-image: continuumio/miniconda3:latest
+image: quay.io/igwn/base:conda  # Suggested by Duncan Macleod (https://chat.ligo.org/ligo/pl/j7dsz1m9zbdkupro8t8zkeyswh).
 
 # CI stages.
 stages:
