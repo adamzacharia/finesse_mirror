@@ -225,6 +225,7 @@ EXTRAS = {
         "flake8",
         "flake8-bugbear",
         "hypothesis",
+        "reslate",
     ],
     "graphviz": ["pygraphviz",],
 }
