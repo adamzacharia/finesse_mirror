@@ -29,6 +29,12 @@ from finesse.solutions import (
     AstigmatismSolution,
 )
 
+import logging
+
+
+LOGGER = logging.getLogger(__name__)
+
+
 ### Composite ABCD matrices ###
 
 def compute_abcd(
@@ -197,6 +203,14 @@ def acc_gouy(
     cdef TraceTree t = TraceTree.from_path(path.nodes_only)
 
     q_in = make_input_q(q_in, t.node, direction, **kwargs)
+    if q_in.wavelength != t.node._model.lambda0:
+        LOGGER.warning(
+            "In acc_gouy:\n"
+            "    Wavelength of input beam parameter (%s m) not equal "
+            "to wavelength of model associated with path (%s m).",
+            q_in.wavelength,
+            t.node._model.lambda0,
+        )
 
     if symbolic:
         return compute_symbolic_acc_gouy(t, q_in, direction, deg)
@@ -374,6 +388,14 @@ def propagate_beam(
     cdef TraceTree t = TraceTree.from_path(path.nodes_only)
 
     q_in = make_input_q(q_in, t.node, direction, **kwargs)
+    if q_in.wavelength != t.node._model.lambda0:
+        LOGGER.warning(
+            "In propagate_beam:\n"
+            "    Wavelength of input beam parameter (%s m) not equal "
+            "to wavelength of model associated with path (%s m).",
+            q_in.wavelength,
+            t.node._model.lambda0,
+        )
 
     if symbolic:
         node_info, comp_info = propagate_beam_symbolic(t, q_in, direction)
@@ -557,7 +579,24 @@ def astigmatism(
     cdef TraceTree t = TraceTree.from_path(path.nodes_only)
 
     qx_in = make_input_q(qx_in, t.node, "x", **kwargs)
+    if qx_in.wavelength != t.node._model.lambda0:
+        LOGGER.warning(
+            "In astigmatism:\n"
+            "    Wavelength of input tangential beam parameter (%s m) not equal "
+            "to wavelength of model associated with path (%s m).",
+            qx_in.wavelength,
+            t.node._model.lambda0,
+        )
+
     qy_in = make_input_q(qy_in, t.node, "y", **kwargs)
+    if qy_in.wavelength != t.node._model.lambda0:
+        LOGGER.warning(
+            "In astigmatism:\n"
+            "    Wavelength of input sagittal beam parameter (%s m) not equal "
+            "to wavelength of model associated with path (%s m).",
+            qy_in.wavelength,
+            t.node._model.lambda0,
+        )
 
     if solution_name is None:
         with cython.wraparound(True):

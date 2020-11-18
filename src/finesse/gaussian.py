@@ -34,6 +34,18 @@ def transform_beam_param(ABCD, q1, nr1=1, nr2=1):
     :math:`n_{r,2}` are the refractive indices of the source and target
     media respectively.
 
+    .. note::
+
+        The method :meth:`.Model.propagate_beam` should be preferred over this in most cases,
+        as it will automatically take into account refractive indices of spaces. With that
+        method, you can simply specify the input and output nodes associated with the component
+        you want to transform over and get back a :class:`.PropagationSolution` instance on
+        which you can find the resulting beam parameter with :meth:`.PropagationSolution.q`.
+
+        This function is more intended for array-calculations (i.e. where `q1` is an array
+        of beam parameters or complex values) and cases where `ABCD` is a manually defined
+        matrix.
+
     Parameters
     ----------
     ABCD : :class:`numpy.ndarray`
