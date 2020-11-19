@@ -721,7 +721,7 @@ def debug():
 @debug_option
 @click.pass_context
 def ast(ctx, input_file, layout, graphviz):
-    """Plot model abstract syntax tree."""
+    """Plot parsed syntax tree."""
     from finesse.script.builder import KatParser
 
     # Get state object to set verbosity, etc.
