@@ -92,23 +92,17 @@ class ABCDSolution(BaseSolution):
 
 
 class PropagationSolution(BaseSolution):
-    """Solution representation of a call to :func:`finesse.tracing.tools.propagate_beam`.
+    """Solution representation of a call to :func:`.propagate_beam`.
 
     This class contains useful attributes and methods for accessing properties of the
     beam that was propagated through the path specified by the above function call. If
     this propagation call was symbolic then each property returned from this class will
     also be symbolic - evaluate these using the ``eval`` method of the symbolic expression.
 
-    Parameters
-    ----------
-    name : str
-        Name of solution object.
+    Note that PropagationSolution objects are returned via :func:`.propagate_beam`
+    (or :meth:`.Model.propagate_beam`), they should, in general, not be created manually.
 
-    node_info : dict
-        Dictionary of node beam parameter and ABCD matrix info.
-
-    comp_info : dict
-        Dictionary of component beam parameter and accumulated Gouy phase data.
+    See :ref:`propagating_beams` for details and examples on using this class.
     """
 
     def __init__(self, name, node_info, comp_info, symbolic):
@@ -277,7 +271,7 @@ class PropagationSolution(BaseSolution):
 
         which : str, optional; default: None
             The direction of the beam parameter to retrieve. Only used if `at`
-            is a connector of name of a connector. Valid options are "in" for
+            is a connector or name of a connector. Valid options are "in" for
             the input node of the connector, or "out" for the output node of
             the connector.
         """
@@ -299,11 +293,7 @@ class PropagationSolution(BaseSolution):
             at = self.__get_component(at)
 
             if which is None:
-                if len(self.comp_info[at]) == 1:
-                    key = list(self.comp_info[at].keys())[0]
-                    q = self.comp_info[at][key]
-                else:
-                    q = self.comp_info[at]
+                q = self.comp_info[at]
 
             elif isinstance(which, str):
                 if which.casefold() == "in":

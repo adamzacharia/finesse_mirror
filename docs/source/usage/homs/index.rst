@@ -20,3 +20,11 @@ HOMs, links to the physics behind each feature are given where appropriate.
     modal_basis
     mismatches
     imaging_beams
+
+The pages below focus on the non-simulation aspects of HOM modelling, e.g. using
+|Finesse| to perform arbitrary beam propagation and mode-matching analyses.
+
+.. toctree::
+    :maxdepth: 2
+
+    propagating_beams
