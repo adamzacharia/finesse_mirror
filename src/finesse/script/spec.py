@@ -33,19 +33,20 @@ class ParsedStatement:
     Parameters
     ----------
     directive : str
-        The directive.
+        The directive, e.g. "laser", "lambda", etc.
 
     args : tuple
-        The positional arguments.
+        Any positional arguments defined in the script line.
 
     kwargs : dict
-        The keyword arguments.
+        Any keyword arguments defined in the script line.
 
     lineno : int
         The line number.
 
     name : str, optional
-        The name; defaults to None.
+        The name specified for the directive (e.g. "m1") if appropriate for the instruction type;
+        defaults to None.
     """
 
     def __init__(self, directive, args, kwargs, lineno, name=None):
