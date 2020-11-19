@@ -1803,12 +1803,12 @@ class Model:
 
         self.add(connector)
 
-    def get_network(self, network="full"):
+    def get_network(self, network_type="full"):
         """Get specified network.
 
         Parameters
         ----------
-        network : str, optional
+        network_type : str, optional
             The network type to export: full (nodes, ports and components), "components" (just
             components), or "optical" (the optical subnetwork).
 
@@ -1820,9 +1820,9 @@ class Model:
         Raises
         ------
         ValueError
-            If the specified network is unknown.
+            If the specified network_type is unknown.
         """
-        ncmp = network.casefold()
+        ncmp = network_type.casefold()
 
         if ncmp == "full":
             return self.network
@@ -1831,47 +1831,24 @@ class Model:
         elif ncmp == "optical":
             return self.optical_network
 
-        raise ValueError(f"Unrecognised network type: '{network}'.")
+        raise ValueError(f"Unrecognised network type: '{network_type}'.")
 
-    def plot_graph(self, layout="planar", **kwargs):
+    def plot_graph(self, network_type, **kwargs):
         """Plot the node network.
 
         Parameters
         ----------
-        layout : str, optional
-            The layout type to use. Any layout algorithm provided by :mod:`nx.drawing.layout` is
-            supported. Defaults to 'spring'.
+        network_type : str
+            The network type to plot (see :meth:`.Model.get_network`).
 
         Other Parameters
         ----------------
         **kwargs
-            Keywords supported by :meth:`~Model.get_network`.
+            Keywords supported by :func:`.plot_nx_graph`.
         """
-        from .utilities import graph_layouts, option_list
-        import matplotlib.pyplot as plt
+        from .plotting import plot_nx_graph
 
-        network = self.get_network(**kwargs)
-        layouts = graph_layouts()
-
-        try:
-            posfunc = layouts[layout.casefold()]
-        except KeyError:
-            choices = option_list(layouts)
-
-            raise ValueError(
-                f"Layout '{layout}' is not available in NetworkX (choose from {choices})."
-            )
-
-        try:
-            pos = posfunc(network)
-        except nx.NetworkXException as e:
-            if "G is not planar" in str(e):
-                raise Exception(
-                    "Graph cannot be represented with a planar layout. Try a different layout."
-                ) from e
-
-        nx.draw(network, pos, with_labels=True)
-        plt.show()
+        plot_nx_graph(self.get_network(network_type), **kwargs)
 
     def _register_simulation(self, sim):
         self.__simulations.append(weakref.ref(sim))
