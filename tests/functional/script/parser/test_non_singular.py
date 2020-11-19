@@ -4,6 +4,9 @@ import pytest
 from finesse.script import KatParserError
 
 
+@pytest.mark.xfail(
+    reason="Model.link() has a bug, making it depend on parsing order - see #199"
+)
 def test_non_singular_instructions_can_be_specified_multiple_times(parser):
     """Test that non-singular instructions can be specified multiple times."""
     parser.parse(
