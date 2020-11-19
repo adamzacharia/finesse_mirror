@@ -73,9 +73,9 @@ IFO.add(
 profile(
     """
 analysis.x2axis(
-    IFO.ZM1.Rcx, "lin", -200, 200, 99,
-    IFO.ZM2.Rcx, "lin", -200, 200, 99
+    IFO.ZM1.Rcx, "lin", -200, 200, 199,
+    IFO.ZM2.Rcx, "lin", -200, 200, 199
 
 )
-"""
+""",
 )

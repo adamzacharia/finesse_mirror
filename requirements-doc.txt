@@ -9,3 +9,4 @@ sphinxcontrib-katex == 0.6.1
 sphinx-click == 2.5.0
 jupyter-sphinx == 0.3.2
 numpydoc == 1.1.0
+reslate >= 0.53.1

@@ -3,7 +3,7 @@ import numpy as np
 import finesse
 import finesse.tracing.tools as tracetools
 
-finesse.init_plotting()
+finesse.configure(plotting=True)
 
 IFO = finesse.Model()
 IFO.parse_legacy_file("base_LF.kat")

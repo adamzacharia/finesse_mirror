@@ -40,5 +40,9 @@ cdef class GeometricParameter(Parameter):
     cdef:
         bint is_nr
 
+        # An array of pointers to changing ABCD matrix
+        # elements dependent upon this parameter
+        #cy_expr** dep_abcd_elements
+
     cdef void update_abcd_matrices(self)
     cdef void set_double_value(self, double value)

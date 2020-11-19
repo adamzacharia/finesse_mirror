@@ -5,11 +5,15 @@ from libc.string cimport memcpy
 
 from cpython.ref cimport Py_XINCREF, Py_XDECREF
 
+from .parameter cimport (
+    Parameter,
+    ParameterState,
+    GeometricParameter,
+)
+
 from collections import defaultdict
 import weakref
 
-from finesse.exceptions import ComponentNotConnected
-from finesse.utilities import check_name
 from copy import deepcopy
 
 import logging
@@ -62,6 +66,8 @@ class ModelElement:
         return instance
 
     def __init__(self, name):
+        from finesse.utilities import check_name
+
         self.__model = None
         self.__name = check_name(name)
         self._add_to_model_namespace = True
@@ -241,6 +247,8 @@ class ModelElement:
         ------
         ComponentNotConnected when not connected
         """
+        from finesse.exceptions import ComponentNotConnected
+
         if self.__model is None:
             raise ComponentNotConnected(f"{self.name} is not connected to a model")
         else:
@@ -390,7 +398,7 @@ cdef class ElementWorkspace:
         self.num_changing_parameters = 0
         self.chprm = NULL
         self.chprm_target = NULL
-        self.chprm_lambda = NULL
+        self.chprm_expr = NULL
         self.owner_id = -1
         self.first = True
 
@@ -416,26 +424,48 @@ cdef class ElementWorkspace:
             # Here we setup for fast parameter setting by storing
             # the pyobject pointers to Parameters and also a double
             # pointer to the value
+
+            # Make sure that numeric parameters come before symbolic
+            # parameters so that the latter get eval'd to the correct
+            # value when calling cy_expr_eval
+            numeric_params = []
+            symbolic_params = []
             for p in owner.parameters:
                 if p.is_changing:
                     self.num_changing_parameters += 1
+                    if p.state == ParameterState.Symbolic:
+                        symbolic_params.append(p)
+                    else:
+                        numeric_params.append(p)
+                else:
+                    numeric_params.append(p)
 
+            params = numeric_params + symbolic_params
             if self.num_changing_parameters > 0:
                 self.chprm = <PyObject**> calloc(self.num_changing_parameters, sizeof(PyObject*))
                 self.chprm_target = <double**> calloc(self.num_changing_parameters, sizeof(double*))
-                self.chprm_lambda = <PyObject**> calloc(self.num_changing_parameters, sizeof(PyObject*))
+                self.chprm_expr = <cy_expr**> calloc(self.num_changing_parameters, sizeof(cy_expr*))
                 i = 0
-                for p in owner.parameters:
+                for p in params:
                     if p.is_changing:
                         if p.state == ParameterState.Symbolic:
-                            lbd = p.lambdify()
-                            self.chprm_lambda[i] = <PyObject*>lbd
-                            Py_XINCREF(self.chprm_lambda[i])
+                            self.chprm_expr[i] = cy_expr_new()
 
                         self.chprm[i] = <PyObject*>p
                         Py_XINCREF(self.chprm[i])
                         (<BaseCValues>self.values).get_param_ptr(p.name, &self.chprm_target[i])
                         i += 1
+
+    cpdef int compile_cy_exprs(self, object sim) except -1:
+        if not self.num_changing_parameters:
+            return 0
+
+        for i in range(self.num_changing_parameters):
+            if (<Parameter>self.chprm[i]).state == ParameterState.Symbolic:
+                if cy_expr_init(self.chprm_expr[i], (<Parameter>self.chprm[i]).value, sim) == -1:
+                    return -1
+
+        return 0
 
     cpdef update_parameter_values(self):
         """Updates the `self.values` container which holds the latest values
@@ -467,7 +497,7 @@ cdef class ElementWorkspace:
                 elif (<Parameter>self.chprm[i]).state == ParameterState.NONE:
                     self.chprm_target[i][0] = 0 # maybe should be NaN?
                 elif (<Parameter>self.chprm[i]).state == ParameterState.Symbolic:
-                    self.chprm_target[i][0] = (<object>self.chprm_lambda[i])()
+                    self.chprm_target[i][0] = cy_expr_eval(self.chprm_expr[i])
                 else:
                     raise ValueError("Parameter state was unexpected")
 
@@ -476,7 +506,7 @@ cdef class ElementWorkspace:
         if self.num_changing_parameters > 0:
             for i in range(self.num_changing_parameters):
                 if (<Parameter>self.chprm[i]).state == ParameterState.Symbolic:
-                    Py_XDECREF(self.chprm_lambda[i])
+                    cy_expr_free(self.chprm_expr[i])
 
                 if self.chprm[i] == NULL:
                     raise MemoryError()
@@ -485,9 +515,9 @@ cdef class ElementWorkspace:
             if self.chprm != NULL:
                 free(self.chprm)
                 self.chprm = NULL
-            if self.chprm_lambda != NULL:
-                free(self.chprm_lambda)
-                self.chprm_lambda = NULL
+            if self.chprm_expr != NULL:
+                free(self.chprm_expr)
+                self.chprm_expr = NULL
             if self.chprm_target != NULL:
                 free(self.chprm_target)
                 self.chprm_target = NULL

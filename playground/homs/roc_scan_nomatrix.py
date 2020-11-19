@@ -1,7 +1,6 @@
 import finesse
 
-finesse.init_plotting()
-
+finesse.configure(plotting=True)
 
 model = finesse.Model()
 model.parse(
@@ -23,7 +22,7 @@ cp cav_w FP w
 #bp cav_q q ITM.p2.o
 #bp cav_w w ITM.p2.o
 
-#xaxis ETM.Rc lin 2.5 10 200
+#xaxis ETM.Rcx lin 2.5 10 200
 xaxis CAV.L lin 1 6 100
 """
 )

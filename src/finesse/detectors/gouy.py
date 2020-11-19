@@ -2,24 +2,18 @@
 
 import numpy as np
 
-from finesse.detectors.workspace import DetectorWorkspace
 from finesse.detectors.general import Detector
-
-
-class GouyWorkspace(DetectorWorkspace):
-    def __init__(self, owner, sims):
-        super().__init__(owner, sims)
-
-
-def _gouy_detector_output(ws):
-    if ws.direction == "x":
-        return np.sum(np.array([space.gouy_x for space in ws.spaces]))
-
-    return np.sum(np.array([space.gouy_y for space in ws.spaces]))
+from finesse.detectors.compute.gaussian import GouyDetectorWorkspace
 
 
 class Gouy(Detector):
-    """Detector to measure the accumulated gouy phase across a sequence of specified spaces.
+    """Detector to measure the accumulated gouy phase across a sequence of spaces.
+
+    To automatically determine the spaces through an arbitrary path, specify the
+    `from_node` and `to_node` arguments.
+
+    To use a pre-determined sequence of spaces, simply pass the space names or
+    space instances themselves as positional arguments.
 
     Parameters
     ----------
@@ -27,33 +21,96 @@ class Gouy(Detector):
         Name of newly created gouy detector.
 
     *args : sequence
-        A sequence of spaces.
+        A sequence of spaces or space names.
+
+    from_node : node-like
+        An :class:`.OpticalNode` instance, or a data type which can be converted
+        to an optical node.
+
+    to_node : node-like
+        An :class:`.OpticalNode` instance, or a data type which can be converted
+        to an optical node.
+
+    via_node : node-like
+        An :class:`.OpticalNode` instance, or a data type which can be converted
+        to an optical node.
 
     direction : str
         Plane to detect in - 'x' for tangential, 'y' for sagittal. Defaults to 'x'.
     """
 
-    def __init__(self, name, *args, direction="x"):
-        from finesse.components import Space
-
+    def __init__(
+        self, name, *args, from_node=None, to_node=None, via_node=None, direction="x"
+    ):
         Detector.__init__(
             self, name, dtype=np.float64, unit="degrees", label="Gouy phase"
         )
 
-        self.__direction = direction
+        nodes = from_node, to_node, via_node
+        if args and any(node is not None for node in nodes):
+            raise ValueError(
+                f"Error in Gouy detector {self.name}:\n"
+                "    Cannot specify both a sequence of spaces and a node path."
+            )
 
-        if any((not isinstance(arg, Space) for arg in args)):
-            raise TypeError("All args must be of type Space.")
-        self.__spaces = args
+        if not args and all(node is None for node in nodes):
+            raise ValueError(
+                f"Error in Gouy detector {self.name}:\n"
+                "    Must specify EITHER a sequence of spaces or a node path."
+            )
+
+        self.direction = direction
+        self.__spaces = list(args)
+        self.__from_node = from_node
+        self.__to_node = to_node
+        self.__via_node = via_node
 
     @property
     def needs_fields(self):
         return False
 
-    def _get_workspace(self, sims):
-        ws = GouyWorkspace(self, sims)
-        ws.spaces = self.__spaces
-        ws.direction = self.__direction
+    @property
+    def spaces(self):
+        return self.__spaces
 
-        ws.set_output_fn(_gouy_detector_output)
+    def _lookup_spaces(self):
+        from finesse.components import Space
+
+        if not self.has_model:
+            raise RuntimeError(f"Bug detected! No model associated with {self.name}")
+
+        for i, item in enumerate(
+            self.__spaces
+        ):  # sequence of spaces / space names given
+            if isinstance(item, Space):
+                continue
+
+            if not isinstance(item, str):
+                raise TypeError(
+                    f"Error in Gouy detector {self.name}:\n"
+                    "    Unexpected type in iterable of spaces. Expected a "
+                    f"Space or str, but got type: {type(item)}"
+                )
+
+            space = self._model.elements.get(item, None)
+            if space is None:
+                raise LookupError(
+                    f"Error in Gouy detector {self.name}:\n"
+                    f"    No space of name {item} in model."
+                )
+            if not isinstance(space, Space):
+                raise TypeError(
+                    f"Error in Gouy detector {self.name}:\n"
+                    f"    Element of name {item} is not a Space."
+                )
+
+            self.__spaces[i] = space
+
+        # node path source, target given
+        if self.__from_node is not None and self.__to_node is not None:
+            path = self._model.path(self.__from_node, self.__to_node, self.__via_node)
+            self.__spaces = list(path.spaces)
+
+    def _get_workspace(self, sims):
+        ws = GouyDetectorWorkspace(self, sims)
         return ws

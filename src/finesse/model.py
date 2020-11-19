@@ -14,10 +14,8 @@ import networkx as nx
 import logging
 from contextlib import contextmanager
 
-from finesse import _CONFIG
-from finesse.solutions import BaseSolution
-from finesse import constants
-
+from finesse.config import FinesseConfig
+from finesse.constants import values as constants
 from finesse.cymath.complex import ceq
 from finesse.cymath.gaussbeam import transform_q
 from finesse.components import (
@@ -35,9 +33,7 @@ from finesse.components import (
 )
 from finesse.components.node import NodeType, OpticalNode
 from finesse.components.general import CouplingType
-
 import finesse.detectors as detectors
-
 from finesse.element import ModelElement
 from finesse.enums import SpatialType
 from finesse.exceptions import (
@@ -51,7 +47,7 @@ from finesse.locks import Lock
 from finesse.paths import OpticalPath
 from finesse.tree import TreeNode
 from finesse.simulations import KLUSimulation, AccessSimulation
-from finesse.solutions import SimulationTraceSolution
+from finesse.solutions import BaseSolution, SimulationTraceSolution
 import finesse.tracing.ctracer as ctracer
 import finesse.tracing.tools as tracetools
 from finesse.utilities import valid_name, pairwise, ngettext
@@ -135,7 +131,7 @@ class Model:
         self.yaxis = None
 
         # constants
-        config_consts = _CONFIG["constants"]
+        config_consts = FinesseConfig()["constants"]
         self.__lambda0 = config_consts.getfloat("lambda0")
         # Arbitrary factor epsilon, for conversion between e.g. mechanical
         # motion and modulation at a mirror's surface.
@@ -655,15 +651,23 @@ class Model:
 
         f : scalar, :class:`.Parameter` or :class:`.ParameterRef`
             Frequency of the field to detect.
+
+        Returns
+        -------
+        dets : list
+            A list of all the amplitude detector instances added to the model.
         """
         node_name = node.tag
         if node_name is None or not valid_name(node_name):
             node_name = node.full_name.replace(".", "_")
 
+        ads = []
         for n, m in self.__homs:
-            self.add(
-                detectors.AmplitudeDetector(f"ad{n}{m}_{node_name}", node, f, n, m)
-            )
+            ad = detectors.AmplitudeDetector(f"ad{n}{m}_{node_name}", node, f, n, m)
+            self.add(ad)
+            ads.append(ad)
+
+        return ads
 
     @property
     def phase_level(self):
@@ -1104,6 +1108,9 @@ class Model:
 
             elif isinstance(obj, detectors.CavityPropertyDetector):
                 obj._set_cavity()
+
+            elif isinstance(obj, detectors.Gouy):
+                obj._lookup_spaces()
 
             self.__detectors[obj] = len(self.__detectors)
 
@@ -2747,14 +2754,46 @@ class Model:
         store=True,
         solution_name="beam_trace",
     ):
-        """Performs a beam trace setting/updating entries for all optical
-        nodes in the :attr:`Model.last_trace` dictionary.
+        """Performs a full beam trace on the model, setting the beam parameters
+        at each optical node.
 
-        Sets the entries for all node-parameter pairs in :attr:`Model.gauss_commands`
-        first and computes eigenmodes for all the cavities within the model. Then the
-        beam is propagated from the starting point through the rest of the optical
-        configuration - see :ref:`tracing_manual` for details on the beam tracing
-        algorithm.
+        Beam tracing requires at least one stable "dependency" - defined as a :class:`.Gauss`
+        or :class:`.Cavity` object - in the model. Note that :class:`.Cavity` objects are not
+        determined automatically, they must be explicitly added to the model.
+
+        The order in which the beam tracing is performed is as follows:
+
+         * All internal cavity traces are carried out initially, i.e. any nodes
+           that are part of a path of a :class:`.Cavity` instance in the model will
+           be traced using the cavity eigenmode as the basis. See the note below for
+           what happens in the case of overlapping cavities.
+         * If `startnode` is given then this will always be the first node from which
+           the beam trace (external to any cavities) is performed.
+         * If `order` is specified, then beam traces from each dependency given in this
+           argument will be carried out in the given order. Any dependencies not in `order`
+           will then be traced from after all `order` dependency traces.
+
+        Certain dependencies can be switched off via the `disable` or `enable_only` arguments.
+
+        Full details on the beam tracing algorithm are given in :ref:`tracing_manual`.
+
+        .. note::
+
+            .. rubric:: Overlapping cavities
+
+            In complicated configurations, such as dual-recycled Michelson interferometers, it is
+            often the case that there will be *overlapping* cavities; i.e. cavities which share
+            common optical nodes in their paths. This naturally leads to the question - in which
+            basis are these common nodes being set?
+
+            The algorithm used by this method will prioritise the internal trace of the cavity
+            as follows:
+
+             * If `order` is given, then the cavity appearing first in this argument will be used
+               for setting the beam parameter of *all* nodes in this cavity path - *including* any
+               nodes which are shared with other cavity instances.
+             * Otherwise, the cavities which were added to the model first will take priority in this
+               internal node path tracing.
 
         Parameters
         ----------
@@ -2778,15 +2817,18 @@ class Model:
             dependencies will be switched off for the trace call. These dependencies can
             be either gauss / cavity objects or the names of these objects.
 
-        symmetric : bool, optional
+        symmetric : bool, optional; default: true
             Flag to determine whether opposite node direction
             beam parameters get set to :math:`-q^*` when
             tracing (i.e. flipping the sign of the distance
-            to the waist). Defaults to `True`.
+            to the waist).
 
-        store : bool, optional
+        store : bool, optional; default: True
             Flag to determine whether to store the results of a beam trace in
-            in the :attr:`Model.last_trace` property. Defaults to `True`.
+            in the :attr:`Model.last_trace` property. Note that if this is set
+            to False then accessing beam parameters via :class:`.OpticalNode`
+            instances directly will give the *last stored* beam parameter at that
+            node (i.e. not those given by this trace call).
 
         Raises
         ------

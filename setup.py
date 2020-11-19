@@ -80,6 +80,8 @@ def make_extension(relpath, **kwargs):
 
     extra_compile_args = [
         "-O3",
+        "-Wno-unused-function",
+        "-Wno-unused-variable",
         # "-DCYTHON_WITHOUT_ASSERTIONS"
     ]
 
@@ -135,6 +137,7 @@ def ext_modules():
         ("frequency.pyx", {}),
         ("symbols.pyx", {}),
         ("parameter.pyx", {}),
+        ("cyexpr.pyx", {}),
         ("element.pyx", {}),
         ("cmatrix.pyx", cmatrix_args),
         ("simulations/base.pyx", {}),
@@ -152,6 +155,7 @@ def ext_modules():
         ("components/modal/modulator.pyx", {}),
         ("components/modal/isolator.pyx", {}),
         ("components/modal/cavity.pyx", {}),
+        ("components/modal/variable.pyx", {}),
         ("detectors/workspace.pyx", {}),
         ("detectors/compute/amplitude.pyx", {}),
         ("detectors/compute/camera.pyx", open_mp_args),
@@ -221,6 +225,7 @@ EXTRAS = {
         "flake8",
         "flake8-bugbear",
         "hypothesis",
+        "reslate",
     ],
     "graphviz": ["pygraphviz",],
 }
@@ -282,8 +287,8 @@ setup(
             "plotting/style/*.mplstyle",
             "cmath/*.pxd",
             "simulations/*.pxd",
-            "finesse.ini.dist",  # Default config file.
-            "usr.ini.dist",  # Default user config file.
+            "finesse.ini",  # Base config file.
+            "usr.ini.dist",  # Barebone user config file.
         ]
     },
     # requirements

@@ -1263,6 +1263,7 @@ class KatSpec(metaclass=Singleton):
         ("fcam", detectors.FieldCamera),
         ("fline", detectors.FieldScanLine),
         ("fpx", detectors.FieldPixel),
+        ("gouy", detectors.Gouy),
         (("motion_detector", "xd"), detectors.MotionDetector),
         (("power_detector_dc", "pd"), detectors.PowerDetector),
         (("power_detector_demod_1", "pd1"), detectors.PowerDetectorDemod1),

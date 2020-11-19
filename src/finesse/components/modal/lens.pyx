@@ -1,5 +1,7 @@
 #cython: profile=True, boundscheck=False, wraparound=False, initializedcheck=False
 
+cimport cython
+
 from finesse.cymath cimport complex_t
 from finesse.cymath.gaussbeam cimport transform_q
 from finesse.simulations.base cimport BaseSimulation, NodeBeamParam
@@ -15,15 +17,20 @@ from finesse.knm cimport (
     reverse_gouy_phases,
     zero_tem00_phase,
 )
+from finesse.symbols import Symbol
 
 from cpython.ref cimport PyObject
 
+import logging
+
 ctypedef (double*, ) ptr_tuple_1
+
+
+LOGGER = logging.getLogger(__name__)
+
 
 cdef class LensValues(BaseCValues):
     def __init__(LensValues self):
-        # NOTE (sjr) May need separation into fx, fy if
-        #            we add support for astigmatic lenses
         cdef ptr_tuple_1 ptr = (&self.f, )
         cdef tuple params = ("f", )
         self.setup(params, sizeof(ptr), <double**>&ptr)
@@ -55,6 +62,46 @@ cdef class LensWorkspace(ConnectorWorkspace):
         self.P2i_id = sim.node_id(owner.p2.i)
         self.P2o_id = sim.node_id(owner.p2.o)
 
+        self.sym_abcd_Cx = NULL
+        self.sym_abcd_Cy = NULL
+
+    def __dealloc__(self):
+        cy_expr_free(self.sym_abcd_Cx)
+        cy_expr_free(self.sym_abcd_Cy)
+
+    cpdef compile_abcd_cy_exprs(self):
+        cdef:
+            dict abcd_handles = self.owner._abcd_matrices
+            cdef object[:, ::1] Mx_sym = abcd_handles["x"][0]
+            cdef object[:, ::1] My_sym = abcd_handles["y"][0]
+
+        # NOTE (sjr) Only element C of a Lens ABCD matrix can possibly change
+
+        if isinstance(Mx_sym[1][0], Symbol):
+            ch_sym = Mx_sym[1][0].eval(keep_changing_symbols=True)
+            if isinstance(ch_sym, Symbol):
+                self.sym_abcd_Cx = cy_expr_new()
+                cy_expr_init(self.sym_abcd_Cx, ch_sym, self.sim)
+
+        if isinstance(My_sym[1][0], Symbol):
+            ch_sym = My_sym[1][0].eval(keep_changing_symbols=True)
+            if isinstance(ch_sym, Symbol):
+                self.sym_abcd_Cy = cy_expr_new()
+                cy_expr_init(self.sym_abcd_Cy, ch_sym, self.sim)
+
+    @cython.boundscheck(False)
+    @cython.wraparound(False)
+    @cython.initializedcheck(False)
+    cpdef update_parameter_values(self):
+        ConnectorWorkspace.update_parameter_values(self)
+
+        if self.sym_abcd_Cx != NULL:
+            self.abcd_x[1][0] = cy_expr_eval(self.sym_abcd_Cx)
+
+        if self.sym_abcd_Cy != NULL:
+            self.abcd_y[1][0] = cy_expr_eval(self.sym_abcd_Cy)
+
+
 # TODO (sjr) make c_lens_fill function?
 
 cdef void initialise_knm_workspaces(LensWorkspace ws) nogil:
@@ -72,21 +119,21 @@ cdef void initialise_knm_workspaces(LensWorkspace ws) nogil:
         int maxtem = ws.sim.model_data.maxtem
 
     # Transmission at port p1 -> p2
-    qx_p2o_matched_trns = transform_q(ws.abcd_p1p2_x, q_p1i.qx, ws.nr1, ws.nr2)
+    qx_p2o_matched_trns = transform_q(ws.abcd_x, q_p1i.qx, ws.nr1, ws.nr2)
     knm_ws_init(
         &ws.K12_ws_x, qx_p2o_matched_trns, q_p2o.qx, 0, 0, ws.nr2, lambda0, maxtem,
     )
-    qy_p2o_matched_trns = transform_q(ws.abcd_p1p2_y, q_p1i.qy, ws.nr1, ws.nr2)
+    qy_p2o_matched_trns = transform_q(ws.abcd_y, q_p1i.qy, ws.nr1, ws.nr2)
     knm_ws_init(
         &ws.K12_ws_y, qy_p2o_matched_trns, q_p2o.qy, 0, 0, ws.nr2, lambda0, maxtem,
     )
 
     # Transmission at port p2 -> p1
-    qx_p1o_matched_trns = transform_q(ws.abcd_p2p1_x, q_p2i.qx, ws.nr2, ws.nr1)
+    qx_p1o_matched_trns = transform_q(ws.abcd_x, q_p2i.qx, ws.nr2, ws.nr1)
     knm_ws_init(
         &ws.K21_ws_x, qx_p1o_matched_trns, q_p1o.qx, 0, 0, ws.nr1, lambda0, maxtem,
     )
-    qy_p1o_matched_trns = transform_q(ws.abcd_p2p1_y, q_p2i.qy, ws.nr2, ws.nr1)
+    qy_p1o_matched_trns = transform_q(ws.abcd_y, q_p2i.qy, ws.nr2, ws.nr1)
     knm_ws_init(
         &ws.K21_ws_y, qy_p1o_matched_trns, q_p1o.qy, 0, 0, ws.nr1, lambda0, maxtem,
     )
@@ -108,10 +155,15 @@ cdef void flag_changing_knm_workspaces(LensWorkspace ws):
     ws.K12_ws_x.is_mm_changing = is_changing
     ws.K12_ws_y.is_mm_changing = is_changing
 
+    if knm_ws_is_changing(&ws.K12_ws_x) or knm_ws_is_changing(&ws.K12_ws_y):
+        LOGGER.info("%s.K12 is changing", ws.owner.name)
+
     # Transmission at port p2 -> p1
     ws.K21_ws_x.is_mm_changing = is_changing
     ws.K21_ws_y.is_mm_changing = is_changing
 
+    if knm_ws_is_changing(&ws.K21_ws_x) or knm_ws_is_changing(&ws.K21_ws_y):
+        LOGGER.info("%s.K21 is changing", ws.owner.name)
 
 cdef void update_changing_knm_workspaces(LensWorkspace ws) nogil:
     cdef:
@@ -124,19 +176,19 @@ cdef void update_changing_knm_workspaces(LensWorkspace ws) nogil:
         complex_t qx_p2o_matched_trns, qy_p2o_matched_trns
 
     if ws.K12_ws_x.is_mm_changing:
-        qx_p2o_matched_trns = transform_q(ws.abcd_p1p2_x, q_p1i.qx, ws.nr1, ws.nr2)
+        qx_p2o_matched_trns = transform_q(ws.abcd_x, q_p1i.qx, ws.nr1, ws.nr2)
         knm_ws_recompute_mismatch(&ws.K12_ws_x, qx_p2o_matched_trns, q_p2o.qx)
 
     if ws.K12_ws_y.is_mm_changing:
-        qy_p2o_matched_trns = transform_q(ws.abcd_p1p2_y, q_p1i.qy, ws.nr1, ws.nr2)
+        qy_p2o_matched_trns = transform_q(ws.abcd_y, q_p1i.qy, ws.nr1, ws.nr2)
         knm_ws_recompute_mismatch(&ws.K12_ws_y, qy_p2o_matched_trns, q_p2o.qy)
 
     if ws.K21_ws_x.is_mm_changing:
-        qx_p1o_matched_trns = transform_q(ws.abcd_p2p1_x, q_p2i.qx, ws.nr2, ws.nr1)
+        qx_p1o_matched_trns = transform_q(ws.abcd_x, q_p2i.qx, ws.nr2, ws.nr1)
         knm_ws_recompute_mismatch(&ws.K21_ws_x, qx_p1o_matched_trns, q_p1o.qx)
 
     if ws.K21_ws_y.is_mm_changing:
-        qy_p1o_matched_trns = transform_q(ws.abcd_p2p1_y, q_p2i.qy, ws.nr2, ws.nr1)
+        qy_p1o_matched_trns = transform_q(ws.abcd_y, q_p2i.qy, ws.nr2, ws.nr1)
         knm_ws_recompute_mismatch(&ws.K21_ws_y, qy_p1o_matched_trns, q_p1o.qy)
 
 

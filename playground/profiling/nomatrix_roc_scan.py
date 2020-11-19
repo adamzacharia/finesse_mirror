@@ -23,7 +23,7 @@ cav FP ITM.p2.o ITM.p2.i
 cp cav_q FP q
 cp cav_w FP w
 
-xaxis ETM.Rc lin 2.5 10 1000
+xaxis ETM.Rcx lin 2.5 10 1000
 """
 )
 

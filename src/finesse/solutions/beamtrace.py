@@ -267,9 +267,34 @@ class PropagationSolution(BaseSolution):
         return agouy
 
     def q(self, at, which=None):
-        """Beam parameter at a given location of the path."""
+        """Beam parameter at a given location of the path.
+
+        Parameters
+        ----------
+        at : :class:`.OpticalNode` or :class:`.Connector` or str
+            The location in the path at which to get the beam parameter. This can
+            be an optical node, a connector or the name of a connector.
+
+        which : str, optional; default: None
+            The direction of the beam parameter to retrieve. Only used if `at`
+            is a connector of name of a connector. Valid options are "in" for
+            the input node of the connector, or "out" for the output node of
+            the connector.
+        """
         if isinstance(at, OpticalNode):
-            q = self.node_info[at]["q"]
+            if at not in self.node_info:
+                if at.opposite in self.node_info:
+                    # If the opposite node direction is in the solution
+                    # then return the reverse of this beam parameter at
+                    # this node (i.e. -q*)
+                    q = self.node_info[at.opposite]["q"].reverse()
+                else:
+                    raise KeyError(
+                        f"No optical node of name {at.full_name} (nor its opposite) "
+                        f"in the solution."
+                    )
+            else:
+                q = self.node_info[at]["q"]
         elif isinstance(at, Connector) or isinstance(at, str):
             at = self.__get_component(at)
 
@@ -310,6 +335,8 @@ class PropagationSolution(BaseSolution):
                 )
         else:
             raise TypeError(f"Invalid type for at: {at}")
+
+        # TODO (sjr) Add support for Port object as 'at' argument
 
         return q
 

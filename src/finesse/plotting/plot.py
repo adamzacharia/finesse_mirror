@@ -5,6 +5,8 @@ import numpy as np
 import finesse.detectors as fd
 
 from finesse.plotting.tools import add_colorbar
+from finesse.utilities.units import get_SI_value
+
 
 LOGGER = logging.getLogger(__name__)
 
@@ -39,6 +41,76 @@ def bode(f, *Y, axs=None, return_axes=True, figsize=(6, 6), **kwargs):
 
     if return_axes:
         return axs
+
+
+def ws_phase_space(
+    W, S, OL, cmap="bone", levels=None, wscale="mm", sscale="m", show=True
+):
+    """Plots the overlap contours for WS phase space data.
+
+    The return values of :func:`.ws_overlap` correspond to the first three arguments
+    of this function.
+
+    Parameters
+    ----------
+    W : :class:`numpy.ndarray`
+        The W space (as a 2D grid).
+
+    S : :class:`numpy.ndarray`
+        The S space (as a 2D grid).
+
+    OL : :class:`numpy.ndarray`
+        The overlap as a function of the WS phase space (as a 2D grid).
+
+    cmap : str or colormap, optional; default: "bone"
+        A matplotlib colormap, or its name.
+
+    levels : list, optional; default: None
+        List of contour levels to pass to contour plotting explicitly.
+
+    wscale : str, optional; default: "mm"
+        Units for W-axis (i.e. beam size units).
+
+    sscale : str, optional; default: "m"
+        Reciprocal units for S-axis (i.e. defocus units).
+
+    show : bool, optional; default: True
+        Whether to show the figure immediately.
+
+    Returns
+    -------
+    fig : Figure
+        Handle to the matplotlib Figure.
+
+    ax : Axis
+        Handle to the matplotlib Axis.
+
+    See Also
+    --------
+    finesse.gaussian.ws_overlap
+    """
+    import matplotlib.pyplot as plt
+
+    fig = plt.figure()
+    CS = plt.contourf(W, S, OL, cmap=plt.cm.get_cmap(cmap), levels=levels)
+    CS2 = plt.contour(W, S, OL, levels=CS.levels, colors="k", linestyles="--")
+    plt.clabel(CS2, inline=True, colors="k")
+
+    ax = fig.axes[0]
+    if len(wscale) == 2:
+        wsv = get_SI_value(wscale[0])
+        ax.set_xticklabels(f"{(x / wsv):.2f}" for x in ax.get_xticks())
+    if len(sscale) == 2:
+        ssv = get_SI_value(sscale[0])
+        ax.set_yticklabels(f"{(y / ssv):.2f}" for y in ax.get_yticks())
+
+    plt.xlabel(f"Gaussian mode size $w$ [{wscale}]")
+    plt.ylabel(f"Gaussian defocus $S$ [1/{sscale}]")
+
+    if show:
+        plt.show()
+
+    return fig, ax
 
 
 class Plotter:
@@ -115,7 +187,7 @@ class Plotter:
         for figs_t in figures.values():
             if isinstance(figs_t, dict):
                 figs = list(figs_t.values())
-                if isinstance(figs[0], list):
+                if figs and isinstance(figs[0], list):
                     figs = figs[0]
             elif isinstance(figs_t, list):
                 figs = figs_t

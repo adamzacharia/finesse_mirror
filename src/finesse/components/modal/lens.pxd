@@ -1,9 +1,18 @@
+from libc.stdlib cimport free, calloc
+
 from finesse.cmatrix cimport SubCCSView1DArray
 from finesse.knm cimport KnmMatrix, KnmWorkspace
 from finesse.components.workspace cimport ConnectorWorkspace
 from finesse.element cimport BaseCValues
 from finesse.simulations.base cimport BaseSimulation
 
+from finesse.cyexpr cimport (
+    cy_expr,
+    cy_expr_new,
+    cy_expr_init,
+    cy_expr_free,
+    cy_expr_eval,
+)
 
 from cpython.ref cimport PyObject
 
@@ -31,6 +40,7 @@ cdef class LensConnections:
 
 cdef class LensWorkspace(ConnectorWorkspace):
     cdef public:
+        # Complete scattering matrices for each propagation direction
         KnmMatrix K12
         KnmMatrix K21
 
@@ -38,13 +48,9 @@ cdef class LensWorkspace(ConnectorWorkspace):
         double nr1
         double nr2
 
-        # NOTE (sjr) x, y give same matrices currently but leaving as is for now
-        #            in case we add support for astigmatic lenses
-        # ABCD matrix views
-        double[:, ::1] abcd_p1p2_x
-        double[:, ::1] abcd_p1p2_y
-        double[:, ::1] abcd_p2p1_x
-        double[:, ::1] abcd_p2p1_y
+        # ABCD matrix views (note same for forward & backward propagations)
+        double[:, ::1] abcd_x
+        double[:, ::1] abcd_y
     cdef:
         LensValues lv
         LensConnections lc
@@ -55,10 +61,18 @@ cdef class LensWorkspace(ConnectorWorkspace):
         Py_ssize_t P2i_id
         Py_ssize_t P2o_id
 
+        # Only elements C of ABCD matrices can change, store pointers
+        # to compiled changing expression for these elements here
+        cy_expr* sym_abcd_Cx
+        cy_expr* sym_abcd_Cy
+
         KnmWorkspace K12_ws_x
         KnmWorkspace K12_ws_y
         KnmWorkspace K21_ws_x
         KnmWorkspace K21_ws_y
+
+    cpdef compile_abcd_cy_exprs(self)
+    cpdef update_parameter_values(self)
 
 
 cdef void initialise_knm_workspaces(LensWorkspace ws) nogil
