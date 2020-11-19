@@ -11,9 +11,9 @@ def model_kat_script():
     return """
     laser l0 P=1
     space s1 l0.p1 itm.p1
-    mirror itm R=1-&itm.T T=&etm.T
+    mirror itm R=0.99 T=0.01
     space scav itm.p2 etm.p1 L=1
-    mirror etm R=1-&etm.T T=0.01 phi=&itm.phi
+    mirror etm R=&itm.R T=&itm.T phi=&itm.phi
 
     pd pdcav itm.p1.o
     """

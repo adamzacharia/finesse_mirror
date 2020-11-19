@@ -6,7 +6,7 @@ from hypothesis.strategies import text
 
 
 @given(string=text())
-def test_strings(parser, nobuild_parser, string):
+def test_strings(syntax_parser, string):
     """Test that strings are correctly parsed."""
     for piece in ["\n", "\r"]:
         assume(piece not in string)
@@ -15,10 +15,10 @@ def test_strings(parser, nobuild_parser, string):
     single_string = string.replace("'", "\\'")
     double_string = string.replace('"', '\\"')
 
-    assert nobuild_parser.get_args(
-        parser.parse(f"model fakefield '{single_string}'")
-    ) == ([string], {},)
+    result = syntax_parser.parse(f"fakefield '{single_string}'")
+    assert result["fakefield"].args == [string]
+    assert result["fakefield"].kwargs == {}
 
-    assert nobuild_parser.get_args(
-        parser.parse(f'model fakefield "{double_string}"')
-    ) == ([string], {},)
+    result = syntax_parser.parse(f'fakefield "{double_string}"')
+    assert result["fakefield"].args == [string]
+    assert result["fakefield"].kwargs == {}

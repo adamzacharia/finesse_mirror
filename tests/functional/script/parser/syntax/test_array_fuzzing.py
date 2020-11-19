@@ -5,12 +5,18 @@ from .....util import recursive_arrays
 
 
 @given(value=recursive_arrays(operations=True))
-def test_array_fuzzing(parser, nobuild_parser, value):
+def test_array_fuzzing(syntax_parser, value):
     """Test that arrays parse properly."""
-    strvalue = f"[{', '.join([str(item) for item in value])}]"
+    array = f"[{', '.join([str(item) for item in value])}]"
 
-    note(f"Array: {strvalue}")
+    note(f"Array: {array}")
 
-    nobuild_parser.assert_first_arg_equals(
-        parser.parse(f"model fakefield {strvalue}"), value, evaluate=True
-    )
+    result = syntax_parser.parse(f"fakefield {array}")
+    rval = result["fakefield"].args[0]
+
+    try:
+        rval = rval.eval()
+    except AttributeError:
+        pass
+
+    assert rval == value

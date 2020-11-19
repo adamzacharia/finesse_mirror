@@ -1,8 +1,9 @@
 """Parsing and unparsing of Finesse kat files and models."""
 
-from .parser import KatParser, KatParserError
+from .builder import KatParser
 from .legacy import KatParser as LegacyKatParser
 from .generator import KatGenerator
+from .exceptions import KatParserError, KatReferenceError
 
 
 def parse(text, model=None):
@@ -132,6 +133,7 @@ def unparse_file(path, model, **kwargs):
 
 __all__ = (
     "KatParserError",
+    "KatReferenceError",
     "parse",
     "parse_file",
     "parse_legacy",

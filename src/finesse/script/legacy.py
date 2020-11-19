@@ -43,7 +43,7 @@ def get_const(consts, value):
 class KatParser(BaseKatParser):
     """Kat file lexer, parser and builder."""
 
-    def _do_parse(self, text, model=None, ignored_blocks=None):
+    def _parse(self, text):
         """Parses kat code into a model.
 
         Parameters
@@ -51,17 +51,10 @@ class KatParser(BaseKatParser):
         text : str
             String containing the kat code to be parsed.
 
-        model : :class:`.Model`, optional
-            Model object to add components to. If not specified, a new model will be created.
-
-        ignored_blocks : list, optional
-            A list of names of ``FTBLOCK`` sections in the kat code to leave out of the model;
-            defaults to empty list.
-
         Returns
         -------
-        :class:`.Model`
-            The constructed model.
+        parser : :class:`.sly.Parser`
+            The parser object containing the parsed blocks.
 
         Raises
         ------
@@ -91,10 +84,30 @@ class KatParser(BaseKatParser):
         for warning in lexer.warnings:
             LOGGER.warn(f"{warning[1]}:{find_column(text, warning[2])}: {warning[0]}")
 
-        return self._build(parser.blocks, model=model, ignored_blocks=ignored_blocks)
+        return parser
 
-    def _build(self, blocks, model=None, ignored_blocks=None):
-        """Constructs a new model or appends to an existing model using the parsed kat code."""
+    def _build(self, parser, model=None, ignored_blocks=None):
+        """Constructs a new model or appends to an existing model using the parsed kat code.
+
+        Parameters
+        ----------
+        parser : :class:`.sly.Parser`
+            The parser object containing the parsed blocks.
+
+        model : :class:`.Model`
+            Model object to update.
+
+        ignored_blocks : list, optional
+            A list of names of ``FTBLOCK`` sections in the kat code to leave out of the model;
+            defaults to empty list.
+
+        Returns
+        -------
+        :class:`.Model`
+            The constructed model.
+        """
+
+        blocks = parser.blocks
 
         if ignored_blocks is None:
             ignored_blocks = []

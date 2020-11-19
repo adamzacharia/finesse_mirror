@@ -184,11 +184,11 @@ class FinesseConfig(RawConfigParser, metaclass=Singleton):
 
         .. rubric:: Windows
 
-            ``%APPDATA%\Roaming\finesse``
+        ``%APPDATA%\Roaming\finesse``
 
         .. rubric:: Unix (including Mac OS X)
 
-            ``~/.config/finesse``
+        ``~/.config/finesse``
 
         Returns
         -------

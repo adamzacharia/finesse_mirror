@@ -16,16 +16,13 @@ def startnode_model():
 def test_startnode_canonical(generator, startnode_model):
     """Test dumped canonical kat script for startnode command."""
     # No start node by default.
-    assert generator.command_script(startnode_model, "model", "startnode") is None
+    assert generator.command_script(startnode_model, "startnode") is None
 
     startnode_model.startnode = None
-    assert generator.command_script(startnode_model, "model", "startnode") is None
+    assert generator.command_script(startnode_model, "startnode") is None
 
     startnode_model.startnode = startnode_model.l1.p1.o
-    assert (
-        generator.command_script(startnode_model, "model", "startnode")
-        == "model startnode l1.p1.o"
-    )
+    assert generator.command_script(startnode_model, "startnode") == "startnode l1.p1.o"
 
 
 def test_startnode_canonical__keyword_arg_mode(generator, startnode_model):
@@ -33,7 +30,7 @@ def test_startnode_canonical__keyword_arg_mode(generator, startnode_model):
     # No start node by default.
     assert (
         generator.command_script(
-            startnode_model, "model", "startnode", template_flags=TemplateSpec.KWARGS
+            startnode_model, "startnode", template_flags=TemplateSpec.KWARGS
         )
         is None
     )
@@ -41,7 +38,7 @@ def test_startnode_canonical__keyword_arg_mode(generator, startnode_model):
     startnode_model.startnode = None
     assert (
         generator.command_script(
-            startnode_model, "model", "startnode", template_flags=TemplateSpec.KWARGS
+            startnode_model, "startnode", template_flags=TemplateSpec.KWARGS
         )
         is None
     )
@@ -49,7 +46,7 @@ def test_startnode_canonical__keyword_arg_mode(generator, startnode_model):
     startnode_model.startnode = startnode_model.l1.p1.o
     assert (
         generator.command_script(
-            startnode_model, "model", "startnode", template_flags=TemplateSpec.KWARGS
+            startnode_model, "startnode", template_flags=TemplateSpec.KWARGS
         )
-        == "model startnode node=l1.p1.o"
+        == "startnode node=l1.p1.o"
     )

@@ -5,7 +5,7 @@ from datetime import datetime
 
 from .. import __version__
 from .base import BaseKatGenerator
-from .spec import KatSpec
+from .spec import KatSpec, CommandAdapter
 
 
 LOGGER = logging.getLogger(__name__)
@@ -52,13 +52,8 @@ class KatGenerator(BaseKatGenerator):
 
         Other Parameters
         ----------------
-        full : bool, optional
-            Include all supported model and element arguments in the dumped script, including
-            defaults. By default this is False so only non-default values are dumped.
-
-        template_flags, optional
-            The template flags. If not specified, the template options are determined by the adapter
-            type.
+        **kwargs
+            Keyword parameters supported by :meth:`.InstructionAdapter.script`.
 
         Returns
         -------
@@ -87,15 +82,13 @@ class KatGenerator(BaseKatGenerator):
 
         # Dump commands.
         command_lines = []
-        for namespace, fields in self._kat_spec.fixed_field_adapters.items():
-            if namespace == "analysis":
-                # Save the analysis for later.
+        for name, adapter in self._kat_spec.directives.items():
+            if not isinstance(adapter, CommandAdapter):
                 continue
 
-            for field in fields:
-                script_line = self.command_script(model, namespace, field, **kwargs)
-                if script_line is not None:
-                    command_lines.append(script_line)
+            script_line = self.command_script(model, name, **kwargs)
+            if script_line is not None:
+                command_lines.append(script_line)
 
         if include_meta and command_lines:
             command_lines.insert(0, "# Commands")
@@ -119,19 +112,17 @@ class KatGenerator(BaseKatGenerator):
         return meta_lines + element_lines + command_lines + analysis_lines
 
     def element_script(self, element, **kwargs):
-        adapter = self._kat_spec.variable_field_adapter_by_ptype(element.__class__)
+        adapter = self._kat_spec.adapter_by_type(element.__class__)
         LOGGER.debug(f"Generating script for element '{element.name}'")
         return adapter.script(element, **kwargs)
 
-    def command_script(self, model, namespace, field, **kwargs):
-        adapter = self._kat_spec.fixed_field_adapters[namespace][field]
-        LOGGER.debug(f"Generating script for command '{namespace} {field}'")
+    def command_script(self, model, command, **kwargs):
+        adapter = self._kat_spec.directives[command]
+        LOGGER.debug(f"Generating script for command '{command}'")
         return adapter.script(model, **kwargs)
 
     def analysis_script(self, analysis, **kwargs):
-        adapter = self._kat_spec.fixed_field_adapter_by_ptype(
-            "analysis", analysis.__class__
-        )
+        adapter = self._kat_spec.adapter_by_type(analysis.__class__)
         LOGGER.debug(f"Generating script for analysis 'analysis {adapter.full_name}'")
         return adapter.script(analysis, **kwargs)
 

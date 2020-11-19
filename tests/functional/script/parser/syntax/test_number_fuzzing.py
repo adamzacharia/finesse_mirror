@@ -12,26 +12,30 @@ MAX_INT = _INT_DTYPE_INFO.max
 
 # Need bounds on integers. See #119.
 @given(value=integers(min_value=MIN_INT, max_value=MAX_INT))
-def test_integer_fuzzing(parser, nobuild_parser, value):
+def test_integer_fuzzing(syntax_parser, value):
     """Test that integers parse properly."""
-    nobuild_parser.assert_first_arg_equals(
-        parser.parse(f"model fakefield {value}"), value
-    )
+    result = syntax_parser.parse(f"fakefield {value}")
+    assert result["fakefield"].args[0] == value
 
 
 @given(value=floats(allow_nan=False, allow_infinity=True))
-def test_float_fuzzing(parser, nobuild_parser, value):
+def test_float_fuzzing(syntax_parser, value):
     """Test that floats parse properly."""
     assume(not str(value).endswith("e"))
 
-    nobuild_parser.assert_first_arg_equals(
-        parser.parse(f"model fakefield {value}"), value
-    )
+    result = syntax_parser.parse(f"fakefield {value}")
+    assert result["fakefield"].args[0] == value
 
 
 @given(value=complex_numbers(allow_nan=False, allow_infinity=False))
-def test_complex_fuzzing(parser, nobuild_parser, value):
+def test_complex_fuzzing(syntax_parser, value):
     """Test that complex numbers parse properly."""
-    nobuild_parser.assert_first_arg_equals(
-        parser.parse(f"model fakefield {value}"), value, evaluate=True
-    )
+    result = syntax_parser.parse(f"fakefield {value}")
+    rval = result["fakefield"].args[0]
+
+    try:
+        rval = rval.eval()
+    except AttributeError:
+        pass
+
+    assert rval == value

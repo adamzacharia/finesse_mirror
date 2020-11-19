@@ -228,8 +228,27 @@ def parse_path(state, path, legacy=False, **error_kwargs):
         state.print_error(f"PARSING ERROR:", error, **error_kwargs)
 
 
+def plot_graph(state, network, layout, graphviz=False):
+    from .plotting.graph import plot_nx_graph, plot_graphviz
+
+    if graphviz:
+        try:
+            plot_graphviz(network, layout)
+        except ImportError as e:
+            state.print_error("Dependency not installed", e)
+    else:
+        plot_nx_graph(network, layout)
+
+
 input_file_argument = click.argument("input_file", type=click.File("r"))
 output_file_argument = click.argument("output_file", type=click.File("w"), default="-")
+graphviz_option = click.option(
+    "--graphviz",
+    is_flag=True,
+    default=False,
+    show_default=True,
+    help="Generate layout and display using Graphviz.",
+)
 graph_layout_argument = click.option(
     "--layout",
     type=click.Choice(graph_layouts().keys()),
@@ -485,13 +504,7 @@ def path(ctx, input_file, from_, to, legacy):
 @input_file_argument
 @network_type_argument
 @graph_layout_argument
-@click.option(
-    "--graphviz",
-    is_flag=True,
-    default=False,
-    show_default=True,
-    help="Generate layout and display using Graphviz.",
-)
+@graphviz_option
 @legacy_option
 @verbose_option
 @quiet_option
@@ -504,29 +517,10 @@ def graph(ctx, input_file, network_type, layout, graphviz, legacy):
 
     model = parse_path(state, input_file, legacy=legacy)
 
-    if graphviz:
-        from networkx.drawing.nx_agraph import view_pygraphviz
-
-        graphviz_layouts = ("neato", "dot", "fdp", "sfdp", "circo")
-        gvlayout = layout.casefold()
-
-        if gvlayout not in graphviz_layouts:
-            state.print_error(
-                f"When --graphviz is specified, --layout must be one of "
-                f"{', '.join(graphviz_layouts)}."
-            )
-
-        network = model.get_network(network_type)
-
-        try:
-            view_pygraphviz(network, prog=gvlayout)
-        except ImportError as e:
-            state.print_error("Dependency not installed", e)
-    else:
-        try:
-            model.plot_graph(layout=layout, network=network_type)
-        except Exception as e:
-            state.print_error(e)
+    try:
+        plot_graph(state, model.get_network(network_type), layout, graphviz)
+    except Exception as e:
+        state.print_error(e)
 
 
 @cli.command()
@@ -710,3 +704,38 @@ def convert(ctx, input_file, output_file, legacy):
 
     model = parse_path(state, input_file, legacy=legacy)
     model.unparse_file(output_file)
+
+
+@cli.group()
+def debug():
+    """Debug tools."""
+    pass
+
+
+@debug.command()
+@input_file_argument
+@graph_layout_argument
+@graphviz_option
+@verbose_option
+@quiet_option
+@debug_option
+@click.pass_context
+def ast(ctx, input_file, layout, graphviz):
+    """Plot parsed syntax tree."""
+    from finesse.script.builder import KatParser
+
+    # Get state object to set verbosity, etc.
+    state = ctx.ensure_object(KatState)
+
+    script = input_file.read()
+    builder = KatParser()
+
+    try:
+        parser = builder._parse(script)
+    except Exception as e:
+        state.print_error(f"PARSING ERROR:", e)
+
+    try:
+        plot_graph(state, parser.ast, layout, graphviz)
+    except Exception as e:
+        state.print_error(e)

@@ -6,8 +6,9 @@ and/or probe outputs.
 
 import logging
 
-from finesse.plotting.style import list_styles, use, context
-from finesse.plotting.plot import Plotter, bode
+from .style import list_styles, use, context
+from .plot import Plotter, bode
+from .graph import plot_nx_graph
 
 LOGGER = logging.getLogger(__name__)
 
@@ -87,4 +88,4 @@ def init(mode="display", dpi=None, fmts=None):
         mpl.rcParams.update({"savefig.dpi": dpi})
 
 
-__all__ = ("Plotter", "init", "list_styles", "use", "context", "bode")
+__all__ = ("Plotter", "init", "list_styles", "use", "context", "bode", "plot_nx_graph")

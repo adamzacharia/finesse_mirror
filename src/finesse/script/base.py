@@ -25,8 +25,8 @@ class BaseKatParser(metaclass=abc.ABCMeta):
 
         Other Parameters
         ----------------
-        kwargs
-            Anything else supported by the parser.
+        **kwargs
+            Keyword parameters supported by :meth:`._build`.
 
         Returns
         -------
@@ -35,14 +35,15 @@ class BaseKatParser(metaclass=abc.ABCMeta):
 
         Raises
         ------
-        KatParserError
-            If an error occurs during parsing.
+        :class:`.KatParserError`
+            If an error occurs during parsing or building.
         """
         if model is not None:
-            LOGGER.info(f"Parsing into existing model {model}.")
+            LOGGER.info(f"Parsing into existing model {model!r}.")
         else:
             model = Model()
-        return self._do_parse(text, model, **kwargs)
+
+        return self._build(self._parse(text), model, **kwargs)
 
     def parse_file(self, path, model=None, **kwargs):
         """Parse kat code from a file into a model.
@@ -59,15 +60,24 @@ class BaseKatParser(metaclass=abc.ABCMeta):
 
         Other Parameters
         ----------------
-        kwargs
-            Anything else supported by the parser.
+        **kwargs
+            Keyword parameters supported by :meth:`.parse`.
+
+        Raises
+        ------
+        :class:`.KatParserError`
+            If an error occurs during parsing or building.
         """
         with opened_file(path, "r") as fobj:
             LOGGER.info(f"Parsing kat script from {fobj.name}")
             return self.parse(fobj.read(), model=model, **kwargs)
 
     @abc.abstractmethod
-    def _do_parse(self, text, model):
+    def _parse(self, text):
+        raise NotImplementedError
+
+    @abc.abstractmethod
+    def _build(self, parser, model):
         raise NotImplementedError
 
 
@@ -84,12 +94,8 @@ class BaseKatGenerator(metaclass=abc.ABCMeta):
 
         Other Parameters
         ----------------
-        full : bool, optional
-            Include all supported model and element arguments in the dumped script, including
-            defaults. By default this is False so only non-default values are dumped.
-
-        include_meta : bool, optional
-            Include metadata in comments in the dumped script; defaults to True.
+        **kwargs
+            Keyword parameters supported by :meth:`._do_generate`.
 
         Returns
         -------
@@ -113,12 +119,8 @@ class BaseKatGenerator(metaclass=abc.ABCMeta):
 
         Other Parameters
         ----------------
-        full : bool, optional
-            Include all supported model and element arguments in the dumped script, including
-            defaults. By default this is False so only non-default values are dumped.
-
-        include_meta : bool, optional
-            Include metadata in comments in the dumped script; defaults to True.
+        **kwargs
+            Keyword parameters supported by :meth:`.dump`.
         """
         with opened_file(path, "w") as fobj:
             LOGGER.info(f"Dumping kat script to {fobj.name}")

@@ -23,7 +23,7 @@ from sphinx.util.nodes import make_refnode
 from numpydoc.docscrape_sphinx import get_doc_object
 from finesse.script.spec import KatSpec
 
-__version__ = "0.3.0"
+__version__ = "0.4.0"
 
 
 class InstructionDirective(ObjectDescription, metaclass=abc.ABCMeta):
@@ -33,10 +33,7 @@ class InstructionDirective(ObjectDescription, metaclass=abc.ABCMeta):
 
     has_content = True
     required_arguments = 1
-    option_spec = {
-        "show_short_syntax": bool_option,
-        "hide_namespace": bool_option,
-    }
+    option_spec = {"show_short_syntax": bool_option}
 
     spec = KatSpec()
 
@@ -45,35 +42,17 @@ class InstructionDirective(ObjectDescription, metaclass=abc.ABCMeta):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-
-        instruction = self.arguments[0]
-        pieces = instruction.split(".")
-
-        assert (
-            1 <= len(pieces) <= 2
-        ), "Instruction must have either one or two parts, delimited by '.', e.g. 'laser' or 'model.lambda'."
-
-        if len(pieces) == 1:
-            # If this is a command like "modes" or similar (i.e. a field of the "model" namespace),
-            # then the provided instruction is a fixed field and we have to resolve its
-            # corresponding namespace.
-            namespace = self.spec.resolve_namespace(pieces[0])
-
-            if namespace is not None:
-                # Insert the resolved namespace into the provided pieces.
-                pieces = (namespace, pieces[0])
-
-        self.adapter = self.spec.namespace_field_adapter(*pieces)
+        self.adapter = self.spec.directives[self.arguments[0]]
 
     @property
     def doc_obj(self):
         return get_doc_object(self.adapter.docstring_type)
 
     @property
-    def aliases(self):
-        names = set(self.adapter.names)
-        names.remove(self.adapter.full_name)
-        return names
+    def other_aliases(self):
+        aliases = set(self.adapter.aliases)
+        aliases.remove(self.adapter.full_name)
+        return aliases
 
     def generate_docstring(self):
         """Generate the docstring for the object.
@@ -135,7 +114,6 @@ class InstructionDirective(ObjectDescription, metaclass=abc.ABCMeta):
         optional_params = []
 
         show_full = "show_short_syntax" not in self.options
-        show_namespace = "hide_namespace" not in self.options
 
         ptype = self.adapter.ptype
 
@@ -153,7 +131,7 @@ class InstructionDirective(ObjectDescription, metaclass=abc.ABCMeta):
             else:
                 required_params.append(param)
 
-        aliases = sorted(self.aliases, key=lambda cmp: (len(cmp), cmp))
+        other_aliases = sorted(self.other_aliases, key=lambda cmp: (len(cmp), cmp))
 
         # Add description.
         add_text(" ".join(self.doc_obj["Summary"]))
@@ -164,12 +142,7 @@ class InstructionDirective(ObjectDescription, metaclass=abc.ABCMeta):
         add_text("\n\n")
         add_text("::")
         add_text("\n\n")
-        add_text(
-            indent(
-                f"{self.adapter.syntax(full=show_full, add_namespace=show_namespace)}",
-                "  ",
-            )
-        )
+        add_text(indent(f"{self.adapter.syntax(full=show_full)}", "  ",))
         add_text("\n\n")
 
         # Add parameters.
@@ -179,10 +152,10 @@ class InstructionDirective(ObjectDescription, metaclass=abc.ABCMeta):
             add_param_text("Optional Parameters", optional_params)
 
         # Add aliases.
-        if aliases:
+        if other_aliases:
             add_text(":Aliases:")
             add_text("\n")
-            alias_list = ", ".join([f"``{alias}``" for alias in aliases])
+            alias_list = ", ".join([f"``{alias}``" for alias in other_aliases])
             add_text(indent(alias_list, "  "))
             add_text("\n\n")
 
@@ -302,11 +275,6 @@ class CommandIndex(KatIndex):
     shortname = "Command"
     index_type = "Command"
 
-    def format_display_name(self, name):
-        if name.startswith("model."):
-            name = name[6:]
-        return name
-
 
 class ElementIndex(KatIndex):
     """A custom index that creates an element matrix."""
@@ -324,11 +292,6 @@ class AnalysisIndex(KatIndex):
     localname = "Analysis Index"
     shortname = "Analysis"
     index_type = "Analysis"
-
-    def format_display_name(self, name):
-        if name.startswith("analysis."):
-            name = name[9:]
-        return name
 
 
 class KatDomain(Domain):

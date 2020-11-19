@@ -25,8 +25,8 @@ class CustomDetector(AmplitudeDetector):
         super().__init__(name, node, f, **kwargs)
 
 
-class CustomAction(Xaxis):
-    """Custom action."""
+class CustomAnalysis(Xaxis):
+    """Custom analysis."""
 
     # Override default name.
     # We can't use *args and **kwargs here because of the way the generator inspects the signature.
@@ -53,7 +53,7 @@ class CustomAction(Xaxis):
             pre_step=None,
             post_step=None,
             on_complete=None,
-            name="custom_action",
+            name="custom_analysis",
         )
 
 
@@ -68,8 +68,8 @@ def custom_detector():
 
 
 @pytest.fixture(scope="package")
-def custom_action():
-    return CustomAction
+def custom_analysis():
+    return CustomAnalysis
 
 
 @pytest.fixture(scope="package")

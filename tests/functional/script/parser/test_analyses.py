@@ -2,24 +2,6 @@
 
 import pytest
 from finesse.script import KatParserError
-from ....util import assert_actions_equivalent
-
-
-def test_no_namespace(parser):
-    """Test that kat script with actions specified with and without "model" are equivalent."""
-    model_with = parser.parse(
-        """
-        mirror m1
-        analysis xaxis m1.phi lin 0 90 100 name=myxaxis
-        """
-    )
-    model_without = parser.parse(
-        """
-        mirror m1
-        xaxis m1.phi lin 0 90 100 name=myxaxis
-        """
-    )
-    assert_actions_equivalent(model_with.analysis, model_without.analysis)
 
 
 def test_script_with_multiple_actions_is_invalid(parser):
@@ -31,15 +13,15 @@ def test_script_with_multiple_actions_is_invalid(parser):
         parser.parse(
             """
             mirror m1
-            analysis xaxis m1.phi lin 0 90 100 name=myxaxis
-            analysis xaxis m1.phi lin 0 90 100 name=myxaxis
+            xaxis m1.phi lin 0 90 100 name="myxaxis"
+            xaxis m1.phi lin 0 90 100 name="myxaxis"
             """
         )
 
 
 def test_default_analysis(parser):
     """Test that noxaxis is added as an analysis if none is specified."""
-    model = parser.parse("model lambda 1550e-9")
+    model = parser.parse("lambda 1550e-9")
     assert model.analysis.name == "noxaxis"
 
 
@@ -48,7 +30,7 @@ def test_script_with_nested_analysis(parser):
     model = parser.parse(
         """
         mirror m1
-        analysis xaxis (
+        xaxis (
             m1.phi lin 0 90 100
             pre_step=beam_trace(
                 name="My Beam Trace"
@@ -79,7 +61,7 @@ def test_parallel_actions__parentheses(parser):
         l L0 P=1
 
         s s0 L0.p1 m1.p1
-        m m1 T=1-&m1.R R=0
+        m m1 R=0 T=1
 
         pd P m1.p2.o
 
@@ -124,14 +106,17 @@ def test_invalid_keyword_arguments_invalid(parser):
     """Test that actions with invalid keyword arguments throw an appropriate error."""
     with pytest.raises(
         KatParserError,
-        match=r"'xaxis' got an unexpected keyword argument 'nonsense' \(available keyword arguments: (\w+)(,\s\w+)*\)",
+        match=(
+            r"'xaxis' got an unexpected keyword argument 'nonsense' \(available keyword arguments: "
+            r"(\w+)(,\s\w+)*\)"
+        ),
     ):
         parser.parse(
             """
             l L0 P=1
 
             s s0 L0.p1 m1.p1
-            m m1 T=1-&m1.R R=0
+            m m1 T=0.9 R=0.1
 
             pd P m1.p2.o
 
@@ -157,7 +142,7 @@ def test_nested_actions__no_parentheses_invalid_nargs(parser):
             l L0 P=1
 
             s s0 L0.p1 m1.p1
-            m m1 T=1-&m1.R R=0
+            m m1 T=1 R=0
 
             pd P m1.p2.o
 
