@@ -26,7 +26,7 @@ class BaseKatParser(metaclass=abc.ABCMeta):
         Other Parameters
         ----------------
         **kwargs
-            Keyword parameters supported by :meth:`._do_parse`.
+            Keyword parameters supported by :meth:`._build`.
 
         Returns
         -------
@@ -35,14 +35,15 @@ class BaseKatParser(metaclass=abc.ABCMeta):
 
         Raises
         ------
-        KatParserError
-            If an error occurs during parsing.
+        :class:`.KatParserError`
+            If an error occurs during parsing or building.
         """
         if model is not None:
             LOGGER.info(f"Parsing into existing model {model!r}.")
         else:
             model = Model()
-        return self._do_parse(text, model, **kwargs)
+
+        return self._build(self._parse(text), model, **kwargs)
 
     def parse_file(self, path, model=None, **kwargs):
         """Parse kat code from a file into a model.
@@ -61,13 +62,22 @@ class BaseKatParser(metaclass=abc.ABCMeta):
         ----------------
         **kwargs
             Keyword parameters supported by :meth:`.parse`.
+
+        Raises
+        ------
+        :class:`.KatParserError`
+            If an error occurs during parsing or building.
         """
         with opened_file(path, "r") as fobj:
             LOGGER.info(f"Parsing kat script from {fobj.name}")
             return self.parse(fobj.read(), model=model, **kwargs)
 
     @abc.abstractmethod
-    def _do_parse(self, text, model):
+    def _parse(self, text):
+        raise NotImplementedError
+
+    @abc.abstractmethod
+    def _build(self, parser, model):
         raise NotImplementedError
 
 

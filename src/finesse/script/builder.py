@@ -29,25 +29,22 @@ class KatParser(BaseKatParser):
         super().__init__()
         self.text = None
 
-    def _do_parse(self, text, model):
-        """Parses kat code into a model.
+    def _parse(self, text):
+        """Parses kat code into an abstract syntax tree.
 
         Parameters
         ----------
         text : str
             String containing the kat code to be parsed.
 
-        model : :class:`.Model`, optional
-            Model object to add components to. If not specified, a new model will be created.
-
         Returns
         -------
-        :class:`.Model`
-            The constructed model.
+        :class:`.KatYACC`
+            The parser object containing the parsed abstract syntax tree.
 
         Raises
         ------
-        KatParserError
+        :class:`.KatParserError`
             If an error occurs during parsing.
         """
         # As we have no way of detecting EOF and calling pop_state() from within the component
@@ -86,10 +83,29 @@ class KatParser(BaseKatParser):
         if errors:
             raise KatParserError.with_syntax_errors(errors, self.text)
 
-        return self._build(parser, model)
+        return parser
 
     def _build(self, parser, model):
-        """Constructs a new model or appends to an existing model using the parsed kat code."""
+        """Updates the specified model using the parsed syntax.
+
+        Parameters
+        ----------
+        parser : :class:`.KatYACC`
+            The parser object containing the parsed abstract syntax tree.
+
+        model : :class:`.Model`
+            Model object to update.
+
+        Returns
+        -------
+        :class:`.Model`
+            The updated model.
+
+        Raises
+        ------
+        :class:`.KatParserError`
+            If an error occurs during building.
+        """
         # Get the fields to build in topological order, i.e. the order that ensures dependent
         # statements are parsed ahead of dependee statements. There are some exceptions such as
         # cavities which have an indirect requirement to be parsed last.
