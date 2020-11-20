@@ -37,8 +37,8 @@ can be used. The model is defined below via |Finesse| kat-file syntax (see :ref:
 
     # Main beam splitter
     bs BS T=0.5 L=37.5u alpha=60
-    s BSsub1 BS.p3 BSAR1.p1 L=0.07478 nr=1.44963098985906
-    s BSsub2 BS.p4 BSAR2.p1 L=0.07478 nr=1.44963098985906
+    s BSsub1 BS.p3 BSAR1.p1 L=0.07478 nr=&nsilica
+    s BSsub2 BS.p4 BSAR2.p1 L=0.07478 nr=&nsilica
     bs BSAR1 R=50u L=0 alpha=-36.6847
     bs BSAR2 R=50u L=0 alpha=36.6847
 
@@ -54,7 +54,7 @@ can be used. The model is defined below via |Finesse| kat-file syntax (see :ref:
 
     # Y arm input mirror
     m ITMAR R=0 L=20u
-    s ITMsub ITMAR.p2 ITM.p1 L=0.2 nr=3.42009
+    s ITMsub ITMAR.p2 ITM.p1 L=0.2 nr=&nsilicon
     m ITM T=7000u L=37.5u Rc=-5580
 
     # Y arm length
@@ -62,14 +62,14 @@ can be used. The model is defined below via |Finesse| kat-file syntax (see :ref:
 
     # Y arm end mirror
     m ETM T=6u L=37.5u Rc=5580
-    s ETMsub ETM.p2 ETMAR.p1 L=0.2 nr=3.42009
+    s ETMsub ETM.p2 ETMAR.p1 L=0.2 nr=&nsilicon
     m ETMAR R=0 L=500u
 
     # SRM
     s lBS_SRM BSAR2.p3 SRM.p1 L=10
 
     m SRM T=0.2 L=0 Rc=-9410
-    s SRMsub SRM.p2 SRMAR.p1 L=0.0749 nr=3.42009
+    s SRMsub SRM.p2 SRMAR.p1 L=0.0749 nr=&nsilicon
     m SRMAR R=0 L=50n
 
     # cavities
@@ -77,6 +77,9 @@ can be used. The model is defined below via |Finesse| kat-file syntax (see :ref:
     cav cavSRC SRM.p1 ITM.p1.i
 
     lambda 1550n
+
+    var nsilica 1.44963098985906
+    var nsilicon 3.42009
     """)
 
 We can call :func:`.propagate_beam` using any two optical nodes as the targets, in this case
@@ -128,27 +131,26 @@ the above section.
 
 .. jupyter-execute::
 
-    ps.plot();
+    ps.plot(
+        name_xoffsets={"ITM_lens": 10, "SRM": 10},
+        name_yoffsets={"ITM_lens": 10},
+    );
+
+The `name_xoffsets` and `name_yoffsets` arguments are optional and provide a way of shifting the
+positions of the component names on the figure (in terms of data coordinates) to avoid clashes.
 
 Just the beam-sizes, for example, can also be plotted.
 
 .. jupyter-execute::
 
-    ps.plot_beamsizes();
+    ps.plot_beamsizes(
+        name_xoffsets={"ITM_lens": 10, "SRM": 10},
+        name_yoffsets={"ITM_lens": 10},
+    );
 
 The wavefront curvature is not plotted by default with a call to :meth:`.PropagationSolution.plot` but
 this can be plotted separately too with :meth:`.PropagationSolution.plot_curvatures` or along with the
 others via giving ``"all"`` as the first argument to this method.
-
-Positions of the component names can be adjusted on the plot to avoid clashes using the `name_xoffsets`
-and `name_yoffsets` arguments; where offsets are given in data co-ordinates. See the example below.
-
-.. jupyter-execute::
-
-    ps.plot(
-        name_xoffsets={"ITM_lens": 10, "SRM": 10},
-        name_yoffsets={"ITM_lens": 10},
-    );
 
 .. rubric:: Printing propagation data
 
@@ -266,3 +268,118 @@ the below retrieves the accumulated Gouy phase from the ITM to BS:
 .. jupyter-execute::
 
     ps.acc_gouy_up_to("BS")
+
+
+Symbolic beam propagation
+`````````````````````````
+
+The default behaviour of :func:`.propagate_beam` is to use the current values of each parameter,
+returning non-symbolic data in the :class:`.PropagationSolution` instance. Another way to use
+this function is to switch on the `symbolic` flag - resulting in symbolic expressions for all
+beam parameters, Gouy phases and ABCD matrices at each point in the solution.
+
+Using the example file from above again, we can simply call:
+
+.. jupyter-execute::
+
+    ps_sym = IFO.propagate_beam(path=ITM_TO_SRM, symbolic=True)
+
+to compute a symbolic propagated beam solution. Accessing beam properties (such as the beam
+parameter via :meth:`.PropagationSolution.q`) will now return a symbolic expression rather
+than just a numeric value. Note that in the case of :meth:`.PropagationSolution.q`, a
+:class:`.BeamParam` instance is still returned but this will be a symbolic beam parameter (as
+indicated by the :attr:`.BeamParam.symbolic` flag).
+
+.. rubric:: Plotting symbolic beam propagations
+
+Plotting of the solution is supported, with the added option of substituting parameters
+in the :meth:`.PropagationSolution.plot` call. An example is given below, where the RoC
+of ZM1 is changed from :math:`R_c = -50` m to :math:`R_c = -70` m, and the distance between
+the two telescope mirrors (ZM1 , ZM2) is reduced to 30 metres:
+
+.. jupyter-execute::
+
+    ps_sym.plot(subs={IFO.ZM1.Rcx: -70, IFO.elements['lZM1_ZM2'].L: 30});
+
+If ``subs`` is not given, then the current value of each parameter will be used.
+
+Animation of a symbolic :class:`.PropagationSolution` is also supported via the method
+:meth:`.PropagationSolution.animate`. This method expects at least one array-like parameter
+substitution in the ``subs`` dict in order to perform the animation over this parameter
+scan. For example, we can see how the beam sizes and accumulated Gouy phases change as
+we scan over the telescope length via:
+
+.. jupyter-execute::
+
+    import numpy as np
+    from IPython.display import HTML
+
+    tel_zs = np.linspace(20, 70, 100)
+    fig, axes, anim = ps_sym.animate(
+        {IFO.elements['lZM1_ZM2'].L: tel_zs}, interval=50, show=False,
+    )
+
+    HTML(anim.to_jshtml())
+
+Note the ``IPython.display.HTML`` call (and conversion of animation) here are just for display
+purposes on this page; they are not required when running this code in a script.
+
+.. rubric:: Evaluating symbolic beam properties
+
+The true power of symbolic :class:`.PropagationSolution` objects comes from the ability to
+obtain symbolic expressions for any geometric property of the beam at any point in the traced
+path. Accessing these properties is performed in exactly the same way as detailed in the
+"Accessing beam properties" section above.
+
+As an example, we can obtain a symbolic expression for the beam size on ZM1 with:
+
+.. jupyter-execute::
+
+    # Symbolic expr or w at input (relative to starting node of trace) to ZM1
+    w_zm1_sym = ps_sym.w(IFO.ZM1, which="in")
+
+    # Evaluate this with current parameter values
+    print(f"w at ZM1 default = {w_zm1_sym.eval()}")
+
+Similarly to the plotting routines, we can pass a ``subs`` dict to the ``eval`` method of the
+symbolic expression to find the beam size at ZM1 using different dependent optic parameters:
+
+.. jupyter-execute::
+
+    # Evaluate w_ZM1 with ZM2 RoC changed to -70 m
+    print(f"{w_zm1_sym.eval(subs={IFO.ZM2.Rcx: -70}) / 1e-3} mm")
+
+    # Evaluate w_ZM1 with ITM lens focal length changed to 100 m
+    # and telescope length changed to 60 m
+    print(f"{w_zm1_sym.eval(subs={IFO.ITM_lens.f: 100, IFO.elements['lZM1_ZM2'].L: 60}) / 1e-3} mm")
+
+These symbolic expressions also support :class:`numpy.ndarray` type arguments, allowing for
+evaluation over N-dimensional arrays. For example, we can evaluate the beam size at ZM1
+over a range of ITM lens focal lengths and plot the results:
+
+.. jupyter-execute::
+
+    import matplotlib.pyplot as plt
+
+    fs = np.linspace(50, 90, 200)
+    w_zm1s = w_zm1_sym.eval(subs={IFO.ITM_lens.f: fs}) / 1e-3 # scale to mm
+
+    plt.plot(fs, w_zm1s)
+    plt.xlabel("ITM lens focal length [m]")
+    plt.ylabel("Beam size at ZM1 [mm]");
+
+Or we could, for example, compute the Gouy phase accumulated up to ZM1 for the same parameter
+space:
+
+.. jupyter-execute::
+
+    acc_gouy_zm1_sym = ps_sym.acc_gouy_up_to("ZM1")
+
+    acc_gouys_zm1 = acc_gouy_zm1_sym.eval(subs={IFO.ITM_lens.f: fs})
+
+    plt.plot(fs, acc_gouys_zm1)
+    plt.xlabel("ITM lens focal length [m]")
+    plt.ylabel("Accumulated Gouy phase from\nITM to ZM1 [deg]");
+
+This is a very powerful feature, as it leverages the speed of NumPy array calculations allowing for
+high-dimensional grid calculations of arbitrary beam properties over any dependent model parameter.
