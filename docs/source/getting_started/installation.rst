@@ -24,12 +24,20 @@ From source
 Follow the steps below to install the latest state of Finesse 3. Make sure to follow the guide
 corresponding to the system you are installing to.
 
-Linux / MacOS (Unix)
-~~~~~~~~~~~~~~~~~~~~
+Linux / MacOS (Unix) / WSL
+~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 1. If you have not already done so, install the `Conda package manager <https://docs.conda.io/en/latest/miniconda.html>`_.
 
-2. Clone the repository `<https://git.ligo.org/finesse/finesse3>`_ via HTTPS::
+2. Install gcc. If you are on Debian/Ubuntu or similar, install via::
+
+    apt-get install build-essential
+  
+   Or if you are on a Mac::
+
+    xcode-select --install
+
+3. Clone the repository `<https://git.ligo.org/finesse/finesse3>`_ via HTTPS::
 
     git clone https://git.ligo.org/finesse/finesse3
 
@@ -37,22 +45,22 @@ Linux / MacOS (Unix)
 
     git clone git@git.ligo.org:finesse/finesse3.git
 
-3. Change directory to your local copy of the Finesse 3 repository::
+4. Change directory to your local copy of the Finesse 3 repository::
 
     cd finesse3
 
-4. Create a new conda environment using the Finesse 3 environment file::
+5. Create a new conda environment using the Finesse 3 environment file::
 
     conda env create -n <name_of_environment> -f environment.yml
 
    where you should substitute ``<name_of_environment>`` for a suitable name of your choice, e.g: ``finesse3``.
 
-5. The above step should automatically activate your new environment, but to make sure that your
+6. The above step should automatically activate your new environment, but to make sure that your
    shell is using this Conda environment from above run::
 
     conda activate <name_of_environment>
 
-6. Installation of Finesse 3 in development mode is now simple, just run::
+7. Installation of Finesse 3 in development mode is now simple, just run::
 
     pip install -e .
 
