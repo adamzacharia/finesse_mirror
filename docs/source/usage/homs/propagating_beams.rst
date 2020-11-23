@@ -310,19 +310,21 @@ scan. For example, we can see how the beam sizes and accumulated Gouy phases cha
 we scan over the telescope length via:
 
 .. jupyter-execute::
+    :hide-output:
 
     import numpy as np
-    from IPython.display import HTML
 
+    # Vary telescope length from 20 m to 70 m
     tel_zs = np.linspace(20, 70, 100)
     fig, axes, anim = ps_sym.animate(
-        {IFO.elements['lZM1_ZM2'].L: tel_zs}, interval=50, show=False,
+        {IFO.elements['lZM1_ZM2'].L: tel_zs}, interval=50,
     )
 
-    HTML(anim.to_jshtml())
+.. jupyter-execute::
+    :hide-code:
 
-Note the ``IPython.display.HTML`` call (and conversion of animation) here are just for display
-purposes on this page; they are not required when running this code in a script.
+    from IPython.display import HTML
+    HTML(anim.to_jshtml())
 
 .. rubric:: Evaluating symbolic beam properties
 
@@ -339,7 +341,7 @@ As an example, we can obtain a symbolic expression for the beam size on ZM1 with
     w_zm1_sym = ps_sym.w(IFO.ZM1, which="in")
 
     # Evaluate this with current parameter values
-    print(f"w at ZM1 default = {w_zm1_sym.eval()}")
+    print(f"w_ZM1 = {w_zm1_sym.eval() / 1e-3} mm")
 
 Similarly to the plotting routines, we can pass a ``subs`` dict to the ``eval`` method of the
 symbolic expression to find the beam size at ZM1 using different dependent optic parameters:
@@ -347,11 +349,11 @@ symbolic expression to find the beam size at ZM1 using different dependent optic
 .. jupyter-execute::
 
     # Evaluate w_ZM1 with ZM2 RoC changed to -70 m
-    print(f"{w_zm1_sym.eval(subs={IFO.ZM2.Rcx: -70}) / 1e-3} mm")
+    print(f"w_ZM1 = {w_zm1_sym.eval(subs={IFO.ZM2.Rcx: -70}) / 1e-3} mm")
 
     # Evaluate w_ZM1 with ITM lens focal length changed to 100 m
     # and telescope length changed to 60 m
-    print(f"{w_zm1_sym.eval(subs={IFO.ITM_lens.f: 100, IFO.elements['lZM1_ZM2'].L: 60}) / 1e-3} mm")
+    print(f"w_ZM1 = {w_zm1_sym.eval(subs={IFO.ITM_lens.f: 100, IFO.elements['lZM1_ZM2'].L: 60}) / 1e-3} mm")
 
 These symbolic expressions also support :class:`numpy.ndarray` type arguments, allowing for
 evaluation over N-dimensional arrays. For example, we can evaluate the beam size at ZM1
@@ -382,4 +384,4 @@ space:
     plt.ylabel("Accumulated Gouy phase from\nITM to ZM1 [deg]");
 
 This is a very powerful feature, as it leverages the speed of NumPy array calculations allowing for
-high-dimensional grid calculations of arbitrary beam properties over any dependent model parameter.
+fast, high-dimensional grid calculations of arbitrary beam properties over any dependent model parameter.
