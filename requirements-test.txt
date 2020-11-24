@@ -2,5 +2,7 @@
 ### NOTE See https://finesse.readthedocs.io/en/latest/developer/codeguide/requirements.html
 
 pytest >= 5.4.1
+pytest-cov >= 2.10.1
+pycobertura >= 2.0.0
 Faker == 4.0.2
 hypothesis == 5.10.1
