@@ -44,7 +44,16 @@ def bode(f, *Y, axs=None, return_axes=True, figsize=(6, 6), **kwargs):
 
 
 def ws_phase_space(
-    W, S, OL, cmap="bone", levels=None, wscale="mm", sscale="m", show=True
+    W,
+    S,
+    OL,
+    cmap="bone",
+    levels=None,
+    wscale="mm",
+    sscale="m",
+    show=True,
+    fig=None,
+    ax=None,
 ):
     """Plots the overlap contours for WS phase space data.
 
@@ -77,6 +86,15 @@ def ws_phase_space(
     show : bool, optional; default: True
         Whether to show the figure immediately.
 
+    fig : :class:`matplotlib.Figure`, optional, default: None
+        The figure object to use.
+        If not specified a new figure will be drawn
+
+    ax : :class:`matplotlib.Axes`, optional, default: None
+        The axes to use.
+        If not specified the first pair will be used,
+        or created. Ignored if fig=None.
+
     Returns
     -------
     fig : Figure
@@ -91,12 +109,25 @@ def ws_phase_space(
     """
     import matplotlib.pyplot as plt
 
-    fig = plt.figure()
-    CS = plt.contourf(W, S, OL, cmap=plt.cm.get_cmap(cmap), levels=levels)
-    CS2 = plt.contour(W, S, OL, levels=CS.levels, colors="k", linestyles="--")
-    plt.clabel(CS2, inline=True, colors="k")
+    if fig is None:
+        fig = plt.figure()
+        if ax is not None:
+            LOGGER.warn(
+                "Axes have been specified without figure. Axes will be ignored."
+            )
+            ax = None
 
-    ax = fig.axes[0]
+    if ax is None:
+        if len(fig.axes) == 0:
+            ax = fig.add_subplot()
+        else:
+            LOGGER.warn("Axes not specified, using first pair.")
+            ax = fig.axes[0]
+
+    CS = ax.contourf(W, S, OL, cmap=plt.cm.get_cmap(cmap), levels=levels)
+    CS2 = ax.contour(W, S, OL, levels=CS.levels, colors="k", linestyles="--")
+    ax.clabel(CS2, inline=True, colors="k")
+
     if len(wscale) == 2:
         wsv = get_SI_value(wscale[0])
         ax.set_xticklabels(f"{(x / wsv):.2f}" for x in ax.get_xticks())
@@ -104,8 +135,8 @@ def ws_phase_space(
         ssv = get_SI_value(sscale[0])
         ax.set_yticklabels(f"{(y / ssv):.2f}" for y in ax.get_yticks())
 
-    plt.xlabel(f"Gaussian mode size $w$ [{wscale}]")
-    plt.ylabel(f"Gaussian defocus $S$ [1/{sscale}]")
+    ax.set_xlabel(f"Gaussian mode size $w$ [{wscale}]")
+    ax.set_ylabel(f"Gaussian defocus $S$ [1/{sscale}]")
 
     if show:
         plt.show()
