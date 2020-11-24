@@ -119,12 +119,13 @@ def is_iterable(obj):
 
 
 @contextmanager
-def change_params(subs: dict):
+def changed_params(subs: dict):
     r"""Temporarily change model parameters within a context.
 
     This is a convenience function for providing a pattern of
     changing parameters temporarily, inside a context, without
-    needing to make deep-copies of a :class:`.Model`.
+    needing to make deep-copies of a :class:`.Model`. Usage of
+    this function should be confined to ``with`` contexts.
 
     Parameters
     ----------
@@ -143,7 +144,7 @@ def change_params(subs: dict):
         import finesse
         import finesse.components as components
 
-        from finesse.utilities import change_params
+        from finesse.utilities import changed_params
 
         IFO = finesse.Model()
         IFO.chain(
@@ -158,7 +159,7 @@ def change_params(subs: dict):
         print(f"Initial FP.gouy = {IFO.FP.gouy}\n")
 
         # Temporarily change ITM.Rcx to -15 m and ETM.Rcy to 9 m
-        with change_params({IFO.ITM.Rcx: -15, IFO.ETM.Rcy: 9}):
+        with changed_params({IFO.ITM.Rcx: -15, IFO.ETM.Rcy: 9}):
             print(f"Temporary FP.g = {IFO.FP.g}")
             print(f"Temporary FP.gouy = {IFO.FP.gouy}\n")
 
