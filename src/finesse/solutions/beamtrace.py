@@ -117,6 +117,17 @@ class PropagationSolution(BaseSolution):
 
         self.empty = False
 
+        # NOTE (sjr) For non-symbolic propagations, we need to store the fixed
+        #            space length as it was at the time of the propagate_beam
+        #            call to avoid any issues (when plotting the solution) if a
+        #            space length is changed in the model afterwards
+        if not self.symbolic:
+            self.__frozen_space_lengths = {
+                space: space.L.value for space in self.spaces
+            }
+        else:
+            self.__frozen_space_lengths = {}
+
     def __get_model(self):
         nodes = list(self.node_info.keys())
         if not nodes:
@@ -577,7 +588,7 @@ class PropagationSolution(BaseSolution):
                     )
             L = space.L.ref.eval(subs=subs)
         else:
-            L = space.L.value
+            L = self.__frozen_space_lengths[space]
 
         return L
 
