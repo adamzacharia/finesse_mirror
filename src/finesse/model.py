@@ -805,7 +805,7 @@ class Model:
     def last_trace(self):
         """An instance of :class:`.SimulationTraceSolution` containing the output of the
         most recent beam trace performed on the model. Stores nodes as keys and tuples
-        of (qx, qy, BeamParamSetState) as values.
+        of (qx, qy) as values.
 
         :getter: Returns the most recent beam trace output (read-only).
         """

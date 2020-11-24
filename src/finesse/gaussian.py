@@ -10,7 +10,6 @@ import numpy as np
 from finesse.config import FinesseConfig
 from finesse.cymath.gaussbeam import transform_q
 from finesse.cymath.complex import ceq
-from finesse.enums import BeamParamSetState
 from finesse.element import ModelElement
 from finesse.parameter import Rebuild, model_parameter
 from finesse.symbols import Symbol, FUNCTIONS
@@ -346,6 +345,11 @@ class Gauss(ModelElement):
 
     @property
     def qx(self):
+        """Tangential plane beam parameter.
+
+        :getter: Returns the beam parameter in the tangential plane.
+        :setter: Sets the beam parameter for the tangential plane.
+        """
         return self.__qx
 
     @qx.setter
@@ -362,6 +366,11 @@ class Gauss(ModelElement):
 
     @property
     def qy(self):
+        """Sagittal plane beam parameter.
+
+        :getter: Returns the beam parameter in the sagittal plane.
+        :setter: Sets the beam parameter for the sagittal plane.
+        """
         return self.__qy
 
     @qy.setter
@@ -378,14 +387,18 @@ class Gauss(ModelElement):
 
     @property
     def node(self):
+        """The optical node associated with the `Gauss` object.
+
+        :getter: Returns the associated :class:`.OpticalNode` instance (read-only).
+        """
         return self.__node
 
     @property
-    def state(self):
-        return BeamParamSetState.USER
-
-    @property
     def is_changing(self):
+        """Whether the Gauss object is changing or not.
+
+        This is used internally when initialising simulation states.
+        """
         params = (self.w0x, self.w0y, self.zx, self.zy)
         return any(p.is_changing for p in params)
 
@@ -660,7 +673,22 @@ class BeamParam:
 
     @property
     def w(self):
-        """The radius of the beam."""
+        r"""The radius of the beam, :math:`w`, in metres.
+
+        Computed as,
+
+        .. math::
+
+            w = |q|\,\sqrt{\frac{\lambda}{n_r \pi z_R}},
+
+        where :math:`q` is the complex beam parameter (given by :attr:`BeamParam.q`),
+        :math:`\lambda` is the beam wavelength (given by :attr:`BeamParam.wavelength`),
+        :math:`n_r` is the refractive index of the associated medium (given by
+        :attr:`BeamParam.nr`) and :math:`z_R` is the Rayleigh range (given by
+        :attr:`BeamParam.zr`, or :attr:`BeamParam.imag`).
+
+        :getter: Returns the radius, often denoted as "beam-size", of the beam (read-only).
+        """
         return np.abs(self.__q) * np.sqrt(
             self.__lambda / (self.__nr * math.pi * self.zr)
         )
@@ -678,13 +706,24 @@ class BeamParam:
         where :math:`\lambda` is the wavelength and :math:`w_0`
         is the waist size of the beam.
 
-        :getter: Returns the beam divergence.
+        :getter: Returns the beam divergence (read-only).
         """
         return self.wavelength / (self.w0 * np.pi)
 
     @property
     def w0(self):
-        """The radius of the waist of the beam (in metres).
+        r"""The radius of the waist, :math:`w_0`, of the beam, in metres.
+
+        Computed as,
+
+        .. math::
+
+            w_0 = \sqrt{\frac{z_R \lambda}{n_r \pi}},
+
+        where :math:`z_R` is the Rayleigh range (given by :attr:`BeamParam.zr`,
+        or :attr:`BeamParam.imag`), :math:`\lambda` is the beam wavelength (given
+        by :attr:`BeamParam.wavelength`) and :math:`n_r` is the refractive index of
+        the associated medium (given by :attr:`BeamParam.nr`).
 
         :getter: Returns the beam waist-size.
         :setter: Sets the beam waist-size.
@@ -702,9 +741,21 @@ class BeamParam:
 
     @property
     def Rc(self):
-        """Radius of curvature of the beam (in metres).
+        r"""Radius of curvature, :math:`R_c`, of the beam, in metres.
 
-        :getter: Returns the beams' radius of curvature.
+        Computed as,
+
+        .. math::
+
+            R_c = z \left(1 + \left(\frac{z_R}{z}\right)^2\right),
+
+        where :math:`z` is the distance to the waist position (given by
+        :attr:`BeamParam.z`, or :attr:`BeamParam.real`) and :math:`z_R` is
+        the Rayleigh range (given by :attr:`BeamParam.zr`, or :attr:`BeamParam.imag`).
+
+        Note that if :math:`z = 0` then this will return inf.
+
+        :getter: Returns the beams' radius of curvature (read-only).
         """
         if not self.z:
             return np.inf
@@ -713,10 +764,20 @@ class BeamParam:
 
     @property
     def S(self):
-        """Defocus (wavefront curvature) of the Gaussian beam, equivalent to
+        r"""Defocus (wavefront curvature), :math:`S`, of the Gaussian beam, equivalent to
         the reciprocal of :attr:`BeamParam.Rc`.
 
-        :getter: Returns the defocus of the beam parameter.
+        Computed as,
+
+        .. math::
+
+            S = \frac{z}{z^2 + z_R^2},
+
+        where :math:`z` is the distance to the waist position (given by
+        :attr:`BeamParam.z`, or :attr:`BeamParam.real`) and :math:`z_R` is
+        the Rayleigh range (given by :attr:`BeamParam.zr`, or :attr:`BeamParam.imag`).
+
+        :getter: Returns the defocus of the beam parameter (read-only).
         """
         return self.z / (self.z * self.z + self.zr * self.zr)
 
@@ -1149,6 +1210,14 @@ class BeamParam:
         self.zr = value
 
     def reverse(self):
-        """Returns the reversed beam parameter - i.e. this beam parameter
-        with the sign of the distance to waist flipped."""
+        """Returns the reversed beam parameter.
+
+        This is the beam parameter with the sign of the distance to waist flipped,
+        i.e. :math:`q_r = -q^*` where :math:`q_r` is the reversed beam parameter.
+
+        Returns
+        -------
+        q_r : :class:`BeamParam`
+            The reverse of this beam parameter.
+        """
         return BeamParam(self.wavelength, self.nr, -1.0 * self.q.conjugate())
