@@ -211,6 +211,13 @@ def acc_gouy(
             q_in.wavelength,
             t.node._model.lambda0,
         )
+    if q_in.symbolic and not symbolic:
+        LOGGER.info(
+            "In acc_gouy:\n"
+            "    Specified q_in argument is symbolic, switching on "
+            "symbolic Gouy phase accumulation."
+        )
+        symbolic = True
 
     if symbolic:
         return compute_symbolic_acc_gouy(t, q_in, direction, deg)
@@ -386,6 +393,13 @@ def propagate_beam(
             q_in.wavelength,
             t.node._model.lambda0,
         )
+    if q_in.symbolic and not symbolic:
+        LOGGER.info(
+            "In propagate_beam:\n"
+            "    Specified q_in argument is symbolic, switching on "
+            "symbolic propagation."
+        )
+        symbolic = True
 
     if symbolic:
         node_info, comp_info = propagate_beam_symbolic(t, q_in, direction)
