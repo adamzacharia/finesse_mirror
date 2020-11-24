@@ -218,6 +218,8 @@ EXTRAS = {
         "jupyter-sphinx",
         "numpydoc",
         "pytest",
+        "pytest-cov",
+        "pycobertura",
         "Faker",
         "black",
         "pre-commit",

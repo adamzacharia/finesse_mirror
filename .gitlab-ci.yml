@@ -24,27 +24,38 @@ stages:
     - pip install .
     - pip install -r requirements-test.txt
 
-# Functional test template.
-.template:test:functional: &template-test-functional
+## Test stage.
+
+test functional:latest:
   <<: *template-env
   stage: test
   script:
     - pytest tests/functional
 
-# Validation test template.
-.template:test:validation: &template-test-validation
+test validation:latest:
   <<: *template-env
   stage: test
   script:
     - pytest tests/validation
 
-## Test stage.
-
-test functional:latest:
-  <<: *template-test-functional
-
-test validation:latest:
-  <<: *template-test-validation
+# Test coverage report generation. The report is used to show coverage details in merge request diff
+# views. See https://docs.gitlab.com/ee/user/project/merge_requests/test_coverage_visualization.html.
+# Some configuration here also based on https://github.com/lpsinger/ligo.skymap/blob/master/.gitlab-ci.yml.
+test coverage:latest:
+  <<: *template-env
+  stage: test
+  script:
+    # Run all tests and generate Cobertura XML formatted coverage report.
+    - pytest --cov=finesse --cov-report=xml tests
+    # Generate human readable coverage report.
+    - pycobertura show coverage.xml -f html -o coverage.html  # HTML report saved as artefact.
+    - pycobertura show coverage.xml  # Necessary so the GitLab CI regex picks up the total.
+  coverage: '/^TOTAL\s+.*\s+(\d+\.?\d*)%/'  # Regex to extract and save coverage total.
+  artifacts:
+    paths:
+      - coverage.html
+    reports:
+      cobertura: coverage.xml
 
 test validation:best:
  image: python:latest
