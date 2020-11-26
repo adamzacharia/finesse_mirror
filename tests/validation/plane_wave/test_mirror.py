@@ -42,7 +42,7 @@ def test_mirror_transmissivity_forward(forward_model):
     """Test sweeping a mirror's transmissivity from forward direction"""
     forward_model.parse(
         """
-        analysis xaxis m1.T lin 0.5 0 100  # Sweep mirror transmissivity from 0.5 to 0 with 100 steps
+        xaxis m1.T lin 0.5 0 100  # Sweep mirror transmissivity from 0.5 to 0 with 100 steps
         """
     )
 
@@ -59,7 +59,7 @@ def test_mirror_transmissivity_reverse(reverse_model):
     """Test sweeping a mirror's transmissivity from reverse direction"""
     reverse_model.parse(
         """
-        analysis xaxis m1.T lin 0.5 0 100  # Sweep mirror transmissivity from 0.5 to 0 with 100 steps
+        xaxis m1.T lin 0.5 0 100  # Sweep mirror transmissivity from 0.5 to 0 with 100 steps
         """
     )
 
@@ -76,7 +76,7 @@ def test_mirror_reflectivity_forward(forward_model):
     """Test sweeping a mirror's reflectivity from forward direction"""
     forward_model.parse(
         """
-        analysis xaxis m1.R lin 0.5 0 100  # Sweep mirror reflectivity from 0.5 to 0 with 100 steps
+        xaxis m1.R lin 0.5 0 100  # Sweep mirror reflectivity from 0.5 to 0 with 100 steps
         """
     )
 
@@ -93,7 +93,7 @@ def test_mirror_reflectivity_reverse(reverse_model):
     """Test sweeping a mirror's reflectivity from reverse direction"""
     reverse_model.parse(
         """
-        analysis xaxis m1.R lin 0.5 0 100  # Sweep mirror reflectivity from 0.5 to 0 with 100 steps
+        xaxis m1.R lin 0.5 0 100  # Sweep mirror reflectivity from 0.5 to 0 with 100 steps
         """
     )
 
@@ -112,7 +112,7 @@ def test_mirror_loss_forward(forward_model):
     # FIXME: This test will fail until
     forward_model.parse(
         """
-        analysis xaxis m1.L lin 0 1 100  # Sweep mirror loss from 0 to 1 with 100 steps
+        xaxis m1.L lin 0 1 100  # Sweep mirror loss from 0 to 1 with 100 steps
         """
     )
 
@@ -131,7 +131,7 @@ def test_mirror_loss_reverse(reverse_model):
     # FIXME: This test will fail until
     reverse_model.parse(
         """
-        analysis xaxis m1.L lin 0 1 100  # Sweep mirror loss from 0 to 1 with 100 steps
+        xaxis m1.L lin 0 1 100  # Sweep mirror loss from 0 to 1 with 100 steps
         """
     )
 
@@ -148,7 +148,7 @@ def test_mirror_tuning_forward(forward_model):
     """Test sweeping a mirror's tuning from forward direction"""
     forward_model.parse(
         """
-        analysis xaxis m1.phi lin 0 180 100  # Sweep mirror tuning
+        xaxis m1.phi lin 0 180 100  # Sweep mirror tuning
         """
     )
 
@@ -164,7 +164,7 @@ def test_mirror_tuning_reverse(reverse_model):
     """Test sweeping a mirror's tuning from reverse direction"""
     reverse_model.parse(
         """
-        analysis xaxis m1.phi lin 0 180 100  # Sweep mirror tuning
+        xaxis m1.phi lin 0 180 100  # Sweep mirror tuning
         """
     )
 

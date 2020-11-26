@@ -75,40 +75,52 @@ class Lens(Connector):
         )
 
         # Set up symbolic ABCD matrices
-        self.__symbolise_ABCD(self.p1.i, self.p2.o, "x")
-        self.__symbolise_ABCD(self.p1.i, self.p2.o, "y")
-        self.__symbolise_ABCD(self.p2.i, self.p1.o, "x")
-        self.__symbolise_ABCD(self.p2.i, self.p1.o, "y")
+        self.__symbolise_ABCDs("x")
+        self.__symbolise_ABCDs("y")
 
     def _check_f(self, value):
-        if np.isclose(value, 0.0):
+        if value == 0:
             raise ValueError("Focal length of lens must be non-zero.")
 
         return value
 
-    def __symbolise_ABCD(self, from_node, to_node, direction):
+    def __symbolise_ABCDs(self, direction):
+        # TODO (sjr) Not using direction currently but will split
+        #            into fx, fy soon to support astigmatic lenses
         M_sym = np.array([[1.0, 0.0], [-1.0 / self.f.ref, 1.0]])
         M_num = np.array(M_sym, dtype=np.float64)
-        changing = np.ones((2, 2), dtype=np.intc)
 
-        self._abcd_matrices[(from_node, to_node, direction)] = (
+        self._abcd_matrices[direction] = (
             M_sym,
             M_num,
-            None,
-            changing,
         )
 
+    @property
+    def abcdx(self):
+        """Numeric ABCD matrix in the tangential plane.
+
+        Equivalent to ``lens.ABCD(1, 2, "x")`` and ``lens.ABCD(2, 1, "x")``.
+
+        :getter: Returns a copy of the (numeric) ABCD matrix for this coupling (read-only).
+        """
+        _, M = self._abcd_matrices["x"]
+        return M.copy()
+
+    @property
+    def abcdy(self):
+        """Numeric ABCD matrix in the sagittal plane.
+
+        Equivalent to ``lens.ABCD(2, 1, "y")`` and ``lens.ABCD(2, 1, "y")``.
+
+        :getter: Returns a copy of the (numeric) ABCD matrix for this coupling (read-only).
+        """
+        _, M = self._abcd_matrices["y"]
+        return M.copy()
+
     def ABCD(
-        self,
-        from_node,
-        to_node,
-        direction="x",
-        symbolic=False,
-        retboth=False,
-        _sim_cache=False,
+        self, from_node, to_node, direction="x", symbolic=False, retboth=False,
     ):
-        r"""Computes and returns the ABCD matrix of the lens for
-        the specified coupling.
+        r"""Returns the ABCD matrix of the lens for the specified coupling.
 
         .. _fig_abcd_lens_transmission:
         .. figure:: ../images/abcd_lenst.*
@@ -124,26 +136,51 @@ class Lens(Connector):
 
         where :math:`f` is the focal length of the lens.
 
+        See :meth:`.Connector.ABCD` for descriptions of parameters, return values and possible
+        exceptions.
+        """
+        from_node, to_node = self._parse_from_to_nodes(from_node, to_node)
+        self.check_coupling(from_node, to_node)
+
+        M_sym, M_num = self._abcd_matrices[direction]
+
+        if retboth:
+            return M_sym, M_num
+
+        if symbolic:
+            return M_sym
+
+        return M_num
+
+    def actuate_f(self, dioptres, direction=("x", "y")):
+        r"""Actuate on the focal length of the lens with a
+        specified dioptre shift.
+
+        Sets the focal length to a new value, :math:`f_2`, via,
+
+        .. math::
+
+            f_2 = \frac{1}{d + \frac{1}{f_1}},
+
+        where :math:`f_1` is the current focal length and :math:`d` is the dioptre shift (i.e.
+        the `dioptre` argument).
+
+        By default, both focal planes are shifted. To shift, e.g., only the
+        tangential plane, specify ``direction="x"``.
+
         Parameters
         ----------
-        from_node : :class:`.OpticalNode`
-            Node to trace from.
+        dioptres : float
+            Shift in lens focal length in dioptres.
 
-        to_node : :class:`.OpticalNode`
-            Node to trace to.
-
-        direction: str, optional
-            Direction of ABCD matrix computation, default is 'x'.
-
-        Raises
-        ------
-        err : :class:`.NodeException`
-            If either `from_node` or `to_node` are not in ``self.nodes``
-            or if `from_node` and `to_node` are both inputs or both outputs.
+        direction : tuple or str, optional; default: ("x", "y")
+            Focal plane to shift, defaults to both tangential and sagittal.
         """
-        return super().ABCD(
-            from_node, to_node, direction, symbolic, retboth, _sim_cache
-        )
+        fnew = lambda x: 1 / (dioptres + 1 / x)
+        if "x" in direction:  # TODO (sjr) Change to fx
+            self.f = fnew(self.f.value)
+        if "y" in direction:  # TODO (sjr) Change to fy
+            self.f = fnew(self.f.value)
 
     def _fill_matrix(self, ws):
         for freq in ws.sim.frequencies:
@@ -166,18 +203,42 @@ class Lens(Connector):
         ws.nr1 = refractive_index(self.p1) or 1
         ws.nr2 = refractive_index(self.p2) or 1
 
-        self._allocate_knm_matrices(sim, ws)
+        # Only allocate new memory for scattering matrices for the carrier
+        # simulation. Audio simulation will use the carrier Knm matrices.
+        if not sim.is_audio:
+            self.__allocate_knm_matrices(ws)
+        else:
+            self.__set_audio_ws_knm_matrix_refs(ws)
+
         ws.set_fill_fn(self._fill_matrix)
 
         if sim.is_modal:
-            ws.abcd_p1p2_x = self.ABCD(self.p1.i, self.p2.o, "x", _sim_cache=True)
-            ws.abcd_p1p2_y = self.ABCD(self.p1.i, self.p2.o, "y", _sim_cache=True)
-            ws.abcd_p2p1_x = self.ABCD(self.p2.i, self.p1.o, "x", _sim_cache=True)
-            ws.abcd_p2p1_y = self.ABCD(self.p2.i, self.p1.o, "y", _sim_cache=True)
+            _, ws.abcd_x = self._abcd_matrices["x"]
+            _, ws.abcd_y = self._abcd_matrices["y"]
 
         return ws
 
-    def _allocate_knm_matrices(self, sim, ws: LensWorkspace):
-        Is = np.eye(sim.nhoms, dtype=np.complex128)
-        ws.K12 = KnmMatrix(Is.copy(), self._model, self, kdir="12")
-        ws.K21 = KnmMatrix(Is.copy(), self._model, self, kdir="21")
+    def __allocate_knm_matrices(self, ws: LensWorkspace):
+        Is = np.eye(ws.sim.nhoms, dtype=np.complex128)
+        ws.K12 = KnmMatrix(Is.copy(), self, kdir="12")
+        ws.K21 = KnmMatrix(Is.copy(), self, kdir="21")
+
+    def __set_audio_ws_knm_matrix_refs(self, ws):
+        DC = ws.sim.DC
+        DC_workspaces = list(filter(lambda x: x.owner is self, DC.workspaces))
+        if not DC_workspaces:
+            raise RuntimeError(
+                "Bug encountered! Could not find a DC simulation workspace "
+                f"associated with Lens of name {self.name}"
+            )
+        if len(DC_workspaces) > 1:
+            raise RuntimeError(
+                "Bug encountered! Found multiple workspaces in the DC simulation "
+                f"associated with Lens of name {self.name}"
+            )
+
+        DC_ws = DC_workspaces[0]
+
+        couplings = ["12", "21"]
+        for c in couplings:
+            setattr(ws, f"K{c}", getattr(DC_ws, f"K{c}"))

@@ -190,26 +190,104 @@ class Mirror(Surface):
 
         M_sym = np.array([[1.0, 0.0], [C, 1.0]])
         M_num = np.array(M_sym, dtype=np.float64)
-        changing = np.ones((2, 2), dtype=np.intc)
 
         self._abcd_matrices[(from_node, to_node, direction)] = (
             M_sym,
             M_num,
-            None,
-            changing,
         )
 
+    @property
+    def abcd11x(self):
+        """Numeric ABCD matrix from port 1 to port 1 in the tangential plane.
+
+        Equivalent to ``mirror.ABCD(1, 1, "x")``.
+
+        :getter: Returns a copy of the (numeric) ABCD matrix for this coupling (read-only).
+        """
+        _, M = self._abcd_matrices[(self.p1.i, self.p1.o, "x")]
+        return M.copy()
+
+    @property
+    def abcd11y(self):
+        """Numeric ABCD matrix from port 1 to port 1 in the sagittal plane.
+
+        Equivalent to ``mirror.ABCD(1, 1, "y")``.
+
+        :getter: Returns a copy of the (numeric) ABCD matrix for this coupling (read-only).
+        """
+        _, M = self._abcd_matrices[(self.p1.i, self.p1.o, "y")]
+        return M.copy()
+
+    @property
+    def abcd22x(self):
+        """Numeric ABCD matrix from port 2 to port 2 in the tangential plane.
+
+        Equivalent to ``mirror.ABCD(2, 2, "x")``.
+
+        :getter: Returns a copy of the (numeric) ABCD matrix for this coupling (read-only).
+        """
+        _, M = self._abcd_matrices[(self.p2.i, self.p2.o, "x")]
+        return M.copy()
+
+    @property
+    def abcd22y(self):
+        """Numeric ABCD matrix from port 2 to port 2 in the sagittal plane.
+
+        Equivalent to ``mirror.ABCD(2, 2, "y")``.
+
+        :getter: Returns a copy of the (numeric) ABCD matrix for this coupling (read-only).
+        """
+        _, M = self._abcd_matrices[(self.p2.i, self.p2.o, "y")]
+        return M.copy()
+
+    @property
+    def abcd12x(self):
+        """Numeric ABCD matrix from port 1 to port 2 in the tangential plane.
+
+        Equivalent to ``mirror.ABCD(1, 2, "x")``.
+
+        :getter: Returns a copy of the (numeric) ABCD matrix for this coupling (read-only).
+        """
+        _, M = self._abcd_matrices[(self.p1.i, self.p2.o, "x")]
+        return M.copy()
+
+    @property
+    def abcd12y(self):
+        """Numeric ABCD matrix from port 1 to port 2 in the sagittal plane.
+
+        Equivalent to ``mirror.ABCD(1, 2, "y")``.
+
+        :getter: Returns a copy of the (numeric) ABCD matrix for this coupling (read-only).
+        """
+        _, M = self._abcd_matrices[(self.p1.i, self.p2.o, "y")]
+        return M.copy()
+
+    @property
+    def abcd21x(self):
+        """Numeric ABCD matrix from port 2 to port 1 in the tangential plane.
+
+        Equivalent to ``mirror.ABCD(2, 1, "x")``.
+
+        :getter: Returns a copy of the (numeric) ABCD matrix for this coupling (read-only).
+        """
+        _, M = self._abcd_matrices[(self.p2.i, self.p1.o, "x")]
+        return M.copy()
+
+    @property
+    def abcd21y(self):
+        """Numeric ABCD matrix from port 2 to port 1 in the sagittal plane.
+
+        Equivalent to ``mirror.ABCD(2, 1, "y")``.
+
+        :getter: Returns a copy of the (numeric) ABCD matrix for this coupling (read-only).
+        """
+        _, M = self._abcd_matrices[(self.p2.i, self.p1.o, "y")]
+        return M.copy()
+
     def ABCD(
-        self,
-        from_node,
-        to_node,
-        direction="x",
-        symbolic=False,
-        retboth=False,
-        _sim_cache=False,
+        self, from_node, to_node, direction="x", symbolic=False, retboth=False,
     ):
-        r"""Computes and returns the ABCD matrix of the mirror for
-        the specified coupling.
+        r"""Returns the ABCD matrix of the mirror for the specified coupling.
 
         In both cases below, the sign of the radius is defined such that :math:`R_c`
         is negative if the centre of the sphere is located in the direction of propagation.
@@ -250,31 +328,21 @@ class Mirror(Surface):
         Reflection at the back surface can be described by the same type of matrix by setting
         the :math:`C` element to :math:`C = 2n_2/R_c`.
 
-        Parameters
-        ----------
-        from_node : :class:`.OpticalNode`
-            Node to trace from.
-
-        to_node : :class:`.OpticalNode`
-            Node to trace to.
-
-        direction : str, optional
-            Direction of ABCD matrix computation, default is 'x'.
-
-        Returns
-        -------
-        out : :class:`numpy.ndarray`
-            The ABCD matrix for the mirror.
-
-        Raises
-        ------
-        err : :class:`.NodeException`
-            If either `from_node` or `to_node` are not in ``self.nodes``
-            or if `from_node` and `to_node` are both inputs or both outputs.
+        See :meth:`.Connector.ABCD` for descriptions of parameters, return values and possible
+        exceptions.
         """
-        return super().ABCD(
-            from_node, to_node, direction, symbolic, retboth, _sim_cache
-        )
+        from_node, to_node = self._parse_from_to_nodes(from_node, to_node)
+        self.check_coupling(from_node, to_node)
+
+        M_sym, M_num = self._abcd_matrices[(from_node, to_node, direction)]
+
+        if retboth:
+            return M_sym, M_num
+
+        if symbolic:
+            return M_sym
+
+        return M_num
 
     def _get_workspace(self, sim):
         _, is_changing = self._eval_parameters()
@@ -292,19 +360,24 @@ class Mirror(Surface):
         ws.nr2 = refractive_index(self.p2) or 1
 
         ws.set_fill_fn(mirror_fill)
-        self._allocate_knm_matrices(sim, ws)
+        # Only allocate new memory for scattering matrices for the carrier
+        # simulation. Audio simulation will use the carrier Knm matrices.
+        if not sim.is_audio:
+            self.__allocate_knm_matrices(ws)
+        else:
+            self.__set_audio_ws_knm_matrix_refs(ws)
 
         # Initialise the ABCD matrix memory-views
         if sim.is_modal:
-            ws.abcd_p1p1_x = self.ABCD(self.p1.i, self.p1.o, "x", _sim_cache=True)
-            ws.abcd_p1p1_y = self.ABCD(self.p1.i, self.p1.o, "y", _sim_cache=True)
-            ws.abcd_p2p2_x = self.ABCD(self.p2.i, self.p2.o, "x", _sim_cache=True)
-            ws.abcd_p2p2_y = self.ABCD(self.p2.i, self.p2.o, "y", _sim_cache=True)
+            ws.abcd_p1p1_x = self.ABCD(self.p1.i, self.p1.o, "x")
+            ws.abcd_p1p1_y = self.ABCD(self.p1.i, self.p1.o, "y")
+            ws.abcd_p2p2_x = self.ABCD(self.p2.i, self.p2.o, "x")
+            ws.abcd_p2p2_y = self.ABCD(self.p2.i, self.p2.o, "y")
 
-            ws.abcd_p1p2_x = self.ABCD(self.p1.i, self.p2.o, "x", _sim_cache=True)
-            ws.abcd_p1p2_y = self.ABCD(self.p1.i, self.p2.o, "y", _sim_cache=True)
-            ws.abcd_p2p1_x = self.ABCD(self.p2.i, self.p1.o, "x", _sim_cache=True)
-            ws.abcd_p2p1_y = self.ABCD(self.p2.i, self.p1.o, "y", _sim_cache=True)
+            ws.abcd_p1p2_x = self.ABCD(self.p1.i, self.p2.o, "x")
+            ws.abcd_p1p2_y = self.ABCD(self.p1.i, self.p2.o, "y")
+            ws.abcd_p2p1_x = self.ABCD(self.p2.i, self.p1.o, "x")
+            ws.abcd_p2p1_y = self.ABCD(self.p2.i, self.p1.o, "y")
 
         return ws
 
@@ -321,19 +394,32 @@ class Mirror(Surface):
                 sim.Mq[sim.field(self.p1.o, freq.index, 0)] = self.L / 2
                 sim.Mq[sim.field(self.p2.o, freq.index, 0)] = self.L / 2
 
-    def _allocate_knm_matrices(self, sim, ws: MirrorWorkspace):
-        Is = np.eye(sim.nhoms, dtype=np.complex128)
-        losses = np.ones(sim.nhoms)
-        ws.knm_matrices = {}
+    def __allocate_knm_matrices(self, ws: MirrorWorkspace):
+        Is = np.eye(ws.sim.nhoms, dtype=np.complex128)
+        losses = np.ones(ws.sim.nhoms)
 
         couplings = ["11", "12", "21", "22"]
-
         for c in couplings:
-            matrices = ws.knm_matrices
-            matrices[f"K{c}"] = KnmMatrix(Is.copy(), self._model, self, kdir=c)
-            matrices[f"K{c}_bh"] = KnmMatrix(Is.copy(), self._model, self, kdir=c)
-            matrices[f"K{c}_map"] = KnmMatrix(Is.copy(), self._model, self, kdir=c)
-            matrices[f"K{c}_aperture"] = KnmMatrix(Is.copy(), self._model, self, kdir=c)
-
-            setattr(ws, f"K{c}", ws.knm_matrices[f"K{c}"])
+            setattr(ws, f"K{c}", KnmMatrix(Is.copy(), self, kdir=c))
             setattr(ws, f"K{c}_loss", losses.copy())
+
+    def __set_audio_ws_knm_matrix_refs(self, ws):
+        DC = ws.sim.DC
+        DC_workspaces = list(filter(lambda x: x.owner is self, DC.workspaces))
+        if not DC_workspaces:
+            raise RuntimeError(
+                "Bug encountered! Could not find a DC simulation workspace "
+                f"associated with Mirror of name {self.name}"
+            )
+        if len(DC_workspaces) > 1:
+            raise RuntimeError(
+                "Bug encountered! Found multiple workspaces in the DC simulation "
+                f"associated with Mirror of name {self.name}"
+            )
+
+        DC_ws = DC_workspaces[0]
+
+        couplings = ["11", "12", "21", "22"]
+        for c in couplings:
+            setattr(ws, f"K{c}", getattr(DC_ws, f"K{c}"))
+            setattr(ws, f"K{c}_loss", getattr(DC_ws, f"K{c}_loss"))

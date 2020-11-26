@@ -1,45 +1,42 @@
 """Custom exception types raised by different Finesse functions and class methods."""
 
-import sys
-import traceback
-import re
-from finesse.utilities import ngettext, Singleton
-
-
-try:
-    from IPython.core.ultratb import AutoFormattedTB
-except ImportError:
-    AutoFormattedTB = None
-
-
-def _is_interactive():
-    """Checks if Finesse is run from an interactive shell"""
-    try:
-        shell = get_ipython().__class__.__name__
-        if shell == "ZMQInteractiveShell":
-            return True  # Jupyter notebook or qtconsole
-        elif shell == "TerminalInteractiveShell":
-            return True  # Terminal running IPython
-        else:
-            return False  # Other type (?)
-    except NameError:
-        return False  # Probably standard Python interpreter
-
 
 class FinesseException(Exception):
-    """The exception type which gets raised upon the failure
-    of running an analysis."""
+    """The exception type which gets raised upon a Finesse failure.
+
+    This identifies whether the current session is interactive or not, and consequently sets the
+    level of verbosity. This can be overridden by calling :meth:`finesse.show_tracebacks` with
+    ``True``.
+    """
+
+    def __init__(self, message, **kwargs):
+        from .environment import is_interactive, TracebackHandler
+
+        if is_interactive() and not TracebackHandler().show_tb:
+            head = "\t(use finesse.tb() to see the full traceback)\n"
+        else:
+            head = "\n"
+        message = head + str(message)
+        super().__init__(message, **kwargs)
+
+    def _render_traceback_(self):
+        """ use custom traceback in IPython/Jupyter"""
+        from .environment import TracebackHandler
+
+        tb = TracebackHandler()
+        tb.store_tb()
+        return tb.get_stb()
 
 
-class ComponentNotConnected(Exception):
+class ComponentNotConnected(FinesseException):
     pass
 
 
-class ParameterLocked(Exception):
+class ParameterLocked(FinesseException):
     pass
 
 
-class NodeException(Exception):
+class NodeException(FinesseException):
     """Exception associated with :class:`.Node` related run-time errors.
 
     Objects of type `NodeException` store the error message as well as an optional reference to the
@@ -70,11 +67,11 @@ class NodeException(Exception):
         return self.__node
 
 
-class BeamTraceException(Exception):
+class BeamTraceException(FinesseException):
     pass
 
 
-class TotalReflectionError(Exception):
+class TotalReflectionError(FinesseException):
     """Exception indicating total reflection of a beam at a component when performing beam tracing.
 
     Parameters
@@ -98,361 +95,3 @@ class TotalReflectionError(Exception):
         :getter: Returns the nodes responsible for the exception (read-only).
         """
         return (self.__from_node, self.__to_node)
-
-
-class KatParserError(ValueError):  # __NODOC__
-    """Kat file parser error"""
-
-    def __init__(self, message, **kwargs):
-        tb = TracebackHandler()
-        if _is_interactive() and not tb.show_tb:
-            head = "\t(use finesse.tb() to see the full traceback)\n"
-        else:
-            head = "\n"
-        message = head + str(message)
-        super().__init__(message, **kwargs)
-
-    @classmethod
-    def with_syntax_errors(cls, errors, script, **kwargs):
-        """Create kat parser error with a message containing markers at the error positions.
-
-        This should be used to indicate token errors, e.g. syntax errors, not model build errors.
-        For model build errors, use :meth:`KatParserError.with_parsed_statement`.
-
-        Parameters
-        ----------
-        errors : sequence
-            A sequence containing tuples with each error message, its line, and the column where the
-            invalid syntax begins. If the line is None, it is assumed to be at the end of the
-            script. If the column is None, it is assumed to be unknown an a marker is not printed on
-            the line below.
-
-        script : str
-            The kat script containing the invalid instructions.
-
-        Returns
-        -------
-        :class:`.KatParserError`
-            The parser error.
-        """
-        message_lines = []
-
-        for error_msg, lineno, index in errors:
-            if lineno is None:
-                # There is no lineno, as this was an end-of-file error, so assume error was on last
-                # non-empty line.
-                lines = script.splitlines()
-                lineno = len(lines)
-                line = lines[-1]
-                column = len(script) - 1
-            else:
-                line = script.splitlines()[lineno - 1]
-                column = cls.find_column(script, index) if index is not None else None
-
-            error_pos = f"{lineno}:{column}" if column is not None else f"{lineno}"
-
-            message_lines.append(f"line {error_pos}: {error_msg}")
-            message_lines.append(line)
-
-            if column is not None:
-                # Add marker at token syntax error position.
-                message_lines.append(" " * (column - 1) + "^")
-
-        message = "\n".join(message_lines)
-        return cls(message, **kwargs)
-
-    @classmethod
-    def with_syntax_error(cls, error_msg, lineno, column, *args, **kwargs):
-        """Convenience wrapper for :meth:`.with_syntax_errors` when there is only one error."""
-        return cls.with_syntax_errors(((error_msg, lineno, column),), *args, **kwargs)
-
-    @classmethod
-    def with_unsupported_field(cls, statement, *args, **kwargs):
-        """Create kat parser error for when an unsupported field is specified for a fixed field \
-        namespace.
-
-        Parameters
-        ----------
-        statement : :class:`.ParsedStatement`
-            The offending statement.
-
-        Other Parameters
-        ----------------
-        script : str
-            The kat script containing the invalid instructions.
-
-        Returns
-        -------
-        :class:`.KatParserError`
-            The parser error.
-        """
-        from finesse.script.spec import KatSpec
-
-        kat_spec = KatSpec()
-
-        assert statement.namespace in kat_spec.fixed_field_adapters
-
-        # Show available fields.
-        available_fields = ", ".join(
-            sorted(kat_spec.namespace_fields(statement.namespace))
-        )
-
-        return cls.with_syntax_error(
-            f"'{statement.field}' is not a supported field of '{statement.namespace}' "
-            f"(available fields: {available_fields})",
-            *args,
-            **kwargs,
-        )
-
-    @classmethod
-    def with_parsed_statement(
-        cls, exception_or_message, adapter, statement, script, **kwargs
-    ):
-        """Create kat parser error with an existing exception or message, when handling a parsed \
-        statement.
-
-        This should be used to indicate parser errors, e.g. model build errors, not syntax errors.
-        For syntax errors, use :meth:`KatParserError.with_syntax_errors`.
-
-        Parameters
-        ----------
-        exception_or_message : :py:class:`Exception` or str
-            The original exception from which to make the message, or the message.
-
-        adapter : :class:`.InstructionAdapter`
-            The parsed instruction's adapter.
-
-        statement : :class:`.ParsedStatement`
-            The offending statement.
-
-        script : str
-            The original script.
-
-        Returns
-        -------
-        :class:`.KatParserError`
-            The parser error.
-        """
-        from finesse.script.grammar import FunctionClosure
-
-        message_lines = []
-
-        if isinstance(exception_or_message, AssertionError):
-            # Don't include the script details because it's likely not important.
-            msg = (
-                exception_or_message.args[0]
-                if exception_or_message.args
-                else "assertion error"
-            )
-            return cls(msg, **kwargs)
-
-        # Detect inappropriate use of functions.
-        func_substr = f"'{FunctionClosure.__name__}'"
-        if isinstance(exception_or_message, TypeError) and func_substr in str(
-            exception_or_message
-        ):
-            cls.interpret_exception(exception_or_message, adapter, statement)
-            exception_or_message = str(exception_or_message).replace(
-                func_substr, "expression"
-            )
-
-        if isinstance(exception_or_message, Exception):
-            cls.interpret_exception(exception_or_message, adapter, statement)
-
-        error_msg = str(exception_or_message)
-        lineno = statement.lineno
-
-        if lineno is None:
-            # There is no lineno, as this was an end-of-file error, so assume error was on last
-            # non-empty line.
-            lines = script.splitlines()
-            lineno = len(lines)
-            line = lines[-1]
-        else:
-            line = script.splitlines()[lineno - 1]
-
-        message_lines.append(f"line {lineno}: {error_msg}")
-        message_lines.append(line)
-
-        message = "\n".join(message_lines)
-        return cls(message, **kwargs)
-
-    @classmethod
-    def with_duplicate_statement(
-        cls, adapter, statement, previous_statement, script, **kwargs
-    ):
-        """Create kat parser error for when a singular statement is defined more than once.
-
-        Parameters
-        ----------
-        adapter : :class:`.InstructionAdapter`
-            The parsed instruction's adapter.
-
-        statement : :class:`.ParsedStatement`
-            The offending statement.
-
-        previous_statement : :class:`.ParsedStatement`
-            The previously defined statement.
-
-        script : str
-            The original script.
-
-        Returns
-        -------
-        :class:`.KatParserError`
-            The parser error.
-        """
-        return cls.with_parsed_statement(
-            f"The instruction '{statement.user_directive(adapter)}' can only be specified once "
-            f"(previously specified on line {previous_statement.lineno})",
-            adapter,
-            statement,
-            script,
-            **kwargs,
-        )
-
-    def _render_traceback_(self):
-        """ use custom traceback in IPython/Jupyter"""
-        tb = TracebackHandler()
-        tb.store_tb()
-        return tb.get_stb()
-
-    @staticmethod
-    def find_column(text, index):
-        last_cr = text.rfind("\n", 0, index)
-        if last_cr < 0:
-            last_cr = 0
-        column = index - last_cr
-        return column
-
-    @staticmethod
-    def interpret_exception(exception, adapter, statement):
-        """Try to interpret the thrown exception for a parsed statement and replace with some hints.
-
-        This replaces the method part of the exception's error message (e.g. `__init__()` for
-        components, or `Method.lambda0` for methods) with the namespace of the command being called.
-
-        It also changes the number of arguments reported to be available for the command due to
-        differences between supported kat script arguments and Python API arguments.
-
-        Parameters
-        ----------
-        exception : Exception
-            The thrown exception.
-
-        adapter : :class:`.InstructionAdapter`
-            The parsed instruction's adapter.
-
-        statement : :class:`.ParsedStatement`
-            The offending statement.
-        """
-        if getattr(exception, "interpreted", False):
-            # This exception was already interpreted. This prevents exceptions thrown by nested
-            # actions from being reinterpreted in the context of the outermost action.
-            return
-
-        args = exception.args
-
-        if not args:
-            # Nothing we can do.
-            return
-
-        # The actual instruction the user used.
-        user_directive = statement.user_directive(adapter)
-
-        # Replace the called method name with the instruction's canonical name.
-        msg = re.sub(r"(\<lambda\>|\w+)\(\)", f"'{user_directive}'", args[0])
-
-        if isinstance(exception, TypeError):
-            if "positional argument" in msg:
-                # Replace the message "'function' takes n positional arguments but m were given".
-                matches = re.findall(r"\b[0-9]+\b", msg)
-
-                args_supported = adapter.signature_type_nargs
-                argstr = ngettext(args_supported, "argument", "arguments", sub=False)
-
-                # Make list of supported arguments.
-                arglist = ", ".join(adapter.signature_positional_args)
-
-                if len(matches) == 2:
-                    num_given = int(matches[1]) - adapter.signature_type_extra_nargs
-                    wasstr = ngettext(num_given, "was", "were", sub=False)
-
-                    msg = (
-                        f"'{user_directive}' takes {args_supported} positional {argstr} "
-                        f"({arglist}) but {num_given} {wasstr} given"
-                    )
-                elif len(matches) == 3:
-                    # There are a variable number of arguments supported by the method.
-                    num_given = int(matches[2]) - adapter.signature_type_extra_nargs
-                    wasstr = ngettext(num_given, "was", "were", sub=False)
-
-                    msg = (
-                        f"'{user_directive}' takes up to {args_supported} positional "
-                        f"arguments ({arglist}) but {num_given} {wasstr} given"
-                    )
-            # Replace the message "'function' got an unexpected keyword argument 'k'".
-            elif "unexpected keyword argument" in msg:
-                kwarglist = ", ".join(adapter.signature_keyword_args)
-                msg = f"{msg} (available keyword arguments: {kwarglist})"
-
-        if len(exception.args) >= 1:
-            args = (msg, *exception.args[1:])
-        else:
-            args = (msg,)
-
-        exception.args = args
-
-        # Label that this exception was interpreted.
-        exception.interpreted = True
-
-
-class TracebackHandler(metaclass=Singleton):
-    """Handler for user errors during parse and build.
-
-    This detects the environment within which the user is running Finesse - either a normal Python
-    terminal or script or within IPython or JupyterLab. Depending on the environment, either
-    complete tracebacks are shown or else only the error message.
-
-    The behaviour of this handler can be configured globally using :func:`.show_tracebacks`.
-
-    This is a singleton.
-    """
-
-    def __init__(self):
-        self.show_tb = False
-        self.etype = None
-        self.evalue = None
-        self.tb = None
-        self.stb = None
-        self.text = None
-
-        if AutoFormattedTB is not None:
-            a = AutoFormattedTB(mode="Context", color_scheme="Neutral", tb_offset=1)
-        else:
-            a = None
-
-        self.a = a
-
-    def store_tb(self):
-        self.etype, self.evalue, self.tb = sys.exc_info()
-
-        if AutoFormattedTB is not None:
-            self.stb = self.a.structured_traceback(
-                self.etype, self.evalue, self.tb, tb_offset=1
-            )
-            self.text = self.a.stb2text(self.stb)
-        else:
-            self.text = traceback.format_exc()
-
-    def get_stb(self):
-        if self.show_tb:
-            return self.stb
-        else:
-            return self.stb[-1:]
-
-    def get_text(self):
-        return self.text
-
-    def show_last(self):
-        print(self.text)

@@ -149,7 +149,8 @@ def x3axis(
     -----
     `param3` is in the inner loop and `param1` in the outer loop.
     """
-    if (param1.owner._model is not param2.owner._model) is not param3.owner._model:
+    model = param1.owner._model
+    if any(param.owner._model is not model for param in (param1, param2, param3)):
         raise ValueError(
             f"Parameters {param1}, {param2}, and {param3}, are not from the same models."
         )

@@ -17,7 +17,13 @@ from finesse.knm cimport (
 
 from cpython.ref cimport PyObject
 
+import logging
+
 ctypedef (double*, ) ptr_tuple_1
+
+
+LOGGER = logging.getLogger(__name__)
+
 
 cdef class IsolatorValues(BaseCValues):
     def __init__(IsolatorValues self):
@@ -102,10 +108,15 @@ cdef void flag_changing_knm_workspaces(IsolatorWorkspace ws):
     ws.K12_ws_x.is_mm_changing = is_changing
     ws.K12_ws_y.is_mm_changing = is_changing
 
+    if knm_ws_is_changing(&ws.K12_ws_x) or knm_ws_is_changing(&ws.K12_ws_y):
+        LOGGER.info("%s.K12 is changing", ws.owner.name)
+
     # Transmission at port p2 -> p1
     ws.K21_ws_x.is_mm_changing = is_changing
     ws.K21_ws_y.is_mm_changing = is_changing
 
+    if knm_ws_is_changing(&ws.K21_ws_x) or knm_ws_is_changing(&ws.K21_ws_y):
+        LOGGER.info("%s.K21 is changing", ws.owner.name)
 
 cdef void update_changing_knm_workspaces(IsolatorWorkspace ws) nogil:
     cdef:

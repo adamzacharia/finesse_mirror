@@ -214,6 +214,13 @@ following must be specified:
 
         else:
             RTL_sum = R + T + L
+
+            try:
+                # Evaluate symbolics, if necessary.
+                RTL_sum = RTL_sum.eval()
+            except AttributeError:
+                pass
+
             if not RTL_sum == 1:
                 msg = (
                     f"Expected R + T + L = 1 in {self.name}.set_RTL but "
@@ -259,6 +266,36 @@ following must be specified:
         except (IndexError, TypeError):
             self.Rcx = value
             self.Rcy = value
+
+    def actuate_roc(self, dioptres, direction=("x", "y")):
+        r"""Actuate on the radius of curvature (RoC) of the surface with a
+        specified dioptre shift.
+
+        Sets the RoC to a new value, :math:`R_2`, via,
+
+        .. math::
+
+            R_2 = \frac{2}{d + \frac{2}{R_1}},
+
+        where :math:`R_1` is the current RoC and :math:`d` is the dioptre shift (i.e.
+        the `dioptre` argument).
+
+        By default, both planes of curvature are shifted. To shift, e.g., only the
+        tangential plane, specify ``direction="x"``.
+
+        Parameters
+        ----------
+        dioptres : float
+            Shift in surface RoC in dioptres.
+
+        direction : tuple or str, optional; default: ("x", "y")
+            RoC plane to shift, defaults to both tangential and sagittal.
+        """
+        rcnew = lambda x: 2 / (dioptres + 2 / x)
+        if "x" in direction:
+            self.Rcx = rcnew(self.Rcx.value)
+        if "y" in direction:
+            self.Rcy = rcnew(self.Rcy.value)
 
     # NOTE this is a bit hacky but gets around using surface.R = value (etc.)
     #      directly in an axis scan without being warned

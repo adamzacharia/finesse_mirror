@@ -1,7 +1,7 @@
 .. _simple_example:
 
-A Simple Example
-----------------
+Example 1 - Simple Cavity
+--------------------------
 
 The best way to familiarise yourself with Finesse is with example models. In this
 section we will cover the simple case of modelling resonances in a Fabry-Perot cavity

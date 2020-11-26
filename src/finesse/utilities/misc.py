@@ -1,5 +1,6 @@
 """Miscellaneous utility functions for any part of Finesse."""
 
+import logging
 import abc
 import functools
 import re
@@ -118,6 +119,69 @@ def is_iterable(obj):
 
 
 @contextmanager
+def changed_params(subs: dict):
+    r"""Temporarily change model parameters within a context.
+
+    This is a convenience function for providing a pattern of
+    changing parameters temporarily, inside a context, without
+    needing to make deep-copies of a :class:`.Model`. Usage of
+    this function should be confined to ``with`` contexts.
+
+    Parameters
+    ----------
+    subs : dict
+        Dictionary of temporary parameter subsitutions. Expects a dict
+        of :class:`.Parameter` to float value mappings.
+
+    Examples
+    --------
+    In this example a simple Fabry-Perot cavity is created and
+    this function is used to inspect how some cavity properties
+    vary when temporarily changing parameters.
+
+    .. jupyter-execute::
+
+        import finesse
+        import finesse.components as components
+
+        from finesse.utilities import changed_params
+
+        IFO = finesse.Model()
+        IFO.chain(
+            components.Laser("L0"),
+            components.Mirror("ITM", Rc=-10),
+            components.Space("CAV", L=1),
+            components.Mirror("ETM", Rc=10),
+        )
+        IFO.add(components.Cavity("FP", IFO.ITM.p2))
+
+        print(f"Initial FP.g = {IFO.FP.g}")
+        print(f"Initial FP.gouy = {IFO.FP.gouy}\n")
+
+        # Temporarily change ITM.Rcx to -15 m and ETM.Rcy to 9 m
+        with changed_params({IFO.ITM.Rcx: -15, IFO.ETM.Rcy: 9}):
+            print(f"Temporary FP.g = {IFO.FP.g}")
+            print(f"Temporary FP.gouy = {IFO.FP.gouy}\n")
+
+        # Check that params have been reset by looking at cavity again
+        print(f"Final FP.g = {IFO.FP.g}")
+        print(f"Final FP.gouy = {IFO.FP.gouy}")
+    """
+    # Get the current values of the parameters
+    # being changed
+    initial_values = {p: p.value for p in subs}
+    # Set the parameters to their temp values
+    for p, tval in subs.items():
+        p.value = tval
+
+    yield
+
+    # Reset the values on exit
+    for p in subs:
+        p.value = initial_values[p]
+
+
+@contextmanager
 def opened_file(fobj, mode):
     """Get an open file regardless of whether a string or an already open file is passed.
 
@@ -162,6 +226,83 @@ def opened_file(fobj, mode):
     finally:
         if close:
             fobj.close()
+
+
+@contextmanager
+def logs(logger=None, level=None, handler=None, tracebacks=None):
+    """Print log messages issued in the encapsulated context.
+
+    Parameters
+    ----------
+    logger : :py:class:`logging.Logger`, optional
+        The logger to print log messages for; defaults to the root Finesse logger.
+
+    level : str or int, optional
+        The minimum log levels to print. The standard log levels "debug", "info", "warning", "error"
+        and "critical" are supported, as are their corresponding level numbers (see
+        :py:mod:`logging`).
+
+    handler : :py:class:`logging.Handler`, optional
+        The log handler to use. If not specified, defaults to a :py:class:`logging.StreamHandler`
+        printing to `stderr`.
+
+    tracebacks : bool, optional
+        Whether to show full tracebacks for :class:`parsing errors <.KatParserError>` raised within
+        the encapsulated context. Defaults to `None`, which leaves the current value (which is by
+        default determined by the environment in which Finesse is running) unchanged.
+
+    Examples
+    --------
+
+        >>> from finesse import Model
+        >>> from finesse.utilities import logs
+        >>> model = Model()
+        >>> with logs(level="debug"):
+        >>>     model.parse("laser l1 P=1")
+    """
+    from .. import show_tracebacks, PROGRAM
+    from ..config import FinesseConfig
+
+    if logger is None:
+        logger = logging.getLogger(PROGRAM)
+
+    old_level = None
+    old_tracebacks = None
+
+    if level is not None:
+        old_level = logger.level
+
+        try:
+            # Convert level name to uppercase.
+            level = level.upper()
+        except AttributeError:
+            # Probably a number.
+            pass
+
+        logger.setLevel(level)
+
+    if tracebacks is not None:
+        old_tracebacks = show_tracebacks(tracebacks)
+
+    log_format = FinesseConfig()["logging"]["log_format"]
+
+    if handler is None:
+        handler = logging.StreamHandler()
+
+    handler.setFormatter(logging.Formatter(log_format))
+    logger.addHandler(handler)
+
+    # Run the code in the context.
+    yield
+
+    if level is not None:
+        logger.setLevel(old_level)
+
+    if old_tracebacks is not None:
+        show_tracebacks(old_tracebacks)
+
+    logger.removeHandler(handler)
+    handler.close()
 
 
 def graph_layouts():

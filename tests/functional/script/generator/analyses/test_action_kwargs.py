@@ -10,7 +10,7 @@ def test_action_with_kwargs(generator, analysis_model):
     )
     assert (
         generator.analysis_script(analysis_model.analysis)
-        == """analysis beam_trace (
+        == """beam_trace (
     "my_beam_trace"
     set_symmetric=true
     store=true

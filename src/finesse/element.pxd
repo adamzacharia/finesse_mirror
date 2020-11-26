@@ -1,11 +1,14 @@
 from cpython.ref cimport PyObject
 
-from finesse.parameter cimport (
-    Parameter,
-    ParameterState,
-    GeometricParameter,
-)
+#cdef struct cy_expr
 
+from .cyexpr cimport (
+    cy_expr,
+    cy_expr_new,
+    cy_expr_init,
+    cy_expr_free,
+    cy_expr_eval,
+)
 
 cdef class BaseCValues:
     cdef:
@@ -27,7 +30,8 @@ cdef class ElementWorkspace:
         int num_changing_parameters
         PyObject** chprm
         double** chprm_target
-        PyObject** chprm_lambda # PyObject*[num_changing_parameters]
+        cy_expr** chprm_expr # Compiled changing symbolic expressions array
         bint first
 
+    cpdef int compile_cy_exprs(self, object sim) except -1
     cpdef update_parameter_values(self)

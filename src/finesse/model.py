@@ -14,10 +14,8 @@ import networkx as nx
 import logging
 from contextlib import contextmanager
 
-from finesse import _CONFIG
-from finesse.solutions import BaseSolution
-from finesse import constants
-
+from finesse.config import FinesseConfig
+from finesse.constants import values as constants
 from finesse.cymath.complex import ceq
 from finesse.cymath.gaussbeam import transform_q
 from finesse.components import (
@@ -35,9 +33,7 @@ from finesse.components import (
 )
 from finesse.components.node import NodeType, OpticalNode
 from finesse.components.general import CouplingType
-
 import finesse.detectors as detectors
-
 from finesse.element import ModelElement
 from finesse.enums import SpatialType
 from finesse.exceptions import (
@@ -51,7 +47,7 @@ from finesse.locks import Lock
 from finesse.paths import OpticalPath
 from finesse.tree import TreeNode
 from finesse.simulations import KLUSimulation, AccessSimulation
-from finesse.solutions import SimulationTraceSolution
+from finesse.solutions import BaseSolution, SimulationTraceSolution
 import finesse.tracing.ctracer as ctracer
 import finesse.tracing.tools as tracetools
 from finesse.utilities import valid_name, pairwise, ngettext
@@ -135,7 +131,7 @@ class Model:
         self.yaxis = None
 
         # constants
-        config_consts = _CONFIG["constants"]
+        config_consts = FinesseConfig()["constants"]
         self.__lambda0 = config_consts.getfloat("lambda0")
         # Arbitrary factor epsilon, for conversion between e.g. mechanical
         # motion and modulation at a mirror's surface.
@@ -655,15 +651,23 @@ class Model:
 
         f : scalar, :class:`.Parameter` or :class:`.ParameterRef`
             Frequency of the field to detect.
+
+        Returns
+        -------
+        dets : list
+            A list of all the amplitude detector instances added to the model.
         """
         node_name = node.tag
         if node_name is None or not valid_name(node_name):
             node_name = node.full_name.replace(".", "_")
 
+        ads = []
         for n, m in self.__homs:
-            self.add(
-                detectors.AmplitudeDetector(f"ad{n}{m}_{node_name}", node, f, n, m)
-            )
+            ad = detectors.AmplitudeDetector(f"ad{n}{m}_{node_name}", node, f, n, m)
+            self.add(ad)
+            ads.append(ad)
+
+        return ads
 
     @property
     def phase_level(self):
@@ -801,7 +805,7 @@ class Model:
     def last_trace(self):
         """An instance of :class:`.SimulationTraceSolution` containing the output of the
         most recent beam trace performed on the model. Stores nodes as keys and tuples
-        of (qx, qy, BeamParamSetState) as values.
+        of (qx, qy) as values.
 
         :getter: Returns the most recent beam trace output (read-only).
         """
@@ -1105,6 +1109,9 @@ class Model:
             elif isinstance(obj, detectors.CavityPropertyDetector):
                 obj._set_cavity()
 
+            elif isinstance(obj, detectors.Gouy):
+                obj._lookup_spaces()
+
             self.__detectors[obj] = len(self.__detectors)
 
             # If the detector needs the model to be Modal then
@@ -1346,16 +1353,8 @@ class Model:
 
         Other Parameters
         ----------------
-        include_meta : bool, optional
-            Include metadata in comments in the dumped script; defaults to True.
-
-        full : bool, optional
-            Include all supported model and element arguments in the dumped script, including
-            defaults. By default this is False so only non-default values are dumped.
-
-        template_flags, optional
-            The template flags. If not specified, the template options are determined by the adapter
-            type.
+        **kwargs
+            Keyword arguments supported by :meth:`unparse`.
 
         Returns
         -------
@@ -1376,16 +1375,8 @@ class Model:
 
         Other Parameters
         ----------------
-        include_meta : bool, optional
-            Include metadata in comments in the dumped script; defaults to True.
-
-        full : bool, optional
-            Include all supported model and element arguments in the dumped script, including
-            defaults. By default this is False so only non-default values are dumped.
-
-        template_flags, optional
-            The template flags. If not specified, the template options are determined by the adapter
-            type.
+        **kwargs
+            Keyword arguments supported by :meth:`unparse_file`.
         """
         from .script import unparse_file
 
@@ -1812,12 +1803,12 @@ class Model:
 
         self.add(connector)
 
-    def get_network(self, network="full"):
+    def get_network(self, network_type="full"):
         """Get specified network.
 
         Parameters
         ----------
-        network : str, optional
+        network_type : str, optional
             The network type to export: full (nodes, ports and components), "components" (just
             components), or "optical" (the optical subnetwork).
 
@@ -1829,9 +1820,9 @@ class Model:
         Raises
         ------
         ValueError
-            If the specified network is unknown.
+            If the specified network_type is unknown.
         """
-        ncmp = network.casefold()
+        ncmp = network_type.casefold()
 
         if ncmp == "full":
             return self.network
@@ -1840,47 +1831,24 @@ class Model:
         elif ncmp == "optical":
             return self.optical_network
 
-        raise ValueError(f"Unrecognised network type: '{network}'.")
+        raise ValueError(f"Unrecognised network type: '{network_type}'.")
 
-    def plot_graph(self, layout="planar", **kwargs):
+    def plot_graph(self, network_type, **kwargs):
         """Plot the node network.
 
         Parameters
         ----------
-        layout : str, optional
-            The layout type to use. Any layout algorithm provided by :mod:`nx.drawing.layout` is
-            supported. Defaults to 'spring'.
+        network_type : str
+            The network type to plot (see :meth:`.Model.get_network`).
 
         Other Parameters
         ----------------
         **kwargs
-            Keywords supported by :meth:`~Model.get_network`.
+            Keywords supported by :func:`.plot_nx_graph`.
         """
-        from .utilities import graph_layouts, option_list
-        import matplotlib.pyplot as plt
+        from .plotting import plot_nx_graph
 
-        network = self.get_network(**kwargs)
-        layouts = graph_layouts()
-
-        try:
-            posfunc = layouts[layout.casefold()]
-        except KeyError:
-            choices = option_list(layouts)
-
-            raise ValueError(
-                f"Layout '{layout}' is not available in NetworkX (choose from {choices})."
-            )
-
-        try:
-            pos = posfunc(network)
-        except nx.NetworkXException as e:
-            if "G is not planar" in str(e):
-                raise Exception(
-                    "Graph cannot be represented with a planar layout. Try a different layout."
-                ) from e
-
-        nx.draw(network, pos, with_labels=True)
-        plt.show()
+        plot_nx_graph(self.get_network(network_type), **kwargs)
 
     def _register_simulation(self, sim):
         self.__simulations.append(weakref.ref(sim))
@@ -2763,14 +2731,46 @@ class Model:
         store=True,
         solution_name="beam_trace",
     ):
-        """Performs a beam trace setting/updating entries for all optical
-        nodes in the :attr:`Model.last_trace` dictionary.
+        """Performs a full beam trace on the model, setting the beam parameters
+        at each optical node.
 
-        Sets the entries for all node-parameter pairs in :attr:`Model.gauss_commands`
-        first and computes eigenmodes for all the cavities within the model. Then the
-        beam is propagated from the starting point through the rest of the optical
-        configuration - see :ref:`tracing_manual` for details on the beam tracing
-        algorithm.
+        Beam tracing requires at least one stable "dependency" - defined as a :class:`.Gauss`
+        or :class:`.Cavity` object - in the model. Note that :class:`.Cavity` objects are not
+        determined automatically, they must be explicitly added to the model.
+
+        The order in which the beam tracing is performed is as follows:
+
+         * All internal cavity traces are carried out initially, i.e. any nodes
+           that are part of a path of a :class:`.Cavity` instance in the model will
+           be traced using the cavity eigenmode as the basis. See the note below for
+           what happens in the case of overlapping cavities.
+         * If `startnode` is given then this will always be the first node from which
+           the beam trace (external to any cavities) is performed.
+         * If `order` is specified, then beam traces from each dependency given in this
+           argument will be carried out in the given order. Any dependencies not in `order`
+           will then be traced from after all `order` dependency traces.
+
+        Certain dependencies can be switched off via the `disable` or `enable_only` arguments.
+
+        Full details on the beam tracing algorithm are given in :ref:`tracing_manual`.
+
+        .. note::
+
+            .. rubric:: Overlapping cavities
+
+            In complicated configurations, such as dual-recycled Michelson interferometers, it is
+            often the case that there will be *overlapping* cavities; i.e. cavities which share
+            common optical nodes in their paths. This naturally leads to the question - in which
+            basis are these common nodes being set?
+
+            The algorithm used by this method will prioritise the internal trace of the cavity
+            as follows:
+
+             * If `order` is given, then the cavity appearing first in this argument will be used
+               for setting the beam parameter of *all* nodes in this cavity path - *including* any
+               nodes which are shared with other cavity instances.
+             * Otherwise, the cavities which were added to the model first will take priority in this
+               internal node path tracing.
 
         Parameters
         ----------
@@ -2794,15 +2794,18 @@ class Model:
             dependencies will be switched off for the trace call. These dependencies can
             be either gauss / cavity objects or the names of these objects.
 
-        symmetric : bool, optional
+        symmetric : bool, optional; default: true
             Flag to determine whether opposite node direction
             beam parameters get set to :math:`-q^*` when
             tracing (i.e. flipping the sign of the distance
-            to the waist). Defaults to `True`.
+            to the waist).
 
-        store : bool, optional
+        store : bool, optional; default: True
             Flag to determine whether to store the results of a beam trace in
-            in the :attr:`Model.last_trace` property. Defaults to `True`.
+            in the :attr:`Model.last_trace` property. Note that if this is set
+            to False then accessing beam parameters via :class:`.OpticalNode`
+            instances directly will give the *last stored* beam parameter at that
+            node (i.e. not those given by this trace call).
 
         Raises
         ------

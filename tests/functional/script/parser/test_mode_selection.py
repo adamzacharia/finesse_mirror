@@ -50,10 +50,10 @@ def test_modes_beyond_two_dimensions_are_invalid(parser):
 def test_negative_maxtem_is_invalid(parser):
     """Test that maxtem cannot be negative."""
     with pytest.raises(KatParserError):
-        parser.parse("maxtem -1")
+        parser.parse("modes maxtem=-1")
 
 
 def test_non_integer_maxtem_is_invalid(parser):
     """Test that maxtem cannot be floats."""
     with pytest.raises(KatParserError):
-        parser.parse("maxtem 3.141")
+        parser.parse("modes maxtem=3.141")

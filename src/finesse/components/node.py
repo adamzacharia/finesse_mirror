@@ -13,7 +13,7 @@ from copy import deepcopy
 from finesse.exceptions import ComponentNotConnected
 from finesse.freeze import Freezable
 from finesse.gaussian import Gauss
-from finesse.utilities import check_name
+from finesse.utilities import check_name, is_iterable
 
 
 LOGGER = logging.getLogger(__name__)
@@ -582,7 +582,7 @@ class OpticalNode(Node):
 
     @q.setter
     def q(self, value):
-        if hasattr(value, "__getitem__"):  # both qx and qy specified
+        if is_iterable(value):  # both qx and qy specified
             self.qx = value[0]
             self.qy = value[1]
         else:  # only one q specified

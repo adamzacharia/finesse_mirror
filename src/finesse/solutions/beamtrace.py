@@ -92,23 +92,17 @@ class ABCDSolution(BaseSolution):
 
 
 class PropagationSolution(BaseSolution):
-    """Solution representation of a call to :func:`finesse.tracing.tools.propagate_beam`.
+    """Solution representation of a call to :func:`.propagate_beam`.
 
     This class contains useful attributes and methods for accessing properties of the
     beam that was propagated through the path specified by the above function call. If
     this propagation call was symbolic then each property returned from this class will
     also be symbolic - evaluate these using the ``eval`` method of the symbolic expression.
 
-    Parameters
-    ----------
-    name : str
-        Name of solution object.
+    Note that PropagationSolution objects are returned via :func:`.propagate_beam`
+    (or :meth:`.Model.propagate_beam`), they should, in general, not be created manually.
 
-    node_info : dict
-        Dictionary of node beam parameter and ABCD matrix info.
-
-    comp_info : dict
-        Dictionary of component beam parameter and accumulated Gouy phase data.
+    See :ref:`propagating_beams` for details and examples on using this class.
     """
 
     def __init__(self, name, node_info, comp_info, symbolic):
@@ -122,6 +116,17 @@ class PropagationSolution(BaseSolution):
             self.total_acc_gouy += info.get("acc_gouy", 0)
 
         self.empty = False
+
+        # NOTE (sjr) For non-symbolic propagations, we need to store the fixed
+        #            space length as it was at the time of the propagate_beam
+        #            call to avoid any issues (when plotting the solution) if a
+        #            space length is changed in the model afterwards
+        if not self.symbolic:
+            self.__frozen_space_lengths = {
+                space: space.L.value for space in self.spaces
+            }
+        else:
+            self.__frozen_space_lengths = {}
 
     def __get_model(self):
         nodes = list(self.node_info.keys())
@@ -267,18 +272,39 @@ class PropagationSolution(BaseSolution):
         return agouy
 
     def q(self, at, which=None):
-        """Beam parameter at a given location of the path."""
+        """Beam parameter at a given location of the path.
+
+        Parameters
+        ----------
+        at : :class:`.OpticalNode` or :class:`.Connector` or str
+            The location in the path at which to get the beam parameter. This can
+            be an optical node, a connector or the name of a connector.
+
+        which : str, optional; default: None
+            The direction of the beam parameter to retrieve. Only used if `at`
+            is a connector or name of a connector. Valid options are "in" for
+            the input node of the connector, or "out" for the output node of
+            the connector.
+        """
         if isinstance(at, OpticalNode):
-            q = self.node_info[at]["q"]
+            if at not in self.node_info:
+                if at.opposite in self.node_info:
+                    # If the opposite node direction is in the solution
+                    # then return the reverse of this beam parameter at
+                    # this node (i.e. -q*)
+                    q = self.node_info[at.opposite]["q"].reverse()
+                else:
+                    raise KeyError(
+                        f"No optical node of name {at.full_name} (nor its opposite) "
+                        f"in the solution."
+                    )
+            else:
+                q = self.node_info[at]["q"]
         elif isinstance(at, Connector) or isinstance(at, str):
             at = self.__get_component(at)
 
             if which is None:
-                if len(self.comp_info[at]) == 1:
-                    key = list(self.comp_info[at].keys())[0]
-                    q = self.comp_info[at][key]
-                else:
-                    q = self.comp_info[at]
+                q = self.comp_info[at]
 
             elif isinstance(which, str):
                 if which.casefold() == "in":
@@ -310,6 +336,8 @@ class PropagationSolution(BaseSolution):
                 )
         else:
             raise TypeError(f"Invalid type for at: {at}")
+
+        # TODO (sjr) Add support for Port object as 'at' argument
 
         return q
 
@@ -560,7 +588,7 @@ class PropagationSolution(BaseSolution):
                     )
             L = space.L.ref.eval(subs=subs)
         else:
-            L = space.L.value
+            L = self.__frozen_space_lengths[space]
 
         return L
 

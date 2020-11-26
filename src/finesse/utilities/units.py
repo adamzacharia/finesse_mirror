@@ -2,6 +2,8 @@
 
 import enum
 
+from .misc import find
+
 
 @enum.unique
 class SI(enum.Enum):
@@ -71,3 +73,30 @@ SI_LABEL = {
     SI.TERA: "T",
     SI.PETA: "P",
 }
+
+
+def get_SI_value(name):
+    """Get an SI value by name.
+
+    Valid names correspond to the ``values()`` of the ``finesse.utilities.SI_LABEL``
+    dict.
+
+    Parameters
+    ----------
+    name : str
+        Label name of the SI value (e.g. "m" for milli, "G" for giga).
+
+    Returns
+    -------
+    value : float
+        Value corresponding to the SI name.
+    """
+    keys = list(SI_LABEL.keys())
+    values = list(SI_LABEL.values())
+
+    idx = find(values, name)
+    if idx is None:
+        raise ValueError(f"Invalid SI name {name}.")
+
+    key = keys[idx]
+    return SI_VALUE[key]

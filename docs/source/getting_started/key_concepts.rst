@@ -1,6 +1,8 @@
 .. _key_concepts:
 .. include:: /defs.hrst
 
+.. seealso:: :ref:`migration`
+
 Key Concepts
 ------------
 

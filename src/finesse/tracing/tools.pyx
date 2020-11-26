@@ -1,5 +1,7 @@
 #cython: boundscheck=False, wraparound=False, initializedcheck=False
 
+cimport cython
+
 cimport numpy as np
 import numpy as np
 
@@ -26,6 +28,12 @@ from finesse.solutions import (
     PropagationSolution,
     AstigmatismSolution,
 )
+
+import logging
+
+
+LOGGER = logging.getLogger(__name__)
+
 
 ### Composite ABCD matrices ###
 
@@ -83,7 +91,11 @@ def compute_abcd(
         M = compute_numeric_abcd(t, direction)
 
     if solution_name is None:
-        solution_name = f"ABCD_{from_node.full_name}_{to_node.full_name}_{direction}"
+        with cython.wraparound(True):
+            fn = path.nodes_only[0]
+            tn = path.nodes_only[-1]
+
+        solution_name = f"ABCD_{fn.full_name}_{tn.full_name}_{direction}"
         if symbolic:
             solution_name += "_sym"
 
@@ -191,6 +203,21 @@ def acc_gouy(
     cdef TraceTree t = TraceTree.from_path(path.nodes_only)
 
     q_in = make_input_q(q_in, t.node, direction, **kwargs)
+    if q_in.wavelength != t.node._model.lambda0:
+        LOGGER.warning(
+            "In acc_gouy:\n"
+            "    Wavelength of input beam parameter (%s m) not equal "
+            "to wavelength of model associated with path (%s m).",
+            q_in.wavelength,
+            t.node._model.lambda0,
+        )
+    if q_in.symbolic and not symbolic:
+        LOGGER.info(
+            "In acc_gouy:\n"
+            "    Specified q_in argument is symbolic, switching on "
+            "symbolic Gouy phase accumulation."
+        )
+        symbolic = True
 
     if symbolic:
         return compute_symbolic_acc_gouy(t, q_in, direction, deg)
@@ -317,19 +344,9 @@ def propagate_beam(
     """Propagates a beam through a specified path, returning dictionaries
     of the beam parameter at each node and component.
 
-    This method returns solution containing two dictionaries - the ``node_info``
-    and the ``comp_info``.
+    This method returns a :class:`.PropagationSolution` instance.
 
-    ``node_info`` is a dict of the beam parameter (keyed with "q") and composite ABCD
-    matrix (keyed with "ABCD") at each node traversed.
-
-    ``comp_info`` is a dict of the input and output beam parameters ("q_in", "q_out")
-    at each component; and also the accumulated Gouy phases ("acc_gouy") if the component
-    is a space.
-
-    The solution object returned has these dicts as keys, along with a number of useful
-    methods for probing beam properties at any node / component along the traversed path. See
-    :class:`.PropagationSolution` for details.
+    See :ref:`propagating_beams` for details and examples on using this function.
 
     By setting the argument `symbolic` to true, this method will return symbolic
     representations of the beam parameters, ABCD matrices and accumulated Gouy phases.
@@ -368,6 +385,21 @@ def propagate_beam(
     cdef TraceTree t = TraceTree.from_path(path.nodes_only)
 
     q_in = make_input_q(q_in, t.node, direction, **kwargs)
+    if q_in.wavelength != t.node._model.lambda0:
+        LOGGER.warning(
+            "In propagate_beam:\n"
+            "    Wavelength of input beam parameter (%s m) not equal "
+            "to wavelength of model associated with path (%s m).",
+            q_in.wavelength,
+            t.node._model.lambda0,
+        )
+    if q_in.symbolic and not symbolic:
+        LOGGER.info(
+            "In propagate_beam:\n"
+            "    Specified q_in argument is symbolic, switching on "
+            "symbolic propagation."
+        )
+        symbolic = True
 
     if symbolic:
         node_info, comp_info = propagate_beam_symbolic(t, q_in, direction)
@@ -375,7 +407,11 @@ def propagate_beam(
         node_info, comp_info = propagate_beam_numeric(t, q_in, direction)
 
     if solution_name is None:
-        solution_name = f"Propagation_{from_node.full_name}_{to_node.full_name}_{direction}"
+        with cython.wraparound(True):
+            fn = path.nodes_only[0]
+            tn = path.nodes_only[-1]
+
+        solution_name = f"Propagation_{fn.full_name}_{tn.full_name}_{direction}"
         if symbolic:
             solution_name += "_sym"
 
@@ -547,10 +583,31 @@ def astigmatism(
     cdef TraceTree t = TraceTree.from_path(path.nodes_only)
 
     qx_in = make_input_q(qx_in, t.node, "x", **kwargs)
+    if qx_in.wavelength != t.node._model.lambda0:
+        LOGGER.warning(
+            "In astigmatism:\n"
+            "    Wavelength of input tangential beam parameter (%s m) not equal "
+            "to wavelength of model associated with path (%s m).",
+            qx_in.wavelength,
+            t.node._model.lambda0,
+        )
+
     qy_in = make_input_q(qy_in, t.node, "y", **kwargs)
+    if qy_in.wavelength != t.node._model.lambda0:
+        LOGGER.warning(
+            "In astigmatism:\n"
+            "    Wavelength of input sagittal beam parameter (%s m) not equal "
+            "to wavelength of model associated with path (%s m).",
+            qy_in.wavelength,
+            t.node._model.lambda0,
+        )
 
     if solution_name is None:
-        solution_name = f"Astigmatism_{from_node.full_name}_{to_node.full_name}"
+        with cython.wraparound(True):
+            fn = path.nodes_only[0]
+            tn = path.nodes_only[-1]
+
+        solution_name = f"Astigmatism_{fn.full_name}_{tn.full_name}"
         if symbolic:
             solution_name += "_sym"
 
@@ -646,17 +703,26 @@ def compute_cavity_mismatches(model, cav1=None, cav2=None):
         all cavities are used.
 
     cav2 : :class:`.Cavity`, str, optional; default: None
-        Same as `cav1`.
+        A single cavity object (or its name). Defaults to None such that
+        all cavities are used.
 
     Returns
     -------
-    out : tuple or dict
-        If both `cav1` and `cav2` are given then a tuple of the x, y mismatches
-        between these two cavities are returned.
+    mmx : float or dict
+        If both `cav1` and `cav2` were specified then this will be a single number
+        giving the mismatch between these cavities in the tangential plane.
 
-        Otherwise, a dict with `(c1, c2): mmx, mmy` mappings is returned, where
-        `c1`, `c2` are the cavity names and `mmx`, `mmy` are the mismatches in
-        the x, y planes for these cavities, respectively.
+        Otherwise, mmx is a dictionary of ``(c1, c2): mm_x`` mappings, where `c1`
+        and `c2` are the cavity names and `mm_x` is the mismatch between any two
+        cavities in the tangential plane.
+
+    mmy : float or dict
+        If both `cav1` and `cav2` were specified then this will be a single number
+        giving the mismatch between these cavities in the sagittal plane.
+
+        Otherwise, mmy is a dictionary of ``(c1, c2): mm_y`` mappings, where `c1`
+        and `c2` are the cavity names and `mm_y` is the mismatch between any two
+        cavities in the sagittal plane.
     """
     if cav1 is None:
         cavs_outer = model.cavities

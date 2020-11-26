@@ -9,14 +9,24 @@ import click
 from click_default_group import (
     DefaultGroup,
 )  # https://github.com/pallets/click/issues/430
+import tabulate
 
-from . import __version__, PROGRAM, DESCRIPTION, CONFIG_PATHS, show_tracebacks
+from . import (
+    __version__,
+    PROGRAM,
+    DESCRIPTION,
+)
+from .config import FinesseConfig
+from .environment import show_tracebacks
 from .utilities import graph_layouts
 
 
 class ClickLogColorFormatter(logging.Formatter):
     """Stdout log formatter with colors."""
 
+    # Log prefix format.
+    # NOTE: this is NOT a :py:class:`logging.Formatter` compatible format string, but rather a
+    # format specific to this class.
     PREFIX_FORMAT = "{short_name:>25s} [{record.levelname:>8s}]:"
 
     STYLES = {
@@ -218,8 +228,27 @@ def parse_path(state, path, legacy=False, **error_kwargs):
         state.print_error(f"PARSING ERROR:", error, **error_kwargs)
 
 
+def plot_graph(state, network, layout, graphviz=False):
+    from .plotting.graph import plot_nx_graph, plot_graphviz
+
+    if graphviz:
+        try:
+            plot_graphviz(network, layout)
+        except ImportError as e:
+            state.print_error("Dependency not installed", e)
+    else:
+        plot_nx_graph(network, layout)
+
+
 input_file_argument = click.argument("input_file", type=click.File("r"))
 output_file_argument = click.argument("output_file", type=click.File("w"), default="-")
+graphviz_option = click.option(
+    "--graphviz",
+    is_flag=True,
+    default=False,
+    show_default=True,
+    help="Generate layout and display using Graphviz.",
+)
 graph_layout_argument = click.option(
     "--layout",
     type=click.Choice(graph_layouts().keys()),
@@ -233,6 +262,12 @@ network_type_argument = click.option(
     type=click.Choice(("full", "components", "optical")),
     default="full",
     help="Network to plot.",
+)
+table_format_argument = click.option(
+    "--table-format",
+    type=click.Choice(tabulate.tabulate_formats),
+    default="fancy_grid",
+    help="Table format to use.",
 )
 legacy_option = click.option(
     "--legacy",
@@ -332,55 +367,60 @@ def run(
         state.print(solution, indent=1)
 
         if plot:
-            from finesse import init_plotting
+            from finesse import configure
 
-            init_plotting()
+            configure(plotting=True)
             solution.plot(show=plot)
 
 
 @cli.command()
 @click.option(
+    "--paths",
+    is_flag=True,
+    default=True,
+    show_default=True,
+    help="Show the paths used to build the configuration.",
+)
+@click.option(
     "--dump/--no-dump",
     is_flag=True,
     default=False,
     show_default=True,
-    help="Show the current configuration.",
+    help="Show the current configuration in a table.",
 )
-@click.option(
-    "--paths",
-    is_flag=True,
-    default=False,
-    show_default=True,
-    help="Show the paths used to build the configuration.",
-)
+@table_format_argument
 @verbose_option
 @quiet_option
 @debug_option
 @click.pass_context
-def config(ctx, dump, paths):
+def config(ctx, paths, dump, table_format):
     """Configuration information."""
-    from pprint import pformat
-    from . import _CONFIG, CONFIG_PATHS
-
     state = ctx.ensure_object(KatState)
-
-    config = pformat(
-        {section: dict(_CONFIG[section]) for section in _CONFIG.sections()}
-    )
-
-    if dump:
-        state.print("Current configuration:", fg="green", bold=True)
-        state.print(config)
+    config = FinesseConfig()
 
     if paths:
         state.print(
-            "Configuration paths (1 = highest priority):", fg="green", bold=True
+            "Configuration paths (1 = highest priority; green = found, red = not found):",
+            fg="green",
+            bold=True,
         )
 
-        for priority, path in enumerate(reversed(CONFIG_PATHS.values()), start=1):
+        configs = FinesseConfig.user_config_paths().items()
+
+        for priority, (_, path) in enumerate(reversed(configs), start=1):
             fg = "green" if path.exists() else "red"
             pathstr = click.format_filename(str(path))
             state.print(f"{priority}: {pathstr}", indent=1, fg=fg)
+
+    if dump:
+        rows = []
+        for section in config.sections():
+            _section = click.style(section, fg="green", bold=True)
+            for option, value in config.items(section):
+                option = click.style(option, fg="blue", bold=True)
+                rows.append((_section, option, value))
+
+        state.print(tabulate.tabulate(rows, tablefmt=table_format))
 
 
 @cli.command()
@@ -393,13 +433,14 @@ def config_edit(ctx):
     state = ctx.ensure_object(KatState)
 
     state.print("Opening user configuration in system editor...", fg="green", bold=True)
-    click.edit(filename=CONFIG_PATHS["user_custom"], extension=".ini")
+    click.edit(filename=FinesseConfig.user_config_path(), extension=".ini")
 
 
 @cli.command()
 @click.confirmation_option(
     prompt=(
-        f"Are you sure you wish to reset the user configuration at {CONFIG_PATHS['user_custom']}?"
+        f"Are you sure you wish to reset the user configuration at "
+        f"{FinesseConfig.user_config_path()}?"
     )
 )
 @verbose_option
@@ -408,10 +449,8 @@ def config_edit(ctx):
 @click.pass_context
 def config_reset(ctx):
     """Reset the user configuration."""
-    from . import write_user_config_files
-
     state = ctx.ensure_object(KatState)
-    write_user_config_files(force=True)
+    FinesseConfig.write_user_config(force=True)
 
     state.print(f"Successfully reset user configuration.", fg="green", bold=True)
 
@@ -465,13 +504,7 @@ def path(ctx, input_file, from_, to, legacy):
 @input_file_argument
 @network_type_argument
 @graph_layout_argument
-@click.option(
-    "--graphviz",
-    is_flag=True,
-    default=False,
-    show_default=True,
-    help="Generate layout and display using Graphviz.",
-)
+@graphviz_option
 @legacy_option
 @verbose_option
 @quiet_option
@@ -484,29 +517,10 @@ def graph(ctx, input_file, network_type, layout, graphviz, legacy):
 
     model = parse_path(state, input_file, legacy=legacy)
 
-    if graphviz:
-        from networkx.drawing.nx_agraph import view_pygraphviz
-
-        graphviz_layouts = ("neato", "dot", "fdp", "sfdp", "circo")
-        gvlayout = layout.casefold()
-
-        if gvlayout not in graphviz_layouts:
-            state.print_error(
-                f"When --graphviz is specified, --layout must be one of "
-                f"{', '.join(graphviz_layouts)}."
-            )
-
-        network = model.get_network(network_type)
-
-        try:
-            view_pygraphviz(network, prog=gvlayout)
-        except ImportError as e:
-            state.print_error("Dependency not installed", e)
-    else:
-        try:
-            model.plot_graph(layout=layout, network=network_type)
-        except Exception as e:
-            state.print_error(e)
+    try:
+        plot_graph(state, model.get_network(network_type), layout, graphviz)
+    except Exception as e:
+        state.print_error(e)
 
 
 @cli.command()
@@ -594,10 +608,9 @@ def trace(
         trace_solution.print_distances_matrix()
 
     if plot or save_figure:
-        from finesse import init_plotting
+        from finesse import configure
 
-        init_plotting()
-
+        configure(plotting=True)
         trace_solution.plot(show=plot, filename=save_figure)
 
 
@@ -691,3 +704,38 @@ def convert(ctx, input_file, output_file, legacy):
 
     model = parse_path(state, input_file, legacy=legacy)
     model.unparse_file(output_file)
+
+
+@cli.group()
+def debug():
+    """Debug tools."""
+    pass
+
+
+@debug.command()
+@input_file_argument
+@graph_layout_argument
+@graphviz_option
+@verbose_option
+@quiet_option
+@debug_option
+@click.pass_context
+def ast(ctx, input_file, layout, graphviz):
+    """Plot parsed syntax tree."""
+    from finesse.script.builder import KatParser
+
+    # Get state object to set verbosity, etc.
+    state = ctx.ensure_object(KatState)
+
+    script = input_file.read()
+    builder = KatParser()
+
+    try:
+        parser = builder._parse(script)
+    except Exception as e:
+        state.print_error(f"PARSING ERROR:", e)
+
+    try:
+        plot_graph(state, parser.ast, layout, graphviz)
+    except Exception as e:
+        state.print_error(e)

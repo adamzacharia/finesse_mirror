@@ -35,7 +35,7 @@ def test_xaxis_canonical__default_params(generator, xaxis_canonical__default_par
     """Test dumped canonical kat script for xaxis analysis, with default parameters."""
     assert (
         generator.analysis_script(xaxis_canonical__default_params.analysis)
-        == """analysis xaxis (
+        == """xaxis (
     "m1.phi"
     lin
     0
@@ -52,7 +52,7 @@ def test_xaxis_canonical__default_params__full(
     archival mode."""
     assert (
         generator.analysis_script(xaxis_canonical__default_params.analysis, full=True)
-        == """analysis xaxis (
+        == """xaxis (
     "m1.phi"
     lin
     0
@@ -71,7 +71,7 @@ def test_xaxis_canonical__custom_params(generator, xaxis_canonical__custom_param
     """Test dumped canonical kat script for xaxis analysis, with custom parameters."""
     assert (
         generator.analysis_script(xaxis_canonical__custom_params.analysis)
-        == """analysis xaxis (
+        == """xaxis (
     "m1.phi"
     lin
     0
@@ -111,7 +111,7 @@ def test_xaxis_canonical__custom_params__full(
     archival mode."""
     assert (
         generator.analysis_script(xaxis_canonical__custom_params.analysis, full=True)
-        == """analysis xaxis (
+        == """xaxis (
     "m1.phi"
     lin
     0

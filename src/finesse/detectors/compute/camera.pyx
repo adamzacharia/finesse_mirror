@@ -78,13 +78,13 @@ cdef class CameraWorkspace(MaskedDetectorWorkspace):
 
         if isinstance(x, np.ndarray):
             self.x_view = x
-            scan_ax = XAXIS
+            self.scan_ax = XAXIS
         else:
             self.x_view = np.array([x])
 
         if isinstance(y, np.ndarray):
             self.y_view = y
-            scan_ax = YAXIS
+            self.scan_ax = YAXIS
         else:
             self.y_view = np.array([y])
 

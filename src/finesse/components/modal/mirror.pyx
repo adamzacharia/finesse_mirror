@@ -1,5 +1,7 @@
 #cython: profile=True, boundscheck=False, wraparound=False, initializedcheck=False
 
+cimport cython
+
 cimport numpy as np
 import numpy as np
 
@@ -23,10 +25,13 @@ from finesse.knm cimport (
     knm_loss
 )
 from finesse.cmatrix cimport SubCCSView, SubCCSView1DArray
+from finesse.symbols import Symbol
 
 from cpython.ref cimport PyObject, Py_XINCREF, Py_XDECREF
 from libc.string cimport strcmp, memcpy
 from libc.stdlib cimport free, calloc
+
+import logging
 
 ctypedef (double*, double*, double*, double*, double*, double*, double*, double*) ptr_tuple_8
 
@@ -34,6 +39,9 @@ cdef extern from "constants.h":
     long double PI
     double C_LIGHT
     double DEG2RAD
+
+
+LOGGER = logging.getLogger(__name__)
 
 
 cdef class MirrorValues(BaseCValues):
@@ -98,6 +106,54 @@ cdef class MirrorWorkspace(ConnectorWorkspace):
             self.car_p_num_hom = sim.DC.get_node_info(owner.p1.o)['nhoms']
             # Get a reference to the mechanical node frequencies
             self.z_mech_freqs = sim.mechanical_frequencies[owner.mech.z].frequency_info
+
+        self.sym_abcd_Cs[:] = [
+            NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL
+        ]
+        self.abcd_Cs[:] = [
+            NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL
+        ]
+
+    def __dealloc__(self):
+        cdef Py_ssize_t i
+        for i in range(8):
+            cy_expr_free(self.sym_abcd_Cs[i])
+
+    cpdef compile_abcd_cy_exprs(self):
+        cdef:
+            object mirror = self.owner
+            list abcd_handles = list(mirror._abcd_matrices.values())
+
+        if self.sim.is_modal:
+            self.abcd_Cs[:] = [
+                <double*>&self.abcd_p1p1_x[1][0], <double*>&self.abcd_p1p1_y[1][0],
+                <double*>&self.abcd_p2p2_x[1][0], <double*>&self.abcd_p2p2_y[1][0],
+                <double*>&self.abcd_p1p2_x[1][0], <double*>&self.abcd_p1p2_y[1][0],
+                <double*>&self.abcd_p2p1_x[1][0], <double*>&self.abcd_p2p1_y[1][0]
+            ]
+
+        cdef Py_ssize_t i
+        cdef object[:, ::1] M_sym
+        for i in range(8):
+            M_sym = abcd_handles[i][0]
+
+            # NOTE (sjr) Only element C of a Mirror ABCD matrix can possibly change
+            if isinstance(M_sym[1][0], Symbol):
+                ch_sym = M_sym[1][0].eval(keep_changing_symbols=True)
+                if isinstance(ch_sym, Symbol):
+                    self.sym_abcd_Cs[i] = cy_expr_new()
+                    cy_expr_init(self.sym_abcd_Cs[i], ch_sym, self.sim)
+
+    @cython.boundscheck(False)
+    @cython.wraparound(False)
+    @cython.initializedcheck(False)
+    cpdef update_parameter_values(self):
+        ConnectorWorkspace.update_parameter_values(self)
+
+        cdef Py_ssize_t i
+        for i in range(8):
+            if self.sym_abcd_Cs[i] != NULL and self.abcd_Cs[i] != NULL:
+                self.abcd_Cs[i][0] = cy_expr_eval(self.sym_abcd_Cs[i])
 
 
 mirror_fill = FillFuncWrapper.make_from_ptr(c_mirror_fill)
@@ -442,11 +498,17 @@ cdef void flag_changing_knm_workspaces(MirrorWorkspace ws):
     ws.K11_ws_y.is_mm_changing = q_p1i.is_changing
     ws.K11_ws_y.is_alignment_changing = ybeta_changing
 
+    if knm_ws_is_changing(&ws.K11_ws_x) or knm_ws_is_changing(&ws.K11_ws_y):
+        LOGGER.info("%s.K11 is changing", ws.owner.name)
+
     # Reflection at port p2 -> p2
     ws.K22_ws_x.is_mm_changing = q_p2i.is_changing
     ws.K22_ws_x.is_alignment_changing = xbeta_changing
     ws.K22_ws_y.is_mm_changing = q_p2i.is_changing
     ws.K22_ws_y.is_alignment_changing = ybeta_changing
+
+    if knm_ws_is_changing(&ws.K22_ws_x) or knm_ws_is_changing(&ws.K22_ws_y):
+        LOGGER.info("%s.K22 is changing", ws.owner.name)
 
     # Transmission at port p1 -> p2
     ws.K12_ws_x.is_mm_changing = q_p1_or_p2_changing
@@ -454,12 +516,17 @@ cdef void flag_changing_knm_workspaces(MirrorWorkspace ws):
     ws.K12_ws_y.is_mm_changing = q_p1_or_p2_changing
     ws.K12_ws_y.is_alignment_changing = ybeta_changing
 
+    if knm_ws_is_changing(&ws.K12_ws_x) or knm_ws_is_changing(&ws.K12_ws_y):
+        LOGGER.info("%s.K12 is changing", ws.owner.name)
+
     # Transmission at port p2 -> p1
     ws.K21_ws_x.is_mm_changing = q_p1_or_p2_changing
     ws.K21_ws_x.is_alignment_changing = xbeta_changing
     ws.K21_ws_y.is_mm_changing = q_p1_or_p2_changing
     ws.K21_ws_y.is_alignment_changing = ybeta_changing
 
+    if knm_ws_is_changing(&ws.K21_ws_x) or knm_ws_is_changing(&ws.K21_ws_y):
+        LOGGER.info("%s.K21 is changing", ws.owner.name)
 
 cdef void update_changing_knm_workspaces(MirrorWorkspace ws) nogil:
     cdef:

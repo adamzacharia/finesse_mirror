@@ -94,8 +94,6 @@ class Space(Connector):
         self._namespace = ".spaces"
         self.L = L
         self.nr = nr
-        self._gouy_x = 0.0
-        self._gouy_y = 0.0
         # Gouy needs to always be tunable, will need to be fixed later
         # When we can tell if the q along the space is changing or not
         self.gouy_x.is_tunable = True
@@ -159,10 +157,7 @@ class Space(Connector):
         self._register_node_coupling("SIGPHS_P2o", self.phase_sig.i, self.p2.o)
 
         # Set up symbolic ABCD matrices
-        self.__symbolise_ABCD(self.p1.i, self.p2.o, "x")
-        self.__symbolise_ABCD(self.p1.i, self.p2.o, "y")
-        self.__symbolise_ABCD(self.p2.i, self.p1.o, "x")
-        self.__symbolise_ABCD(self.p2.i, self.p1.o, "y")
+        self.__symbolise_ABCDs()
 
     def _get_workspace(self, sim):
         _, is_changing = self._eval_parameters()
@@ -185,13 +180,7 @@ class Space(Connector):
 
         # Initialise the ABCD matrix memory-views
         if sim.is_modal:
-            # All couplings and planes give same matrix
-            ws.abcd = self.ABCD(self.p1.i, self.p2.o, "x", _sim_cache=True)
-
-            # Call these just so matrices get cached, don't need to do anything with return
-            self.ABCD(self.p1.i, self.p2.o, "y", _sim_cache=True)
-            self.ABCD(self.p2.i, self.p1.o, "x", _sim_cache=True)
-            self.ABCD(self.p2.i, self.p1.o, "y", _sim_cache=True)
+            _, ws.abcd = self._abcd_matrices["all"]
 
         return ws
 
@@ -207,32 +196,33 @@ class Space(Connector):
 
         return value
 
-    def __symbolise_ABCD(self, from_node, to_node, direction):
+    def __symbolise_ABCDs(self):
         L = self.L.ref
         nr = self.nr.ref
 
         M_sym = np.array([[1.0, L / nr], [0.0, 1.0]])
         M_num = np.array(M_sym, dtype=np.float64)
-        changing = np.ones((2, 2), dtype=np.intc)
 
-        self._abcd_matrices[(from_node, to_node, direction)] = (
-            M_sym,
-            M_num,
-            None,
-            changing,
-        )
+        # Put into a dict as GeometricParameter.update_abcd_matrices (method for
+        # updating ABCDs outside of a simulation) expects this type
+        self._abcd_matrices["all"] = M_sym, M_num
+
+    @property
+    def abcd(self):
+        """Numeric ABCD matrix.
+
+        Equivalent to any of ``space.ABCD(1, 2, "x")``, ``space.ABCD(2, 1, "x")``,
+        ``space.ABCD(1, 2, "y")``, ``space.ABCD(2, 1, "y")``.
+
+        :getter: Returns a copy of the (numeric) ABCD matrix (read-only).
+        """
+        _, M = self._abcd_matrices["x"]
+        return M.copy()
 
     def ABCD(
-        self,
-        from_node,
-        to_node,
-        direction="x",
-        symbolic=False,
-        retboth=False,
-        _sim_cache=False,
+        self, from_node, to_node, direction="x", symbolic=False, retboth=False,
     ):
-        r"""Computes and returns the ABCD matrix of the space for
-        the specified coupling.
+        r"""Returns the ABCD matrix of the space for the specified coupling.
 
         .. _fig_abcd_space_transmission:
         .. figure:: ../images/abcd_spacet.*
@@ -249,32 +239,18 @@ class Space(Connector):
         where :math:`L` is the length of the space and :math:`n_r` is
         the index of refraction.
 
-        Parameters
-        ----------
-        from_node : :class:`.OpticalNode`
-            Node to trace from.
-
-        to_node : :class:`.OpticalNode`
-            Node to trace to.
-
-        direction : str, optional
-            Direction of ABCD matrix computation, default is 'x'. Note
-            the ABCD matrix returned is dimension-independent for a
-            space, thus this method will return the same result for both
-            'x' and 'y'.
-
-        Returns
-        -------
-        out : :class:`numpy.ndarray`
-            The ABCD matrix for this space object.
-
-        Raises
-        ------
-        err : :class:`.NodeException`
-            If either `from_node` or `to_node` are not in ``self.nodes``
-            or if `from_node` and `to_node` are both inputs or both
-            outputs.
+        See :meth:`.Connector.ABCD` for descriptions of parameters, return values and possible
+        exceptions.
         """
-        return super().ABCD(
-            from_node, to_node, direction, symbolic, retboth, _sim_cache
-        )
+        self._parse_from_to_nodes(from_node, to_node)
+        self.check_coupling(from_node, to_node)
+
+        M_sym, M_num = self._abcd_matrices["all"]
+
+        if retboth:
+            return M_sym, M_num
+
+        if symbolic:
+            return M_sym
+
+        return M_num
