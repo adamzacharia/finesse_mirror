@@ -707,9 +707,11 @@ def convert(ctx, input_file, output_file, legacy):
 
 
 @cli.group()
-def debug():
+@click.pass_context
+def debug(ctx):
     """Debug tools."""
-    pass
+    # The debug flag is implied.
+    set_debug(ctx, None, True)
 
 
 @debug.command()
