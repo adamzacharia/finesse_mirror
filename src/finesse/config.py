@@ -193,7 +193,7 @@ class FinesseConfig(RawConfigParser, metaclass=Singleton):
         .. rubric:: Unix (including Mac OS X and WSL)
 
         A directory called ``finesse`` inside either the path pointed to by the environment variable
-        ``XDG_CONFIG_HOME`` or ~/.config``.
+        ``XDG_CONFIG_HOME`` or ``~/.config``.
 
         Returns
         -------
