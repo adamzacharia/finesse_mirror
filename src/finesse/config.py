@@ -183,24 +183,31 @@ class FinesseConfig(RawConfigParser, metaclass=Singleton):
     def user_config_dir(cls):
         r"""The path to the user's config directory for Finesse.
 
+        The exact path is determined by the current platform and the presence of certain environment
+        variables:
+
         .. rubric:: Windows
 
-        ``%APPDATA%\Roaming\finesse``
+        A folder called ``finesse`` inside ``%APPDATA%\Roaming`` or the user's home folder.
 
-        .. rubric:: Unix (including Mac OS X)
+        .. rubric:: Unix (including Mac OS X and WSL)
 
-        ``~/.config/finesse``
+        A directory called ``finesse`` inside either the path pointed to by the environment variable
+        ``XDG_CONFIG_HOME`` or ~/.config``.
 
         Returns
         -------
         path : :py:class:`pathlib.Path`
             The path to the Finesse config directory.
         """
-        config_dir = Path(
-            os.environ.get("APPDATA")
-            or os.environ.get("XDG_CONFIG_HOME")
-            or Path(os.environ["HOME"]) / ".config"
-        )
+        from .environment import IS_WINDOWS
+
+        if IS_WINDOWS:
+            config_dir = Path(os.environ.get("APPDATA"), Path.home())
+        else:
+            config_dir = Path(
+                os.environ.get("XDG_CONFIG_HOME", Path(os.environ["HOME"]) / ".config")
+            )
 
         return config_dir / "finesse"
 
