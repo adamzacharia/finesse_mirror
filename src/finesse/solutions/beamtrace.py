@@ -191,7 +191,7 @@ class PropagationSolution(BaseSolution):
 
     @property
     def components(self):
-        """A list of all components traversed, in order."""
+        """A list of all components (excluding spaces) traversed, in order."""
         return list(filter(lambda x: not isinstance(x, Space), self.comp_info.keys()))
 
     @property
@@ -271,20 +271,47 @@ class PropagationSolution(BaseSolution):
             agouy += info.get("acc_gouy", 0)
         return agouy
 
+    ### TODO (sjr) Add method to return composite ABCD matrix at a given location
+    ###            -> will follow similar logic to q method below
+
     def q(self, at, which=None):
         """Beam parameter at a given location of the path.
 
         Parameters
         ----------
-        at : :class:`.OpticalNode` or :class:`.Connector` or str
+        at : :class:`.OpticalNode` or :class:`.Port` or :class:`.Connector` or str
             The location in the path at which to get the beam parameter. This can
-            be an optical node, a connector or the name of a connector.
+            be an optical node, a port, a connector or the name of a connector.
 
         which : str, optional; default: None
             The direction of the beam parameter to retrieve. Only used if `at`
             is a connector or name of a connector. Valid options are "in" for
             the input node of the connector, or "out" for the output node of
             the connector.
+
+        Returns
+        -------
+        q : :class:`.BeamParam`
+            If `at` is an :class:`.OpticalNode` instance, or a :class:`.Connector`
+            object *and* `which` was specified, then the beam parameter corresponding
+            to this node is returned.
+
+        qs : dict
+            Otherwise, a dictionary of the input and output node mappings to their
+            respective beam parameters is returned.
+
+        Raises
+        ------
+        ke : KeyError
+            If `at` is a node or port which does not exist within the solution.
+
+        ve : ValueError
+            If `which` is an invalid argument (see parameters above). Or if `at` corresponds
+            to a non-existent connector (or a connector not in the traced path).
+
+        te : TypeError
+            If `at` is not an :class:`.OpticalNode`, :class:`.Port`, :class:`.Connector`
+            or string.
         """
         if isinstance(at, OpticalNode):
             if at not in self.node_info:
@@ -300,6 +327,24 @@ class PropagationSolution(BaseSolution):
                     )
             else:
                 q = self.node_info[at]["q"]
+
+        elif isinstance(at, Port):
+            ientry = self.node_info.get(at.i, {})
+            oentry = self.node_info.get(at.o, {})
+
+            if not ientry and not oentry:
+                raise KeyError(f"No port of name {at.full_name} in the solution.")
+
+            in_q = ientry.get("q", None)
+            out_q = oentry.get("q", None)
+
+            if in_q is None:
+                in_q = out_q.reverse()
+            elif out_q is None:
+                out_q = in_q.reverse()
+
+            q = {at.i: in_q, at.o: out_q}
+
         elif isinstance(at, Connector) or isinstance(at, str):
             at = self.__get_component(at)
 
@@ -337,12 +382,30 @@ class PropagationSolution(BaseSolution):
         else:
             raise TypeError(f"Invalid type for at: {at}")
 
-        # TODO (sjr) Add support for Port object as 'at' argument
-
         return q
 
     def beamsize(self, at, which=None):
-        """Beam radius at a given location of the path."""
+        """Beam radius at a given location of the path.
+
+        Parameters
+        ----------
+        See :meth:`.PropagationSolution.q`.
+
+        Returns
+        -------
+        w : float
+            If `at` is an :class:`.OpticalNode` instance, or a :class:`.Connector`
+            object *and* `which` was specified, then the beam size corresponding
+            to this node is returned.
+
+        ws : dict
+            Otherwise, a dictionary of the input and output node mappings to their
+            respective beam sizes is returned.
+
+        Raises
+        ------
+        See :meth:`.PropagationSolution.q`.
+        """
         q_ = self.q(at, which=which)
         # Both nodes present, so return dict of beamsizes for each
         if isinstance(q_, dict):
@@ -351,11 +414,31 @@ class PropagationSolution(BaseSolution):
         return q_.w
 
     def w(self, at, which=None):
-        """Identical to :meth:`PropagationSolution.beamsize`"""
+        """Identical to :meth:`PropagationSolution.beamsize`."""
         return self.beamsize(at, which=which)
 
     def waistsize(self, at, which=None):
-        """Waist radius as measured from a given location of the path."""
+        """Waist radius as measured from a given location of the path.
+
+        Parameters
+        ----------
+        See :meth:`.PropagationSolution.q`.
+
+        Returns
+        -------
+        w : float
+            If `at` is an :class:`.OpticalNode` instance, or a :class:`.Connector`
+            object *and* `which` was specified, then the waist size using the beam
+            parameter basis at this node is returned.
+
+        ws : dict
+            Otherwise, a dictionary of the input and output node mappings to their
+            respective waist sizes (using the node beam parameter bases) is returned.
+
+        Raises
+        ------
+        See :meth:`.PropagationSolution.q`.
+        """
         q_ = self.q(at, which=which)
         # Both nodes present, so return dict of beamsizes for each
         if isinstance(q_, dict):
@@ -364,11 +447,31 @@ class PropagationSolution(BaseSolution):
         return q_.w0
 
     def w0(self, at, which=None):
-        """Identical to :meth:`PropagationSolution.waistsize`"""
+        """Identical to :meth:`PropagationSolution.waistsize`."""
         return self.waistsize(at, which=which)
 
     def waistpos(self, from_point, which=None):
-        """Waist position as measured at `from_point`."""
+        """Waist position as measured at `from_point`.
+
+        Parameters
+        ----------
+        See :meth:`.PropagationSolution.q`.
+
+        Returns
+        -------
+        w : float
+            If `at` is an :class:`.OpticalNode` instance, or a :class:`.Connector`
+            object *and* `which` was specified, then the distance to the waist
+            from this node is returned.
+
+        ws : dict
+            Otherwise, a dictionary of the input and output node mappings to their
+            respective distances to the waist is returned.
+
+        Raises
+        ------
+        See :meth:`.PropagationSolution.q`.
+        """
         q_ = self.q(from_point, which=which)
         if isinstance(q_, dict):
             return {node: q.z for node, q in q_.items()}
@@ -376,7 +479,7 @@ class PropagationSolution(BaseSolution):
         return q_.z
 
     def z0(self, from_point, which=None):
-        """Identical to :meth:`PropagationSolution.waistpos`"""
+        """Identical to :meth:`PropagationSolution.waistpos`."""
         return self.waistpos(from_point, which=which)
 
     def __getitem__(self, key):
