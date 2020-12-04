@@ -100,7 +100,7 @@ class PropagationSolution(BaseSolution):
     also be symbolic - evaluate these using the ``eval`` method of the symbolic expression.
 
     Note that PropagationSolution objects are returned via :func:`.propagate_beam`
-    (or :meth:`.Model.propagate_beam`), they should, in general, not be created manually.
+    (or :meth:`.Model.propagate_beam`), they should never need to be created manually.
 
     See :ref:`propagating_beams` for details and examples on using this class.
     """
@@ -182,6 +182,16 @@ class PropagationSolution(BaseSolution):
         return nodes[-1]
 
     @property
+    def nodes(self):
+        """A list of all the nodes traversed, in order."""
+        return list(self.node_info.keys())
+
+    @property
+    def ports(self):
+        """A list of all the ports traversed, in order."""
+        return list(dict.fromkeys(node.port for node in self.nodes))
+
+    @property
     def spaces(self):
         """A list of all spaces traversed, in order."""
         space_entries = dict(
@@ -235,7 +245,18 @@ class PropagationSolution(BaseSolution):
         return last_node_info["ABCD"]
 
     def acc_gouy(self, *args):
-        """Accumulated Gouy phase over a sequence of spaces."""
+        """Accumulated Gouy phase over a sequence of spaces.
+
+        Parameters
+        ----------
+        args : sequence of args
+            Space components or names of spaces.
+
+        Returns
+        -------
+        agouy : float or :class:`.Operation`
+            The accumulated Gouy phase over the given spaces.
+        """
         agouy = 0
         model = self.__get_model()
         if model is None:
@@ -251,14 +272,22 @@ class PropagationSolution(BaseSolution):
     def acc_gouy_up_to(self, point):
         """Accumulated Gouy phase up to a `point` in the traversed path.
 
+        This computes the cumulative Gouy phase from the
+        :attr:`.PropagationSolution.start_node` to the specified `point`.
+
         Parameters
         ----------
-        point : :class:`.OpticalNode` or :class:`.Connector` or str
-            A node, component or name of component up to which to compute
+        point : :class:`.OpticalNode` or :class:`.Port` or :class:`.Connector` or str
+            A node, port, component or name of component up to which to compute
             the accumulated Gouy phase.
+
+        Returns
+        -------
+        agouy : float or :class:`.Operation`
+            The accumulated Gouy phase up to the given `point`.
         """
 
-        if isinstance(point, OpticalNode):
+        if isinstance(point, (OpticalNode, Port)):
             point = point.component
 
         point = self.__get_component(point)
@@ -271,8 +300,62 @@ class PropagationSolution(BaseSolution):
             agouy += info.get("acc_gouy", 0)
         return agouy
 
-    ### TODO (sjr) Add method to return composite ABCD matrix at a given location
-    ###            -> will follow similar logic to q method below
+    def abcd(self, up_to):
+        """Composite ABCD matrix up to a specific point in the path.
+
+        Parameters
+        ----------
+        up_to : :class:`.OpticalNode` or :class:`.Port`
+            The location in the path at which to get the composite ABCD matrix. This
+            can be an optical node or a port.
+
+        Returns
+        -------
+        M : :class:`numpy.ndarray`
+            The ABCD matrix, as a NumPy array, computed up to the specified location.
+
+        Raises
+        ------
+        ke : KeyError
+            If `up_to` is a node or port which does not exist within the solution.
+
+        te : TypeError
+            If `up_to` is not an :class:`.OpticalNode` or :class:`.Port`.
+        """
+        if isinstance(up_to, OpticalNode):
+            if up_to not in self.node_info:
+                raise KeyError(
+                    f"No optical node of name {up_to.full_name} in the solution."
+                )
+
+            M = self.node_info[up_to]["ABCD"]
+
+        elif isinstance(up_to, Port):
+            ientry = self.node_info.get(up_to.i, {})
+            oentry = self.node_info.get(up_to.o, {})
+
+            if not ientry and not oentry:
+                raise KeyError(f"No port of name {up_to.full_name} in the solution.")
+
+            in_M = ientry.get("ABCD", None)
+            out_M = oentry.get("ABCD", None)
+
+            if in_M is not None:
+                M = in_M
+            elif out_M is not None:
+                M = out_M
+            else:
+                raise RuntimeError(
+                    "Bug encountered! No composite ABCD matrix entry found "
+                    f"at the port {up_to.full_name}."
+                )
+
+        ## TODO (sjr) Add support for up_to being a Connector (or name of Connector)
+
+        else:
+            raise TypeError(f"Invalid type for up_to: {up_to}")
+
+        return M
 
     def q(self, at, which=None):
         """Beam parameter at a given location of the path.
@@ -393,7 +476,7 @@ class PropagationSolution(BaseSolution):
 
         Returns
         -------
-        w : float
+        w : float or :class:`.Operation`
             If `at` is an :class:`.OpticalNode` instance, or a :class:`.Connector`
             object *and* `which` was specified, then the beam size corresponding
             to this node is returned.
@@ -426,7 +509,7 @@ class PropagationSolution(BaseSolution):
 
         Returns
         -------
-        w : float
+        w : float or :class:`.Operation`
             If `at` is an :class:`.OpticalNode` instance, or a :class:`.Connector`
             object *and* `which` was specified, then the waist size using the beam
             parameter basis at this node is returned.
@@ -459,7 +542,7 @@ class PropagationSolution(BaseSolution):
 
         Returns
         -------
-        w : float
+        w : float or :class:`.Operation`
             If `at` is an :class:`.OpticalNode` instance, or a :class:`.Connector`
             object *and* `which` was specified, then the distance to the waist
             from this node is returned.
