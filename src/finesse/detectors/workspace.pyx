@@ -42,6 +42,8 @@ cdef class DetectorWorkspace(ElementWorkspace):
         super().__init__(owner, values)
         self.sims = np.array(sims)
 
+        self.block_size = owner.dtype_size
+
     cpdef get_output(self):
         self.update_parameter_values()
         if self.fn_c is not None:
