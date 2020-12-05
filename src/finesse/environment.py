@@ -1,8 +1,11 @@
-"""Finesse environment functions."""
+"""Finesse environment information."""
 
 import sys
 
 from .utilities import Singleton
+
+# Platform detection.
+IS_WINDOWS = sys.platform.startswith("win")
 
 
 def is_interactive():

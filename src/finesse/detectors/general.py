@@ -85,6 +85,17 @@ class Detector(ABC, ModelElement):
         return self.__dtype_shape
 
     @property
+    def dtype_size(self):
+        """Size of the output in terms of number of elements.
+
+        This is typically unity as most detectors return a single
+        value via their output functions.
+
+        Equivalent to the product of :attr:`.Detector.dtype_shape`.
+        """
+        return int(np.prod(self.dtype_shape))
+
+    @property
     def unit(self):
         return self.__unit
 

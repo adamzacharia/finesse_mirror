@@ -19,6 +19,8 @@ cdef class DetectorWorkspace(ElementWorkspace):
         readonly BaseSimulation[:] sims
         np.flatiter flatiter
 
+        Py_ssize_t block_size # Size of output (typically unity)
+
     cpdef get_output(self)
 
 
