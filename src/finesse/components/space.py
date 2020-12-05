@@ -6,7 +6,12 @@ import logging
 import numpy as np
 
 from finesse.parameter import model_parameter, Rebuild
-from finesse.components.general import Connector, InteractionType, borrows_nodes
+from finesse.components.general import (
+    Connector,
+    InteractionType,
+    borrows_nodes,
+    _conn_abcd_return,
+)
 from finesse.components.workspace import ConnectionSetting
 from finesse.components.modal.space import space_fill, SpaceWorkspace, SpaceConnections
 from finesse.components.node import NodeDirection, NodeType, Port
@@ -220,7 +225,13 @@ class Space(Connector):
         return M.copy()
 
     def ABCD(
-        self, from_node, to_node, direction="x", symbolic=False, retboth=False,
+        self,
+        from_node,
+        to_node,
+        direction="x",
+        symbolic=False,
+        copy=True,
+        retboth=False,
     ):
         r"""Returns the ABCD matrix of the space for the specified coupling.
 
@@ -247,10 +258,4 @@ class Space(Connector):
 
         M_sym, M_num = self._abcd_matrices["all"]
 
-        if retboth:
-            return M_sym, M_num
-
-        if symbolic:
-            return M_sym
-
-        return M_num
+        return _conn_abcd_return(M_sym, M_num, symbolic, copy, retboth)

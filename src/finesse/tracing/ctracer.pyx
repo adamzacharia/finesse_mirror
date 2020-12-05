@@ -698,10 +698,10 @@ cdef class TraceTree:
         # Add the final reflection ABCDs for last tree node back to source
         # so that round-trip ABCD can be efficiently computed from root
         parent.left_abcd_x = parent.node.component.ABCD(
-            parent.node, root.node, direction='x'
+            parent.node, root.node, direction='x', copy=False
         )
         parent.left_abcd_y = parent.node.component.ABCD(
-            parent.node, root.node, direction='y'
+            parent.node, root.node, direction='y', copy=False
         )
 
         # co-ordinate system transformation on reflection due
@@ -891,10 +891,10 @@ cdef class TraceTree:
 
         try:
             self.sym_left_abcd_x, self.left_abcd_x = comp.ABCD(
-                parent_node, sub_tree.node, direction='x', retboth=True
+                parent_node, sub_tree.node, direction='x', copy=False, retboth=True
             )
             self.sym_left_abcd_y, self.left_abcd_y = comp.ABCD(
-                parent_node, sub_tree.node, direction='y', retboth=True
+                parent_node, sub_tree.node, direction='y', copy=False, retboth=True
             )
         except TotalReflectionError:
             raise
@@ -943,10 +943,10 @@ cdef class TraceTree:
 
         try:
             self.sym_right_abcd_x, self.right_abcd_x = comp.ABCD(
-                parent_node, sub_tree.node, direction='x', retboth=True
+                parent_node, sub_tree.node, direction='x', copy=False, retboth=True
             )
             self.sym_right_abcd_y, self.right_abcd_y = comp.ABCD(
-                parent_node, sub_tree.node, direction='y', retboth=True
+                parent_node, sub_tree.node, direction='y', copy=False, retboth=True
             )
         except TotalReflectionError:
             raise
