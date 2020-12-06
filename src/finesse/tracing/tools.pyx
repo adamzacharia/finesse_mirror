@@ -380,6 +380,11 @@ def propagate_beam(
 
     symbolic : bool, optional; default: False
         Flag determining whether to return a symbolic representation.
+
+    Returns
+    -------
+    ps : :class:`.PropagationSolution`
+        A solution object for the propagation.
     """
     path = make_path(from_node, to_node, via_node, path)
     cdef TraceTree t = TraceTree.from_path(path.nodes_only)
@@ -552,6 +557,10 @@ def astigmatism(
 ):
     """Computes the astigmatism in a given path of a model.
 
+    Internally this calls :func:`.propagate_beam` twice - for both the tangential
+    and sagittal planes - and returns a solution object which stores the returns
+    of these as properties.
+
     Parameters
     ----------
     from_node : :class:`.Node`
@@ -578,29 +587,16 @@ def astigmatism(
 
     symbolic : bool, optional; default: False
         Flag determining whether to return a symbolic representation.
+
+    Returns
+    -------
+    astig_sol : :class:`.AstigmatismSolution`
+        A solution object consisting of the propagation solutions for both planes
+        and methods for accessing the per-plane beam parameters and overlaps.
     """
     path = make_path(from_node, to_node, via_node, path)
-    cdef TraceTree t = TraceTree.from_path(path.nodes_only)
-
-    qx_in = make_input_q(qx_in, t.node, "x", **kwargs)
-    if qx_in.wavelength != t.node._model.lambda0:
-        LOGGER.warning(
-            "In astigmatism:\n"
-            "    Wavelength of input tangential beam parameter (%s m) not equal "
-            "to wavelength of model associated with path (%s m).",
-            qx_in.wavelength,
-            t.node._model.lambda0,
-        )
-
-    qy_in = make_input_q(qy_in, t.node, "y", **kwargs)
-    if qy_in.wavelength != t.node._model.lambda0:
-        LOGGER.warning(
-            "In astigmatism:\n"
-            "    Wavelength of input sagittal beam parameter (%s m) not equal "
-            "to wavelength of model associated with path (%s m).",
-            qy_in.wavelength,
-            t.node._model.lambda0,
-        )
+    ps_x = propagate_beam(path=path, q_in=qx_in, direction="x", symbolic=symbolic, **kwargs)
+    ps_y = propagate_beam(path=path, q_in=qy_in, direction="y", symbolic=symbolic, **kwargs)
 
     if solution_name is None:
         with cython.wraparound(True):
@@ -611,80 +607,8 @@ def astigmatism(
         if symbolic:
             solution_name += "_sym"
 
-    if symbolic:
-        node_info = astigmatism_symbolic(t, qx_in, qy_in)
-    else:
-        node_info = astigmatism_numeric(t, qx_in, qy_in)
+    return AstigmatismSolution(solution_name, ps_x, ps_y)
 
-    return AstigmatismSolution(solution_name, node_info, symbolic)
-
-cdef dict astigmatism_numeric(TraceTree t, qx_in, qy_in):
-    cdef:
-        object qx = qx_in
-        object qy = qy_in
-
-        # Propagated distance
-        double distance = 0.0
-
-        object first_node = t.node
-        dict node_info = {}
-
-        dict info_at_node
-
-    while t is not None:
-        if t.node.is_input:
-            if t.node != first_node:
-                distance += t.node.space.L.value
-
-        info_at_node = {
-            "qx": qx,
-            "qy": qy,
-            "O": overlap(qx.q, qy.q),
-            "z": distance,
-        }
-        node_info[t.node] = info_at_node
-
-        if t.left is not None:
-            qx = transform_beam_param(t.left_abcd_x.base, qx, t.nr, t.left.nr)
-            qy = transform_beam_param(t.left_abcd_y.base, qy, t.nr, t.left.nr)
-
-        t = t.left
-
-    return node_info
-
-cdef dict astigmatism_symbolic(TraceTree t, qx_in, qy_in):
-    cdef:
-        object qx = qx_in
-        object qy = qy_in
-
-        # Propagated distance
-        object distance = 0.0
-
-        object first_node = t.node
-        dict node_info = {}
-
-        dict info_at_node
-
-    while t is not None:
-        if t.node.is_input:
-            if t.node != first_node:
-                distance += t.node.space.L.ref
-
-        info_at_node = {
-            "qx": qx,
-            "qy": qy,
-            "O": BeamParam.overlap(qx, qy),
-            "z": distance,
-        }
-        node_info[t.node] = info_at_node
-
-        if t.left is not None:
-            qx = transform_beam_param(t.sym_left_abcd_x.base, qx, t.nr, t.left.nr)
-            qy = transform_beam_param(t.sym_left_abcd_y.base, qy, t.nr, t.left.nr)
-
-        t = t.left
-
-    return node_info
 
 ### Computing mode mismatches ###
 
