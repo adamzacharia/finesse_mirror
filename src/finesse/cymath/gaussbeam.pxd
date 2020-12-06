@@ -1,4 +1,4 @@
-from finesse.cymath.complex cimport complex_t
+from finesse.cymath.complex cimport complex_t, cnorm
 
 cdef extern from "complex.h" nogil:
     double cabs(double complex z)
@@ -56,10 +56,7 @@ cpdef complex_t transform_q(
 ) nogil
 
 cpdef inline double overlap(complex_t qx, complex_t qy) nogil:
-    cdef:
-        double d = cabs(conj(qx) - qy)
-
-    return fabs(4 * cimag(qx) * cimag(qy)) / (d * d)
+    return fabs(4 * cimag(qx) * cimag(qy)) / cnorm(conj(qx) - qy)
 
 
 cdef void abcd_multiply(
