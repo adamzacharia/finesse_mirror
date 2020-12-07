@@ -627,7 +627,8 @@ cdef class BaseSimulation:
 
         # TODO ddb: if audio and quantum calcs needed
         if self.is_audio:
-            self.fill_noise_inputs()
+            if len(self.noise_sources) > 0:
+                self.fill_noise_inputs()
             self.solve_noises()
         return 0
 
@@ -1211,9 +1212,10 @@ cdef class BaseSimulation:
                             self.to_rhs_refill.append(ws)
 
                     if ws.callback_flag & ConnectorCallbacks.FILL_NOISE:
-                        self.to_noise_fill.append(ws)
-                        if ws.refill:
-                            self.to_noise_refill.append(ws)
+                        if any([x in self.noise_sources for x in el.noises]):
+                            self.to_noise_fill.append(ws)
+                            if ws.refill:
+                                self.to_noise_refill.append(ws)
 
                 elif ws is not None:
                     # None means the component doesn't want anything
