@@ -22,9 +22,13 @@ class CavityPropertyDetector(Detector):
 
     direction : str, optional; default: 'x'
         Plane to detect in.
+
+    q_as_bp : bool, optional; default: False
+        If detecting q, should the detector output return :class:`.BeamParam`
+        object instead of just a complex number.
     """
 
-    def __init__(self, name, cavity, prop, direction="x"):
+    def __init__(self, name, cavity, prop, direction="x", q_as_bp=False):
         if isinstance(prop, str):
             conv = {
                 "length": CavityProperty.LENGTH,
@@ -56,7 +60,10 @@ class CavityPropertyDetector(Detector):
 
         units = ""
         if prop == CavityProperty.EIGENMODE:
-            dtype = np.complex128
+            if q_as_bp:
+                dtype = object
+            else:
+                dtype = np.complex128
         else:
             dtype = np.float64
             if prop == CavityProperty.SOURCEGOUY:
@@ -98,6 +105,8 @@ class CavityPropertyDetector(Detector):
         self.__prop = prop
         self.direction = direction
 
+        self.q_as_bp = q_as_bp
+
     @property
     def needs_fields(self):
         return False
@@ -129,4 +138,5 @@ class CavityPropertyDetector(Detector):
     def _get_workspace(self, sims):
         ws = CPDetectorWorkspace(self, sims)
         ws.nr = refractive_index(self.cavity.source) or 1.0
+        ws.q_as_bp = self.q_as_bp
         return ws

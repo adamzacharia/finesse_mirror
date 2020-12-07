@@ -23,7 +23,7 @@ class BeamPropertyDetector(Detector):
         Plane to detect in - 'x' for tangential, 'y' for sagittal.
 
     q_as_bp : bool, optional; default: False
-        If detecting q, should the detector output return BeamParam
+        If detecting q, should the detector output return :class:`.BeamParam`
         object instead of just a complex number.
     """
 

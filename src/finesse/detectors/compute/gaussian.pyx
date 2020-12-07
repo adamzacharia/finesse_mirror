@@ -133,6 +133,7 @@ cdef class CPDetectorWorkspace(DetectorWorkspace):
 
     cdef public:
         double nr
+        bint q_as_bp
 
     def __init__(self, owner, sims):
         super().__init__(owner, sims)
@@ -197,7 +198,10 @@ cdef c_cp_detector_output(DetectorWorkspace dws):
         q = trace_entry.qy
 
     if ws.detecting == CavityProperty.EIGENMODE:
-        return q
+        if not ws.q_as_bp:
+            return q
+
+        return BeamParam(lambda0, ws.nr, q)
     if ws.detecting == CavityProperty.W:
         return beam_size(q, ws.nr, lambda0)
     if ws.detecting == CavityProperty.W0:

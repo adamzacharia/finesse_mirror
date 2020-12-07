@@ -768,8 +768,12 @@ class Model:
 
     @property
     def beam_trace_args(self):
-        """The arguments to be passed to calls to :meth:`.Model.beam_trace` during
-        a simulation.
+        """Dictionary corresponding to beam tracing configuration options for
+        simulations.
+
+        The contents of this dict will be passed to the initial :meth:`.Model.beam_trace`
+        call when initialising a modal simulation, determining the structure of the
+        :class:`.TraceForest` which will be used for tracing the beam during the simulation.
 
         :getter: Beam trace method arguments for simulations.
         """
@@ -825,22 +829,23 @@ class Model:
     def is_traced(self):
         """Flag indicating whether the model has been traced.
 
-        :getter: `True` if the mode has been traced at least once, `False` otherwise.
+        .. warning::
 
-        Notes
-        -----
-        This property only shows that the model has had at least one previous trace, but not whether
-        a retrace has been required by a new component.
+            This flag only indicates whether a beam trace has been performed on the model,
+            it *does not* mean that the last stored beam trace (i.e. :attr:`.Model.last_trace`)
+            corresponds to the latest state of the model.
+
+        :getter: `True` if the mode has been traced at least once, `False` otherwise.
         """
         return self.last_trace is not None
 
     @property
     def last_trace(self):
         """An instance of :class:`.SimulationTraceSolution` containing the output of the
-        most recent beam trace performed on the model. Stores nodes as keys and tuples
+        most recently stored beam trace performed on the model. Stores nodes as keys and tuples
         of (qx, qy) as values.
 
-        :getter: Returns the most recent beam trace output (read-only).
+        :getter: Returns the most recently stored beam trace output (read-only).
         """
         return self.__last_trace
 
