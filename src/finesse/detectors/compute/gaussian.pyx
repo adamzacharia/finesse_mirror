@@ -19,6 +19,8 @@ from finesse.components.modal.cavity cimport CavityWorkspace
 from finesse.components.modal.space cimport SpaceWorkspace
 from finesse.simulations.base cimport BaseSimulation, NodeBeamParam
 
+from finesse.gaussian import BeamParam
+
 
 cdef enum Plane:
     X = 0
@@ -46,6 +48,7 @@ cdef class BPDetectorWorkspace(DetectorWorkspace):
 
     cdef public:
         double nr
+        bint q_as_bp
 
     def __init__(self, owner, sims):
         super().__init__(owner, sims)
@@ -92,7 +95,10 @@ cdef c_bp_detector_output(DetectorWorkspace dws):
     if ws.detecting == BeamProperty.ROC:
         return radius_curvature(q)
     if ws.detecting == BeamProperty.Q:
-        return q
+        if not ws.q_as_bp:
+            return q
+
+        return BeamParam(lambda0, ws.nr, q)
 
 
 ### cp detector ###
