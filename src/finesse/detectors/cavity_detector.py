@@ -67,7 +67,7 @@ class CavityPropertyDetector(Detector):
         else:
             dtype = np.float64
             if prop == CavityProperty.SOURCEGOUY:
-                units = "radians"
+                units = "degrees"
             elif prop == CavityProperty.TAU:
                 units = "s"
             elif prop in (

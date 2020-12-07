@@ -1,6 +1,7 @@
 from libc.stdlib cimport calloc, free
 
 from finesse.cymath cimport complex_t
+from finesse.cymath.math cimport degrees
 from finesse.cymath.gaussbeam cimport (
     gouy,
     waist_size,
@@ -177,8 +178,8 @@ cdef c_cp_detector_output(DetectorWorkspace dws):
         return ws.cav_ws.tau
     if ws.detecting == CavityProperty.SOURCEGOUY:
         if ws.plane == X:
-            return ws.cav_ws.rt_gouy_x
-        return ws.cav_ws.rt_gouy_y
+            return degrees(ws.cav_ws.rt_gouy_x)
+        return degrees(ws.cav_ws.rt_gouy_y)
     if ws.detecting == CavityProperty.MODESEP:
         if ws.plane == X:
             return ws.cav_ws.Df_x
