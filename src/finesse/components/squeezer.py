@@ -1,0 +1,116 @@
+"""
+Squeezer-type optical components for producing squeezed light inputs.
+"""
+from finesse.parameter import model_parameter, Rebuild
+
+from finesse.components.general import (
+    Connector,
+    FrequencyGenerator,
+    NoiseGenerator,
+    NoiseType,
+)
+from finesse.components.modal.squeezer import (
+    squeezer_fill_rhs,
+    squeezer_fill_qnoise,
+    SqueezerWorkspace,
+)
+from finesse.components.node import NodeType, NodeDirection
+
+
+@model_parameter("db", "dB", 0, Rebuild.PlaneWave, units="dB")
+@model_parameter(
+    "f", "Frequency", 0, Rebuild.Frequencies & Rebuild.PlaneWave, units="Hz"
+)
+@model_parameter("angle", "Angle", 0, Rebuild.PlaneWave, units="degrees")
+class Squeezer(Connector, FrequencyGenerator, NoiseGenerator):
+    """
+    Represents a squeezer producing a squeezed-light beam with
+    a given squeezing factor and angle.
+
+    Parameters
+    ----------
+    name : str
+        Name of the newly created squeezer.
+
+    db : float
+        Squeezing factor (in decibels).
+
+    f : float or :class:`.Frequency`, optional
+        Frequency-offset of the squeezer from the default (in Hz) or
+        :class:`.Frequency` object. Defaults to 0 Hz offset.
+
+    angle : float, optional
+        Squeezing angle (in degrees). Defaults to zero.
+    """
+
+    def __init__(self, name, db, f=0, angle=0):
+        Connector.__init__(self, name)
+        FrequencyGenerator.__init__(self)
+        NoiseGenerator.__init__(self)
+
+        self._add_port("p1", NodeType.OPTICAL)
+        self.p1._add_node("i", NodeDirection.INPUT)
+        self.p1._add_node("o", NodeDirection.OUTPUT)
+
+        self.db = db
+        self.f = f
+        self.angle = angle
+
+        self._register_noise_output("P1o", self.p1.o, NoiseType.QUANTUM)
+
+    def _source_frequencies(self):
+        return [self.f.ref]
+
+    def _couples_noise(self, ws, node, noise_type, frequency_in, frequency_out):
+        return (
+            frequency_in.audio_carrier_index
+            == frequency_out.audio_carrier_index
+            == ws.fsrc_car_idx
+        )
+
+    def _get_workspace(self, sim):
+        ws = SqueezerWorkspace(self, sim, True)
+        ws.node_id = sim.node_id(self.p1.o)
+        ws.fsrc_car_idx = -1
+
+        if not sim.is_audio:
+            # Carrier just fills RHS
+            ws.set_fill_rhs_fn(squeezer_fill_rhs)
+            fsrc = self.__find_src_freq(sim)
+            # Didn't find a Frequency bin for this squeezer in carrier simulation
+            if fsrc is None:
+                raise Exception(
+                    f"Could not find a frequency bin at {self.f} for {self}"
+                )
+            ws.fsrc_car_idx = fsrc.index
+        else:
+            ws.set_fill_noise_fn(squeezer_fill_qnoise)
+            fsrc = self.__find_src_freq(sim.DC)
+            # Didn't find a Frequency bin for this squeezer in carrier simulation
+            if fsrc is None:
+                raise Exception(
+                    f"Could not find a frequency bin in carrier sim at {self.f} for {self}"
+                )
+            ws.fsrc_car_idx = fsrc.index
+
+        # if sim.is_modal: self._update_tem_gouy_phases(sim)
+        return ws
+
+    def __find_src_freq(self, sim):
+        # if it's tunable we want to look for the symbol that is just this
+        # lasers frequency, as it will be changing
+        for f in sim.frequencies:
+            if not self.f.is_changing:
+                # Don't match changing frequency bins if ours won't match
+                if not f.symbol.is_changing and (
+                    f.f == self.f.value  # match potential param refs
+                    or f.f == float(self.f.value)  # match numeric values
+                ):
+                    # If nothing is changing then we can just match freq values
+                    return f
+            else:
+                # If our frequency is changing then we have to have a frequency bin that
+                # matches our symbol
+                if f.symbol == self.f.ref:
+                    return f  # Simple case
+        return None

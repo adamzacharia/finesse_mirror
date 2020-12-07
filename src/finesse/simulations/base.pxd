@@ -88,6 +88,7 @@ cdef class BaseSimulation:
 
         readonly dict mechanical_frequencies
         readonly dict electrical_frequencies
+        readonly dict noise_sources
 
         # mode indices only ever need to be indexed or iterated over
         # so make it a readonly memoryview on the models' homs array
@@ -103,6 +104,7 @@ cdef class BaseSimulation:
         tuple _detectors
 
         public dict _submatrices
+        public dict _noise_submatrices
         type _submatrix_type
 
         Py_ssize_t num_nodes
@@ -125,8 +127,9 @@ cdef class BaseSimulation:
         int num_to_refill
 
         list to_rhs_fill
-        list to_qnoise_rhs_fill
+        list to_noise_fill
         list to_rhs_refill
+        list to_noise_refill
         PyObject** ptr_to_rhs_refill
         int num_to_rhs_refill
 
@@ -140,6 +143,7 @@ cdef class BaseSimulation:
         object __weakref__
 
     cdef _initialise_submatrices(self)
+    cdef _initialise_noise_submatrices(self)
 
     cpdef get_node_info(self, name)
 
@@ -167,11 +171,12 @@ cdef class BaseSimulation:
     cpdef component_edge_get(self, object comp, unicode edgestr, object f1, object f2)
 
     cdef solve(self)
+    cdef solve_noises(self)
     cdef _clear_rhs(self)
     cdef initial_fill(self)
     cdef refill(self)
     cdef fill_rhs(self)
-    cdef fill_qnoise_rhs(self)
+    cdef fill_noise_inputs(self)
 
     cdef void update_all_parameter_values(self)
 
@@ -182,6 +187,7 @@ cdef class BaseSimulation:
     cpdef int run(self, bint clear_fill_rhs) except -1
 
     cpdef _initialise_frequencies(self)
+    cpdef _initialise_noise_sources(self)
 
     cdef bint _initialise_knm_workspaces(self, ConnectorWorkspace ws)
 
@@ -201,4 +207,4 @@ cdef class BaseSimulation:
     cdef _update_frequency_info(self)
     cpdef _clear_workspace(self)
     cdef void set_source_fast(self, Py_ssize_t node_id, Py_ssize_t freq_idx, Py_ssize_t hom_idx, complex_t value, unicode rhs_key=?)
-    cdef void set_source_fast_2(self, Py_ssize_t rhs_idx, complex_t value)
+    cpdef void set_source_fast_2(self, Py_ssize_t rhs_idx, complex_t value, unicode rhs_key=?)

@@ -66,6 +66,18 @@ cdef class MirrorConnections:
     cdef:
         mirror_connections conn_ptrs
 
+cdef struct mirror_noise_sources:
+    # 1D array of SubCCSViews
+    PyObject*** P1o
+    PyObject*** P2o
+
+cdef class MirrorNoiseSources:
+    cdef readonly:
+        SubCCSView2DArray P1o
+        SubCCSView2DArray P2o
+    cdef:
+        mirror_noise_sources ptrs
+
 cdef class MirrorWorkspace(ConnectorWorkspace):
     cdef public:
         complex_t field_to_Fz
@@ -111,6 +123,7 @@ cdef class MirrorWorkspace(ConnectorWorkspace):
     cdef:
         MirrorValues mv
         MirrorConnections mc
+        MirrorNoiseSources ns
 
         # Indices (in sim._c_node_info and sim.trace) of nodes
         Py_ssize_t P1i_id

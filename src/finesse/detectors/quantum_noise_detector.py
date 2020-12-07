@@ -4,11 +4,12 @@ Photodiode quantum noise detector.
 
 import numpy as np
 import scipy.constants as constants
-from finesse.detectors.general import Detector
+from finesse.detectors.general import Detector, NoiseDetector
 from finesse.detectors.workspace import DetectorWorkspace
+from finesse.components.general import NoiseType
 
 
-class QuantumNoiseDetector(Detector):
+class QuantumNoiseDetector(Detector, NoiseDetector):
     """Represents a quantum noise detector.
 
     This detector calculates the amplitude spectral density of the photocurrent noise of a DC or
@@ -39,6 +40,7 @@ class QuantumNoiseDetector(Detector):
             phases = []
 
         Detector.__init__(self, name, node, dtype=np.float64, unit="W")
+        NoiseDetector.__init__(self, NoiseType.QUANTUM)
 
         if len(freqs) == 0:
             self.__mode = "dc"
@@ -66,6 +68,23 @@ class QuantumNoiseDetector(Detector):
         ws.set_output_fn(self.get_output)
         return ws
 
+    def fill_selection_vector(self, sim):
+        carrier = sim.DC
+
+        self.__fill_demod_f_table(sim, carrier)
+        self.__fill_carrier_qnoise_contributions(sim, carrier)
+
+        # Fill the selection vector s
+        # This contains non-zero elements only at the indices where we will
+        # be measuring quantum noise from (i.e. at this detector's node)
+        self.__fill_qnoised_selection_vector(sim, carrier)
+
+        for i in range(len(self.s)):
+            sim.set_source_fast_2(i, self.s[i], self.name)
+
+    def set_v(self, v):
+        self.v = v
+
     def get_output(self, ws):
         """Computes the output of the quantum noise detector.
 
@@ -92,36 +111,10 @@ class QuantumNoiseDetector(Detector):
 
         carrier = sim.DC
 
-        self.__fill_demod_f_table(sim, carrier)
-        self.__fill_carrier_qnoise_contributions(sim, carrier)
-
         rtn = 0
         if not self.shot_only:
-            # Fill the selection vector s
-            # This contains non-zero elements only at the indices where we will
-            # be measuring quantum noise from (i.e. at this detector's node)
-            self.__fill_qnoised_selection_vector(sim, carrier)
-
-            # Compute the weighting vector w = M^-1^T s
-            # This describes how quantum noise at each node in the system
-            # couples to the detector
-            for i in range(len(self.s)):
-                sim.M().set_rhs(i, self.s[i], self.name)
-            w = -1 * np.asarray(
-                sim.M().solve(transpose=True, conjugate=True, rhs_key=self.name)
-            )
-
-            # Apply the quantum noise input matrix to the weighting vector
-            Mq = sim.M().get_rhs_view("quantum_noise")
-            v = Mq * w
-
-            # And finally solve the matrix with the now correct quantum noise
-            # inputs
-            for i in range(len(v)):
-                sim.M().set_rhs(i, v[i], self.name)
-            v = -1 * np.asarray(sim.M().solve(rhs_key=self.name))
-
-            rtn = np.sum(v * np.conj(self.s)).real
+            rtn = np.sum(self.v * np.conj(self.s)).real
+            # print(rtn)
 
         # Now we must loop over the contributions from the demodulation for
         # frequencies that are not signal sidebands, i.e. we pick up pure

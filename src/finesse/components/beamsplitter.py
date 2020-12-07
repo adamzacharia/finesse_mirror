@@ -487,7 +487,7 @@ class Beamsplitter(Surface):
 
         return ws
 
-    def _fill_qnoise_rhs(self, sim):
+    def _fill_qnoise(self, sim):
         ws = sim.ws[self]
         if sim.is_modal:
             for freq in sim.frequencies:

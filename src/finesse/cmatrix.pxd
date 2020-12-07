@@ -98,12 +98,13 @@ cdef class CCSMatrix:
                         unicode name, callback=?, type_=?)
     cpdef void set_rhs(self, SuiteSparse_long index, complex_t value, unicode rhs_key=?)
     cdef int get_rhs_index(self, unicode name)
-    cpdef construct(self)
+    cpdef construct(self, complex_t diagonal_fill=?)
     cdef np.ndarray get_matrix(self, SuiteSparse_long _from, SuiteSparse_long _to, complex_t** start_ptr)
     cpdef clear_rhs(self, unicode rhs_key=?)
     cpdef factor(self)
     cpdef refactor(self)
     cpdef const complex_t[::1] solve(self, int transpose=?, bint conjugate=?, unicode rhs_key=?)
+    cdef void zgemv(self, complex_t[::1] out, unicode rhs_key=?)
 
 
 cdef class SubCCSView:
@@ -154,3 +155,4 @@ cdef class KLUMatrix(CCSMatrix):
     cpdef double rgrowth(self)
     cpdef double rcond(self)
     cpdef double condest(self)
+    cpdef void zgemv(self, complex_t[::1] out, unicode rhs_key=?)

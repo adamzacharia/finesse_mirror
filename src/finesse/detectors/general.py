@@ -161,3 +161,15 @@ class SymbolDetector(Detector):
 
     def get_output(self, *args):
         return self.dtype(self.symbol.eval())
+
+
+class NoiseDetector:
+    def __init__(self, noise_type):
+        self.__noise_type = noise_type
+
+    @property
+    def noise_type(self):
+        return self.__noise_type
+
+    def fill_selection_vector(self, ws):
+        pass

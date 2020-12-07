@@ -103,8 +103,8 @@ class Space(Connector):
         self._add_port("p2", NodeType.OPTICAL)
 
         # Modulation input
-        self._add_port("phase_sig", NodeType.ELECTRICAL)
-        self.phase_sig._add_node("i", NodeDirection.INPUT)
+        self._add_port("phs", NodeType.ELECTRICAL)
+        self.phs._add_node("i", NodeDirection.INPUT)
         if portA is not None and portB is not None:
             self.connect(portA, portB)
         self.__changing_check = set((self.L, self.nr))
@@ -153,8 +153,8 @@ class Space(Connector):
             self.p1.o,
             interaction_type=InteractionType.TRANSMISSION,
         )
-        self._register_node_coupling("SIGPHS_P1o", self.phase_sig.i, self.p1.o)
-        self._register_node_coupling("SIGPHS_P2o", self.phase_sig.i, self.p2.o)
+        self._register_node_coupling("SIGPHS_P1o", self.phs.i, self.p1.o)
+        self._register_node_coupling("SIGPHS_P2o", self.phs.i, self.p2.o)
 
         # Set up symbolic ABCD matrices
         self.__symbolise_ABCDs()

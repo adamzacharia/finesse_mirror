@@ -43,6 +43,13 @@ class CouplingType(enum.Enum):
     MECHANICAL_TO_ELECTRICAL = 8
 
 
+@enum.unique
+class NoiseType(enum.Enum):
+    """An enum describing the type of noise a component generates."""
+
+    QUANTUM = 0
+
+
 def determine_coupling_type(from_node, to_node):
     """Retrieves the type of coupling (see :class:`.CouplingType`)
     between two nodes.
@@ -159,6 +166,56 @@ class FrequencyGenerator:
         self.__frequencies.append(freqWeakRef)
         # else:
         #    raise Exception(f"{self} never requested a frequency {freqWeakRef()}")
+
+
+class NoiseGenerator:
+    """
+    The base class for components which generate some kind of noise.
+
+    A component inheriting from this class will allow the model to query
+    the component to ask what noise it generates.
+    """
+
+    def __init__(self):
+        self.__noises = {}
+
+    def _register_noise_output(
+        self, name, node, noise_type,
+    ):
+        if noise_type not in self.__noises.keys():
+            self.__noises[noise_type] = []
+
+        self.__noises[noise_type].append((name, node))
+
+    def _couples_noise(self, ws, node, noise_type, frequency_in, frequency_out):
+        """
+        This method returns whether the noise sidebands this element
+        produces are covariant for the specified frequencies at this
+        node.
+
+        Parameters
+        ----------
+        ws : :class:`.ElementWorkspace`
+            Workspace for this particular component
+        node : :class:`.Node`
+            Node to check.
+        noise_type : :class:`.NoiseType`
+            NoiseType to check.
+        frequency_in : :class:`.Frequency`
+            Input frequency
+        frequency_out : :class:`.Frequency`
+            Output frequency
+
+        Returns
+        -------
+        bool
+            True if the specified sidebands are covariant.
+        """
+        return False
+
+    @property
+    def noises(self):
+        return self.__noises
 
 
 class Connector(ModelElement):

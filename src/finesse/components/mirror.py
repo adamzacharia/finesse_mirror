@@ -12,11 +12,11 @@ from finesse.utilities import refractive_index
 
 from finesse.components.modal.mirror import (
     mirror_fill,
-    mirror_fill_qnoise_rhs,
+    mirror_fill_qnoise,
     MirrorWorkspace,
     MirrorConnections,
 )
-from finesse.components.general import InteractionType
+from finesse.components.general import InteractionType, NoiseType
 from finesse.components.surface import Surface
 from finesse.components.node import NodeDirection, NodeType
 
@@ -148,6 +148,10 @@ class Mirror(Surface):
         # motion to optic coupling: phase coupling on reflection
         self._register_node_coupling("Z_P1o", self.mech.z, self.p1.o)
         self._register_node_coupling("Z_P2o", self.mech.z, self.p2.o)
+
+        # Quantum noise injection from losses
+        self._register_noise_output("P1o", self.p1.o, NoiseType.QUANTUM)
+        self._register_noise_output("P2o", self.p2.o, NoiseType.QUANTUM)
 
         self.__changing_check = set((self.R, self.T, self.phi, self.xbeta, self.ybeta))
 
@@ -313,7 +317,7 @@ class Mirror(Surface):
             ws.abcd_p2p1_y = self.ABCD(self.p2.i, self.p1.o, "y")
 
         if sim.is_audio:
-            ws.set_fill_qnoise_rhs_fn(mirror_fill_qnoise_rhs)
+            ws.set_fill_noise_fn(mirror_fill_qnoise)
         return ws
 
     def __allocate_knm_matrices(self, ws: MirrorWorkspace):
@@ -344,3 +348,6 @@ class Mirror(Surface):
         for c in couplings:
             setattr(ws, f"K{c}", getattr(DC_ws, f"K{c}"))
             setattr(ws, f"K{c}_loss", getattr(DC_ws, f"K{c}_loss"))
+
+    def _couples_noise(self, ws, node, noise_type, frequency_in, frequency_out):
+        return frequency_in.index == frequency_out.index

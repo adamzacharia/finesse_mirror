@@ -2,7 +2,7 @@ from abc import ABC
 
 import numpy as np
 
-from finesse.components.general import Connector
+from finesse.components.general import Connector, NoiseGenerator
 from finesse.parameter import model_parameter, Rebuild
 from finesse.utilities.misc import calltracker
 
@@ -37,7 +37,7 @@ from finesse.utilities.misc import calltracker
 )
 @model_parameter("xbeta", "Misalignment (x)", 0.0, Rebuild.HOM, units="radians")
 @model_parameter("ybeta", "Misalignment (y)", 0.0, Rebuild.HOM, units="radians")
-class Surface(ABC, Connector):
+class Surface(ABC, Connector, NoiseGenerator):
     """Abstract optical surface interface providing an object with common properties for \
     :class:`.Mirror` and :class:`.Beamsplitter` to inherit from.
 
@@ -83,7 +83,8 @@ class Surface(ABC, Connector):
         signal_gain,
         connections_type=None,
     ):
-        super().__init__(name, connections_type=connections_type)
+        Connector.__init__(self, name, connections_type=connections_type)
+        NoiseGenerator.__init__(self)
 
         # only in constructor allow setting of none of R, T, L
         # -> default to equally reflective and tranmissive with no loss

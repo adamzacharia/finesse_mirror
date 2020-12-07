@@ -17,7 +17,8 @@ from finesse.simulations.basematrix import BaseMatrixSimulation
 
 LOGGER = logging.getLogger(__name__)
 
-from finesse.detectors.general import Detector
+from finesse.components.general import NoiseType
+from finesse.detectors.general import Detector, NoiseDetector
 from finesse.detectors.workspace import DetectorWorkspace
 
 class KLUStatWorkspace(DetectorWorkspace):
@@ -68,7 +69,18 @@ cdef class KLUSimulation(BaseMatrixSimulation):
             self._M.refactor()
 
         self._M.solve()
-        #self._M.print_rhs()
+
+    cdef solve_noises(self):
+        for det in self.model.detectors:
+            if isinstance(det, NoiseDetector):
+                noise_M = self._noise_matrices[det.noise_type]
+                det.fill_selection_vector(self)
+                rhs = self._M.solve(transpose=True, conjugate=True, rhs_key=det.name)
+                for i in range(self._M.num_equations):
+                    noise_M.set_rhs(i, rhs[i])
+                noise_M.zgemv(rhs)
+                ret = self._M.solve(transpose=False, conjugate=False, rhs_key=det.name)
+                det.set_v(ret)
 
     cpdef double rcond(self):
         return (<KLUMatrix>self._M).rcond()
@@ -90,9 +102,17 @@ cdef class KLUSimulation(BaseMatrixSimulation):
         """
         # Set the matrix method we'll be using to run this simulation
         self._M = KLUMatrix(self.name)
+
+        # Also create any noise input matrices we'll be needing
+        self._noise_matrices = dict()
+        if self.is_audio:
+            self._initialise_noise_sources()
+        for noise_type in self.noise_sources.keys():
+            self._noise_matrices[noise_type] = KLUMatrix(str(noise_type))
+
         # Initialising the simulation expects there to be a self._M class that handles the
         # matrix build/memory/etc. This must be set before initialising.
-        mq_index = self._M.get_rhs_index("quantum_noise")
+
         # TODO: This shouldn't be iterated through here
         for el in self.model.elements.values():
             if hasattr(el, "_wants_rhs") and el._wants_rhs:
@@ -101,6 +121,9 @@ cdef class KLUSimulation(BaseMatrixSimulation):
         self._initialise()
 
         self._M.construct()
+        for matrix in self._noise_matrices.values():
+            matrix.construct(diagonal_fill=complex(0, 0))
+
         # Point output to RHS view which klu replaces with solution after solving
         self.out_view = self._M.rhs_view[0]
         #self._Mq = self._M.rhs

@@ -180,7 +180,7 @@ cdef class CCSMatrix:
             rhs_idx = self.get_rhs_index(rhs_key)
         self.rhs[rhs_idx * self.num_eqs + index] = value
 
-    cpdef construct(self):
+    cpdef construct(self, complex_t diagonal_fill=complex(1, 0)):
         """
         Constructing the matrix involves taking the metadata submatrix positions
         throughout the matrix and allocating the memory and building the various
@@ -241,7 +241,7 @@ cdef class CCSMatrix:
                     elif sm.type == 'd': # a diagonal
                         self.row_idx[cnnz] = crow + j # set the diagonal position
                         if ccol == self.row_idx[cnnz]:
-                            self.values[cnnz] = complex(1, 0)
+                            self.values[cnnz] = diagonal_fill
                         else:
                             self.values[cnnz] = complex(0, 0) #complex(ccol, self.row_idx[cnnz])
                         cnnz += 1
@@ -450,6 +450,8 @@ cdef class CCSMatrix:
     cpdef const complex_t[::1] solve(self, int transpose=False, bint conjugate=False, unicode rhs_key=None):
         raise NotImplementedError()
 
+    cdef void zgemv(self, complex_t[::1] out, unicode rhs_key=None):
+        raise NotImplementedError()
 
 cdef class SubCCSView:
     def __init__(self, CCSMatrix Matrix, Py_ssize_t _from, Py_ssize_t _to, unicode name, bint conjugate_fill):
@@ -1020,3 +1022,22 @@ cdef class KLUMatrix(CCSMatrix):
             raise Exception("Error occurred whilst computing condest")
 
         return self.Common.condest
+
+    cpdef void zgemv(self, complex_t[::1] out, unicode rhs_key=None):
+        cdef:
+            int rhs_idx = 0
+            int ccol
+            int crow
+        if rhs_key:
+            rhs_idx = self.get_rhs_index(rhs_key)
+        x = self.rhs_view[rhs_idx]
+
+        out[:] = 0
+        ccol = -1
+        for i in range(self.__nnz):
+            if self.col_ptr[ccol+1] == i:
+                ccol += 1
+
+            crow = self.row_idx[i]
+
+            out[ccol] += x[crow] * self.values[i]

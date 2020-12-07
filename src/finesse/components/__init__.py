@@ -21,6 +21,7 @@ from .nothing import Nothing
 from .photodiode import Photodiode, Photodiode1Demod
 from .signal import SignalGenerator
 from .space import Space
+from .squeezer import Squeezer
 from .wire import Wire
 from .mechanical import Joint
 from .electronics import (
@@ -55,6 +56,7 @@ __all__ = (
     "Photodiode1Demod",
     "SignalGenerator",
     "Space",
+    "Squeezer",
     "Wire",
     "Joint",
     "ZPKNodeActuator",

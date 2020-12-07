@@ -75,6 +75,12 @@ cdef class MirrorConnections:
         self.conn_ptrs.Z_P1o = <PyObject***>self.Z_P1o.views
         self.conn_ptrs.Z_P2o = <PyObject***>self.Z_P2o.views
 
+cdef class MirrorNoiseSources:
+    def __cinit__(self, BaseSimulation sim):
+        self.P1o = SubCCSView2DArray(sim.num_frequencies, sim.num_frequencies)
+        self.P2o = SubCCSView2DArray(sim.num_frequencies, sim.num_frequencies)
+        self.ptrs.P1o = <PyObject***>self.P1o.views
+        self.ptrs.P2o = <PyObject***>self.P2o.views
 
 cdef class MirrorWorkspace(ConnectorWorkspace):
     def __init__(self, owner, BaseSimulation sim, refill):
@@ -83,10 +89,12 @@ cdef class MirrorWorkspace(ConnectorWorkspace):
             sim,
             refill,
             MirrorConnections(owner, sim),
-            MirrorValues()
+            MirrorValues(),
+            MirrorNoiseSources(sim)
         )
         self.mc = self.connections
         self.mv = self.values
+        self.ns = self.noise_sources
 
         self.P1i_id = sim.node_id(owner.p1.i)
         self.P1o_id = sim.node_id(owner.p1.o)
@@ -400,56 +408,33 @@ cdef void single_z_mechanical_frequency_signal_calc (
     )
 
 
-mirror_fill_qnoise_rhs = FillFuncWrapper.make_from_ptr(c_mirror_fill_qnoise_rhs)
-cdef object c_mirror_fill_qnoise_rhs(ConnectorWorkspace cws):
+mirror_fill_qnoise = FillFuncWrapper.make_from_ptr(c_mirror_fill_qnoise)
+cdef object c_mirror_fill_qnoise(ConnectorWorkspace cws):
     r"""
     Fills the quantum noise right hand side (RHS) vector corresponding to this `mirror`.
-
-    The field amplitude is set as
-
-    .. math::
-        a_{\mathrm{in}} = \sqrt{\frac{2P}{\epsilon_c}}~\exp{\left(i \varphi\right)},
-
-    where :math:`P` is the laser power and :math:`\varphi` is the specified phase of
-    the laser.
-
-    Parameters
-    ----------
-
-    laser : :class:`.Laser`
-        The laser object to fill.
-
-    sim : :class:`.BaseSimulation`
-        A handle to the simulation.
-
-    values : dict
-        Dictionary of evaluated model parameters.
-
-    fsrc_index : int
-        Index of source frequency bin.
     """
     cdef:
-        MirrorWorkspace ws = <MirrorWorkspace>cws
+        MirrorWorkspace ws = cws
         double L1
         double L2
+        mirror_noise_sources noises = ws.ns.ptrs
+        frequency_info_t *freq
 
         Py_ssize_t i, j
 
-    if ws.sim.is_modal:
-        for i in range(ws.sim.num_frequencies):
-            for j in range(ws.sim.nhoms):
-                L1 = ws.mv.R * ws.K11_loss[j] + ws.mv.T * ws.K21_loss[j]
-                L2 = ws.mv.R * ws.K22_loss[j] + ws.mv.T * ws.K12_loss[j]
-                ws.sim.set_source_fast(
-                        ws.P1o_id, i, j, (L1 + ws.mv.L) / 2, "quantum_noise"
-                        )
-                ws.sim.set_source_fast(
-                        ws.P2o_id, i, j, (L2 + ws.mv.L) / 2, "quantum_noise"
-                        )
-    else:
-        for i in range(ws.sim.num_frequencies):
-            ws.sim.set_source_fast(ws.P1o_id, i, 0, ws.mv.L / 2, "quantum_noise")
-            ws.sim.set_source_fast(ws.P2o_id, i, 0, ws.mv.L / 2, "quantum_noise")
+    for i in range(ws.sim.num_frequencies):
+        freq = &(ws.sim.frequency_info[i])
+        for j in range(ws.sim.nhoms):
+            L1 = ws.mv.R * ws.K11_loss[j] + ws.mv.T * ws.K21_loss[j]
+            L2 = ws.mv.R * ws.K22_loss[j] + ws.mv.T * ws.K12_loss[j]
+
+        (<SubCCSView>noises.P1o[freq.index][freq.index]).fill_za(-ws.mv.L / 2)
+        (<SubCCSView>noises.P2o[freq.index][freq.index]).fill_za(-ws.mv.L / 2)
+        #(<SubCCSView>noises.P1o[freq.index]).fill_za_zm_2(
+        #    _r * _tuning, ws.K11.ptr, ws.K11.stride1, ws.K11.stride2
+        #)
+            #(<SubCCSView>noises.P1o[freq.index]).ptr[j] = (L1 + ws.mv.L) / 2
+            #(<SubCCSView>noises.P2o[freq.index]).ptr[j] = (L2 + ws.mv.L) / 2
 
 
 

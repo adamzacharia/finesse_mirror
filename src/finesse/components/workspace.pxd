@@ -6,7 +6,7 @@ ctypedef object (*fptr_c_fill)(ConnectorWorkspace)
 cpdef enum ConnectorCallbacks:
     FILL_MATRIX = 1,
     FILL_RHS = 2,
-    FILL_QNOISE_RHS = 4
+    FILL_NOISE = 4
 
 
 cpdef enum ConnectionSetting:
@@ -24,12 +24,13 @@ cdef class FillFuncWrapper:
 cdef class ConnectorWorkspace(ElementWorkspace):
     cdef:
         readonly object connections
+        readonly object noise_sources
         FillFuncWrapper fn_c  # C fill function
         object fn_py  # Python fill function
         FillFuncWrapper fn_rhs_c  # C fill function
         object fn_rhs_py  # Python fill function
-        FillFuncWrapper fn_qnoise_rhs_c  # C fill function
-        object fn_qnoise_rhs_py  # Python fill function
+        FillFuncWrapper fn_noise_c  # C fill function
+        object fn_noise_py  # Python fill function
         readonly bint refill # Should this matrix be refilled continuously
         readonly BaseSimulation sim
         readonly ConnectorCallbacks callback_flag

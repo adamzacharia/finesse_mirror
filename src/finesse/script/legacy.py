@@ -115,6 +115,7 @@ class KatParser(BaseKatParser):
 
         component_constructors = {
             "lasers": components.Laser,
+            "squeezers": components.Squeezer,
             "mirrors": components.Mirror,
             "beam_splitters": components.Beamsplitter,
             "directional_beam_splitters": components.DirectionalBeamsplitter,
@@ -965,6 +966,7 @@ class _KatLEX(Lexer):
         "SCALE",
         "SET",
         "SPACE",
+        "SQUEEZER",
         "STARTNODE",
         "TEM",
         "VARIABLE",
@@ -1043,6 +1045,7 @@ class _KatLEX(Lexer):
     STARTNODE = r"startnode\s"
     SCALE = r"scale\s"
     SET = r"set\s"
+    SQUEEZER = r"sq\s"
     SPACE = r"s\s"
     TEM = r"tem\s"
     VARIABLE = r"variable\s"
@@ -1268,12 +1271,17 @@ class _KatLEX(Lexer):
         t.value = t.value.strip()
         return t
 
-    def STARTNODE(self, t):
+    def SPACE(self, t):
         self.push_state(_KatComponentLEX)
         t.value = t.value.strip()
         return t
 
-    def SPACE(self, t):
+    def SQUEEZER(self, t):
+        self.push_state(_KatComponentLEX)
+        t.value = t.value.strip()
+        return t
+
+    def STARTNODE(self, t):
         self.push_state(_KatComponentLEX)
         t.value = t.value.strip()
         return t
@@ -1456,6 +1464,7 @@ class _KatYACC(Parser):
             "power_detectors": [],
             "quantum_noise_detectors": [],
             "cavities": [],
+            "squeezers": [],
             # Non-component commands
             "frequencies": [],
             "constants": {},
@@ -1572,6 +1581,18 @@ class _KatYACC(Parser):
 
         block = self.block
         self.blocks[block]["lasers"].append(dict(zip(params, values)))
+
+    @_("SQUEEZER STRING freq_num NUMBER NUMBER STRING")
+    def instruction(self, p):
+        params = ["name", "f", "db", "angle", "node"]
+        values = [p[i] for i in range(1, len(p))]
+
+        # Some minor rearranging required here to match the component constructor
+        params.insert(2, params.pop(1))
+        values.insert(2, values.pop(1))
+
+        block = self.block
+        self.blocks[block]["squeezers"].append(dict(zip(params, values)))
 
     @_("SPACE STRING NUMBER optnum STRING STRING")
     def instruction(self, p):
@@ -1856,7 +1877,7 @@ class _KatYACC(Parser):
         else:
             if p.optnum is None:
                 # Set default amplitude to 1
-                p.optnum = 1
+                p[-1] = 1
             params = ["name", "component", "mod_type", "f", "phase", "amp"]
             values = [p[i] for i in range(1, len(p))]
 

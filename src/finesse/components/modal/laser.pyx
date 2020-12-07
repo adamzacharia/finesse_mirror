@@ -35,6 +35,10 @@ cdef class LaserConnections:
         self.ptrs.SIGFRQ_P1o = <PyObject***>self.SIGFRQ_P1o.views
         self.ptrs.SIGPHS_P1o = <PyObject***>self.SIGPHS_P1o.views
 
+cdef class LaserNoiseSources:
+    def __cinit__(self, BaseSimulation sim):
+        self.P1o = SubCCSView2DArray(sim.num_frequencies, sim.num_frequencies)
+        self.ptrs.P1o = <PyObject***>self.P1o.views
 
 cdef class LaserValues(BaseCValues):
     def __init__(self):
@@ -45,9 +49,11 @@ cdef class LaserValues(BaseCValues):
 
 cdef class LaserWorkspace(ConnectorWorkspace):
     def __init__(self, object owner, BaseSimulation sim, bint refill):
-        super().__init__(owner, sim, refill, LaserConnections(sim), LaserValues())
+        super().__init__(owner, sim, refill, LaserConnections(sim), LaserValues(),
+                LaserNoiseSources(sim))
         self.v = <LaserValues?>self.values
         self.lc = <LaserConnections?>self.connections
+        self.ns = <LaserNoiseSources?>self.noise_sources
         self.PIj_2 = PI*0.5j
 
         self.P1i_id = sim.node_id(owner.p1.i)
@@ -102,45 +108,24 @@ cdef object c_laser_fill_rhs(ConnectorWorkspace cws):
             )
 
 
-laser_fill_qnoise_rhs = FillFuncWrapper.make_from_ptr(c_laser_fill_qnoise_rhs)
-cdef object c_laser_fill_qnoise_rhs(ConnectorWorkspace cws):
+laser_fill_qnoise = FillFuncWrapper.make_from_ptr(c_laser_fill_qnoise)
+cdef object c_laser_fill_qnoise(ConnectorWorkspace cws):
     r"""
-    Fills the quantum noise right hand side (RHS) vector corresponding to the light source `laser`.
-
-    The field amplitude is set as
-
-    .. math::
-        a_{\mathrm{in}} = \sqrt{\frac{2P}{\epsilon_c}}~\exp{\left(i \varphi\right)},
-
-    where :math:`P` is the laser power and :math:`\varphi` is the specified phase of
-    the laser.
-
-    Parameters
-    ----------
-
-    laser : :class:`.Laser`
-        The laser object to fill.
-
-    sim : :class:`.BaseSimulation`
-        A handle to the simulation.
-
-    values : dict
-        Dictionary of evaluated model parameters.
-
-    fsrc_index : int
-        Index of source frequency bin.
+    Fills the quantum noise input matrix corresponding to the light source `laser`.
     """
     cdef:
         LaserWorkspace ws = <LaserWorkspace>cws
+        laser_noise_sources noises = <laser_noise_sources> ws.ns.ptrs
+        frequency_info_t *freq
 
         # Laser quantum noise injection
         complex_t qn = ws.sim.model_data.UNIT_VACUUM / 2 * (1 + ws.v.f / ws.sim.model_data.f0)
 
-        Py_ssize_t i
-
     for i in range(ws.sim.num_frequencies):
-        for j in range(ws.sim.model_data.num_HOMs):
-            ws.sim.set_source_fast(ws.node_id, i, j, qn, "quantum_noise")
+        if ws.sim.frequencies[i].audio_carrier_index != ws.fsrc_car_idx:
+            continue
+        freq = &(ws.sim.frequency_info[i])
+        (<SubCCSView>noises.P1o[freq.index][freq.index]).fill_za(-qn)
 
 
 laser_fill_signal = FillFuncWrapper.make_from_ptr(c_laser_fill_signal)

@@ -10,7 +10,8 @@ import numpy as np
 cimport numpy as np
 cimport cython
 
-from finesse.cmatrix cimport CCSMatrix
+from finesse.cmatrix cimport CCSMatrix, SubCCSView
+from finesse.components.general import NoiseType
 from finesse.components.node import NodeType
 from finesse.simulations.base cimport BaseSimulation, NodeInfoEntry
 from finesse.frequency cimport Frequency
@@ -32,11 +33,20 @@ cdef class BaseMatrixSimulation(BaseSimulation):
     def set_source(self, object node, int freq_idx, int hom_idx, complex value, unicode rhs_key=None):
         self._M.set_rhs(self.field_fast(self.node_id(node), freq_idx, hom_idx), value, rhs_key)
 
+    def set_noise_source(self, object noise_type, object node, int freq_idx, int hom_idx, complex value):
+        mat = self._noise_submatrices[noise_type][self.findex(node, freq_idx)]
+        fill = np.zeros(mat.view.shape[0], dtype=np.complex128)
+        # Minus sign as cmatrix auto-negates this, thinking it's off-diagonal
+        # TODO: This shouldn't be needed. There's too much massaging of the cmatrix stuff around for
+        # non-KLU uses
+        fill[hom_idx] = -value
+        (<SubCCSView>mat).fill_za(fill)
+
     cdef void set_source_fast(self, Py_ssize_t node_id, Py_ssize_t freq_idx, Py_ssize_t hom_idx, complex_t value, unicode rhs_key=None):
         self._M.set_rhs(self.field_fast(node_id, freq_idx, hom_idx), value, rhs_key)
 
-    cdef void set_source_fast_2(self, Py_ssize_t rhs_idx, complex_t value):
-        self._M.set_rhs(rhs_idx, value)
+    cpdef void set_source_fast_2(self, Py_ssize_t rhs_idx, complex_t value, unicode rhs_key=None):
+        self._M.set_rhs(rhs_idx, value, rhs_key)
 
 
     @property
@@ -52,16 +62,6 @@ cdef class BaseMatrixSimulation(BaseSimulation):
         """
         return weakref.ref(self._M)
 
-    @property
-    def Mq(self):
-        """
-        A reference to the underlying quantum Matrix object.
-
-        :getter: Returns a reference to the quantum matrix (read-only).
-        """
-        raise NotImplementedError()
-        #return self._Mq
-
     @cython.boundscheck(False)
     @cython.wraparound(False)
     @cython.initializedcheck(False)
@@ -75,8 +75,8 @@ cdef class BaseMatrixSimulation(BaseSimulation):
         cdef Frequency ifreq, ofreq
         cdef bint couples_f, is_freq_gen
 
-        from finesse.components import FrequencyGenerator, Space
-        # Add in the diagonal elements of the matrix
+        from finesse.components import FrequencyGenerator
+        # Add in the diagonal elements of the matrices
         for n, node_info_idx in self.nodes_idx.items():
             node_inf = self._c_node_info[node_info_idx]
             Nsm = node_inf.nfreqs
@@ -260,6 +260,99 @@ cdef class BaseMatrixSimulation(BaseSimulation):
                         else:
                             # Check if we've just requested the same submatrix.
                             sm = self._submatrices[tuple(key)]
+                            if sm.from_idx != iodx[0] or sm.to_idx != iodx[1]:
+                                raise Exception(
+                                    "Requested submatrix has already been requested,"
+                                    "but new one has different indices"
+                                )
+                            else:
+                                continue
+
+    cdef _initialise_noise_submatrices(self):
+        import itertools
+        cdef NodeInfoEntry node_inf
+        cdef Frequency ifreq, ofreq
+
+        for noise_type, sources in self.noise_sources.items():
+            M = self._noise_matrices[noise_type]
+            self._noise_submatrices[noise_type] = {}
+
+            # Add in the diagonal elements of the matrices
+            for n, node_info_idx in self.nodes_idx.items():
+                node_inf = self._c_node_info[node_info_idx]
+                Nsm = node_inf.nfreqs
+                Neq = node_inf.nhoms
+                for freq in range(Nsm):
+                    fidx = self.findex(n, freq)  # Get index for this submatrix
+                    mat = M.add_diagonal_elements(
+                        Neq, fidx, f"I,node={n},f={freq},fidx={fidx},Neq={Neq}"
+                    )
+                    self._noise_submatrices[noise_type][fidx] = mat
+
+            for comp, nodes in sources:
+                ws = None
+                for _ws in self.to_noise_fill:
+                    if _ws.owner is comp:
+                        ws = _ws
+                        break
+                if ws is None:
+                        raise Exception("Noise source not registered")
+                for name, node in nodes:
+                    if node.type == NodeType.OPTICAL:
+                        freqs = self.frequencies
+                    elif node.type == NodeType.MECHANICAL:
+                        freqs = self.mechanical_frequencies[node].frequencies
+                    elif node.type == NodeType.ELECTRICAL:
+                        freqs = self.electrical_frequencies[node].frequencies
+                    else:
+                        raise ValueError()
+
+                    if hasattr(comp, '_couples_noise'):
+                        couples_noise = comp._couples_noise
+                    else:
+                        couples_noise = None
+
+                    # Loop over all the noise sidebands we can couple between and add
+                    # submatrixes to the overall model
+                    for ifreq, ofreq in itertools.product(freqs, freqs):
+                        if couples_noise is None and ifreq.f != ofreq.f:
+                            continue
+                        elif not couples_noise(ws, node, noise_type, ifreq, ofreq):
+                            continue
+
+                        iodx = []  # submatrix indices
+                        tags = []  # descriptive naming tags for submatrix key
+                        key = [ws.owner_id, self.node_id(node)]
+
+                        # Get simulation unique indices for submatrix position.
+                        for freq in [ifreq, ofreq]:
+                            iodx.append(self.findex(node, freq.index))
+                            tags.append(freq.name)
+                            key.append(freq.index)
+
+                        assert len(iodx) == 2
+                        assert len(key) == 4
+
+                        # Here we determined whether to conjugate fill a submatrix view or not
+                        conjugate_fill = False
+                        if node.type == NodeType.OPTICAL:
+                            # Opt-2-Opt lower sideband is conjugated
+                            if ifreq.audio_order < 0 and ofreq.audio_order < 0:
+                                conjugate_fill = True
+
+                        if tuple(key) not in self._noise_submatrices[noise_type]:
+                            smname = "{}__{}__{}".format(name, *tags)
+
+                            if ifreq == ofreq:
+                                SM = self._noise_submatrices[noise_type][self.findex(node, ifreq.index)]
+                            else:
+                                SM = M.get_sub_matrix_view(*iodx, smname, conjugate_fill)
+                            getattr(ws.noise_sources, name)[ifreq.index, ofreq.index] = SM
+
+                            self._noise_submatrices[noise_type][tuple(key)] = SM
+                        else:
+                            # Check if we've just requested the same submatrix.
+                            sm = self._noise_submatrices[noise_type][tuple(key)]
                             if sm.from_idx != iodx[0] or sm.to_idx != iodx[1]:
                                 raise Exception(
                                     "Requested submatrix has already been requested,"

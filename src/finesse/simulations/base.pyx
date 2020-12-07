@@ -16,6 +16,7 @@ from finesse.cymath.math cimport float_eq
 from finesse.cymath.gaussbeam cimport transform_q
 from finesse.element cimport ElementWorkspace
 from finesse.frequency cimport Frequency
+from finesse.components.general import NoiseType
 from finesse.components.workspace cimport ConnectorCallbacks
 from finesse.components.node import NodeType
 from finesse.components.modal.cavity cimport CavityWorkspace
@@ -138,6 +139,7 @@ cdef class BaseSimulation:
         self.DC = None
         self.mechanical_frequencies = {}
         self.electrical_frequencies = {}
+        self.noise_sources = {}
 
         # register that this simulation is dependant on this model
         model._register_simulation(self)
@@ -153,6 +155,9 @@ cdef class BaseSimulation:
             free(&(self.frequency_info[0]))
 
     cdef _initialise_submatrices(self):
+        raise NotImplementedError()
+
+    cdef _initialise_noise_submatrices(self):
         raise NotImplementedError()
 
     cpdef Py_ssize_t findex(self, object node, Py_ssize_t freq):
@@ -440,6 +445,9 @@ cdef class BaseSimulation:
         """
         raise NotImplementedError()
 
+    cdef solve_noises(self):
+        raise NotImplementedError()
+
     cdef _clear_rhs(self):
         raise NotImplementedError()
 
@@ -480,7 +488,7 @@ cdef class BaseSimulation:
             elif ws.fn_rhs_py is not None:
                 ws.fn_rhs_py(ws)
 
-    cdef fill_qnoise_rhs(self):
+    cdef fill_noise_inputs(self):
         cdef ConnectorWorkspace ws
         cdef frequency_info_t freq
         from finesse.components.node import NodeType
@@ -490,23 +498,24 @@ cdef class BaseSimulation:
         else:
             Nhom = 1
 
-        for comp in self._components:
-            # Fill in all open port vacuum contributions
-            for port in comp.ports:
-                if port.type != NodeType.OPTICAL or port.is_connected:
-                    continue
-                for i in range(self.num_frequencies):
-                    freq = self.frequency_info[i]
-                    qn = self.model._UNIT_VACUUM / 2 * (1 + freq.f_car / self.model.f0)
-                    for hom in range(Nhom):
-                        self.set_source(port.i, freq.index, hom, qn, "quantum_noise")
+        if NoiseType.QUANTUM in self.noise_sources:
+            # Fill in all open port quantum noise vacuum contributions
+            for comp in self._components:
+                for port in comp.ports:
+                    if port.type != NodeType.OPTICAL or port.is_connected:
+                        continue
+                    for i in range(self.num_frequencies):
+                        freq = self.frequency_info[i]
+                        qn = self.model._UNIT_VACUUM / 2 * (1 + freq.f_car / self.model.f0)
+                        for hom in range(Nhom):
+                            self.set_noise_source(NoiseType.QUANTUM, port.i, freq.index, hom, qn)
 
         # Then ask components for their noise contributions
-        for ws in self.to_qnoise_rhs_fill:
-            if ws.fn_qnoise_rhs_c is not None:
-                ws.fn_qnoise_rhs_c.func(ws)
-            elif ws.fn_qnoise_rhs_py is not None:
-                ws.fn_qnoise_rhs_py(ws)
+        for ws in self.to_noise_fill:
+            if ws.fn_noise_c is not None:
+                ws.fn_noise_c.func(ws)
+            elif ws.fn_noise_py is not None:
+                ws.fn_noise_py(ws)
 
     cdef void update_all_parameter_values(self):
         cdef:
@@ -618,7 +627,8 @@ cdef class BaseSimulation:
 
         # TODO ddb: if audio and quantum calcs needed
         if self.is_audio:
-            self.fill_qnoise_rhs()
+            self.fill_noise_inputs()
+            self.solve_noises()
         return 0
 
     def get_frequency_object(self, frequency):
@@ -658,6 +668,7 @@ cdef class BaseSimulation:
         self._components   = self.model.components
         self._detectors    = self.model.detectors
         self._submatrices  = {}
+        self._noise_submatrices  = {}
         self.out_view = None
 
         self.model_data = ModelData()
@@ -731,6 +742,8 @@ cdef class BaseSimulation:
 
         if self.is_matrix_sim:
             self._initialise_submatrices()
+            if self.is_audio:
+                self._initialise_noise_submatrices()
 
     cpdef _initialise_frequencies(self):
         #-------------------------------------------------------------------------------------------
@@ -832,6 +845,23 @@ cdef class BaseSimulation:
                 set(self.mechanical_frequencies.values()) |
                 set(self.electrical_frequencies.values())
             )
+
+    cpdef _initialise_noise_sources(self):
+        from finesse.components.general import NoiseGenerator
+        from finesse.detectors.general import NoiseDetector
+
+        # Which noise types are we measuring?
+        for el in self.model.detectors:
+            if isinstance(el, NoiseDetector):
+                if el.noise_type not in self.noise_sources:
+                    self.noise_sources[el.noise_type] = []
+
+        for el in self.model.elements.values():
+            if isinstance(el, NoiseGenerator):
+                for _type, nodes in el.noises.items():
+                    # Only consider noise sources for the types of noise we'll be measuring
+                    if _type in self.noise_sources:
+                        self.noise_sources[_type].append((el, nodes))
 
 
     cdef bint _initialise_knm_workspaces(self, ConnectorWorkspace ws):
@@ -1134,7 +1164,8 @@ cdef class BaseSimulation:
         self.to_refill = []
         self.to_rhs_fill = []
         self.to_rhs_refill = []
-        self.to_qnoise_rhs_fill = []
+        self.to_noise_fill = []
+        self.to_noise_refill = []
         self.cavity_workspaces = {}
         self.to_scatter_matrix_compute = []
 
@@ -1171,8 +1202,10 @@ cdef class BaseSimulation:
                         if ws.refill:
                             self.to_rhs_refill.append(ws)
 
-                    if ws.callback_flag & ConnectorCallbacks.FILL_QNOISE_RHS:
-                        self.to_qnoise_rhs_fill.append(ws)
+                    if ws.callback_flag & ConnectorCallbacks.FILL_NOISE:
+                        self.to_noise_fill.append(ws)
+                        if ws.refill:
+                            self.to_noise_refill.append(ws)
 
                 elif ws is not None:
                     # None means the component doesn't want anything
@@ -1340,7 +1373,7 @@ cdef class BaseSimulation:
     cdef void set_source_fast(self, Py_ssize_t node_id, Py_ssize_t freq_idx, Py_ssize_t hom_idx, complex_t value, unicode rhs_key=None):
         raise NotImplementedError()
 
-    cdef void set_source_fast_2(self, Py_ssize_t rhs_idx, complex_t value):
+    cpdef void set_source_fast_2(self, Py_ssize_t rhs_idx, complex_t value, unicode rhs_key=None):
         raise NotImplementedError()
 
     def __copy__(self):
