@@ -12,7 +12,7 @@ from finesse.components.modal.lens import (
     LensWorkspace,
     LensConnections,
 )
-from finesse.components.general import Connector, InteractionType
+from finesse.components.general import Connector, InteractionType, _conn_abcd_return
 from finesse.components.node import NodeDirection, NodeType
 from finesse.parameter import model_parameter, Rebuild
 from finesse.utilities import refractive_index
@@ -95,11 +95,38 @@ class Lens(Connector):
             M_num,
         )
 
+    @property
+    def abcdx(self):
+        """Numeric ABCD matrix in the tangential plane.
+
+        Equivalent to ``lens.ABCD(1, 2, "x")`` and ``lens.ABCD(2, 1, "x")``.
+
+        :getter: Returns a copy of the (numeric) ABCD matrix for this coupling (read-only).
+        """
+        _, M = self._abcd_matrices["x"]
+        return M.copy()
+
+    @property
+    def abcdy(self):
+        """Numeric ABCD matrix in the sagittal plane.
+
+        Equivalent to ``lens.ABCD(2, 1, "y")`` and ``lens.ABCD(2, 1, "y")``.
+
+        :getter: Returns a copy of the (numeric) ABCD matrix for this coupling (read-only).
+        """
+        _, M = self._abcd_matrices["y"]
+        return M.copy()
+
     def ABCD(
-        self, from_node, to_node, direction="x", symbolic=False, retboth=False,
+        self,
+        from_node,
+        to_node,
+        direction="x",
+        symbolic=False,
+        copy=True,
+        retboth=False,
     ):
-        r"""Computes and returns the ABCD matrix of the lens for
-        the specified coupling.
+        r"""Returns the ABCD matrix of the lens for the specified coupling.
 
         .. _fig_abcd_lens_transmission:
         .. figure:: ../images/abcd_lenst.*
@@ -115,34 +142,45 @@ class Lens(Connector):
 
         where :math:`f` is the focal length of the lens.
 
-        Parameters
-        ----------
-        from_node : :class:`.OpticalNode`
-            Node to trace from.
-
-        to_node : :class:`.OpticalNode`
-            Node to trace to.
-
-        direction: str, optional
-            Direction of ABCD matrix computation, default is 'x'.
-
-        Raises
-        ------
-        err : :class:`.ValueError`
-            If no coupling exists between `from_node` and `to_node`.
+        See :meth:`.Connector.ABCD` for descriptions of parameters, return values and possible
+        exceptions.
         """
         from_node, to_node = self._parse_from_to_nodes(from_node, to_node)
         self.check_coupling(from_node, to_node)
 
         M_sym, M_num = self._abcd_matrices[direction]
 
-        if retboth:
-            return M_sym, M_num
+        return _conn_abcd_return(M_sym, M_num, symbolic, copy, retboth)
 
-        if symbolic:
-            return M_sym
+    def actuate_f(self, dioptres, direction=("x", "y")):
+        r"""Actuate on the focal length of the lens with a
+        specified dioptre shift.
 
-        return M_num
+        Sets the focal length to a new value, :math:`f_2`, via,
+
+        .. math::
+
+            f_2 = \frac{1}{d + \frac{1}{f_1}},
+
+        where :math:`f_1` is the current focal length and :math:`d` is the dioptre shift (i.e.
+        the `dioptre` argument).
+
+        By default, both focal planes are shifted. To shift, e.g., only the
+        tangential plane, specify ``direction="x"``.
+
+        Parameters
+        ----------
+        dioptres : float
+            Shift in lens focal length in dioptres.
+
+        direction : tuple or str, optional; default: ("x", "y")
+            Focal plane to shift, defaults to both tangential and sagittal.
+        """
+        fnew = lambda x: 1 / (dioptres + 1 / x)
+        if "x" in direction:  # TODO (sjr) Change to fx
+            self.f = fnew(self.f.value)
+        if "y" in direction:  # TODO (sjr) Change to fy
+            self.f = fnew(self.f.value)
 
     def _fill_matrix(self, ws):
         for freq in ws.sim.frequencies:

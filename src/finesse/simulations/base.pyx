@@ -690,17 +690,25 @@ cdef class BaseSimulation:
 
         network = self.model.network
 
+        # Make sure optical nodes come first as signal simulation self.trace
+        # data is pointed to carrier sim trace, so need optical nodes to have
+        # same indices between both simulations (guaranteed if optical nodes
+        # are first)
+        self.nodes = {n: network.nodes[n]['weakref']()
+                      for n in network.nodes
+                      if 'optical' in network.nodes[n]}
         if not self.is_audio:
             LOGGER.info("Building DC simulation")
-            # For now we just get all the optical nodes to simulate in the DC matrix
-            # convert from weakrefs
-            self.nodes = {n: network.nodes[n]['weakref']()
-                           for n in network.nodes
-                           if 'optical' in network.nodes[n]}
         else:
             LOGGER.info("Building AC simulation")
-            # For audio matrix we solve all types
-            self.nodes = {n: network.nodes[n]['weakref']() for n in network.nodes}
+            # For audio matrix we solve all types so add
+            # the other node types here now
+            self.nodes.update(
+                {n: network.nodes[n]['weakref']()
+                 for n in network.nodes
+                 if 'optical' not in network.nodes[n]}
+            )
+
         # Faster look up for node indices
         self.nodes_idx = {n.full_name : i for i, n in enumerate(self.nodes.values())}
 

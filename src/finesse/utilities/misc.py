@@ -119,6 +119,69 @@ def is_iterable(obj):
 
 
 @contextmanager
+def changed_params(subs: dict):
+    r"""Temporarily change model parameters within a context.
+
+    This is a convenience function for providing a pattern of
+    changing parameters temporarily, inside a context, without
+    needing to make deep-copies of a :class:`.Model`. Usage of
+    this function should be confined to ``with`` contexts.
+
+    Parameters
+    ----------
+    subs : dict
+        Dictionary of temporary parameter subsitutions. Expects a dict
+        of :class:`.Parameter` to float value mappings.
+
+    Examples
+    --------
+    In this example a simple Fabry-Perot cavity is created and
+    this function is used to inspect how some cavity properties
+    vary when temporarily changing parameters.
+
+    .. jupyter-execute::
+
+        import finesse
+        import finesse.components as components
+
+        from finesse.utilities import changed_params
+
+        IFO = finesse.Model()
+        IFO.chain(
+            components.Laser("L0"),
+            components.Mirror("ITM", Rc=-10),
+            components.Space("CAV", L=1),
+            components.Mirror("ETM", Rc=10),
+        )
+        IFO.add(components.Cavity("FP", IFO.ITM.p2))
+
+        print(f"Initial FP.g = {IFO.FP.g}")
+        print(f"Initial FP.gouy = {IFO.FP.gouy}\n")
+
+        # Temporarily change ITM.Rcx to -15 m and ETM.Rcy to 9 m
+        with changed_params({IFO.ITM.Rcx: -15, IFO.ETM.Rcy: 9}):
+            print(f"Temporary FP.g = {IFO.FP.g}")
+            print(f"Temporary FP.gouy = {IFO.FP.gouy}\n")
+
+        # Check that params have been reset by looking at cavity again
+        print(f"Final FP.g = {IFO.FP.g}")
+        print(f"Final FP.gouy = {IFO.FP.gouy}")
+    """
+    # Get the current values of the parameters
+    # being changed
+    initial_values = {p: p.value for p in subs}
+    # Set the parameters to their temp values
+    for p, tval in subs.items():
+        p.value = tval
+
+    yield
+
+    # Reset the values on exit
+    for p in subs:
+        p.value = initial_values[p]
+
+
+@contextmanager
 def opened_file(fobj, mode):
     """Get an open file regardless of whether a string or an already open file is passed.
 

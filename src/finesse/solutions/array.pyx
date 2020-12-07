@@ -9,9 +9,6 @@ import cython
 from collections import Iterable
 from finesse.plotting import Plotter
 from finesse.detectors.workspace cimport DetectorWorkspace
-from finesse.detectors.compute.camera cimport (
-    CameraWorkspace, CCDWorkspace, CCDLineWorkspace, FieldCameraWorkspace, FieldLineWorkspace
-)
 from finesse.solutions.base cimport BaseSolution
 
 from cpython.ref cimport PyObject, Py_XINCREF, Py_XDECREF
@@ -249,30 +246,23 @@ cdef class ArraySolution(BaseSolution):
             Py_ssize_t i
             DetectorWorkspace dws
 
-            CameraWorkspace cws
-            Py_ssize_t npixels
+            # Indices for start and end of blocks for
+            # detectors with array-like outputs
+            Py_ssize_t block_i, block_f
 
         self.masked = mask
         for i in range(self.num_workspaces):
             dws = <DetectorWorkspace> self.workspaces[i]
 
-            if isinstance(
-                dws,
-                (CCDWorkspace,
-                    CCDLineWorkspace,
-                    FieldCameraWorkspace,
-                    FieldLineWorkspace)
-            ): # Detector output is an array so need to flatten it and assign to correct slice
-                cws = <CameraWorkspace> dws
-                npixels = cws.xpts * cws.ypts
-
-                idx_low = index * npixels
-                idx_high = (index + 1) * npixels
+            # Detector output is an array so flatten it and assign to correct slice
+            if dws.block_size > 1:
+                block_i = index * dws.block_size
+                block_f = (index + 1) * dws.block_size
 
                 if mask:
-                    dws.flatiter[idx_low:idx_high] = np.nan
+                    dws.flatiter[block_i : block_f] = np.nan
                 else:
-                    dws.flatiter[idx_low:idx_high] = dws.get_output().flat[:]
+                    dws.flatiter[block_i : block_f] = dws.get_output().flat[:]
 
             else:
                 if mask:

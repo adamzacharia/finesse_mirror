@@ -33,12 +33,18 @@ from cpython.ref cimport PyObject, Py_XINCREF, Py_XDECREF
 from libc.string cimport strcmp, memcpy
 from libc.stdlib cimport free, calloc
 
+import logging
+
 ctypedef (double*, double*, double*, double*, double*, double*, double*, double*, double*, double*, double*) ptr_tuple_11
 
 cdef extern from "constants.h":
     long double PI
     double C_LIGHT
     double DEG2RAD
+
+
+LOGGER = logging.getLogger(__name__)
+
 
 cdef class BeamsplitterConnections:
     def __cinit__(self, BaseSimulation sim):
@@ -708,11 +714,17 @@ cdef void flag_changing_knm_workspaces(BeamsplitterWorkspace ws):
     ws.K12_ws_y.is_mm_changing = q_p1_or_p2_changing
     ws.K12_ws_y.is_alignment_changing = ybeta_changing
 
+    if knm_ws_is_changing(&ws.K12_ws_x) or knm_ws_is_changing(&ws.K12_ws_y):
+        LOGGER.info("%s.K12 is changing", ws.owner.name)
+
     # Reflection at port p2 -> p1
     ws.K21_ws_x.is_mm_changing = q_p1_or_p2_changing
     ws.K21_ws_x.is_alignment_changing = xbeta_changing
     ws.K21_ws_y.is_mm_changing = q_p1_or_p2_changing
     ws.K21_ws_y.is_alignment_changing = ybeta_changing
+
+    if knm_ws_is_changing(&ws.K21_ws_x) or knm_ws_is_changing(&ws.K21_ws_y):
+        LOGGER.info("%s.K21 is changing", ws.owner.name)
 
     # Reflection at port p3 -> p4
     ws.K34_ws_x.is_mm_changing = q_p3_or_p4_changing
@@ -720,11 +732,17 @@ cdef void flag_changing_knm_workspaces(BeamsplitterWorkspace ws):
     ws.K34_ws_y.is_mm_changing = q_p3_or_p4_changing
     ws.K34_ws_y.is_alignment_changing = ybeta_changing
 
+    if knm_ws_is_changing(&ws.K34_ws_x) or knm_ws_is_changing(&ws.K34_ws_y):
+        LOGGER.info("%s.K34 is changing", ws.owner.name)
+
     # Reflection at port p4 -> p3
     ws.K43_ws_x.is_mm_changing = q_p3_or_p4_changing
     ws.K43_ws_x.is_alignment_changing = xbeta_changing
     ws.K43_ws_y.is_mm_changing = q_p3_or_p4_changing
     ws.K43_ws_y.is_alignment_changing = ybeta_changing
+
+    if knm_ws_is_changing(&ws.K43_ws_x) or knm_ws_is_changing(&ws.K43_ws_y):
+        LOGGER.info("%s.K43 is changing", ws.owner.name)
 
     # Transmission at port p1 -> p3
     ws.K13_ws_x.is_mm_changing = q_p1_or_p3_changing
@@ -732,11 +750,17 @@ cdef void flag_changing_knm_workspaces(BeamsplitterWorkspace ws):
     ws.K13_ws_y.is_mm_changing = q_p1_or_p3_changing
     ws.K13_ws_y.is_alignment_changing = ybeta_changing
 
+    if knm_ws_is_changing(&ws.K13_ws_x) or knm_ws_is_changing(&ws.K13_ws_y):
+        LOGGER.info("%s.K13 is changing", ws.owner.name)
+
     # Transmission at port p3 -> p1
     ws.K31_ws_x.is_mm_changing = q_p1_or_p3_changing
     ws.K31_ws_x.is_alignment_changing = xbeta_changing
     ws.K31_ws_y.is_mm_changing = q_p1_or_p3_changing
     ws.K31_ws_y.is_alignment_changing = ybeta_changing
+
+    if knm_ws_is_changing(&ws.K31_ws_x) or knm_ws_is_changing(&ws.K31_ws_y):
+        LOGGER.info("%s.K31 is changing", ws.owner.name)
 
     # Transmission at port p2 -> p4
     ws.K24_ws_x.is_mm_changing = q_p2_or_p4_changing
@@ -744,12 +768,17 @@ cdef void flag_changing_knm_workspaces(BeamsplitterWorkspace ws):
     ws.K24_ws_y.is_mm_changing = q_p2_or_p4_changing
     ws.K24_ws_y.is_alignment_changing = ybeta_changing
 
+    if knm_ws_is_changing(&ws.K24_ws_x) or knm_ws_is_changing(&ws.K24_ws_y):
+        LOGGER.info("%s.K24 is changing", ws.owner.name)
+
     # Transmission at port p4 -> p2
     ws.K42_ws_x.is_mm_changing = q_p2_or_p4_changing
     ws.K42_ws_x.is_alignment_changing = xbeta_changing
     ws.K42_ws_y.is_mm_changing = q_p2_or_p4_changing
     ws.K42_ws_y.is_alignment_changing = ybeta_changing
 
+    if knm_ws_is_changing(&ws.K42_ws_x) or knm_ws_is_changing(&ws.K42_ws_y):
+        LOGGER.info("%s.K42 is changing", ws.owner.name)
 
 cdef void update_changing_knm_workspaces(BeamsplitterWorkspace ws) nogil:
     cdef:

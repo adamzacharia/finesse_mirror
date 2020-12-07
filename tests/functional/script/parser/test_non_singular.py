@@ -4,6 +4,9 @@ import pytest
 from finesse.script import KatParserError
 
 
+@pytest.mark.xfail(
+    reason="Model.link() has a bug, making it depend on parsing order - see #199"
+)
 def test_non_singular_instructions_can_be_specified_multiple_times(parser):
     """Test that non-singular instructions can be specified multiple times."""
     parser.parse(
@@ -40,7 +43,7 @@ def test_singular_instructions_cannot_be_specified_multiple_times__command(parse
 def test_singular_instructions_cannot_be_specified_multiple_times__element(parser):
     """Test that singular elements cannot be specified multiple times."""
     with pytest.raises(
-        KatParserError, match=r"The instruction 'laser' can only be specified once"
+        KatParserError, match=r"The instruction 'laser l1' can only be specified once"
     ):
         parser.parse(
             """
@@ -60,7 +63,7 @@ def test_singular_instructions_cannot_be_specified_multiple_times__element_alias
     priority.
     """
     with pytest.raises(
-        KatParserError, match=r"The instruction 'l' can only be specified once"
+        KatParserError, match=r"The instruction 'l l1' can only be specified once"
     ):
         parser.parse(
             """
@@ -70,11 +73,30 @@ def test_singular_instructions_cannot_be_specified_multiple_times__element_alias
         )
 
     with pytest.raises(
-        KatParserError, match=r"The instruction 'laser' can only be specified once"
+        KatParserError, match=r"The instruction 'laser l1' can only be specified once"
     ):
         parser.parse(
             """
             l l1
             laser l1
+            """
+        )
+
+
+def test_singular_instructions_cannot_be_specified_multiple_times__out_of_build_order(
+    parser,
+):
+    """Test that singular elements cannot be specified multiple times, out of build order.
+
+    This tests that the error message shows the *second* line even if the kat script is defined in
+    a way that the second line will be built ahead of the first line.
+    """
+    with pytest.raises(
+        KatParserError, match=r"The instruction 'l l1' can only be specified once"
+    ):
+        parser.parse(
+            """
+            laser l1 P=&l1.P
+            l l1
             """
         )

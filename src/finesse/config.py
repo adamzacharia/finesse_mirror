@@ -55,7 +55,7 @@ def configure(plotting=False, log_level=None, tracebacks=None):
     +--------------+------------+----------+-----------------------------------------------------+
     | yes          | no         | no       | :class:`._FinesseStreamHandler`, default level      |
     +--------------+------------+----------+-----------------------------------------------------+
-    | yes          | no         | yes      | :class:`._FinesseStreamHandler`, default level      |
+    | yes          | no         | yes      | `-`                                                 |
     +--------------+------------+----------+-----------------------------------------------------+
     | yes          | yes        | no       | :class:`._FinesseStreamHandler`, user defined level |
     +--------------+------------+----------+-----------------------------------------------------+
@@ -68,7 +68,8 @@ def configure(plotting=False, log_level=None, tracebacks=None):
     from .environment import is_interactive, show_tracebacks
 
     config = FinesseConfig()
-    logger = logging.getLogger(__name__)
+    # Get the top level package logger.
+    logger = logging.getLogger(__package__)
 
     has_other_handler = False
     default_handler = None
@@ -121,7 +122,7 @@ def configure(plotting=False, log_level=None, tracebacks=None):
             # Probably a number.
             pass
 
-        default_handler.setLevel(cfg_level)
+        logger.setLevel(cfg_level)
 
     if add_null:
         # If we got here, the user is not running interactively and has not specified a log level.
@@ -182,24 +183,31 @@ class FinesseConfig(RawConfigParser, metaclass=Singleton):
     def user_config_dir(cls):
         r"""The path to the user's config directory for Finesse.
 
+        The exact path is determined by the current platform and the presence of certain environment
+        variables:
+
         .. rubric:: Windows
 
-            ``%APPDATA%\Roaming\finesse``
+        A folder called ``finesse`` inside ``%APPDATA%\Roaming`` or the user's home folder.
 
-        .. rubric:: Unix (including Mac OS X)
+        .. rubric:: POSIX (including Mac OS X and WSL)
 
-            ``~/.config/finesse``
+        A directory called ``finesse`` inside either the path pointed to by the environment variable
+        ``XDG_CONFIG_HOME`` or ``~/.config``.
 
         Returns
         -------
         path : :py:class:`pathlib.Path`
             The path to the Finesse config directory.
         """
-        config_dir = Path(
-            os.environ.get("APPDATA")
-            or os.environ.get("XDG_CONFIG_HOME")
-            or Path(os.environ["HOME"]) / ".config"
-        )
+        from .environment import IS_WINDOWS
+
+        if IS_WINDOWS:
+            config_dir = Path(os.environ.get("APPDATA"), Path.home())
+        else:
+            config_dir = Path(
+                os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")
+            )
 
         return config_dir / "finesse"
 

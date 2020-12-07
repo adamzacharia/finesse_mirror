@@ -513,41 +513,56 @@ class Connector(ModelElement):
         return from_node, to_node
 
     def ABCD(
-        self, from_node, to_node, direction="x", symbolic=False, retboth=False,
+        self,
+        from_node,
+        to_node,
+        direction="x",
+        symbolic=False,
+        copy=True,
+        retboth=False,
     ):
         """ABCD matrix computation for a generic component.
 
         Parameters
         ----------
-        from_node : :class:`.OpticalNode` or :class:`.Port` or int
-            Node to trace from. If a port is given then the
-            input optical node of the port is used by default.
+        from_node : :class:`.OpticalNode` or :class:`.Port` or str or int
+            Input node. If a port, or string repr of a port, is given then
+            the *input* optical node of that port will be used.
 
-            If an integer, x, is given then from_node will be determined
-            as ``m.p<x>.i`` where ``m`` is the mirror instance.
+        to_node : :class:`.OpticalNode` or :class:`.Port` or str or int
+            Output node. If a port, or string repr of a port, is given then
+            the *output* optical node of that port will be used.
 
-        to_node : :class:`.OpticalNode` or :class:`.Port` or int
-            Node to trace to. If a port is given then the
-            output optical node of the port is used by default.
+        direction : str, optional; default: 'x'
+            Direction of ABCD matrix computation, default is 'x' for tangential plane.
 
-            If an integer, y, is given then from_node will be determined
-            as ``m.p<y>.o`` where ``m`` is the mirror instance.
+        symbolic : bool, optional; default: False
+            Whether to return the symbolic matrix (as given by equations above). Defaults
+            to False such that the numeric matrix is returned.
 
-        direction : str
-            Direction of ABCD matrix computation, default is 'x'. Note the
-            ABCD matrix returned is dimension-independent in the generic case,
-            thus this method will return the same result for both 'x' and 'y'.
+        copy : bool, optional; default: True
+            Whether to return a copy of ABCD matrix (or matrices if `retboth` is true). Defaults
+            to True so that the internal matrix cannot be accidentally altered. Use caution
+            if switching this flag off.
+
+        retboth : bool, optional; default: False
+            Whether to return both the symbolic and numeric matrices as a tuple
+            in that order.
 
         Returns
         -------
-        out : :class:`numpy.ndarray`
-            The ABCD matrix for the specified coupling and plane.
+        M : :class:`numpy.ndarray`
+            The ABCD matrix of the specified coupling for the mirror. This is symbolic
+            if either of `symbolic` or `retboth` flags are True.
+
+        M2 : :class:`numpy.ndarray`
+            Only returned if `retboth` is True, otherwise just `M` above is returned. This
+            will always be the numeric matrix.
 
         Raises
         ------
-        err : :class:`.NodeException`
-            If either `from_node` or `to_node` are not in ``self.nodes``
-            or if `from_node` and `to_node` are both inputs or both outputs.
+        err : :class:`ValueError`
+            If no coupling exists between `from_node` and `to_node`.
         """
         from_node, to_node = self._parse_from_to_nodes(from_node, to_node)
         self.check_coupling(from_node, to_node)
@@ -555,13 +570,24 @@ class Connector(ModelElement):
         M_sym = np.eye(2, dtype=object)
         M_num = np.eye(2)
 
-        if retboth:
-            return M_sym, M_num
+        return _conn_abcd_return(M_sym, M_num, symbolic, copy, retboth)
 
-        if symbolic:
-            return M_sym
 
-        return M_num
+def _conn_abcd_return(M_sym, M_num, symbolic: bool, copy: bool, retboth: bool):
+    if copy:
+        Ms = M_sym.copy()
+        Mn = M_num.copy()
+    else:
+        Ms = M_sym
+        Mn = M_num
+
+    if symbolic:
+        return Ms
+
+    if retboth:
+        return Ms, Mn
+
+    return Mn
 
 
 @model_parameter("value", "Value", 1, Rebuild.NA, is_default=True)

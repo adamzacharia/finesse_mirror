@@ -2,16 +2,21 @@
 Gaussian beam related tools and utilities.
 """
 
+import logging
+
 import math
 import numpy as np
 
 from finesse.config import FinesseConfig
 from finesse.cymath.gaussbeam import transform_q
 from finesse.cymath.complex import ceq
-from finesse.enums import BeamParamSetState
 from finesse.element import ModelElement
 from finesse.parameter import Rebuild, model_parameter
 from finesse.symbols import Symbol, FUNCTIONS
+from .utilities.misc import is_iterable
+
+
+LOGGER = logging.getLogger(__name__)
 
 
 def transform_beam_param(ABCD, q1, nr1=1, nr2=1):
@@ -27,6 +32,18 @@ def transform_beam_param(ABCD, q1, nr1=1, nr2=1):
     corresponding elements of the `ABCD` matrix, and :math:`n_{r,1}`,
     :math:`n_{r,2}` are the refractive indices of the source and target
     media respectively.
+
+    .. note::
+
+        The method :meth:`.Model.propagate_beam` should be preferred over this in most cases,
+        as it will automatically take into account refractive indices of spaces. With that
+        method, you can simply specify the input and output nodes associated with the component
+        you want to transform over and get back a :class:`.PropagationSolution` instance on
+        which you can find the resulting beam parameter with :meth:`.PropagationSolution.q`.
+
+        This function is more intended for array-calculations (i.e. where `q1` is an array
+        of beam parameters or complex values) and cases where `ABCD` is a manually defined
+        matrix.
 
     Parameters
     ----------
@@ -84,6 +101,122 @@ def transform_beam_param(ABCD, q1, nr1=1, nr2=1):
         return BeamParam(q=q2, wavelength=wl, nr=nr2)
 
     return q2
+
+
+def ws_overlap(qp, woffset, soffset, wpts=200, spts=200):
+    r"""Computes the WS phase space overlap with the primary beam parameter `qp`.
+
+    The overlap function computed is given by,
+
+    .. math::
+
+        OL(W,S) = \frac{4}{W^2 W_P^2} \frac{1}{ \left( \frac{W^2 + W_P^2}{W^2 W_P^2} \right)^2 + \frac{k^2}{4}\left(S - S_P\right)^2},
+
+    where :math:`W` and :math:`S` are the beam size and defocus, respectively, of a gaussian beam propagated
+    to the same plane as the primary mode (which has :math:`W_p`, :math:`S_p`).
+
+    .. note::
+        The equation above was derived from the work in :cite:`PhysRevD.101.102005`.
+
+    Parameters
+    ----------
+    qp : :class:`.BeamParam`
+        The primary "mode" which overlapping modes are calculated against.
+
+    woffset : float, sequence
+        A single number, or size 2 sequence. Defines the offsets (lower, upper)
+        from the primary mode beamsize to use for the W space.
+
+    soffset : float, sequence
+        A single number, or size 2 sequence. Defines the offsets (lower, upper)
+        from the primary mode beamsize to use for the S space.
+
+    wpts : int, optional; default: 200
+        Number of points for the W space array.
+
+    spts : int, optional; default: 200
+        Number of points for the S space array.
+
+    Returns
+    -------
+    W : :class:`numpy.ndarray`
+        The W space (as a 2D grid).
+
+    S : :class:`numpy.ndarray`
+        The S space (as a 2D grid).
+
+    OL : :class:`numpy.ndarray`
+        The overlap as a function of the WS phase space (as a 2D grid).
+
+    Examples
+    --------
+    In the following example, we compute the overlap to a primary mode which
+    has a 6 mm beam size and a defocus of 0 m (i.e. at the waist).
+
+    .. jupyter-execute::
+
+        import finesse
+        finesse.configure(plotting=True)
+
+        import finesse.gaussian as gaussian
+        from finesse.plotting.plot import ws_phase_space
+
+        import matplotlib.pyplot as plt
+
+        # Make a beam parameter with w = 6 mm, S = 0 m
+        qp = gaussian.BeamParam(w=6e-3, S=0)
+
+        # Compute the WS phase space overlap with qp, using
+        # maximum offset of 1 mm in beam size and 1 cm in defocus
+        W, S, OL = gaussian.ws_overlap(qp, woffset=1e-3, soffset=1e-2)
+
+        # Now plot this as contours of overlap with custom levels
+        fig, ax = ws_phase_space(
+            W, S, OL,
+            levels=[0.6, 0.8, 0.84, 0.88, 0.92, 0.94, 0.96, 0.98, 0.995, 0.999],
+        )
+    """
+    if not isinstance(qp, BeamParam):
+        raise TypeError("Expected argument qp to be of type BeamParam.")
+
+    if qp.symbolic:
+        LOGGER.warning(
+            "Beam parameter argument 'qp' is symbolic, evaluating this "
+            "parameter with current parameter values for use in ws_overlap."
+        )
+        qp = qp.eval()
+
+    # Get the beam size and defocus of the primary mode
+    Wp = qp.w
+    Sp = qp.S
+    wavelength = qp.wavelength
+
+    if not is_iterable(woffset):
+        wlim1 = wlim2 = woffset
+    else:
+        wlim1, wlim2 = woffset
+
+    if not is_iterable(soffset):
+        slim1 = slim2 = soffset
+    else:
+        slim1, slim2 = soffset
+
+    # Construct the w (beam size), s (defocus) spaces as
+    # array offsets around primary beam parameter
+    w = np.linspace(Wp - wlim1, Wp + wlim2, wpts)
+    s = np.linspace(Sp - slim1, Sp + slim2, spts)
+
+    W, S = np.meshgrid(w, s)
+
+    # Now compute the OL(W, S) function analytically
+    k = 2 * np.pi / wavelength
+    A = 4 / (W ** 2 * Wp ** 2)
+    B = (W ** 2 + Wp ** 2) / (W ** 2 * Wp ** 2)
+    C = (k / 2) * (S - Sp)
+
+    OL = A / (B ** 2 + C ** 2)
+
+    return W, S, OL
 
 
 @model_parameter(
@@ -212,6 +345,11 @@ class Gauss(ModelElement):
 
     @property
     def qx(self):
+        """Tangential plane beam parameter.
+
+        :getter: Returns the beam parameter in the tangential plane.
+        :setter: Sets the beam parameter for the tangential plane.
+        """
         return self.__qx
 
     @qx.setter
@@ -228,6 +366,11 @@ class Gauss(ModelElement):
 
     @property
     def qy(self):
+        """Sagittal plane beam parameter.
+
+        :getter: Returns the beam parameter in the sagittal plane.
+        :setter: Sets the beam parameter for the sagittal plane.
+        """
         return self.__qy
 
     @qy.setter
@@ -244,14 +387,18 @@ class Gauss(ModelElement):
 
     @property
     def node(self):
+        """The optical node associated with the `Gauss` object.
+
+        :getter: Returns the associated :class:`.OpticalNode` instance (read-only).
+        """
         return self.__node
 
     @property
-    def state(self):
-        return BeamParamSetState.USER
-
-    @property
     def is_changing(self):
+        """Whether the Gauss object is changing or not.
+
+        This is used internally when initialising simulation states.
+        """
         params = (self.w0x, self.w0y, self.zx, self.zy)
         return any(p.is_changing for p in params)
 
@@ -526,7 +673,22 @@ class BeamParam:
 
     @property
     def w(self):
-        """The radius of the beam."""
+        r"""The radius of the beam, :math:`w`, in metres.
+
+        Computed as,
+
+        .. math::
+
+            w = |q|\,\sqrt{\frac{\lambda}{n_r \pi z_R}},
+
+        where :math:`q` is the complex beam parameter (given by :attr:`BeamParam.q`),
+        :math:`\lambda` is the beam wavelength (given by :attr:`BeamParam.wavelength`),
+        :math:`n_r` is the refractive index of the associated medium (given by
+        :attr:`BeamParam.nr`) and :math:`z_R` is the Rayleigh range (given by
+        :attr:`BeamParam.zr`, or :attr:`BeamParam.imag`).
+
+        :getter: Returns the radius, often denoted as "beam-size", of the beam (read-only).
+        """
         return np.abs(self.__q) * np.sqrt(
             self.__lambda / (self.__nr * math.pi * self.zr)
         )
@@ -544,13 +706,24 @@ class BeamParam:
         where :math:`\lambda` is the wavelength and :math:`w_0`
         is the waist size of the beam.
 
-        :getter: Returns the beam divergence.
+        :getter: Returns the beam divergence (read-only).
         """
         return self.wavelength / (self.w0 * np.pi)
 
     @property
     def w0(self):
-        """The radius of the waist of the beam (in metres).
+        r"""The radius of the waist, :math:`w_0`, of the beam, in metres.
+
+        Computed as,
+
+        .. math::
+
+            w_0 = \sqrt{\frac{z_R \lambda}{n_r \pi}},
+
+        where :math:`z_R` is the Rayleigh range (given by :attr:`BeamParam.zr`,
+        or :attr:`BeamParam.imag`), :math:`\lambda` is the beam wavelength (given
+        by :attr:`BeamParam.wavelength`) and :math:`n_r` is the refractive index of
+        the associated medium (given by :attr:`BeamParam.nr`).
 
         :getter: Returns the beam waist-size.
         :setter: Sets the beam waist-size.
@@ -568,9 +741,21 @@ class BeamParam:
 
     @property
     def Rc(self):
-        """Radius of curvature of the beam (in metres).
+        r"""Radius of curvature, :math:`R_c`, of the beam, in metres.
 
-        :getter: Returns the beams' radius of curvature.
+        Computed as,
+
+        .. math::
+
+            R_c = z \left(1 + \left(\frac{z_R}{z}\right)^2\right),
+
+        where :math:`z` is the distance to the waist position (given by
+        :attr:`BeamParam.z`, or :attr:`BeamParam.real`) and :math:`z_R` is
+        the Rayleigh range (given by :attr:`BeamParam.zr`, or :attr:`BeamParam.imag`).
+
+        Note that if :math:`z = 0` then this will return inf.
+
+        :getter: Returns the beams' radius of curvature (read-only).
         """
         if not self.z:
             return np.inf
@@ -579,10 +764,20 @@ class BeamParam:
 
     @property
     def S(self):
-        """Defocus (wavefront curvature) of the Gaussian beam, equivalent to
+        r"""Defocus (wavefront curvature), :math:`S`, of the Gaussian beam, equivalent to
         the reciprocal of :attr:`BeamParam.Rc`.
 
-        :getter: Returns the defocus of the beam parameter.
+        Computed as,
+
+        .. math::
+
+            S = \frac{z}{z^2 + z_R^2},
+
+        where :math:`z` is the distance to the waist position (given by
+        :attr:`BeamParam.z`, or :attr:`BeamParam.real`) and :math:`z_R` is
+        the Rayleigh range (given by :attr:`BeamParam.zr`, or :attr:`BeamParam.imag`).
+
+        :getter: Returns the defocus of the beam parameter (read-only).
         """
         return self.z / (self.z * self.z + self.zr * self.zr)
 
@@ -1015,6 +1210,14 @@ class BeamParam:
         self.zr = value
 
     def reverse(self):
-        """Returns the reversed beam parameter - i.e. this beam parameter
-        with the sign of the distance to waist flipped."""
+        """Returns the reversed beam parameter.
+
+        This is the beam parameter with the sign of the distance to waist flipped,
+        i.e. :math:`q_r = -q^*` where :math:`q_r` is the reversed beam parameter.
+
+        Returns
+        -------
+        q_r : :class:`BeamParam`
+            The reverse of this beam parameter.
+        """
         return BeamParam(self.wavelength, self.nr, -1.0 * self.q.conjugate())

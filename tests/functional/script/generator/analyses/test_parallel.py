@@ -110,7 +110,7 @@ def test_parallel_analysis__one_child(generator, parallel_analysis__one_child):
 
     assert (
         generator.analysis_script(parallel_analysis__one_child.analysis)
-        == """analysis parallel (
+        == """parallel (
     xaxis (
         "m1.phi"
         lin
@@ -150,7 +150,7 @@ def test_parallel_analysis__one_child__full(generator, parallel_analysis__one_ch
     mode."""
     assert (
         generator.analysis_script(parallel_analysis__one_child.analysis, full=True)
-        == """analysis parallel (
+        == """parallel (
     xaxis (
         "m1.phi"
         lin
@@ -204,7 +204,7 @@ def test_parallel_analysis__two_children(generator, parallel_analysis__two_child
     """Test dumped canonical kat script for a parallel analysis, with two children."""
     assert (
         generator.analysis_script(parallel_analysis__two_children.analysis)
-        == """analysis parallel (
+        == """parallel (
     xaxis (
         "m1.phi"
         lin
@@ -276,7 +276,7 @@ def test_parallel_analysis__two_children__full(
     mode."""
     assert (
         generator.analysis_script(parallel_analysis__two_children.analysis, full=True)
-        == """analysis parallel (
+        == """parallel (
     xaxis (
         "m1.phi"
         lin
@@ -375,7 +375,7 @@ def test_parallel_analysis__nested(generator, parallel_analysis__nested):
     """Test dumped canonical kat script for a parallel analysis, with nested children."""
     assert (
         generator.analysis_script(parallel_analysis__nested.analysis)
-        == """analysis parallel (
+        == """parallel (
     xaxis (
         "m1.phi"
         lin
@@ -477,7 +477,7 @@ def test_parallel_analysis__nested__full(generator, parallel_analysis__nested):
     archival mode."""
     assert (
         generator.analysis_script(parallel_analysis__nested.analysis, full=True)
-        == """analysis parallel (
+        == """parallel (
     xaxis (
         "m1.phi"
         lin

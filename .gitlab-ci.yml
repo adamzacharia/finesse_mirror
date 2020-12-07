@@ -1,79 +1,135 @@
 ## GitLab CI configuration.
-#
-# TODO: Build once in an initial stage, then pass the built directory to the later stages if it
-# builds. This means it's clear to see when we have build failures rather than failed tests.
 
-# Use Miniconda3 image so we can test installation via conda.
-image: continuumio/miniconda3:latest
+# The quay igwn image was suggested by Duncan Macleod (https://chat.ligo.org/ligo/pl/j7dsz1m9zbdkupro8t8zkeyswh)
+# and is directly derived from the Miniconda3 image provided by the makers of conda.
+image: quay.io/igwn/base:conda
 
-# CI stages.
 stages:
+  - build
   - test
+  - docs
   - deploy
 
-## Templates.
-
-# Template to install and build Finesse.
-.template:env: &template-env
-  before_script:
+# Build and install Finesse in conda environment.
+build/conda:
+  stage: build
+  needs: []
+  script:
     - apt update
-    - apt install -y build-essential  # The Docker image doesn't contain this by default.
-    - conda env create -n finesse -f environment.yml
-    - source activate finesse  # Needs to be "source", not "conda".
+    - apt install -y build-essential
+    # Create the environment using the definition file and store it locally so we can pass it to
+    # other jobs.
+    - conda env create -f environment.yml -p .env
+    - source activate ./.env  # Needs to be "source", not "conda".
     - python --version
     - pip install .
-    - pip install -r requirements-test.txt
+  artifacts:
+    paths:
+      - .env
 
-# Functional test template.
-.template:test:functional: &template-test-functional
-  <<: *template-env
+test/functional:
   stage: test
+  needs:
+    - build/conda
+  before_script:
+    - source activate ./.env  # Needs to be "source", not "conda".
+    - pip install -r requirements-test.txt
   script:
     - pytest tests/functional
 
-# Validation test template.
-.template:test:validation: &template-test-validation
-  <<: *template-env
+test/validation:
   stage: test
+  needs:
+    - build/conda
+  before_script:
+    - source activate ./.env  # Needs to be "source", not "conda".
+    - pip install -r requirements-test.txt
   script:
     - pytest tests/validation
 
-## Test stage.
-
-test functional:latest:
-  <<: *template-test-functional
-
-test validation:latest:
-  <<: *template-test-validation
-
-test validation:best:
- image: python:latest
+test/validation/best:
  stage: test
+ needs: []
  script:
    - apk add --update ca-certificates openssl && update-ca-certificates
    - wget --no-check-certificate https://agentx20.sr.bham.ac.uk:8080/static/scripts/brumsofttes_unsafe_certcheck.sh
    - chmod +x brumsofttes_unsafe_certcheck.sh
    - ./brumsofttes_unsafe_certcheck.sh -s https://best.sr.bham.ac.uk:8080 -u 1 -t 46 -g $CI_COMMIT_SHA
 
-## Deployment stage.
+# Test coverage report generation. The report is used to show coverage details in merge request diff
+# views. See https://docs.gitlab.com/ee/user/project/merge_requests/test_coverage_visualization.html.
+# Some configuration here also based on https://github.com/lpsinger/ligo.skymap/blob/master/.gitlab-ci.yml.
+#
+# Note that this doesn't take the artifacts from build/conda because creating coverage report
+# involves rebuilding the Cython extensions with special flags anyway.
+test/coverage:
+  stage: test
+  needs: []
+  script:
+    - apt update
+    - apt install -y build-essential
+    # Create the environment using the definition file and store it locally so we can pass it to
+    # other jobs.
+    - conda env create -n finesse-coverage -f environment.yml
+    - source activate finesse-coverage  # Needs to be "source", not "conda".
+    - python --version
+    - pip install -e .  # Install editable mode so in-place pyx files are picked up by coverage.
+    - pip install -r requirements-test.txt
+    - pip install coverage==4.5  # Needed until bug with Cython is fixed: Can't use latest version due to Cython bug: https://github.com/cython/cython/issues/3515
+    # Build Cython extensions with coverage support.
+    - make clean
+    - make coverage
+    # Run all tests and generate Cobertura XML formatted coverage report.
+    - pytest --cov=finesse --cov-config=setup.cfg --cov-report=xml tests
+    # Generate human readable coverage report.
+    - pycobertura show coverage.xml -f html -o coverage.html  # HTML report saved as artifact.
+    - pycobertura show coverage.xml  # Necessary so the GitLab CI regex picks up the total.
+  coverage: '/^TOTAL\s+.*\s+(\d+\.?\d*)%/'  # Regex to allow GitLab to extract and display coverage.
+  artifacts:
+    paths:
+      - coverage.html
+    reports:
+      # Displays coverage in MR diffs.
+      cobertura: coverage.xml
 
-# Generate the documentation only for changes to master.
+# Build docs.
+# Note that this doesn't take the artifacts from build/conda because building docs involves
+# calling the main build scripts again anyway.
+docs/html:
+  stage: docs
+  needs: []
+  script:
+    - apt update
+    - apt install -y build-essential
+    # Create the environment using the definition file and store it locally so we can pass it to
+    # other jobs.
+    - conda env create -n finesse-docs -f environment.yml
+    - source activate finesse-docs  # Needs to be "source", not "conda".
+    - python --version
+    - pip install .
+    - pip install -r requirements-doc.txt
+    - cd docs
+    - make html
+    - cd ..
+  artifacts:
+    paths:
+      - docs/build/html/
+
+# Publish the documentation only for changes to master.
 #
 # Useful reading:
 #   https://git.ligo.org/lscsoft/example-ci-project/wikis/automatically-produce-documentation
 #   https://wiki.ligo.org/viewauth/DASWG/GitLigoOrg#Accessing_GitLab_Pages
 pages:
-  <<: *template-env
   stage: deploy
   only:
-    refs:
-      - master
+    - master
+  needs:
+    - docs/html
+    - test/coverage
   script:
-    # Ensure root directory is on the PATH so finesse_sphinx_autodoc gets picked up.
-    - export PYTHONPATH=${PYTHONPATH}:${PWD}
-    - cd docs
-    - make html
-    - mv build/html ../public
+    - mv docs/build/html public
+    - mv coverage.html public/coverage.html
   artifacts:
     paths:
-    - public
+      - public

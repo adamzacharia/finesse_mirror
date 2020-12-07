@@ -189,7 +189,11 @@ def ext_modules():
         annotate=True,
         language_level=3,
         nthreads=num_jobs,
-        compiler_directives={"embedsignature": True, "cdivision": True},
+        compiler_directives={
+            "embedsignature": True,
+            "cdivision": True,
+            "linetrace": True,
+        },
         # gdb_debug=True,
     )
 
@@ -219,6 +223,11 @@ EXTRAS = {
         "jupyter-sphinx",
         "numpydoc",
         "pytest",
+        "pytest-cov",
+        # Can't use latest coverage version due to Cython bug
+        # (https://github.com/cython/cython/issues/3515).
+        "coverage == 4.5.4",
+        "pycobertura",
         "Faker",
         "black",
         "pre-commit",
@@ -226,6 +235,7 @@ EXTRAS = {
         "flake8",
         "flake8-bugbear",
         "hypothesis",
+        "reslate",
     ],
     "graphviz": ["pygraphviz",],
 }

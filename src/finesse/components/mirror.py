@@ -16,7 +16,7 @@ from finesse.components.modal.mirror import (
     MirrorWorkspace,
     MirrorConnections,
 )
-from finesse.components.general import InteractionType, NoiseType
+from finesse.components.general import InteractionType, NoiseType, _conn_abcd_return
 from finesse.components.surface import Surface
 from finesse.components.node import NodeDirection, NodeType
 
@@ -201,11 +201,104 @@ class Mirror(Surface):
             M_num,
         )
 
+    @property
+    def abcd11x(self):
+        """Numeric ABCD matrix from port 1 to port 1 in the tangential plane.
+
+        Equivalent to ``mirror.ABCD(1, 1, "x")``.
+
+        :getter: Returns a copy of the (numeric) ABCD matrix for this coupling (read-only).
+        """
+        _, M = self._abcd_matrices[(self.p1.i, self.p1.o, "x")]
+        return M.copy()
+
+    @property
+    def abcd11y(self):
+        """Numeric ABCD matrix from port 1 to port 1 in the sagittal plane.
+
+        Equivalent to ``mirror.ABCD(1, 1, "y")``.
+
+        :getter: Returns a copy of the (numeric) ABCD matrix for this coupling (read-only).
+        """
+        _, M = self._abcd_matrices[(self.p1.i, self.p1.o, "y")]
+        return M.copy()
+
+    @property
+    def abcd22x(self):
+        """Numeric ABCD matrix from port 2 to port 2 in the tangential plane.
+
+        Equivalent to ``mirror.ABCD(2, 2, "x")``.
+
+        :getter: Returns a copy of the (numeric) ABCD matrix for this coupling (read-only).
+        """
+        _, M = self._abcd_matrices[(self.p2.i, self.p2.o, "x")]
+        return M.copy()
+
+    @property
+    def abcd22y(self):
+        """Numeric ABCD matrix from port 2 to port 2 in the sagittal plane.
+
+        Equivalent to ``mirror.ABCD(2, 2, "y")``.
+
+        :getter: Returns a copy of the (numeric) ABCD matrix for this coupling (read-only).
+        """
+        _, M = self._abcd_matrices[(self.p2.i, self.p2.o, "y")]
+        return M.copy()
+
+    @property
+    def abcd12x(self):
+        """Numeric ABCD matrix from port 1 to port 2 in the tangential plane.
+
+        Equivalent to ``mirror.ABCD(1, 2, "x")``.
+
+        :getter: Returns a copy of the (numeric) ABCD matrix for this coupling (read-only).
+        """
+        _, M = self._abcd_matrices[(self.p1.i, self.p2.o, "x")]
+        return M.copy()
+
+    @property
+    def abcd12y(self):
+        """Numeric ABCD matrix from port 1 to port 2 in the sagittal plane.
+
+        Equivalent to ``mirror.ABCD(1, 2, "y")``.
+
+        :getter: Returns a copy of the (numeric) ABCD matrix for this coupling (read-only).
+        """
+        _, M = self._abcd_matrices[(self.p1.i, self.p2.o, "y")]
+        return M.copy()
+
+    @property
+    def abcd21x(self):
+        """Numeric ABCD matrix from port 2 to port 1 in the tangential plane.
+
+        Equivalent to ``mirror.ABCD(2, 1, "x")``.
+
+        :getter: Returns a copy of the (numeric) ABCD matrix for this coupling (read-only).
+        """
+        _, M = self._abcd_matrices[(self.p2.i, self.p1.o, "x")]
+        return M.copy()
+
+    @property
+    def abcd21y(self):
+        """Numeric ABCD matrix from port 2 to port 1 in the sagittal plane.
+
+        Equivalent to ``mirror.ABCD(2, 1, "y")``.
+
+        :getter: Returns a copy of the (numeric) ABCD matrix for this coupling (read-only).
+        """
+        _, M = self._abcd_matrices[(self.p2.i, self.p1.o, "y")]
+        return M.copy()
+
     def ABCD(
-        self, from_node, to_node, direction="x", symbolic=False, retboth=False,
+        self,
+        from_node,
+        to_node,
+        direction="x",
+        symbolic=False,
+        copy=True,
+        retboth=False,
     ):
-        r"""Computes and returns the ABCD matrix of the mirror for
-        the specified coupling.
+        r"""Returns the ABCD matrix of the mirror for the specified coupling.
 
         In both cases below, the sign of the radius is defined such that :math:`R_c`
         is negative if the centre of the sphere is located in the direction of propagation.
@@ -246,40 +339,15 @@ class Mirror(Surface):
         Reflection at the back surface can be described by the same type of matrix by setting
         the :math:`C` element to :math:`C = 2n_2/R_c`.
 
-        Parameters
-        ----------
-        from_node : :class:`.OpticalNode`
-            Node to trace from.
-
-        to_node : :class:`.OpticalNode`
-            Node to trace to.
-
-        direction : str, optional
-            Direction of ABCD matrix computation, default is 'x'.
-
-        Returns
-        -------
-        out : :class:`numpy.ndarray`
-            The ABCD matrix for the mirror.
-
-        Raises
-        ------
-        err : :class:`.NodeException`
-            If either `from_node` or `to_node` are not in ``self.nodes``
-            or if `from_node` and `to_node` are both inputs or both outputs.
+        See :meth:`.Connector.ABCD` for descriptions of parameters, return values and possible
+        exceptions.
         """
         from_node, to_node = self._parse_from_to_nodes(from_node, to_node)
         self.check_coupling(from_node, to_node)
 
         M_sym, M_num = self._abcd_matrices[(from_node, to_node, direction)]
 
-        if retboth:
-            return M_sym, M_num
-
-        if symbolic:
-            return M_sym
-
-        return M_num
+        return _conn_abcd_return(M_sym, M_num, symbolic, copy, retboth)
 
     def _get_workspace(self, sim):
         _, is_changing = self._eval_parameters()
@@ -306,15 +374,15 @@ class Mirror(Surface):
 
         # Initialise the ABCD matrix memory-views
         if sim.is_modal:
-            ws.abcd_p1p1_x = self.ABCD(self.p1.i, self.p1.o, "x")
-            ws.abcd_p1p1_y = self.ABCD(self.p1.i, self.p1.o, "y")
-            ws.abcd_p2p2_x = self.ABCD(self.p2.i, self.p2.o, "x")
-            ws.abcd_p2p2_y = self.ABCD(self.p2.i, self.p2.o, "y")
+            ws.abcd_p1p1_x = self.ABCD(self.p1.i, self.p1.o, "x", copy=False)
+            ws.abcd_p1p1_y = self.ABCD(self.p1.i, self.p1.o, "y", copy=False)
+            ws.abcd_p2p2_x = self.ABCD(self.p2.i, self.p2.o, "x", copy=False)
+            ws.abcd_p2p2_y = self.ABCD(self.p2.i, self.p2.o, "y", copy=False)
 
-            ws.abcd_p1p2_x = self.ABCD(self.p1.i, self.p2.o, "x")
-            ws.abcd_p1p2_y = self.ABCD(self.p1.i, self.p2.o, "y")
-            ws.abcd_p2p1_x = self.ABCD(self.p2.i, self.p1.o, "x")
-            ws.abcd_p2p1_y = self.ABCD(self.p2.i, self.p1.o, "y")
+            ws.abcd_p1p2_x = self.ABCD(self.p1.i, self.p2.o, "x", copy=False)
+            ws.abcd_p1p2_y = self.ABCD(self.p1.i, self.p2.o, "y", copy=False)
+            ws.abcd_p2p1_x = self.ABCD(self.p2.i, self.p1.o, "x", copy=False)
+            ws.abcd_p2p1_y = self.ABCD(self.p2.i, self.p1.o, "y", copy=False)
 
         if sim.is_audio:
             ws.set_fill_noise_fn(mirror_fill_qnoise)
