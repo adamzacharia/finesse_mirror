@@ -1251,6 +1251,7 @@ class KatSpec(metaclass=Singleton):
         (("mirror", "m"), components.Mirror),
         (("modulator", "mod"), components.Modulator),
         ("readout", components.Readout),
+        (("squeezer", "sq"), components.Squeezer),
         ("signaldiode", components.Photodiode),
         ("signaldiode1", components.Photodiode1Demod),
         (("variable", "var"), components.Variable),
@@ -1269,7 +1270,7 @@ class KatSpec(metaclass=Singleton):
         (("power_detector_dc", "pd"), detectors.PowerDetector),
         (("power_detector_demod_1", "pd1"), detectors.PowerDetectorDemod1),
         (("power_detector_demod_2", "pd2"), detectors.PowerDetectorDemod2),
-        (("quantum_noise_detector", "qd"), None),  # Not implemented yet.
+        (("quantum_noise_detector", "qnoised"), detectors.QuantumNoiseDetector),
         ("quantum_shot_noise_detector", None),  # Not implemented yet.
         (("signal_generator", "sgen"), components.SignalGenerator),
         ("splitpd", detectors.SplitPD),
