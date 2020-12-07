@@ -95,7 +95,7 @@ class Action:
         ws.fn_do = self.do
         return ws
 
-    def run(self, model):
+    def run(self, model, reset_params=False):
         if model.is_built:
             raise Exception("Model is currently built")
 
@@ -105,21 +105,24 @@ class Action:
         info = AnalysisStepInfo(Action("Start"))
         self.fill_info(info)
 
-        params = (get_param(model, pstr) for pstr in info.get_all_parameters_changing())
+        params = [get_param(model, pstr) for pstr in info.get_all_parameters_changing()]
 
+        initial_param_values = {}
         for p in params:
             p.is_tunable = True
+            initial_param_values[p] = p.value
 
         with model.built():
             try:
                 s = BaseSolution(None, None)
                 ws = self.setup(s, model)
                 ws.fn_do(ws)
-
             except StopIteration:
                 raise Exception("Should we reach this point? Probably unexpected")
             finally:
                 for p in params:
+                    if reset_params:  # Reset scanned parameters to initial values
+                        p.value = initial_param_values[p]
                     p.is_tunable = False
 
         return s
