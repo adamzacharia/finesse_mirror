@@ -121,9 +121,13 @@ class Action:
                 raise Exception("Should we reach this point? Probably unexpected")
             finally:
                 for p in params:
-                    if reset_params:  # Reset scanned parameters to initial values
-                        p.value = initial_param_values[p]
                     p.is_tunable = False
+                    if reset_params:  # Reset scanned parameters to initial values
+                        # NOTE (sjr) Important to do this after switching off tunable flag
+                        #            so that p.is_changing is now False -> means set_value
+                        #            of GeometricParameter then updates the associated ABCD
+                        #            matrices (back to initial state)
+                        p.value = initial_param_values[p]
 
         return s
 
