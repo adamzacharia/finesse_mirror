@@ -248,13 +248,15 @@ cdef class BaseSimulation:
             A value of ``0`` if successful, a value of ``1`` if an error
             was raised during the beam tracing.
         """
-        cdef bint beam_trace_valid
+        cdef bint beam_trace_valid = True
 
         if self.is_modal and not self.is_audio:
             self.update_cavities()
-            beam_trace_valid = self.trace_beam()
-            if not beam_trace_valid:
-                return 1
+
+            if self.retrace:
+                beam_trace_valid = self.trace_beam()
+                if not beam_trace_valid:
+                    return 1
 
             # compute the changing scattering matrices
             if self.is_matrix_sim:
@@ -695,12 +697,17 @@ cdef class BaseSimulation:
         cdef TraceForest model_trace_forest = self.model._trace_forest
         if self.is_modal and not self.is_audio:
             self.model.beam_trace(**self.model.beam_trace_args)
+        self.retrace = self.model.retrace
 
-        # construct the forest of changing trace trees - need to do this
-        # here as the _get_workspace method of Connectors requires the
-        # simulation trace_forest field to be initialised when making
-        # the refill flags
-        self.trace_forest = model_trace_forest.make_changing_forest()
+        if self.retrace and self.is_modal and not self.is_audio:
+            # construct the forest of changing trace trees - need to do this
+            # here as the _get_workspace method of Connectors requires the
+            # simulation trace_forest field to be initialised when making
+            # the refill flags
+            self.trace_forest = model_trace_forest.make_changing_forest()
+        else:
+            # just make an empty TraceForest
+            self.trace_forest = TraceForest(self.model)
 
         self._initialise_nodes()
         self._initialise_frequencies()
@@ -852,10 +859,11 @@ cdef class BaseSimulation:
         for i in range(num_nodes):
             self.trace[i].is_changing = False
 
-        LOGGER.info("Flagging changing beam parameters.")
-        # Prepare the forest for simulation by setting all the node_id attributes
-        # and flag the corresponding self.trace entries as changing
-        self._setup_trace_forest()
+        if self.retrace:
+            LOGGER.info("Flagging changing beam parameters.")
+            # Prepare the forest for simulation by setting all the node_id attributes
+            # and flag the corresponding self.trace entries as changing
+            self._setup_trace_forest()
 
         # now tell each knm workspace whether it is changing or not
         # so that only changing scattering matrices get recomputed
