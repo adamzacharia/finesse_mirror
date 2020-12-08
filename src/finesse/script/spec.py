@@ -125,6 +125,10 @@ class ParsedStatement:
         return KatSpec().directives[self.directive]
 
     @property
+    def build_last(self):
+        return self.adapter.build_last
+
+    @property
     def only_argument(self):
         """Check that a single arg or kwarg was specified, and return it."""
         if len(self.args) + len(self.kwargs) != 1:
@@ -1324,6 +1328,35 @@ class KatSpec(metaclass=Singleton):
         "highpass",
         "bandpass",
         "bandstop",
+        # Beam properties (see :class:`finesse.detectors.compute.gaussian.BeamProperty`).
+        "w",
+        "w0",
+        "z",
+        "zr",
+        "gouy",
+        "div",
+        "rc",
+        "q",
+        # Cavity properties (see :class:`finesse.detectors.compute.gaussian.CavityProperty`).
+        "length",
+        "l",
+        "gouy",
+        "loss",
+        "finesse",
+        "fsr",
+        "fwhm",
+        "pole",
+        "modesep",
+        "q",
+        "g",
+        "stability",
+        "s",
+        "resolution",
+        "w",
+        "w0",
+        "z",
+        "r",
+        "tau",
     }
 
     _SUPPORTED_CONSTANTS = symbols.CONSTANTS
