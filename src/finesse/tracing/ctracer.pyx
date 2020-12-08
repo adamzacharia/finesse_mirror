@@ -112,15 +112,6 @@ cdef class TraceForest:
         self.internal_cavity_nodes.clear()
         self.node_coverage.clear()
 
-    # TODO (sjr) Opportunities for optimisations here. Can use same logic as
-    #            in simulations as the network is frozen during a beam trace
-    #            so can just use indices of nodes rather than nodes themselves
-    #            -> allowing use of a C array to store trace results which can
-    #               be converted to a Python dict once the trace is complete
-    #            This is not a priority however, as building the trace forest
-    #            itself takes the bulk of the time for an initial model trace, and
-    #            then retraces in a simulation use the optimised tracing methods
-    #            in BaseSimulation anyway.
     def full_beam_trace(self):
         """Performs a beam trace on all trace trees.
 
@@ -560,6 +551,12 @@ cdef class TraceForest:
         stored in the resultant string by these dependency sub-headings. Each
         tree also has its index (i.e. tracing priority) stored in the string
         above the drawn tree.
+
+        Returns
+        -------
+        forest_str : str
+            A string representation of the forest, sorted by dependency with
+            tracing priority indices displayed for each tree.
         """
         cdef:
             Py_ssize_t tree_idx
@@ -585,6 +582,44 @@ cdef class TraceForest:
                     all_trees_str += (
                         f"  (Index: {tree_idx})\n" + tree.draw(left_pad="    ") + "\n\n"
                     )
+
+        return all_trees_str
+
+    cpdef draw_by_order(self):
+        """Draws the forest, by trace priority, as a string representation.
+
+        The order in which trees appear in this string represents the order in which
+        they will be traced during the beam tracing algorithm.
+
+        In the rare cases where a subsequent tree contains a duplicate node (from an
+        earlier tree), the latter tree trace will overwrite the former. This is only
+        applicable to configurations with overlapping cavities, and this overwriting
+        behaviour will take account of the desired cavity ordering given by the user.
+
+        Returns
+        -------
+        forest_str : str
+            A string representation of the ordered forest.
+        """
+        cdef:
+            Py_ssize_t tree_idx
+            TraceTree tree
+
+            object last_dep = None
+            all_trees_str = ""
+
+        for tree_idx in range(self.N_trees):
+            tree = self.forest[tree_idx]
+            dep = tree.dependency
+
+            if dep is not last_dep:
+                all_trees_str += f"\nDependency: {dep.name} [{type(dep).__name__}]\n\n"
+            else:
+                all_trees_str += "\n"
+
+            all_trees_str += tree.draw(left_pad="  ") + "\n"
+
+            last_dep = dep
 
         return all_trees_str
 
