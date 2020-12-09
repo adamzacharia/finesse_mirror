@@ -50,7 +50,7 @@ from finesse.simulations import KLUSimulation, AccessSimulation
 from finesse.solutions import BaseSolution, SimulationTraceSolution
 import finesse.tracing.ctracer as ctracer
 import finesse.tracing.tools as tracetools
-from finesse.utilities import valid_name, pairwise, ngettext
+from finesse.utilities import valid_name, pairwise, ngettext, is_iterable
 from finesse.utilities.homs import make_modes, insert_modes, remove_modes
 from finesse.frequency import Fsig
 
@@ -114,9 +114,11 @@ class Model:
         self.__gauss_commands = {}
         self.__last_trace = None
         self.__sim_retrace = True
+        self.__trace_order = []
         self.__default_sim_trace_config = {
+            # TODO (sjr) Remove startnode entry
             "startnode": None,
-            "order": None,
+            "order": self.__trace_order,
             "disable": None,
             "enable_only": None,
             "symmetric": True,
@@ -767,6 +769,94 @@ class Model:
         return self.__is_built
 
     @property
+    def trace_order(self):
+        """A list of beam tracing dependencies, ordered by their tracing priority.
+
+        Dependencies (i.e. :class:`.Cavity` and :class:`.Gauss`) objects are ordered
+        in this list according to the priority in which they will be traced during
+        the beam tracing routine.
+
+        .. note::
+
+            Regardless of their positions in this list, the *internal* traces of
+            :class:`.Cavity` objects will always be performed first. Internal cavity
+            traces are defined as the traces which propagate the cavity eigenmode
+            through all the nodes of the cavity path.
+
+            Importantly, however, the order in which :class:`.Cavity` objects appear
+            in this trace order list *will* also determine the order in which their internal
+            traces are performed. This is relevant only for when there are overlapping
+            cavities in the model - recycling cavities in dual-recycled Michelson interferometer
+            configurations are a typical case of this.
+
+            As always see :meth:`.Model.beam_trace` and :ref:`tracing_manual` for more details
+            on the inner workings of the beam tracing routines.
+
+        Temporary overriding of this order for a given :meth:`.Model.beam_trace` call
+        can be performed by specifying the ``order`` argument for this method call.
+
+        To override this ordering for a simulation, one can similarly use the setter
+        of this property *or* set the ``"order"`` key of :attr:`.Model.beam_trace_args`
+        to any arbitrary dependency order (these are equivalent).
+
+        :getter: Returns a list giving the order in which dependencies will be traced.
+        :setter: Sets the order in which dependencies will be traced.
+        """
+        return self.__trace_order
+
+    @trace_order.setter
+    def trace_order(self, value):
+        if not is_iterable(value):
+            value = []
+
+        Ndeps = len(self.cavities) + len(self.gauss_commands)
+        Nv = len(value)
+        if Nv != Ndeps:
+            raise ValueError(
+                f"Error in trace_order setter:\n"
+                f"    Expected length of sequence ({Nv}) to be equal to "
+                f"the number of dependencies ({Ndeps})."
+            )
+
+        self.trace_order = []
+        for item in value:
+            if isinstance(item, str):
+                dep = self.__elements.get(item)
+                if dep is None:
+                    raise ValueError(
+                        f"Error in trace_order setter:\n"
+                        f"    No item of name {dep} exists in the model."
+                    )
+            else:
+                dep = item
+
+            if isinstance(dep, Cavity):
+                if dep not in self.__cavities:
+                    raise ValueError(
+                        f"Error in trace_order setter:\n"
+                        f"    Cavity {dep.name} is not part of the model."
+                    )
+            elif isinstance(dep, Gauss):
+                if dep not in self.__gauss_commands.values():
+                    raise ValueError(
+                        f"Error in trace_order setter:\n"
+                        f"    Gauss {dep.name} is not part of the model."
+                    )
+            else:
+                raise ValueError(
+                    f"Error in trace_order setter:\n"
+                    f"    Item {dep} is neither a Cavity nor a Gauss object."
+                )
+
+            if dep in self.trace_order:
+                LOGGER.warning(
+                    "Ignoring duplicate dependency %s in setting of trace_order.",
+                    dep.name,
+                )
+            else:
+                self.trace_order.append(dep)
+
+    @property
     def beam_trace_args(self):
         """Dictionary corresponding to beam tracing configuration options for
         simulations.
@@ -811,6 +901,8 @@ class Model:
     @retrace.setter
     def retrace(self, value):
         self.__sim_retrace = bool(value)
+
+    # TODO (sjr) Remove startnode property
 
     @property
     def startnode(self):
@@ -2738,6 +2830,7 @@ class Model:
 
     def beam_trace(
         self,
+        # TODO (sjr) Remove startnode arg
         startnode=None,
         order=None,
         disable=None,
@@ -2854,6 +2947,9 @@ class Model:
                 )
 
         priority = {}
+
+        ### TODO (sjr) Re-factor much of the below now based on trace_order stuff ###
+
         if order is not None:
             if not hasattr(order, "__getitem__") or isinstance(order, str):
                 order = [order]
