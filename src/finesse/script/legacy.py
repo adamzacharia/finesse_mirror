@@ -456,7 +456,19 @@ class KatParser(BaseKatParser):
             if d["startnode"] is not None:
                 comp = nodes[d["startnode"]]
                 node = getattr(model.elements[comp[0]], f"p{comp[1]}").o
-                model.beam_trace_args["startnode"] = node
+                associated_gauss = model.gauss_commands.get(node)
+                if associated_gauss is None:
+                    LOGGER.error(
+                        "startnode %s does not correspond to any Gauss command.",
+                        node.full_name,
+                    )
+
+                cavities = list(model.cavities)
+                other_gausses = [
+                    g for n, g in model.gauss_commands.items() if n != node
+                ]
+                order = [associated_gauss] + cavities + other_gausses
+                model.trace_order = order
 
         # Input TEMs
         for block, d in blocks.items():

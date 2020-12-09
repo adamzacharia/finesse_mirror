@@ -116,8 +116,6 @@ class Model:
         self.__sim_retrace = True
         self.__trace_order = []
         self.__default_sim_trace_config = {
-            # TODO (sjr) Remove startnode entry
-            "startnode": None,
             "order": self.__trace_order,
             "disable": None,
             "enable_only": None,
@@ -910,21 +908,6 @@ class Model:
     @retrace.setter
     def retrace(self, value):
         self.__sim_retrace = bool(value)
-
-    # TODO (sjr) Remove startnode property
-
-    @property
-    def startnode(self):
-        """The node to start tracing at.
-
-        :getter: Gets the trace start node.
-        :setter: Sets the trace start node.
-        """
-        return self.beam_trace_args["startnode"]
-
-    @startnode.setter
-    def startnode(self, node):
-        self.beam_trace_args["startnode"] = node
 
     @property
     def is_traced(self):
@@ -2839,8 +2822,6 @@ class Model:
 
     def beam_trace(
         self,
-        # TODO (sjr) Remove startnode arg
-        startnode=None,
         order=None,
         disable=None,
         enable_only=None,
@@ -2861,11 +2842,18 @@ class Model:
            that are part of a path of a :class:`.Cavity` instance in the model will
            be traced using the cavity eigenmode as the basis. See the note below for
            what happens in the case of overlapping cavities.
-         * If `startnode` is given then this will always be the first node from which
-           the beam trace (external to any cavities) is performed.
-         * If `order` is specified, then beam traces from each dependency given in this
-           argument will be carried out in the given order. Any dependencies not in `order`
-           will then be traced from after all `order` dependency traces.
+         * If `order` is **not** specified, then the dependency ordering given by
+           :attr:`.Model.trace_order` is used; i.e. beam traces are performed from
+           each dependency in this list where any overlapping trees from multiple
+           dependencies will always use the first dependency's tree. Note that if
+           :attr:`.Model.trace_order` is empty, then the order will automatically
+           be set to the sole model Cavity (if it exists) followed by the sole model
+           Gauss (if it exists); if multiple cavities or gausses exist in the model
+           in this case, then an error will be raised.
+         * If `order` **is** specified, then beam traces from each dependency given in this
+           argument will be carried out in the given order, in the same way as above. This
+           effectively allows temporary overriding of the trace order for specific beam
+           trace calls.
 
         Certain dependencies can be switched off via the `disable` or `enable_only` arguments.
 
@@ -2883,33 +2871,30 @@ class Model:
             The algorithm used by this method will prioritise the internal trace of the cavity
             as follows:
 
-             * If `order` is given, then the cavity appearing first in this argument will be used
-               for setting the beam parameter of *all* nodes in this cavity path - *including* any
-               nodes which are shared with other cavity instances.
-             * Otherwise, the cavities which were added to the model first will take priority in this
-               internal node path tracing.
+             * If `order` is **not** given then the cavity appearing first in :attr:`.Model.trace_order`
+               will be used for setting the beam parameters of all nodes in this cavity path - *including*
+               any nodes which are shared with other cavity instances.
+             * Otherwise, the cavity appearing first in `order` will be used in the same way.
 
         Parameters
         ----------
-        startnode : :class:`.OpticalNode`, optional
-            The node from which to start the trace, defaults to `None`.
-
         order : sequence, optional; default: None
-            A priority list of dependencies to trace from earlier. These dependencies
-            can be either gauss / cavity objects or the names of these objects. If this
-            argument is not specified then beam tracing will be performed from cavities
-            first then gauss objects, in the order in which they were added to the model.
+            A priority list of dependencies to trace in order. These dependencies
+            can be either :class:`.Cavity` / :class:`.Gauss` objects or the names of these
+            objects. If this argument is not specified then beam tracing will be performed
+            using the order defined in :attr:`.Model.trace_order`. See above documentation
+            for when this attribute is empty.
 
         disable : sequence, optional: default: None
             A single dependency or list of dependencies to disable. These dependencies can
-            be either gauss / cavity objects or the names of these objects.
+            be either :class:`.Cavity` / :class:`.Gauss` objects or the names of these objects.
 
             Note that this argument is ignored if `enable_only` is specified.
 
         enable_only : sequence, optional: default: None
             A single dependency or list of dependencies to explicity enable, all other
             dependencies will be switched off for the trace call. These dependencies can
-            be either gauss / cavity objects or the names of these objects.
+            be either :class:`.Cavity` / :class:`.Gauss` objects or the names of these objects.
 
         symmetric : bool, optional; default: true
             Flag to determine whether opposite node direction
@@ -2948,19 +2933,6 @@ class Model:
                 "need to be resolved before it can be used."
             )
 
-        if startnode is not None:
-            if not isinstance(startnode, OpticalNode):
-                raise TypeError(
-                    f"Expected startnode to be of type OpticalNode but "
-                    f"got an object of type: {type(startnode)}"
-                )
-
-            if startnode not in self.__gauss_commands:
-                raise BeamTraceException(
-                    f"Specified startnode ({startnode.full_name}) is not associated "
-                    "with any Gauss node! Unable to perform a beam trace from here."
-                )
-
         # No override given, or the override is just the model trace_order itself
         if order is None or order is self.trace_order:
             order = self.trace_order
@@ -2983,7 +2955,7 @@ class Model:
                 #    "multiple cavities and / or gausses."
                 # )
             else:
-                # And then just set order to be the [cav0, gauss0] where
+                # And then just set order to be [cav0, gauss0] where
                 # cav0 is the sole cavity (if it exists) and gauss0 is
                 # the sole gauss object (if it exists)
                 model_cavs = list(self.__cavities.keys())

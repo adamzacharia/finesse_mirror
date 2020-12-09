@@ -1035,35 +1035,6 @@ class LinkCommandAdapter(CommandAdapter):
         model.link(*statement.args, **statement.kwargs)
 
 
-class StartNodeCommandAdapter(CommandAdapter):
-    """Adapter for the "startnode" command."""
-
-    def __init__(self):
-        super().__init__(
-            "startnode",
-            Model.startnode,
-            singular=True,
-            named=False,
-            callspec={"exclude": ["self"]},
-            arg_proxy_map={
-                "node": (("startnode", SigParameter.POSITIONAL_OR_KEYWORD), {}),
-            },
-        )
-
-    def apply(self, model, statement):
-        """The "setter" for the equivalent Python type.
-
-        Parameters
-        ----------
-        model : :class:`.Model`
-            The model to use to execute this instruction.
-
-        statement : ParsedStatement
-            The parsed statement.
-        """
-        setattr(model, statement.directive, statement.only_argument)
-
-
 class AnalysisAdapter(InstructionAdapter):
     """Adapter for analyses."""
 
@@ -1305,7 +1276,6 @@ class KatSpec(metaclass=Singleton):
         FsigCommandAdapter(),
         LambdaCommandAdapter(),
         ModesCommandAdapter(),
-        StartNodeCommandAdapter(),
         LinkCommandAdapter(),
     ]
 

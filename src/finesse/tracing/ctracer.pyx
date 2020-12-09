@@ -55,26 +55,13 @@ cdef class TraceForest:
         raise RuntimeError("TraceForest instances cannot be copied.")
 
     def plant(self, list trace_order):
-        """Constructs and stores all the trace trees.
-
-        Note that no matter what tracing priority is contained within the `priority`
-        map or which node is selected as a `startnode`, the trace trees for the internal
-        cavity traces (if any) are *always* the first trees planted in the forest.
+        """Constructs and stores all the trace trees according to
+        the order of dependencies in `trace_order`.
 
         Parameters
         ----------
-        cavities : list
-            The stable cavities of the model.
-
-        gausses : dict
-            The `gauss_node : gauss_object` container of the model.
-
-        priority : dict
-            A map of `cavity / gauss object : priority_index` for determining
-            order of tracing for objects.
-
-        startnode : :class:`.OpticalNode`
-            The node at which to begin planting the trace trees.
+        trace_order : list
+            List of the dependency objects by priority of tracing.
         """
         from finesse.components import Cavity
 
