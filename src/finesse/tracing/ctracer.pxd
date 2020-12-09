@@ -10,9 +10,7 @@ cdef class TraceForest:
         # determined in make_changing_forest, used for component matrix re-fill flag setting
         set changing_components
 
-        list cavities # the stable cavities in the model
-        dict gausses
-        dict priority_map # Map of cavity / gauss objects to index of priority for tracing
+        list dependencies # the Cavities and Gausses in order of tracing priority
 
         object model
 
@@ -23,10 +21,8 @@ cdef class TraceForest:
     cpdef void clear(self)
 
     cdef int _add_internal_cavity_trees(self, list cavities) except -1
-    cdef int _add_external_cavity_trees(self) except -1
-    cdef int add_cavity_trees(self, list cavities) except -1
-
-    cdef int add_gauss_trees(self, dict gausses, object startnode) except -1
+    cdef int _add_external_cavity_tree(self, object cav) except -1
+    cdef int _add_gauss_tree(self, object gauss) except -1
 
     cdef int add_beamsplitter_branch_trees(self) except -1
 

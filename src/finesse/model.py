@@ -804,8 +804,7 @@ class Model:
         """
         return self.__trace_order
 
-    @trace_order.setter
-    def trace_order(self, value):
+    def __make_trace_order_list(self, value, reflist=None):
         if not is_iterable(value):
             value = []
 
@@ -818,7 +817,11 @@ class Model:
                 f"the number of dependencies ({Ndeps})."
             )
 
-        self.trace_order = []
+        if reflist is not None:
+            reflist.clear()
+        else:
+            reflist = []
+
         for item in value:
             if isinstance(item, str):
                 dep = self.__elements.get(item)
@@ -848,13 +851,19 @@ class Model:
                     f"    Item {dep} is neither a Cavity nor a Gauss object."
                 )
 
-            if dep in self.trace_order:
+            if dep in reflist:
                 LOGGER.warning(
                     "Ignoring duplicate dependency %s in setting of trace_order.",
                     dep.name,
                 )
             else:
-                self.trace_order.append(dep)
+                reflist.append(dep)
+
+        return reflist
+
+    @trace_order.setter
+    def trace_order(self, value):
+        self.__make_trace_order_list(value, reflist=self.trace_order)
 
     @property
     def beam_trace_args(self):
@@ -2933,6 +2942,12 @@ class Model:
         """
         LOGGER.info("Beam trace triggered on %s", self)
 
+        if not symmetric:
+            raise NotImplementedError(
+                "Non-symmetric beam tracing has a couple of outstanding issues which "
+                "need to be resolved before it can be used."
+            )
+
         if startnode is not None:
             if not isinstance(startnode, OpticalNode):
                 raise TypeError(
@@ -2946,68 +2961,61 @@ class Model:
                     "with any Gauss node! Unable to perform a beam trace from here."
                 )
 
-        priority = {}
+        # No override given, or the override is just the model trace_order itself
+        if order is None or order is self.trace_order:
+            order = self.trace_order
+        # Override to model trace_order given, so verify and make it
+        else:
+            order = self.__make_trace_order_list(order)
 
-        ### TODO (sjr) Re-factor much of the below now based on trace_order stuff ###
+        # If trace_order is an empty list need to verify that this
+        # is fine (i.e. model doesn't have multiple cavs, gausses)
+        if not order:
+            if len(self.cavities) > 1 or len(self.gauss_commands) > 1:
+                ### FIXME (sjr) Temporary thing to stop loads of tests from failing,    ###
+                ###             remove when parser has trace_order command support      ###
+                ###             and API (via Model.add) does smart stuff independently  ###
+                order = list(self.__cavities.keys())
+                order.extend(list(self.__gauss_commands.values()))
+                # raise BeamTraceException(
+                #    "Error in beam_trace:\n"
+                #    "    trace_order list must be defined for models with "
+                #    "multiple cavities and / or gausses."
+                # )
+            else:
+                # And then just set order to be the [cav0, gauss0] where
+                # cav0 is the sole cavity (if it exists) and gauss0 is
+                # the sole gauss object (if it exists)
+                model_cavs = list(self.__cavities.keys())
+                model_gausses = list(self.__gauss_commands.values())
+                if not model_cavs and not model_gausses:
+                    raise BeamTraceException(_invalid_trace_reason())
 
-        if order is not None:
-            if not hasattr(order, "__getitem__") or isinstance(order, str):
-                order = [order]
+                order = []
+                if model_cavs:
+                    order.append(model_cavs[0])
+                if model_gausses:
+                    order.append(model_gausses[0])
 
-            for i, item in enumerate(order):
-                if isinstance(item, str):
-                    if item not in self.__elements:
-                        LOGGER.warning(
-                            "Ignoring item %s in order list passed to beam_trace as "
-                            "it does not correspond to any element in the model.",
-                            item,
-                        )
-
-                    item = self.__elements[item]
-
-                if not isinstance(item, (Gauss, Cavity)):
-                    LOGGER.warning(
-                        "Ignoring item %s in order list passed to beam_trace as "
-                        "it is neither a Gauss nor Cavity object.",
-                        item.name,
-                    )
-
-                priority[item] = i
-
-        if not symmetric:
-            raise NotImplementedError(
-                "Non-symmetric beam tracing has a couple of outstanding issues which "
-                "need to be resolved before it can be used."
-            )
-
-        if not self.__cavities and not self.__gauss_commands:
-            raise BeamTraceException(_invalid_trace_reason())
-
-        cavities = list(self.__cavities.keys())
-        gausses = self.__gauss_commands
-
+        # Remove specific dependencies from order
         if disable is not None and enable_only is None:
-            if not hasattr(disable, "__getitem__") or isinstance(disable, str):
+            if not is_iterable(disable):
                 disable = [disable]
 
-            gauss_to_rm = set()
             for item in disable:
                 if isinstance(item, str):
                     item = self.__elements.get(item)
 
-                if isinstance(item, Gauss):
-                    gauss_to_rm.add(item.node)
-                elif isinstance(item, Cavity):
-                    cavities.remove(item)
+                if isinstance(item, (Cavity, Gauss)):
+                    order.remove(item)
                 else:
-                    LOGGER.warning("Unrecognised item %s in disable sequence", item)
+                    LOGGER.warning(
+                        "Ignoring unrecognised item %s in disable sequence", item,
+                    )
 
-            gausses = {
-                k: v for k, v in self.__gauss_commands.items() if k not in gauss_to_rm
-            }
-
+        # Filter order to just contain dependencies in enable_only
         if enable_only is not None:
-            if not hasattr(enable_only, "__getitem__") or isinstance(enable_only, str):
+            if not is_iterable(enable_only):
                 enable_only = [enable_only]
 
             for i, item in enumerate(enable_only):
@@ -3018,37 +3026,33 @@ class Model:
 
                 if not isinstance(item_obj, (Gauss, Cavity)):
                     LOGGER.warning(
-                        "Ignoring unrecognised item %s in enable_only sequence "
-                        "passed to beam_trace.",
+                        "Ignoring unrecognised item %s in enable_only sequence",
                         item_obj,
                     )
 
                 enable_only[i] = item_obj
 
-            cavities = list(filter(lambda x: x in enable_only, cavities))
-            gausses = {k: v for k, v in gausses.items() if k in enable_only}
-            priority = {k: v for k, v in priority.items() if k in enable_only}
+            order = [dep for dep in order if dep in enable_only]
 
-        stable_cavities = list(
-            filter(lambda x: x.is_stable and not x.is_critical, cavities)
-        )
+        all_cavities = list(filter(lambda x: isinstance(x, Cavity), order))
+        stable_cavities = list(filter(lambda x: x.is_stable, all_cavities))
+        gausses = list(filter(lambda x: isinstance(x, Gauss), order))
         if not stable_cavities and not gausses:
-            raise BeamTraceException(_invalid_trace_reason(cavities))
+            raise BeamTraceException(_invalid_trace_reason(all_cavities))
 
         # Save the planet! Here we only clear and re-plant the forest if:
-        #  - a component has been added / removed from the model since last call
+        #  - a component has been added / removed from the model since last
+        #    call (taken into account in Model.add, Model.remove already)
         #  - the symmetric flag has changed since the last plant
         #  - or the tracing priority has changed
         self._rebuild_trace_forest |= (
             self._trace_forest.symmetric != symmetric
-            or self._trace_forest.priority_map != priority
-            or self._trace_forest.cavities != stable_cavities
-            or self._trace_forest.gausses != gausses
+            or self._trace_forest.dependencies != order
         )
         if self._rebuild_trace_forest:
             LOGGER.info("Re-planting the Model trace forest.")
             self._trace_forest.symmetric = symmetric
-            self._trace_forest.plant(stable_cavities, gausses, priority, startnode)
+            self._trace_forest.plant(order)
             self._rebuild_trace_forest = False
 
         trace_results = self._trace_forest.full_beam_trace()
