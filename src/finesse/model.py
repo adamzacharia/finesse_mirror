@@ -774,6 +774,13 @@ class Model:
         in this list according to the priority in which they will be traced during
         the beam tracing routine.
 
+        When setting this list, you can specify any number of dependencies less than or
+        equal to the number of dependencies in the model. Any dependencies not specified
+        in the sequence you give will retain their original order, i.e. the order in which
+        they already appear in this list. This original order will generally be the order
+        in which the dependencies were added to the model; unless you modified this order
+        manually via this setter in the meantime.
+
         .. note::
 
             Regardless of their positions in this list, the *internal* traces of
@@ -1386,7 +1393,9 @@ class Model:
 
         self.__elements[obj.name] = obj
 
-        self._rebuild_trace_forest = True
+        # Notify that the TraceForest needs rebuilding on next beam_trace call
+        # when adding an object which can change the forest structure
+        self._rebuild_trace_forest = isinstance(obj, (Connector, Cavity, Gauss))
 
     def __add_node_to_graph(self, node, owner):
         if self.is_built:
@@ -2894,11 +2903,7 @@ class Model:
          * If `order` is **not** specified, then the dependency ordering given by
            :attr:`.Model.trace_order` is used; i.e. beam traces are performed from
            each dependency in this list where any overlapping trees from multiple
-           dependencies will always use the first dependency's tree. Note that if
-           :attr:`.Model.trace_order` is empty, then the order will automatically
-           be set to the sole model Cavity (if it exists) followed by the sole model
-           Gauss (if it exists); if multiple cavities or gausses exist in the model
-           in this case, then an error will be raised.
+           dependencies will always use the first dependency's tree.
          * If `order` **is** specified, then beam traces from each dependency given in this
            argument will be carried out in the given order, in the same way as above. This
            effectively allows temporary overriding of the trace order for specific beam
