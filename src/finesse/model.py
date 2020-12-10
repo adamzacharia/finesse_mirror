@@ -116,7 +116,7 @@ class Model:
         self.__sim_retrace = True
         self.__trace_order = []
         self.__default_sim_trace_config = {
-            "order": self.__trace_order,
+            "order": None,
             "disable": None,
             "enable_only": None,
             "symmetric": True,
@@ -806,20 +806,15 @@ class Model:
         if not is_iterable(value):
             value = []
 
-        Ndeps = len(self.cavities) + len(self.gauss_commands)
-        Nv = len(value)
-        if Nv != Ndeps:
-            raise ValueError(
-                f"Error in trace_order setter:\n"
-                f"    Expected length of sequence ({Nv}) to be equal to "
-                f"the number of dependencies ({Ndeps})."
-            )
-
+        # Make a shallow copy of the current dependency list
+        rlcopy = self.trace_order.copy()
         if reflist is not None:
             reflist.clear()
         else:
             reflist = []
 
+        # For all the items in value, append these in order
+        # order to the new dependency order list
         for item in value:
             if isinstance(item, str):
                 dep = self.__elements.get(item)
@@ -857,11 +852,50 @@ class Model:
             else:
                 reflist.append(dep)
 
+        # Take all the remaining dependencies that were not in value and
+        # append these to the end of the dependency order list
+        # -> this means that the original order of those dependencies is
+        #    retained, the only ordering that has changed is those that
+        #    were included in the value passed to the setter
+        for item in rlcopy:
+            if item not in reflist:
+                reflist.append(item)
+
         return reflist
 
     @trace_order.setter
     def trace_order(self, value):
         self.__make_trace_order_list(value, reflist=self.trace_order)
+
+    def _re_order_trace_deps_from_linenos(self, dep_line_map, traceorder_args=None):
+        """Re-order self.trace_order based on a dict of dependency : line_number
+        and the optional args passed to the traceorder command.
+
+        To be used only by the parser for post-processing.
+        """
+        if traceorder_args is None:
+            traceorder_args = []
+            over_trord_dep_idx = 0
+        else:
+            # Get the index beyond the last dependency
+            # passed to the traceorder args command
+            # -> this will be where the other dependencies
+            #    begin
+            over_trord_dep_idx = 1 + self.trace_order.index(traceorder_args[-1])
+
+        # All dependencies in the model were passed via the traceorder command
+        # already so don't need to do anything
+        if len(traceorder_args) == len(dep_line_map):
+            return
+
+        # Obtain the dependencies which weren't included in traceorder command
+        trailing_deps = self.trace_order[over_trord_dep_idx:]
+        # and sort them based on their line numbers
+        trailing_deps.sort(key=lambda x: dep_line_map[x])
+
+        # Now set trace_order to the original slice of dependencies included
+        # in traceorder command plus the sorted trailing dependencies
+        self.__trace_order = self.__trace_order[:over_trord_dep_idx] + trailing_deps
 
     @property
     def beam_trace_args(self):
@@ -1061,15 +1095,24 @@ class Model:
                 self._rebuild_trace_forest = True
             elif obj in self.detectors:
                 del self.__detectors[obj]
-            elif obj in self.__cavities:
-                order = self.__beam_trace_args["order"]
-                if order is not None:
-                    if obj in order:
-                        self.__beam_trace_args["order"].remove(obj)
-                    elif obj.name in order:
-                        self.__beam_trace_args["order"].remove(obj.name)
+            elif obj in self.__cavities or obj in self.__gauss_commands.values():
+                args = ("order", "disable", "enable_only")
+                for arg in args:
+                    thing = self.__beam_trace_args[arg]
+                    if thing is not None:
+                        if obj in thing:
+                            thing.remove(obj)
+                        elif obj.name in thing:
+                            thing.remove(obj.name)
 
-                del self.__cavities[obj]
+                if obj in self.__trace_order:
+                    self.__trace_order.remove(obj)
+
+                if obj in self.__cavities:
+                    del self.__cavities[obj]
+                elif obj in self.__gauss_commands.values():
+                    del self.__gauss_commands[obj.node]
+
                 self._rebuild_trace_forest = True
             elif obj in self.__locks:
                 del self.__locks[obj]
@@ -1239,6 +1282,9 @@ class Model:
             # compute all the cavity properties (including path determination)
             obj.initialise()
 
+            # append the cavity to the ordered dependency list
+            self.__trace_order.append(obj)
+
             if not obj.is_stable:
                 LOGGER.warning("Cavity (%s) added to the model is unstable.", obj.name)
 
@@ -1291,6 +1337,9 @@ class Model:
                 )
 
             self.__gauss_commands[obj.node] = obj
+
+            # append the Gauss to the ordered dependency list
+            self.__trace_order.append(obj)
 
             # Turn on HOMs if model is still plane-wave
             if not self.is_modal:
@@ -2933,8 +2982,8 @@ class Model:
                 "need to be resolved before it can be used."
             )
 
-        # No override given, or the override is just the model trace_order itself
-        if order is None or order is self.trace_order:
+        # No override given
+        if order is None:
             order = self.trace_order
         # Override to model trace_order given, so verify and make it
         else:
@@ -2943,31 +2992,15 @@ class Model:
         # If trace_order is an empty list need to verify that this
         # is fine (i.e. model doesn't have multiple cavs, gausses)
         if not order:
-            if len(self.cavities) > 1 or len(self.gauss_commands) > 1:
-                ### FIXME (sjr) Temporary thing to stop loads of tests from failing,    ###
-                ###             remove when parser has trace_order command support      ###
-                ###             and API (via Model.add) does smart stuff independently  ###
-                order = list(self.__cavities.keys())
-                order.extend(list(self.__gauss_commands.values()))
-                # raise BeamTraceException(
-                #    "Error in beam_trace:\n"
-                #    "    trace_order list must be defined for models with "
-                #    "multiple cavities and / or gausses."
-                # )
-            else:
-                # And then just set order to be [cav0, gauss0] where
-                # cav0 is the sole cavity (if it exists) and gauss0 is
-                # the sole gauss object (if it exists)
-                model_cavs = list(self.__cavities.keys())
-                model_gausses = list(self.__gauss_commands.values())
-                if not model_cavs and not model_gausses:
-                    raise BeamTraceException(_invalid_trace_reason())
+            raise BeamTraceException(_invalid_trace_reason())
 
-                order = []
-                if model_cavs:
-                    order.append(model_cavs[0])
-                if model_gausses:
-                    order.append(model_gausses[0])
+        Norder = len(order)
+        Ndeps = len(self.cavities) + len(self.gauss_commands)
+        if Norder != Ndeps:
+            raise BeamTraceException(
+                f"Bug encountered! Length of trace order dependency list ({Norder}) "
+                f"not equal to number of tracing dependencies ({Ndeps})."
+            )
 
         # Remove specific dependencies from order
         if disable is not None and enable_only is None:
@@ -3022,7 +3055,10 @@ class Model:
             or self._trace_forest.dependencies != order
         )
         if self._rebuild_trace_forest:
-            LOGGER.info("Re-planting the Model trace forest.")
+            LOGGER.info(
+                "Re-planting the Model trace forest with dependency order: %s",
+                [d.name for d in order],
+            )
             self._trace_forest.symmetric = symmetric
             self._trace_forest.plant(order)
             self._rebuild_trace_forest = False

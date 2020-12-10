@@ -66,7 +66,7 @@ cdef class TraceForest:
         from finesse.components import Cavity
 
         self.clear()
-        self.dependencies = trace_order
+        self.dependencies = trace_order.copy()
 
         # Always make the internal cavity trees first, these
         # will be generated in the order in which each cavity
