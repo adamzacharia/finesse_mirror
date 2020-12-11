@@ -1527,6 +1527,17 @@ class AstigmaticPropagationSolution(BaseSolution):
         at a given location of the path.
 
         See :meth:`.PropagationSolution.q` for parameters description.
+
+        Returns
+        -------
+        O : float or :class:`.Operation`
+            If `at` is an :class:`.OpticalNode` instance, or a :class:`.Connector`
+            object *and* `which` was specified, then the plane overlap corresponding to
+            this node is returned.
+
+        Os : dict
+            Otherwise, a dictionary of the input and output node mappings to their
+            respective plane overlaps is returned.
         """
         qxs = self.qx(at, which)
         qys = self.qy(at, which)
