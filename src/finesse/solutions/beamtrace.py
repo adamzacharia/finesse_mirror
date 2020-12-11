@@ -1524,20 +1524,20 @@ class AstigmaticPropagationSolution(BaseSolution):
 
     def overlap(self, at, which=None):
         """Overlap between tangential and sagittal beam parameters
-        at a given node of the path.
+        at a given location of the path.
 
         See :meth:`.PropagationSolution.q` for parameters description.
         """
-        if not isinstance(at, OpticalNode) or which is not None:
-            raise NotImplementedError(
-                "Overlaps at ports / connectors not yet implemented."
-            )
+        qxs = self.qx(at, which)
+        qys = self.qy(at, which)
 
-        qx = self.qx(at, which)
-        qy = self.qy(at, which)
+        if isinstance(at, OpticalNode) or (isinstance(at, Connector) and which):
+            return BeamParam.overlap(qxs, qys)
 
-        ov = BeamParam.overlap(qx, qy)
-        return ov
+        return {
+            node: BeamParam.overlap(qx, qy)
+            for node, qx, qy in zip(qxs.keys(), qxs.values(), qys.values())
+        }
 
     def plot(
         self,
