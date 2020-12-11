@@ -26,7 +26,7 @@ from finesse.paths import OpticalPath
 from finesse.solutions import (
     ABCDSolution,
     PropagationSolution,
-    AstigmatismSolution,
+    AstigmaticPropagationSolution,
 )
 
 import logging
@@ -544,7 +544,7 @@ cdef tuple propagate_beam_symbolic(
 
 ### Astigmatism in a path
 
-def astigmatism(
+def propagate_beam_astig(
     from_node=None,
     to_node=None,
     via_node=None,
@@ -555,7 +555,8 @@ def astigmatism(
     solution_name=None,
     **kwargs,
 ):
-    """Computes the astigmatism in a given path of a model.
+    """Propagates the beam through a specified path over both the tangential and
+    sagittal planes.
 
     Internally this calls :func:`.propagate_beam` twice - for both the tangential
     and sagittal planes - and returns a solution object which stores the returns
@@ -590,7 +591,7 @@ def astigmatism(
 
     Returns
     -------
-    astig_sol : :class:`.AstigmatismSolution`
+    astig_sol : :class:`.AstigmaticPropagationSolution`
         A solution object consisting of the propagation solutions for both planes
         and methods for accessing the per-plane beam parameters and overlaps.
     """
@@ -603,11 +604,11 @@ def astigmatism(
             fn = path.nodes_only[0]
             tn = path.nodes_only[-1]
 
-        solution_name = f"Astigmatism_{fn.full_name}_{tn.full_name}"
+        solution_name = f"AstigProp_{fn.full_name}_{tn.full_name}"
         if symbolic:
             solution_name += "_sym"
 
-    return AstigmatismSolution(solution_name, ps_x, ps_y)
+    return AstigmaticPropagationSolution(solution_name, ps_x, ps_y)
 
 
 ### Computing mode mismatches ###

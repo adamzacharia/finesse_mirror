@@ -2712,7 +2712,7 @@ class Model:
             fn, tn, vn, path, q_in, direction, symbolic, solution_name, **kwargs,
         )
 
-    def astigmatism(
+    def propagate_beam_astig(
         self,
         from_node=None,
         to_node=None,
@@ -2724,7 +2724,7 @@ class Model:
         solution_name=None,
         **kwargs,
     ):
-        """See :func:`finesse.tracing.tools.astigmatism`
+        """See :func:`finesse.tracing.tools.propagate_beam_astig`
 
         .. note::
 
@@ -2732,7 +2732,7 @@ class Model:
             `via_node` can be specified as strings.
         """
         fn, tn, vn = self.__parse_path_nodes(from_node, to_node, via_node)
-        return tracetools.astigmatism(
+        return tracetools.propagate_beam_astig(
             fn, tn, vn, path, qx_in, qy_in, symbolic, solution_name, **kwargs,
         )
 

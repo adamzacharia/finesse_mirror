@@ -2,7 +2,6 @@
 Output data structure for non-utility beam trace executions.
 """
 
-from collections import OrderedDict, namedtuple
 import logging
 
 import numpy as np
@@ -14,8 +13,6 @@ from finesse.gaussian import BeamParam
 from finesse.symbols import evaluate, Symbol
 from finesse.solutions.base import BaseSolution
 from finesse.utilities.misc import is_iterable
-
-TraceDataEntry = namedtuple("TraceDataEntry", "qx qy set_mode")
 
 LOGGER = logging.getLogger(__name__)
 
@@ -1442,12 +1439,12 @@ class PropagationSolution(BaseSolution):
         return fig, axs, an
 
 
-class AstigmatismSolution(BaseSolution):
-    """Solution representation of a call to :func:`finesse.tracing.tools.astigmatism`.
+class AstigmaticPropagationSolution(BaseSolution):
+    """Solution representation of a call to :func:`finesse.tracing.tools.propagate_beam_astig`.
 
     Internally this stores two :class:`.PropagationSolution` instances which are used
     to access the per-plane beam parameters. These propagation solutions can be accessed
-    via :class:`.AstigmatismSolution.ps_x` and :class:`.AstigmatismSolution.ps_y` for
+    via :class:`.AstigmaticPropagationSolution.ps_x` and :class:`.AstigmaticPropagationSolution.ps_y` for
     the tangential and sagittal planes, respectively.
     """
 
@@ -1642,7 +1639,8 @@ class AstigmatismSolution(BaseSolution):
 
         if not self.symbolic and subs is not None:
             LOGGER.warning(
-                "Ignoring subs=%s kwarg as AstigmatismSolution is non-symbolic.", subs,
+                "Ignoring subs=%s kwarg as AstigmaticPropagationSolution is non-symbolic.",
+                subs,
             )
 
         N = len(args)
@@ -1831,10 +1829,7 @@ class SimulationTraceSolution(BaseSolution):
         :getter: Returns a dictionary of traced nodes with corresponding
                  tangential plane beam parameters (read-only).
         """
-        qxs = OrderedDict()
-        for node, (qx, _) in self._data.items():
-            qxs[node] = qx
-        return qxs
+        return {node: qx for node, (qx, _) in self._data.items()}
 
     @property
     def data_qy(self):
@@ -1844,10 +1839,7 @@ class SimulationTraceSolution(BaseSolution):
         :getter: Returns a dictionary of traced nodes with corresponding
                  sagittal plane beam parameters (read-only).
         """
-        qys = OrderedDict()
-        for node, (_, qy) in self._data.items():
-            qys[node] = qy
-        return qys
+        return {node: qy for node, (_, qy) in self._data.items()}
 
     def __getitem__(self, node):
         if isinstance(node, OpticalNode):
