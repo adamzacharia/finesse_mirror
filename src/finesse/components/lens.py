@@ -12,7 +12,7 @@ from finesse.components.modal.lens import (
     LensWorkspace,
     LensConnections,
 )
-from finesse.components.general import Connector, InteractionType
+from finesse.components.general import Connector, InteractionType, _conn_abcd_return
 from finesse.components.node import NodeDirection, NodeType
 from finesse.parameter import model_parameter, Rebuild
 from finesse.utilities import refractive_index
@@ -118,7 +118,13 @@ class Lens(Connector):
         return M.copy()
 
     def ABCD(
-        self, from_node, to_node, direction="x", symbolic=False, retboth=False,
+        self,
+        from_node,
+        to_node,
+        direction="x",
+        symbolic=False,
+        copy=True,
+        retboth=False,
     ):
         r"""Returns the ABCD matrix of the lens for the specified coupling.
 
@@ -144,13 +150,7 @@ class Lens(Connector):
 
         M_sym, M_num = self._abcd_matrices[direction]
 
-        if retboth:
-            return M_sym, M_num
-
-        if symbolic:
-            return M_sym
-
-        return M_num
+        return _conn_abcd_return(M_sym, M_num, symbolic, copy, retboth)
 
     def actuate_f(self, dioptres, direction=("x", "y")):
         r"""Actuate on the focal length of the lens with a

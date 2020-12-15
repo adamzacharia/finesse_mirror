@@ -456,7 +456,13 @@ class Connector(ModelElement):
         return from_node, to_node
 
     def ABCD(
-        self, from_node, to_node, direction="x", symbolic=False, retboth=False,
+        self,
+        from_node,
+        to_node,
+        direction="x",
+        symbolic=False,
+        copy=True,
+        retboth=False,
     ):
         """ABCD matrix computation for a generic component.
 
@@ -476,6 +482,11 @@ class Connector(ModelElement):
         symbolic : bool, optional; default: False
             Whether to return the symbolic matrix (as given by equations above). Defaults
             to False such that the numeric matrix is returned.
+
+        copy : bool, optional; default: True
+            Whether to return a copy of ABCD matrix (or matrices if `retboth` is true). Defaults
+            to True so that the internal matrix cannot be accidentally altered. Use caution
+            if switching this flag off.
 
         retboth : bool, optional; default: False
             Whether to return both the symbolic and numeric matrices as a tuple
@@ -502,13 +513,24 @@ class Connector(ModelElement):
         M_sym = np.eye(2, dtype=object)
         M_num = np.eye(2)
 
-        if retboth:
-            return M_sym, M_num
+        return _conn_abcd_return(M_sym, M_num, symbolic, copy, retboth)
 
-        if symbolic:
-            return M_sym
 
-        return M_num
+def _conn_abcd_return(M_sym, M_num, symbolic: bool, copy: bool, retboth: bool):
+    if copy:
+        Ms = M_sym.copy()
+        Mn = M_num.copy()
+    else:
+        Ms = M_sym
+        Mn = M_num
+
+    if symbolic:
+        return Ms
+
+    if retboth:
+        return Ms, Mn
+
+    return Mn
 
 
 @model_parameter("value", "Value", 1, Rebuild.NA, is_default=True)

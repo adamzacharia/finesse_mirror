@@ -444,14 +444,12 @@ class KatParser(BaseKatParser):
 
         # Retrace command
         for block, d in blocks.items():
-            if d["retrace"] is None:
+            if d["retrace"] is None or d["retrace"] == "":
                 continue
-            if d["retrace"] == "":
-                model.force_retrace(True)
             elif d["retrace"] == "off":
-                model.retrace_off()
+                model.retrace = False
             else:
-                LOGGER.warn(f"Unknown retrace argument '{d['retrace']}', ignoring")
+                LOGGER.warning(f"Unknown retrace argument '{d['retrace']}', ignoring")
 
         # Startnode command
         for block, d in blocks.items():

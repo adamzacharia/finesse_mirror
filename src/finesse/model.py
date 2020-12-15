@@ -113,9 +113,8 @@ class Model:
         self._rebuild_trace_forest = True
         self.__gauss_commands = {}
         self.__last_trace = None
-        self.__force_retrace_all = False
-        self.__no_retrace = False
-        self.__beam_trace_args = {
+        self.__sim_retrace = True
+        self.__default_sim_trace_config = {
             "startnode": None,
             "order": None,
             "disable": None,
@@ -123,6 +122,7 @@ class Model:
             "symmetric": True,
             "store": True,
         }
+        self.__beam_trace_args = self.__default_sim_trace_config.copy()
 
         self.__simulations = []  # list of simulations this model is associated with
 
@@ -768,12 +768,49 @@ class Model:
 
     @property
     def beam_trace_args(self):
-        """The arguments to be passed to calls to :meth:`.Model.beam_trace` during
-        a simulation.
+        """Dictionary corresponding to beam tracing configuration options for
+        simulations.
+
+        The contents of this dict will be passed to the initial :meth:`.Model.beam_trace`
+        call when initialising a modal simulation, determining the structure of the
+        :class:`.TraceForest` which will be used for tracing the beam during the simulation.
 
         :getter: Beam trace method arguments for simulations.
         """
         return self.__beam_trace_args
+
+    def reset_sim_trace_config(self):
+        """Resets the simulation beam tracing configuration dict, given by
+        :attr:`.Model.beam_trace_args`, to the default."""
+        self.__beam_trace_args = self.__default_sim_trace_config.copy()
+
+    @property
+    def retrace(self):
+        """Whether the model will be retraced during a simulation.
+
+        Note that if this is true, which is the default behaviour, then retracing
+        is determined automatically based on whether any parameter is changing which
+        would require a retrace. The paths that get retraced are also determined
+        automatically, such that only trace trees which are changing get retraced. See
+        :ref:`tracing_manual` for more details.
+
+        If retracing is switched off, then the initial modal basis state of the model
+        is used - i.e. beam parameters will not change during the simulation, regardless
+        of whether a dependent model parameter is being scanned or not.
+
+        .. warning::
+
+            Without re-computing a proper base of Gaussian beam parameters virtual mode
+            mismatches can be introduced which can lead to wrong results.
+
+        :getter: Returns a flag indicating whether retracing is on or off.
+        :setter: Set the retracing to on or off; it is on by default.
+        """
+        return self.__sim_retrace
+
+    @retrace.setter
+    def retrace(self, value):
+        self.__sim_retrace = bool(value)
 
     @property
     def startnode(self):
@@ -792,47 +829,25 @@ class Model:
     def is_traced(self):
         """Flag indicating whether the model has been traced.
 
-        :getter: `True` if the mode has been traced at least once, `False` otherwise.
+        .. warning::
 
-        Notes
-        -----
-        This property only shows that the model has had at least one previous trace, but not whether
-        a retrace has been required by a new component.
+            This flag only indicates whether a beam trace has been performed on the model,
+            it *does not* mean that the last stored beam trace (i.e. :attr:`.Model.last_trace`)
+            corresponds to the latest state of the model.
+
+        :getter: `True` if the mode has been traced at least once, `False` otherwise.
         """
         return self.last_trace is not None
 
     @property
     def last_trace(self):
         """An instance of :class:`.SimulationTraceSolution` containing the output of the
-        most recent beam trace performed on the model. Stores nodes as keys and tuples
+        most recently stored beam trace performed on the model. Stores nodes as keys and tuples
         of (qx, qy) as values.
 
-        :getter: Returns the most recent beam trace output (read-only).
+        :getter: Returns the most recently stored beam trace output (read-only).
         """
         return self.__last_trace
-
-    def force_retrace(self, all_points=False):
-        """Force a beam retrace of the model on the next
-        call (internal or otherwise) to :meth:`Model.beam_trace`.
-
-        Parameters
-        ----------
-        all_points : bool, optional
-            Forces a retrace for every data point in a scan, regardless
-            of whether a parameter which doesn't affect a trace is being
-            changed.
-        """
-        self.__no_retrace = False
-        self.__force_retrace_all = all_points
-
-    def retrace_off(self):
-        """Switch off retracing of the beam.
-
-        This forces the model to keep the first beam trace results only
-        and stop any retracing even if a parameter is changing which
-        would affect the trace.
-        """
-        self.__no_retrace = True
 
     def tag_node(self, node, tag):
         """Tag a node with a unique name.
@@ -2697,7 +2712,7 @@ class Model:
             fn, tn, vn, path, q_in, direction, symbolic, solution_name, **kwargs,
         )
 
-    def astigmatism(
+    def propagate_beam_astig(
         self,
         from_node=None,
         to_node=None,
@@ -2709,7 +2724,7 @@ class Model:
         solution_name=None,
         **kwargs,
     ):
-        """See :func:`finesse.tracing.tools.astigmatism`
+        """See :func:`finesse.tracing.tools.propagate_beam_astig`
 
         .. note::
 
@@ -2717,7 +2732,7 @@ class Model:
             `via_node` can be specified as strings.
         """
         fn, tn, vn = self.__parse_path_nodes(from_node, to_node, via_node)
-        return tracetools.astigmatism(
+        return tracetools.propagate_beam_astig(
             fn, tn, vn, path, qx_in, qy_in, symbolic, solution_name, **kwargs,
         )
 

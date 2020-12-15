@@ -9,17 +9,15 @@ from finesse.solutions.array import ArraySolution
 from finesse.solutions.beamtrace import (
     ABCDSolution,
     PropagationSolution,
-    AstigmatismSolution,
+    AstigmaticPropagationSolution,
     SimulationTraceSolution,
-    TraceDataEntry,
 )
 
 __all__ = (
     "BaseSolution",
     "ArraySolution",
     "ABCDSolution",
-    "AstigmatismSolution",
     "PropagationSolution",
+    "AstigmaticPropagationSolution",
     "SimulationTraceSolution",
-    "TraceDataEntry",
 )

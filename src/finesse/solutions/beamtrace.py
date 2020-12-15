@@ -2,7 +2,6 @@
 Output data structure for non-utility beam trace executions.
 """
 
-from collections import OrderedDict, namedtuple
 import logging
 
 import numpy as np
@@ -10,11 +9,10 @@ import numpy as np
 from finesse.components import Cavity, Space
 from finesse.components.general import Connector
 from finesse.components.node import Port, OpticalNode
+from finesse.gaussian import BeamParam
 from finesse.symbols import evaluate, Symbol
 from finesse.solutions.base import BaseSolution
 from finesse.utilities.misc import is_iterable
-
-TraceDataEntry = namedtuple("TraceDataEntry", "qx qy set_mode")
 
 LOGGER = logging.getLogger(__name__)
 
@@ -615,8 +613,8 @@ class PropagationSolution(BaseSolution):
                 if comp2 in inner_done:
                     continue
 
-                z2 = self.__eval_z_for_display(info2, subs=subs)
-                z1 = self.__eval_z_for_display(info1, subs=subs)
+                z2 = self._eval_z_for_display(info2, subs=subs)
+                z1 = self._eval_z_for_display(info1, subs=subs)
                 deltas[comp1][comp2] = z2 - z1
                 inner_done.add(comp2)
 
@@ -705,8 +703,8 @@ class PropagationSolution(BaseSolution):
         agouy = 0
         for node, info in self.node_info.items():
             name = node.full_name
-            z = self.__eval_z_for_display(info, subs=subs)
-            q = self.__eval_q_for_display(info, subs=subs)
+            z = self._eval_z_for_display(info, subs=subs)
+            q = self._eval_q_for_display(info, subs=subs)
 
             w0 = q.w0 / 1e-3
             zr = q.zr
@@ -729,7 +727,7 @@ class PropagationSolution(BaseSolution):
         """Print the propagated beam properties at each node in a table format."""
         print(str(self))
 
-    def __eval_z_for_display(self, info, subs=None):
+    def _eval_z_for_display(self, info, subs=None):
         z = info["z"]
         if self.symbolic and isinstance(z, Symbol):
             if subs is not None:
@@ -745,7 +743,7 @@ class PropagationSolution(BaseSolution):
 
         return z
 
-    def __eval_q_for_display(self, info, subs=None):
+    def _eval_q_for_display(self, info, subs=None):
         q = info["q"]
         if self.symbolic and q.symbolic:
             if subs is not None:
@@ -761,7 +759,7 @@ class PropagationSolution(BaseSolution):
 
         return q
 
-    def __eval_L_for_display(self, space, subs=None):
+    def _eval_L_for_display(self, space, subs=None):
         if self.symbolic:
             if subs is not None:
                 if not isinstance(subs, dict):
@@ -928,10 +926,10 @@ class PropagationSolution(BaseSolution):
         end_node = self.end_node
         for node, info in self.node_info.items():
             if not node.is_input and node != end_node:
-                z = self.__eval_z_for_display(info, subs=subs)
-                q = self.__eval_q_for_display(info, subs=subs)
+                z = self._eval_z_for_display(info, subs=subs)
+                q = self._eval_q_for_display(info, subs=subs)
                 # Make array of values from [0, space_length]
-                L = self.__eval_L_for_display(node.space, subs=subs)
+                L = self._eval_L_for_display(node.space, subs=subs)
                 intra_zs = np.linspace(0, L, npts)
 
                 for i, arg in enumerate(args):
@@ -969,7 +967,7 @@ class PropagationSolution(BaseSolution):
 
         for node, info in self.node_info.items():
             if node.is_input:
-                z = self.__eval_z_for_display(info, subs=subs)
+                z = self._eval_z_for_display(info, subs=subs)
 
                 comp = node.component
                 if "AR" not in comp.name and comp not in ignore:
@@ -1244,10 +1242,10 @@ class PropagationSolution(BaseSolution):
             prev_acc_gouy = 0
             for node, info in self.node_info.items():
                 if not node.is_input and node != end_node:
-                    z = self.__eval_z_for_display(info, subs=isubs)
-                    q = self.__eval_q_for_display(info, subs=isubs)
+                    z = self._eval_z_for_display(info, subs=isubs)
+                    q = self._eval_q_for_display(info, subs=isubs)
                     # Make array of values from [0, space_length]
-                    L = self.__eval_L_for_display(node.space, subs=isubs)
+                    L = self._eval_L_for_display(node.space, subs=isubs)
                     intra_zs = np.linspace(0, L, npts)
 
                     node_xdata[node][i][:] = z + intra_zs
@@ -1270,7 +1268,7 @@ class PropagationSolution(BaseSolution):
                         node_ydata[arg][node][i][:] = data
                 else:
                     if node in comp_positions:
-                        comp_positions[node][i] = self.__eval_z_for_display(
+                        comp_positions[node][i] = self._eval_z_for_display(
                             info, subs=isubs
                         )
 
@@ -1441,64 +1439,364 @@ class PropagationSolution(BaseSolution):
         return fig, axs, an
 
 
-# TODO (sjr) Might be better to have this store ps_x, ps_y (PropagationSolution
-#            instances for both planes), then accessing qs uses that code
-class AstigmatismSolution(BaseSolution):
-    """Solution representation of a call to :func:`finesse.tracing.tools.astigmatism`.
+class AstigmaticPropagationSolution(BaseSolution):
+    """Solution representation of a call to :func:`finesse.tracing.tools.propagate_beam_astig`.
 
-    Parameters
-    ----------
-    name : str
-        Name of solution object.
-
-    node_info : dict
-        Dictionary of node beam parameter info.
-
-    symbolic : bool
-        Flag indicating whether the astigmatism call was symbolic.
+    Internally this stores two :class:`.PropagationSolution` instances which are used
+    to access the per-plane beam parameters. These propagation solutions can be accessed
+    via :class:`.AstigmaticPropagationSolution.ps_x` and :class:`.AstigmaticPropagationSolution.ps_y` for
+    the tangential and sagittal planes, respectively.
     """
 
-    def __init__(self, name, node_info, symbolic):
+    def __init__(self, name, ps_x: PropagationSolution, ps_y: PropagationSolution):
         super().__init__(name)
-        self.node_info = node_info
-        self.__symbolic = symbolic
+        self.__ps_x = ps_x
+        self.__ps_y = ps_y
+        self.__symbolic = ps_x.symbolic
 
         self.empty = False
 
-    def __get_model(self):
-        nodes = list(self.node_info.keys())
-        if not nodes:
-            return None
+    @property
+    def symbolic(self):
+        """Whether the astigmatism solution is symbolic."""
+        return self.__symbolic
 
-        return nodes[0]._model
+    @property
+    def ps_x(self):
+        """The internal :class:`.PropagationSolution` for the tangential plane."""
+        return self.__ps_x
 
-    def qx(self, at):
-        """Tangential beam parameter at a given node of the path."""
-        if isinstance(at, OpticalNode):
-            qx = self.node_info[at]["qx"]
-        else:
-            raise TypeError(f"Invalid type for at: {at}")
+    @property
+    def ps_y(self):
+        """The internal :class:`.PropagationSolution` for the sagittal plane."""
+        return self.__ps_y
 
-        return qx
+    @property
+    def start_node(self):
+        """The starting node of the propagation."""
+        return self.ps_x.start_node
 
-    def qy(self, at):
-        """Sagittal beam parameter at a given node of the path."""
-        if isinstance(at, OpticalNode):
-            qy = self.node_info[at]["qy"]
-        else:
-            raise TypeError(f"Invalid type for at: {at}")
+    @property
+    def end_node(self):
+        """The final node of the propagation."""
+        return self.ps_x.end_node
 
-        return qy
+    @property
+    def nodes(self):
+        """A list of all the nodes traversed, in order."""
+        return self.ps_x.nodes
 
-    def overlap(self, at):
+    @property
+    def ports(self):
+        """A list of all the ports traversed, in order."""
+        return self.ps_x.ports
+
+    @property
+    def spaces(self):
+        """A list of all spaces traversed, in order."""
+        return self.ps_x.spaces
+
+    @property
+    def components(self):
+        """A list of all components (excluding spaces) traversed, in order."""
+        return self.ps_x.components
+
+    @property
+    def path_length(self):
+        """The optical path length of the traversed path."""
+        return self.ps_x.path_length
+
+    def qx(self, at, which=None):
+        """Tangential beam parameter at a given location of the path.
+
+        See :meth:`.PropagationSolution.q` for parameters and return
+        object descriptions.
+        """
+        return self.ps_x.q(at, which)
+
+    def qy(self, at, which=None):
+        """Sagittal beam parameter at a given location of the path.
+
+        See :meth:`.PropagationSolution.q` for parameters and return
+        object descriptions.
+        """
+        return self.ps_y.q(at, which)
+
+    def overlap(self, at, which=None):
         """Overlap between tangential and sagittal beam parameters
-        at a given node of the path."""
-        if isinstance(at, OpticalNode):
-            O = self.node_info[at]["O"]
-        else:
-            raise TypeError(f"Invalid type for at: {at}")
+        at a given location of the path.
 
-        return O
+        See :meth:`.PropagationSolution.q` for parameters description.
+        """
+        qxs = self.qx(at, which)
+        qys = self.qy(at, which)
+
+        if isinstance(at, OpticalNode) or (isinstance(at, Connector) and which):
+            return BeamParam.overlap(qxs, qys)
+
+        return {
+            node: BeamParam.overlap(qx, qy)
+            for node, qx, qy in zip(qxs.keys(), qxs.values(), qys.values())
+        }
+
+    def plot(
+        self,
+        *args,
+        filename=None,
+        show=True,
+        ignore=None,
+        name_xoffsets=None,
+        name_yoffsets=None,
+        ylims=None,
+        npts=1000,
+        subs=None,
+    ):
+        """Plot any combination of the beam sizes, accumulated Gouy phases and / or
+        wavefront curvatures over the propagated path, showing the values for both
+        planes.
+
+        The expected, valid positional arguments are any combination of:
+            - "beamsize",
+            - "gouy",
+            - "curvature",
+
+        or "all" to plot all of the above.
+
+        If no positional args are given then the beamsize (first axis) and accumulated
+        Gouy phase (second axis) will be plotted by default.
+
+        .. note::
+
+            The resulting figure will be divided into two columns, the first giving the
+            absolute quantity values for both planes and the second giving the difference
+            between the quantities in the two planes (tangential plane minus sagittal plane).
+
+            For beam size plots, the tangential plane values are shown in red whilst
+            sagittal are shown in blue. Whilst for any other quantity, the tangential
+            plane values are solid lines and sagittal are dashed lines.
+
+        The locations of each component will be marked on the figure, unless the
+        component is in `ignore` or the component has "AR" or "HR" in its name.
+
+        Parameters
+        ----------
+        filename : str or file-like, optional
+            Name of a file or existing file object to save the figure to.
+
+        show : bool, optional; default: True
+            Whether to show the figure.
+
+        ignore : component, sequence of, optional
+            A component or sequence of components to ignore when
+            making markers.
+
+        name_xoffsets : dict, optional
+            Dictionary of component names to x-axis offsets for shifting where the
+            component name text is placed. The offset value is interpreted in terms
+            of data co-ordinates.
+
+        name_yoffsets : dict, optional
+            Dictionary of component names to y-axis offsets for shifting where the
+            component name text is placed. The offset value is interpreted in terms
+            of data co-ordinates.
+
+        ylims : dict, optional
+            Dictionary of target names (i.e. "beamsize", "gouy" or "curvature") to
+            manual axis y-limits.
+
+        npts : int, optional; default: 1000
+            Number of points to use for computing beam sizes and
+            Gouy phases over spaces.
+
+        subs : dict, optional
+            A dictionary of model parameter to value substitutions
+            to pass to the ``eval`` methods of symbolic expressions.
+
+            If this solution object is not symbolic then this argument
+            is ignored.
+
+        Returns
+        -------
+        fig : Figure
+            Handle to the figure.
+
+        axs : axes
+            The axis handles.
+        """
+        import matplotlib.pyplot as plt
+
+        if not args:
+            args = ("beamsize", "gouy")
+        if "all" in args:
+            args = ("beamsize", "gouy", "curvature")
+
+        valid_args = ("beamsize", "gouy", "curvature")
+        if any(arg not in valid_args for arg in args):
+            raise ValueError(
+                "Invalid target argument in args, expected any "
+                f"combination of {valid_args} or 'all'"
+            )
+
+        if not self.symbolic and subs is not None:
+            LOGGER.warning(
+                "Ignoring subs=%s kwarg as AstigmaticPropagationSolution is non-symbolic.",
+                subs,
+            )
+
+        N = len(args)
+        fig, axs = plt.subplots(N, 2, sharex=True)
+        if N == 1:
+            axs = np.array([axs])
+
+        prev_acc_gouy_x = 0
+        prev_acc_gouy_y = 0
+        maximums = {k: 0 for k in args}
+        diff_mins = {k: 0 for k in args}
+
+        end_node = self.end_node
+        for node, info_x, info_y in zip(
+            self.nodes, self.ps_x.node_info.values(), self.ps_y.node_info.values()
+        ):
+            if not node.is_input and node != end_node:
+                qx = self.ps_x._eval_q_for_display(info_x, subs=subs)
+                qy = self.ps_y._eval_q_for_display(info_y, subs=subs)
+
+                z = self.ps_x._eval_z_for_display(info_x, subs=subs)
+                # Make array of values from [0, space_length]
+                L = self.ps_x._eval_L_for_display(node.space, subs=subs)
+                intra_zs = np.linspace(0, L, npts)
+
+                for i, arg in enumerate(args):
+                    # Compute the arbitrary BeamParam quantity over the space
+                    data_x = getattr(qx, arg)(qx.z + intra_zs)
+                    data_y = getattr(qy, arg)(qy.z + intra_zs)
+                    if arg == "beamsize":
+                        data_x /= 1e-3  # scale to mm
+                        data_y /= 1e-3  # scale to mm
+
+                        axs[i][0].fill_between(
+                            z + intra_zs, data_x, -data_x, color="r", alpha=0.5
+                        )
+                        axs[i][0].fill_between(
+                            z + intra_zs, data_y, -data_y, color="b", alpha=0.5
+                        )
+                    else:
+                        # Plotting accumulated Gouy so need to modify data as follows:
+                        #  - convert to degrees
+                        #  - subtract the Gouy phase directly at the output node to get
+                        #    Gouy phase accumulated over this space
+                        #  - then add previous accumulated Gouy to keep cumulative over full path
+                        if arg == "gouy":
+                            data_x = np.degrees(data_x)
+                            data_x -= data_x[0]
+                            data_x += prev_acc_gouy_x
+                            prev_acc_gouy_x = data_x[-1]
+
+                            data_y = np.degrees(data_y)
+                            data_y -= data_y[0]
+                            data_y += prev_acc_gouy_y
+                            prev_acc_gouy_y = data_y[-1]
+
+                        axs[i][0].plot(z + intra_zs, data_x)
+                        axs[i][0].plot(z + intra_zs, data_y, linestyle="--")
+
+                    # Plot the quantity difference (x-plane - y-plane) in 2nd column
+                    axs[i][1].plot(z + intra_zs, data_x - data_y, color="k")
+
+                    maximums[arg] = max(maximums[arg], data_x.max(), data_y.max())
+                    diff_mins[arg] = min(diff_mins[arg], (data_x - data_y).min())
+
+        if ignore is None:
+            ignore = []
+        if not is_iterable(ignore):
+            ignore = [ignore]
+
+        if name_xoffsets is None:
+            name_xoffsets = {}
+        if name_yoffsets is None:
+            name_yoffsets = {}
+
+        for node, info in self.ps_x.node_info.items():
+            if node.is_input:
+                z = self.ps_x._eval_z_for_display(info, subs=subs)
+
+                comp = node.component
+                if "AR" not in comp.name and comp not in ignore:
+                    name = comp.name
+                    x_offset = name_xoffsets.get(name, 0)
+                    y_offset = name_yoffsets.get(name, 0)
+                    # display the name in a nicer way
+                    name = name.replace("_", "\n")
+                    n_newlines = name.count("\n")
+
+                    for i, arg in enumerate(args):
+                        if not i:
+                            for ax in axs[i]:
+                                ax.axvline(
+                                    z,
+                                    0.12 + 0.1 * n_newlines,
+                                    color="k",
+                                    linestyle="--",
+                                )
+
+                            if arg == "beamsize":
+                                ytext_pos = [-1 * maximums[arg], diff_mins[arg]]
+                            else:
+                                ytext_pos = [0, 0]
+
+                            for ax, ytp in zip(axs[i], ytext_pos):
+                                ax.text(
+                                    z + x_offset,
+                                    ytp + y_offset,
+                                    name,
+                                    ha="center",
+                                    va="center",
+                                )
+                        else:
+                            for ax in axs[i]:
+                                ax.axvline(z, color="k", linestyle="--")
+
+        for ax in axs.flatten():
+            ax.set_xlim(0, None)
+
+        for ax in axs[-1]:
+            ax.set_xlabel("Distance [m]")
+
+        ylabel_mappings = {
+            "beamsize": "Beam size [mm]",
+            "gouy": "Gouy phase\naccumulation [deg]",
+            "curvature": "Wavefront curvature [1/m]",
+        }
+        ylabel_diff_mappings = {
+            "beamsize": "$w_x - w_y$ [mm]",
+            "gouy": r"$\psi_x - \psi_y$ [deg]",
+            "curvature": "$S_x - S_y$ [1/m]",
+        }
+        if ylims is None:
+            ylims = {}
+        for i, arg in enumerate(args):
+            if arg != "beamsize":
+                ylim = ylims.get(arg, None)
+                if ylim is None:
+                    axs[i][0].set_ylim(0 if arg == "gouy" else None, maximums[arg])
+                else:
+                    axs[i][0].set_ylim(ylim[0], ylim[1])
+
+            ylabel = ylabel_mappings.get(arg, arg)
+            axs[i][0].set_ylabel(ylabel)
+
+            dylabel = ylabel_diff_mappings.get(arg)
+            axs[i][1].set_ylabel(dylabel)
+
+        if filename is not None:
+            fig.savefig(filename)
+        if show:
+            plt.show()
+
+        if N == 1:
+            return fig, axs[0]
+
+        return fig, axs
 
 
 class SimulationTraceSolution(BaseSolution):
@@ -1531,10 +1829,7 @@ class SimulationTraceSolution(BaseSolution):
         :getter: Returns a dictionary of traced nodes with corresponding
                  tangential plane beam parameters (read-only).
         """
-        qxs = OrderedDict()
-        for node, (qx, _) in self._data.items():
-            qxs[node] = qx
-        return qxs
+        return {node: qx for node, (qx, _) in self._data.items()}
 
     @property
     def data_qy(self):
@@ -1544,10 +1839,7 @@ class SimulationTraceSolution(BaseSolution):
         :getter: Returns a dictionary of traced nodes with corresponding
                  sagittal plane beam parameters (read-only).
         """
-        qys = OrderedDict()
-        for node, (_, qy) in self._data.items():
-            qys[node] = qy
-        return qys
+        return {node: qy for node, (_, qy) in self._data.items()}
 
     def __getitem__(self, node):
         if isinstance(node, OpticalNode):
@@ -1560,7 +1852,7 @@ class SimulationTraceSolution(BaseSolution):
             if in_q is None and out_q is None:
                 raise KeyError(f"Port {node} not in the trace data.")
 
-            return {"i": in_q, "o": out_q}
+            return {node.i: in_q, node.o: out_q}
 
         raise TypeError(
             "Expected key to be of type OpticalNode or Port "

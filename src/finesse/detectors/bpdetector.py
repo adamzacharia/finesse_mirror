@@ -21,9 +21,13 @@ class BeamPropertyDetector(Detector):
 
     direction : str, optional; default: 'x'
         Plane to detect in - 'x' for tangential, 'y' for sagittal.
+
+    q_as_bp : bool, optional; default: False
+        If detecting q, should the detector output return :class:`.BeamParam`
+        object instead of just a complex number.
     """
 
-    def __init__(self, name, prop, node, direction="x"):
+    def __init__(self, name, prop, node, direction="x", q_as_bp=False):
         if isinstance(prop, str):
             conv = {
                 "w": BeamProperty.SIZE,
@@ -43,7 +47,10 @@ class BeamPropertyDetector(Detector):
             prop = conv[prop.casefold()]
 
         if prop == BeamProperty.Q:
-            dtype = np.complex128
+            if q_as_bp:
+                dtype = object
+            else:
+                dtype = np.complex128
             units = ""
         else:
             dtype = np.float64
@@ -68,6 +75,8 @@ class BeamPropertyDetector(Detector):
         self.__prop = prop
         self.direction = direction
 
+        self.q_as_bp = q_as_bp
+
     @property
     def needs_fields(self):
         return False
@@ -83,4 +92,5 @@ class BeamPropertyDetector(Detector):
     def _get_workspace(self, sims):
         ws = BPDetectorWorkspace(self, sims)
         ws.nr = refractive_index(self.node) or 1.0
+        ws.q_as_bp = self.q_as_bp
         return ws

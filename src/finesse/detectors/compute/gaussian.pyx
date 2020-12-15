@@ -1,6 +1,7 @@
 from libc.stdlib cimport calloc, free
 
 from finesse.cymath cimport complex_t
+from finesse.cymath.math cimport degrees
 from finesse.cymath.gaussbeam cimport (
     gouy,
     waist_size,
@@ -18,6 +19,8 @@ from finesse.detectors.workspace cimport (
 from finesse.components.modal.cavity cimport CavityWorkspace
 from finesse.components.modal.space cimport SpaceWorkspace
 from finesse.simulations.base cimport BaseSimulation, NodeBeamParam
+
+from finesse.gaussian import BeamParam
 
 
 cdef enum Plane:
@@ -46,6 +49,7 @@ cdef class BPDetectorWorkspace(DetectorWorkspace):
 
     cdef public:
         double nr
+        bint q_as_bp
 
     def __init__(self, owner, sims):
         super().__init__(owner, sims)
@@ -92,7 +96,10 @@ cdef c_bp_detector_output(DetectorWorkspace dws):
     if ws.detecting == BeamProperty.ROC:
         return radius_curvature(q)
     if ws.detecting == BeamProperty.Q:
-        return q
+        if not ws.q_as_bp:
+            return q
+
+        return BeamParam(lambda0, ws.nr, q)
 
 
 ### cp detector ###
@@ -127,6 +134,7 @@ cdef class CPDetectorWorkspace(DetectorWorkspace):
 
     cdef public:
         double nr
+        bint q_as_bp
 
     def __init__(self, owner, sims):
         super().__init__(owner, sims)
@@ -170,8 +178,8 @@ cdef c_cp_detector_output(DetectorWorkspace dws):
         return ws.cav_ws.tau
     if ws.detecting == CavityProperty.SOURCEGOUY:
         if ws.plane == X:
-            return ws.cav_ws.rt_gouy_x
-        return ws.cav_ws.rt_gouy_y
+            return degrees(ws.cav_ws.rt_gouy_x)
+        return degrees(ws.cav_ws.rt_gouy_y)
     if ws.detecting == CavityProperty.MODESEP:
         if ws.plane == X:
             return ws.cav_ws.Df_x
@@ -191,7 +199,10 @@ cdef c_cp_detector_output(DetectorWorkspace dws):
         q = trace_entry.qy
 
     if ws.detecting == CavityProperty.EIGENMODE:
-        return q
+        if not ws.q_as_bp:
+            return q
+
+        return BeamParam(lambda0, ws.nr, q)
     if ws.detecting == CavityProperty.W:
         return beam_size(q, ws.nr, lambda0)
     if ws.detecting == CavityProperty.W0:

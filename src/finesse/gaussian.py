@@ -1157,6 +1157,9 @@ class BeamParam:
         return BeamParam(self.wavelength, self.nr, self.q / a)
 
     def __truediv__(self, a):
+        if isinstance(a, BeamParam):
+            return BeamParam(self.wavelength, self.nr, self.q / a.q)
+
         return BeamParam(self.wavelength, self.nr, self.q / a)
 
     def __idiv__(self, a):

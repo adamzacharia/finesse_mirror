@@ -213,7 +213,10 @@ cdef class ArraySolution(BaseSolution):
             # NOTE: indexing with empty tuple here to handle noxaxis type outputs
             out = self._outputs[key][()]
             if self.masked:
-                return np.ma.masked_invalid(out)[()]
+                if out.dtype == object:
+                    return np.ma.masked_object(out, np.nan)[()]
+                else:
+                    return np.ma.masked_invalid(out)[()]
             else:
                 return out
 

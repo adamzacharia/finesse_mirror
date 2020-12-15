@@ -97,6 +97,9 @@ cdef class BaseSimulation:
         NodeBeamParam* trace
         # forest of changing trace trees
         readonly TraceForest trace_forest
+        # flag indicating whether to retrace (true means
+        # determined automatically by TraceForest code)
+        bint retrace
 
         tuple _components
         tuple _detectors

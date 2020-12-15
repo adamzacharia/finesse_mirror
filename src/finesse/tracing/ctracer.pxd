@@ -44,6 +44,7 @@ cdef class TraceForest:
     cdef void trim(self)
 
     cpdef draw(self)
+    cpdef draw_by_order(self)
 
 
 cdef class TraceTree:
