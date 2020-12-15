@@ -90,7 +90,7 @@ class Action:
         p_info.add(self.copy_info())
 
     def setup(self, s_prev, model):
-        # By default simple actions should just run the
+        # By default simple actions should just run their 'do' method
         ws = ActionWorkspace(s_prev, model)
         ws.fn_do = self.do
         return ws
@@ -679,7 +679,7 @@ class Debug(Action):
             self.shell()
 
 
-class RunLocksWorkspace:
+class RunLocksWorkspace(ActionWorkspace):
     pass
 
 
@@ -698,7 +698,7 @@ class RunLocks(Action):
         p_info.add(self.copy_info())
 
     def setup(self, s_prev, model: finesse.model.Model):
-        ws = RunLocksWorkspace()
+        ws = RunLocksWorkspace(s_prev, model)
         ws.locks = tuple(model.elements[l] for l in self.locks)
         ws.det_ws = [None,] * self.num_locks
 
