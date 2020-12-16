@@ -161,6 +161,9 @@ class Space(Connector):
         self._register_node_coupling("SIGPHS_P1o", self.phase_sig.i, self.p1.o)
         self._register_node_coupling("SIGPHS_P2o", self.phase_sig.i, self.p2.o)
 
+        # Set up symbolic ABCD matrices
+        self.__symbolise_ABCDs()
+
     def _get_workspace(self, sim):
         _, is_changing = self._eval_parameters()
 
