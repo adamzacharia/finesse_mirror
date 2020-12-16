@@ -190,6 +190,7 @@ class Connector(ModelElement):
         self.__interaction_types = {}
 
         self._abcd_matrices = {}
+        self.__abcds_symbolised = False
 
         self.knm_logging = set()  # set of "Knm" strings representing matrices to log
 
@@ -454,6 +455,10 @@ class Connector(ModelElement):
             to_node = to_node.o
 
         return from_node, to_node
+    
+    def _resymbolise_ABCDs(self):
+        # By default components will not have to resymbolise optical ABCD matrices
+        pass
 
     def ABCD(
         self,
@@ -509,6 +514,10 @@ class Connector(ModelElement):
         """
         from_node, to_node = self._parse_from_to_nodes(from_node, to_node)
         self.check_coupling(from_node, to_node)
+
+        if not self.__abcds_symbolised:
+            self._resymbolise_ABCDs()
+            self.__abcds_symbolised = True
 
         key = (from_node, to_node, direction)
 

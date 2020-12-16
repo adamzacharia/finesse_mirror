@@ -211,9 +211,6 @@ class Beamsplitter(Surface):
             (self.R, self.T, self.phi, self.alpha, self.xbeta, self.ybeta)
         )
 
-        # Set up symbolic ABCD matrices
-        self._resymbolise_ABCDs()
-
     def _resymbolise_ABCDs(self):
         # -> reflections
         self.__symbolise_ABCD(self.p1.i, self.p2.o, "x")

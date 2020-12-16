@@ -150,9 +150,6 @@ class Mirror(Surface):
 
         self.__changing_check = set((self.R, self.T, self.phi, self.xbeta, self.ybeta))
 
-        # Set up symbolic ABCD matrices
-        self._resymbolise_ABCDs()
-
     def _resymbolise_ABCDs(self):
         # -> reflections
         self.__symbolise_ABCD(self.p1.i, self.p1.o, "x")

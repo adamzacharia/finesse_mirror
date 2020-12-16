@@ -74,10 +74,6 @@ class Lens(Connector):
             interaction_type=InteractionType.TRANSMISSION,
         )
 
-        # Set up symbolic ABCD matrices
-        self.__symbolise_ABCDs("x")
-        self.__symbolise_ABCDs("y")
-
     def _check_f(self, value):
         if value == 0:
             raise ValueError("Focal length of lens must be non-zero.")
