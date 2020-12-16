@@ -593,15 +593,7 @@ class Beamsplitter(Surface):
         tre : :class:`.TotalReflectionError`
             If total reflection occurs for the specified coupling - i.e. if :math:`\sin{\alpha_2} > 1.0`.
         """
-        from_node, to_node = self._parse_from_to_nodes(from_node, to_node)
-        self.check_coupling(from_node, to_node)
-
-        M_sym, M_num = self._abcd_matrices[(from_node, to_node, direction)]
-        if M_sym is None:  # Symbolic M is None if refl coupling resulted in total refl.
-            # M_num is a TotalReflectionError instance
-            raise M_num
-
-        return _conn_abcd_return(M_sym, M_num, symbolic, copy, retboth)
+        return super().ABCD(from_node, to_node, direction, symbolic, copy, retboth)
 
     def _get_workspace(self, sim):
         from finesse.components.modal.beamsplitter import (

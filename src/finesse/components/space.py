@@ -185,7 +185,7 @@ class Space(Connector):
 
         # Initialise the ABCD matrix memory-views
         if sim.is_modal:
-            _, ws.abcd = self._abcd_matrices["all"]
+            _, ws.abcd = self.abcd
 
         return ws
 
@@ -208,9 +208,11 @@ class Space(Connector):
         M_sym = np.array([[1.0, L / nr], [0.0, 1.0]])
         M_num = np.array(M_sym, dtype=np.float64)
 
-        # Put into a dict as GeometricParameter.update_abcd_matrices (method for
-        # updating ABCDs outside of a simulation) expects this type
-        self._abcd_matrices["all"] = M_sym, M_num
+        for direction in ['x', 'y']:
+            key = (self.p1.i, self.p2.o, direction)
+            self._abcd_matrices[key] = ( M_sym, M_num )
+            key = (self.p2.i, self.p1.o, direction)
+            self._abcd_matrices[key] = ( M_sym, M_num )
 
     @property
     def abcd(self):
@@ -221,7 +223,8 @@ class Space(Connector):
 
         :getter: Returns a copy of the (numeric) ABCD matrix (read-only).
         """
-        _, M = self._abcd_matrices["x"]
+        key = (self.p1.i, self.p2.o, "x")
+        _, M = self._abcd_matrices[key]
         return M.copy()
 
     def ABCD(
@@ -253,9 +256,4 @@ class Space(Connector):
         See :meth:`.Connector.ABCD` for descriptions of parameters, return values and possible
         exceptions.
         """
-        self._parse_from_to_nodes(from_node, to_node)
-        self.check_coupling(from_node, to_node)
-
-        M_sym, M_num = self._abcd_matrices["all"]
-
-        return _conn_abcd_return(M_sym, M_num, symbolic, copy, retboth)
+        return super().ABCD(from_node, to_node, direction, symbolic, copy, retboth)

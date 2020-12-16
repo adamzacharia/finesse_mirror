@@ -337,12 +337,8 @@ class Mirror(Surface):
         See :meth:`.Connector.ABCD` for descriptions of parameters, return values and possible
         exceptions.
         """
-        from_node, to_node = self._parse_from_to_nodes(from_node, to_node)
-        self.check_coupling(from_node, to_node)
+        return super().ABCD(from_node, to_node, direction, symbolic, copy, retboth)
 
-        M_sym, M_num = self._abcd_matrices[(from_node, to_node, direction)]
-
-        return _conn_abcd_return(M_sym, M_num, symbolic, copy, retboth)
 
     def _get_workspace(self, sim):
         _, is_changing = self._eval_parameters()
