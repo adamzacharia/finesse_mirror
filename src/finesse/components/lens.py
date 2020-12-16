@@ -84,6 +84,10 @@ class Lens(Connector):
 
         return value
 
+    def _resymbolise_ABCDs(self):
+        self.__symbolise_ABCDs("x")
+        self.__symbolise_ABCDs("y")
+
     def __symbolise_ABCDs(self, direction):
         # TODO (sjr) Not using direction currently but will split
         #            into fx, fy soon to support astigmatic lenses
@@ -207,8 +211,10 @@ class Lens(Connector):
         ws.set_fill_fn(self._fill_matrix)
 
         if sim.is_modal:
-            _, ws.abcd_x = self.abcdx
-            _, ws.abcd_y = self.abcdy
+            key = (self.p1.i, self.p2.o, "x")
+            _, ws.abcd_x = self._abcd_matrices[key]
+            key = (self.p1.i, self.p2.o, "y")
+            _, ws.abcd_y = self._abcd_matrices[key]
 
         return ws
 

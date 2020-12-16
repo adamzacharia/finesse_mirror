@@ -185,7 +185,8 @@ class Space(Connector):
 
         # Initialise the ABCD matrix memory-views
         if sim.is_modal:
-            _, ws.abcd = self.abcd
+            key = (self.p1.i, self.p2.o, "x") # x and y are the same so doesn't matter
+            _, ws.abcd = self._abcd_matrices[key]
 
         return ws
 
@@ -200,6 +201,9 @@ class Space(Connector):
             raise ValueError("Index of refraction must be > 0")
 
         return value
+
+    def _resymbolise_ABCDs(self):
+        self.__symbolise_ABCDs()
 
     def __symbolise_ABCDs(self):
         L = self.L.ref
