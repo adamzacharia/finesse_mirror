@@ -98,12 +98,6 @@ class ParameterRef(Symbol):
         return result
 
     def eval(self, keep_changing_symbols=False, subs=None, **kwargs):
-        #print(self)
-        kw_name = self.name.replace(".", "_")
-        kw_value = kwargs.get(kw_name)
-        if kw_value is not None:
-            return kw_value
-
         p = self.parameter
 
         if keep_changing_symbols and p.is_changing:
