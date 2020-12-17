@@ -25,6 +25,7 @@ class ParameterRef(Symbol):
     def __init__(self, param):
         self.__param = weakref.ref(param)
         self.__name = f"{self.owner.name}.{self.parameter.name}"
+        self.__cyexpr_name = self.__name.replace(".", "_").lower().encode("UTF-8")
 
     @property
     def parameter(self):
@@ -33,6 +34,28 @@ class ParameterRef(Symbol):
     @property
     def name(self):
         return self.__name
+
+    @property
+    def cyexpr_name(self):
+        """Name of the parameter reference in ``cyexpr`` compatibility
+        format.
+
+        This is equivalent to :attr:`.ParameterRef.name` but with ``"."``
+        replaced with ``"_"``, converted to lower case and encoded
+        in UTF-8 format as a ``bytes`` object.
+
+        The above format makes this compatible with passing to the underlying
+        math evaluator engine (``tinyexpr``) used via the :mod:`.cyexpr` sub-module.
+
+        .. note::
+
+            This should, typically, never need to be used outside of internal usage. It
+            exists primarily to act as the owner for the parameter name strings (avoiding
+            dangling pointers in the expression code).
+
+        :getter: Returns the ``cyexpr`` compatible name format of the pref name (read-only).
+        """
+        return self.__cyexpr_name
 
     @property
     def owner(self):
@@ -97,6 +120,11 @@ cdef class Parameter:
         from finesse.element import ModelElement
 
         self.__value = value
+        if value is not None:
+            self.__cvalue = float(value)
+        else:
+            self.__cvalue = 0.0
+
         self.__units = units
         self.__name = name
         self.__full_name = f"{component.name}.{name}"
@@ -121,6 +149,7 @@ cdef class Parameter:
         new.state = self.state
         new.__rebuild_flag = self.__rebuild_flag
         new.__value = deepcopy(self.__value, memo)
+        new.__cvalue = self.__cvalue
         new.__component_type = self.__component_type
         new.__validator = self.__validator
         new.__post_setter = self.__post_setter
@@ -300,6 +329,9 @@ cdef class Parameter:
         else:
             self.__value = self.__validator(self.owner, value)
 
+        if not is_symbol and value is not None:
+            self.__cvalue = value
+
         self.__update_state()
 
         if self.__post_setter is not None:
@@ -314,11 +346,16 @@ cdef class Parameter:
         UNSAFE!
         Only use when you know the parameter should be changing.
         """
+        # TODO (sjr) Not sure setting of self.__value here is reqd
+        #            anymore as just setting __cvalue should suffice
+        #            here now (as this method should only be called
+        #            during simulations anyway)
         if self.__validator is None:
             self.__value = value
         else:
             self.__value = self.__validator(self.owner, value)
 
+        self.__cvalue = value
         if self.__post_setter is not None:
             self.__post_setter(self.owner)()
 

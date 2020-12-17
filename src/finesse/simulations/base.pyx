@@ -1184,14 +1184,14 @@ cdef class BaseSimulation:
         # in ElementWorkspace.chprm_expr which is used for fast evaluating
         # of the changing symbolic expressions
         for ws in self.workspaces:
-            ws.compile_cy_exprs(self)
+            ws.compile_cy_exprs()
             # Also compile the changing ABCD matrix elements, these are
             # stored in the relevant cy_expr** field of the associated
             # workspace -> note that the cy_expr* element is NULL for non
             # changing elements
             ws.compile_abcd_cy_exprs()
         for vws in self.variable_workspaces:
-            ws.compile_cy_exprs(self)
+            ws.compile_cy_exprs()
 
         # refil gets hammered hard so lets stick it in a type array rather than a list
         self.num_to_refill = len(self.to_refill)

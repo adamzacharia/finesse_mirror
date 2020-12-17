@@ -14,6 +14,7 @@ cpdef enum ParameterState:
 cdef class Parameter:
     cdef:
         object __value
+        double __cvalue
         str __units
         str __name
         str __full_name
