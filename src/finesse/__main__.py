@@ -242,6 +242,18 @@ def plot_graph(state, network, layout, graphviz=False):
 
 input_file_argument = click.argument("input_file", type=click.File("r"))
 output_file_argument = click.argument("output_file", type=click.File("w"), default="-")
+plot_option = click.option(
+    "--plot/--no-plot",
+    default=True,
+    show_default=True,
+    help="Display results as figure.",
+)
+trace_option = click.option(
+    "--trace/--no-trace",
+    default=False,
+    show_default=True,
+    help="Displays the results of a beam trace of the model.",
+)
 graphviz_option = click.option(
     "--graphviz",
     is_flag=True,
@@ -322,18 +334,8 @@ def cli(ctx):
 
 @cli.command()
 @input_file_argument
-@click.option(
-    "--plot/--no-plot",
-    default=True,
-    show_default=True,
-    help="Display results as figure.",
-)
-@click.option(
-    "--trace/--no-trace",
-    default=False,
-    show_default=True,
-    help="Displays the results of a beam trace of the model.",
-)
+@plot_option
+@trace_option
 @legacy_option
 @verbose_option
 @quiet_option
@@ -712,6 +714,36 @@ def debug(ctx):
     """Debug tools."""
     # The debug flag is implied.
     set_debug(ctx, None, True)
+
+
+@debug.command(name="run")
+@input_file_argument
+@plot_option
+@trace_option
+@legacy_option
+@verbose_option
+@quiet_option
+@debug_option
+@click.pass_context
+def run_debug(
+    ctx, input_file, plot, trace, legacy,
+):
+    """Run a Finesse script with Python fault handler enabled."""
+    import faulthandler
+
+    faulthandler.enable()
+    ctx.forward(run)
+
+
+@debug.command(name="run-py")
+@input_file_argument
+@click.pass_context
+def run_py(ctx, input_file):
+    """Run a Python file with Python fault handler enabled."""
+    import faulthandler
+
+    faulthandler.enable()
+    exec(input_file.read())
 
 
 @debug.command()
