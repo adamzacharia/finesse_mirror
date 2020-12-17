@@ -329,7 +329,7 @@ cdef class Parameter:
         else:
             self.__value = self.__validator(self.owner, value)
 
-        if not is_symbol and value is not None:
+        if isinstance(value, numbers.Number):
             self.__cvalue = value
 
         self.__update_state()
