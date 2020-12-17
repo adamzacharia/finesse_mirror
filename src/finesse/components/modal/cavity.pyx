@@ -40,56 +40,72 @@ cdef class CavityWorkspace(ElementWorkspace):
         self.abcd_x = owner._ABCDx
         self.abcd_y = owner._ABCDy
 
-        self.sym_length = owner._length.eval(keep_changing_symbols=True)
-        self.length_is_changing = isinstance(self.sym_length, Symbol)
-        if self.length_is_changing:
-            self.length = self.sym_length.eval()
+        ch_sym_length = owner._length.eval(keep_changing_symbols=True)
+        self.length = float(ch_sym_length)
+        if isinstance(ch_sym_length, Symbol):
+            self.sym_length = cy_expr_new()
+            cy_expr_init(self.sym_length, ch_sym_length)
         else:
-            self.length = self.sym_length
+            self.sym_length = NULL
 
-        self.sym_loss = owner._loss.eval(keep_changing_symbols=True)
-        self.loss_is_changing = isinstance(self.sym_loss, Symbol)
-        if self.loss_is_changing:
-            self.loss = self.sym_loss.eval()
+        ch_sym_loss = owner._loss.eval(keep_changing_symbols=True)
+        self.loss = float(ch_sym_loss)
+        if isinstance(ch_sym_loss, Symbol):
+            self.sym_loss = cy_expr_new()
+            cy_expr_init(self.sym_loss, ch_sym_loss)
         else:
-            self.loss = self.sym_loss
+            self.sym_loss = NULL
 
-        self.sym_finesse = owner._finesse.eval(keep_changing_symbols=True)
-        self.finesse_is_changing = isinstance(self.sym_finesse, Symbol)
-        if self.finesse_is_changing:
-            self.finesse = self.sym_finesse.eval()
+        ch_sym_finesse = owner._finesse.eval(keep_changing_symbols=True)
+        self.finesse = float(ch_sym_finesse)
+        if isinstance(ch_sym_finesse, Symbol):
+            self.sym_finesse = cy_expr_new()
+            cy_expr_init(self.sym_finesse, ch_sym_finesse)
         else:
-            self.finesse = self.sym_finesse
+            self.sym_finesse = NULL
 
-        self.sym_fsr = owner._FSR.eval(keep_changing_symbols=True)
-        self.fsr_is_changing = isinstance(self.sym_fsr, Symbol)
-        if self.fsr_is_changing:
-            self.fsr = self.sym_fsr.eval()
+        ch_sym_fsr = owner._FSR.eval(keep_changing_symbols=True)
+        self.fsr = float(ch_sym_fsr)
+        if isinstance(ch_sym_fsr, Symbol):
+            self.sym_fsr = cy_expr_new()
+            cy_expr_init(self.sym_fsr, ch_sym_fsr)
         else:
-            self.fsr = self.sym_fsr
+            self.sym_fsr = NULL
 
-        self.sym_fwhm = owner._FWHM.eval(keep_changing_symbols=True)
-        self.fwhm_is_changing = isinstance(self.sym_fwhm, Symbol)
-        if self.fwhm_is_changing:
-            self.fwhm = self.sym_fwhm.eval()
+        ch_sym_fwhm = owner._FWHM.eval(keep_changing_symbols=True)
+        self.fwhm = float(ch_sym_fwhm)
+        if isinstance(ch_sym_fwhm, Symbol):
+            self.sym_fwhm = cy_expr_new()
+            cy_expr_init(self.sym_fwhm, ch_sym_fwhm)
         else:
-            self.fwhm = self.sym_fwhm
+            self.sym_fwhm = NULL
 
-        self.sym_tau = owner._tau.eval(keep_changing_symbols=True)
-        self.tau_is_changing = isinstance(self.sym_tau, Symbol)
-        if self.tau_is_changing:
-            self.tau = self.sym_tau.eval()
+        ch_sym_tau = owner._tau.eval(keep_changing_symbols=True)
+        self.tau = float(ch_sym_tau)
+        if isinstance(ch_sym_tau, Symbol):
+            self.sym_tau = cy_expr_new()
+            cy_expr_init(self.sym_tau, ch_sym_tau)
         else:
-            self.tau = self.sym_tau
+            self.sym_tau = NULL
 
-        self.sym_pole = owner._pole.eval(keep_changing_symbols=True)
-        self.pole_is_changing = isinstance(self.sym_pole, Symbol)
-        if self.pole_is_changing:
-            self.pole = self.sym_pole.eval()
+        ch_sym_pole = owner._pole.eval(keep_changing_symbols=True)
+        self.pole = float(ch_sym_tau)
+        if isinstance(ch_sym_pole, Symbol):
+            self.sym_pole = cy_expr_new()
+            cy_expr_init(self.sym_pole, ch_sym_pole)
         else:
-            self.pole = self.sym_pole
+            self.sym_pole = NULL
 
         self.__update_geometric()
+
+    def __dealloc__(self):
+        cy_expr_free(self.sym_length)
+        cy_expr_free(self.sym_loss)
+        cy_expr_free(self.sym_finesse)
+        cy_expr_free(self.sym_fsr)
+        cy_expr_free(self.sym_fwhm)
+        cy_expr_free(self.sym_tau)
+        cy_expr_free(self.sym_pole)
 
     cdef void __update_geometric(self):
         cdef:
@@ -127,20 +143,20 @@ cdef class CavityWorkspace(ElementWorkspace):
 
     cdef void update(self):
         # Update all the changing symbolic parameters
-        if self.length_is_changing:
-            self.length = self.sym_length.eval()
-        if self.loss_is_changing:
-            self.loss = self.sym_loss.eval()
-        if self.finesse_is_changing:
-            self.finesse = self.sym_finesse.eval()
-        if self.fsr_is_changing:
-            self.fsr = self.sym_fsr.eval()
-        if self.fwhm_is_changing:
-            self.fwhm = self.sym_fwhm.eval()
-        if self.tau_is_changing:
-            self.tau = self.sym_tau.eval()
-        if self.pole_is_changing:
-            self.pole = self.sym_pole.eval()
+        if self.sym_length != NULL:
+            self.length = cy_expr_eval(self.sym_length)
+        if self.sym_loss != NULL:
+            self.loss = cy_expr_eval(self.sym_loss)
+        if self.sym_finesse != NULL:
+            self.finesse = cy_expr_eval(self.sym_finesse)
+        if self.sym_fsr != NULL:
+            self.fsr = cy_expr_eval(self.sym_fsr)
+        if self.sym_fwhm != NULL:
+            self.fwhm = cy_expr_eval(self.sym_fwhm)
+        if self.sym_tau != NULL:
+            self.tau = cy_expr_eval(self.sym_tau)
+        if self.sym_pole != NULL:
+            self.pole = cy_expr_eval(self.sym_pole)
 
         # Update round-trip ABCD and dependent params if necessary
         if self.is_changing:
