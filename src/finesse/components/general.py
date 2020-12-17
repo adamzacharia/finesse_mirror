@@ -468,8 +468,7 @@ class Connector(ModelElement):
         symbolic=False,
         copy=True,
         retboth=False,
-    ):  # This docstring is appended too in inheriting classes with more info
-        # Don't add before Parameters section
+    ):
         """
         Parameters
         ----------
