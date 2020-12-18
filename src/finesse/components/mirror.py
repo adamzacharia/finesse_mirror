@@ -398,10 +398,13 @@ class Mirror(Surface):
         Is = np.eye(ws.sim.nhoms, dtype=np.complex128)
         losses = np.ones(ws.sim.nhoms)
 
-        couplings = ["11", "12", "21", "22"]
-        for c in couplings:
-            setattr(ws, f"K{c}", KnmMatrix(Is.copy(), self, kdir=c))
-            setattr(ws, f"K{c}_loss", losses.copy())
+        for coupling in "11", "12", "21", "22":
+            setattr(
+                ws,
+                f"K{coupling}",
+                KnmMatrix(Is.copy(), ws.sim.homs_view, self.name, coupling)
+            )
+            setattr(ws, f"K{coupling}_loss", losses.copy())
 
     def __set_audio_ws_knm_matrix_refs(self, ws):
         DC = ws.sim.DC

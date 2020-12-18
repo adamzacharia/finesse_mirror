@@ -32,6 +32,7 @@ cdef class Parameter:
 
     cdef __cdeepcopy__(self, Parameter new, dict memo)
     cdef __update_state(self)
+    cdef bint _is_changing(self)
     cdef _get_value(self)
     cdef void _set_value(self, value)
     cdef void set_double_value(self, double value)
@@ -40,10 +41,6 @@ cdef class Parameter:
 cdef class GeometricParameter(Parameter):
     cdef:
         bint is_nr
-
-        # An array of pointers to changing ABCD matrix
-        # elements dependent upon this parameter
-        #cy_expr** dep_abcd_elements
 
     cdef void update_abcd_matrices(self)
     cdef void set_double_value(self, double value)

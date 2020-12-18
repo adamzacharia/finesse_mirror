@@ -203,12 +203,15 @@ cdef class Parameter:
     def ref(self):
         return ParameterRef(self)
 
-    @property
-    def is_changing(self):
+    cdef bint _is_changing(self):
         if self.state == ParameterState.Symbolic:
             return self.value.is_changing
-        else:
-            return self.__is_tunable
+
+        return self.__is_tunable
+
+    @property
+    def is_changing(self):
+        return self._is_changing()
 
     @property
     def is_tunable(self):
@@ -562,8 +565,10 @@ cdef class GeometricParameter(Parameter):
         Parameter.set_double_value(self, value)
         # If the parameter is changing that means we're in a simulation so
         # don't call update_abcd_matrices as ABCD matrix elements are updated
-        # in an optimised way with cy_expr pointers during a simulation
-        if not self.is_changing:
+        # in an optimised way with cy_expr pointers during a simulation. Note
+        # we also use _is_changing (C call) for speed here instead of is_changing
+        # property.
+        if not self._is_changing():
             self.update_abcd_matrices()
 
     # NOTE (sjr) Seems that Cython doesn't currently support overriding
@@ -577,7 +582,7 @@ cdef class GeometricParameter(Parameter):
     def value(self, value):
         Parameter._set_value(self, value)
         # NOTE (sjr) See above comment in set_double_value for logic behind condition here
-        if not self.is_changing:
+        if not self._is_changing():
             self.update_abcd_matrices()
 
 
