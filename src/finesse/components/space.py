@@ -197,8 +197,8 @@ class Space(Connector):
         return value
 
     def _check_nr(self, value):
-        if value <= 0:
-            raise ValueError("Index of refraction must be > 0")
+        if value < 1:
+            raise ValueError("Index of refraction must be >= 1")
 
         return value
 
