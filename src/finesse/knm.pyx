@@ -725,12 +725,15 @@ cdef void knm_loss(
 def make_bayerhelms_matrix(
     qx1, qx2, qy1, qy2,
     double xgamma, double ygamma,
-    int maxtem,
     double nr=1.0, double wavelength=1064e-9,
+    **mode_selection_kwargs,
 ):
     """Constructs and computes a coupling coefficient scattering
     matrix using the Bayer-Helms :cite:`BayerHelms` analytic
     formalism.
+
+    See the function :func:`.make_modes` for the arguments which
+    should be passed via `mode_selection_kwargs`.
 
     Parameters
     ----------
@@ -752,14 +755,14 @@ def make_bayerhelms_matrix(
     ygamma : float
         Misalignment angle in the sagittal plane.
 
-    maxtem : int
-        Maximum mode order.
-
     nr : float, optional; default: 1.0
         Refractive index of the associated medium.
 
     wavelength : float, optional; default: 1064 nm
         Wavelength of the beam (in metres).
+
+    mode_selection_kwargs : keyword arguments
+        See :func:`.make_modes`.
 
     Returns
     -------
@@ -772,17 +775,19 @@ def make_bayerhelms_matrix(
         KnmWorkspace kws_x
         KnmWorkspace kws_y
 
-        int[:, ::1] modes = make_modes(maxtem=maxtem)
+    modes = make_modes(**mode_selection_kwargs)
+    cdef int[:, ::1] modes_view = modes
+    cdef int maxtem = np.max(modes[:, 0] + modes[:, 1])
 
-        KnmMatrix kmat = KnmMatrix(
-            np.eye(modes.shape[0], dtype=np.complex128),
-            modes
-        )
+    cdef KnmMatrix kmat = KnmMatrix(
+        np.eye(modes_view.shape[0], dtype=np.complex128),
+        modes_view
+    )
 
     knm_ws_init(&kws_x, qx1, qx2, xgamma, 1.0, nr, wavelength, maxtem)
     knm_ws_init(&kws_y, qy1, qy2, ygamma, 1.0, nr, wavelength, maxtem)
 
-    compute_knm_matrix_bh(&kws_x, &kws_y, modes, kmat.data_view)
+    compute_knm_matrix_bh(&kws_x, &kws_y, modes_view, kmat.data_view)
 
     knm_ws_free(&kws_x)
     knm_ws_free(&kws_y)
@@ -790,6 +795,9 @@ def make_bayerhelms_matrix(
     return kmat
 
 
+# TODO (sjr) Create functions corresponding to different scattering
+#            matrix types as they are implemented in the code (i.e.
+#            things like aperture and map knm matrix computations)
 def make_scatter_matrix(mtype, *args, **kwargs):
     """Constructs and computes a coupling coefficient scattering
     matrix of the specified type (via `mtype`).
