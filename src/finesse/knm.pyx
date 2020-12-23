@@ -28,17 +28,12 @@ from finesse.cymath.homs cimport field_index
 
 cdef class KnmMatrix:
     """
-    Higher-Order-Mode ( scattering matrix container. Essentially a wrapper
+    Higher-Order-Mode scattering matrix container. Essentially a wrapper
     around a 2D NumPy array with methods for conveniently accessing specific
-    couplings and plotting the matrix as a colormesh.
+    couplings and plotting the matrix as a color-mesh.
 
-    All component coupling coefficient matrices are stored as objects of this
-    type - e.g. the scattering matrix on reflection from the first surface of some
-    mirror ``M`` that is part of a model ``ifo`` can be accessed with ``ifo.M.K11``.
-    The `data` attribute of this object then allows direct access to the underlying
-    NumPy array, whilst the `modes` attribute gives access to a copy of the mode
-    indices used to produce this scattering matrix (i.e. the
-    :attr:`finesse.model.Model.homs` array of the associated model).
+    The underlying :class:`numpy.ndarray` object can be accessed via the ``data``
+    attribute.
 
     Parameters
     ----------
@@ -46,12 +41,16 @@ cdef class KnmMatrix:
         A 2D array of complex values corresponding to the underlying
         buffer of scattering matrix data.
 
-    component : :class:`.Connector`
-        The component that the scattering matrix belongs to.
+    modes : array-like
+        A 2D array, or memory-view to the array, of the mode indices
+        associated with the scattering matrix.
 
-    kdir : str
+    comp_name : str, optional; default: ""
+        Name of the component associated with the matrix (if any).
+
+    kdir : str, optional; default: ""
         A string representing the coupling direction of the matrix, e.g.
-        "11" for a reflection at the first surface of an optic.
+        "11" for a reflection at the first surface of a mirror-like optic.
     """
 
     def __init__(
@@ -94,20 +93,59 @@ cdef class KnmMatrix:
 
     cdef (Py_ssize_t, Py_ssize_t) field_indices_from(self, key):
         cdef:
-            Py_ssize_t i, j
+            Py_ssize_t i = 0
+            Py_ssize_t j = 0
             int n1, m1, n2, m2
             Py_ssize_t N = self.modes_view.shape[0]
             Py_ssize_t key_size = len(key)
 
-        if key_size == 2: # getting [i, j] element directly
-            i, j = key
-        elif key_size == 4: # getting nm -> n'm' coupling
-            n1, m1, n2, m2 = key
+            str mode1, mode2
+            list smodes
 
-            i = field_index(n1, m1, self.modes_view)
-            j = field_index(n2, m2, self.modes_view)
+        if isinstance(key, str):
+            smodes = key.split("->")
+            if not smodes or len(smodes) > 2:
+                i = j = N
+            else:
+                # Key is a str of format "nmn'm'"
+                if len(smodes) == 1:
+                    if key_size != 4:
+                        i = j = N
+                    else:
+                        mode1, mode2 = smodes[0][:2], smodes[0][2:]
+
+                # Key is a str of format "nm->n'm'"
+                elif len(smodes) == 2:
+                    if key_size != 6:
+                        i = j = N
+                    else:
+                        mode1, mode2 = smodes
+
+                if not i and not j:
+                    # Have to convert to python int class
+                    # first before setting C ints
+                    nn1 = int(mode1[0])
+                    mm1 = int(mode1[1])
+                    nn2 = int(mode2[0])
+                    mm2 = int(mode2[1])
+                    n1 = nn1
+                    m1 = mm1
+                    n2 = nn2
+                    m2 = mm2
+
+                    i = field_index(n1, m1, self.modes_view)
+                    j = field_index(n2, m2, self.modes_view)
+
         else:
-            i = j = N
+            if key_size == 2: # getting [i, j] element directly
+                i, j = key
+            elif key_size == 4: # getting nm -> n'm' coupling
+                n1, m1, n2, m2 = key
+
+                i = field_index(n1, m1, self.modes_view)
+                j = field_index(n2, m2, self.modes_view)
+            else:
+                i = j = N
 
         return i, j
 
@@ -119,14 +157,7 @@ cdef class KnmMatrix:
         i, j = self.field_indices_from(key)
 
         if i >= N or j >= N:
-            msg = """Key must be an integer sequence of:
-
-    - length 2 -- i.e. an i, j pair corresponding to the field indices; where both i and j
-      must be less than the number of modes present.
-    - or length 4 -- i.e. a n1, m1, n2, m2 coupling; where each mode index must be present
-      in the mode indices of the model.
-            """
-            raise ValueError(msg)
+            raise ValueError(f"Invalid or non-existent key {key}")
 
         return self.data_view[j][i]
 
@@ -136,8 +167,15 @@ cdef class KnmMatrix:
 
         Parameters
         ----------
-        key : integer sequence
-            An integer sequence of:
+        key : str or integer sequence
+            A string of the format:
+
+                - "nm->n'm'" or,
+                - "nmn'm'",
+
+            where n, m, n' and m' are all convertible to integers
+
+            Or an integer sequence of:
 
                 - length 2 -- i.e. an i, j pair corresponding to the field indices.
                 - or length 4 -- i.e. a n1, m1, n2, m2 coupling.
@@ -169,7 +207,7 @@ cdef class KnmMatrix:
         return self.data_view[j][i]
 
     def plot(self, mode="amplitude", cmap=None, show=True, filename=None):
-        """Plots the coupling coefficient matrix.
+        """Plots the coupling coefficient matrix as a color-mesh.
 
         Parameters
         ----------
@@ -768,6 +806,10 @@ def make_bayerhelms_matrix(
     -------
     kmat : :class:`.KnmMatrix`
         The resulting scattering matrix as a :class:`.KnmMatrix` object.
+
+    Examples
+    --------
+    See :ref:`arbitrary_scatter_matrices`.
     """
     from finesse.utilities.homs import make_modes
 
@@ -822,6 +864,10 @@ def make_scatter_matrix(mtype, *args, **kwargs):
     -------
     kmat : :class:`.KnmMatrix`
         The resulting scattering matrix as a :class:`.KnmMatrix` object.
+
+    Examples
+    --------
+    See :ref:`arbitrary_scatter_matrices`.
     """
     mtype_to_func = {"bayerhelms": make_bayerhelms_matrix}
 
