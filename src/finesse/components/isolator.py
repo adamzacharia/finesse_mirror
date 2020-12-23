@@ -9,8 +9,7 @@ import numpy as np
 from finesse.knm import KnmMatrix
 
 from finesse.components.modal.isolator import (
-    IsolatorWorkspace,
-    IsolatorConnections,
+    IsolatorWorkspace
 )
 from finesse.components.general import Connector, InteractionType
 from finesse.components.node import NodeDirection, NodeType
@@ -34,7 +33,7 @@ class Isolator(Connector):
     """
 
     def __init__(self, name, S=0.0):
-        super().__init__(name, IsolatorConnections)
+        super().__init__(name)
 
         self.S = S
 

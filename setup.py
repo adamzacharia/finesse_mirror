@@ -146,6 +146,7 @@ def ext_modules():
         ("knm.pyx", open_mp_args),
         ("components/workspace.pyx", {}),
         ("components/mechanical.pyx", {}),
+        ("components/modal/workspace.pyx", {}),
         ("components/modal/mirror.pyx", {}),
         ("components/modal/beamsplitter.pyx", {}),
         ("components/modal/signal.pyx", {}),

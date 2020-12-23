@@ -13,7 +13,7 @@ from finesse.components.general import (
     _conn_abcd_return,
 )
 from finesse.components.workspace import ConnectionSetting
-from finesse.components.modal.space import space_fill, SpaceWorkspace, SpaceConnections
+from finesse.components.modal.space import space_fill, SpaceWorkspace
 from finesse.components.node import NodeDirection, NodeType, Port
 
 
@@ -91,7 +91,7 @@ class Space(Connector):
                     "Cannot create an unconnected space without providing a name"
                 )
 
-        super().__init__(name, SpaceConnections)
+        super().__init__(name)
 
         self.__portA = portA
         self.__portB = portB

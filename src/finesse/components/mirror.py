@@ -13,7 +13,6 @@ from finesse.utilities import refractive_index
 from finesse.components.modal.mirror import (
     mirror_fill,
     MirrorWorkspace,
-    MirrorConnections,
 )
 from finesse.components.general import InteractionType, _conn_abcd_return
 from finesse.components.surface import Surface
@@ -99,7 +98,7 @@ class Mirror(Surface):
         signal_gain=1e-9,
     ):
         super().__init__(
-            name, R, T, L, phi, Rc, xbeta, ybeta, mass, signal_gain, MirrorConnections
+            name, R, T, L, phi, Rc, xbeta, ybeta, mass, signal_gain
         )
 
         self._add_port("p1", NodeType.OPTICAL)

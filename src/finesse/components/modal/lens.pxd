@@ -5,6 +5,7 @@ from finesse.knm cimport KnmMatrix, KnmWorkspace
 from finesse.components.workspace cimport ConnectorWorkspace
 from finesse.element cimport BaseCValues
 from finesse.simulations.base cimport BaseSimulation
+from finesse.components.modal.workspace cimport KnmConnectorWorkspace
 
 from finesse.cyexpr cimport (
     cy_expr,
@@ -38,7 +39,7 @@ cdef class LensConnections:
         lens_connections conn_ptrs
 
 
-cdef class LensWorkspace(ConnectorWorkspace):
+cdef class LensWorkspace(KnmConnectorWorkspace):
     cdef public:
         # Complete scattering matrices for each propagation direction
         KnmMatrix K12
@@ -73,10 +74,8 @@ cdef class LensWorkspace(ConnectorWorkspace):
 
     cpdef compile_abcd_cy_exprs(self)
     cpdef update_parameter_values(self)
-
-
-cdef void initialise_knm_workspaces(LensWorkspace ws) nogil
-cdef void free_knm_workspaces(LensWorkspace ws) nogil
-cdef void flag_changing_knm_workspaces(LensWorkspace ws)
-cdef void update_changing_knm_workspaces(LensWorkspace ws) nogil
-cdef void compute_scattering_matrices(LensWorkspace ws)
+    cdef void initialise_knm_workspaces(LensWorkspace ws) nogil
+    cdef void free_knm_workspaces(LensWorkspace ws) nogil
+    cdef void flag_changing_knm_workspaces(LensWorkspace ws)
+    cdef void update_changing_knm_workspaces(LensWorkspace ws) nogil
+    cdef void compute_scattering_matrices(LensWorkspace ws)

@@ -45,7 +45,7 @@ cdef class LensConnections:
         self.conn_ptrs.P2i_P1o = <PyObject**>self.P2i_P1o.views
 
 
-cdef class LensWorkspace(ConnectorWorkspace):
+cdef class LensWorkspace(KnmConnectorWorkspace):
     def __init__(self, owner, BaseSimulation sim, refill):
         super().__init__(
             owner,
@@ -101,110 +101,111 @@ cdef class LensWorkspace(ConnectorWorkspace):
         if self.sym_abcd_Cy != NULL:
             self.abcd_y[1][0] = cy_expr_eval(self.sym_abcd_Cy)
 
+    cdef void initialise_knm_workspaces(LensWorkspace ws) nogil:
+        cdef:
+            NodeBeamParam q_p1i = ws.sim.trace[ws.P1i_id]
+            NodeBeamParam q_p1o = ws.sim.trace[ws.P1o_id]
+            NodeBeamParam q_p2i = ws.sim.trace[ws.P2i_id]
+            NodeBeamParam q_p2o = ws.sim.trace[ws.P2o_id]
+
+            # Beam parameters for matched propagation of inputs
+            complex_t qx_p1o_matched_trns, qy_p1o_matched_trns
+            complex_t qx_p2o_matched_trns, qy_p2o_matched_trns
+
+            double lambda0 = ws.sim.model_data.lambda0
+            int maxtem = ws.sim.model_data.maxtem
+
+        # Transmission at port p1 -> p2
+        qx_p2o_matched_trns = transform_q(ws.abcd_x, q_p1i.qx, ws.nr1, ws.nr2)
+        knm_ws_init(
+            &ws.K12_ws_x, qx_p2o_matched_trns, q_p2o.qx, 0, 0, ws.nr2, lambda0, maxtem,
+        )
+        qy_p2o_matched_trns = transform_q(ws.abcd_y, q_p1i.qy, ws.nr1, ws.nr2)
+        knm_ws_init(
+            &ws.K12_ws_y, qy_p2o_matched_trns, q_p2o.qy, 0, 0, ws.nr2, lambda0, maxtem,
+        )
+
+        # Transmission at port p2 -> p1
+        qx_p1o_matched_trns = transform_q(ws.abcd_x, q_p2i.qx, ws.nr2, ws.nr1)
+        knm_ws_init(
+            &ws.K21_ws_x, qx_p1o_matched_trns, q_p1o.qx, 0, 0, ws.nr1, lambda0, maxtem,
+        )
+        qy_p1o_matched_trns = transform_q(ws.abcd_y, q_p2i.qy, ws.nr2, ws.nr1)
+        knm_ws_init(
+            &ws.K21_ws_y, qy_p1o_matched_trns, q_p1o.qy, 0, 0, ws.nr1, lambda0, maxtem,
+        )
+
+    cdef void free_knm_workspaces(LensWorkspace ws) nogil:
+        knm_ws_free(&ws.K12_ws_x)
+        knm_ws_free(&ws.K12_ws_y)
+        knm_ws_free(&ws.K21_ws_x)
+        knm_ws_free(&ws.K21_ws_y)
+
+    cdef void flag_changing_knm_workspaces(LensWorkspace ws):
+        cdef:
+            NodeBeamParam q_p1i = ws.sim.trace[ws.P1i_id]
+            NodeBeamParam q_p2i = ws.sim.trace[ws.P2i_id]
+
+            bint is_changing = q_p1i.is_changing or q_p2i.is_changing
+
+        # Transmission at port p1 -> p2
+        ws.K12_ws_x.is_mm_changing = is_changing
+        ws.K12_ws_y.is_mm_changing = is_changing
+
+        if knm_ws_is_changing(&ws.K12_ws_x) or knm_ws_is_changing(&ws.K12_ws_y):
+            LOGGER.info("%s.K12 is changing", ws.owner.name)
+
+        # Transmission at port p2 -> p1
+        ws.K21_ws_x.is_mm_changing = is_changing
+        ws.K21_ws_y.is_mm_changing = is_changing
+
+        if knm_ws_is_changing(&ws.K21_ws_x) or knm_ws_is_changing(&ws.K21_ws_y):
+            LOGGER.info("%s.K21 is changing", ws.owner.name)
+
+    cdef void update_changing_knm_workspaces(LensWorkspace ws) nogil:
+        cdef:
+            NodeBeamParam q_p1i = ws.sim.trace[ws.P1i_id]
+            NodeBeamParam q_p1o = ws.sim.trace[ws.P1o_id]
+            NodeBeamParam q_p2i = ws.sim.trace[ws.P2i_id]
+            NodeBeamParam q_p2o = ws.sim.trace[ws.P2o_id]
+
+            complex_t qx_p1o_matched_trns, qy_p1o_matched_trns
+            complex_t qx_p2o_matched_trns, qy_p2o_matched_trns
+
+        if ws.K12_ws_x.is_mm_changing:
+            qx_p2o_matched_trns = transform_q(ws.abcd_x, q_p1i.qx, ws.nr1, ws.nr2)
+            knm_ws_recompute_mismatch(&ws.K12_ws_x, qx_p2o_matched_trns, q_p2o.qx)
+
+        if ws.K12_ws_y.is_mm_changing:
+            qy_p2o_matched_trns = transform_q(ws.abcd_y, q_p1i.qy, ws.nr1, ws.nr2)
+            knm_ws_recompute_mismatch(&ws.K12_ws_y, qy_p2o_matched_trns, q_p2o.qy)
+
+        if ws.K21_ws_x.is_mm_changing:
+            qx_p1o_matched_trns = transform_q(ws.abcd_x, q_p2i.qx, ws.nr2, ws.nr1)
+            knm_ws_recompute_mismatch(&ws.K21_ws_x, qx_p1o_matched_trns, q_p1o.qx)
+
+        if ws.K21_ws_y.is_mm_changing:
+            qy_p1o_matched_trns = transform_q(ws.abcd_y, q_p2i.qy, ws.nr2, ws.nr1)
+            knm_ws_recompute_mismatch(&ws.K21_ws_y, qy_p1o_matched_trns, q_p1o.qy)
+
+
+    cdef void compute_scattering_matrices(LensWorkspace ws):
+        # Transmission p1 -> p2
+        if knm_ws_is_changing(&ws.K12_ws_x) or knm_ws_is_changing(&ws.K12_ws_y):
+            compute_knm_matrix_bh(&ws.K12_ws_x, &ws.K12_ws_y, ws.sim.homs_view, ws.K12.data_view)
+            reverse_gouy_phases(ws.K12.data_view, ws.sim.homs_view, &ws.K12_ws_x, &ws.K12_ws_y, ws.K12.data_view)
+
+            if ws.sim.model_data.zero_K00:
+                zero_tem00_phase(ws.K12.data_view, ws.K12.data_view)
+
+        # Transmission p2 -> p1
+        if knm_ws_is_changing(&ws.K21_ws_x) or knm_ws_is_changing(&ws.K21_ws_y):
+            compute_knm_matrix_bh(&ws.K21_ws_x, &ws.K21_ws_y, ws.sim.homs_view, ws.K21.data_view)
+            reverse_gouy_phases(ws.K21.data_view, ws.sim.homs_view, &ws.K21_ws_x, &ws.K21_ws_y, ws.K21.data_view)
+
+            if ws.sim.model_data.zero_K00:
+                zero_tem00_phase(ws.K21.data_view, ws.K21.data_view)
+
 
 # TODO (sjr) make c_lens_fill function?
 
-cdef void initialise_knm_workspaces(LensWorkspace ws) nogil:
-    cdef:
-        NodeBeamParam q_p1i = ws.sim.trace[ws.P1i_id]
-        NodeBeamParam q_p1o = ws.sim.trace[ws.P1o_id]
-        NodeBeamParam q_p2i = ws.sim.trace[ws.P2i_id]
-        NodeBeamParam q_p2o = ws.sim.trace[ws.P2o_id]
-
-        # Beam parameters for matched propagation of inputs
-        complex_t qx_p1o_matched_trns, qy_p1o_matched_trns
-        complex_t qx_p2o_matched_trns, qy_p2o_matched_trns
-
-        double lambda0 = ws.sim.model_data.lambda0
-        int maxtem = ws.sim.model_data.maxtem
-
-    # Transmission at port p1 -> p2
-    qx_p2o_matched_trns = transform_q(ws.abcd_x, q_p1i.qx, ws.nr1, ws.nr2)
-    knm_ws_init(
-        &ws.K12_ws_x, qx_p2o_matched_trns, q_p2o.qx, 0, 0, ws.nr2, lambda0, maxtem,
-    )
-    qy_p2o_matched_trns = transform_q(ws.abcd_y, q_p1i.qy, ws.nr1, ws.nr2)
-    knm_ws_init(
-        &ws.K12_ws_y, qy_p2o_matched_trns, q_p2o.qy, 0, 0, ws.nr2, lambda0, maxtem,
-    )
-
-    # Transmission at port p2 -> p1
-    qx_p1o_matched_trns = transform_q(ws.abcd_x, q_p2i.qx, ws.nr2, ws.nr1)
-    knm_ws_init(
-        &ws.K21_ws_x, qx_p1o_matched_trns, q_p1o.qx, 0, 0, ws.nr1, lambda0, maxtem,
-    )
-    qy_p1o_matched_trns = transform_q(ws.abcd_y, q_p2i.qy, ws.nr2, ws.nr1)
-    knm_ws_init(
-        &ws.K21_ws_y, qy_p1o_matched_trns, q_p1o.qy, 0, 0, ws.nr1, lambda0, maxtem,
-    )
-
-cdef void free_knm_workspaces(LensWorkspace ws) nogil:
-    knm_ws_free(&ws.K12_ws_x)
-    knm_ws_free(&ws.K12_ws_y)
-    knm_ws_free(&ws.K21_ws_x)
-    knm_ws_free(&ws.K21_ws_y)
-
-cdef void flag_changing_knm_workspaces(LensWorkspace ws):
-    cdef:
-        NodeBeamParam q_p1i = ws.sim.trace[ws.P1i_id]
-        NodeBeamParam q_p2i = ws.sim.trace[ws.P2i_id]
-
-        bint is_changing = q_p1i.is_changing or q_p2i.is_changing
-
-    # Transmission at port p1 -> p2
-    ws.K12_ws_x.is_mm_changing = is_changing
-    ws.K12_ws_y.is_mm_changing = is_changing
-
-    if knm_ws_is_changing(&ws.K12_ws_x) or knm_ws_is_changing(&ws.K12_ws_y):
-        LOGGER.info("%s.K12 is changing", ws.owner.name)
-
-    # Transmission at port p2 -> p1
-    ws.K21_ws_x.is_mm_changing = is_changing
-    ws.K21_ws_y.is_mm_changing = is_changing
-
-    if knm_ws_is_changing(&ws.K21_ws_x) or knm_ws_is_changing(&ws.K21_ws_y):
-        LOGGER.info("%s.K21 is changing", ws.owner.name)
-
-cdef void update_changing_knm_workspaces(LensWorkspace ws) nogil:
-    cdef:
-        NodeBeamParam q_p1i = ws.sim.trace[ws.P1i_id]
-        NodeBeamParam q_p1o = ws.sim.trace[ws.P1o_id]
-        NodeBeamParam q_p2i = ws.sim.trace[ws.P2i_id]
-        NodeBeamParam q_p2o = ws.sim.trace[ws.P2o_id]
-
-        complex_t qx_p1o_matched_trns, qy_p1o_matched_trns
-        complex_t qx_p2o_matched_trns, qy_p2o_matched_trns
-
-    if ws.K12_ws_x.is_mm_changing:
-        qx_p2o_matched_trns = transform_q(ws.abcd_x, q_p1i.qx, ws.nr1, ws.nr2)
-        knm_ws_recompute_mismatch(&ws.K12_ws_x, qx_p2o_matched_trns, q_p2o.qx)
-
-    if ws.K12_ws_y.is_mm_changing:
-        qy_p2o_matched_trns = transform_q(ws.abcd_y, q_p1i.qy, ws.nr1, ws.nr2)
-        knm_ws_recompute_mismatch(&ws.K12_ws_y, qy_p2o_matched_trns, q_p2o.qy)
-
-    if ws.K21_ws_x.is_mm_changing:
-        qx_p1o_matched_trns = transform_q(ws.abcd_x, q_p2i.qx, ws.nr2, ws.nr1)
-        knm_ws_recompute_mismatch(&ws.K21_ws_x, qx_p1o_matched_trns, q_p1o.qx)
-
-    if ws.K21_ws_y.is_mm_changing:
-        qy_p1o_matched_trns = transform_q(ws.abcd_y, q_p2i.qy, ws.nr2, ws.nr1)
-        knm_ws_recompute_mismatch(&ws.K21_ws_y, qy_p1o_matched_trns, q_p1o.qy)
-
-
-cdef void compute_scattering_matrices(LensWorkspace ws):
-    # Transmission p1 -> p2
-    if knm_ws_is_changing(&ws.K12_ws_x) or knm_ws_is_changing(&ws.K12_ws_y):
-        compute_knm_matrix_bh(&ws.K12_ws_x, &ws.K12_ws_y, ws.sim.homs_view, ws.K12.data_view)
-        reverse_gouy_phases(ws.K12.data_view, ws.sim.homs_view, &ws.K12_ws_x, &ws.K12_ws_y, ws.K12.data_view)
-
-        if ws.sim.model_data.zero_K00:
-            zero_tem00_phase(ws.K12.data_view, ws.K12.data_view)
-
-    # Transmission p2 -> p1
-    if knm_ws_is_changing(&ws.K21_ws_x) or knm_ws_is_changing(&ws.K21_ws_y):
-        compute_knm_matrix_bh(&ws.K21_ws_x, &ws.K21_ws_y, ws.sim.homs_view, ws.K21.data_view)
-        reverse_gouy_phases(ws.K21.data_view, ws.sim.homs_view, &ws.K21_ws_x, &ws.K21_ws_y, ws.K21.data_view)
-
-        if ws.sim.model_data.zero_K00:
-            zero_tem00_phase(ws.K21.data_view, ws.K21.data_view)

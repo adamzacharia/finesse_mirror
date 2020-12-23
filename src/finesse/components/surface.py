@@ -80,10 +80,9 @@ class Surface(ABC, Connector):
         xbeta,
         ybeta,
         mass,
-        signal_gain,
-        connections_type=None,
+        signal_gain
     ):
-        super().__init__(name, connections_type=connections_type)
+        super().__init__(name)
 
         # only in constructor allow setting of none of R, T, L
         # -> default to equally reflective and tranmissive with no loss
