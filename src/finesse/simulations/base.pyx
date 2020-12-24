@@ -1189,7 +1189,8 @@ cdef class BaseSimulation:
             # stored in the relevant cy_expr** field of the associated
             # workspace -> note that the cy_expr* element is NULL for non
             # changing elements
-            ws.compile_abcd_cy_exprs()
+            if self.is_modal:
+                ws.compile_abcd_cy_exprs()
         for vws in self.variable_workspaces:
             ws.compile_cy_exprs()
 
