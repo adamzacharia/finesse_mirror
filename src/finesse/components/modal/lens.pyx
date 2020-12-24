@@ -72,8 +72,10 @@ cdef class LensWorkspace(ConnectorWorkspace):
     cpdef compile_abcd_cy_exprs(self):
         cdef:
             dict abcd_handles = self.owner._abcd_matrices
-            cdef object[:, ::1] Mx_sym = abcd_handles["x"][0]
-            cdef object[:, ::1] My_sym = abcd_handles["y"][0]
+            tuple keyx = (self.owner.p1.i, self.owner.p2.o, "x")
+            tuple keyy = (self.owner.p1.i, self.owner.p2.o, "y")
+            cdef object[:, ::1] Mx_sym = abcd_handles[keyx][0]
+            cdef object[:, ::1] My_sym = abcd_handles[keyy][0]
 
         # NOTE (sjr) Only element C of a Lens ABCD matrix can possibly change
 
