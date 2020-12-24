@@ -131,10 +131,10 @@ class Detector(ABC, ModelElement):
             Identifier for the mode indices to generate. This can be:
 
             - An iterable of mode indices, where each element in the iterable must unpack to two
-            integer convertible values.
+              integer convertible values.
 
             - A string identifying the type of modes to include, must be one of "even", "odd",
-            "tangential" (or "x") or "sagittal" (or "y").
+              "tangential" (or "x") or "sagittal" (or "y").
 
         maxtem : int, optional; default: None
             Optional maximum mode order, applicable only for when `select` is a string. This is

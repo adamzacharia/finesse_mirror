@@ -147,7 +147,9 @@ class Filter(Connector):
         else:
             w = None
 
-        w, mag, phase = scipy.signal.bode(self.sys)
+        w, mag, phase = scipy.signal.bode(
+            tuple(np.array(_, dtype=float) for _ in self.sys)
+        )
 
         fig, axs = plt.subplots(2, 1, sharex=True)
         axs[0].semilogx(w / 2 / np.pi, mag)
