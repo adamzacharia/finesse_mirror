@@ -12,7 +12,7 @@ from finesse.components.modal.lens import (
     LensWorkspace,
     LensConnections,
 )
-from finesse.components.general import Connector, InteractionType, _conn_abcd_return
+from finesse.components.general import Connector, InteractionType
 from finesse.components.node import NodeDirection, NodeType
 from finesse.parameter import model_parameter, Rebuild
 from finesse.utilities import refractive_index
@@ -74,26 +74,25 @@ class Lens(Connector):
             interaction_type=InteractionType.TRANSMISSION,
         )
 
-        # Set up symbolic ABCD matrices
-        self.__symbolise_ABCDs("x")
-        self.__symbolise_ABCDs("y")
-
     def _check_f(self, value):
         if value == 0:
             raise ValueError("Focal length of lens must be non-zero.")
 
         return value
 
+    def _resymbolise_ABCDs(self):
+        self.__symbolise_ABCDs("x")
+        self.__symbolise_ABCDs("y")
+
     def __symbolise_ABCDs(self, direction):
         # TODO (sjr) Not using direction currently but will split
         #            into fx, fy soon to support astigmatic lenses
         M_sym = np.array([[1.0, 0.0], [-1.0 / self.f.ref, 1.0]])
         M_num = np.array(M_sym, dtype=np.float64)
-
-        self._abcd_matrices[direction] = (
-            M_sym,
-            M_num,
-        )
+        key = (self.p1.i, self.p2.o, direction)
+        self._abcd_matrices[key] = (M_sym, M_num)
+        key = (self.p2.i, self.p1.o, direction)
+        self._abcd_matrices[key] = (M_sym, M_num)
 
     @property
     def abcdx(self):
@@ -103,7 +102,7 @@ class Lens(Connector):
 
         :getter: Returns a copy of the (numeric) ABCD matrix for this coupling (read-only).
         """
-        _, M = self._abcd_matrices["x"]
+        _, M = self._abcd_matrices[(self.p1.i, self.p2.o, "x")]
         return M.copy()
 
     @property
@@ -114,7 +113,7 @@ class Lens(Connector):
 
         :getter: Returns a copy of the (numeric) ABCD matrix for this coupling (read-only).
         """
-        _, M = self._abcd_matrices["y"]
+        _, M = self._abcd_matrices[(self.p1.i, self.p2.o, "y")]
         return M.copy()
 
     def ABCD(
@@ -145,12 +144,7 @@ class Lens(Connector):
         See :meth:`.Connector.ABCD` for descriptions of parameters, return values and possible
         exceptions.
         """
-        from_node, to_node = self._parse_from_to_nodes(from_node, to_node)
-        self.check_coupling(from_node, to_node)
-
-        M_sym, M_num = self._abcd_matrices[direction]
-
-        return _conn_abcd_return(M_sym, M_num, symbolic, copy, retboth)
+        return super().ABCD(from_node, to_node, direction, symbolic, copy, retboth)
 
     def actuate_f(self, dioptres, direction=("x", "y")):
         r"""Actuate on the focal length of the lens with a
@@ -213,15 +207,21 @@ class Lens(Connector):
         ws.set_fill_fn(self._fill_matrix)
 
         if sim.is_modal:
-            _, ws.abcd_x = self._abcd_matrices["x"]
-            _, ws.abcd_y = self._abcd_matrices["y"]
+            key = (self.p1.i, self.p2.o, "x")
+            _, ws.abcd_x = self._abcd_matrices[key]
+            key = (self.p1.i, self.p2.o, "y")
+            _, ws.abcd_y = self._abcd_matrices[key]
 
         return ws
 
     def __allocate_knm_matrices(self, ws: LensWorkspace):
         Is = np.eye(ws.sim.nhoms, dtype=np.complex128)
-        ws.K12 = KnmMatrix(Is.copy(), self, kdir="12")
-        ws.K21 = KnmMatrix(Is.copy(), self, kdir="21")
+        for coupling in "12", "21":
+            setattr(
+                ws,
+                f"K{coupling}",
+                KnmMatrix(Is.copy(), ws.sim.homs_view, self.name, coupling),
+            )
 
     def __set_audio_ws_knm_matrix_refs(self, ws):
         DC = ws.sim.DC

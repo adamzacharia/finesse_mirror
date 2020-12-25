@@ -71,7 +71,10 @@ def make_modes(select=None, maxtem=None, unique=True):
 
     """
     if select is None and maxtem is None:
-        raise ValueError("""Arguments 'select' and 'maxtem' cannot both be None.""")
+        raise ValueError(
+            f"Error in make_modes:\n"
+            f"    arguments select and maxtem cannot both be None"
+        )
 
     if select is None:
         _check_maxtem(maxtem)

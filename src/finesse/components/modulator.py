@@ -218,8 +218,12 @@ class Modulator(Connector, FrequencyGenerator):
 
     def __allocate_knm_matrices(self, ws):
         Is = np.eye(ws.sim.nhoms, dtype=np.complex128)
-        ws.K12 = KnmMatrix(Is.copy(), self, kdir="12")
-        ws.K21 = KnmMatrix(Is.copy(), self, kdir="21")
+        for coupling in "12", "21":
+            setattr(
+                ws,
+                f"K{coupling}",
+                KnmMatrix(Is.copy(), ws.sim.homs_view, self.name, coupling)
+            )
 
     def __set_audio_ws_knm_matrix_refs(self, ws):
         DC = ws.sim.DC

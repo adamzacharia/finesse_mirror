@@ -456,13 +456,16 @@ cdef class ElementWorkspace:
                         (<BaseCValues>self.values).get_param_ptr(p.name, &self.chprm_target[i])
                         i += 1
 
-    cpdef int compile_cy_exprs(self, object sim) except -1:
+    cpdef int compile_cy_exprs(self) except -1:
         if not self.num_changing_parameters:
             return 0
 
         for i in range(self.num_changing_parameters):
             if (<Parameter>self.chprm[i]).state == ParameterState.Symbolic:
-                if cy_expr_init(self.chprm_expr[i], (<Parameter>self.chprm[i]).value, sim) == -1:
+                if cy_expr_init(
+                    self.chprm_expr[i],
+                    (<Parameter>self.chprm[i]).value
+                ) == -1:
                     return -1
 
         return 0
@@ -493,7 +496,7 @@ cdef class ElementWorkspace:
                     raise MemoryError()
 
                 if (<Parameter>self.chprm[i]).state == ParameterState.Numeric:
-                    self.chprm_target[i][0] = (<Parameter>self.chprm[i]).__value
+                    self.chprm_target[i][0] = (<Parameter>self.chprm[i]).__cvalue
                 elif (<Parameter>self.chprm[i]).state == ParameterState.NONE:
                     self.chprm_target[i][0] = 0 # maybe should be NaN?
                 elif (<Parameter>self.chprm[i]).state == ParameterState.Symbolic:

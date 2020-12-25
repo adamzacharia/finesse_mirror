@@ -15,7 +15,7 @@ from finesse.components.modal.mirror import (
     MirrorWorkspace,
     MirrorConnections,
 )
-from finesse.components.general import InteractionType, _conn_abcd_return
+from finesse.components.general import InteractionType
 from finesse.components.surface import Surface
 from finesse.components.node import NodeDirection, NodeType
 
@@ -149,9 +149,6 @@ class Mirror(Surface):
         self._register_node_coupling("Z_P2o", self.mech.z, self.p2.o)
 
         self.__changing_check = set((self.R, self.T, self.phi, self.xbeta, self.ybeta))
-
-        # Set up symbolic ABCD matrices
-        self._resymbolise_ABCDs()
 
     def _resymbolise_ABCDs(self):
         # -> reflections
@@ -337,12 +334,7 @@ class Mirror(Surface):
         See :meth:`.Connector.ABCD` for descriptions of parameters, return values and possible
         exceptions.
         """
-        from_node, to_node = self._parse_from_to_nodes(from_node, to_node)
-        self.check_coupling(from_node, to_node)
-
-        M_sym, M_num = self._abcd_matrices[(from_node, to_node, direction)]
-
-        return _conn_abcd_return(M_sym, M_num, symbolic, copy, retboth)
+        return super().ABCD(from_node, to_node, direction, symbolic, copy, retboth)
 
     def _get_workspace(self, sim):
         _, is_changing = self._eval_parameters()
@@ -398,10 +390,13 @@ class Mirror(Surface):
         Is = np.eye(ws.sim.nhoms, dtype=np.complex128)
         losses = np.ones(ws.sim.nhoms)
 
-        couplings = ["11", "12", "21", "22"]
-        for c in couplings:
-            setattr(ws, f"K{c}", KnmMatrix(Is.copy(), self, kdir=c))
-            setattr(ws, f"K{c}_loss", losses.copy())
+        for coupling in "11", "12", "21", "22":
+            setattr(
+                ws,
+                f"K{coupling}",
+                KnmMatrix(Is.copy(), ws.sim.homs_view, self.name, coupling),
+            )
+            setattr(ws, f"K{coupling}_loss", losses.copy())
 
     def __set_audio_ws_knm_matrix_refs(self, ws):
         DC = ws.sim.DC

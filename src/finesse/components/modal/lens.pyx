@@ -72,8 +72,10 @@ cdef class LensWorkspace(ConnectorWorkspace):
     cpdef compile_abcd_cy_exprs(self):
         cdef:
             dict abcd_handles = self.owner._abcd_matrices
-            cdef object[:, ::1] Mx_sym = abcd_handles["x"][0]
-            cdef object[:, ::1] My_sym = abcd_handles["y"][0]
+            tuple keyx = (self.owner.p1.i, self.owner.p2.o, "x")
+            tuple keyy = (self.owner.p1.i, self.owner.p2.o, "y")
+            cdef object[:, ::1] Mx_sym = abcd_handles[keyx][0]
+            cdef object[:, ::1] My_sym = abcd_handles[keyy][0]
 
         # NOTE (sjr) Only element C of a Lens ABCD matrix can possibly change
 
@@ -81,13 +83,13 @@ cdef class LensWorkspace(ConnectorWorkspace):
             ch_sym = Mx_sym[1][0].eval(keep_changing_symbols=True)
             if isinstance(ch_sym, Symbol):
                 self.sym_abcd_Cx = cy_expr_new()
-                cy_expr_init(self.sym_abcd_Cx, ch_sym, self.sim)
+                cy_expr_init(self.sym_abcd_Cx, ch_sym)
 
         if isinstance(My_sym[1][0], Symbol):
             ch_sym = My_sym[1][0].eval(keep_changing_symbols=True)
             if isinstance(ch_sym, Symbol):
                 self.sym_abcd_Cy = cy_expr_new()
-                cy_expr_init(self.sym_abcd_Cy, ch_sym, self.sim)
+                cy_expr_init(self.sym_abcd_Cy, ch_sym)
 
     @cython.boundscheck(False)
     @cython.wraparound(False)

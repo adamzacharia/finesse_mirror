@@ -5,6 +5,8 @@ cdef extern from "tinyexpr.h" nogil:
     ctypedef struct te_variable:
         const char* name
         const void* address
+        int type
+        void* context
 
     cdef te_expr* te_compile(
         const char* expression,
@@ -31,11 +33,7 @@ cdef struct cy_expr:
 
 cdef cy_expr* cy_expr_new() nogil
 
-cdef int cy_expr_init(
-    cy_expr* ex,
-    object operation,
-    object sim,
-) except -1
+cdef int cy_expr_init(cy_expr* ex, object operation) except -1
 
 cdef void cy_expr_free(cy_expr* ex) nogil
 

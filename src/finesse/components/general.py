@@ -190,6 +190,7 @@ class Connector(ModelElement):
         self.__interaction_types = {}
 
         self._abcd_matrices = {}
+        self.__abcds_symbolised = False
 
         self.knm_logging = set()  # set of "Knm" strings representing matrices to log
 
@@ -454,6 +455,10 @@ class Connector(ModelElement):
             to_node = to_node.o
 
         return from_node, to_node
+    
+    def _resymbolise_ABCDs(self):
+        # By default components will not have to resymbolise optical ABCD matrices
+        pass
 
     def ABCD(
         self,
@@ -464,8 +469,7 @@ class Connector(ModelElement):
         copy=True,
         retboth=False,
     ):
-        """ABCD matrix computation for a generic component.
-
+        """
         Parameters
         ----------
         from_node : :class:`.OpticalNode` or :class:`.Port` or str or int
@@ -510,13 +514,31 @@ class Connector(ModelElement):
         from_node, to_node = self._parse_from_to_nodes(from_node, to_node)
         self.check_coupling(from_node, to_node)
 
-        M_sym = np.eye(2, dtype=object)
-        M_num = np.eye(2)
+        if not self.__abcds_symbolised:
+            self._resymbolise_ABCDs()
+            self.__abcds_symbolised = True
+
+        key = (from_node, to_node, direction)
+
+        if key not in self._abcd_matrices:
+            # If an optical coupling exists and no abcd has been specfied
+            # then we can assume it is an identity transformation
+            M_sym = np.eye(2, dtype=object)
+            M_num = np.eye(2)
+        else:
+            M_sym, M_num = self._abcd_matrices[key]
+
+            if M_sym is None : 
+                # Symbolic M is None if an error occurred during the tracing
+                # In such a case M_num is a TotalReflectionError or
+                # some other exception instance
+                raise M_num
 
         return _conn_abcd_return(M_sym, M_num, symbolic, copy, retboth)
 
 
 def _conn_abcd_return(M_sym, M_num, symbolic: bool, copy: bool, retboth: bool):
+    """Helper function for handling symbolic and numeric ABCD matrices in functions."""
     if copy:
         Ms = M_sym.copy()
         Mn = M_num.copy()
