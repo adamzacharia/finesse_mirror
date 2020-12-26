@@ -807,10 +807,12 @@ cdef object c_beamsplitter_fill(ConnectorWorkspace cws):
     
     # Phase on reflection is not equal if nr1 != nr2 and AoI != 0
     # so the usual i on transmission phase no longer works.
-    # Uses N=0, Eq.2.25 in Living Rev Relativ (2016) 19:3 DOI 10.1007/s41114-016-0002-8
+    # Uses N=-1, Eq.2.25 in Living Rev Relativ (2016) 19:3 DOI 10.1007/s41114-016-0002-8
     phi_r1 = 2 * phi * ws.cos_alpha * ws.nr1
     phi_r2 = -2 * phi * ws.cos_alpha_2 * ws.nr2
-    phi_t = 0.5 * (phi_r1 + phi_r2) - (np.pi/2) 
+    phi_t = 0.5 * (phi_r1 + phi_r2) + (np.pi/2) 
+    
+    print(phi_r1, phi_r2, phi_t)
 
     for i in range(ws.sim.num_frequencies):
         freq = ws.sim.frequency_info[i]
