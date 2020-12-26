@@ -134,76 +134,6 @@ def evaluate(x):
         return x.eval()
 
 
-cdef construct_grids(dict kwargs):
-    """Constructs N-dimensional meshgrids from the arguments
-    provided.
-
-    If a combination of parameters in the keyword-arguments are
-    all of type :class:`numpy.ndarray`, then a meshgrid is formed
-    from these arguments. The dictionary returned from this function
-    contains the parameter names with updated values (i.e. grids).
-
-    Note that for each combination, if any of the parameters in the
-    combo are not :class:`numpy.ndarray` instances then the entry in
-    the returned dictionary for these parameters is unchanged from
-    the value passed in.
-
-    Parameters
-    ----------
-    kwargs : keyword-arguments
-        Parameters with their value(s).
-
-    Returns
-    -------
-    formed : dict
-        A new dictionary with updated values from `kwargs`, or just
-        `kwargs` itself if the number of array-like values in `kwargs`
-        is less than two.
-
-    changed : bool
-        Flag indicating whether any meshgrids were constructed.
-    """
-
-    cdef:
-        bint changed = False  # were any meshgrids constructed?
-        bint all_arrays
-        int n_arrays = 0
-        list combos
-        dict values = {}
-
-    for v in kwargs.values():
-        if isinstance(v, np.ndarray):
-            n_arrays += 1
-
-    if n_arrays < 2:  # cannot form any meshgrids with fewer than 2 arrays
-        return kwargs, changed
-
-    combos = list(combinations(kwargs.items(), n_arrays))
-
-    for kv_pairs in combos:
-        ks = [kvp[0] for kvp in kv_pairs]  # parameter names
-        vs = [kvp[1] for kvp in kv_pairs]  # parameter values
-
-        all_arrays = True
-        for v in vs:
-            if not isinstance(v, np.ndarray):
-                all_arrays = False
-                break
-
-        if all_arrays:
-            vs = np.meshgrid(*vs)
-            for k, v in zip(ks, vs):
-                values[k] = v
-
-            changed = True
-        else:
-            for k, v in zip(ks, vs):
-                if k not in values:
-                    values[k] = v
-
-    return values, changed
-
-
 class Symbol:
     __add__ = OPERATORS["__add__"]
     __sub__ = OPERATORS["__sub__"]
@@ -374,24 +304,21 @@ class Operation(Symbol):
         self.args = tuple(as_symbol(_) for _ in args)
         self.op = operation
 
-    def eval(self, bint grids=False, **kwargs):
-        """Evaluates the operation, substituting parameter values for those
-        in `kwargs` if present.
+    def eval(self, **kwargs):
+        """Evaluates the operation.
 
-        Parameters
-        ----------
-        grids : bool, optional; default: False
-            Whether to construct meshgrids of multiple array-like parameter
-            substitutions present in `kwargs`.
+        Parameter substitutions can be given via an optional
+        ``subs`` dict (mapping parameters to substituted values).
+
+        Returns
+        -------
+        result : number or array-like
+            The single-valued result of evaluation of the operation (if no
+            substitutions given, or all substitutions are scalar-valued). Otherwise,
+            if any parameter substitution was a :class:`numpy.ndarray`, then a corresponding array
+            of results.
         """
-        if grids:
-            if "__grids_constructed" not in kwargs:
-                formed, changed = construct_grids(kwargs)
-                if changed:
-                    kwargs.update(formed)
-                    kwargs["__grids_constructed"] = True
-
-        return self.op(*(_.eval(grids=grids, **kwargs) for _ in self.args))
+        return self.op(*(_.eval(**kwargs) for _ in self.args))
 
     def __eq__(self, obj):
         if isinstance(obj, Operation):

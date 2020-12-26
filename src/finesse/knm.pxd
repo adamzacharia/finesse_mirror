@@ -8,16 +8,16 @@ cdef extern from "constants.h":
 
 
 cdef class KnmMatrix:
+    cdef readonly:
+        np.ndarray data
+        str name
+
     cdef:
-        readonly np.ndarray data
         complex_t[:, ::1] data_view
         complex_t* ptr
         int stride1
         int stride2
-        int[:, ::1] modes_view
-
-        object comp
-        unicode kdir
+        const int[:, ::1] modes_view
 
     cdef (Py_ssize_t, Py_ssize_t) field_indices_from(self, key)
     cdef complex_t coupling(self, int n1, int m1, int n2, int m2) nogil

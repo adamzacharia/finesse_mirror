@@ -194,7 +194,6 @@ cdef class BeamsplitterWorkspace(KnmConnectorWorkspace):
                             cy_expr_init(
                                 self.sym_abcd_elements[k][2 * i + j],
                                 ch_sym,
-                                self.sim
                             )
 
     @cython.boundscheck(False)

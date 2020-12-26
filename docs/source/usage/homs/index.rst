@@ -28,3 +28,4 @@ The pages below focus on the non-simulation aspects of HOM modelling, e.g. using
     :maxdepth: 2
 
     propagating_beams
+    scattering_matrices

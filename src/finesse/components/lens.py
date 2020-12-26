@@ -11,7 +11,7 @@ from finesse.knm import KnmMatrix
 from finesse.components.modal.lens import (
     LensWorkspace
 )
-from finesse.components.general import Connector, InteractionType, _conn_abcd_return
+from finesse.components.general import Connector, InteractionType
 from finesse.components.node import NodeDirection, NodeType
 from finesse.parameter import model_parameter, Rebuild
 from finesse.utilities import refractive_index
@@ -89,9 +89,9 @@ class Lens(Connector):
         M_sym = np.array([[1.0, 0.0], [-1.0 / self.f.ref, 1.0]])
         M_num = np.array(M_sym, dtype=np.float64)
         key = (self.p1.i, self.p2.o, direction)
-        self._abcd_matrices[key] = ( M_sym, M_num )
+        self._abcd_matrices[key] = (M_sym, M_num)
         key = (self.p2.i, self.p1.o, direction)
-        self._abcd_matrices[key] = ( M_sym, M_num )
+        self._abcd_matrices[key] = (M_sym, M_num)
 
     @property
     def abcdx(self):
@@ -215,8 +215,12 @@ class Lens(Connector):
 
     def __allocate_knm_matrices(self, ws: LensWorkspace):
         Is = np.eye(ws.sim.nhoms, dtype=np.complex128)
-        ws.K12 = KnmMatrix(Is.copy(), self, kdir="12")
-        ws.K21 = KnmMatrix(Is.copy(), self, kdir="21")
+        for coupling in "12", "21":
+            setattr(
+                ws,
+                f"K{coupling}",
+                KnmMatrix(Is.copy(), ws.sim.homs_view, self.name, coupling),
+            )
 
     def __set_audio_ws_knm_matrix_refs(self, ws):
         DC = ws.sim.DC

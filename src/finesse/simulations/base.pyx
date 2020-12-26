@@ -1095,21 +1095,21 @@ cdef class BaseSimulation:
             elif isinstance(el, Cavity):
                 self.cavity_workspaces[el] = el._get_workspace(self)
 
-        if self.is_modal:
-            # Compile cy_exprs for changing symbolics, these are stored
-            # in ElementWorkspace.chprm_expr which is used for fast evaluating
-            # of the changing symbolic expressions
-            for ws in self.workspaces:
-                ws.compile_cy_exprs(self)
-                # Also compile the changing ABCD matrix elements, these are
-                # stored in the relevant cy_expr** field of the associated
-                # workspace -> note that the cy_expr* element is NULL for non
-                # changing elements
+        # Compile cy_exprs for changing symbolics, these are stored
+        # in ElementWorkspace.chprm_expr which is used for fast evaluating
+        # of the changing symbolic expressions
+        for ws in self.workspaces:
+            ws.compile_cy_exprs()
+            # Also compile the changing ABCD matrix elements, these are
+            # stored in the relevant cy_expr** field of the associated
+            # workspace -> note that the cy_expr* element is NULL for non
+            # changing elements
+            if self.is_modal:
                 ws.compile_abcd_cy_exprs()
-            for vws in self.variable_workspaces:
-                ws.compile_cy_exprs(self)
+        for vws in self.variable_workspaces:
+            ws.compile_cy_exprs()
 
-        # refill gets hammered hard so lets stick it in a type array rather than a list
+        # refil gets hammered hard so lets stick it in a type array rather than a list
         self.num_to_refill = len(self.to_refill)
         self.ptr_to_refill = <PyObject**> malloc(self.num_to_refill * sizeof(PyObject*))
         if not self.ptr_to_refill:

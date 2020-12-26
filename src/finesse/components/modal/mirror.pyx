@@ -142,7 +142,7 @@ cdef class MirrorWorkspace(KnmConnectorWorkspace):
                 ch_sym = M_sym[1][0].eval(keep_changing_symbols=True)
                 if isinstance(ch_sym, Symbol):
                     self.sym_abcd_Cs[i] = cy_expr_new()
-                    cy_expr_init(self.sym_abcd_Cs[i], ch_sym, self.sim)
+                    cy_expr_init(self.sym_abcd_Cs[i], ch_sym)
 
     @cython.boundscheck(False)
     @cython.wraparound(False)
