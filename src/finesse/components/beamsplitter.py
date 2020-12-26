@@ -12,7 +12,6 @@ from finesse.utilities import refractive_index
 
 from finesse.components.general import InteractionType
 from finesse.components.surface import Surface
-
 from finesse.components.node import NodeDirection, NodeType
 
 LOGGER = logging.getLogger(__name__)
@@ -107,13 +106,6 @@ class Beamsplitter(Surface):
         mass=np.inf,
         signal_gain=1e-9,
     ):
-        from finesse.components.modal.beamsplitter import BeamsplitterConnections
-
-        # NOTE this is needed (for now) as it is used in _check_phi which is currently called
-        #      in Surface constructor when initialising phi value
-        self._cos_alpha = 1
-        self._cos_alpha_2 = 1
-
         super().__init__(
             name,
             R,
@@ -125,8 +117,9 @@ class Beamsplitter(Surface):
             ybeta,
             mass,
             signal_gain,
-            BeamsplitterConnections,
         )
+        self._cos_alpha = 1
+        self._cos_alpha_2 = 1
 
         self._add_port("p1", NodeType.OPTICAL)
         self.p1._add_node("i", NodeDirection.INPUT)
@@ -240,7 +233,7 @@ class Beamsplitter(Surface):
 
         nr1 = refractive_index(from_node, symbolic=True) or 1
         nr2 = refractive_index(to_node, symbolic=True) or 1
-
+        
         alpha1 = np.radians(alpha)
         # we get alpha2 from Snell's law
         if from_node.port is self.p3 or from_node.port is self.p4:

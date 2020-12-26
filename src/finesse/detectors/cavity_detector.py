@@ -1,6 +1,5 @@
 import numpy as np
 
-from finesse.components import Cavity
 from finesse.detectors.general import Detector
 from finesse.detectors.compute.gaussian import CPDetectorWorkspace, CavityProperty
 from finesse.utilities import refractive_index

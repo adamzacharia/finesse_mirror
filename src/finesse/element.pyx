@@ -437,8 +437,9 @@ cdef class ElementWorkspace:
                         symbolic_params.append(p)
                     else:
                         numeric_params.append(p)
-                else:
-                    numeric_params.append(p)
+                # ddb : I don't see why a parameter that isn't changing should be added here?
+                # else:
+                #     numeric_params.append(p)
 
             params = numeric_params + symbolic_params
             if self.num_changing_parameters > 0:
@@ -450,7 +451,7 @@ cdef class ElementWorkspace:
                     if p.is_changing:
                         if p.state == ParameterState.Symbolic:
                             self.chprm_expr[i] = cy_expr_new()
-
+                            
                         self.chprm[i] = <PyObject*>p
                         Py_XINCREF(self.chprm[i])
                         (<BaseCValues>self.values).get_param_ptr(p.name, &self.chprm_target[i])
@@ -494,7 +495,7 @@ cdef class ElementWorkspace:
             for i in range(self.num_changing_parameters):
                 if self.chprm_target[i] == NULL or self.chprm[i] == NULL:
                     raise MemoryError()
-
+                
                 if (<Parameter>self.chprm[i]).state == ParameterState.Numeric:
                     self.chprm_target[i][0] = (<Parameter>self.chprm[i]).__cvalue
                 elif (<Parameter>self.chprm[i]).state == ParameterState.NONE:
@@ -503,7 +504,6 @@ cdef class ElementWorkspace:
                     self.chprm_target[i][0] = cy_expr_eval(self.chprm_expr[i])
                 else:
                     raise ValueError("Parameter state was unexpected")
-
 
     def __dealloc__(self):
         if self.num_changing_parameters > 0:

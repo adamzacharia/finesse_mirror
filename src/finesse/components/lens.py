@@ -7,8 +7,7 @@ import logging
 import numpy as np
 
 from finesse.components.modal.lens import (
-    LensWorkspace,
-    LensConnections,
+    LensWorkspace
 )
 from finesse.components.general import Connector, InteractionType
 from finesse.components.node import NodeDirection, NodeType
@@ -46,7 +45,7 @@ class Lens(Connector):
     """
 
     def __init__(self, name, f=np.inf):
-        super().__init__(name, LensConnections)
+        super().__init__(name)
 
         self.f = f
 

@@ -179,12 +179,11 @@ class Connector(ModelElement):
 
     _borrows_nodes = False
 
-    def __init__(self, name, connections_type=None):
+    def __init__(self, name):
         from finesse.components.workspace import Connections
 
         super().__init__(name)
 
-        self.__connections_type = connections_type or Connections
         self.__connections = OrderedDict()
         self.__ports = OrderedDict()
         self.__interaction_types = {}
@@ -201,10 +200,6 @@ class Connector(ModelElement):
 
     def __nodes_of(self, node_type):
         return tuple([node for node in self.nodes.values() if node.type == node_type])
-
-    @property
-    def connections_type(self):
-        return self.__connections_type
 
     @property
     def optical_nodes(self):

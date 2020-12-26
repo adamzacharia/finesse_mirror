@@ -182,8 +182,6 @@ cdef class BaseSimulation:
 
     cpdef _initialise_frequencies(self)
 
-    cdef bint _initialise_knm_workspaces(self, ConnectorWorkspace ws)
-
     cdef void _determine_changing_beam_params(self)
     # TODO (sjr) Would prefer to have the below methods in finesse.tracing.ctracer
     #            (see commented out blocks there) but circular import nonsense

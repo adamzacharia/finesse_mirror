@@ -5,6 +5,7 @@ from finesse.simulations.base cimport frequency_info_t, ModelData, NodeBeamParam
 from finesse.simulations cimport BaseSimulation
 from finesse.element cimport BaseCValues
 from finesse.components.workspace cimport ConnectorWorkspace, FillFuncWrapper
+from finesse.components.modal.workspace cimport KnmConnectorWorkspace
 
 from finesse.cyexpr cimport (
     cy_expr,
@@ -66,7 +67,7 @@ cdef class MirrorConnections:
     cdef:
         mirror_connections conn_ptrs
 
-cdef class MirrorWorkspace(ConnectorWorkspace):
+cdef class MirrorWorkspace(KnmConnectorWorkspace):
     cdef public:
         complex_t field_to_Fz
         complex_t z_to_field
@@ -140,10 +141,9 @@ cdef class MirrorWorkspace(ConnectorWorkspace):
 
     cpdef compile_abcd_cy_exprs(self)
     cpdef update_parameter_values(self)
-
-
-cdef void initialise_knm_workspaces(MirrorWorkspace ws) nogil
-cdef void free_knm_workspaces(MirrorWorkspace ws) nogil
-cdef void flag_changing_knm_workspaces(MirrorWorkspace ws)
-cdef void update_changing_knm_workspaces(MirrorWorkspace ws) nogil
-cdef void compute_scattering_matrices(MirrorWorkspace ws)
+    
+    cdef void free_knm_workspaces(MirrorWorkspace self) nogil
+    cdef void initialise_knm_workspaces(MirrorWorkspace self) nogil
+    cdef void flag_changing_knm_workspaces(MirrorWorkspace self)
+    cdef void update_changing_knm_workspaces(MirrorWorkspace self) nogil
+    cdef void compute_scattering_matrices(MirrorWorkspace self)
