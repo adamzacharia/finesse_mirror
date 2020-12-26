@@ -455,7 +455,7 @@ class Connector(ModelElement):
             to_node = to_node.o
 
         return from_node, to_node
-    
+
     def _resymbolise_ABCDs(self):
         # By default components will not have to resymbolise optical ABCD matrices
         pass
@@ -528,7 +528,7 @@ class Connector(ModelElement):
         else:
             M_sym, M_num = self._abcd_matrices[key]
 
-            if M_sym is None : 
+            if M_sym is None:
                 # Symbolic M is None if an error occurred during the tracing
                 # In such a case M_num is a TotalReflectionError or
                 # some other exception instance
@@ -546,11 +546,11 @@ def _conn_abcd_return(M_sym, M_num, symbolic: bool, copy: bool, retboth: bool):
         Ms = M_sym
         Mn = M_num
 
-    if symbolic:
-        return Ms
-
     if retboth:
         return Ms, Mn
+
+    if symbolic:
+        return Ms
 
     return Mn
 

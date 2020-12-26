@@ -6,8 +6,6 @@ import logging
 
 import numpy as np
 
-from finesse.knm import KnmMatrix
-
 from finesse.components.modal.lens import (
     LensWorkspace,
     LensConnections,
@@ -197,13 +195,6 @@ class Lens(Connector):
         ws.nr1 = refractive_index(self.p1) or 1
         ws.nr2 = refractive_index(self.p2) or 1
 
-        # Only allocate new memory for scattering matrices for the carrier
-        # simulation. Audio simulation will use the carrier Knm matrices.
-        if not sim.is_audio:
-            self.__allocate_knm_matrices(ws)
-        else:
-            self.__set_audio_ws_knm_matrix_refs(ws)
-
         ws.set_fill_fn(self._fill_matrix)
 
         if sim.is_modal:
@@ -213,32 +204,3 @@ class Lens(Connector):
             _, ws.abcd_y = self._abcd_matrices[key]
 
         return ws
-
-    def __allocate_knm_matrices(self, ws: LensWorkspace):
-        Is = np.eye(ws.sim.nhoms, dtype=np.complex128)
-        for coupling in "12", "21":
-            setattr(
-                ws,
-                f"K{coupling}",
-                KnmMatrix(Is.copy(), ws.sim.homs_view, self.name, coupling),
-            )
-
-    def __set_audio_ws_knm_matrix_refs(self, ws):
-        DC = ws.sim.DC
-        DC_workspaces = list(filter(lambda x: x.owner is self, DC.workspaces))
-        if not DC_workspaces:
-            raise RuntimeError(
-                "Bug encountered! Could not find a DC simulation workspace "
-                f"associated with Lens of name {self.name}"
-            )
-        if len(DC_workspaces) > 1:
-            raise RuntimeError(
-                "Bug encountered! Found multiple workspaces in the DC simulation "
-                f"associated with Lens of name {self.name}"
-            )
-
-        DC_ws = DC_workspaces[0]
-
-        couplings = ["12", "21"]
-        for c in couplings:
-            setattr(ws, f"K{c}", getattr(DC_ws, f"K{c}"))

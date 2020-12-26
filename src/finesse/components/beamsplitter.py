@@ -8,7 +8,6 @@ import numpy as np
 
 from finesse.exceptions import TotalReflectionError
 from finesse.parameter import model_parameter, Rebuild
-from finesse.knm import KnmMatrix
 from finesse.utilities import refractive_index
 
 from finesse.components.general import InteractionType
@@ -613,12 +612,6 @@ class Beamsplitter(Surface):
         ws.nr2 = refractive_index(self.p3) or refractive_index(self.p4) or 1
 
         ws.set_fill_fn(beamsplitter_fill)
-        # Only allocate new memory for scattering matrices for the carrier
-        # simulation. Audio simulation will use the carrier Knm matrices.
-        if not sim.is_audio:
-            self.__allocate_knm_matrices(ws)
-        else:
-            self.__set_audio_ws_knm_matrix_refs(ws)
 
         # Initialise the ABCD matrix memory-views
         if sim.is_modal:
@@ -685,36 +678,3 @@ class Beamsplitter(Surface):
                 # TODO, can't access matrix like this!
                 sim.Mq[sim.field(self.p1.o, freq.index, 0)] = self.L / 2
                 sim.Mq[sim.field(self.p2.o, freq.index, 0)] = self.L / 2
-
-    def __allocate_knm_matrices(self, ws):
-        Is = np.eye(ws.sim.nhoms, dtype=np.complex128)
-        losses = np.ones(ws.sim.nhoms)
-
-        for coupling in "12", "21", "34", "43", "13", "31", "24", "42":
-            setattr(
-                ws,
-                f"K{coupling}",
-                KnmMatrix(Is.copy(), ws.sim.homs_view, self.name, coupling),
-            )
-            setattr(ws, f"K{coupling}_loss", losses.copy())
-
-    def __set_audio_ws_knm_matrix_refs(self, ws):
-        DC = ws.sim.DC
-        DC_workspaces = list(filter(lambda x: x.owner is self, DC.workspaces))
-        if not DC_workspaces:
-            raise RuntimeError(
-                "Bug encountered! Could not find a DC simulation workspace "
-                f"associated with Beamsplitter of name {self.name}"
-            )
-        if len(DC_workspaces) > 1:
-            raise RuntimeError(
-                "Bug encountered! Found multiple workspaces in the DC simulation "
-                f"associated with Beamsplitter of name {self.name}"
-            )
-
-        DC_ws = DC_workspaces[0]
-
-        couplings = ["12", "21", "34", "43", "13", "31", "24", "42"]
-        for c in couplings:
-            setattr(ws, f"K{c}", getattr(DC_ws, f"K{c}"))
-            setattr(ws, f"K{c}_loss", getattr(DC_ws, f"K{c}_loss"))

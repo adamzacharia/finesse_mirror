@@ -25,6 +25,8 @@ from finesse.cymath.math cimport factorial, msign, nmin
 from finesse.cymath.gaussbeam cimport gouy, waist_size, z_q, z_R
 from finesse.cymath.homs cimport field_index
 
+import copy
+
 
 cdef class KnmMatrix:
     """
@@ -37,10 +39,6 @@ cdef class KnmMatrix:
 
     Parameters
     ----------
-    matrix : :class:`numpy.ndarray`
-        A 2D array of complex values corresponding to the underlying
-        buffer of scattering matrix data.
-
     modes : array-like
         A 2D array, or memory-view to the array, of the mode indices
         associated with the scattering matrix.
@@ -53,24 +51,63 @@ cdef class KnmMatrix:
         "11" for a reflection at the first surface of a mirror-like optic.
     """
 
-    def __init__(
-        self,
-        np.ndarray[complex_t, ndim=2, mode='c'] matrix,
-        const int[:, ::1] modes,
-        comp_name="",
-        kdir="",
-    ):
-        self.data = matrix
+    def __init__(self, const int[:, ::1] modes, comp_name="", kdir=""):
         if comp_name:
             self.name = f"{comp_name}.K{kdir}"
         else:
             self.name = f"K{kdir}"
 
-        self.data_view = self.data
         self.modes_view = modes
+        matrix = np.eye(self.modes_view.shape[0], dtype=np.complex128)
+        self.data = matrix
+        self.data_view = self.data
         self.ptr = <complex_t*>&self.data_view[0,0]
         self.stride1 = matrix[:].strides[0]//sizeof(complex_t)
         self.stride2 = matrix[:].strides[1]//sizeof(complex_t)
+
+    @staticmethod
+    def from_buffer(
+        np.ndarray[complex_t, ndim=2, mode='c'] buffer,
+        const int[:, ::1] modes,
+        **kwargs,
+    ):
+        """Construct a KnmMatrix object from a pre-existing 2D array buffer.
+
+        This method is useful for creating KnmMatrix objects from scattering matrix
+        data computed externally (i.e. not via Finesse).
+
+        Parameters
+        ----------
+        buffer : :class:`numpy.ndarray`
+            A 2D array of complex values corresponding to the underlying
+            buffer of scattering matrix data.
+
+        modes : array-like
+            A 2D array, or memory-view to the array, of the mode indices
+            associated with the scattering matrix.
+
+        kwargs : keyword arguments, optional
+            Additional args to pass to constructor of KnmMatrix.
+
+        Returns
+        -------
+        kmat : :class:`.KnmMatrix`
+            The KnmMatrix wrapper around the array buffer.
+        """
+        cdef Py_ssize_t N = modes.shape[0]
+        if buffer[:].shape[0] != N or buffer[:].shape[1] != N:
+            bshape = (buffer[:].shape[0], buffer[:].shape[1])
+            raise ValueError(
+                f"Error in KnmMatrix.from_buffer:\n"
+                f"    Shape of matrix buffer ({bshape}) inconsistent "
+                f"with number of modes ({N})"
+            )
+
+        cdef KnmMatrix kmat = KnmMatrix(modes, **kwargs)
+        kmat.data = buffer
+        kmat.data_view = buffer
+
+        return kmat
 
     def __str__(self):
         cdef:
@@ -97,13 +134,16 @@ cdef class KnmMatrix:
             Py_ssize_t j = 0
             int n1, m1, n2, m2
             Py_ssize_t N = self.modes_view.shape[0]
-            Py_ssize_t key_size = len(key)
 
+            Py_ssize_t key_size
+            str skey
             str mode1, mode2
             list smodes
 
         if isinstance(key, str):
-            smodes = key.split("->")
+            skey = "".join(key.split()) # strip all whitespace from the key
+            key_size = len(skey)
+            smodes = skey.split("->")
             if not smodes or len(smodes) > 2:
                 i = j = N
             else:
@@ -137,6 +177,7 @@ cdef class KnmMatrix:
                     j = field_index(n2, m2, self.modes_view)
 
         else:
+            key_size = len(key)
             if key_size == 2: # getting [i, j] element directly
                 i, j = key
             elif key_size == 4: # getting nm -> n'm' coupling
@@ -206,7 +247,7 @@ cdef class KnmMatrix:
 
         return self.data_view[j][i]
 
-    def plot(self, mode="amplitude", cmap=None, show=True, filename=None):
+    def plot(self, mode="amplitude", log=False, cmap=None, show=True, filename=None):
         """Plots the coupling coefficient matrix as a color-mesh.
 
         Parameters
@@ -233,6 +274,7 @@ cdef class KnmMatrix:
             A handle to the figure.
         """
         import matplotlib.pyplot as plt
+        import matplotlib.colors as colors
         from finesse.plotting.tools import add_colorbar
 
         knm = self.data[:]
@@ -257,7 +299,21 @@ cdef class KnmMatrix:
             raise ValueError(f"Invalid mode={mode} argument. Must be one of "
                              "'amplitude', 'phase', 'real' or 'imag'.")
 
-        cax = ax.pcolormesh(func(knm), cmap=cmap)
+        if log:
+            if mode != "amplitude":
+                raise ValueError(
+                    f"Logarithmic scaling only supported for amplitude mode."
+                )
+
+            norm = colors.LogNorm()
+            # Make sure any zero couplings get displayed as black rather than white
+            cmap_handle = copy.copy(plt.cm.get_cmap(cmap))
+            cmap_handle.set_bad((0,0,0))
+        else:
+            norm = None
+            cmap_handle = cmap
+
+        cax = ax.pcolormesh(func(knm), cmap=cmap_handle, norm=norm)
         add_colorbar(cax, label=label)
 
         numrows, numcols = knm.shape
@@ -821,10 +877,7 @@ def make_bayerhelms_matrix(
     cdef int[:, ::1] modes_view = modes
     cdef int maxtem = np.max(modes[:, 0] + modes[:, 1])
 
-    cdef KnmMatrix kmat = KnmMatrix(
-        np.eye(modes_view.shape[0], dtype=np.complex128),
-        modes_view
-    )
+    cdef KnmMatrix kmat = KnmMatrix(modes_view)
 
     knm_ws_init(&kws_x, qx1, qx2, xgamma, 1.0, nr, wavelength, maxtem)
     knm_ws_init(&kws_y, qy1, qy2, ygamma, 1.0, nr, wavelength, maxtem)
@@ -878,5 +931,3 @@ def make_scatter_matrix(mtype, *args, **kwargs):
         )
 
     return func(*args, **kwargs)
-
-
