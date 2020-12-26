@@ -767,15 +767,13 @@ cdef object c_beamsplitter_fill(ConnectorWorkspace cws):
         double f0 = ws.sim.model_data.f0
         double k0 = ws.sim.model_data.k0
 
-        complex_t _it = 1.0j * sqrt(ws.bv.T)
         double _r = sqrt(ws.bv.R)
+        double _t = sqrt(ws.bv.T)
+        complex_t _r1, _r2, _t0
 
         double phi = DEG2RAD * ws.bv.phi
         double alpha = DEG2RAD * ws.bv.alpha
-        double phase_shift
-
-        complex_t _tuning
-        complex_t _ctuning
+        double phase_shift_scaling
 
         double fval # current value of the frequency object
         double f_car # current value of the frequency object's carrier
@@ -806,26 +804,32 @@ cdef object c_beamsplitter_fill(ConnectorWorkspace cws):
     else:
         ws.cos_alpha = cos(alpha)
         ws.cos_alpha_2 = cos(asin(ws.nr1 / ws.nr2 * sin(alpha)))
+    
+    # Phase on reflection is not equal if nr1 != nr2 and AoI != 0
+    # so the usual i on transmission phase no longer works.
+    # Uses N=0, Eq.2.25 in Living Rev Relativ (2016) 19:3 DOI 10.1007/s41114-016-0002-8
+    phi_r1 = 2 * phi * ws.cos_alpha * ws.nr1
+    phi_r2 = -2 * phi * ws.cos_alpha_2 * ws.nr2
+    phi_t = 0.5 * (phi_r1 + phi_r2) - (np.pi/2) 
 
     for i in range(ws.sim.num_frequencies):
         freq = ws.sim.frequency_info[i]
-        phase_shift = 2.0 * phi * (1 + freq.f / f0) # vacuum change on reflection normal angle of incidence
-        # tuning gets altered from angle of incident of BS
-        _tuning1 = cexp(1.0j * phase_shift * ws.cos_alpha)
-        # tuning
-        _tuning2 = cexp(1.0j * -phase_shift * ws.cos_alpha_2)
+        phase_shift_scaling = (1 + freq.f / f0)
+        _r1 = _r * cexp(1j * phi_r1 * phase_shift_scaling)
+        _r2 = _r * cexp(1j * phi_r2 * phase_shift_scaling)
+        _t0 = _t * cexp(1j * phi_t * phase_shift_scaling)
+        
+        (<SubCCSView>ws.bc.P1i_P2o.views[freq.index]).fill_za_zm_2(_r1, ws.K12.ptr, ws.K12.stride1, ws.K12.stride2)
+        (<SubCCSView>ws.bc.P2i_P1o.views[freq.index]).fill_za_zm_2(_r1, ws.K21.ptr, ws.K21.stride1, ws.K21.stride2)
 
-        (<SubCCSView>ws.bc.P1i_P2o.views[freq.index]).fill_za_zm_2(_r * _tuning1, ws.K12.ptr, ws.K12.stride1, ws.K12.stride2)
-        (<SubCCSView>ws.bc.P2i_P1o.views[freq.index]).fill_za_zm_2(_r * _tuning1, ws.K21.ptr, ws.K21.stride1, ws.K21.stride2)
+        (<SubCCSView>ws.bc.P3i_P4o.views[freq.index]).fill_za_zm_2(_r2, ws.K34.ptr, ws.K34.stride1, ws.K34.stride2)
+        (<SubCCSView>ws.bc.P4i_P3o.views[freq.index]).fill_za_zm_2(_r2, ws.K43.ptr, ws.K43.stride1, ws.K43.stride2)
 
-        (<SubCCSView>ws.bc.P3i_P4o.views[freq.index]).fill_za_zm_2(_r * _tuning2, ws.K34.ptr, ws.K34.stride1, ws.K34.stride2)
-        (<SubCCSView>ws.bc.P4i_P3o.views[freq.index]).fill_za_zm_2(_r * _tuning2, ws.K43.ptr, ws.K43.stride1, ws.K43.stride2)
+        (<SubCCSView>ws.bc.P1i_P3o.views[freq.index]).fill_za_zm_2(_t0, ws.K13.ptr, ws.K13.stride1, ws.K13.stride2)
+        (<SubCCSView>ws.bc.P3i_P1o.views[freq.index]).fill_za_zm_2(_t0, ws.K31.ptr, ws.K31.stride1, ws.K31.stride2)
 
-        (<SubCCSView>ws.bc.P1i_P3o.views[freq.index]).fill_za_zm_2(_it, ws.K13.ptr, ws.K13.stride1, ws.K13.stride2)
-        (<SubCCSView>ws.bc.P3i_P1o.views[freq.index]).fill_za_zm_2(_it, ws.K31.ptr, ws.K31.stride1, ws.K31.stride2)
-
-        (<SubCCSView>ws.bc.P2i_P4o.views[freq.index]).fill_za_zm_2(_it, ws.K24.ptr, ws.K24.stride1, ws.K24.stride2)
-        (<SubCCSView>ws.bc.P4i_P2o.views[freq.index]).fill_za_zm_2(_it, ws.K42.ptr, ws.K42.stride1, ws.K42.stride2)
+        (<SubCCSView>ws.bc.P2i_P4o.views[freq.index]).fill_za_zm_2(_t0, ws.K24.ptr, ws.K24.stride1, ws.K24.stride2)
+        (<SubCCSView>ws.bc.P4i_P2o.views[freq.index]).fill_za_zm_2(_t0, ws.K42.ptr, ws.K42.stride1, ws.K42.stride2)
 
         if ws.sim.is_audio:
         #     carrier = sim.DC
