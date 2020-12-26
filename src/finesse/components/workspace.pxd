@@ -32,5 +32,5 @@ cdef class ConnectorWorkspace(ElementWorkspace):
         readonly ConnectorCallbacks callback_flag
         readonly dict connection_settings
 
-    cdef void initialise_knm_matrices(self)
+    cdef int initialise_knm_matrices(self) except -1
     cpdef compile_abcd_cy_exprs(self)

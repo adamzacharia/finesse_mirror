@@ -83,7 +83,7 @@ cdef class ConnectorWorkspace(ElementWorkspace):
 
         self.callback_flag = <ConnectorCallbacks> (self.callback_flag | ConnectorCallbacks.FILL_RHS)
 
-    cdef void initialise_knm_matrices(self):
+    cdef int initialise_knm_matrices(self) except -1:
         type_to_couplings = {
             components.Beamsplitter: ("12", "21", "34", "43", "13", "31", "24", "42"),
             components.Mirror: ("11", "12", "21", "22"),
@@ -94,7 +94,7 @@ cdef class ConnectorWorkspace(ElementWorkspace):
         couplings = type_to_couplings.get(type(self.owner))
         # Component doesn't scatter HOMs
         if couplings is None:
-            return
+            return 0
 
         # K<nm>_loss arrays should also be allocated for Surfaces
         # -> these give scattering losses from each (n,m) -> all (n',m')
@@ -134,6 +134,8 @@ cdef class ConnectorWorkspace(ElementWorkspace):
                 setattr(self, f"K{coupling}", getattr(DC_ws, f"K{coupling}"))
                 if make_knm_losses:
                     setattr(self, f"K{coupling}_loss", getattr(DC_ws, f"K{coupling}_loss"))
+
+        return 0
 
     cpdef compile_abcd_cy_exprs(self):
         pass
