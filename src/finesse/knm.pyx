@@ -21,7 +21,7 @@ from finesse.cymath cimport complex_t
 from finesse.cymath.complex cimport carg, conj, creal, cimag, csqrt # Standard complex.h functions
 from finesse.cymath.complex cimport ceq, inverse_unsafe, crotate, crotate2, cpow_re, cnorm
 from finesse.cymath.math cimport exp, sqrt, cos, sin # Standard math.h functions
-from finesse.cymath.math cimport factorial, msign, nmin
+from finesse.cymath.math cimport factorial, msign, nmin, nmax
 from finesse.cymath.gaussbeam cimport gouy, waist_size, z_q, z_R
 from finesse.cymath.homs cimport field_index
 
@@ -36,6 +36,11 @@ cdef class KnmMatrix:
 
     The underlying :class:`numpy.ndarray` object can be accessed via the ``data``
     attribute.
+
+    Construction of KnmMatrix objects should, generally, not be performed manually. Objects
+    of this type are the return type of the general scattering matrix computing routines,
+    see :func:`.make_scatter_matrix`. To make a KnmMatrix object from a pre-existing
+    matrix of complex coupling coefficients, use :meth:`.KnmMatrix.from_buffer`.
 
     Parameters
     ----------
@@ -74,7 +79,7 @@ cdef class KnmMatrix:
         """Construct a KnmMatrix object from a pre-existing 2D array buffer.
 
         This method is useful for creating KnmMatrix objects from scattering matrix
-        data computed externally (i.e. not via Finesse).
+        data which have been computed externally (i.e. not via Finesse).
 
         Parameters
         ----------
@@ -99,7 +104,7 @@ cdef class KnmMatrix:
             bshape = (buffer[:].shape[0], buffer[:].shape[1])
             raise ValueError(
                 f"Error in KnmMatrix.from_buffer:\n"
-                f"    Shape of matrix buffer ({bshape}) inconsistent "
+                f"    Shape of matrix buffer {bshape} inconsistent "
                 f"with number of modes ({N})"
             )
 
@@ -815,6 +820,78 @@ cdef void knm_loss(
 ##### Python functions for computing generic scattering matrices #####
 ##### not associated with any component or workspace             #####
 
+def compute_bayerhelms_coeff(
+    qx1, qx2, qy1, qy2,
+    double xgamma, double ygamma,
+    int n1, int m1, int n2, int m2,
+    double nr=1.0, double wavelength=1064e-9,
+):
+    """Computes the coupling coefficient, via Bayer-Helms :cite:`BayerHelms`,
+    from mode (n1, m1) -> mode (n2, m2).
+
+    .. note::
+
+        Use :func:`.make_bayerhelms_matrix` to compute a scattering matrix of these
+        coefficients rather than calling this function in a loop.
+
+    Parameters
+    ----------
+    qx1 : :class:`.BeamParam` or complex
+        Input beam parameter in the tangential plane.
+
+    qx2 : :class:`.BeamParam` or complex
+        Output beam parameter in the tangential plane.
+
+    qy1 : :class:`.BeamParam` or complex
+        Input beam parameter in the sagittal plane.
+
+    qy2 : :class:`.BeamParam` or complex
+        Output beam parameter in the sagittal plane.
+
+    xgamma : float
+        Misalignment angle in the tangential plane (in radians).
+
+    ygamma : float
+        Misalignment angle in the sagittal plane (in radians).
+
+    n1 : int
+        Input tangential mode index.
+
+    m1 : int
+        Input sagittal mode index.
+
+    n2 : int
+        Output tangential mode index.
+
+    m2 : int
+        Output sagittal mode index.
+
+    nr : float, optional; default: 1.0
+        Refractive index of the associated medium.
+
+    wavelength : float, optional; default: 1064 nm
+        Wavelength of the beam (in metres).
+
+    Returns
+    -------
+    coeff : complex
+        The complex coupling coefficient for the specified mode coupling.
+    """
+    cdef:
+        KnmWorkspace kws_x
+        KnmWorkspace kws_y
+        int maxtem = nmax(n1 + m1, n2 + m2)
+
+    knm_ws_init(&kws_x, qx1, qx2, xgamma, 1.0, nr, wavelength, maxtem)
+    knm_ws_init(&kws_y, qy1, qy2, ygamma, 1.0, nr, wavelength, maxtem)
+
+    cdef complex_t coeff = k_nmnm(n1, m1, n2, m2, &kws_x, &kws_y)
+
+    knm_ws_free(&kws_x)
+    knm_ws_free(&kws_y)
+
+    return coeff
+
 
 def make_bayerhelms_matrix(
     qx1, qx2, qy1, qy2,
@@ -844,10 +921,10 @@ def make_bayerhelms_matrix(
         Output beam parameter in the sagittal plane.
 
     xgamma : float
-        Misalignment angle in the tangential plane.
+        Misalignment angle in the tangential plane (in radians).
 
     ygamma : float
-        Misalignment angle in the sagittal plane.
+        Misalignment angle in the sagittal plane (in radians).
 
     nr : float, optional; default: 1.0
         Refractive index of the associated medium.
