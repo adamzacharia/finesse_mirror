@@ -55,8 +55,8 @@ cdef class IsolatorWorkspace(KnmConnectorWorkspace):
         KnmWorkspace K21_ws_y
 
 
-    cdef void initialise_knm_workspaces(IsolatorWorkspace ws) nogil
-    cdef void free_knm_workspaces(IsolatorWorkspace ws) nogil
-    cdef void flag_changing_knm_workspaces(IsolatorWorkspace ws)
-    cdef void update_changing_knm_workspaces(IsolatorWorkspace ws) nogil
-    cdef void compute_scattering_matrices(IsolatorWorkspace ws)
+    cdef void initialise_knm_workspaces(self) nogil
+    cdef void free_knm_workspaces(self) nogil
+    cdef void flag_changing_knm_workspaces(self)
+    cdef void update_changing_knm_workspaces(self) nogil
+    cdef void compute_scattering_matrices(self)
