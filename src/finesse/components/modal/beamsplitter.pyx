@@ -82,6 +82,8 @@ cdef class BeamsplitterValues(BaseCValues):
 
 cdef class BeamsplitterWorkspace(KnmConnectorWorkspace):
     def __init__(self, owner, BaseSimulation sim, refill):
+        self.str_couplings = ("12", "21", "34", "43", "13", "31", "24", "42")
+
         super().__init__(
             owner,
             sim,
@@ -123,9 +125,9 @@ cdef class BeamsplitterWorkspace(KnmConnectorWorkspace):
             <cy_expr**> calloc(4, sizeof(cy_expr*)), <cy_expr**> calloc(4, sizeof(cy_expr*)),
         ]
         self.abcd_elements[:] = [
-                NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL,
-                NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL
-            ]
+            NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL,
+            NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL
+        ]
 
     def __dealloc__(self):
         cdef Py_ssize_t k, i
@@ -811,8 +813,6 @@ cdef object c_beamsplitter_fill(ConnectorWorkspace cws):
     phi_r1 = 2 * phi * ws.cos_alpha * ws.nr1
     phi_r2 = -2 * phi * ws.cos_alpha_2 * ws.nr2
     phi_t = 0.5 * (phi_r1 + phi_r2) + (np.pi/2)
-
-    print(phi_r1, phi_r2, phi_t)
 
     for i in range(ws.sim.num_frequencies):
         freq = ws.sim.frequency_info[i]

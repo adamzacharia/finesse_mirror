@@ -34,6 +34,9 @@ LOGGER = logging.getLogger(__name__)
 cdef class ModulatorWorkspace(KnmConnectorWorkspace):
     def __init__(self, object owner, BaseSimulation sim, bint refill):
         from finesse.components.workspace import Connections
+
+        self.str_couplings = ("12", "21")
+
         super().__init__(owner, sim, refill, Connections(sim))
 
         self.P1i_id = sim.node_id(owner.p1.i)

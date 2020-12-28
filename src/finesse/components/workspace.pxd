@@ -32,5 +32,4 @@ cdef class ConnectorWorkspace(ElementWorkspace):
         readonly ConnectorCallbacks callback_flag # flag stating which fill methods are to be called
         readonly dict connection_settings
 
-    cdef int initialise_knm_matrices(self) except -1
     cpdef compile_abcd_cy_exprs(self)

@@ -83,6 +83,8 @@ cdef class MirrorConnections:
 
 cdef class MirrorWorkspace(KnmConnectorWorkspace):
     def __init__(self, owner, BaseSimulation sim, refill):
+        self.str_couplings = ("11", "12", "21", "22")
+
         super().__init__(
             owner,
             sim,

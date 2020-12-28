@@ -47,6 +47,8 @@ cdef class LensConnections:
 
 cdef class LensWorkspace(KnmConnectorWorkspace):
     def __init__(self, owner, BaseSimulation sim, refill):
+        self.str_couplings = ("12", "21")
+
         super().__init__(
             owner,
             sim,
