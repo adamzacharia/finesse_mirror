@@ -1063,16 +1063,8 @@ cdef class BaseSimulation:
                 ws = el._get_workspace(self)
                 if ws is None:
                     continue
-
-                if self.is_modal:
-                    # if the connector scatters modes then initialise the
-                    # knm workspaces here and store the connector workspace
-                    # in to_scatter_matrix_compute for future use
-                    if isinstance(ws, KnmConnectorWorkspace):
-                        (<KnmConnectorWorkspace> ws).initialise_knm_workspaces()
-                        self.to_scatter_matrix_compute.append(ws)
-                        
-                self.workspaces.append(ws) # store all workspaces here
+                else:
+                    self.workspaces.append(ws) # store all workspaces here
 
                 if isinstance(ws, ConnectorWorkspace):
                     if ws.callback_flag & ConnectorCallbacks.FILL_MATRIX:
@@ -1084,6 +1076,15 @@ cdef class BaseSimulation:
                         self.to_rhs_fill.append(ws)
                         if ws.refill:
                             self.to_rhs_refill.append(ws)
+
+                    if self.is_modal:
+                        # if the connector scatters modes then initialise the
+                        # knm workspaces here and store the connector workspace
+                        # in to_scatter_matrix_compute for future use
+                        if isinstance(ws, KnmConnectorWorkspace):
+                            (<KnmConnectorWorkspace> ws).initialise_knm_workspaces()
+                            self.to_scatter_matrix_compute.append(ws)
+                            
                 elif ws is not None:
                     # None means the component doesn't want anything
                     # to do with this simulation
