@@ -482,7 +482,7 @@ cdef class BaseSimulation:
             ws.update()
 
     cdef void compute_knm_matrices(self):
-        cdef KnmConnectorWorkspace ws 
+        cdef KnmConnectorWorkspace ws
         for ws in self.to_scatter_matrix_compute:
             ws.update_changing_knm_workspaces()
             ws.compute_scattering_matrices()
@@ -633,11 +633,14 @@ cdef class BaseSimulation:
         #            the next few calls as trace data is required for these
         cdef TraceForest model_trace_forest = self.model._trace_forest
         if self.is_modal and not self.is_audio:
+            # Make sure the model trace forest gets re-planted
+            # when building a new simulation
+            self.model._rebuild_trace_forest = True
             self.model.beam_trace(**self.model.beam_trace_args)
         self.retrace = self.model.retrace
 
         if self.retrace and self.is_modal and not self.is_audio:
-            # construct the forest of changing trace trees - need to do this
+            # Construct the forest of changing trace trees - need to do this
             # here as the _get_workspace method of Connectors requires the
             # simulation trace_forest field to be initialised when making
             # the refill flags
@@ -800,13 +803,6 @@ cdef class BaseSimulation:
         for tree_idx in range(self.trace_forest.N_trees):
             tree = self.trace_forest.forest[tree_idx]
             self._setup_single_trace_tree(tree)
-
-            # Also need to set the parent node_id as this will be used
-            # in the beam tracing propagation routine
-            if tree.parent is not None:
-                self.trace_forest.forest[tree_idx] = tree.parent
-                tree.parent.node_id = self.node_id(tree.parent.node)
-                tree.parent.opp_node_id = self.node_id(tree.parent.node.opposite)
 
         if self.trace_forest.N_trees:
             LOGGER.info("Determined changing trace trees:%s", self.trace_forest.draw())
@@ -1071,7 +1067,7 @@ cdef class BaseSimulation:
                     if isinstance(ws, KnmConnectorWorkspace):
                         (<KnmConnectorWorkspace> ws).initialise_knm_workspaces()
                         self.to_scatter_matrix_compute.append(ws)
-                        
+
                 self.workspaces.append(ws) # store all workspaces here
 
                 if isinstance(ws, ConnectorWorkspace):
