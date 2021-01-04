@@ -12,7 +12,7 @@ from collections import OrderedDict
 from copy import deepcopy
 from finesse.exceptions import ComponentNotConnected
 from finesse.freeze import Freezable
-from finesse.gaussian import Gauss
+from .gauss import Gauss
 from finesse.utilities import check_name, is_iterable
 
 

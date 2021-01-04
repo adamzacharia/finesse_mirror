@@ -2,8 +2,7 @@
 
 import pytest
 from finesse import Model
-from finesse.components import Laser
-from finesse.gaussian import Gauss
+from finesse.components import Laser, Gauss
 
 
 @pytest.fixture

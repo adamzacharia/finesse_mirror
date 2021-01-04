@@ -16,9 +16,11 @@ import finesse.tracing.ctracer as ctracer
 from finesse.components.node import OpticalNode, Port
 from finesse.cymath.math import sgn
 from finesse.constants import values as constants
-from finesse.element import ModelElement
 from finesse.parameter import info_parameter
 from finesse.gaussian import BeamParam
+
+from .trace_dependency import TraceDependency
+
 
 LOGGER = logging.getLogger(__name__)
 
@@ -42,7 +44,7 @@ LOGGER = logging.getLogger(__name__)
 @info_parameter("S", "Resolution")
 @info_parameter("is_stable", "Stable")
 @info_parameter("is_critical", "Critically stable")
-class Cavity(ModelElement):
+class Cavity(TraceDependency):
     """Represents a cavity in an interferometer configuration.
 
     This class stores the shortest path between the start node and end node of the cavity and
@@ -82,7 +84,7 @@ class Cavity(ModelElement):
     """
 
     def __init__(self, name, source, via=None, priority=0):
-        super().__init__(name)
+        super().__init__(name, priority)
 
         # If the source is a port then use the output node
         # of this port as the source for the cavity path
@@ -108,8 +110,6 @@ class Cavity(ModelElement):
         self.__source = source
         self.__via = via
         self.__path = None
-
-        self.priority = priority
 
     def __deepcopy__(self, memo):
         # TraceTree instances are non-copyable by design so

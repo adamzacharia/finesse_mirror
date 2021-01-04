@@ -30,6 +30,7 @@ from finesse.components import (
     Cavity,
     Wire,
     Joint,
+    Gauss,
 )
 from finesse.components.node import NodeType, OpticalNode
 from finesse.components.general import CouplingType
@@ -42,7 +43,7 @@ from finesse.exceptions import (
     BeamTraceException,
 )
 from finesse.freeze import canFreeze, Freezable
-from finesse.gaussian import BeamParam, Gauss
+from finesse.gaussian import BeamParam
 from finesse.locks import Lock
 from finesse.paths import OpticalPath
 from finesse.tree import TreeNode
@@ -827,6 +828,12 @@ class Model:
             # will be sorted alphabetically
             self.__explicit_trace_order.sort(key=lambda x: x.name)
             self.__explicit_trace_order.sort(key=lambda x: x.priority, reverse=True)
+
+    def _resort_trace_dependencies(self):
+        # See above comments for logic
+        self.__implicit_trace_order.sort(key=lambda x: x.name)
+        self.__explicit_trace_order.sort(key=lambda x: x.name)
+        self.__explicit_trace_order.sort(key=lambda x: x.priority, reverse=True)
 
     @property
     def beam_trace_args(self):

@@ -13,9 +13,8 @@ from hypothesis.strategies import (
     lists,
     sampled_from,
 )
-from finesse.components import Cavity
+from finesse.components import Cavity, Gauss
 from finesse.detectors.general import Detector
-from finesse.gaussian import Gauss
 from finesse.symbols import OPERATORS
 
 

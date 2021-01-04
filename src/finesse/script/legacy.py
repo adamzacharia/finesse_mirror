@@ -423,7 +423,7 @@ class KatParser(BaseKatParser):
                     gauss_kwargs["w0"] = gauss["w0x"]
                     gauss_kwargs["z"] = gauss["zx"]
 
-                model.add(gaussian.Gauss(gauss["name"], node, **gauss_kwargs))
+                model.add(components.Gauss(gauss["name"], node, **gauss_kwargs))
 
         # Max TEM
         for block, d in blocks.items():
@@ -463,12 +463,10 @@ class KatParser(BaseKatParser):
                         node.full_name,
                     )
 
-                cavities = list(model.cavities)
-                other_gausses = [
-                    g for n, g in model.gauss_commands.items() if n != node
-                ]
-                order = [associated_gauss] + cavities + other_gausses
-                model.trace_order = order
+                # Get the current maximum priority
+                max_priority = max(model.trace_order, key=lambda x: x.priority)
+                # Set the startnode Gauss as the new highest priority
+                associated_gauss.priority = max_priority + 1
 
         # Input TEMs
         for block, d in blocks.items():

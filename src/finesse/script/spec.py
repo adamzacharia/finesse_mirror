@@ -13,7 +13,7 @@ from collections.abc import Iterable
 import logging
 import numpy as np
 from .exceptions import InconsistentDirectiveNamingError
-from .. import Model, components, detectors, gaussian, locks, symbols
+from .. import Model, components, detectors, locks, symbols
 from ..components import mechanical, electronics
 from ..components.ligo import suspensions as ligo
 from ..analysis import actions
@@ -1258,7 +1258,7 @@ class KatSpec(metaclass=Singleton):
         # Gauss.
         (
             "gauss",
-            gaussian.Gauss,
+            components.Gauss,
             # Use the :attr:`.Gauss._specified_params` attribute to dump the `kwargs` argument.
             {
                 "arg_proxy_map": {
