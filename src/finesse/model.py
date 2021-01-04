@@ -50,7 +50,7 @@ from finesse.simulations import KLUSimulation, AccessSimulation
 from finesse.solutions import BaseSolution, SimulationTraceSolution
 import finesse.tracing.ctracer as ctracer
 import finesse.tracing.tools as tracetools
-from finesse.utilities import valid_name, pairwise, ngettext
+from finesse.utilities import valid_name, pairwise, ngettext, is_iterable
 from finesse.utilities.homs import make_modes, insert_modes, remove_modes
 from finesse.frequency import Fsig
 
@@ -1051,7 +1051,7 @@ class Model:
             If the matrix has already been built, the component has already
             been added to the model or `obj` is not of a valid type.
         """
-        if hasattr(obj, "__getitem__"):
+        if is_iterable(obj):
             for o in obj:
                 self.add(o)
             return
@@ -2172,7 +2172,7 @@ class Model:
 
             return OpticalPath(fullpath)
 
-        if not hasattr(via_node, "__getitem__"):
+        if not is_iterable(via_node):
             via_node = [via_node]
 
         via_node = [via.full_name for via in via_node]
@@ -2478,14 +2478,14 @@ class Model:
         qx_w0, qy_w0 = qx.w0, qy.w0
         qx_z, qy_z = qx.z, qy.z
 
-        if not hasattr(w0_mm, "__getitem__"):
+        if not is_iterable(w0_mm):
             qx_w0 *= 1 + (w0_mm / 100)
             qy_w0 *= 1 + (w0_mm / 100)
         else:
             qx_w0 *= 1 + (w0_mm[0] / 100)
             qy_w0 *= 1 + (w0_mm[1] / 100)
 
-        if not hasattr(z_mm, "__getitem__"):
+        if not is_iterable(z_mm):
             qx_z *= 1 + (z_mm / 100)
             qy_z *= 1 + (z_mm / 100)
         else:
