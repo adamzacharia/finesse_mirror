@@ -105,6 +105,10 @@ def find_nearest(x, value, index=False):
 def is_iterable(obj):
     """Reliable check for whether an object is iterable.
 
+    Note that strings are treated as non-iterable objects
+    when performing this check. This will only return true
+    for iterable non-str objects.
+
     Returns
     -------
     flag : bool
@@ -115,7 +119,7 @@ def is_iterable(obj):
     except Exception:
         return False
     else:
-        return True
+        return not isinstance(obj, str)
 
 
 @contextmanager

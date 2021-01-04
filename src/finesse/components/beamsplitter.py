@@ -8,12 +8,10 @@ import numpy as np
 
 from finesse.exceptions import TotalReflectionError
 from finesse.parameter import model_parameter, Rebuild
-from finesse.knm import KnmMatrix
 from finesse.utilities import refractive_index
 
-from finesse.components.general import InteractionType, _conn_abcd_return
+from finesse.components.general import InteractionType
 from finesse.components.surface import Surface
-
 from finesse.components.node import NodeDirection, NodeType
 
 LOGGER = logging.getLogger(__name__)
@@ -108,13 +106,6 @@ class Beamsplitter(Surface):
         mass=np.inf,
         signal_gain=1e-9,
     ):
-        from finesse.components.modal.beamsplitter import BeamsplitterConnections
-
-        # NOTE this is needed (for now) as it is used in _check_phi which is currently called
-        #      in Surface constructor when initialising phi value
-        self._cos_alpha = 1
-        self._cos_alpha_2 = 1
-
         super().__init__(
             name,
             R,
@@ -126,8 +117,9 @@ class Beamsplitter(Surface):
             ybeta,
             mass,
             signal_gain,
-            BeamsplitterConnections,
         )
+        self._cos_alpha = 1
+        self._cos_alpha_2 = 1
 
         self._add_port("p1", NodeType.OPTICAL)
         self.p1._add_node("i", NodeDirection.INPUT)
@@ -211,9 +203,6 @@ class Beamsplitter(Surface):
             (self.R, self.T, self.phi, self.alpha, self.xbeta, self.ybeta)
         )
 
-        # Set up symbolic ABCD matrices
-        self._resymbolise_ABCDs()
-
     def _resymbolise_ABCDs(self):
         # -> reflections
         self.__symbolise_ABCD(self.p1.i, self.p2.o, "x")
@@ -244,7 +233,7 @@ class Beamsplitter(Surface):
 
         nr1 = refractive_index(from_node, symbolic=True) or 1
         nr2 = refractive_index(to_node, symbolic=True) or 1
-
+        
         alpha1 = np.radians(alpha)
         # we get alpha2 from Snell's law
         if from_node.port is self.p3 or from_node.port is self.p4:
@@ -593,15 +582,7 @@ class Beamsplitter(Surface):
         tre : :class:`.TotalReflectionError`
             If total reflection occurs for the specified coupling - i.e. if :math:`\sin{\alpha_2} > 1.0`.
         """
-        from_node, to_node = self._parse_from_to_nodes(from_node, to_node)
-        self.check_coupling(from_node, to_node)
-
-        M_sym, M_num = self._abcd_matrices[(from_node, to_node, direction)]
-        if M_sym is None:  # Symbolic M is None if refl coupling resulted in total refl.
-            # M_num is a TotalReflectionError instance
-            raise M_num
-
-        return _conn_abcd_return(M_sym, M_num, symbolic, copy, retboth)
+        return super().ABCD(from_node, to_node, direction, symbolic, copy, retboth)
 
     def _get_workspace(self, sim):
         from finesse.components.modal.beamsplitter import (
@@ -624,12 +605,6 @@ class Beamsplitter(Surface):
         ws.nr2 = refractive_index(self.p3) or refractive_index(self.p4) or 1
 
         ws.set_fill_fn(beamsplitter_fill)
-        # Only allocate new memory for scattering matrices for the carrier
-        # simulation. Audio simulation will use the carrier Knm matrices.
-        if not sim.is_audio:
-            self.__allocate_knm_matrices(ws)
-        else:
-            self.__set_audio_ws_knm_matrix_refs(ws)
 
         # Initialise the ABCD matrix memory-views
         if sim.is_modal:
@@ -696,33 +671,3 @@ class Beamsplitter(Surface):
                 # TODO, can't access matrix like this!
                 sim.Mq[sim.field(self.p1.o, freq.index, 0)] = self.L / 2
                 sim.Mq[sim.field(self.p2.o, freq.index, 0)] = self.L / 2
-
-    def __allocate_knm_matrices(self, ws):
-        Is = np.eye(ws.sim.nhoms, dtype=np.complex128)
-        losses = np.ones(ws.sim.nhoms)
-
-        couplings = ["12", "21", "34", "43", "13", "31", "24", "42"]
-        for c in couplings:
-            setattr(ws, f"K{c}", KnmMatrix(Is.copy(), self, kdir=c))
-            setattr(ws, f"K{c}_loss", losses.copy())
-
-    def __set_audio_ws_knm_matrix_refs(self, ws):
-        DC = ws.sim.DC
-        DC_workspaces = list(filter(lambda x: x.owner is self, DC.workspaces))
-        if not DC_workspaces:
-            raise RuntimeError(
-                "Bug encountered! Could not find a DC simulation workspace "
-                f"associated with Beamsplitter of name {self.name}"
-            )
-        if len(DC_workspaces) > 1:
-            raise RuntimeError(
-                "Bug encountered! Found multiple workspaces in the DC simulation "
-                f"associated with Beamsplitter of name {self.name}"
-            )
-
-        DC_ws = DC_workspaces[0]
-
-        couplings = ["12", "21", "34", "43", "13", "31", "24", "42"]
-        for c in couplings:
-            setattr(ws, f"K{c}", getattr(DC_ws, f"K{c}"))
-            setattr(ws, f"K{c}_loss", getattr(DC_ws, f"K{c}_loss"))

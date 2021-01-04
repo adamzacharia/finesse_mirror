@@ -25,11 +25,11 @@ cdef class ConnectorWorkspace(ElementWorkspace):
         readonly object connections
         FillFuncWrapper fn_c  # C fill function
         object fn_py  # Python fill function
-        FillFuncWrapper fn_rhs_c  # C fill function
-        object fn_rhs_py  # Python fill function
+        FillFuncWrapper fn_rhs_c  # C RHS fill function
+        object fn_rhs_py  # Python RHS fill function
         readonly bint refill # Should this matrix be refilled continuously
         readonly BaseSimulation sim
-        readonly ConnectorCallbacks callback_flag
+        readonly ConnectorCallbacks callback_flag # flag stating which fill methods are to be called
         readonly dict connection_settings
 
     cpdef compile_abcd_cy_exprs(self)

@@ -146,6 +146,7 @@ def ext_modules():
         ("knm.pyx", open_mp_args),
         ("components/workspace.pyx", {}),
         ("components/mechanical.pyx", {}),
+        ("components/modal/workspace.pyx", {}),
         ("components/modal/mirror.pyx", {}),
         ("components/modal/beamsplitter.pyx", {}),
         ("components/modal/signal.pyx", {}),
@@ -217,13 +218,16 @@ EXTRAS = {
     "dev": [
         "sphinx",
         "sphinx_rtd_theme",
-        "sphinxcontrib-bibtex",
+        # Can't use latest sphinxcontrib-bibtex version due to a dependency incompatibility as of
+        # 2020-12-14 (https://github.com/executablebooks/jupyter-book/issues/1137). The version
+        # pinning can be removed once Jupyter Book > 0.8.3 is released.
+        "sphinxcontrib-bibtex < 2.0.0",
         "sphinxcontrib-katex",
         "jupyter-sphinx",
         "numpydoc",
         "pytest",
         "pytest-cov",
-        # Can't use latest coverage version due to Cython bug
+        # Can't use latest coverage version due to Cython bug as of 2020-11-26
         # (https://github.com/cython/cython/issues/3515).
         "coverage == 4.5.4",
         "pycobertura",

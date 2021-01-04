@@ -14,8 +14,11 @@ class CavityPropertyDetector(Detector):
     name : str
         Name of newly created cavity property detector.
 
-    cavity : str
-        Name of the cavity to probe.
+    cavity : str or :class:`.Cavity`
+        The cavity to probe. If the name is provided then the
+        :attr:`.CavityPropertyDetector.cavity` attribute will point
+        to the corresponding :class:`.Cavity` object when adding
+        this detector to a :class:`.Model` instance.
 
     prop : str or :class:`.CavityProperty`
         Property of the cavity to probe.

@@ -1,8 +1,7 @@
 ## GitLab CI configuration.
 
-# The quay igwn image was suggested by Duncan Macleod (https://chat.ligo.org/ligo/pl/j7dsz1m9zbdkupro8t8zkeyswh)
-# and is directly derived from the Miniconda3 image provided by the makers of conda.
-image: quay.io/igwn/base:conda
+# This LVK image is directly derived from the Miniconda3 image provided by the makers of conda.
+image: igwn/base:conda
 
 stages:
   - build

@@ -1,5 +1,7 @@
 .. include:: /defs.hrst
 
+.. _selecting_modes:
+
 Selecting the modes to model
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 

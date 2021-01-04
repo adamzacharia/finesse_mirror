@@ -2,7 +2,6 @@
 Output data structure for non-utility beam trace executions.
 """
 
-from collections import OrderedDict, namedtuple
 import logging
 
 import numpy as np
@@ -14,8 +13,6 @@ from finesse.gaussian import BeamParam
 from finesse.symbols import evaluate, Symbol
 from finesse.solutions.base import BaseSolution
 from finesse.utilities.misc import is_iterable
-
-TraceDataEntry = namedtuple("TraceDataEntry", "qx qy set_mode")
 
 LOGGER = logging.getLogger(__name__)
 
@@ -1442,12 +1439,12 @@ class PropagationSolution(BaseSolution):
         return fig, axs, an
 
 
-class AstigmatismSolution(BaseSolution):
-    """Solution representation of a call to :func:`finesse.tracing.tools.astigmatism`.
+class AstigmaticPropagationSolution(BaseSolution):
+    """Solution representation of a call to :func:`finesse.tracing.tools.propagate_beam_astig`.
 
     Internally this stores two :class:`.PropagationSolution` instances which are used
     to access the per-plane beam parameters. These propagation solutions can be accessed
-    via :class:`.AstigmatismSolution.ps_x` and :class:`.AstigmatismSolution.ps_y` for
+    via :class:`.AstigmaticPropagationSolution.ps_x` and :class:`.AstigmaticPropagationSolution.ps_y` for
     the tangential and sagittal planes, respectively.
     """
 
@@ -1527,20 +1524,31 @@ class AstigmatismSolution(BaseSolution):
 
     def overlap(self, at, which=None):
         """Overlap between tangential and sagittal beam parameters
-        at a given node of the path.
+        at a given location of the path.
 
         See :meth:`.PropagationSolution.q` for parameters description.
+
+        Returns
+        -------
+        O : float or :class:`.Operation`
+            If `at` is an :class:`.OpticalNode` instance, or a :class:`.Connector`
+            object *and* `which` was specified, then the plane overlap corresponding to
+            this node is returned.
+
+        Os : dict
+            Otherwise, a dictionary of the input and output node mappings to their
+            respective plane overlaps is returned.
         """
-        if not isinstance(at, OpticalNode) or which is not None:
-            raise NotImplementedError(
-                "Overlaps at ports / connectors not yet implemented."
-            )
+        qxs = self.qx(at, which)
+        qys = self.qy(at, which)
 
-        qx = self.qx(at, which)
-        qy = self.qy(at, which)
+        if isinstance(at, OpticalNode) or (isinstance(at, Connector) and which):
+            return BeamParam.overlap(qxs, qys)
 
-        ov = BeamParam.overlap(qx, qy)
-        return ov
+        return {
+            node: BeamParam.overlap(qx, qy)
+            for node, qx, qy in zip(qxs.keys(), qxs.values(), qys.values())
+        }
 
     def plot(
         self,
@@ -1642,7 +1650,8 @@ class AstigmatismSolution(BaseSolution):
 
         if not self.symbolic and subs is not None:
             LOGGER.warning(
-                "Ignoring subs=%s kwarg as AstigmatismSolution is non-symbolic.", subs,
+                "Ignoring subs=%s kwarg as AstigmaticPropagationSolution is non-symbolic.",
+                subs,
             )
 
         N = len(args)
@@ -1831,10 +1840,7 @@ class SimulationTraceSolution(BaseSolution):
         :getter: Returns a dictionary of traced nodes with corresponding
                  tangential plane beam parameters (read-only).
         """
-        qxs = OrderedDict()
-        for node, (qx, _) in self._data.items():
-            qxs[node] = qx
-        return qxs
+        return {node: qx for node, (qx, _) in self._data.items()}
 
     @property
     def data_qy(self):
@@ -1844,10 +1850,7 @@ class SimulationTraceSolution(BaseSolution):
         :getter: Returns a dictionary of traced nodes with corresponding
                  sagittal plane beam parameters (read-only).
         """
-        qys = OrderedDict()
-        for node, (_, qy) in self._data.items():
-            qys[node] = qy
-        return qys
+        return {node: qy for node, (_, qy) in self._data.items()}
 
     def __getitem__(self, node):
         if isinstance(node, OpticalNode):

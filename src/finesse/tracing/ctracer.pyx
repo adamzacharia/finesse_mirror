@@ -407,6 +407,12 @@ cdef class TraceForest:
         return self.model.network.nodes[name]["weakref"]()
 
     cdef TraceForest make_changing_forest(self):
+        """Constructs a new TraceForest from this forest, consisting
+        of only the trees which will have changing beam parameters.
+
+        This method is called in BaseSimulation._initialise for setting
+        up the simulation trace forest used for efficient beam tracing.
+        """
         cdef:
             Py_ssize_t tree_idx
             TraceTree tree
@@ -416,7 +422,30 @@ cdef class TraceForest:
 
         for tree_idx in range(self.N_trees):
             tree = self.forest[tree_idx]
+            # From this tree, obtain the broadest sub-trees which
+            # will have changing beam parameters
             changing_trees.extend(tree.get_broadest_changing_subtrees())
+
+        cdef Py_ssize_t Nchanging_nominal = len(changing_trees)
+        cdef set roots = set() # Parents of changing trees
+        cdef set trees_to_remove = set()
+        for tree_idx in range(Nchanging_nominal):
+            tree = changing_trees[tree_idx]
+            # Now set each changing tree to the parent tree so that
+            # the root is used in beam tracing...
+            if tree.parent is not None:
+                # ... but only do this for parents not yet added
+                # otherwise could get duplicate trees
+                if tree.parent not in roots:
+                    changing_trees[tree_idx] = tree.parent
+                    roots.add(tree.parent)
+                else:
+                    # This tree will already be encapsulated by the previous
+                    # parent so just mark it to be removed
+                    trees_to_remove.add(tree)
+
+        for tree in trees_to_remove:
+            changing_trees.remove(tree)
 
         changing_forest.forest = changing_trees
         changing_forest.N_trees = len(changing_trees)

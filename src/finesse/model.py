@@ -1104,7 +1104,7 @@ class Model:
             If the matrix has already been built, the component has already
             been added to the model or `obj` is not of a valid type.
         """
-        if hasattr(obj, "__getitem__"):
+        if is_iterable(obj):
             for o in obj:
                 self.add(o)
             return
@@ -2231,7 +2231,7 @@ class Model:
 
             return OpticalPath(fullpath)
 
-        if not hasattr(via_node, "__getitem__"):
+        if not is_iterable(via_node):
             via_node = [via_node]
 
         via_node = [via.full_name for via in via_node]
@@ -2537,14 +2537,14 @@ class Model:
         qx_w0, qy_w0 = qx.w0, qy.w0
         qx_z, qy_z = qx.z, qy.z
 
-        if not hasattr(w0_mm, "__getitem__"):
+        if not is_iterable(w0_mm):
             qx_w0 *= 1 + (w0_mm / 100)
             qy_w0 *= 1 + (w0_mm / 100)
         else:
             qx_w0 *= 1 + (w0_mm[0] / 100)
             qy_w0 *= 1 + (w0_mm[1] / 100)
 
-        if not hasattr(z_mm, "__getitem__"):
+        if not is_iterable(z_mm):
             qx_z *= 1 + (z_mm / 100)
             qy_z *= 1 + (z_mm / 100)
         else:
@@ -2771,7 +2771,7 @@ class Model:
             fn, tn, vn, path, q_in, direction, symbolic, solution_name, **kwargs,
         )
 
-    def astigmatism(
+    def propagate_beam_astig(
         self,
         from_node=None,
         to_node=None,
@@ -2783,7 +2783,7 @@ class Model:
         solution_name=None,
         **kwargs,
     ):
-        """See :func:`finesse.tracing.tools.astigmatism`
+        """See :func:`finesse.tracing.tools.propagate_beam_astig`
 
         .. note::
 
@@ -2791,7 +2791,7 @@ class Model:
             `via_node` can be specified as strings.
         """
         fn, tn, vn = self.__parse_path_nodes(from_node, to_node, via_node)
-        return tracetools.astigmatism(
+        return tracetools.propagate_beam_astig(
             fn, tn, vn, path, qx_in, qy_in, symbolic, solution_name, **kwargs,
         )
 

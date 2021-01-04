@@ -18,47 +18,9 @@ from finesse.element cimport ElementWorkspace
 from finesse.frequency cimport Frequency
 from finesse.components.workspace cimport ConnectorCallbacks
 from finesse.components.node import NodeType
+
+from finesse.components.modal.workspace cimport KnmConnectorWorkspace
 from finesse.components.modal.cavity cimport CavityWorkspace
-from finesse.components.modal.mirror cimport (
-    MirrorWorkspace,
-    initialise_knm_workspaces as init_mirror_knm_ws,
-    free_knm_workspaces as free_mirror_knm_ws,
-    flag_changing_knm_workspaces as flag_changing_mirror_knm,
-    update_changing_knm_workspaces as update_mirror_knm_ws,
-    compute_scattering_matrices as compute_mirror_knm
-)
-from finesse.components.modal.beamsplitter cimport (
-    BeamsplitterWorkspace,
-    initialise_knm_workspaces as init_bs_knm_ws,
-    free_knm_workspaces as free_bs_knm_ws,
-    flag_changing_knm_workspaces as flag_changing_bs_knm,
-    update_changing_knm_workspaces as update_bs_knm_ws,
-    compute_scattering_matrices as compute_bs_knm
-)
-from finesse.components.modal.lens cimport (
-    LensWorkspace,
-    initialise_knm_workspaces as init_lens_knm_ws,
-    free_knm_workspaces as free_lens_knm_ws,
-    flag_changing_knm_workspaces as flag_changing_lens_knm,
-    update_changing_knm_workspaces as update_lens_knm_ws,
-    compute_scattering_matrices as compute_lens_knm
-)
-from finesse.components.modal.modulator cimport (
-    ModulatorWorkspace,
-    initialise_knm_workspaces as init_mod_knm_ws,
-    free_knm_workspaces as free_mod_knm_ws,
-    flag_changing_knm_workspaces as flag_changing_mod_knm,
-    update_changing_knm_workspaces as update_mod_knm_ws,
-    compute_scattering_matrices as compute_mod_knm
-)
-from finesse.components.modal.isolator cimport (
-    IsolatorWorkspace,
-    initialise_knm_workspaces as init_isol_knm_ws,
-    free_knm_workspaces as free_isol_knm_ws,
-    flag_changing_knm_workspaces as flag_changing_isol_knm,
-    update_changing_knm_workspaces as update_isol_knm_ws,
-    compute_scattering_matrices as compute_isol_knm
-)
 from finesse.components.modal.space cimport (
     SpaceWorkspace,
     set_gouy_phase
@@ -520,35 +482,10 @@ cdef class BaseSimulation:
             ws.update()
 
     cdef void compute_knm_matrices(self):
-        cdef:
-            ConnectorWorkspace ws
-            MirrorWorkspace mws
-            BeamsplitterWorkspace bws
-            LensWorkspace lws
-            ModulatorWorkspace mdws
-            IsolatorWorkspace isws
-
+        cdef KnmConnectorWorkspace ws
         for ws in self.to_scatter_matrix_compute:
-            if isinstance(ws, MirrorWorkspace):
-                mws = <MirrorWorkspace> ws
-                update_mirror_knm_ws(mws)
-                compute_mirror_knm(mws)
-            elif isinstance(ws, BeamsplitterWorkspace):
-                bws = <BeamsplitterWorkspace> ws
-                update_bs_knm_ws(bws)
-                compute_bs_knm(bws)
-            elif isinstance(ws, LensWorkspace):
-                lws = <LensWorkspace> ws
-                update_lens_knm_ws(lws)
-                compute_lens_knm(lws)
-            elif isinstance(ws, ModulatorWorkspace):
-                mdws = <ModulatorWorkspace> ws
-                update_mod_knm_ws(mdws)
-                compute_mod_knm(mdws)
-            elif isinstance(ws, IsolatorWorkspace):
-                isws = <IsolatorWorkspace> ws
-                update_isol_knm_ws(isws)
-                compute_isol_knm(isws)
+            ws.update_changing_knm_workspaces()
+            ws.compute_scattering_matrices()
 
     cdef int set_gouy_phases(self) except -1:
         cdef ConnectorWorkspace ws
@@ -696,11 +633,14 @@ cdef class BaseSimulation:
         #            the next few calls as trace data is required for these
         cdef TraceForest model_trace_forest = self.model._trace_forest
         if self.is_modal and not self.is_audio:
+            # Make sure the model trace forest gets re-planted
+            # when building a new simulation
+            self.model._rebuild_trace_forest = True
             self.model.beam_trace(**self.model.beam_trace_args)
         self.retrace = self.model.retrace
 
         if self.retrace and self.is_modal and not self.is_audio:
-            # construct the forest of changing trace trees - need to do this
+            # Construct the forest of changing trace trees - need to do this
             # here as the _get_workspace method of Connectors requires the
             # simulation trace_forest field to be initialised when making
             # the refill flags
@@ -832,28 +772,12 @@ cdef class BaseSimulation:
                 set(self.electrical_frequencies.values())
             )
 
-
-    cdef bint _initialise_knm_workspaces(self, ConnectorWorkspace ws):
-        if isinstance(ws, MirrorWorkspace):
-            init_mirror_knm_ws(<MirrorWorkspace>ws)
-        elif isinstance(ws, BeamsplitterWorkspace):
-            init_bs_knm_ws(<BeamsplitterWorkspace>ws)
-        elif isinstance(ws, LensWorkspace):
-            init_lens_knm_ws(<LensWorkspace>ws)
-        elif isinstance(ws, ModulatorWorkspace):
-            init_mod_knm_ws(<ModulatorWorkspace>ws)
-        elif isinstance(ws, IsolatorWorkspace):
-            init_isol_knm_ws(<IsolatorWorkspace>ws)
-        else:
-            return False
-
-        return True
-
     cdef void _determine_changing_beam_params(self):
         cdef:
             Py_ssize_t i
             Py_ssize_t num_nodes = len(self.nodes)
             ConnectorWorkspace ws
+            KnmConnectorWorkspace kws
 
         # re-set all beam parameter changing flags to false initially
         for i in range(num_nodes):
@@ -868,17 +792,8 @@ cdef class BaseSimulation:
         # now tell each knm workspace whether it is changing or not
         # so that only changing scattering matrices get recomputed
         # from here on
-        for ws in self.to_scatter_matrix_compute:
-            if isinstance(ws, MirrorWorkspace):
-                flag_changing_mirror_knm(<MirrorWorkspace>ws)
-            elif isinstance(ws, BeamsplitterWorkspace):
-                flag_changing_bs_knm(<BeamsplitterWorkspace>ws)
-            elif isinstance(ws, LensWorkspace):
-                flag_changing_lens_knm(<LensWorkspace>ws)
-            elif isinstance(ws, ModulatorWorkspace):
-                flag_changing_mod_knm(<ModulatorWorkspace>ws)
-            elif isinstance(ws, IsolatorWorkspace):
-                flag_changing_isol_knm(<IsolatorWorkspace>ws)
+        for kws in self.to_scatter_matrix_compute:
+            kws.flag_changing_knm_workspaces()
 
     cdef void _setup_trace_forest(self):
         cdef:
@@ -888,13 +803,6 @@ cdef class BaseSimulation:
         for tree_idx in range(self.trace_forest.N_trees):
             tree = self.trace_forest.forest[tree_idx]
             self._setup_single_trace_tree(tree)
-
-            # Also need to set the parent node_id as this will be used
-            # in the beam tracing propagation routine
-            if tree.parent is not None:
-                self.trace_forest.forest[tree_idx] = tree.parent
-                tree.parent.node_id = self.node_id(tree.parent.node)
-                tree.parent.opp_node_id = self.node_id(tree.parent.node.opposite)
 
         if self.trace_forest.N_trees:
             LOGGER.info("Determined changing trace trees:%s", self.trace_forest.draw())
@@ -1116,6 +1024,7 @@ cdef class BaseSimulation:
 
     cpdef _initialise_elements(self):
         from finesse.components import Connector, Cavity, Variable
+
         # Store all the edge owners we'll need to loop over and call fill on
         self._edge_owners = []
         # use set for unique edges
@@ -1155,8 +1064,10 @@ cdef class BaseSimulation:
                     # if the connector scatters modes then initialise the
                     # knm workspaces here and store the connector workspace
                     # in to_scatter_matrix_compute for future use
-                    if self._initialise_knm_workspaces(ws):
+                    if isinstance(ws, KnmConnectorWorkspace):
+                        (<KnmConnectorWorkspace> ws).initialise_knm_workspaces()
                         self.to_scatter_matrix_compute.append(ws)
+
                 self.workspaces.append(ws) # store all workspaces here
 
                 if isinstance(ws, ConnectorWorkspace):
@@ -1184,14 +1095,15 @@ cdef class BaseSimulation:
         # in ElementWorkspace.chprm_expr which is used for fast evaluating
         # of the changing symbolic expressions
         for ws in self.workspaces:
-            ws.compile_cy_exprs(self)
+            ws.compile_cy_exprs()
             # Also compile the changing ABCD matrix elements, these are
             # stored in the relevant cy_expr** field of the associated
             # workspace -> note that the cy_expr* element is NULL for non
             # changing elements
-            ws.compile_abcd_cy_exprs()
+            if self.is_modal:
+                ws.compile_abcd_cy_exprs()
         for vws in self.variable_workspaces:
-            ws.compile_cy_exprs(self)
+            ws.compile_cy_exprs()
 
         # refil gets hammered hard so lets stick it in a type array rather than a list
         self.num_to_refill = len(self.to_refill)
@@ -1303,16 +1215,8 @@ cdef class BaseSimulation:
     cpdef _clear_workspace(self):
         if self.to_scatter_matrix_compute is not None:
             for ws in self.to_scatter_matrix_compute:
-                if isinstance(ws, MirrorWorkspace):
-                    free_mirror_knm_ws(<MirrorWorkspace>ws)
-                elif isinstance(ws, BeamsplitterWorkspace):
-                    free_bs_knm_ws(<BeamsplitterWorkspace>ws)
-                elif isinstance(ws, LensWorkspace):
-                    free_lens_knm_ws(<LensWorkspace>ws)
-                elif isinstance(ws, ModulatorWorkspace):
-                    free_mod_knm_ws(<ModulatorWorkspace>ws)
-                elif isinstance(ws, IsolatorWorkspace):
-                    free_isol_knm_ws(<IsolatorWorkspace>ws)
+                (<KnmConnectorWorkspace>ws).free_knm_workspaces()
+            # empty out any workspaces left
             self.to_scatter_matrix_compute.clear()
 
         if self.trace_forest:

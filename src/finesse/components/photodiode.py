@@ -122,7 +122,7 @@ class Photodiode1Demod(Connector):
         for f1 in ws.sim.DC.frequencies:
             for f2 in ws.sim.DC.frequencies:
                 df = f1.f - f2.f
-                if df == ws.values.f or -df == ws.values.f:
+                if df == ws.values.f or df == -ws.values.f:
                     with ws.sim.component_edge_fill3(
                         ws.owner_id,
                         ws.connections.P1i_I_idx,
@@ -134,7 +134,7 @@ class Photodiode1Demod(Connector):
                     with ws.sim.component_edge_fill3(
                         ws.owner_id,
                         ws.connections.P1i_I_idx,
-                        ws.sim.DC.frequency_info[f2.index]["audio_upper_index"],
+                        ws.sim.DC.frequency_info[f1.index]["audio_upper_index"],
                         0,
                     ) as mat:
                         mat[:] = 0
@@ -150,7 +150,7 @@ class Photodiode1Demod(Connector):
                     with ws.sim.component_edge_fill3(
                         ws.owner_id,
                         ws.connections.P1i_Q_idx,
-                        ws.sim.DC.frequency_info[f2.index]["audio_upper_index"],
+                        ws.sim.DC.frequency_info[f1.index]["audio_upper_index"],
                         0,
                     ) as mat:
                         mat[:] = 0
@@ -181,6 +181,28 @@ class Photodiode1Demod(Connector):
                             car = ws.sim.DC.get_DC_out(self.p1.i, f2.index, k)
                             mat[:][k] += factorI.conjugate() * car.conjugate()
 
+                    with ws.sim.component_edge_fill3(
+                        ws.owner_id,
+                        ws.connections.P1i_Q_idx,
+                        ws.sim.DC.frequency_info[f2.index]["audio_lower_index"],
+                        0,
+                    ) as mat:
+                        for k in range(ws.sim.DC.model_data.num_HOMs):
+                            car = ws.sim.DC.get_DC_out(self.p1.i, f1.index, k)
+                            # This will apply a conjugation internally as it's 
+                            # a lower SB connection
+                            mat[:][k] += (factorQ.conjugate() * car)
+
+                    with ws.sim.component_edge_fill3(
+                        ws.owner_id,
+                        ws.connections.P1i_Q_idx,
+                        ws.sim.DC.frequency_info[f1.index]["audio_upper_index"],
+                        0,
+                    ) as mat:
+                        for k in range(ws.sim.DC.model_data.num_HOMs):
+                            car = ws.sim.DC.get_DC_out(self.p1.i, f2.index, k)
+                            mat[:][k] += factorQ.conjugate() * car.conjugate()
+
                 if df == ws.values.f:
                     with ws.sim.component_edge_fill3(
                         ws.owner_id,
@@ -203,3 +225,25 @@ class Photodiode1Demod(Connector):
                         for k in range(ws.sim.DC.model_data.num_HOMs):
                             car = ws.sim.DC.get_DC_out(self.p1.i, f2.index, k)
                             mat[:][k] += factorI * car.conjugate()
+
+                    with ws.sim.component_edge_fill3(
+                        ws.owner_id,
+                        ws.connections.P1i_Q_idx,
+                        ws.sim.DC.frequency_info[f2.index]["audio_lower_index"],
+                        0,
+                    ) as mat:
+                        for k in range(ws.sim.DC.model_data.num_HOMs):
+                            car = ws.sim.DC.get_DC_out(self.p1.i, f1.index, k)
+                            # This will apply a conjugation internally as it's 
+                            # a lower SB connection
+                            mat[:][k] += (factorQ * car)
+
+                    with ws.sim.component_edge_fill3(
+                        ws.owner_id,
+                        ws.connections.P1i_Q_idx,
+                        ws.sim.DC.frequency_info[f1.index]["audio_upper_index"],
+                        0,
+                    ) as mat:
+                        for k in range(ws.sim.DC.model_data.num_HOMs):
+                            car = ws.sim.DC.get_DC_out(self.p1.i, f2.index, k)
+                            mat[:][k] += factorQ * car.conjugate()
