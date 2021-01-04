@@ -234,7 +234,7 @@ def ws_overlap(qp, woffset, soffset, wpts=200, spts=200):
 class Gauss(ModelElement):
     """Beam parameter at a specific node of a model."""
 
-    def __init__(self, name, node, **kwargs):
+    def __init__(self, name, node, priority=0, **kwargs):
         super().__init__(name)
 
         self.__node = node
@@ -327,6 +327,8 @@ class Gauss(ModelElement):
         self.zx = self.__qx.z
         self.w0y = self.__qy.w0
         self.zy = self.__qy.z
+
+        self.priority = priority
 
     def __get_lambda0_nr(self):
         if self.__node.component.has_model:

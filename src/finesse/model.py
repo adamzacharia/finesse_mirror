@@ -114,7 +114,8 @@ class Model:
         self.__gauss_commands = {}
         self.__last_trace = None
         self.__sim_retrace = True
-        self.__trace_order = []
+        self.__implicit_trace_order = []  # alphabetic ordering
+        self.__explicit_trace_order = []  # priority ordering
         self.__default_sim_trace_config = {
             "order": None,
             "disable": None,
@@ -774,12 +775,12 @@ class Model:
         in this list according to the priority in which they will be traced during
         the beam tracing routine.
 
-        When setting this list, you can specify any number of dependencies less than or
-        equal to the number of dependencies in the model. Any dependencies not specified
-        in the sequence you give will retain their original order, i.e. the order in which
-        they already appear in this list. This original order will generally be the order
-        in which the dependencies were added to the model; unless you modified this order
-        manually via this setter in the meantime.
+        This ordering is strictly defined as follows:
+
+        - All dependencies with non-zero ``priority`` values will be traced first, in
+          descending order of this ``priority`` value,
+        - then all other dependencies will be traced afterwards, in alphabetic ordering
+          of the dependency names.
 
         .. note::
 
@@ -800,109 +801,25 @@ class Model:
         Temporary overriding of this order for a given :meth:`.Model.beam_trace` call
         can be performed by specifying the ``order`` argument for this method call.
 
-        To override this ordering for a simulation, one can similarly use the setter
-        of this property *or* set the ``"order"`` key of :attr:`.Model.beam_trace_args`
-        to any arbitrary dependency order (these are equivalent).
+        To override this ordering for a simulation, one can similarly use the ``"order"`` key
+        of :attr:`.Model.beam_trace_args` to use any arbitrary dependency order.
 
         :getter: Returns a list giving the order in which dependencies will be traced.
-        :setter: Sets the order in which dependencies will be traced.
         """
-        return self.__trace_order
+        return self.__explicit_trace_order + self.__implicit_trace_order
 
-    def __make_trace_order_list(self, value, reflist=None):
-        if not is_iterable(value):
-            value = []
+    def __insert_trace_dependency(self, dep):
+        # No priority given, append to implicit list
+        # and sort by name for alphabetic ordering
+        if not dep.priority:
+            self.__implicit_trace_order.append(dep)
+            self.__implicit_trace_order.sort(key=lambda x: x.name)
 
-        # Make a shallow copy of the current dependency list
-        rlcopy = self.trace_order.copy()
-        if reflist is not None:
-            reflist.clear()
+        # Priority given, append to explicit list
+        # and sort by ascending priority value
         else:
-            reflist = []
-
-        # For all the items in value, append these in order
-        # order to the new dependency order list
-        for item in value:
-            if isinstance(item, str):
-                dep = self.__elements.get(item)
-                if dep is None:
-                    raise ValueError(
-                        f"Error in trace_order setter:\n"
-                        f"    No item of name {dep} exists in the model."
-                    )
-            else:
-                dep = item
-
-            if isinstance(dep, Cavity):
-                if dep not in self.__cavities:
-                    raise ValueError(
-                        f"Error in trace_order setter:\n"
-                        f"    Cavity {dep.name} is not part of the model."
-                    )
-            elif isinstance(dep, Gauss):
-                if dep not in self.__gauss_commands.values():
-                    raise ValueError(
-                        f"Error in trace_order setter:\n"
-                        f"    Gauss {dep.name} is not part of the model."
-                    )
-            else:
-                raise ValueError(
-                    f"Error in trace_order setter:\n"
-                    f"    Item {dep} is neither a Cavity nor a Gauss object."
-                )
-
-            if dep in reflist:
-                LOGGER.warning(
-                    "Ignoring duplicate dependency %s in setting of trace_order.",
-                    dep.name,
-                )
-            else:
-                reflist.append(dep)
-
-        # Take all the remaining dependencies that were not in value and
-        # append these to the end of the dependency order list
-        # -> this means that the original order of those dependencies is
-        #    retained, the only ordering that has changed is those that
-        #    were included in the value passed to the setter
-        for item in rlcopy:
-            if item not in reflist:
-                reflist.append(item)
-
-        return reflist
-
-    @trace_order.setter
-    def trace_order(self, value):
-        self.__make_trace_order_list(value, reflist=self.trace_order)
-
-    def _re_order_trace_deps_from_linenos(self, dep_line_map, traceorder_args=None):
-        """Re-order self.trace_order based on a dict of dependency : line_number
-        and the optional args passed to the traceorder command.
-
-        To be used only by the parser for post-processing.
-        """
-        if traceorder_args is None:
-            traceorder_args = []
-            over_trord_dep_idx = 0
-        else:
-            # Get the index beyond the last dependency
-            # passed to the traceorder args command
-            # -> this will be where the other dependencies
-            #    begin
-            over_trord_dep_idx = 1 + self.trace_order.index(traceorder_args[-1])
-
-        # All dependencies in the model were passed via the traceorder command
-        # already so don't need to do anything
-        if len(traceorder_args) == len(dep_line_map):
-            return
-
-        # Obtain the dependencies which weren't included in traceorder command
-        trailing_deps = self.trace_order[over_trord_dep_idx:]
-        # and sort them based on their line numbers
-        trailing_deps.sort(key=lambda x: dep_line_map[x])
-
-        # Now set trace_order to the original slice of dependencies included
-        # in traceorder command plus the sorted trailing dependencies
-        self.__trace_order = self.__trace_order[:over_trord_dep_idx] + trailing_deps
+            self.__explicit_trace_order.append(dep)
+            self.__explicit_trace_order.sort(key=lambda x: x.priority, reverse=True)
 
     @property
     def beam_trace_args(self):
@@ -1112,8 +1029,10 @@ class Model:
                         elif obj.name in thing:
                             thing.remove(obj.name)
 
-                if obj in self.__trace_order:
-                    self.__trace_order.remove(obj)
+                if obj in self.__implicit_trace_order:
+                    self.__implicit_trace_order.remove(obj)
+                if obj in self.__explicit_trace_order:
+                    self.__explicit_trace_order.remove(obj)
 
                 if obj in self.__cavities:
                     del self.__cavities[obj]
@@ -1289,8 +1208,7 @@ class Model:
             # compute all the cavity properties (including path determination)
             obj.initialise()
 
-            # append the cavity to the ordered dependency list
-            self.__trace_order.append(obj)
+            self.__insert_trace_dependency(obj)
 
             if not obj.is_stable:
                 LOGGER.warning("Cavity (%s) added to the model is unstable.", obj.name)
@@ -1345,8 +1263,7 @@ class Model:
 
             self.__gauss_commands[obj.node] = obj
 
-            # append the Gauss to the ordered dependency list
-            self.__trace_order.append(obj)
+            self.__insert_trace_dependency(obj)
 
             # Turn on HOMs if model is still plane-wave
             if not self.is_modal:
@@ -2992,7 +2909,7 @@ class Model:
             order = self.trace_order
         # Override to model trace_order given, so verify and make it
         else:
-            order = self.__make_trace_order_list(order)
+            order = self.__make_trace_order_override(order)
 
         # If trace_order is an empty list need to verify that this
         # is fine (i.e. model doesn't have multiple cavs, gausses)
@@ -3077,6 +2994,62 @@ class Model:
             self.__last_trace = trace
 
         return trace
+
+    def __make_trace_order_override(self, value):
+        """Construct an override list for the current trace order."""
+        if not is_iterable(value):
+            value = [value]
+
+        order = []
+        # For all the items in value, append these in
+        # order to the new dependency order list
+        for item in value:
+            if isinstance(item, str):
+                dep = self.__elements.get(item)
+                if dep is None:
+                    raise ValueError(
+                        f"Error in trace_order setter:\n"
+                        f"    No item of name {dep} exists in the model."
+                    )
+            else:
+                dep = item
+
+            if isinstance(dep, Cavity):
+                if dep not in self.__cavities:
+                    raise ValueError(
+                        f"Error in trace_order setter:\n"
+                        f"    Cavity {dep.name} is not part of the model."
+                    )
+            elif isinstance(dep, Gauss):
+                if dep not in self.__gauss_commands.values():
+                    raise ValueError(
+                        f"Error in trace_order setter:\n"
+                        f"    Gauss {dep.name} is not part of the model."
+                    )
+            else:
+                raise ValueError(
+                    f"Error in trace_order setter:\n"
+                    f"    Item {dep} is neither a Cavity nor a Gauss object."
+                )
+
+            if dep in order:
+                LOGGER.warning(
+                    "Ignoring duplicate dependency %s in setting of trace_order.",
+                    dep.name,
+                )
+            else:
+                order.append(dep)
+
+        # Take all the remaining dependencies that were not in value and
+        # append these to the end of the dependency order list
+        # -> this means that the original order of those dependencies is
+        #    retained, the only ordering that has changed is those that
+        #    were included in the value passed to the setter
+        for item in self.trace_order:
+            if item not in order:
+                order.append(item)
+
+        return order
 
 
 def _invalid_trace_reason(cavities=None):

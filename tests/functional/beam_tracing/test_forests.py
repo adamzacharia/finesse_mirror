@@ -11,6 +11,10 @@ def trees_equal(t1, t2):
     return trees_equal(t1.left, t2.left) and trees_equal(t1.right, t2.right)
 
 
+## TODO (sjr) Need to re-write these with a focus on implicit (alphabetic) and
+##            explicit (priority argument) ordering tests
+
+
 def test_fp_cavity_forest(model):
     model.parse(
         """

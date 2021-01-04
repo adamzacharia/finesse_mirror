@@ -73,9 +73,15 @@ class Cavity(ModelElement):
         Note that, unlike `source`, this cannot be a :class:`.Port` object as this would be ambiguous
         for beamsplitter type components - i.e. determination of which node to use cannot be
         assumed automatically.
+
+    priority : number, optional; default: 0
+        Priority value for beam tracing. Beam tracing dependencies are sorted in descending order
+        of priority - i.e. higher priority value dependencies will be traced first. Any dependency
+        with a priority value of zero will be traced, after non-zero priority dependencies, in alphabetic
+        order of the dependency names.
     """
 
-    def __init__(self, name, source, via=None):
+    def __init__(self, name, source, via=None, priority=0):
         super().__init__(name)
 
         # If the source is a port then use the output node
@@ -102,6 +108,8 @@ class Cavity(ModelElement):
         self.__source = source
         self.__via = via
         self.__path = None
+
+        self.priority = priority
 
     def __deepcopy__(self, memo):
         # TraceTree instances are non-copyable by design so
