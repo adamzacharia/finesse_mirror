@@ -782,6 +782,9 @@ class Model:
         - then all other dependencies will be traced afterwards, in alphabetic ordering
           of the dependency names.
 
+        If multiple dependencies have equal ``priority`` values they will be locally sorted
+        alphabetically by their names.
+
         .. note::
 
             Regardless of their positions in this list, the *internal* traces of
@@ -819,6 +822,10 @@ class Model:
         # and sort by ascending priority value
         else:
             self.__explicit_trace_order.append(dep)
+            # Sort alphabetically, by name, first so that any
+            # dependencies with equal, but non-zero, priorities
+            # will be sorted alphabetically
+            self.__explicit_trace_order.sort(key=lambda x: x.name)
             self.__explicit_trace_order.sort(key=lambda x: x.priority, reverse=True)
 
     @property
