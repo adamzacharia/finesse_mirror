@@ -8,6 +8,17 @@ from finesse.element import ModelElement
 class TraceDependency(ModelElement):
     """Dependency of beam tracing, i.e. :class:`.Cavity` or
     :class:`.Gauss` objects.
+
+    Parameters
+    ----------
+    name : str
+        Name of newly created trace dependency.
+
+    priority : number, optional; default: 0
+        Priority value for beam tracing. Beam tracing dependencies are sorted in descending order
+        of priority - i.e. higher priority value dependencies will be traced first. Any dependency
+        with a priority value of zero will be traced, after non-zero priority dependencies, in alphabetic
+        order of the dependency names.
     """
 
     def __init__(self, name, priority=0):
@@ -17,7 +28,14 @@ class TraceDependency(ModelElement):
 
     @property
     def priority(self):
-        """The priority value of the dependency."""
+        """The priority value of the dependency.
+
+        Larger values indicate higher priority for beam tracing.
+
+        :getter: Returns the priority value.
+        :setter: Sets the priority value and resorts the associated
+                 :attr:`.Model.trace_order` accordingly.
+        """
         return self.__priority
 
     @priority.setter

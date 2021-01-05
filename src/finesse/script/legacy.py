@@ -381,6 +381,7 @@ class KatParser(BaseKatParser):
                     else:
                         setattr(component, attr, val)
 
+        cavities = []
         # Create cavities
         for block, d in blocks.items():
             for cav in d["cavities"]:
@@ -394,11 +395,16 @@ class KatParser(BaseKatParser):
                     raise KeyError(f"Node '{cav['node2']}' not in model.")
                 node1 = getattr(model.elements[comp1[0]], f"p{comp1[1]}")
                 node2 = getattr(model.elements[comp2[0]], f"p{comp2[1]}")
-                if comp1[0] != comp2[0]:
-                    model.add(components.Cavity(cav["name"], node1.o, node2.i))
-                else:
-                    model.add(components.Cavity(cav["name"], node1.o))
 
+                if comp1[0] != comp2[0]:
+                    cav = components.Cavity(cav["name"], node1.o, node2.i)
+                else:
+                    cav = components.Cavity(cav["name"], node1.o)
+
+                model.add(cav)
+                cavities.append(cav)
+
+        gausses = []
         # Gauss commands
         for block, d in blocks.items():
             for gauss in d["gauss"]:
@@ -423,7 +429,16 @@ class KatParser(BaseKatParser):
                     gauss_kwargs["w0"] = gauss["w0x"]
                     gauss_kwargs["z"] = gauss["zx"]
 
-                model.add(components.Gauss(gauss["name"], node, **gauss_kwargs))
+                gauss_obj = components.Gauss(gauss["name"], node, **gauss_kwargs)
+                model.add(gauss_obj)
+                gausses.append(gauss_obj)
+
+        # Want to keep Finesse 2 behaviour as much as possible in legacy parsing, so
+        # here we set the priority values of the dependencies based on the order in
+        # which the cavities and gausses were parsed to be consistent with Finesse 2
+        Ndeps = len(cavities) + len(gausses)
+        for i, dep in enumerate(cavities + gausses):
+            dep.priority = Ndeps - i
 
         # Max TEM
         for block, d in blocks.items():
@@ -463,8 +478,8 @@ class KatParser(BaseKatParser):
                         node.full_name,
                     )
 
-                # Get the current maximum priority
-                max_priority = max(model.trace_order, key=lambda x: x.priority)
+                # Get the current maximum priority (guaranteed to be first dependency)
+                max_priority = model.trace_order[0].priority
                 # Set the startnode Gauss as the new highest priority
                 associated_gauss.priority = max_priority + 1
 

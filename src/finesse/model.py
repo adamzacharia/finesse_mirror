@@ -820,7 +820,7 @@ class Model:
             self.__implicit_trace_order.sort(key=lambda x: x.name)
 
         # Priority given, append to explicit list
-        # and sort by ascending priority value
+        # and sort by descending priority value
         else:
             self.__explicit_trace_order.append(dep)
             # Sort alphabetically, by name, first so that any
@@ -830,7 +830,16 @@ class Model:
             self.__explicit_trace_order.sort(key=lambda x: x.priority, reverse=True)
 
     def _resort_trace_dependencies(self):
-        # See above comments for logic
+        # Find dependencies which now have a non-zero priority
+        new_explicit_deps = list(
+            filter(lambda x: x.priority != 0, self.__implicit_trace_order)
+        )
+        for dep in new_explicit_deps:
+            # and move them from the implicit list to the explicit list
+            self.__explicit_trace_order.append(dep)
+            self.__implicit_trace_order.remove(dep)
+
+        # Then sort based on logic already outlined in __insert_trace_dependency
         self.__implicit_trace_order.sort(key=lambda x: x.name)
         self.__explicit_trace_order.sort(key=lambda x: x.name)
         self.__explicit_trace_order.sort(key=lambda x: x.priority, reverse=True)
