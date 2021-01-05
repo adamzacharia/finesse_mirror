@@ -7,5 +7,3 @@ Commands
 .. kat:command:: lambda
 
 .. kat:command:: modes
-
-.. kat:command:: startnode

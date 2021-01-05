@@ -2,8 +2,8 @@
 
 import re
 import logging
-from collections import deque
 
+import networkx as nx
 from networkx.algorithms.dag import topological_sort
 from networkx.exception import NetworkXUnfeasible
 
@@ -106,53 +106,83 @@ class KatParser(BaseKatParser):
         :class:`.KatParserError`
             If an error occurs during building.
         """
-        # Get the fields to build in topological order, i.e. the order that ensures dependent
-        # statements are parsed ahead of dependee statements. There are some exceptions such as
-        # cavities which have an indirect requirement to be parsed last.
-        try:
-            node_names = deque(topological_sort(parser.ast))
-        except NetworkXUnfeasible:
-            # The script contains at least one cyclic dependency. Work out what causes them.
-            from networkx.algorithms.cycles import simple_cycles
 
-            cyclic_statements = []
-            for cycle_nodes in simple_cycles(parser.ast):
-                cyclic_statements.append(
-                    [parser.ast.nodes[node]["statement"] for node in cycle_nodes]
-                )
+        def build_from(node_names):
+            for node_name in node_names:
+                try:
+                    ast_node = parser.ast.nodes[node_name]
 
-            raise KatParserError.with_cyclic_statements(cyclic_statements)
+                    # Get the statement stored as node data for the node name.
+                    statement = ast_node["statement"]
+                except KeyError as e:
+                    # The statement refers to another statement that's not in the current text.
+                    # Check if it's already in the model (e.g. if the user is parsing into an
+                    # existing model).
+                    if node_name not in model.elements:
+                        raise KatReferenceError(node_name, model) from e
 
-        # Elements moved to last in the build queue.
-        punted = []
+                    # The node name is a reference from a parsed statement that exists in the model
+                    # already, so we don't need to build it.
+                    continue
 
-        while node_names:
-            node_name = node_names.popleft()
+                self._build_statement(statement, model)
 
+        def node_build_order(graph):
+            # Get the nodes to build in topological order, i.e. the order that ensures dependent
+            # statements are parsed ahead of dependee statements. There are some exceptions such as
+            # cavities which have an indirect requirement to be parsed last.
             try:
-                # Get the statement stored as node data for the node name.
-                statement = parser.ast.nodes[node_name]["statement"]
-            except KeyError as e:
-                # The statement refers to another statement that's not in the current text.
-                # Check if it's already in the model (e.g. if the user is parsing into an existing
-                # model).
-                if node_name not in model.elements:
-                    raise KatReferenceError(node_name, model) from e
+                # Convert to list to avoid issues from changing graph during iteration later.
+                return list(topological_sort(graph))
+            except NetworkXUnfeasible:
+                # The script contains at least one cyclic dependency. Work out what causes them.
+                from networkx.algorithms.cycles import simple_cycles
 
-                # The node name is a reference from a parsed statement that exists in the model
-                # already, so we don't need to build it.
+                cyclic_statements = []
+                for cycle_nodes in simple_cycles(parser.ast):
+                    cyclic_statements.append(
+                        [parser.ast.nodes[node]["statement"] for node in cycle_nodes]
+                    )
+
+                raise KatParserError.with_cyclic_statements(cyclic_statements)
+
+        # Split the nodes into groups depending on whether they descend from a node with the
+        # "build_last" flag.
+        first_build_nodes = set(parser.ast.nodes)
+        second_build_nodes = set()
+        for node, statement in parser.ast.nodes(data="statement"):
+            if (
+                not getattr(statement, "build_last", False)
+                or node in second_build_nodes
+            ):
                 continue
 
-            if statement.adapter.build_last and statement not in punted:
-                LOGGER.debug(
-                    f"Encountered statement with 'build_last' flag ({statement}); moving to back "
-                    f"of parsing queue."
-                )
-                node_names.append(node_name)
-                punted.append(statement)
-                continue
+            # All nodes that descend from (depend on) specified node.
+            descendants = nx.algorithms.dag.descendants(parser.ast, node)
 
-            self._build_statement(statement, model)
+            # Move node and descendants from first to second build step.
+            first_build_nodes.remove(node)
+            first_build_nodes.difference_update(descendants)
+            second_build_nodes.add(node)
+            second_build_nodes.update(descendants)
+
+        first_build_subgraph = parser.ast.subgraph(first_build_nodes)
+        first_build_order = node_build_order(first_build_subgraph)
+        LOGGER.debug(f"First pass build order: {', '.join(first_build_order)}")
+
+        # First build pass. Most elements will be built here, but some that have implicit
+        # dependencies (e.g. cavities) or that depend on an element with implicit dependencies (e.g.
+        # cavity property detectors) will not necessarily build here due to the topological order.
+        build_from(first_build_order)
+
+        # Compute the topological order for the nodes ignored in the last step.
+        second_build_subgraph = parser.ast.subgraph(second_build_nodes)
+        second_build_order = node_build_order(second_build_subgraph)
+        LOGGER.debug(f"Second pass build order: {', '.join(second_build_order)}")
+
+        # Second build pass: all the elements that weren't built in the first step, such as
+        # cavities, and those that depend on these elements.
+        build_from(second_build_order)
 
         if model.analysis is None:
             # No analysis was set by the script. Default to noxaxis.
@@ -163,7 +193,7 @@ class KatParser(BaseKatParser):
         return model
 
     def _build_statement(self, statement, model):
-        LOGGER.debug(f"Adding {statement!s} to {model!r}")
+        LOGGER.debug(f"Building {statement!s} into {model!r}.")
 
         try:
             # Resolve closures to instead point to the real Python objects.

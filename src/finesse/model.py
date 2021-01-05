@@ -30,6 +30,7 @@ from finesse.components import (
     Cavity,
     Wire,
     Joint,
+    Gauss,
 )
 from finesse.components.node import NodeType, OpticalNode
 from finesse.components.general import CouplingType
@@ -42,7 +43,7 @@ from finesse.exceptions import (
     BeamTraceException,
 )
 from finesse.freeze import canFreeze, Freezable
-from finesse.gaussian import BeamParam, Gauss
+from finesse.gaussian import BeamParam
 from finesse.locks import Lock
 from finesse.paths import OpticalPath
 from finesse.tree import TreeNode
@@ -114,15 +115,16 @@ class Model:
         self.__gauss_commands = {}
         self.__last_trace = None
         self.__sim_retrace = True
+        self.__implicit_trace_order = []  # alphabetic ordering
+        self.__explicit_trace_order = []  # priority ordering
         self.__default_sim_trace_config = {
-            "startnode": None,
             "order": None,
             "disable": None,
             "enable_only": None,
             "symmetric": True,
             "store": True,
         }
-        self.__beam_trace_args = self.__default_sim_trace_config.copy()
+        self.__sim_trace_config = self.__default_sim_trace_config.copy()
 
         self.__simulations = []  # list of simulations this model is associated with
 
@@ -767,7 +769,92 @@ class Model:
         return self.__is_built
 
     @property
-    def beam_trace_args(self):
+    def trace_order(self):
+        """A list of beam tracing dependencies, ordered by their tracing priority.
+
+        Dependencies (i.e. :class:`.Cavity` and :class:`.Gauss`) objects are ordered
+        in this list according to the priority in which they will be traced during
+        the beam tracing routine.
+
+        This ordering is strictly defined as follows:
+
+        - All dependencies with non-zero ``priority`` values will be traced first, in
+          descending order of this ``priority`` value,
+        - then all other dependencies will be traced afterwards, in alphabetic ordering
+          of the dependency names.
+
+        If multiple dependencies have equal ``priority`` values they will be locally sorted
+        alphabetically by their names.
+
+        .. note::
+
+            Regardless of their positions in this list, the *internal* traces of
+            :class:`.Cavity` objects will always be performed first. Internal cavity
+            traces are defined as the traces which propagate the cavity eigenmode
+            through all the nodes of the cavity path.
+
+            Importantly, however, the order in which :class:`.Cavity` objects appear
+            in this trace order list *will* also determine the order in which their internal
+            traces are performed. This is relevant only for when there are overlapping
+            cavities in the model - recycling cavities in dual-recycled Michelson interferometer
+            configurations are a typical case of this.
+
+            As always see :meth:`.Model.beam_trace` and :ref:`tracing_manual` for more details
+            on the inner workings of the beam tracing routines.
+
+        Temporary overriding of this order for a given :meth:`.Model.beam_trace` call
+        can be performed by specifying the ``order`` argument for this method call.
+
+        To override this ordering for a simulation, one can similarly use the ``"order"`` key
+        of :attr:`.Model.sim_trace_config` to use any arbitrary dependency order.
+
+        :getter: Returns a list giving the order in which dependencies will be traced.
+        """
+        return self.__explicit_trace_order + self.__implicit_trace_order
+
+    def __insert_trace_dependency(self, dep):
+        # No priority given, append to implicit list
+        # and sort by name for alphabetic ordering
+        if not dep.priority:
+            self.__implicit_trace_order.append(dep)
+            self.__implicit_trace_order.sort(key=lambda x: x.name)
+
+        # Priority given, append to explicit list
+        # and sort by descending priority value
+        else:
+            self.__explicit_trace_order.append(dep)
+            # Sort alphabetically, by name, first so that any
+            # dependencies with equal, but non-zero, priorities
+            # will be sorted alphabetically
+            self.__explicit_trace_order.sort(key=lambda x: x.name)
+            self.__explicit_trace_order.sort(key=lambda x: x.priority, reverse=True)
+
+    def _resort_trace_dependencies(self):
+        # Find dependencies which now have a non-zero priority
+        new_explicit_deps = list(
+            filter(lambda x: x.priority != 0, self.__implicit_trace_order)
+        )
+        for dep in new_explicit_deps:
+            # and move them from the implicit list to the explicit list
+            self.__explicit_trace_order.append(dep)
+            self.__implicit_trace_order.remove(dep)
+
+        # Similarly, find dependencies which now have a zero priority
+        new_implicit_deps = list(
+            filter(lambda x: x.priority == 0, self.__explicit_trace_order)
+        )
+        for dep in new_implicit_deps:
+            # and move them from the explicit list to the implicit list
+            self.__implicit_trace_order.append(dep)
+            self.__explicit_trace_order.remove(dep)
+
+        # Then sort based on logic already outlined in __insert_trace_dependency
+        self.__implicit_trace_order.sort(key=lambda x: x.name)
+        self.__explicit_trace_order.sort(key=lambda x: x.name)
+        self.__explicit_trace_order.sort(key=lambda x: x.priority, reverse=True)
+
+    @property
+    def sim_trace_config(self):
         """Dictionary corresponding to beam tracing configuration options for
         simulations.
 
@@ -777,12 +864,13 @@ class Model:
 
         :getter: Beam trace method arguments for simulations.
         """
-        return self.__beam_trace_args
+        return self.__sim_trace_config
 
     def reset_sim_trace_config(self):
         """Resets the simulation beam tracing configuration dict, given by
-        :attr:`.Model.beam_trace_args`, to the default."""
-        self.__beam_trace_args = self.__default_sim_trace_config.copy()
+        :attr:`.Model.sim_trace_config`, to the default (corresponds to the
+        default arguments of :meth:`.Model.beam_trace`)."""
+        self.__sim_trace_config = self.__default_sim_trace_config.copy()
 
     @property
     def retrace(self):
@@ -811,19 +899,6 @@ class Model:
     @retrace.setter
     def retrace(self, value):
         self.__sim_retrace = bool(value)
-
-    @property
-    def startnode(self):
-        """The node to start tracing at.
-
-        :getter: Gets the trace start node.
-        :setter: Sets the trace start node.
-        """
-        return self.beam_trace_args["startnode"]
-
-    @startnode.setter
-    def startnode(self, node):
-        self.beam_trace_args["startnode"] = node
 
     @property
     def is_traced(self):
@@ -977,15 +1052,26 @@ class Model:
                 self._rebuild_trace_forest = True
             elif obj in self.detectors:
                 del self.__detectors[obj]
-            elif obj in self.__cavities:
-                order = self.__beam_trace_args["order"]
-                if order is not None:
-                    if obj in order:
-                        self.__beam_trace_args["order"].remove(obj)
-                    elif obj.name in order:
-                        self.__beam_trace_args["order"].remove(obj.name)
+            elif obj in self.__cavities or obj in self.__gauss_commands.values():
+                args = ("order", "disable", "enable_only")
+                for arg in args:
+                    thing = self.__sim_trace_config[arg]
+                    if thing is not None:
+                        if obj in thing:
+                            thing.remove(obj)
+                        elif obj.name in thing:
+                            thing.remove(obj.name)
 
-                del self.__cavities[obj]
+                if obj in self.__implicit_trace_order:
+                    self.__implicit_trace_order.remove(obj)
+                if obj in self.__explicit_trace_order:
+                    self.__explicit_trace_order.remove(obj)
+
+                if obj in self.__cavities:
+                    del self.__cavities[obj]
+                elif obj in self.__gauss_commands.values():
+                    del self.__gauss_commands[obj.node]
+
                 self._rebuild_trace_forest = True
             elif obj in self.__locks:
                 del self.__locks[obj]
@@ -1155,6 +1241,8 @@ class Model:
             # compute all the cavity properties (including path determination)
             obj.initialise()
 
+            self.__insert_trace_dependency(obj)
+
             if not obj.is_stable:
                 LOGGER.warning("Cavity (%s) added to the model is unstable.", obj.name)
 
@@ -1208,6 +1296,8 @@ class Model:
 
             self.__gauss_commands[obj.node] = obj
 
+            self.__insert_trace_dependency(obj)
+
             # Turn on HOMs if model is still plane-wave
             if not self.is_modal:
                 self.select_modes(maxtem=0)
@@ -1253,7 +1343,9 @@ class Model:
 
         self.__elements[obj.name] = obj
 
-        self._rebuild_trace_forest = True
+        # Notify that the TraceForest needs rebuilding on next beam_trace call
+        # when adding an object which can change the forest structure
+        self._rebuild_trace_forest = isinstance(obj, (Connector, Cavity, Gauss))
 
     def __add_node_to_graph(self, node, owner):
         if self.is_built:
@@ -2738,7 +2830,6 @@ class Model:
 
     def beam_trace(
         self,
-        startnode=None,
         order=None,
         disable=None,
         enable_only=None,
@@ -2749,9 +2840,10 @@ class Model:
         """Performs a full beam trace on the model, setting the beam parameters
         at each optical node.
 
-        Beam tracing requires at least one stable "dependency" - defined as a :class:`.Gauss`
-        or :class:`.Cavity` object - in the model. Note that :class:`.Cavity` objects are not
-        determined automatically, they must be explicitly added to the model.
+        Beam tracing requires at least one stable :class:`.TraceDependency` object -
+        defined as a :class:`.Gauss`or :class:`.Cavity` object - in the model. Note
+        that :class:`.Cavity` objects are not determined automatically, they must be
+        explicitly added to the model.
 
         The order in which the beam tracing is performed is as follows:
 
@@ -2759,11 +2851,14 @@ class Model:
            that are part of a path of a :class:`.Cavity` instance in the model will
            be traced using the cavity eigenmode as the basis. See the note below for
            what happens in the case of overlapping cavities.
-         * If `startnode` is given then this will always be the first node from which
-           the beam trace (external to any cavities) is performed.
-         * If `order` is specified, then beam traces from each dependency given in this
-           argument will be carried out in the given order. Any dependencies not in `order`
-           will then be traced from after all `order` dependency traces.
+         * If `order` is **not** specified, then the dependency ordering given by
+           :attr:`.Model.trace_order` is used; i.e. beam traces are performed from
+           each dependency in this list where any overlapping trees from multiple
+           dependencies will always use the first dependency's tree.
+         * If `order` **is** specified, then beam traces from each dependency given in this
+           argument will be carried out in the given order, in the same way as above. This
+           effectively allows temporary overriding of the trace order for specific beam
+           trace calls.
 
         Certain dependencies can be switched off via the `disable` or `enable_only` arguments.
 
@@ -2781,39 +2876,39 @@ class Model:
             The algorithm used by this method will prioritise the internal trace of the cavity
             as follows:
 
-             * If `order` is given, then the cavity appearing first in this argument will be used
-               for setting the beam parameter of *all* nodes in this cavity path - *including* any
-               nodes which are shared with other cavity instances.
-             * Otherwise, the cavities which were added to the model first will take priority in this
-               internal node path tracing.
+             * If `order` is **not** given then the cavity appearing first in :attr:`.Model.trace_order`
+               will be used for setting the beam parameters of all nodes in this cavity path - *including*
+               any nodes which are shared with other cavity instances.
+             * Otherwise, the cavity appearing first in `order` will be used in the same way.
 
         Parameters
         ----------
-        startnode : :class:`.OpticalNode`, optional
-            The node from which to start the trace, defaults to `None`.
-
         order : sequence, optional; default: None
-            A priority list of dependencies to trace from earlier. These dependencies
-            can be either gauss / cavity objects or the names of these objects. If this
-            argument is not specified then beam tracing will be performed from cavities
-            first then gauss objects, in the order in which they were added to the model.
+            A priority list of dependencies to trace in order. These dependencies
+            can be either :class:`.Cavity` / :class:`.Gauss` objects or the names of these
+            objects. If this argument is not specified then beam tracing will be performed
+            using the order defined in :attr:`.Model.trace_order`.
+
+            This argument allows temporary overriding of the model trace order for a given
+            beam trace call, without needing to change the :attr:`.TraceDependency.priority`
+            values of any dependencies in the model (which would affect all future beam
+            traces in which `order` is not specified).
 
         disable : sequence, optional: default: None
             A single dependency or list of dependencies to disable. These dependencies can
-            be either gauss / cavity objects or the names of these objects.
+            be either :class:`.Cavity` / :class:`.Gauss` objects or the names of these objects.
 
             Note that this argument is ignored if `enable_only` is specified.
 
         enable_only : sequence, optional: default: None
             A single dependency or list of dependencies to explicity enable, all other
             dependencies will be switched off for the trace call. These dependencies can
-            be either gauss / cavity objects or the names of these objects.
+            be either :class:`.Cavity` / :class:`.Gauss` objects or the names of these objects.
 
         symmetric : bool, optional; default: true
-            Flag to determine whether opposite node direction
-            beam parameters get set to :math:`-q^*` when
-            tracing (i.e. flipping the sign of the distance
-            to the waist).
+            Flag to determine whether the beam parameters at :attr:`.OpticalNode.opposite` nodes
+            of each node encountered during the beam trace get set to the :meth:`.BeamParam.reverse`
+            of the "forward" propagated beam parameter.
 
         store : bool, optional; default: True
             Flag to determine whether to store the results of a beam trace in
@@ -2824,14 +2919,16 @@ class Model:
 
         Raises
         ------
-        e1 : :class:`.NodeException`
-            If there are no nodes in the configuration with
-            a beam parameter defined.
+        ex : :class:`.BeamTraceException`
+            If there are no :class:`.Gauss` objects or stable :class:`.Cavity` instances
+            present in the model.
 
-        e2 : :class:`.BeamTraceException`
-            If there are no stable cavities nor manually set beam parameters present
-            in the model (and `invalid_action` is 'raise'). Or if a bug was encountered
-            during the beam tracing routine.
+        ex_v: :class:`.ValueError`
+            If `order` was specified and it contains an invalid item.
+
+        ex_tr : :class:`.TotalReflectionError`
+            If a :class:`.Beamsplitter` object is present in the model with an angle of
+            incidence and associated refractive indices giving total internal reflection.
 
         Returns
         -------
@@ -2840,78 +2937,51 @@ class Model:
         """
         LOGGER.info("Beam trace triggered on %s", self)
 
-        if startnode is not None:
-            if not isinstance(startnode, OpticalNode):
-                raise TypeError(
-                    f"Expected startnode to be of type OpticalNode but "
-                    f"got an object of type: {type(startnode)}"
-                )
-
-            if startnode not in self.__gauss_commands:
-                raise BeamTraceException(
-                    f"Specified startnode ({startnode.full_name}) is not associated "
-                    "with any Gauss node! Unable to perform a beam trace from here."
-                )
-
-        priority = {}
-        if order is not None:
-            if not hasattr(order, "__getitem__") or isinstance(order, str):
-                order = [order]
-
-            for i, item in enumerate(order):
-                if isinstance(item, str):
-                    if item not in self.__elements:
-                        LOGGER.warning(
-                            "Ignoring item %s in order list passed to beam_trace as "
-                            "it does not correspond to any element in the model.",
-                            item,
-                        )
-
-                    item = self.__elements[item]
-
-                if not isinstance(item, (Gauss, Cavity)):
-                    LOGGER.warning(
-                        "Ignoring item %s in order list passed to beam_trace as "
-                        "it is neither a Gauss nor Cavity object.",
-                        item.name,
-                    )
-
-                priority[item] = i
-
         if not symmetric:
             raise NotImplementedError(
                 "Non-symmetric beam tracing has a couple of outstanding issues which "
                 "need to be resolved before it can be used."
             )
 
-        if not self.__cavities and not self.__gauss_commands:
+        # No override given
+        if order is None:
+            order = self.trace_order
+        # Override to model trace_order given, so verify and make it
+        else:
+            order = self.__make_trace_order_override(order)
+
+        # If trace_order is an empty list need to verify that this
+        # is fine (i.e. model doesn't have multiple cavs, gausses)
+        if not order:
             raise BeamTraceException(_invalid_trace_reason())
 
-        cavities = list(self.__cavities.keys())
-        gausses = self.__gauss_commands
+        Norder = len(order)
+        Ndeps = len(self.cavities) + len(self.gauss_commands)
+        if Norder != Ndeps:
+            raise BeamTraceException(
+                f"Bug encountered! Length of trace order dependency list ({Norder}) "
+                f"not equal to number of tracing dependencies ({Ndeps})."
+            )
 
+        # Remove specific dependencies from order
         if disable is not None and enable_only is None:
-            if not hasattr(disable, "__getitem__") or isinstance(disable, str):
+            if not is_iterable(disable):
                 disable = [disable]
 
-            gauss_to_rm = set()
             for item in disable:
                 if isinstance(item, str):
                     item = self.__elements.get(item)
 
-                if isinstance(item, Gauss):
-                    gauss_to_rm.add(item.node)
-                elif isinstance(item, Cavity):
-                    cavities.remove(item)
+                if isinstance(item, (Cavity, Gauss)):
+                    order.remove(item)
                 else:
-                    LOGGER.warning("Unrecognised item %s in disable sequence", item)
+                    LOGGER.warning(
+                        "Ignoring unrecognised item %s in disable sequence", item,
+                    )
 
-            gausses = {
-                k: v for k, v in self.__gauss_commands.items() if k not in gauss_to_rm
-            }
-
+        # Filter order to just contain dependencies in enable_only
         if enable_only is not None:
-            if not hasattr(enable_only, "__getitem__") or isinstance(enable_only, str):
+            if not is_iterable(enable_only):
                 enable_only = [enable_only]
 
             for i, item in enumerate(enable_only):
@@ -2922,37 +2992,36 @@ class Model:
 
                 if not isinstance(item_obj, (Gauss, Cavity)):
                     LOGGER.warning(
-                        "Ignoring unrecognised item %s in enable_only sequence "
-                        "passed to beam_trace.",
+                        "Ignoring unrecognised item %s in enable_only sequence",
                         item_obj,
                     )
 
                 enable_only[i] = item_obj
 
-            cavities = list(filter(lambda x: x in enable_only, cavities))
-            gausses = {k: v for k, v in gausses.items() if k in enable_only}
-            priority = {k: v for k, v in priority.items() if k in enable_only}
+            order = list(filter(lambda x: x in enable_only, order))
 
-        stable_cavities = list(
-            filter(lambda x: x.is_stable and not x.is_critical, cavities)
-        )
+        all_cavities = list(filter(lambda x: isinstance(x, Cavity), order))
+        stable_cavities = list(filter(lambda x: x.is_stable, all_cavities))
+        gausses = list(filter(lambda x: isinstance(x, Gauss), order))
         if not stable_cavities and not gausses:
-            raise BeamTraceException(_invalid_trace_reason(cavities))
+            raise BeamTraceException(_invalid_trace_reason(all_cavities))
 
         # Save the planet! Here we only clear and re-plant the forest if:
-        #  - a component has been added / removed from the model since last call
+        #  - a component has been added / removed from the model since last
+        #    call (taken into account in Model.add, Model.remove already)
         #  - the symmetric flag has changed since the last plant
         #  - or the tracing priority has changed
         self._rebuild_trace_forest |= (
             self._trace_forest.symmetric != symmetric
-            or self._trace_forest.priority_map != priority
-            or self._trace_forest.cavities != stable_cavities
-            or self._trace_forest.gausses != gausses
+            or self._trace_forest.dependencies != order
         )
         if self._rebuild_trace_forest:
-            LOGGER.info("Re-planting the Model trace forest.")
+            LOGGER.info(
+                "Re-planting the Model trace forest with dependency order: %s",
+                [d.name for d in order],
+            )
             self._trace_forest.symmetric = symmetric
-            self._trace_forest.plant(stable_cavities, gausses, priority, startnode)
+            self._trace_forest.plant(order)
             self._rebuild_trace_forest = False
 
         trace_results = self._trace_forest.full_beam_trace()
@@ -2964,6 +3033,62 @@ class Model:
             self.__last_trace = trace
 
         return trace
+
+    def __make_trace_order_override(self, override):
+        """Construct an override list for the current trace order."""
+        if not is_iterable(override):
+            override = [override]
+
+        order = []
+        # For all the items in value, append these in
+        # order to the new dependency order list
+        for item in override:
+            if isinstance(item, str):
+                dep = self.__elements.get(item)
+                if dep is None:
+                    raise ValueError(
+                        f"Error in tracing order override:\n"
+                        f"    No item of name {dep} exists in the model."
+                    )
+            else:
+                dep = item
+
+            if isinstance(dep, Cavity):
+                if dep not in self.__cavities:
+                    raise ValueError(
+                        f"Error in tracing order override:\n"
+                        f"    Cavity {dep.name} is not part of the model."
+                    )
+            elif isinstance(dep, Gauss):
+                if dep not in self.__gauss_commands.values():
+                    raise ValueError(
+                        f"Error in tracing order override:\n"
+                        f"    Gauss {dep.name} is not part of the model."
+                    )
+            else:
+                raise ValueError(
+                    f"Error in tracing order override:\n"
+                    f"    Item {dep} is neither a Cavity nor a Gauss object."
+                )
+
+            if dep in order:
+                LOGGER.warning(
+                    "Ignoring duplicate dependency %s in tracing order override.",
+                    dep.name,
+                )
+            else:
+                order.append(dep)
+
+        # Take all the remaining dependencies that were not in override and
+        # append these to the end of the dependency order list
+        # -> this means that the original order of those dependencies is
+        #    retained, the only ordering that has changed is those that
+        #    were included in the override
+        for item in self.trace_order:
+            if item not in order:
+                order.append(item)
+
+        return order
 
 
 def _invalid_trace_reason(cavities=None):

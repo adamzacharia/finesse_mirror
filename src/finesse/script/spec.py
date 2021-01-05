@@ -13,7 +13,7 @@ from collections.abc import Iterable
 import logging
 import numpy as np
 from .exceptions import InconsistentDirectiveNamingError
-from .. import Model, components, detectors, gaussian, locks, symbols
+from .. import Model, components, detectors, locks, symbols
 from ..components import mechanical, electronics
 from ..components.ligo import suspensions as ligo
 from ..analysis import actions
@@ -123,6 +123,10 @@ class ParsedStatement:
     @property
     def adapter(self):
         return KatSpec().directives[self.directive]
+
+    @property
+    def build_last(self):
+        return self.adapter.build_last
 
     @property
     def only_argument(self):
@@ -1035,35 +1039,6 @@ class LinkCommandAdapter(CommandAdapter):
         model.link(*statement.args, **statement.kwargs)
 
 
-class StartNodeCommandAdapter(CommandAdapter):
-    """Adapter for the "startnode" command."""
-
-    def __init__(self):
-        super().__init__(
-            "startnode",
-            Model.startnode,
-            singular=True,
-            named=False,
-            callspec={"exclude": ["self"]},
-            arg_proxy_map={
-                "node": (("startnode", SigParameter.POSITIONAL_OR_KEYWORD), {}),
-            },
-        )
-
-    def apply(self, model, statement):
-        """The "setter" for the equivalent Python type.
-
-        Parameters
-        ----------
-        model : :class:`.Model`
-            The model to use to execute this instruction.
-
-        statement : ParsedStatement
-            The parsed statement.
-        """
-        setattr(model, statement.directive, statement.only_argument)
-
-
 class AnalysisAdapter(InstructionAdapter):
     """Adapter for analyses."""
 
@@ -1287,7 +1262,7 @@ class KatSpec(metaclass=Singleton):
         # Gauss.
         (
             "gauss",
-            gaussian.Gauss,
+            components.Gauss,
             # Use the :attr:`.Gauss._specified_params` attribute to dump the `kwargs` argument.
             {
                 "arg_proxy_map": {
@@ -1305,7 +1280,6 @@ class KatSpec(metaclass=Singleton):
         FsigCommandAdapter(),
         LambdaCommandAdapter(),
         ModesCommandAdapter(),
-        StartNodeCommandAdapter(),
         LinkCommandAdapter(),
     ]
 
@@ -1354,6 +1328,35 @@ class KatSpec(metaclass=Singleton):
         "highpass",
         "bandpass",
         "bandstop",
+        # Beam properties (see :class:`finesse.detectors.compute.gaussian.BeamProperty`).
+        "w",
+        "w0",
+        "z",
+        "zr",
+        "gouy",
+        "div",
+        "rc",
+        "q",
+        # Cavity properties (see :class:`finesse.detectors.compute.gaussian.CavityProperty`).
+        "length",
+        "l",
+        "gouy",
+        "loss",
+        "finesse",
+        "fsr",
+        "fwhm",
+        "pole",
+        "modesep",
+        "q",
+        "g",
+        "stability",
+        "s",
+        "resolution",
+        "w",
+        "w0",
+        "z",
+        "r",
+        "tau",
     }
 
     _SUPPORTED_CONSTANTS = symbols.CONSTANTS

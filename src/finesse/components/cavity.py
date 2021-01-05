@@ -16,9 +16,11 @@ import finesse.tracing.ctracer as ctracer
 from finesse.components.node import OpticalNode, Port
 from finesse.cymath.math import sgn
 from finesse.constants import values as constants
-from finesse.element import ModelElement
 from finesse.parameter import info_parameter
 from finesse.gaussian import BeamParam
+
+from .trace_dependency import TraceDependency
+
 
 LOGGER = logging.getLogger(__name__)
 
@@ -42,7 +44,7 @@ LOGGER = logging.getLogger(__name__)
 @info_parameter("S", "Resolution")
 @info_parameter("is_stable", "Stable")
 @info_parameter("is_critical", "Critically stable")
-class Cavity(ModelElement):
+class Cavity(TraceDependency):
     """Represents a cavity in an interferometer configuration.
 
     This class stores the shortest path between the start node and end node of the cavity and
@@ -73,10 +75,16 @@ class Cavity(ModelElement):
         Note that, unlike `source`, this cannot be a :class:`.Port` object as this would be ambiguous
         for beamsplitter type components - i.e. determination of which node to use cannot be
         assumed automatically.
+
+    priority : number, optional; default: 0
+        Priority value for beam tracing. Beam tracing dependencies are sorted in descending order
+        of priority - i.e. higher priority value dependencies will be traced first. Any dependency
+        with a priority value of zero will be traced, after non-zero priority dependencies, in alphabetic
+        order of the dependency names.
     """
 
-    def __init__(self, name, source, via=None):
-        super().__init__(name)
+    def __init__(self, name, source, via=None, priority=0):
+        super().__init__(name, priority)
 
         # If the source is a port then use the output node
         # of this port as the source for the cavity path
