@@ -124,7 +124,7 @@ class Model:
             "symmetric": True,
             "store": True,
         }
-        self.__beam_trace_args = self.__default_sim_trace_config.copy()
+        self.__sim_trace_config = self.__default_sim_trace_config.copy()
 
         self.__simulations = []  # list of simulations this model is associated with
 
@@ -806,7 +806,7 @@ class Model:
         can be performed by specifying the ``order`` argument for this method call.
 
         To override this ordering for a simulation, one can similarly use the ``"order"`` key
-        of :attr:`.Model.beam_trace_args` to use any arbitrary dependency order.
+        of :attr:`.Model.sim_trace_config` to use any arbitrary dependency order.
 
         :getter: Returns a list giving the order in which dependencies will be traced.
         """
@@ -854,7 +854,7 @@ class Model:
         self.__explicit_trace_order.sort(key=lambda x: x.priority, reverse=True)
 
     @property
-    def beam_trace_args(self):
+    def sim_trace_config(self):
         """Dictionary corresponding to beam tracing configuration options for
         simulations.
 
@@ -864,12 +864,13 @@ class Model:
 
         :getter: Beam trace method arguments for simulations.
         """
-        return self.__beam_trace_args
+        return self.__sim_trace_config
 
     def reset_sim_trace_config(self):
         """Resets the simulation beam tracing configuration dict, given by
-        :attr:`.Model.beam_trace_args`, to the default."""
-        self.__beam_trace_args = self.__default_sim_trace_config.copy()
+        :attr:`.Model.sim_trace_config`, to the default (corresponds to the
+        default arguments of :meth:`.Model.beam_trace`)."""
+        self.__sim_trace_config = self.__default_sim_trace_config.copy()
 
     @property
     def retrace(self):
@@ -1054,7 +1055,7 @@ class Model:
             elif obj in self.__cavities or obj in self.__gauss_commands.values():
                 args = ("order", "disable", "enable_only")
                 for arg in args:
-                    thing = self.__beam_trace_args[arg]
+                    thing = self.__sim_trace_config[arg]
                     if thing is not None:
                         if obj in thing:
                             thing.remove(obj)
