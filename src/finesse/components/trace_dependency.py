@@ -6,8 +6,9 @@ from finesse.element import ModelElement
 
 
 class TraceDependency(ModelElement):
-    """Dependency of beam tracing, i.e. :class:`.Cavity` or
-    :class:`.Gauss` objects.
+    """Base for classes which are dependency objects of beam tracing.
+
+    Both :class:`.Cavity` and :class:`.Gauss` inherit from this class.
 
     Parameters
     ----------
@@ -24,7 +25,7 @@ class TraceDependency(ModelElement):
     def __init__(self, name, priority=0):
         super().__init__(name)
 
-        self.__priority = priority
+        self.__priority = _check_priority(priority)
 
     @property
     def priority(self):
@@ -40,10 +41,14 @@ class TraceDependency(ModelElement):
 
     @priority.setter
     def priority(self, value):
-        if not isinstance(value, Number):
-            raise TypeError("Expected priority value to be a number.")
-        if value < 0:
-            raise ValueError("Priority value must not be negative.")
-
-        self.__priority = value
+        self.__priority = _check_priority(value)
         self._model._resort_trace_dependencies()
+
+
+def _check_priority(value):
+    if not isinstance(value, Number):
+        raise TypeError("Expected priority value to be a number.")
+    if value < 0:
+        raise ValueError("Priority value must not be negative.")
+
+    return value
