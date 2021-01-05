@@ -636,7 +636,7 @@ cdef class BaseSimulation:
             # Make sure the model trace forest gets re-planted
             # when building a new simulation
             self.model._rebuild_trace_forest = True
-            self.model.beam_trace(**self.model.beam_trace_args)
+            self.model.beam_trace(**self.model.sim_trace_config)
         self.retrace = self.model.retrace
 
         if self.retrace and self.is_modal and not self.is_audio:

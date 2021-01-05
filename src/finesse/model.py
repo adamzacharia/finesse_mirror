@@ -124,7 +124,7 @@ class Model:
             "symmetric": True,
             "store": True,
         }
-        self.__beam_trace_args = self.__default_sim_trace_config.copy()
+        self.__sim_trace_config = self.__default_sim_trace_config.copy()
 
         self.__simulations = []  # list of simulations this model is associated with
 
@@ -806,7 +806,7 @@ class Model:
         can be performed by specifying the ``order`` argument for this method call.
 
         To override this ordering for a simulation, one can similarly use the ``"order"`` key
-        of :attr:`.Model.beam_trace_args` to use any arbitrary dependency order.
+        of :attr:`.Model.sim_trace_config` to use any arbitrary dependency order.
 
         :getter: Returns a list giving the order in which dependencies will be traced.
         """
@@ -839,13 +839,22 @@ class Model:
             self.__explicit_trace_order.append(dep)
             self.__implicit_trace_order.remove(dep)
 
+        # Similarly, find dependencies which now have a zero priority
+        new_implicit_deps = list(
+            filter(lambda x: x.priority == 0, self.__explicit_trace_order)
+        )
+        for dep in new_implicit_deps:
+            # and move them from the explicit list to the implicit list
+            self.__implicit_trace_order.append(dep)
+            self.__explicit_trace_order.remove(dep)
+
         # Then sort based on logic already outlined in __insert_trace_dependency
         self.__implicit_trace_order.sort(key=lambda x: x.name)
         self.__explicit_trace_order.sort(key=lambda x: x.name)
         self.__explicit_trace_order.sort(key=lambda x: x.priority, reverse=True)
 
     @property
-    def beam_trace_args(self):
+    def sim_trace_config(self):
         """Dictionary corresponding to beam tracing configuration options for
         simulations.
 
@@ -855,12 +864,13 @@ class Model:
 
         :getter: Beam trace method arguments for simulations.
         """
-        return self.__beam_trace_args
+        return self.__sim_trace_config
 
     def reset_sim_trace_config(self):
         """Resets the simulation beam tracing configuration dict, given by
-        :attr:`.Model.beam_trace_args`, to the default."""
-        self.__beam_trace_args = self.__default_sim_trace_config.copy()
+        :attr:`.Model.sim_trace_config`, to the default (corresponds to the
+        default arguments of :meth:`.Model.beam_trace`)."""
+        self.__sim_trace_config = self.__default_sim_trace_config.copy()
 
     @property
     def retrace(self):
@@ -1045,7 +1055,7 @@ class Model:
             elif obj in self.__cavities or obj in self.__gauss_commands.values():
                 args = ("order", "disable", "enable_only")
                 for arg in args:
-                    thing = self.__beam_trace_args[arg]
+                    thing = self.__sim_trace_config[arg]
                     if thing is not None:
                         if obj in thing:
                             thing.remove(obj)
@@ -2830,9 +2840,10 @@ class Model:
         """Performs a full beam trace on the model, setting the beam parameters
         at each optical node.
 
-        Beam tracing requires at least one stable "dependency" - defined as a :class:`.Gauss`
-        or :class:`.Cavity` object - in the model. Note that :class:`.Cavity` objects are not
-        determined automatically, they must be explicitly added to the model.
+        Beam tracing requires at least one stable :class:`.TraceDependency` object -
+        defined as a :class:`.Gauss`or :class:`.Cavity` object - in the model. Note
+        that :class:`.Cavity` objects are not determined automatically, they must be
+        explicitly added to the model.
 
         The order in which the beam tracing is performed is as follows:
 
@@ -2876,8 +2887,12 @@ class Model:
             A priority list of dependencies to trace in order. These dependencies
             can be either :class:`.Cavity` / :class:`.Gauss` objects or the names of these
             objects. If this argument is not specified then beam tracing will be performed
-            using the order defined in :attr:`.Model.trace_order`. See above documentation
-            for when this attribute is empty.
+            using the order defined in :attr:`.Model.trace_order`.
+
+            This argument allows temporary overriding of the model trace order for a given
+            beam trace call, without needing to change the :attr:`.TraceDependency.priority`
+            values of any dependencies in the model (which would affect all future beam
+            traces in which `order` is not specified).
 
         disable : sequence, optional: default: None
             A single dependency or list of dependencies to disable. These dependencies can
@@ -2891,10 +2906,9 @@ class Model:
             be either :class:`.Cavity` / :class:`.Gauss` objects or the names of these objects.
 
         symmetric : bool, optional; default: true
-            Flag to determine whether opposite node direction
-            beam parameters get set to :math:`-q^*` when
-            tracing (i.e. flipping the sign of the distance
-            to the waist).
+            Flag to determine whether the beam parameters at :attr:`.OpticalNode.opposite` nodes
+            of each node encountered during the beam trace get set to the :meth:`.BeamParam.reverse`
+            of the "forward" propagated beam parameter.
 
         store : bool, optional; default: True
             Flag to determine whether to store the results of a beam trace in
@@ -2905,14 +2919,16 @@ class Model:
 
         Raises
         ------
-        e1 : :class:`.NodeException`
-            If there are no nodes in the configuration with
-            a beam parameter defined.
+        ex : :class:`.BeamTraceException`
+            If there are no :class:`.Gauss` objects or stable :class:`.Cavity` instances
+            present in the model.
 
-        e2 : :class:`.BeamTraceException`
-            If there are no stable cavities nor manually set beam parameters present
-            in the model (and `invalid_action` is 'raise'). Or if a bug was encountered
-            during the beam tracing routine.
+        ex_v: :class:`.ValueError`
+            If `order` was specified and it contains an invalid item.
+
+        ex_tr : :class:`.TotalReflectionError`
+            If a :class:`.Beamsplitter` object is present in the model with an angle of
+            incidence and associated refractive indices giving total internal reflection.
 
         Returns
         -------
@@ -2982,7 +2998,7 @@ class Model:
 
                 enable_only[i] = item_obj
 
-            order = [dep for dep in order if dep in enable_only]
+            order = list(filter(lambda x: x in enable_only, order))
 
         all_cavities = list(filter(lambda x: isinstance(x, Cavity), order))
         stable_cavities = list(filter(lambda x: x.is_stable, all_cavities))
@@ -3018,20 +3034,20 @@ class Model:
 
         return trace
 
-    def __make_trace_order_override(self, value):
+    def __make_trace_order_override(self, override):
         """Construct an override list for the current trace order."""
-        if not is_iterable(value):
-            value = [value]
+        if not is_iterable(override):
+            override = [override]
 
         order = []
         # For all the items in value, append these in
         # order to the new dependency order list
-        for item in value:
+        for item in override:
             if isinstance(item, str):
                 dep = self.__elements.get(item)
                 if dep is None:
                     raise ValueError(
-                        f"Error in trace_order setter:\n"
+                        f"Error in tracing order override:\n"
                         f"    No item of name {dep} exists in the model."
                     )
             else:
@@ -3040,34 +3056,34 @@ class Model:
             if isinstance(dep, Cavity):
                 if dep not in self.__cavities:
                     raise ValueError(
-                        f"Error in trace_order setter:\n"
+                        f"Error in tracing order override:\n"
                         f"    Cavity {dep.name} is not part of the model."
                     )
             elif isinstance(dep, Gauss):
                 if dep not in self.__gauss_commands.values():
                     raise ValueError(
-                        f"Error in trace_order setter:\n"
+                        f"Error in tracing order override:\n"
                         f"    Gauss {dep.name} is not part of the model."
                     )
             else:
                 raise ValueError(
-                    f"Error in trace_order setter:\n"
+                    f"Error in tracing order override:\n"
                     f"    Item {dep} is neither a Cavity nor a Gauss object."
                 )
 
             if dep in order:
                 LOGGER.warning(
-                    "Ignoring duplicate dependency %s in setting of trace_order.",
+                    "Ignoring duplicate dependency %s in tracing order override.",
                     dep.name,
                 )
             else:
                 order.append(dep)
 
-        # Take all the remaining dependencies that were not in value and
+        # Take all the remaining dependencies that were not in override and
         # append these to the end of the dependency order list
         # -> this means that the original order of those dependencies is
         #    retained, the only ordering that has changed is those that
-        #    were included in the value passed to the setter
+        #    were included in the override
         for item in self.trace_order:
             if item not in order:
                 order.append(item)
