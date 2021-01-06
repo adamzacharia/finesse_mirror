@@ -194,6 +194,11 @@ class Lens(Connector):
         ws.nr1 = refractive_index(self.p1) or 1
         ws.nr2 = refractive_index(self.p2) or 1
 
+        # TODO ddb refractive index should be equal on
+        # both sides of the lens as we are using the thin
+        # lens approximation
+        assert(ws.nr1 == ws.nr2)
+
         ws.set_fill_fn(self._fill_matrix)
 
         if sim.is_modal:
@@ -201,5 +206,25 @@ class Lens(Connector):
             _, ws.abcd_x = self._abcd_matrices[key]
             key = (self.p1.i, self.p2.o, "y")
             _, ws.abcd_y = self._abcd_matrices[key]
+
+            # Set the coupling matrix information
+            # ABCDs are same in each direction
+            ws.set_knm_info(
+                "P1i_P2o",
+                abcd_x = ws.abcd_x,
+                abcd_y = ws.abcd_y,
+                nr1 = ws.nr1,
+                nr2 = ws.nr2,
+                is_transmission = True
+            )
+            # TODO nr reversed here for now until it's forced to be same on both sides
+            ws.set_knm_info(
+                "P2i_P1o",
+                abcd_x = ws.abcd_x,
+                abcd_y = ws.abcd_y,
+                nr1 = ws.nr2,
+                nr2 = ws.nr1,
+                is_transmission = True
+            )
 
         return ws

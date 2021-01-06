@@ -1,4 +1,29 @@
 from finesse.components.workspace cimport ConnectorWorkspace
+from finesse.knm cimport KnmWorkspace
+from finesse.simulations.base cimport BaseSimulation, NodeBeamParam
+from finesse.cymath cimport complex_t
+
+import numpy as np
+cimport numpy as np
+
+cdef struct KnmInfo:
+    int from_port_idx
+    int to_port_idx
+    bint is_transmission 
+    # Refractive indices of adjacent spaces
+    double nr_from 
+    double nr_to
+    # C-contiguous ABCD matrix views for this connection: assumes it is a 2x2!!
+    double* abcd_x
+    double* abcd_y
+    # references to the Knm workspaces this information is associated with
+    KnmWorkspace *K_ws_x
+    KnmWorkspace *K_ws_y
+    # misalignment information
+    double *beta_x 
+    double *beta_y
+    double beta_y_factor
+    double beta_x_factor
 
 cdef class KnmConnectorWorkspace(ConnectorWorkspace):
     # Sequence of string reprs of the optical couplings
@@ -11,3 +36,21 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
     cdef void flag_changing_knm_workspaces(KnmConnectorWorkspace ws)
     cdef void update_changing_knm_workspaces(KnmConnectorWorkspace ws) nogil
     cdef void compute_scattering_matrices(KnmConnectorWorkspace ws)
+
+
+cdef class KnmAutoConnectorWorkspace(KnmConnectorWorkspace): 
+    cdef:
+        readonly dict o2o # dict[str, (node, node)] for optical connections
+        int* onode_ids # An array of input, output ordered node ids for each port in index order
+        KnmWorkspace* Kws # Array of workspaces for calculating Knm matricies
+        int N_opt_ports
+        int N_opt_conns
+        KnmInfo *oconn_info
+        
+    cdef void initialise_knm_workspaces(KnmAutoConnectorWorkspace ws) nogil
+    cdef void free_knm_workspaces(KnmAutoConnectorWorkspace ws) nogil
+    cdef void flag_changing_knm_workspaces(KnmAutoConnectorWorkspace ws)
+    cdef void update_changing_knm_workspaces(KnmAutoConnectorWorkspace ws) nogil
+    cdef void compute_scattering_matrices(KnmAutoConnectorWorkspace ws)
+
+    cpdef set_knm_info(self, connection, double[:,::1] abcd_x, double[:,::1] abcd_y, double nr1, double nr2, bint is_transmission)

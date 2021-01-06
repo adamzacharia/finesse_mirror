@@ -11,6 +11,18 @@ cpdef complex_t transform_q(
 
     return nr2 * (M[0][0] * q1_factor + M[0][1]) / (M[1][0] * q1_factor + M[1][1])
 
+cdef complex_t c_transform_q(
+    double* M,
+    complex_t q1,
+    double nr1,
+    double nr2
+) nogil:
+    """Assumes M is a C-contiguous array of size 2x2"""
+    cdef:
+        complex_t q1_factor = q1 / nr1
+
+    return nr2 * (M[0] * q1_factor + M[1]) / (M[2] * q1_factor + M[3])
+
 
 cdef void abcd_multiply(
     const double[:, ::1] m1,

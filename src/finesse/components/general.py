@@ -271,6 +271,14 @@ class Connector(ModelElement):
     def _registered_connections(self):
         return copy(self.__connections)
 
+    @property
+    def all_optical_connections(self):
+        return {
+            k: (self.nodes[v[0]], self.nodes[v[1]])
+            for k, v in self.__connections.items()
+            if self.coupling_type(self.nodes[v[0]], self.nodes[v[1]]) == CouplingType.OPTICAL_TO_OPTICAL
+        }
+
     def coupling_type(self, from_node, to_node):
         """Obtains the type of coupling (see :class:`.CouplingType`)
         between the two specified nodes at this component.
