@@ -1,5 +1,5 @@
 cimport numpy as np
-from finesse.cymath cimport complex_t # type: np.complex128_t (i.e. double complex)
+from finesse.cymath.complex cimport complex_t, DenseZMatrix
 
 cdef extern from "constants.h":
     double complex COMPLEX_0 # 0 + 0i
@@ -14,9 +14,7 @@ cdef class KnmMatrix:
 
     cdef:
         complex_t[:, ::1] data_view
-        complex_t* ptr
-        int stride1
-        int stride2
+        DenseZMatrix mtx
         const int[:, ::1] modes_view
 
     cdef (Py_ssize_t, Py_ssize_t) field_indices_from(self, key)

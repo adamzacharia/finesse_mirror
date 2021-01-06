@@ -17,8 +17,7 @@ from libc.string cimport memset
 cimport numpy as np
 import numpy as np
 
-from finesse.cymath cimport complex_t
-from finesse.cymath.complex cimport carg, conj, creal, cimag, csqrt # Standard complex.h functions
+from finesse.cymath.complex cimport complex_t, carg, conj, creal, cimag, csqrt # Standard complex.h functions
 from finesse.cymath.complex cimport ceq, inverse_unsafe, crotate, crotate2, cpow_re, cnorm
 from finesse.cymath.math cimport exp, sqrt, cos, sin # Standard math.h functions
 from finesse.cymath.math cimport factorial, msign, nmin, nmax
@@ -66,10 +65,10 @@ cdef class KnmMatrix:
         matrix = np.eye(self.modes_view.shape[0], dtype=np.complex128)
         self.data = matrix
         self.data_view = self.data
-        self.ptr = <complex_t*>&self.data_view[0,0]
-        self.stride1 = matrix[:].strides[0]//sizeof(complex_t)
-        self.stride2 = matrix[:].strides[1]//sizeof(complex_t)
-
+        self.mtx.ptr = <complex_t*>&self.data_view[0,0]
+        self.mtx.stride1 = matrix[:].strides[0]//sizeof(complex_t)
+        self.mtx.stride2 = matrix[:].strides[1]//sizeof(complex_t)
+        
     @staticmethod
     def from_buffer(
         np.ndarray[complex_t, ndim=2, mode='c'] buffer,
