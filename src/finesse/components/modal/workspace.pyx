@@ -85,8 +85,10 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
         pass
 
 
-cdef class KnmAutoConnectorWorkspace(KnmConnectorWorkspace):
+cdef class KnmAutoConnectorWorkspace(ConnectorWorkspace):
     def __init__(self, object owner, BaseSimulation sim, *args, **kwargs):
+        super().__init__(owner, sim, *args, **kwargs)
+
         # Here we automatically generate the coupling strings used
         # for generating the Knm matricies. We use the optical to optical
         # connections that have been registered, the port number is taken
@@ -129,9 +131,6 @@ cdef class KnmAutoConnectorWorkspace(KnmConnectorWorkspace):
             self.oconn_info[i].to_port_idx = b
             self.oconn_info[i].K_ws_x = &self.Kws[2*i]
             self.oconn_info[i].K_ws_y = &self.Kws[2*i+1]
-
-        self.str_couplings = tuple(str_couplings)
-        super().__init__(owner, sim, *args, **kwargs)
     
     def __dealloc__(self):
         if self.onode_ids:
