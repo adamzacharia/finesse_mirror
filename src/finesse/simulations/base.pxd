@@ -170,7 +170,6 @@ cdef class BaseSimulation:
     cdef initial_fill(self)
     cdef refill(self)
     cdef fill_rhs(self)
-    cdef fill_qnoise_rhs(self)
 
     cdef void update_all_parameter_values(self)
 

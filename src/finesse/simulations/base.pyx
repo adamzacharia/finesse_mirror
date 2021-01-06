@@ -435,28 +435,6 @@ cdef class BaseSimulation:
             elif ws.fn_rhs_py is not None:
                 ws.fn_rhs_py(ws)
 
-    cdef fill_qnoise_rhs(self):
-        raise NotImplementedError()
-        # from finesse.components.node import NodeType
-
-        # if self.is_modal:
-        #     Nhom = self.homs_view.shape[0]
-        # else:
-        #     Nhom = 1
-
-        # for comp in self._components:
-        #     # Fill in all open port vacuum contributions
-        #     for port in comp.ports:
-        #         if port.type != NodeType.OPTICAL or port.is_connected:
-        #             continue
-        #         for freq in self.frequencies:
-        #             for hom in range(Nhom):
-        #                 idx = self.field(port.i, freq.index, hom)
-        #                 self._Mq[idx] = self.model._UNIT_VACUUM / 2 * (1 + freq.carrier.f / self.model.f0)
-        #     # Then ask components for their noise contributions
-        #     if hasattr(comp, "_fill_qnoise_rhs"):
-        #         comp._fill_qnoise_rhs(self)
-
     cdef void update_all_parameter_values(self):
         cdef:
             ElementWorkspace ews
@@ -540,9 +518,6 @@ cdef class BaseSimulation:
         self.refill()
         self.solve()
 
-        # TODO ddb: if audio and quantum calcs needed
-        # if self.is_audio and False:
-        #     self.fill_qnoise_rhs()
         return 0
 
     def get_frequency_object(self, frequency):

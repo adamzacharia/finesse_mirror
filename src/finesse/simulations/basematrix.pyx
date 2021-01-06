@@ -51,16 +51,6 @@ cdef class BaseMatrixSimulation(BaseSimulation):
         """
         return weakref.ref(self._M)
 
-    @property
-    def Mq(self):
-        """
-        A reference to the underlying quantum Matrix object.
-
-        :getter: Returns a reference to the quantum matrix (read-only).
-        """
-        raise NotImplementedError()
-        #return self._Mq
-
     cdef _initialise_submatrices(self):
         cdef NodeInfoEntry node_inf
         cdef Frequency ifreq, ofreq
