@@ -14,10 +14,13 @@ def dumped_config(request, cli):
 
 def test_paths(cli):
     """Test printing the config paths."""
-    output = sanitized_output(cli.invoke(config))
+    cli_result = cli.invoke(config)
+    output = sanitized_output(cli_result)
 
     for path in FinesseConfig().user_config_paths().values():
         assert str(path.resolve()) in output
+
+    assert cli_result.exit_code == 0
 
 
 @pytest.mark.parametrize(

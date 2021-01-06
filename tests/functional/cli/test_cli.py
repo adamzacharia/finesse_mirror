@@ -6,6 +6,8 @@ from .util import sanitized_output
 
 def test_banner(cli):
     """Test printing the banner."""
+    cli_result = cli.invoke(finesse_cli, ["--banner"])
     assert "Frequency domain INterferomEter Simulation SoftwarE" in sanitized_output(
-        cli.invoke(finesse_cli, ["--banner"])
+        cli_result
     )
+    assert cli_result.exit_code == 0

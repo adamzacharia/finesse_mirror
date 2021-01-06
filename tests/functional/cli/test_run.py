@@ -14,18 +14,21 @@ def test_run_same_as_python_api(isolated_cli, input_file):
     api_solution = api_model.run()
 
     assert str(api_solution) in sanitized_output(cli_result)
+    assert cli_result.exit_code == 0
 
 
 def test_trace_flag(isolated_cli, input_file):
     """Test the --trace run flag."""
     cli_result = isolated_cli.invoke(run, [input_file.name, "--no-plot", "--trace"])
     assert "Trace:" in sanitized_output(cli_result)
+    assert cli_result.exit_code == 0
 
 
 def test_no_trace_flag(isolated_cli, input_file):
     """Test the --trace run flag."""
     cli_result = isolated_cli.invoke(run, [input_file.name, "--no-plot", "--no-trace"])
     assert "Trace:" not in sanitized_output(cli_result)
+    assert cli_result.exit_code == 0
 
 
 def test_parse_error(isolated_cli):
