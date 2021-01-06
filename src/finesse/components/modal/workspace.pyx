@@ -210,8 +210,7 @@ cdef class KnmAutoConnectorWorkspace(KnmConnectorWorkspace):
             KnmWorkspace *kws = NULL
             
         for i in range(2*self.N_opt_conns):
-            if not self.Kws[i]:
-                knm_ws_free(&self.Kws[i])
+            knm_ws_free(&self.Kws[i])
 
     cdef void flag_changing_knm_workspaces(KnmAutoConnectorWorkspace self):
         cdef:
