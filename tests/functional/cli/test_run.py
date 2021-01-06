@@ -15,16 +15,15 @@ SCRIPT = """
     """
 
 
-def test_run_same_as_python_api(cli):
+def test_run_same_as_python_api(isolated_cli):
     """Test that running kat script via CLI same as calling :meth:`finesse.script.parse_file`."""
-    with cli.isolated_filesystem():
-        with open("script.kat", "w") as fobj:
-            fobj.write(SCRIPT)
+    with open("script.kat", "w") as fobj:
+        fobj.write(SCRIPT)
 
-        cli_result = cli.invoke(run, ["script.kat", "--no-plot"])
+    cli_result = isolated_cli.invoke(run, ["script.kat", "--no-plot"])
 
-        api_model = parse_file("script.kat")
-        api_solution = api_model.run()
+    api_model = parse_file("script.kat")
+    api_solution = api_model.run()
 
     # Get rid of indents.
     cli_solution_txt = "\n".join(
