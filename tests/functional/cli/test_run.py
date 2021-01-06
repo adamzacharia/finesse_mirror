@@ -35,3 +35,4 @@ def test_parse_error(isolated_cli):
         fobj.flush()
         cli_result = isolated_cli.invoke(run, [fobj.name, "--no-plot"])
         assert "ERROR:" in sanitized_output(cli_result)
+        assert cli_result.exit_code > 0
