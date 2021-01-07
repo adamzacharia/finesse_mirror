@@ -75,7 +75,7 @@ cdef class SpaceWorkspace(ConnectorWorkspace):
             ch_sym = M_sym[0][1].eval(keep_changing_symbols=True)
             if isinstance(ch_sym, Symbol):
                 self.sym_abcd_B = cy_expr_new()
-                cy_expr_init(self.sym_abcd_B, ch_sym, self.sim)
+                cy_expr_init(self.sym_abcd_B, ch_sym)
 
     @cython.boundscheck(False)
     @cython.wraparound(False)

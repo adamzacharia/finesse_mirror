@@ -13,7 +13,7 @@ class KatReferenceError(FinesseException):
     def __init__(self, element, model, kat_field=None):
         msg = f"'{element}' does not exist in the model"
 
-        if kat_field is None:
+        if kat_field is not None:
             msg += f" (trying to access '{kat_field}' in {model!r})"
 
         super().__init__(msg)

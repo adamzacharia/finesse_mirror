@@ -87,8 +87,10 @@ cdef class MirrorNoiseSources:
         self.ptrs.P1o = <PyObject***>self.P1o.views
         self.ptrs.P2o = <PyObject***>self.P2o.views
 
-cdef class MirrorWorkspace(ConnectorWorkspace):
+cdef class MirrorWorkspace(KnmConnectorWorkspace):
     def __init__(self, owner, BaseSimulation sim, refill):
+        self.str_couplings = ("11", "12", "21", "22")
+
         super().__init__(
             owner,
             sim,
@@ -150,7 +152,7 @@ cdef class MirrorWorkspace(ConnectorWorkspace):
                 ch_sym = M_sym[1][0].eval(keep_changing_symbols=True)
                 if isinstance(ch_sym, Symbol):
                     self.sym_abcd_Cs[i] = cy_expr_new()
-                    cy_expr_init(self.sym_abcd_Cs[i], ch_sym, self.sim)
+                    cy_expr_init(self.sym_abcd_Cs[i], ch_sym)
 
     @cython.boundscheck(False)
     @cython.wraparound(False)
@@ -162,6 +164,236 @@ cdef class MirrorWorkspace(ConnectorWorkspace):
         for i in range(8):
             if self.sym_abcd_Cs[i] != NULL and self.abcd_Cs[i] != NULL:
                 self.abcd_Cs[i][0] = cy_expr_eval(self.sym_abcd_Cs[i])
+
+    cdef void free_knm_workspaces(self) nogil:
+        knm_ws_free(&self.K11_ws_x)
+        knm_ws_free(&self.K11_ws_y)
+        knm_ws_free(&self.K22_ws_x)
+        knm_ws_free(&self.K22_ws_y)
+        knm_ws_free(&self.K12_ws_x)
+        knm_ws_free(&self.K12_ws_y)
+        knm_ws_free(&self.K21_ws_x)
+        knm_ws_free(&self.K21_ws_y)
+
+    cdef void flag_changing_knm_workspaces(self):
+        cdef:
+            NodeBeamParam q_p1i = self.sim.trace[self.P1i_id]
+            NodeBeamParam q_p2i = self.sim.trace[self.P2i_id]
+
+            bint q_p1_or_p2_changing = q_p1i.is_changing or q_p2i.is_changing
+            bint xbeta_changing = self.owner.xbeta.is_changing
+            bint ybeta_changing = self.owner.ybeta.is_changing
+
+        # Reflection at port p1 -> p1
+        self.K11_ws_x.is_mm_changing = q_p1i.is_changing
+        self.K11_ws_x.is_alignment_changing = xbeta_changing
+        self.K11_ws_y.is_mm_changing = q_p1i.is_changing
+        self.K11_ws_y.is_alignment_changing = ybeta_changing
+
+        if knm_ws_is_changing(&self.K11_ws_x) or knm_ws_is_changing(&self.K11_ws_y):
+            LOGGER.info("%s.K11 is changing", self.owner.name)
+
+        # Reflection at port p2 -> p2
+        self.K22_ws_x.is_mm_changing = q_p2i.is_changing
+        self.K22_ws_x.is_alignment_changing = xbeta_changing
+        self.K22_ws_y.is_mm_changing = q_p2i.is_changing
+        self.K22_ws_y.is_alignment_changing = ybeta_changing
+
+        if knm_ws_is_changing(&self.K22_ws_x) or knm_ws_is_changing(&self.K22_ws_y):
+            LOGGER.info("%s.K22 is changing", self.owner.name)
+
+        # Transmission at port p1 -> p2
+        self.K12_ws_x.is_mm_changing = q_p1_or_p2_changing
+        self.K12_ws_x.is_alignment_changing = xbeta_changing
+        self.K12_ws_y.is_mm_changing = q_p1_or_p2_changing
+        self.K12_ws_y.is_alignment_changing = ybeta_changing
+
+        if knm_ws_is_changing(&self.K12_ws_x) or knm_ws_is_changing(&self.K12_ws_y):
+            LOGGER.info("%s.K12 is changing", self.owner.name)
+
+        # Transmission at port p2 -> p1
+        self.K21_ws_x.is_mm_changing = q_p1_or_p2_changing
+        self.K21_ws_x.is_alignment_changing = xbeta_changing
+        self.K21_ws_y.is_mm_changing = q_p1_or_p2_changing
+        self.K21_ws_y.is_alignment_changing = ybeta_changing
+
+        if knm_ws_is_changing(&self.K21_ws_x) or knm_ws_is_changing(&self.K21_ws_y):
+            LOGGER.info("%s.K21 is changing", self.owner.name)
+
+    cdef void update_changing_knm_workspaces(self) nogil:
+        cdef:
+            NodeBeamParam q_p1i = self.sim.trace[self.P1i_id]
+            NodeBeamParam q_p1o = self.sim.trace[self.P1o_id]
+            NodeBeamParam q_p2i = self.sim.trace[self.P2i_id]
+            NodeBeamParam q_p2o = self.sim.trace[self.P2o_id]
+
+            complex_t qx_p1o_matched_refl, qy_p1o_matched_refl
+            complex_t qx_p2o_matched_refl, qy_p2o_matched_refl
+            complex_t qx_p1o_matched_trns, qy_p1o_matched_trns
+            complex_t qx_p2o_matched_trns, qy_p2o_matched_trns
+
+            double xbeta = self.mv.xbeta
+            double ybeta = self.mv.ybeta
+
+        if self.K11_ws_x.is_mm_changing:
+            qx_p1o_matched_refl = transform_q(self.abcd_p1p1_x, q_p1i.qx, self.nr1, self.nr1)
+            knm_ws_recompute(&self.K11_ws_x, qx_p1o_matched_refl, q_p1o.qx, xbeta)
+        elif self.K11_ws_x.is_alignment_changing:
+            knm_ws_recompute_misalignment(&self.K11_ws_x, xbeta)
+
+        if self.K11_ws_y.is_mm_changing:
+            qy_p1o_matched_refl = transform_q(self.abcd_p1p1_y, q_p1i.qy, self.nr1, self.nr1)
+            knm_ws_recompute(&self.K11_ws_y, qy_p1o_matched_refl, q_p1o.qy, ybeta)
+        elif self.K11_ws_y.is_alignment_changing:
+            knm_ws_recompute_misalignment(&self.K11_ws_y, ybeta)
+
+        if self.K22_ws_x.is_mm_changing:
+            qx_p2o_matched_refl = transform_q(self.abcd_p2p2_x, q_p2i.qx, self.nr2, self.nr2)
+            knm_ws_recompute(&self.K22_ws_x, qx_p2o_matched_refl, q_p2o.qx, xbeta)
+        elif self.K22_ws_x.is_alignment_changing:
+            knm_ws_recompute_misalignment(&self.K22_ws_x, xbeta)
+
+        if self.K22_ws_y.is_mm_changing:
+            qy_p2o_matched_refl = transform_q(self.abcd_p2p2_y, q_p2i.qy, self.nr2, self.nr2)
+            knm_ws_recompute(&self.K22_ws_y, qy_p2o_matched_refl, q_p2o.qy, ybeta)
+        elif self.K22_ws_y.is_alignment_changing:
+            knm_ws_recompute_misalignment(&self.K22_ws_y, ybeta)
+
+        if self.K12_ws_x.is_mm_changing:
+            qx_p2o_matched_trns = transform_q(self.abcd_p1p2_x, q_p1i.qx, self.nr1, self.nr2)
+            knm_ws_recompute(&self.K12_ws_x, qx_p2o_matched_trns, q_p2o.qx, xbeta)
+        elif self.K12_ws_x.is_alignment_changing:
+            knm_ws_recompute_misalignment(&self.K12_ws_x, xbeta)
+
+        if self.K12_ws_y.is_mm_changing:
+            qy_p2o_matched_trns = transform_q(self.abcd_p1p2_y, q_p1i.qy, self.nr1, self.nr2)
+            knm_ws_recompute(&self.K12_ws_y, qy_p2o_matched_trns, q_p2o.qy, ybeta)
+        elif self.K12_ws_y.is_alignment_changing:
+            knm_ws_recompute_misalignment(&self.K12_ws_y, ybeta)
+
+        if self.K21_ws_x.is_mm_changing:
+            qx_p1o_matched_trns = transform_q(self.abcd_p2p1_x, q_p2i.qx, self.nr2, self.nr1)
+            knm_ws_recompute(&self.K21_ws_x, qx_p1o_matched_trns, q_p1o.qx, xbeta)
+        elif self.K21_ws_x.is_alignment_changing:
+            knm_ws_recompute_misalignment(&self.K21_ws_x, xbeta)
+
+        if self.K21_ws_y.is_mm_changing:
+            qy_p1o_matched_trns = transform_q(self.abcd_p2p1_y, q_p2i.qy, self.nr2, self.nr1)
+            knm_ws_recompute(&self.K21_ws_y, qy_p1o_matched_trns, q_p1o.qy, ybeta)
+        elif self.K21_ws_y.is_alignment_changing:
+            knm_ws_recompute_misalignment(&self.K21_ws_y, ybeta)
+
+
+    cdef void compute_scattering_matrices(self):
+        # Reflection p1 -> p1
+        if knm_ws_is_changing(&self.K11_ws_x) or knm_ws_is_changing(&self.K11_ws_y):
+            compute_knm_matrix_bh(&self.K11_ws_x, &self.K11_ws_y, self.sim.homs_view, self.K11.data_view)
+            reverse_gouy_phases(self.K11.data_view, self.sim.homs_view, &self.K11_ws_x, &self.K11_ws_y, self.K11.data_view)
+
+            if self.sim.model_data.zero_K00:
+                zero_tem00_phase(self.K11.data_view, self.K11.data_view)
+
+            flip_odd_horizontal(self.K11.data_view, self.sim.homs_view, self.K11.data_view)
+
+            knm_loss(self.K11.data_view, self.K11_loss)
+
+        # Reflection p2 -> p2
+        if knm_ws_is_changing(&self.K22_ws_x) or knm_ws_is_changing(&self.K22_ws_y):
+            compute_knm_matrix_bh(&self.K22_ws_x, &self.K22_ws_y, self.sim.homs_view, self.K22.data_view)
+            reverse_gouy_phases(self.K22.data_view, self.sim.homs_view, &self.K22_ws_x, &self.K22_ws_y, self.K22.data_view)
+
+            if self.sim.model_data.zero_K00:
+                zero_tem00_phase(self.K22.data_view, self.K22.data_view)
+
+            flip_odd_horizontal(self.K22.data_view, self.sim.homs_view, self.K22.data_view)
+
+            knm_loss(self.K22.data_view, self.K22_loss)
+
+        # Transmission p1 -> p2
+        if knm_ws_is_changing(&self.K12_ws_x) or knm_ws_is_changing(&self.K12_ws_y):
+            compute_knm_matrix_bh(&self.K12_ws_x, &self.K12_ws_y, self.sim.homs_view, self.K12.data_view)
+            reverse_gouy_phases(self.K12.data_view, self.sim.homs_view, &self.K12_ws_x, &self.K12_ws_y, self.K12.data_view)
+
+            if self.sim.model_data.zero_K00:
+                zero_tem00_phase(self.K12.data_view, self.K12.data_view)
+
+            knm_loss(self.K12.data_view, self.K12_loss)
+
+        # Transmission p2 -> p1
+        if knm_ws_is_changing(&self.K21_ws_x) or knm_ws_is_changing(&self.K21_ws_y):
+            compute_knm_matrix_bh(&self.K21_ws_x, &self.K21_ws_y, self.sim.homs_view, self.K21.data_view)
+            reverse_gouy_phases(self.K21.data_view, self.sim.homs_view, &self.K21_ws_x, &self.K21_ws_y, self.K21.data_view)
+
+            if self.sim.model_data.zero_K00:
+                zero_tem00_phase(self.K21.data_view, self.K21.data_view)
+
+            knm_loss(self.K21.data_view, self.K21_loss)
+
+    cdef void initialise_knm_workspaces(self) nogil:
+        cdef:
+            NodeBeamParam q_p1i = self.sim.trace[self.P1i_id]
+            NodeBeamParam q_p1o = self.sim.trace[self.P1o_id]
+            NodeBeamParam q_p2i = self.sim.trace[self.P2i_id]
+            NodeBeamParam q_p2o = self.sim.trace[self.P2o_id]
+
+            # Beam parameters for matched propagation of inputs
+            complex_t qx_p1o_matched_refl, qy_p1o_matched_refl
+            complex_t qx_p2o_matched_refl, qy_p2o_matched_refl
+            complex_t qx_p1o_matched_trns, qy_p1o_matched_trns
+            complex_t qx_p2o_matched_trns, qy_p2o_matched_trns
+
+            double xbeta = self.mv.xbeta
+            double ybeta = self.mv.ybeta
+
+            # Geometric factors for mirror beta angles giving
+            # gamma angle for each coupling
+            double beta_factor_11 = 2.0
+            double beta_factor_22 = 2.0
+            double beta_factor_12 = -(1 - self.nr1 / self.nr2)
+            double beta_factor_21 = 1 - self.nr2 / self.nr1
+
+            double lambda0 = self.sim.model_data.lambda0
+            int maxtem = self.sim.model_data.maxtem
+
+        # Reflection at port p1 -> p1
+        qx_p1o_matched_refl = transform_q(self.abcd_p1p1_x, q_p1i.qx, self.nr1, self.nr1)
+        knm_ws_init(
+            &self.K11_ws_x, qx_p1o_matched_refl, q_p1o.qx, xbeta, beta_factor_11, self.nr1, lambda0, maxtem,
+        )
+        qy_p1o_matched_refl = transform_q(self.abcd_p1p1_y, q_p1i.qy, self.nr1, self.nr1)
+        knm_ws_init(
+            &self.K11_ws_y, qy_p1o_matched_refl, q_p1o.qy, ybeta, beta_factor_11, self.nr1, lambda0, maxtem,
+        )
+
+        # Reflection at port p2 -> p2
+        qx_p2o_matched_refl = transform_q(self.abcd_p2p2_x, q_p2i.qx, self.nr2, self.nr2)
+        knm_ws_init(
+            &self.K22_ws_x, qx_p2o_matched_refl, q_p2o.qx, xbeta, beta_factor_22, self.nr2, lambda0, maxtem,
+        )
+        qy_p2o_matched_refl = transform_q(self.abcd_p2p2_y, q_p2i.qy, self.nr2, self.nr2)
+        knm_ws_init(
+            &self.K22_ws_y, qy_p2o_matched_refl, q_p2o.qy, ybeta, -beta_factor_22, self.nr2, lambda0, maxtem,
+        )
+
+        # Transmission at port p1 -> p2
+        qx_p2o_matched_trns = transform_q(self.abcd_p1p2_x, q_p1i.qx, self.nr1, self.nr2)
+        knm_ws_init(
+            &self.K12_ws_x, qx_p2o_matched_trns, q_p2o.qx, xbeta, beta_factor_12, self.nr2, lambda0, maxtem,
+        )
+        qy_p2o_matched_trns = transform_q(self.abcd_p1p2_y, q_p1i.qy, self.nr1, self.nr2)
+        knm_ws_init(
+            &self.K12_ws_y, qy_p2o_matched_trns, q_p2o.qy, ybeta, beta_factor_12, self.nr2, lambda0, maxtem,
+        )
+
+        # Transmission at port p2 -> p1
+        qx_p1o_matched_trns = transform_q(self.abcd_p2p1_x, q_p2i.qx, self.nr2, self.nr1)
+        knm_ws_init(
+            &self.K21_ws_x, qx_p1o_matched_trns, q_p1o.qx, xbeta, -beta_factor_21, self.nr1, lambda0, maxtem,
+        )
+        qy_p1o_matched_trns = transform_q(self.abcd_p2p1_y, q_p2i.qy, self.nr2, self.nr1)
+        knm_ws_init(
+            &self.K21_ws_y, qy_p1o_matched_trns, q_p1o.qy, ybeta, beta_factor_21, self.nr1, lambda0, maxtem,
+        )
 
 
 mirror_fill = FillFuncWrapper.make_from_ptr(c_mirror_fill)
@@ -441,235 +673,3 @@ cdef object c_mirror_fill_qnoise(ConnectorWorkspace cws):
         #)
             #(<SubCCSView>noises.P1o[freq.index]).ptr[j] = (L1 + ws.mv.L) / 2
             #(<SubCCSView>noises.P2o[freq.index]).ptr[j] = (L2 + ws.mv.L) / 2
-
-
-
-cdef void initialise_knm_workspaces(MirrorWorkspace ws) nogil:
-    cdef:
-        NodeBeamParam q_p1i = ws.sim.trace[ws.P1i_id]
-        NodeBeamParam q_p1o = ws.sim.trace[ws.P1o_id]
-        NodeBeamParam q_p2i = ws.sim.trace[ws.P2i_id]
-        NodeBeamParam q_p2o = ws.sim.trace[ws.P2o_id]
-
-        # Beam parameters for matched propagation of inputs
-        complex_t qx_p1o_matched_refl, qy_p1o_matched_refl
-        complex_t qx_p2o_matched_refl, qy_p2o_matched_refl
-        complex_t qx_p1o_matched_trns, qy_p1o_matched_trns
-        complex_t qx_p2o_matched_trns, qy_p2o_matched_trns
-
-        double xbeta = ws.mv.xbeta
-        double ybeta = ws.mv.ybeta
-
-        # Geometric factors for mirror beta angles giving
-        # gamma angle for each coupling
-        double beta_factor_11 = 2.0
-        double beta_factor_22 = 2.0
-        double beta_factor_12 = -(1 - ws.nr1 / ws.nr2)
-        double beta_factor_21 = 1 - ws.nr2 / ws.nr1
-
-        double lambda0 = ws.sim.model_data.lambda0
-        int maxtem = ws.sim.model_data.maxtem
-
-    # Reflection at port p1 -> p1
-    qx_p1o_matched_refl = transform_q(ws.abcd_p1p1_x, q_p1i.qx, ws.nr1, ws.nr1)
-    knm_ws_init(
-        &ws.K11_ws_x, qx_p1o_matched_refl, q_p1o.qx, xbeta, beta_factor_11, ws.nr1, lambda0, maxtem,
-    )
-    qy_p1o_matched_refl = transform_q(ws.abcd_p1p1_y, q_p1i.qy, ws.nr1, ws.nr1)
-    knm_ws_init(
-        &ws.K11_ws_y, qy_p1o_matched_refl, q_p1o.qy, ybeta, beta_factor_11, ws.nr1, lambda0, maxtem,
-    )
-
-    # Reflection at port p2 -> p2
-    qx_p2o_matched_refl = transform_q(ws.abcd_p2p2_x, q_p2i.qx, ws.nr2, ws.nr2)
-    knm_ws_init(
-        &ws.K22_ws_x, qx_p2o_matched_refl, q_p2o.qx, xbeta, beta_factor_22, ws.nr2, lambda0, maxtem,
-    )
-    qy_p2o_matched_refl = transform_q(ws.abcd_p2p2_y, q_p2i.qy, ws.nr2, ws.nr2)
-    knm_ws_init(
-        &ws.K22_ws_y, qy_p2o_matched_refl, q_p2o.qy, ybeta, -beta_factor_22, ws.nr2, lambda0, maxtem,
-    )
-
-    # Transmission at port p1 -> p2
-    qx_p2o_matched_trns = transform_q(ws.abcd_p1p2_x, q_p1i.qx, ws.nr1, ws.nr2)
-    knm_ws_init(
-        &ws.K12_ws_x, qx_p2o_matched_trns, q_p2o.qx, xbeta, beta_factor_12, ws.nr2, lambda0, maxtem,
-    )
-    qy_p2o_matched_trns = transform_q(ws.abcd_p1p2_y, q_p1i.qy, ws.nr1, ws.nr2)
-    knm_ws_init(
-        &ws.K12_ws_y, qy_p2o_matched_trns, q_p2o.qy, ybeta, beta_factor_12, ws.nr2, lambda0, maxtem,
-    )
-
-    # Transmission at port p2 -> p1
-    qx_p1o_matched_trns = transform_q(ws.abcd_p2p1_x, q_p2i.qx, ws.nr2, ws.nr1)
-    knm_ws_init(
-        &ws.K21_ws_x, qx_p1o_matched_trns, q_p1o.qx, xbeta, -beta_factor_21, ws.nr1, lambda0, maxtem,
-    )
-    qy_p1o_matched_trns = transform_q(ws.abcd_p2p1_y, q_p2i.qy, ws.nr2, ws.nr1)
-    knm_ws_init(
-        &ws.K21_ws_y, qy_p1o_matched_trns, q_p1o.qy, ybeta, beta_factor_21, ws.nr1, lambda0, maxtem,
-    )
-
-cdef void free_knm_workspaces(MirrorWorkspace ws) nogil:
-    knm_ws_free(&ws.K11_ws_x)
-    knm_ws_free(&ws.K11_ws_y)
-    knm_ws_free(&ws.K22_ws_x)
-    knm_ws_free(&ws.K22_ws_y)
-    knm_ws_free(&ws.K12_ws_x)
-    knm_ws_free(&ws.K12_ws_y)
-    knm_ws_free(&ws.K21_ws_x)
-    knm_ws_free(&ws.K21_ws_y)
-
-cdef void flag_changing_knm_workspaces(MirrorWorkspace ws):
-    cdef:
-        NodeBeamParam q_p1i = ws.sim.trace[ws.P1i_id]
-        NodeBeamParam q_p2i = ws.sim.trace[ws.P2i_id]
-
-        bint q_p1_or_p2_changing = q_p1i.is_changing or q_p2i.is_changing
-        bint xbeta_changing = ws.owner.xbeta.is_changing
-        bint ybeta_changing = ws.owner.ybeta.is_changing
-
-    # Reflection at port p1 -> p1
-    ws.K11_ws_x.is_mm_changing = q_p1i.is_changing
-    ws.K11_ws_x.is_alignment_changing = xbeta_changing
-    ws.K11_ws_y.is_mm_changing = q_p1i.is_changing
-    ws.K11_ws_y.is_alignment_changing = ybeta_changing
-
-    if knm_ws_is_changing(&ws.K11_ws_x) or knm_ws_is_changing(&ws.K11_ws_y):
-        LOGGER.info("%s.K11 is changing", ws.owner.name)
-
-    # Reflection at port p2 -> p2
-    ws.K22_ws_x.is_mm_changing = q_p2i.is_changing
-    ws.K22_ws_x.is_alignment_changing = xbeta_changing
-    ws.K22_ws_y.is_mm_changing = q_p2i.is_changing
-    ws.K22_ws_y.is_alignment_changing = ybeta_changing
-
-    if knm_ws_is_changing(&ws.K22_ws_x) or knm_ws_is_changing(&ws.K22_ws_y):
-        LOGGER.info("%s.K22 is changing", ws.owner.name)
-
-    # Transmission at port p1 -> p2
-    ws.K12_ws_x.is_mm_changing = q_p1_or_p2_changing
-    ws.K12_ws_x.is_alignment_changing = xbeta_changing
-    ws.K12_ws_y.is_mm_changing = q_p1_or_p2_changing
-    ws.K12_ws_y.is_alignment_changing = ybeta_changing
-
-    if knm_ws_is_changing(&ws.K12_ws_x) or knm_ws_is_changing(&ws.K12_ws_y):
-        LOGGER.info("%s.K12 is changing", ws.owner.name)
-
-    # Transmission at port p2 -> p1
-    ws.K21_ws_x.is_mm_changing = q_p1_or_p2_changing
-    ws.K21_ws_x.is_alignment_changing = xbeta_changing
-    ws.K21_ws_y.is_mm_changing = q_p1_or_p2_changing
-    ws.K21_ws_y.is_alignment_changing = ybeta_changing
-
-    if knm_ws_is_changing(&ws.K21_ws_x) or knm_ws_is_changing(&ws.K21_ws_y):
-        LOGGER.info("%s.K21 is changing", ws.owner.name)
-
-cdef void update_changing_knm_workspaces(MirrorWorkspace ws) nogil:
-    cdef:
-        NodeBeamParam q_p1i = ws.sim.trace[ws.P1i_id]
-        NodeBeamParam q_p1o = ws.sim.trace[ws.P1o_id]
-        NodeBeamParam q_p2i = ws.sim.trace[ws.P2i_id]
-        NodeBeamParam q_p2o = ws.sim.trace[ws.P2o_id]
-
-        complex_t qx_p1o_matched_refl, qy_p1o_matched_refl
-        complex_t qx_p2o_matched_refl, qy_p2o_matched_refl
-        complex_t qx_p1o_matched_trns, qy_p1o_matched_trns
-        complex_t qx_p2o_matched_trns, qy_p2o_matched_trns
-
-        double xbeta = ws.mv.xbeta
-        double ybeta = ws.mv.ybeta
-
-    if ws.K11_ws_x.is_mm_changing:
-        qx_p1o_matched_refl = transform_q(ws.abcd_p1p1_x, q_p1i.qx, ws.nr1, ws.nr1)
-        knm_ws_recompute(&ws.K11_ws_x, qx_p1o_matched_refl, q_p1o.qx, xbeta)
-    elif ws.K11_ws_x.is_alignment_changing:
-        knm_ws_recompute_misalignment(&ws.K11_ws_x, xbeta)
-
-    if ws.K11_ws_y.is_mm_changing:
-        qy_p1o_matched_refl = transform_q(ws.abcd_p1p1_y, q_p1i.qy, ws.nr1, ws.nr1)
-        knm_ws_recompute(&ws.K11_ws_y, qy_p1o_matched_refl, q_p1o.qy, ybeta)
-    elif ws.K11_ws_y.is_alignment_changing:
-        knm_ws_recompute_misalignment(&ws.K11_ws_y, ybeta)
-
-    if ws.K22_ws_x.is_mm_changing:
-        qx_p2o_matched_refl = transform_q(ws.abcd_p2p2_x, q_p2i.qx, ws.nr2, ws.nr2)
-        knm_ws_recompute(&ws.K22_ws_x, qx_p2o_matched_refl, q_p2o.qx, xbeta)
-    elif ws.K22_ws_x.is_alignment_changing:
-        knm_ws_recompute_misalignment(&ws.K22_ws_x, xbeta)
-
-    if ws.K22_ws_y.is_mm_changing:
-        qy_p2o_matched_refl = transform_q(ws.abcd_p2p2_y, q_p2i.qy, ws.nr2, ws.nr2)
-        knm_ws_recompute(&ws.K22_ws_y, qy_p2o_matched_refl, q_p2o.qy, ybeta)
-    elif ws.K22_ws_y.is_alignment_changing:
-        knm_ws_recompute_misalignment(&ws.K22_ws_y, ybeta)
-
-    if ws.K12_ws_x.is_mm_changing:
-        qx_p2o_matched_trns = transform_q(ws.abcd_p1p2_x, q_p1i.qx, ws.nr1, ws.nr2)
-        knm_ws_recompute(&ws.K12_ws_x, qx_p2o_matched_trns, q_p2o.qx, xbeta)
-    elif ws.K12_ws_x.is_alignment_changing:
-        knm_ws_recompute_misalignment(&ws.K12_ws_x, xbeta)
-
-    if ws.K12_ws_y.is_mm_changing:
-        qy_p2o_matched_trns = transform_q(ws.abcd_p1p2_y, q_p1i.qy, ws.nr1, ws.nr2)
-        knm_ws_recompute(&ws.K12_ws_y, qy_p2o_matched_trns, q_p2o.qy, ybeta)
-    elif ws.K12_ws_y.is_alignment_changing:
-        knm_ws_recompute_misalignment(&ws.K12_ws_y, ybeta)
-
-    if ws.K21_ws_x.is_mm_changing:
-        qx_p1o_matched_trns = transform_q(ws.abcd_p2p1_x, q_p2i.qx, ws.nr2, ws.nr1)
-        knm_ws_recompute(&ws.K21_ws_x, qx_p1o_matched_trns, q_p1o.qx, xbeta)
-    elif ws.K21_ws_x.is_alignment_changing:
-        knm_ws_recompute_misalignment(&ws.K21_ws_x, xbeta)
-
-    if ws.K21_ws_y.is_mm_changing:
-        qy_p1o_matched_trns = transform_q(ws.abcd_p2p1_y, q_p2i.qy, ws.nr2, ws.nr1)
-        knm_ws_recompute(&ws.K21_ws_y, qy_p1o_matched_trns, q_p1o.qy, ybeta)
-    elif ws.K21_ws_y.is_alignment_changing:
-        knm_ws_recompute_misalignment(&ws.K21_ws_y, ybeta)
-
-
-cdef void compute_scattering_matrices(MirrorWorkspace ws):
-    # Reflection p1 -> p1
-    if knm_ws_is_changing(&ws.K11_ws_x) or knm_ws_is_changing(&ws.K11_ws_y):
-        compute_knm_matrix_bh(&ws.K11_ws_x, &ws.K11_ws_y, ws.sim.homs_view, ws.K11.data_view)
-        reverse_gouy_phases(ws.K11.data_view, ws.sim.homs_view, &ws.K11_ws_x, &ws.K11_ws_y, ws.K11.data_view)
-
-        if ws.sim.model_data.zero_K00:
-            zero_tem00_phase(ws.K11.data_view, ws.K11.data_view)
-
-        flip_odd_horizontal(ws.K11.data_view, ws.sim.homs_view, ws.K11.data_view)
-
-        knm_loss(ws.K11.data_view, ws.K11_loss)
-
-    # Reflection p2 -> p2
-    if knm_ws_is_changing(&ws.K22_ws_x) or knm_ws_is_changing(&ws.K22_ws_y):
-        compute_knm_matrix_bh(&ws.K22_ws_x, &ws.K22_ws_y, ws.sim.homs_view, ws.K22.data_view)
-        reverse_gouy_phases(ws.K22.data_view, ws.sim.homs_view, &ws.K22_ws_x, &ws.K22_ws_y, ws.K22.data_view)
-
-        if ws.sim.model_data.zero_K00:
-            zero_tem00_phase(ws.K22.data_view, ws.K22.data_view)
-
-        flip_odd_horizontal(ws.K22.data_view, ws.sim.homs_view, ws.K22.data_view)
-
-        knm_loss(ws.K22.data_view, ws.K22_loss)
-
-    # Transmission p1 -> p2
-    if knm_ws_is_changing(&ws.K12_ws_x) or knm_ws_is_changing(&ws.K12_ws_y):
-        compute_knm_matrix_bh(&ws.K12_ws_x, &ws.K12_ws_y, ws.sim.homs_view, ws.K12.data_view)
-        reverse_gouy_phases(ws.K12.data_view, ws.sim.homs_view, &ws.K12_ws_x, &ws.K12_ws_y, ws.K12.data_view)
-
-        if ws.sim.model_data.zero_K00:
-            zero_tem00_phase(ws.K12.data_view, ws.K12.data_view)
-
-        knm_loss(ws.K12.data_view, ws.K12_loss)
-
-    # Transmission p2 -> p1
-    if knm_ws_is_changing(&ws.K21_ws_x) or knm_ws_is_changing(&ws.K21_ws_y):
-        compute_knm_matrix_bh(&ws.K21_ws_x, &ws.K21_ws_y, ws.sim.homs_view, ws.K21.data_view)
-        reverse_gouy_phases(ws.K21.data_view, ws.sim.homs_view, &ws.K21_ws_x, &ws.K21_ws_y, ws.K21.data_view)
-
-        if ws.sim.model_data.zero_K00:
-            zero_tem00_phase(ws.K21.data_view, ws.K21.data_view)
-
-        knm_loss(ws.K21.data_view, ws.K21_loss)

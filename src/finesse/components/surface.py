@@ -69,21 +69,8 @@ class Surface(ABC, Connector, NoiseGenerator):
         Actuator gain for applied signals (in metres / volt).
     """
 
-    def __init__(
-        self,
-        name,
-        R,
-        T,
-        L,
-        phi,
-        Rc,
-        xbeta,
-        ybeta,
-        mass,
-        signal_gain,
-        connections_type=None,
-    ):
-        Connector.__init__(self, name, connections_type=connections_type)
+    def __init__(self, name, R, T, L, phi, Rc, xbeta, ybeta, mass, signal_gain):
+        Connector.__init__(self, name)
         NoiseGenerator.__init__(self)
 
         # only in constructor allow setting of none of R, T, L

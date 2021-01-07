@@ -14,9 +14,8 @@ from finesse.components.modal.mirror import (
     mirror_fill,
     mirror_fill_qnoise,
     MirrorWorkspace,
-    MirrorConnections,
 )
-from finesse.components.general import InteractionType, NoiseType, _conn_abcd_return
+from finesse.components.general import InteractionType, NoiseType
 from finesse.components.surface import Surface
 from finesse.components.node import NodeDirection, NodeType
 
@@ -99,9 +98,7 @@ class Mirror(Surface):
         mass=np.inf,
         signal_gain=1e-9,
     ):
-        super().__init__(
-            name, R, T, L, phi, Rc, xbeta, ybeta, mass, signal_gain, MirrorConnections
-        )
+        super().__init__(name, R, T, L, phi, Rc, xbeta, ybeta, mass, signal_gain)
 
         self._add_port("p1", NodeType.OPTICAL)
         self.p1._add_node("i", NodeDirection.INPUT)
@@ -154,9 +151,6 @@ class Mirror(Surface):
         self._register_noise_output("P2o", self.p2.o, NoiseType.QUANTUM)
 
         self.__changing_check = set((self.R, self.T, self.phi, self.xbeta, self.ybeta))
-
-        # Set up symbolic ABCD matrices
-        self._resymbolise_ABCDs()
 
     def _resymbolise_ABCDs(self):
         # -> reflections
@@ -342,12 +336,7 @@ class Mirror(Surface):
         See :meth:`.Connector.ABCD` for descriptions of parameters, return values and possible
         exceptions.
         """
-        from_node, to_node = self._parse_from_to_nodes(from_node, to_node)
-        self.check_coupling(from_node, to_node)
-
-        M_sym, M_num = self._abcd_matrices[(from_node, to_node, direction)]
-
-        return _conn_abcd_return(M_sym, M_num, symbolic, copy, retboth)
+        return super().ABCD(from_node, to_node, direction, symbolic, copy, retboth)
 
     def _get_workspace(self, sim):
         _, is_changing = self._eval_parameters()
@@ -365,12 +354,6 @@ class Mirror(Surface):
         ws.nr2 = refractive_index(self.p2) or 1
 
         ws.set_fill_fn(mirror_fill)
-        # Only allocate new memory for scattering matrices for the carrier
-        # simulation. Audio simulation will use the carrier Knm matrices.
-        if not sim.is_audio:
-            self.__allocate_knm_matrices(ws)
-        else:
-            self.__set_audio_ws_knm_matrix_refs(ws)
 
         # Initialise the ABCD matrix memory-views
         if sim.is_modal:

@@ -21,54 +21,98 @@ from finesse.cymath cimport complex_t
 from finesse.cymath.complex cimport carg, conj, creal, cimag, csqrt # Standard complex.h functions
 from finesse.cymath.complex cimport ceq, inverse_unsafe, crotate, crotate2, cpow_re, cnorm
 from finesse.cymath.math cimport exp, sqrt, cos, sin # Standard math.h functions
-from finesse.cymath.math cimport factorial, msign, nmin
+from finesse.cymath.math cimport factorial, msign, nmin, nmax
 from finesse.cymath.gaussbeam cimport gouy, waist_size, z_q, z_R
 from finesse.cymath.homs cimport field_index
+
+import copy
 
 
 cdef class KnmMatrix:
     """
-    Higher-Order-Mode ( scattering matrix container. Essentially a wrapper
+    Higher-Order-Mode scattering matrix container. Essentially a wrapper
     around a 2D NumPy array with methods for conveniently accessing specific
-    couplings and plotting the matrix as a colormesh.
+    couplings and plotting the matrix as a color-mesh.
 
-    All component coupling coefficient matrices are stored as objects of this
-    type - e.g. the scattering matrix on reflection from the first surface of some
-    mirror ``M`` that is part of a model ``ifo`` can be accessed with ``ifo.M.K11``.
-    The `data` attribute of this object then allows direct access to the underlying
-    NumPy array, whilst the `modes` attribute gives access to a copy of the mode
-    indices used to produce this scattering matrix (i.e. the
-    :attr:`finesse.model.Model.homs` array of the associated model).
+    The underlying :class:`numpy.ndarray` object can be accessed via the ``data``
+    attribute.
+
+    Construction of KnmMatrix objects should, generally, not be performed manually. Objects
+    of this type are the return type of the general scattering matrix computing routines,
+    see :func:`.make_scatter_matrix`. To make a KnmMatrix object from a pre-existing
+    matrix of complex coupling coefficients, use :meth:`.KnmMatrix.from_buffer`.
 
     Parameters
     ----------
-    matrix : :class:`numpy.ndarray`
-        A 2D array of complex values corresponding to the underlying
-        buffer of scattering matrix data.
+    modes : array-like
+        A 2D array, or memory-view to the array, of the mode indices
+        associated with the scattering matrix.
 
-    component : :class:`.Connector`
-        The component that the scattering matrix belongs to.
+    comp_name : str, optional; default: ""
+        Name of the component associated with the matrix (if any).
 
-    kdir : str
+    kdir : str, optional; default: ""
         A string representing the coupling direction of the matrix, e.g.
-        "11" for a reflection at the first surface of an optic.
+        "11" for a reflection at the first surface of a mirror-like optic.
     """
 
-    def __init__(
-        self,
-        np.ndarray[complex_t, ndim=2, mode='c'] matrix,
-        object component,
-        unicode kdir="",
-    ):
-        self.data = matrix
-        self.comp = component
-        self.kdir = kdir
+    def __init__(self, const int[:, ::1] modes, comp_name="", kdir=""):
+        if comp_name:
+            self.name = f"{comp_name}.K{kdir}"
+        else:
+            self.name = f"K{kdir}"
 
+        self.modes_view = modes
+        matrix = np.eye(self.modes_view.shape[0], dtype=np.complex128)
+        self.data = matrix
         self.data_view = self.data
-        self.modes_view = component._model.homs
         self.ptr = <complex_t*>&self.data_view[0,0]
         self.stride1 = matrix[:].strides[0]//sizeof(complex_t)
         self.stride2 = matrix[:].strides[1]//sizeof(complex_t)
+
+    @staticmethod
+    def from_buffer(
+        np.ndarray[complex_t, ndim=2, mode='c'] buffer,
+        const int[:, ::1] modes,
+        **kwargs,
+    ):
+        """Construct a KnmMatrix object from a pre-existing 2D array buffer.
+
+        This method is useful for creating KnmMatrix objects from scattering matrix
+        data which have been computed externally (i.e. not via Finesse).
+
+        Parameters
+        ----------
+        buffer : :class:`numpy.ndarray`
+            A 2D array of complex values corresponding to the underlying
+            buffer of scattering matrix data.
+
+        modes : array-like
+            A 2D array, or memory-view to the array, of the mode indices
+            associated with the scattering matrix.
+
+        kwargs : keyword arguments, optional
+            Additional args to pass to constructor of KnmMatrix.
+
+        Returns
+        -------
+        kmat : :class:`.KnmMatrix`
+            The KnmMatrix wrapper around the array buffer.
+        """
+        cdef Py_ssize_t N = modes.shape[0]
+        if buffer[:].shape[0] != N or buffer[:].shape[1] != N:
+            bshape = (buffer[:].shape[0], buffer[:].shape[1])
+            raise ValueError(
+                f"Error in KnmMatrix.from_buffer:\n"
+                f"    Shape of matrix buffer {bshape} inconsistent "
+                f"with number of modes ({N})"
+            )
+
+        cdef KnmMatrix kmat = KnmMatrix(modes, **kwargs)
+        kmat.data = buffer
+        kmat.data_view = buffer
+
+        return kmat
 
     def __str__(self):
         cdef:
@@ -77,8 +121,6 @@ cdef class KnmMatrix:
             Py_ssize_t N = self.modes_view.shape[0]
 
         s = ""
-        comp_name = self.comp.name
-
         for i in range(N):
             n1 = self.modes_view[i][0]
             m1 = self.modes_view[i][1]
@@ -86,27 +128,70 @@ cdef class KnmMatrix:
                 n2 = self.modes_view[j][0]
                 m2 = self.modes_view[j][1]
 
-                s += (f"{comp_name}.K{self.kdir}[{i}][{j}]: coupling {n1} {m1} "
+                s += (f"{self.name}[{i}][{j}]: coupling {n1} {m1} "
                       f"-> {n2} {m2} = {self.data_view[i][j]}\n")
 
         return s
 
     cdef (Py_ssize_t, Py_ssize_t) field_indices_from(self, key):
         cdef:
-            Py_ssize_t i, j
+            Py_ssize_t i = 0
+            Py_ssize_t j = 0
             int n1, m1, n2, m2
             Py_ssize_t N = self.modes_view.shape[0]
-            Py_ssize_t key_size = len(key)
 
-        if key_size == 2: # getting [i, j] element directly
-            i, j = key
-        elif key_size == 4: # getting nm -> n'm' coupling
-            n1, m1, n2, m2 = key
+            Py_ssize_t key_size
+            str skey
+            str mode1, mode2
+            list smodes
 
-            i = field_index(n1, m1, self.modes_view)
-            j = field_index(n2, m2, self.modes_view)
+        if isinstance(key, str):
+            skey = "".join(key.split()) # strip all whitespace from the key
+            key_size = len(skey)
+            smodes = skey.split("->")
+            if not smodes or len(smodes) > 2:
+                i = j = N
+            else:
+                # Key is a str of format "nmn'm'"
+                if len(smodes) == 1:
+                    if key_size != 4:
+                        i = j = N
+                    else:
+                        mode1, mode2 = smodes[0][:2], smodes[0][2:]
+
+                # Key is a str of format "nm->n'm'"
+                elif len(smodes) == 2:
+                    if key_size != 6:
+                        i = j = N
+                    else:
+                        mode1, mode2 = smodes
+
+                if not i and not j:
+                    # Have to convert to python int class
+                    # first before setting C ints
+                    nn1 = int(mode1[0])
+                    mm1 = int(mode1[1])
+                    nn2 = int(mode2[0])
+                    mm2 = int(mode2[1])
+                    n1 = nn1
+                    m1 = mm1
+                    n2 = nn2
+                    m2 = mm2
+
+                    i = field_index(n1, m1, self.modes_view)
+                    j = field_index(n2, m2, self.modes_view)
+
         else:
-            i = j = N
+            key_size = len(key)
+            if key_size == 2: # getting [i, j] element directly
+                i, j = key
+            elif key_size == 4: # getting nm -> n'm' coupling
+                n1, m1, n2, m2 = key
+
+                i = field_index(n1, m1, self.modes_view)
+                j = field_index(n2, m2, self.modes_view)
+            else:
+                i = j = N
 
         return i, j
 
@@ -118,14 +203,7 @@ cdef class KnmMatrix:
         i, j = self.field_indices_from(key)
 
         if i >= N or j >= N:
-            msg = """Key must be an integer sequence of:
-
-    - length 2 -- i.e. an i, j pair corresponding to the field indices; where both i and j
-      must be less than the number of modes present.
-    - or length 4 -- i.e. a n1, m1, n2, m2 coupling; where each mode index must be present
-      in the mode indices of the model.
-            """
-            raise ValueError(msg)
+            raise ValueError(f"Invalid or non-existent key {key}")
 
         return self.data_view[j][i]
 
@@ -135,8 +213,15 @@ cdef class KnmMatrix:
 
         Parameters
         ----------
-        key : integer sequence
-            An integer sequence of:
+        key : str or integer sequence
+            A string of the format:
+
+                - "nm->n'm'" or,
+                - "nmn'm'",
+
+            where n, m, n' and m' are all convertible to integers
+
+            Or an integer sequence of:
 
                 - length 2 -- i.e. an i, j pair corresponding to the field indices.
                 - or length 4 -- i.e. a n1, m1, n2, m2 coupling.
@@ -167,13 +252,8 @@ cdef class KnmMatrix:
 
         return self.data_view[j][i]
 
-    @property
-    def component(self):
-        """The component that the scattering matrix belongs to."""
-        return self.comp
-
-    def plot(self, mode="amplitude", cmap=None, show=True, filename=None):
-        """Plots the coupling coefficient matrix.
+    def plot(self, mode="amplitude", log=False, cmap=None, show=True, filename=None):
+        """Plots the coupling coefficient matrix as a color-mesh.
 
         Parameters
         ----------
@@ -199,6 +279,7 @@ cdef class KnmMatrix:
             A handle to the figure.
         """
         import matplotlib.pyplot as plt
+        import matplotlib.colors as colors
         from finesse.plotting.tools import add_colorbar
 
         knm = self.data[:]
@@ -223,14 +304,28 @@ cdef class KnmMatrix:
             raise ValueError(f"Invalid mode={mode} argument. Must be one of "
                              "'amplitude', 'phase', 'real' or 'imag'.")
 
-        cax = ax.pcolormesh(func(knm), cmap=cmap)
+        if log:
+            if mode != "amplitude":
+                raise ValueError(
+                    f"Logarithmic scaling only supported for amplitude mode."
+                )
+
+            norm = colors.LogNorm()
+            # Make sure any zero couplings get displayed as black rather than white
+            cmap_handle = copy.copy(plt.cm.get_cmap(cmap))
+            cmap_handle.set_bad((0,0,0))
+        else:
+            norm = None
+            cmap_handle = cmap
+
+        cax = ax.pcolormesh(func(knm), cmap=cmap_handle, norm=norm)
         add_colorbar(cax, label=label)
 
         numrows, numcols = knm.shape
 
         hom_ticks = []
         for i in range(self.modes_view.shape[0]):
-            hom_ticks.append(f"[{self.modes_view[i][0]}, {self.modes_view[i][1]}]")
+            hom_ticks.append(f"{self.modes_view[i][0]}{self.modes_view[i][1]}")
 
         A = np.arange(1, self.modes_view.shape[0] + 1) - 0.5
         ax.set_xticks(A)
@@ -248,7 +343,7 @@ cdef class KnmMatrix:
             if col >= 0 and col < numcols and row >= 0 and row < numrows:
                 z = knm[row, col]
                 return (
-                    f"x={hom_ticks[col]}, y={hom_ticks[row]}, z={z:.4g}"
+                    f"nm={hom_ticks[col]}, n'm'={hom_ticks[row]}, z={z:.4g}"
                     f" -> {label}(z) = {func(z):.4g}"
                 )
 
@@ -606,11 +701,16 @@ cdef void _bayer_helms_outer_loop(
         )
 
 
+##### C functions for use by connector workspaces in #####
+##### computing and modifying scattering matrices    #####
+
+
 cdef void compute_knm_matrix_bh(
     KnmWorkspace* kws_x, KnmWorkspace* kws_y,
     const int[:, ::1] homs,
     complex_t[:, ::1] out
 ):
+    """Compute a Bayer-Helms scattering matrix."""
     cdef:
         Py_ssize_t N = homs.shape[0]
         Py_ssize_t i
@@ -630,19 +730,13 @@ cdef void zero_tem00_phase(
     const complex_t[:, ::1] knm_mat,
     complex_t[:, ::1] out
 ) nogil:
-    """
-    Rotates all coupling coefficients in the matrix `knm_mat` by the phase of
-    the :math:`k_{0000}` coupling coefficient.
+    """Rotates all coupling coefficients in the matrix `knm_mat`
+    by the phase of the zeroth (00 -> 00) coupling coefficient.
 
-    Parameters
-    ----------
-    knm_mat : contiguous array
-        The matrix of coupling coefficients.
-
-    out : contiguous array, optional
-        Optional matrix in which store the computed results. If not specified
-        then a new :class:`numpy.ndarray` is returned.
-    """
+    This has the effect of zeroing the phase of the 00 -> 00 coupling
+    coefficient, resulting in cavities being resonant for the 00 mode
+    by default if this function (along with zeroing of space Gouy phase
+    for 00 mode) is applied."""
     cdef:
         Py_ssize_t i, j
         Py_ssize_t N = knm_mat.shape[0]
@@ -660,22 +754,7 @@ cdef void flip_odd_horizontal(
     const int[:, ::1] homs,
     complex_t[:, ::1] out
 ) nogil:
-    """
-    Flips the sign of all odd couplings in the sagittal plane.
-
-    Parameters
-    ----------
-    knm_mat : contiguous array
-        The matrix of coupling coefficients.
-
-    homs : contiguous array
-        Array of HG modes to compute couplings between, formatted as
-        `[(n0, m0), (n1, m1), ...]`.
-
-    out : contiguous array, optional
-        Optional matrix in which store the computed results. If not specified
-        then a new :class:`numpy.ndarray` is returned.
-    """
+    """Flips the sign of all odd couplings in the sagittal plane."""
     cdef:
         Py_ssize_t i, j
         int n2
@@ -703,31 +782,6 @@ cdef void reverse_gouy_phases(
     is added explicitly to the amplitude coefficients in a :class:`.Space` whereas
     the coupling coefficients are derived using a formula in which the Gouy phase
     resides in the equation for the spatial profile.
-
-    Parameters
-    ----------
-    knm_mat : contiguous array
-        The matrix of coupling coefficients.
-
-    homs : contiguous array
-        Array of HG modes that the couplings were computed between, formatted as
-        `[(n0, m0), (n1, m1), ...]`.
-
-    qx1 : np.complex128
-        Input beam parameter in tangential plane.
-
-    qy1 : np.complex128
-        Input beam parameter in sagittal plane.
-
-    qx2 : np.complex128
-        Output beam parameter in tangential plane.
-
-    qy2 : np.complex128
-        Output beam parameter in sagittal plane.
-
-    out : contiguous array, optional
-        Optional matrix in which store the computed results. If not specified
-        then a new :class:`numpy.ndarray` is returned.
     """
     cdef:
         Py_ssize_t i, j
@@ -752,23 +806,8 @@ cdef void knm_loss(
     const complex_t[:, ::1] knm_mat,
     double[::1] out
 ) nogil:
-    """
-    Computes total losses from each mode (n, m) to all
-    other mode couplings (including itself).
-
-    .. note::
-        If `out` is specified then this function expects it
-        to be initialised with all ones - e.g. via `np.ones`.
-
-    Parameters
-    ----------
-    knm_mat : contiguous array
-        The matrix of coupling coefficients.
-
-    out : contiguous array, optional
-        Optional array in which store the computed results. If not specified
-        then a new :class:`numpy.ndarray` is returned.
-    """
+    """Computes total scattering losses from each mode (n, m)
+    to all mode couplings."""
     cdef:
         Py_ssize_t i, j
         Py_ssize_t N = knm_mat.shape[0]
@@ -776,3 +815,196 @@ cdef void knm_loss(
     for i in range(N):
         for j in range(N):
             out[i] -= cnorm(knm_mat[j][i])
+
+
+##### Python functions for computing generic scattering matrices #####
+##### not associated with any component or workspace             #####
+
+def compute_bayerhelms_coeff(
+    qx1, qx2, qy1, qy2,
+    double xgamma, double ygamma,
+    int n1, int m1, int n2, int m2,
+    double nr=1.0, double wavelength=1064e-9,
+):
+    """Computes the coupling coefficient, via Bayer-Helms :cite:`BayerHelms`,
+    from mode (n1, m1) -> mode (n2, m2).
+
+    .. note::
+
+        Use :func:`.make_bayerhelms_matrix` to compute a scattering matrix of these
+        coefficients rather than calling this function in a loop.
+
+    Parameters
+    ----------
+    qx1 : :class:`.BeamParam` or complex
+        Input beam parameter in the tangential plane.
+
+    qx2 : :class:`.BeamParam` or complex
+        Output beam parameter in the tangential plane.
+
+    qy1 : :class:`.BeamParam` or complex
+        Input beam parameter in the sagittal plane.
+
+    qy2 : :class:`.BeamParam` or complex
+        Output beam parameter in the sagittal plane.
+
+    xgamma : float
+        Misalignment angle in the tangential plane (in radians).
+
+    ygamma : float
+        Misalignment angle in the sagittal plane (in radians).
+
+    n1 : int
+        Input tangential mode index.
+
+    m1 : int
+        Input sagittal mode index.
+
+    n2 : int
+        Output tangential mode index.
+
+    m2 : int
+        Output sagittal mode index.
+
+    nr : float, optional; default: 1.0
+        Refractive index of the associated medium.
+
+    wavelength : float, optional; default: 1064 nm
+        Wavelength of the beam (in metres).
+
+    Returns
+    -------
+    coeff : complex
+        The complex coupling coefficient for the specified mode coupling.
+    """
+    cdef:
+        KnmWorkspace kws_x
+        KnmWorkspace kws_y
+        int maxtem = nmax(n1 + m1, n2 + m2)
+
+    knm_ws_init(&kws_x, qx1, qx2, xgamma, 1.0, nr, wavelength, maxtem)
+    knm_ws_init(&kws_y, qy1, qy2, ygamma, 1.0, nr, wavelength, maxtem)
+
+    cdef complex_t coeff = k_nmnm(n1, m1, n2, m2, &kws_x, &kws_y)
+
+    knm_ws_free(&kws_x)
+    knm_ws_free(&kws_y)
+
+    return coeff
+
+
+def make_bayerhelms_matrix(
+    qx1, qx2, qy1, qy2,
+    double xgamma, double ygamma,
+    double nr=1.0, double wavelength=1064e-9,
+    **mode_selection_kwargs,
+):
+    """Constructs and computes a coupling coefficient scattering
+    matrix using the Bayer-Helms :cite:`BayerHelms` analytic
+    formalism.
+
+    See the function :func:`.make_modes` for the arguments which
+    should be passed via `mode_selection_kwargs`.
+
+    Parameters
+    ----------
+    qx1 : :class:`.BeamParam` or complex
+        Input beam parameter in the tangential plane.
+
+    qx2 : :class:`.BeamParam` or complex
+        Output beam parameter in the tangential plane.
+
+    qy1 : :class:`.BeamParam` or complex
+        Input beam parameter in the sagittal plane.
+
+    qy2 : :class:`.BeamParam` or complex
+        Output beam parameter in the sagittal plane.
+
+    xgamma : float
+        Misalignment angle in the tangential plane (in radians).
+
+    ygamma : float
+        Misalignment angle in the sagittal plane (in radians).
+
+    nr : float, optional; default: 1.0
+        Refractive index of the associated medium.
+
+    wavelength : float, optional; default: 1064 nm
+        Wavelength of the beam (in metres).
+
+    mode_selection_kwargs : keyword arguments
+        See :func:`.make_modes`.
+
+    Returns
+    -------
+    kmat : :class:`.KnmMatrix`
+        The resulting scattering matrix as a :class:`.KnmMatrix` object.
+
+    Examples
+    --------
+    See :ref:`arbitrary_scatter_matrices`.
+    """
+    from finesse.utilities.homs import make_modes
+
+    cdef:
+        KnmWorkspace kws_x
+        KnmWorkspace kws_y
+
+    modes = make_modes(**mode_selection_kwargs)
+    cdef int[:, ::1] modes_view = modes
+    cdef int maxtem = np.max(modes[:, 0] + modes[:, 1])
+
+    cdef KnmMatrix kmat = KnmMatrix(modes_view)
+
+    knm_ws_init(&kws_x, qx1, qx2, xgamma, 1.0, nr, wavelength, maxtem)
+    knm_ws_init(&kws_y, qy1, qy2, ygamma, 1.0, nr, wavelength, maxtem)
+
+    compute_knm_matrix_bh(&kws_x, &kws_y, modes_view, kmat.data_view)
+
+    knm_ws_free(&kws_x)
+    knm_ws_free(&kws_y)
+
+    return kmat
+
+
+# TODO (sjr) Create functions corresponding to different scattering
+#            matrix types as they are implemented in the code (i.e.
+#            things like aperture and map knm matrix computations)
+def make_scatter_matrix(mtype, *args, **kwargs):
+    """Constructs and computes a coupling coefficient scattering
+    matrix of the specified type (via `mtype`).
+
+    Parameters
+    ----------
+    mtype : str
+        Type of scattering matrix to compute.
+
+        The valid options are:
+
+          - "bayerhelms" --- computes a Bayer-Helms scattering matrix,
+                             see :func:`.make_bayerhelms_matrix`.
+
+    *args : positional arguments
+        The positional arguments to pass to the relevant scatter matrix function.
+
+    **kwargs : keyword arguments
+        The keyword arguments to pass to the relevant scatter matrix function.
+
+    Returns
+    -------
+    kmat : :class:`.KnmMatrix`
+        The resulting scattering matrix as a :class:`.KnmMatrix` object.
+
+    Examples
+    --------
+    See :ref:`arbitrary_scatter_matrices`.
+    """
+    mtype_to_func = {"bayerhelms": make_bayerhelms_matrix}
+
+    func = mtype_to_func.get(mtype.casefold())
+    if func is None:
+        raise ValueError(
+            f"Unrecognised / not-yet-implemented mtype argument: {mtype}"
+        )
+
+    return func(*args, **kwargs)

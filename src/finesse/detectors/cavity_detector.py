@@ -6,6 +6,30 @@ from finesse.detectors.compute.gaussian import CPDetectorWorkspace, CavityProper
 from finesse.utilities import refractive_index
 
 
+# Map of cavity property keywords to enum fields.
+CP_KEYWORDS = {
+    "length": CavityProperty.LENGTH,
+    "l": CavityProperty.LENGTH,
+    "gouy": CavityProperty.SOURCEGOUY,
+    "loss": CavityProperty.LOSS,
+    "finesse": CavityProperty.FINESSE,
+    "fsr": CavityProperty.FSR,
+    "fwhm": CavityProperty.FWHM,
+    "pole": CavityProperty.POLE,
+    "modesep": CavityProperty.MODESEP,
+    "q": CavityProperty.EIGENMODE,
+    "g": CavityProperty.STABILITY,
+    "stability": CavityProperty.STABILITY,
+    "s": CavityProperty.RESOLUTION,
+    "resolution": CavityProperty.RESOLUTION,
+    "w": CavityProperty.W,
+    "w0": CavityProperty.W0,
+    "z": CavityProperty.Z,
+    "r": CavityProperty.SOURCEROC,
+    "tau": CavityProperty.TAU,
+}
+
+
 class CavityPropertyDetector(Detector):
     """Probe for detecting the properties of a cavity.
 
@@ -14,53 +38,42 @@ class CavityPropertyDetector(Detector):
     name : str
         Name of newly created cavity property detector.
 
-    cavity : str
-        Name of the cavity to probe.
+    cavity : str or :class:`.Cavity`
+        The cavity to probe. If the name is provided then the
+        :attr:`.CavityPropertyDetector.cavity` attribute will point
+        to the corresponding :class:`.Cavity` object when adding
+        this detector to a :class:`.Model` instance.
 
     prop : str or :class:`.CavityProperty`
         Property of the cavity to probe.
 
     direction : str, optional; default: 'x'
         Plane to detect in.
+
+    q_as_bp : bool, optional; default: False
+        If detecting q, should the detector output return :class:`.BeamParam`
+        object instead of just a complex number.
     """
 
-    def __init__(self, name, cavity, prop, direction="x"):
+    def __init__(self, name, cavity, prop, direction="x", q_as_bp=False):
         if isinstance(prop, str):
-            conv = {
-                "length": CavityProperty.LENGTH,
-                "l": CavityProperty.LENGTH,
-                "gouy": CavityProperty.SOURCEGOUY,
-                "loss": CavityProperty.LOSS,
-                "finesse": CavityProperty.FINESSE,
-                "fsr": CavityProperty.FSR,
-                "fwhm": CavityProperty.FWHM,
-                "pole": CavityProperty.POLE,
-                "modesep": CavityProperty.MODESEP,
-                "q": CavityProperty.EIGENMODE,
-                "g": CavityProperty.STABILITY,
-                "stability": CavityProperty.STABILITY,
-                "s": CavityProperty.RESOLUTION,
-                "resolution": CavityProperty.RESOLUTION,
-                "w": CavityProperty.W,
-                "w0": CavityProperty.W0,
-                "z": CavityProperty.Z,
-                "r": CavityProperty.SOURCEROC,
-                "tau": CavityProperty.TAU,
-            }
-            if prop.casefold() not in conv:
+            if prop.casefold() not in CP_KEYWORDS:
                 raise ValueError(
                     f"Unrecognised property: {prop}, expected "
-                    f"one of: {list(conv.keys())}"
+                    f"one of: {list(CP_KEYWORDS.keys())}"
                 )
-            prop = conv[prop.casefold()]
+            prop = CP_KEYWORDS[prop.casefold()]
 
         units = ""
         if prop == CavityProperty.EIGENMODE:
-            dtype = np.complex128
+            if q_as_bp:
+                dtype = object
+            else:
+                dtype = np.complex128
         else:
             dtype = np.float64
             if prop == CavityProperty.SOURCEGOUY:
-                units = "radians"
+                units = "degrees"
             elif prop == CavityProperty.TAU:
                 units = "s"
             elif prop in (
@@ -98,6 +111,12 @@ class CavityPropertyDetector(Detector):
         self.__prop = prop
         self.direction = direction
 
+        self.q_as_bp = q_as_bp
+
+    @property
+    def prop(self):
+        return self.__prop
+
     @property
     def needs_fields(self):
         return False
@@ -129,4 +148,5 @@ class CavityPropertyDetector(Detector):
     def _get_workspace(self, sims):
         ws = CPDetectorWorkspace(self, sims)
         ws.nr = refractive_index(self.cavity.source) or 1.0
+        ws.q_as_bp = self.q_as_bp
         return ws

@@ -31,15 +31,122 @@ cdef extern from "constants.h":
 LOGGER = logging.getLogger(__name__)
 
 
-cdef class ModulatorWorkspace(ConnectorWorkspace):
+cdef class ModulatorWorkspace(KnmConnectorWorkspace):
     def __init__(self, object owner, BaseSimulation sim, bint refill):
         from finesse.components.workspace import Connections
+
+        self.str_couplings = ("12", "21")
+
         super().__init__(owner, sim, refill, Connections(sim))
 
         self.P1i_id = sim.node_id(owner.p1.i)
         self.P1o_id = sim.node_id(owner.p1.o)
         self.P2i_id = sim.node_id(owner.p2.i)
         self.P2o_id = sim.node_id(owner.p2.o)
+
+    cdef void initialise_knm_workspaces(self) nogil:
+        cdef:
+            NodeBeamParam q_p1i = self.sim.trace[self.P1i_id]
+            NodeBeamParam q_p1o = self.sim.trace[self.P1o_id]
+            NodeBeamParam q_p2i = self.sim.trace[self.P2i_id]
+            NodeBeamParam q_p2o = self.sim.trace[self.P2o_id]
+
+            # Beam parameters for matched propagation of inputs
+            complex_t qx_p1o_matched_trns, qy_p1o_matched_trns
+            complex_t qx_p2o_matched_trns, qy_p2o_matched_trns
+
+            double lambda0 = self.sim.model_data.lambda0
+            int maxtem = self.sim.model_data.maxtem
+
+        # Transmission at port p1 -> p2
+        qx_p2o_matched_trns = q_p1i.qx
+        knm_ws_init(
+            &self.K12_ws_x, qx_p2o_matched_trns, q_p2o.qx, 0, 0, self.nr2, lambda0, maxtem,
+        )
+        qy_p2o_matched_trns = q_p1i.qy
+        knm_ws_init(
+            &self.K12_ws_y, qy_p2o_matched_trns, q_p2o.qy, 0, 0, self.nr2, lambda0, maxtem,
+        )
+
+        # Transmission at port p2 -> p1
+        qx_p1o_matched_trns = q_p2i.qx
+        knm_ws_init(
+            &self.K21_ws_x, qx_p1o_matched_trns, q_p1o.qx, 0, 0, self.nr1, lambda0, maxtem,
+        )
+        qy_p1o_matched_trns = q_p2i.qy
+        knm_ws_init(
+            &self.K21_ws_y, qy_p1o_matched_trns, q_p1o.qy, 0, 0, self.nr1, lambda0, maxtem,
+        )
+
+    cdef void free_knm_workspaces(self) nogil:
+        knm_ws_free(&self.K12_ws_x)
+        knm_ws_free(&self.K12_ws_y)
+        knm_ws_free(&self.K21_ws_x)
+        knm_ws_free(&self.K21_ws_y)
+
+    cdef void flag_changing_knm_workspaces(self):
+        cdef:
+            NodeBeamParam q_p1i = self.sim.trace[self.P1i_id]
+            NodeBeamParam q_p2i = self.sim.trace[self.P2i_id]
+
+            bint is_changing = q_p1i.is_changing or q_p2i.is_changing
+
+        # Transmission at port p1 -> p2
+        self.K12_ws_x.is_mm_changing = is_changing
+        self.K12_ws_y.is_mm_changing = is_changing
+
+        if knm_ws_is_changing(&self.K12_ws_x) or knm_ws_is_changing(&self.K12_ws_y):
+            LOGGER.info("%s.K12 is changing", self.owner.name)
+
+        # Transmission at port p2 -> p1
+        self.K21_ws_x.is_mm_changing = is_changing
+        self.K21_ws_y.is_mm_changing = is_changing
+
+        if knm_ws_is_changing(&self.K21_ws_x) or knm_ws_is_changing(&self.K21_ws_y):
+            LOGGER.info("%s.K21 is changing", self.owner.name)
+
+    cdef void update_changing_knm_workspaces(self) nogil:
+        cdef:
+            NodeBeamParam q_p1i = self.sim.trace[self.P1i_id]
+            NodeBeamParam q_p1o = self.sim.trace[self.P1o_id]
+            NodeBeamParam q_p2i = self.sim.trace[self.P2i_id]
+            NodeBeamParam q_p2o = self.sim.trace[self.P2o_id]
+
+            complex_t qx_p1o_matched_trns, qy_p1o_matched_trns
+            complex_t qx_p2o_matched_trns, qy_p2o_matched_trns
+
+        if self.K12_ws_x.is_mm_changing:
+            qx_p2o_matched_trns = q_p1i.qx
+            knm_ws_recompute_mismatch(&self.K12_ws_x, qx_p2o_matched_trns, q_p2o.qx)
+
+        if self.K12_ws_y.is_mm_changing:
+            qy_p2o_matched_trns = q_p1i.qy
+            knm_ws_recompute_mismatch(&self.K12_ws_y, qy_p2o_matched_trns, q_p2o.qy)
+
+        if self.K21_ws_x.is_mm_changing:
+            qx_p1o_matched_trns = q_p2i.qx
+            knm_ws_recompute_mismatch(&self.K21_ws_x, qx_p1o_matched_trns, q_p1o.qx)
+
+        if self.K21_ws_y.is_mm_changing:
+            qy_p1o_matched_trns = q_p2i.qy
+            knm_ws_recompute_mismatch(&self.K21_ws_y, qy_p1o_matched_trns, q_p1o.qy)
+
+    cdef void compute_scattering_matrices(self):
+        # Transmission p1 -> p2
+        if knm_ws_is_changing(&self.K12_ws_x) or knm_ws_is_changing(&self.K12_ws_y):
+            compute_knm_matrix_bh(&self.K12_ws_x, &self.K12_ws_y, self.sim.homs_view, self.K12.data_view)
+            reverse_gouy_phases(self.K12.data_view, self.sim.homs_view, &self.K12_ws_x, &self.K12_ws_y, self.K12.data_view)
+
+            if self.sim.model_data.zero_K00:
+                zero_tem00_phase(self.K12.data_view, self.K12.data_view)
+
+        # Transmission p2 -> p1
+        if knm_ws_is_changing(&self.K21_ws_x) or knm_ws_is_changing(&self.K21_ws_y):
+            compute_knm_matrix_bh(&self.K21_ws_x, &self.K21_ws_y, self.sim.homs_view, self.K21.data_view)
+            reverse_gouy_phases(self.K21.data_view, self.sim.homs_view, &self.K21_ws_x, &self.K21_ws_y, self.K21.data_view)
+
+            if self.sim.model_data.zero_K00:
+                zero_tem00_phase(self.K21.data_view, self.K21.data_view)
 
 
 def modulator_fill(object modulator, ModulatorWorkspace ws, dict values, dict cporders, unicode
@@ -89,119 +196,7 @@ def modulator_fill(object modulator, ModulatorWorkspace ws, dict values, dict cp
     factors_21 = np.multiply.outer(amps * phases, ws.K21.data)
 
     for (f1, f2), _order in cporders.items():
-        if quantum_fill and f1.index != f2.index:
-            with sim.component_edge_fill3(ws.owner_id, ws.connections.P1i_P2o_idx, f1.index, f2.index) as mat:
-                mat[:] = 0
-            with sim.component_edge_fill3(ws.owner_id, ws.connections.P2i_P1o_idx, f1.index, f2.index) as mat:
-                mat[:] = 0
-        else:
-            with sim.component_edge_fill3(ws.owner_id, ws.connections.P1i_P2o_idx, f1.index, f2.index) as mat:
-                mat[:] = factors_12[_order][:]
-            with sim.component_edge_fill3(ws.owner_id, ws.connections.P2i_P1o_idx, f1.index, f2.index) as mat:
-                mat[:] = factors_21[_order][:]
-
-
-cdef void initialise_knm_workspaces(ModulatorWorkspace ws) nogil:
-    cdef:
-        NodeBeamParam q_p1i = ws.sim.trace[ws.P1i_id]
-        NodeBeamParam q_p1o = ws.sim.trace[ws.P1o_id]
-        NodeBeamParam q_p2i = ws.sim.trace[ws.P2i_id]
-        NodeBeamParam q_p2o = ws.sim.trace[ws.P2o_id]
-
-        # Beam parameters for matched propagation of inputs
-        complex_t qx_p1o_matched_trns, qy_p1o_matched_trns
-        complex_t qx_p2o_matched_trns, qy_p2o_matched_trns
-
-        double lambda0 = ws.sim.model_data.lambda0
-        int maxtem = ws.sim.model_data.maxtem
-
-    # Transmission at port p1 -> p2
-    qx_p2o_matched_trns = q_p1i.qx
-    knm_ws_init(
-        &ws.K12_ws_x, qx_p2o_matched_trns, q_p2o.qx, 0, 0, ws.nr2, lambda0, maxtem,
-    )
-    qy_p2o_matched_trns = q_p1i.qy
-    knm_ws_init(
-        &ws.K12_ws_y, qy_p2o_matched_trns, q_p2o.qy, 0, 0, ws.nr2, lambda0, maxtem,
-    )
-
-    # Transmission at port p2 -> p1
-    qx_p1o_matched_trns = q_p2i.qx
-    knm_ws_init(
-        &ws.K21_ws_x, qx_p1o_matched_trns, q_p1o.qx, 0, 0, ws.nr1, lambda0, maxtem,
-    )
-    qy_p1o_matched_trns = q_p2i.qy
-    knm_ws_init(
-        &ws.K21_ws_y, qy_p1o_matched_trns, q_p1o.qy, 0, 0, ws.nr1, lambda0, maxtem,
-    )
-
-cdef void free_knm_workspaces(ModulatorWorkspace ws) nogil:
-    knm_ws_free(&ws.K12_ws_x)
-    knm_ws_free(&ws.K12_ws_y)
-    knm_ws_free(&ws.K21_ws_x)
-    knm_ws_free(&ws.K21_ws_y)
-
-cdef void flag_changing_knm_workspaces(ModulatorWorkspace ws):
-    cdef:
-        NodeBeamParam q_p1i = ws.sim.trace[ws.P1i_id]
-        NodeBeamParam q_p2i = ws.sim.trace[ws.P2i_id]
-
-        bint is_changing = q_p1i.is_changing or q_p2i.is_changing
-
-    # Transmission at port p1 -> p2
-    ws.K12_ws_x.is_mm_changing = is_changing
-    ws.K12_ws_y.is_mm_changing = is_changing
-
-    if knm_ws_is_changing(&ws.K12_ws_x) or knm_ws_is_changing(&ws.K12_ws_y):
-        LOGGER.info("%s.K12 is changing", ws.owner.name)
-
-    # Transmission at port p2 -> p1
-    ws.K21_ws_x.is_mm_changing = is_changing
-    ws.K21_ws_y.is_mm_changing = is_changing
-
-    if knm_ws_is_changing(&ws.K21_ws_x) or knm_ws_is_changing(&ws.K21_ws_y):
-        LOGGER.info("%s.K21 is changing", ws.owner.name)
-
-cdef void update_changing_knm_workspaces(ModulatorWorkspace ws) nogil:
-    cdef:
-        NodeBeamParam q_p1i = ws.sim.trace[ws.P1i_id]
-        NodeBeamParam q_p1o = ws.sim.trace[ws.P1o_id]
-        NodeBeamParam q_p2i = ws.sim.trace[ws.P2i_id]
-        NodeBeamParam q_p2o = ws.sim.trace[ws.P2o_id]
-
-        complex_t qx_p1o_matched_trns, qy_p1o_matched_trns
-        complex_t qx_p2o_matched_trns, qy_p2o_matched_trns
-
-    if ws.K12_ws_x.is_mm_changing:
-        qx_p2o_matched_trns = q_p1i.qx
-        knm_ws_recompute_mismatch(&ws.K12_ws_x, qx_p2o_matched_trns, q_p2o.qx)
-
-    if ws.K12_ws_y.is_mm_changing:
-        qy_p2o_matched_trns = q_p1i.qy
-        knm_ws_recompute_mismatch(&ws.K12_ws_y, qy_p2o_matched_trns, q_p2o.qy)
-
-    if ws.K21_ws_x.is_mm_changing:
-        qx_p1o_matched_trns = q_p2i.qx
-        knm_ws_recompute_mismatch(&ws.K21_ws_x, qx_p1o_matched_trns, q_p1o.qx)
-
-    if ws.K21_ws_y.is_mm_changing:
-        qy_p1o_matched_trns = q_p2i.qy
-        knm_ws_recompute_mismatch(&ws.K21_ws_y, qy_p1o_matched_trns, q_p1o.qy)
-
-
-cdef void compute_scattering_matrices(ModulatorWorkspace ws):
-    # Transmission p1 -> p2
-    if knm_ws_is_changing(&ws.K12_ws_x) or knm_ws_is_changing(&ws.K12_ws_y):
-        compute_knm_matrix_bh(&ws.K12_ws_x, &ws.K12_ws_y, ws.sim.homs_view, ws.K12.data_view)
-        reverse_gouy_phases(ws.K12.data_view, ws.sim.homs_view, &ws.K12_ws_x, &ws.K12_ws_y, ws.K12.data_view)
-
-        if ws.sim.model_data.zero_K00:
-            zero_tem00_phase(ws.K12.data_view, ws.K12.data_view)
-
-    # Transmission p2 -> p1
-    if knm_ws_is_changing(&ws.K21_ws_x) or knm_ws_is_changing(&ws.K21_ws_y):
-        compute_knm_matrix_bh(&ws.K21_ws_x, &ws.K21_ws_y, ws.sim.homs_view, ws.K21.data_view)
-        reverse_gouy_phases(ws.K21.data_view, ws.sim.homs_view, &ws.K21_ws_x, &ws.K21_ws_y, ws.K21.data_view)
-
-        if ws.sim.model_data.zero_K00:
-            zero_tem00_phase(ws.K21.data_view, ws.K21.data_view)
+        with sim.component_edge_fill3(ws.owner_id, ws.connections.P1i_P2o_idx, f1.index, f2.index) as mat:
+            mat[:] = factors_12[_order][:]
+        with sim.component_edge_fill3(ws.owner_id, ws.connections.P2i_P1o_idx, f1.index, f2.index) as mat:
+            mat[:] = factors_21[_order][:]

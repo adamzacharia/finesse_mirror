@@ -1,3 +1,4 @@
+
 cdef class FillFuncWrapper:
     """
     Helper class for wrapping a C fill function that

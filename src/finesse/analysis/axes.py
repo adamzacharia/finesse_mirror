@@ -43,7 +43,7 @@ def xaxis(
     analysis = ac.Xaxis(
         f"{param.owner.name}.{param.name}", mode, start, stop, steps, offset=offset
     )
-    return analysis.run(param.owner._model).get(analysis.name)
+    return analysis.run(param.owner._model, reset_params=True).get(analysis.name)
 
 
 def x2axis(
@@ -103,7 +103,7 @@ def x2axis(
         offset2=offset2,
     )
 
-    return analysis.run(param1.owner._model).get(analysis.name)
+    return analysis.run(param1.owner._model, reset_params=True).get(analysis.name)
 
 
 def x3axis(
@@ -175,4 +175,4 @@ def x3axis(
         offset3=offset3,
     )
 
-    return analysis.run(param1.owner._model).get(analysis.name)
+    return analysis.run(param1.owner._model, reset_params=True).get(analysis.name)

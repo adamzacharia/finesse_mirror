@@ -16,7 +16,6 @@ from copy import copy
 
 import networkx as nx
 
-# TODO (sjr) Probably worth making BeamParam into a cdef class now
 from finesse.gaussian import BeamParam, transform_beam_param
 from finesse.exceptions import TotalReflectionError
 
@@ -43,9 +42,7 @@ cdef class TraceForest:
         self.num_source_trees = 0
         self.changing_components = set()
 
-        self.cavities = []
-        self.gausses = {}
-        self.priority_map = {}
+        self.dependencies = []
 
         self.symmetric = False
 
@@ -57,32 +54,33 @@ cdef class TraceForest:
     def __deepcopy__(self, memo):
         raise RuntimeError("TraceForest instances cannot be copied.")
 
-    def plant(self, list cavities, dict gausses, dict priority, object startnode):
-        """Constructs and stores all the trace trees.
-
-        Note that no matter what tracing priority is contained within the `priority`
-        map or which node is selected as a `startnode`, the trace trees for the internal
-        cavity traces (if any) are *always* the first trees planted in the forest.
+    def plant(self, list trace_order):
+        """Constructs and stores all the trace trees according to
+        the order of dependencies in `trace_order`.
 
         Parameters
         ----------
-        cavities : list
-            The stable cavities of the model.
-
-        gausses : dict
-            The `gauss_node : gauss_object` container of the model.
-
-        priority : dict
-            A map of `cavity / gauss object : priority_index` for determining
-            order of tracing for objects.
-
-        startnode : :class:`.OpticalNode`
-            The node at which to begin planting the trace trees.
+        trace_order : list
+            List of the dependency objects by priority of tracing.
         """
+        from finesse.components import Cavity
+
         self.clear()
-        self.priority_map = priority
-        self.add_cavity_trees(cavities)
-        self.add_gauss_trees(gausses, startnode)
+        self.dependencies = trace_order.copy()
+
+        # Always make the internal cavity trees first, these
+        # will be generated in the order in which each cavity
+        # appears in the trace_order dependency list
+        cavities = list(filter(lambda x: isinstance(x, Cavity), self.dependencies))
+        self._add_internal_cavity_trees(cavities)
+
+        # Iterate through all dependencies by tracing order
+        # and generate their associated trees
+        for dep in self.dependencies:
+            if isinstance(dep, Cavity):
+                self._add_external_cavity_tree(dep)
+            else:
+                self._add_gauss_tree(dep)
 
         # remove common sub-trees sequentially
         self.trim()
@@ -106,21 +104,10 @@ cdef class TraceForest:
         self.N_trees = 0
         self.num_source_trees = 0
         self.changing_components.clear()
-        self.cavities.clear()
-        self.gausses.clear()
-        self.priority_map.clear()
+        self.dependencies.clear()
         self.internal_cavity_nodes.clear()
         self.node_coverage.clear()
 
-    # TODO (sjr) Opportunities for optimisations here. Can use same logic as
-    #            in simulations as the network is frozen during a beam trace
-    #            so can just use indices of nodes rather than nodes themselves
-    #            -> allowing use of a C array to store trace results which can
-    #               be converted to a Python dict once the trace is complete
-    #            This is not a priority however, as building the trace forest
-    #            itself takes the bulk of the time for an initial model trace, and
-    #            then retraces in a simulation use the optimised tracing methods
-    #            in BaseSimulation anyway.
     def full_beam_trace(self):
         """Performs a beam trace on all trace trees.
 
@@ -166,168 +153,127 @@ cdef class TraceForest:
             self.internal_cavity_nodes.extend(cav.path.nodes_only)
             self.N_trees += 1
 
-        self.cavities = cavities
         return 0
 
-    cdef int _add_external_cavity_trees(self) except -1:
+    cdef int _add_external_cavity_tree(self, object cav) except -1:
         cdef:
-            Py_ssize_t Ncavs = len(self.cavities)
-            Py_ssize_t cav_idx
-            object cav
-
             dict exit_nodes
             object source, target
 
             TraceTree new_tree
 
-            int priority_index
-
-        for cav_idx in range(Ncavs):
-            cav = self.cavities[cav_idx]
-            priority_index = self.priority_map.get(cav, -1)
-
-            exit_nodes = cav.get_exit_nodes()
-            for source, target in exit_nodes.items():
-                new_tree = TraceTree.from_node(
-                    target,
-                    cav,
-                    self.symmetric,
-                    pre_node=source,
-                    exclude=self.node_coverage,
-                )
-                if new_tree is not None:
-                    if priority_index == -1 or Ncavs + priority_index >= self.N_trees:
-                        self.forest.append(new_tree)
-                    else:
-                        self.forest.insert(Ncavs + priority_index, new_tree)
-                    self.N_trees += 1
-
-                    _gather_nodes(new_tree, self.node_coverage)
-
-        return 0
-
-    cdef int add_cavity_trees(self, list cavities) except -1:
-        self._add_internal_cavity_trees(cavities)
-        self._add_external_cavity_trees()
-
-        return 0
-
-    cdef int add_gauss_trees(self, dict gausses, object startnode) except -1:
-        cdef:
-            Py_ssize_t tree_idx
-
-            TraceTree tree, new_tree, found, fp, fpp
-            TraceTree rm_tree
-            set trees_to_remove = set()
-
-            Py_ssize_t Ncavs = len(self.cavities)
-            int priority_index
-
-        self.gausses = copy(gausses)
-        for gauss_node, gauss in self.gausses.items():
-            if gauss_node in self.internal_cavity_nodes:
-                LOGGER.error(
-                    "Gauss object %s is at an internal Cavity node (%s). Ignoring "
-                    "this Gauss. Remove the corresponding Cavity object to "
-                    "propagate this Gauss object instead.",
-                    gauss.name,
-                    gauss_node.full_name,
-                )
-                continue
-
-            priority_index = self.priority_map.get(gauss, -1)
-            # Find branches in trees already planted that contain the gauss node
-            # or its opposite direction
-            for tree_idx in range(self.N_trees):
-                tree = self.forest[tree_idx]
-
-                found = tree.find_tree_at_node(gauss_node, self.symmetric)
-                if found is not None: # found a tree at the gauss node
-                    fp = found.parent
-                    if fp is not None: # this tree has a parent
-                        # the parent node is an output i.e. a space exists between
-                        # parent and the gauss -> so we want to remove parent too
-                        if not fp.node.is_input:
-                            fpp = fp.parent
-                            if fpp is None: # parent has no parent so just remove the whole tree
-                                trees_to_remove.add(tree)
-                            else: # parent has a parent
-                                if fp == fpp.left:
-                                    fpp.remove_left()
-                                else:
-                                    fpp.remove_right()
-
-                                # if the parent of parent has no remaining connections
-                                # just remove the whole tree
-                                if fpp.left is None and fpp.right is None and fpp.parent is None:
-                                    trees_to_remove.add(tree)
-                        else: # parent node is an input (no space between parent -> gauss)
-                            if found == fp.left:
-                                fp.remove_left()
-                            else:
-                                fp.remove_right()
-
-                            if fp.left is None and fp.right is None and fp.parent is None:
-                                trees_to_remove.add(tree)
-                    else: # found tree has no parent so just remove the whole tree
-                        trees_to_remove.add(tree)
-
+        exit_nodes = cav.get_exit_nodes()
+        for source, target in exit_nodes.items():
             new_tree = TraceTree.from_node(
-                gauss_node,
-                gauss,
+                target,
+                cav,
                 self.symmetric,
-                is_gauss=True,
-                exclude=self.internal_cavity_nodes
+                pre_node=source,
+                exclude=self.node_coverage,
             )
             if new_tree is not None:
-                # if startnode specified and this gauss node is equal to it
-                # then insert the gauss trace tree right after the internal
-                # cavity traces
-                if startnode is not None and gauss_node == startnode:
-                    self.forest.insert(Ncavs, new_tree)
-                else:
-                    if priority_index == -1 or Ncavs + priority_index >= self.N_trees:
-                        self.forest.append(new_tree)
-                    else:
-                        self.forest.insert(Ncavs + priority_index, new_tree)
+                self.forest.append(new_tree)
                 self.N_trees += 1
 
                 _gather_nodes(new_tree, self.node_coverage)
 
-            # if the opposite direction of gauss node is not in the forward propagated
-            # gauss tree then we need to make a tree from gauss.opposite too
-            if (
-                self.symmetric or
-                (
-                    new_tree is not None and
-                    new_tree.find_tree_at_node(gauss_node.opposite) is None
-                )
-            ):
-                # backwards tree is not from the gauss node itself now
-                # so leave is_gauss as False otherwise there would be
-                # two sources from the same gauss node leading to problems
-                back_new_tree = TraceTree.from_node(
-                    gauss_node.opposite,
-                    gauss,
-                    self.symmetric,
-                    exclude=self.internal_cavity_nodes
-                )
+        return 0
 
-                if (
-                    back_new_tree is not None and
-                    (back_new_tree.left is not None or back_new_tree.right is not None)
-                ):
-                    if startnode is not None and gauss_node == startnode:
-                        self.forest.insert(Ncavs + 1, back_new_tree)
-                    else:
-                        if priority_index == -1 or Ncavs + priority_index >= self.N_trees:
-                            self.forest.append(back_new_tree)
+    cdef int _add_gauss_tree(self, object gauss) except -1:
+        cdef:
+            object gauss_node = gauss.node
+
+            Py_ssize_t tree_idx
+            TraceTree tree, new_tree, found, fp, fpp
+            TraceTree rm_tree
+            set trees_to_remove = set()
+
+        if gauss_node in self.internal_cavity_nodes:
+            LOGGER.error(
+                "Gauss object %s is at an internal Cavity node (%s). Ignoring "
+                "this Gauss. Remove the corresponding Cavity object to "
+                "propagate this Gauss object instead.",
+                gauss.name,
+                gauss_node.full_name,
+            )
+            return 0
+
+        # Find branches in trees already planted that contain the gauss node
+        # or its opposite direction
+        for tree_idx in range(self.N_trees):
+            tree = self.forest[tree_idx]
+
+            found = tree.find_tree_at_node(gauss_node, self.symmetric)
+            if found is not None: # found a tree at the gauss node
+                fp = found.parent
+                if fp is not None: # this tree has a parent
+                    # the parent node is an output i.e. a space exists between
+                    # parent and the gauss -> so we want to remove parent too
+                    if not fp.node.is_input:
+                        fpp = fp.parent
+                        if fpp is None: # parent has no parent so just remove the whole tree
+                            trees_to_remove.add(tree)
+                        else: # parent has a parent
+                            if fp == fpp.left:
+                                fpp.remove_left()
+                            else:
+                                fpp.remove_right()
+
+                            # if the parent of parent has no remaining connections
+                            # just remove the whole tree
+                            if fpp.left is None and fpp.right is None and fpp.parent is None:
+                                trees_to_remove.add(tree)
+                    else: # parent node is an input (no space between parent -> gauss)
+                        if found == fp.left:
+                            fp.remove_left()
                         else:
-                            self.forest.insert(Ncavs + priority_index, back_new_tree)
+                            fp.remove_right()
 
-                    self.N_trees += 1
+                        if fp.left is None and fp.right is None and fp.parent is None:
+                            trees_to_remove.add(tree)
+                else: # found tree has no parent so just remove the whole tree
+                    trees_to_remove.add(tree)
 
-                    _gather_nodes(back_new_tree, self.node_coverage)
+        new_tree = TraceTree.from_node(
+            gauss_node,
+            gauss,
+            self.symmetric,
+            is_gauss=True,
+            exclude=self.internal_cavity_nodes
+        )
+        if new_tree is not None:
+            self.forest.append(new_tree)
+            self.N_trees += 1
+
+            _gather_nodes(new_tree, self.node_coverage)
+
+        # if the opposite direction of gauss node is not in the forward propagated
+        # gauss tree then we need to make a tree from gauss.opposite too
+        if (
+            self.symmetric or
+            (
+                new_tree is not None and
+                new_tree.find_tree_at_node(gauss_node.opposite) is None
+            )
+        ):
+            # backwards tree is not from the gauss node itself now
+            # so leave is_gauss as False otherwise there would be
+            # two sources from the same gauss node leading to problems
+            back_new_tree = TraceTree.from_node(
+                gauss_node.opposite,
+                gauss,
+                self.symmetric,
+                exclude=self.internal_cavity_nodes
+            )
+
+            if (
+                back_new_tree is not None and
+                (back_new_tree.left is not None or back_new_tree.right is not None)
+            ):
+                self.forest.append(back_new_tree)
+                self.N_trees += 1
+
+                _gather_nodes(back_new_tree, self.node_coverage)
 
         for rm_tree in trees_to_remove:
             self.forest.remove(rm_tree)
@@ -461,6 +407,12 @@ cdef class TraceForest:
         return self.model.network.nodes[name]["weakref"]()
 
     cdef TraceForest make_changing_forest(self):
+        """Constructs a new TraceForest from this forest, consisting
+        of only the trees which will have changing beam parameters.
+
+        This method is called in BaseSimulation._initialise for setting
+        up the simulation trace forest used for efficient beam tracing.
+        """
         cdef:
             Py_ssize_t tree_idx
             TraceTree tree
@@ -470,13 +422,34 @@ cdef class TraceForest:
 
         for tree_idx in range(self.N_trees):
             tree = self.forest[tree_idx]
+            # From this tree, obtain the broadest sub-trees which
+            # will have changing beam parameters
             changing_trees.extend(tree.get_broadest_changing_subtrees())
+
+        cdef Py_ssize_t Nchanging_nominal = len(changing_trees)
+        cdef set roots = set() # Parents of changing trees
+        cdef set trees_to_remove = set()
+        for tree_idx in range(Nchanging_nominal):
+            tree = changing_trees[tree_idx]
+            # Now set each changing tree to the parent tree so that
+            # the root is used in beam tracing...
+            if tree.parent is not None:
+                # ... but only do this for parents not yet added
+                # otherwise could get duplicate trees
+                if tree.parent not in roots:
+                    changing_trees[tree_idx] = tree.parent
+                    roots.add(tree.parent)
+                else:
+                    # This tree will already be encapsulated by the previous
+                    # parent so just mark it to be removed
+                    trees_to_remove.add(tree)
+
+        for tree in trees_to_remove:
+            changing_trees.remove(tree)
 
         changing_forest.forest = changing_trees
         changing_forest.N_trees = len(changing_trees)
         changing_forest.symmetric = self.symmetric
-        changing_forest.cavities = self.cavities
-        changing_forest.gausses = self.gausses
         changing_forest.internal_cavity_nodes = self.internal_cavity_nodes
         changing_forest._count_source_trees()
         changing_forest.gather_changing_components()
@@ -560,6 +533,12 @@ cdef class TraceForest:
         stored in the resultant string by these dependency sub-headings. Each
         tree also has its index (i.e. tracing priority) stored in the string
         above the drawn tree.
+
+        Returns
+        -------
+        forest_str : str
+            A string representation of the forest, sorted by dependency with
+            tracing priority indices displayed for each tree.
         """
         cdef:
             Py_ssize_t tree_idx
@@ -585,6 +564,44 @@ cdef class TraceForest:
                     all_trees_str += (
                         f"  (Index: {tree_idx})\n" + tree.draw(left_pad="    ") + "\n\n"
                     )
+
+        return all_trees_str
+
+    cpdef draw_by_order(self):
+        """Draws the forest, by trace priority, as a string representation.
+
+        The order in which trees appear in this string represents the order in which
+        they will be traced during the beam tracing algorithm.
+
+        In the rare cases where a subsequent tree contains a duplicate node (from an
+        earlier tree), the latter tree trace will overwrite the former. This is only
+        applicable to configurations with overlapping cavities, and this overwriting
+        behaviour will take account of the desired cavity ordering given by the user.
+
+        Returns
+        -------
+        forest_str : str
+            A string representation of the ordered forest.
+        """
+        cdef:
+            Py_ssize_t tree_idx
+            TraceTree tree
+
+            object last_dep = None
+            all_trees_str = ""
+
+        for tree_idx in range(self.N_trees):
+            tree = self.forest[tree_idx]
+            dep = tree.dependency
+
+            if dep is not last_dep:
+                all_trees_str += f"\nDependency: {dep.name} [{type(dep).__name__}]\n\n"
+            else:
+                all_trees_str += "\n"
+
+            all_trees_str += tree.draw(left_pad="  ") + "\n"
+
+            last_dep = dep
 
         return all_trees_str
 

@@ -99,6 +99,9 @@ cdef class BaseSimulation:
         NodeBeamParam* trace
         # forest of changing trace trees
         readonly TraceForest trace_forest
+        # flag indicating whether to retrace (true means
+        # determined automatically by TraceForest code)
+        bint retrace
 
         tuple _components
         tuple _detectors
@@ -188,8 +191,6 @@ cdef class BaseSimulation:
 
     cpdef _initialise_frequencies(self)
     cpdef _initialise_noise_sources(self)
-
-    cdef bint _initialise_knm_workspaces(self, ConnectorWorkspace ws)
 
     cdef void _determine_changing_beam_params(self)
     # TODO (sjr) Would prefer to have the below methods in finesse.tracing.ctracer

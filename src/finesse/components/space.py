@@ -10,10 +10,9 @@ from finesse.components.general import (
     Connector,
     InteractionType,
     borrows_nodes,
-    _conn_abcd_return,
 )
 from finesse.components.workspace import ConnectionSetting
-from finesse.components.modal.space import space_fill, SpaceWorkspace, SpaceConnections
+from finesse.components.modal.space import space_fill, SpaceWorkspace
 from finesse.components.node import NodeDirection, NodeType, Port
 
 
@@ -91,7 +90,7 @@ class Space(Connector):
                     "Cannot create an unconnected space without providing a name"
                 )
 
-        super().__init__(name, SpaceConnections)
+        super().__init__(name)
 
         self.__portA = portA
         self.__portB = portB
@@ -185,7 +184,8 @@ class Space(Connector):
 
         # Initialise the ABCD matrix memory-views
         if sim.is_modal:
-            _, ws.abcd = self._abcd_matrices["all"]
+            key = (self.p1.i, self.p2.o, "x")  # x and y are the same so doesn't matter
+            _, ws.abcd = self._abcd_matrices[key]
 
         return ws
 
@@ -196,10 +196,13 @@ class Space(Connector):
         return value
 
     def _check_nr(self, value):
-        if value <= 0:
-            raise ValueError("Index of refraction must be > 0")
+        if value < 1:
+            raise ValueError("Index of refraction must be >= 1")
 
         return value
+
+    def _resymbolise_ABCDs(self):
+        self.__symbolise_ABCDs()
 
     def __symbolise_ABCDs(self):
         L = self.L.ref
@@ -208,9 +211,11 @@ class Space(Connector):
         M_sym = np.array([[1.0, L / nr], [0.0, 1.0]])
         M_num = np.array(M_sym, dtype=np.float64)
 
-        # Put into a dict as GeometricParameter.update_abcd_matrices (method for
-        # updating ABCDs outside of a simulation) expects this type
-        self._abcd_matrices["all"] = M_sym, M_num
+        for direction in ["x", "y"]:
+            key = (self.p1.i, self.p2.o, direction)
+            self._abcd_matrices[key] = (M_sym, M_num)
+            key = (self.p2.i, self.p1.o, direction)
+            self._abcd_matrices[key] = (M_sym, M_num)
 
     @property
     def abcd(self):
@@ -221,7 +226,8 @@ class Space(Connector):
 
         :getter: Returns a copy of the (numeric) ABCD matrix (read-only).
         """
-        _, M = self._abcd_matrices["x"]
+        key = (self.p1.i, self.p2.o, "x")
+        _, M = self._abcd_matrices[key]
         return M.copy()
 
     def ABCD(
@@ -253,9 +259,4 @@ class Space(Connector):
         See :meth:`.Connector.ABCD` for descriptions of parameters, return values and possible
         exceptions.
         """
-        self._parse_from_to_nodes(from_node, to_node)
-        self.check_coupling(from_node, to_node)
-
-        M_sym, M_num = self._abcd_matrices["all"]
-
-        return _conn_abcd_return(M_sym, M_num, symbolic, copy, retboth)
+        return super().ABCD(from_node, to_node, direction, symbolic, copy, retboth)

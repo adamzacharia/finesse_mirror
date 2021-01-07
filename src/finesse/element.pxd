@@ -33,5 +33,5 @@ cdef class ElementWorkspace:
         cy_expr** chprm_expr # Compiled changing symbolic expressions array
         bint first
 
-    cpdef int compile_cy_exprs(self, object sim) except -1
+    cpdef int compile_cy_exprs(self) except -1
     cpdef update_parameter_values(self)

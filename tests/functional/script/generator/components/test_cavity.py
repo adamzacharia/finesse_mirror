@@ -38,5 +38,5 @@ def test_cavity_canonical__default_params__full(generator, cavity_model):
     cavity_model.add(cavity)
     assert (
         generator.element_script(cavity, full=True)
-        == "cavity cav1 source=m1.p1.o via=m1.p2.i"
+        == "cavity cav1 source=m1.p1.o via=m1.p2.i priority=0"
     )

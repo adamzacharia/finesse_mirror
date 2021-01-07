@@ -1,4 +1,11 @@
 from finesse.cymath cimport complex_t
+from finesse.cyexpr cimport (
+    cy_expr,
+    cy_expr_new,
+    cy_expr_init,
+    cy_expr_free,
+    cy_expr_eval,
+)
 from finesse.element cimport ElementWorkspace
 from finesse.tracing.ctracer cimport TraceTree
 
@@ -9,46 +16,43 @@ cdef enum cavity_plane:
 
 
 cdef class CavityWorkspace(ElementWorkspace):
-    cdef readonly:
+    cdef:
         # Round-trip ABCDs in both planes
         double[:, ::1] abcd_x
         double[:, ::1] abcd_y
 
+        # The internal cavity tree (grabbed from the
+        # simulations' changing forest)
+        TraceTree tree
+
         # Flag for whether the internal cavity tree is
         # in the changing forest of the simulation
         bint is_changing
-        bint is_stable # is 0 < gx, gy < 1
+        bint is_stable # is 0 < {gx, gy} < 1
 
         # Store both symbolic and numeric expressions for
         # the relevant cavity parameters - the symbolic
         # fields consist of only the changing symbols if any
-        object sym_length
+        cy_expr* sym_length
         double length
-        bint length_is_changing
 
-        object sym_loss
+        cy_expr* sym_loss
         double loss
-        bint loss_is_changing
 
-        object sym_finesse
+        cy_expr* sym_finesse
         double finesse
-        bint finesse_is_changing
 
-        object sym_fsr
+        cy_expr* sym_fsr
         double fsr
-        bint fsr_is_changing
 
-        object sym_fwhm
+        cy_expr* sym_fwhm
         double fwhm
-        bint fwhm_is_changing
 
-        object sym_tau
+        cy_expr* sym_tau
         double tau
-        bint tau_is_changing
 
-        object sym_pole
+        cy_expr* sym_pole
         double pole
-        bint pole_is_changing
 
         # These parameters are dependent upon the round-trip ABCD
         # so are computed differently (via the cavity trace tree)
@@ -74,8 +78,6 @@ cdef class CavityWorkspace(ElementWorkspace):
         double gx
         double gy
 
-    cdef:
-        TraceTree tree
 
     cdef void __update_geometric(self)
 

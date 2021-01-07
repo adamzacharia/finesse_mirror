@@ -90,12 +90,12 @@ class Action:
         p_info.add(self.copy_info())
 
     def setup(self, s_prev, model):
-        # By default simple actions should just run the
+        # By default simple actions should just run their 'do' method
         ws = ActionWorkspace(s_prev, model)
         ws.fn_do = self.do
         return ws
 
-    def run(self, model):
+    def run(self, model, reset_params=False):
         if model.is_built:
             raise Exception("Model is currently built")
 
@@ -105,22 +105,29 @@ class Action:
         info = AnalysisStepInfo(Action("Start"))
         self.fill_info(info)
 
-        params = (get_param(model, pstr) for pstr in info.get_all_parameters_changing())
+        params = [get_param(model, pstr) for pstr in info.get_all_parameters_changing()]
 
+        initial_param_values = {}
         for p in params:
             p.is_tunable = True
+            initial_param_values[p] = p.value
 
         with model.built():
             try:
                 s = BaseSolution(None, None)
                 ws = self.setup(s, model)
                 ws.fn_do(ws)
-
             except StopIteration:
                 raise Exception("Should we reach this point? Probably unexpected")
             finally:
                 for p in params:
                     p.is_tunable = False
+                    if reset_params:  # Reset scanned parameters to initial values
+                        # NOTE (sjr) Important to do this after switching off tunable flag
+                        #            so that p.is_changing is now False -> means set_value
+                        #            of GeometricParameter then updates the associated ABCD
+                        #            matrices (back to initial state)
+                        p.value = initial_param_values[p]
 
         return s
 
@@ -679,7 +686,7 @@ class Debug(Action):
             self.shell()
 
 
-class RunLocksWorkspace:
+class RunLocksWorkspace(ActionWorkspace):
     pass
 
 
@@ -698,7 +705,7 @@ class RunLocks(Action):
         p_info.add(self.copy_info())
 
     def setup(self, s_prev, model: finesse.model.Model):
-        ws = RunLocksWorkspace()
+        ws = RunLocksWorkspace(s_prev, model)
         ws.locks = tuple(model.elements[l] for l in self.locks)
         ws.det_ws = [None,] * self.num_locks
 

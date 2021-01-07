@@ -71,7 +71,10 @@ def make_modes(select=None, maxtem=None, unique=True):
 
     """
     if select is None and maxtem is None:
-        raise ValueError("""Arguments 'select' and 'maxtem' cannot both be None.""")
+        raise ValueError(
+            f"Error in make_modes:\n"
+            f"    arguments select and maxtem cannot both be None"
+        )
 
     if select is None:
         _check_maxtem(maxtem)
@@ -258,6 +261,44 @@ def remove_modes(modes, remove):
         modes = np.delete(modes, index, axis=0)
 
     return modes
+
+
+def surface_diopt_to_roc(roc, d):
+    """Convert a dioptre shift, at a surface, to a radius of curvature.
+
+    Parameters
+    ----------
+    roc : float
+        The initial radius of curvature of the surface.
+
+    d : float, array-like
+        A value or array of values representing the dioptre shift.
+
+    Returns
+    -------
+    out : float, array-like
+        The new values of the radius of curvature.
+    """
+    return 2 / (d + 2 / roc)
+
+
+def lens_diopt_to_f(f, d):
+    """Convert a dioptre shift, at a lens, to a focal length.
+
+    Parameters
+    ----------
+    f : float
+        The initial focal length of the lens.
+
+    d : float, array-like
+        A value or array of values representing the dioptre shift.
+
+    Returns
+    -------
+    out : float, array-like
+        The new value(s) of the focal length.
+    """
+    return 1 / (d + 1 / f)
 
 
 def _check_maxtem(maxtem):

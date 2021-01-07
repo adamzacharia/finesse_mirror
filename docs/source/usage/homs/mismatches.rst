@@ -138,3 +138,9 @@ and scan over the waist size of the "gauss command" added by the :meth:`.Model.c
 call performed earlier.
 
 .. todo:: Example using knm detector whilst scanning mm_gauss.w0
+
+Trace priority
+``````````````
+
+.. todo:: Document how the ``priority`` arguments for cavities and gauss objects affect tracing, and
+          how to use them.
