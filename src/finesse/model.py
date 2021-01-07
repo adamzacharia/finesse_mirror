@@ -48,7 +48,7 @@ from finesse.locks import Lock
 from finesse.paths import OpticalPath
 from finesse.tree import TreeNode
 from finesse.simulations import KLUSimulation, AccessSimulation
-from finesse.solutions import BaseSolution, SimulationTraceSolution
+from finesse.solutions import BaseSolution, BeamTraceSolution
 import finesse.tracing.ctracer as ctracer
 import finesse.tracing.tools as tracetools
 from finesse.utilities import valid_name, pairwise, ngettext, is_iterable
@@ -916,7 +916,7 @@ class Model:
 
     @property
     def last_trace(self):
-        """An instance of :class:`.SimulationTraceSolution` containing the output of the
+        """An instance of :class:`.BeamTraceSolution` containing the output of the
         most recently stored beam trace performed on the model. Stores nodes as keys and tuples
         of (qx, qy) as values.
 
@@ -2841,7 +2841,7 @@ class Model:
         at each optical node.
 
         Beam tracing requires at least one stable :class:`.TraceDependency` object -
-        defined as a :class:`.Gauss`or :class:`.Cavity` object - in the model. Note
+        defined as a :class:`.Gauss` or :class:`.Cavity` object - in the model. Note
         that :class:`.Cavity` objects are not determined automatically, they must be
         explicitly added to the model.
 
@@ -2932,7 +2932,7 @@ class Model:
 
         Returns
         -------
-        out : :class:`.SimulationTraceSolution`
+        out : :class:`.BeamTraceSolution`
             An object representing the results of the tracing routine.
         """
         LOGGER.info("Beam trace triggered on %s", self)
@@ -2950,8 +2950,7 @@ class Model:
         else:
             order = self.__make_trace_order_override(order)
 
-        # If trace_order is an empty list need to verify that this
-        # is fine (i.e. model doesn't have multiple cavs, gausses)
+        # No cavities nor gausses present
         if not order:
             raise BeamTraceException(_invalid_trace_reason())
 
@@ -3025,7 +3024,7 @@ class Model:
             self._rebuild_trace_forest = False
 
         trace_results = self._trace_forest.full_beam_trace()
-        trace = SimulationTraceSolution(solution_name, trace_results)
+        trace = BeamTraceSolution(solution_name, trace_results)
 
         LOGGER.debug("\n%s", trace)
 

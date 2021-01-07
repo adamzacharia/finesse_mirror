@@ -19,7 +19,7 @@ def beam_trace(model, **kwargs):
 
     Returns
     -------
-    out : :class:`.SimulationTraceSolution`
+    out : :class:`.BeamTraceSolution`
         The solution object for the model beam trace.
     """
     analysis = finesse.analysis.actions.BeamTrace("beam_trace", **kwargs)
