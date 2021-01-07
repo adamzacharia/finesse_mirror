@@ -42,7 +42,8 @@ cdef class ModulatorWorkspace(ConnectorWorkspace):
         self.P2o_id = sim.node_id(owner.p2.o)
 
 
-def modulator_fill(object modulator, ModulatorWorkspace ws, dict values, dict cporders, unicode mod_type):
+def modulator_fill(object modulator, ModulatorWorkspace ws, dict values, dict cporders, unicode
+        mod_type, bint quantum_fill=False):
     cdef:
         double phi = radians(values["phase"])
         double phi_factor = phi
@@ -88,10 +89,16 @@ def modulator_fill(object modulator, ModulatorWorkspace ws, dict values, dict cp
     factors_21 = np.multiply.outer(amps * phases, ws.K21.data)
 
     for (f1, f2), _order in cporders.items():
-        with sim.component_edge_fill3(ws.owner_id, ws.connections.P1i_P2o_idx, f1.index, f2.index) as mat:
-            mat[:] = factors_12[_order][:]
-        with sim.component_edge_fill3(ws.owner_id, ws.connections.P2i_P1o_idx, f1.index, f2.index) as mat:
-            mat[:] = factors_21[_order][:]
+        if quantum_fill and f1.index != f2.index:
+            with sim.component_edge_fill3(ws.owner_id, ws.connections.P1i_P2o_idx, f1.index, f2.index) as mat:
+                mat[:] = 0
+            with sim.component_edge_fill3(ws.owner_id, ws.connections.P2i_P1o_idx, f1.index, f2.index) as mat:
+                mat[:] = 0
+        else:
+            with sim.component_edge_fill3(ws.owner_id, ws.connections.P1i_P2o_idx, f1.index, f2.index) as mat:
+                mat[:] = factors_12[_order][:]
+            with sim.component_edge_fill3(ws.owner_id, ws.connections.P2i_P1o_idx, f1.index, f2.index) as mat:
+                mat[:] = factors_21[_order][:]
 
 
 cdef void initialise_knm_workspaces(ModulatorWorkspace ws) nogil:

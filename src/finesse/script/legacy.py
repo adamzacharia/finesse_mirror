@@ -30,6 +30,21 @@ def select_powerdetector(*args, **kwargs):
         return detectors.PowerDetectorDemod2(*args, **kwargs)
 
 
+def select_quantum_noisedetector(*args, **kwargs):
+    if len(kwargs["freqs"]) > 1:
+        return detectors.GeneralQuantumNoiseDetector(*args, **kwargs)
+    else:
+        shot_only = kwargs["shot_only"]
+        del kwargs["freqs"]
+        del kwargs["phases"]
+        del kwargs["shot_only"]
+
+        if shot_only:
+            return detectors.QuantumShotNoiseDetector(*args, **kwargs)
+        else:
+            return detectors.QuantumNoiseDetector(*args, **kwargs)
+
+
 def get_const(consts, value):
     if type(value) is str and value.strip("+-") in consts:
         ret = consts[value.strip("+-")]
@@ -142,7 +157,7 @@ class KatParser(BaseKatParser):
             "beam_detectors": (detectors.CCDPixel, detectors.FieldPixel),
             "beam_property_detectors": detectors.BeamPropertyDetector,
             "power_detectors": select_powerdetector,
-            "quantum_noise_detectors": detectors.QuantumNoiseDetector,
+            "quantum_noise_detectors": select_quantum_noisedetector,
         }
         model = model or Model()
         node_names = ["node", "node1", "node2", "node3", "node4"]
@@ -992,6 +1007,7 @@ class _KatLEX(Lexer):
     @_(
         "color",
         "debug",
+        "frequency",
         "gnuterm",
         "pause",
         "printmatrix",
@@ -1038,7 +1054,7 @@ class _KatLEX(Lexer):
     GNUPLOT_START = r"(?i)GNUPLOT"
     GOUY = r"gouy\s"
     ISOLATOR = r"(isol|diode)\s"
-    LAMBDA = r"lambda\s"
+    LAMBDA = r"lambda[0]\s"
     LENS = r"lens\s"
     LOCK = r"lock\*?\s"
     LASER = r"(laser|light|l)\s"
@@ -1812,6 +1828,9 @@ class _KatYACC(Parser):
             vals[i % 2].append(args[i])
         values = [values[0], *vals, values[2]]
 
+        params.insert(-1, "shot_only")
+        values.insert(-1, False)
+
         block = self.block
         self.blocks[block]["quantum_noise_detectors"].append(dict(zip(params, values)))
         self.blocks[block]["all_detectors"].append(dict(zip(params, values)))
@@ -2160,7 +2179,7 @@ class KatParserError(ValueError):  # __NODOC__
         r"phase\s": "phase 0-7",
         r"put\s": "put component parameter function/set/axis",
         r"qnoised\s": "qnoised name num_demods f1 phase1 [f2 phase2 [...]] node[*]",
-        r"qshot\s": "",
+        r"qshot\s": "qshot name num_demods f1 phase1 [f2 phase2 [...]] node[*]",
         r"retrace": "retrace [off|force]",
         r"s\s": "s name L [n] node1 node2",
         r"tem\s": "tem input n m factor phase",

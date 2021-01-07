@@ -54,7 +54,7 @@ cdef class CCSMatrix:
     def __init__(self, name):
         self.__name = name
         self.__indexes = {}
-        self.rhs_indices = {}
+        self.rhs_indices = {None: 0}
         self.sub_columns = {}
         self.num_nodes   = 0
         self.num_eqs     = 0
@@ -336,8 +336,8 @@ cdef class CCSMatrix:
         else:
             return rtnD
 
-    # TODO: remove
     def get_rhs_view(self, unicode rhs_key):
+        """Returns a view of the rhs vector corresponding to `rhs_key`."""
         return self.rhs_view[self.get_rhs_index(rhs_key)]
 
     @property
@@ -448,6 +448,9 @@ cdef class CCSMatrix:
         raise NotImplementedError()
 
     cpdef const complex_t[::1] solve(self, int transpose=False, bint conjugate=False, unicode rhs_key=None):
+        raise NotImplementedError()
+
+    cpdef void solve_extra_rhs(self, int transpose=False, bint conjugate=False):
         raise NotImplementedError()
 
     cdef void zgemv(self, complex_t[::1] out, unicode rhs_key=None):
@@ -1028,6 +1031,36 @@ cdef class KLUMatrix(CCSMatrix):
 
         # return rtn
         return self.rhs_view[rhs_idx]
+
+    cpdef void solve_extra_rhs(self, int transpose=False, bint conjugate=False):
+        """
+        solve(self, transpose, conjugate)
+
+        Solve the matrix for all present rhs vectors except the main one, with options for
+        transposing and conjugating.
+
+        If `transpose` is False, solves the linear system :math:`Ax = b` using the
+        ``Symbolic`` and ``Numeric`` objects stored by this class.
+
+        Otherwise, solves the linear system :math:`A^T x = b` or :math:`A^H x = b`. The
+        `conjugate` option is zero for :math:`A^T x = b` or non-zero for :math:`A^H x = b`.
+
+        As multiple rhs vectors are solved simultaneously, the result is not returned here,
+        and must be retrieved via ``get_rhs_view``.
+
+        Parameters
+        ----------
+        transpose : bool
+            Flag determining whether to solve the transpose of the matrix.
+
+        conjugate : bool
+            Flag determining whether to solve :math:`A^T x =b` or :math:`A^H x = b`
+            for the transposed linear system.
+        """
+        if transpose:
+            klu_zl_tsolve(self.Symbolic, self.Numeric, self.num_eqs, self.num_rhs - 1, <double*>&self.rhs[self.num_eqs], conjugate, &self.Common);
+        else:
+            klu_zl_solve( self.Symbolic, self.Numeric, self.num_eqs, self.num_rhs - 1, <double*>&self.rhs[self.num_eqs], &self.Common);
 
     cpdef double rgrowth(self):
         """klu_rgrowth : compute the reciprocal pivot growth

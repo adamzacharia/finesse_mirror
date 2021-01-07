@@ -216,6 +216,10 @@ class Modulator(Connector, FrequencyGenerator):
         values, is_changing = self._eval_parameters()
         modulator_fill(self, ws, values, ws.coupling_orders, self.mod_type)
 
+    def _fill_quantum_matrix(self, ws):
+        values, is_changing = self._eval_parameters()
+        modulator_fill(self, ws, values, ws.coupling_orders, self.mod_type, True)
+
     def __allocate_knm_matrices(self, ws):
         Is = np.eye(ws.sim.nhoms, dtype=np.complex128)
         ws.K12 = KnmMatrix(Is.copy(), self, kdir="12")

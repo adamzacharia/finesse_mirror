@@ -60,14 +60,15 @@ cdef object c_squeezer_fill_qnoise(ConnectorWorkspace cws):
         Py_ssize_t i
 
     for i in range(ws.sim.num_frequencies):
-        if ws.sim.frequencies[i].audio_carrier_index != ws.fsrc_car_idx:
+        ifreq = &(ws.sim.frequency_info[i])
+        if ifreq.audio_carrier_index != ws.fsrc_car_idx:
+            (<SubCCSView>noises.P1o[ifreq.index][ifreq.index]).fill_za(n)
             continue
         for j in range(ws.sim.num_frequencies):
-            if ws.sim.frequencies[j].audio_carrier_index != ws.fsrc_car_idx:
+            ofreq = &(ws.sim.frequency_info[j])
+            if ofreq.audio_carrier_index != ws.fsrc_car_idx:
                 continue
             # Reflections
-            ifreq = &(ws.sim.frequency_info[i])
-            ofreq = &(ws.sim.frequency_info[j])
 
             if ws.sim.frequencies[i].audio_order > 0:
                 if i == j:

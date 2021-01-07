@@ -104,6 +104,7 @@ cdef class CCSMatrix:
     cpdef factor(self)
     cpdef refactor(self)
     cpdef const complex_t[::1] solve(self, int transpose=?, bint conjugate=?, unicode rhs_key=?)
+    cpdef void solve_extra_rhs(self, int transpose=?, bint conjugate=?)
     cdef void zgemv(self, complex_t[::1] out, unicode rhs_key=?)
 
 
@@ -161,6 +162,7 @@ cdef class KLUMatrix(CCSMatrix):
     cpdef factor(self)
     cpdef refactor(self)
     cpdef const complex_t[::1] solve(self, int transpose=?, bint conjugate=?, unicode rhs_key=?)
+    cpdef void solve_extra_rhs(self, int transpose=?, bint conjugate=?)
     cpdef double rgrowth(self)
     cpdef double rcond(self)
     cpdef double condest(self)

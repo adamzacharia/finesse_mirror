@@ -32,7 +32,11 @@ from finesse.detectors.powerdetector import (
     CustomPD,
     SplitPD,
 )
-from finesse.detectors.quantum_noise_detector import QuantumNoiseDetector
+from finesse.detectors.quantum_noise_detector import (
+    QuantumNoiseDetector,
+    QuantumShotNoiseDetector,
+    GeneralQuantumNoiseDetector,
+)
 
 
 __all__ = (
@@ -62,4 +66,6 @@ __all__ = (
     "CustomPD",
     "SplitPD",
     "QuantumNoiseDetector",
+    "QuantumShotNoiseDetector",
+    "GeneralQuantumNoiseDetector",
 )

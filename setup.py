@@ -161,6 +161,7 @@ def ext_modules():
         ("detectors/compute/amplitude.pyx", {}),
         ("detectors/compute/camera.pyx", open_mp_args),
         ("detectors/compute/power.pyx", open_mp_args),
+        ("detectors/compute/quantum.pyx", {}),
         ("detectors/compute/gaussian.pyx", {}),
         ("tracing/ctracer.pyx", {}),
         ("tracing/tools.pyx", {}),

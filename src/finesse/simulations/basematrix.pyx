@@ -36,10 +36,7 @@ cdef class BaseMatrixSimulation(BaseSimulation):
     def set_noise_source(self, object noise_type, object node, int freq_idx, int hom_idx, complex value):
         mat = self._noise_submatrices[noise_type][self.findex(node, freq_idx)]
         fill = np.zeros(mat.view.shape[0], dtype=np.complex128)
-        # Minus sign as cmatrix auto-negates this, thinking it's off-diagonal
-        # TODO: This shouldn't be needed. There's too much massaging of the cmatrix stuff around for
-        # non-KLU uses
-        fill[hom_idx] = -value
+        fill[hom_idx] = value
         (<SubCCSView>mat).fill_za(fill)
 
     cdef void set_source_fast(self, Py_ssize_t node_id, Py_ssize_t freq_idx, Py_ssize_t hom_idx, complex_t value, unicode rhs_key=None):

@@ -5,6 +5,7 @@
 #include <float.h>
 
 double C_LIGHT = 299792458.0;
+double H_PLANCK = 6.62607015e-34;
 long double PI = 3.14159265358979323846;
 double TWO_ON_PI_QRT = 0.8932438417380023;
 double ROOT2 = 1.4142135623730951;

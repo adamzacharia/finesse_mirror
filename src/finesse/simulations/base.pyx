@@ -625,7 +625,6 @@ cdef class BaseSimulation:
         self.refill()
         self.solve()
 
-        # TODO ddb: if audio and quantum calcs needed
         if self.is_audio:
             if len(self.noise_sources) > 0:
                 self.fill_noise_inputs()
@@ -1379,6 +1378,10 @@ cdef class BaseSimulation:
             self.to_rhs_fill.clear()
         if self.to_rhs_refill is not None:
             self.to_rhs_refill.clear()
+        if self.to_noise_fill is not None:
+            self.to_noise_fill.clear()
+        if self.to_noise_refill is not None:
+            self.to_noise_refill.clear()
 
     cdef void set_source_fast(self, Py_ssize_t node_id, Py_ssize_t freq_idx, Py_ssize_t hom_idx, complex_t value, unicode rhs_key=None):
         raise NotImplementedError()

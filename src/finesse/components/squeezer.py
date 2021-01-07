@@ -62,10 +62,9 @@ class Squeezer(Connector, FrequencyGenerator, NoiseGenerator):
         return [self.f.ref]
 
     def _couples_noise(self, ws, node, noise_type, frequency_in, frequency_out):
-        return (
-            frequency_in.audio_carrier_index
-            == frequency_out.audio_carrier_index
-            == ws.fsrc_car_idx
+        return (frequency_in.index == frequency_out.index) or (
+            (frequency_in.audio_carrier_index == frequency_out.audio_carrier_index)
+            and (frequency_in.audio_carrier_index == ws.fsrc_car_idx)
         )
 
     def _get_workspace(self, sim):

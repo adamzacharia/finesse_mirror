@@ -17,6 +17,7 @@ from finesse.simulations.basematrix import BaseMatrixSimulation
 
 LOGGER = logging.getLogger(__name__)
 
+from finesse.components.modulator import Modulator
 from finesse.components.general import NoiseType
 from finesse.detectors.general import Detector, NoiseDetector
 from finesse.detectors.workspace import DetectorWorkspace
@@ -71,16 +72,48 @@ cdef class KLUSimulation(BaseMatrixSimulation):
         self._M.solve()
 
     cdef solve_noises(self):
-        for det in self.model.detectors:
-            if isinstance(det, NoiseDetector):
-                noise_M = self._noise_matrices[det.noise_type]
-                det.fill_selection_vector(self)
-                rhs = self._M.solve(transpose=True, conjugate=True, rhs_key=det.name)
-                for i in range(self._M.num_equations):
-                    noise_M.set_rhs(i, rhs[i])
-                noise_M.zgemv(rhs)
-                ret = self._M.solve(transpose=False, conjugate=False, rhs_key=det.name)
-                det.set_v(ret)
+        cdef workspaces = []
+
+        # TODO (phil): this list of noisedetector workspaces should be built earlier, but I'm not
+        # sure where - in the model, or in the simulation?
+        for ws in self.model._detector_workspaces:
+            if isinstance(ws.owner, NoiseDetector):
+                workspaces.append(ws)
+
+        if NoiseType.QUANTUM in self._noise_matrices:
+            for ws in self.workspaces:
+                if isinstance(ws.owner, Modulator):
+                    ws.owner._fill_quantum_matrix(ws)
+
+        # First ask all of the noise detectors to fill their selection vectors
+        for ws in workspaces:
+            ws.fill_selection_vector()
+
+        # Then solve all of these at once
+        self._M.solve_extra_rhs(transpose=True, conjugate=True)
+
+        # Next, perform the necessary multiplication for each solved rhs
+        # TODO: This should be parallelizable per-noise-source, if we can guarantee that the rhs
+        # vectors of the same noise type are contiguous
+        for ws in workspaces:
+            noise_M = self._noise_matrices[ws.owner.noise_type]
+            rhs = self._M.get_rhs_view(ws.owner.name)
+            for i in range(self._M.num_equations):
+                noise_M.set_rhs(i, rhs[i])
+            noise_M.zgemv(rhs)
+
+        # Solve all of the rhs vectors at once again
+        self._M.solve_extra_rhs(transpose=False, conjugate=False)
+
+        # Finally give the results back to the noise detectors
+        for ws in workspaces:
+            rhs = self._M.get_rhs_view(ws.owner.name)
+            ws.set_covariance_matrix(rhs)
+
+        if NoiseType.QUANTUM in self._noise_matrices:
+            for ws in self.workspaces:
+                if isinstance(ws.owner, Modulator):
+                    ws.owner._fill_matrix(ws)
 
     cpdef double rcond(self):
         return (<KLUMatrix>self._M).rcond()

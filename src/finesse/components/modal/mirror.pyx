@@ -416,7 +416,7 @@ cdef void single_z_mechanical_frequency_signal_calc (
 mirror_fill_qnoise = FillFuncWrapper.make_from_ptr(c_mirror_fill_qnoise)
 cdef object c_mirror_fill_qnoise(ConnectorWorkspace cws):
     r"""
-    Fills the quantum noise right hand side (RHS) vector corresponding to this `mirror`.
+    Fills the quantum noise input matrix elements corresponding to this `mirror`.
     """
     cdef:
         MirrorWorkspace ws = cws

@@ -12,6 +12,8 @@ cdef extern from "math.h" nogil:
     double cosh(double arg)
     double sinh(double arg)
     int isfinite(float arg)
+    float NAN
+    float INF
 
 cdef extern from "constants.h":
     long double PI
