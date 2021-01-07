@@ -329,17 +329,17 @@ cdef object c_beamsplitter_fill(ConnectorWorkspace cws):
         _tuning = cexp(1.0j * phase_shift * ws.cos_alpha)
         _ctuning = cexp(-1.0j * phase_shift * ws.cos_alpha_2)
 
-        (<SubCCSView>ws.bc.P1i_P2o.views[freq.index]).fill_za_zm_2(_r * _tuning, ws.K12.ptr, ws.K12.stride1, ws.K12.stride2)
-        (<SubCCSView>ws.bc.P2i_P1o.views[freq.index]).fill_za_zm_2(_r * _tuning, ws.K21.ptr, ws.K21.stride1, ws.K21.stride2)
+        (<SubCCSView>ws.bc.P1i_P2o.views[freq.index]).fill_negative_za_zm_2(_r * _tuning, ws.K12.ptr, ws.K12.stride1, ws.K12.stride2)
+        (<SubCCSView>ws.bc.P2i_P1o.views[freq.index]).fill_negative_za_zm_2(_r * _tuning, ws.K21.ptr, ws.K21.stride1, ws.K21.stride2)
 
-        (<SubCCSView>ws.bc.P3i_P4o.views[freq.index]).fill_za_zm_2(_r * _ctuning, ws.K34.ptr, ws.K34.stride1, ws.K34.stride2)
-        (<SubCCSView>ws.bc.P4i_P3o.views[freq.index]).fill_za_zm_2(_r * _ctuning, ws.K43.ptr, ws.K43.stride1, ws.K43.stride2)
+        (<SubCCSView>ws.bc.P3i_P4o.views[freq.index]).fill_negative_za_zm_2(_r * _ctuning, ws.K34.ptr, ws.K34.stride1, ws.K34.stride2)
+        (<SubCCSView>ws.bc.P4i_P3o.views[freq.index]).fill_negative_za_zm_2(_r * _ctuning, ws.K43.ptr, ws.K43.stride1, ws.K43.stride2)
 
-        (<SubCCSView>ws.bc.P1i_P3o.views[freq.index]).fill_za_zm_2(_it, ws.K13.ptr, ws.K13.stride1, ws.K13.stride2)
-        (<SubCCSView>ws.bc.P3i_P1o.views[freq.index]).fill_za_zm_2(_it, ws.K31.ptr, ws.K31.stride1, ws.K31.stride2)
+        (<SubCCSView>ws.bc.P1i_P3o.views[freq.index]).fill_negative_za_zm_2(_it, ws.K13.ptr, ws.K13.stride1, ws.K13.stride2)
+        (<SubCCSView>ws.bc.P3i_P1o.views[freq.index]).fill_negative_za_zm_2(_it, ws.K31.ptr, ws.K31.stride1, ws.K31.stride2)
 
-        (<SubCCSView>ws.bc.P2i_P4o.views[freq.index]).fill_za_zm_2(_it, ws.K24.ptr, ws.K24.stride1, ws.K24.stride2)
-        (<SubCCSView>ws.bc.P4i_P2o.views[freq.index]).fill_za_zm_2(_it, ws.K42.ptr, ws.K42.stride1, ws.K42.stride2)
+        (<SubCCSView>ws.bc.P2i_P4o.views[freq.index]).fill_negative_za_zm_2(_it, ws.K24.ptr, ws.K24.stride1, ws.K24.stride2)
+        (<SubCCSView>ws.bc.P4i_P2o.views[freq.index]).fill_negative_za_zm_2(_it, ws.K42.ptr, ws.K42.stride1, ws.K42.stride2)
 
         if ws.sim.is_audio:
         #     carrier = sim.DC
@@ -474,7 +474,7 @@ cdef object c_beamsplitter_fill(ConnectorWorkspace cws):
                 freq.audio_carrier_index,
                 0
             )]
-            (<SubCCSView>ws.bc.Z_P1o[0, freq.index]).fill_za_zmv (
+            (<SubCCSView>ws.bc.Z_P1o[0, freq.index]).fill_negative_za_zmv (
                 long_to_field*_tuning,
                 ws.K21.ptr, ws.K21.stride1, ws.K21.stride2,
                 c_p2_i, 1 # 1D contiguous array from outview
@@ -488,7 +488,7 @@ cdef object c_beamsplitter_fill(ConnectorWorkspace cws):
                 freq.audio_carrier_index,
                 0
             )]
-            (<SubCCSView>ws.bc.Z_P2o[0, freq.index]).fill_za_zmv (
+            (<SubCCSView>ws.bc.Z_P2o[0, freq.index]).fill_negative_za_zmv (
                 long_to_field*_tuning,
                 ws.K12.ptr, ws.K12.stride1, ws.K12.stride2,
                 c_p1_i, 1 # 1D contiguous array from outview
@@ -506,7 +506,7 @@ cdef object c_beamsplitter_fill(ConnectorWorkspace cws):
                 freq.audio_carrier_index,
                 0
             )]
-            (<SubCCSView>ws.bc.Z_P3o[0, freq.index]).fill_za_zmv (
+            (<SubCCSView>ws.bc.Z_P3o[0, freq.index]).fill_negative_za_zmv (
                 -long_to_field*_ctuning,
                 ws.K43.ptr, ws.K43.stride1, ws.K43.stride2,
                 c_p4_i, 1 # 1D contiguous array from outview
@@ -521,7 +521,7 @@ cdef object c_beamsplitter_fill(ConnectorWorkspace cws):
                 freq.audio_carrier_index,
                 0
             )]
-            (<SubCCSView>ws.bc.Z_P4o[0, freq.index]).fill_za_zmv (
+            (<SubCCSView>ws.bc.Z_P4o[0, freq.index]).fill_negative_za_zmv (
                 -long_to_field*_ctuning,
                 ws.K34.ptr, ws.K34.stride1, ws.K34.stride2,
                 c_p3_i, 1 # 1D contiguous array from outview

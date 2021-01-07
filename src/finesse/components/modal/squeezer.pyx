@@ -80,7 +80,7 @@ cdef object c_squeezer_fill_qnoise(ConnectorWorkspace cws):
                 else:
                     qn = conj(n * sinh(2 * r) * phs)
 
-            (<SubCCSView>noises.P1o[ifreq.index][ofreq.index]).fill_za(-qn)
+            (<SubCCSView>noises.P1o[ifreq.index][ofreq.index]).fill_za(qn)
 
 
 squeezer_fill_rhs = FillFuncWrapper.make_from_ptr(c_squeezer_fill_rhs)

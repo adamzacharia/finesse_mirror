@@ -129,6 +129,15 @@ cdef class SubCCSView:
     cdef void fill_za_zmc(self, complex_t a, const complex_t* M, int s1, int s2)
     cdef void fill_za_zmv(self, complex_t a, const complex_t* M, int s1, int s2, const complex_t* V, int sv)
     cdef void fill_zm(self, complex_t[:, ::1] M)
+    cdef void fill_negative_za(self, complex_t a)
+    cdef void fill_negative_zd(self, complex_t[::1] D)
+    cdef void fill_negative_zd_2(self, const complex_t* D, int s1) nogil
+    cdef void fill_negative_za_zd_2(self, complex_t a, const complex_t* D, int stride) nogil
+    cdef void fill_negative_za_zm(self, complex_t a, complex_t[:,::1] M)
+    cdef void fill_negative_za_zm_2(self, complex_t a, const complex_t* M, int s1, int s2)
+    cdef void fill_negative_za_zmc(self, complex_t a, const complex_t* M, int s1, int s2)
+    cdef void fill_negative_za_zmv(self, complex_t a, const complex_t* M, int s1, int s2, const complex_t* V, int sv)
+    cdef void fill_negative_zm(self, complex_t[:, ::1] M)
 
 
 cdef class SubCCSView1DArray:

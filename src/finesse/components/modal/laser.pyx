@@ -119,13 +119,12 @@ cdef object c_laser_fill_qnoise(ConnectorWorkspace cws):
         frequency_info_t *freq
 
         # Laser quantum noise injection
-        complex_t qn = ws.sim.model_data.UNIT_VACUUM / 2 * (1 + ws.v.f / ws.sim.model_data.f0)
+        complex_t qn
 
     for i in range(ws.sim.num_frequencies):
-        if ws.sim.frequencies[i].audio_carrier_index != ws.fsrc_car_idx:
-            continue
         freq = &(ws.sim.frequency_info[i])
-        (<SubCCSView>noises.P1o[freq.index][freq.index]).fill_za(-qn)
+        qn = ws.sim.model_data.UNIT_VACUUM / 2 * (1 + freq.f / ws.sim.model_data.f0)
+        (<SubCCSView>noises.P1o[freq.index][freq.index]).fill_za(qn)
 
 
 laser_fill_signal = FillFuncWrapper.make_from_ptr(c_laser_fill_signal)
@@ -150,13 +149,13 @@ cdef object c_laser_fill_signal(ConnectorWorkspace cws):
         j = ws.sim.DC.field_fast(ws.node_id_car, f.audio_carrier_index, 0)
         car = <complex_t*>&(ws.sim.DC.out_view[j])
 
-        (<SubCCSView>conns.SIGAMP_P1o[0][f.index]).fill_za_zm_2(factor * 0.5 * 0.5, car, 1, 1)
+        (<SubCCSView>conns.SIGAMP_P1o[0][f.index]).fill_negative_za_zm_2(factor * 0.5 * 0.5, car, 1, 1)
 
         frq_sig =  0.5 / ws.sim.model_data.fsig * sgn(f.audio_order)
-        (<SubCCSView>conns.SIGFRQ_P1o[0][f.index]).fill_za_zm_2(factor * frq_sig, car, 1, 1)
+        (<SubCCSView>conns.SIGFRQ_P1o[0][f.index]).fill_negative_za_zm_2(factor * frq_sig, car, 1, 1)
 
         phs_sig = 1j * 0.5
-        (<SubCCSView>conns.SIGPHS_P1o[0][f.index]).fill_za_zm_2(factor * phs_sig, car, 1, 1)
+        (<SubCCSView>conns.SIGPHS_P1o[0][f.index]).fill_negative_za_zm_2(factor * phs_sig, car, 1, 1)
 
 
 @cython.boundscheck(False)

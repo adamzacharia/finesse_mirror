@@ -165,8 +165,8 @@ cdef object c_space_fill(ConnectorWorkspace cws):
             ws.couplings[field_idx] = cexp(1j * (-phi + gouy))
 
         # Fill diagonals with the vector
-        (<SubCCSView>conns.P1i_P2o[freq.index]).fill_zd_2(ws.couplings, 1)
-        (<SubCCSView>conns.P2i_P1o[freq.index]).fill_zd_2(ws.couplings, 1)
+        (<SubCCSView>conns.P1i_P2o[freq.index]).fill_negative_zd_2(ws.couplings, 1)
+        (<SubCCSView>conns.P2i_P1o[freq.index]).fill_negative_zd_2(ws.couplings, 1)
 
         # if sim.is_audio:
         #     carrier = sim.DC

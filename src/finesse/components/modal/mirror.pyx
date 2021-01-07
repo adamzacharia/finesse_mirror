@@ -256,17 +256,17 @@ cdef object c_mirror_fill(ConnectorWorkspace cws):
         _ctuning = conj(_tuning)
 
         # Reflections
-        (<SubCCSView>conn.P1i_P1o[freq.index]).fill_za_zm_2(
+        (<SubCCSView>conn.P1i_P1o[freq.index]).fill_negative_za_zm_2(
             _r * _tuning, ws.K11.ptr, ws.K11.stride1, ws.K11.stride2
         )
-        (<SubCCSView>conn.P2i_P2o[freq.index]).fill_za_zm_2(
+        (<SubCCSView>conn.P2i_P2o[freq.index]).fill_negative_za_zm_2(
             _r * _ctuning, ws.K22.ptr, ws.K22.stride1, ws.K22.stride2
         )
         # Transmission
-        (<SubCCSView>conn.P1i_P2o[freq.index]).fill_za_zm_2(
+        (<SubCCSView>conn.P1i_P2o[freq.index]).fill_negative_za_zm_2(
             _it, ws.K12.ptr, ws.K12.stride1, ws.K12.stride2
         )
-        (<SubCCSView>conn.P2i_P1o[freq.index]).fill_za_zm_2(
+        (<SubCCSView>conn.P2i_P1o[freq.index]).fill_negative_za_zm_2(
             _it, ws.K21.ptr, ws.K21.stride1, ws.K21.stride2
         )
 
@@ -357,21 +357,21 @@ cdef void single_z_mechanical_frequency_signal_calc (
     # These fill a nHOMx1 matrix to compute RP force
     # Using 0th index as this function assume there is a
     # single mechanical frequency.
-    (<SubCCSView>conn.P1i_Fz[freq.index][z_freq_idx]).fill_za_zmc (
+    (<SubCCSView>conn.P1i_Fz[freq.index][z_freq_idx]).fill_negative_za_zmc (
         -ws.field_to_Fz,
         c_p1_i, 1, 1
     )
-    (<SubCCSView>conn.P1o_Fz[freq.index][z_freq_idx]).fill_za_zmc (
+    (<SubCCSView>conn.P1o_Fz[freq.index][z_freq_idx]).fill_negative_za_zmc (
         -ws.field_to_Fz,
         c_p1_o, 1, 1
     )
     # Minus sign as we force the mirror in the opposite
     # direction from the other side
-    (<SubCCSView>conn.P2i_Fz[freq.index][z_freq_idx]).fill_za_zmc (
+    (<SubCCSView>conn.P2i_Fz[freq.index][z_freq_idx]).fill_negative_za_zmc (
         ws.field_to_Fz,
         c_p2_i, 1, 1
     )
-    (<SubCCSView>conn.P2o_Fz[freq.index][z_freq_idx]).fill_za_zmc (
+    (<SubCCSView>conn.P2o_Fz[freq.index][z_freq_idx]).fill_negative_za_zmc (
         ws.field_to_Fz,
         c_p2_o, 1, 1
     )
@@ -396,7 +396,7 @@ cdef void single_z_mechanical_frequency_signal_calc (
     # -----------------------------------------------------------------
     # Signal generation z->p1.o
     _tuning = cexp(1.0j * phase_shift)
-    (<SubCCSView>conn.Z_P1o[z_freq_idx][freq.index]).fill_za_zmv (
+    (<SubCCSView>conn.Z_P1o[z_freq_idx][freq.index]).fill_negative_za_zmv (
         ws.z_to_field*_tuning,
         ws.K11.ptr, ws.K11.stride1, ws.K11.stride2,
         c_p1_i, 1 # 1D contiguous array from outview
@@ -406,7 +406,7 @@ cdef void single_z_mechanical_frequency_signal_calc (
     # extra 180 phase here as we're doing the opposite
     # modulation when looked at from the other side of the mirror
     _ctuning = conj(_tuning)
-    (<SubCCSView>conn.Z_P2o[z_freq_idx][freq.index]).fill_za_zmv (
+    (<SubCCSView>conn.Z_P2o[z_freq_idx][freq.index]).fill_negative_za_zmv (
         -ws.z_to_field*_ctuning,
         ws.K22.ptr, ws.K22.stride1, ws.K22.stride2,
         c_p2_i, 1 # 1D contiguous array from outview
@@ -433,9 +433,10 @@ cdef object c_mirror_fill_qnoise(ConnectorWorkspace cws):
             L1 = ws.mv.R * ws.K11_loss[j] + ws.mv.T * ws.K21_loss[j]
             L2 = ws.mv.R * ws.K22_loss[j] + ws.mv.T * ws.K12_loss[j]
 
-        (<SubCCSView>noises.P1o[freq.index][freq.index]).fill_za(-ws.mv.L / 2)
-        (<SubCCSView>noises.P2o[freq.index][freq.index]).fill_za(-ws.mv.L / 2)
-        #(<SubCCSView>noises.P1o[freq.index]).fill_za_zm_2(
+        (<SubCCSView>noises.P1o[freq.index][freq.index]).fill_za(ws.mv.L / 2)
+        (<SubCCSView>noises.P2o[freq.index][freq.index]).fill_za(ws.mv.L / 2)
+        # TODO: Correct HOM handling
+        #(<SubCCSView>noises.P1o[freq.index]).fill_negative_za_zm_2(
         #    _r * _tuning, ws.K11.ptr, ws.K11.stride1, ws.K11.stride2
         #)
             #(<SubCCSView>noises.P1o[freq.index]).ptr[j] = (L1 + ws.mv.L) / 2
