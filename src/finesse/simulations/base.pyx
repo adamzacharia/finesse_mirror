@@ -39,6 +39,7 @@ cdef extern from "stdlib.h":
     void* malloc(size_t size)
     void* calloc(size_t N, size_t size)
 
+
 cdef extern from "constants.h":
     long double PI
     double C_LIGHT
@@ -49,6 +50,10 @@ LOGGER = logging.getLogger(__name__)
 
 
 cdef class FrequencyContainer:
+    """Contains an array of frequency objects and their associated
+    faster access C struct information. 
+    """
+
     def __init__(self, frequencies):
         self.size = len(frequencies)
         self.frequencies = frequencies
@@ -90,7 +95,6 @@ cdef class BaseSimulation:
         self.is_audio  = is_audio
         self.is_modal = model.is_modal
         self._input_frequencies = frequencies
-        self.frequency_map = None
         self.nhoms = 1
         self.any_frequencies_changing = True
         self.frequency_info = None
@@ -100,6 +104,7 @@ cdef class BaseSimulation:
         self.DC = None
         self.mechanical_frequencies = {}
         self.electrical_frequencies = {}
+        self.manual_rhs = False
 
         # register that this simulation is dependant on this model
         model._register_simulation(self)
@@ -498,7 +503,7 @@ cdef class BaseSimulation:
 
         return 0
 
-    cpdef int run(self, bint clear_fill_rhs) except -1:
+    cpdef int run(self) except -1:
         """Executes the simulation for model in its current state.
 
         Takes the following steps to compute an output:
@@ -534,15 +539,12 @@ cdef class BaseSimulation:
             return status
 
         # (re)-fill matrices, RHS vector, then solve the matrix
-        if clear_fill_rhs:
+        if not self.manual_rhs:
             self._clear_rhs()
             self.fill_rhs()
         self.refill()
         self.solve()
 
-        # TODO ddb: if audio and quantum calcs needed
-        # if self.is_audio and False:
-        #     self.fill_qnoise_rhs()
         return 0
 
     def get_frequency_object(self, frequency):
@@ -575,15 +577,8 @@ cdef class BaseSimulation:
                 return f
 
         return None
-
-    def _initialise(self):
-        model_homs = self.model.homs
-        self.homs_view     = self.model.homs
-        self._components   = self.model.components
-        self._detectors    = self.model.detectors
-        self._submatrices  = {}
-        self.out_view = None
-
+    
+    def _initialise_model_data(self):
         self.model_data = ModelData()
         self.model_data.EPSILON0_C = self.model._EPSILON0_C
         self.model_data.lambda0 = self.model.lambda0
@@ -600,6 +595,16 @@ cdef class BaseSimulation:
         self.model_data.zero_K00 = self.model.phase_config.ZERO_K00
         self.model_data.zero_tem00_gouy = self.model.phase_config.ZERO_TEM00_GOUY
 
+    def _initialise(self):
+        model_homs = self.model.homs
+        self.homs_view     = self.model.homs
+        self._components   = self.model.components
+        self._detectors    = self.model.detectors
+        self._submatrices  = {}
+        self.out_view = None
+
+        self._initialise_model_data()
+        
         network = self.model.network
 
         # Make sure optical nodes come first as signal simulation self.trace
@@ -1169,8 +1174,6 @@ cdef class BaseSimulation:
         raise NotImplementedError()
 
     cdef _init_frequency_info(self):
-        self.frequency_map = {float(f.f) : f for f in self.frequencies}
-
         cdef Py_ssize_t i, j, cidx
         cdef FrequencyContainer fcnt
 

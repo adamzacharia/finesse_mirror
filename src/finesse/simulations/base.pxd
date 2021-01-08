@@ -5,6 +5,7 @@ from finesse.tracing.ctracer cimport TraceForest, TraceTree
 
 from cpython.ref cimport PyObject
 
+
 cdef struct frequency_info:
     double f
     double f_car
@@ -13,6 +14,7 @@ cdef struct frequency_info:
     Py_ssize_t audio_carrier_index
     Py_ssize_t audio_lower_index
     Py_ssize_t audio_upper_index
+
 
 ctypedef frequency_info frequency_info_t
 
@@ -51,6 +53,7 @@ cdef class ModelData:
         bint zero_K00 # should phase of k0000 coefficients be zeroed
         bint zero_tem00_gouy # should Gouy phase of TEM00 be zeroed
 
+
 cdef class BaseSimulation:
     """
     Base Simulation class for executing a model.
@@ -75,14 +78,13 @@ cdef class BaseSimulation:
         readonly bint is_audio
         readonly bint is_modal
         readonly bint any_frequencies_changing
-
+        
         # Optical frequencies
         # TODO ddb - refactor to optical_frequencies at some point
         np.ndarray _input_frequencies
         readonly frequency_info_t[:] frequency_info
         readonly tuple frequencies
         readonly int num_frequencies
-        readonly dict frequency_map
         readonly tuple unique_fcnt # Unique frequency containers for mech/elec
 
         readonly dict mechanical_frequencies
@@ -100,12 +102,11 @@ cdef class BaseSimulation:
         # flag indicating whether to retrace (true means
         # determined automatically by TraceForest code)
         bint retrace
-
+        bint manual_rhs # If true run call won't clear/fill rhs
         tuple _components
         tuple _detectors
 
         public dict _submatrices
-        type _submatrix_type
 
         Py_ssize_t num_nodes
         readonly dict nodes
@@ -178,7 +179,7 @@ cdef class BaseSimulation:
     cdef void compute_knm_matrices(self)
     cdef int set_gouy_phases(self) except -1
 
-    cpdef int run(self, bint clear_fill_rhs) except -1
+    cpdef int run(self) except -1
 
     cpdef _initialise_frequencies(self)
 
