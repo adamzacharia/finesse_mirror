@@ -737,7 +737,7 @@ def do_lock(ws: RunLocksWorkspace):
     iters = 0
     while recompute and iters < ws.max_iterations:
         iters += 1
-        ws.sim.run(True)
+        ws.sim.run()
         recompute = False
         for i, dws in enumerate(ws.det_ws):
             acc = ws.locks[i].accuracy

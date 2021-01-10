@@ -48,6 +48,9 @@ cpdef run_fsig_sweep(
         assert(out.shape[1] == Na)
         assert(out.shape[2] == No)
 
+    # We'll be making our own RHS inputs for this simulation
+    signal.manual_rhs = True
+
     for i in range(Ni):
         for j in range(Na):
             f.set_double_value(axis[j])
@@ -56,7 +59,7 @@ cpdef run_fsig_sweep(
             signal.set_source_fast_2(
                 input_rhs_indices[i], 1
             )
-            signal.run(False)
+            signal.run()
             if not compute_open_loop:
                 for o in range(No):
                     out[i][j][o] = signal.out_view[output_rhs_indices[o]]
@@ -70,6 +73,7 @@ cpdef run_fsig_sweep(
                     else:
                         out[i][j][o] = signal.out_view[output_rhs_indices[o]] / denom
 
+    signal.manual_rhs = False
     return out
 
 @cython.boundscheck(False)
@@ -151,11 +155,11 @@ def run_axes_scan(
             # ------------------------------------------------------
             # DO STEP
             # ------------------------------------------------------
-            mask_this_point = carrier.run(True)
+            mask_this_point = carrier.run()
 
             if not mask_this_point and signal is not None:
                 signal.model_data.fsig = signal.model.fsig.f.value
-                mask_this_point = signal.run(True)
+                mask_this_point = signal.run()
             # ------------------------------------------------------
             # POST STEP
             # ------------------------------------------------------
