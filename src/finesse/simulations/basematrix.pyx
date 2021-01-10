@@ -9,6 +9,10 @@ import re
 import numpy as np
 cimport numpy as np
 
+from libc.stdlib cimport free, malloc, calloc
+
+cimport cython
+
 from finesse.cmatrix cimport CCSMatrix
 from finesse.components.node import NodeType
 from finesse.simulations.base cimport BaseSimulation, NodeInfoEntry
@@ -18,6 +22,758 @@ from finesse.cymath cimport complex_t
 
 LOGGER = logging.getLogger(__name__)
 
+cdef extern from "constants.h":
+    double complex COMPLEX_0
+
+
+cdef class MatrixSystemSolver:
+    """A linear set of systems can be represented as a matrix, each equation
+    in this system is a particular state which we want to compute. The system
+    is solved by applying some inputs into various states, or the right hand
+    side (RHS) vector, and solving the system.
+
+    The underlying matrix can be either a sparse or dense matrix. This class
+    should not assume either, but merely call upon a standard matrix interface.
+    Therefore the algorithm used for solving can varying significantly.
+    The overall matrix is sectioned into submatricies which connect various
+    states together.
+
+    Nodes represent a physical location in the model in which some state of
+    the system must be computed. Some nodes can have multiple states, such 
+    as multiple optical modes.    
+    """
+    
+    def __init__(self, list nodes, tuple frequencies, int num_optical_homs):
+        self._M = None
+        self.out_view = None
+        self.nhoms = num_optical_homs
+        
+        self.setup_nodes(nodes)
+
+    def __dealloc__(self): 
+        if self._c_node_info != NULL:
+            free(self._c_node_info)
+
+    cdef get_node_matrix_params(self, node, Py_ssize_t *Ns, Py_ssize_t *Nf, frequency_info_t** fptr):
+        """For a given node in the simulation this should set a tuple of information
+        regarding the number of states and submatricies that are required in the matrix:
+            - Number of unique states at the node per frequency
+            - Number of frequencies
+            - Pointer to frequency_info_t for details on the number of frequencies
+        """
+        if node.type is not NodeType.OPTICAL:
+            raise Exception("Can only handle optical nodes in this solver")
+
+        Ns[0] = self.nhoms
+        Nf[0] = self.optical_frequencies.size
+        fptr[0] = &self.optical_frequencies.frequency_info[0]
+
+    cpdef setup_nodes(self, list nodes):
+        cdef:
+            Py_ssize_t i, s_rhs_idx, s_f_idx, Nsm, Neq, Nhom, Nf
+            NodeInfoEntry *info
+            frequency_info_t *finfo_ptr = NULL
+            FrequencyContainer ficnt
+
+        self.nodes = {n.full_name : n for n in nodes}
+        self.nodes_idx = {n.full_name : i for i, n in enumerate(nodes)}
+        self.num_nodes = len(self.nodes)
+
+        self._c_node_info = <NodeInfoEntry*> calloc(self.num_nodes, sizeof(NodeInfoEntry))
+        if not self._c_node_info:
+            raise MemoryError()
+
+        Nhom = self.nhoms
+        Nf = self.num_frequencies
+        s_rhs_idx = 0 # total number of states in the matrix so far
+        s_f_idx = 0 # Number of frequency submatrices so far
+        
+        for i, n in enumerate(self.nodes.values()):
+            self.get_node_matrix_params(n, &Neq, &Nsm, &finfo_ptr)
+
+            info = &self._c_node_info[i]
+            info.index = i,
+            info.rhs_index = s_rhs_idx,
+            info.freq_index = s_f_idx,
+            info.nfreqs = Nsm,
+            info.nhoms = Neq,
+            info.frequencies = finfo_ptr
+            
+            s_rhs_idx += Neq * Nsm  # Track how many equations we are going through
+            s_f_idx   += Nsm        # keep track of how many frequencies*nodes
+
+    cdef Frequency get_node_frequencies(self, node):
+        """Returns what the frequencies are associated with what node.
+
+        Method should be overridden as required.
+        """
+        # This solver only tackles optical frequencies
+        return self.optical_frequencies.frequencies
+
+    cdef object get_workspace_connection_object(self, ConnectorWorkspace workspace):
+        """For a given workspace this will try and get a specfic
+        connection object as the solver requires.
+
+        Method should be overridden as required.
+        """
+        return workspace.carrier_connections
+
+    cdef assign_submatrices(self, workspaces):
+        cdef:
+            NodeInfoEntry node_inf
+            Frequency ifreq, ofreq
+            bint couples_f, is_freq_gen
+            ConnectorWorkspace ws
+
+        from finesse.components import FrequencyGenerator, Space
+        # Add in the diagonal elements of the matrix
+        for n, node_info_idx in self.nodes_idx.items():
+            node_inf = self._c_node_info[node_info_idx]
+            Nsm = node_inf.nfreqs
+            Neq = node_inf.nhoms
+
+            for freq in range(Nsm):
+                fidx = self.findex(n, freq)  # Get index for this submatrix
+                self._M.add_diagonal_elements(
+                    Neq, fidx, f"I,node={n},f={freq},fidx={fidx},Neq={Neq}"
+                )
+
+        id_owner = -1
+
+        # for everything that needs to fill the matrix...
+        for ws in workspaces:
+            owner = ws.owner
+            id_owner += 1
+            ws.owner_id = id_owner # store the owner index
+
+            id_connection = -1
+            N_connections = owner._registered_connections
+            SMs = []
+
+            # For each connection this element wants...
+            for name in owner._registered_connections:
+                id_connection += 1
+
+                # convert weak ref (input, output)
+                nio = []
+                for _ in owner._registered_connections[name]:
+                    nio.append(owner.nodes[_])
+
+                nio = tuple(nio)
+
+                # If we are a carrier matrix only compute optics, no AC electronics or mechanics
+                if not self.is_audio:
+                    if (nio[0].type is not NodeType.OPTICAL
+                        or nio[1].type is not NodeType.OPTICAL):
+                        continue
+
+                dim = 0 # Dimension of the frequency coupling matrix
+                # If we are not using a specialist connections object then
+                # we need to add something to the generic Connections
+                Nfi = self._c_node_info[self.node_id(nio[0])].nfreqs
+                Nfo = self._c_node_info[self.node_id(nio[1])].nfreqs
+
+                #print("!!!", owner, nio, Nfi, Nfo)
+                ifreqs = self.get_node_frequencies(nio[0])
+                ofreqs = self.get_node_frequencies(nio[1])
+                #print("   in", nio[0], ifreqs, "\n   out", nio[1], ofreqs)
+
+                # Frequency generators might couple fields, they might not.
+                # so by default we set them to.
+                is_freq_gen = isinstance(owner, FrequencyGenerator)
+                # If the node type is different then we also are probably
+                # coupling multiple frequencies together. For examaple,
+                # Rad pressure, couples all sideband/carrier beats into
+                # a single force state
+                if hasattr(owner, '_couples_frequency'):
+                    does_f_couple = owner._couples_frequency
+                else:
+                    does_f_couple = None
+
+                couples_f = is_freq_gen or (nio[0].type != nio[1].type) or does_f_couple is not None
+                #print(f"   is_freq_gen={is_freq_gen} couples_f={couples_f}")
+
+                ws_conn = self.get_workspace_connection_object(ws)
+
+                if not hasattr(ws_conn, name):
+                    if couples_f:
+                        # We will need a 2D array of submatrices to describe how multiple
+                        # elements will couple together
+                        setattr(ws_conn, name, np.empty((Nfi, Nfo) , dtype=object))
+                        dim = 2
+                    else:
+                        # if not, just a diagonal
+                        setattr(ws_conn, name, np.empty(Nfi, dtype=object))
+                        dim = 1
+                else:
+                    # If a specialist object already exists lets probe it's shape
+                    # as that will describe what can actually be coupled or not
+                    dim = getattr(ws_conn, name).dimensions
+
+                # Loop over all the frequencies we can couple between and add
+                # submatrixes to the overall model
+                for ifreq in ifreqs:
+                    for ofreq in ofreqs:
+                        #print("   &&& TRY ", ifreq, ofreq, does_f_couple)
+                        # For each input and output frequency check if our
+                        # element wants to couple them at this
+                        if couples_f and (does_f_couple is not None and not does_f_couple(
+                            ws, name, ifreq, ofreq
+                        )):
+                            continue
+                        elif not couples_f and ifreq.f != ofreq.f:
+                            # If it doesn't couple frequencies and the
+                            # frequencies are different then ignore
+                            continue
+
+                        #print("   &&& ACCEPT ", ifreq, ofreq)
+
+                        iodx = []  # submatrix indices
+                        tags = []  # descriptive naming tags for submatrix key
+                        key_name = re.sub(r"^[^.]*\.", "", name)
+                        key_name = re.sub(r">[^.]*\.", ">", key_name)
+                        key = [id_owner, id_connection]
+
+                        # Get simulation unique indices for submatrix
+                        # position. How we get these depends on the type of
+                        # the nodes involved
+                        for freq, node in zip((ifreq, ofreq), nio):
+                            iodx.append(self.findex(node, freq.index))
+                            tags.append(freq.name)
+                            key.append(freq.index)
+
+                        assert len(iodx) == 2
+                        assert len(key) == 4
+
+                        # Here we determined whether to conjugate fill a submatrix view or not
+                        conjugate_fill = False
+                        if self.is_audio:
+                            if nio[0].type == nio[1].type == NodeType.OPTICAL:
+                                # Opt-2-Opt lower sideband is conjugated
+                                if ifreq.audio_order < 0 and ofreq.audio_order < 0:
+                                    conjugate_fill = True
+                            elif nio[0].type == NodeType.OPTICAL and ifreq.audio_order < 0:
+                                # Opt-2-? lower sideband is conjugated
+                                conjugate_fill = True
+                            elif nio[1].type == NodeType.OPTICAL and ofreq.audio_order < 0:
+                                # ?-2-Opt lower sideband is conjugated
+                                conjugate_fill = True
+
+                        if tuple(key) not in self._submatrices:
+                            smname = "{}__{}__{}".format(name, *tags)
+
+                            # print("Requesting:", *iodx, self.name, smname, i, j, nio)
+                            # Then we get a view of the underlying matrix which we set the values
+                            # with. Store one for each frequency. By requesting this view we are
+                            # telling the matrix that these elements should be non-zero in the
+                            # model.
+                            setting = ws.connection_settings.get(name)
+                            if setting is None:
+                                # default to using full matrix if nothing set
+                                setting = ConnectionSetting.MATRIX
+
+                            if setting == ConnectionSetting.DIAGONAL:
+                                SM = self._M.get_sub_diagonal_view(*iodx, smname, conjugate_fill)
+                            elif setting == ConnectionSetting.MATRIX:
+                                SM = self._M.get_sub_matrix_view(*iodx, smname, conjugate_fill)
+                            elif setting == ConnectionSetting.DISABLED:
+                                SM = None
+                            else:
+                                raise Exception(f"Unhandled setting {setting}")
+
+                            if dim == 1:
+                                getattr(ws_conn, name)[ifreq.index] = SM
+                            elif dim == 2:
+                                getattr(ws_conn, name)[ifreq.index, ofreq.index] = SM
+                            else:
+                                raise Exception(f"Unhandled dimension size {dim}")
+
+                            setattr(ws_conn, name + "_idx", id_connection)
+                            self._submatrices[tuple(key)] = SM
+                            SMs.append(SM)
+                        else:
+                            # Check if we've just requested the same submatrix.
+                            sm = self._submatrices[tuple(key)]
+                            if sm.from_idx != iodx[0] or sm.to_idx != iodx[1]:
+                                raise Exception(
+                                    "Requested submatrix has already been requested,"
+                                    "but new one has different indices"
+                                )
+                            else:
+                                continue
+
+    cdef update_frequency_info(self):   
+        pass
+        
+    cdef initial_fill(self):
+        pass
+
+    cdef refill(self):
+        pass
+
+    cdef fill_rhs(self):
+        pass
+
+    cdef solve(self):
+        pass
+
+    @property
+    def M(self):
+        """
+        A weak reference to the underlying Matrix object.
+
+        .. note::
+
+            References to the Matrix should not be kept.
+
+        :getter: Returns a weak reference to the underlying matrix (read-only).
+        """
+        return weakref.ref(self._M)
+
+    def print_matrix(self):
+        self._M.print_matrix()
+
+    cdef clear_rhs(self):
+        self._M.clear_rhs()
+
+    def set_source(self, object node, int freq_idx, int hom_idx, complex value):
+        self._M.set_rhs(self.field_fast(self.node_id(node), freq_idx, hom_idx), value)
+
+    cdef void set_source_fast(self, Py_ssize_t node_id, Py_ssize_t freq_idx, Py_ssize_t hom_idx, complex_t value):
+        self._M.set_rhs(self.field_fast(node_id, freq_idx, hom_idx), value)
+
+    cdef void set_source_fast_2(self, Py_ssize_t rhs_idx, complex_t value):
+        self._M.set_rhs(rhs_idx, value)
+
+    cpdef Py_ssize_t findex(self, object node, Py_ssize_t freq):
+        """
+        Returns simulation unique index for a given frequency at this node.
+        Used to refer to submatrices of HOMs in the interferometer matrix.
+
+        Parameters
+        ----------
+        node : :class:`.Node`
+            Node object to get the index of.
+        freq : int
+            Frequency index.
+
+        Returns
+        -------
+        index : int
+            Index of the `node` for a given frequency.
+        """
+        return self.findex_fast(self.node_id(node), freq)
+
+    cdef Py_ssize_t findex_fast(self, Py_ssize_t node_id, Py_ssize_t freq) nogil:
+        cdef:
+            NodeInfoEntry ni = self._c_node_info[node_id]
+            Py_ssize_t freq_idx = ni.freq_index
+
+        return freq_idx + freq
+
+    cpdef Py_ssize_t field(self, object node, Py_ssize_t freq=0, Py_ssize_t hom=0):
+        """
+        Returns simulation unique index of a field at a particular frequency
+        index at this node.
+
+        Parameters
+        ----------
+        node : :class:`.Node`
+            Node object to get the index of.
+        freq : int
+            Frequency index.
+        hom : int, optional
+            Higher Order Mode index, defaults to zero.
+        """
+        return self.field_fast(self.node_id(node), freq, hom)
+
+    cdef Py_ssize_t field_fast(self, Py_ssize_t node_id, Py_ssize_t freq=0, Py_ssize_t hom=0) nogil:
+        cdef:
+            NodeInfoEntry ni = self._c_node_info[node_id]
+            Py_ssize_t Nh = ni.nhoms
+            Py_ssize_t rhs_idx = ni.rhs_index
+        return rhs_idx + freq * Nh + hom
+
+    cdef inline Py_ssize_t field_fast_2(
+        self,
+        Py_ssize_t node_rhs_idx,
+        Py_ssize_t num_hom,
+        Py_ssize_t freq,
+        Py_ssize_t hom) nogil:
+        """Inlined function to return field index fast."""
+        return node_rhs_idx + freq * num_hom + hom
+
+    cpdef complex_t get_out(self, object node, Py_ssize_t freq=0, Py_ssize_t hom=0):
+        return self.get_out_fast(self.node_id(node), freq, hom)
+
+    @cython.boundscheck(False)
+    @cython.wraparound(False)
+    @cython.initializedcheck(False)
+    cdef complex_t get_out_fast(self, Py_ssize_t node_id, Py_ssize_t freq=0, Py_ssize_t hom=0) nogil:
+        cdef Py_ssize_t field_idx = self.field_fast(node_id, freq, hom)
+
+        if self.out_view is None:
+            return COMPLEX_0
+
+        return self.out_view[field_idx]
+
+    cpdef Py_ssize_t node_id(self, object node):
+        if type(node) is str:
+            return self.nodes_idx[node]
+        else:
+            return self.nodes_idx[node.full_name]
+
+    cpdef get_node_info(self, node):
+        """For a given node (object or name) the key parameters
+        for where this node is represented in the matrix of linear
+        equations is returned in a NodeInfoEntry object.
+        """
+        cdef int i
+        if type(node) is str:
+            i = self.nodes_idx[node]
+        else:
+            i = self.nodes_idx[node.full_name]
+
+        cdef NodeInfoEntry ni = self._c_node_info[i]
+        return {
+            "index": ni.index,
+            "rhs_index": ni.rhs_index,
+            "freq_index": ni.freq_index,
+            "nfreqs": ni.nfreqs,
+            "nhoms": ni.nhoms,
+        }
+
+    def get_frequency_object(self, frequency):
+        """Get a :class:`.Frequency` object corresponding to a numerical or symbolic value.
+        Returns none if nothing has been found.
+
+        Parameters
+        ----------
+        f : number or :class:`.Symbol`
+            Frequency to search for in this simulation.
+
+        Returns
+        -------
+        :class:`.Frequency`
+            The frequency object.
+        """
+        from finesse.symbols import Symbol
+
+        if isinstance(frequency, Symbol):
+            if frequency.is_changing:
+                # if it's tunable we want to look for the symbol that is just this
+                # lasers frequency, as it will be changing
+                for f in self.frequencies:
+                    if f.symbol == frequency:
+                        return f
+
+        f_value = float(frequency)
+        # otherwise do some value comparisons
+        for f in self.frequencies:
+            if float(f.f) == f_value:
+                return f
+
+        return None
+
+
+cdef class SignalMatrixSystemSolver(MatrixSystemSolver):
+    def __init__(
+        self,
+        list nodes,
+        optical_frequencies,
+        mechanical_frequencies,
+        electrical_frequencies,
+        int num_optical_homs,
+        matrix_type
+    ):
+        super().__init__(nodes, optical_frequencies, num_optical_homs)
+
+    cdef get_node_matrix_params(self, node, Py_ssize_t *Ns, Py_ssize_t *Nf, frequency_info_t** fptr):
+        """For a given node in the simulation this should set a tuple of information
+        regarding the number of states and submatricies that are required in the matrix:
+            - Number of unique states at the node per frequency
+            - Number of frequencies
+            - Pointer to frequency_info_t for details on the number of frequencies
+        """
+        cdef FrequencyContainer ficnt
+
+        if node.type is NodeType.OPTICAL:
+            Ns[0] = self.nhoms
+            Nf[0] = self.optical_frequencies.size
+            fptr[0] = &self.optical_frequencies.frequency_info[0]
+        elif node.type is NodeType.MECHANICAL:
+            # Higher order mechanical modes at a particular frequency. This should probably
+            # be kept as 1 mode per frequency, additional mechanical degrees of freedom should
+            # be defined as a separate node in a port.
+            ficnt = <FrequencyContainer>(self.mechanical_frequencies[node])
+            Ns[0] = 1
+            Nf[0] = ficnt.size
+            fptr[0] = &(ficnt.frequency_info[0])
+        elif node.type is NodeType.ELECTRICAL:
+            ficnt = <FrequencyContainer>(self.electrical_frequencies[node])
+            Ns[0] = 1 # no higher order modes of electronics as far as I'm aware...
+            Nf[0] = ficnt.size
+            fptr[0] = &(ficnt.frequency_info[0])
+        else:
+            raise Exception("Node type not handled")
+
+    cdef Frequency get_node_frequencies(self, node):
+        if nio[1].type == NodeType.OPTICAL:
+            return self.optical_frequencies.frequencies
+        elif nio[1].type == NodeType.MECHANICAL:
+            return self.mechanical_frequencies[node].frequencies
+        elif nio[1].type == NodeType.ELECTRICAL:
+            return self.electrical_frequencies[node].frequencies
+        else:
+            raise ValueError()
+
+
+cdef class CarrierSignalMatrixSimulation(BaseSimulation):
+    """A matrix based simulation which models the DC build of optical
+    fields (carriers) and optionally a signal simulation, which models
+    small AC oscillations throughout the system around the DC operating
+    point.
+    """
+
+    def build(self):
+        self.compute_signals = self.model.fsig.f.value is not None
+        self._initialise_model_data()
+
+        # First we sort out the two matrix simulations as required by the model
+        cf = self.generate_carrier_frequencies()
+        nodes = self.optical_nodes
+
+        self.carrier = MatrixSystemSolver(nodes=nodes, frequencies=cf)
+
+        if self.compute_signals:
+            sf, mf, ef, umef = self.generate_signal_frequencies(cf)
+            nodes.extend(self.model.mechanical_nodes)
+            nodes.extend(self.model.electrical_nodes)
+            self.signal = SignalMatrixSystemSolver(nodes, sf, mf, ef)
+
+        self.initialise_workspaces()
+        
+    def unbuild(self):
+        self._unbuild()
+        self._clear_workspace()
+        self._submatrices = None
+
+        # Code below can be used in debug mode to determine if anyone is keeping any
+        # references to this matrix object, meaning its memory can't be freed.
+        # This takes ~20ms to do so makes a difference for quick models. Maybe we need
+        # a debug mode
+
+        #_ref = self._M
+        #self._M = None
+
+        # refs = gc.get_referrers(_ref)
+        # Nref = len(refs)
+        # if Nref > 0:
+        #     LOGGER.warn(
+        #         f"Something other than the Simulation object (N={Nref}) is keeping"
+        #         f" a reference to the matrix object {repr(self._M)}."
+        #         " Could lead to excessive memory usage if not released."
+        #     )
+        #     for _ in refs:
+        #         LOGGER.warn(f" - {repr(_)}")
+        #del _ref
+
+    def __enter__(self):
+        self.build()
+        
+    def __exit__(self, type_, value, traceback):
+        self.unbuild()
+        
+    def generate_carrier_frequencies(self):
+        """Returns a list of Frequency objects that the model has requested"""
+        from finesse.frequency import Frequency, generate_frequency_list
+        frequencies_to_use = generate_frequency_list(self.model)
+
+        carrier_frequencies = []
+        signal_frequencies = []
+
+        LOGGER.info('Generating simulation with carrier frequencies %s', frequencies_to_use)
+        for i, f in enumerate(frequencies_to_use):
+            carrier_frequencies.append(
+                Frequency(str(f.eval(keep_changing_symbols=True)), self, f, index=i)
+            )
+        
+        return carrier_frequencies
+
+    def generate_signal_frequencies(self, carrier_optical_frequencies):
+        """Generates the optical, mechanical, and electrical frequencies that should be
+        modelled by the signal simulation.
+        """
+        signal_frequencies = [] # All optical frequencies are present at all nodes
+        # elec and mech can have different frequencies on a per node basis
+        mechanical_frequencies = {}
+        electrical_frequencies = {}
+
+        for i, f in enumerate(carrier_optical_frequencies):
+            fp = f + self.model.fsig.f.ref
+            fm = f - self.model.fsig.f.ref
+            signal_frequencies.append(
+                Frequency(str(fp.eval(keep_changing_symbols=True)),
+                            self, fp, index=2*i, audio_order=1,
+                            audio=True, audio_carrier_index=i)
+            )
+            signal_frequencies.append(
+                Frequency(str(fm.eval(keep_changing_symbols=True)),
+                            self, fm, index=2*i+1, audio_order=-1,
+                            audio=True, audio_carrier_index=i)
+            )
+
+        # Audio matrix frequencies are more complicated as they can have multiple frequencies
+        # in mechanical and electrical, on a per-node basis...
+        fsig = FrequencyContainer(
+            (Frequency("fsig", self, self.model.fsig.f.ref, index=0), )
+        )
+
+        for node in self.nodes.values():
+            if node.type == NodeType.OPTICAL:
+                continue
+
+            #-----------------------------------------------------------------------------------
+            # Mechanical frequencies
+            #-----------------------------------------------------------------------------------
+            # By default mechanical frequencies just have a single frequency at the Model.fsig.f
+            # However for more complicated systems we can have multiple frequencies.
+            elif node.type == NodeType.MECHANICAL:
+                fs = []
+                freqs = node.frequencies
+                if len(freqs) == 1 and freqs[0] == self.model.fsig.f.ref:
+                    # Most components will just use a single fsig so reuse same object
+                    # for efficient filling later
+                    mechanical_frequencies[node] = fsig
+                else:
+                    for i, sym in enumerate(node.frequencies):
+                        fs.append(
+                            Frequency(
+                                str(fm.eval(keep_changing_symbols=True)),
+                                self,
+                                sym,
+                                index=i,
+                            )
+                        )
+                    mechanical_frequencies[node] = FrequencyContainer(tuple(fs))
+
+            #-----------------------------------------------------------------------------------
+            # Electrical frequencies
+            #-----------------------------------------------------------------------------------
+            elif node.type == NodeType.ELECTRICAL:
+                electrical_frequencies[node] = fsig
+            else:
+                raise ValueError("Unexpected")
+
+        # Get the unique FrequencyContainer objects for filling the info of.
+        # This could be more optimal and dive into the references and check if
+        # frequency containers are actually unique, but this mostly just stops
+        # there being 100s of fsig containers
+        # TODO - optimise this away from a tuple
+        unique_elec_mech_fcnts = tuple(
+            set(self.mechanical_frequencies.values()) |
+            set(self.electrical_frequencies.values())
+        )
+        
+        return signal_frequencies, mechanical_frequencies, electrical_frequencies, unique_elec_mech_fcnts
+                
+    cpdef initialise_workspaces(self):
+        from finesse.components import Connector, Cavity, Variable
+        # TODO ddb - probably need to move away from lists as they aren't that fast to iterate
+        # over. Maybe once we have all the lists filled we can covert them into some PyObject
+        # memoryview
+
+        self.workspaces = []
+        self.to_initial_fill = []
+        self.to_refill = []
+        self.to_rhs_fill = []
+        self.to_rhs_refill = []
+
+        self.cavity_workspaces = {}
+        self.to_scatter_matrix_compute = []
+        self.variable_workspaces = []
+
+        # Get any callbacks for the elements in the model
+        # tell the element that we have now built the model and it
+        # should do some initialisations for running simulations
+        for el in self.model.elements.values():
+            el._setup_changing_params()
+
+            if isinstance(el, Connector):
+                ws = el._get_workspace(self)
+                if ws is None:
+                    continue
+                
+                self.workspaces.append(ws) # store all workspaces here
+
+                # if the connector scatters modes then initialise the
+                # knm workspaces here and store the connector workspace
+                # in to_scatter_matrix_compute for future use
+                if self.is_modal and isinstance(ws, KnmConnectorWorkspace):
+                    (<KnmConnectorWorkspace> ws).initialise_knm_workspaces()
+                    self.to_scatter_matrix_compute.append(ws)
+                    
+                if isinstance(ws, ConnectorWorkspace):
+                    if ws.callback_flag & ConnectorCallbacks.FILL_MATRIX:
+                        self.to_initial_fill.append(ws) # Initial fill all
+                        if ws.refill:
+                            self.to_refill.append(ws)
+
+                    if ws.callback_flag & ConnectorCallbacks.FILL_RHS:
+                        self.to_rhs_fill.append(ws)
+                        if ws.refill:
+                            self.to_rhs_refill.append(ws)
+                elif ws is not None:
+                    # None means the component doesn't want anything
+                    # to do with this simulation
+                    raise Exception("Unexpected workspace type")
+            elif isinstance(el, Variable):
+                ws = el._get_workspace(self)
+                if ws is not None:
+                    self.variable_workspaces.append(ws)
+            elif isinstance(el, Cavity):
+                self.cavity_workspaces[el] = el._get_workspace(self)
+
+        # Compile cy_exprs for changing symbolics, these are stored
+        # in ElementWorkspace.chprm_expr which is used for fast evaluating
+        # of the changing symbolic expressions
+        for ws in self.workspaces:
+            ws.compile_cy_exprs()
+            # Also compile the changing ABCD matrix elements, these are
+            # stored in the relevant cy_expr** field of the associated
+            # workspace -> note that the cy_expr* element is NULL for non
+            # changing elements
+            if self.is_modal:
+                ws.compile_abcd_cy_exprs()
+        for vws in self.variable_workspaces:
+            ws.compile_cy_exprs()
+
+        # refil gets hammered hard so lets stick it in a type array rather than a list
+        self.num_to_refill = len(self.to_refill)
+        self.ptr_to_refill = <PyObject**> malloc(self.num_to_refill * sizeof(PyObject*))
+        if not self.ptr_to_refill:
+            raise MemoryError()
+        cdef int i
+        for i in range(self.num_to_refill):
+            self.ptr_to_refill[i] = <PyObject*>self.to_refill[i]
+
+        self.num_to_rhs_refill = len(self.to_rhs_refill)
+        self.ptr_to_rhs_refill = <PyObject**> malloc(self.num_to_rhs_refill * sizeof(PyObject*))
+        if not self.ptr_to_rhs_refill:
+            raise MemoryError()
+        for i in range(self.num_to_rhs_refill):
+            self.ptr_to_rhs_refill[i] = <PyObject*>self.to_rhs_refill[i]
+
+        # print(self.name)
+        # print("MATRIX")
+        # print("to_refill", self.to_refill)
+        # print("to_rhs_refill", self.to_rhs_refill)    
+
+    
+
+
+
+# TODO remove this once new carrier signal simulation class is done
 cdef class BaseMatrixSimulation(BaseSimulation):
     def active(self):
         return self._M is not None
@@ -36,30 +792,6 @@ cdef class BaseMatrixSimulation(BaseSimulation):
 
     cdef void set_source_fast_2(self, Py_ssize_t rhs_idx, complex_t value):
         self._M.set_rhs(rhs_idx, value)
-
-
-    @property
-    def M(self):
-        """
-        A weak reference to the underlying Matrix object.
-
-        .. note::
-
-            References to the Matrix should not be kept.
-
-        :getter: Returns a weak reference to the underlying matrix (read-only).
-        """
-        return weakref.ref(self._M)
-
-    @property
-    def Mq(self):
-        """
-        A reference to the underlying quantum Matrix object.
-
-        :getter: Returns a reference to the quantum matrix (read-only).
-        """
-        raise NotImplementedError()
-        #return self._Mq
 
     cdef _initialise_submatrices(self):
         cdef NodeInfoEntry node_inf
@@ -82,6 +814,7 @@ cdef class BaseMatrixSimulation(BaseSimulation):
         unique_owners = set(self._edge_owners)
         id_owner = -1
 
+        # for everything that needs to fill the matrix...
         for ws in self.to_initial_fill:
             owner = ws.owner
             id_owner += 1
