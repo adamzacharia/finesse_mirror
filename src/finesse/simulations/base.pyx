@@ -440,28 +440,6 @@ cdef class BaseSimulation:
             elif ws.fn_rhs_py is not None:
                 ws.fn_rhs_py(ws)
 
-    cdef fill_qnoise_rhs(self):
-        raise NotImplementedError()
-        # from finesse.components.node import NodeType
-
-        # if self.is_modal:
-        #     Nhom = self.homs_view.shape[0]
-        # else:
-        #     Nhom = 1
-
-        # for comp in self._components:
-        #     # Fill in all open port vacuum contributions
-        #     for port in comp.ports:
-        #         if port.type != NodeType.OPTICAL or port.is_connected:
-        #             continue
-        #         for freq in self.frequencies:
-        #             for hom in range(Nhom):
-        #                 idx = self.field(port.i, freq.index, hom)
-        #                 self._Mq[idx] = self.model._UNIT_VACUUM / 2 * (1 + freq.carrier.f / self.model.f0)
-        #     # Then ask components for their noise contributions
-        #     if hasattr(comp, "_fill_qnoise_rhs"):
-        #         comp._fill_qnoise_rhs(self)
-
     cdef void update_all_parameter_values(self):
         cdef:
             ElementWorkspace ews
@@ -584,9 +562,9 @@ cdef class BaseSimulation:
         self.model_data.lambda0 = self.model.lambda0
         self.model_data.f0 = C_LIGHT / self.model_data.lambda0
         self.model_data.k0 = 2.0 * PI / self.model_data.lambda0
-        self.model_data.homs_view = model_homs
-        self.model_data.maxtem = np.max(model_homs[:, 0] + model_homs[:, 1])
-        self.model_data.num_HOMs = len(model_homs)
+        self.model_data.homs_view = self.model.homs
+        self.model_data.maxtem = np.max(self.model.homs[:, 0] + self.model.homs[:, 1])
+        self.model_data.num_HOMs = len(self.model.homs)
         self.model_data.x_scale = self.model._x_scale
         if self.model.fsig.f.value is None:
             self.model_data.fsig = 0
@@ -596,7 +574,6 @@ cdef class BaseSimulation:
         self.model_data.zero_tem00_gouy = self.model.phase_config.ZERO_TEM00_GOUY
 
     def _initialise(self):
-        model_homs = self.model.homs
         self.homs_view     = self.model.homs
         self._components   = self.model.components
         self._detectors    = self.model.detectors
@@ -1016,7 +993,7 @@ cdef class BaseSimulation:
             )
             self._c_node_info[i] = node_info_entry
             finfo_ptr = NULL
-
+            # TODO ddb not a node info thing, don't know why it's here
             if not self.is_audio:
                 assert(n.type is NodeType.OPTICAL)
                 if self.is_modal:

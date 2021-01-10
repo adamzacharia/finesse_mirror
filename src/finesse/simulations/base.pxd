@@ -118,7 +118,6 @@ cdef class BaseSimulation:
 
         public list _edge_owners
         list _fill_rhs
-        list _set_gouy_phases
 
         public list workspaces
         public list variable_workspaces
@@ -171,7 +170,6 @@ cdef class BaseSimulation:
     cdef initial_fill(self)
     cdef refill(self)
     cdef fill_rhs(self)
-    cdef fill_qnoise_rhs(self)
 
     cdef void update_all_parameter_values(self)
 
@@ -198,5 +196,6 @@ cdef class BaseSimulation:
     cdef _init_frequency_info(self)
     cdef _update_frequency_info(self)
     cpdef _clear_workspace(self)
+    
     cdef void set_source_fast(self, Py_ssize_t node_id, Py_ssize_t freq_idx, Py_ssize_t hom_idx, complex_t value)
     cdef void set_source_fast_2(self, Py_ssize_t rhs_idx, complex_t value)
