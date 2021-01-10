@@ -53,8 +53,7 @@ cdef class MirrorValues(BaseCValues):
 
 cdef class MirrorConnections:
     def __cinit__(self, object mirror, BaseSimulation sim):
-        # Only 1D arrays of views as spaces don't
-        # couple frequencies together.
+        # Only 1D arrays of submatrices as no frequency coupling happening
         Nf = sim.num_frequencies
         self.P1i_P1o = SubCCSView1DArray(sim.num_frequencies)
         self.P2i_P2o = SubCCSView1DArray(sim.num_frequencies)
