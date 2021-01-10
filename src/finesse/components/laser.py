@@ -153,16 +153,6 @@ class Laser(Connector, FrequencyGenerator):
         # if sim.is_modal: self._update_tem_gouy_phases(sim)
         return ws
 
-    def _fill_qnoise_rhs(self, sim):
-        for freq in sim.frequencies:
-            for hom in range(sim.nhoms):
-                idx = sim.field(self.p1.o, freq.index, hom)
-                # TODO: this should be max(UNIT_VACUUM, self.noise) once/if
-                # laser noise attribute is implemented
-                sim.Mq[idx] = (
-                    sim.model._UNIT_VACUUM / 2 * (1 + freq.carrier.f / sim.model.f0)
-                )
-
     def _couples_frequency(self, ws, connection, frequency_in, frequency_out):
         # The only connections we have are signal inputs to optical output
         # And all the inputs should generate any output.
