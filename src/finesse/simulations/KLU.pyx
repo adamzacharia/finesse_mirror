@@ -106,12 +106,6 @@ cdef class KLUSimulation(BaseMatrixSimulation):
         self.fill_rhs()
         self.solve()
 
-        # TODO ddb: this should be chcking audio and that we have quantum calculations going on
-        # TODO ddb: create sparse noise source matrix
-        # TODO ddb: noise calculations probably more generic than just quantum
-        # if self.is_audio:
-        #     self._Mq = np.zeros(self._M.num_equations)
-
         return self
 
     def __exit__(self, type_, value, traceback):
