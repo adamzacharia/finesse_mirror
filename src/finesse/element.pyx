@@ -451,7 +451,7 @@ cdef class ElementWorkspace:
                     if p.is_changing:
                         if p.state == ParameterState.Symbolic:
                             self.chprm_expr[i] = cy_expr_new()
-                            
+
                         self.chprm[i] = <PyObject*>p
                         Py_XINCREF(self.chprm[i])
                         (<BaseCValues>self.values).get_param_ptr(p.name, &self.chprm_target[i])
@@ -495,13 +495,16 @@ cdef class ElementWorkspace:
             for i in range(self.num_changing_parameters):
                 if self.chprm_target[i] == NULL or self.chprm[i] == NULL:
                     raise MemoryError()
-                
+
                 if (<Parameter>self.chprm[i]).state == ParameterState.Numeric:
                     self.chprm_target[i][0] = (<Parameter>self.chprm[i]).__cvalue
                 elif (<Parameter>self.chprm[i]).state == ParameterState.NONE:
                     self.chprm_target[i][0] = 0 # maybe should be NaN?
                 elif (<Parameter>self.chprm[i]).state == ParameterState.Symbolic:
                     self.chprm_target[i][0] = cy_expr_eval(self.chprm_expr[i])
+                    # Make sure __cvalue of symbolic parameters get updated too so that
+                    # anything that relies on address of this uses correct value
+                    (<Parameter>self.chprm[i]).__cvalue = self.chprm_target[i][0]
                 else:
                     raise ValueError("Parameter state was unexpected")
 

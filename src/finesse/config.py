@@ -203,7 +203,7 @@ class FinesseConfig(RawConfigParser, metaclass=Singleton):
         from .environment import IS_WINDOWS
 
         if IS_WINDOWS:
-            config_dir = Path(os.environ.get("APPDATA"), Path.home())
+            config_dir = Path(os.environ.get("APPDATA"), Path.home() / ".config")
         else:
             config_dir = Path(
                 os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")
