@@ -9,8 +9,8 @@ stages:
   - docs
   - deploy
 
-# Build and install Finesse in conda environment.
-build/conda:
+# Template to build and install Finesse in a conda environment.
+.template/build/conda: &template-build-conda
   stage: build
   needs: []
   script:
@@ -26,25 +26,66 @@ build/conda:
     paths:
       - .env
 
-test/functional:
+build/conda/3.7:
+  <<: *template-build-conda
+  before_script:
+    - sed -i -E "s/python [><=][=] [[:digit:]].[[:digit:]]/python == 3.7/g" environment.yml
+
+build/conda/3.8:
+  <<: *template-build-conda
+  before_script:
+    - sed -i -E "s/python [><=][=] [[:digit:]].[[:digit:]]/python == 3.8/g" environment.yml
+
+build/conda/3.9:
+  <<: *template-build-conda
+  before_script:
+    - sed -i -E "s/python [><=][=] [[:digit:]].[[:digit:]]/python == 3.9/g" environment.yml
+
+.template/test/functional: &template-test-functional
   stage: test
-  needs:
-    - build/conda
   before_script:
     - source activate ./.env  # Needs to be "source", not "conda".
     - pip install -r requirements-test.txt
   script:
     - pytest tests/functional
 
-test/validation:
-  stage: test
+test/functional/3.7:
+  <<: *template-test-functional
   needs:
-    - build/conda
+    - build/conda/3.7
+
+test/functional/3.8:
+  <<: *template-test-functional
+  needs:
+    - build/conda/3.8
+
+test/functional/3.9:
+  <<: *template-test-functional
+  needs:
+    - build/conda/3.9
+
+.template/test/validation: &template-test-validation
+  stage: test
   before_script:
     - source activate ./.env  # Needs to be "source", not "conda".
     - pip install -r requirements-test.txt
   script:
     - pytest tests/validation
+
+test/validation/3.7:
+  <<: *template-test-validation
+  needs:
+    - build/conda/3.7
+
+test/validation/3.8:
+  <<: *template-test-validation
+  needs:
+    - build/conda/3.8
+
+test/validation/3.9:
+  <<: *template-test-validation
+  needs:
+    - build/conda/3.9
 
 test/validation/best:
  stage: test
