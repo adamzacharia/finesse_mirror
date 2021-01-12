@@ -7,8 +7,8 @@ from finesse.detectors.workspace cimport (
     OutputFuncWrapper,
 )
 from finesse.element cimport BaseCValues
-from finesse.simulations.base cimport BaseSimulation, frequency_info_t
-
+from finesse.simulations.base cimport BaseSimulation
+from finesse.frequency cimport frequency_info_t
 
 cdef enum ScanningAxis:
     XAXIS,

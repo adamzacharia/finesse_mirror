@@ -1,29 +1,8 @@
 cimport numpy as np
 from finesse.cymath cimport complex_t
-from finesse.components.workspace cimport ConnectorWorkspace
 from finesse.tracing.ctracer cimport TraceForest, TraceTree
-
+from finesse.frequency cimport frequency_info_t, FrequencyContainer
 from cpython.ref cimport PyObject
-
-
-cdef struct frequency_info:
-    double f
-    double f_car
-    Py_ssize_t index
-    Py_ssize_t audio_order
-    Py_ssize_t audio_carrier_index
-    Py_ssize_t audio_lower_index
-    Py_ssize_t audio_upper_index
-
-
-ctypedef frequency_info frequency_info_t
-
-
-cdef class FrequencyContainer:
-    cdef readonly:
-        Py_ssize_t size
-        tuple frequencies
-        frequency_info_t[::1] frequency_info
 
 
 cdef struct NodeInfoEntry:
@@ -103,8 +82,6 @@ cdef class BaseSimulation:
         # determined automatically by TraceForest code)
         bint retrace
         bint manual_rhs # If true run call won't clear/fill rhs
-        tuple _components
-        tuple _detectors
 
         public dict _submatrices
 
@@ -117,7 +94,6 @@ cdef class BaseSimulation:
         const complex_t[::1] out_view
 
         public list _edge_owners
-        list _fill_rhs
 
         public list workspaces
         public list variable_workspaces

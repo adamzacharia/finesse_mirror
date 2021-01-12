@@ -16,7 +16,7 @@ from finesse.cymath.math cimport float_eq
 from finesse.cymath.gaussbeam cimport transform_q
 from finesse.element cimport ElementWorkspace
 from finesse.frequency cimport Frequency
-from finesse.components.workspace cimport ConnectorCallbacks
+from finesse.components.workspace cimport ConnectorCallbacks, ConnectorWorkspace
 from finesse.components.node import NodeType
 
 from finesse.components.modal.workspace cimport KnmConnectorWorkspace
@@ -47,24 +47,6 @@ cdef extern from "constants.h":
 
 
 LOGGER = logging.getLogger(__name__)
-
-
-cdef class FrequencyContainer:
-    """Contains an array of frequency objects and their associated
-    faster access C struct information. 
-    """
-
-    def __init__(self, frequencies):
-        self.size = len(frequencies)
-        self.frequencies = frequencies
-        cdef frequency_info_t* ptr = <frequency_info_t*> malloc(self.size * sizeof(frequency_info_t))
-        if not ptr:
-            raise MemoryError()
-        self.frequency_info = <frequency_info_t[:self.size]> ptr
-
-    def __dealloc__(self):
-        if self.size:
-            free(&(self.frequency_info[0]))
 
 
 cdef class ModelData:
@@ -575,8 +557,6 @@ cdef class BaseSimulation:
 
     def _initialise(self):
         self.homs_view     = self.model.homs
-        self._components   = self.model.components
-        self._detectors    = self.model.detectors
         self._submatrices  = {}
         self.out_view = None
 
@@ -1017,9 +997,6 @@ cdef class BaseSimulation:
         for el in set(nx.get_edge_attributes(self.model.network, "owner").values()):
             self._edge_owners.append(el())
 
-        # Store all the elements that might fill the RHS
-        self._fill_rhs = []
-
         # TODO ddb - probably need to move away from lists as they aren't that fast to iterate
         # over. Maybe once we have all the lists filled we can covert them into some PyObject
         # memoryview
@@ -1036,9 +1013,6 @@ cdef class BaseSimulation:
         # tell the element that we have now built the model and it
         # should do some initialisations for running simulations
         for el in self.model.elements.values():
-            if hasattr(el, "_fill_rhs") and self.is_matrix_sim:
-                self._fill_rhs.append(el._fill_rhs)
-
             el._setup_changing_params()
 
             if isinstance(el, Connector):

@@ -29,25 +29,19 @@ cdef class FillFuncWrapper:
 class Connections:
     """This is a container object for storing the connection submatrices defined by
     a component. This is used in the default case where no optimised C class is provided."""
-    def __init__(self, sim):
-        self.sim = sim
+    pass
+    # TODO ddb not entirely sure this sim reference is required
+    #def __init__(self, sim):
+    #    self.sim = sim
 
-
-cdef class ConnectorWorkspace(ElementWorkspace):
-    """
-    This workspace represents the basic container for storing details
-    for modelling Connector elements - those which form edges and nodes
-    in a model.
-    """
-    def __init__(self, object owner, BaseSimulation sim, bint refill, object connections=None, object values=None):
-        super().__init__(owner, values)
+cdef class ConnectorMatrixSimulationInfo:
+    def __init__(self, bint refill, object connections=None):
         self.fn_c = None
         self.fn_py = None
         self.fn_rhs_c = None
         self.fn_rhs_py = None
         self.refill = refill
-        self.sim = sim
-        self.connections = connections or Connections(sim)
+        self.connections = connections or Connections()
         self.connection_settings = {}
 
     def set_fill_fn(self, callback):
@@ -76,5 +70,27 @@ cdef class ConnectorWorkspace(ElementWorkspace):
 
         self.callback_flag = <ConnectorCallbacks> (self.callback_flag | ConnectorCallbacks.FILL_RHS)
 
+cdef class ConnectorWorkspace(ElementWorkspace):
+    """
+    This workspace represents the basic container for storing details
+    for modelling Connector elements - those which form edges and nodes
+    in a model.
+    """
+    def __init__(
+        self,
+        object owner,
+        ConnectorMatrixSimulationInfo sim,
+        bint carrier_refill,
+        bint signal_refill,
+        object carrier_connections=None,
+        object signal_connections=None,
+        object values=None
+    ):
+        super().__init__(owner, values)
+        self.sim = sim
+        self.carrier = ConnectorMatrixSimulationInfo(carrier_refill, carrier_connections)
+        self.signal = ConnectorMatrixSimulationInfo(signal_refill, signal_connections)
+
     cpdef compile_abcd_cy_exprs(self):
+    # TODO ddb shouldn't this raise a not implemented error?
         pass

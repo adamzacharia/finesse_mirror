@@ -26,6 +26,7 @@ from finesse.knm cimport (
 )
 from finesse.cmatrix cimport SubCCSView, SubCCSView1DArray
 from finesse.symbols import Symbol
+from finesse.simulations.basematrix cimport CarrierSignalMatrixSimulation
 
 from cpython.ref cimport PyObject, Py_XINCREF, Py_XDECREF
 from libc.string cimport strcmp, memcpy
@@ -51,62 +52,89 @@ cdef class MirrorValues(BaseCValues):
         self.setup(params, sizeof(ptr), <double**>&ptr)
 
 
-cdef class MirrorConnections:
-    def __cinit__(self, object mirror, BaseSimulation sim):
+cdef class MirrorOpticalConnections:
+    """Contains C accessible references to submatrices for 
+    optical connections for this element. Should be accessed
+    when performing carrier simulations.
+    """
+    def __cinit__(self, object mirror, CarrierSignalMatrixSimulation sim):
         # Only 1D arrays of submatrices as no frequency coupling happening
-        Nf = sim.num_frequencies
-        self.P1i_P1o = SubCCSView1DArray(sim.num_frequencies)
-        self.P2i_P2o = SubCCSView1DArray(sim.num_frequencies)
-        self.P1i_P2o = SubCCSView1DArray(sim.num_frequencies)
-        self.P2i_P1o = SubCCSView1DArray(sim.num_frequencies)
-        self.conn_ptrs.P1i_P1o = <PyObject**>self.P1i_P1o.views
-        self.conn_ptrs.P2i_P2o = <PyObject**>self.P2i_P2o.views
-        self.conn_ptrs.P1i_P2o = <PyObject**>self.P1i_P2o.views
-        self.conn_ptrs.P2i_P1o = <PyObject**>self.P2i_P1o.views
+        cdef int Nf = sim.carrier.optical_frequencies.size
+
+        self.P1i_P1o = SubCCSView1DArray(Nf)
+        self.P2i_P2o = SubCCSView1DArray(Nf)
+        self.P1i_P2o = SubCCSView1DArray(Nf)
+        self.P2i_P1o = SubCCSView1DArray(Nf)
+        self.opt_conn_ptrs.P1i_P1o = <PyObject**>self.P1i_P1o.views
+        self.opt_conn_ptrs.P2i_P2o = <PyObject**>self.P2i_P2o.views
+        self.opt_conn_ptrs.P1i_P2o = <PyObject**>self.P1i_P2o.views
+        self.opt_conn_ptrs.P2i_P1o = <PyObject**>self.P2i_P1o.views
+
+
+cdef class MirrorSignalConnections(MirrorOpticalConnections):
+    """Contains C accessible references to submatrices for 
+    optical, electrical, and mechanical connections for this
+    element. Should be accessed when performing signal
+    simulations.
+    """
+    def __cinit__(self, object mirror, CarrierSignalMatrixSimulation sim):
+        cdef:
+            int Nfo = sim.signal.optical_frequencies.size
+            int Nmz1 = sim.signal.mechanical_frequencies.size
+            int Nmz2 = sim.signal.mechanical_frequencies.size
+        assert(sim.signal is not None)
+        super().__cinit__(mirror, sim)
 
         Nmz = mirror.mech.z.num_frequencies # num of mechanic frequencies
-        self.P1i_Fz = SubCCSView2DArray(sim.num_frequencies, Nmz)
-        self.P1o_Fz = SubCCSView2DArray(sim.num_frequencies, Nmz)
-        self.P2i_Fz = SubCCSView2DArray(sim.num_frequencies, Nmz)
-        self.P2o_Fz = SubCCSView2DArray(sim.num_frequencies, Nmz)
-        self.Z_P1o = SubCCSView2DArray(Nmz, sim.num_frequencies)
-        self.Z_P2o = SubCCSView2DArray(Nmz, sim.num_frequencies)
+        self.P1i_Fz = SubCCSView2DArray(Nfo, Nmz1)
+        self.P1o_Fz = SubCCSView2DArray(Nfo, Nmz1)
+        self.P2i_Fz = SubCCSView2DArray(Nfo, Nmz2)
+        self.P2o_Fz = SubCCSView2DArray(Nfo, Nmz2)
+        self.Z_P1o = SubCCSView2DArray(Nmz1, Nfo)
+        self.Z_P2o = SubCCSView2DArray(Nmz2, Nfo)
 
-        self.conn_ptrs.P1i_Fz = <PyObject***>self.P1i_Fz.views
-        self.conn_ptrs.P2i_Fz = <PyObject***>self.P2i_Fz.views
-        self.conn_ptrs.P1o_Fz = <PyObject***>self.P1o_Fz.views
-        self.conn_ptrs.P2o_Fz = <PyObject***>self.P2o_Fz.views
-        self.conn_ptrs.Z_P1o = <PyObject***>self.Z_P1o.views
-        self.conn_ptrs.Z_P2o = <PyObject***>self.Z_P2o.views
+        self.sig_conn_ptrs.P1i_Fz = <PyObject***>self.P1i_Fz.views
+        self.sig_conn_ptrs.P2i_Fz = <PyObject***>self.P2i_Fz.views
+        self.sig_conn_ptrs.P1o_Fz = <PyObject***>self.P1o_Fz.views
+        self.sig_conn_ptrs.P2o_Fz = <PyObject***>self.P2o_Fz.views
+        self.sig_conn_ptrs.Z_P1o = <PyObject***>self.Z_P1o.views
+        self.sig_conn_ptrs.Z_P2o = <PyObject***>self.Z_P2o.views
 
 
 cdef class MirrorWorkspace(KnmConnectorWorkspace):
-    def __init__(self, owner, BaseSimulation sim, refill):
+    def __init__(self, owner, CarrierSignalMatrixSimulation sim, refill):
         self.str_couplings = ("11", "12", "21", "22")
 
         super().__init__(
             owner,
             sim,
             refill,
-            MirrorConnections(owner, sim),
+            MirrorOpticalConnections(owner, sim),
+            MirrorSignalConnections(owner, sim) if sim.signal else None,
             MirrorValues()
         )
-        self.mc = self.connections
+        
+        self.mcc = self.carrier_connections
+        self.mcs = self.signal_connections
         self.mv = self.values
 
-        self.P1i_id = sim.node_id(owner.p1.i)
-        self.P1o_id = sim.node_id(owner.p1.o)
-        self.P2i_id = sim.node_id(owner.p2.i)
-        self.P2o_id = sim.node_id(owner.p2.o)
+        # These are only use for beam tracing as far as I can tell
+        # for the beam tracing, which only has optical nodes.
+        self.P1i_id = sim.carrier.node_id(owner.p1.i)
+        self.P1o_id = sim.carrier.node_id(owner.p1.o)
+        self.P2i_id = sim.carrier.node_id(owner.p2.i)
+        self.P2o_id = sim.carrier.node_id(owner.p2.o)
 
-        if sim.DC is not None:
-            self.car_p1o_rhs_idx = sim.DC.get_node_info(owner.p1.o)['rhs_index']
-            self.car_p2o_rhs_idx = sim.DC.get_node_info(owner.p2.o)['rhs_index']
-            self.car_p1i_rhs_idx = sim.DC.get_node_info(owner.p1.i)['rhs_index']
-            self.car_p2i_rhs_idx = sim.DC.get_node_info(owner.p2.i)['rhs_index']
-            self.car_p_num_hom = sim.DC.get_node_info(owner.p1.o)['nhoms']
+        if sim.signal:
+            # If we have a signal simulation then we need to cache some indicies
+            # for grabbing data when filling
+            self.car_p1o_rhs_idx = sim.carrier_index.get_node_info(owner.p1.o)['rhs_index']
+            self.car_p2o_rhs_idx = sim.carrier_index.get_node_info(owner.p2.o)['rhs_index']
+            self.car_p1i_rhs_idx = sim.carrier_index.get_node_info(owner.p1.i)['rhs_index']
+            self.car_p2i_rhs_idx = sim.carrier_index.get_node_info(owner.p2.i)['rhs_index']
+            self.car_p_num_hom = sim.carrier_index.get_node_info(owner.p1.o)['nhoms']
             # Get a reference to the mechanical node frequencies
-            self.z_mech_freqs = sim.mechanical_frequencies[owner.mech.z].frequency_info
+            self.z_mech_freqs = sim.signal.mechanical_frequencies[owner.mech.z].frequency_info
 
         self.sym_abcd_Cs[:] = [
             NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL
@@ -386,9 +414,34 @@ cdef class MirrorWorkspace(KnmConnectorWorkspace):
             &self.K21_ws_y, qy_p1o_matched_trns, q_p1o.qy, ybeta, beta_factor_21, self.nr1, lambda0, maxtem,
         )
 
+cdef inline void mirror_fill_optical_2_optical(
+        mirror_optical_connections *conn,
+        MirrorWorkspace ws,
+        frequency_info_t *freq,
+        double r,
+        complex_t it,
+        double phi
+    ):
+    cdef double phase_shift = 2.0 * phi * (1 + freq.f / ws.sim.model_data.f0)
+    cdef complex_t tuning = cexp(1.0j * phase_shift)
+    cdef complex_t ctuning = conj(tuning)
+    # Reflections
+    (<SubCCSView>conn.P1i_P1o[freq.index]).fill_za_zm_2(
+        r * tuning, ws.K11.ptr, ws.K11.stride1, ws.K11.stride2
+    )
+    (<SubCCSView>conn.P2i_P2o[freq.index]).fill_za_zm_2(
+        r * ctuning, ws.K22.ptr, ws.K22.stride1, ws.K22.stride2
+    )
+    # Transmission
+    (<SubCCSView>conn.P1i_P2o[freq.index]).fill_za_zm_2(
+        it, ws.K12.ptr, ws.K12.stride1, ws.K12.stride2
+    )
+    (<SubCCSView>conn.P2i_P1o[freq.index]).fill_za_zm_2(
+        it, ws.K21.ptr, ws.K21.stride1, ws.K21.stride2
+    )
 
-mirror_fill = FillFuncWrapper.make_from_ptr(c_mirror_fill)
-cdef object c_mirror_fill(ConnectorWorkspace cws):
+mirror_carrier_fill = FillFuncWrapper.make_from_ptr(c_mirror_carrier_fill)
+cdef object c_mirror_carrier_fill(ConnectorWorkspace cws):
     r"""
     Fills the sub-matrix of the interferometer matrix held by `sim`, corresponding
     to the `mirror` component.
@@ -454,55 +507,47 @@ cdef object c_mirror_fill(ConnectorWorkspace cws):
         MirrorWorkspace ws = <MirrorWorkspace>cws
         complex_t _it = 1.0j * sqrt(ws.mv.T)
         double _r = sqrt(ws.mv.R)
-
         double phi = radians(ws.mv.phi)
-        double phase_shift
-        double phi_c
-        double f_car
-        complex_t _tuning
-        complex_t _ctuning
+        Py_ssize_t i
+        mirror_optical_connections *conn = &ws.mcc.opt_conn_ptrs
+        frequency_info_t *frequencies
 
-        Py_ssize_t _i
-        mirror_connections conn = <mirror_connections> ws.mc.conn_ptrs
-        mirror_connections *ptr_conn = <mirror_connections*>&ws.mc.conn_ptrs
+    frequencies = ws.sim.carrier.optical_frequencies.frequency_info
+
+    for i in range(ws.sim.num_frequencies):
+        mirror_fill_optical_2_optical(conn, ws, &(frequencies[i]), _r, _it, phi)
+
+
+mirror_signal_fill = FillFuncWrapper.make_from_ptr(c_mirror_signal_fill)
+cdef object c_mirror_signal_fill(ConnectorWorkspace cws):
+    cdef:
+        MirrorWorkspace ws = <MirrorWorkspace>cws
+        complex_t _it = 1.0j * sqrt(ws.mv.T)
+        double _r = sqrt(ws.mv.R)
+        double phi = radians(ws.mv.phi)
+        Py_ssize_t i
+        mirror_optical_connections *conn = &ws.mcs.opt_conn_ptrs
+        mirror_signal_connections *sconn = &ws.mcs.sig_conn_ptrs
         frequency_info_t *freq
-        int i
+        frequency_info_t *frequencies
 
-    # TODO these can all be computed in the workspace init
+    frequencies = ws.sim.signal.optical_frequencies.frequency_info
     ws.z_to_field = 1j * ws.sim.model_data.k0 * _r * ws.sim.model_data.x_scale
     ws.field_to_Fz = 1 / (C_LIGHT * ws.sim.model_data.x_scale)
 
     for i in range(ws.sim.num_frequencies):
-        freq = &(ws.sim.frequency_info[i])
-        phase_shift = 2.0 * phi * (1 + freq.f / ws.sim.model_data.f0)
-        _tuning = cexp(1.0j * phase_shift)
-        _ctuning = conj(_tuning)
+        freq = &(frequencies[i])
+        mirror_fill_optical_2_optical(conn, ws, freq, _r, _it, phi)
 
-        # Reflections
-        (<SubCCSView>conn.P1i_P1o[freq.index]).fill_za_zm_2(
-            _r * _tuning, ws.K11.ptr, ws.K11.stride1, ws.K11.stride2
-        )
-        (<SubCCSView>conn.P2i_P2o[freq.index]).fill_za_zm_2(
-            _r * _ctuning, ws.K22.ptr, ws.K22.stride1, ws.K22.stride2
-        )
-        # Transmission
-        (<SubCCSView>conn.P1i_P2o[freq.index]).fill_za_zm_2(
-            _it, ws.K12.ptr, ws.K12.stride1, ws.K12.stride2
-        )
-        (<SubCCSView>conn.P2i_P1o[freq.index]).fill_za_zm_2(
-            _it, ws.K21.ptr, ws.K21.stride1, ws.K21.stride2
-        )
-
-        if ws.sim.is_audio:
-            if ws.z_mech_freqs.size == 1:
-                single_z_mechanical_frequency_signal_calc(ws, ptr_conn, freq, phi, 0, freq.audio_carrier_index)
-            else:
-                multiple_z_mechanical_freq_signal_calc(ws, ptr_conn, freq, phi)
+        if ws.z_mech_freqs.size == 1:
+            single_z_mechanical_frequency_signal_calc(ws, sconn, freq, phi, 0, freq.audio_carrier_index)
+        else:
+            multiple_z_mechanical_freq_signal_calc(ws, sconn, freq, phi)
 
 
 cdef void multiple_z_mechanical_freq_signal_calc (
         MirrorWorkspace ws,
-        mirror_connections *conn,
+        mirror_signal_connections *conn,
         frequency_info_t *freq,
         double phi
     ):
@@ -534,38 +579,39 @@ cdef void multiple_z_mechanical_freq_signal_calc (
 
 cdef void single_z_mechanical_frequency_signal_calc (
         MirrorWorkspace ws,
-        mirror_connections *conn,
+        mirror_signal_connections *conn,
         frequency_info_t *freq,
         double phi,
         Py_ssize_t z_freq_idx,
         Py_ssize_t carrier_index
     ):
     cdef:
+        complex_t _tuning, _ctuning
         const complex_t* c_p1_i = NULL
         const complex_t* c_p2_i = NULL
         const complex_t* c_p1_o = NULL
         const complex_t* c_p2_o = NULL
 
     # Get incoming/outgoing carrier field amplitudes
-    c_p1_i = &ws.sim.DC.out_view[ws.sim.field_fast_2(
+    c_p1_i = &ws.sim.carrier.out_view[ws.sim.carrier.field_fast_2(
         ws.car_p1i_rhs_idx,
         ws.car_p_num_hom,
         carrier_index,
         0
     )]
-    c_p2_i = &ws.sim.DC.out_view[ws.sim.field_fast_2(
+    c_p2_i = &ws.sim.carrier.out_view[ws.sim.carrier.field_fast_2(
         ws.car_p2i_rhs_idx,
         ws.car_p_num_hom,
         carrier_index,
         0
     )]
-    c_p1_o = &ws.sim.DC.out_view[ws.sim.field_fast_2(
+    c_p1_o = &ws.sim.carrier.out_view[ws.sim.carrier.field_fast_2(
         ws.car_p1o_rhs_idx,
         ws.car_p_num_hom,
         carrier_index,
         0
     )]
-    c_p2_o = &ws.sim.DC.out_view[ws.sim.field_fast_2(
+    c_p2_o = &ws.sim.carrier.out_view[ws.sim.carrier.field_fast_2(
         ws.car_p2o_rhs_idx,
         ws.car_p_num_hom,
         carrier_index,

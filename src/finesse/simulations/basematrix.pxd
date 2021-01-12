@@ -1,7 +1,10 @@
-from finesse.simulations.base cimport BaseSimulation, NodeInfoEntry, FrequencyContainer, frequency_info_t
 from finesse.cmatrix cimport CCSMatrix
 from finesse.cymath cimport complex_t
-
+from finesse.tracing.ctracer cimport TraceForest, TraceTree
+from finesse.simulations.base cimport ModelData, NodeBeamParam, BaseSimulation, NodeInfoEntry
+from finesse.frequency cimport frequency_info_t, FrequencyContainer, Frequency
+from cpython.ref cimport PyObject
+from finesse.components.workspace cimport ConnectorWorkspace
 
 cdef class MatrixSystemSolver:
     cdef:
@@ -11,9 +14,10 @@ cdef class MatrixSystemSolver:
         readonly dict nodes_idx
         NodeInfoEntry* _c_node_info
         readonly FrequencyContainer optical_frequencies
-        readonly int nhoms
+        readonly int nhoms  
         const complex_t[::1] out_view
 
+    cpdef setup_nodes(self, list nodes)
     cdef initial_fill(self)
     cdef refill(self)
     cdef clear_rhs(self)
@@ -21,8 +25,11 @@ cdef class MatrixSystemSolver:
     cdef solve(self)
 
     cdef get_node_matrix_params(self, node, Py_ssize_t *Ns, Py_ssize_t *Nf, frequency_info_t** fptr)
-    cpdef fill_node_info(self)
+    cdef Frequency get_node_frequencies(self, node)
+    cdef object get_workspace_connection_object(self, ConnectorWorkspace workspace)
+
     cdef update_frequency_info(self)
+    cdef assign_submatrices(self, workspaces)
 
     cpdef Py_ssize_t findex(self, object node, Py_ssize_t freq)
     cdef Py_ssize_t findex_fast(self, Py_ssize_t node_id, Py_ssize_t freq) nogil
@@ -54,11 +61,15 @@ cdef class SignalMatrixSystemSolver(MatrixSystemSolver):
         readonly tuple unique_fcnt # Unique frequency containers for mech/elec
 
 
-cdef class CarrierSignalMatrixSimulation(BaseSimulation):
+cdef class CarrierSignalMatrixSimulation:
     cdef:
         readonly MatrixSystemSolver carrier
         readonly MatrixSystemSolver signal
         readonly bint compute_signals
+        # mode indices only ever need to be indexed or iterated over
+        # so make it a readonly memoryview on the models' homs array
+        readonly int[:, ::1] homs_view
+
         public list workspaces
         public list variable_workspaces
         list to_initial_fill
@@ -71,10 +82,18 @@ cdef class CarrierSignalMatrixSimulation(BaseSimulation):
         PyObject** ptr_to_rhs_refill
         int num_to_rhs_refill
 
+        # Tracing stuff
         public dict cavity_workspaces
+        NodeBeamParam* trace
+        readonly TraceForest trace_forest
+        bint retrace
 
         # List of workspaces for components which scatter modes
         list to_scatter_matrix_compute
+        readonly ModelData model_data
+        object __weakref__
+        
+    cpdef initialise_workspaces(self)
 
 cdef class BaseMatrixSimulation(BaseSimulation):
     cdef:

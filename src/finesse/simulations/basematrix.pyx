@@ -16,9 +16,12 @@ cimport cython
 from finesse.cmatrix cimport CCSMatrix
 from finesse.components.node import NodeType
 from finesse.simulations.base cimport BaseSimulation, NodeInfoEntry
-from finesse.frequency cimport Frequency
+from finesse.frequency cimport Frequency, frequency_info_t
 from finesse.components.workspace cimport ConnectionSetting
 from finesse.cymath cimport complex_t
+from finesse.components.workspace cimport ConnectorWorkspace, FillFuncWrapper
+from finesse.components.modal.workspace cimport KnmConnectorWorkspace
+from finesse.components.workspace cimport ConnectorCallbacks
 
 LOGGER = logging.getLogger(__name__)
 
@@ -489,12 +492,17 @@ cdef class SignalMatrixSystemSolver(MatrixSystemSolver):
         super().__init__(nodes, optical_frequencies, num_optical_homs)
 
     cdef get_node_matrix_params(self, node, Py_ssize_t *Ns, Py_ssize_t *Nf, frequency_info_t** fptr):
-        """For a given node in the simulation this should set a tuple of information
+        """For a given node in the simulation this should set a the provided pointers
         regarding the number of states and submatricies that are required in the matrix:
             - Number of unique states at the node per frequency
             - Number of frequencies
             - Pointer to frequency_info_t for details on the number of frequencies
         """
+        assert(Ns)
+        assert(Nf)
+        assert(fptr)
+        assert(fptr[0])
+
         cdef FrequencyContainer ficnt
 
         if node.type is NodeType.OPTICAL:
@@ -518,22 +526,31 @@ cdef class SignalMatrixSystemSolver(MatrixSystemSolver):
             raise Exception("Node type not handled")
 
     cdef Frequency get_node_frequencies(self, node):
-        if nio[1].type == NodeType.OPTICAL:
+        if node.type == NodeType.OPTICAL:
             return self.optical_frequencies.frequencies
-        elif nio[1].type == NodeType.MECHANICAL:
+        elif node.type == NodeType.MECHANICAL:
             return self.mechanical_frequencies[node].frequencies
-        elif nio[1].type == NodeType.ELECTRICAL:
+        elif node.type == NodeType.ELECTRICAL:
             return self.electrical_frequencies[node].frequencies
         else:
             raise ValueError()
 
 
-cdef class CarrierSignalMatrixSimulation(BaseSimulation):
+cdef class CarrierSignalMatrixSimulation:
     """A matrix based simulation which models the DC build of optical
     fields (carriers) and optionally a signal simulation, which models
     small AC oscillations throughout the system around the DC operating
     point.
+
+    This simualations class contains two solvers, one for the carrier
+    optical fields, and another for the signal simulations consisting of 
+    optical, electrical, and mechanical.
     """
+    def __init__(self, model, unicode name, bint needs_matrix=True):
+        self.model = model
+        self.name = name
+        self.any_frequencies_changing = True
+        self.trace = NULL
 
     def build(self):
         self.compute_signals = self.model.fsig.f.value is not None

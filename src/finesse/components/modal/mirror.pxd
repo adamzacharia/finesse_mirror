@@ -1,8 +1,8 @@
 from finesse.cmatrix cimport SubCCSView, SubCCSView1DArray, SubCCSView2DArray
 from finesse.knm cimport KnmMatrix, KnmWorkspace
 from finesse.cymath cimport complex_t
-from finesse.simulations.base cimport frequency_info_t, ModelData, NodeBeamParam
-from finesse.simulations cimport BaseSimulation
+from finesse.simulations.base cimport ModelData, NodeBeamParam
+from finesse.frequency cimport frequency_info_t
 from finesse.element cimport BaseCValues
 from finesse.components.workspace cimport ConnectorWorkspace, FillFuncWrapper
 from finesse.components.modal.workspace cimport KnmConnectorWorkspace
@@ -31,12 +31,13 @@ cdef class MirrorValues(BaseCValues):
         double xbeta
         double ybeta
 
-cdef struct mirror_connections:
+cdef struct mirror_optical_connections:
     PyObject** P1i_P1o
     PyObject** P1i_P2o
     PyObject** P2i_P1o
     PyObject** P2i_P2o
 
+cdef struct mirror_signal_connections:
     PyObject*** P1i_Fz
     PyObject*** P1o_Fz
     PyObject*** P2i_Fz
@@ -44,20 +45,27 @@ cdef struct mirror_connections:
     PyObject*** Z_P1o
     PyObject*** Z_P2o
 
-cdef class MirrorConnections:
+cdef class MirrorOpticalConnections:
     cdef public:
         int P1i_P1o_idx
         int P2i_P2o_idx
         int P1i_P2o_idx
         int P2i_P1o_idx
-        int P1i_Fz_idx, P2i_Fz_idx, P1o_Fz_idx, P2o_Fz_idx
-        int Z_P1o_idx, Z_P2o_idx
 
     cdef readonly:
         SubCCSView1DArray P1i_P1o
         SubCCSView1DArray P2i_P2o
         SubCCSView1DArray P1i_P2o
         SubCCSView1DArray P2i_P1o
+    cdef:
+        mirror_optical_connections opt_conn_ptrs
+
+cdef class MirrorSignalConnections(MirrorOpticalConnections):
+    cdef public:
+        int P1i_Fz_idx, P2i_Fz_idx, P1o_Fz_idx, P2o_Fz_idx
+        int Z_P1o_idx, Z_P2o_idx
+
+    cdef readonly:
         SubCCSView2DArray P1i_Fz
         SubCCSView2DArray P1o_Fz
         SubCCSView2DArray P2i_Fz
@@ -65,7 +73,7 @@ cdef class MirrorConnections:
         SubCCSView2DArray Z_P1o
         SubCCSView2DArray Z_P2o
     cdef:
-        mirror_connections conn_ptrs
+        mirror_signal_connections sig_conn_ptrs
 
 cdef class MirrorWorkspace(KnmConnectorWorkspace):
     cdef public:
@@ -111,7 +119,8 @@ cdef class MirrorWorkspace(KnmConnectorWorkspace):
         double[:, ::1] abcd_p2p1_y
     cdef:
         MirrorValues mv
-        MirrorConnections mc
+        MirrorOpticalConnections mcc
+        MirrorSignalConnections mcs
 
         # Indices (in sim._c_node_info and sim.trace) of nodes
         Py_ssize_t P1i_id

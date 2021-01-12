@@ -4,7 +4,8 @@ from finesse.cymath.math cimport fabs, radians, degrees
 from finesse.cymath.gaussbeam cimport gouy, transform_q
 from finesse.cmatrix cimport SubCCSView, SubCCSView1DArray, SubCCSView2DArray
 from finesse.knm cimport KnmMatrix
-from finesse.simulations.base cimport frequency_info_t, ModelData, NodeBeamParam
+from finesse.simulations.base cimport ModelData, NodeBeamParam
+from finesse.frequency cimport frequency_info_t
 from finesse.simulations cimport BaseSimulation
 from finesse.symbols import Symbol
 

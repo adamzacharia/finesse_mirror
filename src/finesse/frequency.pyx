@@ -8,7 +8,24 @@ from finesse.element import ModelElement
 from finesse.parameter cimport Rebuild
 from finesse.parameter import model_parameter
 from finesse.symbols import Symbol
-from finesse.simulations cimport BaseSimulation
+
+from libc.stdlib cimport free, malloc
+
+cdef class FrequencyContainer:
+    """Contains an array of frequency objects and their associated
+    faster access C struct information. 
+    """
+
+    def __init__(self, frequencies):
+        self.size = len(frequencies)
+        self.frequencies = frequencies
+        self.frequency_info = <frequency_info_t*> malloc(self.size * sizeof(frequency_info_t))
+        if not self.frequency_info:
+            raise MemoryError()
+
+    def __dealloc__(self):
+        if self.size:
+            free(self.frequency_info)
 
 
 def generate_frequency_list(model):
@@ -146,7 +163,7 @@ cdef class Frequency:
         self.__symbol = symbol
         self.__index = index
         self.__is_audio = audio
-        self.__sim = sim
+        #self.__sim = sim
         self.__symbol_changing = symbol.is_changing
         self.__start_value = self.__symbol.eval()
         self.__lambdified = eval(f"lambda: {symbol}", sim.model.elements)
@@ -178,9 +195,9 @@ cdef class Frequency:
             "Frequency objects cannot be deepcopied as they are associated with Simulations"
         )
 
-    @property
-    def simulation(self):
-        return self.__sim
+    #@property
+    #def simulation(self):
+    #    return self.__sim
 
     @property
     def symbol(self):
