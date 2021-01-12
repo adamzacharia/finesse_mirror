@@ -456,7 +456,11 @@ def config_edit(ctx):
 def config_reset(ctx):
     """Reset the user configuration."""
     state = ctx.ensure_object(KatState)
-    FinesseConfig.write_user_config(force=True)
+
+    try:
+        FinesseConfig.write_user_config(force=True)
+    except Exception as e:
+        state.print_error("ERROR:", e)
 
     state.print(f"Successfully reset user configuration.", fg="green", bold=True)
 
