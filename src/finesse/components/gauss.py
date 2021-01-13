@@ -17,7 +17,23 @@ from .trace_dependency import TraceDependency
     "zy", "Distance to waist (y)", None, Rebuild.HOM, units="m", validate="_validate_zy"
 )
 class Gauss(TraceDependency):
-    """Beam parameter at a specific node of a model."""
+    """Beam parameter at a specific node of a model.
+
+    The following are legal initialisations of a `Gauss`
+    object::
+
+        q = Gauss('name', node, q=q) # cannot specify another parameter
+        q = Gauss('name', node, qx=qx, qy=qy)
+        q = Gauss('name', node, w0=w0, z=z)
+        q = Gauss('name', node, w=w, Rc=Rc)
+        q = Gauss('name', node, w=w, S=S)
+        q = Gauss('name', node, wx=wx, Rcx=Rcx, wy=wy, Rcy=Rcy)
+        q = Gauss('name', node, wx=wx, Sx=Sx, wy=wy, Sy=Sy)
+        q = Gauss('name', node, w0x=wx, zx=zx, w0y=wy, zy=zy)
+
+    See :class:`.gaussian.BeamParam` for a descriptions
+    of these variables.
+    """
 
     def __init__(self, name, node, priority=0, **kwargs):
         super().__init__(name, priority)
