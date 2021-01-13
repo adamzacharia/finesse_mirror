@@ -600,6 +600,12 @@ class Model:
             self.__spatial_type = SpatialType.MODAL
             LOGGER.info("Turning on HOMs --> switching model to modal.")
 
+            if modes is None and maxtem == 0 and include is None and remove is None:
+                LOGGER.warning(
+                    "Modal model enabled with only HG00. "
+                    "Call Model.select_modes to add modes."
+                )
+
         clear_modes_setting = False
         if modes is None:  # maxtem
             if maxtem is None:
