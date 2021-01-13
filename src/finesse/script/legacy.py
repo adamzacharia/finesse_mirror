@@ -1625,8 +1625,8 @@ class _KatYACC(Parser):
     @_("LASER STRING NUMBER freq_num optnum STRING")
     def instruction(self, p):
         # Phase not specified.
-        if p.optnum is None:
-            p.optnum = 0
+        if p[4] is None:
+            p[4] = 0
 
         params = ["name", "P", "f", "phase", "node"]
         values = [p[i] for i in range(1, len(p))]
@@ -1821,7 +1821,7 @@ class _KatYACC(Parser):
                 for n in range(len(values[1])):
                     params.insert(n + 1, ps[n % 2].format(n // 2 + 1))
                 values = [values[0], *values[1], values[2]]
-            except KeyError:
+            except AttributeError:
                 if p.optstr is None:
                     # We've grabbed the node as part of the frequency list, so put it back in the
                     # right place
