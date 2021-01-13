@@ -18,7 +18,7 @@ cdef class FrequencyContainer:
 
     def __init__(self, frequencies):
         self.size = len(frequencies)
-        self.frequencies = frequencies
+        self.frequencies = tuple(frequencies)
         self.frequency_info = <frequency_info_t*> malloc(self.size * sizeof(frequency_info_t))
         if not self.frequency_info:
             raise MemoryError()

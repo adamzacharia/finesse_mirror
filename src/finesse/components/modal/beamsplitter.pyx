@@ -960,7 +960,7 @@ cdef object c_beamsplitter_fill(ConnectorWorkspace cws):
             # -----------------------------------------------------------------
             # Signal generation z->p1.o
             # Get incoming carrier field amplitudes
-            c_p2_i = &ws.sim.DC.out_view[ws.sim.field_fast_2(
+            c_p2_i = &ws.sim.carrier.out_view[ws.sim.carrier.field_fast_2(
                 ws.car_p2i_rhs_idx,
                 ws.car_p_num_hom,
                 freq.audio_carrier_index,
@@ -974,7 +974,7 @@ cdef object c_beamsplitter_fill(ConnectorWorkspace cws):
             # -----------------------------------------------------------------
             # Signal generation z->p2.o
             # Get incoming carrier field amplitudes
-            c_p1_i = &ws.sim.DC.out_view[ws.sim.field_fast_2(
+            c_p1_i = &ws.sim.carrier.out_view[ws.sim.carrier.field_fast_2(
                 ws.car_p1i_rhs_idx,
                 ws.car_p_num_hom,
                 freq.audio_carrier_index,
@@ -992,7 +992,7 @@ cdef object c_beamsplitter_fill(ConnectorWorkspace cws):
             # Signal generation z->p3.o
             # extra 180 phase here as we're doing the opposite
             # modulation when looked at from the other side of the mirror
-            c_p4_i = &ws.sim.DC.out_view[ws.sim.field_fast_2(
+            c_p4_i = &ws.sim.carrier.out_view[ws.sim.carrier.field_fast_2(
                 ws.car_p4i_rhs_idx,
                 ws.car_p_num_hom,
                 freq.audio_carrier_index,
@@ -1007,7 +1007,7 @@ cdef object c_beamsplitter_fill(ConnectorWorkspace cws):
             # Signal generation z->p4.o
             # extra 180 phase here as we're doing the opposite
             # modulation when looked at from the other side of the mirror
-            c_p3_i = &ws.sim.DC.out_view[ws.sim.field_fast_2(
+            c_p3_i = &ws.sim.carrier.out_view[ws.sim.carrier.field_fast_2(
                 ws.car_p3i_rhs_idx,
                 ws.car_p_num_hom,
                 freq.audio_carrier_index,

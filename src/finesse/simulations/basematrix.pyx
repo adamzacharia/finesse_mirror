@@ -16,7 +16,7 @@ cimport cython
 from finesse.cmatrix cimport CCSMatrix
 from finesse.components.node import NodeType
 from finesse.simulations.base cimport BaseSimulation, NodeInfoEntry
-from finesse.frequency cimport Frequency, frequency_info_t
+from finesse.frequency cimport Frequency, frequency_info_t, FrequencyContainer
 from finesse.components.workspace cimport ConnectionSetting
 from finesse.cymath cimport complex_t
 from finesse.components.workspace cimport ConnectorWorkspace, FillFuncWrapper
@@ -24,9 +24,6 @@ from finesse.components.modal.workspace cimport KnmConnectorWorkspace
 from finesse.components.workspace cimport ConnectorCallbacks
 
 LOGGER = logging.getLogger(__name__)
-
-cdef extern from "constants.h":
-    double complex COMPLEX_0
 
 
 cdef class MatrixSystemSolver:
@@ -42,34 +39,77 @@ cdef class MatrixSystemSolver:
     states together.
 
     Nodes represent a physical location in the model in which some state of
-    the system must be computed. Some nodes can have multiple states, such 
+    the system must be computed. Some nodes can have multiple states, such  
     as multiple optical modes.    
     """
     
-    def __init__(self, list nodes, tuple frequencies, int num_optical_homs):
-        self._M = None
+    def __init__(self,
+                matrix_type,
+                str name,
+                list nodes,
+                FrequencyContainer optical_frequencies,
+                FrequencyContainer mechanical_frequencies,
+                FrequencyContainer electrical_frequencies,
+                int num_optical_homs,
+                bint is_signal_matrix
+    ):
+        self._M = matrix_type(name)
         self.out_view = None
         self.nhoms = num_optical_homs
-        
         self.setup_nodes(nodes)
+        self.optical_frequencies = optical_frequencies
+        self.mechanical_frequencies = mechanical_frequencies
+        self.electrical_frequencies = electrical_frequencies
+        self.is_signal_matrix = is_signal_matrix
+        # TODO ddb add some logic here for changing freqs
+        self.any_frequencies_changing = True
 
     def __dealloc__(self): 
         if self._c_node_info != NULL:
             free(self._c_node_info)
 
     cdef get_node_matrix_params(self, node, Py_ssize_t *Ns, Py_ssize_t *Nf, frequency_info_t** fptr):
-        """For a given node in the simulation this should set a tuple of information
+        """For a given node in the simulation this should set a the provided pointers
         regarding the number of states and submatricies that are required in the matrix:
             - Number of unique states at the node per frequency
             - Number of frequencies
             - Pointer to frequency_info_t for details on the number of frequencies
         """
-        if node.type is not NodeType.OPTICAL:
-            raise Exception("Can only handle optical nodes in this solver")
+        assert(Ns)
+        assert(Nf)
+        assert(fptr)
 
-        Ns[0] = self.nhoms
-        Nf[0] = self.optical_frequencies.size
-        fptr[0] = &self.optical_frequencies.frequency_info[0]
+        cdef FrequencyContainer ficnt
+
+        if node.type is NodeType.OPTICAL:
+            Ns[0] = self.nhoms
+            Nf[0] = self.optical_frequencies.size
+            fptr[0] = &self.optical_frequencies.frequency_info[0]
+        elif node.type is NodeType.MECHANICAL:
+            # Higher order mechanical modes at a particular frequency. This should probably
+            # be kept as 1 mode per frequency, additional mechanical degrees of freedom should
+            # be defined as a separate node in a port.
+            ficnt = <FrequencyContainer>(self.mechanical_frequencies[node])
+            Ns[0] = 1
+            Nf[0] = ficnt.size
+            fptr[0] = &(ficnt.frequency_info[0])
+        elif node.type is NodeType.ELECTRICAL:
+            ficnt = <FrequencyContainer>(self.electrical_frequencies[node])
+            Ns[0] = 1 # no higher order modes of electronics as far as I'm aware...
+            Nf[0] = ficnt.size
+            fptr[0] = &(ficnt.frequency_info[0])
+        else:
+            raise Exception("Node type not handled")
+
+    cdef Frequency get_node_frequencies(self, node):
+        if node.type == NodeType.OPTICAL:
+            return self.optical_frequencies.frequencies
+        elif node.type == NodeType.MECHANICAL:
+            return self.mechanical_frequencies[node].frequencies
+        elif node.type == NodeType.ELECTRICAL:
+            return self.electrical_frequencies[node].frequencies
+        else:
+            raise ValueError()
 
     cpdef setup_nodes(self, list nodes):
         cdef:
@@ -87,39 +127,22 @@ cdef class MatrixSystemSolver:
             raise MemoryError()
 
         Nhom = self.nhoms
-        Nf = self.num_frequencies
         s_rhs_idx = 0 # total number of states in the matrix so far
         s_f_idx = 0 # Number of frequency submatrices so far
         
         for i, n in enumerate(self.nodes.values()):
             self.get_node_matrix_params(n, &Neq, &Nsm, &finfo_ptr)
-
+            
             info = &self._c_node_info[i]
-            info.index = i,
-            info.rhs_index = s_rhs_idx,
-            info.freq_index = s_f_idx,
-            info.nfreqs = Nsm,
-            info.nhoms = Neq,
+            info.index = i
+            info.rhs_index = s_rhs_idx
+            info.freq_index = s_f_idx
+            info.nfreqs = Nsm
+            info.nhoms = Neq
             info.frequencies = finfo_ptr
             
             s_rhs_idx += Neq * Nsm  # Track how many equations we are going through
             s_f_idx   += Nsm        # keep track of how many frequencies*nodes
-
-    cdef Frequency get_node_frequencies(self, node):
-        """Returns what the frequencies are associated with what node.
-
-        Method should be overridden as required.
-        """
-        # This solver only tackles optical frequencies
-        return self.optical_frequencies.frequencies
-
-    cdef object get_workspace_connection_object(self, ConnectorWorkspace workspace):
-        """For a given workspace this will try and get a specfic
-        connection object as the solver requires.
-
-        Method should be overridden as required.
-        """
-        return workspace.carrier_connections
 
     cdef assign_submatrices(self, workspaces):
         cdef:
@@ -196,7 +219,10 @@ cdef class MatrixSystemSolver:
                 couples_f = is_freq_gen or (nio[0].type != nio[1].type) or does_f_couple is not None
                 #print(f"   is_freq_gen={is_freq_gen} couples_f={couples_f}")
 
-                ws_conn = self.get_workspace_connection_object(ws)
+                if self.is_signal_matrix:
+                    ws_conn = ws.signal_connections
+                else:
+                    ws_conn = ws.carrier_connections
 
                 if not hasattr(ws_conn, name):
                     if couples_f:
@@ -306,19 +332,19 @@ cdef class MatrixSystemSolver:
                                 continue
 
     cdef update_frequency_info(self):   
-        pass
+        raise NotImplementedError()
         
     cdef initial_fill(self):
-        pass
+        raise NotImplementedError()
 
     cdef refill(self):
-        pass
+        raise NotImplementedError()
 
     cdef fill_rhs(self):
-        pass
+        raise NotImplementedError()
 
     cdef solve(self):
-        pass
+        raise NotImplementedError()
 
     @property
     def M(self):
@@ -479,63 +505,6 @@ cdef class MatrixSystemSolver:
         return None
 
 
-cdef class SignalMatrixSystemSolver(MatrixSystemSolver):
-    def __init__(
-        self,
-        list nodes,
-        optical_frequencies,
-        mechanical_frequencies,
-        electrical_frequencies,
-        int num_optical_homs,
-        matrix_type
-    ):
-        super().__init__(nodes, optical_frequencies, num_optical_homs)
-
-    cdef get_node_matrix_params(self, node, Py_ssize_t *Ns, Py_ssize_t *Nf, frequency_info_t** fptr):
-        """For a given node in the simulation this should set a the provided pointers
-        regarding the number of states and submatricies that are required in the matrix:
-            - Number of unique states at the node per frequency
-            - Number of frequencies
-            - Pointer to frequency_info_t for details on the number of frequencies
-        """
-        assert(Ns)
-        assert(Nf)
-        assert(fptr)
-        assert(fptr[0])
-
-        cdef FrequencyContainer ficnt
-
-        if node.type is NodeType.OPTICAL:
-            Ns[0] = self.nhoms
-            Nf[0] = self.optical_frequencies.size
-            fptr[0] = &self.optical_frequencies.frequency_info[0]
-        elif node.type is NodeType.MECHANICAL:
-            # Higher order mechanical modes at a particular frequency. This should probably
-            # be kept as 1 mode per frequency, additional mechanical degrees of freedom should
-            # be defined as a separate node in a port.
-            ficnt = <FrequencyContainer>(self.mechanical_frequencies[node])
-            Ns[0] = 1
-            Nf[0] = ficnt.size
-            fptr[0] = &(ficnt.frequency_info[0])
-        elif node.type is NodeType.ELECTRICAL:
-            ficnt = <FrequencyContainer>(self.electrical_frequencies[node])
-            Ns[0] = 1 # no higher order modes of electronics as far as I'm aware...
-            Nf[0] = ficnt.size
-            fptr[0] = &(ficnt.frequency_info[0])
-        else:
-            raise Exception("Node type not handled")
-
-    cdef Frequency get_node_frequencies(self, node):
-        if node.type == NodeType.OPTICAL:
-            return self.optical_frequencies.frequencies
-        elif node.type == NodeType.MECHANICAL:
-            return self.mechanical_frequencies[node].frequencies
-        elif node.type == NodeType.ELECTRICAL:
-            return self.electrical_frequencies[node].frequencies
-        else:
-            raise ValueError()
-
-
 cdef class CarrierSignalMatrixSimulation:
     """A matrix based simulation which models the DC build of optical
     fields (carriers) and optionally a signal simulation, which models
@@ -549,31 +518,33 @@ cdef class CarrierSignalMatrixSimulation:
     def __init__(self, model, unicode name, bint needs_matrix=True):
         self.model = model
         self.name = name
-        self.any_frequencies_changing = True
-        self.trace = NULL
+        self.trace = NULL   
 
     def build(self):
+        from finesse.simulations.KLU import KLUMatrixSystemSolver
+
         self.compute_signals = self.model.fsig.f.value is not None
-        self._initialise_model_data()
+        self.initialise_model_data()
 
         # First we sort out the two matrix simulations as required by the model
         cf = self.generate_carrier_frequencies()
-        nodes = self.optical_nodes
+        nodes = self.model.optical_nodes
 
-        self.carrier = MatrixSystemSolver(nodes=nodes, frequencies=cf)
+        self.carrier = KLUMatrixSystemSolver("carrier", nodes, cf, None, None, self.model_data.num_HOMs, False)
 
         if self.compute_signals:
             sf, mf, ef, umef = self.generate_signal_frequencies(cf)
             nodes.extend(self.model.mechanical_nodes)
             nodes.extend(self.model.electrical_nodes)
-            self.signal = SignalMatrixSystemSolver(nodes, sf, mf, ef)
+            self.signal = KLUMatrixSystemSolver("signal", nodes, sf, mf, ef, self.model_data.num_HOMs, True)
 
         self.initialise_workspaces()
         
     def unbuild(self):
-        self._unbuild()
-        self._clear_workspace()
-        self._submatrices = None
+        pass
+        #self._unbuild()
+        #self._clear_workspace()
+        #self._submatrices = None
 
         # Code below can be used in debug mode to determine if anyone is keeping any
         # references to this matrix object, meaning its memory can't be freed.
@@ -600,14 +571,30 @@ cdef class CarrierSignalMatrixSimulation:
         
     def __exit__(self, type_, value, traceback):
         self.unbuild()
-        
+    
+    cdef initialise_model_data(self):
+        self.model_data = ModelData()
+        self.model_data.EPSILON0_C = self.model._EPSILON0_C
+        self.model_data.lambda0 = self.model.lambda0
+        self.model_data.f0 = C_LIGHT / self.model_data.lambda0
+        self.model_data.k0 = 2.0 * PI / self.model_data.lambda0
+        self.model_data.homs_view = self.model.homs
+        self.model_data.maxtem = np.max(self.model.homs[:, 0] + self.model.homs[:, 1])
+        self.model_data.num_HOMs = len(self.model.homs)
+        self.model_data.x_scale = self.model._x_scale
+        if self.model.fsig.f.value is None:
+            self.model_data.fsig = 0
+        else:
+            self.model_data.fsig = self.model.fsig.f.value
+        self.model_data.zero_K00 = self.model.phase_config.ZERO_K00
+        self.model_data.zero_tem00_gouy = self.model.phase_config.ZERO_TEM00_GOUY
+
     def generate_carrier_frequencies(self):
         """Returns a list of Frequency objects that the model has requested"""
         from finesse.frequency import Frequency, generate_frequency_list
         frequencies_to_use = generate_frequency_list(self.model)
-
+        
         carrier_frequencies = []
-        signal_frequencies = []
 
         LOGGER.info('Generating simulation with carrier frequencies %s', frequencies_to_use)
         for i, f in enumerate(frequencies_to_use):
@@ -615,7 +602,8 @@ cdef class CarrierSignalMatrixSimulation:
                 Frequency(str(f.eval(keep_changing_symbols=True)), self, f, index=i)
             )
         
-        return carrier_frequencies
+        fcnt = FrequencyContainer(carrier_frequencies)
+        return fcnt
 
     def generate_signal_frequencies(self, carrier_optical_frequencies):
         """Generates the optical, mechanical, and electrical frequencies that should be
@@ -691,8 +679,10 @@ cdef class CarrierSignalMatrixSimulation:
             set(self.mechanical_frequencies.values()) |
             set(self.electrical_frequencies.values())
         )
+
+        fcnt = FrequencyContainer(signal_frequencies)
         
-        return signal_frequencies, mechanical_frequencies, electrical_frequencies, unique_elec_mech_fcnts
+        return fcnt, mechanical_frequencies, electrical_frequencies, unique_elec_mech_fcnts
                 
     cpdef initialise_workspaces(self):
         from finesse.components import Connector, Cavity, Variable

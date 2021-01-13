@@ -6,17 +6,30 @@ from finesse.frequency cimport frequency_info_t, FrequencyContainer, Frequency
 from cpython.ref cimport PyObject
 from finesse.components.workspace cimport ConnectorWorkspace
 
+
+cdef extern from "constants.h":
+    long double PI
+    double C_LIGHT
+    double complex COMPLEX_0
+
+
 cdef class MatrixSystemSolver:
     cdef:
+        CCSMatrix _M
         public dict _submatrices
         Py_ssize_t num_nodes
         readonly dict nodes
         readonly dict nodes_idx
         NodeInfoEntry* _c_node_info
         readonly FrequencyContainer optical_frequencies
+        readonly dict mechanical_frequencies
+        readonly dict electrical_frequencies
+        readonly tuple unique_fcnt # Unique frequency containers for mech/elec
         readonly int nhoms  
         const complex_t[::1] out_view
-
+        bint any_frequencies_changing
+        bint is_signal_matrix
+    
     cpdef setup_nodes(self, list nodes)
     cdef initial_fill(self)
     cdef refill(self)
@@ -26,7 +39,6 @@ cdef class MatrixSystemSolver:
 
     cdef get_node_matrix_params(self, node, Py_ssize_t *Ns, Py_ssize_t *Nf, frequency_info_t** fptr)
     cdef Frequency get_node_frequencies(self, node)
-    cdef object get_workspace_connection_object(self, ConnectorWorkspace workspace)
 
     cdef update_frequency_info(self)
     cdef assign_submatrices(self, workspaces)
@@ -54,18 +66,15 @@ cdef class MatrixSystemSolver:
     cpdef get_node_info(self, name)
 
 
-cdef class SignalMatrixSystemSolver(MatrixSystemSolver):
-    cdef:
-        readonly dict mechanical_frequencies
-        readonly dict electrical_frequencies
-        readonly tuple unique_fcnt # Unique frequency containers for mech/elec
-
-
 cdef class CarrierSignalMatrixSimulation:
     cdef:
         readonly MatrixSystemSolver carrier
         readonly MatrixSystemSolver signal
         readonly bint compute_signals
+
+        readonly unicode name
+        readonly object model
+
         # mode indices only ever need to be indexed or iterated over
         # so make it a readonly memoryview on the models' homs array
         readonly int[:, ::1] homs_view
@@ -93,6 +102,7 @@ cdef class CarrierSignalMatrixSimulation:
         readonly ModelData model_data
         object __weakref__
         
+    cdef initialise_model_data(self)
     cpdef initialise_workspaces(self)
 
 cdef class BaseMatrixSimulation(BaseSimulation):

@@ -9,10 +9,6 @@ import numpy as np
 from finesse.parameter import model_parameter, Rebuild
 from finesse.utilities import refractive_index
 
-from finesse.components.modal.mirror import (
-    mirror_fill,
-    MirrorWorkspace,
-)
 from finesse.components.general import InteractionType
 from finesse.components.surface import Surface
 from finesse.components.node import NodeDirection, NodeType
@@ -335,33 +331,41 @@ class Mirror(Surface):
         return super().ABCD(from_node, to_node, direction, symbolic, copy, retboth)
 
     def _get_workspace(self, sim):
-        _, is_changing = self._eval_parameters()
+        from finesse.simulations.basematrix import CarrierSignalMatrixSimulation
 
-        refill = (
-            (sim.is_audio and sim.model.fsig.f.is_changing)
-            or self in sim.trace_forest.changing_components
-            or sim.any_frequencies_changing
-            or (len(is_changing) and is_changing.issubset(self.__changing_check))
-        )
+        if isinstance(sim, CarrierSignalMatrixSimulation):
+            from finesse.components.modal.mirror import (
+                mirror_carrier_fill,
+                mirror_signal_fill,
+                MirrorWorkspace,
+            )
+            _, is_changing = self._eval_parameters()
 
-        ws = MirrorWorkspace(self, sim, refill)
-        # This assumes that nr1/nr2 cannot change during a simulation
-        ws.nr1 = refractive_index(self.p1) or 1
-        ws.nr2 = refractive_index(self.p2) or 1
+            refill = (
+                (sim.is_audio and sim.model.fsig.f.is_changing)
+                or self in sim.trace_forest.changing_components
+                or sim.any_frequencies_changing
+                or (len(is_changing) and is_changing.issubset(self.__changing_check))
+            )
 
-        ws.carrier.set_fill_fn(mirror_fill)
-        ws.signal.set_fill_fn(mirror_fill)
+            ws = MirrorWorkspace(self, sim, refill)
+            # This assumes that nr1/nr2 cannot change during a simulation
+            ws.nr1 = refractive_index(self.p1) or 1
+            ws.nr2 = refractive_index(self.p2) or 1
 
-        # Initialise the ABCD matrix memory-views
-        if sim.is_modal:
-            ws.abcd_p1p1_x = self.ABCD(self.p1.i, self.p1.o, "x", copy=False)
-            ws.abcd_p1p1_y = self.ABCD(self.p1.i, self.p1.o, "y", copy=False)
-            ws.abcd_p2p2_x = self.ABCD(self.p2.i, self.p2.o, "x", copy=False)
-            ws.abcd_p2p2_y = self.ABCD(self.p2.i, self.p2.o, "y", copy=False)
+            ws.carrier.set_fill_fn(mirror_carrier_fill)
+            ws.signal.set_fill_fn(mirror_signal_fill)
 
-            ws.abcd_p1p2_x = self.ABCD(self.p1.i, self.p2.o, "x", copy=False)
-            ws.abcd_p1p2_y = self.ABCD(self.p1.i, self.p2.o, "y", copy=False)
-            ws.abcd_p2p1_x = self.ABCD(self.p2.i, self.p1.o, "x", copy=False)
-            ws.abcd_p2p1_y = self.ABCD(self.p2.i, self.p1.o, "y", copy=False)
+            # Initialise the ABCD matrix memory-views
+            if sim.is_modal:
+                ws.abcd_p1p1_x = self.ABCD(self.p1.i, self.p1.o, "x", copy=False)
+                ws.abcd_p1p1_y = self.ABCD(self.p1.i, self.p1.o, "y", copy=False)
+                ws.abcd_p2p2_x = self.ABCD(self.p2.i, self.p2.o, "x", copy=False)
+                ws.abcd_p2p2_y = self.ABCD(self.p2.i, self.p2.o, "y", copy=False)
 
-        return ws
+                ws.abcd_p1p2_x = self.ABCD(self.p1.i, self.p2.o, "x", copy=False)
+                ws.abcd_p1p2_y = self.ABCD(self.p1.i, self.p2.o, "y", copy=False)
+                ws.abcd_p2p1_x = self.ABCD(self.p2.i, self.p1.o, "x", copy=False)
+                ws.abcd_p2p1_y = self.ABCD(self.p2.i, self.p1.o, "y", copy=False)
+
+            return ws
