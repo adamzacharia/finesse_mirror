@@ -62,7 +62,7 @@ cdef class QND0Workspace(DetectorWorkspace):
         for i in range(self.neq):
             self.AC.set_source_fast_2(i, self.s[i], self.owner.name)
 
-    cpdef set_covariance_matrix(self, complex_t[::1] v):
+    cpdef set_covariance_matrix(self, complex_t[::1] v, unicode name):
         # TODO: Should this be a copy?
         self.v = v
 

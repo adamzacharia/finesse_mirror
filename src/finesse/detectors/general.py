@@ -177,10 +177,11 @@ class SymbolDetector(Detector):
 class NoiseDetector:
     def __init__(self, noise_type):
         self.__noise_type = noise_type
+        self._requested_selection_vectors = []
 
     @property
     def noise_type(self):
         return self.__noise_type
 
-    def fill_selection_vector(self, ws):
-        pass
+    def _request_selection_vector(self, name):
+        self._requested_selection_vectors.append(name)

@@ -97,18 +97,20 @@ cdef class KLUSimulation(BaseMatrixSimulation):
         # vectors of the same noise type are contiguous
         for ws in workspaces:
             noise_M = self._noise_matrices[ws.owner.noise_type]
-            rhs = self._M.get_rhs_view(ws.owner.name)
-            for i in range(self._M.num_equations):
-                noise_M.set_rhs(i, rhs[i])
-            noise_M.zgemv(rhs)
+            for name in ws.owner._requested_selection_vectors:
+                rhs = self._M.get_rhs_view(name)
+                for i in range(self._M.num_equations):
+                    noise_M.set_rhs(i, rhs[i])
+                noise_M.zgemv(rhs)
 
         # Solve all of the rhs vectors at once again
         self._M.solve_extra_rhs(transpose=False, conjugate=False)
 
         # Finally give the results back to the noise detectors
         for ws in workspaces:
-            rhs = self._M.get_rhs_view(ws.owner.name)
-            ws.set_covariance_matrix(rhs)
+            for name in ws.owner._requested_selection_vectors:
+                rhs = self._M.get_rhs_view(name)
+                ws.set_covariance_matrix(rhs, name)
 
         if NoiseType.QUANTUM in self._noise_matrices:
             for ws in self.workspaces:
@@ -148,8 +150,9 @@ cdef class KLUSimulation(BaseMatrixSimulation):
 
         # TODO: This shouldn't be iterated through here
         for el in self.model.elements.values():
-            if hasattr(el, "_wants_rhs") and el._wants_rhs:
-                self._M.get_rhs_index(el.name)
+            if hasattr(el, "_requested_selection_vectors"):
+                for rhs in el._requested_selection_vectors:
+                    self._M.get_rhs_index(rhs)
 
         self._initialise()
 

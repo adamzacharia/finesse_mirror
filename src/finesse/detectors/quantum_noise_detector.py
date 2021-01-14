@@ -34,7 +34,7 @@ class QuantumNoiseDetector(Detector, NoiseDetector):
         )
         NoiseDetector.__init__(self, NoiseType.QUANTUM)
 
-        self._wants_rhs = True
+        self._request_selection_vector(name)
 
     def _get_workspace(self, sims):
         ws = QND0Workspace(self, sims)
@@ -124,7 +124,7 @@ class GeneralQuantumNoiseDetector(Detector, NoiseDetector):
         self.freqs = np.array(freqs)
         self.phases = np.array(phases)
         self.shot_only = shot_only
-        self._wants_rhs = True
+        self._request_selection_vector(name)
 
     def _get_workspace(self, sims):
         ws = QuantumNoiseDetectorWorkspace(self, sims)
