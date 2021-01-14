@@ -31,10 +31,9 @@ cdef class ConnectorMatrixSimulationInfo:
         readonly dict connection_settings
 
 cdef class ConnectorWorkspace(ElementWorkspace):
-    cdef:
+    cdef readonly:
         ConnectorMatrixSimulationInfo carrier
         ConnectorMatrixSimulationInfo signal
-
-        readonly CarrierSignalMatrixSimulation sim
+        CarrierSignalMatrixSimulation sim
 
     cpdef compile_abcd_cy_exprs(self)

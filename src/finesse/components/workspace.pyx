@@ -79,7 +79,7 @@ cdef class ConnectorWorkspace(ElementWorkspace):
     def __init__(
         self,
         object owner,
-        ConnectorMatrixSimulationInfo sim,
+        CarrierSignalMatrixSimulation sim,
         bint carrier_refill,
         bint signal_refill,
         object carrier_connections=None,
