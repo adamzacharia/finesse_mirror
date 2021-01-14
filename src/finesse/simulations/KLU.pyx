@@ -81,6 +81,20 @@ cdef class KLUMatrixSystemSolver(MatrixSystemSolver):
     cpdef double rgrowth(self):
         return (<KLUMatrix>self._M).rgrowth()
 
+    cdef construct(self):
+        self._M.construct()
+        # Point output of matrix to RHS view which klu replaces with solution after solving
+        self.out_view = self._M.rhs_view
+
+    cdef initial_run(self):
+        self.rcond_diff_lim = float(FinesseConfig()['klu']['rcond_diff_lim'])
+
+        self.initial_fill()
+        self._M.factor()
+        self.prev_rcond = self._M.rcond()
+        self.fill_rhs()
+        self.solve()
+
     # def __enter__(self):
     #     """
     #     When entered the Simulation object will create the matrix to be used in
