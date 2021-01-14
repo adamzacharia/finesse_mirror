@@ -19,6 +19,7 @@ from finesse.simulations.base cimport BaseSimulation, NodeInfoEntry
 from finesse.frequency cimport Frequency, frequency_info_t, FrequencyContainer
 from finesse.components.workspace cimport ConnectionSetting
 from finesse.cymath cimport complex_t
+from finesse.element cimport ElementWorkspace
 from finesse.components.workspace cimport ConnectorWorkspace, FillFuncWrapper
 from finesse.components.modal.workspace cimport KnmConnectorWorkspace
 from finesse.components.workspace cimport ConnectorCallbacks
@@ -53,6 +54,14 @@ cdef class MatrixSystemSolver:
                 int num_optical_homs,
                 bint is_signal_matrix
     ):
+        if is_signal_matrix:
+            if not mechanical_frequencies or not electrical_frequencies:
+                raise Exception("Mechanical and electrical frequency containers not provided")
+        else:
+            if mechanical_frequencies or electrical_frequencies:
+                raise Exception("Mechanical and electrical frequency containers incorrectly provided for carrier simulation")
+        assert(num_optical_homs >= 1)
+
         self._M = matrix_type(name)
         self.out_view = None
         self.nhoms = num_optical_homs
@@ -144,7 +153,11 @@ cdef class MatrixSystemSolver:
             s_rhs_idx += Neq * Nsm  # Track how many equations we are going through
             s_f_idx   += Nsm        # keep track of how many frequencies*nodes
 
-    cdef assign_submatrices(self, workspaces):
+    cdef assign_submatrices(self, connector_workspaces):
+        """An important function. This takes all the connector workspaces - i.e. model elements
+        that have requested some type of connection in the model - and ensures they have the 
+        correct submatrix allocated to them in for this solver.
+        """
         cdef:
             NodeInfoEntry node_inf
             Frequency ifreq, ofreq
@@ -167,7 +180,7 @@ cdef class MatrixSystemSolver:
         id_owner = -1
 
         # for everything that needs to fill the matrix...
-        for ws in workspaces:
+        for ws in connector_workspaces:
             owner = ws.owner
             id_owner += 1
             ws.owner_id = id_owner # store the owner index
@@ -344,6 +357,19 @@ cdef class MatrixSystemSolver:
         raise NotImplementedError()
 
     cdef solve(self):
+        raise NotImplementedError()
+
+    cdef construct(self):
+        """This is called when workspaces and submatrices have been setup. Calling
+        construct should now go and allocate the memory for the matrix and RHS.
+        """
+        raise NotImplementedError()
+
+    cdef initial_run(self):
+        """Once a solver has been constructed it will most likely need to be initially
+        filled and ran. Some sparse solvers for example must do a full factor first, then
+        can perform faster refactors.
+        """
         raise NotImplementedError()
 
     @property
@@ -524,6 +550,7 @@ cdef class CarrierSignalMatrixSimulation:
         from finesse.simulations.KLU import KLUMatrixSystemSolver
 
         self.compute_signals = self.model.fsig.f.value is not None
+        self.is_modal = self.model.is_modal
         self.initialise_model_data()
 
         # First we sort out the two matrix simulations as required by the model
@@ -537,8 +564,31 @@ cdef class CarrierSignalMatrixSimulation:
             nodes.extend(self.model.mechanical_nodes)
             nodes.extend(self.model.electrical_nodes)
             self.signal = KLUMatrixSystemSolver("signal", nodes, sf, mf, ef, self.model_data.num_HOMs, True)
-
+            
+        self.initialise_trace_forest()
         self.initialise_workspaces()
+        self.update_all_parameter_values()
+
+        if self.is_modal and not self.is_audio:
+            # compute all the initial:
+            #     - scattering matrices
+            #     - space Gouy phases
+            #     - laser tem Gouy phases
+            self.compute_knm_matrices()
+            self.set_gouy_phases()
+            # ... then determine which beam parameters will be changing
+            # so that only the items from above which change get
+            # re-computed on subsequent calls to their respective functions
+            self._determine_changing_beam_params()
+
+        self.carrier.assign_submatrices(self.carrier_ws.workspaces)
+        self.carrier.construct()
+        self.carrier.initial_run()
+
+        if self.signal:
+            self.signal.assign_submatrices(self.signal_ws.workspaces)
+            self.signal.construct()
+            self.carrier.initial_run()
         
     def unbuild(self):
         pass
@@ -572,6 +622,44 @@ cdef class CarrierSignalMatrixSimulation:
     def __exit__(self, type_, value, traceback):
         self.unbuild()
     
+    cdef void update_all_parameter_values(self):
+        """Loops through all workspaces to update the C structs so they 
+        represent the current model element parameter values.
+        """
+        cdef:
+            ElementWorkspace ews
+            ConnectorWorkspace ws
+
+            Py_ssize_t i
+            # TODO (sjr) Should probably cache these or move away from
+            #            lists for best performance
+            Py_ssize_t Nvws = len(self.variable_workspaces)
+            Py_ssize_t Ncws = len(self.workspaces)
+
+        for i in range(Nvws):
+            ews = self.variable_workspaces[i]
+            ews.update_parameter_values()
+
+        for i in range(Ncws):
+            ws = self.workspaces[i]
+            ws.update_parameter_values()
+
+    cdef initialise_trace_forest(self):
+        cdef TraceForest model_trace_forest = self.model._trace_forest
+        if self.is_modal:
+            self.model.beam_trace(**self.model.beam_trace_args)
+            self.retrace = self.model.retrace
+
+            if self.retrace and self.is_modal and not self.is_audio:
+                # construct the forest of changing trace trees - need to do this
+                # here as the _get_workspace method of Connectors requires the
+                # simulation trace_forest field to be initialised when making
+                # the refill flags
+                self.trace_forest = model_trace_forest.make_changing_forest()
+        else:
+            # just make an empty TraceForest
+            self.trace_forest = TraceForest(self.model)
+
     cdef initialise_model_data(self):
         self.model_data = ModelData()
         self.model_data.EPSILON0_C = self.model._EPSILON0_C
@@ -690,12 +778,9 @@ cdef class CarrierSignalMatrixSimulation:
         # over. Maybe once we have all the lists filled we can covert them into some PyObject
         # memoryview
 
+        self.carrier_ws = MatrixSystemWorkspaces()
+        self.signal_ws = MatrixSystemWorkspaces() if self.signal else None
         self.workspaces = []
-        self.to_initial_fill = []
-        self.to_refill = []
-        self.to_rhs_fill = []
-        self.to_rhs_refill = []
-
         self.cavity_workspaces = {}
         self.to_scatter_matrix_compute = []
         self.variable_workspaces = []
@@ -721,15 +806,22 @@ cdef class CarrierSignalMatrixSimulation:
                     self.to_scatter_matrix_compute.append(ws)
                     
                 if isinstance(ws, ConnectorWorkspace):
-                    if ws.callback_flag & ConnectorCallbacks.FILL_MATRIX:
-                        self.to_initial_fill.append(ws) # Initial fill all
-                        if ws.refill:
-                            self.to_refill.append(ws)
+                    # Determine if we should be adding this workspace to any
+                    # todo list for looping over later
+                    if self.signal:
+                        x = ((ws.carrier, self.carrier_ws), (ws.signal, self.signal_ws))
+                    else:
+                        x = ((ws.carrier, self.carrier_ws),)
 
-                    if ws.callback_flag & ConnectorCallbacks.FILL_RHS:
-                        self.to_rhs_fill.append(ws)
-                        if ws.refill:
-                            self.to_rhs_refill.append(ws)
+                    for info, ws_store in x:
+                        if info.callback_flag & ConnectorCallbacks.FILL_MATRIX:
+                            ws_store.to_initial_fill.append(ws) # Initial fill all
+                            if ws.carrier.refill:
+                                ws_store.to_refill.append(ws)
+
+                        if info.callback_flag & ConnectorCallbacks.FILL_RHS:
+                            ws_store.to_rhs_fill.append(ws)
+
                 elif ws is not None:
                     # None means the component doesn't want anything
                     # to do with this simulation
@@ -752,10 +844,28 @@ cdef class CarrierSignalMatrixSimulation:
             # changing elements
             if self.is_modal:
                 ws.compile_abcd_cy_exprs()
+
         for vws in self.variable_workspaces:
             ws.compile_cy_exprs()
 
-        # refil gets hammered hard so lets stick it in a type array rather than a list
+        self.carrier_ws.list_to_C()
+        self.signal_ws.list_to_C()
+        # print(self.name)
+        # print("MATRIX")
+        # print("to_refill", self.to_refill)
+        # print("to_rhs_refill", self.to_rhs_refill)    
+
+
+cdef class MatrixSystemWorkspaces:
+    def __init__(self):
+        self.to_initial_fill = []
+        self.to_refill = []
+        self.to_rhs_fill = []
+
+    def list_to_C(self):
+        """Converts the python lists of workspaces into C Pyobject arrays for
+        fast loop access.
+        """
         self.num_to_refill = len(self.to_refill)
         self.ptr_to_refill = <PyObject**> malloc(self.num_to_refill * sizeof(PyObject*))
         if not self.ptr_to_refill:
@@ -770,14 +880,13 @@ cdef class CarrierSignalMatrixSimulation:
             raise MemoryError()
         for i in range(self.num_to_rhs_refill):
             self.ptr_to_rhs_refill[i] = <PyObject*>self.to_rhs_refill[i]
-
-        # print(self.name)
-        # print("MATRIX")
-        # print("to_refill", self.to_refill)
-        # print("to_rhs_refill", self.to_rhs_refill)    
-
     
-
+    def __dealloc__(self):
+        if self.ptr_to_refill:
+            free(self.ptr_to_refill)
+        
+        if self.ptr_to_rhs_refill:
+            free(self.ptr_to_rhs_refill)
 
 
 # TODO remove this once new carrier signal simulation class is done

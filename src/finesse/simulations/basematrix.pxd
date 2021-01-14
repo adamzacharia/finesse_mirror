@@ -36,6 +36,8 @@ cdef class MatrixSystemSolver:
     cdef clear_rhs(self)
     cdef fill_rhs(self)
     cdef solve(self)
+    cdef construct(self)
+    cdef initial_run(self)
 
     cdef get_node_matrix_params(self, node, Py_ssize_t *Ns, Py_ssize_t *Nf, frequency_info_t** fptr)
     cdef Frequency get_node_frequencies(self, node)
@@ -65,6 +67,17 @@ cdef class MatrixSystemSolver:
     cpdef Py_ssize_t node_id(self, object node)
     cpdef get_node_info(self, name)
 
+cdef class MatrixSystemWorkspaces:
+    cdef readonly:
+        list to_initial_fill
+        list to_refill
+        list to_rhs_fill
+
+    cdef:
+        PyObject** ptr_to_refill
+        int num_to_refill
+        PyObject** ptr_to_rhs_refill
+        int num_to_rhs_refill
 
 cdef class CarrierSignalMatrixSimulation:
     cdef:
@@ -74,6 +87,10 @@ cdef class CarrierSignalMatrixSimulation:
 
         readonly unicode name
         readonly object model
+        readonly bint is_modal
+
+        readonly MatrixSystemWorkspaces carrier_ws
+        readonly MatrixSystemWorkspaces signal_ws
 
         # mode indices only ever need to be indexed or iterated over
         # so make it a readonly memoryview on the models' homs array
@@ -81,15 +98,6 @@ cdef class CarrierSignalMatrixSimulation:
 
         public list workspaces
         public list variable_workspaces
-        list to_initial_fill
-        list to_refill
-        PyObject** ptr_to_refill
-        int num_to_refill
-
-        list to_rhs_fill
-        list to_rhs_refill
-        PyObject** ptr_to_rhs_refill
-        int num_to_rhs_refill
 
         # Tracing stuff
         public dict cavity_workspaces
@@ -104,6 +112,8 @@ cdef class CarrierSignalMatrixSimulation:
         
     cdef initialise_model_data(self)
     cpdef initialise_workspaces(self)
+    cdef initialise_trace_forest(self)
+    cdef void update_all_parameter_values(self)
 
 cdef class BaseMatrixSimulation(BaseSimulation):
     cdef:
