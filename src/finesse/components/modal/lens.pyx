@@ -4,7 +4,8 @@ cimport cython
 
 from finesse.cymath cimport complex_t
 from finesse.cymath.gaussbeam cimport transform_q
-from finesse.simulations.base cimport BaseSimulation, NodeBeamParam
+from finesse.simulations.base cimport NodeBeamParam
+from finesse.simulations.basematrix cimport CarrierSignalMatrixSimulation
 from finesse.cmatrix cimport SubCCSView1DArray
 from finesse.knm cimport (
     KnmMatrix,
@@ -37,32 +38,34 @@ cdef class LensValues(BaseCValues):
 
 
 cdef class LensConnections:
-    def __cinit__(self, BaseSimulation sim):
-        self.P1i_P2o = SubCCSView1DArray(sim.num_frequencies)
-        self.P2i_P1o = SubCCSView1DArray(sim.num_frequencies)
+    def __cinit__(self, CarrierSignalMatrixSimulation sim):
+        self.P1i_P2o = SubCCSView1DArray(sim.carrier.optical_frequencies.size)
+        self.P2i_P1o = SubCCSView1DArray(sim.carrier.optical_frequencies.size)
 
         self.conn_ptrs.P1i_P2o = <PyObject**>self.P1i_P2o.views
         self.conn_ptrs.P2i_P1o = <PyObject**>self.P2i_P1o.views
 
 
 cdef class LensWorkspace(KnmConnectorWorkspace):
-    def __init__(self, owner, BaseSimulation sim, refill):
+    def __init__(self, owner, CarrierSignalMatrixSimulation sim, refill):
         self.str_couplings = ("12", "21")
 
         super().__init__(
             owner,
             sim,
             refill,
+            refill,
             LensConnections(sim),
+            None,
             LensValues()
         )
-        self.lc = self.connections
+        self.lc = self.carrier.connections
         self.lv = self.values
 
-        self.P1i_id = sim.node_id(owner.p1.i)
-        self.P1o_id = sim.node_id(owner.p1.o)
-        self.P2i_id = sim.node_id(owner.p2.i)
-        self.P2o_id = sim.node_id(owner.p2.o)
+        self.P1i_id = sim.carrier.node_id(owner.p1.i)
+        self.P1o_id = sim.carrier.node_id(owner.p1.o)
+        self.P2i_id = sim.carrier.node_id(owner.p2.i)
+        self.P2o_id = sim.carrier.node_id(owner.p2.o)
 
         self.sym_abcd_Cx = NULL
         self.sym_abcd_Cy = NULL
