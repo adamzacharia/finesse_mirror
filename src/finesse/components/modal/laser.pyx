@@ -6,8 +6,9 @@ from finesse.cmatrix cimport SubCCSView, SubCCSView1DArray
 from finesse.knm cimport KnmMatrix
 from finesse.simulations.base cimport NodeBeamParam
 from finesse.frequency cimport frequency_info_t
-from finesse.simulations cimport BaseSimulation
 from finesse.cymath.math cimport sgn
+from finesse.simulations.basematrix cimport CarrierSignalMatrixSimulation
+
 import numpy as np
 cimport numpy as np
 cimport cython
@@ -24,17 +25,16 @@ cdef extern from "constants.h":
     double DEG2RAD
 
 cdef class LaserConnections:
-    def __cinit__(self, BaseSimulation sim):
-        # Only 1D arrays of views as lasers don't
-        # couple frequencies together.
-        Nf = sim.num_frequencies
-        self.SIGAMP_P1o = SubCCSView2DArray(1, sim.num_frequencies)
-        self.SIGFRQ_P1o = SubCCSView2DArray(1, sim.num_frequencies)
-        self.SIGPHS_P1o = SubCCSView2DArray(1, sim.num_frequencies)
+    def __cinit__(self, CarrierSignalMatrixSimulation sim):
+        if sim.signal:
+            # There are no carrier connections at a laser, just signals
+            self.SIGAMP_P1o = SubCCSView2DArray(1, sim.signal.optical_frequencies.size)
+            self.SIGFRQ_P1o = SubCCSView2DArray(1, sim.signal.optical_frequencies.size)
+            self.SIGPHS_P1o = SubCCSView2DArray(1, sim.signal.optical_frequencies.size)
 
-        self.ptrs.SIGAMP_P1o = <PyObject***>self.SIGAMP_P1o.views
-        self.ptrs.SIGFRQ_P1o = <PyObject***>self.SIGFRQ_P1o.views
-        self.ptrs.SIGPHS_P1o = <PyObject***>self.SIGPHS_P1o.views
+            self.ptrs.SIGAMP_P1o = <PyObject***>self.SIGAMP_P1o.views
+            self.ptrs.SIGFRQ_P1o = <PyObject***>self.SIGFRQ_P1o.views
+            self.ptrs.SIGPHS_P1o = <PyObject***>self.SIGPHS_P1o.views
 
 
 cdef class LaserValues(BaseCValues):
@@ -45,18 +45,19 @@ cdef class LaserValues(BaseCValues):
 
 
 cdef class LaserWorkspace(ConnectorWorkspace):
-    def __init__(self, object owner, BaseSimulation sim, bint refill):
-        super().__init__(owner, sim, refill, LaserConnections(sim), LaserValues())
+    def __init__(self, object owner, CarrierSignalMatrixSimulation sim, bint refill):
+        super().__init__(owner, sim, refill, refill, None, LaserConnections(sim), LaserValues())
         self.v = <LaserValues?>self.values
-        self.lc = <LaserConnections?>self.connections
+        self.lc = <LaserConnections?>self.signal.connections
         self.PIj_2 = PI*0.5j
 
-        self.P1i_id = sim.node_id(owner.p1.i)
-        self.P1o_id = sim.node_id(owner.p1.o)
+        # indexes for beam tracing
+        self.P1i_id = sim.carrier.node_id(owner.p1.i)
+        self.P1o_id = sim.carrier.node_id(owner.p1.o)
 
 
-laser_fill_rhs = FillFuncWrapper.make_from_ptr(c_laser_fill_rhs)
-cdef object c_laser_fill_rhs(ConnectorWorkspace cws):
+laser_carrier_fill_rhs = FillFuncWrapper.make_from_ptr(c_laser_carrier_fill_rhs)
+cdef object c_laser_carrier_fill_rhs(ConnectorWorkspace cws):
     r"""
     Fills the right hand side (RHS) vector corresponding to the light source `laser`.
 
@@ -93,12 +94,12 @@ cdef object c_laser_fill_rhs(ConnectorWorkspace cws):
         Py_ssize_t i
 
     if not ws.sim.is_modal:
-        ws.sim.set_source_fast(
+        ws.sim.carrier.set_source_fast(
             ws.node_id, ws.fsrc_car_idx, 0, Ein,
         )
     else:
         for i in range(ws.sim.model_data.num_HOMs):
-            ws.sim.set_source_fast(
+            ws.sim.carrier.set_source_fast(
                 ws.node_id, ws.fsrc_car_idx, i, Ein * ws.power_coeffs[i],
             )
 
@@ -114,11 +115,11 @@ cdef object c_laser_fill_signal(ConnectorWorkspace cws):
         complex_t phs_sig
         complex_t frq_sig
 
-        frequency_info_t f
+        frequency_info_t *f
         complex_t* car
 
     for i in range(2):
-        f = ws.sim.signal.optical_frequencies.frequency_info[ws.fcar_sig_sb_idx[i]]
+        f = &ws.sim.signal.optical_frequencies.frequency_info[ws.fcar_sig_sb_idx[i]]
         # NOTE shouldn't need multiplication by corresponding power_coeff
         #      factor as this was taken into account in DC computations
         # Update this so that frequency rhs idx is store in workspace
