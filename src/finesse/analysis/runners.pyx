@@ -8,7 +8,7 @@ from cpython.ref cimport PyObject
 from finesse.cymath cimport complex_t
 
 from finesse.parameter cimport Parameter
-from finesse.simulations cimport BaseSimulation
+from finesse.simulations.basematrix cimport CarrierSignalMatrixSimulation
 from finesse.solutions.array import ArraySolution
 from finesse.solutions.array cimport ArraySolution
 
@@ -18,8 +18,7 @@ LOGGER = logging.getLogger(__name__)
 @cython.wraparound(False)
 @cython.initializedcheck(False)
 cpdef run_fsig_sweep(
-        BaseSimulation carrier,
-        BaseSimulation signal,
+        CarrierSignalMatrixSimulation sim,
         double[::1] axis,
         long[::1] input_rhs_indices,
         long[::1] output_rhs_indices,
@@ -39,7 +38,7 @@ cpdef run_fsig_sweep(
         int No = len(output_rhs_indices)
         int i, o, j
         complex_t denom
-        Parameter f = signal.model.fsig.f
+        Parameter f = sim.model.fsig.f
 
     if out is None:
         out = np.zeros((Na, Ni, No), dtype=np.complex_128)
@@ -49,39 +48,38 @@ cpdef run_fsig_sweep(
         assert(out.shape[2] == No)
 
     # We'll be making our own RHS inputs for this simulation
-    signal.manual_rhs = True
+    sim.signal.manual_rhs = True
 
     for i in range(Ni):
         for j in range(Na):
             f.set_double_value(axis[j])
-            signal.model_data.fsig = axis[j]
-            signal._clear_rhs()
-            signal.set_source_fast_2(
+            sim.signal.model_data.fsig = axis[j]
+            sim.signal._clear_rhs()
+            sim.signal.set_source_fast_2(
                 input_rhs_indices[i], 1
             )
-            signal.run()
+            sim.signal.run()
             if not compute_open_loop:
                 for o in range(No):
-                    out[i][j][o] = signal.out_view[output_rhs_indices[o]]
+                    out[i][j][o] = sim.signal.out_view[output_rhs_indices[o]]
             else:
                 for o in range(No):
                     # We can divide out the 1/(1-H) closed loop behaviours by
                     # using the coupling computed back into the same input node
-                    denom = signal.out_view[input_rhs_indices[i]]
+                    denom = sim.signal.out_view[input_rhs_indices[i]]
                     if denom.real == denom.imag == 0:
                         out[i][j][o] = 0
                     else:
-                        out[i][j][o] = signal.out_view[output_rhs_indices[o]] / denom
+                        out[i][j][o] = sim.signal.out_view[output_rhs_indices[o]] / denom
 
-    signal.manual_rhs = False
+    sim.signal.manual_rhs = False
     return out
 
 @cython.boundscheck(False)
 @cython.wraparound(False)
 @cython.initializedcheck(False)
 def run_axes_scan(
-        BaseSimulation carrier,
-        BaseSimulation signal,
+        CarrierSignalMatrixSimulation sim,
         tuple axes,
         tuple params,
         double[:] offsets,
@@ -155,11 +153,11 @@ def run_axes_scan(
             # ------------------------------------------------------
             # DO STEP
             # ------------------------------------------------------
-            mask_this_point = carrier.run()
+            mask_this_point = sim.carrier.run()
 
-            if not mask_this_point and signal is not None:
-                signal.model_data.fsig = signal.model.fsig.f.value
-                mask_this_point = signal.run()
+            if not mask_this_point and sim.signal is not None:
+                sim.signal.model_data.fsig = sim.signal.model.fsig.f.value
+                mask_this_point = sim.signal.run()
             # ------------------------------------------------------
             # POST STEP
             # ------------------------------------------------------
