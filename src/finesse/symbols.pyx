@@ -221,8 +221,7 @@ class Symbol:
 
 
 class Constant(Symbol):
-    """
-    Defines a constant symbol that can be used in symbolic math.
+    """Defines a constant symbol that can be used in symbolic math.
 
     Parameters
     ----------
@@ -245,6 +244,14 @@ class Constant(Symbol):
             return obj.value == self.value
         else:
             return False
+
+    def __hash__(self):
+        """Constant hash.
+
+        This is used by the tokenizer. Constants are by definition immutable.
+        """
+        # Add the class to reduce chance of hash collisions.
+        return hash((type(self), self.value))
 
     def eval(self, **kwargs):
         return self.__value
