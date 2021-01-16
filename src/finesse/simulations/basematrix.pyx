@@ -115,7 +115,7 @@ cdef class MatrixSystemSolver:
         else:
             raise Exception("Node type not handled")
 
-    cdef Frequency get_node_frequencies(self, node):
+    cdef tuple get_node_frequencies(self, node):
         if node.type == NodeType.OPTICAL:
             return self.optical_frequencies.frequencies
         elif node.type == NodeType.MECHANICAL:
@@ -169,6 +169,10 @@ cdef class MatrixSystemSolver:
             bint couples_f, is_freq_gen
             ConnectorWorkspace ws
 
+        if self._submatrices:
+            raise Exception("Submatricies already assigned")
+
+        self._submatrices  = {}
         from finesse.components import FrequencyGenerator, Space
         # Add in the diagonal elements of the matrix
         for n, node_info_idx in self.nodes_idx.items():
@@ -206,7 +210,7 @@ cdef class MatrixSystemSolver:
                 nio = tuple(nio)
 
                 # If we are a carrier matrix only compute optics, no AC electronics or mechanics
-                if not self.is_audio:
+                if not self.is_signal_matrix:
                     if (nio[0].type is not NodeType.OPTICAL
                         or nio[1].type is not NodeType.OPTICAL):
                         continue
@@ -238,9 +242,11 @@ cdef class MatrixSystemSolver:
                 #print(f"   is_freq_gen={is_freq_gen} couples_f={couples_f}")
 
                 if self.is_signal_matrix:
-                    ws_conn = ws.signal_connections
+                    ws_conn = ws.signal.connections
+                    conn_settings = ws.signal.connection_settings
                 else:
-                    ws_conn = ws.carrier_connections
+                    ws_conn = ws.carrier.connections
+                    conn_settings = ws.carrier.connection_settings
 
                 if not hasattr(ws_conn, name):
                     if couples_f:
@@ -294,7 +300,7 @@ cdef class MatrixSystemSolver:
 
                         # Here we determined whether to conjugate fill a submatrix view or not
                         conjugate_fill = False
-                        if self.is_audio:
+                        if self.is_signal_matrix:
                             if nio[0].type == nio[1].type == NodeType.OPTICAL:
                                 # Opt-2-Opt lower sideband is conjugated
                                 if ifreq.audio_order < 0 and ofreq.audio_order < 0:
@@ -305,7 +311,7 @@ cdef class MatrixSystemSolver:
                             elif nio[1].type == NodeType.OPTICAL and ofreq.audio_order < 0:
                                 # ?-2-Opt lower sideband is conjugated
                                 conjugate_fill = True
-
+                                
                         if tuple(key) not in self._submatrices:
                             smname = "{}__{}__{}".format(name, *tags)
 
@@ -314,7 +320,7 @@ cdef class MatrixSystemSolver:
                             # with. Store one for each frequency. By requesting this view we are
                             # telling the matrix that these elements should be non-zero in the
                             # model.
-                            setting = ws.connection_settings.get(name)
+                            setting = conn_settings.get(name)
                             if setting is None:
                                 # default to using full matrix if nothing set
                                 setting = ConnectionSetting.MATRIX
@@ -574,7 +580,7 @@ cdef class CarrierSignalMatrixSimulation:
         self.initialise_workspaces()
         self.update_all_parameter_values()
 
-        if self.is_modal and not self.is_audio:
+        if self.is_modal:
             # compute all the initial:
             #     - scattering matrices
             #     - space Gouy phases
@@ -586,12 +592,12 @@ cdef class CarrierSignalMatrixSimulation:
             # re-computed on subsequent calls to their respective functions
             self._determine_changing_beam_params()
 
-        self.carrier.assign_submatrices(self.carrier_ws.workspaces)
+        self.carrier.assign_submatrices(self.workspaces)
         self.carrier.construct()
         self.carrier.initial_run()
 
         if self.signal:
-            self.signal.assign_submatrices(self.signal_ws.workspaces)
+            self.signal.assign_submatrices(self.workspaces)
             self.signal.construct()
             self.carrier.initial_run()
         
@@ -655,7 +661,7 @@ cdef class CarrierSignalMatrixSimulation:
             self.model.beam_trace(**self.model.beam_trace_args)
             self.retrace = self.model.retrace
 
-            if self.retrace and self.is_modal and not self.is_audio:
+            if self.retrace and self.is_modal:
                 # construct the forest of changing trace trees - need to do this
                 # here as the _get_workspace method of Connectors requires the
                 # simulation trace_forest field to be initialised when making
@@ -825,7 +831,7 @@ cdef class CarrierSignalMatrixSimulation:
                                 ws_store.to_refill.append(ws)
 
                         if info.callback_flag & ConnectorCallbacks.FILL_RHS:
-                            ws_store.to_rhs_fill.append(ws)
+                            ws_store.to_rhs_refill.append(ws)
 
                 elif ws is not None:
                     # None means the component doesn't want anything
@@ -854,7 +860,8 @@ cdef class CarrierSignalMatrixSimulation:
             ws.compile_cy_exprs()
 
         self.carrier_ws.list_to_C()
-        self.signal_ws.list_to_C()
+        if self.signal:
+            self.signal_ws.list_to_C()
         # print(self.name)
         # print("MATRIX")
         # print("to_refill", self.to_refill)
@@ -865,7 +872,7 @@ cdef class MatrixSystemWorkspaces:
     def __init__(self):
         self.to_initial_fill = []
         self.to_refill = []
-        self.to_rhs_fill = []
+        self.to_rhs_refill = []
 
     def list_to_C(self):
         """Converts the python lists of workspaces into C Pyobject arrays for
@@ -1054,7 +1061,7 @@ cdef class BaseMatrixSimulation(BaseSimulation):
 
                         # Here we determined whether to conjugate fill a submatrix view or not
                         conjugate_fill = False
-                        if self.is_audio:
+                        if self.is_signal_matrix:
                             if nio[0].type == nio[1].type == NodeType.OPTICAL:
                                 # Opt-2-Opt lower sideband is conjugated
                                 if ifreq.audio_order < 0 and ofreq.audio_order < 0:

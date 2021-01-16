@@ -185,11 +185,11 @@ class Lens(Connector):
             ) as mat:
                 mat[:] = ws.K21.data
 
-    def _fill_carrier(self, sim):
-        self._fill_optical_matrix(sim.carrier)
+    def _fill_carrier(self, ws):
+        self._fill_optical_matrix(ws.sim.carrier)
 
-    def _fill_signal(self, sim):
-        self._fill_optical_matrix(sim.signal)
+    def _fill_signal(self, ws):
+        self._fill_optical_matrix(ws.sim.signal)
 
     def _get_workspace(self, sim):
         from finesse.simulations.basematrix import CarrierSignalMatrixSimulation

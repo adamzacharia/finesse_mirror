@@ -11,8 +11,8 @@ from finesse.components.workspace import ConnectorWorkspace, Connections
 
 
 class NothingWorkspace(ConnectorWorkspace):
-    def __init__(self, owner, sim, refill):
-        super().__init__(owner, sim, refill, Connections(sim))
+    def __init__(self, owner, sim):
+        super().__init__(owner, sim, False, False)
 
 
 class Nothing(Connector):
@@ -59,10 +59,17 @@ class Nothing(Connector):
         )
 
     def _get_workspace(self, sim):
-        ws = NothingWorkspace(self, sim, False)
-        ws.I = np.eye(sim.nhoms, dtype=np.complex128)
-        ws.set_fill_fn(self._fill_matrix)
+        ws = NothingWorkspace(self, sim)
+        ws.I = np.eye(sim.model_data.num_HOMs, dtype=np.complex128)
+        ws.carrier.set_fill_fn(self._fill_carrier_matrix)
+        ws.signal.set_fill_fn(self._fill_signal_matrix)
         return ws
+
+    def _fill_carrier_matrix(self, ws):
+        self._fill_matrix(ws.sim.carrier)
+
+    def _fill_signal_matrix(self, ws):
+        self._fill_matrix(ws.sim.signal)
 
     def _fill_matrix(self, ws):
         for freq in ws.sim.frequencies:

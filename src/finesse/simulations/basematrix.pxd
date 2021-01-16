@@ -40,7 +40,7 @@ cdef class MatrixSystemSolver:
     cdef initial_run(self)
 
     cdef get_node_matrix_params(self, node, Py_ssize_t *Ns, Py_ssize_t *Nf, frequency_info_t** fptr)
-    cdef Frequency get_node_frequencies(self, node)
+    cdef tuple get_node_frequencies(self, node)
 
     cdef update_frequency_info(self)
     cdef assign_submatrices(self, workspaces)
@@ -71,13 +71,14 @@ cdef class MatrixSystemWorkspaces:
     cdef readonly:
         list to_initial_fill
         list to_refill
-        list to_rhs_fill
+        list to_rhs_refill
+        int num_to_refill
+        int num_to_rhs_refill
 
     cdef:
         PyObject** ptr_to_refill
-        int num_to_refill
         PyObject** ptr_to_rhs_refill
-        int num_to_rhs_refill
+        
 
 cdef class CarrierSignalMatrixSimulation:
     cdef:
