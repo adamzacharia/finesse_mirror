@@ -20,24 +20,36 @@ from cpython.ref cimport PyObject
 import numpy as np
 cimport numpy as np
 
-cdef struct space_connections:
+cdef struct space_optical_connections:
+    # 1D array of SubCCSViews
     PyObject** P1i_P2o
-    PyObject** P2i_P1o # 1D array of SubCCSViews
+    PyObject** P2i_P1o 
+
+cdef struct space_signal_connections:
+    # 2D array of SubCCSViews
+    PyObject*** SIGPHS_P1o
+    PyObject*** SIGPHS_P2o
 
 
-cdef class SpaceConnections:
+cdef class SpaceOpticalConnections:
     cdef public:
         int P1i_P2o_idx
         int P2i_P1o_idx
-        int SIGPHS_P1o_idx
-        int SIGPHS_P2o_idx
     cdef readonly:
         SubCCSView1DArray P1i_P2o
         SubCCSView1DArray P2i_P1o
+    cdef:
+        space_optical_connections ptrs
+
+cdef class SpaceSignalConnections:
+    cdef public:
+        int SIGPHS_P1o_idx
+        int SIGPHS_P2o_idx
+    cdef readonly:
         SubCCSView2DArray SIGPHS_P1o
         SubCCSView2DArray SIGPHS_P2o
     cdef:
-        space_connections ptrs
+        space_signal_connections ptrs
 
 
 cdef class SpaceValues(BaseCValues):
@@ -59,7 +71,8 @@ cdef class SpaceWorkspace(ConnectorWorkspace):
         # ABCD matrix view (note same for all couplings)
         double[:, ::1] abcd
     cdef:
-        SpaceConnections sc
+        SpaceOpticalConnections sco
+        SpaceSignalConnections scs
         SpaceValues sv
 
         # Only element B of ABCD matrix can change, store pointer
@@ -72,6 +85,6 @@ cdef class SpaceWorkspace(ConnectorWorkspace):
     cpdef update_parameter_values(self)
 
 
-cdef object c_space_fill(ConnectorWorkspace cws)
+cdef object c_space_carrier_fill(ConnectorWorkspace cws)
 
 cdef int set_gouy_phase(SpaceWorkspace ws) except -1
