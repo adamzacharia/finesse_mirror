@@ -70,8 +70,13 @@ cdef class MatrixSystemSolver:
         self.mechanical_frequencies = mechanical_frequencies
         self.electrical_frequencies = electrical_frequencies
         self.is_signal_matrix = is_signal_matrix
-        # TODO ddb add some logic here for changing freqs
-        self.any_frequencies_changing = True
+
+        self.any_frequencies_changing = False
+        # Global flag for if any frequency is changing
+        for _f in self.optical_frequencies.frequencies:
+            if _f.symbol.is_changing:
+                self.any_frequencies_changing = True
+                break
 
     def __dealloc__(self): 
         if self._c_node_info != NULL:
@@ -621,7 +626,7 @@ cdef class CarrierSignalMatrixSimulation:
         
     def __exit__(self, type_, value, traceback):
         self.unbuild()
-    
+
     cdef void update_all_parameter_values(self):
         """Loops through all workspaces to update the C structs so they 
         represent the current model element parameter values.

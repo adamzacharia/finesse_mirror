@@ -27,7 +27,7 @@ cdef class MatrixSystemSolver:
         readonly tuple unique_fcnt # Unique frequency containers for mech/elec
         readonly int nhoms  
         const complex_t[::1] out_view
-        bint any_frequencies_changing
+        readonly bint any_frequencies_changing
         bint is_signal_matrix
     
     cpdef setup_nodes(self, list nodes)
