@@ -2424,7 +2424,7 @@ class Model:
             elif isinstance(comp, Beamsplitter):
                 beamsplitters.append(comp)
 
-        trace = self.beam_trace(store=False)
+        trace = self.beam_trace(store=False, **kwargs)
 
         mismatches = {}
 
@@ -2510,7 +2510,7 @@ class Model:
 
         return mismatches
 
-    def print_mismatches(self, table_fmt="fancy_grid"):
+    def print_mismatches(self, table_fmt="fancy_grid", **kwargs):
         """Prints the mismatches computed by :meth:`Model.detect_mismatches`
         to an easily readable table.
 
@@ -2529,7 +2529,7 @@ class Model:
         headers = ["Coupling", "Mismatch (x)", "Mismatch (y)"]
         table = []
 
-        mismatches = self.detect_mismatches()
+        mismatches = self.detect_mismatches(**kwargs)
         for _, couplings in mismatches.items():
             for (n1, n2), mm_values in couplings.items():
                 mmx = mm_values.get("x", 0)
@@ -2942,12 +2942,6 @@ class Model:
             An object representing the results of the tracing routine.
         """
         LOGGER.info("Beam trace triggered on %s", self)
-
-        if not symmetric:
-            raise NotImplementedError(
-                "Non-symmetric beam tracing has a couple of outstanding issues which "
-                "need to be resolved before it can be used."
-            )
 
         # No override given
         if order is None:
