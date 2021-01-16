@@ -7,7 +7,6 @@ cdef class Frequency:
         int __index
         object __symbol
         object __lambdified
-        #BaseSimulation __sim
         double __start_value
 
 
