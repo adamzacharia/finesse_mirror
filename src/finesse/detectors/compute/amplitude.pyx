@@ -11,7 +11,6 @@ from finesse.detectors.workspace cimport (
     MaskedDetectorWorkspace,
     OutputFuncWrapper,
 )
-from finesse.simulations cimport BaseSimulation
 from finesse.knm cimport KnmMatrix
 
 import logging
@@ -28,21 +27,20 @@ LOGGER = logging.getLogger(__name__)
 
 cdef class ADWorkspace(MaskedDetectorWorkspace):
     cdef public:
-        BaseSimulation sim
         Py_ssize_t idx
         object ntype
         double scaling
         bint is_f_changing
 
-    def __init__(self, owner, sims):
-        super().__init__(owner, sims)
+    def __init__(self, owner, sim):
+        super().__init__(owner, sim)
         self.is_f_changing = owner.f.is_changing
         fval = float(owner.f)
         fs = []
-        for sim in sims:
-            f = sim.get_frequency_object(fval)
+        for mtx in (sim.carrier, sim.signal):
+            f = mtx.get_frequency_object(fval)
             if f is not None:
-                fs.append((f, sim))
+                fs.append(f)
 
         if len(fs) == 0:
             raise Exception(
@@ -55,9 +53,8 @@ cdef class ADWorkspace(MaskedDetectorWorkspace):
                 f"    Found multiple frequency bins at {owner.f}"
             )
 
-        freq, sim = fs[0]
-        self.sim = sim
-        self.setup_mask(self.sim)
+        freq = fs[0]
+        self.setup_mask()
 
         cdef bint multi_field_mode = False
         cdef Py_ssize_t hom_idx = 0

@@ -7,7 +7,7 @@ from finesse.detectors.workspace cimport (
     OutputFuncWrapper,
 )
 from finesse.element cimport BaseCValues
-from finesse.simulations.base cimport BaseSimulation
+from finesse.simulations.basematrix cimport CarrierSignalMatrixSimulation
 from finesse.frequency cimport frequency_info_t
 
 cdef enum ScanningAxis:
@@ -16,7 +16,6 @@ cdef enum ScanningAxis:
 
 cdef class CameraWorkspace(MaskedDetectorWorkspace):
     cdef:
-        BaseSimulation DC
         Py_ssize_t node_id
 
         UnmPrecomputedData upd

@@ -47,7 +47,6 @@ cdef:
 
 cdef class PD0Workspace(MaskedDetectorWorkspace):
     cdef public:
-        CarrierSignalMatrixSimulation sim
         int dc_node_id
         Py_ssize_t rhs_index
         Py_ssize_t size
@@ -104,7 +103,6 @@ cdef class PD1Values(BaseCValues):
 cdef class PD1Workspace(MaskedDetectorWorkspace):
     cdef public:
         bint output_real
-        CarrierSignalMatrixSimulation sim
         int dc_node_id
         int ac_node_id
         int[:,::1] homs
@@ -283,7 +281,6 @@ cdef class PD2Values(BaseCValues):
 cdef class PD2Workspace(MaskedDetectorWorkspace):
     cdef public:
         bint output_real
-        CarrierSignalMatrixSimulation sim
         int dc_node_id
         int ac_node_id
         int[:,::1] homs

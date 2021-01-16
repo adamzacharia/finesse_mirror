@@ -75,7 +75,7 @@ cdef object c_laser_carrier_fill_rhs(ConnectorWorkspace cws):
     laser : :class:`.Laser`
         The laser object to fill.
 
-    sim : :class:`.BaseSimulation`
+    sim : :class:`.CarrierSignalMatrixSimulation`
         A handle to the simulation.
 
     values : dict
