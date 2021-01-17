@@ -116,7 +116,8 @@ class Model:
         self.__last_trace = None
         self.__sim_retrace = True
         self.__implicit_trace_order = []  # alphabetic ordering
-        self.__explicit_trace_order = []  # priority ordering
+        self.__explicit_first_trace_order = []  # priority ordering (before implicit)
+        self.__explicit_last_trace_order = []  # priority ordering (after implicit)
         self.__default_sim_trace_config = {
             "order": None,
             "disable": None,
@@ -816,7 +817,11 @@ class Model:
 
         :getter: Returns a list giving the order in which dependencies will be traced.
         """
-        return self.__explicit_trace_order + self.__implicit_trace_order
+        return (
+            self.__explicit_first_trace_order
+            + self.__implicit_trace_order
+            + self.__explicit_last_trace_order
+        )
 
     def __insert_trace_dependency(self, dep):
         # No priority given, append to implicit list
@@ -828,36 +833,73 @@ class Model:
         # Priority given, append to explicit list
         # and sort by descending priority value
         else:
-            self.__explicit_trace_order.append(dep)
+            if dep.priority > 0:
+                explicit_order_list = self.__explicit_first_trace_order
+            else:
+                explicit_order_list = self.__explicit_last_trace_order
+
+            explicit_order_list.append(dep)
             # Sort alphabetically, by name, first so that any
             # dependencies with equal, but non-zero, priorities
             # will be sorted alphabetically
-            self.__explicit_trace_order.sort(key=lambda x: x.name)
-            self.__explicit_trace_order.sort(key=lambda x: x.priority, reverse=True)
+            explicit_order_list.sort(key=lambda x: x.name)
+            explicit_order_list.sort(key=lambda x: x.priority, reverse=True)
 
     def _resort_trace_dependencies(self):
-        # Find dependencies which now have a non-zero priority
-        new_explicit_deps = list(
-            filter(lambda x: x.priority != 0, self.__implicit_trace_order)
+        # Find dependencies which now have a high priority
+        new_explicit_first_deps = list(
+            filter(lambda x: x.priority > 0, self.__implicit_trace_order)
         )
-        for dep in new_explicit_deps:
-            # and move them from the implicit list to the explicit list
-            self.__explicit_trace_order.append(dep)
+        for dep in new_explicit_first_deps:
+            # and move them from the implicit list to the explicit first list
+            self.__explicit_first_trace_order.append(dep)
+            self.__implicit_trace_order.remove(dep)
+
+        # Then find dependencies which now have a low priority
+        new_explicit_last_deps = list(
+            filter(lambda x: x.priority < 0, self.__implicit_trace_order)
+        )
+        for dep in new_explicit_last_deps:
+            # and move them from the implicit list to the explicit last list
+            self.__explicit_last_trace_order.append(dep)
             self.__implicit_trace_order.remove(dep)
 
         # Similarly, find dependencies which now have a zero priority
         new_implicit_deps = list(
-            filter(lambda x: x.priority == 0, self.__explicit_trace_order)
+            filter(lambda x: x.priority == 0, self.__explicit_first_trace_order)
+        )
+        new_implicit_deps += list(
+            filter(lambda x: x.priority == 0, self.__explicit_last_trace_order)
         )
         for dep in new_implicit_deps:
-            # and move them from the explicit list to the implicit list
+            # and move them from the relevant explicit list to the implicit list
             self.__implicit_trace_order.append(dep)
-            self.__explicit_trace_order.remove(dep)
+            if dep in self.__explicit_first_trace_order:
+                self.__explicit_first_trace_order.remove(dep)
+            elif dep in self.__explicit_last_trace_order:
+                self.__explicit_last_trace_order.remove(dep)
+
+        # Finally, find dependencies which need to be swapped from explicit first
+        # list to explicit last list or vice versa and swap them accordingly
+        changed_first_to_last_deps = list(
+            filter(lambda x: x.priority < 0, self.__explicit_first_trace_order)
+        )
+        for dep in changed_first_to_last_deps:
+            self.__explicit_last_trace_order.append(dep)
+            self.__explicit_first_trace_order.remove(dep)
+
+        changed_last_to_first_deps = list(
+            filter(lambda x: x.priority > 0, self.__explicit_last_trace_order)
+        )
+        for dep in changed_last_to_first_deps:
+            self.__explicit_first_trace_order.append(dep)
+            self.__explicit_last_trace_order.remove(dep)
 
         # Then sort based on logic already outlined in __insert_trace_dependency
         self.__implicit_trace_order.sort(key=lambda x: x.name)
-        self.__explicit_trace_order.sort(key=lambda x: x.name)
-        self.__explicit_trace_order.sort(key=lambda x: x.priority, reverse=True)
+        for eto in self.__explicit_first_trace_order, self.__explicit_last_trace_order:
+            eto.sort(key=lambda x: x.name)
+            eto.sort(key=lambda x: x.priority, reverse=True)
 
     @property
     def sim_trace_config(self):
@@ -1070,8 +1112,10 @@ class Model:
 
                 if obj in self.__implicit_trace_order:
                     self.__implicit_trace_order.remove(obj)
-                if obj in self.__explicit_trace_order:
-                    self.__explicit_trace_order.remove(obj)
+                if obj in self.__explicit_first_trace_order:
+                    self.__explicit_first_trace_order.remove(obj)
+                if obj in self.__explicit_last_trace_order:
+                    self.__explicit_last_trace_order.remove(obj)
 
                 if obj in self.__cavities:
                     del self.__cavities[obj]
