@@ -1077,6 +1077,22 @@ class Cavity(TraceDependency):
 
         return exit_nodes
 
+    def trace_beam(self):
+        """Traces the cavity eigenmode through the cavity path.
+
+        Returns
+        -------
+        out : :class:`.BeamTraceSolution`
+            An object representing the results of the tracing routine.
+        """
+        from ..solutions import BeamTraceSolution
+
+        trace = {}
+        wavelength = self.__get_lambda0()
+        self.__tree.trace_beam(trace, wavelength, symmetric=True)
+
+        return BeamTraceSolution(f"{self.name}_trace", trace, [self.__tree])
+
     def plot(self, direction=None, *args, **kwargs):
         """Plots the beam representing the cavity eigenmode over the
         path of the cavity.

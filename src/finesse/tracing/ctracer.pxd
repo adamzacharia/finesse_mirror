@@ -135,6 +135,8 @@ cdef class TraceTree:
     cdef list get_broadest_changing_subtrees(self)
     cpdef draw(self, unicode left_pad=?)
 
+    cpdef trace_beam(self, dict trace, double lambda0, bint symmetric)
+
 
 cpdef bint any_node_in_subtrees(TraceTree tree, list nodes, bint include_opposite=?)
 

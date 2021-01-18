@@ -785,13 +785,14 @@ class Model:
 
         This ordering is strictly defined as follows:
 
-        - All dependencies with non-zero ``priority`` values will be traced first, in
-          descending order of this ``priority`` value,
-        - then all other dependencies will be traced afterwards, in alphabetic ordering
-          of the dependency names.
+        *Dependencies will be sorted in order of *descending* :attr:`.TraceDependency.priority`
+        value. Any dependencies which have equal :attr:`.TraceDependency.priority` value are
+        sorted alphabetically according to their names.*
 
-        If multiple dependencies have equal ``priority`` values they will be locally sorted
-        alphabetically by their names.
+        Please be aware that this means if no priority values have been given to any
+        :class:`.TraceDependency` instance in the model, as is the default when creating
+        these objects, then this trace order list is simply sorted alphabetically by the
+        dependency names.
 
         .. note::
 

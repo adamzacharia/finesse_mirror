@@ -1186,6 +1186,24 @@ cdef class TraceTree:
     def __str__(self):
         return self.draw()
 
+    cpdef trace_beam(self, dict trace, double lambda0, bint symmetric):
+        """Trace the beam through the tree, placing the beam parameter
+        entries at each node in the `trace` dict.
+        """
+        cdef:
+            object node
+
+        if self.is_source:
+            node = self.node
+            qx = self.dependency.qx
+            qy = self.dependency.qy
+            trace[node] = qx, qy
+            if symmetric:
+                trace[node.opposite] = qx.reverse(), qy.reverse()
+
+        propagate(self, trace, lambda0, symmetric)
+
+
 cdef void _draw_tree(TraceTree tree, unicode lpad, list lines):
     cdef:
         unicode pad
