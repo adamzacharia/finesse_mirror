@@ -155,7 +155,7 @@ docs/html:
     paths:
       - docs/build/html/
 
-# Publish the documentation only for changes to master.
+# Publish the documentation only for changes to master, and only when all tests pass.
 #
 # Useful reading:
 #   https://git.ligo.org/lscsoft/example-ci-project/wikis/automatically-produce-documentation
@@ -165,8 +165,25 @@ pages:
   only:
     - master
   needs:
-    - docs/html
-    - test/coverage
+    # Everything else must have passed. Grab artifacts only from the doc build job.
+    - job: test/functional/3.7
+      artifacts: false
+    - job: test/functional/3.8
+      artifacts: false
+    - job: test/functional/3.9
+      artifacts: false
+    - job: test/validation/3.7
+      artifacts: false
+    - job: test/validation/3.8
+      artifacts: false
+    - job: test/validation/3.9
+      artifacts: false
+    - job: test/validation/best
+      artifacts: false
+    - job: test/coverage
+      artifacts: false
+    - job: docs/html
+      artifacts: true
   script:
     - mv docs/build/html public
     - mv coverage.html public/coverage.html
