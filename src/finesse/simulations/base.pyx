@@ -13,7 +13,7 @@ import networkx as nx
 from finesse.cymath cimport complex_t
 from finesse.cymath.complex cimport conj
 from finesse.cymath.math cimport float_eq
-from finesse.cymath.gaussbeam cimport transform_q
+from finesse.cymath.gaussbeam cimport transform_q, inv_transform_q
 from finesse.element cimport ElementWorkspace
 from finesse.frequency cimport Frequency
 from finesse.components.workspace cimport ConnectorCallbacks
@@ -636,6 +636,10 @@ cdef class BaseSimulation:
             # Make sure the model trace forest gets re-planted
             # when building a new simulation
             self.model._rebuild_trace_forest = True
+            LOGGER.info(
+                "Performing initial beam trace with configuration options: %s",
+                self.model.sim_trace_config,
+            )
             self.model.beam_trace(**self.model.sim_trace_config)
         self.retrace = self.model.retrace
 
@@ -834,8 +838,24 @@ cdef class BaseSimulation:
             complex_t qx2, qy2
 
         if ltree is not None:
-            qx2 = transform_q(tree.left_abcd_x, qx1, tree.nr, ltree.nr)
-            qy2 = transform_q(tree.left_abcd_y, qy1, tree.nr, ltree.nr)
+            # For non-symmetric traces we have some special checks
+            # to do on trees which couldn't be reached from the
+            # other dependency trees. Note these are only performed
+            # on the left tree; see TraceForest._add_backwards_nonsymm_trees
+            # for details.
+            if self.trace_forest.symmetric or (not tree.do_nonsymm_reverse and not tree.do_inv_transform):
+                qx2 = transform_q(tree.left_abcd_x, qx1, tree.nr, ltree.nr)
+                qy2 = transform_q(tree.left_abcd_y, qy1, tree.nr, ltree.nr)
+            elif tree.do_inv_transform:
+                # Can't reach tree directly but there is a coupling from ltree.node
+                # to tree.node so apply the inverse abcd law to get correct q
+                qx2 = inv_transform_q(tree.left_abcd_x, qx1, tree.nr, ltree.nr)
+                qy2 = inv_transform_q(tree.left_abcd_y, qy1, tree.nr, ltree.nr)
+            else:
+                # Really is no way to get to the node (no coupling from ltree.node to
+                # tree.node) so only option now is to reverse q for ltree node entry
+                qx2 = -conj(qx1)
+                qy2 = -conj(qy1)
 
             self.trace[ltree.node_id].qx = qx2
             self.trace[ltree.node_id].qy = qy2

@@ -3,6 +3,7 @@ from finesse.cymath cimport complex_t
 from finesse.cymath.complex cimport conj
 from finesse.cymath.gaussbeam cimport (
     transform_q,
+    inv_transform_q,
     abcd_multiply,
     sym_abcd_multiply,
 )
@@ -82,14 +83,20 @@ cdef class TraceForest:
             else:
                 self._add_gauss_tree(dep)
 
-        # remove common sub-trees sequentially
+        # Remove common sub-trees sequentially
         self.trim()
-        # update the node coverage list to take account
+        # Update the node coverage list to take account
         # for changes made during trim
         self.node_coverage = list(self.gather_nodes())
-        # add branch trees at beam splitters where the nodes weren't
+        # Add branch trees at beam splitters where the nodes weren't
         # reachable from a previous trace tree
-        self.add_beamsplitter_branch_trees()
+        cdef int missing = self._add_beamsplitter_branch_trees()
+
+        # If we're not symmetric and there are nodes which we can't
+        # reach because of this (i.e. no path leading back to these
+        # nodes), then we need to rectify this
+        if not self.symmetric and missing:
+            self._add_backwards_nonsymm_trees()
 
         cdef set diff = self.find_untraversed_nodes()
         if len(diff):
@@ -203,7 +210,7 @@ cdef class TraceForest:
         for tree_idx in range(self.N_trees):
             tree = self.forest[tree_idx]
 
-            found = tree.find_tree_at_node(gauss_node, self.symmetric)
+            found = tree.find_tree_at_node(gauss_node, include_opposite=True)
             if found is not None: # found a tree at the gauss node
                 fp = found.parent
                 if fp is not None: # this tree has a parent
@@ -281,12 +288,7 @@ cdef class TraceForest:
 
         return 0
 
-    # FIXME (sjr) This won't work for non-symmetric traces in some cases
-    #             -> i.e. when there's no way to get to opposite of some
-    #                node as no path leads back to it, so this will result
-    #                in infinite recursion here as it attempts to make a
-    #                branch to get to this node over and over
-    cdef int add_beamsplitter_branch_trees(self) except -1:
+    cdef int _add_beamsplitter_branch_trees(self) except -1:
         cdef:
             double node_nr, pre_node_nr
             set diff = self.find_untraversed_nodes()
@@ -324,10 +326,20 @@ cdef class TraceForest:
                 break
 
         if not branch_start_nodes:
-            raise RuntimeError(
-                "Bug encountered! Could not create branch trees from "
-                f"the following missed nodes: {diff}"
-            )
+            # Shouldn't ever have a case where a branched node does not have
+            # a predecessor (when doing symmetric planting), so if this
+            # happens a bug has been encountered
+            if self.symmetric:
+                raise RuntimeError(
+                    "Bug encountered! Could not create branch trees from "
+                    f"the following missed nodes: {diff}"
+                )
+            # But if we're not a symmetric forest, then this will occur in
+            # most cases as (for anything but extremely simple files) there
+            # will be nodes which can't be reached directly, so inform on
+            # return that this is the case
+            else:
+                return 1
 
         for node, (pre_node, dependency) in branch_start_nodes.items():
             new_tree = TraceTree.from_node(
@@ -342,7 +354,80 @@ cdef class TraceForest:
                 self.N_trees += 1
                 _gather_nodes(new_tree, self.node_coverage)
 
-        return self.add_beamsplitter_branch_trees()
+        return self._add_beamsplitter_branch_trees()
+
+    cdef int _add_backwards_nonsymm_trees(self) except -1:
+        cdef:
+            TraceTree tree
+            # twisted tree root and branch
+            TraceTree ttr, ttb
+
+            object comp
+            bint is_dependency_changing
+
+        # Get all the nodes we can't reach due to the asymmetric trace
+        unreachable_nodes = self.find_untraversed_nodes()
+        for node in unreachable_nodes:
+            tree = self.find_tree_from_node(node.opposite)
+            is_dependency_changing = tree.dependency.is_changing
+            # Here we begin the process of making a "twisted tree" where
+            # the left sub-tree node is actually a pre-coupling of the
+            # parent tree node, this will allow us to apply the inverse
+            # ABCD law transformation to left sub-tree node during tracing
+            ttr = TraceTree.initialise(
+                tree.node, tree.dependency, &is_dependency_changing
+            )
+            ttb = TraceTree.initialise(
+                node, tree.dependency, &is_dependency_changing
+            )
+
+            if ttb.node.is_input:
+                comp = ttb.node.component
+            else:
+                comp = ttb.node.space
+
+            ttr.left = ttb
+            ttb.parent = ttr
+
+            try:
+                # Check that there is a coupling from unreachable node -> opposite
+                comp.check_coupling(ttb.node, ttr.node)
+
+                try:
+                    # Just to re-iterate, here we get the ABCD matrix coupling from
+                    # the left tree to the parent tree (opposite to usual) in order
+                    # to use this matrix in the inverse ABCD law transformation
+                    ttr.sym_left_abcd_x, ttr.left_abcd_x = comp.ABCD(
+                        ttb.node, ttr.node, direction="x", copy=False, retboth=True,
+                    )
+                    ttr.sym_left_abcd_y, ttr.left_abcd_y = comp.ABCD(
+                        ttb.node, ttr.node, direction="y", copy=False, retboth=True,
+                    )
+                except TotalReflectionError:
+                    raise
+
+                ttr.is_left_surf_refl = is_surface_refl(comp, ttb.node, ttr.node)
+
+                ttb.is_x_changing |= (
+                    ttr.sym_left_abcd_x is not None
+                    and is_abcd_changing(ttr.sym_left_abcd_x)
+                )
+                ttb.is_y_changing |= (
+                    ttr.sym_left_abcd_y is not None
+                    and is_abcd_changing(ttr.sym_left_abcd_y)
+                )
+
+                # Now mark the twisted tree root as an inverse transformation tree
+                ttr.do_inv_transform = True
+            except ValueError:
+                # No coupling exists from ttb.node -> ttr.node (typically means no
+                # reflection coupling) so mark the root as needing a -q* operation
+                # instead now as there is no other way to set the node q otherwise
+                ttr.do_nonsymm_reverse = True
+
+            self.forest.append(ttr)
+            self.N_trees += 1
+            _gather_nodes(ttr, self.node_coverage)
 
     cpdef set find_untraversed_nodes(self):
         """Finds all the optical nodes in the model which are not
@@ -360,6 +445,20 @@ cdef class TraceForest:
                 real_diff.add(node)
 
         return real_diff
+
+    cpdef TraceTree find_tree_from_node(self, object node):
+        cdef:
+            Py_ssize_t tree_idx
+            TraceTree tree, found
+
+        for tree_idx in range(self.N_trees):
+            tree = self.forest[tree_idx]
+
+            found = tree.find_tree_at_node(node, self.symmetric)
+            if found is not None:
+                return found
+
+        return None
 
     cpdef object find_dependency_from_node(self, object node):
         """Finds the dependency object associated with the optical `node`.
@@ -651,6 +750,9 @@ cdef class TraceTree:
 
         self.node_id = 0
         self.opp_node_id = 0
+
+        self.do_inv_transform = False
+        self.do_nonsymm_reverse = False
 
     def __deepcopy__(self, memo):
         raise RuntimeError("TraceTree instances cannot be copied.")
@@ -1282,21 +1384,34 @@ cdef void propagate(TraceTree tree, dict trace, double lambda0, bint symmetric):
         object left_node = None if ltree is None else ltree.node
         object right_node = None if rtree is None else rtree.node
 
-        tuple qs1 = trace[this_node]
-        complex_t qx1_value = qs1[0].q
-        complex_t qy1_value = qs1[1].q
+        tuple q1 = trace[this_node]
+        complex_t qx1_q = q1[0].q
+        complex_t qy1_q = q1[1].q
+
+        complex_t qx2_q, qy2_q
 
     if ltree is not None:
-        qx2 = BeamParam(
-            q=transform_q(tree.left_abcd_x, qx1_value, tree.nr, ltree.nr),
-            wavelength=lambda0,
-            nr=ltree.nr
-        )
-        qy2 = BeamParam(
-            q=transform_q(tree.left_abcd_y, qy1_value, tree.nr, ltree.nr),
-            wavelength=lambda0,
-            nr=ltree.nr
-        )
+        # For non-symmetric traces we have some special checks
+        # to do on trees which couldn't be reached from the
+        # other dependency trees. Note these are only performed
+        # on the left tree; see TraceForest._add_backwards_nonsymm_trees
+        # for details.
+        if symmetric or (not tree.do_nonsymm_reverse and not tree.do_inv_transform):
+            qx2_q = transform_q(tree.left_abcd_x, qx1_q, tree.nr, ltree.nr)
+            qy2_q = transform_q(tree.left_abcd_y, qy1_q, tree.nr, ltree.nr)
+        elif tree.do_inv_transform:
+            # Can't reach tree directly but there is a coupling from ltree.node
+            # to tree.node so apply the inverse abcd law to get correct q
+            qx2_q = inv_transform_q(tree.left_abcd_x, qx1_q, tree.nr, ltree.nr)
+            qy2_q = inv_transform_q(tree.left_abcd_y, qy1_q, tree.nr, ltree.nr)
+        else:
+            # Really is no way to get to the node (no coupling from ltree.node to
+            # tree.node) so only option now is to reverse q for ltree node entry
+            qx2_q = -conj(qx1_q)
+            qy2_q = -conj(qy1_q)
+
+        qx2 = BeamParam(q=qx2_q, wavelength=lambda0, nr=ltree.nr)
+        qy2 = BeamParam(q=qy2_q, wavelength=lambda0, nr=ltree.nr)
 
         trace[left_node] = qx2, qy2
         if symmetric:
@@ -1305,16 +1420,11 @@ cdef void propagate(TraceTree tree, dict trace, double lambda0, bint symmetric):
         propagate(ltree, trace, lambda0, symmetric)
 
     if rtree is not None:
-        qx2 = BeamParam(
-            q=transform_q(tree.right_abcd_x, qx1_value, tree.nr, rtree.nr),
-            wavelength=lambda0,
-            nr=rtree.nr
-        )
-        qy2 = BeamParam(
-            q=transform_q(tree.right_abcd_y, qy1_value, tree.nr, rtree.nr),
-            wavelength=lambda0,
-            nr=rtree.nr
-        )
+        qx2_q = transform_q(tree.right_abcd_x, qx1_q, tree.nr, rtree.nr)
+        qy2_q = transform_q(tree.right_abcd_y, qy1_q, tree.nr, rtree.nr)
+
+        qx2 = BeamParam(q=qx2_q, wavelength=lambda0, nr=rtree.nr)
+        qy2 = BeamParam(q=qy2_q, wavelength=lambda0, nr=rtree.nr)
 
         trace[right_node] = qx2, qy2
         if symmetric:
