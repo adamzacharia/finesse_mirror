@@ -1,7 +1,7 @@
 from finesse.cmatrix cimport CCSMatrix
 from finesse.cymath cimport complex_t
 from finesse.tracing.ctracer cimport TraceForest, TraceTree
-from finesse.simulations.base cimport ModelData, NodeBeamParam, BaseSimulation, NodeInfoEntry
+from finesse.simulations.base cimport ModelData, NodeBeamParam, NodeInfoEntry
 from finesse.frequency cimport frequency_info_t, FrequencyContainer, Frequency
 from cpython.ref cimport PyObject
 from finesse.components.workspace cimport ConnectorWorkspace
@@ -29,11 +29,12 @@ cdef class MatrixSystemSolver:
         const complex_t[::1] out_view
         readonly bint any_frequencies_changing
         bint is_signal_matrix
+        readonly MatrixSystemWorkspaces workspaces
     
     cpdef setup_nodes(self, list nodes)
+    cdef clear_rhs(self)
     cdef initial_fill(self)
     cdef refill(self)
-    cdef clear_rhs(self)
     cdef fill_rhs(self)
     cdef solve(self)
     cdef construct(self)
@@ -115,7 +116,8 @@ cdef class CarrierSignalMatrixSimulation:
     cpdef initialise_workspaces(self)
     cdef initialise_trace_forest(self)
     cdef void update_all_parameter_values(self)
-
-cdef class BaseMatrixSimulation(BaseSimulation):
-    cdef:
-        CCSMatrix _M
+    
+        
+# cdef class BaseMatrixSimulation(BaseSimulation):
+#     cdef:
+#         CCSMatrix _M
