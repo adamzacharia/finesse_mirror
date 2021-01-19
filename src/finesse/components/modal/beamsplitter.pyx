@@ -46,33 +46,63 @@ cdef extern from "constants.h":
 LOGGER = logging.getLogger(__name__)
 
 
-cdef class BeamsplitterConnections:
-    def __cinit__(self, BaseSimulation sim):
+cdef class BeamsplitterOpticalConnections:
+    def __cinit__(self, MatrixSystemSolver mtx):
         # Only 1D arrays of views as spaces don't
         # couple frequencies together.
-        Nf = sim.num_frequencies
-        self.P1i_P2o = SubCCSView1DArray(sim.num_frequencies)
-        self.P2i_P1o = SubCCSView1DArray(sim.num_frequencies)
-        self.P3i_P4o = SubCCSView1DArray(sim.num_frequencies)
-        self.P4i_P3o = SubCCSView1DArray(sim.num_frequencies)
-        self.P1i_P3o = SubCCSView1DArray(sim.num_frequencies)
-        self.P3i_P1o = SubCCSView1DArray(sim.num_frequencies)
-        self.P2i_P4o = SubCCSView1DArray(sim.num_frequencies)
-        self.P4i_P2o = SubCCSView1DArray(sim.num_frequencies)
+        Nf = mtx.optical_frequencies.size
+        self.P1i_P2o = SubCCSView1DArray(Nf)
+        self.P2i_P1o = SubCCSView1DArray(Nf)
+        self.P3i_P4o = SubCCSView1DArray(Nf)
+        self.P4i_P3o = SubCCSView1DArray(Nf)
+        self.P1i_P3o = SubCCSView1DArray(Nf)
+        self.P3i_P1o = SubCCSView1DArray(Nf)
+        self.P2i_P4o = SubCCSView1DArray(Nf)
+        self.P4i_P2o = SubCCSView1DArray(Nf)
 
-        self.P1i_Z = SubCCSView2DArray(sim.num_frequencies, 1)
-        self.P1o_Z = SubCCSView2DArray(sim.num_frequencies, 1)
-        self.P2i_Z = SubCCSView2DArray(sim.num_frequencies, 1)
-        self.P2o_Z = SubCCSView2DArray(sim.num_frequencies, 1)
-        self.P3i_Z = SubCCSView2DArray(sim.num_frequencies, 1)
-        self.P3o_Z = SubCCSView2DArray(sim.num_frequencies, 1)
-        self.P4i_Z = SubCCSView2DArray(sim.num_frequencies, 1)
-        self.P4o_Z = SubCCSView2DArray(sim.num_frequencies, 1)
+        self.opt_conn_ptrs.P1i_P2o = <PyObject**>self.P1i_P2o.views
+        self.opt_conn_ptrs.P2i_P1o = <PyObject**>self.P2i_P1o.views
+        self.opt_conn_ptrs.P3i_P4o = <PyObject**>self.P3i_P4o.views
+        self.opt_conn_ptrs.P4i_P3o = <PyObject**>self.P4i_P3o.views
+        self.opt_conn_ptrs.P1i_P3o = <PyObject**>self.P1i_P3o.views
+        self.opt_conn_ptrs.P3i_P1o = <PyObject**>self.P3i_P1o.views
+        self.opt_conn_ptrs.P2i_P4o = <PyObject**>self.P2i_P4o.views
+        self.opt_conn_ptrs.P4i_P2o = <PyObject**>self.P4i_P2o.views
 
-        self.Z_P1o = SubCCSView2DArray(1, sim.num_frequencies)
-        self.Z_P2o = SubCCSView2DArray(1, sim.num_frequencies)
-        self.Z_P3o = SubCCSView2DArray(1, sim.num_frequencies)
-        self.Z_P4o = SubCCSView2DArray(1, sim.num_frequencies)
+cdef class BeamsplitterSignalConnections(BeamsplitterOpticalConnections):
+    def __cinit__(self, MatrixSystemSolver mtx):
+        super().__cinit__(mtx)
+        # Only 1D arrays of views as spaces don't
+        # couple frequencies together.
+        Nf = mtx.optical_frequencies.size
+
+        self.P1i_Z = SubCCSView2DArray(Nf, 1)
+        self.P1o_Z = SubCCSView2DArray(Nf, 1)
+        self.P2i_Z = SubCCSView2DArray(Nf, 1)
+        self.P2o_Z = SubCCSView2DArray(Nf, 1)
+        self.P3i_Z = SubCCSView2DArray(Nf, 1)
+        self.P3o_Z = SubCCSView2DArray(Nf, 1)
+        self.P4i_Z = SubCCSView2DArray(Nf, 1)
+        self.P4o_Z = SubCCSView2DArray(Nf, 1)
+
+        self.Z_P1o = SubCCSView2DArray(1, Nf)
+        self.Z_P2o = SubCCSView2DArray(1, Nf)
+        self.Z_P3o = SubCCSView2DArray(1, Nf)
+        self.Z_P4o = SubCCSView2DArray(1, Nf)
+
+        self.sig_conn_ptrs.P1i_Fz = <PyObject***>self.P1i_Fz.views
+        self.sig_conn_ptrs.P1o_Fz = <PyObject***>self.P1o_Fz.views
+        self.sig_conn_ptrs.P2i_Fz = <PyObject***>self.P2i_Fz.views
+        self.sig_conn_ptrs.P2o_Fz = <PyObject***>self.P2o_Fz.views
+        self.sig_conn_ptrs.P3i_Fz = <PyObject***>self.P3i_Fz.views
+        self.sig_conn_ptrs.P3o_Fz = <PyObject***>self.P3o_Fz.views
+        self.sig_conn_ptrs.P4i_Fz = <PyObject***>self.P4i_Fz.views
+        self.sig_conn_ptrs.P4o_Fz = <PyObject***>self.P4o_Fz.views
+        self.sig_conn_ptrs.Z_P1o = <PyObject***>self.Z_P1o.views
+        self.sig_conn_ptrs.Z_P2o = <PyObject***>self.Z_P2o.views
+        self.sig_conn_ptrs.Z_P3o = <PyObject***>self.Z_P3o.views
+        self.sig_conn_ptrs.Z_P4o = <PyObject***>self.Z_P4o.views
+
 
 cdef class BeamsplitterValues(BaseCValues):
     def __init__(self):
@@ -81,38 +111,43 @@ cdef class BeamsplitterValues(BaseCValues):
         self.setup(params, sizeof(ptr), <double**>&ptr)
 
 cdef class BeamsplitterWorkspace(KnmConnectorWorkspace):
-    def __init__(self, owner, BaseSimulation sim, refill):
+    def __init__(self, owner, CarrierSignalMatrixSimulation sim, refill):
         self.str_couplings = ("12", "21", "34", "43", "13", "31", "24", "42")
 
         super().__init__(
             owner,
             sim,
             refill,
-            BeamsplitterConnections(sim),
+            refill,
+            BeamsplitterOpticalConnections(sim.carrier),
+            BeamsplitterSignalConnections(sim.signal),
             BeamsplitterValues()
         )
-        self.bc = self.connections
+        # Store direct type cast for C access
+        self.boc = self.carrier.connections
+        self.bsc = self.signal.connections
         self.bv = self.values
 
-        self.P1i_id = sim.node_id(owner.p1.i)
-        self.P1o_id = sim.node_id(owner.p1.o)
-        self.P2i_id = sim.node_id(owner.p2.i)
-        self.P2o_id = sim.node_id(owner.p2.o)
-        self.P3i_id = sim.node_id(owner.p3.i)
-        self.P3o_id = sim.node_id(owner.p3.o)
-        self.P4i_id = sim.node_id(owner.p4.i)
-        self.P4o_id = sim.node_id(owner.p4.o)
+        # tracing node information
+        self.P1i_id = sim.carrier.node_id(owner.p1.i)
+        self.P1o_id = sim.carrier.node_id(owner.p1.o)
+        self.P2i_id = sim.carrier.node_id(owner.p2.i)
+        self.P2o_id = sim.carrier.node_id(owner.p2.o)
+        self.P3i_id = sim.carrier.node_id(owner.p3.i)
+        self.P3o_id = sim.carrier.node_id(owner.p3.o)
+        self.P4i_id = sim.carrier.node_id(owner.p4.i)
+        self.P4o_id = sim.carrier.node_id(owner.p4.o)
 
-        if sim.DC is not None:
-            self.car_p1o_rhs_idx = sim.DC.get_node_info(owner.p1.o)['rhs_index']
-            self.car_p1i_rhs_idx = sim.DC.get_node_info(owner.p1.i)['rhs_index']
-            self.car_p2o_rhs_idx = sim.DC.get_node_info(owner.p2.o)['rhs_index']
-            self.car_p2i_rhs_idx = sim.DC.get_node_info(owner.p2.i)['rhs_index']
-            self.car_p3o_rhs_idx = sim.DC.get_node_info(owner.p3.o)['rhs_index']
-            self.car_p3i_rhs_idx = sim.DC.get_node_info(owner.p3.i)['rhs_index']
-            self.car_p4o_rhs_idx = sim.DC.get_node_info(owner.p4.o)['rhs_index']
-            self.car_p4i_rhs_idx = sim.DC.get_node_info(owner.p4.i)['rhs_index']
-            self.car_p_num_hom = sim.DC.get_node_info(owner.p1.o)['nhoms']
+        if sim.signal:
+            self.car_p1o_rhs_idx = sim.carrier.get_node_info(owner.p1.o)['rhs_index']
+            self.car_p1i_rhs_idx = sim.carrier.get_node_info(owner.p1.i)['rhs_index']
+            self.car_p2o_rhs_idx = sim.carrier.get_node_info(owner.p2.o)['rhs_index']
+            self.car_p2i_rhs_idx = sim.carrier.get_node_info(owner.p2.i)['rhs_index']
+            self.car_p3o_rhs_idx = sim.carrier.get_node_info(owner.p3.o)['rhs_index']
+            self.car_p3i_rhs_idx = sim.carrier.get_node_info(owner.p3.i)['rhs_index']
+            self.car_p4o_rhs_idx = sim.carrier.get_node_info(owner.p4.o)['rhs_index']
+            self.car_p4i_rhs_idx = sim.carrier.get_node_info(owner.p4.i)['rhs_index']
+            self.car_p_num_hom =   sim.carrier.get_node_info(owner.p1.o)['nhoms']
 
         self.sym_abcd_elements[:] = [
             <cy_expr**> calloc(4, sizeof(cy_expr*)), <cy_expr**> calloc(4, sizeof(cy_expr*)),
@@ -696,9 +731,46 @@ cdef class BeamsplitterWorkspace(KnmConnectorWorkspace):
 
             knm_loss(self.K42.data_view, self.K42_loss)
 
+cdef inline void beamsplitter_fill_optical_2_optical(
+        bs_optical_connections *conn,
+        BeamsplitterWorkspace ws,
+        frequency_info_t *freq,
+        double r,
+        double t,
+        double phi,
+        double alpha
+    ):
 
-beamsplitter_fill = FillFuncWrapper.make_from_ptr(c_beamsplitter_fill)
-cdef object c_beamsplitter_fill(ConnectorWorkspace cws):
+    if ws.bv.alpha == 0.0:
+        ws.cos_alpha = 1
+        ws.cos_alpha_2 = 1
+    else:
+        ws.cos_alpha = cos(alpha)
+        ws.cos_alpha_2 = cos(asin(ws.nr1 / ws.nr2 * sin(alpha)))
+
+    # Phase on reflection is not equal if nr1 != nr2 and AoI != 0
+    # so the usual i on transmission phase no longer works.
+    # Uses N=-1, Eq.2.25 in Living Rev Relativ (2016) 19:3 DOI 10.1007/s41114-016-0002-8
+    cdef double phi_r1 = 2 * phi * ws.cos_alpha * ws.nr1
+    cdef double phi_r2 = -2 * phi * ws.cos_alpha_2 * ws.nr2
+    cdef double phi_t = 0.5 * (phi_r1 + phi_r2) + (np.pi/2)
+    cdef double phase_shift_scaling = (1 + freq.f / ws.sim.model_data.f0)
+    cdef complex_t _r1 = r * cexp(1j * phi_r1 * phase_shift_scaling)
+    cdef complex_t _r2 = r * cexp(1j * phi_r2 * phase_shift_scaling)
+    cdef complex_t _t0 = t * cexp(1j * phi_t * phase_shift_scaling)
+    # reflections
+    (<SubCCSView>conn.P1i_P2o[freq.index]).fill_za_zm_2(_r1, ws.K12.ptr, ws.K12.stride1, ws.K12.stride2)
+    (<SubCCSView>conn.P2i_P1o[freq.index]).fill_za_zm_2(_r1, ws.K21.ptr, ws.K21.stride1, ws.K21.stride2)
+    (<SubCCSView>conn.P3i_P4o[freq.index]).fill_za_zm_2(_r2, ws.K34.ptr, ws.K34.stride1, ws.K34.stride2)
+    (<SubCCSView>conn.P4i_P3o[freq.index]).fill_za_zm_2(_r2, ws.K43.ptr, ws.K43.stride1, ws.K43.stride2)
+    # transmissions
+    (<SubCCSView>conn.P1i_P3o[freq.index]).fill_za_zm_2(_t0, ws.K13.ptr, ws.K13.stride1, ws.K13.stride2)
+    (<SubCCSView>conn.P3i_P1o[freq.index]).fill_za_zm_2(_t0, ws.K31.ptr, ws.K31.stride1, ws.K31.stride2)
+    (<SubCCSView>conn.P2i_P4o[freq.index]).fill_za_zm_2(_t0, ws.K24.ptr, ws.K24.stride1, ws.K24.stride2)
+    (<SubCCSView>conn.P4i_P2o[freq.index]).fill_za_zm_2(_t0, ws.K42.ptr, ws.K42.stride1, ws.K42.stride2)
+
+beamsplitter_carrier_fill = FillFuncWrapper.make_from_ptr(c_beamsplitter_carrier_fill)
+cdef object c_beamsplitter_carrier_fill(ConnectorWorkspace cws):
     r"""
     Fills the sub-matrix of the interferometer matrix held by `sim`, corresponding
     to the `beamsplitter` component.
@@ -749,7 +821,7 @@ cdef object c_beamsplitter_fill(ConnectorWorkspace cws):
     beamsplitter : :class:`.Beamsplitter`
         The beamsplitter object to fill.
 
-    sim : :class:`.BaseSimulation`
+    sim : :class:`.CarrierSignalMatrixSimulation`
         A handle to the simulation.
 
     values : dict
@@ -769,9 +841,32 @@ cdef object c_beamsplitter_fill(ConnectorWorkspace cws):
         double f0 = ws.sim.model_data.f0
         double k0 = ws.sim.model_data.k0
 
-        double _r = sqrt(ws.bv.R)
-        double _t = sqrt(ws.bv.T)
-        complex_t _r1, _r2, _t0
+        double r = sqrt(ws.bv.R)
+        double t = sqrt(ws.bv.T)
+        double phi = DEG2RAD * ws.bv.phi
+        double alpha = DEG2RAD * ws.bv.alpha
+        double phase_shift_scaling
+        
+        Py_ssize_t _i
+        frequency_info_t *frequencies
+        bs_optical_connections *conn = &ws.boc.opt_conn_ptrs
+
+    frequencies = ws.sim.carrier.optical_frequencies.frequency_info
+
+    for i in range(ws.sim.num_frequencies):
+        beamsplitter_fill_optical_2_optical(
+            conn, ws, &frequencies[i], r, t, phi, alpha
+        )
+
+beamsplitter_signal_fill = FillFuncWrapper.make_from_ptr(c_beamsplitter_signal_fill)
+cdef object c_beamsplitter_signal_fill(ConnectorWorkspace cws):
+    cdef:
+        BeamsplitterWorkspace ws = <BeamsplitterWorkspace>cws
+        double f0 = ws.sim.model_data.f0
+        double k0 = ws.sim.model_data.k0
+
+        double r = sqrt(ws.bv.R)
+        double t = sqrt(ws.bv.T)
 
         double phi = DEG2RAD * ws.bv.phi
         double alpha = DEG2RAD * ws.bv.alpha
@@ -781,12 +876,11 @@ cdef object c_beamsplitter_fill(ConnectorWorkspace cws):
         double f_car # current value of the frequency object's carrier
         double x_scale = ws.sim.model_data.x_scale # scaling for optical signals to motion
 
-        # scaling factors for longitudinal motion
-        # TODO (phil): should this k be carrier-specific?
-        complex_t long_to_field = 1j * k0 * _r * x_scale
-        complex_t field_to_long
+        # # scaling factors for longitudinal motion
+        # # TODO (phil): should this k be carrier-specific?
+        # complex_t long_to_field = 1j * k0 * _r * x_scale
+        # complex_t field_to_long
 
-        BaseSimulation carrier
         Py_ssize_t _i
         const complex_t *c_p1_i
         const complex_t *c_p2_i
@@ -798,223 +892,94 @@ cdef object c_beamsplitter_fill(ConnectorWorkspace cws):
         const complex_t *c_p4_o
 
         bint is_lower_sb
-        frequency_info_t freq
+        frequency_info_t *frequencies
+        bs_optical_connections *conn = &ws.boc.opt_conn_ptrs
+        bs_signal_connections *sconn = &ws.bsc.sig_conn_ptrs
+        
 
-    if ws.bv.alpha == 0.0:
-        ws.cos_alpha = 1
-        ws.cos_alpha_2 = 1
-    else:
-        ws.cos_alpha = cos(alpha)
-        ws.cos_alpha_2 = cos(asin(ws.nr1 / ws.nr2 * sin(alpha)))
+    frequencies = ws.sim.signal.optical_frequencies.frequency_info
 
-    # Phase on reflection is not equal if nr1 != nr2 and AoI != 0
-    # so the usual i on transmission phase no longer works.
-    # Uses N=-1, Eq.2.25 in Living Rev Relativ (2016) 19:3 DOI 10.1007/s41114-016-0002-8
-    phi_r1 = 2 * phi * ws.cos_alpha * ws.nr1
-    phi_r2 = -2 * phi * ws.cos_alpha_2 * ws.nr2
-    phi_t = 0.5 * (phi_r1 + phi_r2) + (np.pi/2)
+    for i in range(ws.sim.signal.optical_frequencies.size):
+        beamsplitter_fill_optical_2_optical(
+            conn, ws, &frequencies[i], r, t, phi, alpha
+        )
+        # TODO ddb copy over mirror code to BS
+        # # -----------------------------------------------------------------
+        # # Mechanical to optical connections
+        # # -----------------------------------------------------------------
+        # # - Longitudinal
+        # # -----------------------------------------------------------------
+        # # As the output has a mixture of both refl and transmitted we only
+        # # modulate the incoming and refl'd field so we have to propagate
+        # # the input
 
-    for i in range(ws.sim.num_frequencies):
-        freq = ws.sim.frequency_info[i]
-        phase_shift_scaling = (1 + freq.f / f0)
-        _r1 = _r * cexp(1j * phi_r1 * phase_shift_scaling)
-        _r2 = _r * cexp(1j * phi_r2 * phase_shift_scaling)
-        _t0 = _t * cexp(1j * phi_t * phase_shift_scaling)
+        # # Detuning phase is the phase the carrier picks up from reference point
+        # # to the mirror surface, then scattered into a different frequency and
+        # # propagated back to the reference point from the mirror surface.
+        # #
+        # # phase_shift = phi * (1 + car.f / f0) + phi * (1 + freq.f/f0)
+        # #             = phi * (2 + (order*fsig + freq.f) / f0)
+        # phase_shift = phi * (2 + (freq.f + freq.f_car[0])/f0)
+        # _tuning = cexp(1.0j * phase_shift * ws.cos_alpha)
 
-        (<SubCCSView>ws.bc.P1i_P2o.views[freq.index]).fill_za_zm_2(_r1, ws.K12.ptr, ws.K12.stride1, ws.K12.stride2)
-        (<SubCCSView>ws.bc.P2i_P1o.views[freq.index]).fill_za_zm_2(_r1, ws.K21.ptr, ws.K21.stride1, ws.K21.stride2)
+        # # -----------------------------------------------------------------
+        # # Signal generation z->p1.o
+        # # Get incoming carrier field amplitudes
+        # c_p2_i = &ws.sim.carrier.out_view[ws.sim.carrier.field_fast_2(
+        #     ws.car_p2i_rhs_idx,
+        #     ws.car_p_num_hom,
+        #     freq.audio_carrier_index,
+        #     0
+        # )]
+        # (<SubCCSView>ws.bc.Z_P1o[0, freq.index]).fill_za_zmv (
+        #     long_to_field*_tuning,
+        #     ws.K21.ptr, ws.K21.stride1, ws.K21.stride2,
+        #     c_p2_i, 1 # 1D contiguous array from outview
+        # )
+        # # -----------------------------------------------------------------
+        # # Signal generation z->p2.o
+        # # Get incoming carrier field amplitudes
+        # c_p1_i = &ws.sim.carrier.out_view[ws.sim.carrier.field_fast_2(
+        #     ws.car_p1i_rhs_idx,
+        #     ws.car_p_num_hom,
+        #     freq.audio_carrier_index,
+        #     0
+        # )]
+        # (<SubCCSView>ws.bc.Z_P2o[0, freq.index]).fill_za_zmv (
+        #     long_to_field*_tuning,
+        #     ws.K12.ptr, ws.K12.stride1, ws.K12.stride2,
+        #     c_p1_i, 1 # 1D contiguous array from outview
+        # )
 
-        (<SubCCSView>ws.bc.P3i_P4o.views[freq.index]).fill_za_zm_2(_r2, ws.K34.ptr, ws.K34.stride1, ws.K34.stride2)
-        (<SubCCSView>ws.bc.P4i_P3o.views[freq.index]).fill_za_zm_2(_r2, ws.K43.ptr, ws.K43.stride1, ws.K43.stride2)
-
-        (<SubCCSView>ws.bc.P1i_P3o.views[freq.index]).fill_za_zm_2(_t0, ws.K13.ptr, ws.K13.stride1, ws.K13.stride2)
-        (<SubCCSView>ws.bc.P3i_P1o.views[freq.index]).fill_za_zm_2(_t0, ws.K31.ptr, ws.K31.stride1, ws.K31.stride2)
-
-        (<SubCCSView>ws.bc.P2i_P4o.views[freq.index]).fill_za_zm_2(_t0, ws.K24.ptr, ws.K24.stride1, ws.K24.stride2)
-        (<SubCCSView>ws.bc.P4i_P2o.views[freq.index]).fill_za_zm_2(_t0, ws.K42.ptr, ws.K42.stride1, ws.K42.stride2)
-
-        if ws.sim.is_audio:
-        #     carrier = sim.DC
-        #     f_car = <double>carrier.frequencies[freq.audio_carrier_index].f
-
-        #     with sim.component_edge_fill(
-        #         beamsplitter, "phase_sig.i->mech.z", None, None
-        #     ) as mat:
-        #         mat[:] = np.atleast_2d(signal_gain)
-
-        #     # Carrier field amplitudes
-        #     _i = carrier.field(beamsplitter.p1.i, freq.audio_carrier_index, 0)
-        #     c_p1_i = np.atleast_2d(carrier.out[_i:(_i + sim.nhoms)]).T
-
-        #     _i = carrier.field(beamsplitter.p2.i, freq.audio_carrier_index, 0)
-        #     c_p2_i = np.atleast_2d(carrier.out[_i:(_i + sim.nhoms)]).T
-
-        #     _i = carrier.field(beamsplitter.p3.i, freq.audio_carrier_index, 0)
-        #     c_p3_i = np.atleast_2d(carrier.out[_i:(_i + sim.nhoms)]).T
-
-        #     _i = carrier.field(beamsplitter.p4.i, freq.audio_carrier_index, 0)
-        #     c_p4_i = np.atleast_2d(carrier.out[_i:(_i + sim.nhoms)]).T
-
-        #     _i = carrier.field(beamsplitter.p1.o, freq.audio_carrier_index, 0)
-        #     c_p1_o = np.atleast_2d(carrier.out[_i:(_i + sim.nhoms)]).T
-
-        #     _i = carrier.field(beamsplitter.p2.o, freq.audio_carrier_index, 0)
-        #     c_p2_o = np.atleast_2d(carrier.out[_i:(_i + sim.nhoms)]).T
-
-        #     _i = carrier.field(beamsplitter.p3.o, freq.audio_carrier_index, 0)
-        #     c_p3_o = np.atleast_2d(carrier.out[_i:(_i + sim.nhoms)]).T
-
-        #     _i = carrier.field(beamsplitter.p4.o, freq.audio_carrier_index, 0)
-        #     c_p4_o = np.atleast_2d(carrier.out[_i:(_i + sim.nhoms)]).T
-
-        #     # -------------------------------------------------
-        #     # Optical to mechanical connections
-        #     # -------------------------------------------------
-        #     # - Longitudinal
-        #     # -------------------------------------------------
-        #     field_to_long = free_mass_tf(fval - f_car) / (mass * C_LIGHT * x_scale)
-
-        #     with sim.component_edge_fill(
-        #         beamsplitter, 'p1.i->mech.z', freq, None
-        #     ) as mat:
-        #         if is_lower_sb:
-        #             np.multiply(-1 * field_to_long * cos_alpha, c_p1_i.T, out=mat[:])
-        #         else:
-        #             np.multiply(-1 * field_to_long * cos_alpha, c_p1_i.conj().T, out=mat[:])
-
-        #     with sim.component_edge_fill(
-        #         beamsplitter, 'p1.o->mech.z', freq, None
-        #     ) as mat:
-        #         if is_lower_sb:
-        #             np.multiply(-1 * field_to_long * cos_alpha, c_p1_o.T, out=mat[:])
-        #         else:
-        #             np.multiply(-1 * field_to_long * cos_alpha, c_p1_o.conj().T, out=mat[:])
-
-        #     with sim.component_edge_fill(
-        #         beamsplitter, 'p2.i->mech.z', freq, None
-        #     ) as mat:
-        #         if is_lower_sb:
-        #             np.multiply(-1 * field_to_long * cos_alpha, c_p2_i.T, out=mat[:])
-        #         else:
-        #             np.multiply(-1 * field_to_long * cos_alpha, c_p2_i.conj().T, out=mat[:])
-
-        #     with sim.component_edge_fill(
-        #         beamsplitter, 'p2.o->mech.z', freq, None
-        #     ) as mat:
-        #         if is_lower_sb:
-        #             np.multiply(-1 * field_to_long * cos_alpha, c_p2_o.T, out=mat[:])
-        #         else:
-        #             np.multiply(-1 * field_to_long * cos_alpha, c_p2_o.conj().T, out=mat[:])
-
-        #     with sim.component_edge_fill(
-        #         beamsplitter, 'p3.i->mech.z', freq, None
-        #     ) as mat:
-        #         if is_lower_sb:
-        #             np.multiply(field_to_long * cos_alpha_2, c_p3_i.T, out=mat[:])
-        #         else:
-        #             np.multiply(field_to_long * cos_alpha_2, c_p3_i.conj().T, out=mat[:])
-
-        #     with sim.component_edge_fill(
-        #         beamsplitter, 'p3.o->mech.z', freq, None
-        #     ) as mat:
-        #         if is_lower_sb:
-        #             np.multiply(field_to_long * cos_alpha_2, c_p3_o.T, out=mat[:])
-        #         else:
-        #             np.multiply(field_to_long * cos_alpha_2, c_p3_o.conj().T, out=mat[:])
-
-        #     with sim.component_edge_fill(
-        #         beamsplitter, 'p4.i->mech.z', freq, None
-        #     ) as mat:
-        #         if is_lower_sb:
-        #             np.multiply(field_to_long * cos_alpha_2, c_p4_i.T, out=mat[:])
-        #         else:
-        #             np.multiply(field_to_long * cos_alpha_2, c_p4_i.conj().T, out=mat[:])
-
-        #     with sim.component_edge_fill(
-        #         beamsplitter, 'p4.o->mech.z', freq, None
-        #     ) as mat:
-        #         if is_lower_sb:
-        #             np.multiply(field_to_long * cos_alpha_2, c_p4_o.T, out=mat[:])
-        #         else:
-        #             np.multiply(field_to_long * cos_alpha_2, c_p4_o.conj().T, out=mat[:])
-
-
-            # -----------------------------------------------------------------
-            # Mechanical to optical connections
-            # -----------------------------------------------------------------
-            # - Longitudinal
-            # -----------------------------------------------------------------
-            # As the output has a mixture of both refl and transmitted we only
-            # modulate the incoming and refl'd field so we have to propagate
-            # the input
-
-            # Detuning phase is the phase the carrier picks up from reference point
-            # to the mirror surface, then scattered into a different frequency and
-            # propagated back to the reference point from the mirror surface.
-            #
-            # phase_shift = phi * (1 + car.f / f0) + phi * (1 + freq.f/f0)
-            #             = phi * (2 + (order*fsig + freq.f) / f0)
-            phase_shift = phi * (2 + (freq.f + freq.f_car)/f0)
-            _tuning = cexp(1.0j * phase_shift * ws.cos_alpha)
-
-            # -----------------------------------------------------------------
-            # Signal generation z->p1.o
-            # Get incoming carrier field amplitudes
-            c_p2_i = &ws.sim.carrier.out_view[ws.sim.carrier.field_fast_2(
-                ws.car_p2i_rhs_idx,
-                ws.car_p_num_hom,
-                freq.audio_carrier_index,
-                0
-            )]
-            (<SubCCSView>ws.bc.Z_P1o[0, freq.index]).fill_za_zmv (
-                long_to_field*_tuning,
-                ws.K21.ptr, ws.K21.stride1, ws.K21.stride2,
-                c_p2_i, 1 # 1D contiguous array from outview
-            )
-            # -----------------------------------------------------------------
-            # Signal generation z->p2.o
-            # Get incoming carrier field amplitudes
-            c_p1_i = &ws.sim.carrier.out_view[ws.sim.carrier.field_fast_2(
-                ws.car_p1i_rhs_idx,
-                ws.car_p_num_hom,
-                freq.audio_carrier_index,
-                0
-            )]
-            (<SubCCSView>ws.bc.Z_P2o[0, freq.index]).fill_za_zmv (
-                long_to_field*_tuning,
-                ws.K12.ptr, ws.K12.stride1, ws.K12.stride2,
-                c_p1_i, 1 # 1D contiguous array from outview
-            )
-
-            # Tuning has different cos_alpha_2 because of nr/alpha difference
-            _ctuning = conj(cexp(1.0j * phase_shift * ws.cos_alpha_2))
-            # -----------------------------------------------------------------
-            # Signal generation z->p3.o
-            # extra 180 phase here as we're doing the opposite
-            # modulation when looked at from the other side of the mirror
-            c_p4_i = &ws.sim.carrier.out_view[ws.sim.carrier.field_fast_2(
-                ws.car_p4i_rhs_idx,
-                ws.car_p_num_hom,
-                freq.audio_carrier_index,
-                0
-            )]
-            (<SubCCSView>ws.bc.Z_P3o[0, freq.index]).fill_za_zmv (
-                -long_to_field*_ctuning,
-                ws.K43.ptr, ws.K43.stride1, ws.K43.stride2,
-                c_p4_i, 1 # 1D contiguous array from outview
-            )
-            # -----------------------------------------------------------------
-            # Signal generation z->p4.o
-            # extra 180 phase here as we're doing the opposite
-            # modulation when looked at from the other side of the mirror
-            c_p3_i = &ws.sim.carrier.out_view[ws.sim.carrier.field_fast_2(
-                ws.car_p3i_rhs_idx,
-                ws.car_p_num_hom,
-                freq.audio_carrier_index,
-                0
-            )]
-            (<SubCCSView>ws.bc.Z_P4o[0, freq.index]).fill_za_zmv (
-                -long_to_field*_ctuning,
-                ws.K34.ptr, ws.K34.stride1, ws.K34.stride2,
-                c_p3_i, 1 # 1D contiguous array from outview
-            )
+        # # Tuning has different cos_alpha_2 because of nr/alpha difference
+        # _ctuning = conj(cexp(1.0j * phase_shift * ws.cos_alpha_2))
+        # # -----------------------------------------------------------------
+        # # Signal generation z->p3.o
+        # # extra 180 phase here as we're doing the opposite
+        # # modulation when looked at from the other side of the mirror
+        # c_p4_i = &ws.sim.carrier.out_view[ws.sim.carrier.field_fast_2(
+        #     ws.car_p4i_rhs_idx,
+        #     ws.car_p_num_hom,
+        #     freq.audio_carrier_index,
+        #     0
+        # )]
+        # (<SubCCSView>ws.bc.Z_P3o[0, freq.index]).fill_za_zmv (
+        #     -long_to_field*_ctuning,
+        #     ws.K43.ptr, ws.K43.stride1, ws.K43.stride2,
+        #     c_p4_i, 1 # 1D contiguous array from outview
+        # )
+        # # -----------------------------------------------------------------
+        # # Signal generation z->p4.o
+        # # extra 180 phase here as we're doing the opposite
+        # # modulation when looked at from the other side of the mirror
+        # c_p3_i = &ws.sim.carrier.out_view[ws.sim.carrier.field_fast_2(
+        #     ws.car_p3i_rhs_idx,
+        #     ws.car_p_num_hom,
+        #     freq.audio_carrier_index,
+        #     0
+        # )]
+        # (<SubCCSView>ws.bc.Z_P4o[0, freq.index]).fill_za_zmv (
+        #     -long_to_field*_ctuning,
+        #     ws.K34.ptr, ws.K34.stride1, ws.K34.stride2,
+        #     c_p3_i, 1 # 1D contiguous array from outview
+        # )
