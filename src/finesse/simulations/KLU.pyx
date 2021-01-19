@@ -56,6 +56,7 @@ cdef class KLUMatrixSystemSolver(MatrixSystemSolver):
 
     def __init__(self, *args, **kwargs):
         super().__init__(KLUMatrix, *args, **kwargs)
+        self.rcond_diff_lim = float(FinesseConfig()['klu']['rcond_diff_lim'])
 
     cdef solve(self):
         cdef double rcond = (<KLUMatrix>self._M).rcond()
@@ -87,8 +88,6 @@ cdef class KLUMatrixSystemSolver(MatrixSystemSolver):
         self.out_view = self._M.rhs_view
 
     cdef initial_run(self):
-        self.rcond_diff_lim = float(FinesseConfig()['klu']['rcond_diff_lim'])
-
         self.initial_fill()
         self._M.factor()
         self.prev_rcond = self._M.rcond()

@@ -1,7 +1,7 @@
 #cython: profile=True, boundscheck=False, wraparound=False, initializedcheck=False
 
 from finesse.cymath cimport complex_t
-from finesse.simulations.base cimport BaseSimulation, NodeBeamParam
+from finesse.simulations.base cimport NodeBeamParam
 from finesse.cmatrix cimport SubCCSView1DArray
 from finesse.knm cimport (
     KnmMatrix,

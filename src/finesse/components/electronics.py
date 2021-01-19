@@ -39,7 +39,7 @@ class ZPKNodeActuator(Connector):
                 p.is_changing for p in self.parameters
             )
             ws = FilterWorkspace(self, sim, refill)
-            ws.set_fill_fn(self.fill)
+            ws.set_fill_function(self.fill)
             ws.frequencies = sim.electrical_frequencies[self.p1.i].frequencies
             return ws
         else:
@@ -74,7 +74,7 @@ class Amplifier(Connector):
                 p.is_changing for p in self.parameters
             )
             ws = FilterWorkspace(self, sim, refill)
-            ws.set_fill_fn(self.fill)
+            ws.set_fill_function(self.fill)
             ws.frequencies = sim.electrical_frequencies[self.p1.i].frequencies
             return ws
         else:
@@ -111,7 +111,7 @@ class Filter(Connector):
                 p.is_changing for p in self.parameters
             )
             ws = FilterWorkspace(self, sim, refill)
-            ws.set_fill_fn(self.fill)
+            ws.set_fill_function(self.fill)
             ws.frequencies = sim.electrical_frequencies[self.p1.i].frequencies
             return ws
         else:

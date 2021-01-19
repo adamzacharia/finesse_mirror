@@ -285,7 +285,7 @@ class FreeMass(Connector):
         if sim.is_audio:
             refill = sim.model.fsig.f.is_changing or any(p.is_changing for p in self.parameters)
             ws = FreeMassWorkspace(self, sim, refill)
-            ws.set_fill_fn(self.fill)
+            ws.set_fill_function(self.fill)
             return ws
         else:
             return None

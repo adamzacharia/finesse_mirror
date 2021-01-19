@@ -44,7 +44,7 @@ cdef class ConnectorMatrixSimulationInfo:
         self.connections = connections or Connections()
         self.connection_settings = {}
 
-    def set_fill_fn(self, callback):
+    def set_fill_function(self, callback):
         """ This sets the callback function that will be used by the model to
         fill the matrix elements. This can either be a Python function, which
         accepts a

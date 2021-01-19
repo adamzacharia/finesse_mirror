@@ -48,7 +48,7 @@ class Photodiode(Connector):
         if sim.is_audio:
             ws = PhotodiodeWorkspace(self, sim, True)
             ws.I = np.eye(sim.nhoms, dtype=np.complex128)
-            ws.set_fill_fn(self._fill_matrix)
+            ws.set_fill_function(self._fill_matrix)
             ws.frequencies = sim.electrical_frequencies[self.DC.o].frequencies
             return ws
         else:
@@ -97,7 +97,7 @@ class Photodiode1Demod(Connector):
     def _get_workspace(self, sim):
         if sim.is_audio:
             ws = PhotodiodeWorkspace(self, sim, True)
-            ws.set_fill_fn(self._fill_matrix)
+            ws.set_fill_function(self._fill_matrix)
             ws.frequencies = sim.electrical_frequencies[self.I.o].frequencies
             ws.dc_node_id = sim.DC.node_id(self.p1.i)
             return ws

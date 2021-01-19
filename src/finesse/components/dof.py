@@ -74,7 +74,7 @@ class DegreeOfFreedom(Connector):
     def _get_workspace(self, sim):
         if sim.is_audio:
             ws = DOFWorkspace(self, sim, False)
-            ws.set_fill_fn(self.__fill)
+            ws.set_fill_function(self.__fill)
             ws.drives = self.drives
             ws.amplitudes = self.amplitudes
             return ws

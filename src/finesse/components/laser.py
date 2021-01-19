@@ -131,7 +131,7 @@ class Laser(Connector, FrequencyGenerator):
             ws.node_sig_id = sim.signal.node_id(self.p1.o)
             # Audio sim requies matrix filling
             # for signal couplings
-            ws.signal.set_fill_fn(laser_fill_signal)
+            ws.signal.set_fill_function(laser_fill_signal)
             # Find the sideband frequencies
             sb = tuple(
                 (f for f in sim.frequencies if f.audio_carrier_index == fsrc.index)

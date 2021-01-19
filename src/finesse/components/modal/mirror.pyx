@@ -26,7 +26,7 @@ from finesse.knm cimport (
 )
 from finesse.cmatrix cimport SubCCSView, SubCCSView1DArray
 from finesse.symbols import Symbol
-from finesse.simulations.basematrix cimport CarrierSignalMatrixSimulation
+from finesse.simulations.basematrix cimport MatrixSystemSolver, CarrierSignalMatrixSimulation
 
 from cpython.ref cimport PyObject, Py_XINCREF, Py_XDECREF
 from libc.string cimport strcmp, memcpy
@@ -54,12 +54,11 @@ cdef class MirrorValues(BaseCValues):
 
 cdef class MirrorOpticalConnections:
     """Contains C accessible references to submatrices for 
-    optical connections for this element. Should be accessed
-    when performing carrier simulations.
+    optical connections for this element.
     """
-    def __cinit__(self, object mirror, CarrierSignalMatrixSimulation sim):
+    def __cinit__(self, object mirror, MatrixSystemSolver mtx):
         # Only 1D arrays of submatrices as no frequency coupling happening
-        cdef int Nf = sim.carrier.optical_frequencies.size
+        cdef int Nf = mtx.optical_frequencies.size
 
         self.P1i_P1o = SubCCSView1DArray(Nf)
         self.P2i_P2o = SubCCSView1DArray(Nf)
@@ -74,24 +73,20 @@ cdef class MirrorOpticalConnections:
 cdef class MirrorSignalConnections(MirrorOpticalConnections):
     """Contains C accessible references to submatrices for 
     optical, electrical, and mechanical connections for this
-    element. Should be accessed when performing signal
-    simulations.
+    element.
     """
-    def __cinit__(self, object mirror, CarrierSignalMatrixSimulation sim):
+    def __cinit__(self, object mirror, MatrixSystemSolver mtx):
         cdef:
-            int Nfo = sim.signal.optical_frequencies.size
-            int Nmz1 = sim.signal.mechanical_frequencies.size
-            int Nmz2 = sim.signal.mechanical_frequencies.size
-        assert(sim.signal is not None)
-        super().__cinit__(mirror, sim)
+            int Nfo =  mtx.optical_frequencies.size
+        super().__cinit__(mirror, mtx)
 
         Nmz = mirror.mech.z.num_frequencies # num of mechanic frequencies
-        self.P1i_Fz = SubCCSView2DArray(Nfo, Nmz1)
-        self.P1o_Fz = SubCCSView2DArray(Nfo, Nmz1)
-        self.P2i_Fz = SubCCSView2DArray(Nfo, Nmz2)
-        self.P2o_Fz = SubCCSView2DArray(Nfo, Nmz2)
-        self.Z_P1o = SubCCSView2DArray(Nmz1, Nfo)
-        self.Z_P2o = SubCCSView2DArray(Nmz2, Nfo)
+        self.P1i_Fz = SubCCSView2DArray(Nfo, Nmz)
+        self.P1o_Fz = SubCCSView2DArray(Nfo, Nmz)
+        self.P2i_Fz = SubCCSView2DArray(Nfo, Nmz)
+        self.P2o_Fz = SubCCSView2DArray(Nfo, Nmz)
+        self.Z_P1o = SubCCSView2DArray(Nmz, Nfo)
+        self.Z_P2o = SubCCSView2DArray(Nmz, Nfo)
 
         self.sig_conn_ptrs.P1i_Fz = <PyObject***>self.P1i_Fz.views
         self.sig_conn_ptrs.P2i_Fz = <PyObject***>self.P2i_Fz.views
@@ -109,8 +104,8 @@ cdef class MirrorWorkspace(KnmConnectorWorkspace):
             owner,
             sim,
             refill,
-            MirrorOpticalConnections(owner, sim),
-            MirrorSignalConnections(owner, sim) if sim.signal else None,
+            MirrorOpticalConnections(owner, sim.carrier),
+            MirrorSignalConnections(owner, sim.signal) if sim.signal else None,
             MirrorValues()
         )
         
@@ -660,7 +655,7 @@ cdef void single_z_mechanical_frequency_signal_calc (
     #
     # phase_shift = phi * (1 + car.f / f0) + phi * (1 + freq.f/f0)
     #             = phi * (2 + (order*fsig + freq.f) / f0)
-    phase_shift = phi * (2 + (freq.f + freq.f_car) / ws.sim.model_data.f0)
+    phase_shift = phi * (2 + (freq.f + freq.f_car[0]) / ws.sim.model_data.f0)
 
     # -----------------------------------------------------------------
     # Signal generation z->p1.o

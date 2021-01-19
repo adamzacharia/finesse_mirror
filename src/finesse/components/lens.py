@@ -203,8 +203,8 @@ class Lens(Connector):
             ws.nr1 = refractive_index(self.p1) or 1
             ws.nr2 = refractive_index(self.p2) or 1
 
-            ws.carrier.set_fill_fn(self._fill_carrier)
-            ws.signal.set_fill_fn(self._fill_signal)
+            ws.carrier.set_fill_function(self._fill_carrier)
+            ws.signal.set_fill_function(self._fill_signal)
 
             if sim.is_modal:
                 key = (self.p1.i, self.p2.o, "x")

@@ -604,7 +604,7 @@ class Beamsplitter(Surface):
         ws.nr1 = refractive_index(self.p1) or refractive_index(self.p2) or 1
         ws.nr2 = refractive_index(self.p3) or refractive_index(self.p4) or 1
 
-        ws.set_fill_fn(beamsplitter_fill)
+        ws.set_fill_function(beamsplitter_fill)
 
         # Initialise the ABCD matrix memory-views
         if sim.is_modal:

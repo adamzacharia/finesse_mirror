@@ -176,7 +176,7 @@ class Space(Connector):
 
         ws = SpaceWorkspace(self, sim, refill)
         # Set the fill function for this simulation
-        ws.carrier.set_fill_fn(space_carrier_fill)
+        ws.carrier.set_fill_function(space_carrier_fill)
 
         ws.carrier.connection_settings["P1i_P2o"] = ConnectionSetting.DIAGONAL
         ws.carrier.connection_settings["P2i_P1o"] = ConnectionSetting.DIAGONAL
@@ -184,7 +184,7 @@ class Space(Connector):
         if sim.signal:
             refill |= sim.model.fsig.f.is_changing
             refill |= sim.signal.any_frequencies_changing
-            ws.signal.set_fill_fn(space_signal_fill, refill)
+            ws.signal.set_fill_function(space_signal_fill, refill)
             ws.signal.connection_settings["SIGPHS_P1o"] = ConnectionSetting.DIAGONAL
             ws.signal.connection_settings["SIGPHS_P2o"] = ConnectionSetting.DIAGONAL
 

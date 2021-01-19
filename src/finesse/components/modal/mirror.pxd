@@ -1,8 +1,8 @@
+from finesse.frequency cimport frequency_info_t
 from finesse.cmatrix cimport SubCCSView, SubCCSView1DArray, SubCCSView2DArray
 from finesse.knm cimport KnmMatrix, KnmWorkspace
 from finesse.cymath cimport complex_t
 from finesse.simulations.base cimport ModelData, NodeBeamParam
-from finesse.frequency cimport frequency_info_t
 from finesse.element cimport BaseCValues
 from finesse.components.workspace cimport ConnectorWorkspace, FillFuncWrapper
 from finesse.components.modal.workspace cimport KnmConnectorWorkspace
@@ -79,7 +79,6 @@ cdef class MirrorWorkspace(KnmConnectorWorkspace):
     cdef public:
         complex_t field_to_Fz
         complex_t z_to_field
-        int audio_fill_mode
 
         # Complete scattering matrices for each propagation direction
         KnmMatrix K11
