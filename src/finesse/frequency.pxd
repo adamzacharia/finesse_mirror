@@ -16,7 +16,7 @@ and pass it to C functions, allowing GIL to be released, etc.
 """
 cdef struct frequency_info:
     double f # Current frequency bin value [Hz]
-    double f_car # If a sideband, the current carrier frequency bin value [Hz]
+    double *f_car # If a sideband, the current carrier frequency bin value [Hz]
     Py_ssize_t index # Index of this frequency bin
     # Optical carrier field members
     Py_ssize_t audio_lower_index # index of lower sideband if signals being simulated
@@ -35,3 +35,7 @@ cdef class FrequencyContainer:
         tuple frequencies
     cdef:
         frequency_info_t* frequency_info
+        frequency_info_t* carrier_frequency_info
+
+    cdef update_frequency_info(self)
+    cdef initialise_frequency_info(self)
