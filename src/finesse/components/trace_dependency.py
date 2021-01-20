@@ -17,9 +17,8 @@ class TraceDependency(ModelElement):
 
     priority : number, optional; default: 0
         Priority value for beam tracing. Beam tracing dependencies are sorted in descending order
-        of priority - i.e. higher priority value dependencies will be traced first. Any dependency
-        with a priority value of zero will be traced, after non-zero priority dependencies, in alphabetic
-        order of the dependency names.
+        of priority - i.e. higher priority value dependencies will be traced first. Any dependencies
+        with equal priority values will be ordered alphabetically by the names of the dependency.
     """
 
     def __init__(self, name, priority=0):
@@ -34,7 +33,7 @@ class TraceDependency(ModelElement):
         Larger values indicate higher priority for beam tracing.
 
         :getter: Returns the priority value.
-        :setter: Sets the priority value and resorts the associated
+        :setter: Sets the priority value and re-sorts the associated
                  :attr:`.Model.trace_order` accordingly.
         """
         return self.__priority
@@ -48,7 +47,5 @@ class TraceDependency(ModelElement):
 def _check_priority(value):
     if not isinstance(value, Number):
         raise TypeError("Expected priority value to be a number.")
-    if value < 0:
-        raise ValueError("Priority value must not be negative.")
 
     return value
