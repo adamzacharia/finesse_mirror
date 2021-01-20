@@ -366,13 +366,14 @@ cdef class MatrixSystemSolver:
         cdef ConnectorWorkspace ws
 
         self.optical_frequencies.initialise_frequency_info()
-
+        
         for ws in self.workspaces.to_initial_fill:
             ws.update_parameter_values()
-            if ws.fn_c is not None:
-                ws.fn_c.func(ws)
-            elif ws.fn_py is not None:
-                ws.fn_py(ws)
+            for info in (ws.carrier, ws.signal):
+                if info.fn_c is not None:
+                    info.fn_c.func(ws)
+                elif info.fn_py is not None:
+                    info.fn_py(ws)
 
     cdef refill(self):
         cdef int i
