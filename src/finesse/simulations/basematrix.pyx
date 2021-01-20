@@ -66,7 +66,6 @@ cdef class MatrixSystemSolver:
         self._M = matrix_type(name)
         self.out_view = None
         self.nhoms = num_optical_homs
-        self.setup_nodes(nodes)
         self.optical_frequencies = optical_frequencies
         self.mechanical_frequencies = mechanical_frequencies
         self.electrical_frequencies = electrical_frequencies
@@ -79,16 +78,18 @@ cdef class MatrixSystemSolver:
                 self.any_frequencies_changing = True
                 break
 
+        self.setup_nodes(nodes)
+
     def __dealloc__(self): 
         if self._c_node_info != NULL:
             free(self._c_node_info)
 
     cdef get_node_matrix_params(self, node, Py_ssize_t *Ns, Py_ssize_t *Nf, frequency_info_t** fptr):
-        """For a given node in the simulation this should set a the provided pointers
+        """For a given node in the simulation this should set the provided pointers
         regarding the number of states and submatricies that are required in the matrix:
-            - Number of unique states at the node per frequency
-            - Number of frequencies
-            - Pointer to frequency_info_t for details on the number of frequencies
+            - Ns : Number of unique states at the node per frequency
+            - Nf : Number of frequencies at the node
+            - fptr : Pointer to frequency_info_t for details on the number of frequencies
         """
         assert(Ns)
         assert(Nf)
@@ -147,7 +148,6 @@ cdef class MatrixSystemSolver:
         
         for i, n in enumerate(self.nodes.values()):
             self.get_node_matrix_params(n, &Neq, &Nsm, &finfo_ptr)
-            
             info = &self._c_node_info[i]
             info.index = i
             info.rhs_index = s_rhs_idx
@@ -174,13 +174,14 @@ cdef class MatrixSystemSolver:
             raise Exception("Submatricies already assigned")
 
         self._submatrices  = {}
+        
         from finesse.components import FrequencyGenerator, Space
         # Add in the diagonal elements of the matrix
         for n, node_info_idx in self.nodes_idx.items():
             node_inf = self._c_node_info[node_info_idx]
             Nsm = node_inf.nfreqs
             Neq = node_inf.nhoms
-
+            
             for freq in range(Nsm):
                 fidx = self.findex(n, freq)  # Get index for this submatrix
                 self._M.add_diagonal_elements(
@@ -188,7 +189,6 @@ cdef class MatrixSystemSolver:
                 )
 
         id_owner = -1
-
         # for everything that needs to fill the matrix...
         for ws in connector_workspaces:
             owner = ws.owner
@@ -365,7 +365,7 @@ cdef class MatrixSystemSolver:
     cdef initial_fill(self):
         cdef ConnectorWorkspace ws
 
-        self._init_frequency_info()
+        self.optical_frequencies.initialise_frequency_info()
 
         for ws in self.workspaces.to_initial_fill:
             ws.update_parameter_values()
@@ -626,7 +626,7 @@ cdef class CarrierSignalMatrixSimulation:
             # so that only the items from above which change get
             # re-computed on subsequent calls to their respective functions
             self._determine_changing_beam_params()
-
+        
         self.carrier.assign_submatrices(self.workspaces)
         self.carrier.construct()
         self.carrier.initial_run()

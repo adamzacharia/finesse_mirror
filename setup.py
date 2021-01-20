@@ -140,7 +140,7 @@ def ext_modules():
         ("cyexpr.pyx", {}),
         ("element.pyx", {}),
         ("cmatrix.pyx", cmatrix_args),
-        #("simulations/base.pyx", {}),
+        ("simulations/base.pyx", {}),
         ("simulations/basematrix.pyx", {}),
         ("simulations/KLU.pyx", {}),
         ("knm.pyx", open_mp_args),
