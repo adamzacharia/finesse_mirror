@@ -46,7 +46,6 @@ from finesse.gaussian import BeamParam, Gauss
 from finesse.locks import Lock
 from finesse.paths import OpticalPath
 from finesse.tree import TreeNode
-from finesse.simulations import AccessSimulation
 from finesse.solutions import BaseSolution, SimulationTraceSolution
 import finesse.tracing.ctracer as ctracer
 import finesse.tracing.tools as tracetools
@@ -1989,10 +1988,13 @@ class Model:
         if not needs_matrix:
             raise Exception("This probably doesn't work yet, ddb...")
         
+        # TODO ddb add in AccessSimulation here
+        # from finesse.simulations import AccessSimulation 
+
         # so far the only simulation we can build is a carrier+signal matrix type
         # of simulation. Eventually here we need some logic to decide what to run
         # and return the relevant simulation object.
-        from finesse.simulations import CarrierSignalMatrixSimulation
+        from finesse.simulations.basematrix import CarrierSignalMatrixSimulation
         return CarrierSignalMatrixSimulation(self, "sim", needs_matrix=needs_matrix)
 
     @contextmanager
