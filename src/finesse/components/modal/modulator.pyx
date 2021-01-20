@@ -2,7 +2,9 @@ from finesse.cymath cimport complex_t
 from finesse.cymath.complex cimport conj, cexp
 from finesse.cymath.math cimport exp, sqrt, cos, sin, asin, isfinite
 from finesse.cymath.math cimport radians
-from finesse.simulations.base cimport frequency_info_t, BaseSimulation, NodeBeamParam
+from finesse.simulations.base cimport NodeBeamParam
+from finesse.simulations.basematrix cimport CarrierSignalMatrixSimulation
+from finesse.frequency cimport frequency_info_t
 
 from finesse.knm cimport (
     KnmMatrix,
@@ -32,17 +34,17 @@ LOGGER = logging.getLogger(__name__)
 
 
 cdef class ModulatorWorkspace(KnmConnectorWorkspace):
-    def __init__(self, object owner, BaseSimulation sim, bint refill):
+    def __init__(self, object owner, CarrierSignalMatrixSimulation sim, bint refill):
         from finesse.components.workspace import Connections
 
         self.str_couplings = ("12", "21")
 
-        super().__init__(owner, sim, refill, Connections(sim))
+        super().__init__(owner, sim, refill, refill, Connections(sim), Connections(sim))
 
-        self.P1i_id = sim.node_id(owner.p1.i)
-        self.P1o_id = sim.node_id(owner.p1.o)
-        self.P2i_id = sim.node_id(owner.p2.i)
-        self.P2o_id = sim.node_id(owner.p2.o)
+        self.P1i_id = sim.carrier.node_id(owner.p1.i)
+        self.P1o_id = sim.carrier.node_id(owner.p1.o)
+        self.P2i_id = sim.carrier.node_id(owner.p2.i)
+        self.P2o_id = sim.carrier.node_id(owner.p2.o)
 
     cdef void initialise_knm_workspaces(self) nogil:
         cdef:
@@ -166,7 +168,7 @@ def modulator_fill(object modulator, ModulatorWorkspace ws, dict values, dict cp
 
         np.ndarray[double, ndim=1] amps
         double[::1] amps_view
-        BaseSimulation sim = ws.sim
+        CarrierSignalMatrixSimulation sim = ws.sim
 
     for i in range(-order, order + 1):
         if i < 0:

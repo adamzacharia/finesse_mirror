@@ -2,7 +2,7 @@ from finesse.components.workspace cimport ConnectorWorkspace, FillFuncWrapper
 from finesse.element cimport BaseCValues
 from finesse.cmatrix cimport SubCCSView, SubCCSView1DArray
 from finesse.knm cimport KnmMatrix, KnmWorkspace
-from finesse.simulations.base cimport ModelData, BaseSimulation
+from finesse.simulations.base cimport ModelData
 from finesse.frequency cimport frequency_info_t
 from finesse.components.modal.workspace cimport KnmConnectorWorkspace
 
