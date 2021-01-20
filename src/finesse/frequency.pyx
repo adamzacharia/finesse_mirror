@@ -15,6 +15,10 @@ cdef class FrequencyContainer:
     """Contains an array of frequency objects and their associated
     faster access C struct information. 
     """
+    def __cinit__(self, *args, **kwargs):
+        self.size = 0
+        self.frequency_info = NULL
+        self.carrier_frequency_info = NULL
 
     def __init__(self, frequencies, FrequencyContainer carrier_cnt=None):
         self.size = len(frequencies)
@@ -37,7 +41,7 @@ cdef class FrequencyContainer:
         cdef Py_ssize_t i, j, cidx
         cdef FrequencyContainer fcnt
 
-        for i in range(self.num_frequencies):
+        for i in range(self.size):
             self.frequency_info[i].f = <double>self.frequencies[i].f
             self.frequency_info[i].index = <Py_ssize_t>self.frequencies[i].index
             self.frequency_info[i].audio_order = <int>self.frequencies[i].audio_order
