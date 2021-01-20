@@ -24,6 +24,7 @@ from finesse.knm cimport (
     flip_odd_horizontal,
     knm_loss
 )
+from finesse.frequency cimport FrequencyContainer
 from finesse.cmatrix cimport SubCCSView, SubCCSView1DArray
 from finesse.symbols import Symbol
 from finesse.simulations.basematrix cimport MatrixSystemSolver, CarrierSignalMatrixSimulation
@@ -98,6 +99,7 @@ cdef class MirrorSignalConnections(MirrorOpticalConnections):
 
 cdef class MirrorWorkspace(KnmConnectorWorkspace):
     def __init__(self, owner, CarrierSignalMatrixSimulation sim, refill):
+        cdef FrequencyContainer fcnt
         self.str_couplings = ("11", "12", "21", "22")
 
         super().__init__(
@@ -129,7 +131,9 @@ cdef class MirrorWorkspace(KnmConnectorWorkspace):
             self.car_p2i_rhs_idx = sim.carrier_index.get_node_info(owner.p2.i)['rhs_index']
             self.car_p_num_hom = sim.carrier_index.get_node_info(owner.p1.o)['nhoms']
             # Get a reference to the mechanical node frequencies
-            self.z_mech_freqs = sim.signal.mechanical_frequencies[owner.mech.z].frequency_info
+            fcnt = sim.signal.mechanical_frequencies[owner.mech.z]
+            self.z_mech_freqs = fcnt.frequency_info
+            self.z_mech_freqs_size = sim.signal.mechanical_frequencies[owner.mech.z].size
 
         self.sym_abcd_Cs[:] = [
             NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL
@@ -534,7 +538,7 @@ cdef object c_mirror_signal_fill(ConnectorWorkspace cws):
         freq = &(frequencies[i])
         mirror_fill_optical_2_optical(conn, ws, freq, _r, _it, phi)
 
-        if ws.z_mech_freqs.size == 1:
+        if ws.z_mech_freqs_size == 1:
             single_z_mechanical_frequency_signal_calc(ws, sconn, freq, phi, 0, freq.audio_carrier_index)
         else:
             multiple_z_mechanical_freq_signal_calc(ws, sconn, freq, phi)
@@ -559,7 +563,7 @@ cdef void multiple_z_mechanical_freq_signal_calc (
         double fs, fc, fm
 
     for i in range(ws.sim.DC.num_frequencies): # Loop over optical DC
-        for j in range(ws.z_mech_freqs.size): # Loop over mechanical frequencies
+        for j in range(ws.z_mech_freqs_size): # Loop over mechanical frequencies
             fs = freq.f
             fc = ws.sim.DC.frequency_info[i].f
             fm = ws.z_mech_freqs[j].f

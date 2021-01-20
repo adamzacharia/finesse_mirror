@@ -99,8 +99,7 @@ cdef class MirrorWorkspace(KnmConnectorWorkspace):
         Py_ssize_t car_p1o_rhs_idx, car_p1i_rhs_idx
         Py_ssize_t car_p2o_rhs_idx, car_p2i_rhs_idx
         Py_ssize_t car_p_num_hom
-        frequency_info_t[::1] z_mech_freqs
-
+        
         # Refractive indices of adjacent spaces
         double nr1
         double nr2
@@ -147,6 +146,9 @@ cdef class MirrorWorkspace(KnmConnectorWorkspace):
         KnmWorkspace K21_ws_x
         KnmWorkspace K21_ws_y
 
+        frequency_info_t *z_mech_freqs
+        Py_ssize_t z_mech_freqs_size
+        
     cpdef compile_abcd_cy_exprs(self)
     cpdef update_parameter_values(self)
 
