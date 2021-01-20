@@ -34,29 +34,32 @@ cdef class IsolatorValues(BaseCValues):
 
 
 cdef class IsolatorConnections:
-    def __cinit__(self, BaseSimulation sim):
-        self.P1i_P2o = SubCCSView1DArray(sim.num_frequencies)
-        self.P2i_P1o = SubCCSView1DArray(sim.num_frequencies)
+    def __cinit__(self, MatrixSystemSolver mtx):
+        size = mtx.optical_frequencies.size
+        self.P1i_P2o = SubCCSView1DArray(size)
+        self.P2i_P1o = SubCCSView1DArray(size)
 
         self.conn_ptrs.P1i_P2o = <PyObject**>self.P1i_P2o.views
         self.conn_ptrs.P2i_P1o = <PyObject**>self.P2i_P1o.views
 
 
 cdef class IsolatorWorkspace(KnmConnectorWorkspace):
-    def __init__(self, owner, BaseSimulation sim, refill):
+    def __init__(self, owner, CarrierSignalMatrixSimulation sim, bint refill):
         self.str_couplings = ("12", "21")
 
         super().__init__(
             owner,
             sim,
             refill,
-            IsolatorConnections(sim),
+            refill,
+            IsolatorConnections(sim.carrier),
+            IsolatorConnections(sim.signal),
             IsolatorValues()
         )
-        self.P1i_id = sim.node_id(owner.p1.i)
-        self.P1o_id = sim.node_id(owner.p1.o)
-        self.P2i_id = sim.node_id(owner.p2.i)
-        self.P2o_id = sim.node_id(owner.p2.o)
+        self.P1i_id = sim.carrier.node_id(owner.p1.i)
+        self.P1o_id = sim.carrier.node_id(owner.p1.o)
+        self.P2i_id = sim.carrier.node_id(owner.p2.i)
+        self.P2o_id = sim.carrier.node_id(owner.p2.o)
 
     cdef void initialise_knm_workspaces(self) nogil:
         cdef:
