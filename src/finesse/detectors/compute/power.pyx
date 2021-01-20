@@ -131,16 +131,17 @@ cdef class PD1Workspace(MaskedDetectorWorkspace):
         """
         cdef:
             list beats = []
-            frequency_info_t f1, f2
+            frequency_info_t *f1
+            frequency_info_t *f2
             Py_ssize_t i, j, n, prev_num_beats
             Py_ssize_t Nf = self.sim.carrier.optical_frequencies.size
             
         prev_num_beats = self.num_pre_set_beats
 
         for i in range(Nf):
-            f1 = self.DC.frequency_info[i]
+            f1 = &self.sim.carrier.optical_frequencies.frequency_info[i]
             for j in range(Nf):
-                f2 = self.DC.frequency_info[j]
+                f2 = &self.sim.carrier.optical_frequencies.frequency_info[j]
                 if f1.f - f2.f == self.v.f:
                     beats.append((
                         self.sim.carrier.field_fast(self.dc_node_id, f1.index, 0),
