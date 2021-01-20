@@ -173,23 +173,23 @@ class Lens(Connector):
         if "y" in direction:  # TODO (sjr) Change to fy
             self.f = fnew(self.f.value)
 
-    def _fill_optical_matrix(self, matrix):
+    def _fill_optical_matrix(self, ws, matrix, connections):
         for freq in matrix.optical_frequencies.frequencies:
             with matrix.component_edge_fill3(
-                ws.owner_id, ws.connections.P1i_P2o_idx, freq.index, freq.index,
+                ws.owner_id, connections.P1i_P2o_idx, freq.index, freq.index,
             ) as mat:
                 mat[:] = ws.K12.data
 
             with matrix.component_edge_fill3(
-                ws.owner_id, ws.connections.P2i_P1o_idx, freq.index, freq.index,
+                ws.owner_id, connections.P2i_P1o_idx, freq.index, freq.index,
             ) as mat:
                 mat[:] = ws.K21.data
 
     def _fill_carrier(self, ws):
-        self._fill_optical_matrix(ws.sim.carrier)
+        self._fill_optical_matrix(ws, ws.sim.carrier, ws.carrier.connections)
 
     def _fill_signal(self, ws):
-        self._fill_optical_matrix(ws.sim.signal)
+        self._fill_optical_matrix(ws, ws.sim.signal, ws.signal.connections)
 
     def _get_workspace(self, sim):
         from finesse.simulations.basematrix import CarrierSignalMatrixSimulation

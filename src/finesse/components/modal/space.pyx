@@ -156,15 +156,16 @@ cdef object c_space_carrier_fill(ConnectorWorkspace cws):
         double gouy_x = radians(ws.sv.gouy_x)
         double gouy_y = radians(ws.sv.gouy_y)
 
-        Py_ssize_t field_idx
+        Py_ssize_t field_idx, size
         int n, m, i
         double ni, mi, gouy
         frequency_info_t *frequencies
         frequency_info_t *freq
 
     frequencies = ws.sim.carrier.optical_frequencies.frequency_info
-
-    for i in range(ws.sim.num_frequencies):
+    size = ws.sim.carrier.optical_frequencies.size
+    
+    for i in range(size):
         freq = &frequencies[i]
         phi = pre_factor * freq.f
 

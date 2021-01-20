@@ -2,7 +2,7 @@
 Sub-module consisting of the :class:`.Simulation` for
 performing specific executions of a :class:`.Model`.
 """
-
+import contextlib
 import logging
 import weakref
 import re
@@ -158,6 +158,53 @@ cdef class MatrixSystemSolver:
             
             s_rhs_idx += Neq * Nsm  # Track how many equations we are going through
             s_f_idx   += Nsm        # keep track of how many frequencies*nodes
+
+    @contextlib.contextmanager
+    def component_edge_fill(self, comp, edgestr, f1, f2, conjugate = False):
+        """
+        Returns a matrix for the submatrix an element has requested
+        for different connections it needs. The key is::
+
+            (element, connection_name, ifreq, ofreq)
+
+        This is a context manager, to be used like with sim.component_edge_fill(key) as mat::
+
+            mat[:] = computations
+
+        Parameters
+        ----------
+        element : finesse.component.Connector
+            The object reference that created the requests.
+        connection_name : str
+            String name given to the connection.
+        ifreq : finesse.Frequency
+            Incoming frequency.
+        ofreq : finesse.Frequency
+            Outgoing frequency.
+
+        Returns
+        -------
+        matrix
+        """
+        #the two-stage nature of this will make some fill checks and hooks
+        #much more safe (and powerfull)
+
+        #this will be helpful for on-demand filling and will also help improve
+        #make DC simulation of squeezers work (because post-fill transformations
+        #will be needed)
+        key = (comp, edgestr, f1.index, f2.index)
+        mat = self._submatrices[key]
+        yield mat
+        #check things, or transform things here
+        if conjugate:
+            mat[:].imag *= -1
+        return
+
+    @contextlib.contextmanager
+    def component_edge_fill3(self, owner_idx, conn_idx, f1_index, f2_index):
+        mat = self._submatrices[(owner_idx, conn_idx, f1_index, f2_index)]
+        yield mat
+        return
 
     cdef assign_submatrices(self, connector_workspaces):
         """An important function. This takes all the connector workspaces - i.e. model elements
@@ -369,11 +416,15 @@ cdef class MatrixSystemSolver:
         
         for ws in self.workspaces.to_initial_fill:
             ws.update_parameter_values()
-            for info in (ws.carrier, ws.signal):
-                if info.fn_c is not None:
-                    info.fn_c.func(ws)
-                elif info.fn_py is not None:
-                    info.fn_py(ws)
+            if self.is_signal_matrix:
+                info = ws.signal
+            else:
+                info = ws.carrier
+                
+            if info.fn_c is not None:
+                info.fn_c.func(ws)
+            elif info.fn_py is not None:
+                info.fn_py(ws)
 
     cdef refill(self):
         cdef int i
@@ -393,12 +444,18 @@ cdef class MatrixSystemSolver:
 
     cdef fill_rhs(self):
         cdef ConnectorWorkspace ws
-        for ws in self.workspaces.to_rhs_fill:
+        for ws in self.workspaces.to_rhs_refill:
             ws.update_parameter_values()
-            if ws.fn_rhs_c is not None:
-                ws.fn_rhs_c.func(ws)
-            elif ws.fn_rhs_py is not None:
-                ws.fn_rhs_py(ws) 
+
+            if self.is_signal_matrix:
+                info = ws.signal
+            else:
+                info = ws.carrier
+
+            if info.fn_rhs_c is not None:
+                info.fn_rhs_c.func(ws)
+            elif info.fn_rhs_py is not None:
+                info.fn_rhs_py(ws) 
 
     cdef construct(self):
         """This is called when workspaces and submatrices have been setup. Calling

@@ -40,7 +40,7 @@ cdef class LaserConnections:
 cdef class LaserValues(BaseCValues):
     def __init__(self):
         cdef ptr_tuple_3 ptr = (&self.P, &self.phase, &self.f)
-        cdef tuple params = ("P","phase","f")
+        cdef tuple params = ("P", "phase", "f")
         self.setup(params, sizeof(ptr), <double**>&ptr)
 
 
@@ -95,12 +95,12 @@ cdef object c_laser_carrier_fill_rhs(ConnectorWorkspace cws):
 
     if not ws.sim.is_modal:
         ws.sim.carrier.set_source_fast(
-            ws.node_id, ws.fsrc_car_idx, 0, Ein,
+            ws.node_car_id, ws.fsrc_car_idx, 0, Ein,
         )
     else:
         for i in range(ws.sim.model_data.num_HOMs):
             ws.sim.carrier.set_source_fast(
-                ws.node_id, ws.fsrc_car_idx, i, Ein * ws.power_coeffs[i],
+                ws.node_car_id, ws.fsrc_car_idx, i, Ein * ws.power_coeffs[i],
             )
 
 

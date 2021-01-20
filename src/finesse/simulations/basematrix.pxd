@@ -13,10 +13,23 @@ cdef extern from "constants.h":
     double complex COMPLEX_0
 
 
+cdef class MatrixSystemWorkspaces:
+    cdef readonly:
+        list to_initial_fill
+        list to_refill
+        list to_rhs_refill
+        int num_to_refill
+        int num_to_rhs_refill
+
+    cdef:
+        PyObject** ptr_to_refill
+        PyObject** ptr_to_rhs_refill
+        
+
 cdef class MatrixSystemSolver:
     cdef:
         CCSMatrix _M
-        public dict _submatrices
+        readonly dict _submatrices
         Py_ssize_t num_nodes
         readonly dict nodes
         readonly dict nodes_idx
@@ -68,18 +81,7 @@ cdef class MatrixSystemSolver:
     cpdef Py_ssize_t node_id(self, object node)
     cpdef get_node_info(self, name)
 
-cdef class MatrixSystemWorkspaces:
-    cdef readonly:
-        list to_initial_fill
-        list to_refill
-        list to_rhs_refill
-        int num_to_refill
-        int num_to_rhs_refill
 
-    cdef:
-        PyObject** ptr_to_refill
-        PyObject** ptr_to_rhs_refill
-        
 
 cdef class CarrierSignalMatrixSimulation:
     cdef:
