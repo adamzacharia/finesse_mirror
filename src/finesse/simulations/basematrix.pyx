@@ -834,7 +834,7 @@ cdef class CarrierSignalMatrixSimulation:
     cdef void _determine_changing_beam_params(self):
         cdef:
             Py_ssize_t i
-            Py_ssize_t num_nodes = len(self.nodes)
+            Py_ssize_t num_nodes = self.carrier.num_nodes
             ConnectorWorkspace ws
             KnmConnectorWorkspace kws
 
