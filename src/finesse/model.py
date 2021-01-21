@@ -247,12 +247,6 @@ class Model:
         # key errors on the memo as the new nodes haven't been created yet
         cdict = {"_Model__cavities": self.__dict__["_Model__cavities"]}
 
-        if self.is_built:
-            sdict["_Model__carrier"] = None
-            sdict["_Model__signal"] = None
-            sdict["_Model__simulations"] = []
-            sdict["_detector_workspaces"] = None
-
         new.__dict__.update(deepcopy(sdict, memo))
         new.__dict__.update(deepcopy(cdict, memo))
 
@@ -2006,19 +2000,11 @@ class Model:
 
         try:
             sim.__enter__()
-
-            # # Once the simulations are started we can tell all the detectors to
-            # # prepare themselves
-            # for det in self.detectors:
-            #     self._detector_workspaces.append(det._get_workspace(sims))
-
             # Yield and let the caller do something with the model
             yield sim
 
         finally:
             sim.__exit__(None, None, None)
-            if hasattr(self, "_detector_workspaces"):
-                del self._detector_workspaces
             self.unbuild()
 
     def __node_exists_check(self, node):

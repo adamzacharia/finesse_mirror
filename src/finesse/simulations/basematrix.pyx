@@ -693,6 +693,8 @@ cdef class CarrierSignalMatrixSimulation:
             self.signal.assign_submatrices(self.workspaces)
             self.signal.construct()
             self.carrier.initial_run()
+
+        self.setup_detector_workspaces()
         
     def unbuild(self):
         pass
@@ -719,6 +721,13 @@ cdef class CarrierSignalMatrixSimulation:
         #     for _ in refs:
         #         LOGGER.warn(f" - {repr(_)}")
         #del _ref
+
+    def setup_detector_workspaces(self):
+        # Once the simulations are started we can tell all the detectors to
+        # prepare themselves
+        self.detector_workspaces = []
+        for det in self.model.detectors:
+            self.detector_workspaces.append(det._get_workspace(self))
 
     def __enter__(self):
         self.build()
