@@ -164,13 +164,14 @@ class Space(Connector):
         self.__symbolise_ABCDs()
 
     def _get_workspace(self, sim):
-        from finesse.components.modal.space import space_carrier_fill, SpaceWorkspace
+        from finesse.components.modal.space import space_carrier_fill, space_signal_fill, SpaceWorkspace
 
         _, is_changing = self._eval_parameters()
 
         refill = (
             self in sim.trace_forest.changing_components
             or sim.carrier.any_frequencies_changing
+            or sim.signal.any_frequencies_changing
             or (len(is_changing) and is_changing.issubset(self.__changing_check))
         )
 
@@ -184,7 +185,7 @@ class Space(Connector):
         if sim.signal:
             refill |= sim.model.fsig.f.is_changing
             refill |= sim.signal.any_frequencies_changing
-            ws.signal.set_fill_function(space_signal_fill, refill)
+            ws.signal.set_fill_function(space_signal_fill)
             ws.signal.connection_settings["SIGPHS_P1o"] = ConnectionSetting.DIAGONAL
             ws.signal.connection_settings["SIGPHS_P2o"] = ConnectionSetting.DIAGONAL
 

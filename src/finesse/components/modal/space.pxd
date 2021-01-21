@@ -38,9 +38,9 @@ cdef class SpaceOpticalConnections:
         SubCCSView1DArray P1i_P2o
         SubCCSView1DArray P2i_P1o
     cdef:
-        space_optical_connections ptrs
+        space_optical_connections opt_ptrs
 
-cdef class SpaceSignalConnections:
+cdef class SpaceSignalConnections(SpaceOpticalConnections):
     cdef public:
         int SIGPHS_P1o_idx
         int SIGPHS_P2o_idx
@@ -48,7 +48,7 @@ cdef class SpaceSignalConnections:
         SubCCSView2DArray SIGPHS_P1o
         SubCCSView2DArray SIGPHS_P2o
     cdef:
-        space_signal_connections ptrs
+        space_signal_connections sig_ptrs
 
 
 cdef class SpaceValues(BaseCValues):

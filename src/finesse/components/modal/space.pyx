@@ -31,10 +31,10 @@ cdef class SpaceOpticalConnections:
         Nf = sim.carrier.optical_frequencies.size
         self.P1i_P2o = SubCCSView1DArray(Nf)
         self.P2i_P1o = SubCCSView1DArray(Nf)
-        self.ptrs.P1i_P2o = <PyObject**>self.P1i_P2o.views
-        self.ptrs.P2i_P1o = <PyObject**>self.P2i_P1o.views
+        self.opt_ptrs.P1i_P2o = <PyObject**>self.P1i_P2o.views
+        self.opt_ptrs.P2i_P1o = <PyObject**>self.P2i_P1o.views
 
-cdef class SpaceSignalConnections:
+cdef class SpaceSignalConnections(SpaceOpticalConnections):
     def __cinit__(self, CarrierSignalMatrixSimulation sim):
         # Only 1D arrays of views as spaces don't
         # couple frequencies together.
@@ -43,8 +43,8 @@ cdef class SpaceSignalConnections:
         Nf = sim.signal.optical_frequencies.size
         self.SIGPHS_P1o = SubCCSView2DArray(1, Nf)
         self.SIGPHS_P2o = SubCCSView2DArray(1, Nf)
-        self.ptrs.SIGPHS_P1o = <PyObject***>self.SIGPHS_P1o.views
-        self.ptrs.SIGPHS_P2o = <PyObject***>self.SIGPHS_P2o.views
+        self.sig_ptrs.SIGPHS_P1o = <PyObject***>self.SIGPHS_P1o.views
+        self.sig_ptrs.SIGPHS_P2o = <PyObject***>self.SIGPHS_P2o.views
 
 cdef class SpaceValues(BaseCValues):
     def __init__(self):
@@ -143,7 +143,7 @@ cdef object c_space_carrier_fill(ConnectorWorkspace cws):
     """
     cdef:
         SpaceWorkspace ws = <SpaceWorkspace>cws
-        space_optical_connections conns = <space_optical_connections>ws.sco.ptrs
+        space_optical_connections conns = <space_optical_connections>ws.sco.opt_ptrs
         double f0 = ws.sim.model_data.f0
         
         double pre_factor = 2 * PI * ws.sv.nr * ws.sv.L / C_LIGHT
@@ -164,7 +164,7 @@ cdef object c_space_carrier_fill(ConnectorWorkspace cws):
 
     frequencies = ws.sim.carrier.optical_frequencies.frequency_info
     size = ws.sim.carrier.optical_frequencies.size
-    
+
     for i in range(size):
         freq = &frequencies[i]
         phi = pre_factor * freq.f
@@ -186,6 +186,55 @@ cdef object c_space_carrier_fill(ConnectorWorkspace cws):
         # Fill diagonals with the vector
         (<SubCCSView>conns.P1i_P2o[freq.index]).fill_zd_2(ws.couplings, 1)
         (<SubCCSView>conns.P2i_P1o[freq.index]).fill_zd_2(ws.couplings, 1)
+
+space_signal_fill = FillFuncWrapper.make_from_ptr(c_space_signal_fill)
+cdef object c_space_signal_fill(ConnectorWorkspace cws):
+    cdef:
+        SpaceWorkspace ws = <SpaceWorkspace>cws
+        space_optical_connections oconns = <space_optical_connections>ws.scs.opt_ptrs
+        space_signal_connections sconns = <space_signal_connections>ws.scs.sig_ptrs
+        double f0 = ws.sim.model_data.f0
+        
+        double pre_factor = 2 * PI * ws.sv.nr * ws.sv.L / C_LIGHT
+        double epsilon0_c = ws.sim.model_data.EPSILON0_C
+        double f_car
+        double fs
+        double phi
+        complex_t factor
+
+        double gouy_x = radians(ws.sv.gouy_x)
+        double gouy_y = radians(ws.sv.gouy_y)
+
+        Py_ssize_t field_idx, size
+        int n, m, i
+        double ni, mi, gouy
+        frequency_info_t *frequencies
+        frequency_info_t *freq
+
+    frequencies = ws.sim.signal.optical_frequencies.frequency_info
+    size = ws.sim.signal.optical_frequencies.size
+    
+    for i in range(size):
+        freq = &frequencies[i]
+        phi = pre_factor * freq.f
+
+        for field_idx in range(ws.sim.model_data.num_HOMs):
+            n = ws.sim.model_data.homs_view[field_idx][0]
+            m = ws.sim.model_data.homs_view[field_idx][1]
+
+            if ws.sim.model_data.zero_tem00_gouy:
+                ni = n
+                mi = m
+            else:
+                ni = n + 0.5
+                mi = m + 0.5
+
+            gouy = ni * gouy_x + mi * gouy_y
+            ws.couplings[field_idx] = cexp(1j * (-phi + gouy))
+
+        # Fill diagonals with the vector
+        (<SubCCSView>oconns.P1i_P2o[freq.index]).fill_zd_2(ws.couplings, 1)
+        (<SubCCSView>oconns.P2i_P1o[freq.index]).fill_zd_2(ws.couplings, 1)
 
         # if sim.is_audio:
         #     carrier = sim.DC
