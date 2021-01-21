@@ -25,8 +25,13 @@ def test_remove_space(model):
     assert "s1" not in model.elements
 
 
-def test_error_on_string(model):
-    with pytest.raises(
-        NotImplementedError, match=r".*Please pass the object directly.*"
-    ):
-        model.remove("name")
+def test_string(model):
+    model.parse("mirror m1")
+    assert "m1" in model.elements
+    model.remove("m1")
+    assert "m1" not in model.elements
+
+
+def test_error_on_unrecognised(model):
+    with pytest.raises(TypeError, match=r".*not recongised.*"):
+        model.remove(10)

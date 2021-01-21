@@ -927,6 +927,11 @@ class Model:
     def remove(self, obj):
         """Removes an object from the model.
 
+        .. note::
+
+            If a string is passed, it will be looked up
+            via self.elements.
+
         Parameters
         ----------
         obj : :class:`.Frequency` or sub-class of :class:`.ModelElement`
@@ -939,11 +944,8 @@ class Model:
             with the given name in the model.
         """
         if isinstance(obj, str):
-            raise NotImplementedError(
-                "Passing a object name to remove is "
-                + "not yet supported. Please pass the object directly."
-            )
-
+            LOGGER.info("Looking up {}".format(obj))
+            obj = self.elements[obj]
         if isinstance(obj, ModelElement):
             if self.is_built:
                 raise Exception("Matrix has been built")
@@ -1063,7 +1065,7 @@ class Model:
             if hasattr(self, obj.name):
                 delattr(self, obj.name)
         else:
-            raise Exception(
+            raise TypeError(
                 "Object {} not recongised as a Finesse ModelElement.".format(obj)
             )
 
