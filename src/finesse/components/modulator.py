@@ -143,7 +143,7 @@ class Modulator(Connector, FrequencyGenerator):
         self.__order = int(value)
 
     def _get_workspace(self, sim):
-        refill = sim.any_frequencies_changing or any(
+        refill = sim.carrier.any_frequencies_changing or sim.signal.any_frequencies_changing or any(
             _.is_changing for _ in self.parameters
         )
 
@@ -152,29 +152,33 @@ class Modulator(Connector, FrequencyGenerator):
         ws.nr1 = refractive_index(self.p1) or 1
         ws.nr2 = refractive_index(self.p2) or 1
 
-        ws.set_fill_function(self._fill_matrix)
+        ws.carrier.set_fill_function(self._fill_carrier_matrix)
+        ws.signal.set_fill_function(self._fill_signal_matrix)
 
         # TODO ddb : change this from a dict to an array, it should just be
         # doing a direct frequency index lookup to a boolean or something
         # rather than having to use `in` checks all the time.
         ws.coupling_orders = {}
 
-        for f1 in sim.frequencies:
-            ws.coupling_orders[f1, f1] = 0
-            for f2 in sim.frequencies:
-                df = f2.f - f1.f
-                order = df / float(self.f)
-                if hasattr(order, "eval"):
-                    order = order.eval()
+        mtxs = (sim.carrier, sim.signal) if sim.signal else (sim.carrier,)
+        
+        for mtx in mtxs:
+            for f1 in mtx.optical_frequencies.frequencies:
+                ws.coupling_orders[f1, f1] = 0
+                for f2 in mtx.optical_frequencies.frequencies:
+                    df = f2.f - f1.f
+                    order = df / float(self.f)
+                    if hasattr(order, "eval"):
+                        order = order.eval()
 
-                if not order.is_integer():
-                    continue
+                    if not order.is_integer():
+                        continue
 
-                order = int(round(order))
+                    order = int(round(order))
 
-                if abs(order) <= self.order:
-                    ws.coupling_orders[f1, f2] = order
-                    ws.coupling_orders[f2, f1] = -order
+                    if abs(order) <= self.order:
+                        ws.coupling_orders[f1, f2] = order
+                        ws.coupling_orders[f2, f1] = -order
 
         return ws
 
@@ -203,7 +207,12 @@ class Modulator(Connector, FrequencyGenerator):
                 ws.coupling_orders[freq, f2] = order
                 ws.coupling_orders[f2, freq] = -order
 
-    def _fill_matrix(self, ws):
+    def _fill_carrier_matrix(self, ws):
         # TODO ddb : move all this over to new C verions
         values, is_changing = self._eval_parameters()
-        modulator_fill(self, ws, values, ws.coupling_orders, self.mod_type)
+        modulator_fill(self, ws, ws.sim.carrier, ws.carrier.connections, values, ws.coupling_orders, self.mod_type)
+
+    def _fill_signal_matrix(self, ws):
+        # TODO ddb : move all this over to new C verions
+        values, is_changing = self._eval_parameters()
+        modulator_fill(self, ws, ws.sim.signal, ws.signal.connections, values, ws.coupling_orders, self.mod_type)

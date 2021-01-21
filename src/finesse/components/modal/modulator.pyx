@@ -3,7 +3,7 @@ from finesse.cymath.complex cimport conj, cexp
 from finesse.cymath.math cimport exp, sqrt, cos, sin, asin, isfinite
 from finesse.cymath.math cimport radians
 from finesse.simulations.base cimport NodeBeamParam
-from finesse.simulations.basematrix cimport CarrierSignalMatrixSimulation
+from finesse.simulations.basematrix cimport CarrierSignalMatrixSimulation, MatrixSystemSolver
 from finesse.frequency cimport frequency_info_t
 
 from finesse.knm cimport (
@@ -39,7 +39,7 @@ cdef class ModulatorWorkspace(KnmConnectorWorkspace):
 
         self.str_couplings = ("12", "21")
 
-        super().__init__(owner, sim, refill, refill, Connections(sim), Connections(sim))
+        super().__init__(owner, sim, refill, refill, Connections(), Connections())
 
         self.P1i_id = sim.carrier.node_id(owner.p1.i)
         self.P1o_id = sim.carrier.node_id(owner.p1.o)
@@ -151,7 +151,7 @@ cdef class ModulatorWorkspace(KnmConnectorWorkspace):
                 zero_tem00_phase(self.K21.data_view, self.K21.data_view)
 
 
-def modulator_fill(object modulator, ModulatorWorkspace ws, dict values, dict cporders, unicode mod_type):
+def modulator_fill(object modulator, ModulatorWorkspace ws, MatrixSystemSolver mtx, connections, dict values, dict cporders, unicode mod_type):
     cdef:
         double phi = radians(values["phase"])
         double phi_factor = phi
@@ -168,7 +168,6 @@ def modulator_fill(object modulator, ModulatorWorkspace ws, dict values, dict cp
 
         np.ndarray[double, ndim=1] amps
         double[::1] amps_view
-        CarrierSignalMatrixSimulation sim = ws.sim
 
     for i in range(-order, order + 1):
         if i < 0:
@@ -197,7 +196,7 @@ def modulator_fill(object modulator, ModulatorWorkspace ws, dict values, dict cp
     factors_21 = np.multiply.outer(amps * phases, ws.K21.data)
 
     for (f1, f2), _order in cporders.items():
-        with sim.component_edge_fill3(ws.owner_id, ws.connections.P1i_P2o_idx, f1.index, f2.index) as mat:
+        with mtx.component_edge_fill3(ws.owner_id, connections.P1i_P2o_idx, f1.index, f2.index) as mat:
             mat[:] = factors_12[_order][:]
-        with sim.component_edge_fill3(ws.owner_id, ws.connections.P2i_P1o_idx, f1.index, f2.index) as mat:
+        with mtx.component_edge_fill3(ws.owner_id, connections.P2i_P1o_idx, f1.index, f2.index) as mat:
             mat[:] = factors_21[_order][:]
