@@ -48,7 +48,7 @@ from finesse.locks import Lock
 from finesse.paths import OpticalPath
 from finesse.tree import TreeNode
 from finesse.simulations import KLUSimulation, AccessSimulation
-from finesse.solutions import BaseSolution, SimulationTraceSolution
+from finesse.solutions import BaseSolution, BeamTraceSolution
 import finesse.tracing.ctracer as ctracer
 import finesse.tracing.tools as tracetools
 from finesse.utilities import valid_name, pairwise, ngettext, is_iterable
@@ -115,8 +115,7 @@ class Model:
         self.__gauss_commands = {}
         self.__last_trace = None
         self.__sim_retrace = True
-        self.__implicit_trace_order = []  # alphabetic ordering
-        self.__explicit_trace_order = []  # priority ordering
+        self.__trace_order = []  # Order of TraceDependency objects for beam tracing
         self.__default_sim_trace_config = {
             "order": None,
             "disable": None,
@@ -600,6 +599,12 @@ class Model:
             self.__spatial_type = SpatialType.MODAL
             LOGGER.info("Turning on HOMs --> switching model to modal.")
 
+            if modes is None and maxtem == 0 and include is None and remove is None:
+                LOGGER.warning(
+                    "Modal model enabled with only HG00. "
+                    "Call Model.select_modes to add modes."
+                )
+
         clear_modes_setting = False
         if modes is None:  # maxtem
             if maxtem is None:
@@ -778,13 +783,14 @@ class Model:
 
         This ordering is strictly defined as follows:
 
-        - All dependencies with non-zero ``priority`` values will be traced first, in
-          descending order of this ``priority`` value,
-        - then all other dependencies will be traced afterwards, in alphabetic ordering
-          of the dependency names.
+        *Dependencies will be sorted in order of *descending* :attr:`.TraceDependency.priority`
+        value. Any dependencies which have equal :attr:`.TraceDependency.priority` value are
+        sorted alphabetically according to their names.*
 
-        If multiple dependencies have equal ``priority`` values they will be locally sorted
-        alphabetically by their names.
+        Please be aware that this means if no priority values have been given to any
+        :class:`.TraceDependency` instance in the model, as is the default when creating
+        these objects, then this trace order list is simply sorted alphabetically by the
+        dependency names.
 
         .. note::
 
@@ -810,48 +816,16 @@ class Model:
 
         :getter: Returns a list giving the order in which dependencies will be traced.
         """
-        return self.__explicit_trace_order + self.__implicit_trace_order
+        return self.__trace_order.copy()
 
     def __insert_trace_dependency(self, dep):
-        # No priority given, append to implicit list
-        # and sort by name for alphabetic ordering
-        if not dep.priority:
-            self.__implicit_trace_order.append(dep)
-            self.__implicit_trace_order.sort(key=lambda x: x.name)
-
-        # Priority given, append to explicit list
-        # and sort by descending priority value
-        else:
-            self.__explicit_trace_order.append(dep)
-            # Sort alphabetically, by name, first so that any
-            # dependencies with equal, but non-zero, priorities
-            # will be sorted alphabetically
-            self.__explicit_trace_order.sort(key=lambda x: x.name)
-            self.__explicit_trace_order.sort(key=lambda x: x.priority, reverse=True)
+        self.__trace_order.append(dep)
+        self._resort_trace_dependencies()
 
     def _resort_trace_dependencies(self):
-        # Find dependencies which now have a non-zero priority
-        new_explicit_deps = list(
-            filter(lambda x: x.priority != 0, self.__implicit_trace_order)
-        )
-        for dep in new_explicit_deps:
-            # and move them from the implicit list to the explicit list
-            self.__explicit_trace_order.append(dep)
-            self.__implicit_trace_order.remove(dep)
-
-        # Similarly, find dependencies which now have a zero priority
-        new_implicit_deps = list(
-            filter(lambda x: x.priority == 0, self.__explicit_trace_order)
-        )
-        for dep in new_implicit_deps:
-            # and move them from the explicit list to the implicit list
-            self.__implicit_trace_order.append(dep)
-            self.__explicit_trace_order.remove(dep)
-
-        # Then sort based on logic already outlined in __insert_trace_dependency
-        self.__implicit_trace_order.sort(key=lambda x: x.name)
-        self.__explicit_trace_order.sort(key=lambda x: x.name)
-        self.__explicit_trace_order.sort(key=lambda x: x.priority, reverse=True)
+        # Sort in order of descending priority and ensure dependencies
+        # with equal priority are sorted alphabetically by name
+        self.__trace_order.sort(key=lambda x: (-x.priority, x.name))
 
     @property
     def sim_trace_config(self):
@@ -916,7 +890,7 @@ class Model:
 
     @property
     def last_trace(self):
-        """An instance of :class:`.SimulationTraceSolution` containing the output of the
+        """An instance of :class:`.BeamTraceSolution` containing the output of the
         most recently stored beam trace performed on the model. Stores nodes as keys and tuples
         of (qx, qy) as values.
 
@@ -1062,10 +1036,8 @@ class Model:
                         elif obj.name in thing:
                             thing.remove(obj.name)
 
-                if obj in self.__implicit_trace_order:
-                    self.__implicit_trace_order.remove(obj)
-                if obj in self.__explicit_trace_order:
-                    self.__explicit_trace_order.remove(obj)
+                if obj in self.__trace_order:
+                    self.__trace_order.remove(obj)
 
                 if obj in self.__cavities:
                     del self.__cavities[obj]
@@ -2418,7 +2390,7 @@ class Model:
             elif isinstance(comp, Beamsplitter):
                 beamsplitters.append(comp)
 
-        trace = self.beam_trace(store=False)
+        trace = self.beam_trace(store=False, **kwargs)
 
         mismatches = {}
 
@@ -2504,7 +2476,7 @@ class Model:
 
         return mismatches
 
-    def print_mismatches(self, table_fmt="fancy_grid"):
+    def print_mismatches(self, table_fmt="fancy_grid", **kwargs):
         """Prints the mismatches computed by :meth:`Model.detect_mismatches`
         to an easily readable table.
 
@@ -2523,7 +2495,7 @@ class Model:
         headers = ["Coupling", "Mismatch (x)", "Mismatch (y)"]
         table = []
 
-        mismatches = self.detect_mismatches()
+        mismatches = self.detect_mismatches(**kwargs)
         for _, couplings in mismatches.items():
             for (n1, n2), mm_values in couplings.items():
                 mmx = mm_values.get("x", 0)
@@ -2841,7 +2813,7 @@ class Model:
         at each optical node.
 
         Beam tracing requires at least one stable :class:`.TraceDependency` object -
-        defined as a :class:`.Gauss`or :class:`.Cavity` object - in the model. Note
+        defined as a :class:`.Gauss` or :class:`.Cavity` object - in the model. Note
         that :class:`.Cavity` objects are not determined automatically, they must be
         explicitly added to the model.
 
@@ -2932,16 +2904,10 @@ class Model:
 
         Returns
         -------
-        out : :class:`.SimulationTraceSolution`
+        out : :class:`.BeamTraceSolution`
             An object representing the results of the tracing routine.
         """
         LOGGER.info("Beam trace triggered on %s", self)
-
-        if not symmetric:
-            raise NotImplementedError(
-                "Non-symmetric beam tracing has a couple of outstanding issues which "
-                "need to be resolved before it can be used."
-            )
 
         # No override given
         if order is None:
@@ -2950,8 +2916,7 @@ class Model:
         else:
             order = self.__make_trace_order_override(order)
 
-        # If trace_order is an empty list need to verify that this
-        # is fine (i.e. model doesn't have multiple cavs, gausses)
+        # No cavities nor gausses present
         if not order:
             raise BeamTraceException(_invalid_trace_reason())
 
@@ -3025,7 +2990,7 @@ class Model:
             self._rebuild_trace_forest = False
 
         trace_results = self._trace_forest.full_beam_trace()
-        trace = SimulationTraceSolution(solution_name, trace_results)
+        trace = BeamTraceSolution(solution_name, trace_results)
 
         LOGGER.debug("\n%s", trace)
 

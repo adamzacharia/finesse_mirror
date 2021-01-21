@@ -74,11 +74,32 @@ def test_explicit_arm_cavity_ordering__y_priority(michelson_model):
     assert michelson_model.trace_order == [FPY, FPX]
 
 
+def test_explicit_arm_cavity_ordering__x_priority_last(michelson_model):
+    """Test that giving cavXARM priority arg puts it first."""
+    FPX = components.Cavity("cavXARM", michelson_model.ITMX.p2, priority=-1)
+    FPY = components.Cavity("cavYARM", michelson_model.ITMY.p2)
+    michelson_model.add(FPX)
+    michelson_model.add(FPY)
+
+    assert michelson_model.trace_order == [FPY, FPX]
+
+
 def test_explicit_arm_cavity_ordering__xy_priority(michelson_model):
     """Test that giving cavXARM and cavYARM priority args with X having higher
     priority puts it first."""
     FPX = components.Cavity("cavXARM", michelson_model.ITMX.p2, priority=2)
     FPY = components.Cavity("cavYARM", michelson_model.ITMY.p2, priority=1)
+    michelson_model.add(FPX)
+    michelson_model.add(FPY)
+
+    assert michelson_model.trace_order == [FPX, FPY]
+
+
+def test_explicit_arm_cavity_ordering__xy_priority_last(michelson_model):
+    """Test that giving cavXARM and cavYARM negative priority args with X having higher
+    priority puts it first."""
+    FPX = components.Cavity("cavXARM", michelson_model.ITMX.p2, priority=-1)
+    FPY = components.Cavity("cavYARM", michelson_model.ITMY.p2, priority=-2)
     michelson_model.add(FPX)
     michelson_model.add(FPY)
 
@@ -94,6 +115,32 @@ def test_explicit_arm_cavity_ordering__change_priority(michelson_model):
     michelson_model.add(FPY)
 
     FPY.priority = 3
+
+    assert michelson_model.trace_order == [FPY, FPX]
+
+
+def test_explicit_arm_cavity_ordering__change_priority_first_to_last(michelson_model):
+    """Test that changing cavYARM priority to highest, after adding the cavs
+    to the model, results in it being first in the trace order."""
+    FPX = components.Cavity("cavXARM", michelson_model.ITMX.p2, priority=1)
+    FPY = components.Cavity("cavYARM", michelson_model.ITMY.p2, priority=2)
+    michelson_model.add(FPX)
+    michelson_model.add(FPY)
+
+    FPY.priority = -3
+
+    assert michelson_model.trace_order == [FPX, FPY]
+
+
+def test_explicit_arm_cavity_ordering__change_priority_last_to_first(michelson_model):
+    """Test that changing cavYARM priority to highest, after adding the cavs
+    to the model, results in it being first in the trace order."""
+    FPX = components.Cavity("cavXARM", michelson_model.ITMX.p2, priority=1)
+    FPY = components.Cavity("cavYARM", michelson_model.ITMY.p2, priority=-5)
+    michelson_model.add(FPX)
+    michelson_model.add(FPY)
+
+    FPY.priority = 2
 
     assert michelson_model.trace_order == [FPY, FPX]
 
