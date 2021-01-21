@@ -938,6 +938,12 @@ class Model:
             If the matrix has already been built or there is no component
             with the given name in the model.
         """
+        if isinstance(obj, str):
+            raise NotImplementedError(
+                "Passing a object name to remove is "
+                + "not yet supported. Please pass the object directly."
+            )
+
         if isinstance(obj, ModelElement):
             if self.is_built:
                 raise Exception("Matrix has been built")
@@ -1056,6 +1062,10 @@ class Model:
 
             if hasattr(self, obj.name):
                 delattr(self, obj.name)
+        else:
+            raise Exception(
+                "Object {} not recongised as a Finesse ModelElement.".format(obj)
+            )
 
     def reduce_get_attr(self, attr):
         """Get an attribute of the model using a string path representation like `l1.p1.o.q`.
