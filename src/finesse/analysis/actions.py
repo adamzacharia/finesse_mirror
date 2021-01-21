@@ -242,7 +242,7 @@ class StepParamND(Action):
 
     def do(self, ws: StepParamNDWorkspace):
         ws.sol = ArraySolution(
-            self.name, ws.s_prev, ws.model, self.out_shape, self.axes, ws.params
+            self.name, ws.s_prev, ws.sim.detector_workspaces, self.out_shape, self.axes, ws.params
         )
 
         if self.pre_step:
@@ -257,8 +257,7 @@ class StepParamND(Action):
 
         # Now we loop over the actual simulation and run each point
         run_axes_scan(
-            ws.sim.carrier,
-            ws.sim.signal,
+            ws.sim,
             self.axes,
             ws.params,
             self.offsets,

@@ -173,9 +173,9 @@ class PowerDetectorDemod2(Detector):
         self.f2 = f2
         self.phase2 = phase2
 
-    def _get_workspace(self, sims):
-        ws = PD2Workspace(self, sims)
-
+    def _get_workspace(self, sim):
+        ws = PD2Workspace(self, sim)
+        
         ws.is_f1_changing = self.f1.is_changing
         ws.is_phase1_changing = self.phase1.is_changing
         ws.is_f2_changing = self.f2.is_changing
@@ -190,23 +190,15 @@ class PowerDetectorDemod2(Detector):
             ws.output_real = False
             self._set_dtype(np.complex128)
 
-        for sim in sims:
-            if sim.is_audio:
-                ws.AC = sim
-                ws.DC = sim.DC
-                ws.ac_node_id = sim.node_id(self._node)
-                ws.dc_node_id = sim.DC.node_id(self._node)
+        ws.dc_node_id = sim.carrier.node_id(self._node)
 
-                if check_is_audio(ws, self.f1):
-                    raise Exception(
-                        f"pd2 {self.name} f1 cannot be an audio frequency, use f2 for audio demodulation"
-                    )
-
-                ws.is_audio_mixing = check_is_audio(ws, self.f2)
-            else:
-                ws.DC = sim
-                ws.AC = None
-                ws.dc_node_id = sim.node_id(self._node)
+        if sim.signal:
+            ws.ac_node_id = sim.signal.node_id(self._node)
+            if check_is_audio(ws, self.f1):
+                raise Exception(
+                    f"pd2 {self.name} f1 cannot be an audio frequency, use f2 for audio demodulation"
+                )
+            ws.is_audio_mixing = check_is_audio(ws, self.f2)
 
         ws.setup_mask(ws.DC)
         # Would there be any weird situation where AC and DC homs are different?
@@ -243,19 +235,13 @@ class PowerDetector(Detector):
     def __init__(self, name, node):
         Detector.__init__(self, name, node, dtype=np.float64, unit="W", label="Power")
 
-    def _get_workspace(self, sims):
-        ws = PD0Workspace(self, sims)
+    def _get_workspace(self, sim):
+        ws = PD0Workspace(self, sim)
 
-        for sim in sims:
-            if not sim.is_audio:
-                ws.DC = sim
-                ni = ws.DC.get_node_info(self.node)
-                ws.rhs_index = ni["rhs_index"]
-                ws.size = ni["nfreqs"] * ni["nhoms"]
-                ws.setup_mask(ws.DC)
-
-        if ws.DC is None:
-            raise Exception("Could not find a DC simulation")
+        ni = sim.carrier.get_node_info(self.node)
+        ws.rhs_index = ni["rhs_index"]
+        ws.size = ni["nfreqs"] * ni["nhoms"]
+        ws.setup_mask()
 
         if ws.has_mask:
             ws.set_output_fn(pd0_DC_output_masked)

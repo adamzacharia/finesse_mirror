@@ -54,7 +54,7 @@ cpdef run_fsig_sweep(
         for j in range(Na):
             f.set_double_value(axis[j])
             sim.signal.model_data.fsig = axis[j]
-            sim.signal._clear_rhs()
+            sim.signal.clear_rhs()
             sim.signal.set_source_fast_2(
                 input_rhs_indices[i], 1
             )
@@ -153,11 +153,10 @@ def run_axes_scan(
             # ------------------------------------------------------
             # DO STEP
             # ------------------------------------------------------
-            mask_this_point = sim.carrier.run()
+            mask_this_point = sim.run_carrier()
 
-            if not mask_this_point and sim.signal is not None:
-                sim.signal.model_data.fsig = sim.signal.model.fsig.f.value
-                mask_this_point = sim.signal.run()
+            if not mask_this_point and sim.signal:
+                sim.run_signal()
             # ------------------------------------------------------
             # POST STEP
             # ------------------------------------------------------

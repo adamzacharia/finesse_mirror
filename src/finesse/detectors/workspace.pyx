@@ -40,8 +40,7 @@ cdef class OutputFuncWrapper:
 cdef class DetectorWorkspace(ElementWorkspace):
     def __init__(self, object owner, object sim, object values=None):
         super().__init__(owner, values)
-        self.sim = np.array(sim)
-
+        self.sim = sim
         self.block_size = owner.dtype_size
 
     cpdef get_output(self):
@@ -79,7 +78,7 @@ cdef class MaskedDetectorWorkspace(DetectorWorkspace):
         super().__init__(owner, sim, values)
 
         self.mode_indices = NULL
-        self.num_HOMs = sim.model_data.nhoms
+        self.num_HOMs = sim.model_data.num_HOMs
         self.homs_view = sim.model_data.homs_view
         self.has_mask = False
 

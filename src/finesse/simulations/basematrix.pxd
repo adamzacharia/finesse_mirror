@@ -42,6 +42,7 @@ cdef class MatrixSystemSolver:
         const complex_t[::1] out_view
         readonly bint any_frequencies_changing
         bint is_signal_matrix
+        public bint manual_rhs
         readonly MatrixSystemWorkspaces workspaces
     
     cpdef setup_nodes(self, list nodes)
@@ -52,6 +53,7 @@ cdef class MatrixSystemSolver:
     cdef solve(self)
     cdef construct(self)
     cdef initial_run(self)
+    cpdef run(self)
 
     cdef get_node_matrix_params(self, node, Py_ssize_t *Ns, Py_ssize_t *Nf, frequency_info_t** fptr)
     cdef tuple get_node_frequencies(self, node)
@@ -96,7 +98,7 @@ cdef class CarrierSignalMatrixSimulation:
         readonly MatrixSystemWorkspaces carrier_ws
         readonly MatrixSystemWorkspaces signal_ws
         readonly list detector_workspaces
-        
+
         # mode indices only ever need to be indexed or iterated over
         # so make it a readonly memoryview on the models' homs array
         readonly int[:, ::1] homs_view
@@ -120,7 +122,13 @@ cdef class CarrierSignalMatrixSimulation:
     cdef initialise_trace_forest(self)
     cdef void update_all_parameter_values(self)
     
-        
+    cdef void update_cavities(self)
+    cdef void compute_knm_matrices(self)
+    cdef int set_gouy_phases(self) except -1
+    cpdef int modal_update(self) except -1
+
+    cpdef run_carrier(self)
+    cpdef run_signal(self)
 # cdef class BaseMatrixSimulation(BaseSimulation):
 #     cdef:
 #         CCSMatrix _M
