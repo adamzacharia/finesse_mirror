@@ -236,7 +236,7 @@ class Joint(Connector):
 
     def _on_init(self, sim):
         # TODO: (sjr) does this need to have rows > 1 for HOM simulations?
-        self.__I = np.eye(sim.nhoms, dtype=np.complex128)
+        self.__I = np.eye(sim.model_data.num_HOMs, dtype=np.complex128)
 
     def _fill_matrix(self, sim):
         if not sim.is_audio:

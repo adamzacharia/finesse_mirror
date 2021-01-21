@@ -106,13 +106,17 @@ cdef class MirrorWorkspace(KnmConnectorWorkspace):
             owner,
             sim,
             refill,
+            refill,
             MirrorOpticalConnections(owner, sim.carrier),
             MirrorSignalConnections(owner, sim.signal) if sim.signal else None,
             MirrorValues()
         )
-        
-        self.mcc = self.carrier_connections
-        self.mcs = self.signal_connections
+        self.mcc = self.carrier.connections
+        if sim.signal:
+            self.mcs = self.signal.connections
+        else:
+            self.mcs = None
+
         self.mv = self.values
 
         # These are only use for beam tracing as far as I can tell
@@ -305,32 +309,32 @@ cdef class MirrorWorkspace(KnmConnectorWorkspace):
     cdef void compute_scattering_matrices(self):
         # Reflection p1 -> p1
         if knm_ws_is_changing(&self.K11_ws_x) or knm_ws_is_changing(&self.K11_ws_y):
-            compute_knm_matrix_bh(&self.K11_ws_x, &self.K11_ws_y, self.sim.homs_view, self.K11.data_view)
-            reverse_gouy_phases(self.K11.data_view, self.sim.homs_view, &self.K11_ws_x, &self.K11_ws_y, self.K11.data_view)
-
+            compute_knm_matrix_bh(&self.K11_ws_x, &self.K11_ws_y, self.sim.model_data.homs_view, self.K11.data_view)
+            reverse_gouy_phases(self.K11.data_view, self.sim.model_data.homs_view, &self.K11_ws_x, &self.K11_ws_y, self.K11.data_view)
+            
             if self.sim.model_data.zero_K00:
                 zero_tem00_phase(self.K11.data_view, self.K11.data_view)
-
-            flip_odd_horizontal(self.K11.data_view, self.sim.homs_view, self.K11.data_view)
-
+            
+            flip_odd_horizontal(self.K11.data_view, self.sim.model_data.homs_view, self.K11.data_view)
+            
             knm_loss(self.K11.data_view, self.K11_loss)
-
+        
         # Reflection p2 -> p2
         if knm_ws_is_changing(&self.K22_ws_x) or knm_ws_is_changing(&self.K22_ws_y):
-            compute_knm_matrix_bh(&self.K22_ws_x, &self.K22_ws_y, self.sim.homs_view, self.K22.data_view)
-            reverse_gouy_phases(self.K22.data_view, self.sim.homs_view, &self.K22_ws_x, &self.K22_ws_y, self.K22.data_view)
+            compute_knm_matrix_bh(&self.K22_ws_x, &self.K22_ws_y, self.sim.model_data.homs_view, self.K22.data_view)
+            reverse_gouy_phases(self.K22.data_view, self.sim.model_data.homs_view, &self.K22_ws_x, &self.K22_ws_y, self.K22.data_view)
 
             if self.sim.model_data.zero_K00:
                 zero_tem00_phase(self.K22.data_view, self.K22.data_view)
 
-            flip_odd_horizontal(self.K22.data_view, self.sim.homs_view, self.K22.data_view)
+            flip_odd_horizontal(self.K22.data_view, self.sim.model_data.homs_view, self.K22.data_view)
 
             knm_loss(self.K22.data_view, self.K22_loss)
 
         # Transmission p1 -> p2
         if knm_ws_is_changing(&self.K12_ws_x) or knm_ws_is_changing(&self.K12_ws_y):
-            compute_knm_matrix_bh(&self.K12_ws_x, &self.K12_ws_y, self.sim.homs_view, self.K12.data_view)
-            reverse_gouy_phases(self.K12.data_view, self.sim.homs_view, &self.K12_ws_x, &self.K12_ws_y, self.K12.data_view)
+            compute_knm_matrix_bh(&self.K12_ws_x, &self.K12_ws_y, self.sim.model_data.homs_view, self.K12.data_view)
+            reverse_gouy_phases(self.K12.data_view, self.sim.model_data.homs_view, &self.K12_ws_x, &self.K12_ws_y, self.K12.data_view)
 
             if self.sim.model_data.zero_K00:
                 zero_tem00_phase(self.K12.data_view, self.K12.data_view)
@@ -339,8 +343,8 @@ cdef class MirrorWorkspace(KnmConnectorWorkspace):
 
         # Transmission p2 -> p1
         if knm_ws_is_changing(&self.K21_ws_x) or knm_ws_is_changing(&self.K21_ws_y):
-            compute_knm_matrix_bh(&self.K21_ws_x, &self.K21_ws_y, self.sim.homs_view, self.K21.data_view)
-            reverse_gouy_phases(self.K21.data_view, self.sim.homs_view, &self.K21_ws_x, &self.K21_ws_y, self.K21.data_view)
+            compute_knm_matrix_bh(&self.K21_ws_x, &self.K21_ws_y, self.sim.model_data.homs_view, self.K21.data_view)
+            reverse_gouy_phases(self.K21.data_view, self.sim.model_data.homs_view, &self.K21_ws_x, &self.K21_ws_y, self.K21.data_view)
 
             if self.sim.model_data.zero_K00:
                 zero_tem00_phase(self.K21.data_view, self.K21.data_view)
@@ -507,13 +511,14 @@ cdef object c_mirror_carrier_fill(ConnectorWorkspace cws):
         complex_t _it = 1.0j * sqrt(ws.mv.T)
         double _r = sqrt(ws.mv.R)
         double phi = radians(ws.mv.phi)
-        Py_ssize_t i
+        Py_ssize_t i, size
         mirror_optical_connections *conn = &ws.mcc.opt_conn_ptrs
         frequency_info_t *frequencies
-
+        
+    size = ws.sim.carrier.optical_frequencies.size
     frequencies = ws.sim.carrier.optical_frequencies.frequency_info
 
-    for i in range(ws.sim.num_frequencies):
+    for i in range(size):
         mirror_fill_optical_2_optical(conn, ws, &(frequencies[i]), _r, _it, phi)
 
 
@@ -524,17 +529,18 @@ cdef object c_mirror_signal_fill(ConnectorWorkspace cws):
         complex_t _it = 1.0j * sqrt(ws.mv.T)
         double _r = sqrt(ws.mv.R)
         double phi = radians(ws.mv.phi)
-        Py_ssize_t i
+        Py_ssize_t i, size
         mirror_optical_connections *conn = &ws.mcs.opt_conn_ptrs
         mirror_signal_connections *sconn = &ws.mcs.sig_conn_ptrs
         frequency_info_t *freq
         frequency_info_t *frequencies
 
+    size = ws.sim.signal.optical_frequencies.size
     frequencies = ws.sim.signal.optical_frequencies.frequency_info
     ws.z_to_field = 1j * ws.sim.model_data.k0 * _r * ws.sim.model_data.x_scale
     ws.field_to_Fz = 1 / (C_LIGHT * ws.sim.model_data.x_scale)
 
-    for i in range(ws.sim.num_frequencies):
+    for i in range(size):
         freq = &(frequencies[i])
         mirror_fill_optical_2_optical(conn, ws, freq, _r, _it, phi)
 

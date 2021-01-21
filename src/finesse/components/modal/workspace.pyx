@@ -19,7 +19,7 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
             setattr(self, f"K{coupling}", kmat)
 
             if make_knm_losses:
-                setattr(self, f"K{coupling}_loss", np.ones(self.sim.nhoms))
+                setattr(self, f"K{coupling}_loss", np.ones(self.sim.model_data.num_HOMs))
 
     cdef void initialise_knm_workspaces(KnmConnectorWorkspace self) nogil:
         pass

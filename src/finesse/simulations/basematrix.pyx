@@ -669,6 +669,9 @@ cdef class CarrierSignalMatrixSimulation:
         self.trace = NULL   
 
     def build(self):
+        cdef:
+            Py_ssize_t i = 0
+
         from finesse.simulations.KLU import KLUMatrixSystemSolver
 
         self.compute_signals = self.model.fsig.f.value is not None
@@ -677,17 +680,37 @@ cdef class CarrierSignalMatrixSimulation:
 
         # First we sort out the two matrix simulations as required by the model
         cf = self.generate_carrier_frequencies()
-        nodes = self.model.optical_nodes
-
-        self.carrier = KLUMatrixSystemSolver("carrier", nodes, cf, None, None, self.model_data.num_HOMs, False)
+        onodes = self.model.optical_nodes
+        self.carrier = KLUMatrixSystemSolver("carrier", onodes, cf, None, None, self.model_data.num_HOMs, False)
 
         if self.compute_signals:
             sf, mf, ef, umef = self.generate_signal_frequencies(cf)
+            nodes = onodes.copy()
             nodes.extend(self.model.mechanical_nodes)
             nodes.extend(self.model.electrical_nodes)
             self.signal = KLUMatrixSystemSolver("signal", nodes, sf, mf, ef, self.model_data.num_HOMs, True)
             
-        self.initialise_trace_forest()
+        # Before we setup the workspaces some initial beam trace must be done
+        # so that workspaces can initialise themselves
+        if self.is_modal:
+            # Perform an initial beam trace
+            self.model.beam_trace(**self.model.beam_trace_args)
+            self.trace = <NodeBeamParam*> calloc(len(onodes), sizeof(NodeBeamParam))
+            if not self.trace:
+                raise MemoryError()
+                
+            for i, n in enumerate(onodes):
+                qx, qy = self.model.last_trace[n]
+                # NOTE set is_changing to True for all node beam params initially
+                #      so that initial scattering matrices get computed, these flags
+                #      will then be updated in _determine_changing_beam_params
+                self.trace[i] = NodeBeamParam(qx.q, qy.q, True)
+                # ddb - nothing should be accessing trace if it isn't a modal simulation
+                #else:
+                #    self.trace[i] = NodeBeamParam(COMPLEX_0, COMPLEX_0, False)
+
+            self.initialise_trace_forest()
+
         self.initialise_workspaces()
         self.update_all_parameter_values()
 
@@ -697,11 +720,11 @@ cdef class CarrierSignalMatrixSimulation:
             #     - space Gouy phases
             #     - laser tem Gouy phases
             self.compute_knm_matrices()
-            self.set_gouy_phases()
+            #self.set_gouy_phases()
             # ... then determine which beam parameters will be changing
             # so that only the items from above which change get
             # re-computed on subsequent calls to their respective functions
-            self._determine_changing_beam_params()
+            #self._determine_changing_beam_params()
         
         self.carrier.assign_submatrices(self.workspaces)
         self.carrier.construct()
@@ -1012,6 +1035,9 @@ cdef class CarrierSignalMatrixSimulation:
         self.cavity_workspaces = {}
         self.to_scatter_matrix_compute = []
         self.variable_workspaces = []
+
+        if self.is_modal and self.trace == NULL:
+            raise Exception("Beam trace has not been set before workspaces are initialised")
 
         # Get any callbacks for the elements in the model
         # tell the element that we have now built the model and it

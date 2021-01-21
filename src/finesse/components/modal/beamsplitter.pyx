@@ -642,59 +642,59 @@ cdef class BeamsplitterWorkspace(KnmConnectorWorkspace):
         # Reflection p1 -> p2
         if not self.K12_ws_x.total_reflection and not self.K12_ws_y.total_reflection:
             if knm_ws_is_changing(&self.K12_ws_x) or knm_ws_is_changing(&self.K12_ws_y):
-                compute_knm_matrix_bh(&self.K12_ws_x, &self.K12_ws_y, self.sim.homs_view, self.K12.data_view)
-                reverse_gouy_phases(self.K12.data_view, self.sim.homs_view, &self.K12_ws_x, &self.K12_ws_y, self.K12.data_view)
+                compute_knm_matrix_bh(&self.K12_ws_x, &self.K12_ws_y, self.sim.model_data.homs_view, self.K12.data_view)
+                reverse_gouy_phases(self.K12.data_view, self.sim.model_data.homs_view, &self.K12_ws_x, &self.K12_ws_y, self.K12.data_view)
 
                 if self.sim.model_data.zero_K00:
                     zero_tem00_phase(self.K12.data_view, self.K12.data_view)
 
-                flip_odd_horizontal(self.K12.data_view, self.sim.homs_view, self.K12.data_view)
+                flip_odd_horizontal(self.K12.data_view, self.sim.model_data.homs_view, self.K12.data_view)
 
                 knm_loss(self.K12.data_view, self.K12_loss)
 
         # Reflection p2 -> p1
         if not self.K21_ws_x.total_reflection and not self.K21_ws_y.total_reflection:
             if knm_ws_is_changing(&self.K21_ws_x) or knm_ws_is_changing(&self.K21_ws_y):
-                compute_knm_matrix_bh(&self.K21_ws_x, &self.K21_ws_y, self.sim.homs_view, self.K21.data_view)
-                reverse_gouy_phases(self.K21.data_view, self.sim.homs_view, &self.K21_ws_x, &self.K21_ws_y, self.K21.data_view)
+                compute_knm_matrix_bh(&self.K21_ws_x, &self.K21_ws_y, self.sim.model_data.homs_view, self.K21.data_view)
+                reverse_gouy_phases(self.K21.data_view, self.sim.model_data.homs_view, &self.K21_ws_x, &self.K21_ws_y, self.K21.data_view)
 
                 if self.sim.model_data.zero_K00:
                     zero_tem00_phase(self.K21.data_view, self.K21.data_view)
 
-                flip_odd_horizontal(self.K21.data_view, self.sim.homs_view, self.K21.data_view)
+                flip_odd_horizontal(self.K21.data_view, self.sim.model_data.homs_view, self.K21.data_view)
 
                 knm_loss(self.K21.data_view, self.K21_loss)
 
         # Reflection p3 -> p4
         if not self.K34_ws_x.total_reflection and not self.K34_ws_y.total_reflection:
             if knm_ws_is_changing(&self.K34_ws_x) or knm_ws_is_changing(&self.K34_ws_y):
-                compute_knm_matrix_bh(&self.K34_ws_x, &self.K34_ws_y, self.sim.homs_view, self.K34.data_view)
-                reverse_gouy_phases(self.K34.data_view, self.sim.homs_view, &self.K34_ws_x, &self.K34_ws_y, self.K34.data_view)
+                compute_knm_matrix_bh(&self.K34_ws_x, &self.K34_ws_y, self.sim.model_data.homs_view, self.K34.data_view)
+                reverse_gouy_phases(self.K34.data_view, self.sim.model_data.homs_view, &self.K34_ws_x, &self.K34_ws_y, self.K34.data_view)
 
                 if self.sim.model_data.zero_K00:
                     zero_tem00_phase(self.K34.data_view, self.K34.data_view)
 
-                flip_odd_horizontal(self.K34.data_view, self.sim.homs_view, self.K34.data_view)
+                flip_odd_horizontal(self.K34.data_view, self.sim.model_data.homs_view, self.K34.data_view)
 
                 knm_loss(self.K34.data_view, self.K34_loss)
 
         # Reflection p4 -> p3
         if not self.K43_ws_x.total_reflection and not self.K43_ws_y.total_reflection:
             if knm_ws_is_changing(&self.K43_ws_x) or knm_ws_is_changing(&self.K43_ws_y):
-                compute_knm_matrix_bh(&self.K43_ws_x, &self.K43_ws_y, self.sim.homs_view, self.K43.data_view)
-                reverse_gouy_phases(self.K43.data_view, self.sim.homs_view, &self.K43_ws_x, &self.K43_ws_y, self.K43.data_view)
+                compute_knm_matrix_bh(&self.K43_ws_x, &self.K43_ws_y, self.sim.model_data.homs_view, self.K43.data_view)
+                reverse_gouy_phases(self.K43.data_view, self.sim.model_data.homs_view, &self.K43_ws_x, &self.K43_ws_y, self.K43.data_view)
 
                 if self.sim.model_data.zero_K00:
                     zero_tem00_phase(self.K43.data_view, self.K43.data_view)
 
-                flip_odd_horizontal(self.K43.data_view, self.sim.homs_view, self.K43.data_view)
+                flip_odd_horizontal(self.K43.data_view, self.sim.model_data.homs_view, self.K43.data_view)
 
                 knm_loss(self.K43.data_view, self.K43_loss)
 
         # Transmission p1 -> p3
         if knm_ws_is_changing(&self.K13_ws_x) or knm_ws_is_changing(&self.K13_ws_y):
-            compute_knm_matrix_bh(&self.K13_ws_x, &self.K13_ws_y, self.sim.homs_view, self.K13.data_view)
-            reverse_gouy_phases(self.K13.data_view, self.sim.homs_view, &self.K13_ws_x, &self.K13_ws_y, self.K13.data_view)
+            compute_knm_matrix_bh(&self.K13_ws_x, &self.K13_ws_y, self.sim.model_data.homs_view, self.K13.data_view)
+            reverse_gouy_phases(self.K13.data_view, self.sim.model_data.homs_view, &self.K13_ws_x, &self.K13_ws_y, self.K13.data_view)
 
             if self.sim.model_data.zero_K00:
                 zero_tem00_phase(self.K13.data_view, self.K13.data_view)
@@ -703,8 +703,8 @@ cdef class BeamsplitterWorkspace(KnmConnectorWorkspace):
 
         # Transmission p3 -> p1
         if knm_ws_is_changing(&self.K31_ws_x) or knm_ws_is_changing(&self.K31_ws_y):
-            compute_knm_matrix_bh(&self.K31_ws_x, &self.K31_ws_y, self.sim.homs_view, self.K31.data_view)
-            reverse_gouy_phases(self.K31.data_view, self.sim.homs_view, &self.K31_ws_x, &self.K31_ws_y, self.K31.data_view)
+            compute_knm_matrix_bh(&self.K31_ws_x, &self.K31_ws_y, self.sim.model_data.homs_view, self.K31.data_view)
+            reverse_gouy_phases(self.K31.data_view, self.sim.model_data.homs_view, &self.K31_ws_x, &self.K31_ws_y, self.K31.data_view)
 
             if self.sim.model_data.zero_K00:
                 zero_tem00_phase(self.K31.data_view, self.K31.data_view)
@@ -713,8 +713,8 @@ cdef class BeamsplitterWorkspace(KnmConnectorWorkspace):
 
         # Transmission p2 -> p4
         if knm_ws_is_changing(&self.K24_ws_x) or knm_ws_is_changing(&self.K24_ws_y):
-            compute_knm_matrix_bh(&self.K24_ws_x, &self.K24_ws_y, self.sim.homs_view, self.K24.data_view)
-            reverse_gouy_phases(self.K24.data_view, self.sim.homs_view, &self.K24_ws_x, &self.K24_ws_y, self.K24.data_view)
+            compute_knm_matrix_bh(&self.K24_ws_x, &self.K24_ws_y, self.sim.model_data.homs_view, self.K24.data_view)
+            reverse_gouy_phases(self.K24.data_view, self.sim.model_data.homs_view, &self.K24_ws_x, &self.K24_ws_y, self.K24.data_view)
 
             if self.sim.model_data.zero_K00:
                 zero_tem00_phase(self.K24.data_view, self.K24.data_view)
@@ -723,8 +723,8 @@ cdef class BeamsplitterWorkspace(KnmConnectorWorkspace):
 
         # Transmission p4 -> p2
         if knm_ws_is_changing(&self.K42_ws_x) or knm_ws_is_changing(&self.K42_ws_y):
-            compute_knm_matrix_bh(&self.K42_ws_x, &self.K42_ws_y, self.sim.homs_view, self.K42.data_view)
-            reverse_gouy_phases(self.K42.data_view, self.sim.homs_view, &self.K42_ws_x, &self.K42_ws_y, self.K42.data_view)
+            compute_knm_matrix_bh(&self.K42_ws_x, &self.K42_ws_y, self.sim.model_data.homs_view, self.K42.data_view)
+            reverse_gouy_phases(self.K42.data_view, self.sim.model_data.homs_view, &self.K42_ws_x, &self.K42_ws_y, self.K42.data_view)
 
             if self.sim.model_data.zero_K00:
                 zero_tem00_phase(self.K42.data_view, self.K42.data_view)

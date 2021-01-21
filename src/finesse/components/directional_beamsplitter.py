@@ -75,7 +75,7 @@ class DirectionalBeamsplitter(Connector):
 
     def _get_workspace(self, sim):
         ws = DBSWorkspace(self, sim, False)
-        ws.I = np.eye(sim.nhoms, dtype=np.complex128)
+        ws.I = np.eye(sim.model_data.num_HOMs, dtype=np.complex128)
         ws.set_fill_function(self._fill_matrix)
         return ws
 

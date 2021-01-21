@@ -342,9 +342,9 @@ class Mirror(Surface):
             _, is_changing = self._eval_parameters()
 
             refill = (
-                (sim.is_audio and sim.model.fsig.f.is_changing)
-                or self in sim.trace_forest.changing_components
-                or sim.any_frequencies_changing
+                self in sim.trace_forest.changing_components
+                or sim.carrier.any_frequencies_changing
+                or (sim.signal.any_frequencies_changing if sim.signal else False)
                 or (len(is_changing) and is_changing.issubset(self.__changing_check))
             )
 
