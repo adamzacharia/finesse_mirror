@@ -22,7 +22,9 @@ cdef class SignalGeneratorWorkspace(ConnectorWorkspace):
             owner,
             sim,
             refill,
-            Connections(sim),
+            refill,
+            Connections(),
+            Connections(),
             SignalGeneratorValues()
         )
         self.v = <SignalGeneratorValues>self.values
@@ -35,4 +37,4 @@ cdef object c_siggen_fill_rhs(ConnectorWorkspace cws):
         complex_t A
 
     A = (ws.v.amplitude * ws.scaling) * cexp(1j * ws.v.phase * DEG2RAD)
-    ws.sim.set_source_fast_2(ws.rhs_idx, A)
+    ws.sim.signal.set_source_fast_2(ws.rhs_idx, A)
