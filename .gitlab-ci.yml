@@ -181,7 +181,7 @@ pages:
     - job: test/validation/best
       artifacts: false
     - job: test/coverage
-      artifacts: false
+      artifacts: true
     - job: docs/html
       artifacts: true
   script:
