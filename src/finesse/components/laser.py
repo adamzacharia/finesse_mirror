@@ -134,7 +134,7 @@ class Laser(Connector, FrequencyGenerator):
             ws.signal.set_fill_function(laser_fill_signal)
             # Find the sideband frequencies
             sb = tuple(
-                (f for f in sim.frequencies if f.audio_carrier_index == fsrc.index)
+                (f for f in sim.signal.optical_frequencies.frequencies if f.audio_carrier_index == fsrc.index)
             )
             if len(sb) != 2:
                 raise Exception(
