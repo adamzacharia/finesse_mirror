@@ -7,7 +7,6 @@ from finesse.detectors.compute.quantum import (
     QND0Workspace,
     QNDNWorkspace,
     QShot0Workspace,
-    QShot1Workspace,
     QShotNWorkspace,
     QuantumNoiseDetectorWorkspace,
 )
@@ -178,7 +177,7 @@ class QuantumShotNoiseDetectorDemod1(Detector):
         self.phase = phase
 
     def _get_workspace(self, sims):
-        ws = QShot1Workspace(self, sims)
+        ws = QShotNWorkspace(self, sims, 1)
         ws.update_parameter_values()
         return ws
 

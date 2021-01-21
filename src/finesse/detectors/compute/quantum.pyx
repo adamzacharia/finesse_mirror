@@ -23,6 +23,30 @@ ctypedef (double*, double*) ptr_tuple_2
 ctypedef (double*, double*, double*, double*) ptr_tuple_4
 ctypedef (double*, double*, double*, double*, double*, double*) ptr_tuple_6
 
+
+cdef class QND1Values(BaseCValues):
+    cdef public:
+        double f
+        double phase
+
+    def __init__(self):
+        cdef ptr_tuple_2 ptr = (&self.f, &self.phase)
+        cdef tuple params = ("f", "phase")
+        self.setup(params, sizeof(ptr), <double**>&ptr)
+
+cdef class QNDNValues(BaseCValues):
+    cdef public:
+        double f1, phase1
+        double f2, phase2
+        double f3, phase3
+
+    def __init__(self):
+        cdef ptr_tuple_6 ptr = (
+                &self.f1, &self.phase1, &self.f2, &self.phase2, &self.f3, &self.phase3
+                )
+        cdef tuple params = ("f1", "phase1", "f2", "phase2", "f3", "phase3")
+        self.setup(params, sizeof(ptr), <double**>&ptr)
+
 cdef class QND0Workspace(DetectorWorkspace):
     cdef:
         complex_t[::1] s
@@ -112,15 +136,19 @@ cdef class QNDNWorkspace(DetectorWorkspace):
         long[::1] demod_f_sig
         double[::1] demod_f
         double[::1] demod_phi
-        QShotNValues v
+        QNDNValues v
 
         double[::1] freqs
         double[::1] phases
         int neq
 
     def __init__(self, owner, sims, num_demod):
-        super().__init__(owner, sims, QShotNValues())
-        self.v = <QShotNValues>self.values
+        if num_demod == 1:
+            values = QND1Values()
+        else:
+            values = QNDNValues()
+        super().__init__(owner, sims, values)
+        self.v = <QNDNValues>self.values
         for sim in sims:
             if sim.is_audio:
                 self.DC = sim.DC
@@ -400,146 +428,6 @@ cdef c_qshot0_output(DetectorWorkspace self):
     )
 
 
-cdef class QShot1Values(BaseCValues):
-    cdef public:
-        double f
-        double phase
-
-    def __init__(self):
-        cdef ptr_tuple_2 ptr = (&self.f, &self.phase)
-        cdef tuple params = ("f", "phase")
-        self.setup(params, sizeof(ptr), <double**>&ptr)
-
-cdef class QShot1Workspace(DetectorWorkspace):
-    cdef:
-        BaseSimulation DC
-        BaseSimulation AC
-        int Nf
-        int dc_node_id
-        long[:, ::1] demod_vac_contri
-        double[::1] demod_f
-        double[::1] demod_phi
-        QShot1Values v
-
-    def __init__(self, owner, sims):
-        super().__init__(owner, sims, QShot1Values())
-        self.v = <QShot1Values>self.values
-        for sim in sims:
-            if sim.is_audio:
-                self.DC = sim.DC
-                self.AC = sim
-
-        self.dc_node_id = self.DC.node_id(owner._node)
-        self.set_output_fn(qshot1_output)
-
-        # 2 demodulations, so we have a maximum of 4 signal frequencies for each carrier frequency,
-        # and each signal frequency can only have a maximum of 4 contributing carrier frequencies
-        self.Nf = 4 * self.DC.num_frequencies
-        self.demod_vac_contri = np.empty((self.Nf, 4), dtype=np.int)
-        self.demod_f = np.full(self.Nf, np.nan, dtype=np.float64)
-        self.demod_phi = np.full(4, np.nan, dtype=np.float64)
-
-    cdef fill_carrier_qnoise_contributions(self):
-        cdef:
-            Py_ssize_t i, j
-            frequency_info_t f
-            double freq
-            double fs[2]
-            double tmp_fs[4]
-
-        fs[0] = self.v.f
-        fs[1] = self.AC.model_data.fsig
-
-        self.demod_phi[0] = -radians(self.v.phase)
-        self.demod_phi[1] = +radians(self.v.phase)
-        self.demod_phi[2] = -radians(self.v.phase)
-        self.demod_phi[3] = +radians(self.v.phase)
-
-        # Use NAN / -1 to signal empty entries
-        self.demod_f[:] = NAN
-        self.demod_vac_contri[:] = -1
-
-        for i in range(self.DC.num_frequencies):
-            f = self.DC.frequency_info[i]
-            tmp_fs[0] = f.f - fs[1] - fs[0]
-            tmp_fs[1] = f.f - fs[1] + fs[0]
-            tmp_fs[2] = f.f + fs[1] - fs[0]
-            tmp_fs[3] = f.f + fs[1] + fs[0]
-
-            for nf in range(4):
-                freq = tmp_fs[nf]
-                for j in range(self.Nf):
-                    if not isfinite(self.demod_f[j]):
-                        self.demod_f[j] = freq
-                        self.demod_vac_contri[j][0] = f.index
-                        break
-                    elif float_eq(freq, self.demod_f[j]):
-                        if self.demod_vac_contri[j][1] == -1:
-                            self.demod_vac_contri[j][1] = f.index
-                        elif self.demod_vac_contri[j][2] == -1:
-                            self.demod_vac_contri[j][2] = f.index
-                        else:
-                            self.demod_vac_contri[j][3] = f.index
-                        break
-
-
-qshot1_output = OutputFuncWrapper.make_from_ptr(c_qshot1_output)
-cdef c_qshot1_output(DetectorWorkspace self):
-    cdef:
-        QShot1Workspace ws = <QShot1Workspace> self
-        Py_ssize_t i, j, k
-        Py_ssize_t Nhom = max(ws.AC.nhoms, 1)
-        double rtn = 0
-        double f
-        double f0 = ws.AC.model_data.f0
-        double unit_vacuum = ws.AC.model_data.UNIT_VACUUM
-        double nf_factor = 0.25**2  # factor 0.25 per demodulation
-        complex_t car_sum
-
-    ws.fill_carrier_qnoise_contributions()
-
-    # Pick up pure vacuum noise and demodulate that into our signal.
-    for i in range(ws.Nf):
-        f = ws.demod_f[i]
-        if ws.demod_vac_contri[i][0] == -1:
-            break
-        car_sum = 0
-        for j in range(Nhom):
-            for k in range(4):
-                if ws.demod_vac_contri[i][k] == -1:
-                    break
-                car_sum += crotate(
-                        ws.DC.get_DC_out_fast(ws.dc_node_id, ws.demod_vac_contri[i][k], j),
-                        -ws.demod_phi[k]
-                        )
-            rtn += cabs(car_sum)**2 * (1 + f / f0)
-
-    # Compensate for demod 0.5 factor when demodulating a signal
-    # frequency as this is what a network analyser would do.
-    rtn *= 2
-
-    return sqrt(
-        unit_vacuum
-        * rtn
-        * H_PLANCK
-        * f0
-        * nf_factor
-    )
-
-
-cdef class QShotNValues(BaseCValues):
-    cdef public:
-        double f1, phase1
-        double f2, phase2
-        double f3, phase3
-
-    def __init__(self):
-        cdef ptr_tuple_6 ptr = (
-                &self.f1, &self.phase1, &self.f2, &self.phase2, &self.f3, &self.phase3
-                )
-        cdef tuple params = ("f1", "phase1", "f2", "phase2", "f3", "phase3")
-        self.setup(params, sizeof(ptr), <double**>&ptr)
-
 cdef class QShotNWorkspace(DetectorWorkspace):
     cdef:
         BaseSimulation DC
@@ -552,15 +440,19 @@ cdef class QShotNWorkspace(DetectorWorkspace):
         long[:, ::1] demod_vac_contri_phi
         double[::1] demod_f
         double[::1] demod_phi
-        QShotNValues v
+        QNDNValues v
 
         double[::1] freqs
         double[::1] phases
         double[::1] tmp_fs
 
     def __init__(self, owner, sims, num_demod):
-        super().__init__(owner, sims, QShotNValues())
-        self.v = <QShotNValues>self.values
+        if num_demod == 1:
+            values = QND1Values()
+        else:
+            values = QNDNValues()
+        super().__init__(owner, sims, values)
+        self.v = <QNDNValues>self.values
         for sim in sims:
             if sim.is_audio:
                 self.DC = sim.DC
