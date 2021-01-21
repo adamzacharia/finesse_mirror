@@ -94,6 +94,7 @@ cdef class CarrierSignalMatrixSimulation:
         readonly unicode name
         readonly object model
         readonly bint is_modal
+        readonly bint use_matrix_solving
 
         readonly MatrixSystemWorkspaces carrier_ws
         readonly MatrixSystemWorkspaces signal_ws
@@ -129,6 +130,12 @@ cdef class CarrierSignalMatrixSimulation:
 
     cpdef run_carrier(self)
     cpdef run_signal(self)
-# cdef class BaseMatrixSimulation(BaseSimulation):
-#     cdef:
-#         CCSMatrix _M
+
+    cdef void _determine_changing_beam_params(self)
+    # TODO (sjr) Would prefer to have the below methods in finesse.tracing.ctracer
+    #            (see commented out blocks there) but circular import nonsense
+    #            prevents that right now
+    cdef void _setup_trace_forest(self)
+    cdef void _setup_single_trace_tree(self, TraceTree tree)
+    cdef void _propagate_trace(self, TraceTree tree)
+    cdef bint trace_beam(self)

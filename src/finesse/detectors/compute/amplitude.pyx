@@ -16,6 +16,7 @@ from finesse.knm cimport KnmMatrix
 import logging
 
 from finesse.components.node import NodeType
+from finesse.simulations.basematrix cimport MatrixSystemSolver
 
 cdef extern from "constants.h":
     double complex COMPLEX_0
@@ -31,16 +32,19 @@ cdef class ADWorkspace(MaskedDetectorWorkspace):
         object ntype
         double scaling
         bint is_f_changing
+        MatrixSystemSolver mtx
 
     def __init__(self, owner, sim):
         super().__init__(owner, sim)
         self.is_f_changing = owner.f.is_changing
         fval = float(owner.f)
         fs = []
+
         for mtx in (sim.carrier, sim.signal):
-            f = mtx.get_frequency_object(fval)
-            if f is not None:
-                fs.append(f)
+            if mtx:
+                f = mtx.get_frequency_object(fval, owner.node)
+                if f is not None:
+                    fs.append((f, mtx))
 
         if len(fs) == 0:
             raise Exception(
@@ -53,7 +57,7 @@ cdef class ADWorkspace(MaskedDetectorWorkspace):
                 f"    Found multiple frequency bins at {owner.f}"
             )
 
-        freq = fs[0]
+        freq, self.mtx = fs[0]
         self.setup_mask()
 
         cdef bint multi_field_mode = False
@@ -69,7 +73,7 @@ cdef class ADWorkspace(MaskedDetectorWorkspace):
                         f"    HOM (n={owner.n}, m={owner.m}) not found in the model"
                     )
 
-        self.idx = self.sim.field(owner.node, freq.index, hom_idx)
+        self.idx = self.mtx.field(owner.node, freq.index, hom_idx)
 
         if not multi_field_mode:
             if self.has_mask and not self.hom_in_modes(hom_idx):
@@ -105,12 +109,12 @@ cdef class ADWorkspace(MaskedDetectorWorkspace):
 ad_single_field_output = OutputFuncWrapper.make_from_ptr(c_ad_single_field_output)
 cdef c_ad_single_field_output(DetectorWorkspace dws):
     cdef ADWorkspace ws = <ADWorkspace> dws
-    return ws.scaling * ws.sim.out_view[ws.idx]
+    return ws.scaling * ws.mtx.out_view[ws.idx]
 
 ad_conj_single_field_output = OutputFuncWrapper.make_from_ptr(c_ad_conj_single_field_output)
 cdef c_ad_conj_single_field_output(DetectorWorkspace dws):
     cdef ADWorkspace ws = <ADWorkspace> dws
-    return ws.scaling * conj(ws.sim.out_view[ws.idx])
+    return ws.scaling * conj(ws.mtx.out_view[ws.idx])
 
 ad_single_field_output_masked = OutputFuncWrapper.make_from_ptr(c_ad_single_field_output_masked)
 cdef c_ad_single_field_output_masked(DetectorWorkspace dws):
@@ -128,7 +132,7 @@ cdef c_ad_multi_field_output(DetectorWorkspace dws):
         Py_ssize_t i # field index
 
     for i in range(ws.sim.model_data.num_HOMs):
-        field_amp = ws.sim.out_view[ws.idx + i]
+        field_amp = ws.mtx.out_view[ws.idx + i]
         fields_sum += field_amp
         amp += cnorm(field_amp)
 
@@ -148,7 +152,7 @@ cdef c_ad_multi_field_output_masked(DetectorWorkspace dws):
         Py_ssize_t i # field index
 
     for i in range(ws.num_HOMs):
-        field_amp = ws.sim.out_view[ws.idx + ws.mode_indices[i]]
+        field_amp = ws.mtx.out_view[ws.idx + ws.mode_indices[i]]
         fields_sum += field_amp
         amp += cnorm(field_amp)
 
@@ -168,7 +172,7 @@ cdef c_ad_conj_multi_field_output(DetectorWorkspace dws):
         Py_ssize_t i # field index
 
     for i in range(ws.sim.model_data.num_HOMs):
-        field_amp = conj(ws.sim.out_view[ws.idx + i])
+        field_amp = conj(ws.mtx.out_view[ws.idx + i])
         fields_sum += field_amp
         amp += cnorm(field_amp)
 
@@ -188,7 +192,7 @@ cdef c_ad_conj_multi_field_output_masked(DetectorWorkspace dws):
         Py_ssize_t i # field index
 
     for i in range(ws.num_HOMs):
-        field_amp = conj(ws.sim.out_view[ws.idx + ws.mode_indices[i]])
+        field_amp = conj(ws.mtx.out_view[ws.idx + ws.mode_indices[i]])
         fields_sum += field_amp
         amp += cnorm(field_amp)
 

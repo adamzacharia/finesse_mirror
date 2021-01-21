@@ -19,6 +19,10 @@ from finesse.simulations.base cimport NodeInfoEntry
 from finesse.frequency cimport Frequency, frequency_info_t, FrequencyContainer
 from finesse.components.workspace cimport ConnectionSetting
 from finesse.cymath cimport complex_t
+from finesse.cymath.math cimport float_eq
+from finesse.cymath.complex cimport conj
+from finesse.cymath.gaussbeam cimport transform_q
+
 from finesse.element cimport ElementWorkspace
 from finesse.components.workspace cimport ConnectorWorkspace, FillFuncWrapper
 from finesse.components.modal.workspace cimport KnmConnectorWorkspace
@@ -72,7 +76,6 @@ cdef class MatrixSystemSolver:
         self.electrical_frequencies = electrical_frequencies
         self.is_signal_matrix = is_signal_matrix
         self.manual_rhs = False
-
         self.any_frequencies_changing = False
         # Global flag for if any frequency is changing
         for _f in self.optical_frequencies.frequencies:
@@ -620,7 +623,7 @@ cdef class MatrixSystemSolver:
             "nhoms": ni.nhoms,
         }
 
-    def get_frequency_object(self, frequency):
+    def get_frequency_object(self, frequency, node):
         """Get a :class:`.Frequency` object corresponding to a numerical or symbolic value.
         Returns none if nothing has been found.
 
@@ -636,18 +639,25 @@ cdef class MatrixSystemSolver:
         """
         from finesse.symbols import Symbol
 
+        if node.type == NodeType.OPTICAL:
+            frequencies = self.optical_frequencies.frequencies
+        elif node.type == NodeType.MECHANICAL:
+            frequencies = self.mechanical_frequencies[node].frequencies
+        elif node.type == NodeType.ELECTRICAL:
+            frequencies = self.electrical_frequencies[node].frequencies
+            
         if isinstance(frequency, Symbol):
             if frequency.is_changing:
                 # if it's tunable we want to look for the symbol that is just this
                 # lasers frequency, as it will be changing
-                for f in self.frequencies:
+                for f in frequencies:
                     if f.symbol == frequency:
                         return f
 
         f_value = float(frequency)
         # otherwise do some value comparisons
-        for f in self.frequencies:
-            if float(f.f) == f_value:
+        for f in frequencies:
+            if np.isclose(float(f.f), f_value, atol=1e-15):
                 return f
 
         return None
@@ -666,7 +676,8 @@ cdef class CarrierSignalMatrixSimulation:
     def __init__(self, model, unicode name, bint needs_matrix=True):
         self.model = model
         self.name = name
-        self.trace = NULL   
+        self.trace = NULL 
+        self.use_matrix_solving = needs_matrix  
 
     def build(self):
         cdef:
@@ -720,11 +731,11 @@ cdef class CarrierSignalMatrixSimulation:
             #     - space Gouy phases
             #     - laser tem Gouy phases
             self.compute_knm_matrices()
-            #self.set_gouy_phases()
+            self.set_gouy_phases()
             # ... then determine which beam parameters will be changing
             # so that only the items from above which change get
             # re-computed on subsequent calls to their respective functions
-            #self._determine_changing_beam_params()
+            self._determine_changing_beam_params()
         
         self.carrier.assign_submatrices(self.workspaces)
         self.carrier.construct()
@@ -813,12 +824,178 @@ cdef class CarrierSignalMatrixSimulation:
                 return 1
 
         # compute the changing scattering matrices
-        if self.is_matrix_sim:
+        if self.use_matrix_solving:
             self.compute_knm_matrices()
 
         # update the changing Gouy phases at spaces
         # and TEM Gouy phases at lasers
         return self.set_gouy_phases()
+
+    cdef void _determine_changing_beam_params(self):
+        cdef:
+            Py_ssize_t i
+            Py_ssize_t num_nodes = len(self.nodes)
+            ConnectorWorkspace ws
+            KnmConnectorWorkspace kws
+
+        # re-set all beam parameter changing flags to false initially
+        for i in range(num_nodes):
+            self.trace[i].is_changing = False
+
+        if self.retrace:
+            LOGGER.info("Flagging changing beam parameters.")
+            # Prepare the forest for simulation by setting all the node_id attributes
+            # and flag the corresponding self.trace entries as changing
+            self._setup_trace_forest()
+
+        # now tell each knm workspace whether it is changing or not
+        # so that only changing scattering matrices get recomputed
+        # from here on
+        for kws in self.to_scatter_matrix_compute:
+            kws.flag_changing_knm_workspaces()
+
+    cdef void _setup_trace_forest(self):
+        cdef:
+            Py_ssize_t tree_idx
+            TraceTree tree
+
+        for tree_idx in range(self.trace_forest.N_trees):
+            tree = self.trace_forest.forest[tree_idx]
+            self._setup_single_trace_tree(tree)
+
+            # Also need to set the parent node_id as this will be used
+            # in the beam tracing propagation routine
+            if tree.parent is not None:
+                self.trace_forest.forest[tree_idx] = tree.parent
+                tree.parent.node_id = self.node_id(tree.parent.node)
+                tree.parent.opp_node_id = self.node_id(tree.parent.node.opposite)
+
+        if self.trace_forest.N_trees:
+            LOGGER.info("Determined changing trace trees:%s", self.trace_forest.draw())
+
+    cdef void _setup_single_trace_tree(self, TraceTree tree):
+        cdef:
+            TraceTree ltree = tree.left
+            TraceTree rtree = tree.right
+
+        tree.node_id = self.node_id(tree.node)
+        tree.opp_node_id = self.node_id(tree.node.opposite)
+        self.trace[tree.node_id].is_changing = True
+        self.trace[tree.opp_node_id].is_changing = True
+
+        if ltree is not None:
+            self._setup_single_trace_tree(ltree)
+        if rtree is not None:
+            self._setup_single_trace_tree(rtree)
+
+    @cython.initializedcheck(False)
+    cdef void _propagate_trace(self, TraceTree tree):
+        cdef:
+            TraceTree ltree = tree.left
+            TraceTree rtree = tree.right
+
+            NodeBeamParam q1 = self.trace[tree.node_id]
+            complex_t qx1 = q1.qx
+            complex_t qy1 = q1.qy
+            complex_t qx2, qy2
+
+        if ltree is not None:
+            qx2 = transform_q(tree.left_abcd_x, qx1, tree.nr, ltree.nr)
+            qy2 = transform_q(tree.left_abcd_y, qy1, tree.nr, ltree.nr)
+
+            self.trace[ltree.node_id].qx = qx2
+            self.trace[ltree.node_id].qy = qy2
+            if self.trace_forest.symmetric:
+                self.trace[ltree.opp_node_id].qx = -conj(qx2)
+                self.trace[ltree.opp_node_id].qy = -conj(qy2)
+
+            self._propagate_trace(ltree)
+
+        if rtree is not None:
+            qx2 = transform_q(tree.right_abcd_x, qx1, tree.nr, rtree.nr)
+            qy2 = transform_q(tree.right_abcd_y, qy1, tree.nr, rtree.nr)
+
+            self.trace[rtree.node_id].qx = qx2
+            self.trace[rtree.node_id].qy = qy2
+            if self.trace_forest.symmetric:
+                self.trace[rtree.opp_node_id].qx = -conj(qx2)
+                self.trace[rtree.opp_node_id].qy = -conj(qy2)
+
+            self._propagate_trace(rtree)
+
+    cdef bint trace_beam(self):
+        cdef:
+            TraceTree tree
+            Py_ssize_t tree_idx
+
+            CavityWorkspace cav_ws
+            bint source_is_cav
+            double gx, gy
+
+            complex_t qx_src, qy_src
+            Py_ssize_t source_node_id, source_opp_node_id
+
+            bint valid = not self.trace_forest.num_source_trees
+
+        for tree_idx in range(self.trace_forest.N_trees):
+            tree = self.trace_forest.forest[tree_idx]
+
+            if tree.is_source:
+                cav_ws = self.cavity_workspaces.get(tree.dependency)
+                source_is_cav = cav_ws is not None
+                if source_is_cav: # cavity source
+                    if not cav_ws.is_stable:
+                        gx = cav_ws.gx
+                        gy = cav_ws.gy
+                        if float_eq(gx, gy):
+                            LOGGER.warning(
+                                "Skipping beam traces from cavity %s as it is unstable "
+                                "with g = %s",
+                                tree.dependency.name,
+                                gx,
+                            )
+                        else:
+                            LOGGER.warning(
+                                "Skipping beam traces from cavity %s as it is unstable "
+                                "with gx = %s, gy = %s",
+                                tree.dependency.name,
+                                gx,
+                                gy,
+                            )
+
+                        continue
+
+                # TODO (sjr) If the above statement is triggered then I need to
+                #            notify the dependent sub-trees that their dependency
+                #            now has an invalid beam parameter
+                #            -> not too sure what will happen currently but I suspect
+                #               that the previous data point trace data will just be
+                #               used for these external cavity tree traces; at worst
+                #               though we may have UB occurring
+
+                # If tree is a source and beam parameter is not None then
+                # we have at least one valid dependency so the beam trace
+                # is ok
+                valid = True
+
+                source_node_id = tree.node_id
+                source_opp_node_id = tree.opp_node_id
+                if not source_is_cav: # gauss command
+                    qx_src = tree.dependency.qx
+                    qy_src = tree.dependency.qy
+                else:
+                    qx_src = cav_ws.qx
+                    qy_src = cav_ws.qy
+
+                self.trace[source_node_id].qx = qx_src
+                self.trace[source_node_id].qy = qy_src
+                if self.trace_forest.symmetric:
+                    self.trace[source_opp_node_id].qx = -conj(qx_src)
+                    self.trace[source_opp_node_id].qy = -conj(qy_src)
+
+            self._propagate_trace(tree)
+
+        return valid
 
     cpdef run_carrier(self):
         """Runs the carrier matrix solver for the current state of the model.
