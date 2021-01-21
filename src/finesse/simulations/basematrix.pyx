@@ -24,7 +24,7 @@ from finesse.cymath.complex cimport conj
 from finesse.cymath.gaussbeam cimport transform_q
 
 from finesse.element cimport ElementWorkspace
-from finesse.components.workspace cimport ConnectorWorkspace, FillFuncWrapper
+from finesse.components.workspace cimport ConnectorWorkspace, FillFuncWrapper, ConnectorMatrixSimulationInfo
 from finesse.components.modal.workspace cimport KnmConnectorWorkspace
 from finesse.components.workspace cimport ConnectorCallbacks
 from finesse.components.modal.cavity cimport CavityWorkspace
@@ -54,16 +54,16 @@ cdef class MatrixSystemSolver:
                 str name,
                 list nodes,
                 FrequencyContainer optical_frequencies,
-                FrequencyContainer mechanical_frequencies,
-                FrequencyContainer electrical_frequencies,
+                dict mechanical_frequencies,
+                dict electrical_frequencies,
                 int num_optical_homs,
                 bint is_signal_matrix
     ):
         if is_signal_matrix:
-            if not mechanical_frequencies or not electrical_frequencies:
+            if not (mechanical_frequencies is not None and electrical_frequencies is not None):
                 raise Exception("Mechanical and electrical frequency containers not provided")
         else:
-            if mechanical_frequencies or electrical_frequencies:
+            if mechanical_frequencies is not None or electrical_frequencies is not None:
                 raise Exception("Mechanical and electrical frequency containers incorrectly provided for carrier simulation")
         assert(num_optical_homs >= 1)
 
@@ -434,6 +434,7 @@ cdef class MatrixSystemSolver:
     cdef refill(self):
         cdef int i
         cdef ConnectorWorkspace ws
+        cdef ConnectorMatrixSimulationInfo sys_ws
         if self.any_frequencies_changing:
             self._update_frequency_info()
 
@@ -441,26 +442,32 @@ cdef class MatrixSystemSolver:
             ws = <ConnectorWorkspace>self.workspaces.ptr_to_refill[i]
             # TODO (sjr) Probably don't need this update call for now
             #            (see start of self.run method)
+            if self.is_signal_matrix:
+                sys_ws = ws.signal
+            else:
+                sys_ws = ws.carrier
+
             ws.update_parameter_values()
-            if ws.fn_c is not None:
-                ws.fn_c.func(ws)
-            elif ws.fn_py is not None:
-                ws.fn_py(ws)
+            if sys_ws.fn_c is not None:
+                sys_ws.fn_c.func(ws)
+            elif sys_ws.fn_py is not None:
+                sys_ws.fn_py(ws)
 
     cdef fill_rhs(self):
         cdef ConnectorWorkspace ws
+        cdef ConnectorMatrixSimulationInfo sys_ws
         for ws in self.workspaces.to_rhs_refill:
             ws.update_parameter_values()
 
             if self.is_signal_matrix:
-                info = ws.signal
+                sys_ws = ws.signal
             else:
-                info = ws.carrier
+                sys_ws = ws.carrier
 
-            if info.fn_rhs_c is not None:
-                info.fn_rhs_c.func(ws)
-            elif info.fn_rhs_py is not None:
-                info.fn_rhs_py(ws) 
+            if sys_ws.fn_rhs_c is not None:
+                sys_ws.fn_rhs_c.func(ws)
+            elif sys_ws.fn_rhs_py is not None:
+                sys_ws.fn_rhs_py(ws) 
 
     cdef construct(self):
         """This is called when workspaces and submatrices have been setup. Calling
@@ -695,10 +702,10 @@ cdef class CarrierSignalMatrixSimulation:
         self.carrier = KLUMatrixSystemSolver("carrier", onodes, cf, None, None, self.model_data.num_HOMs, False)
 
         if self.compute_signals:
-            sf, mf, ef, umef = self.generate_signal_frequencies(cf)
             nodes = onodes.copy()
             nodes.extend(self.model.mechanical_nodes)
             nodes.extend(self.model.electrical_nodes)
+            sf, mf, ef, umef = self.generate_signal_frequencies(nodes, cf)
             self.signal = KLUMatrixSystemSolver("signal", nodes, sf, mf, ef, self.model_data.num_HOMs, True)
             
         # Before we setup the workspaces some initial beam trace must be done
@@ -719,9 +726,8 @@ cdef class CarrierSignalMatrixSimulation:
                 # ddb - nothing should be accessing trace if it isn't a modal simulation
                 #else:
                 #    self.trace[i] = NodeBeamParam(COMPLEX_0, COMPLEX_0, False)
-
-            self.initialise_trace_forest()
-
+        
+        self.initialise_trace_forest()
         self.initialise_workspaces()
         self.update_all_parameter_values()
 
@@ -1080,7 +1086,7 @@ cdef class CarrierSignalMatrixSimulation:
             self.model.beam_trace(**self.model.beam_trace_args)
             self.retrace = self.model.retrace
 
-            if self.retrace and self.is_modal:
+            if self.retrace:
                 # construct the forest of changing trace trees - need to do this
                 # here as the _get_workspace method of Connectors requires the
                 # simulation trace_forest field to be initialised when making
@@ -1123,7 +1129,7 @@ cdef class CarrierSignalMatrixSimulation:
         fcnt = FrequencyContainer(carrier_frequencies)
         return fcnt
 
-    def generate_signal_frequencies(self, carrier_optical_frequencies):
+    def generate_signal_frequencies(self, nodes, carrier_optical_frequencies):
         """Generates the optical, mechanical, and electrical frequencies that should be
         modelled by the signal simulation.
         """
@@ -1132,9 +1138,9 @@ cdef class CarrierSignalMatrixSimulation:
         mechanical_frequencies = {}
         electrical_frequencies = {}
 
-        for i, f in enumerate(carrier_optical_frequencies):
-            fp = f + self.model.fsig.f.ref
-            fm = f - self.model.fsig.f.ref
+        for i, f in enumerate(carrier_optical_frequencies.frequencies):
+            fp = f.f + self.model.fsig.f.ref
+            fm = f.f - self.model.fsig.f.ref
             signal_frequencies.append(
                 Frequency(str(fp.eval(keep_changing_symbols=True)),
                             self, fp, index=2*i, audio_order=1,
@@ -1152,7 +1158,7 @@ cdef class CarrierSignalMatrixSimulation:
             (Frequency("fsig", self, self.model.fsig.f.ref, index=0), )
         )
 
-        for node in self.nodes.values():
+        for node in nodes:
             if node.type == NodeType.OPTICAL:
                 continue
 
@@ -1194,8 +1200,8 @@ cdef class CarrierSignalMatrixSimulation:
         # there being 100s of fsig containers
         # TODO - optimise this away from a tuple
         unique_elec_mech_fcnts = tuple(
-            set(self.mechanical_frequencies.values()) |
-            set(self.electrical_frequencies.values())
+            set(mechanical_frequencies.values()) |
+            set(electrical_frequencies.values())
         )
 
         fcnt = FrequencyContainer(signal_frequencies)
