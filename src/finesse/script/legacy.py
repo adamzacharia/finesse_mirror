@@ -31,18 +31,28 @@ def select_powerdetector(*args, **kwargs):
 
 
 def select_quantum_noisedetector(*args, **kwargs):
-    if len(kwargs["freqs"]) > 1:
-        return detectors.GeneralQuantumNoiseDetector(*args, **kwargs)
-    else:
-        shot_only = kwargs["shot_only"]
-        del kwargs["freqs"]
-        del kwargs["phases"]
-        del kwargs["shot_only"]
-
+    shot_only = kwargs.pop("shot_only")
+    if len(args) + len(kwargs) <= 2:
         if shot_only:
             return detectors.QuantumShotNoiseDetector(*args, **kwargs)
         else:
             return detectors.QuantumNoiseDetector(*args, **kwargs)
+    elif len(args) + len(kwargs) <= 4:
+        new_kwargs = {}
+        for k, v in kwargs.items():
+            if k == "f1" or k == "phase1":
+                new_kwargs[k.strip("1")] = v
+            else:
+                new_kwargs[k] = v
+        if shot_only:
+            return detectors.QuantumShotNoiseDetectorDemod1(*args, **new_kwargs)
+        else:
+            return detectors.QuantumNoiseDetectorDemod1(*args, **new_kwargs)
+    elif len(args) + len(kwargs) <= 6:
+        if shot_only:
+            return detectors.QuantumShotNoiseDetectorDemod2(*args, **kwargs)
+        else:
+            return detectors.QuantumNoiseDetectorDemod2(*args, **kwargs)
 
 
 def get_const(consts, value):
@@ -1842,14 +1852,15 @@ class _KatYACC(Parser):
     @_("QUANTUM_NOISE_DETECTOR STRING number_list STRING",)
     def instruction(self, p):
         # Parameters shared by all quantum noise detectors.
-        params = ["name", "freqs", "phases", "node"]
+        params = ["name", "node"]
         values = [p[i] for i in range(1, len(p))]
 
-        vals = [[], []]
-        args = p.number_list[1:]
-        for i, v in enumerate(args):
-            vals[i % 2].append(args[i])
-        values = [values[0], *vals, values[2]]
+        ps = ["f{}", "phase{}"]
+        # Strip last demodulation, as this should always be at the signal frequency
+        nf = len(values[1]) // 2 - 1
+        for n in range(2 * nf):
+            params.insert(n + 1, ps[n % 2].format(n // 2 + 1))
+        values = [values[0], *values[1][1 : 2 * nf + 1], values[2]]
 
         params.insert(-1, "shot_only")
         values.insert(-1, False)
@@ -1861,14 +1872,15 @@ class _KatYACC(Parser):
     @_("QUANTUM_SHOT_NOISE_DETECTOR STRING number_list STRING",)
     def instruction(self, p):
         # Parameters shared by all quantum noise detectors.
-        params = ["name", "freqs", "phases", "node"]
+        params = ["name", "node"]
         values = [p[i] for i in range(1, len(p))]
 
-        vals = [[], []]
-        args = p.number_list[1:]
-        for i, v in enumerate(args):
-            vals[i % 2].append(args[i])
-        values = [values[0], *vals, values[2]]
+        ps = ["f{}", "phase{}"]
+        # Strip last demodulation, as this should always be at the signal frequency
+        nf = len(values[1]) // 2 - 1
+        for n in range(2 * nf):
+            params.insert(n + 1, ps[n % 2].format(n // 2 + 1))
+        values = [values[0], *values[1][1 : 2 * nf + 1], values[2]]
 
         params.insert(-1, "shot_only")
         values.insert(-1, True)

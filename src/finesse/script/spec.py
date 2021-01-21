@@ -1246,7 +1246,23 @@ class KatSpec(metaclass=Singleton):
         (("power_detector_demod_1", "pd1"), detectors.PowerDetectorDemod1),
         (("power_detector_demod_2", "pd2"), detectors.PowerDetectorDemod2),
         (("quantum_noise_detector", "qnoised"), detectors.QuantumNoiseDetector),
+        (
+            ("quantum_noise_detector_demod_1", "qnoised1"),
+            detectors.QuantumNoiseDetectorDemod1,
+        ),
+        (
+            ("quantum_noise_detector_demod_2", "qnoised2"),
+            detectors.QuantumNoiseDetectorDemod2,
+        ),
         (("quantum_shot_noise_detector", "qshot"), detectors.QuantumShotNoiseDetector),
+        (
+            ("quantum_shot_noise_detector_demod_1", "qshot1"),
+            detectors.QuantumShotNoiseDetectorDemod1,
+        ),
+        (
+            ("quantum_shot_noise_detector_demod_2", "qshot2"),
+            detectors.QuantumShotNoiseDetectorDemod2,
+        ),
         (("signal_generator", "sgen"), components.SignalGenerator),
         ("splitpd", detectors.SplitPD),
         (("zpk_actuator", "actuator"), electronics.ZPKNodeActuator),
