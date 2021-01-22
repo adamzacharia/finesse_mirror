@@ -89,7 +89,7 @@ class MicroResonator(Connector):
         for fi in ws.Fz_frequencies.frequencies:
             for fo in ws.z_frequencies.frequencies:
                 if fi.f == fo.f:
-                    with ws.sim.component_edge_fill3(
+                    with ws.sim.signal.component_edge_fill3(
                         ws.owner_id, ws.connections.F_2_Z_idx, fi.index, fo.index
                     ) as mat:
                         mat[:] = Hz(2 * np.pi * fo.f)
