@@ -122,3 +122,60 @@ def test_unique_mode_indices(model):
     model.select_modes(["00", "11", "22", "11", "00"])
 
     assert np.all(model.homs == [[0, 0], [1, 1], [2, 2]])
+
+
+def test_warns_when_enabling(caplog):
+    """ Test that a warning is emitted when maxtem = 0
+
+    Test that a warning is emitted when
+    the model is automatically swicthed
+    to modal, but no higher order modes
+    are set.
+
+    Also checks that the message is only
+    displayed once.
+    """
+    import finesse
+    from finesse.enums import SpatialType
+    import logging
+
+    ifo = finesse.Model()
+    ifo.parse(
+        f"""
+
+    l LaserIn P=1
+
+    s s0 LaserIn.p1 ITM.p1 L=1
+
+    m ITM R=0.99 T=0.01 Rc=-1
+    s sCAV ITM.p2 ETM.p1 L=1.5
+    m ETM R=0.99 T=0.01 Rc=1
+    """
+    )
+
+    assert ifo.spatial_type == SpatialType.PLANE
+    assert not ifo.is_modal
+    with caplog.at_level(logging.WARNING):
+        ifo.parse(
+            f"""
+        cavity fab1 ITM.p2 via=ETM.p1.i
+        """
+        )
+        assert "enabled with only HG00" in caplog.text
+
+    assert ifo.spatial_type == SpatialType.MODAL
+    assert ifo.is_modal
+
+    # Check that this is only displayed once
+    caplog.clear()
+    with caplog.at_level(logging.WARNING):
+        ifo.parse(
+            f"""
+        s s02 ETM.p2 ITM2.p1 L=1
+        m ITM2 R=0.99 T=0.01 Rc=-1
+        s sCAV2 ITM2.p2 ETM2.p1 L=1.5
+        m ETM2 R=0.99 T=0.01 Rc=1
+        cavity fab2 ITM2.p2 via=ETM2.p1.i
+        """
+        )
+        assert "enabled with only HG00" not in caplog.text

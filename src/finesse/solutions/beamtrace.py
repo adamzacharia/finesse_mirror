@@ -2,6 +2,7 @@
 Output data structure for non-utility beam trace executions.
 """
 
+from collections import namedtuple
 import logging
 
 import numpy as np
@@ -1810,26 +1811,40 @@ class AstigmaticPropagationSolution(BaseSolution):
         return fig, axs
 
 
-class SimulationTraceSolution(BaseSolution):
-    """Trace solution for a simulation."""
+class BeamTraceSolution(BaseSolution):
+    """Trace solution corresponding to calls to :meth:`.Model.beam_trace`.
 
-    def __init__(self, name, data):
+    Note that BeamTraceSolution objects are returned via :meth:`.Model.beam_trace`
+    calls, they should never need to be created manually.
+    """
+
+    NodeData = namedtuple("NodeData", ["qx", "qy"])
+
+    def __init__(self, name, data, forest=None):
         super().__init__(name)
-        self._data = data
+        self._data = {node: self.NodeData(qx, qy) for node, (qx, qy) in data.items()}
 
+        self.__forest = forest
         self.empty = False  # tree drawing fill circle
 
     def items(self):
+        """A view on the underlying dict items."""
         return self._data.items()
 
     def values(self):
+        """A view on the underlying dict values."""
         return self._data.values()
 
     def keys(self):
+        """A view on the underlying dict keys."""
         return self._data.keys()
 
     @property
     def data(self):
+        """The underlying dictionary of beam trace solution data.
+
+        :getter: Returns the beam trace solution data; (read-only).
+        """
         return self._data
 
     @property
@@ -1964,9 +1979,13 @@ class SimulationTraceSolution(BaseSolution):
         nodes = list(self._data.keys())
         if not nodes:
             return all_trees
-        trace_forest = nodes[0]._model._trace_forest
 
-        for tree in trace_forest.forest:
+        if self.__forest is None:  # Drawing a full model beam trace
+            forest = nodes[0]._model._trace_forest.forest
+        else:  # Drawing a custom forest, e.g. from a single cavity trace
+            forest = self.__forest
+
+        for tree in forest:
             lines = [
                 "    "
                 + "o"

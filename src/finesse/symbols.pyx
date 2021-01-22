@@ -7,6 +7,7 @@ import warnings
 import numpy as np
 
 from finesse import constants
+from finesse.utilities import is_iterable
 
 import operator
 import logging
@@ -119,7 +120,7 @@ def evaluate(x):
         A single value for the evaluated expression if `x` is not
         array-like, otherwise an array of the evaluated expressions.
     """
-    if hasattr(x, "__getitem__"):
+    if is_iterable(x):
         y = np.array(x, dtype=np.complex128)
         if not np.any(y.imag): # purely real symbols in array
             with warnings.catch_warnings():

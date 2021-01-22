@@ -30,7 +30,7 @@ from finesse.detectors.compute import (
     field_camera_output,
     ccd_output,
 )
-from finesse.utilities.misc import find_nearest
+from finesse.utilities.misc import find_nearest, is_iterable
 
 
 LOGGER = logging.getLogger(__name__)
@@ -682,7 +682,7 @@ def _check_limits(value):
     elif isinstance(value, np.ndarray):
         value = [value.min(), value.max()]
 
-    elif hasattr(value, "__getitem__"):
+    elif is_iterable(value):
         if len(value) != 2:
             raise TypeError(
                 "Expected limit to be a single number or sequence of size 2 "

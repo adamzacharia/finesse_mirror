@@ -11,6 +11,7 @@ from .surface import Surface
 from .node import Node, NodeType, NodeDirection, Port
 from .beamsplitter import Beamsplitter
 from .cavity import Cavity
+from .gauss import Gauss
 from .directional_beamsplitter import DirectionalBeamsplitter
 from .isolator import Isolator
 from .laser import Laser
@@ -44,6 +45,7 @@ __all__ = (
     "Port",
     "Beamsplitter",
     "Cavity",
+    "Gauss",
     "DirectionalBeamsplitter",
     "Isolator",
     "Laser",

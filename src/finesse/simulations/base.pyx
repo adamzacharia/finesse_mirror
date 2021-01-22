@@ -14,7 +14,7 @@ import networkx as nx
 from finesse.cymath cimport complex_t
 from finesse.cymath.complex cimport conj
 from finesse.cymath.math cimport float_eq
-from finesse.cymath.gaussbeam cimport transform_q
+from finesse.cymath.gaussbeam cimport transform_q, inv_transform_q
 from finesse.element cimport ElementWorkspace
 from finesse.frequency cimport Frequency
 from finesse.components.workspace cimport ConnectorCallbacks, ConnectorWorkspace
@@ -448,7 +448,7 @@ cdef class BaseSimulation:
             ws.update()
 
     cdef void compute_knm_matrices(self):
-        cdef KnmConnectorWorkspace ws 
+        cdef KnmConnectorWorkspace ws
         for ws in self.to_scatter_matrix_compute:
             ws.update_changing_knm_workspaces()
             ws.compute_scattering_matrices()
@@ -596,11 +596,18 @@ cdef class BaseSimulation:
         #            the next few calls as trace data is required for these
         cdef TraceForest model_trace_forest = self.model._trace_forest
         if self.is_modal and not self.is_audio:
-            self.model.beam_trace(**self.model.beam_trace_args)
+            # Make sure the model trace forest gets re-planted
+            # when building a new simulation
+            self.model._rebuild_trace_forest = True
+            LOGGER.info(
+                "Performing initial beam trace with configuration options: %s",
+                self.model.sim_trace_config,
+            )
+            self.model.beam_trace(**self.model.sim_trace_config)
         self.retrace = self.model.retrace
 
         if self.retrace and self.is_modal and not self.is_audio:
-            # construct the forest of changing trace trees - need to do this
+            # Construct the forest of changing trace trees - need to do this
             # here as the _get_workspace method of Connectors requires the
             # simulation trace_forest field to be initialised when making
             # the refill flags
@@ -764,13 +771,6 @@ cdef class BaseSimulation:
             tree = self.trace_forest.forest[tree_idx]
             self._setup_single_trace_tree(tree)
 
-            # Also need to set the parent node_id as this will be used
-            # in the beam tracing propagation routine
-            if tree.parent is not None:
-                self.trace_forest.forest[tree_idx] = tree.parent
-                tree.parent.node_id = self.node_id(tree.parent.node)
-                tree.parent.opp_node_id = self.node_id(tree.parent.node.opposite)
-
         if self.trace_forest.N_trees:
             LOGGER.info("Determined changing trace trees:%s", self.trace_forest.draw())
 
@@ -801,8 +801,24 @@ cdef class BaseSimulation:
             complex_t qx2, qy2
 
         if ltree is not None:
-            qx2 = transform_q(tree.left_abcd_x, qx1, tree.nr, ltree.nr)
-            qy2 = transform_q(tree.left_abcd_y, qy1, tree.nr, ltree.nr)
+            # For non-symmetric traces we have some special checks
+            # to do on trees which couldn't be reached from the
+            # other dependency trees. Note these are only performed
+            # on the left tree; see TraceForest._add_backwards_nonsymm_trees
+            # for details.
+            if self.trace_forest.symmetric or (not tree.do_nonsymm_reverse and not tree.do_inv_transform):
+                qx2 = transform_q(tree.left_abcd_x, qx1, tree.nr, ltree.nr)
+                qy2 = transform_q(tree.left_abcd_y, qy1, tree.nr, ltree.nr)
+            elif tree.do_inv_transform:
+                # Can't reach tree directly but there is a coupling from ltree.node
+                # to tree.node so apply the inverse abcd law to get correct q
+                qx2 = inv_transform_q(tree.left_abcd_x, qx1, tree.nr, ltree.nr)
+                qy2 = inv_transform_q(tree.left_abcd_y, qy1, tree.nr, ltree.nr)
+            else:
+                # Really is no way to get to the node (no coupling from ltree.node to
+                # tree.node) so only option now is to reverse q for ltree node entry
+                qx2 = -conj(qx1)
+                qy2 = -conj(qy1)
 
             self.trace[ltree.node_id].qx = qx2
             self.trace[ltree.node_id].qy = qy2
@@ -1028,7 +1044,7 @@ cdef class BaseSimulation:
                     if isinstance(ws, KnmConnectorWorkspace):
                         (<KnmConnectorWorkspace> ws).initialise_knm_workspaces()
                         self.to_scatter_matrix_compute.append(ws)
-                        
+
                 self.workspaces.append(ws) # store all workspaces here
 
                 if isinstance(ws, ConnectorWorkspace):

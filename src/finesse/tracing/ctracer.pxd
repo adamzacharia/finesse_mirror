@@ -10,9 +10,7 @@ cdef class TraceForest:
         # determined in make_changing_forest, used for component matrix re-fill flag setting
         set changing_components
 
-        list cavities # the stable cavities in the model
-        dict gausses
-        dict priority_map # Map of cavity / gauss objects to index of priority for tracing
+        list dependencies # the Cavities and Gausses in order of tracing priority
 
         object model
 
@@ -23,15 +21,15 @@ cdef class TraceForest:
     cpdef void clear(self)
 
     cdef int _add_internal_cavity_trees(self, list cavities) except -1
-    cdef int _add_external_cavity_trees(self) except -1
-    cdef int add_cavity_trees(self, list cavities) except -1
+    cdef int _add_external_cavity_tree(self, object cav) except -1
+    cdef int _add_gauss_tree(self, object gauss) except -1
 
-    cdef int add_gauss_trees(self, dict gausses, object startnode) except -1
-
-    cdef int add_beamsplitter_branch_trees(self) except -1
+    cdef int _add_beamsplitter_branch_trees(self) except -1
+    cdef int _add_backwards_nonsymm_trees(self) except -1
 
     cpdef set find_untraversed_nodes(self)
 
+    cpdef TraceTree find_tree_from_node(self, object node)
     cpdef object find_dependency_from_node(self, object node)
     cpdef set gather_nodes(self)
 
@@ -91,6 +89,19 @@ cdef class TraceTree:
         Py_ssize_t node_id
         Py_ssize_t opp_node_id
 
+        # Only used for non-symmetric traces on trees which couldn't be
+        # reached from any other dependency branch. This flag indicates
+        # the next (left) tree node is a reverse coupling so need to
+        # apply the inverse abcd law transform when tracing.
+        bint do_inv_transform
+
+        # Again, only used for non-symmetric traces on trees which couldn't
+        # be reached from any other dependency branch AND for which the node
+        # doesn't have a reverse coupling; e.g. reverse node at a Laser. This
+        # flag indicates that the next tree node needs -q* applied during tracing
+        # as there is really no other option for setting it at this point.
+        bint do_nonsymm_reverse
+
     @staticmethod
     cdef TraceTree initialise(
         object node, object dependency, bint* is_dependency_changing=?
@@ -123,6 +134,8 @@ cdef class TraceTree:
 
     cdef list get_broadest_changing_subtrees(self)
     cpdef draw(self, unicode left_pad=?)
+
+    cpdef trace_beam(self, dict trace, double lambda0, bint symmetric)
 
 
 cpdef bint any_node_in_subtrees(TraceTree tree, list nodes, bint include_opposite=?)

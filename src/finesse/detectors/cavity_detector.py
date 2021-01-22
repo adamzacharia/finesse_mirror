@@ -6,6 +6,30 @@ from finesse.detectors.compute.gaussian import CPDetectorWorkspace, CavityProper
 from finesse.utilities import refractive_index
 
 
+# Map of cavity property keywords to enum fields.
+CP_KEYWORDS = {
+    "length": CavityProperty.LENGTH,
+    "l": CavityProperty.LENGTH,
+    "gouy": CavityProperty.SOURCEGOUY,
+    "loss": CavityProperty.LOSS,
+    "finesse": CavityProperty.FINESSE,
+    "fsr": CavityProperty.FSR,
+    "fwhm": CavityProperty.FWHM,
+    "pole": CavityProperty.POLE,
+    "modesep": CavityProperty.MODESEP,
+    "q": CavityProperty.EIGENMODE,
+    "g": CavityProperty.STABILITY,
+    "stability": CavityProperty.STABILITY,
+    "s": CavityProperty.RESOLUTION,
+    "resolution": CavityProperty.RESOLUTION,
+    "w": CavityProperty.W,
+    "w0": CavityProperty.W0,
+    "z": CavityProperty.Z,
+    "r": CavityProperty.SOURCEROC,
+    "tau": CavityProperty.TAU,
+}
+
+
 class CavityPropertyDetector(Detector):
     """Probe for detecting the properties of a cavity.
 
@@ -33,33 +57,12 @@ class CavityPropertyDetector(Detector):
 
     def __init__(self, name, cavity, prop, direction="x", q_as_bp=False):
         if isinstance(prop, str):
-            conv = {
-                "length": CavityProperty.LENGTH,
-                "l": CavityProperty.LENGTH,
-                "gouy": CavityProperty.SOURCEGOUY,
-                "loss": CavityProperty.LOSS,
-                "finesse": CavityProperty.FINESSE,
-                "fsr": CavityProperty.FSR,
-                "fwhm": CavityProperty.FWHM,
-                "pole": CavityProperty.POLE,
-                "modesep": CavityProperty.MODESEP,
-                "q": CavityProperty.EIGENMODE,
-                "g": CavityProperty.STABILITY,
-                "stability": CavityProperty.STABILITY,
-                "s": CavityProperty.RESOLUTION,
-                "resolution": CavityProperty.RESOLUTION,
-                "w": CavityProperty.W,
-                "w0": CavityProperty.W0,
-                "z": CavityProperty.Z,
-                "r": CavityProperty.SOURCEROC,
-                "tau": CavityProperty.TAU,
-            }
-            if prop.casefold() not in conv:
+            if prop.casefold() not in CP_KEYWORDS:
                 raise ValueError(
                     f"Unrecognised property: {prop}, expected "
-                    f"one of: {list(conv.keys())}"
+                    f"one of: {list(CP_KEYWORDS.keys())}"
                 )
-            prop = conv[prop.casefold()]
+            prop = CP_KEYWORDS[prop.casefold()]
 
         units = ""
         if prop == CavityProperty.EIGENMODE:
@@ -109,6 +112,10 @@ class CavityPropertyDetector(Detector):
         self.direction = direction
 
         self.q_as_bp = q_as_bp
+
+    @property
+    def prop(self):
+        return self.__prop
 
     @property
     def needs_fields(self):

@@ -2,9 +2,8 @@
 
 import pytest
 from finesse import Model
-from finesse.components import Laser, Beamsplitter, Mirror, Cavity
+from finesse.components import Laser, Beamsplitter, Mirror, Cavity, Gauss
 from finesse.detectors import PowerDetector
-from finesse.gaussian import Gauss
 from finesse.analysis import xaxis
 
 

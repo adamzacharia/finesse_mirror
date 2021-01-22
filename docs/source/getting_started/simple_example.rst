@@ -83,16 +83,14 @@ on the y-axis of any produced figures.
 Printing Model Information
 **************************
 
-A quick summary of the model can be retrieved by printing it:
+There are three options for outputting a textual summary of the model.
+Firstly, a quick summary of the model can be retrieved by printing it:
 
 .. jupyter-execute::
 
     print(kat)
 
-Printing Component Connections
-******************************
-
-It is often useful to show the connections between components as a tree, with components as nodes
+Secondly, you can output a tree view of the nodal network with components as nodes
 and connected components as branches. Such a tree can be printed in the following way:
 
 .. jupyter-execute::
@@ -106,3 +104,10 @@ Any component in the model can be the tree root.
 
     Models that contain cyclic connections (such as Sagnac interferometers) will not show one of the
     connections that would create the cycle, to prevent infinite recursion.
+
+Lastly, the most verbose option is to :meth:`~.Model.unparse` the model. This returns
+katscript which can be used to recreate the model.
+
+.. jupyter-execute::
+
+    print(kat.unparse())

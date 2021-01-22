@@ -402,17 +402,21 @@ def config(ctx, paths, dump, table_format):
 
     if paths:
         state.print(
-            "Configuration paths (1 = highest priority; green = found, red = not found):",
+            "Configuration paths (1 = highest priority; ✓ = found, ✗ = not found):",
             fg="green",
             bold=True,
         )
 
-        configs = FinesseConfig.user_config_paths().items()
+        # FIXME: Python 3.7 dicts are guaranteed ordered but don't implement __reversed__ until 3.8.
+        # Remove the use of OrderedDict here once Finesse 3.8 is the minimum requirement (see #197).
+        from collections import OrderedDict
+
+        configs = OrderedDict(FinesseConfig.user_config_paths()).items()
 
         for priority, (_, path) in enumerate(reversed(configs), start=1):
-            fg = "green" if path.exists() else "red"
+            mark = "✓" if path.exists() else "✗"
             pathstr = click.format_filename(str(path))
-            state.print(f"{priority}: {pathstr}", indent=1, fg=fg)
+            state.print(f"{mark} {priority}: {pathstr}", indent=1)
 
     if dump:
         rows = []
@@ -452,7 +456,11 @@ def config_edit(ctx):
 def config_reset(ctx):
     """Reset the user configuration."""
     state = ctx.ensure_object(KatState)
-    FinesseConfig.write_user_config(force=True)
+
+    try:
+        FinesseConfig.write_user_config(force=True)
+    except Exception as e:
+        state.print_error("ERROR:", e)
 
     state.print(f"Successfully reset user configuration.", fg="green", bold=True)
 

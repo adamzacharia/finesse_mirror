@@ -16,9 +16,11 @@ import finesse.tracing.ctracer as ctracer
 from finesse.components.node import OpticalNode, Port
 from finesse.cymath.math import sgn
 from finesse.constants import values as constants
-from finesse.element import ModelElement
 from finesse.parameter import info_parameter
 from finesse.gaussian import BeamParam
+
+from .trace_dependency import TraceDependency
+
 
 LOGGER = logging.getLogger(__name__)
 
@@ -42,7 +44,7 @@ LOGGER = logging.getLogger(__name__)
 @info_parameter("S", "Resolution")
 @info_parameter("is_stable", "Stable")
 @info_parameter("is_critical", "Critically stable")
-class Cavity(ModelElement):
+class Cavity(TraceDependency):
     """Represents a cavity in an interferometer configuration.
 
     This class stores the shortest path between the start node and end node of the cavity and
@@ -73,10 +75,16 @@ class Cavity(ModelElement):
         Note that, unlike `source`, this cannot be a :class:`.Port` object as this would be ambiguous
         for beamsplitter type components - i.e. determination of which node to use cannot be
         assumed automatically.
+
+    priority : number, optional; default: 0
+        Priority value for beam tracing. Beam tracing dependencies are sorted in descending order
+        of priority - i.e. higher priority value dependencies will be traced first. Any dependency
+        with a priority value of zero will be traced, after non-zero priority dependencies, in alphabetic
+        order of the dependency names.
     """
 
-    def __init__(self, name, source, via=None):
-        super().__init__(name)
+    def __init__(self, name, source, via=None, priority=0):
+        super().__init__(name, priority)
 
         # If the source is a port then use the output node
         # of this port as the source for the cavity path
@@ -1068,3 +1076,64 @@ class Cavity(ModelElement):
                         exit_nodes[source] = target
 
         return exit_nodes
+
+    def trace_beam(self):
+        """Traces the cavity eigenmode through the cavity path.
+
+        Returns
+        -------
+        out : :class:`.BeamTraceSolution`
+            An object representing the results of the tracing routine.
+        """
+        from ..solutions import BeamTraceSolution
+
+        trace = {}
+        wavelength = self.__get_lambda0()
+        self.__tree.trace_beam(trace, wavelength, symmetric=True)
+
+        return BeamTraceSolution(f"{self.name}_trace", trace, [self.__tree])
+
+    def plot(self, direction=None, *args, **kwargs):
+        """Plots the beam representing the cavity eigenmode over the
+        path of the cavity.
+
+        See :meth:`.PropagationSolution.plot` if specifying `direction` or
+        :meth:`.AstigmaticPropagationSolution.plot` otherwise.
+
+        Returns
+        -------
+        fig : Figure
+            Handle to the figure.
+
+        axs : axes
+            The axis handles.
+        """
+        nodes = self.path.nodes_only
+        # From node is always first node of cavity path
+        fn = nodes[0]
+        traversed_ports = set()
+        tn = None
+        for node in nodes:  # traverse all the nodes
+            # If port has already been encountered, stop
+            # as we don't want to repeat the same space
+            # (this is applicable to linear cavs only)
+            if node.port in traversed_ports:
+                tn = node
+                break
+
+            traversed_ports.add(node.port)
+
+        # If we didn't traverse the same port twice (e.g. this
+        # is a ring or bow-tie type cavity) then set to node as
+        # final node of the cavity path for the round-trip
+        if tn is None:
+            tn = nodes[-1]
+
+        if direction is None:
+            ps = self._model.propagate_beam_astig(from_node=fn, to_node=tn)
+        else:
+            ps = self._model.propagate_beam(
+                from_node=fn, to_node=tn, direction=direction
+            )
+
+        return ps.plot(*args, **kwargs)
