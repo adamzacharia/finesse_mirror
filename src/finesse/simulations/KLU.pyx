@@ -73,6 +73,7 @@ cdef class KLUSimulation(BaseMatrixSimulation):
 
     cdef solve_noises(self):
         cdef workspaces = []
+        cdef factor = False
 
         # TODO (phil): this list of noisedetector workspaces should be built earlier, but I'm not
         # sure where - in the model, or in the simulation?
@@ -80,10 +81,17 @@ cdef class KLUSimulation(BaseMatrixSimulation):
             if isinstance(ws.owner, NoiseDetector):
                 workspaces.append(ws)
 
+        # Modulators couple things differently for the purposes of quantum noise, so we need to
+        # refill them here
         if NoiseType.QUANTUM in self._noise_matrices:
             for ws in self.workspaces:
                 if isinstance(ws.owner, Modulator):
                     ws.owner._fill_quantum_matrix(ws)
+                    factor = True
+            if factor:
+                # We've just introduced a bunch of zeros in the modulator fill, so we definitely
+                # need to factor the matrix again
+                self._M.factor()
 
         # First ask all of the noise detectors to fill their selection vectors
         for ws in workspaces:
@@ -112,10 +120,14 @@ cdef class KLUSimulation(BaseMatrixSimulation):
                 rhs = self._M.get_rhs_view(name)
                 ws.set_covariance_matrix(rhs, name)
 
+        # Restore the original signal matrix
+        # TODO: is this needed? Probably
         if NoiseType.QUANTUM in self._noise_matrices:
             for ws in self.workspaces:
                 if isinstance(ws.owner, Modulator):
                     ws.owner._fill_matrix(ws)
+            if factor:
+                self._M.factor()
 
     cpdef double rcond(self):
         return (<KLUMatrix>self._M).rcond()
