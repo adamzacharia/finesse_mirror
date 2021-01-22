@@ -23,12 +23,12 @@ LOGGER = logging.getLogger(__name__)
 
 
 def check_is_audio(ws, f: Parameter):
-    if ws.AC is None:
+    if ws.sim.signal is None:
         return False
     elif f.state == ParameterState.Symbolic:
-        return f.value.owner is ws.AC.model.fsig
+        return f.value.owner is ws.sim.model.fsig
     else:
-        return f.value is ws.AC.model.fsig.f.value
+        return f.value is ws.sim.model.fsig.f.value
 
 
 @model_parameter("f", "Frequency", None, Rebuild.Frequencies)
