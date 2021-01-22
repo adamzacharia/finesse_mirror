@@ -47,7 +47,6 @@ from finesse.gaussian import BeamParam
 from finesse.locks import Lock
 from finesse.paths import OpticalPath
 from finesse.tree import TreeNode
-from finesse.simulations import KLUSimulation, AccessSimulation
 from finesse.solutions import BaseSolution, BeamTraceSolution
 import finesse.tracing.ctracer as ctracer
 import finesse.tracing.tools as tracetools

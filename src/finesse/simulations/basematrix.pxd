@@ -120,7 +120,7 @@ cdef class CarrierSignalMatrixSimulation:
         
     cdef initialise_model_data(self)
     cpdef initialise_workspaces(self)
-    cdef initialise_trace_forest(self)
+    cdef initialise_trace_forest(self, optical_nodes)
     cdef void update_all_parameter_values(self)
     
     cdef void update_cavities(self)

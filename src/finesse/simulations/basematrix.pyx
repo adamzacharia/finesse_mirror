@@ -21,7 +21,7 @@ from finesse.components.workspace cimport ConnectionSetting
 from finesse.cymath cimport complex_t
 from finesse.cymath.math cimport float_eq
 from finesse.cymath.complex cimport conj
-from finesse.cymath.gaussbeam cimport transform_q
+from finesse.cymath.gaussbeam cimport transform_q, inv_transform_q
 
 from finesse.element cimport ElementWorkspace
 from finesse.components.workspace cimport ConnectorWorkspace, FillFuncWrapper, ConnectorMatrixSimulationInfo
@@ -724,27 +724,8 @@ cdef class CarrierSignalMatrixSimulation:
             nodes.extend(self.model.electrical_nodes)
             sf, mf, ef, umef = self.generate_signal_frequencies(nodes, cf)
             self.signal = KLUMatrixSystemSolver("signal", nodes, sf, mf, ef, self.model_data.num_HOMs, True)
-            
-        # Before we setup the workspaces some initial beam trace must be done
-        # so that workspaces can initialise themselves
-        if self.is_modal:
-            # Perform an initial beam trace
-            self.model.beam_trace(**self.model.beam_trace_args)
-            self.trace = <NodeBeamParam*> calloc(len(onodes), sizeof(NodeBeamParam))
-            if not self.trace:
-                raise MemoryError()
-                
-            for i, n in enumerate(onodes):
-                qx, qy = self.model.last_trace[n]
-                # NOTE set is_changing to True for all node beam params initially
-                #      so that initial scattering matrices get computed, these flags
-                #      will then be updated in _determine_changing_beam_params
-                self.trace[i] = NodeBeamParam(qx.q, qy.q, True)
-                # ddb - nothing should be accessing trace if it isn't a modal simulation
-                #else:
-                #    self.trace[i] = NodeBeamParam(COMPLEX_0, COMPLEX_0, False)
         
-        self.initialise_trace_forest()
+        self.initialise_trace_forest(onodes)
         self.initialise_workspaces()
         self.update_all_parameter_values()
 
@@ -886,12 +867,12 @@ cdef class CarrierSignalMatrixSimulation:
             tree = self.trace_forest.forest[tree_idx]
             self._setup_single_trace_tree(tree)
 
-            # Also need to set the parent node_id as this will be used
-            # in the beam tracing propagation routine
-            if tree.parent is not None:
-                self.trace_forest.forest[tree_idx] = tree.parent
-                tree.parent.node_id = self.node_id(tree.parent.node)
-                tree.parent.opp_node_id = self.node_id(tree.parent.node.opposite)
+            # # Also need to set the parent node_id as this will be used
+            # # in the beam tracing propagation routine
+            # if tree.parent is not None:
+            #     self.trace_forest.forest[tree_idx] = tree.parent
+            #     tree.parent.node_id = self.node_id(tree.parent.node)
+            #     tree.parent.opp_node_id = self.node_id(tree.parent.node.opposite)
 
         if self.trace_forest.N_trees:
             LOGGER.info("Determined changing trace trees:%s", self.trace_forest.draw())
@@ -923,8 +904,24 @@ cdef class CarrierSignalMatrixSimulation:
             complex_t qx2, qy2
 
         if ltree is not None:
-            qx2 = transform_q(tree.left_abcd_x, qx1, tree.nr, ltree.nr)
-            qy2 = transform_q(tree.left_abcd_y, qy1, tree.nr, ltree.nr)
+            # For non-symmetric traces we have some special checks
+            # to do on trees which couldn't be reached from the
+            # other dependency trees. Note these are only performed
+            # on the left tree; see TraceForest._add_backwards_nonsymm_trees
+            # for details.
+            if self.trace_forest.symmetric or (not tree.do_nonsymm_reverse and not tree.do_inv_transform):
+                qx2 = transform_q(tree.left_abcd_x, qx1, tree.nr, ltree.nr)
+                qy2 = transform_q(tree.left_abcd_y, qy1, tree.nr, ltree.nr)
+            elif tree.do_inv_transform:
+                # Can't reach tree directly but there is a coupling from ltree.node
+                # to tree.node so apply the inverse abcd law to get correct q
+                qx2 = inv_transform_q(tree.left_abcd_x, qx1, tree.nr, ltree.nr)
+                qy2 = inv_transform_q(tree.left_abcd_y, qy1, tree.nr, ltree.nr)
+            else:
+                # Really is no way to get to the node (no coupling from ltree.node to
+                # tree.node) so only option now is to reverse q for ltree node entry
+                qx2 = -conj(qx1)
+                qy2 = -conj(qy1)
 
             self.trace[ltree.node_id].qx = qx2
             self.trace[ltree.node_id].qy = qy2
@@ -1097,11 +1094,32 @@ cdef class CarrierSignalMatrixSimulation:
             ws = self.workspaces[i]
             ws.update_parameter_values()
 
-    cdef initialise_trace_forest(self):
+    cdef initialise_trace_forest(self, optical_nodes):
         cdef TraceForest model_trace_forest = self.model._trace_forest
+        # Before we setup the workspaces some initial beam trace must be done
+        # so that workspaces can initialise themselves
         if self.is_modal:
-            self.model.beam_trace(**self.model.beam_trace_args)
+            # Make sure the model trace forest gets re-planted
+            # when building a new simulation
+            self.model._rebuild_trace_forest = True
+            LOGGER.info(
+                "Performing initial beam trace with configuration options: %s",
+                self.model.sim_trace_config,
+            )
+            self.model.beam_trace(**self.model.sim_trace_config)
             self.retrace = self.model.retrace
+            self.trace = <NodeBeamParam*> calloc(len(optical_nodes), sizeof(NodeBeamParam))
+            if not self.trace:
+                raise MemoryError()
+                
+            for i, n in enumerate(optical_nodes):
+                qx, qy = self.model.last_trace[n]
+                # NOTE set is_changing to True for all node beam params initially
+                #      so that initial scattering matrices get computed, these flags
+                #      will then be updated in _determine_changing_beam_params
+                self.trace[i] = NodeBeamParam(qx.q, qy.q, True)
+                # else: #  ddb - nothing should be accessing trace if it isn't a modal simulation?
+                #     self.trace[i] = NodeBeamParam(COMPLEX_0, COMPLEX_0, False)
 
             if self.retrace:
                 # construct the forest of changing trace trees - need to do this
