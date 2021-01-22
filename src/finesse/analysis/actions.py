@@ -703,7 +703,7 @@ class RunLocks(Action):
         ws.det_ws = [None,] * self.num_locks
 
         for i, l in enumerate(ws.locks):
-            for j, d in enumerate(sim.detectors):
+            for j, d in enumerate(sim.model.detectors):
                 if l.error_signal.name == d.name:
                     ws.det_ws[i] = sim.detector_workspaces[j]
 

@@ -60,7 +60,7 @@ cdef class MatrixSystemSolver:
                 bint is_signal_matrix
     ):
         if is_signal_matrix:
-            if not (mechanical_frequencies is not None and electrical_frequencies is not None):
+            if (mechanical_frequencies is None or electrical_frequencies is None):
                 raise Exception("Mechanical and electrical frequency containers not provided")
         else:
             if mechanical_frequencies is not None or electrical_frequencies is not None:
@@ -662,8 +662,12 @@ cdef class MatrixSystemSolver:
         if node.type == NodeType.OPTICAL:
             frequencies = self.optical_frequencies.frequencies
         elif node.type == NodeType.MECHANICAL:
+            if not self.is_signal_matrix:
+                return None
             frequencies = self.mechanical_frequencies[node].frequencies
         elif node.type == NodeType.ELECTRICAL:
+            if not self.is_signal_matrix:
+                return None
             frequencies = self.electrical_frequencies[node].frequencies
             
         if isinstance(frequency, Symbol):

@@ -161,7 +161,7 @@ class Modulator(Connector, FrequencyGenerator):
         ws.nr2 = refractive_index(self.p2) or 1
 
         ws.carrier.set_fill_function(self._fill_carrier_matrix)
-        #ws.signal.set_fill_function(self._fill_signal_matrix)
+        ws.signal.set_fill_function(self._fill_signal_matrix)
 
         # TODO ddb : change this from a dict to an array, it should just be
         # doing a direct frequency index lookup to a boolean or something
