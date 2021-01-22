@@ -94,7 +94,7 @@ cdef class CarrierSignalMatrixSimulation:
         readonly unicode name
         readonly object model
         readonly bint is_modal
-        readonly bint use_matrix_solving
+        readonly bint do_matrix_solving
 
         readonly MatrixSystemWorkspaces carrier_ws
         readonly MatrixSystemWorkspaces signal_ws

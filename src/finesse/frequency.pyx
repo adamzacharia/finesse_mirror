@@ -47,6 +47,7 @@ cdef class FrequencyContainer:
             self.frequency_info[i].audio_order = <int>self.frequencies[i].audio_order
 
             if self.frequency_info[i].audio_order:
+                assert(self.carrier_frequency_info)
                 cidx = <Py_ssize_t>self.frequencies[i].audio_carrier_index
                 self.frequency_info[i].audio_carrier_index = cidx
                 self.frequency_info[i].f_car = &self.carrier_frequency_info[cidx].f

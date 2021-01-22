@@ -186,6 +186,8 @@ class Space(Connector):
             refill |= sim.model.fsig.f.is_changing
             refill |= sim.signal.any_frequencies_changing
             ws.signal.set_fill_function(space_signal_fill)
+            ws.signal.connection_settings["P1i_P2o"] = ConnectionSetting.DIAGONAL
+            ws.signal.connection_settings["P2i_P1o"] = ConnectionSetting.DIAGONAL
             ws.signal.connection_settings["SIGPHS_P1o"] = ConnectionSetting.DIAGONAL
             ws.signal.connection_settings["SIGPHS_P2o"] = ConnectionSetting.DIAGONAL
 

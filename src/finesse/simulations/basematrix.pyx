@@ -226,10 +226,13 @@ cdef class MatrixSystemSolver:
             raise Exception("Submatricies already assigned")
 
         self._submatrices  = {}
+
+        #print(f"Is signal {self.is_signal_matrix}")
         
         from finesse.components import FrequencyGenerator, Space
         # Add in the diagonal elements of the matrix
         for n, node_info_idx in self.nodes_idx.items():
+            #print(n)
             node_inf = self._c_node_info[node_info_idx]
             Nsm = node_inf.nfreqs
             Neq = node_inf.nhoms
@@ -239,7 +242,7 @@ cdef class MatrixSystemSolver:
                 self._M.add_diagonal_elements(
                     Neq, fidx, f"I,node={n},f={freq},fidx={fidx},Neq={Neq}"
                 )
-        print("^^^^^^^^^^^", self.is_signal_matrix)
+        
         id_owner = -1
         # for everything that needs to fill the matrix...
         for ws in connector_workspaces:
@@ -253,6 +256,7 @@ cdef class MatrixSystemSolver:
 
             # For each connection this element wants...
             for name in owner._registered_connections:
+                #print(name)
                 id_connection += 1
 
                 # convert weak ref (input, output)
@@ -266,6 +270,7 @@ cdef class MatrixSystemSolver:
                 if not self.is_signal_matrix:
                     if (nio[0].type is not NodeType.OPTICAL
                         or nio[1].type is not NodeType.OPTICAL):
+                        #print("excluded", name)
                         continue
 
                 dim = 0 # Dimension of the frequency coupling matrix
@@ -332,7 +337,7 @@ cdef class MatrixSystemSolver:
                             # frequencies are different then ignore
                             continue
 
-                        print("   &&& ACCEPT ", ifreq, ofreq)
+                        #print("   &&& ACCEPT ", ifreq, ofreq)
 
                         iodx = []  # submatrix indices
                         tags = []  # descriptive naming tags for submatrix key
@@ -368,7 +373,7 @@ cdef class MatrixSystemSolver:
                         if tuple(key) not in self._submatrices:
                             smname = "{}__{}__{}".format(name, *tags)
 
-                            print("Requesting:", key)
+                            #print("Requesting:", key)
                             # Then we get a view of the underlying matrix which we set the values
                             # with. Store one for each frequency. By requesting this view we are
                             # telling the matrix that these elements should be non-zero in the
@@ -379,10 +384,13 @@ cdef class MatrixSystemSolver:
                                 setting = ConnectionSetting.MATRIX
 
                             if setting == ConnectionSetting.DIAGONAL:
+                                #print("!!!D", owner, name, self.is_signal_matrix)
                                 SM = self._M.get_sub_diagonal_view(*iodx, smname, conjugate_fill)
                             elif setting == ConnectionSetting.MATRIX:
+                                #print("!!!M", owner, name, self.is_signal_matrix)
                                 SM = self._M.get_sub_matrix_view(*iodx, smname, conjugate_fill)
                             elif setting == ConnectionSetting.DISABLED:
+                                #print("!!!DIS", owner, name, self.is_signal_matrix)
                                 SM = None
                             else:
                                 raise Exception(f"Unhandled setting {setting}")
@@ -412,6 +420,7 @@ cdef class MatrixSystemSolver:
                                 )
                             else:
                                 continue
+        #print("done")
 
     cdef update_frequency_info(self):   
         raise NotImplementedError()
@@ -421,7 +430,6 @@ cdef class MatrixSystemSolver:
 
     cdef initial_fill(self):
         cdef ConnectorWorkspace ws
-
         self.optical_frequencies.initialise_frequency_info()
         
         for ws in self.workspaces.to_initial_fill:
@@ -689,7 +697,7 @@ cdef class CarrierSignalMatrixSimulation:
         self.model = model
         self.name = name
         self.trace = NULL 
-        self.use_matrix_solving = needs_matrix  
+        self.do_matrix_solving = needs_matrix  
 
     def build(self):
         cdef:
@@ -711,7 +719,6 @@ cdef class CarrierSignalMatrixSimulation:
             nodes.extend(self.model.mechanical_nodes)
             nodes.extend(self.model.electrical_nodes)
             sf, mf, ef, umef = self.generate_signal_frequencies(nodes, cf)
-            print(sf.frequencies)
             self.signal = KLUMatrixSystemSolver("signal", nodes, sf, mf, ef, self.model_data.num_HOMs, True)
             
         # Before we setup the workspaces some initial beam trace must be done
@@ -756,7 +763,7 @@ cdef class CarrierSignalMatrixSimulation:
         if self.signal:
             self.signal.assign_submatrices(self.workspaces)
             self.signal.construct()
-            self.carrier.initial_run()
+            self.signal.initial_run()
 
         self.setup_detector_workspaces()
         
@@ -836,7 +843,7 @@ cdef class CarrierSignalMatrixSimulation:
                 return 1
 
         # compute the changing scattering matrices
-        if self.use_matrix_solving:
+        if self.do_matrix_solving:
             self.compute_knm_matrices()
 
         # update the changing Gouy phases at spaces
@@ -1135,7 +1142,7 @@ cdef class CarrierSignalMatrixSimulation:
         fcnt = FrequencyContainer(carrier_frequencies)
         return fcnt
 
-    def generate_signal_frequencies(self, nodes, carrier_optical_frequencies):
+    def generate_signal_frequencies(self, nodes, FrequencyContainer carrier_optical_frequencies):
         """Generates the optical, mechanical, and electrical frequencies that should be
         modelled by the signal simulation.
         """
@@ -1157,6 +1164,8 @@ cdef class CarrierSignalMatrixSimulation:
                             self, fm, index=2*i+1, audio_order=-1,
                             audio=True, audio_carrier_index=i)
             )
+
+        fcnt = FrequencyContainer(signal_frequencies, carrier_cnt=carrier_optical_frequencies)
 
         # Audio matrix frequencies are more complicated as they can have multiple frequencies
         # in mechanical and electrical, on a per-node basis...
@@ -1209,8 +1218,6 @@ cdef class CarrierSignalMatrixSimulation:
             set(mechanical_frequencies.values()) |
             set(electrical_frequencies.values())
         )
-
-        fcnt = FrequencyContainer(signal_frequencies)
         
         return fcnt, mechanical_frequencies, electrical_frequencies, unique_elec_mech_fcnts
                 

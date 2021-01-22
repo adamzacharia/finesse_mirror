@@ -123,7 +123,7 @@ cdef object c_laser_fill_signal(ConnectorWorkspace cws):
         # NOTE shouldn't need multiplication by corresponding power_coeff
         #      factor as this was taken into account in DC computations
         # Update this so that frequency rhs idx is store in workspace
-        j = ws.sim.carrier.field_fast(ws.node_id_car, f.audio_carrier_index, 0)
+        j = ws.sim.carrier.field_fast(ws.node_car_id, f.audio_carrier_index, 0)
         car = <complex_t*>&(ws.sim.carrier.out_view[j])
 
         (<SubCCSView>conns.SIGAMP_P1o[0][f.index]).fill_za_zm_2(factor * 0.5 * 0.5, car, 1, 1)
