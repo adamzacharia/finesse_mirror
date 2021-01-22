@@ -29,19 +29,24 @@ class QuantumNoiseDetector(Detector, NoiseDetector):
 
     node : :class:`.Node`
         Node to read output from.
+
+    nsr : bool, optional
+        If true, calculate the noise-to-signal ratio rather than the absolute
+        noise value.
     """
 
-    def __init__(self, name, node):
+    def __init__(self, name, node, nsr=False):
         Detector.__init__(
             self, name, node, dtype=np.float64, unit="1/sqrt(Hz)", label="ASD"
         )
         NoiseDetector.__init__(self, NoiseType.QUANTUM)
 
+        self.__nsr = nsr
+
         self._request_selection_vector(name)
 
     def _get_workspace(self, sims):
-        ws = QND0Workspace(self, sims)
-        ws.update_parameter_values()
+        ws = QND0Workspace(self, sims, self.__nsr)
         return ws
 
 
@@ -61,9 +66,19 @@ class QuantumNoiseDetectorDemod1(Detector, NoiseDetector):
 
     node : :class:`.Node`
         Node to read output from.
+
+    f : float
+        Demodulation frequency in Hz
+
+    phase : float
+        Demodulation phase in degrees
+
+    nsr : bool, optional
+        If true, calculate the noise-to-signal ratio rather than the absolute
+        noise value.
     """
 
-    def __init__(self, name, node, f, phase):
+    def __init__(self, name, node, f, phase, nsr=False):
         Detector.__init__(
             self, name, node, dtype=np.float64, unit="1/sqrt(Hz)", label="ASD"
         )
@@ -71,12 +86,12 @@ class QuantumNoiseDetectorDemod1(Detector, NoiseDetector):
 
         self.f = f
         self.phase = phase
+        self.__nsr = nsr
 
         self._request_selection_vector(name)
 
     def _get_workspace(self, sims):
-        ws = QNDNWorkspace(self, sims, 1)
-        ws.update_parameter_values()
+        ws = QNDNWorkspace(self, sims, 1, self.__nsr)
         return ws
 
 
@@ -98,9 +113,25 @@ class QuantumNoiseDetectorDemod2(Detector, NoiseDetector):
 
     node : :class:`.Node`
         Node to read output from.
+
+    f1 : float
+        First demodulation frequency in Hz
+
+    phase1 : float
+        First demodulation phase in degrees
+
+    f2 : float
+        Second demodulation frequency in Hz
+
+    phase2 : float
+        Second demodulation phase in degrees
+
+    nsr : bool, optional
+        If true, calculate the noise-to-signal ratio rather than the absolute
+        noise value.
     """
 
-    def __init__(self, name, node, f1, phase1, f2, phase2):
+    def __init__(self, name, node, f1, phase1, f2, phase2, nsr=False):
         Detector.__init__(
             self, name, node, dtype=np.float64, unit="1/sqrt(Hz)", label="ASD"
         )
@@ -110,12 +141,12 @@ class QuantumNoiseDetectorDemod2(Detector, NoiseDetector):
         self.f2 = f2
         self.phase1 = phase1
         self.phase2 = phase2
+        self.__nsr = nsr
 
         self._request_selection_vector(name)
 
     def _get_workspace(self, sims):
-        ws = QNDNWorkspace(self, sims, 2)
-        ws.update_parameter_values()
+        ws = QNDNWorkspace(self, sims, 2, self.__nsr)
         return ws
 
 
@@ -135,16 +166,21 @@ class QuantumShotNoiseDetector(Detector):
 
     node : :class:`.Node`
         Node to read output from.
+
+    nsr : bool, optional
+        If true, calculate the noise-to-signal ratio rather than the absolute
+        noise value.
     """
 
-    def __init__(self, name, node):
+    def __init__(self, name, node, nsr=False):
+        self.__nsr = nsr
+
         Detector.__init__(
             self, name, node, dtype=np.float64, unit="1/sqrt(Hz)", label="ASD"
         )
 
     def _get_workspace(self, sims):
-        ws = QShot0Workspace(self, sims)
-        ws.update_parameter_values()
+        ws = QShot0Workspace(self, sims, self.__nsr)
         return ws
 
 
@@ -166,19 +202,29 @@ class QuantumShotNoiseDetectorDemod1(Detector):
 
     node : :class:`.Node`
         Node to read output from.
+
+    f : float
+        Demodulation frequency in Hz
+
+    phase : float
+        Demodulation phase in degrees
+
+    nsr : bool, optional
+        If true, calculate the noise-to-signal ratio rather than the absolute
+        noise value.
     """
 
-    def __init__(self, name, node, f, phase=None):
+    def __init__(self, name, node, f, phase, nsr=False):
         Detector.__init__(
             self, name, node, dtype=np.float64, unit="1/sqrt(Hz)", label="ASD"
         )
 
         self.f = f
         self.phase = phase
+        self.__nsr = nsr
 
     def _get_workspace(self, sims):
-        ws = QShotNWorkspace(self, sims, 1)
-        ws.update_parameter_values()
+        ws = QShotNWorkspace(self, sims, 1, self.__nsr)
         return ws
 
 
@@ -202,9 +248,25 @@ class QuantumShotNoiseDetectorDemod2(Detector):
 
     node : :class:`.Node`
         Node to read output from.
+
+    f1 : float
+        First demodulation frequency in Hz
+
+    phase1 : float
+        First demodulation phase in degrees
+
+    f2 : float
+        Second demodulation frequency in Hz
+
+    phase2 : float
+        Second demodulation phase in degrees
+
+    nsr : bool, optional
+        If true, calculate the noise-to-signal ratio rather than the absolute
+        noise value.
     """
 
-    def __init__(self, name, node, f1, phase1, f2, phase2):
+    def __init__(self, name, node, f1, phase1, f2, phase2, nsr=False):
         Detector.__init__(
             self, name, node, dtype=np.float64, unit="1/sqrt(Hz)", label="ASD"
         )
@@ -213,10 +275,10 @@ class QuantumShotNoiseDetectorDemod2(Detector):
         self.f2 = f2
         self.phase1 = phase1
         self.phase2 = phase2
+        self.__nsr = nsr
 
     def _get_workspace(self, sims):
-        ws = QShotNWorkspace(self, sims, 2)
-        ws.update_parameter_values()
+        ws = QShotNWorkspace(self, sims, 2, self.__nsr)
         return ws
 
 
@@ -262,16 +324,6 @@ class GeneralQuantumNoiseDetector(Detector, NoiseDetector):
             self.__mode = "mixer"
         else:
             raise ValueError("'phases' must be as long as 'freqs'.")
-        # TODO: Make these private / have getter & setter?
-        # for i, f in enumerate(freqs):
-        #     if isinstance(f, Frequency):
-        #         pass
-        #     elif isinstance(f, SourceFrequency):
-        #         f = Frequency.from_source(f)
-        #     else:
-        #         f = SourceFrequency(self.name + "_carrier", f)
-        #         f = Frequency.from_source(f)
-        #     freqs[i] = f
         self.freqs = np.array(freqs)
         self.phases = np.array(phases)
         self.shot_only = shot_only

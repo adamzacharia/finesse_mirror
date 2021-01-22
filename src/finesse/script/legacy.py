@@ -32,12 +32,12 @@ def select_powerdetector(*args, **kwargs):
 
 def select_quantum_noisedetector(*args, **kwargs):
     shot_only = kwargs.pop("shot_only")
-    if len(args) + len(kwargs) <= 2:
+    if len(args) + len(kwargs) <= 3:
         if shot_only:
             return detectors.QuantumShotNoiseDetector(*args, **kwargs)
         else:
             return detectors.QuantumNoiseDetector(*args, **kwargs)
-    elif len(args) + len(kwargs) <= 4:
+    elif len(args) + len(kwargs) <= 5:
         new_kwargs = {}
         for k, v in kwargs.items():
             if k == "f1" or k == "phase1":
@@ -48,7 +48,7 @@ def select_quantum_noisedetector(*args, **kwargs):
             return detectors.QuantumShotNoiseDetectorDemod1(*args, **new_kwargs)
         else:
             return detectors.QuantumNoiseDetectorDemod1(*args, **new_kwargs)
-    elif len(args) + len(kwargs) <= 6:
+    elif len(args) + len(kwargs) <= 7:
         if shot_only:
             return detectors.QuantumShotNoiseDetectorDemod2(*args, **kwargs)
         else:
@@ -1101,8 +1101,8 @@ class _KatLEX(Lexer):
     PHASE = r"phase\s"
     POWER_DETECTOR = r"pd[0-9]*\s"
     PUT = r"put\*?\s"
-    QUANTUM_NOISE_DETECTOR = r"qnoised\s"
-    QUANTUM_SHOT_NOISE_DETECTOR = r"qshot\s"
+    QUANTUM_NOISE_DETECTOR = r"qnoisedS?\s"
+    QUANTUM_SHOT_NOISE_DETECTOR = r"qshotS?\s"
     RETRACE = r"retrace"
     STARTNODE = r"startnode\s"
     SCALE = r"scale\s"
@@ -1865,6 +1865,9 @@ class _KatYACC(Parser):
         params.insert(-1, "shot_only")
         values.insert(-1, False)
 
+        params.insert(-1, "nsr")
+        values.insert(-1, p[0].endswith("S"))
+
         block = self.block
         self.blocks[block]["quantum_noise_detectors"].append(dict(zip(params, values)))
         self.blocks[block]["all_detectors"].append(dict(zip(params, values)))
@@ -1884,6 +1887,9 @@ class _KatYACC(Parser):
 
         params.insert(-1, "shot_only")
         values.insert(-1, True)
+
+        params.insert(-1, "nsr")
+        values.insert(-1, p[0].endswith("S"))
 
         block = self.block
         self.blocks[block]["quantum_noise_detectors"].append(dict(zip(params, values)))
