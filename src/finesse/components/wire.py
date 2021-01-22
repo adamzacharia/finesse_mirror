@@ -112,20 +112,19 @@ class Wire(Connector):
         self._register_node_coupling("P1i_P2o", self.p1.i, self.p2.o)
 
     def _get_workspace(self, sim):
-        if sim.is_audio:
+        if sim.signal:
             _, is_changing = self._eval_parameters()
             # Most wires are zero delay, so don't bother refilling them all the time
             refill = (
-                sim.is_audio
-                and (sim.model.fsig.f.is_changing or sim.any_frequencies_changing)
+                (sim.model.fsig.f.is_changing or sim.signal.any_frequencies_changing)
                 and self.delay.is_changing
                 and self.delay != 0
             )
 
-            ws = WireWorkspace(self, sim, refill)
-            ws.frequencies = sim.electrical_frequencies[self.p1.i].frequencies
+            ws = WireWorkspace(self, sim, refill, refill)
+            ws.frequencies = sim.signal.electrical_frequencies[self.p1.i].frequencies
             # Set the fill function for this simulation
-            ws.set_fill_function(self.fill)
+            ws.signal.set_fill_function(self.fill)
             return ws
         else:
             return None

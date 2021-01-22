@@ -46,25 +46,26 @@ class MicroResonator(Connector):
         self.mech.F_z.frequencies = self.frequencies
 
     def _get_workspace(self, sim):
-        if sim.is_audio:
+        if sim.carrier.any_frequencies_changing:
+            # ddb - This case probably needs some more thought on what beatings change
+            raise NotImplementedError(
+                "Changing carrier frequencies whilst using a MicroResonant not supported yet."
+            )
+
+        if sim.signal:
             refill = (
                 sim.model.fsig.f.is_changing
                 or self.mass.is_changing
                 or self.f.is_changing
                 or self.Q.is_changing
             )
-            ws = MicroResonatorWorkspace(self, sim, refill)
-            ws.set_fill_function(self.fill)
-            ws.Fz_frequencies = sim.mechanical_frequencies[self.mech.F_z]
-            ws.z_frequencies = sim.mechanical_frequencies[self.mech.z]
+            ws = MicroResonatorWorkspace(self, sim, refill, refill)
+            ws.signal.set_fill_function(self.fill)
+            ws.Fz_frequencies = sim.signal.mechanical_frequencies[self.mech.F_z]
+            ws.z_frequencies = sim.signal.mechanical_frequencies[self.mech.z]
             return ws
-        else:
-            if sim.any_frequencies_changing:
-                # ddb - This case probably needs some more thought on what beatings change
-                raise NotImplementedError(
-                    "Changing carrier frequencies whilst using a MicroResonant not supported yet."
-                )
-            return None
+        
+        return None
 
     def _couples_frequency(self, ws, connection, frequency_in, frequency_out):
         return True

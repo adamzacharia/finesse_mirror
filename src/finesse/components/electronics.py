@@ -34,12 +34,12 @@ class ZPKNodeActuator(Connector):
         self._register_node_coupling("P1_ACT", self.p1.i, mechanical_node)
 
     def _get_workspace(self, sim):
-        if sim.is_audio:
+        if sim.signal:
             refill = sim.model.fsig.f.is_changing or any(
                 p.is_changing for p in self.parameters
             )
-            ws = FilterWorkspace(self, sim, refill)
-            ws.set_fill_function(self.fill)
+            ws = FilterWorkspace(self, sim, refill, refill)
+            ws.signal.set_fill_function(self.fill)
             ws.frequencies = sim.electrical_frequencies[self.p1.i].frequencies
             return ws
         else:
@@ -48,7 +48,7 @@ class ZPKNodeActuator(Connector):
     def fill(self, ws):
         for _ in ws.frequencies:
             # Assumes only couples to first mech frequency
-            with ws.sim.component_edge_fill3(
+            with ws.sim.signal.component_edge_fill3(
                 ws.owner_id, ws.connections.P1_ACT_idx, _.index, 0,
             ) as mat:
                 mat[:] = ws.values.gain
@@ -69,12 +69,12 @@ class Amplifier(Connector):
         self._register_node_coupling("P1_P2", self.p1.i, self.p2.o)
 
     def _get_workspace(self, sim):
-        if sim.is_audio:
+        if sim.signal:
             refill = sim.model.fsig.f.is_changing or any(
                 p.is_changing for p in self.parameters
             )
-            ws = FilterWorkspace(self, sim, refill)
-            ws.set_fill_function(self.fill)
+            ws = FilterWorkspace(self, sim, refill, refill)
+            ws.signal.set_fill_function(self.fill)
             ws.frequencies = sim.electrical_frequencies[self.p1.i].frequencies
             return ws
         else:
@@ -82,7 +82,7 @@ class Amplifier(Connector):
 
     def fill(self, ws):
         for _ in ws.frequencies:
-            with ws.sim.component_edge_fill3(
+            with ws.sim.signal.component_edge_fill3(
                 ws.owner_id, ws.connections.P1_P2_idx, 0, 0,
             ) as mat:
                 mat[:] = ws.values.gain
@@ -106,13 +106,13 @@ class Filter(Connector):
         self._register_node_coupling("P1_P2", self.p1.i, self.p2.o)
 
     def _get_workspace(self, sim):
-        if sim.is_audio:
+        if sim.signal:
             refill = sim.model.fsig.f.is_changing or any(
                 p.is_changing for p in self.parameters
             )
-            ws = FilterWorkspace(self, sim, refill)
-            ws.set_fill_function(self.fill)
-            ws.frequencies = sim.electrical_frequencies[self.p1.i].frequencies
+            ws = FilterWorkspace(self, sim, refill, refill)
+            ws.signal.set_fill_function(self.fill)
+            ws.frequencies = sim.signal.electrical_frequencies[self.p1.i].frequencies
             return ws
         else:
             return None
@@ -121,7 +121,7 @@ class Filter(Connector):
         Hz = self.eval(ws.sim.model_data.fsig)
 
         for _ in ws.frequencies:
-            with ws.sim.component_edge_fill3(
+            with ws.sim.signal.component_edge_fill3(
                 ws.owner_id, ws.connections.P1_P2_idx, 0, 0,
             ) as mat:
                 mat[:] = Hz

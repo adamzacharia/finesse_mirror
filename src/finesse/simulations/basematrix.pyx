@@ -658,7 +658,7 @@ cdef class MatrixSystemSolver:
             The frequency object.
         """
         from finesse.symbols import Symbol
-
+        
         if node.type == NodeType.OPTICAL:
             frequencies = self.optical_frequencies.frequencies
         elif node.type == NodeType.MECHANICAL:
@@ -677,7 +677,7 @@ cdef class MatrixSystemSolver:
         f_value = float(frequency)
         # otherwise do some value comparisons
         for f in frequencies:
-            if np.isclose(float(f.f), f_value, atol=1e-15):
+            if np.isclose(float(f.f), f_value, atol=1e-15, rtol=1e-15):
                 return f
 
         return None

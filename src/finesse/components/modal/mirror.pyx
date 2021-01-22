@@ -79,7 +79,6 @@ cdef class MirrorSignalConnections(MirrorOpticalConnections):
     def __cinit__(self, object mirror, MatrixSystemSolver mtx):
         cdef:
             int Nfo =  mtx.optical_frequencies.size
-        super().__cinit__(mirror, mtx)
 
         Nmz = mirror.mech.z.num_frequencies # num of mechanic frequencies
         self.P1i_Fz = SubCCSView2DArray(Nfo, Nmz)
@@ -129,11 +128,11 @@ cdef class MirrorWorkspace(KnmConnectorWorkspace):
         if sim.signal:
             # If we have a signal simulation then we need to cache some indicies
             # for grabbing data when filling
-            self.car_p1o_rhs_idx = sim.carrier_index.get_node_info(owner.p1.o)['rhs_index']
-            self.car_p2o_rhs_idx = sim.carrier_index.get_node_info(owner.p2.o)['rhs_index']
-            self.car_p1i_rhs_idx = sim.carrier_index.get_node_info(owner.p1.i)['rhs_index']
-            self.car_p2i_rhs_idx = sim.carrier_index.get_node_info(owner.p2.i)['rhs_index']
-            self.car_p_num_hom = sim.carrier_index.get_node_info(owner.p1.o)['nhoms']
+            self.car_p1o_rhs_idx = sim.carrier.get_node_info(owner.p1.o)['rhs_index']
+            self.car_p2o_rhs_idx = sim.carrier.get_node_info(owner.p2.o)['rhs_index']
+            self.car_p1i_rhs_idx = sim.carrier.get_node_info(owner.p1.i)['rhs_index']
+            self.car_p2i_rhs_idx = sim.carrier.get_node_info(owner.p2.i)['rhs_index']
+            self.car_p_num_hom =   sim.carrier.get_node_info(owner.p1.o)['nhoms']
             # Get a reference to the mechanical node frequencies
             fcnt = sim.signal.mechanical_frequencies[owner.mech.z]
             self.z_mech_freqs = fcnt.frequency_info

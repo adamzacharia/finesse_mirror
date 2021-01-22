@@ -45,7 +45,7 @@ cdef class ADWorkspace(MaskedDetectorWorkspace):
                 f = mtx.get_frequency_object(fval, owner.node)
                 if f is not None:
                     fs.append((f, mtx))
-
+                 
         if len(fs) == 0:
             raise Exception(
                 f"Error in amplitude detector {owner.name}:\n"

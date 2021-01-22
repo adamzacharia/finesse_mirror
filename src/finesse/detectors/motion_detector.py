@@ -32,12 +32,11 @@ class MotionDetector(Detector):
     def __init__(self, name, node):
         Detector.__init__(self, name, node, dtype=np.complex128, label="Motion")
 
-    def _get_workspace(self, sims):
+    def _get_workspace(self, sim):
         def output_fn(ws):
-            for sim in ws.sims:
-                if sim.is_audio:
-                    return sim.get_DC_out(self._node, 0, 0) * sim.model._x_scale
+            if ws.sim.signal:
+                return ws.sim.signal.get_out(self._node, 0, 0) * ws.sim.model._x_scale
 
-        ws = MotionDetectorWorkspace(self, sims)
+        ws = MotionDetectorWorkspace(self, sim)
         ws.set_output_fn(output_fn)
         return ws

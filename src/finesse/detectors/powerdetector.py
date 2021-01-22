@@ -95,7 +95,7 @@ class PowerDetectorDemod1(Detector):
         
         ws.setup_mask()
         # Would there be any weird situation where AC and DC homs are different?
-        ws.homs = ws.model_data.homs_view
+        ws.homs = ws.sim.model_data.homs_view
 
         if ws.is_audio_mixing:
             ws.set_output_fn(pd1_AC_output)
