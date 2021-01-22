@@ -387,12 +387,17 @@ cdef class MatrixSystemSolver:
                             else:
                                 raise Exception(f"Unhandled setting {setting}")
 
-                            if dim == 1:
-                                getattr(ws_conn, name)[ifreq.index] = SM
-                            elif dim == 2:
-                                getattr(ws_conn, name)[ifreq.index, ofreq.index] = SM
-                            else:
-                                raise Exception(f"Unhandled dimension size {dim}")
+                            try:
+                                if dim == 1:
+                                    getattr(ws_conn, name)[ifreq.index] = SM
+                                elif dim == 2:
+                                    getattr(ws_conn, name)[ifreq.index, ofreq.index] = SM
+                                else:
+                                    raise Exception(f"Unhandled dimension size {dim}")
+                            except IndexError:
+                                raise IndexError(f"Error setting submatrix to connection {name} in {owner}. "
+                                                  "Size of array of submatricies wrong, number of frequencies "
+                                                  "assumed probably incorrect.")
 
                             setattr(ws_conn, name + "_idx", id_connection)
                             self._submatrices[tuple(key)] = SM

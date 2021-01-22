@@ -20,7 +20,8 @@ cdef class ModulatorWorkspace(KnmConnectorWorkspace):
         double nr1
         double nr2
 
-        dict coupling_orders
+        dict sig_coupling_orders
+        dict car_coupling_orders
 
     cdef:
         # Indices (in sim._c_node_info and sim.trace) of nodes

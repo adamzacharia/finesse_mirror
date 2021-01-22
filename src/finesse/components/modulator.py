@@ -104,9 +104,13 @@ class Modulator(Connector, FrequencyGenerator):
     def _couples_frequency(self, ws, connection, f_in, f_out):
         if f_in == f_out:
             return True
-        elif (f_in, f_out) in ws.coupling_orders:
+        elif (f_in, f_out) in ws.car_coupling_orders:
             return True
-        elif (f_out, f_in) in ws.coupling_orders:
+        elif (f_out, f_in) in ws.car_coupling_orders:
+            return True
+        elif (f_in, f_out) in ws.sig_coupling_orders:
+            return True
+        elif (f_out, f_in) in ws.sig_coupling_orders:
             return True
         else:
             return False
@@ -162,13 +166,12 @@ class Modulator(Connector, FrequencyGenerator):
         # TODO ddb : change this from a dict to an array, it should just be
         # doing a direct frequency index lookup to a boolean or something
         # rather than having to use `in` checks all the time.
-        ws.coupling_orders = {}
+        ws.sig_coupling_orders = {}
+        ws.car_coupling_orders = {}
 
-        mtxs = (sim.carrier, sim.signal) if sim.signal else (sim.carrier,)
-
-        for mtx in mtxs:
+        def fn(mtx, coupling_orders):
             for f1 in mtx.optical_frequencies.frequencies:
-                ws.coupling_orders[f1, f1] = 0
+                coupling_orders[f1, f1] = 0
                 for f2 in mtx.optical_frequencies.frequencies:
                     df = f2.f - f1.f
                     order = df / float(self.f)
@@ -181,42 +184,38 @@ class Modulator(Connector, FrequencyGenerator):
                     order = int(round(order))
 
                     if abs(order) <= self.order:
-                        ws.coupling_orders[f1, f2] = order
-                        ws.coupling_orders[f2, f1] = -order
+                        coupling_orders[f1, f2] = order
+                        coupling_orders[f2, f1] = -order
+
+        fn(sim.carrier, ws.car_coupling_orders)
+        if sim.signal:
+            fn(sim.signal, ws.sig_coupling_orders)
 
         return ws
-
-    # def _on_unbuild(self, sim):
+        
+    # TODO ddb this doesn't get called by anything, probably should
+    # def _update_source_frequency(self, sim, freq):
     #     ws = sim.ws[self]
-    #     del ws.coupling_orders
-
-    def _update_source_frequency(self, sim, freq):
-        ws = sim.ws[self]
-
-        for f2 in self._frequencies():
-            if (freq, f2) not in ws.coupling_orders:
-                continue
-
-            df = f2.f - freq.f
-            order = df / self.f.f.eval()
-            if hasattr(order, "eval"):
-                order = order.eval()
-
-            if not order.is_integer():
-                continue
-
-            order = int(round(order))
-
-            if abs(order) <= self.order:
-                ws.coupling_orders[freq, f2] = order
-                ws.coupling_orders[f2, freq] = -order
+    #     for f2 in self._frequencies():
+    #         if (freq, f2) not in ws.coupling_orders:
+    #             continue
+    #         df = f2.f - freq.f
+    #         order = df / self.f.f.eval()
+    #         if hasattr(order, "eval"):
+    #             order = order.eval()
+    #         if not order.is_integer():
+    #             continue
+    #         order = int(round(order))
+    #         if abs(order) <= self.order:
+    #             ws.coupling_orders[freq, f2] = order
+    #             ws.coupling_orders[f2, freq] = -order
 
     def _fill_carrier_matrix(self, ws):
         # TODO ddb : move all this over to new C verions
         values, is_changing = self._eval_parameters()
-        modulator_fill(self, ws, ws.sim.carrier, ws.carrier.connections, values, ws.coupling_orders, self.mod_type)
+        modulator_fill(self, ws, ws.sim.carrier, ws.carrier.connections, values, ws.car_coupling_orders, self.mod_type)
 
     def _fill_signal_matrix(self, ws):
         # TODO ddb : move all this over to new C verions
         values, is_changing = self._eval_parameters()
-        modulator_fill(self, ws, ws.sim.signal, ws.signal.connections, values, ws.coupling_orders, self.mod_type)
+        modulator_fill(self, ws, ws.sim.signal, ws.signal.connections, values, ws.sig_coupling_orders, self.mod_type)

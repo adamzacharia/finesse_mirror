@@ -6,7 +6,7 @@ from finesse.cmatrix cimport SubCCSView, SubCCSView1DArray, SubCCSView2DArray
 from finesse.knm cimport KnmMatrix
 from finesse.simulations.base cimport ModelData, NodeBeamParam
 from finesse.frequency cimport frequency_info_t
-from finesse.simulations cimport CarrierSignalMatrixSimulation
+from finesse.simulations.basematrix cimport CarrierSignalMatrixSimulation, MatrixSystemSolver
 from finesse.symbols import Symbol
 
 import numpy as np
@@ -25,22 +25,22 @@ cdef extern from "constants.h":
     double DEG2RAD
 
 cdef class SpaceOpticalConnections:
-    def __cinit__(self, CarrierSignalMatrixSimulation sim):
+    def __cinit__(self, MatrixSystemSolver mtx):
         # Only 1D arrays of views as spaces don't
         # couple frequencies together.
-        Nf = sim.carrier.optical_frequencies.size
+        Nf = mtx.optical_frequencies.size
         self.P1i_P2o = SubCCSView1DArray(Nf)
         self.P2i_P1o = SubCCSView1DArray(Nf)
         self.opt_ptrs.P1i_P2o = <PyObject**>self.P1i_P2o.views
         self.opt_ptrs.P2i_P1o = <PyObject**>self.P2i_P1o.views
 
 cdef class SpaceSignalConnections(SpaceOpticalConnections):
-    def __cinit__(self, CarrierSignalMatrixSimulation sim):
+    def __cinit__(self, MatrixSystemSolver mtx):
         # Only 1D arrays of views as spaces don't
         # couple frequencies together.
-        if not sim.signal:
+        if not mtx.is_signal_matrix:
             raise Exception("Signal simulation not enabled")
-        Nf = sim.signal.optical_frequencies.size
+        Nf = mtx.optical_frequencies.size
         self.SIGPHS_P1o = SubCCSView2DArray(1, Nf)
         self.SIGPHS_P2o = SubCCSView2DArray(1, Nf)
         self.sig_ptrs.SIGPHS_P1o = <PyObject***>self.SIGPHS_P1o.views
@@ -57,8 +57,8 @@ cdef class SpaceWorkspace(ConnectorWorkspace):
     def __init__(self, object owner, CarrierSignalMatrixSimulation sim, bint refill):
         super().__init__(
             owner, sim, refill, refill,
-            SpaceOpticalConnections(sim),
-            SpaceSignalConnections(sim) if sim.signal else None,
+            SpaceOpticalConnections(sim.carrier),
+            SpaceSignalConnections(sim.signal) if sim.signal else None,
             SpaceValues()
         )
         # Here we cast connections and values to a non-specific object
