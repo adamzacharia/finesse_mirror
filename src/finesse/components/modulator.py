@@ -143,8 +143,12 @@ class Modulator(Connector, FrequencyGenerator):
         self.__order = int(value)
 
     def _get_workspace(self, sim):
-        refill = sim.carrier.any_frequencies_changing or sim.signal.any_frequencies_changing or any(
-            _.is_changing for _ in self.parameters
+        refill = (
+            sim.carrier.any_frequencies_changing
+            or (sim.signal.any_frequencies_changing if sim.signal is not None else False)
+            or any(
+                _.is_changing for _ in self.parameters
+            )
         )
 
         ws = ModulatorWorkspace(self, sim, refill)
@@ -153,7 +157,7 @@ class Modulator(Connector, FrequencyGenerator):
         ws.nr2 = refractive_index(self.p2) or 1
 
         ws.carrier.set_fill_function(self._fill_carrier_matrix)
-        ws.signal.set_fill_function(self._fill_signal_matrix)
+        #ws.signal.set_fill_function(self._fill_signal_matrix)
 
         # TODO ddb : change this from a dict to an array, it should just be
         # doing a direct frequency index lookup to a boolean or something
@@ -161,7 +165,7 @@ class Modulator(Connector, FrequencyGenerator):
         ws.coupling_orders = {}
 
         mtxs = (sim.carrier, sim.signal) if sim.signal else (sim.carrier,)
-        
+
         for mtx in mtxs:
             for f1 in mtx.optical_frequencies.frequencies:
                 ws.coupling_orders[f1, f1] = 0

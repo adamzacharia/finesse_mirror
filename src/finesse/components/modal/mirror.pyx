@@ -565,13 +565,16 @@ cdef void multiple_z_mechanical_freq_signal_calc (
         const complex_t* c_p1_o = NULL
         const complex_t* c_p2_o = NULL
         Py_ssize_t i, j
-        frequency_info_t c, s
+        frequency_info_t *c
+        frequency_info_t *s
+        frequency_info_t *ofrequencies = ws.sim.carrier.optical_frequencies.frequency_info
+        Py_ssize_t osize = ws.sim.carrier.optical_frequencies.size
         double fs, fc, fm
 
-    for i in range(ws.sim.DC.num_frequencies): # Loop over optical DC
+    for i in range(osize): # Loop over optical DC
         for j in range(ws.z_mech_freqs_size): # Loop over mechanical frequencies
             fs = freq.f
-            fc = ws.sim.DC.frequency_info[i].f
+            fc = ofrequencies[i].f
             fm = ws.z_mech_freqs[j].f
 
             if (fc-fs == fm) or (fs-fc == fm):

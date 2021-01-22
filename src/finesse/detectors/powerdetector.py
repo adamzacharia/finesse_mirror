@@ -72,14 +72,8 @@ class PowerDetectorDemod1(Detector):
         self.f = f
         self.phase = phase
 
-    def _get_workspace(self, sims):
-        """
-        All the sims should have been started now
-        When the simulation has started we can grab
-        references from all the simulations
-        that we will need for computing this output.
-        """
-        ws = PD1Workspace(self, sims)
+    def _get_workspace(self, sim):
+        ws = PD1Workspace(self, sim)
 
         ws.is_f_changing = self.f.is_changing
         ws.is_phase_changing = self.phase.is_changing
@@ -93,21 +87,15 @@ class PowerDetectorDemod1(Detector):
             ws.output_real = False
             self._set_dtype(np.complex128)
 
-        for sim in sims:
-            if sim.is_audio:
-                ws.AC = sim
-                ws.DC = sim.DC
-                ws.ac_node_id = sim.node_id(self._node)
-                ws.dc_node_id = sim.DC.node_id(self._node)
-                ws.is_audio_mixing = check_is_audio(ws, self.f)
-            else:
-                ws.DC = sim
-                ws.AC = None
-                ws.dc_node_id = sim.node_id(self._node)
-
-        ws.setup_mask(ws.DC)
+        
+        ws.dc_node_id = sim.carrier.node_id(self._node)
+        if sim.signal:
+            ws.ac_node_id = sim.signal.node_id(self._node)
+            ws.is_audio_mixing = check_is_audio(ws, self.f)
+        
+        ws.setup_mask()
         # Would there be any weird situation where AC and DC homs are different?
-        ws.homs = ws.DC.model_data.homs_view
+        ws.homs = ws.model_data.homs_view
 
         if ws.is_audio_mixing:
             ws.set_output_fn(pd1_AC_output)
@@ -200,9 +188,9 @@ class PowerDetectorDemod2(Detector):
                 )
             ws.is_audio_mixing = check_is_audio(ws, self.f2)
 
-        ws.setup_mask(ws.DC)
+        ws.setup_mask()
         # Would there be any weird situation where AC and DC homs are different?
-        ws.homs = ws.DC.model_data.homs_view
+        ws.homs = ws.sim.model_data.homs_view
 
         if ws.is_audio_mixing:
             ws.set_output_fn(pd2_AC_output)

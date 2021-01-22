@@ -239,7 +239,7 @@ cdef class MatrixSystemSolver:
                 self._M.add_diagonal_elements(
                     Neq, fidx, f"I,node={n},f={freq},fidx={fidx},Neq={Neq}"
                 )
-
+        print("^^^^^^^^^^^", self.is_signal_matrix)
         id_owner = -1
         # for everything that needs to fill the matrix...
         for ws in connector_workspaces:
@@ -332,7 +332,7 @@ cdef class MatrixSystemSolver:
                             # frequencies are different then ignore
                             continue
 
-                        #print("   &&& ACCEPT ", ifreq, ofreq)
+                        print("   &&& ACCEPT ", ifreq, ofreq)
 
                         iodx = []  # submatrix indices
                         tags = []  # descriptive naming tags for submatrix key
@@ -368,7 +368,7 @@ cdef class MatrixSystemSolver:
                         if tuple(key) not in self._submatrices:
                             smname = "{}__{}__{}".format(name, *tags)
 
-                            # print("Requesting:", *iodx, self.name, smname, i, j, nio)
+                            print("Requesting:", key)
                             # Then we get a view of the underlying matrix which we set the values
                             # with. Store one for each frequency. By requesting this view we are
                             # telling the matrix that these elements should be non-zero in the
@@ -706,6 +706,7 @@ cdef class CarrierSignalMatrixSimulation:
             nodes.extend(self.model.mechanical_nodes)
             nodes.extend(self.model.electrical_nodes)
             sf, mf, ef, umef = self.generate_signal_frequencies(nodes, cf)
+            print(sf.frequencies)
             self.signal = KLUMatrixSystemSolver("signal", nodes, sf, mf, ef, self.model_data.num_HOMs, True)
             
         # Before we setup the workspaces some initial beam trace must be done
