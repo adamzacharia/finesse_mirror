@@ -18,10 +18,10 @@ ctypedef np.complex128_t complex_t
 """Dense complex matrix, C-contiguous."""
 cdef struct DenseZMatrix:
     complex_t *ptr
-    int stride1 # in units of 16 bytes
-    int stride2 # in units of 16 bytes
-    int size1
-    int size2
+    Py_ssize_t stride1 # in units of 16 bytes
+    Py_ssize_t stride2 # in units of 16 bytes
+    Py_ssize_t size1
+    Py_ssize_t size2
     
 cpdef inline double cnorm(complex_t z) nogil:
     return creal(z) * creal(z) + cimag(z) * cimag(z)
