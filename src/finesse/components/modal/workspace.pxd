@@ -1,8 +1,9 @@
 from finesse.components.workspace cimport ConnectorWorkspace
 from finesse.knm cimport KnmWorkspace
-from finesse.simulations.base cimport BaseSimulation, NodeBeamParam
-from finesse.cymath cimport complex_t
-
+from finesse.simulations.base cimport NodeBeamParam
+from finesse.simulations.basematrix cimport CarrierSignalMatrixSimulation
+from finesse.cymath.complex cimport complex_t, DenseZMatrix
+from cpython.ref cimport PyObject
 import numpy as np
 cimport numpy as np
 
@@ -24,6 +25,8 @@ cdef struct KnmInfo:
     double *beta_y
     double beta_y_factor
     double beta_x_factor
+    # Pointer to a KnmMatrix
+    DenseZMatrix *mtx
 
 cdef class KnmConnectorWorkspace(ConnectorWorkspace):
     # Sequence of string reprs of the optical couplings
