@@ -73,12 +73,6 @@ cdef class FrequencyContainer:
         for i in range(self.size):
             self.frequency_info[i].f = <double>self.frequencies[i].f
 
-        # if self.is_audio:
-        #     for i in range(len(self.unique_fcnt)):
-        #         fcnt = self.unique_fcnt[i]
-        #         for j in range(fcnt.size):
-        #             fcnt.frequency_info[j].f = <double>fcnt.frequencies[j].f
-
 def generate_frequency_list(model):
     """
     For a given model a symbolic list of frequencies is generated.

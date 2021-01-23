@@ -67,6 +67,8 @@ cdef class MatrixSystemSolver:
                 raise Exception("Mechanical and electrical frequency containers incorrectly provided for carrier simulation")
         assert(num_optical_homs >= 1)
 
+        self.is_signal_matrix = is_signal_matrix
+        self.manual_rhs = False
         self.workspaces = MatrixSystemWorkspaces()
         self._M = matrix_type(name)
         self.out_view = None
@@ -74,8 +76,18 @@ cdef class MatrixSystemSolver:
         self.optical_frequencies = optical_frequencies
         self.mechanical_frequencies = mechanical_frequencies
         self.electrical_frequencies = electrical_frequencies
-        self.is_signal_matrix = is_signal_matrix
-        self.manual_rhs = False
+
+        if is_signal_matrix:
+            # Get the unique FrequencyContainer objects for filling the info of.
+            # This could be more optimal and dive into the references and check if
+            # frequency containers are actually unique, but this mostly just stops
+            # there being 100s of fsig containers from each node
+            # TODO - optimise this away from a tuple
+            self.unique_elec_mech_fcnts = tuple(
+                set(mechanical_frequencies.values()) |
+                set(electrical_frequencies.values())
+            )
+
         self.any_frequencies_changing = False
         # Global flag for if any frequency is changing
         for _f in self.optical_frequencies.frequencies:
@@ -423,7 +435,10 @@ cdef class MatrixSystemSolver:
         #print("done")
 
     cdef update_frequency_info(self):   
-        raise NotImplementedError()
+        self.optical_frequencies.update_frequency_info()
+        if self.is_signal_matrix:
+            for i in range(len(self.unique_elec_mech_fcnts)):
+                fcnt = self.s[i].update_frequency_info()
 
     cdef solve(self):
         raise NotImplementedError()
@@ -449,7 +464,7 @@ cdef class MatrixSystemSolver:
         cdef ConnectorWorkspace ws
         cdef ConnectorMatrixSimulationInfo sys_ws
         if self.any_frequencies_changing:
-            self._update_frequency_info()
+            self.update_frequency_info()
 
         for i in range(self.workspaces.num_to_refill):
             ws = <ConnectorWorkspace>self.workspaces.ptr_to_refill[i]
@@ -722,7 +737,7 @@ cdef class CarrierSignalMatrixSimulation:
             nodes = onodes.copy()
             nodes.extend(self.model.mechanical_nodes)
             nodes.extend(self.model.electrical_nodes)
-            sf, mf, ef, umef = self.generate_signal_frequencies(nodes, cf)
+            sf, mf, ef = self.generate_signal_frequencies(nodes, cf)
             self.signal = KLUMatrixSystemSolver("signal", nodes, sf, mf, ef, self.model_data.num_HOMs, True)
         
         self.initialise_trace_forest(onodes)
@@ -1195,6 +1210,7 @@ cdef class CarrierSignalMatrixSimulation:
             (Frequency("fsig", self, self.model.fsig.f.ref, index=0), )
         )
 
+
         for node in nodes:
             if node.type == NodeType.OPTICAL:
                 continue
@@ -1231,17 +1247,7 @@ cdef class CarrierSignalMatrixSimulation:
             else:
                 raise ValueError("Unexpected")
 
-        # Get the unique FrequencyContainer objects for filling the info of.
-        # This could be more optimal and dive into the references and check if
-        # frequency containers are actually unique, but this mostly just stops
-        # there being 100s of fsig containers
-        # TODO - optimise this away from a tuple
-        unique_elec_mech_fcnts = tuple(
-            set(mechanical_frequencies.values()) |
-            set(electrical_frequencies.values())
-        )
-        
-        return fcnt, mechanical_frequencies, electrical_frequencies, unique_elec_mech_fcnts
+        return fcnt, mechanical_frequencies, electrical_frequencies
                 
     cpdef initialise_workspaces(self):
         from finesse.components import Connector, Cavity, Variable

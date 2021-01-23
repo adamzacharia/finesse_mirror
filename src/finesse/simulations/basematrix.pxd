@@ -37,7 +37,7 @@ cdef class MatrixSystemSolver:
         readonly FrequencyContainer optical_frequencies
         readonly dict mechanical_frequencies
         readonly dict electrical_frequencies
-        readonly tuple unique_fcnt # Unique frequency containers for mech/elec
+        readonly tuple unique_elec_mech_fcnts # Unique frequency containers for mech/elec
         readonly int nhoms  
         const complex_t[::1] out_view
         readonly bint any_frequencies_changing
