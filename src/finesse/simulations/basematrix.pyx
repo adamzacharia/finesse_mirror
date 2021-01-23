@@ -749,29 +749,30 @@ cdef class CarrierSignalMatrixSimulation:
             #     - scattering matrices
             #     - space Gouy phases
             #     - laser tem Gouy phases
-            self.compute_knm_matrices()
+            if self.do_matrix_solving:
+                self.compute_knm_matrices()
             self.set_gouy_phases()
             # ... then determine which beam parameters will be changing
             # so that only the items from above which change get
             # re-computed on subsequent calls to their respective functions
             self._determine_changing_beam_params()
         
-        self.carrier.assign_submatrices(self.workspaces)
-        self.carrier.construct()
-        self.carrier.initial_run()
+        if self.do_matrix_solving:
+            self.carrier.assign_submatrices(self.workspaces)
+            self.carrier.construct()
+            self.carrier.initial_run()
 
-        if self.signal:
-            self.signal.assign_submatrices(self.workspaces)
-            self.signal.construct()
-            self.signal.initial_run()
+            if self.signal:
+                self.signal.assign_submatrices(self.workspaces)
+                self.signal.construct()
+                self.signal.initial_run()
 
         self.setup_detector_workspaces()
         
     def unbuild(self):
-        pass
         #self._unbuild()
         #self._clear_workspace()
-        #self._submatrices = None
+        self._submatrices = None
 
         # Code below can be used in debug mode to determine if anyone is keeping any
         # references to this matrix object, meaning its memory can't be freed.
@@ -1064,7 +1065,8 @@ cdef class CarrierSignalMatrixSimulation:
             if status:
                 return status
 
-        self.carrier.run()
+        if self.do_matrix_solving:
+            self.carrier.run()
         return 0
 
     cpdef run_signal(self):
@@ -1074,7 +1076,8 @@ cdef class CarrierSignalMatrixSimulation:
         """
         self.model_data.fsig = self.model.fsig.f.value
         # Probably some other preparatory stuff needs to go here in the future
-        self.signal.run()
+        if self.do_matrix_solving:
+            self.signal.run()
         
     def setup_detector_workspaces(self):
         # Once the simulations are started we can tell all the detectors to

@@ -2051,21 +2051,21 @@ class Model:
         self.__is_built = True
         self.__toggle_param_locks(True)
         
+        
+        # TODO ddb I like this AccesSimulation idea but I think there's
+        # some more refactoring to do with the simulations. Maybe
+        #   BaseSimulation > TraceSimulation > CarrierSignalMatrixSimulation
+
         needs_matrix = (
             any(d.needs_fields for d in self.detectors) or self.fsig.f.value is not None
         )
-
-        if not needs_matrix:
-            raise Exception("This probably doesn't work yet, ddb...")
-        
-        # TODO ddb add in AccessSimulation here
-        # from finesse.simulations import AccessSimulation 
-
         # so far the only simulation we can build is a carrier+signal matrix type
         # of simulation. Eventually here we need some logic to decide what to run
         # and return the relevant simulation object.
         from finesse.simulations.basematrix import CarrierSignalMatrixSimulation
         return CarrierSignalMatrixSimulation(self, "sim", needs_matrix=needs_matrix)
+
+        
 
     @contextmanager
     def built(self):
