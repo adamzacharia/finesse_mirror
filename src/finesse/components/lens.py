@@ -173,58 +173,68 @@ class Lens(Connector):
         if "y" in direction:  # TODO (sjr) Change to fy
             self.f = fnew(self.f.value)
 
-    def _fill_matrix(self, ws):
-        for freq in ws.sim.frequencies:
-            with ws.sim.component_edge_fill3(
-                ws.owner_id, ws.connections.P1i_P2o_idx, freq.index, freq.index,
+    def _fill_optical_matrix(self, ws, matrix, connections):
+        for freq in matrix.optical_frequencies.frequencies:
+            with matrix.component_edge_fill3(
+                ws.owner_id, connections.P1i_P2o_idx, freq.index, freq.index,
             ) as mat:
                 mat[:] = ws.K12.data
 
-            with ws.sim.component_edge_fill3(
-                ws.owner_id, ws.connections.P2i_P1o_idx, freq.index, freq.index,
+            with matrix.component_edge_fill3(
+                ws.owner_id, connections.P2i_P1o_idx, freq.index, freq.index,
             ) as mat:
                 mat[:] = ws.K21.data
 
+    def _fill_carrier(self, ws):
+        self._fill_optical_matrix(ws, ws.sim.carrier, ws.carrier.connections)
+
+    def _fill_signal(self, ws):
+        self._fill_optical_matrix(ws, ws.sim.signal, ws.signal.connections)
+
     def _get_workspace(self, sim):
-        _, is_changing = self._eval_parameters()
-        refill = self in sim.trace_forest.changing_components or len(is_changing)
+        from finesse.simulations.basematrix import CarrierSignalMatrixSimulation
+        
+        if isinstance(sim, CarrierSignalMatrixSimulation):
+            _, is_changing = self._eval_parameters()
+            refill = self in sim.trace_forest.changing_components or len(is_changing)
 
-        ws = LensWorkspace(self, sim, refill)
-        # This assumes that nr1/nr2 cannot change during a simulation
-        ws.nr1 = refractive_index(self.p1) or 1
-        ws.nr2 = refractive_index(self.p2) or 1
+            ws = LensWorkspace(self, sim, refill)
+            # This assumes that nr1/nr2 cannot change during a simulation
+            ws.nr1 = refractive_index(self.p1) or 1
+            ws.nr2 = refractive_index(self.p2) or 1
+            # TODO ddb refractive index should be equal on
+            # both sides of the lens as we are using the thin
+            # lens approximation
+            assert(ws.nr1 == ws.nr2)
 
-        # TODO ddb refractive index should be equal on
-        # both sides of the lens as we are using the thin
-        # lens approximation
-        assert(ws.nr1 == ws.nr2)
+            ws.carrier.set_fill_function(self._fill_carrier)
+            ws.signal.set_fill_function(self._fill_signal)
 
-        ws.set_fill_fn(self._fill_matrix)
+            if sim.is_modal:
+                key = (self.p1.i, self.p2.o, "x")
+                _, ws.abcd_x = self._abcd_matrices[key]
+                key = (self.p1.i, self.p2.o, "y")
+                _, ws.abcd_y = self._abcd_matrices[key]
+                # Set the coupling matrix information
+                # ABCDs are same in each direction
+                ws.set_knm_info(
+                    "P1i_P2o",
+                    abcd_x = ws.abcd_x,
+                    abcd_y = ws.abcd_y,
+                    nr1 = ws.nr1,
+                    nr2 = ws.nr2,
+                    is_transmission = True
+                )
+                # TODO nr reversed here for now until it's forced to be same on both sides
+                ws.set_knm_info(
+                    "P2i_P1o",
+                    abcd_x = ws.abcd_x,
+                    abcd_y = ws.abcd_y,
+                    nr1 = ws.nr2,
+                    nr2 = ws.nr1,
+                    is_transmission = True
+                )
 
-        if sim.is_modal:
-            key = (self.p1.i, self.p2.o, "x")
-            _, ws.abcd_x = self._abcd_matrices[key]
-            key = (self.p1.i, self.p2.o, "y")
-            _, ws.abcd_y = self._abcd_matrices[key]
-
-            # Set the coupling matrix information
-            # ABCDs are same in each direction
-            ws.set_knm_info(
-                "P1i_P2o",
-                abcd_x = ws.abcd_x,
-                abcd_y = ws.abcd_y,
-                nr1 = ws.nr1,
-                nr2 = ws.nr2,
-                is_transmission = True
-            )
-            # TODO nr reversed here for now until it's forced to be same on both sides
-            ws.set_knm_info(
-                "P2i_P1o",
-                abcd_x = ws.abcd_x,
-                abcd_y = ws.abcd_y,
-                nr1 = ws.nr2,
-                nr2 = ws.nr1,
-                is_transmission = True
-            )
-
-        return ws
+            return ws
+        else:
+            raise Exception(f"Lens does not handle a simulation of type {sim}")

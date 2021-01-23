@@ -1,8 +1,9 @@
 from finesse.cmatrix cimport SubCCSView, SubCCSView1DArray, SubCCSView2DArray
 from finesse.knm cimport KnmMatrix, KnmWorkspace
 from finesse.cymath cimport complex_t
-from finesse.simulations.base cimport frequency_info_t, ModelData, NodeBeamParam
-from finesse.simulations cimport BaseSimulation
+from finesse.simulations.base cimport ModelData, NodeBeamParam
+from finesse.frequency cimport frequency_info_t
+from finesse.simulations.basematrix cimport MatrixSystemSolver, CarrierSignalMatrixSimulation
 from finesse.element cimport BaseCValues
 from finesse.components.workspace cimport ConnectorWorkspace, FillFuncWrapper
 from finesse.components.modal.workspace cimport KnmConnectorWorkspace
@@ -20,7 +21,31 @@ from cpython.ref cimport PyObject
 import numpy as np
 cimport numpy as np
 
-cdef class BeamsplitterConnections:
+cdef struct bs_optical_connections:
+    PyObject** P1i_P2o
+    PyObject** P2i_P1o
+    PyObject** P3i_P4o
+    PyObject** P4i_P3o
+    PyObject** P1i_P3o
+    PyObject** P3i_P1o
+    PyObject** P2i_P4o
+    PyObject** P4i_P2o
+
+cdef struct bs_signal_connections:
+    PyObject*** P1i_Fz
+    PyObject*** P1o_Fz
+    PyObject*** P2i_Fz
+    PyObject*** P2o_Fz
+    PyObject*** P3i_Fz
+    PyObject*** P3o_Fz
+    PyObject*** P4i_Fz
+    PyObject*** P4o_Fz
+    PyObject*** Z_P1o
+    PyObject*** Z_P2o
+    PyObject*** Z_P3o
+    PyObject*** Z_P4o
+
+cdef class BeamsplitterOpticalConnections:
     cdef public:
         Py_ssize_t P1i_P2o_idx
         Py_ssize_t P2i_P1o_idx
@@ -30,19 +55,7 @@ cdef class BeamsplitterConnections:
         Py_ssize_t P3i_P1o_idx
         Py_ssize_t P2i_P4o_idx
         Py_ssize_t P4i_P2o_idx
-        Py_ssize_t P1i_Z_idx
-        Py_ssize_t P1o_Z_idx
-        Py_ssize_t P2i_Z_idx
-        Py_ssize_t P2o_Z_idx
-        Py_ssize_t P3i_Z_idx
-        Py_ssize_t P3o_Z_idx
-        Py_ssize_t P4i_Z_idx
-        Py_ssize_t P4o_Z_idx
-        Py_ssize_t Z_P1o_idx
-        Py_ssize_t Z_P2o_idx
-        Py_ssize_t Z_P3o_idx
-        Py_ssize_t Z_P4o_idx
-
+    cdef readonly:
         SubCCSView1DArray P1i_P2o
         SubCCSView1DArray P2i_P1o
         SubCCSView1DArray P3i_P4o
@@ -51,20 +64,39 @@ cdef class BeamsplitterConnections:
         SubCCSView1DArray P3i_P1o
         SubCCSView1DArray P2i_P4o
         SubCCSView1DArray P4i_P2o
+    cdef:
+        bs_optical_connections opt_conn_ptrs
 
-        SubCCSView2DArray P1i_Z
-        SubCCSView2DArray P1o_Z
-        SubCCSView2DArray P2i_Z
-        SubCCSView2DArray P2o_Z
-        SubCCSView2DArray P3i_Z
-        SubCCSView2DArray P3o_Z
-        SubCCSView2DArray P4i_Z
-        SubCCSView2DArray P4o_Z
+
+cdef class BeamsplitterSignalConnections(BeamsplitterOpticalConnections):
+    cdef public:
+        Py_ssize_t P1i_Fz_idx
+        Py_ssize_t P1o_Fz_idx
+        Py_ssize_t P2i_Fz_idx
+        Py_ssize_t P2o_Fz_idx
+        Py_ssize_t P3i_Fz_idx
+        Py_ssize_t P3o_Fz_idx
+        Py_ssize_t P4i_Fz_idx
+        Py_ssize_t P4o_Fz_idx
+        Py_ssize_t Z_P1o_idx
+        Py_ssize_t Z_P2o_idx
+        Py_ssize_t Z_P3o_idx
+        Py_ssize_t Z_P4o_idx
+    cdef readonly:
+        SubCCSView2DArray P1i_Fz
+        SubCCSView2DArray P1o_Fz
+        SubCCSView2DArray P2i_Fz
+        SubCCSView2DArray P2o_Fz
+        SubCCSView2DArray P3i_Fz
+        SubCCSView2DArray P3o_Fz
+        SubCCSView2DArray P4i_Fz
+        SubCCSView2DArray P4o_Fz
         SubCCSView2DArray Z_P1o
         SubCCSView2DArray Z_P2o
         SubCCSView2DArray Z_P3o
         SubCCSView2DArray Z_P4o
-
+    cdef:
+        bs_signal_connections sig_conn_ptrs
 
 cdef class BeamsplitterValues(BaseCValues):
     cdef public:
@@ -142,7 +174,8 @@ cdef class BeamsplitterWorkspace(KnmConnectorWorkspace):
 
     cdef:
         BeamsplitterValues bv
-        BeamsplitterConnections bc
+        BeamsplitterOpticalConnections boc
+        BeamsplitterSignalConnections bsc
 
         # Indices (in sim._c_node_info and sim.trace) of nodes
         Py_ssize_t P1i_id
@@ -193,4 +226,5 @@ cdef class BeamsplitterWorkspace(KnmConnectorWorkspace):
     cdef void compute_scattering_matrices(self)
 
 
-cdef object c_beamsplitter_fill(ConnectorWorkspace cws)
+cdef object c_beamsplitter_carrier_fill(ConnectorWorkspace cws)
+cdef object c_beamsplitter_signal_fill(ConnectorWorkspace cws)

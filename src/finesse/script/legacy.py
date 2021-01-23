@@ -381,6 +381,7 @@ class KatParser(BaseKatParser):
                     else:
                         setattr(component, attr, val)
 
+        cavities = []
         # Create cavities
         for block, d in blocks.items():
             for cav in d["cavities"]:
@@ -394,11 +395,16 @@ class KatParser(BaseKatParser):
                     raise KeyError(f"Node '{cav['node2']}' not in model.")
                 node1 = getattr(model.elements[comp1[0]], f"p{comp1[1]}")
                 node2 = getattr(model.elements[comp2[0]], f"p{comp2[1]}")
-                if comp1[0] != comp2[0]:
-                    model.add(components.Cavity(cav["name"], node1.o, node2.i))
-                else:
-                    model.add(components.Cavity(cav["name"], node1.o))
 
+                if comp1[0] != comp2[0]:
+                    cav = components.Cavity(cav["name"], node1.o, node2.i)
+                else:
+                    cav = components.Cavity(cav["name"], node1.o)
+
+                model.add(cav)
+                cavities.append(cav)
+
+        gausses = []
         # Gauss commands
         for block, d in blocks.items():
             for gauss in d["gauss"]:
@@ -423,7 +429,16 @@ class KatParser(BaseKatParser):
                     gauss_kwargs["w0"] = gauss["w0x"]
                     gauss_kwargs["z"] = gauss["zx"]
 
-                model.add(gaussian.Gauss(gauss["name"], node, **gauss_kwargs))
+                gauss_obj = components.Gauss(gauss["name"], node, **gauss_kwargs)
+                model.add(gauss_obj)
+                gausses.append(gauss_obj)
+
+        # Want to keep Finesse 2 behaviour as much as possible in legacy parsing, so
+        # here we set the priority values of the dependencies based on the order in
+        # which the cavities and gausses were parsed to be consistent with Finesse 2
+        Ndeps = len(cavities) + len(gausses)
+        for i, dep in enumerate(cavities + gausses):
+            dep.priority = Ndeps - i
 
         # Max TEM
         for block, d in blocks.items():
@@ -456,7 +471,17 @@ class KatParser(BaseKatParser):
             if d["startnode"] is not None:
                 comp = nodes[d["startnode"]]
                 node = getattr(model.elements[comp[0]], f"p{comp[1]}").o
-                model.beam_trace_args["startnode"] = node
+                associated_gauss = model.gauss_commands.get(node)
+                if associated_gauss is None:
+                    LOGGER.error(
+                        "startnode %s does not correspond to any Gauss command.",
+                        node.full_name,
+                    )
+
+                # Get the current maximum priority (guaranteed to be first dependency)
+                max_priority = model.trace_order[0].priority
+                # Set the startnode Gauss as the new highest priority
+                associated_gauss.priority = max_priority + 1
 
         # Input TEMs
         for block, d in blocks.items():
@@ -961,7 +986,6 @@ class _KatLEX(Lexer):
         "MIRROR",
         "MODULATOR",
         "MOTION_DETECTOR",
-        "NOPLOT",
         "NOXAXIS",
         "PDTYPE",
         "PHASE",
@@ -984,8 +1008,10 @@ class _KatLEX(Lexer):
 
     @_(
         "color",
+        "conf",
         "debug",
         "gnuterm",
+        "noplot",
         "pause",
         "printmatrix",
         "pyterm",
@@ -1001,7 +1027,28 @@ class _KatLEX(Lexer):
         line = self.text.split("\n")[self.lineno - 1]
         self.index += len(line) - len(t.value)
 
-    @_("multi")
+    @_(
+        "multi",
+        "pdS",
+        "pdN",
+        "hd",
+        "qd",
+        "sd",
+        "qhd",
+        "qhdS",
+        "qhdN",
+        "pgaind",
+        "fadd",
+        "map",
+        "knm",
+        "smotion",
+        "vacuum",
+        "tf",
+        "tf2",
+        "func",
+        "diff",
+        "deriv_h",
+    )
     def not_implemented(self, t):
         self.warnings.append(
             (f"Command '{t.value}' not yet implemented.", self.lineno, 1)
@@ -1039,7 +1086,6 @@ class _KatLEX(Lexer):
     MAXTEM = r"maxtem\s"
     MODULATOR = r"mod\s"
     MIRROR = r"(mirror|m[1-2]?)\s"
-    NOPLOT = r"noplot\s"
     NOXAXIS = r"noxaxis"
     PDTYPE = r"pdtype\s"
     PHASE = r"phase\s"
@@ -1217,11 +1263,6 @@ class _KatLEX(Lexer):
         return t
 
     def MOTION_DETECTOR(self, t):
-        self.push_state(_KatComponentLEX)
-        t.value = t.value.strip()
-        return t
-
-    def NOPLOT(self, t):
         self.push_state(_KatComponentLEX)
         t.value = t.value.strip()
         return t
@@ -1483,7 +1524,6 @@ class _KatYACC(Parser):
             "scales": [],
             "tems": [],
             "masks": [],
-            "noplots": [],
             "xaxis": None,
             "x2axis": None,
             "x3axis": None,
@@ -1978,14 +2018,6 @@ class _KatYACC(Parser):
         # ignoring factor as masks in Finesse 3 just zero the given field
         self.blocks[block]["masks"].append(dict(zip(params[:-1], values[:-1])))
 
-    @_("NOPLOT STRING")
-    def instruction(self, p):
-        params = ["output"]
-        values = [p[i] for i in range(1, len(p))]
-
-        block = self.block
-        self.blocks[block]["noplots"].append(dict(zip(params, values)))
-
     @_("LAMBDA NUMBER")
     def instruction(self, p):
         block = self.block
@@ -2134,7 +2166,6 @@ class KatParserError(ValueError):  # __NODOC__
         r"m2\s": "m2 name R L phi node1 node2",
         r"m1\s": "m1 name T L phi node1 node2",
         r"m\s": "m name R T phi node1 node2",
-        r"noplot\s": "noplot output",
         r"noxaxis": None,
         r"pd\s": "pd[n] name [f1 [phase1 [f2 [phase2 [...] ] ] ] ] node[*]",
         r"phase\s": "phase 0-7",

@@ -10,7 +10,7 @@ from finesse.solutions.beamtrace import (
     ABCDSolution,
     PropagationSolution,
     AstigmaticPropagationSolution,
-    SimulationTraceSolution,
+    BeamTraceSolution,
 )
 
 __all__ = (
@@ -19,5 +19,5 @@ __all__ = (
     "ABCDSolution",
     "PropagationSolution",
     "AstigmaticPropagationSolution",
-    "SimulationTraceSolution",
+    "BeamTraceSolution",
 )

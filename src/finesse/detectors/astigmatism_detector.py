@@ -25,5 +25,5 @@ class AstigmatismDetector(Detector):
     def needs_fields(self):
         return False
 
-    def _get_workspace(self, sims):
-        return AstigmatismDetectorWorkspace(self, sims)
+    def _get_workspace(self, sim):
+        return AstigmatismDetectorWorkspace(self, sim)

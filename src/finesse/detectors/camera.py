@@ -30,7 +30,7 @@ from finesse.detectors.compute import (
     field_camera_output,
     ccd_output,
 )
-from finesse.utilities.misc import find_nearest
+from finesse.utilities.misc import find_nearest, is_iterable
 
 
 LOGGER = logging.getLogger(__name__)
@@ -78,8 +78,8 @@ class Camera(Detector, ABC):
     # TODO (sjr) Need to re-implement a method for re-constructing CameraWorkspace.frequencies
     #            if any frequency in DC.frequencies is changing
 
-    def _common_workspace_params(self, DC):
-        node_q_map = DC.model.last_trace
+    def _common_workspace_params(self, sim):
+        node_q_map = sim.model.last_trace
         qx, qy = node_q_map[self._node]
 
         if self.is_waist_scaled:
@@ -365,12 +365,10 @@ class CCD(CCDCamera, Image):
         Image.__init__(self, xlim, ylim, npts, dtype=np.float64)
         CCDCamera.__init__(self, name, node, w0_scaled)
 
-    def _get_workspace(self, sims):
-        DC = sims[0]
+    def _get_workspace(self, sim):
+        x, y, qx, qy = self._common_workspace_params(sim)
 
-        x, y, qx, qy = self._common_workspace_params(DC)
-
-        ws = CCDWorkspace(self, sims, x, y, self._out)
+        ws = CCDWorkspace(self, sim, x, y, self._out)
         ws.pre_compute_geometries(qx, qy)
         ws.cache()
 
@@ -421,12 +419,10 @@ class CCDScanLine(CCDCamera, ScanLine):
         ScanLine.__init__(self, x, y, npts, direction, dtype=np.float64)
         CCDCamera.__init__(self, name, node, w0_scaled, label=label, unit=unit)
 
-    def _get_workspace(self, sims):
-        DC = sims[0]
+    def _get_workspace(self, sim):
+        x, y, qx, qy = self._common_workspace_params(sim)
 
-        x, y, qx, qy = self._common_workspace_params(DC)
-
-        ws = CCDLineWorkspace(self, sims, x, y, self._out)
+        ws = CCDLineWorkspace(self, sim, x, y, self._out)
         ws.pre_compute_geometries(qx, qy)
         ws.cache()
 
@@ -464,12 +460,10 @@ class CCDPixel(CCDCamera, Pixel):
         Pixel.__init__(self, x, y, dtype=np.float64)
         CCDCamera.__init__(self, name, node, w0_scaled, label=label, unit=unit)
 
-    def _get_workspace(self, sims):
-        DC = sims[0]
+    def _get_workspace(self, sim):
+        x, y, qx, qy = self._common_workspace_params(sim)
 
-        x, y, qx, qy = self._common_workspace_params(DC)
-
-        ws = CameraWorkspace(self, sims, x, y)
+        ws = CameraWorkspace(self, sim, x, y)
         ws.pre_compute_geometries(qx, qy)
         ws.cache()
 
@@ -557,12 +551,10 @@ class FieldCamera(ComplexCamera, Image):
         Image.__init__(self, xlim, ylim, npts, dtype=np.complex128)
         ComplexCamera.__init__(self, name, node, f=f, w0_scaled=w0_scaled)
 
-    def _get_workspace(self, sims):
-        DC = sims[0]
+    def _get_workspace(self, sim):
+        x, y, qx, qy = self._common_workspace_params(sim)
 
-        x, y, qx, qy = self._common_workspace_params(DC)
-
-        ws = FieldCameraWorkspace(self, sims, x, y, self._out)
+        ws = FieldCameraWorkspace(self, sim, x, y, self._out)
         ws.pre_compute_geometries(qx, qy)
         ws.cache()
 
@@ -616,12 +608,10 @@ class FieldScanLine(ComplexCamera, ScanLine):
         ScanLine.__init__(self, x, y, npts, direction, dtype=np.complex128)
         ComplexCamera.__init__(self, name, node, f=f, w0_scaled=w0_scaled)
 
-    def _get_workspace(self, sims):
-        DC = sims[0]
+    def _get_workspace(self, sim):
+        x, y, qx, qy = self._common_workspace_params(sim)
 
-        x, y, qx, qy = self._common_workspace_params(DC)
-
-        ws = FieldLineWorkspace(self, sims, x, y, self._out)
+        ws = FieldLineWorkspace(self, sim, x, y, self._out)
         ws.pre_compute_geometries(qx, qy)
         ws.cache()
 
@@ -661,12 +651,10 @@ class FieldPixel(ComplexCamera, Pixel):
         Pixel.__init__(self, x, y, dtype=np.complex128)
         ComplexCamera.__init__(self, name, node, f=f, w0_scaled=w0_scaled)
 
-    def _get_workspace(self, sims):
-        DC = sims[0]
+    def _get_workspace(self, sim):
+        x, y, qx, qy = self._common_workspace_params(sim)
 
-        x, y, qx, qy = self._common_workspace_params(DC)
-
-        ws = FieldPixelWorkspace(self, sims, x, y)
+        ws = FieldPixelWorkspace(self, sim, x, y)
         ws.pre_compute_geometries(qx, qy)
         ws.cache()
 
@@ -682,7 +670,7 @@ def _check_limits(value):
     elif isinstance(value, np.ndarray):
         value = [value.min(), value.max()]
 
-    elif hasattr(value, "__getitem__"):
+    elif is_iterable(value):
         if len(value) != 2:
             raise TypeError(
                 "Expected limit to be a single number or sequence of size 2 "

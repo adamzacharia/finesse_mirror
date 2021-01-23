@@ -38,10 +38,9 @@ cdef class OutputFuncWrapper:
 
 
 cdef class DetectorWorkspace(ElementWorkspace):
-    def __init__(self, object owner, object sims, object values=None):
+    def __init__(self, object owner, object sim, object values=None):
         super().__init__(owner, values)
-        self.sims = np.array(sims)
-
+        self.sim = sim
         self.block_size = owner.dtype_size
 
     cpdef get_output(self):
@@ -75,11 +74,12 @@ cdef class MaskedDetectorWorkspace(DetectorWorkspace):
     `mode_indices` will simply be an array from `[0, Nhoms]` where `Nhoms` is
     the total number of modes in the simulation.
     """
-    def __init__(self, owner, sims, values=None):
-        super().__init__(owner, sims, values)
+    def __init__(self, owner, CarrierSignalMatrixSimulation sim, values=None):
+        super().__init__(owner, sim, values)
 
         self.mode_indices = NULL
-        self.num_HOMs = 0
+        self.num_HOMs = sim.model_data.num_HOMs
+        self.homs_view = sim.model_data.homs_view
         self.has_mask = False
 
     def __dealloc__(self):
@@ -90,7 +90,7 @@ cdef class MaskedDetectorWorkspace(DetectorWorkspace):
     @cython.boundscheck(False)
     @cython.wraparound(False)
     @cython.initializedcheck(False)
-    cpdef setup_mask(self, BaseSimulation sim):
+    cpdef setup_mask(self):
         cdef:
             int[:, ::1] mask
             Py_ssize_t N_mask
@@ -101,25 +101,24 @@ cdef class MaskedDetectorWorkspace(DetectorWorkspace):
 
         self.has_mask = self.owner.has_mask
         if not self.has_mask: # no mask so just copy across all mode indices
-            self.num_HOMs = sim.nhoms
             self.mode_indices = <Py_ssize_t*> calloc(self.num_HOMs, sizeof(Py_ssize_t))
-            for i in range(sim.nhoms):
+            for i in range(self.num_HOMs):
                 self.mode_indices[i] = i
         else:
             mask = self.owner.mask
             N_mask = mask.shape[0]
-            if N_mask >= sim.nhoms:
+            if N_mask >= self.num_HOMs:
                 raise RuntimeError(
                     f"Error in detector {self.owner.name}:\n"
                     f"    Length of mask array greater than or equal to number of modes"
                 )
 
-            self.num_HOMs = sim.nhoms - N_mask
+            self.num_HOMs = self.num_HOMs - N_mask
             self.mode_indices = <Py_ssize_t*> calloc(self.num_HOMs, sizeof(Py_ssize_t))
 
-            for i in range(sim.nhoms):
-                n = sim.homs_view[i][0]
-                m = sim.homs_view[i][1]
+            for i in range(self.num_HOMs):
+                n = self.homs_view[i][0]
+                m = self.homs_view[i][1]
 
                 if not in_mask(n, m, mask):
                     if count >= self.num_HOMs:

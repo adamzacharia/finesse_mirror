@@ -6,6 +6,7 @@ from finesse import Model
 from finesse.components import (
     Beamsplitter,
     Cavity,
+    Gauss,
     DirectionalBeamsplitter,
     Isolator,
     Laser,
@@ -16,7 +17,6 @@ from finesse.components import (
     Photodiode,
 )
 from finesse.components.electronics import ZPKFilter
-from finesse.gaussian import Gauss
 from finesse.analysis.actions import Noxaxis
 from ....util import assert_generate_reparse_equivalent
 

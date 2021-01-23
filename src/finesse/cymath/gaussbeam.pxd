@@ -51,8 +51,8 @@ cpdef inline double radius_curvature(complex_t q) nogil:
 cpdef complex_t transform_q(
     const double[:, ::1] M,
     complex_t q1,
-    double nr,
-    double lambda0
+    double nr1,
+    double nr2
 ) nogil
 
 cdef complex_t c_transform_q(
@@ -61,6 +61,14 @@ cdef complex_t c_transform_q(
     double nr,
     double lambda0
 ) nogil
+
+cpdef complex_t inv_transform_q(
+    const double[:, ::1] M,
+    complex_t q2,
+    double nr1,
+    double nr2
+) nogil
+
 
 cpdef inline double overlap(complex_t qx, complex_t qy) nogil:
     return fabs(4 * cimag(qx) * cimag(qy)) / cnorm(conj(qx) - qy)

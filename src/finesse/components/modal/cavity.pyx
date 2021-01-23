@@ -4,7 +4,6 @@ from finesse.cymath.complex cimport csqrt, creal, cimag
 from finesse.cymath.math cimport acos, sqrt, PI
 from finesse.cymath.math cimport sgn
 
-from finesse.simulations.base cimport BaseSimulation
 from finesse.tracing.ctracer cimport update_rt_abcd
 
 from finesse.symbols import Symbol
@@ -15,7 +14,7 @@ cdef extern from "constants.h":
 
 
 cdef class CavityWorkspace(ElementWorkspace):
-    def __init__(self, owner, BaseSimulation sim):
+    def __init__(self, owner, CarrierSignalMatrixSimulation sim):
         cdef:
             TraceTree tree
             Py_ssize_t tree_idx

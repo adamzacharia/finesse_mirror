@@ -1,4 +1,4 @@
-from finesse.simulations.base cimport BaseSimulation
+from finesse.simulations.basematrix cimport CarrierSignalMatrixSimulation
 from finesse.element cimport ElementWorkspace
 
 import numpy as np
@@ -16,7 +16,7 @@ cdef class DetectorWorkspace(ElementWorkspace):
     cdef:
         OutputFuncWrapper fn_c  # C output function
         object fn_py  # Python output function
-        readonly BaseSimulation[:] sims
+        readonly CarrierSignalMatrixSimulation sim
         np.flatiter flatiter
 
         Py_ssize_t block_size # Size of output (typically unity)
@@ -29,6 +29,7 @@ cdef class MaskedDetectorWorkspace(DetectorWorkspace):
         Py_ssize_t* mode_indices
         readonly Py_ssize_t num_HOMs
         readonly bint has_mask
+        readonly int[:, ::1] homs_view
 
-    cpdef setup_mask(self, BaseSimulation sim)
+    cpdef setup_mask(self)
     cdef bint hom_in_modes(self, Py_ssize_t hom_idx)

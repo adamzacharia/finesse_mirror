@@ -5,6 +5,19 @@ from finesse.detectors.compute.gaussian import BPDetectorWorkspace, BeamProperty
 from finesse.utilities import refractive_index
 
 
+# Map of beam property keywords to enum fields.
+BP_KEYWORDS = {
+    "w": BeamProperty.SIZE,
+    "w0": BeamProperty.WAISTSIZE,
+    "z": BeamProperty.DISTANCE,
+    "zr": BeamProperty.RAYLEIGH,
+    "gouy": BeamProperty.GOUY,
+    "div": BeamProperty.DIVERGENCE,
+    "rc": BeamProperty.ROC,
+    "q": BeamProperty.Q,
+}
+
+
 class BeamPropertyDetector(Detector):
     """Probe for detecting the properties of a beam at a given node.
 
@@ -29,22 +42,12 @@ class BeamPropertyDetector(Detector):
 
     def __init__(self, name, prop, node, direction="x", q_as_bp=False):
         if isinstance(prop, str):
-            conv = {
-                "w": BeamProperty.SIZE,
-                "w0": BeamProperty.WAISTSIZE,
-                "z": BeamProperty.DISTANCE,
-                "zr": BeamProperty.RAYLEIGH,
-                "gouy": BeamProperty.GOUY,
-                "div": BeamProperty.DIVERGENCE,
-                "rc": BeamProperty.ROC,
-                "q": BeamProperty.Q,
-            }
-            if prop.casefold() not in conv:
+            if prop.casefold() not in BP_KEYWORDS:
                 raise ValueError(
                     f"Unrecognised property: {prop}, expected "
-                    f"one of: {list(conv.keys())}"
+                    f"one of: {list(BP_KEYWORDS.keys())}"
                 )
-            prop = conv[prop.casefold()]
+            prop = BP_KEYWORDS[prop.casefold()]
 
         if prop == BeamProperty.Q:
             if q_as_bp:
@@ -78,6 +81,10 @@ class BeamPropertyDetector(Detector):
         self.q_as_bp = q_as_bp
 
     @property
+    def prop(self):
+        return self.__prop
+
+    @property
     def needs_fields(self):
         return False
 
@@ -89,8 +96,8 @@ class BeamPropertyDetector(Detector):
         """
         return self.__prop
 
-    def _get_workspace(self, sims):
-        ws = BPDetectorWorkspace(self, sims)
+    def _get_workspace(self, sim):
+        ws = BPDetectorWorkspace(self, sim)
         ws.nr = refractive_index(self.node) or 1.0
         ws.q_as_bp = self.q_as_bp
         return ws

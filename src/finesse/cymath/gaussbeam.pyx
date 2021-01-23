@@ -22,6 +22,16 @@ cdef complex_t c_transform_q(
         complex_t q1_factor = q1 / nr1
 
     return nr2 * (M[0] * q1_factor + M[1]) / (M[2] * q1_factor + M[3])
+cpdef complex_t inv_transform_q(
+    const double[:, ::1] M,
+    complex_t q2,
+    double nr1,
+    double nr2
+) nogil:
+    cdef:
+        complex_t q2_factor = q2 / nr2
+
+    return nr1 * (M[0][1] - M[1][1] * q2_factor) / (M[1][0] * q2_factor - M[0][0])
 
 
 cdef void abcd_multiply(

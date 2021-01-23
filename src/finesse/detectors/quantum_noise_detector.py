@@ -112,7 +112,7 @@ class QuantumNoiseDetector(Detector):
         # vacuum noise and demodulate that into our signal.
         for el in self.demod_vac_contri.values():
             if len(el["c_idx"]) > 1:
-                for j in range(max(sim.nhoms, 1)):
+                for j in range(max(sim.model_data.num_HOMs, 1)):
                     val = 0
                     for k in el["c_idx"]:
                         val += (
@@ -126,7 +126,7 @@ class QuantumNoiseDetector(Detector):
                     rtn += abs(val) * (1 + el["f"] / sim.model.f0) ** 2
             else:
                 val = 0
-                for j in range(max(sim.nhoms, 1)):
+                for j in range(max(sim.model_data.num_HOMs, 1)):
                     # val += abs(carrier.out[carrier.field(self._node, el["c_idx"][0], j)])**2
                     val += abs(carrier.get_DC_out(self._node, el["c_idx"][0], j)) ** 2
                 rtn += val * (1 + el["f"] / sim.model.f0)
@@ -219,7 +219,7 @@ class QuantumNoiseDetector(Detector):
                     # product between the j'th carrier and this.
                     fs = sim.frequencies[self.demod_f_sig[j][k]]
                     if fs.order > 0:
-                        for i in range(max(sim.nhoms, 1)):
+                        for i in range(max(sim.model_data.num_HOMs, 1)):
                             c_idx = carrier.field(self._node, fc.index, i)
                             s_idx = sim.field(self._node, fs.index, i)
                             self.s[s_idx] += (
@@ -228,7 +228,7 @@ class QuantumNoiseDetector(Detector):
                                 * np.exp(-1j * np.deg2rad(self.demod_phi[k]))
                             )
                     else:
-                        for i in range(max(sim.nhoms, 1)):
+                        for i in range(max(sim.model_data.num_HOMs, 1)):
                             c_idx = carrier.field(self._node, fc.index, i)
                             s_idx = sim.field(self._node, fs.index, i)
                             self.s[s_idx] += np.conj(

@@ -26,34 +26,58 @@ cdef class FillFuncWrapper:
         return out
 
 
+cdef class GouyFuncWrapper:
+    """
+    Helper class for wrapping a C fill function that
+    can be referenced from Python by objects. This
+    allows a direct C call to the function from other
+    cdef functions.
+
+    Wraps a cdef for setting the gouy phase during a
+    modal simulation.
+
+    Examples
+    --------
+    Create a C function then wrap it using this class:
+
+    >>> cdef int c_set_gouy(ConnectorWorkspace ptr_ws):
+    >>>    cdef MirrorWorkspace ws = <MirrorWorkspace>ptr_ws
+    >>>    ...
+    >>>
+    >>> fill = GouyFuncWrapper.make_from_ptr(c_set_gouy)
+    """
+    def __cinit__(self):
+       self.func = NULL
+
+    @staticmethod
+    cdef GouyFuncWrapper make_from_ptr(fptr_c_gouy f):
+        cdef GouyFuncWrapper out = GouyFuncWrapper()
+        out.func = f
+        return out
+
+
 class Connections:
     """This is a container object for storing the connection submatrices defined by
     a component. This is used in the default case where no optimised C class is provided."""
-    def __init__(self, sim):
-        self.sim = sim
+    pass
+    # TODO ddb not entirely sure this sim reference is required
+    #def __init__(self, sim):
+    #    self.sim = sim
 
-
-cdef class ConnectorWorkspace(ElementWorkspace):
-    """
-    This workspace represents the basic container for storing details
-    for modelling Connector elements - those which form edges and nodes
-    in a model.
-    """
-    def __init__(self, object owner, BaseSimulation sim, bint refill, object connections=None, object values=None):
-        super().__init__(owner, values)
+cdef class ConnectorMatrixSimulationInfo:
+    def __init__(self, bint refill, object connections=None):
         self.fn_c = None
         self.fn_py = None
         self.fn_rhs_c = None
         self.fn_rhs_py = None
         self.refill = refill
-        self.sim = sim
-        self.connections = connections or Connections(sim)
+        self.connections = connections or Connections()
         self.connection_settings = {}
 
-    def set_fill_fn(self, callback):
+    def set_fill_function(self, callback):
         """ This sets the callback function that will be used by the model to
-        fill the matrix elements. This can either be a Python function, which
-        accepts a
+        fill the matrix elements. This can either be a Python function or cdef
+        wrapped with `FillFuncWrapper`.
         """
         if type(callback) is FillFuncWrapper:
             self.fn_c = callback
@@ -64,8 +88,8 @@ cdef class ConnectorWorkspace(ElementWorkspace):
 
     def set_fill_rhs_fn(self, callback):
         """ This sets the callback function that will be used by the model to
-        fill the RHS vector elements. This can either be a Python function, which
-        accepts a
+        fill the RHS vector elements. This can either be a Python function or cdef
+        wrapped with `FillFuncWrapper`.
         """
         if type(callback) is FillFuncWrapper:
             self.fn_rhs_c = callback
@@ -76,5 +100,39 @@ cdef class ConnectorWorkspace(ElementWorkspace):
 
         self.callback_flag = <ConnectorCallbacks> (self.callback_flag | ConnectorCallbacks.FILL_RHS)
 
+
+cdef class ConnectorWorkspace(ElementWorkspace):
+    """
+    This workspace represents the basic container for storing details
+    for modelling Connector elements - those which form edges and nodes
+    in a model.
+    """
+    def __init__(
+        self,
+        object owner,
+        CarrierSignalMatrixSimulation sim,
+        bint carrier_refill,
+        bint signal_refill,
+        object carrier_connections=None,
+        object signal_connections=None,
+        object values=None
+    ):
+        super().__init__(owner, values)
+        self.sim = sim
+        self.carrier = ConnectorMatrixSimulationInfo(carrier_refill, carrier_connections)
+        self.signal = ConnectorMatrixSimulationInfo(signal_refill, signal_connections)
+
+    def set_gouy_function(self, callback):
+        """ This sets the callback function that will be used by the model to
+        compute the gouy phase terms for an element. 
+        This can either be a Python function or cdef wrapped with `GouyFuncWrapper`.
+
+        """
+        if type(callback) is GouyFuncWrapper:
+            self.fn_gouy_c = callback
+        else:
+            self.fn_gouy_py = callback
+
     cpdef compile_abcd_cy_exprs(self):
+    # TODO ddb shouldn't this raise a not implemented error?
         pass

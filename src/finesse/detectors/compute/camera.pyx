@@ -51,7 +51,7 @@ from finesse.cymath.math cimport sqrt, cos, sin
 from finesse.cymath.math cimport float_eq
 from finesse.cymath.homs cimport UnmPrecomputedData, cache_unm_params, u_nm, in_mask
 
-from finesse.simulations.base cimport BaseSimulation, NodeBeamParam
+from finesse.simulations.base cimport NodeBeamParam
 
 ctypedef (double*,) ptr_tuple_1
 
@@ -66,14 +66,13 @@ LOGGER = logging.getLogger(__name__)
 cdef class CameraWorkspace(MaskedDetectorWorkspace):
     """Workspace class for cameras."""
 
-    def __init__(self, owner, sims, x, y, values=None):
-        super().__init__(owner, sims, values)
+    def __init__(self, owner, sim, x, y, values=None):
+        super().__init__(owner, sim, values)
 
         cdef int unm_cache_size
 
-        self.DC = sims[0]
-        self.setup_mask(self.DC)
-        self.node_id = self.DC.node_id(owner._node)
+        self.setup_mask()
+        self.node_id = self.sim.carrier.node_id(owner._node)
         self.nr = owner._nr
 
         if isinstance(x, np.ndarray):
@@ -121,7 +120,7 @@ cdef class CameraWorkspace(MaskedDetectorWorkspace):
             Beam parameter in sagittal plane.
         """
         self.upd = cache_unm_params(
-            qx, qy, self.nr, self.DC.model_data.lambda0
+            qx, qy, self.nr, self.sim.model_data.lambda0
         )
 
     cpdef cache(self):
@@ -136,7 +135,7 @@ cdef class CameraWorkspace(MaskedDetectorWorkspace):
             double m0 = 0.0
             double phase
 
-        if not self.DC.model_data.zero_tem00_gouy:
+        if not self.sim.model_data.zero_tem00_gouy:
             n0 = 0.5
             m0 = 0.5
 
@@ -148,15 +147,15 @@ cdef class CameraWorkspace(MaskedDetectorWorkspace):
 
                     for k in range(self.num_HOMs):
                         p = self.mode_indices[k]
-                        n = self.DC.homs_view[p][0]
-                        m = self.DC.homs_view[p][1]
+                        n = self.sim.model_data.homs_view[p][0]
+                        m = self.sim.model_data.homs_view[p][1]
 
                         self.unm_cache[i][j][k] = u_nm(n, m, xval, yval, &self.upd)
 
         for i in range(self.num_HOMs):
             p = self.mode_indices[i]
-            n = self.DC.homs_view[p][0]
-            m = self.DC.homs_view[p][1]
+            n = self.sim.model_data.homs_view[p][0]
+            m = self.sim.model_data.homs_view[p][1]
 
             phase = (n + n0) * self.upd.gouyx + (m + m0) * self.upd.gouyy
 
@@ -166,15 +165,15 @@ cdef class CameraWorkspace(MaskedDetectorWorkspace):
 ### CCD type camera workspaces ###
 
 cdef class CCDWorkspace(CameraWorkspace):
-    def __init__(self, owner, sims, x, y, out):
-        super().__init__(owner, sims, x, y)
+    def __init__(self, owner, sim, x, y, out):
+        super().__init__(owner, sim, x, y)
 
         self.out = out
 
 
 cdef class CCDLineWorkspace(CameraWorkspace):
-    def __init__(self, owner, sims, x, y, out):
-        super().__init__(owner, sims, x, y)
+    def __init__(self, owner, sim, x, y, out):
+        super().__init__(owner, sim, x, y)
 
         self.out = out
 
@@ -187,19 +186,19 @@ cdef class ComplexCameraValues(BaseCValues):
         self.setup(params, sizeof(ptr), <double**>&ptr)
 
 cdef class ComplexCameraWorkspace(CameraWorkspace):
-    def __init__(self, owner, sims, x, y):
-        super().__init__(owner, sims, x, y, ComplexCameraValues())
+    def __init__(self, owner, sim, x, y):
+        super().__init__(owner, sim, x, y, ComplexCameraValues())
         self.v = <ComplexCameraValues>self.values
 
 cdef class FieldCameraWorkspace(ComplexCameraWorkspace):
-    def __init__(self, owner, sims, x, y, out):
-        super().__init__(owner, sims, x, y)
+    def __init__(self, owner, sim, x, y, out):
+        super().__init__(owner, sim, x, y)
 
         self.out = out
 
 cdef class FieldLineWorkspace(ComplexCameraWorkspace):
-    def __init__(self, owner, sims, x, y, out):
-        super().__init__(owner, sims, x, y)
+    def __init__(self, owner, sim, x, y, out):
+        super().__init__(owner, sim, x, y)
 
         self.out = out
 
@@ -215,21 +214,21 @@ cdef complex_t field_beam_pixel(
         complex_t z_ij = COMPLEX_0
         complex_t unm, at
         double cph, sph
-        frequency_info_t freq
+        frequency_info_t *freq
 
         Py_ssize_t node_id = cws.node_id
 
-        Py_ssize_t Nfreqs = cws.DC.num_frequencies
+        Py_ssize_t Nfreqs = cws.sim.carrier.optical_frequencies.size
         Py_ssize_t Nfields = cws.num_HOMs
 
     for freq_idx in range(Nfreqs):
-        freq = cws.DC.frequency_info[freq_idx]
+        freq = &cws.sim.carrier.optical_frequencies.frequency_info[freq_idx]
         if float_eq(freq.f, cws.v.f):
             at = COMPLEX_0
             for k in range(Nfields):
                 field_idx = cws.mode_indices[k]
-                n = cws.DC.homs_view[field_idx][0]
-                m = cws.DC.homs_view[field_idx][1]
+                n = cws.sim.model_data.homs_view[field_idx][0]
+                m = cws.sim.model_data.homs_view[field_idx][1]
 
                 cph = cws.phase_cache[k][0]
                 sph = cws.phase_cache[k][1]
@@ -237,7 +236,7 @@ cdef complex_t field_beam_pixel(
                 at += (
                     unm
                     * crotate2(
-                        cws.DC.get_DC_out_fast(node_id, freq_idx, field_idx),
+                        cws.sim.carrier.get_out_fast(node_id, freq_idx, field_idx),
                         cph,
                         sph
                     )
@@ -259,14 +258,14 @@ cdef double ccd_beam_pixel(CameraWorkspace cws, Py_ssize_t i, Py_ssize_t j) nogi
 
         Py_ssize_t node_id = cws.node_id
 
-        Py_ssize_t Nfreqs = cws.DC.num_frequencies
+        Py_ssize_t Nfreqs = cws.sim.carrier.optical_frequencies.size
         Py_ssize_t Nfields = cws.num_HOMs
 
     for freq_idx_outer in range(Nfreqs):
         for freq_idx_inner in range(Nfreqs):
             if not float_eq(
-                cws.DC.frequency_info[freq_idx_outer].f,
-                cws.DC.frequency_info[freq_idx_inner].f
+                cws.sim.carrier.optical_frequencies.frequency_info[freq_idx_outer].f,
+                cws.sim.carrier.optical_frequencies.frequency_info[freq_idx_inner].f
             ):
                 continue
 
@@ -274,8 +273,8 @@ cdef double ccd_beam_pixel(CameraWorkspace cws, Py_ssize_t i, Py_ssize_t j) nogi
 
             for k in range(Nfields):
                 field_idx = cws.mode_indices[k]
-                n = cws.DC.homs_view[field_idx][0]
-                m = cws.DC.homs_view[field_idx][1]
+                n = cws.sim.model_data.homs_view[field_idx][0]
+                m = cws.sim.model_data.homs_view[field_idx][1]
 
                 cph = cws.phase_cache[k][0]
                 sph = cws.phase_cache[k][1]
@@ -283,7 +282,7 @@ cdef double ccd_beam_pixel(CameraWorkspace cws, Py_ssize_t i, Py_ssize_t j) nogi
                 at1 += (
                     unm
                     * crotate2(
-                        cws.DC.get_DC_out_fast(node_id, freq_idx_outer, field_idx),
+                        cws.sim.carrier.get_out_fast(node_id, freq_idx_outer, field_idx),
                         cph,
                         sph
                     )
@@ -292,7 +291,7 @@ cdef double ccd_beam_pixel(CameraWorkspace cws, Py_ssize_t i, Py_ssize_t j) nogi
                 at2 += (
                     unm
                     * crotate2(
-                        cws.DC.get_DC_out_fast(node_id, freq_idx_inner, field_idx),
+                        cws.sim.carrier.get_out_fast(node_id, freq_idx_inner, field_idx),
                         cph,
                         sph
                     )
@@ -320,7 +319,7 @@ cdef complex_t get_unm(
 
 cdef void check_changing_q(CameraWorkspace ws):
     cdef:
-        NodeBeamParam q = ws.DC.trace[ws.node_id]
+        NodeBeamParam q = ws.sim.trace[ws.node_id]
 
     if q.is_changing:
         ws.pre_compute_geometries(q.qx, q.qy)

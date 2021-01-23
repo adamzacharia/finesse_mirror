@@ -1,7 +1,7 @@
 #cython: profile=True, boundscheck=False, wraparound=False, initializedcheck=False
 
 from finesse.cymath cimport complex_t
-from finesse.simulations.base cimport BaseSimulation, NodeBeamParam
+from finesse.simulations.base cimport NodeBeamParam
 from finesse.cmatrix cimport SubCCSView1DArray
 from finesse.knm cimport (
     KnmMatrix,
@@ -34,29 +34,32 @@ cdef class IsolatorValues(BaseCValues):
 
 
 cdef class IsolatorConnections:
-    def __cinit__(self, BaseSimulation sim):
-        self.P1i_P2o = SubCCSView1DArray(sim.num_frequencies)
-        self.P2i_P1o = SubCCSView1DArray(sim.num_frequencies)
+    def __cinit__(self, MatrixSystemSolver mtx):
+        size = mtx.optical_frequencies.size
+        self.P1i_P2o = SubCCSView1DArray(size)
+        self.P2i_P1o = SubCCSView1DArray(size)
 
         self.conn_ptrs.P1i_P2o = <PyObject**>self.P1i_P2o.views
         self.conn_ptrs.P2i_P1o = <PyObject**>self.P2i_P1o.views
 
 
 cdef class IsolatorWorkspace(KnmConnectorWorkspace):
-    def __init__(self, owner, BaseSimulation sim, refill):
+    def __init__(self, owner, CarrierSignalMatrixSimulation sim, bint refill):
         self.str_couplings = ("12", "21")
 
         super().__init__(
             owner,
             sim,
             refill,
-            IsolatorConnections(sim),
+            refill,
+            IsolatorConnections(sim.carrier),
+            IsolatorConnections(sim.signal),
             IsolatorValues()
         )
-        self.P1i_id = sim.node_id(owner.p1.i)
-        self.P1o_id = sim.node_id(owner.p1.o)
-        self.P2i_id = sim.node_id(owner.p2.i)
-        self.P2o_id = sim.node_id(owner.p2.o)
+        self.P1i_id = sim.carrier.node_id(owner.p1.i)
+        self.P1o_id = sim.carrier.node_id(owner.p1.o)
+        self.P2i_id = sim.carrier.node_id(owner.p2.i)
+        self.P2o_id = sim.carrier.node_id(owner.p2.o)
 
     cdef void initialise_knm_workspaces(self) nogil:
         cdef:
@@ -148,16 +151,16 @@ cdef class IsolatorWorkspace(KnmConnectorWorkspace):
     cdef void compute_scattering_matrices(self):
         # Transmission p1 -> p2
         if knm_ws_is_changing(&self.K12_ws_x) or knm_ws_is_changing(&self.K12_ws_y):
-            compute_knm_matrix_bh(&self.K12_ws_x, &self.K12_ws_y, self.sim.homs_view, self.K12.data_view)
-            reverse_gouy_phases(self.K12.data_view, self.sim.homs_view, &self.K12_ws_x, &self.K12_ws_y, self.K12.data_view)
+            compute_knm_matrix_bh(&self.K12_ws_x, &self.K12_ws_y, self.sim.model_data.homs_view, self.K12.data_view)
+            reverse_gouy_phases(self.K12.data_view, self.sim.model_data.homs_view, &self.K12_ws_x, &self.K12_ws_y, self.K12.data_view)
 
             if self.sim.model_data.zero_K00:
                 zero_tem00_phase(self.K12.data_view, self.K12.data_view)
 
         # Transmission p2 -> p1
         if knm_ws_is_changing(&self.K21_ws_x) or knm_ws_is_changing(&self.K21_ws_y):
-            compute_knm_matrix_bh(&self.K21_ws_x, &self.K21_ws_y, self.sim.homs_view, self.K21.data_view)
-            reverse_gouy_phases(self.K21.data_view, self.sim.homs_view, &self.K21_ws_x, &self.K21_ws_y, self.K21.data_view)
+            compute_knm_matrix_bh(&self.K21_ws_x, &self.K21_ws_y, self.sim.model_data.homs_view, self.K21.data_view)
+            reverse_gouy_phases(self.K21.data_view, self.sim.model_data.homs_view, &self.K21_ws_x, &self.K21_ws_y, self.K21.data_view)
 
             if self.sim.model_data.zero_K00:
                 zero_tem00_phase(self.K21.data_view, self.K21.data_view)

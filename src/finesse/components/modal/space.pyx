@@ -4,8 +4,9 @@ from finesse.cymath.math cimport fabs, radians, degrees
 from finesse.cymath.gaussbeam cimport gouy, transform_q
 from finesse.cmatrix cimport SubCCSView, SubCCSView1DArray, SubCCSView2DArray
 from finesse.knm cimport KnmMatrix
-from finesse.simulations.base cimport frequency_info_t, ModelData, NodeBeamParam
-from finesse.simulations cimport BaseSimulation
+from finesse.simulations.base cimport ModelData, NodeBeamParam
+from finesse.frequency cimport frequency_info_t
+from finesse.simulations.basematrix cimport CarrierSignalMatrixSimulation, MatrixSystemSolver
 from finesse.symbols import Symbol
 
 import numpy as np
@@ -23,18 +24,27 @@ cdef extern from "constants.h":
     double C_LIGHT
     double DEG2RAD
 
-cdef class SpaceConnections:
-    def __cinit__(self, BaseSimulation sim):
+cdef class SpaceOpticalConnections:
+    def __cinit__(self, MatrixSystemSolver mtx):
         # Only 1D arrays of views as spaces don't
         # couple frequencies together.
-        Nf = sim.num_frequencies
-        self.P1i_P2o = SubCCSView1DArray(sim.num_frequencies)
-        self.P2i_P1o = SubCCSView1DArray(sim.num_frequencies)
-        self.SIGPHS_P1o = SubCCSView2DArray(1, sim.num_frequencies)
-        self.SIGPHS_P2o = SubCCSView2DArray(1, sim.num_frequencies)
+        Nf = mtx.optical_frequencies.size
+        self.P1i_P2o = SubCCSView1DArray(Nf)
+        self.P2i_P1o = SubCCSView1DArray(Nf)
+        self.opt_ptrs.P1i_P2o = <PyObject**>self.P1i_P2o.views
+        self.opt_ptrs.P2i_P1o = <PyObject**>self.P2i_P1o.views
 
-        self.ptrs.P1i_P2o = <PyObject**>self.P1i_P2o.views
-        self.ptrs.P2i_P1o = <PyObject**>self.P2i_P1o.views
+cdef class SpaceSignalConnections(SpaceOpticalConnections):
+    def __cinit__(self, MatrixSystemSolver mtx):
+        # Only 1D arrays of views as spaces don't
+        # couple frequencies together.
+        if not mtx.is_signal_matrix:
+            raise Exception("Signal simulation not enabled")
+        Nf = mtx.optical_frequencies.size
+        self.SIGPHS_P1o = SubCCSView2DArray(1, Nf)
+        self.SIGPHS_P2o = SubCCSView2DArray(1, Nf)
+        self.sig_ptrs.SIGPHS_P1o = <PyObject***>self.SIGPHS_P1o.views
+        self.sig_ptrs.SIGPHS_P2o = <PyObject***>self.SIGPHS_P2o.views
 
 cdef class SpaceValues(BaseCValues):
     def __init__(self):
@@ -44,19 +54,25 @@ cdef class SpaceValues(BaseCValues):
 
 
 cdef class SpaceWorkspace(ConnectorWorkspace):
-    def __init__(self, object owner, BaseSimulation sim, bint refill):
-        super().__init__(owner, sim, refill, SpaceConnections(sim), SpaceValues())
+    def __init__(self, object owner, CarrierSignalMatrixSimulation sim, bint refill):
+        super().__init__(
+            owner, sim, refill, refill,
+            SpaceOpticalConnections(sim.carrier),
+            SpaceSignalConnections(sim.signal) if sim.signal else None,
+            SpaceValues()
+        )
         # Here we cast connections and values to a non-specific object
         # so the fill functions don't have to and cython can optimise better
-        self.sc = self.connections
+        self.sco = self.carrier.connections
+        self.scs = self.signal.connections if sim.signal else None
         self.sv = self.values
 
-        self.P1i_id = sim.node_id(owner.p1.i)
-        self.P1o_id = sim.node_id(owner.p1.o)
-        self.P2i_id = sim.node_id(owner.p2.i)
-        self.P2o_id = sim.node_id(owner.p2.o)
+        self.P1i_id = sim.carrier.node_id(owner.p1.i)
+        self.P1o_id = sim.carrier.node_id(owner.p1.o)
+        self.P2i_id = sim.carrier.node_id(owner.p2.i)
+        self.P2o_id = sim.carrier.node_id(owner.p2.o)
 
-        self.couplings = <complex_t*> calloc(sim.nhoms, sizeof(complex_t))
+        self.couplings = <complex_t*> calloc(sim.model_data.num_HOMs, sizeof(complex_t))
         self.sym_abcd_B = NULL
 
     def __dealloc__(self):
@@ -87,8 +103,8 @@ cdef class SpaceWorkspace(ConnectorWorkspace):
             self.abcd[0][1] = cy_expr_eval(self.sym_abcd_B)
 
 
-space_fill = FillFuncWrapper.make_from_ptr(c_space_fill)
-cdef object c_space_fill(ConnectorWorkspace cws):
+space_carrier_fill = FillFuncWrapper.make_from_ptr(c_space_carrier_fill)
+cdef object c_space_carrier_fill(ConnectorWorkspace cws):
     r"""
     Fills the sub-matrix of the interferometer matrix held by `sim`, corresponding
     to the `space` component.
@@ -127,11 +143,10 @@ cdef object c_space_fill(ConnectorWorkspace cws):
     """
     cdef:
         SpaceWorkspace ws = <SpaceWorkspace>cws
-        space_connections conns = <space_connections>ws.sc.ptrs
+        space_optical_connections conns = <space_optical_connections>ws.sco.opt_ptrs
         double f0 = ws.sim.model_data.f0
-        double nr = ws.sv.nr
-        double L = ws.sv.L
-        double pre_factor = 2 * PI * nr * L / C_LIGHT
+        
+        double pre_factor = 2 * PI * ws.sv.nr * ws.sv.L / C_LIGHT
         double epsilon0_c = ws.sim.model_data.EPSILON0_C
         double f_car
         double fs
@@ -141,13 +156,17 @@ cdef object c_space_fill(ConnectorWorkspace cws):
         double gouy_x = radians(ws.sv.gouy_x)
         double gouy_y = radians(ws.sv.gouy_y)
 
-        Py_ssize_t field_idx
+        Py_ssize_t field_idx, size
         int n, m, i
         double ni, mi, gouy
-        frequency_info_t freq
+        frequency_info_t *frequencies
+        frequency_info_t *freq
 
-    for i in range(ws.sim.num_frequencies):
-        freq = ws.sim.frequency_info[i]
+    frequencies = ws.sim.carrier.optical_frequencies.frequency_info
+    size = ws.sim.carrier.optical_frequencies.size
+
+    for i in range(size):
+        freq = &frequencies[i]
         phi = pre_factor * freq.f
 
         for field_idx in range(ws.sim.model_data.num_HOMs):
@@ -167,6 +186,55 @@ cdef object c_space_fill(ConnectorWorkspace cws):
         # Fill diagonals with the vector
         (<SubCCSView>conns.P1i_P2o[freq.index]).fill_zd_2(ws.couplings, 1)
         (<SubCCSView>conns.P2i_P1o[freq.index]).fill_zd_2(ws.couplings, 1)
+
+space_signal_fill = FillFuncWrapper.make_from_ptr(c_space_signal_fill)
+cdef object c_space_signal_fill(ConnectorWorkspace cws):
+    cdef:
+        SpaceWorkspace ws = <SpaceWorkspace>cws
+        space_optical_connections oconns = <space_optical_connections>ws.scs.opt_ptrs
+        space_signal_connections sconns = <space_signal_connections>ws.scs.sig_ptrs
+        double f0 = ws.sim.model_data.f0
+        
+        double pre_factor = 2 * PI * ws.sv.nr * ws.sv.L / C_LIGHT
+        double epsilon0_c = ws.sim.model_data.EPSILON0_C
+        double f_car
+        double fs
+        double phi
+        complex_t factor
+
+        double gouy_x = radians(ws.sv.gouy_x)
+        double gouy_y = radians(ws.sv.gouy_y)
+
+        Py_ssize_t field_idx, size
+        int n, m, i
+        double ni, mi, gouy
+        frequency_info_t *frequencies
+        frequency_info_t *freq
+
+    frequencies = ws.sim.signal.optical_frequencies.frequency_info
+    size = ws.sim.signal.optical_frequencies.size
+    
+    for i in range(size):
+        freq = &frequencies[i]
+        phi = pre_factor * freq.f
+
+        for field_idx in range(ws.sim.model_data.num_HOMs):
+            n = ws.sim.model_data.homs_view[field_idx][0]
+            m = ws.sim.model_data.homs_view[field_idx][1]
+
+            if ws.sim.model_data.zero_tem00_gouy:
+                ni = n
+                mi = m
+            else:
+                ni = n + 0.5
+                mi = m + 0.5
+
+            gouy = ni * gouy_x + mi * gouy_y
+            ws.couplings[field_idx] = cexp(1j * (-phi + gouy))
+
+        # Fill diagonals with the vector
+        (<SubCCSView>oconns.P1i_P2o[freq.index]).fill_zd_2(ws.couplings, 1)
+        (<SubCCSView>oconns.P2i_P1o[freq.index]).fill_zd_2(ws.couplings, 1)
 
         # if sim.is_audio:
         #     carrier = sim.DC
@@ -201,9 +269,11 @@ cdef object c_space_fill(ConnectorWorkspace cws):
         #         np.multiply(c_p1_i, factor, out=mat[:])
 
 
+space_set_gouy = GouyFuncWrapper.make_from_ptr(c_set_gouy_phase)
 @cython.initializedcheck(False)
-cdef int set_gouy_phase(SpaceWorkspace ws) except -1:
-    cdef:
+cdef int c_set_gouy_phase(ConnectorWorkspace cws) except -1:
+    cdef: 
+        SpaceWorkspace ws = <SpaceWorkspace>cws
         NodeBeamParam q_p1o = ws.sim.trace[ws.P1i_id]
         NodeBeamParam q_p2i = ws.sim.trace[ws.P2o_id]
 

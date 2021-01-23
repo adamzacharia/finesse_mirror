@@ -90,5 +90,5 @@ class AmplitudeDetector(Detector):
         """
         return self.__m
 
-    def _get_workspace(self, sims):
-        return ADWorkspace(self, sims)
+    def _get_workspace(self, sim):
+        return ADWorkspace(self, sim)

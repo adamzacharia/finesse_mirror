@@ -69,11 +69,11 @@ def configure(plotting=False, log_level=None, tracebacks=None):
 
     config = FinesseConfig()
     # Get the top level package logger.
-    logger = logging.getLogger(__package__)
+    package_logger = logging.getLogger(__package__)
 
     has_other_handler = False
     default_handler = None
-    for hdlr in logger.handlers:
+    for hdlr in package_logger.handlers:
         if type(hdlr) is _FinesseStreamHandler:
             # A handler has already been configured by this function.
             if default_handler:
@@ -93,7 +93,7 @@ def configure(plotting=False, log_level=None, tracebacks=None):
     if has_other_handler:
         # There is another handler configured, not by Finesse.
         if log_level is not None:
-            # Configure the Finesse logger with the specified level.
+            # Configure the Finesse package logger with the specified level.
             cfg_level = log_level
     else:
         if is_interactive():
@@ -113,7 +113,7 @@ def configure(plotting=False, log_level=None, tracebacks=None):
             default_handler.setFormatter(
                 logging.Formatter(config["logging"]["log_format"])
             )
-            logger.addHandler(default_handler)
+            package_logger.addHandler(default_handler)
 
         try:
             # Convert level name to uppercase.
@@ -122,14 +122,14 @@ def configure(plotting=False, log_level=None, tracebacks=None):
             # Probably a number.
             pass
 
-        logger.setLevel(cfg_level)
+        package_logger.setLevel(cfg_level)
 
     if add_null:
         # If we got here, the user is not running interactively and has not specified a log level.
-        # We still add a catch-all log handler to the root Finesse logger to prevent warnings being
-        # issued in the event that the user has not configured any other root logger. See
+        # We still add a catch-all log handler to the Finesse package logger to prevent warnings
+        # being issued in the event that the user has not configured any other root logger. See
         # https://docs.python.org/3.9/howto/logging.html#configuring-logging-for-a-library.
-        logger.addHandler(logging.NullHandler())
+        package_logger.addHandler(logging.NullHandler())
 
     if plotting:
         from finesse.plotting import init as init_plotting
@@ -188,23 +188,40 @@ class FinesseConfig(RawConfigParser, metaclass=Singleton):
 
         .. rubric:: Windows
 
-        A folder called ``finesse`` inside ``%APPDATA%\Roaming`` or the user's home folder.
+        A folder called ``finesse`` in the folder pointed to by the environment variable
+        ``%APPDATA`` (usually ``%HOMEPATH%\AppData\Roaming``).
 
         .. rubric:: POSIX (including Mac OS X and WSL)
 
         A directory called ``finesse`` inside either the path pointed to by the environment variable
-        ``XDG_CONFIG_HOME`` or ``~/.config``.
+        ``XDG_CONFIG_HOME`` or, if that value cannot be found or is empty, ``~/.config``.
 
         Returns
         -------
-        path : :py:class:`pathlib.Path`
+        :py:class:`pathlib.Path` or None
             The path to the Finesse config directory.
+
+        Raises
+        ------
+        :py:class:`RuntimeError`
+            If no config directory can be determined.
         """
         from .environment import IS_WINDOWS
 
         if IS_WINDOWS:
-            config_dir = Path(os.environ.get("APPDATA"), Path.home())
+            try:
+                config_dir = Path(os.environ["APPDATA"])
+            except KeyError:
+                # NOTE: we assume %APPDATA% always exists on any normal Windows machine, which
+                # should be the case. If it's not, we might need to change Finesse to handle having
+                # no user config path.
+                raise RuntimeError(
+                    r"The %APPDATA% environment variable is required for Finesse to store user "
+                    r"configuration, but it was not found. Please ensure this environment variable "
+                    r"exists in the environment in which Finesse is being run."
+                )
         else:
+            # Path.home() raises RuntimeError if no home is found.
             config_dir = Path(
                 os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")
             )
@@ -220,6 +237,7 @@ class FinesseConfig(RawConfigParser, metaclass=Singleton):
         if force or not user_config_path.is_file():
             # Copy the barebone user config file contents into the user's user config path.
             logger.info(f"Writing user config file to {user_config_path}.")
+
             user_config_path.parent.mkdir(parents=True, exist_ok=True)
             with user_config_path.open("wb") as fobj:
                 fobj.write(importlib.resources.read_binary(__package__, "usr.ini.dist"))
