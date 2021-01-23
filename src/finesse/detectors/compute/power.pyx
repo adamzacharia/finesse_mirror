@@ -51,9 +51,6 @@ cdef class PD0Workspace(MaskedDetectorWorkspace):
         Py_ssize_t rhs_index
         Py_ssize_t size
 
-    def __init__(self, owner, sims):
-        super().__init__(owner, sims)
-
 
 pd0_DC_output = OutputFuncWrapper.make_from_ptr(c_pd0_DC_output)
 cdef c_pd0_DC_output(DetectorWorkspace dws):
@@ -120,8 +117,8 @@ cdef class PD1Workspace(MaskedDetectorWorkspace):
         self.pre_set_beats[0] = NULL
         self.pre_set_beats[1] = NULL
 
-    def __init__(self, owner, sims):
-        super().__init__(owner, sims, PD1Values())
+    def __init__(self, owner, sim):
+        super().__init__(owner, sim, PD1Values())
         self.v = <PD1Values>self.values
 
     cpdef update_beats(self):
@@ -294,8 +291,8 @@ cdef class PD2Workspace(MaskedDetectorWorkspace):
         complex_t z2
         PD2Values v
 
-    def __init__(self, owner, sims):
-        super().__init__(owner, sims, PD2Values())
+    def __init__(self, owner, sim):
+        super().__init__(owner, sim, PD2Values())
         self.v = <PD2Values>self.values
 
 pd2_DC_output = OutputFuncWrapper.make_from_ptr(c_pd2_DC_output)

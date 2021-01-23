@@ -165,15 +165,15 @@ cdef class CameraWorkspace(MaskedDetectorWorkspace):
 ### CCD type camera workspaces ###
 
 cdef class CCDWorkspace(CameraWorkspace):
-    def __init__(self, owner, sims, x, y, out):
-        super().__init__(owner, sims, x, y)
+    def __init__(self, owner, sim, x, y, out):
+        super().__init__(owner, sim, x, y)
 
         self.out = out
 
 
 cdef class CCDLineWorkspace(CameraWorkspace):
-    def __init__(self, owner, sims, x, y, out):
-        super().__init__(owner, sims, x, y)
+    def __init__(self, owner, sim, x, y, out):
+        super().__init__(owner, sim, x, y)
 
         self.out = out
 
@@ -186,19 +186,19 @@ cdef class ComplexCameraValues(BaseCValues):
         self.setup(params, sizeof(ptr), <double**>&ptr)
 
 cdef class ComplexCameraWorkspace(CameraWorkspace):
-    def __init__(self, owner, sims, x, y):
-        super().__init__(owner, sims, x, y, ComplexCameraValues())
+    def __init__(self, owner, sim, x, y):
+        super().__init__(owner, sim, x, y, ComplexCameraValues())
         self.v = <ComplexCameraValues>self.values
 
 cdef class FieldCameraWorkspace(ComplexCameraWorkspace):
-    def __init__(self, owner, sims, x, y, out):
-        super().__init__(owner, sims, x, y)
+    def __init__(self, owner, sim, x, y, out):
+        super().__init__(owner, sim, x, y)
 
         self.out = out
 
 cdef class FieldLineWorkspace(ComplexCameraWorkspace):
-    def __init__(self, owner, sims, x, y, out):
-        super().__init__(owner, sims, x, y)
+    def __init__(self, owner, sim, x, y, out):
+        super().__init__(owner, sim, x, y)
 
         self.out = out
 

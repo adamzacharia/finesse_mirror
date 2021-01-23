@@ -111,6 +111,6 @@ class Gouy(Detector):
             path = self._model.path(self.__from_node, self.__to_node, self.__via_node)
             self.__spaces = list(path.spaces)
 
-    def _get_workspace(self, sims):
-        ws = GouyDetectorWorkspace(self, sims)
+    def _get_workspace(self, sim):
+        ws = GouyDetectorWorkspace(self, sim)
         return ws

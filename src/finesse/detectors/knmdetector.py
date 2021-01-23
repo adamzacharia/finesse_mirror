@@ -45,14 +45,14 @@ class KnmDetector(Detector):
         if any(k < 0 for k in (self.n1, self.m1, self.n2, self.m2)):
             raise ValueError("Mode indices cannot be negative.")
 
-    def _get_workspace(self, sims):
-        ws = KnmDetectorWorkspace(self, sims)
+    def _get_workspace(self, sim):
+        ws = KnmDetectorWorkspace(self, sim)
         ws.n1 = self.n1
         ws.m1 = self.m1
         ws.n2 = self.n2
         ws.m2 = self.m2
 
-        comp_ws = list(filter(lambda x: x.owner == self.__comp, sims[0].workspaces))
+        comp_ws = list(filter(lambda x: x.owner == self.__comp, sim.workspaces))
         if not comp_ws:
             raise RuntimeError(
                 f"Could not find {self.__comp.name} in simulation workspace"

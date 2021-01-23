@@ -13,8 +13,8 @@ LOGGER = logging.getLogger(__name__)
 
 
 class MotionDetectorWorkspace(DetectorWorkspace):
-    def __init__(self, owner, sims):
-        super().__init__(owner, sims)
+    def __init__(self, owner, sim):
+        super().__init__(owner, sim)
 
 
 class MotionDetector(Detector):

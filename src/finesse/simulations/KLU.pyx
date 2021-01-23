@@ -36,13 +36,8 @@ class KLUStatsDetector(Detector):
         if stat.lower() not in ('rcond', 'growth', 'condest'):
             raise Exception("Matrix setting must be either 'rcond', 'growth', or 'condest'")
 
-    def _get_workspace(self, sims):
-        ws = KLUStatWorkspace(self, sims)
-
-        for sim in sims:
-            if self.matrix == sim.name:
-                ws.sim = sim
-                break
+    def _get_workspace(self, sim):
+        ws = KLUStatWorkspace(self, sim)
         ws.fn = getattr(sim, self.stat)
         ws.set_output_fn(self.fill)
         return ws

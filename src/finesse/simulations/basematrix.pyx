@@ -770,10 +770,10 @@ cdef class CarrierSignalMatrixSimulation:
         self.setup_detector_workspaces()
         
     def unbuild(self):
+        pass
         #self._unbuild()
         #self._clear_workspace()
-        self._submatrices = None
-
+        
         # Code below can be used in debug mode to determine if anyone is keeping any
         # references to this matrix object, meaning its memory can't be freed.
         # This takes ~20ms to do so makes a difference for quick models. Maybe we need

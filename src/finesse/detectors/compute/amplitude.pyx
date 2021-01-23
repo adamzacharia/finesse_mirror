@@ -208,8 +208,8 @@ cdef class KnmDetectorWorkspace(DetectorWorkspace):
         int n1, m1, n2, m2
         KnmMatrix knm_matrix
 
-    def __init__(self, owner, sims):
-        super().__init__(owner, sims)
+    def __init__(self, owner, sim):
+        super().__init__(owner, sim)
 
 knm_detector_output = OutputFuncWrapper.make_from_ptr(c_knm_detector_output)
 cdef c_knm_detector_output(DetectorWorkspace dws):
