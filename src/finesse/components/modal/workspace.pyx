@@ -196,14 +196,20 @@ cdef class KnmAutoConnectorWorkspace(KnmConnectorWorkspace):
             NodeBeamParam *q_to
             KnmInfo *info
             bint is_changing
+            # TODO decide how to access these parameters nicely
+            bint xbeta_changing #= self.owner.xbeta.is_changing
+            bint ybeta_changing #= self.owner.ybeta.is_changing
 
         for i in range(self.N_opt_conns):
             info = &self.oconn_info[i]
             q_from = &self.sim.trace[info.from_port_idx]
             q_to = &self.sim.trace[info.to_port_idx]
+            # TODO ddb - more granular changing checks for x and y?
             is_changing = q_from.is_changing or q_to.is_changing
             info.K_ws_x.is_mm_changing = is_changing
             info.K_ws_y.is_mm_changing = is_changing
+            info.K_ws_x.is_alignment_changing = xbeta_changing
+            info.K_ws_y.is_alignment_changing = ybeta_changing
 
             if knm_ws_is_changing(info.K_ws_x) or knm_ws_is_changing(info.K_ws_y):
                 LOGGER.debug(f"{self.owner.name}.K{info.from_port_idx+1}{info.to_port_idx+2} is changing", )
@@ -219,15 +225,31 @@ cdef class KnmAutoConnectorWorkspace(KnmConnectorWorkspace):
             info = &self.oconn_info[i]
             q_from = &self.sim.trace[info.from_port_idx]
             q_to = &self.sim.trace[info.to_port_idx]
+            # always pass on transmission, don't on TIR for BS
+            if info.is_transmission or (not info.K_ws_x.is_total_internal_reflection):
+                # if there's some changing Knm then we need to recompute it. Which parts need
+                # to be recomputed are decided here then performed
+                if info.K_ws_x.is_mm_changing:
+                    qx_o_matched_trns = c_transform_q(info.abcd_x, q_from.qx, info.nr_from, info.nr_to)
+                    if info.beta_x == NULL:
+                        knm_ws_recompute_mismatch(info.K_ws_x, qx_o_matched_trns, q_to.qx)
+                    else:
+                        knm_ws_recompute(info.K_ws_x, qx_o_matched_trns, q_to.qx, info.beta_x[0])
 
-            if info.K_ws_x.is_mm_changing:
-                qx_o_matched_trns = c_transform_q(info.abcd_x, q_from.qx, info.nr_from, info.nr_to)
-                knm_ws_recompute_mismatch(info.K_ws_x, qx_o_matched_trns, q_to.qx)
+                elif info.K_ws_x.is_alignment_changing and info.beta_x != NULL:
+                    knm_ws_recompute_misalignment(info.K_ws_x, info.beta_x[0])
+                    
+            if info.is_transmission or (not info.K_ws_y.is_total_internal_reflection):
+                if info.K_ws_y.is_mm_changing:
+                    qy_o_matched_trns = c_transform_q(info.abcd_y, q_from.qy, info.nr_from, info.nr_to)
+                    if info.beta_y == NULL:
+                        knm_ws_recompute_mismatch(info.K_ws_y, qy_o_matched_trns, q_to.qy)
+                    else:
+                        knm_ws_recompute(info.K_ws_y, qy_o_matched_trns, q_to.qy, info.beta_y[0])
 
-            if info.K_ws_y.is_mm_changing:
-                qy_o_matched_trns = c_transform_q(info.abcd_y, q_from.qy, info.nr_from, info.nr_to)
-                knm_ws_recompute_mismatch(info.K_ws_y, qy_o_matched_trns, q_to.qy)
-    
+                elif info.K_ws_y.is_alignment_changing and info.beta_y != NULL:
+                    knm_ws_recompute_misalignment(info.K_ws_y, info.beta_y[0])
+
     cdef void compute_scattering_matrices(KnmAutoConnectorWorkspace self):
         cdef:
             KnmInfo *info
@@ -237,7 +259,7 @@ cdef class KnmAutoConnectorWorkspace(KnmConnectorWorkspace):
             info = &self.oconn_info[i]
             if knm_ws_is_changing(info.K_ws_x) or knm_ws_is_changing(info.K_ws_y):
                 # Can't store memoryview in struct so have to do some converting here
-                view = <complex_t[:info.mtx.size1, :info.mtx.size2:1]>(info.mtx.ptr)
+                view = <complex_t[:info.mtx.size1, :info.mtx.size2]>(info.mtx.ptr)
                 compute_knm_matrix_bh(info.K_ws_x, info.K_ws_y, self.sim.model_data.homs_view, view)
                 reverse_gouy_phases(view, self.sim.homs_view, info.K_ws_x, info.K_ws_y, view)
 
