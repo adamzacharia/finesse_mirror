@@ -100,11 +100,13 @@ class Laser(Connector, FrequencyGenerator):
             laser_carrier_fill_rhs,
             laser_fill_signal,
             LaserWorkspace,
+            laser_set_gouy
         )
         ws = LaserWorkspace(self, sim, True)
         ws.node_car_id = sim.carrier.node_id(self.p1.o)
         ws.fsrc_car_idx = -1
-
+        
+        ws.set_gouy_function(laser_set_gouy)
         # Carrier just fills RHS
         ws.carrier.set_fill_rhs_fn(laser_carrier_fill_rhs)
 

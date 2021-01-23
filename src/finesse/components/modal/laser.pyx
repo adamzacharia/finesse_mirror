@@ -134,11 +134,11 @@ cdef object c_laser_fill_signal(ConnectorWorkspace cws):
         phs_sig = 1j * 0.5
         (<SubCCSView>conns.SIGPHS_P1o[0][f.index]).fill_za_zm_2(factor * phs_sig, car, 1, 1)
 
-
+laser_set_gouy = GouyFuncWrapper.make_from_ptr(set_tem_gouy_phases)
 @cython.boundscheck(False)
 @cython.wraparound(False)
 @cython.initializedcheck(False)
-cdef void set_tem_gouy_phases(LaserWorkspace ws):
+cdef int set_tem_gouy_phases(ConnectorWorkspace ws) except -1:
     cdef:
         NodeBeamParam q_p1o = ws.sim.trace[ws.P1o_id]
 
@@ -151,7 +151,7 @@ cdef void set_tem_gouy_phases(LaserWorkspace ws):
         int n, m
 
     if not q_p1o.is_changing:
-        return
+        return 0
 
     gouy_x = gouy(q_p1o.qx)
     gouy_y = gouy(q_p1o.qy)
@@ -165,3 +165,5 @@ cdef void set_tem_gouy_phases(LaserWorkspace ws):
 
         phase = (n + 0.5) * gouy_x + (m + 0.5) * gouy_y
         ws.power_coeffs[i] = crotate(ws.power_coeffs[i], phase - phase00)
+
+    return 0

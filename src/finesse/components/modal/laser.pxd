@@ -5,7 +5,7 @@ from finesse.cymath.complex cimport conj, cexp
 from finesse.simulations.base cimport ModelData
 from finesse.frequency cimport frequency_info_t
 from finesse.simulations.basematrix cimport CarrierSignalMatrixSimulation
-from finesse.components.workspace cimport ConnectorWorkspace, FillFuncWrapper
+from finesse.components.workspace cimport ConnectorWorkspace, FillFuncWrapper, GouyFuncWrapper
 from finesse.element cimport BaseCValues
 
 import numpy as np
@@ -57,4 +57,3 @@ cdef class LaserWorkspace(ConnectorWorkspace):
 
 cdef object c_laser_carrier_fill_rhs(ConnectorWorkspace cws)
 
-cdef void set_tem_gouy_phases(LaserWorkspace ws)
