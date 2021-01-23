@@ -124,6 +124,7 @@ cdef class ArraySolution(BaseSolution):
             self._axes = 1
 
         dtypes = []
+        self.detectors = tuple(ws.owner for ws in detector_workspaces)
 
         for ws in detector_workspaces:
             det = ws.owner

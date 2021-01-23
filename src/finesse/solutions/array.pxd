@@ -16,6 +16,7 @@ cdef class ArraySolution(BaseSolution):
         public list _units
         readonly tuple x
         readonly tuple params
+        readonly tuple detectors
         readonly bint masked
         PyObject** workspaces
         Py_ssize_t num_workspaces
