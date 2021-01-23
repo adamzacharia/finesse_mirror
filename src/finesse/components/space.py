@@ -164,7 +164,7 @@ class Space(Connector):
         self.__symbolise_ABCDs()
 
     def _get_workspace(self, sim):
-        from finesse.components.modal.space import space_carrier_fill, space_signal_fill, SpaceWorkspace
+        from finesse.components.modal.space import space_carrier_fill, space_signal_fill, space_set_gouy, SpaceWorkspace
 
         _, is_changing = self._eval_parameters()
 
@@ -176,6 +176,8 @@ class Space(Connector):
         )
 
         ws = SpaceWorkspace(self, sim, refill)
+
+        ws.set_gouy_function(space_set_gouy)
         # Set the fill function for this simulation
         ws.carrier.set_fill_function(space_carrier_fill)
 

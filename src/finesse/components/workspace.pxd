@@ -2,6 +2,7 @@ from finesse.element cimport ElementWorkspace
 from finesse.simulations.basematrix cimport CarrierSignalMatrixSimulation
 
 ctypedef object (*fptr_c_fill)(ConnectorWorkspace)
+ctypedef int (*fptr_c_gouy)(ConnectorWorkspace) except -1
 
 cpdef enum ConnectorCallbacks:
     FILL_MATRIX = 1,
@@ -19,6 +20,11 @@ cdef class FillFuncWrapper:
     @staticmethod
     cdef FillFuncWrapper make_from_ptr(fptr_c_fill f)
 
+cdef class GouyFuncWrapper:
+    cdef fptr_c_gouy func
+    @staticmethod
+    cdef GouyFuncWrapper make_from_ptr(fptr_c_gouy f)
+
 cdef class ConnectorMatrixSimulationInfo:
     cdef:
         readonly object connections
@@ -35,5 +41,8 @@ cdef class ConnectorWorkspace(ElementWorkspace):
         ConnectorMatrixSimulationInfo carrier
         ConnectorMatrixSimulationInfo signal
         CarrierSignalMatrixSimulation sim
+    cdef:
+        readonly GouyFuncWrapper fn_gouy_c  # C set Gouy phase function
+        readonly object fn_gouy_py  # Python set gouy function
 
     cpdef compile_abcd_cy_exprs(self)

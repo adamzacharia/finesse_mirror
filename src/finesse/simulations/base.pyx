@@ -22,14 +22,6 @@ from finesse.components.node import NodeType
 
 from finesse.components.modal.workspace cimport KnmConnectorWorkspace
 from finesse.components.modal.cavity cimport CavityWorkspace
-from finesse.components.modal.space cimport (
-    SpaceWorkspace,
-    set_gouy_phase
-)
-from finesse.components.modal.laser cimport (
-    LaserWorkspace,
-    set_tem_gouy_phases
-)
 
 from cpython.ref cimport PyObject
 from libc.stdio cimport printf

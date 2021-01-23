@@ -807,13 +807,15 @@ cdef class CarrierSignalMatrixSimulation:
 
     cdef int set_gouy_phases(self) except -1:
         cdef ConnectorWorkspace ws
-        # TODO ddb remove hardcoded dependencies on component workspaces
-        # for ws in self.workspaces:
-        #     if isinstance(ws, SpaceWorkspace):
-        #         if set_gouy_phase(<SpaceWorkspace>ws) == -1:
-        #             return -1
-        #     elif isinstance(ws, LaserWorkspace):
-        #         set_tem_gouy_phases(<LaserWorkspace>ws)
+        cdef int rtn
+
+        for ws in self.gouy_phase_workspaces:
+            if ws.fn_gouy_c is not None:
+                rtn = ws.fn_gouy_c.func(ws)
+            elif ws.fn_gouy_py is not None:
+                rtn = ws.fn_gouy_py(ws)
+            if rtn:
+                return rtn
 
         return 0
 
@@ -1259,6 +1261,7 @@ cdef class CarrierSignalMatrixSimulation:
         self.cavity_workspaces = {}
         self.to_scatter_matrix_compute = []
         self.variable_workspaces = []
+        self.gouy_phase_workspaces = []
 
         if self.is_modal and self.trace == NULL:
             raise Exception("Beam trace has not been set before workspaces are initialised")
@@ -1302,6 +1305,9 @@ cdef class CarrierSignalMatrixSimulation:
 
                         if info.callback_flag & ConnectorCallbacks.FILL_RHS:
                             ws_store.to_rhs_refill.append(ws)
+
+                    if ws.fn_gouy_c is not None or ws.fn_gouy_py is not None:
+                        self.gouy_phase_workspaces.append(ws)
 
                 elif ws is not None:
                     # None means the component doesn't want anything

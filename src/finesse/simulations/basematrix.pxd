@@ -106,6 +106,7 @@ cdef class CarrierSignalMatrixSimulation:
 
         public list workspaces
         public list variable_workspaces
+        readonly list gouy_phase_workspaces
 
         # Tracing stuff
         public dict cavity_workspaces

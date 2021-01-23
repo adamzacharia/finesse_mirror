@@ -3,7 +3,7 @@ from finesse.knm cimport KnmMatrix
 from finesse.cymath cimport complex_t
 from finesse.simulations.base cimport ModelData
 from finesse.frequency cimport frequency_info_t
-from finesse.components.workspace cimport ConnectorWorkspace, FillFuncWrapper
+from finesse.components.workspace cimport ConnectorWorkspace, FillFuncWrapper, GouyFuncWrapper
 from finesse.element cimport BaseCValues
 
 from finesse.cyexpr cimport (
@@ -85,5 +85,3 @@ cdef class SpaceWorkspace(ConnectorWorkspace):
 
 
 cdef object c_space_carrier_fill(ConnectorWorkspace cws)
-
-cdef int set_gouy_phase(SpaceWorkspace ws) except -1

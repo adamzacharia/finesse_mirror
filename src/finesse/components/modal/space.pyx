@@ -269,9 +269,11 @@ cdef object c_space_signal_fill(ConnectorWorkspace cws):
         #         np.multiply(c_p1_i, factor, out=mat[:])
 
 
+space_set_gouy = GouyFuncWrapper.make_from_ptr(c_set_gouy_phase)
 @cython.initializedcheck(False)
-cdef int set_gouy_phase(SpaceWorkspace ws) except -1:
-    cdef:
+cdef int c_set_gouy_phase(ConnectorWorkspace cws) except -1:
+    cdef: 
+        SpaceWorkspace ws = <SpaceWorkspace>cws
         NodeBeamParam q_p1o = ws.sim.trace[ws.P1i_id]
         NodeBeamParam q_p2i = ws.sim.trace[ws.P2o_id]
 
