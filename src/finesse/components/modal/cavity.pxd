@@ -8,7 +8,7 @@ from finesse.cyexpr cimport (
 )
 from finesse.element cimport ElementWorkspace
 from finesse.tracing.ctracer cimport TraceTree
-
+from finesse.simulations.basematrix cimport CarrierSignalMatrixSimulation
 
 cdef enum cavity_plane:
     X,

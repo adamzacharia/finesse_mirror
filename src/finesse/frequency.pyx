@@ -8,8 +8,70 @@ from finesse.element import ModelElement
 from finesse.parameter cimport Rebuild
 from finesse.parameter import model_parameter
 from finesse.symbols import Symbol
-from finesse.simulations cimport BaseSimulation
 
+from libc.stdlib cimport free, malloc
+
+cdef class FrequencyContainer:
+    """Contains an array of frequency objects and their associated
+    faster access C struct information. 
+    """
+    def __cinit__(self, *args, **kwargs):
+        self.size = 0
+        self.frequency_info = NULL
+        self.carrier_frequency_info = NULL
+
+    def __init__(self, frequencies, FrequencyContainer carrier_cnt=None):
+        self.size = len(frequencies)
+        self.frequencies = tuple(frequencies)
+        self.frequency_info = <frequency_info_t*> malloc(self.size * sizeof(frequency_info_t))
+        if not self.frequency_info:
+            raise MemoryError()
+        if carrier_cnt:
+            if not carrier_cnt.frequency_info:
+                raise MemoryError()
+            self.carrier_frequency_info = carrier_cnt.frequency_info
+        else:
+            self.carrier_frequency_info = NULL
+
+    def __dealloc__(self):
+        if self.size:
+            free(self.frequency_info)
+
+    cdef initialise_frequency_info(self):
+        cdef Py_ssize_t i, j, cidx
+        cdef FrequencyContainer fcnt
+
+        for i in range(self.size):
+            self.frequency_info[i].f = <double>self.frequencies[i].f
+            self.frequency_info[i].index = <Py_ssize_t>self.frequencies[i].index
+            self.frequency_info[i].audio_order = <int>self.frequencies[i].audio_order
+
+            if self.frequency_info[i].audio_order:
+                assert(self.carrier_frequency_info)
+                cidx = <Py_ssize_t>self.frequencies[i].audio_carrier_index
+                self.frequency_info[i].audio_carrier_index = cidx
+                self.frequency_info[i].f_car = &self.carrier_frequency_info[cidx].f
+                # Update carrier info so it knows about this sideband
+                if self.frequency_info[i].audio_order == 1:
+                    self.carrier_frequency_info[cidx].audio_upper_index = <Py_ssize_t>self.frequencies[i].index
+                elif self.frequency_info[i].audio_order == -1:
+                    self.carrier_frequency_info[cidx].audio_lower_index = <Py_ssize_t>self.frequencies[i].index
+                else:
+                    raise Exception("Unexpected")
+        
+        # if self.is_audio:
+        #     for i in range(len(self.unique_fcnt)):
+        #         fcnt = self.unique_fcnt[i]
+        #         for j in range(fcnt.size):
+        #             fcnt.frequency_info[j].f = <double>fcnt.frequencies[j].f
+        #             fcnt.frequency_info[j].index = <Py_ssize_t>fcnt.frequencies[j].index
+
+    cdef update_frequency_info(self):
+        cdef Py_ssize_t i, j, cidx
+        cdef FrequencyContainer fcnt
+
+        for i in range(self.size):
+            self.frequency_info[i].f = <double>self.frequencies[i].f
 
 def generate_frequency_list(model):
     """
@@ -146,7 +208,7 @@ cdef class Frequency:
         self.__symbol = symbol
         self.__index = index
         self.__is_audio = audio
-        self.__sim = sim
+        #self.__sim = sim
         self.__symbol_changing = symbol.is_changing
         self.__start_value = self.__symbol.eval()
         self.__lambdified = eval(f"lambda: {symbol}", sim.model.elements)
@@ -178,9 +240,9 @@ cdef class Frequency:
             "Frequency objects cannot be deepcopied as they are associated with Simulations"
         )
 
-    @property
-    def simulation(self):
-        return self.__sim
+    #@property
+    #def simulation(self):
+    #    return self.__sim
 
     @property
     def symbol(self):

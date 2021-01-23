@@ -2,9 +2,10 @@ from finesse.cmatrix cimport SubCCSView, SubCCSView2DArray
 from finesse.knm cimport KnmMatrix
 from finesse.cymath cimport complex_t
 from finesse.cymath.complex cimport conj, cexp
-from finesse.simulations.base cimport frequency_info_t, ModelData
-from finesse.simulations cimport BaseSimulation
-from finesse.components.workspace cimport ConnectorWorkspace, FillFuncWrapper
+from finesse.simulations.base cimport ModelData
+from finesse.frequency cimport frequency_info_t
+from finesse.simulations.basematrix cimport CarrierSignalMatrixSimulation
+from finesse.components.workspace cimport ConnectorWorkspace, FillFuncWrapper, GouyFuncWrapper
 from finesse.element cimport BaseCValues
 
 import numpy as np
@@ -44,7 +45,7 @@ cdef class LaserWorkspace(ConnectorWorkspace):
         Py_ssize_t fsrc_car_idx
         Py_ssize_t fcar_sig_sb_idx[2]
         complex_t[::1] power_coeffs # length sim.model_data.num_HOMs
-        Py_ssize_t node_id, node_id_car
+        Py_ssize_t node_car_id, node_sig_id
         LaserValues v
         LaserConnections lc
         complex_t PIj_2
@@ -54,6 +55,5 @@ cdef class LaserWorkspace(ConnectorWorkspace):
         Py_ssize_t P1o_id
 
 
-cdef object c_laser_fill_rhs(ConnectorWorkspace cws)
+cdef object c_laser_carrier_fill_rhs(ConnectorWorkspace cws)
 
-cdef void set_tem_gouy_phases(LaserWorkspace ws)

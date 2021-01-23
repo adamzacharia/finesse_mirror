@@ -2,7 +2,7 @@ from finesse.cmatrix cimport SubCCSView1DArray
 from finesse.knm cimport KnmMatrix, KnmWorkspace
 from finesse.components.workspace cimport ConnectorWorkspace
 from finesse.element cimport BaseCValues
-from finesse.simulations.base cimport BaseSimulation
+from finesse.simulations.basematrix cimport MatrixSystemSolver, CarrierSignalMatrixSimulation
 from finesse.components.modal.workspace cimport KnmConnectorWorkspace
 
 from cpython.ref cimport PyObject
@@ -41,7 +41,8 @@ cdef class IsolatorWorkspace(KnmConnectorWorkspace):
 
     cdef:
         IsolatorValues iv
-        IsolatorConnections ic
+        IsolatorConnections icc
+        IsolatorConnections ics
 
         # Indices (in sim._c_node_info and sim.trace) of nodes
         Py_ssize_t P1i_id

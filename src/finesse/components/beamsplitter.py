@@ -586,16 +586,17 @@ class Beamsplitter(Surface):
 
     def _get_workspace(self, sim):
         from finesse.components.modal.beamsplitter import (
-            beamsplitter_fill,
+            beamsplitter_carrier_fill,
+            beamsplitter_signal_fill,
             BeamsplitterWorkspace,
         )
 
         _, is_changing = self._eval_parameters()
 
         refill = (
-            (sim.is_audio and sim.model.fsig.f.is_changing)
+            (sim.signal and sim.model.fsig.f.is_changing)
             or self in sim.trace_forest.changing_components
-            or sim.any_frequencies_changing
+            or sim.carrier.any_frequencies_changing
             or (len(is_changing) and is_changing.issubset(self.__changing_check))
         )
 
@@ -604,7 +605,8 @@ class Beamsplitter(Surface):
         ws.nr1 = refractive_index(self.p1) or refractive_index(self.p2) or 1
         ws.nr2 = refractive_index(self.p3) or refractive_index(self.p4) or 1
 
-        ws.set_fill_fn(beamsplitter_fill)
+        ws.carrier.set_fill_function(beamsplitter_carrier_fill)
+        ws.signal.set_fill_function(beamsplitter_signal_fill)
 
         # Initialise the ABCD matrix memory-views
         if sim.is_modal:
@@ -651,23 +653,3 @@ class Beamsplitter(Surface):
             ws.abcd_p4p2_y = self.ABCD(self.p4.i, self.p2.o, "y", copy=False)
 
         return ws
-
-    def _fill_qnoise_rhs(self, sim):
-        ws = sim.ws[self]
-        if sim.is_modal:
-            for freq in sim.frequencies:
-                for k in range(sim.nhoms):
-                    L1 = self.R * ws.K21_loss[k] + self.T * ws.K31_loss[k]
-                    L2 = self.R * ws.K12_loss[k] + self.T * ws.K42_loss[k]
-                    L3 = self.R * ws.K43_loss[k] + self.T * ws.K13_loss[k]
-                    L4 = self.R * ws.K34_loss[k] + self.T * ws.K24_loss[k]
-                    # TODO, can't access matrix like this!
-                    sim.Mq[sim.field(self.p1.o, freq.index, k)] = (L1 + self.L) / 2
-                    sim.Mq[sim.field(self.p2.o, freq.index, k)] = (L2 + self.L) / 2
-                    sim.Mq[sim.field(self.p3.o, freq.index, k)] = (L3 + self.L) / 2
-                    sim.Mq[sim.field(self.p4.o, freq.index, k)] = (L4 + self.L) / 2
-        else:
-            for freq in sim.frequencies:
-                # TODO, can't access matrix like this!
-                sim.Mq[sim.field(self.p1.o, freq.index, 0)] = self.L / 2
-                sim.Mq[sim.field(self.p2.o, freq.index, 0)] = self.L / 2

@@ -47,7 +47,6 @@ from finesse.gaussian import BeamParam
 from finesse.locks import Lock
 from finesse.paths import OpticalPath
 from finesse.tree import TreeNode
-from finesse.simulations import KLUSimulation, AccessSimulation
 from finesse.solutions import BaseSolution, BeamTraceSolution
 import finesse.tracing.ctracer as ctracer
 import finesse.tracing.tools as tracetools
@@ -124,9 +123,6 @@ class Model:
             "store": True,
         }
         self.__sim_trace_config = self.__default_sim_trace_config.copy()
-
-        self.__simulations = []  # list of simulations this model is associated with
-
         self.__analysis = None  # the root action
 
         self.yaxis = None
@@ -251,12 +247,6 @@ class Model:
         # the copy operations on the source and target nodes may result in
         # key errors on the memo as the new nodes haven't been created yet
         cdict = {"_Model__cavities": self.__dict__["_Model__cavities"]}
-
-        if self.is_built:
-            sdict["_Model__carrier"] = None
-            sdict["_Model__signal"] = None
-            sdict["_Model__simulations"] = []
-            sdict["_detector_workspaces"] = None
 
         new.__dict__.update(deepcopy(sdict, memo))
         new.__dict__.update(deepcopy(cdict, memo))
@@ -1941,9 +1931,6 @@ class Model:
 
         plot_nx_graph(self.get_network(network_type), **kwargs)
 
-    def _register_simulation(self, sim):
-        self.__simulations.append(weakref.ref(sim))
-
     def __toggle_param_locks(self, state):
         """
         Togglin
@@ -1988,16 +1975,6 @@ class Model:
         if not self.is_built:
             raise Exception("Model has not been built")
 
-        # determine if all simulations have finished before we unbuild
-        # the model
-        for sim in self.__simulations:
-            if sim().is_matrix_sim:
-                if sim() is not None and sim().active():
-                    raise Exception(f"Simulation object {hex(id(sim))} is still active")
-
-        self.__simulations.clear()
-        del self.__carrier
-        del self.__signal
         # To unfreeze a graph you have to rebuild it
         self.__network = nx.DiGraph(self.__network)
         self.__toggle_param_locks(False)
@@ -2026,9 +2003,7 @@ class Model:
 
     def _build(
         self,
-        frequencies=None,
-        carrier_sim_type=KLUSimulation,
-        signal_sim_type=KLUSimulation,
+        frequencies=None
     ):
         """
         NOTE: Consider using :function:`finesse.model.Model.built()`
@@ -2057,15 +2032,11 @@ class Model:
         frequencies : list of :class:`.Symbol`
             Custom list of carrier frequencies can be specfied to run the simulations with.
 
-        carrier_sim_type, signal_sim_type : object of instance :class:`.BaseSimulation`
-            The type of simulations that should be built using this model.
-
         Returns
         -------
-        tuple(Carrier, Signal) : :class:`.carrier_sim_type`, :class:`.signal_sim_type`
-            Two Simulation objects can be returned. The signal simulation
-            is only returned if the Model is modelling signal or noise
-            features.
+        sim : object
+            A single simulation object is returned that should be used to perform 
+            simulations with this model.
 
         Raises
         ------
@@ -2079,104 +2050,38 @@ class Model:
         nx.freeze(self.network)
         self.__is_built = True
         self.__toggle_param_locks(True)
-
-        self._unfreeze()
+        
+        
+        # TODO ddb I like this AccesSimulation idea but I think there's
+        # some more refactoring to do with the simulations. Maybe
+        #   BaseSimulation > TraceSimulation > CarrierSignalMatrixSimulation
 
         needs_matrix = (
             any(d.needs_fields for d in self.detectors) or self.fsig.f.value is not None
         )
-        if not needs_matrix:
-            self.__carrier = AccessSimulation(self, "carrier", frequencies=frequencies)
-        else:
-            self.__carrier = carrier_sim_type(self, "carrier", frequencies=frequencies)
-        self.__signal = None
-        self._freeze()
+        # so far the only simulation we can build is a carrier+signal matrix type
+        # of simulation. Eventually here we need some logic to decide what to run
+        # and return the relevant simulation object.
+        from finesse.simulations.basematrix import CarrierSignalMatrixSimulation
+        return CarrierSignalMatrixSimulation(self, "sim", needs_matrix=needs_matrix)
 
-        if self.fsig.f.value is not None:
-            self.__signal = signal_sim_type(
-                self, "signal", frequencies=frequencies, is_audio=True
-            )
-            self.__signal.DC = self.__carrier
-            sims = (self.__carrier, self.__signal)
-        else:
-            sims = (self.__carrier,)
-
-        return sims
+        
 
     @contextmanager
     def built(self):
         if self.is_built:
             raise Exception("Model has already been built")
 
-        sims = self._build()
+        sim = self._build()
 
         try:
-            for sim in sims:
-                sim.__enter__()
-
-            # TODO ddb - Temporary. I don't like this, but I don't know where to store
-            # workspaces that rely on multiple simulations. Need some higher level container
-            # that holds the simulations and outputs that rely on all of them
-            self._unfreeze()
-            self._detector_workspaces = []
-            self._freeze()
-
-            # Once the simulations are started we can tell all the detectors to
-            # prepare themselves
-            for det in self.detectors:
-                self._detector_workspaces.append(det._get_workspace(sims))
-
+            sim.__enter__()
             # Yield and let the caller do something with the model
-            yield sims
+            yield sim
 
         finally:
-            for sim in sims:
-                sim.__exit__(None, None, None)
-            if hasattr(self, "_detector_workspaces"):
-                del self._detector_workspaces
+            sim.__exit__(None, None, None)
             self.unbuild()
-
-    @property
-    def carrier_simulation(self):
-        """
-        When the model has been built this property returns the carrier simulation
-
-        Returns
-        -------
-        sim : :class:`.Simulation`
-
-        Raises
-        ------
-        If the carrier simulation isn't available an AttributeError is raised
-        """
-        if self.is_built:
-            try:
-                return self.__carrier
-            except AttributeError:
-                raise AttributeError("Model does not contain any carrier simulation")
-        else:
-            raise Exception("Model has not been built")
-
-    @property
-    def signal_simulation(self):
-        """
-        When the model has been built this property returns the signal simulation
-
-        Returns
-        -------
-        sim : :class:`.Simulation`
-
-        Raises
-        ------
-        If the signal simulation isn't available an AttributeError is raised
-        """
-        if self.is_built:
-            try:
-                return self.__signal
-            except AttributeError:
-                raise AttributeError("Model does not contain any signal simulation")
-        else:
-            raise Exception("Model has not been built")
 
     def __node_exists_check(self, node):
         if not self.network.has_node(node.full_name):

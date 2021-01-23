@@ -1,6 +1,142 @@
-from finesse.simulations.base cimport BaseSimulation
 from finesse.cmatrix cimport CCSMatrix
+from finesse.cymath cimport complex_t
+from finesse.tracing.ctracer cimport TraceForest, TraceTree
+from finesse.simulations.base cimport ModelData, NodeBeamParam, NodeInfoEntry
+from finesse.frequency cimport frequency_info_t, FrequencyContainer, Frequency
+from cpython.ref cimport PyObject
+from finesse.components.workspace cimport ConnectorWorkspace
 
-cdef class BaseMatrixSimulation(BaseSimulation):
+
+cdef extern from "constants.h":
+    long double PI
+    double C_LIGHT
+    double complex COMPLEX_0
+
+
+cdef class MatrixSystemWorkspaces:
+    cdef readonly:
+        list to_initial_fill
+        list to_refill
+        list to_rhs_refill
+        int num_to_refill
+        int num_to_rhs_refill
+
+    cdef:
+        PyObject** ptr_to_refill
+        PyObject** ptr_to_rhs_refill
+        
+
+cdef class MatrixSystemSolver:
     cdef:
         CCSMatrix _M
+        readonly dict _submatrices
+        Py_ssize_t num_nodes
+        readonly dict nodes
+        readonly dict nodes_idx
+        NodeInfoEntry* _c_node_info
+        readonly FrequencyContainer optical_frequencies
+        readonly dict mechanical_frequencies
+        readonly dict electrical_frequencies
+        readonly tuple unique_elec_mech_fcnts # Unique frequency containers for mech/elec
+        readonly int nhoms  
+        const complex_t[::1] out_view
+        readonly bint any_frequencies_changing
+        bint is_signal_matrix
+        public bint manual_rhs
+        readonly MatrixSystemWorkspaces workspaces
+    
+    cpdef setup_nodes(self, list nodes)
+    cdef clear_rhs(self)
+    cdef initial_fill(self)
+    cdef refill(self)
+    cdef fill_rhs(self)
+    cdef solve(self)
+    cdef construct(self)
+    cdef initial_run(self)
+    cpdef run(self)
+
+    cdef get_node_matrix_params(self, node, Py_ssize_t *Ns, Py_ssize_t *Nf, frequency_info_t** fptr)
+    cdef tuple get_node_frequencies(self, node)
+
+    cdef update_frequency_info(self)
+    cdef assign_submatrices(self, workspaces)
+
+    cpdef Py_ssize_t findex(self, object node, Py_ssize_t freq)
+    cdef Py_ssize_t findex_fast(self, Py_ssize_t node_id, Py_ssize_t freq) nogil
+
+    cpdef Py_ssize_t field(self, object node, Py_ssize_t freq=?, Py_ssize_t hom=?)
+    cdef Py_ssize_t field_fast(self, Py_ssize_t node_id, Py_ssize_t freq=?, Py_ssize_t hom=?) nogil
+    cdef inline Py_ssize_t field_fast_2(
+        self,
+        Py_ssize_t node_rhs_idx,
+        Py_ssize_t num_hom,
+        Py_ssize_t freq,
+        Py_ssize_t hom
+    ) nogil
+
+    cpdef complex_t get_out(self, object node, Py_ssize_t freq=?, Py_ssize_t hom=?)
+    cdef complex_t get_out_fast(self, Py_ssize_t node_id, Py_ssize_t freq=?, Py_ssize_t hom=?) nogil
+
+    cdef void set_source_fast(self, Py_ssize_t node_id, Py_ssize_t freq_idx, Py_ssize_t hom_idx, complex_t value)
+    cdef void set_source_fast_2(self, Py_ssize_t rhs_idx, complex_t value)
+
+    cpdef Py_ssize_t node_id(self, object node)
+    cpdef get_node_info(self, name)
+
+
+
+cdef class CarrierSignalMatrixSimulation:
+    cdef:
+        readonly MatrixSystemSolver carrier
+        readonly MatrixSystemSolver signal
+        readonly bint compute_signals
+
+        readonly unicode name
+        readonly object model
+        readonly bint is_modal
+        readonly bint do_matrix_solving
+
+        readonly MatrixSystemWorkspaces carrier_ws
+        readonly MatrixSystemWorkspaces signal_ws
+        readonly list detector_workspaces
+
+        # mode indices only ever need to be indexed or iterated over
+        # so make it a readonly memoryview on the models' homs array
+        readonly int[:, ::1] homs_view
+
+        public list workspaces
+        public list variable_workspaces
+        readonly list gouy_phase_workspaces
+
+        # Tracing stuff
+        public dict cavity_workspaces
+        NodeBeamParam* trace
+        readonly TraceForest trace_forest
+        bint retrace
+
+        # List of workspaces for components which scatter modes
+        list to_scatter_matrix_compute
+        readonly ModelData model_data
+        object __weakref__
+        
+    cdef initialise_model_data(self)
+    cpdef initialise_workspaces(self)
+    cdef initialise_trace_forest(self, optical_nodes)
+    cdef void update_all_parameter_values(self)
+    
+    cdef void update_cavities(self)
+    cdef void compute_knm_matrices(self)
+    cdef int set_gouy_phases(self) except -1
+    cpdef int modal_update(self) except -1
+
+    cpdef run_carrier(self)
+    cpdef run_signal(self)
+
+    cdef void _determine_changing_beam_params(self)
+    # TODO (sjr) Would prefer to have the below methods in finesse.tracing.ctracer
+    #            (see commented out blocks there) but circular import nonsense
+    #            prevents that right now
+    cdef void _setup_trace_forest(self)
+    cdef void _setup_single_trace_tree(self, TraceTree tree)
+    cdef void _propagate_trace(self, TraceTree tree)
+    cdef bint trace_beam(self)

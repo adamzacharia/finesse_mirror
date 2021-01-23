@@ -13,7 +13,6 @@ from finesse.components.general import (
     _conn_abcd_return,
 )
 from finesse.components.workspace import ConnectionSetting
-from finesse.components.modal.space import space_fill, SpaceWorkspace
 from finesse.components.node import NodeDirection, NodeType, Port
 
 
@@ -165,23 +164,34 @@ class Space(Connector):
         self.__symbolise_ABCDs()
 
     def _get_workspace(self, sim):
+        from finesse.components.modal.space import space_carrier_fill, space_signal_fill, space_set_gouy, SpaceWorkspace
+
         _, is_changing = self._eval_parameters()
 
         refill = (
-            (sim.is_audio and sim.model.fsig.f.is_changing)
-            or self in sim.trace_forest.changing_components
-            or sim.any_frequencies_changing
+            self in sim.trace_forest.changing_components
+            or sim.carrier.any_frequencies_changing
+            or (sim.signal.any_frequencies_changing if sim.signal is not None else False)
             or (len(is_changing) and is_changing.issubset(self.__changing_check))
         )
 
         ws = SpaceWorkspace(self, sim, refill)
-        # Set the fill function for this simulation
-        ws.set_fill_fn(space_fill)
 
-        ws.connection_settings["P1i_P2o"] = ConnectionSetting.DIAGONAL
-        ws.connection_settings["P2i_P1o"] = ConnectionSetting.DIAGONAL
-        ws.connection_settings["SIGPHS_P1o"] = ConnectionSetting.DIAGONAL
-        ws.connection_settings["SIGPHS_P2o"] = ConnectionSetting.DIAGONAL
+        ws.set_gouy_function(space_set_gouy)
+        # Set the fill function for this simulation
+        ws.carrier.set_fill_function(space_carrier_fill)
+
+        ws.carrier.connection_settings["P1i_P2o"] = ConnectionSetting.DIAGONAL
+        ws.carrier.connection_settings["P2i_P1o"] = ConnectionSetting.DIAGONAL
+
+        if sim.signal:
+            refill |= sim.model.fsig.f.is_changing
+            refill |= sim.signal.any_frequencies_changing
+            ws.signal.set_fill_function(space_signal_fill)
+            ws.signal.connection_settings["P1i_P2o"] = ConnectionSetting.DIAGONAL
+            ws.signal.connection_settings["P2i_P1o"] = ConnectionSetting.DIAGONAL
+            ws.signal.connection_settings["SIGPHS_P1o"] = ConnectionSetting.DIAGONAL
+            ws.signal.connection_settings["SIGPHS_P2o"] = ConnectionSetting.DIAGONAL
 
         # Initialise the ABCD matrix memory-views
         if sim.is_modal:

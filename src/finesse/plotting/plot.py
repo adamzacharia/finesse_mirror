@@ -153,9 +153,6 @@ class Plotter:
 
     def __init__(self, solution):
         self.out = solution
-
-        self._model = self.out._model
-
         # figure size scaling and layout
         self.scale = 1
         self.tight_layout = True
@@ -168,7 +165,8 @@ class Plotter:
 
     def __get_detectors(self, detectors=None):
         if detectors is None:
-            detectors = self._model.detectors
+            detectors = self.out.detectors
+            assert(detectors is not None)
 
         elif isinstance(detectors, type) or (
             hasattr(detectors, "__getitem__")
@@ -180,7 +178,7 @@ class Plotter:
                 det_types = [detectors]
 
             detectors = list(
-                filter(lambda x: type(x) in det_types, self._model.detectors)
+                filter(lambda x: type(x) in det_types, self.out.detectors)
             )
 
         elif isinstance(detectors, str) or isinstance(detectors, fd.Detector):
@@ -197,7 +195,11 @@ class Plotter:
 
         for i, detector in enumerate(detectors):
             if isinstance(detector, str):
-                element = self._model.elements.get(detector)
+                try:
+                    b = filter(lambda x: x.name == detector, self.out.detectors)
+                    element = tuple(b)[0]
+                except IndexError:
+                    element = None
 
                 msg = ""
                 if element is None:
