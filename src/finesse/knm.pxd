@@ -114,7 +114,8 @@ cdef void _bayer_helms_outer_loop(
 cdef void compute_knm_matrix_bh(
     KnmWorkspace* kws_x, KnmWorkspace* kws_y,
     const int[:, ::1] homs,
-    complex_t[:, ::1] out
+    complex_t[:, ::1] out,
+    int parallel=?
 )
 
 cdef void zero_tem00_phase(
