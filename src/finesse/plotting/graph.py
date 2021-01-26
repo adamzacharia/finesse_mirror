@@ -1,11 +1,14 @@
 """Graph plotting."""
 
+from pprint import pformat
 import matplotlib.pyplot as plt
 import networkx as nx
 from ..utilities import graph_layouts, option_list
 
 
-def plot_nx_graph(network, layout="planar", labels=True):
+def plot_nx_graph(
+    network, layout="planar", labels=True, node_data=True, edge_data=True
+):
     """Plot graph with NetworkX.
 
     Parameters
@@ -18,7 +21,13 @@ def plot_nx_graph(network, layout="planar", labels=True):
         supported. Defaults to "spring".
 
     labels : :py:class:`bool`, optional
-        Show node labels; defaults to True.
+        Show node names; defaults to True.
+
+    node_data : :py:class:`bool`, optional
+        Show node data; defaults to True.
+
+    edge_data : :py:class:`bool`, optional
+        Show edge data; defaults to True.
 
     Raises
     ------
@@ -47,7 +56,20 @@ def plot_nx_graph(network, layout="planar", labels=True):
                 "Graph cannot be represented with a planar layout. Try a different layout."
             ) from e
 
-    nx.draw(network, pos, with_labels=labels)
+    nx.draw(network, pos, with_labels=labels, verticalalignment="bottom")
+
+    if node_data:
+        node_labels = {node: pformat(data) for node, data in network.nodes(data=True)}
+        nx.draw_networkx_labels(
+            network, pos, labels=node_labels, verticalalignment="top", font_size=6,
+        )
+
+    if edge_data:
+        edge_labels = {(u, v): pformat(data) for u, v, data in network.edges(data=True)}
+        nx.draw_networkx_edge_labels(
+            network, pos, edge_labels=edge_labels, font_size=6,
+        )
+
     plt.show()
 
 
