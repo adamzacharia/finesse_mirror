@@ -22,7 +22,7 @@ cdef struct NodeBeamParam:
 
 cdef class ModelData:
     cdef readonly:
-        double EPSILON0_C, lambda0
+        double EPSILON0_C, UNIT_VACUUM, lambda0
         double f0, k0
         int num_HOMs
         int[:, ::1] homs_view

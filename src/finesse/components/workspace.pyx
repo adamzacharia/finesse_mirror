@@ -64,15 +64,25 @@ class Connections:
     #def __init__(self, sim):
     #    self.sim = sim
 
+class NoiseSources:
+    """This is a container object for storing the noise submatrices defined by
+    a component. This is used in the default case where no optimised C class is provided."""
+    pass
+    #def __init__(self, sim):
+    #    pass
+
 cdef class ConnectorMatrixSimulationInfo:
-    def __init__(self, bint refill, object connections=None):
+    def __init__(self, bint refill, object connections=None, object noise_sources=None):
         self.fn_c = None
         self.fn_py = None
         self.fn_rhs_c = None
         self.fn_rhs_py = None
+        self.fn_noise_c = None
+        self.fn_noise_py = None
         self.refill = refill
         self.connections = connections or Connections()
         self.connection_settings = {}
+        self.noise_sources = noise_sources or NoiseSources()
 
     def set_fill_function(self, callback):
         """ This sets the callback function that will be used by the model to
@@ -100,6 +110,19 @@ cdef class ConnectorMatrixSimulationInfo:
 
         self.callback_flag = <ConnectorCallbacks> (self.callback_flag | ConnectorCallbacks.FILL_RHS)
 
+    def set_fill_noise_fn(self, callback):
+        """ This sets the callback function that will be used by the model to
+        fill the noise matrix elements. This can either be a Python
+        function, which accepts a
+        """
+        if type(callback) is FillFuncWrapper:
+            self.fn_noise_c = callback
+        elif callable(callback):
+            self.fn_noise_py = callback
+        else:
+            raise ValueError(f"Callback {callback} should be callable or a FillFuncWrapper")
+
+        self.callback_flag = <ConnectorCallbacks> (self.callback_flag | ConnectorCallbacks.FILL_NOISE)
 
 cdef class ConnectorWorkspace(ElementWorkspace):
     """
@@ -115,16 +138,17 @@ cdef class ConnectorWorkspace(ElementWorkspace):
         bint signal_refill,
         object carrier_connections=None,
         object signal_connections=None,
-        object values=None
+        object values=None,
+        object noise_sources=None
     ):
         super().__init__(owner, values)
         self.sim = sim
         self.carrier = ConnectorMatrixSimulationInfo(carrier_refill, carrier_connections)
-        self.signal = ConnectorMatrixSimulationInfo(signal_refill, signal_connections)
+        self.signal = ConnectorMatrixSimulationInfo(signal_refill, signal_connections, noise_sources)
 
     def set_gouy_function(self, callback):
         """ This sets the callback function that will be used by the model to
-        compute the gouy phase terms for an element. 
+        compute the gouy phase terms for an element.
         This can either be a Python function or cdef wrapped with `GouyFuncWrapper`.
 
         """

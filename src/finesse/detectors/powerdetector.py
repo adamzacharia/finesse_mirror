@@ -87,12 +87,11 @@ class PowerDetectorDemod1(Detector):
             ws.output_real = False
             self._set_dtype(np.complex128)
 
-        
         ws.dc_node_id = sim.carrier.node_id(self._node)
         if sim.signal:
             ws.ac_node_id = sim.signal.node_id(self._node)
             ws.is_audio_mixing = check_is_audio(ws, self.f)
-        
+
         ws.setup_mask()
         # Would there be any weird situation where AC and DC homs are different?
         ws.homs = ws.sim.model_data.homs_view
@@ -163,7 +162,7 @@ class PowerDetectorDemod2(Detector):
 
     def _get_workspace(self, sim):
         ws = PD2Workspace(self, sim)
-        
+
         ws.is_f1_changing = self.f1.is_changing
         ws.is_phase1_changing = self.phase1.is_changing
         ws.is_f2_changing = self.f2.is_changing

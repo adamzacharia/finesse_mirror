@@ -8,7 +8,12 @@ import numpy as np
 from finesse.cymath.complex import crotate
 from finesse.parameter import model_parameter, Rebuild
 
-from finesse.components.general import Connector, FrequencyGenerator
+from finesse.components.general import (
+    Connector,
+    FrequencyGenerator,
+    NoiseGenerator,
+    NoiseType,
+)
 from finesse.components.node import NodeType, NodeDirection
 
 
@@ -17,7 +22,7 @@ from finesse.components.node import NodeType, NodeDirection
 @model_parameter(
     "f", "Frequency", 0, Rebuild.Frequencies & Rebuild.PlaneWave, units="Hz"
 )
-class Laser(Connector, FrequencyGenerator):
+class Laser(Connector, FrequencyGenerator, NoiseGenerator):
     """Represents a laser producing a beam with associated properties such as power and frequency.
 
     Parameters
@@ -39,6 +44,7 @@ class Laser(Connector, FrequencyGenerator):
     def __init__(self, name, P=1, f=0, phase=0):
         Connector.__init__(self, name)
         FrequencyGenerator.__init__(self)
+        NoiseGenerator.__init__(self)
 
         self._add_port("p1", NodeType.OPTICAL)
         self.p1._add_node("i", NodeDirection.INPUT)
@@ -56,6 +62,8 @@ class Laser(Connector, FrequencyGenerator):
         self._register_node_coupling("SIGPHS_P1o", self.phs.i, self.p1.o)
         self._register_node_coupling("SIGFRQ_P1o", self.frq.i, self.p1.o)
 
+        self._register_noise_output("P1o", self.p1.o, NoiseType.QUANTUM)
+
         self.f = f
         self.P = P
         self.phase = phase
@@ -63,6 +71,9 @@ class Laser(Connector, FrequencyGenerator):
 
     def _source_frequencies(self):
         return [self.f.ref]
+
+    def _couples_noise(self, ws, node, noise_type, frequency_in, frequency_out):
+        return frequency_in.index == frequency_out.index
 
     @property
     def power_coeffs(self):
@@ -99,13 +110,15 @@ class Laser(Connector, FrequencyGenerator):
         from finesse.components.modal.laser import (
             laser_carrier_fill_rhs,
             laser_fill_signal,
+            laser_fill_qnoise,
             LaserWorkspace,
-            laser_set_gouy
+            laser_set_gouy,
         )
+
         ws = LaserWorkspace(self, sim, True)
         ws.node_car_id = sim.carrier.node_id(self.p1.o)
         ws.fsrc_car_idx = -1
-        
+
         ws.set_gouy_function(laser_set_gouy)
         # Carrier just fills RHS
         ws.carrier.set_fill_rhs_fn(laser_carrier_fill_rhs)
@@ -134,9 +147,14 @@ class Laser(Connector, FrequencyGenerator):
             # Audio sim requies matrix filling
             # for signal couplings
             ws.signal.set_fill_function(laser_fill_signal)
+            ws.signal.set_fill_noise_fn(laser_fill_qnoise)
             # Find the sideband frequencies
             sb = tuple(
-                (f for f in sim.signal.optical_frequencies.frequencies if f.audio_carrier_index == fsrc.index)
+                (
+                    f
+                    for f in sim.signal.optical_frequencies.frequencies
+                    if f.audio_carrier_index == fsrc.index
+                )
             )
             if len(sb) != 2:
                 raise Exception(
