@@ -602,10 +602,6 @@ cdef class MatrixSystemSolver:
 
     cdef fill_noise_inputs(self):
         cdef ConnectorWorkspace ws
-        cdef frequency_info_t freq
-        from finesse.components.node import NodeType
-
-        # Then ask components for their noise contributions
         for ws in self.workspaces.to_noise_refill:
             if ws.signal.fn_noise_c is not None:
                 ws.signal.fn_noise_c.func(ws)
@@ -1207,13 +1203,6 @@ cdef class CarrierSignalMatrixSimulation:
         if self.do_matrix_solving:
             self.signal.run()
 
-            # TODO (phil): this list of noisedetector workspaces should be built earlier, but I'm
-            # not sure where.
-            workspaces = []
-            for ws in self.detector_workspaces:
-                if isinstance(ws.owner, NoiseDetector):
-                    workspaces.append(ws)
-
             # FIXME: Where should this live? Ideally in fill_noise_inputs, but MatrixSystemSolver
             # doesn't know about model_data, components etc.
             if NoiseType.QUANTUM in self.signal.noise_sources:
@@ -1227,15 +1216,23 @@ cdef class CarrierSignalMatrixSimulation:
                             qn = self.model_data.UNIT_VACUUM / 2 * (1 + freq.f_car[0] / self.model_data.f0)
                             for hom in range(self.model_data.num_HOMs):
                                 self.signal.set_noise_source(NoiseType.QUANTUM, port.i, freq.index, hom, qn)
+
+            # Then ask components for their noise contributions
             self.signal.fill_noise_inputs()
-            self.signal.solve_noises(workspaces)
+
+            # FIXME: can we avoid having to pass the noise detector workspaces as an argument
+            self.signal.solve_noises(self.noise_detector_workspaces)
 
     def setup_detector_workspaces(self):
         # Once the simulations are started we can tell all the detectors to
         # prepare themselves
         self.detector_workspaces = []
+        self.noise_detector_workspaces = []
         for det in self.model.detectors:
-            self.detector_workspaces.append(det._get_workspace(self))
+            ws = det._get_workspace(self)
+            self.detector_workspaces.append(ws)
+            if isinstance(ws.owner, NoiseDetector):
+                self.noise_detector_workspaces.append(ws)
 
     def __enter__(self):
         self.build()

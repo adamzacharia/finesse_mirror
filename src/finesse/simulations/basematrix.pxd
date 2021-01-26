@@ -112,6 +112,7 @@ cdef class CarrierSignalMatrixSimulation:
         readonly MatrixSystemWorkspaces carrier_ws
         readonly MatrixSystemWorkspaces signal_ws
         readonly list detector_workspaces
+        readonly list noise_detector_workspaces
 
         # mode indices only ever need to be indexed or iterated over
         # so make it a readonly memoryview on the models' homs array

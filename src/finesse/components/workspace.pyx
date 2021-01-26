@@ -110,7 +110,7 @@ cdef class ConnectorMatrixSimulationInfo:
 
         self.callback_flag = <ConnectorCallbacks> (self.callback_flag | ConnectorCallbacks.FILL_RHS)
 
-    def set_fill_noise_fn(self, callback):
+    def set_fill_noise_function(self, callback):
         """ This sets the callback function that will be used by the model to
         fill the noise matrix elements. This can either be a Python
         function, which accepts a

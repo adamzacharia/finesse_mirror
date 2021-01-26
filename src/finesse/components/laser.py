@@ -147,7 +147,7 @@ class Laser(Connector, FrequencyGenerator, NoiseGenerator):
             # Audio sim requies matrix filling
             # for signal couplings
             ws.signal.set_fill_function(laser_fill_signal)
-            ws.signal.set_fill_noise_fn(laser_fill_qnoise)
+            ws.signal.set_fill_noise_function(laser_fill_qnoise)
             # Find the sideband frequencies
             sb = tuple(
                 (
