@@ -53,7 +53,7 @@ cdef class BPDetectorWorkspace(DetectorWorkspace):
     def __init__(self, owner, sim):
         super().__init__(owner, sim)
 
-        self.node_index = self.sim.node_id(owner.node)
+        self.node_index = self.sim.carrier.node_id(owner.node)
         self.plane = X if owner.direction == "x" else Y
         self.detecting = owner.detecting
 
@@ -246,7 +246,7 @@ cdef class GouyDetectorWorkspace(DetectorWorkspace):
         cdef Py_ssize_t i, j
         for i in range(self.N):
             space = spaces[i]
-            for ws in sim.carrier_ws.workspaces:
+            for ws in sim.workspaces:
                 if ws.owner is space:
                     sws = <SpaceWorkspace> ws
                     if plane == X:

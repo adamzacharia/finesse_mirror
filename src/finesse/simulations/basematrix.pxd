@@ -24,7 +24,7 @@ cdef class MatrixSystemWorkspaces:
     cdef:
         PyObject** ptr_to_refill
         PyObject** ptr_to_rhs_refill
-        
+
 
 cdef class MatrixSystemSolver:
     cdef:
@@ -38,13 +38,13 @@ cdef class MatrixSystemSolver:
         readonly dict mechanical_frequencies
         readonly dict electrical_frequencies
         readonly tuple unique_elec_mech_fcnts # Unique frequency containers for mech/elec
-        readonly int nhoms  
+        readonly int nhoms
         const complex_t[::1] out_view
         readonly bint any_frequencies_changing
         bint is_signal_matrix
         public bint manual_rhs
         readonly MatrixSystemWorkspaces workspaces
-    
+
     cpdef setup_nodes(self, list nodes)
     cdef clear_rhs(self)
     cdef initial_fill(self)
@@ -118,12 +118,12 @@ cdef class CarrierSignalMatrixSimulation:
         list to_scatter_matrix_compute
         readonly ModelData model_data
         object __weakref__
-        
+
     cdef initialise_model_data(self)
     cpdef initialise_workspaces(self)
     cdef initialise_trace_forest(self, optical_nodes)
     cdef void update_all_parameter_values(self)
-    
+
     cdef void update_cavities(self)
     cdef void compute_knm_matrices(self)
     cdef int set_gouy_phases(self) except -1
@@ -132,11 +132,11 @@ cdef class CarrierSignalMatrixSimulation:
     cpdef run_carrier(self)
     cpdef run_signal(self)
 
+    # Methods to construct the changing TraceForest for the simulation
     cdef void _determine_changing_beam_params(self)
-    # TODO (sjr) Would prefer to have the below methods in finesse.tracing.ctracer
-    #            (see commented out blocks there) but circular import nonsense
-    #            prevents that right now
     cdef void _setup_trace_forest(self)
     cdef void _setup_single_trace_tree(self, TraceTree tree)
+
+    # Perform the beam trace on the changing TraceForest
     cdef void _propagate_trace(self, TraceTree tree)
     cdef bint trace_beam(self)
