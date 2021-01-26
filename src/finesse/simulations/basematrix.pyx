@@ -45,10 +45,10 @@ cdef class MatrixSystemSolver:
     states together.
 
     Nodes represent a physical location in the model in which some state of
-    the system must be computed. Some nodes can have multiple states, such  
-    as multiple optical modes.    
+    the system must be computed. Some nodes can have multiple states, such
+    as multiple optical modes.
     """
-    
+
     def __init__(self,
                 matrix_type,
                 str name,
@@ -97,7 +97,7 @@ cdef class MatrixSystemSolver:
 
         self.setup_nodes(nodes)
 
-    def __dealloc__(self): 
+    def __dealloc__(self):
         if self._c_node_info != NULL:
             free(self._c_node_info)
 
@@ -162,7 +162,7 @@ cdef class MatrixSystemSolver:
         Nhom = self.nhoms
         s_rhs_idx = 0 # total number of states in the matrix so far
         s_f_idx = 0 # Number of frequency submatrices so far
-        
+
         for i, n in enumerate(self.nodes.values()):
             self.get_node_matrix_params(n, &Neq, &Nsm, &finfo_ptr)
             info = &self._c_node_info[i]
@@ -172,7 +172,7 @@ cdef class MatrixSystemSolver:
             info.nfreqs = Nsm
             info.nhoms = Neq
             info.frequencies = finfo_ptr
-            
+
             s_rhs_idx += Neq * Nsm  # Track how many equations we are going through
             s_f_idx   += Nsm        # keep track of how many frequencies*nodes
 
@@ -225,7 +225,7 @@ cdef class MatrixSystemSolver:
 
     cdef assign_submatrices(self, connector_workspaces):
         """An important function. This takes all the connector workspaces - i.e. model elements
-        that have requested some type of connection in the model - and ensures they have the 
+        that have requested some type of connection in the model - and ensures they have the
         correct submatrix allocated to them in for this solver.
         """
         cdef:
@@ -240,7 +240,7 @@ cdef class MatrixSystemSolver:
         self._submatrices  = {}
 
         #print(f"Is signal {self.is_signal_matrix}")
-        
+
         from finesse.components import FrequencyGenerator, Space
         # Add in the diagonal elements of the matrix
         for n, node_info_idx in self.nodes_idx.items():
@@ -248,13 +248,13 @@ cdef class MatrixSystemSolver:
             node_inf = self._c_node_info[node_info_idx]
             Nsm = node_inf.nfreqs
             Neq = node_inf.nhoms
-            
+
             for freq in range(Nsm):
                 fidx = self.findex(n, freq)  # Get index for this submatrix
                 self._M.add_diagonal_elements(
                     Neq, fidx, f"I,node={n},f={freq},fidx={fidx},Neq={Neq}"
                 )
-        
+
         id_owner = -1
         # for everything that needs to fill the matrix...
         for ws in connector_workspaces:
@@ -381,7 +381,7 @@ cdef class MatrixSystemSolver:
                             elif nio[1].type == NodeType.OPTICAL and ofreq.audio_order < 0:
                                 # ?-2-Opt lower sideband is conjugated
                                 conjugate_fill = True
-                                
+
                         if tuple(key) not in self._submatrices:
                             smname = "{}__{}__{}".format(name, *tags)
 
@@ -434,7 +434,7 @@ cdef class MatrixSystemSolver:
                                 continue
         #print("done")
 
-    cdef update_frequency_info(self):   
+    cdef update_frequency_info(self):
         self.optical_frequencies.update_frequency_info()
         if self.is_signal_matrix:
             for i in range(len(self.unique_elec_mech_fcnts)):
@@ -446,14 +446,14 @@ cdef class MatrixSystemSolver:
     cdef initial_fill(self):
         cdef ConnectorWorkspace ws
         self.optical_frequencies.initialise_frequency_info()
-        
+
         for ws in self.workspaces.to_initial_fill:
             ws.update_parameter_values()
             if self.is_signal_matrix:
                 info = ws.signal
             else:
                 info = ws.carrier
-                
+
             if info.fn_c is not None:
                 info.fn_c.func(ws)
             elif info.fn_py is not None:
@@ -495,13 +495,13 @@ cdef class MatrixSystemSolver:
             if sys_ws.fn_rhs_c is not None:
                 sys_ws.fn_rhs_c.func(ws)
             elif sys_ws.fn_rhs_py is not None:
-                sys_ws.fn_rhs_py(ws) 
+                sys_ws.fn_rhs_py(ws)
 
     cdef construct(self):
         """This is called when workspaces and submatrices have been setup. Calling
         construct should now go and allocate the memory for the matrix and RHS.
 
-        This method should be overwritten by an inheriting solver class with 
+        This method should be overwritten by an inheriting solver class with
         specfics of the solving technique.
         """
         raise NotImplementedError()
@@ -511,7 +511,7 @@ cdef class MatrixSystemSolver:
         filled and ran. Some sparse solvers for example must do a full factor first, then
         can perform faster refactors.
 
-        This method should be overwritten by an inheriting solver class with 
+        This method should be overwritten by an inheriting solver class with
         specfics of the solving technique.
         """
         raise NotImplementedError()
@@ -673,7 +673,7 @@ cdef class MatrixSystemSolver:
             The frequency object.
         """
         from finesse.symbols import Symbol
-        
+
         if node.type == NodeType.OPTICAL:
             frequencies = self.optical_frequencies.frequencies
         elif node.type == NodeType.MECHANICAL:
@@ -684,7 +684,7 @@ cdef class MatrixSystemSolver:
             if not self.is_signal_matrix:
                 return None
             frequencies = self.electrical_frequencies[node].frequencies
-            
+
         if isinstance(frequency, Symbol):
             if frequency.is_changing:
                 # if it's tunable we want to look for the symbol that is just this
@@ -709,14 +709,14 @@ cdef class CarrierSignalMatrixSimulation:
     point.
 
     This simualations class contains two solvers, one for the carrier
-    optical fields, and another for the signal simulations consisting of 
+    optical fields, and another for the signal simulations consisting of
     optical, electrical, and mechanical.
     """
     def __init__(self, model, unicode name, bint needs_matrix=True):
         self.model = model
         self.name = name
-        self.trace = NULL 
-        self.do_matrix_solving = needs_matrix  
+        self.trace = NULL
+        self.do_matrix_solving = needs_matrix
 
     def build(self):
         cdef:
@@ -739,7 +739,7 @@ cdef class CarrierSignalMatrixSimulation:
             nodes.extend(self.model.electrical_nodes)
             sf, mf, ef = self.generate_signal_frequencies(nodes, cf)
             self.signal = KLUMatrixSystemSolver("signal", nodes, sf, mf, ef, self.model_data.num_HOMs, True)
-        
+
         self.initialise_trace_forest(onodes)
         self.initialise_workspaces()
         self.update_all_parameter_values()
@@ -756,7 +756,7 @@ cdef class CarrierSignalMatrixSimulation:
             # so that only the items from above which change get
             # re-computed on subsequent calls to their respective functions
             self._determine_changing_beam_params()
-        
+
         if self.do_matrix_solving:
             self.carrier.assign_submatrices(self.workspaces)
             self.carrier.construct()
@@ -768,12 +768,12 @@ cdef class CarrierSignalMatrixSimulation:
                 self.signal.initial_run()
 
         self.setup_detector_workspaces()
-        
+
     def unbuild(self):
         pass
         #self._unbuild()
         #self._clear_workspace()
-        
+
         # Code below can be used in debug mode to determine if anyone is keeping any
         # references to this matrix object, meaning its memory can't be freed.
         # This takes ~20ms to do so makes a difference for quick models. Maybe we need
@@ -801,7 +801,7 @@ cdef class CarrierSignalMatrixSimulation:
             ws.update()
 
     cdef void compute_knm_matrices(self):
-        cdef KnmConnectorWorkspace ws 
+        cdef KnmConnectorWorkspace ws
         for ws in self.to_scatter_matrix_compute:
             ws.update_changing_knm_workspaces()
             ws.compute_scattering_matrices()
@@ -837,7 +837,6 @@ cdef class CarrierSignalMatrixSimulation:
         """
         cdef bint beam_trace_valid = True
 
-    
         self.update_cavities()
 
         if self.retrace:
@@ -885,13 +884,6 @@ cdef class CarrierSignalMatrixSimulation:
             tree = self.trace_forest.forest[tree_idx]
             self._setup_single_trace_tree(tree)
 
-            # # Also need to set the parent node_id as this will be used
-            # # in the beam tracing propagation routine
-            # if tree.parent is not None:
-            #     self.trace_forest.forest[tree_idx] = tree.parent
-            #     tree.parent.node_id = self.node_id(tree.parent.node)
-            #     tree.parent.opp_node_id = self.node_id(tree.parent.node.opposite)
-
         if self.trace_forest.N_trees:
             LOGGER.info("Determined changing trace trees:%s", self.trace_forest.draw())
 
@@ -900,8 +892,8 @@ cdef class CarrierSignalMatrixSimulation:
             TraceTree ltree = tree.left
             TraceTree rtree = tree.right
 
-        tree.node_id = self.node_id(tree.node)
-        tree.opp_node_id = self.node_id(tree.node.opposite)
+        tree.node_id = self.carrier.node_id(tree.node)
+        tree.opp_node_id = self.carrier.node_id(tree.node.opposite)
         self.trace[tree.node_id].is_changing = True
         self.trace[tree.opp_node_id].is_changing = True
 
@@ -1078,7 +1070,7 @@ cdef class CarrierSignalMatrixSimulation:
         # Probably some other preparatory stuff needs to go here in the future
         if self.do_matrix_solving:
             self.signal.run()
-        
+
     def setup_detector_workspaces(self):
         # Once the simulations are started we can tell all the detectors to
         # prepare themselves
@@ -1088,12 +1080,12 @@ cdef class CarrierSignalMatrixSimulation:
 
     def __enter__(self):
         self.build()
-        
+
     def __exit__(self, type_, value, traceback):
         self.unbuild()
 
     cdef void update_all_parameter_values(self):
-        """Loops through all workspaces to update the C structs so they 
+        """Loops through all workspaces to update the C structs so they
         represent the current model element parameter values.
         """
         cdef:
@@ -1131,7 +1123,7 @@ cdef class CarrierSignalMatrixSimulation:
             self.trace = <NodeBeamParam*> calloc(len(optical_nodes), sizeof(NodeBeamParam))
             if not self.trace:
                 raise MemoryError()
-                
+
             for i, n in enumerate(optical_nodes):
                 qx, qy = self.model.last_trace[n]
                 # NOTE set is_changing to True for all node beam params initially
@@ -1172,7 +1164,7 @@ cdef class CarrierSignalMatrixSimulation:
         """Returns a list of Frequency objects that the model has requested"""
         from finesse.frequency import Frequency, generate_frequency_list
         frequencies_to_use = generate_frequency_list(self.model)
-        
+
         carrier_frequencies = []
 
         LOGGER.info('Generating simulation with carrier frequencies %s', frequencies_to_use)
@@ -1180,7 +1172,7 @@ cdef class CarrierSignalMatrixSimulation:
             carrier_frequencies.append(
                 Frequency(str(f.eval(keep_changing_symbols=True)), self, f, index=i)
             )
-        
+
         fcnt = FrequencyContainer(carrier_frequencies)
         return fcnt
 
@@ -1253,7 +1245,7 @@ cdef class CarrierSignalMatrixSimulation:
                 raise ValueError("Unexpected")
 
         return fcnt, mechanical_frequencies, electrical_frequencies
-                
+
     cpdef initialise_workspaces(self):
         from finesse.components import Connector, Cavity, Variable
         # TODO ddb - probably need to move away from lists as they aren't that fast to iterate
@@ -1279,7 +1271,7 @@ cdef class CarrierSignalMatrixSimulation:
                 ws = el._get_workspace(self)
                 if ws is None:
                     continue
-                
+
                 self.workspaces.append(ws) # store all workspaces here
 
                 # if the connector scatters modes then initialise the
@@ -1288,7 +1280,7 @@ cdef class CarrierSignalMatrixSimulation:
                 if self.is_modal and isinstance(ws, KnmConnectorWorkspace):
                     (<KnmConnectorWorkspace> ws).initialise_knm_workspaces()
                     self.to_scatter_matrix_compute.append(ws)
-                    
+
                 if isinstance(ws, ConnectorWorkspace):
                     # Determine if we should be adding this workspace to any
                     # todo list for looping over later
@@ -1344,7 +1336,7 @@ cdef class CarrierSignalMatrixSimulation:
         # print(self.name)
         # print("MATRIX")
         # print("to_refill", self.to_refill)
-        # print("to_rhs_refill", self.to_rhs_refill)    
+        # print("to_rhs_refill", self.to_rhs_refill)
 
 
 cdef class MatrixSystemWorkspaces:
@@ -1371,10 +1363,10 @@ cdef class MatrixSystemWorkspaces:
             raise MemoryError()
         for i in range(self.num_to_rhs_refill):
             self.ptr_to_rhs_refill[i] = <PyObject*>self.to_rhs_refill[i]
-    
+
     def __dealloc__(self):
         if self.ptr_to_refill:
             free(self.ptr_to_refill)
-        
+
         if self.ptr_to_rhs_refill:
             free(self.ptr_to_rhs_refill)
