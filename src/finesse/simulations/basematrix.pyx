@@ -543,7 +543,7 @@ cdef class MatrixSystemSolver:
     cdef solve(self):
         raise NotImplementedError()
 
-    cdef solve_noises(self, list detector_workspaces):
+    cdef solve_noises(self):
         raise NotImplementedError()
 
     cdef initial_fill(self):
@@ -1207,19 +1207,18 @@ cdef class CarrierSignalMatrixSimulation:
             # Then ask components for their noise contributions
             self.signal.fill_noise_inputs()
 
-            # FIXME: can we avoid having to pass the noise detector workspaces as an argument
-            self.signal.solve_noises(self.noise_detector_workspaces)
+            self.signal.solve_noises()
 
     def setup_detector_workspaces(self):
         # Once the simulations are started we can tell all the detectors to
         # prepare themselves
         self.detector_workspaces = []
-        self.noise_detector_workspaces = []
         for det in self.model.detectors:
             ws = det._get_workspace(self)
             self.detector_workspaces.append(ws)
             if isinstance(ws.owner, NoiseDetector):
-                self.noise_detector_workspaces.append(ws)
+                self.signal.workspaces.noise_detectors.append(ws)
+        self.signal.workspaces.list_to_C()
 
     def __enter__(self):
         self.build()
@@ -1519,6 +1518,7 @@ cdef class MatrixSystemWorkspaces:
         self.to_refill = []
         self.to_rhs_refill = []
         self.to_noise_refill = []
+        self.noise_detectors = []
 
     def list_to_C(self):
         """Converts the python lists of workspaces into C Pyobject arrays for
@@ -1546,6 +1546,14 @@ cdef class MatrixSystemWorkspaces:
         for i in range(self.num_to_noise_refill):
             self.ptr_to_noise_refill[i] = <PyObject*>self.to_noise_refill[i]
 
+    def detector_list_to_C(self):
+        self.num_noise_detectors = len(self.noise_detectors)
+        self.ptr_noise_detectors = <PyObject**> malloc(self.num_noise_detectors * sizeof(PyObject*))
+        if not self.ptr_noise_detectors:
+            raise MemoryError()
+        for i in range(self.num_noise_detectors):
+            self.ptr_noise_detectors[i] = <PyObject*>self.noise_detectors[i]
+
     def __dealloc__(self):
         if self.ptr_to_refill:
             free(self.ptr_to_refill)
@@ -1555,3 +1563,6 @@ cdef class MatrixSystemWorkspaces:
 
         if self.ptr_to_noise_refill:
             free(self.ptr_to_noise_refill)
+
+        if self.ptr_noise_detectors:
+            free(self.ptr_noise_detectors)

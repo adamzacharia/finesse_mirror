@@ -19,14 +19,17 @@ cdef class MatrixSystemWorkspaces:
         list to_refill
         list to_rhs_refill
         list to_noise_refill
+        list noise_detectors
         int num_to_refill
         int num_to_rhs_refill
         int num_to_noise_refill
+        int num_noise_detectors
 
     cdef:
         PyObject** ptr_to_refill
         PyObject** ptr_to_rhs_refill
         PyObject** ptr_to_noise_refill
+        PyObject** ptr_noise_detectors
 
 
 cdef class MatrixSystemSolver:
@@ -58,7 +61,7 @@ cdef class MatrixSystemSolver:
     cdef fill_rhs(self)
     cdef fill_noise_inputs(self)
     cdef solve(self)
-    cdef solve_noises(self, list detector_workspaces)
+    cdef solve_noises(self)
     cdef construct(self)
     cdef initial_run(self)
     cpdef run(self)
@@ -112,7 +115,6 @@ cdef class CarrierSignalMatrixSimulation:
         readonly MatrixSystemWorkspaces carrier_ws
         readonly MatrixSystemWorkspaces signal_ws
         readonly list detector_workspaces
-        readonly list noise_detector_workspaces
 
         # mode indices only ever need to be indexed or iterated over
         # so make it a readonly memoryview on the models' homs array

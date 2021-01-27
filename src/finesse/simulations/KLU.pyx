@@ -71,11 +71,12 @@ cdef class KLUMatrixSystemSolver(MatrixSystemSolver):
         self.refactor()
         self._M.solve()
 
-    cdef solve_noises(self, list workspaces):
-        cdef factor = False
-        cdef unsigned idx
-        cdef KLUMatrix noise_M
-        cdef complex_t[::1] rhs
+    cdef solve_noises(self):
+        cdef:
+            unsigned idx
+            bint factor = False
+            KLUMatrix noise_M
+            complex_t[::1] rhs
 
         # Modulators couple things differently for the purposes of quantum noise, so we need to
         # refill them here
@@ -88,7 +89,7 @@ cdef class KLUMatrixSystemSolver(MatrixSystemSolver):
                 self.refactor()
 
         # First ask all of the noise detectors to fill their selection vectors
-        for ws in workspaces:
+        for ws in self.workspaces.noise_detectors:
             ws.fill_selection_vector()
 
         # Then solve all of these at once
@@ -97,7 +98,7 @@ cdef class KLUMatrixSystemSolver(MatrixSystemSolver):
         # Next, perform the necessary multiplication for each solved rhs
         # TODO: This should be parallelizable per-noise-source, if we can guarantee that the rhs
         # vectors of the same noise type are contiguous
-        for ws in workspaces:
+        for ws in self.workspaces.noise_detectors:
             noise_M = self._noise_matrices[ws.owner.noise_type]
             for idx in ws.owner._requested_selection_vectors.values():
                 rhs = self._M.get_rhs_view(idx)
@@ -108,7 +109,7 @@ cdef class KLUMatrixSystemSolver(MatrixSystemSolver):
         self._M.solve_extra_rhs(transpose=False, conjugate=False)
 
         # Finally give the results back to the noise detectors
-        for ws in workspaces:
+        for ws in self.workspaces.noise_detectors:
             for name, idx in ws.owner._requested_selection_vectors.items():
                 rhs = self._M.get_rhs_view(idx)
                 ws.set_covariance_matrix(rhs, name)
