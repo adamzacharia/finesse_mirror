@@ -61,6 +61,7 @@ cdef class QND0Workspace(DetectorWorkspace):
         PD1Workspace pd_ws
         int dc_node_id
         int ac_node_id
+        int rhs_index
         int neq
         bint nsr
 
@@ -73,6 +74,8 @@ cdef class QND0Workspace(DetectorWorkspace):
         self.neq = sim.signal.M().num_equations
         self.s = np.zeros(self.neq, dtype=np.complex128)
         self.set_output_fn(qnd0_output)
+
+        self.rhs_index = self.owner._requested_selection_vectors[self.owner.name]
 
         self.nsr = nsr
         if self.nsr:
@@ -100,7 +103,7 @@ cdef class QND0Workspace(DetectorWorkspace):
                     self.s[s_idx] = conj(tmp)
 
         for i in range(self.neq):
-            self.sim.signal.set_source_fast_2(i, self.s[i], self.owner.name)
+            self.sim.signal.set_source_fast_2(i, self.s[i], self.rhs_index)
 
     cpdef set_covariance_matrix(self, complex_t[::1] v, unicode name):
         # TODO: Should this be a copy?
@@ -148,6 +151,7 @@ cdef class QNDNWorkspace(DetectorWorkspace):
         int Nf
         int dc_node_id
         int ac_node_id
+        int rhs_index
         long[:, ::1] demod_vac_contri
         long[:, ::1] demod_vac_contri_phi
         long[::1] demod_f_sig
@@ -185,6 +189,8 @@ cdef class QNDNWorkspace(DetectorWorkspace):
         self.demod_f_sig = np.zeros(self.Nf, dtype=int)
         self.demod_phi = np.full(self.Ndm, np.nan, dtype=np.float64)
         self.s = np.zeros(self.neq, dtype=np.complex128)
+
+        self.rhs_index = self.owner._requested_selection_vectors[self.owner.name]
 
         self.freqs = np.empty(self.num_demod, dtype=np.float64)
         self.phases = np.empty(self.num_demod, dtype=np.float64)
@@ -301,7 +307,7 @@ cdef class QNDNWorkspace(DetectorWorkspace):
                             self.s[s_idx] += conj(tmp)
 
         for i in range(self.neq):
-            self.sim.signal.set_source_fast_2(i, self.s[i], self.owner.name)
+            self.sim.signal.set_source_fast_2(i, self.s[i], self.rhs_index)
 
     cpdef set_covariance_matrix(self, complex_t[::1] v, unicode name):
         # TODO: Should this be a copy?

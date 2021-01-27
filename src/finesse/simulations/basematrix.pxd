@@ -89,9 +89,9 @@ cdef class MatrixSystemSolver:
     cpdef complex_t get_out(self, object node, Py_ssize_t freq=?, Py_ssize_t hom=?)
     cdef complex_t get_out_fast(self, Py_ssize_t node_id, Py_ssize_t freq=?, Py_ssize_t hom=?) nogil
 
-    cdef void set_source_fast(self, Py_ssize_t node_id, Py_ssize_t freq_idx, Py_ssize_t hom_idx, complex_t value, unicode rhs_key=?)
+    cdef void set_source_fast(self, Py_ssize_t node_id, Py_ssize_t freq_idx, Py_ssize_t hom_idx, complex_t value, unsigned rhs_index=?)
 
-    cdef void set_source_fast_2(self, Py_ssize_t rhs_idx, complex_t value, unicode rhs_key=?)
+    cdef void set_source_fast_2(self, Py_ssize_t rhs_idx, complex_t value, unsigned rhs_index=?)
 
     cpdef Py_ssize_t node_id(self, object node)
     cpdef get_node_info(self, name)
@@ -136,6 +136,7 @@ cdef class CarrierSignalMatrixSimulation:
     cdef initialise_model_data(self)
     cpdef initialise_workspaces(self)
     cpdef initialise_noise_sources(self)
+    cpdef initialise_noise_selection_vectors(self)
     cdef initialise_trace_forest(self, optical_nodes)
     cdef void update_all_parameter_values(self)
 

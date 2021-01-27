@@ -12,6 +12,7 @@ import gc
 from finesse.config import FinesseConfig
 from finesse.cmatrix import KLUMatrix
 from finesse.cmatrix cimport KLUMatrix
+from finesse.cymath cimport complex_t
 from finesse.simulations.basematrix cimport MatrixSystemSolver
 
 LOGGER = logging.getLogger(__name__)
@@ -72,6 +73,9 @@ cdef class KLUMatrixSystemSolver(MatrixSystemSolver):
 
     cdef solve_noises(self, list workspaces):
         cdef factor = False
+        cdef unsigned idx
+        cdef KLUMatrix noise_M
+        cdef complex_t[::1] rhs
 
         # Modulators couple things differently for the purposes of quantum noise, so we need to
         # refill them here
@@ -95,9 +99,9 @@ cdef class KLUMatrixSystemSolver(MatrixSystemSolver):
         # vectors of the same noise type are contiguous
         for ws in workspaces:
             noise_M = self._noise_matrices[ws.owner.noise_type]
-            for name in ws.owner._requested_selection_vectors:
-                rhs = self._M.get_rhs_view(name)
-                noise_M.get_rhs_view(None)[:] = rhs[:]
+            for idx in ws.owner._requested_selection_vectors.values():
+                rhs = self._M.get_rhs_view(idx)
+                noise_M.get_rhs_view(0)[:] = rhs[:]
                 noise_M.zgemv(rhs)
 
         # Solve all of the rhs vectors at once again
@@ -105,8 +109,8 @@ cdef class KLUMatrixSystemSolver(MatrixSystemSolver):
 
         # Finally give the results back to the noise detectors
         for ws in workspaces:
-            for name in ws.owner._requested_selection_vectors:
-                rhs = self._M.get_rhs_view(name)
+            for name, idx in ws.owner._requested_selection_vectors.items():
+                rhs = self._M.get_rhs_view(idx)
                 ws.set_covariance_matrix(rhs, name)
 
         # Restore the original signal matrix

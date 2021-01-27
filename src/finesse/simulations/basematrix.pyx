@@ -665,11 +665,11 @@ cdef class MatrixSystemSolver:
     def set_source(self, object node, int freq_idx, int hom_idx, complex value):
         self._M.set_rhs(self.field_fast(self.node_id(node), freq_idx, hom_idx), value)
 
-    cdef void set_source_fast(self, Py_ssize_t node_id, Py_ssize_t freq_idx, Py_ssize_t hom_idx, complex_t value, unicode rhs_key=None):
-        self._M.set_rhs(self.field_fast(node_id, freq_idx, hom_idx), value, rhs_key)
+    cdef void set_source_fast(self, Py_ssize_t node_id, Py_ssize_t freq_idx, Py_ssize_t hom_idx, complex_t value, unsigned rhs_index=0):
+        self._M.set_rhs(self.field_fast(node_id, freq_idx, hom_idx), value, rhs_index)
 
-    cdef void set_source_fast_2(self, Py_ssize_t rhs_idx, complex_t value, unicode rhs_key=None):
-        self._M.set_rhs(rhs_idx, value, rhs_key)
+    cdef void set_source_fast_2(self, Py_ssize_t rhs_idx, complex_t value, unsigned rhs_index=0):
+        self._M.set_rhs(rhs_idx, value, rhs_index)
 
     def set_noise_source(self, object noise_type, object node, int freq_idx, int hom_idx, complex value):
         mat = self._noise_submatrices[noise_type][self.findex(node, freq_idx)]
@@ -854,12 +854,7 @@ cdef class CarrierSignalMatrixSimulation:
             sf, mf, ef = self.generate_signal_frequencies(nodes, cf)
             self.signal = KLUMatrixSystemSolver("signal", nodes, sf, mf, ef, self.model_data.num_HOMs, True)
             self.initialise_noise_sources()
-
-            # TODO: This shouldn't be iterated through here
-            for el in self.model.elements.values():
-                if hasattr(el, "_requested_selection_vectors"):
-                    for rhs in el._requested_selection_vectors:
-                        self.signal._M.get_rhs_index(rhs)
+            self.initialise_noise_selection_vectors()
 
         self.initialise_trace_forest(onodes)
         self.initialise_workspaces()
@@ -1510,6 +1505,12 @@ cdef class CarrierSignalMatrixSimulation:
 
         for noise_type in self.signal.noise_sources.keys():
             self.signal.add_noise_matrix(noise_type)
+
+    cpdef initialise_noise_selection_vectors(self):
+        for el in self.model.elements.values():
+            if hasattr(el, "_requested_selection_vectors"):
+                for name in el._requested_selection_vectors:
+                    el._requested_selection_vectors[name] = self.signal._M.request_rhs_view()
 
 
 cdef class MatrixSystemWorkspaces:
