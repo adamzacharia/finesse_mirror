@@ -97,8 +97,7 @@ cdef class KLUMatrixSystemSolver(MatrixSystemSolver):
             noise_M = self._noise_matrices[ws.owner.noise_type]
             for name in ws.owner._requested_selection_vectors:
                 rhs = self._M.get_rhs_view(name)
-                for i in range(self._M.num_equations):
-                    noise_M.set_rhs(i, rhs[i])
+                noise_M.get_rhs_view(None)[:] = rhs[:]
                 noise_M.zgemv(rhs)
 
         # Solve all of the rhs vectors at once again

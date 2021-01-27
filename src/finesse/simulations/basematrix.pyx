@@ -538,7 +538,7 @@ cdef class MatrixSystemSolver:
         self.optical_frequencies.update_frequency_info()
         if self.is_signal_matrix:
             for i in range(len(self.unique_elec_mech_fcnts)):
-                fcnt = self.unique_elec_mech_fcnts[i].update_frequency_info()
+                fcnt = (<FrequencyContainer>self.unique_elec_mech_fcnts[i]).update_frequency_info()
 
     cdef solve(self):
         raise NotImplementedError()
