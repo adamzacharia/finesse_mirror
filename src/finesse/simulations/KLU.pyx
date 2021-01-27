@@ -55,11 +55,9 @@ cdef class KLUMatrixSystemSolver(MatrixSystemSolver):
         super().__init__(KLUMatrix, *args, **kwargs)
         self.rcond_diff_lim = float(FinesseConfig()['klu']['rcond_diff_lim'])
 
-    cdef solve(self):
+    cdef refactor(self):
         cdef double rcond = (<KLUMatrix>self._M).rcond()
         cdef double diff = abs((self.prev_rcond - rcond)/self.prev_rcond)
-
-        #self._M.print_matrix()
 
         if diff > self.rcond_diff_lim:
             self._M.factor()
@@ -67,6 +65,9 @@ cdef class KLUMatrixSystemSolver(MatrixSystemSolver):
         else:
             self._M.refactor()
 
+
+    cdef solve(self):
+        self.refactor()
         self._M.solve()
 
     cdef solve_noises(self, list workspaces):
@@ -80,9 +81,7 @@ cdef class KLUMatrixSystemSolver(MatrixSystemSolver):
                     ws.owner._fill_quantum_matrix(ws)
                     factor = True
             if factor:
-                # We've just introduced a bunch of zeros in the modulator fill, so we definitely
-                # need to factor the matrix again
-                self._M.factor()
+                self.refactor()
 
         # First ask all of the noise detectors to fill their selection vectors
         for ws in workspaces:
@@ -118,7 +117,7 @@ cdef class KLUMatrixSystemSolver(MatrixSystemSolver):
                 if isinstance(ws.owner, Modulator):
                     ws.owner._fill_signal_matrix(ws)
             if factor:
-                self._M.factor()
+                self.refactor()
 
     cpdef double rcond(self):
         return (<KLUMatrix>self._M).rcond()
