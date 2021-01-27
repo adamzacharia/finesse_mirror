@@ -2899,6 +2899,7 @@ class Model:
             )
             self._trace_forest.symmetric = symmetric
             self._trace_forest.plant(order)
+            LOGGER.info("Planted the full Model trace forest: %s", self._trace_forest)
             self._rebuild_trace_forest = False
 
         trace_results = self._trace_forest.full_beam_trace()

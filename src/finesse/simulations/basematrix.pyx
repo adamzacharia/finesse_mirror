@@ -536,9 +536,9 @@ cdef class MatrixSystemSolver:
 
     cdef update_frequency_info(self):
         self.optical_frequencies.update_frequency_info()
-        #if self.is_signal_matrix:
-        #    for i in range(len(self.unique_elec_mech_fcnts)):
-        #        fcnt = self.unique_elec_mech_fcnts[i].update_frequency_info()
+        if self.is_signal_matrix:
+            for i in range(len(self.unique_elec_mech_fcnts)):
+                fcnt = self.unique_elec_mech_fcnts[i].update_frequency_info()
 
     cdef solve(self):
         raise NotImplementedError()
@@ -959,7 +959,6 @@ cdef class CarrierSignalMatrixSimulation:
         """
         cdef bint beam_trace_valid = True
 
-
         self.update_cavities()
 
         if self.retrace:
@@ -1007,13 +1006,6 @@ cdef class CarrierSignalMatrixSimulation:
             tree = self.trace_forest.forest[tree_idx]
             self._setup_single_trace_tree(tree)
 
-            # # Also need to set the parent node_id as this will be used
-            # # in the beam tracing propagation routine
-            # if tree.parent is not None:
-            #     self.trace_forest.forest[tree_idx] = tree.parent
-            #     tree.parent.node_id = self.node_id(tree.parent.node)
-            #     tree.parent.opp_node_id = self.node_id(tree.parent.node.opposite)
-
         if self.trace_forest.N_trees:
             LOGGER.info("Determined changing trace trees:%s", self.trace_forest.draw())
 
@@ -1022,8 +1014,8 @@ cdef class CarrierSignalMatrixSimulation:
             TraceTree ltree = tree.left
             TraceTree rtree = tree.right
 
-        tree.node_id = self.node_id(tree.node)
-        tree.opp_node_id = self.node_id(tree.node.opposite)
+        tree.node_id = self.carrier.node_id(tree.node)
+        tree.opp_node_id = self.carrier.node_id(tree.node.opposite)
         self.trace[tree.node_id].is_changing = True
         self.trace[tree.opp_node_id].is_changing = True
 

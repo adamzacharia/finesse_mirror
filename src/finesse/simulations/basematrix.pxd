@@ -147,11 +147,11 @@ cdef class CarrierSignalMatrixSimulation:
     cpdef run_carrier(self)
     cpdef run_signal(self)
 
+    # Methods to construct the changing TraceForest for the simulation
     cdef void _determine_changing_beam_params(self)
-    # TODO (sjr) Would prefer to have the below methods in finesse.tracing.ctracer
-    #            (see commented out blocks there) but circular import nonsense
-    #            prevents that right now
     cdef void _setup_trace_forest(self)
     cdef void _setup_single_trace_tree(self, TraceTree tree)
+
+    # Perform the beam trace on the changing TraceForest
     cdef void _propagate_trace(self, TraceTree tree)
     cdef bint trace_beam(self)
