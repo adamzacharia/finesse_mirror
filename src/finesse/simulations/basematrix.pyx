@@ -1216,9 +1216,10 @@ cdef class CarrierSignalMatrixSimulation:
         for det in self.model.detectors:
             ws = det._get_workspace(self)
             self.detector_workspaces.append(ws)
-            if isinstance(ws.owner, NoiseDetector):
-                self.signal.workspaces.noise_detectors.append(ws)
-        self.signal.workspaces.list_to_C()
+            if self.signal and isinstance(ws.owner, NoiseDetector):
+                    self.signal.workspaces.noise_detectors.append(ws)
+        if self.signal:
+            self.signal.workspaces.detector_list_to_C()
 
     def __enter__(self):
         self.build()
