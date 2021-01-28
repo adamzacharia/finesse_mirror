@@ -22,9 +22,10 @@ stages:
     - source activate ./.env  # Needs to be "source", not "conda".
     - python --version
     - pip install .
+    - tar -cJf env.tar.xz .env
   artifacts:
     paths:
-      - .env
+      - env.tar.xz
 
 build/conda/3.7:
   <<: *template-build-conda
@@ -44,6 +45,7 @@ build/conda/3.9:
 .template/test/functional: &template-test-functional
   stage: test
   before_script:
+    - tar -xf env.tar.xz
     - source activate ./.env  # Needs to be "source", not "conda".
     - pip install -r requirements-test.txt
   script:
