@@ -9,7 +9,7 @@ import numpy as np
 from finesse.parameter import model_parameter, Rebuild
 from finesse.utilities import refractive_index
 
-from finesse.components.general import InteractionType
+from finesse.components.general import InteractionType, NoiseType
 from finesse.components.surface import Surface
 from finesse.components.node import NodeDirection, NodeType
 
@@ -92,9 +92,7 @@ class Mirror(Surface):
         mass=np.inf,
         signal_gain=1e-9,
     ):
-        super().__init__(
-            name, R, T, L, phi, Rc, xbeta, ybeta, mass, signal_gain
-        )
+        super().__init__(name, R, T, L, phi, Rc, xbeta, ybeta, mass, signal_gain)
 
         self._add_port("p1", NodeType.OPTICAL)
         self.p1._add_node("i", NodeDirection.INPUT)
@@ -141,6 +139,10 @@ class Mirror(Surface):
         # motion to optic coupling: phase coupling on reflection
         self._register_node_coupling("Z_P1o", self.mech.z, self.p1.o)
         self._register_node_coupling("Z_P2o", self.mech.z, self.p2.o)
+
+        # Quantum noise injection from losses
+        self._register_noise_output("P1o", self.p1.o, NoiseType.QUANTUM)
+        self._register_noise_output("P2o", self.p2.o, NoiseType.QUANTUM)
 
         self.__changing_check = set((self.R, self.T, self.phi, self.xbeta, self.ybeta))
 
@@ -337,8 +339,10 @@ class Mirror(Surface):
             from finesse.components.modal.mirror import (
                 mirror_carrier_fill,
                 mirror_signal_fill,
+                mirror_fill_qnoise,
                 MirrorWorkspace,
             )
+
             _, is_changing = self._eval_parameters()
 
             refill = (
@@ -368,4 +372,9 @@ class Mirror(Surface):
                 ws.abcd_p2p1_x = self.ABCD(self.p2.i, self.p1.o, "x", copy=False)
                 ws.abcd_p2p1_y = self.ABCD(self.p2.i, self.p1.o, "y", copy=False)
 
+            if sim.signal:
+                ws.signal.set_fill_noise_function(mirror_fill_qnoise)
             return ws
+
+    def _couples_noise(self, ws, node, noise_type, frequency_in, frequency_out):
+        return frequency_in.index == frequency_out.index

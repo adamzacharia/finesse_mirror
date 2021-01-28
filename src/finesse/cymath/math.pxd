@@ -9,7 +9,11 @@ cdef extern from "math.h" nogil:
     double sqrt(double arg)
     double asin(double arg)
     double acos(double arg)
+    double cosh(double arg)
+    double sinh(double arg)
     int isfinite(float arg)
+    float NAN
+    float INF
 
 cdef extern from "constants.h":
     long double PI

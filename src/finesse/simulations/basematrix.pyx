@@ -13,7 +13,9 @@ from libc.stdlib cimport free, malloc, calloc
 
 cimport cython
 
-from finesse.cmatrix cimport CCSMatrix
+from finesse.cmatrix cimport CCSMatrix, SubCCSView
+from finesse.detectors.general import NoiseDetector
+from finesse.components.general import NoiseType
 from finesse.components.node import NodeType
 from finesse.simulations.base cimport NodeInfoEntry
 from finesse.frequency cimport Frequency, frequency_info_t, FrequencyContainer
@@ -87,6 +89,9 @@ cdef class MatrixSystemSolver:
                 set(mechanical_frequencies.values()) |
                 set(electrical_frequencies.values())
             )
+            self.noise_sources = dict()
+            self._noise_matrices = dict()
+
 
         self.any_frequencies_changing = False
         # Global flag for if any frequency is changing
@@ -235,7 +240,7 @@ cdef class MatrixSystemSolver:
             ConnectorWorkspace ws
 
         if self._submatrices:
-            raise Exception("Submatricies already assigned")
+            raise Exception("Submatrices already assigned")
 
         self._submatrices  = {}
 
@@ -344,7 +349,7 @@ cdef class MatrixSystemSolver:
                             ws, name, ifreq, ofreq
                         )):
                             continue
-                        elif not couples_f and ifreq.f != ofreq.f:
+                        elif not couples_f and ifreq.index != ofreq.index:
                             # If it doesn't couple frequencies and the
                             # frequencies are different then ignore
                             continue
@@ -434,13 +439,111 @@ cdef class MatrixSystemSolver:
                                 continue
         #print("done")
 
+    cdef assign_noise_submatrices(self, connector_workspaces):
+        import itertools
+        cdef NodeInfoEntry node_inf
+        cdef Frequency ifreq, ofreq
+        cdef ConnectorWorkspace ws
+
+        self._noise_submatrices  = {}
+
+        for noise_type, sources in self.noise_sources.items():
+            M = self._noise_matrices[noise_type]
+            self._noise_submatrices[noise_type] = {}
+
+            # Add in the diagonal elements of the matrices
+            for n, node_info_idx in self.nodes_idx.items():
+                node_inf = self._c_node_info[node_info_idx]
+                Nsm = node_inf.nfreqs
+                Neq = node_inf.nhoms
+                for freq in range(Nsm):
+                    fidx = self.findex(n, freq)  # Get index for this submatrix
+                    mat = M.add_diagonal_elements(
+                        Neq, fidx, f"I,node={n},f={freq},fidx={fidx},Neq={Neq}"
+                    )
+                    self._noise_submatrices[noise_type][fidx] = mat
+
+            for comp, nodes in sources:
+                ws = None
+                for _ws in self.workspaces.to_noise_refill:
+                    if _ws.owner is comp:
+                        ws = _ws
+                        break
+                if ws is None:
+                        raise Exception("Noise source not registered")
+                for name, node in nodes:
+                    freqs = self.get_node_frequencies(node)
+
+                    if hasattr(comp, '_couples_noise'):
+                        couples_noise = comp._couples_noise
+                    else:
+                        couples_noise = None
+
+                    # Loop over all the noise sidebands we can couple between and add
+                    # submatrixes to the overall model
+                    for ifreq, ofreq in itertools.product(freqs, freqs):
+                        if couples_noise is None and ifreq.index != ofreq.index:
+                            continue
+                        elif not couples_noise(ws, node, noise_type, ifreq, ofreq):
+                            continue
+
+                        iodx = []  # submatrix indices
+                        tags = []  # descriptive naming tags for submatrix key
+                        key = [ws.owner_id, self.node_id(node)]
+
+                        # Get simulation unique indices for submatrix position.
+                        for freq in [ifreq, ofreq]:
+                            iodx.append(self.findex(node, freq.index))
+                            tags.append(freq.name)
+                            key.append(freq.index)
+
+                        assert len(iodx) == 2
+                        assert len(key) == 4
+
+                        # Here we determined whether to conjugate fill a submatrix view or not
+                        conjugate_fill = False
+                        if node.type == NodeType.OPTICAL:
+                            # Opt-2-Opt lower sideband is conjugated
+                            if ifreq.audio_order < 0 and ofreq.audio_order < 0:
+                                conjugate_fill = True
+
+                        if tuple(key) not in self._noise_submatrices[noise_type]:
+                            smname = "{}__{}__{}".format(name, *tags)
+
+                            if ifreq == ofreq:
+                                SM = self._noise_submatrices[noise_type][self.findex(node, ifreq.index)]
+                            else:
+                                SM = M.get_sub_matrix_view(*iodx, smname, conjugate_fill)
+                            getattr(ws.signal.noise_sources, name)[ifreq.index, ofreq.index] = SM
+
+                            self._noise_submatrices[noise_type][tuple(key)] = SM
+                        else:
+                            # Check if we've just requested the same submatrix.
+                            sm = self._noise_submatrices[noise_type][tuple(key)]
+                            if sm.from_idx != iodx[0] or sm.to_idx != iodx[1]:
+                                raise Exception(
+                                    "Requested submatrix has already been requested,"
+                                    "but new one has different indices"
+                                )
+                            else:
+                                continue
+
+    cdef add_noise_matrix(self, object key):
+        raise NotImplementedError
+
+    cdef add_rhs(self, unicode key):
+        raise NotImplementedError
+
     cdef update_frequency_info(self):
         self.optical_frequencies.update_frequency_info()
         if self.is_signal_matrix:
             for i in range(len(self.unique_elec_mech_fcnts)):
-                fcnt = self.unique_elec_mech_fcnts[i].update_frequency_info()
+                fcnt = (<FrequencyContainer>self.unique_elec_mech_fcnts[i]).update_frequency_info()
 
     cdef solve(self):
+        raise NotImplementedError()
+
+    cdef solve_noises(self):
         raise NotImplementedError()
 
     cdef initial_fill(self):
@@ -496,6 +599,14 @@ cdef class MatrixSystemSolver:
                 sys_ws.fn_rhs_c.func(ws)
             elif sys_ws.fn_rhs_py is not None:
                 sys_ws.fn_rhs_py(ws)
+
+    cdef fill_noise_inputs(self):
+        cdef ConnectorWorkspace ws
+        for ws in self.workspaces.to_noise_refill:
+            if ws.signal.fn_noise_c is not None:
+                ws.signal.fn_noise_c.func(ws)
+            elif ws.signal.fn_noise_py is not None:
+                ws.signal.fn_noise_py(ws)
 
     cdef construct(self):
         """This is called when workspaces and submatrices have been setup. Calling
@@ -554,11 +665,17 @@ cdef class MatrixSystemSolver:
     def set_source(self, object node, int freq_idx, int hom_idx, complex value):
         self._M.set_rhs(self.field_fast(self.node_id(node), freq_idx, hom_idx), value)
 
-    cdef void set_source_fast(self, Py_ssize_t node_id, Py_ssize_t freq_idx, Py_ssize_t hom_idx, complex_t value):
-        self._M.set_rhs(self.field_fast(node_id, freq_idx, hom_idx), value)
+    cdef void set_source_fast(self, Py_ssize_t node_id, Py_ssize_t freq_idx, Py_ssize_t hom_idx, complex_t value, unsigned rhs_index=0):
+        self._M.set_rhs(self.field_fast(node_id, freq_idx, hom_idx), value, rhs_index)
 
-    cdef void set_source_fast_2(self, Py_ssize_t rhs_idx, complex_t value):
-        self._M.set_rhs(rhs_idx, value)
+    cdef void set_source_fast_2(self, Py_ssize_t rhs_idx, complex_t value, unsigned rhs_index=0):
+        self._M.set_rhs(rhs_idx, value, rhs_index)
+
+    def set_noise_source(self, object noise_type, object node, int freq_idx, int hom_idx, complex value):
+        mat = self._noise_submatrices[noise_type][self.findex(node, freq_idx)]
+        fill = np.zeros(mat.view.shape[0], dtype=np.complex128)
+        fill[hom_idx] = value
+        (<SubCCSView>mat).fill_za(fill)
 
     cpdef Py_ssize_t findex(self, object node, Py_ssize_t freq):
         """
@@ -719,9 +836,6 @@ cdef class CarrierSignalMatrixSimulation:
         self.do_matrix_solving = needs_matrix
 
     def build(self):
-        cdef:
-            Py_ssize_t i = 0
-
         from finesse.simulations.KLU import KLUMatrixSystemSolver
 
         self.compute_signals = self.model.fsig.f.value is not None
@@ -739,6 +853,8 @@ cdef class CarrierSignalMatrixSimulation:
             nodes.extend(self.model.electrical_nodes)
             sf, mf, ef = self.generate_signal_frequencies(nodes, cf)
             self.signal = KLUMatrixSystemSolver("signal", nodes, sf, mf, ef, self.model_data.num_HOMs, True)
+            self.initialise_noise_sources()
+            self.initialise_noise_selection_vectors()
 
         self.initialise_trace_forest(onodes)
         self.initialise_workspaces()
@@ -764,6 +880,7 @@ cdef class CarrierSignalMatrixSimulation:
 
             if self.signal:
                 self.signal.assign_submatrices(self.workspaces)
+                self.signal.assign_noise_submatrices(self.workspaces)
                 self.signal.construct()
                 self.signal.initial_run()
 
@@ -1066,17 +1183,43 @@ cdef class CarrierSignalMatrixSimulation:
         a call to the `run_carrier` method has preceeded it. Many modal and parameter updates
         should happen in there already, so do not need to be repeated here.
         """
+        cdef:
+            frequency_info_t freq
         self.model_data.fsig = self.model.fsig.f.value
         # Probably some other preparatory stuff needs to go here in the future
         if self.do_matrix_solving:
             self.signal.run()
+
+            # FIXME: Where should this live? Ideally in fill_noise_inputs, but MatrixSystemSolver
+            # doesn't know about model_data, components etc.
+            if NoiseType.QUANTUM in self.signal.noise_sources:
+                # Fill in all open port quantum noise vacuum contributions
+                for comp in self.model.components:
+                    for port in comp.ports:
+                        if port.type != NodeType.OPTICAL or port.is_connected:
+                            continue
+                        for i in range(self.signal.optical_frequencies.size):
+                            freq = self.signal.optical_frequencies.frequency_info[i]
+                            qn = self.model_data.UNIT_VACUUM / 2 * (1 + freq.f_car[0] / self.model_data.f0)
+                            for hom in range(self.model_data.num_HOMs):
+                                self.signal.set_noise_source(NoiseType.QUANTUM, port.i, freq.index, hom, qn)
+
+            # Then ask components for their noise contributions
+            self.signal.fill_noise_inputs()
+
+            self.signal.solve_noises()
 
     def setup_detector_workspaces(self):
         # Once the simulations are started we can tell all the detectors to
         # prepare themselves
         self.detector_workspaces = []
         for det in self.model.detectors:
-            self.detector_workspaces.append(det._get_workspace(self))
+            ws = det._get_workspace(self)
+            self.detector_workspaces.append(ws)
+            if self.signal and isinstance(ws.owner, NoiseDetector):
+                    self.signal.workspaces.noise_detectors.append(ws)
+        if self.signal:
+            self.signal.workspaces.detector_list_to_C()
 
     def __enter__(self):
         self.build()
@@ -1146,6 +1289,7 @@ cdef class CarrierSignalMatrixSimulation:
     cdef initialise_model_data(self):
         self.model_data = ModelData()
         self.model_data.EPSILON0_C = self.model._EPSILON0_C
+        self.model_data.UNIT_VACUUM = self.model._UNIT_VACUUM
         self.model_data.lambda0 = self.model.lambda0
         self.model_data.f0 = C_LIGHT / self.model_data.lambda0
         self.model_data.k0 = 2.0 * PI / self.model_data.lambda0
@@ -1301,6 +1445,10 @@ cdef class CarrierSignalMatrixSimulation:
                         if info.callback_flag & ConnectorCallbacks.FILL_RHS:
                             ws_store.to_rhs_refill.append(ws)
 
+                        if info.callback_flag & ConnectorCallbacks.FILL_NOISE:
+                            if any([x in self.signal.noise_sources for x in ws.owner.noises]):
+                                ws_store.to_noise_refill.append(ws)
+
                     if ws.fn_gouy_c is not None or ws.fn_gouy_py is not None:
                         self.gouy_phase_workspaces.append(ws)
 
@@ -1328,7 +1476,7 @@ cdef class CarrierSignalMatrixSimulation:
                 ws.compile_abcd_cy_exprs()
 
         for vws in self.variable_workspaces:
-            ws.compile_cy_exprs()
+            vws.compile_cy_exprs()
 
         self.carrier.workspaces.list_to_C()
         if self.signal:
@@ -1338,12 +1486,40 @@ cdef class CarrierSignalMatrixSimulation:
         # print("to_refill", self.to_refill)
         # print("to_rhs_refill", self.to_rhs_refill)
 
+    cpdef initialise_noise_sources(self):
+        from finesse.components.general import NoiseGenerator
+        from finesse.detectors.general import NoiseDetector
+
+        # Which noise types are we measuring?
+        for el in self.model.detectors:
+            if isinstance(el, NoiseDetector):
+                if el.noise_type not in self.signal.noise_sources:
+                    self.signal.noise_sources[el.noise_type] = []
+
+        for el in self.model.elements.values():
+            if isinstance(el, NoiseGenerator):
+                for _type, nodes in el.noises.items():
+                    # Only consider noise sources for the types of noise we'll be measuring
+                    if _type in self.signal.noise_sources:
+                        self.signal.noise_sources[_type].append((el, nodes))
+
+        for noise_type in self.signal.noise_sources.keys():
+            self.signal.add_noise_matrix(noise_type)
+
+    cpdef initialise_noise_selection_vectors(self):
+        for el in self.model.elements.values():
+            if hasattr(el, "_requested_selection_vectors"):
+                for name in el._requested_selection_vectors:
+                    el._requested_selection_vectors[name] = self.signal._M.request_rhs_view()
+
 
 cdef class MatrixSystemWorkspaces:
     def __init__(self):
         self.to_initial_fill = []
         self.to_refill = []
         self.to_rhs_refill = []
+        self.to_noise_refill = []
+        self.noise_detectors = []
 
     def list_to_C(self):
         """Converts the python lists of workspaces into C Pyobject arrays for
@@ -1364,9 +1540,30 @@ cdef class MatrixSystemWorkspaces:
         for i in range(self.num_to_rhs_refill):
             self.ptr_to_rhs_refill[i] = <PyObject*>self.to_rhs_refill[i]
 
+        self.num_to_noise_refill = len(self.to_noise_refill)
+        self.ptr_to_noise_refill = <PyObject**> malloc(self.num_to_noise_refill * sizeof(PyObject*))
+        if not self.ptr_to_noise_refill:
+            raise MemoryError()
+        for i in range(self.num_to_noise_refill):
+            self.ptr_to_noise_refill[i] = <PyObject*>self.to_noise_refill[i]
+
+    def detector_list_to_C(self):
+        self.num_noise_detectors = len(self.noise_detectors)
+        self.ptr_noise_detectors = <PyObject**> malloc(self.num_noise_detectors * sizeof(PyObject*))
+        if not self.ptr_noise_detectors:
+            raise MemoryError()
+        for i in range(self.num_noise_detectors):
+            self.ptr_noise_detectors[i] = <PyObject*>self.noise_detectors[i]
+
     def __dealloc__(self):
         if self.ptr_to_refill:
             free(self.ptr_to_refill)
 
         if self.ptr_to_rhs_refill:
             free(self.ptr_to_rhs_refill)
+
+        if self.ptr_to_noise_refill:
+            free(self.ptr_to_noise_refill)
+
+        if self.ptr_noise_detectors:
+            free(self.ptr_noise_detectors)

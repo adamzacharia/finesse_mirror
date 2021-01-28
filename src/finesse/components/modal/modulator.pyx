@@ -151,7 +151,8 @@ cdef class ModulatorWorkspace(KnmConnectorWorkspace):
                 zero_tem00_phase(self.K21.data_view, self.K21.data_view)
 
 
-def modulator_fill(object modulator, ModulatorWorkspace ws, MatrixSystemSolver mtx, connections, dict values, dict cporders, unicode mod_type):
+def modulator_fill(object modulator, ModulatorWorkspace ws, MatrixSystemSolver mtx, connections, dict values, dict cporders, unicode
+        mod_type, bint quantum_fill=False):
     cdef:
         double phi = radians(values["phase"])
         double phi_factor = phi
@@ -194,9 +195,21 @@ def modulator_fill(object modulator, ModulatorWorkspace ws, MatrixSystemSolver m
 
     factors_12 = np.multiply.outer(amps * phases, ws.K12.data)
     factors_21 = np.multiply.outer(amps * phases, ws.K21.data)
-    
+
     for (f1, f2), _order in cporders.items():
-        with mtx.component_edge_fill3(ws.owner_id, connections.P1i_P2o_idx, f1.index, f2.index) as mat:
-            mat[:] = factors_12[_order][:]
-        with mtx.component_edge_fill3(ws.owner_id, connections.P2i_P1o_idx, f1.index, f2.index) as mat:
-            mat[:] = factors_21[_order][:]
+        if quantum_fill:
+            if f1.index == f2.index:
+                with mtx.component_edge_fill3(ws.owner_id, connections.P1i_P2o_idx, f1.index, f2.index) as mat:
+                    mat[:] = 1
+                with mtx.component_edge_fill3(ws.owner_id, connections.P2i_P1o_idx, f1.index, f2.index) as mat:
+                    mat[:] = 1
+            else:
+                with mtx.component_edge_fill3(ws.owner_id, connections.P1i_P2o_idx, f1.index, f2.index) as mat:
+                    mat[:] = 0
+                with mtx.component_edge_fill3(ws.owner_id, connections.P2i_P1o_idx, f1.index, f2.index) as mat:
+                    mat[:] = 0
+        else:
+            with mtx.component_edge_fill3(ws.owner_id, connections.P1i_P2o_idx, f1.index, f2.index) as mat:
+                mat[:] = factors_12[_order][:]
+            with mtx.component_edge_fill3(ws.owner_id, connections.P2i_P1o_idx, f1.index, f2.index) as mat:
+                mat[:] = factors_21[_order][:]

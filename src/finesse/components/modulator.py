@@ -149,10 +149,10 @@ class Modulator(Connector, FrequencyGenerator):
     def _get_workspace(self, sim):
         refill = (
             sim.carrier.any_frequencies_changing
-            or (sim.signal.any_frequencies_changing if sim.signal is not None else False)
-            or any(
-                _.is_changing for _ in self.parameters
+            or (
+                sim.signal.any_frequencies_changing if sim.signal is not None else False
             )
+            or any(_.is_changing for _ in self.parameters)
         )
 
         ws = ModulatorWorkspace(self, sim, refill)
@@ -192,7 +192,7 @@ class Modulator(Connector, FrequencyGenerator):
             fn(sim.signal, ws.sig_coupling_orders)
 
         return ws
-        
+
     # TODO ddb this doesn't get called by anything, probably should
     # def _update_source_frequency(self, sim, freq):
     #     ws = sim.ws[self]
@@ -213,9 +213,38 @@ class Modulator(Connector, FrequencyGenerator):
     def _fill_carrier_matrix(self, ws):
         # TODO ddb : move all this over to new C verions
         values, is_changing = self._eval_parameters()
-        modulator_fill(self, ws, ws.sim.carrier, ws.carrier.connections, values, ws.car_coupling_orders, self.mod_type)
+        modulator_fill(
+            self,
+            ws,
+            ws.sim.carrier,
+            ws.carrier.connections,
+            values,
+            ws.car_coupling_orders,
+            self.mod_type,
+        )
 
     def _fill_signal_matrix(self, ws):
         # TODO ddb : move all this over to new C verions
         values, is_changing = self._eval_parameters()
-        modulator_fill(self, ws, ws.sim.signal, ws.signal.connections, values, ws.sig_coupling_orders, self.mod_type)
+        modulator_fill(
+            self,
+            ws,
+            ws.sim.signal,
+            ws.signal.connections,
+            values,
+            ws.sig_coupling_orders,
+            self.mod_type,
+        )
+
+    def _fill_quantum_matrix(self, ws):
+        values, is_changing = self._eval_parameters()
+        modulator_fill(
+            self,
+            ws,
+            ws.sim.signal,
+            ws.signal.connections,
+            values,
+            ws.sig_coupling_orders,
+            self.mod_type,
+            True,
+        )
