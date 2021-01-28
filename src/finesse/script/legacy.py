@@ -1109,7 +1109,7 @@ class _KatLEX(Lexer):
     GNUPLOT_START = r"(?i)GNUPLOT"
     GOUY = r"gouy\s"
     ISOLATOR = r"(isol|diode)\s"
-    LAMBDA = r"lambda[0]\s"
+    LAMBDA = r"lambda0?\s"
     LENS = r"lens\s"
     LOCK = r"lock\*?\s"
     LASER = r"(laser|light|l)\s"
