@@ -69,10 +69,10 @@ class Squeezer(Connector, FrequencyGenerator, NoiseGenerator):
 
     def _get_workspace(self, sim):
         ws = SqueezerWorkspace(self, sim, True)
-        ws.node_id = sim.node_id(self.p1.o)
         ws.fsrc_car_idx = -1
 
-        if not sim.is_audio:
+        if not sim.signal:
+            ws.node_id = sim.carrier.node_id(self.p1.o)
             # Carrier just fills RHS
             ws.set_fill_rhs_fn(squeezer_fill_rhs)
             fsrc = self.__find_src_freq(sim)
@@ -83,8 +83,9 @@ class Squeezer(Connector, FrequencyGenerator, NoiseGenerator):
                 )
             ws.fsrc_car_idx = fsrc.index
         else:
-            ws.set_fill_noise_function(NoiseType.QUANTUM, squeezer_fill_qnoise)
-            fsrc = self.__find_src_freq(sim.DC)
+            ws.node_id = sim.signal.node_id(self.p1.o)
+            ws.signal.set_fill_noise_function(NoiseType.QUANTUM, squeezer_fill_qnoise)
+            fsrc = self.__find_src_freq(sim.carrier)
             # Didn't find a Frequency bin for this squeezer in carrier simulation
             if fsrc is None:
                 raise Exception(
@@ -98,7 +99,7 @@ class Squeezer(Connector, FrequencyGenerator, NoiseGenerator):
     def __find_src_freq(self, sim):
         # if it's tunable we want to look for the symbol that is just this
         # lasers frequency, as it will be changing
-        for f in sim.frequencies:
+        for f in sim.optical_frequencies.frequencies:
             if not self.f.is_changing:
                 # Don't match changing frequency bins if ours won't match
                 if not f.symbol.is_changing and (

@@ -17,12 +17,15 @@ cdef extern from "constants.h":
     double DB2R
 
 cdef class SqueezerConnections:
-    def __cinit__(self, CarrierSignalMatrixSimulation sim):
+    def __cinit__(self):
         pass
 
 cdef class SqueezerNoiseSources:
-    def __cinit__(self, CarrierSignalMatrixSimulation sim):
-        self.P1o = SubCCSView2DArray(sim.optical_frequencies.size, sim.optical_frequencies.size)
+    def __cinit__(self, MatrixSystemSolver mtx):
+        cdef:
+            int Nfo =  mtx.optical_frequencies.size
+
+        self.P1o = SubCCSView2DArray(Nfo, Nfo)
         self.ptrs.P1o = <PyObject***>self.P1o.views
 
 cdef class SqueezerValues(BaseCValues):
@@ -33,10 +36,16 @@ cdef class SqueezerValues(BaseCValues):
 
 cdef class SqueezerWorkspace(ConnectorWorkspace):
     def __init__(self, object owner, CarrierSignalMatrixSimulation sim, bint refill):
-        super().__init__(owner, sim, refill, SqueezerConnections(sim), SqueezerValues(),
-                SqueezerNoiseSources(sim))
+        super().__init__(
+            owner,
+            sim,
+            refill,
+            refill,
+            values=SqueezerValues(),
+            noise_sources=SqueezerNoiseSources(sim.signal) if sim.signal else None
+        )
         self.v = self.values
-        self.ns = self.noise_sources
+        self.ns = self.signal.noise_sources if sim.signal else None
 
 
 squeezer_fill_qnoise = FillFuncWrapper.make_from_ptr(c_squeezer_fill_qnoise)
@@ -59,18 +68,18 @@ cdef object c_squeezer_fill_qnoise(ConnectorWorkspace cws):
 
         Py_ssize_t i
 
-    for i in range(ws.sim.optical_frequencies.size):
+    for i in range(ws.sim.signal.optical_frequencies.size):
         ifreq = &(ws.sim.signal.optical_frequencies.frequency_info[i])
         if ifreq.audio_carrier_index != ws.fsrc_car_idx:
             (<SubCCSView>noises.P1o[ifreq.index][ifreq.index]).fill_za(n)
             continue
-        for j in range(ws.sim.optical_frequencies.size):
-            ofreq = &(ws.sim.signal.optical_frequencies.frequency_info[i])
+        for j in range(ws.sim.signal.optical_frequencies.size):
+            ofreq = &(ws.sim.signal.optical_frequencies.frequency_info[j])
             if ofreq.audio_carrier_index != ws.fsrc_car_idx:
                 continue
             # Reflections
 
-            if ws.sim.frequencies[i].audio_order > 0:
+            if ws.sim.signal.optical_frequencies.frequency_info[i].audio_order > 0:
                 if i == j:
                     qn = n * cosh(2 * r)
                 else:
@@ -94,7 +103,7 @@ cdef object c_squeezer_fill_rhs(ConnectorWorkspace cws):
             ws.node_id, ws.fsrc_car_idx, 0, 0,
         )
     else:
-        for i in range(ws.sim.model_data.num_HOMs):
+        for i in range(ws.signal.nhoms):
             ws.sim.set_source_fast(
                 ws.node_id, ws.fsrc_car_idx, i, 0,
             )
