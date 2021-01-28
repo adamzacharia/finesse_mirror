@@ -72,14 +72,14 @@ cdef class BeamsplitterOpticalConnections:
 cdef class BeamsplitterSignalConnections(BeamsplitterOpticalConnections):
     def __cinit__(self, MatrixSystemSolver mtx):
         Nf = mtx.optical_frequencies.size
-        self.P1i_Z = SubCCSView2DArray(Nf, 1)
-        self.P1o_Z = SubCCSView2DArray(Nf, 1)
-        self.P2i_Z = SubCCSView2DArray(Nf, 1)
-        self.P2o_Z = SubCCSView2DArray(Nf, 1)
-        self.P3i_Z = SubCCSView2DArray(Nf, 1)
-        self.P3o_Z = SubCCSView2DArray(Nf, 1)
-        self.P4i_Z = SubCCSView2DArray(Nf, 1)
-        self.P4o_Z = SubCCSView2DArray(Nf, 1)
+        self.P1i_Fz = SubCCSView2DArray(Nf, 1)
+        self.P1o_Fz = SubCCSView2DArray(Nf, 1)
+        self.P2i_Fz = SubCCSView2DArray(Nf, 1)
+        self.P2o_Fz = SubCCSView2DArray(Nf, 1)
+        self.P3i_Fz = SubCCSView2DArray(Nf, 1)
+        self.P3o_Fz = SubCCSView2DArray(Nf, 1)
+        self.P4i_Fz = SubCCSView2DArray(Nf, 1)
+        self.P4o_Fz = SubCCSView2DArray(Nf, 1)
 
         self.Z_P1o = SubCCSView2DArray(1, Nf)
         self.Z_P2o = SubCCSView2DArray(1, Nf)
