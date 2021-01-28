@@ -603,10 +603,11 @@ cdef class MatrixSystemSolver:
     cdef fill_noise_inputs(self):
         cdef ConnectorWorkspace ws
         for ws in self.workspaces.to_noise_refill:
-            if ws.signal.fn_noise_c is not None:
-                ws.signal.fn_noise_c.func(ws)
-            elif ws.signal.fn_noise_py is not None:
-                ws.signal.fn_noise_py(ws)
+            if NoiseType.QUANTUM in self.noise_sources:
+                if ws.signal.fn_quantum_noise_c is not None:
+                    ws.signal.fn_quantum_noise_c.func(ws)
+                elif ws.signal.fn_quantum_noise_py is not None:
+                    ws.signal.fn_quantum_noise_py(ws)
 
     cdef construct(self):
         """This is called when workspaces and submatrices have been setup. Calling

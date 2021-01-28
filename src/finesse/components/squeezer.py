@@ -83,7 +83,7 @@ class Squeezer(Connector, FrequencyGenerator, NoiseGenerator):
                 )
             ws.fsrc_car_idx = fsrc.index
         else:
-            ws.set_fill_noise_function(squeezer_fill_qnoise)
+            ws.set_fill_noise_function(NoiseType.QUANTUM, squeezer_fill_qnoise)
             fsrc = self.__find_src_freq(sim.DC)
             # Didn't find a Frequency bin for this squeezer in carrier simulation
             if fsrc is None:

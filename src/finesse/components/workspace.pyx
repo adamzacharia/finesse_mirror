@@ -1,3 +1,4 @@
+from finesse.components.general import NoiseType
 
 cdef class FillFuncWrapper:
     """
@@ -77,8 +78,8 @@ cdef class ConnectorMatrixSimulationInfo:
         self.fn_py = None
         self.fn_rhs_c = None
         self.fn_rhs_py = None
-        self.fn_noise_c = None
-        self.fn_noise_py = None
+        self.fn_quantum_noise_c = None
+        self.fn_quantum_noise_py = None
         self.refill = refill
         self.connections = connections or Connections()
         self.connection_settings = {}
@@ -110,17 +111,20 @@ cdef class ConnectorMatrixSimulationInfo:
 
         self.callback_flag = <ConnectorCallbacks> (self.callback_flag | ConnectorCallbacks.FILL_RHS)
 
-    def set_fill_noise_function(self, callback):
+    def set_fill_noise_function(self, noise_type, callback):
         """ This sets the callback function that will be used by the model to
         fill the noise matrix elements. This can either be a Python
         function, which accepts a
         """
-        if type(callback) is FillFuncWrapper:
-            self.fn_noise_c = callback
-        elif callable(callback):
-            self.fn_noise_py = callback
+        if noise_type == NoiseType.QUANTUM:
+            if type(callback) is FillFuncWrapper:
+                self.fn_quantum_noise_c = callback
+            elif callable(callback):
+                self.fn_quantum_noise_py = callback
+            else:
+                raise ValueError(f"Callback {callback} should be callable or a FillFuncWrapper")
         else:
-            raise ValueError(f"Callback {callback} should be callable or a FillFuncWrapper")
+            raise ValueError(f"Unsupported noise type {noise_type}")
 
         self.callback_flag = <ConnectorCallbacks> (self.callback_flag | ConnectorCallbacks.FILL_NOISE)
 

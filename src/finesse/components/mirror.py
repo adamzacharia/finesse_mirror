@@ -373,7 +373,7 @@ class Mirror(Surface):
                 ws.abcd_p2p1_y = self.ABCD(self.p2.i, self.p1.o, "y", copy=False)
 
             if sim.signal:
-                ws.signal.set_fill_noise_function(mirror_fill_qnoise)
+                ws.signal.set_fill_noise_function(NoiseType.QUANTUM, mirror_fill_qnoise)
             return ws
 
     def _couples_noise(self, ws, node, noise_type, frequency_in, frequency_out):

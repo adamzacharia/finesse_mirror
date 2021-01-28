@@ -34,8 +34,8 @@ cdef class ConnectorMatrixSimulationInfo:
         object fn_py  # Python fill function
         FillFuncWrapper fn_rhs_c  # C RHS fill function
         object fn_rhs_py  # Python RHS fill function
-        FillFuncWrapper fn_noise_c  # C noise input fill function
-        object fn_noise_py  # Python noise input fill function
+        FillFuncWrapper fn_quantum_noise_c  # C noise input fill function
+        object fn_quantum_noise_py  # Python noise input fill function
         readonly ConnectorCallbacks callback_flag # flag stating which fill methods are to be called
         readonly bint refill # Should this matrix be refilled continuously
         readonly dict connection_settings
