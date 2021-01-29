@@ -1,13 +1,17 @@
 """Graph plotting."""
 
-from pprint import pformat
 import matplotlib.pyplot as plt
 import networkx as nx
 from ..utilities import graph_layouts, option_list
 
 
 def plot_nx_graph(
-    network, layout="planar", labels=True, node_data=True, edge_data=True
+    network,
+    layout="planar",
+    node_labels=True,
+    node_attrs=True,
+    edge_attrs=True,
+    **kwargs,
 ):
     """Plot graph with NetworkX.
 
@@ -18,16 +22,23 @@ def plot_nx_graph(
 
     layout : str, optional
         The layout type to use. Any layout algorithm provided by :mod:`nx.drawing.layout` is
-        supported. Defaults to "spring".
+        supported. Defaults to "planar".
 
-    labels : :py:class:`bool`, optional
+    node_labels : :py:class:`bool`, optional
         Show node names; defaults to True.
 
-    node_data : :py:class:`bool`, optional
-        Show node data; defaults to True.
+    node_attrs : :py:class:`bool` or :py:class:`list`, optional
+        Show node data. This can be `True`, in which case all node data is shown, or a list, in
+        which case only the specified keys are shown. Defaults to `True`.
 
-    edge_data : :py:class:`bool`, optional
-        Show edge data; defaults to True.
+    edge_attrs : :py:class:`bool` or :py:class:`list`, optional
+        Show edge data. This can be `True`, in which case all edge data is shown, or a list, in
+        which case only the specified keys are shown. Defaults to `True`.
+
+    Other Parameters
+    ----------------
+    kwargs
+        Anything else supported by :class:`.nx.draw`.
 
     Raises
     ------
@@ -56,16 +67,59 @@ def plot_nx_graph(
                 "Graph cannot be represented with a planar layout. Try a different layout."
             ) from e
 
-    nx.draw(network, pos, with_labels=labels, verticalalignment="bottom")
+    nx.draw(network, pos, with_labels=node_labels, verticalalignment="bottom", **kwargs)
 
-    if node_data:
-        node_labels = {node: pformat(data) for node, data in network.nodes(data=True)}
+    if node_attrs:
+        data = network.nodes(data=True)
+
+        if node_attrs is not True:  # Needs to be like this!
+            # Show only certain data.
+            data = [
+                (
+                    node,
+                    {
+                        key: value
+                        for key, value in node_data.items()
+                        if key in node_attrs
+                    },
+                )
+                for node, node_data in data
+            ]
+
+        node_labels = {
+            node: "\n".join(
+                [f"{key}={str(value)}" for key, value in node_attrs.items()]
+            )
+            for node, node_attrs in data
+        }
         nx.draw_networkx_labels(
             network, pos, labels=node_labels, verticalalignment="top", font_size=6,
         )
 
-    if edge_data:
-        edge_labels = {(u, v): pformat(data) for u, v, data in network.edges(data=True)}
+    if edge_attrs:
+        data = network.edges(data=True)
+
+        if edge_attrs is not True:  # Needs to be like this!
+            # Show only certain data.
+            data = (
+                (
+                    u,
+                    v,
+                    {
+                        key: value
+                        for key, value in edge_data.items()
+                        if key in edge_attrs
+                    },
+                )
+                for u, v, edge_data in data
+            )
+
+        edge_labels = {
+            (u, v): "\n".join(
+                [f"{key}={str(value)}" for key, value in edge_attrs.items()]
+            )
+            for u, v, edge_attrs in data
+        }
         nx.draw_networkx_edge_labels(
             network, pos, edge_labels=edge_labels, font_size=6,
         )
