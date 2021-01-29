@@ -40,9 +40,10 @@ def get_sweep_array(start: float, stop: float, steps: int, mode="lin"):
 
 
 class ActionWorkspace:
-    def __init__(self, s_prev, model):
+    def __init__(self, s_prev, sim):
         self.s_prev = s_prev
-        self.model = model
+        self.sim = sim
+        self.model = sim.model
         self.fn_do = None
 
 
@@ -89,9 +90,9 @@ class Action:
     def fill_info(self, p_info):
         p_info.add(self.copy_info())
 
-    def setup(self, s_prev, model):
+    def setup(self, s_prev, sim):
         # By default simple actions should just run their 'do' method
-        ws = ActionWorkspace(s_prev, model)
+        ws = ActionWorkspace(s_prev, sim)
         ws.fn_do = self.do
         return ws
 
@@ -112,10 +113,10 @@ class Action:
             p.is_tunable = True
             initial_param_values[p] = p.value
 
-        with model.built():
+        with model.built() as sim:
             try:
                 s = BaseSolution(None, None)
-                ws = self.setup(s, model)
+                ws = self.setup(s, sim)
                 ws.fn_do(ws)
             except StopIteration:
                 raise Exception("Should we reach this point? Probably unexpected")
@@ -185,8 +186,7 @@ class ABCD(Action):
 
 
 class StepParamNDWorkspace(ActionWorkspace):
-    def __init__(self):
-        pass
+    pass
 
 
 class StepParamND(Action):
@@ -227,47 +227,37 @@ class StepParamND(Action):
         if self.on_complete:
             Folder("on_complete", self.on_complete).fill_info(info)
 
-    def setup(self, s_prev, model: finesse.model.Model):
-        ws = StepParamNDWorkspace()
-        ws.s_prev = s_prev
-        ws.model = model
+    def setup(self, s_prev, sim):
+        ws = StepParamNDWorkspace(s_prev, sim)
         ws.info = self.copy_info()
         ws.fn_do = self.do
 
-        ws.params = tuple(get_param(model, p) for p in self._info.parameters_changing)
+        ws.params = tuple(get_param(ws.model, p) for p in self._info.parameters_changing)
         for p in ws.params:
             if not p.is_tunable:
                 raise ParameterLocked(
                     f"{repr(p)} must set as tunable " "before building the simulation"
                 )
-
-        ws.carrier = model.carrier_simulation
-        try:
-            ws.signal = model.signal_simulation
-        except AttributeError:
-            ws.signal = None
-
         return ws
 
     def do(self, ws: StepParamNDWorkspace):
         ws.sol = ArraySolution(
-            self.name, ws.s_prev, ws.model, self.out_shape, self.axes, ws.params
+            self.name, ws.s_prev, ws.sim.detector_workspaces, self.out_shape, self.axes, ws.params
         )
 
         if self.pre_step:
-            ws.pre_step = Folder("pre_step", self.pre_step).setup(ws.sol, ws.model)
+            ws.pre_step = Folder("pre_step", self.pre_step).setup(ws.sol, ws.sim)
         else:
             ws.pre_step = None
 
         if self.post_step:
-            ws.post_step = Folder("post_step", self.post_step).setup(ws.sol, ws.model)
+            ws.post_step = Folder("post_step", self.post_step).setup(ws.sol, ws.sim)
         else:
             ws.post_step = None
 
         # Now we loop over the actual simulation and run each point
         run_axes_scan(
-            ws.carrier,
-            ws.signal,
+            ws.sim,
             self.axes,
             ws.params,
             self.offsets,
@@ -278,7 +268,7 @@ class StepParamND(Action):
         )
 
         if self.on_complete:
-            ws = Folder("on_complete", self.on_complete).setup(ws.sol, ws.model)
+            ws = Folder("on_complete", self.on_complete).setup(ws.sol, ws.sim)
             ws.fn_do(ws)
 
 
@@ -319,29 +309,32 @@ class XNaxis(StepParamND):
             on_complete=on_complete,
         )
 
-    def setup(self, s_prev, model):
+    def setup(self, s_prev, sim):
         # If the model has locks, set them up to happen on the
         # pre-step of StepParamND action
-        if len(model.locks) > 0:
-            self.pre_step = RunLocks(*model.locks)
+        if len(sim.model.locks) > 0:
+            self.pre_step = RunLocks(*sim.model.locks)
 
-        return super().setup(s_prev, model)
+        return super().setup(s_prev, sim)
 
     def do(self, ws: StepParamNDWorkspace):
-        model = ws.model.deepcopy()
+        model = ws.sim.model.deepcopy()
 
         params = (
             get_param(model, pstr) for pstr in ws.info.get_all_parameters_changing()
         )
 
-        for p in params:
-            p.is_tunable = True
+        try:
+            for p in params:
+                p.is_tunable = True
 
-        with model.built():
-            super().do(ws)
+            with model.built():
+                super().do(ws)
+                
+        finally:
+            for p in params:
+                p.is_tunable = False
 
-        for p in params:
-            p.is_tunable = False
 
     def __getattr__(self, key):
         res = re.match("(parameter|mode|start|stop|steps|offset)([0-9]*)", key)
@@ -524,15 +517,15 @@ class Serial(Action):
             if len(p_info.children) == 0:
                 raise Exception("Analysis information object should have been made")
 
-    def setup(self, s_prev, model):
-        ws = ActionWorkspace(s_prev, model)
+    def setup(self, s_prev, sim):
+        ws = ActionWorkspace(s_prev, sim)
         ws.wss = []
         ws.fn_do = self.do
         curr_children = len(ws.s_prev.children)
         # Here we get workspaces for each of the
         # actions we need to run
         for arg in self.args:
-            ws.wss.append(arg.setup(s_prev, model))
+            ws.wss.append(arg.setup(s_prev, sim))
             if len(ws.s_prev.children) > curr_children:
                 # If a solution was made and added as a child in the previous coroutine
                 # then that becomes the next solution in the serial chain
@@ -556,10 +549,10 @@ class Folder(Action):
         self.action.fill_info(info)
         self.folder = None
 
-    def setup(self, s_prev, model):
-        ws = ActionWorkspace(s_prev, model)
+    def setup(self, s_prev, sim):
+        ws = ActionWorkspace(s_prev, sim)
         ws.folder = BaseSolution(self.name, ws.s_prev)
-        ws.action_ws = self.action.setup(ws.folder, model)
+        ws.action_ws = self.action.setup(ws.folder, sim)
         ws.fn_do = self.do
         return ws
 
@@ -704,24 +697,23 @@ class RunLocks(Action):
     def fill_info(self, p_info):
         p_info.add(self.copy_info())
 
-    def setup(self, s_prev, model: finesse.model.Model):
-        ws = RunLocksWorkspace(s_prev, model)
-        ws.locks = tuple(model.elements[l] for l in self.locks)
+    def setup(self, s_prev, sim):
+        ws = RunLocksWorkspace(s_prev, sim)
+        ws.locks = tuple(sim.model.elements[l] for l in self.locks)
         ws.det_ws = [None,] * self.num_locks
 
         for i, l in enumerate(ws.locks):
-            for j, d in enumerate(model.detectors):
+            for j, d in enumerate(sim.model.detectors):
                 if l.error_signal.name == d.name:
-                    ws.det_ws[i] = model._detector_workspaces[j]
+                    ws.det_ws[i] = sim.detector_workspaces[j]
 
         if any(_ is None for _ in ws.det_ws):
             raise Exception("Could not find detector workspaces for all locks")
 
         ws.info = self.copy_info()
         ws.s_prev = s_prev
-        ws.sim = model.carrier_simulation
         ws.fn_do = do_lock
-        ws.params = tuple(get_param(model, p) for p in self._info.parameters_changing)
+        ws.params = tuple(get_param(sim.model, p) for p in self._info.parameters_changing)
         ws.max_iterations = self.max_iterations
 
         for p in ws.params:
@@ -737,7 +729,7 @@ def do_lock(ws: RunLocksWorkspace):
     iters = 0
     while recompute and iters < ws.max_iterations:
         iters += 1
-        ws.sim.run(True)
+        ws.sim.run_carrier()
         recompute = False
         for i, dws in enumerate(ws.det_ws):
             acc = ws.locks[i].accuracy

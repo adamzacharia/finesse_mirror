@@ -138,7 +138,7 @@ cdef c_mimo_fill(ConnectorWorkspace cws):
     # Sets the complex s value for this step and precomputes the denominator
     ws.set_s(s)
     for i in range(ws.curr_num):
-        (<SubCCSView>ws.sim._submatrices[(ws.owner_id,i,0,0)]).fill_za(ws.H(i))
+        (<SubCCSView>ws.sim._submatrices[(ws.owner_id,i,0,0)]).fill_negative_za(ws.H(i))
 
 
 class Joint(Connector):
@@ -236,14 +236,13 @@ class Joint(Connector):
 
     def _on_init(self, sim):
         # TODO: (sjr) does this need to have rows > 1 for HOM simulations?
-        self.__I = np.eye(sim.nhoms, dtype=np.complex128)
+        self.__I = np.eye(sim.model_data.num_HOMs, dtype=np.complex128)
 
     def _fill_matrix(self, sim):
-        if not sim.is_audio:
-            return
-        for c in list(self._registered_connections):
-            with sim.component_edge_fill(self, c, None, None) as mat:
-                mat[:] = self.__I
+        if sim.signal:
+            for c in list(self._registered_connections):
+                with sim.signal.component_edge_fill(self, c, None, None) as mat:
+                    mat[:] = self.__I
 
 
 class FreeMassWorkspace(ConnectorWorkspace):
@@ -282,10 +281,10 @@ class FreeMass(Connector):
         self._register_node_coupling("F_to_PITCH", self.mech.F_pitch, self.mech.pitch)
 
     def _get_workspace(self, sim):
-        if sim.is_audio:
+        if sim.signal:
             refill = sim.model.fsig.f.is_changing or any(p.is_changing for p in self.parameters)
-            ws = FreeMassWorkspace(self, sim, refill)
-            ws.set_fill_fn(self.fill)
+            ws = FreeMassWorkspace(self, sim, refill, refill)
+            ws.signal.set_fill_function(self.fill)
             return ws
         else:
             return None
@@ -293,7 +292,7 @@ class FreeMass(Connector):
     def fill(self, ws):
         f = ws.sim.model_data.fsig
         Hz = -1 / (self.mass.value * (2*PI*f)**2)
-        with ws.sim.component_edge_fill3(
-            ws.owner_id, ws.connections.F_to_Z_idx, 0, 0,
+        with ws.sim.signal.component_edge_fill3(
+            ws.owner_id, ws.signal.connections.F_to_Z_idx, 0, 0,
         ) as mat:
             mat[:] = Hz

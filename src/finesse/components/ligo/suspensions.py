@@ -109,11 +109,11 @@ class LIGOTripleSuspension(Connector):
                         )
 
     def _get_workspace(self, sim):
-        if sim.is_audio:
+        if sim.signal:
             refill = sim.model.fsig.f.is_changing  # Need to recompute H(f)
             N = len(self._registered_connections)
             ws = MIMOTFWorkspace(self, sim, refill, N)
-            ws.set_fill_fn(mimo_fill)
+            ws.signal.set_fill_function(mimo_fill)
 
             ws.set_denominator(self.tfs.den[0][0])
             name_map = {n.port.name: "tst" for n in self.tst.nodes}

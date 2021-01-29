@@ -30,6 +30,31 @@ def select_powerdetector(*args, **kwargs):
         return detectors.PowerDetectorDemod2(*args, **kwargs)
 
 
+def select_quantum_noisedetector(*args, **kwargs):
+    shot_only = kwargs.pop("shot_only")
+    if len(args) + len(kwargs) <= 3:
+        if shot_only:
+            return detectors.QuantumShotNoiseDetector(*args, **kwargs)
+        else:
+            return detectors.QuantumNoiseDetector(*args, **kwargs)
+    elif len(args) + len(kwargs) <= 5:
+        new_kwargs = {}
+        for k, v in kwargs.items():
+            if k == "f1" or k == "phase1":
+                new_kwargs[k.strip("1")] = v
+            else:
+                new_kwargs[k] = v
+        if shot_only:
+            return detectors.QuantumShotNoiseDetectorDemod1(*args, **new_kwargs)
+        else:
+            return detectors.QuantumNoiseDetectorDemod1(*args, **new_kwargs)
+    elif len(args) + len(kwargs) <= 7:
+        if shot_only:
+            return detectors.QuantumShotNoiseDetectorDemod2(*args, **kwargs)
+        else:
+            return detectors.QuantumNoiseDetectorDemod2(*args, **kwargs)
+
+
 def get_const(consts, value):
     if type(value) is str and value.strip("+-") in consts:
         ret = consts[value.strip("+-")]
@@ -128,6 +153,7 @@ class KatParser(BaseKatParser):
 
         component_constructors = {
             "lasers": components.Laser,
+            "squeezers": components.Squeezer,
             "mirrors": components.Mirror,
             "beam_splitters": components.Beamsplitter,
             "directional_beam_splitters": components.DirectionalBeamsplitter,
@@ -141,7 +167,7 @@ class KatParser(BaseKatParser):
             "beam_detectors": (detectors.CCDPixel, detectors.FieldPixel),
             "beam_property_detectors": detectors.BeamPropertyDetector,
             "power_detectors": select_powerdetector,
-            "quantum_noise_detectors": detectors.QuantumNoiseDetector,
+            "quantum_noise_detectors": select_quantum_noisedetector,
         }
         model = model or Model()
         node_names = ["node", "node1", "node2", "node3", "node4"]
@@ -263,8 +289,8 @@ class KatParser(BaseKatParser):
             for fsig in d["fsigs"]:
                 if model.fsig.f.value is None:
                     model.fsig.f = parse_parameter(fsig["f"])
-                    model.alternate_name_map["fs"] = model.fsig.f.value
-                    model.alternate_name_map["mfs"] = model.fsig.f.value
+                    model.alternate_name_map["fs"] = model.fsig.f.ref
+                    model.alternate_name_map["mfs"] = model.fsig.f.ref
                 elif model.fsig.f.value != parse_parameter(fsig["f"]):
                     raise ValueError("Cannot have more than one signal frequency.")
 
@@ -319,7 +345,10 @@ class KatParser(BaseKatParser):
                     args = {}
                     for k, v in det.items():
                         if k not in node_names:
-                            args[k] = parse_parameter(det[k])
+                            if isinstance(v, list):
+                                args[k] = [parse_parameter(x) for x in v]
+                            else:
+                                args[k] = parse_parameter(v)
                         else:
                             direction = "o"
                             if v.endswith("*"):
@@ -986,7 +1015,6 @@ class _KatLEX(Lexer):
         "MIRROR",
         "MODULATOR",
         "MOTION_DETECTOR",
-        "NOPLOT",
         "NOXAXIS",
         "PDTYPE",
         "PHASE",
@@ -998,6 +1026,7 @@ class _KatLEX(Lexer):
         "SCALE",
         "SET",
         "SPACE",
+        "SQUEEZER",
         "STARTNODE",
         "TEM",
         "VARIABLE",
@@ -1009,8 +1038,11 @@ class _KatLEX(Lexer):
 
     @_(
         "color",
+        "conf",
         "debug",
+        "frequency",
         "gnuterm",
+        "noplot",
         "pause",
         "printmatrix",
         "pyterm",
@@ -1026,7 +1058,28 @@ class _KatLEX(Lexer):
         line = self.text.split("\n")[self.lineno - 1]
         self.index += len(line) - len(t.value)
 
-    @_("multi")
+    @_(
+        "multi",
+        "pdS",
+        "pdN",
+        "hd",
+        "qd",
+        "sd",
+        "qhd",
+        "qhdS",
+        "qhdN",
+        "pgaind",
+        "fadd",
+        "map",
+        "knm",
+        "smotion",
+        "vacuum",
+        "tf",
+        "tf2",
+        "func",
+        "diff",
+        "deriv_h",
+    )
     def not_implemented(self, t):
         self.warnings.append(
             (f"Command '{t.value}' not yet implemented.", self.lineno, 1)
@@ -1056,7 +1109,7 @@ class _KatLEX(Lexer):
     GNUPLOT_START = r"(?i)GNUPLOT"
     GOUY = r"gouy\s"
     ISOLATOR = r"(isol|diode)\s"
-    LAMBDA = r"lambda\s"
+    LAMBDA = r"lambda0?\s"
     LENS = r"lens\s"
     LOCK = r"lock\*?\s"
     LASER = r"(laser|light|l)\s"
@@ -1064,18 +1117,18 @@ class _KatLEX(Lexer):
     MAXTEM = r"maxtem\s"
     MODULATOR = r"mod\s"
     MIRROR = r"(mirror|m[1-2]?)\s"
-    NOPLOT = r"noplot\s"
     NOXAXIS = r"noxaxis"
     PDTYPE = r"pdtype\s"
     PHASE = r"phase\s"
     POWER_DETECTOR = r"pd[0-9]*\s"
     PUT = r"put\*?\s"
-    QUANTUM_NOISE_DETECTOR = r"qnoised\s"
-    QUANTUM_SHOT_NOISE_DETECTOR = r"qshot\s"
+    QUANTUM_NOISE_DETECTOR = r"qnoisedS?\s"
+    QUANTUM_SHOT_NOISE_DETECTOR = r"qshotS?\s"
     RETRACE = r"retrace"
     STARTNODE = r"startnode\s"
     SCALE = r"scale\s"
     SET = r"set\s"
+    SQUEEZER = r"sq\s"
     SPACE = r"s\s"
     TEM = r"tem\s"
     VARIABLE = r"variable\s"
@@ -1246,11 +1299,6 @@ class _KatLEX(Lexer):
         t.value = t.value.strip()
         return t
 
-    def NOPLOT(self, t):
-        self.push_state(_KatComponentLEX)
-        t.value = t.value.strip()
-        return t
-
     def NOXAXIS(self, t):
         self.push_state(_KatComponentLEX)
         t.value = t.value.strip()
@@ -1301,12 +1349,17 @@ class _KatLEX(Lexer):
         t.value = t.value.strip()
         return t
 
-    def STARTNODE(self, t):
+    def SPACE(self, t):
         self.push_state(_KatComponentLEX)
         t.value = t.value.strip()
         return t
 
-    def SPACE(self, t):
+    def SQUEEZER(self, t):
+        self.push_state(_KatComponentLEX)
+        t.value = t.value.strip()
+        return t
+
+    def STARTNODE(self, t):
         self.push_state(_KatComponentLEX)
         t.value = t.value.strip()
         return t
@@ -1489,6 +1542,7 @@ class _KatYACC(Parser):
             "power_detectors": [],
             "quantum_noise_detectors": [],
             "cavities": [],
+            "squeezers": [],
             # Non-component commands
             "frequencies": [],
             "constants": {},
@@ -1508,7 +1562,6 @@ class _KatYACC(Parser):
             "scales": [],
             "tems": [],
             "masks": [],
-            "noplots": [],
             "xaxis": None,
             "x2axis": None,
             "x3axis": None,
@@ -1597,14 +1650,26 @@ class _KatYACC(Parser):
     @_("LASER STRING NUMBER freq_num optnum STRING")
     def instruction(self, p):
         # Phase not specified.
-        if p.optnum is None:
-            p.optnum = 0
+        if p[4] is None:
+            p[4] = 0
 
         params = ["name", "P", "f", "phase", "node"]
         values = [p[i] for i in range(1, len(p))]
 
         block = self.block
         self.blocks[block]["lasers"].append(dict(zip(params, values)))
+
+    @_("SQUEEZER STRING freq_num NUMBER NUMBER STRING")
+    def instruction(self, p):
+        params = ["name", "f", "db", "angle", "node"]
+        values = [p[i] for i in range(1, len(p))]
+
+        # Some minor rearranging required here to match the component constructor
+        params.insert(2, params.pop(1))
+        values.insert(2, values.pop(1))
+
+        block = self.block
+        self.blocks[block]["squeezers"].append(dict(zip(params, values)))
 
     @_("SPACE STRING NUMBER optnum STRING STRING")
     def instruction(self, p):
@@ -1799,42 +1864,47 @@ class _KatYACC(Parser):
         self.blocks[block]["power_detectors"].append(dict(zip(params, values)))
         self.blocks[block]["all_detectors"].append(dict(zip(params, values)))
 
-    @_(
-        "QUANTUM_NOISE_DETECTOR STRING STRING",
-        "QUANTUM_NOISE_DETECTOR STRING number_list STRING",
-    )
+    @_("QUANTUM_NOISE_DETECTOR STRING number_list STRING",)
     def instruction(self, p):
         # Parameters shared by all quantum noise detectors.
         params = ["name", "node"]
         values = [p[i] for i in range(1, len(p))]
 
         ps = ["f{}", "phase{}"]
-        if len(values) == 3:
-            for n in range(len(values[1])):
-                params.insert(n + 1, ps[n % 2].format(n // 2))
-            values = [values[0], *values[1], values[2]]
+        # Strip last demodulation, as this should always be at the signal frequency
+        nf = len(values[1]) // 2 - 1
+        for n in range(2 * nf):
+            params.insert(n + 1, ps[n % 2].format(n // 2 + 1))
+        values = [values[0], *values[1][1 : 2 * nf + 1], values[2]]
+
+        params.insert(-1, "shot_only")
+        values.insert(-1, False)
+
+        params.insert(-1, "nsr")
+        values.insert(-1, p[0].endswith("S"))
 
         block = self.block
         self.blocks[block]["quantum_noise_detectors"].append(dict(zip(params, values)))
         self.blocks[block]["all_detectors"].append(dict(zip(params, values)))
 
-    @_(
-        "QUANTUM_SHOT_NOISE_DETECTOR STRING STRING",
-        "QUANTUM_SHOT_NOISE_DETECTOR STRING number_list STRING",
-    )
+    @_("QUANTUM_SHOT_NOISE_DETECTOR STRING number_list STRING",)
     def instruction(self, p):
         # Parameters shared by all quantum noise detectors.
         params = ["name", "node"]
         values = [p[i] for i in range(1, len(p))]
 
         ps = ["f{}", "phase{}"]
-        if len(values) == 3:
-            for n in range(len(values[1])):
-                params.insert(n + 1, ps[n % 2].format(n // 2))
-            values = [values[0], *values[1], values[2]]
+        # Strip last demodulation, as this should always be at the signal frequency
+        nf = len(values[1]) // 2 - 1
+        for n in range(2 * nf):
+            params.insert(n + 1, ps[n % 2].format(n // 2 + 1))
+        values = [values[0], *values[1][1 : 2 * nf + 1], values[2]]
 
         params.insert(-1, "shot_only")
         values.insert(-1, True)
+
+        params.insert(-1, "nsr")
+        values.insert(-1, p[0].endswith("S"))
 
         block = self.block
         self.blocks[block]["quantum_noise_detectors"].append(dict(zip(params, values)))
@@ -1895,7 +1965,7 @@ class _KatYACC(Parser):
         else:
             if p.optnum is None:
                 # Set default amplitude to 1
-                p.optnum = 1
+                p[-1] = 1
             params = ["name", "component", "mod_type", "f", "phase", "amp"]
             values = [p[i] for i in range(1, len(p))]
 
@@ -2002,14 +2072,6 @@ class _KatYACC(Parser):
         block = self.block
         # ignoring factor as masks in Finesse 3 just zero the given field
         self.blocks[block]["masks"].append(dict(zip(params[:-1], values[:-1])))
-
-    @_("NOPLOT STRING")
-    def instruction(self, p):
-        params = ["output"]
-        values = [p[i] for i in range(1, len(p))]
-
-        block = self.block
-        self.blocks[block]["noplots"].append(dict(zip(params, values)))
 
     @_("LAMBDA NUMBER")
     def instruction(self, p):
@@ -2159,13 +2221,12 @@ class KatParserError(ValueError):  # __NODOC__
         r"m2\s": "m2 name R L phi node1 node2",
         r"m1\s": "m1 name T L phi node1 node2",
         r"m\s": "m name R T phi node1 node2",
-        r"noplot\s": "noplot output",
         r"noxaxis": None,
         r"pd\s": "pd[n] name [f1 [phase1 [f2 [phase2 [...] ] ] ] ] node[*]",
         r"phase\s": "phase 0-7",
         r"put\s": "put component parameter function/set/axis",
         r"qnoised\s": "qnoised name num_demods f1 phase1 [f2 phase2 [...]] node[*]",
-        r"qshot\s": "",
+        r"qshot\s": "qshot name num_demods f1 phase1 [f2 phase2 [...]] node[*]",
         r"retrace": "retrace [off|force]",
         r"s\s": "s name L [n] node1 node2",
         r"tem\s": "tem input n m factor phase",

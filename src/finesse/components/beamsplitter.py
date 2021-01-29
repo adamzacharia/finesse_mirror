@@ -107,16 +107,7 @@ class Beamsplitter(Surface):
         signal_gain=1e-9,
     ):
         super().__init__(
-            name,
-            R,
-            T,
-            L,
-            phi,
-            Rc,
-            xbeta,
-            ybeta,
-            mass,
-            signal_gain,
+            name, R, T, L, phi, Rc, xbeta, ybeta, mass, signal_gain,
         )
         self._cos_alpha = 1
         self._cos_alpha_2 = 1
@@ -181,14 +172,14 @@ class Beamsplitter(Surface):
         self.mech._add_node("z", NodeDirection.OUTPUT)
 
         # optic to motion couplings
-        self._register_node_coupling("P1i_Z", self.p1.i, self.mech.z)
-        self._register_node_coupling("P2i_Z", self.p2.i, self.mech.z)
-        self._register_node_coupling("P3i_Z", self.p3.i, self.mech.z)
-        self._register_node_coupling("P4i_Z", self.p4.i, self.mech.z)
-        self._register_node_coupling("P1o_Z", self.p1.o, self.mech.z)
-        self._register_node_coupling("P2o_Z", self.p2.o, self.mech.z)
-        self._register_node_coupling("P3o_Z", self.p3.o, self.mech.z)
-        self._register_node_coupling("P4o_Z", self.p4.o, self.mech.z)
+        self._register_node_coupling("P1i_Fz", self.p1.i, self.mech.z)
+        self._register_node_coupling("P2i_Fz", self.p2.i, self.mech.z)
+        self._register_node_coupling("P3i_Fz", self.p3.i, self.mech.z)
+        self._register_node_coupling("P4i_Fz", self.p4.i, self.mech.z)
+        self._register_node_coupling("P1o_Fz", self.p1.o, self.mech.z)
+        self._register_node_coupling("P2o_Fz", self.p2.o, self.mech.z)
+        self._register_node_coupling("P3o_Fz", self.p3.o, self.mech.z)
+        self._register_node_coupling("P4o_Fz", self.p4.o, self.mech.z)
         # motion to optic couplings: phase coupling on reflection
         self._register_node_coupling("Z_P1o", self.mech.z, self.p1.o)
         self._register_node_coupling("Z_P2o", self.mech.z, self.p2.o)
@@ -233,7 +224,7 @@ class Beamsplitter(Surface):
 
         nr1 = refractive_index(from_node, symbolic=True) or 1
         nr2 = refractive_index(to_node, symbolic=True) or 1
-        
+
         alpha1 = np.radians(alpha)
         # we get alpha2 from Snell's law
         if from_node.port is self.p3 or from_node.port is self.p4:
@@ -586,16 +577,17 @@ class Beamsplitter(Surface):
 
     def _get_workspace(self, sim):
         from finesse.components.modal.beamsplitter import (
-            beamsplitter_fill,
+            beamsplitter_carrier_fill,
+            beamsplitter_signal_fill,
             BeamsplitterWorkspace,
         )
 
         _, is_changing = self._eval_parameters()
 
         refill = (
-            (sim.is_audio and sim.model.fsig.f.is_changing)
+            (sim.signal and sim.model.fsig.f.is_changing)
             or self in sim.trace_forest.changing_components
-            or sim.any_frequencies_changing
+            or sim.carrier.any_frequencies_changing
             or (len(is_changing) and is_changing.issubset(self.__changing_check))
         )
 
@@ -604,7 +596,8 @@ class Beamsplitter(Surface):
         ws.nr1 = refractive_index(self.p1) or refractive_index(self.p2) or 1
         ws.nr2 = refractive_index(self.p3) or refractive_index(self.p4) or 1
 
-        ws.set_fill_fn(beamsplitter_fill)
+        ws.carrier.set_fill_function(beamsplitter_carrier_fill)
+        ws.signal.set_fill_function(beamsplitter_signal_fill)
 
         # Initialise the ABCD matrix memory-views
         if sim.is_modal:

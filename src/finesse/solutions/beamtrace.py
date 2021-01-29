@@ -1820,10 +1820,11 @@ class BeamTraceSolution(BaseSolution):
 
     NodeData = namedtuple("NodeData", ["qx", "qy"])
 
-    def __init__(self, name, data):
+    def __init__(self, name, data, forest=None):
         super().__init__(name)
         self._data = {node: self.NodeData(qx, qy) for node, (qx, qy) in data.items()}
 
+        self.__forest = forest
         self.empty = False  # tree drawing fill circle
 
     def items(self):
@@ -1978,9 +1979,13 @@ class BeamTraceSolution(BaseSolution):
         nodes = list(self._data.keys())
         if not nodes:
             return all_trees
-        trace_forest = nodes[0]._model._trace_forest
 
-        for tree in trace_forest.forest:
+        if self.__forest is None:  # Drawing a full model beam trace
+            forest = nodes[0]._model._trace_forest.forest
+        else:  # Drawing a custom forest, e.g. from a single cavity trace
+            forest = self.__forest
+
+        for tree in forest:
             lines = [
                 "    "
                 + "o"

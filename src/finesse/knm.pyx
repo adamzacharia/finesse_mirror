@@ -708,21 +708,25 @@ cdef void _bayer_helms_outer_loop(
 cdef void compute_knm_matrix_bh(
     KnmWorkspace* kws_x, KnmWorkspace* kws_y,
     const int[:, ::1] homs,
-    complex_t[:, ::1] out
+    complex_t[:, ::1] out,
+    int parallel=0,
 ):
     """Compute a Bayer-Helms scattering matrix."""
     cdef:
         Py_ssize_t N = homs.shape[0]
         Py_ssize_t i
 
-    # NOTE: only do parallel for-loop if nfields > 50 for now
-    #       --> in terms of maxtem this means maxtem 9 (N=55)
-    #           is the minimum required for multi-threading here
-    if N > 50:
-        for i in prange(N, nogil=True, schedule="static"):
-            _bayer_helms_outer_loop(out, homs, kws_x, kws_y, i, N)
-    else:
+    # Single-threaded execution when parallelisation is
+    # explicitly turned off or number of modes less than
+    # threshold if running in auto-parallel mode
+    if parallel == -1 or (not parallel and N < 50):
         for i in range(N):
+            _bayer_helms_outer_loop(out, homs, kws_x, kws_y, i, N)
+    # And multi-threaded if parallelisation explicitly
+    # switched on or number of modes is greater than threshold
+    # if running in auto-parallel mode
+    else:
+        for i in prange(N, nogil=True, schedule="static"):
             _bayer_helms_outer_loop(out, homs, kws_x, kws_y, i, N)
 
 
@@ -897,6 +901,7 @@ def make_bayerhelms_matrix(
     qx1, qx2, qy1, qy2,
     double xgamma, double ygamma,
     double nr=1.0, double wavelength=1064e-9,
+    parallel="auto",
     **mode_selection_kwargs,
 ):
     """Constructs and computes a coupling coefficient scattering
@@ -932,6 +937,16 @@ def make_bayerhelms_matrix(
     wavelength : float, optional; default: 1064 nm
         Wavelength of the beam (in metres).
 
+    parallel : str, optional; default: "auto"
+        Whether to enable multi-threaded execution via OpenMP. Defaults
+        to "auto" so that parallel execution occurs only when the number
+        of modes is high enough. Options are "auto", "on" or "off". Any
+        other value will result in falling back to default of "auto".
+
+        Passing "on" means multi-threading is switched on regardless of
+        the number of modes, whilst "off" enables only single-threaded
+        execution.
+
     mode_selection_kwargs : keyword arguments
         See :func:`.make_modes`.
 
@@ -959,7 +974,15 @@ def make_bayerhelms_matrix(
     knm_ws_init(&kws_x, qx1, qx2, xgamma, 1.0, nr, wavelength, maxtem)
     knm_ws_init(&kws_y, qy1, qy2, ygamma, 1.0, nr, wavelength, maxtem)
 
-    compute_knm_matrix_bh(&kws_x, &kws_y, modes_view, kmat.data_view)
+    cdef int parallel_opt
+    if parallel == "on":
+        parallel_opt = 1
+    elif parallel == "off":
+        parallel_opt = -1
+    else:
+        parallel_opt = 0
+
+    compute_knm_matrix_bh(&kws_x, &kws_y, modes_view, kmat.data_view, parallel_opt)
 
     knm_ws_free(&kws_x)
     knm_ws_free(&kws_y)

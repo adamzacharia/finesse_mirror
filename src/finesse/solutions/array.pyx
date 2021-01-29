@@ -108,11 +108,10 @@ cdef class ArraySolution(BaseSolution):
             free(self.workspaces)
             self.workspaces = NULL
 
-    def __init__(self, name, parents, model, shape, xs, params):
+    def __init__(self, name, parents, detector_workspaces, shape, xs, params):
         cdef Py_ssize_t i
 
         super().__init__(name, parents)
-        self._model = model
         self._num = -1
         self._units = []
         self.empty = False  # tree drawing fill circle
@@ -125,8 +124,10 @@ cdef class ArraySolution(BaseSolution):
             self._axes = 1
 
         dtypes = []
+        self.detectors = tuple(ws.owner for ws in detector_workspaces)
 
-        for det in model.detectors:
+        for ws in detector_workspaces:
+            det = ws.owner
             dtypes.append((det.name, det.dtype, det.dtype_shape))
 
         LOGGER.info("Outputting shape=%s dtype=%s", shape, dtypes)
@@ -135,7 +136,7 @@ cdef class ArraySolution(BaseSolution):
         self._outputs = np.zeros(shape, dtype=self._dtype)
 
         # Setup the workspace pointers
-        self.num_workspaces = len(model._detector_workspaces)
+        self.num_workspaces = len(detector_workspaces)
 
         if self.num_workspaces > 0:
             self.workspaces = <PyObject**>calloc(self.num_workspaces, sizeof(PyObject*))
@@ -143,8 +144,8 @@ cdef class ArraySolution(BaseSolution):
                 raise MemoryError()
 
             for i in range(self.num_workspaces):
-                owner = model._detector_workspaces[i].owner
-                self.workspaces[i] = <PyObject*>model._detector_workspaces[i]
+                owner = detector_workspaces[i].owner
+                self.workspaces[i] = <PyObject*>detector_workspaces[i]
                 Py_XINCREF(self.workspaces[i])
                 (<DetectorWorkspace?>self.workspaces[i]).flatiter = self._outputs[owner.name].flat
 

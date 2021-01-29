@@ -18,7 +18,7 @@ from finesse.detectors.workspace cimport (
 )
 from finesse.components.modal.cavity cimport CavityWorkspace
 from finesse.components.modal.space cimport SpaceWorkspace
-from finesse.simulations.base cimport BaseSimulation, NodeBeamParam
+from finesse.simulations.base cimport NodeBeamParam
 
 from finesse.gaussian import BeamParam
 
@@ -41,7 +41,6 @@ cpdef enum BeamProperty:
 
 cdef class BPDetectorWorkspace(DetectorWorkspace):
     cdef readonly:
-        BaseSimulation sim
         Py_ssize_t node_index
 
         Plane plane
@@ -51,16 +50,10 @@ cdef class BPDetectorWorkspace(DetectorWorkspace):
         double nr
         bint q_as_bp
 
-    def __init__(self, owner, sims):
-        super().__init__(owner, sims)
+    def __init__(self, owner, sim):
+        super().__init__(owner, sim)
 
-        for sim in sims:
-            if sim.is_audio:
-                continue
-
-            self.sim = sim
-
-        self.node_index = self.sim.node_id(owner.node)
+        self.node_index = self.sim.carrier.node_id(owner.node)
         self.plane = X if owner.direction == "x" else Y
         self.detecting = owner.detecting
 
@@ -124,7 +117,6 @@ cpdef enum CavityProperty:
 
 cdef class CPDetectorWorkspace(DetectorWorkspace):
     cdef readonly:
-        BaseSimulation sim
         Py_ssize_t node_index
 
         Plane plane
@@ -136,17 +128,11 @@ cdef class CPDetectorWorkspace(DetectorWorkspace):
         double nr
         bint q_as_bp
 
-    def __init__(self, owner, sims):
-        super().__init__(owner, sims)
-
-        for sim in sims:
-            if sim.is_audio:
-                continue
-
-            self.sim = sim
+    def __init__(self, owner, sim):
+        super().__init__(owner, sim)
 
         self.cav_ws = self.sim.cavity_workspaces[owner.cavity]
-        self.node_index = self.sim.node_id(owner.cavity.source)
+        self.node_index = self.sim.carrier.node_id(owner.cavity.source)
         self.plane = X if owner.direction == "x" else Y
         self.detecting = owner.detecting
 
@@ -217,19 +203,11 @@ cdef c_cp_detector_output(DetectorWorkspace dws):
 
 cdef class AstigmatismDetectorWorkspace(DetectorWorkspace):
     cdef readonly:
-        BaseSimulation sim
         Py_ssize_t node_index
 
-    def __init__(self, owner, sims):
-        super().__init__(owner, sims)
-
-        for sim in sims:
-            if sim.is_audio:
-                continue
-
-            self.sim = sim
-
-        self.node_index = self.sim.node_id(owner.node)
+    def __init__(self, owner, sim):
+        super().__init__(owner, sim)
+        self.node_index = self.sim.carrier.node_id(owner.node)
 
         self.set_output_fn(astig_detector_output)
 
@@ -249,18 +227,11 @@ cdef c_astig_detector_output(DetectorWorkspace dws):
 ### accumulated Gouy phase detector ###
 
 cdef class GouyDetectorWorkspace(DetectorWorkspace):
-    cdef readonly BaseSimulation sim
     cdef double** gouy_targets
     cdef Py_ssize_t N
 
-    def __init__(self, owner, sims):
-        super().__init__(owner, sims)
-
-        for sim in sims:
-            if sim.is_audio:
-                continue
-
-            self.sim = sim
+    def __init__(self, owner, sim):
+        super().__init__(owner, sim)
 
         cdef list spaces = owner.spaces
         self.N = len(spaces)

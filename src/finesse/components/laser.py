@@ -8,11 +8,11 @@ import numpy as np
 from finesse.cymath.complex import crotate
 from finesse.parameter import model_parameter, Rebuild
 
-from finesse.components.general import Connector, FrequencyGenerator
-from finesse.components.modal.laser import (
-    laser_fill_rhs,
-    laser_fill_signal,
-    LaserWorkspace,
+from finesse.components.general import (
+    Connector,
+    FrequencyGenerator,
+    NoiseGenerator,
+    NoiseType,
 )
 from finesse.components.node import NodeType, NodeDirection
 
@@ -22,7 +22,7 @@ from finesse.components.node import NodeType, NodeDirection
 @model_parameter(
     "f", "Frequency", 0, Rebuild.Frequencies & Rebuild.PlaneWave, units="Hz"
 )
-class Laser(Connector, FrequencyGenerator):
+class Laser(Connector, FrequencyGenerator, NoiseGenerator):
     """Represents a laser producing a beam with associated properties such as power and frequency.
 
     Parameters
@@ -44,6 +44,7 @@ class Laser(Connector, FrequencyGenerator):
     def __init__(self, name, P=1, f=0, phase=0):
         Connector.__init__(self, name)
         FrequencyGenerator.__init__(self)
+        NoiseGenerator.__init__(self)
 
         self._add_port("p1", NodeType.OPTICAL)
         self.p1._add_node("i", NodeDirection.INPUT)
@@ -61,6 +62,8 @@ class Laser(Connector, FrequencyGenerator):
         self._register_node_coupling("SIGPHS_P1o", self.phs.i, self.p1.o)
         self._register_node_coupling("SIGFRQ_P1o", self.frq.i, self.p1.o)
 
+        self._register_noise_output("P1o", self.p1.o, NoiseType.QUANTUM)
+
         self.f = f
         self.P = P
         self.phase = phase
@@ -68,6 +71,9 @@ class Laser(Connector, FrequencyGenerator):
 
     def _source_frequencies(self):
         return [self.f.ref]
+
+    def _couples_noise(self, ws, node, noise_type, frequency_in, frequency_out):
+        return frequency_in.index == frequency_out.index
 
     @property
     def power_coeffs(self):
@@ -84,7 +90,7 @@ class Laser(Connector, FrequencyGenerator):
     def __find_src_freq(self, sim):
         # if it's tunable we want to look for the symbol that is just this
         # lasers frequency, as it will be changing
-        for f in sim.frequencies:
+        for f in sim.optical_frequencies.frequencies:
             if not self.f.is_changing:
                 # Don't match changing frequency bins if ours won't match
                 if not f.symbol.is_changing and (
@@ -101,48 +107,54 @@ class Laser(Connector, FrequencyGenerator):
         return None
 
     def _get_workspace(self, sim):
+        from finesse.components.modal.laser import (
+            laser_carrier_fill_rhs,
+            laser_fill_signal,
+            laser_fill_qnoise,
+            LaserWorkspace,
+            laser_set_gouy,
+        )
+
         ws = LaserWorkspace(self, sim, True)
-        ws.node_id = sim.node_id(self.p1.o)
+        ws.node_car_id = sim.carrier.node_id(self.p1.o)
         ws.fsrc_car_idx = -1
 
-        if not sim.is_audio:
-            # Carrier just fills RHS
-            ws.set_fill_rhs_fn(laser_fill_rhs)
-            fsrc = self.__find_src_freq(sim)
-            # Didn't find a Frequency bin for this laser in carrier simulation
-            if fsrc is None:
-                raise Exception(
-                    f"Could not find a frequency bin at {self.f} for {self}"
-                )
-            ws.fsrc_car_idx = fsrc.index
+        ws.set_gouy_function(laser_set_gouy)
+        # Carrier just fills RHS
+        ws.carrier.set_fill_rhs_fn(laser_carrier_fill_rhs)
 
-            if sim.is_modal:
-                scaling = 0
-                ws.power_coeffs = np.zeros(sim.model_data.num_HOMs, dtype=np.complex128)
-                for i in range(sim.model_data.num_HOMs):
-                    n = sim.model_data.homs_view[i][0]
-                    m = sim.model_data.homs_view[i][1]
+        fsrc = self.__find_src_freq(sim.carrier)
+        # Didn't find a Frequency bin for this laser in carrier simulation
+        if fsrc is None:
+            raise Exception(f"Could not find a frequency bin at {self.f} for {self}")
+        ws.fsrc_car_idx = fsrc.index
 
-                    ws.power_coeffs[i] = self.power_coeffs.get((n, m), 0j)
-                    scaling += abs(ws.power_coeffs[i]) ** 2
+        if sim.is_modal:
+            scaling = 0
+            ws.power_coeffs = np.zeros(sim.model_data.num_HOMs, dtype=np.complex128)
+            for i in range(sim.model_data.num_HOMs):
+                n = sim.model_data.homs_view[i][0]
+                m = sim.model_data.homs_view[i][1]
 
-                for i in range(sim.model_data.num_HOMs):
-                    ws.power_coeffs[i] /= np.sqrt(scaling)
+                ws.power_coeffs[i] = self.power_coeffs.get((n, m), 0j)
+                scaling += abs(ws.power_coeffs[i]) ** 2
 
-        else:
-            ws.node_id_car = sim.DC.node_id(self.p1.o)
+            for i in range(sim.model_data.num_HOMs):
+                ws.power_coeffs[i] /= np.sqrt(scaling)
+
+        if sim.signal:
+            ws.node_sig_id = sim.signal.node_id(self.p1.o)
             # Audio sim requies matrix filling
             # for signal couplings
-            ws.set_fill_fn(laser_fill_signal)
-            fsrc = self.__find_src_freq(sim.DC)
-            # Didn't find a Frequency bin for this laser in carrier simulation
-            if fsrc is None:
-                raise Exception(
-                    f"Could not find a frequency bin in carrier sim at {self.f} for {self}"
-                )
-            ws.fsrc_car_idx = fsrc.index
+            ws.signal.set_fill_function(laser_fill_signal)
+            ws.signal.set_fill_noise_function(NoiseType.QUANTUM, laser_fill_qnoise)
+            # Find the sideband frequencies
             sb = tuple(
-                (f for f in sim.frequencies if f.audio_carrier_index == fsrc.index)
+                (
+                    f
+                    for f in sim.signal.optical_frequencies.frequencies
+                    if f.audio_carrier_index == fsrc.index
+                )
             )
             if len(sb) != 2:
                 raise Exception(
@@ -152,16 +164,6 @@ class Laser(Connector, FrequencyGenerator):
 
         # if sim.is_modal: self._update_tem_gouy_phases(sim)
         return ws
-
-    def _fill_qnoise_rhs(self, sim):
-        for freq in sim.frequencies:
-            for hom in range(sim.nhoms):
-                idx = sim.field(self.p1.o, freq.index, hom)
-                # TODO: this should be max(UNIT_VACUUM, self.noise) once/if
-                # laser noise attribute is implemented
-                sim.Mq[idx] = (
-                    sim.model._UNIT_VACUUM / 2 * (1 + freq.carrier.f / sim.model.f0)
-                )
 
     def _couples_frequency(self, ws, connection, frequency_in, frequency_out):
         # The only connections we have are signal inputs to optical output

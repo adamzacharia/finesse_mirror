@@ -59,10 +59,10 @@ class SignalGenerator(Connector):
         return self._model.fsig.f
 
     def _get_workspace(self, sim):
-        if sim.is_audio:
+        if sim.signal:
             ws = SignalGeneratorWorkspace(self, sim, True)
-            ws.rhs_idx = ws.sim.field(self.port.o, 0, 0)
-            ws.set_fill_rhs_fn(siggen_fill_rhs)
+            ws.rhs_idx = ws.sim.signal.field(self.port.o, 0, 0)
+            ws.signal.set_fill_rhs_fn(siggen_fill_rhs)
 
             if self.port.o.type is NodeType.MECHANICAL:
                 ws.scaling = 1 / sim.model_data.x_scale

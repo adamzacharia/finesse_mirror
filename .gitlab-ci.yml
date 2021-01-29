@@ -22,9 +22,10 @@ stages:
     - source activate ./.env  # Needs to be "source", not "conda".
     - python --version
     - pip install .
+    - tar -cvzf environment.tar.gz .env
   artifacts:
     paths:
-      - .env
+      - environment.tar.gz
 
 build/conda/3.7:
   <<: *template-build-conda
@@ -44,6 +45,7 @@ build/conda/3.9:
 .template/test/functional: &template-test-functional
   stage: test
   before_script:
+    - tar -xvf environment.tar.gz
     - source activate ./.env  # Needs to be "source", not "conda".
     - pip install -r requirements-test.txt
   script:
@@ -67,6 +69,7 @@ test/functional/3.9:
 .template/test/validation: &template-test-validation
   stage: test
   before_script:
+    - tar -xvf environment.tar.gz
     - source activate ./.env  # Needs to be "source", not "conda".
     - pip install -r requirements-test.txt
   script:
@@ -155,7 +158,7 @@ docs/html:
     paths:
       - docs/build/html/
 
-# Publish the documentation only for changes to master.
+# Publish the documentation only for changes to master, and only when all tests pass.
 #
 # Useful reading:
 #   https://git.ligo.org/lscsoft/example-ci-project/wikis/automatically-produce-documentation
@@ -165,8 +168,25 @@ pages:
   only:
     - master
   needs:
-    - docs/html
-    - test/coverage
+    # Everything else must have passed. Grab artifacts only from the doc build job.
+    - job: test/functional/3.7
+      artifacts: false
+    - job: test/functional/3.8
+      artifacts: false
+    - job: test/functional/3.9
+      artifacts: false
+    - job: test/validation/3.7
+      artifacts: false
+    - job: test/validation/3.8
+      artifacts: false
+    - job: test/validation/3.9
+      artifacts: false
+    - job: test/validation/best
+      artifacts: false
+    - job: test/coverage
+      artifacts: true
+    - job: docs/html
+      artifacts: true
   script:
     - mv docs/build/html public
     - mv coverage.html public/coverage.html

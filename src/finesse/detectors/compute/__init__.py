@@ -7,8 +7,6 @@ from finesse.detectors.compute.camera import (
     ccd_output,
 )
 from finesse.detectors.compute.power import (
-    dc_pd_output,
-    mixer_pd_output,
     pd0_DC_output,
     pd0_DC_output_masked,
     pd1_DC_output,
@@ -25,8 +23,6 @@ __all__ = (
     "ccd_line_output",
     "field_camera_output",
     "ccd_output",
-    "dc_pd_output",
-    "mixer_pd_output",
     "pd0_DC_output",
     "pd0_DC_output_masked",
     "pd1_DC_output",

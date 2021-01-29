@@ -66,7 +66,7 @@ class Isolator(Connector):
         ws.nr1 = refractive_index(self.p1) or 1
         ws.nr2 = refractive_index(self.p2) or 1
 
-        ws.set_fill_fn(self._fill_matrix)
+        ws.set_fill_function(self._fill_matrix)
         return ws
 
     def _fill_matrix(self, ws):

@@ -47,7 +47,6 @@ from finesse.gaussian import BeamParam
 from finesse.locks import Lock
 from finesse.paths import OpticalPath
 from finesse.tree import TreeNode
-from finesse.simulations import KLUSimulation, AccessSimulation
 from finesse.solutions import BaseSolution, BeamTraceSolution
 import finesse.tracing.ctracer as ctracer
 import finesse.tracing.tools as tracetools
@@ -115,8 +114,7 @@ class Model:
         self.__gauss_commands = {}
         self.__last_trace = None
         self.__sim_retrace = True
-        self.__implicit_trace_order = []  # alphabetic ordering
-        self.__explicit_trace_order = []  # priority ordering
+        self.__trace_order = []  # Order of TraceDependency objects for beam tracing
         self.__default_sim_trace_config = {
             "order": None,
             "disable": None,
@@ -125,9 +123,6 @@ class Model:
             "store": True,
         }
         self.__sim_trace_config = self.__default_sim_trace_config.copy()
-
-        self.__simulations = []  # list of simulations this model is associated with
-
         self.__analysis = None  # the root action
 
         self.yaxis = None
@@ -252,12 +247,6 @@ class Model:
         # the copy operations on the source and target nodes may result in
         # key errors on the memo as the new nodes haven't been created yet
         cdict = {"_Model__cavities": self.__dict__["_Model__cavities"]}
-
-        if self.is_built:
-            sdict["_Model__carrier"] = None
-            sdict["_Model__signal"] = None
-            sdict["_Model__simulations"] = []
-            sdict["_detector_workspaces"] = None
 
         new.__dict__.update(deepcopy(sdict, memo))
         new.__dict__.update(deepcopy(cdict, memo))
@@ -784,13 +773,14 @@ class Model:
 
         This ordering is strictly defined as follows:
 
-        - All dependencies with non-zero ``priority`` values will be traced first, in
-          descending order of this ``priority`` value,
-        - then all other dependencies will be traced afterwards, in alphabetic ordering
-          of the dependency names.
+        *Dependencies will be sorted in order of *descending* :attr:`.TraceDependency.priority`
+        value. Any dependencies which have equal :attr:`.TraceDependency.priority` value are
+        sorted alphabetically according to their names.*
 
-        If multiple dependencies have equal ``priority`` values they will be locally sorted
-        alphabetically by their names.
+        Please be aware that this means if no priority values have been given to any
+        :class:`.TraceDependency` instance in the model, as is the default when creating
+        these objects, then this trace order list is simply sorted alphabetically by the
+        dependency names.
 
         .. note::
 
@@ -816,48 +806,16 @@ class Model:
 
         :getter: Returns a list giving the order in which dependencies will be traced.
         """
-        return self.__explicit_trace_order + self.__implicit_trace_order
+        return self.__trace_order.copy()
 
     def __insert_trace_dependency(self, dep):
-        # No priority given, append to implicit list
-        # and sort by name for alphabetic ordering
-        if not dep.priority:
-            self.__implicit_trace_order.append(dep)
-            self.__implicit_trace_order.sort(key=lambda x: x.name)
-
-        # Priority given, append to explicit list
-        # and sort by descending priority value
-        else:
-            self.__explicit_trace_order.append(dep)
-            # Sort alphabetically, by name, first so that any
-            # dependencies with equal, but non-zero, priorities
-            # will be sorted alphabetically
-            self.__explicit_trace_order.sort(key=lambda x: x.name)
-            self.__explicit_trace_order.sort(key=lambda x: x.priority, reverse=True)
+        self.__trace_order.append(dep)
+        self._resort_trace_dependencies()
 
     def _resort_trace_dependencies(self):
-        # Find dependencies which now have a non-zero priority
-        new_explicit_deps = list(
-            filter(lambda x: x.priority != 0, self.__implicit_trace_order)
-        )
-        for dep in new_explicit_deps:
-            # and move them from the implicit list to the explicit list
-            self.__explicit_trace_order.append(dep)
-            self.__implicit_trace_order.remove(dep)
-
-        # Similarly, find dependencies which now have a zero priority
-        new_implicit_deps = list(
-            filter(lambda x: x.priority == 0, self.__explicit_trace_order)
-        )
-        for dep in new_implicit_deps:
-            # and move them from the explicit list to the implicit list
-            self.__implicit_trace_order.append(dep)
-            self.__explicit_trace_order.remove(dep)
-
-        # Then sort based on logic already outlined in __insert_trace_dependency
-        self.__implicit_trace_order.sort(key=lambda x: x.name)
-        self.__explicit_trace_order.sort(key=lambda x: x.name)
-        self.__explicit_trace_order.sort(key=lambda x: x.priority, reverse=True)
+        # Sort in order of descending priority and ensure dependencies
+        # with equal priority are sorted alphabetically by name
+        self.__trace_order.sort(key=lambda x: (-x.priority, x.name))
 
     @property
     def sim_trace_config(self):
@@ -959,6 +917,11 @@ class Model:
     def remove(self, obj):
         """Removes an object from the model.
 
+        .. note::
+
+            If a string is passed, it will be looked up
+            via self.elements.
+
         Parameters
         ----------
         obj : :class:`.Frequency` or sub-class of :class:`.ModelElement`
@@ -970,6 +933,9 @@ class Model:
             If the matrix has already been built or there is no component
             with the given name in the model.
         """
+        if isinstance(obj, str):
+            LOGGER.info("Looking up {}".format(obj))
+            obj = self.elements[obj]
         if isinstance(obj, ModelElement):
             if self.is_built:
                 raise Exception("Matrix has been built")
@@ -1068,10 +1034,8 @@ class Model:
                         elif obj.name in thing:
                             thing.remove(obj.name)
 
-                if obj in self.__implicit_trace_order:
-                    self.__implicit_trace_order.remove(obj)
-                if obj in self.__explicit_trace_order:
-                    self.__explicit_trace_order.remove(obj)
+                if obj in self.__trace_order:
+                    self.__trace_order.remove(obj)
 
                 if obj in self.__cavities:
                     del self.__cavities[obj]
@@ -1090,6 +1054,10 @@ class Model:
 
             if hasattr(self, obj.name):
                 delattr(self, obj.name)
+        else:
+            raise TypeError(
+                "Object {} not recongised as a Finesse ModelElement.".format(obj)
+            )
 
     def reduce_get_attr(self, attr):
         """Get an attribute of the model using a string path representation like `l1.p1.o.q`.
@@ -1963,9 +1931,6 @@ class Model:
 
         plot_nx_graph(self.get_network(network_type), **kwargs)
 
-    def _register_simulation(self, sim):
-        self.__simulations.append(weakref.ref(sim))
-
     def __toggle_param_locks(self, state):
         """
         Togglin
@@ -2010,16 +1975,6 @@ class Model:
         if not self.is_built:
             raise Exception("Model has not been built")
 
-        # determine if all simulations have finished before we unbuild
-        # the model
-        for sim in self.__simulations:
-            if sim().is_matrix_sim:
-                if sim() is not None and sim().active():
-                    raise Exception(f"Simulation object {hex(id(sim))} is still active")
-
-        self.__simulations.clear()
-        del self.__carrier
-        del self.__signal
         # To unfreeze a graph you have to rebuild it
         self.__network = nx.DiGraph(self.__network)
         self.__toggle_param_locks(False)
@@ -2046,12 +2001,7 @@ class Model:
 
         return s
 
-    def _build(
-        self,
-        frequencies=None,
-        carrier_sim_type=KLUSimulation,
-        signal_sim_type=KLUSimulation,
-    ):
+    def _build(self, frequencies=None):
         """
         NOTE: Consider using :function:`finesse.model.Model.built()`
         instead of this method.
@@ -2079,15 +2029,11 @@ class Model:
         frequencies : list of :class:`.Symbol`
             Custom list of carrier frequencies can be specfied to run the simulations with.
 
-        carrier_sim_type, signal_sim_type : object of instance :class:`.BaseSimulation`
-            The type of simulations that should be built using this model.
-
         Returns
         -------
-        tuple(Carrier, Signal) : :class:`.carrier_sim_type`, :class:`.signal_sim_type`
-            Two Simulation objects can be returned. The signal simulation
-            is only returned if the Model is modelling signal or noise
-            features.
+        sim : object
+            A single simulation object is returned that should be used to perform
+            simulations with this model.
 
         Raises
         ------
@@ -2102,103 +2048,35 @@ class Model:
         self.__is_built = True
         self.__toggle_param_locks(True)
 
-        self._unfreeze()
+        # TODO ddb I like this AccesSimulation idea but I think there's
+        # some more refactoring to do with the simulations. Maybe
+        #   BaseSimulation > TraceSimulation > CarrierSignalMatrixSimulation
 
         needs_matrix = (
             any(d.needs_fields for d in self.detectors) or self.fsig.f.value is not None
         )
-        if not needs_matrix:
-            self.__carrier = AccessSimulation(self, "carrier", frequencies=frequencies)
-        else:
-            self.__carrier = carrier_sim_type(self, "carrier", frequencies=frequencies)
-        self.__signal = None
-        self._freeze()
+        # so far the only simulation we can build is a carrier+signal matrix type
+        # of simulation. Eventually here we need some logic to decide what to run
+        # and return the relevant simulation object.
+        from finesse.simulations.basematrix import CarrierSignalMatrixSimulation
 
-        if self.fsig.f.value is not None:
-            self.__signal = signal_sim_type(
-                self, "signal", frequencies=frequencies, is_audio=True
-            )
-            self.__signal.DC = self.__carrier
-            sims = (self.__carrier, self.__signal)
-        else:
-            sims = (self.__carrier,)
-
-        return sims
+        return CarrierSignalMatrixSimulation(self, "sim", needs_matrix=needs_matrix)
 
     @contextmanager
     def built(self):
         if self.is_built:
             raise Exception("Model has already been built")
 
-        sims = self._build()
+        sim = self._build()
 
         try:
-            for sim in sims:
-                sim.__enter__()
-
-            # TODO ddb - Temporary. I don't like this, but I don't know where to store
-            # workspaces that rely on multiple simulations. Need some higher level container
-            # that holds the simulations and outputs that rely on all of them
-            self._unfreeze()
-            self._detector_workspaces = []
-            self._freeze()
-
-            # Once the simulations are started we can tell all the detectors to
-            # prepare themselves
-            for det in self.detectors:
-                self._detector_workspaces.append(det._get_workspace(sims))
-
+            sim.__enter__()
             # Yield and let the caller do something with the model
-            yield sims
+            yield sim
 
         finally:
-            for sim in sims:
-                sim.__exit__(None, None, None)
-            if hasattr(self, "_detector_workspaces"):
-                del self._detector_workspaces
+            sim.__exit__(None, None, None)
             self.unbuild()
-
-    @property
-    def carrier_simulation(self):
-        """
-        When the model has been built this property returns the carrier simulation
-
-        Returns
-        -------
-        sim : :class:`.Simulation`
-
-        Raises
-        ------
-        If the carrier simulation isn't available an AttributeError is raised
-        """
-        if self.is_built:
-            try:
-                return self.__carrier
-            except AttributeError:
-                raise AttributeError("Model does not contain any carrier simulation")
-        else:
-            raise Exception("Model has not been built")
-
-    @property
-    def signal_simulation(self):
-        """
-        When the model has been built this property returns the signal simulation
-
-        Returns
-        -------
-        sim : :class:`.Simulation`
-
-        Raises
-        ------
-        If the signal simulation isn't available an AttributeError is raised
-        """
-        if self.is_built:
-            try:
-                return self.__signal
-            except AttributeError:
-                raise AttributeError("Model does not contain any signal simulation")
-        else:
-            raise Exception("Model has not been built")
 
     def __node_exists_check(self, node):
         if not self.network.has_node(node.full_name):
@@ -2424,7 +2302,7 @@ class Model:
             elif isinstance(comp, Beamsplitter):
                 beamsplitters.append(comp)
 
-        trace = self.beam_trace(store=False)
+        trace = self.beam_trace(store=False, **kwargs)
 
         mismatches = {}
 
@@ -2510,7 +2388,7 @@ class Model:
 
         return mismatches
 
-    def print_mismatches(self, table_fmt="fancy_grid"):
+    def print_mismatches(self, table_fmt="fancy_grid", **kwargs):
         """Prints the mismatches computed by :meth:`Model.detect_mismatches`
         to an easily readable table.
 
@@ -2529,7 +2407,7 @@ class Model:
         headers = ["Coupling", "Mismatch (x)", "Mismatch (y)"]
         table = []
 
-        mismatches = self.detect_mismatches()
+        mismatches = self.detect_mismatches(**kwargs)
         for _, couplings in mismatches.items():
             for (n1, n2), mm_values in couplings.items():
                 mmx = mm_values.get("x", 0)
@@ -2943,12 +2821,6 @@ class Model:
         """
         LOGGER.info("Beam trace triggered on %s", self)
 
-        if not symmetric:
-            raise NotImplementedError(
-                "Non-symmetric beam tracing has a couple of outstanding issues which "
-                "need to be resolved before it can be used."
-            )
-
         # No override given
         if order is None:
             order = self.trace_order
@@ -3027,6 +2899,7 @@ class Model:
             )
             self._trace_forest.symmetric = symmetric
             self._trace_forest.plant(order)
+            LOGGER.info("Planted the full Model trace forest: %s", self._trace_forest)
             self._rebuild_trace_forest = False
 
         trace_results = self._trace_forest.full_beam_trace()

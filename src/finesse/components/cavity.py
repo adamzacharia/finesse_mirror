@@ -1076,3 +1076,64 @@ class Cavity(TraceDependency):
                         exit_nodes[source] = target
 
         return exit_nodes
+
+    def trace_beam(self):
+        """Traces the cavity eigenmode through the cavity path.
+
+        Returns
+        -------
+        out : :class:`.BeamTraceSolution`
+            An object representing the results of the tracing routine.
+        """
+        from ..solutions import BeamTraceSolution
+
+        trace = {}
+        wavelength = self.__get_lambda0()
+        self.__tree.trace_beam(trace, wavelength, symmetric=True)
+
+        return BeamTraceSolution(f"{self.name}_trace", trace, [self.__tree])
+
+    def plot(self, direction=None, *args, **kwargs):
+        """Plots the beam representing the cavity eigenmode over the
+        path of the cavity.
+
+        See :meth:`.PropagationSolution.plot` if specifying `direction` or
+        :meth:`.AstigmaticPropagationSolution.plot` otherwise.
+
+        Returns
+        -------
+        fig : Figure
+            Handle to the figure.
+
+        axs : axes
+            The axis handles.
+        """
+        nodes = self.path.nodes_only
+        # From node is always first node of cavity path
+        fn = nodes[0]
+        traversed_ports = set()
+        tn = None
+        for node in nodes:  # traverse all the nodes
+            # If port has already been encountered, stop
+            # as we don't want to repeat the same space
+            # (this is applicable to linear cavs only)
+            if node.port in traversed_ports:
+                tn = node
+                break
+
+            traversed_ports.add(node.port)
+
+        # If we didn't traverse the same port twice (e.g. this
+        # is a ring or bow-tie type cavity) then set to node as
+        # final node of the cavity path for the round-trip
+        if tn is None:
+            tn = nodes[-1]
+
+        if direction is None:
+            ps = self._model.propagate_beam_astig(from_node=fn, to_node=tn)
+        else:
+            ps = self._model.propagate_beam(
+                from_node=fn, to_node=tn, direction=direction
+            )
+
+        return ps.plot(*args, **kwargs)
