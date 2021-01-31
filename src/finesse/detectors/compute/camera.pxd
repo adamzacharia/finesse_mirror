@@ -38,12 +38,7 @@ cdef class CameraWorkspace(MaskedDetectorWorkspace):
 
         double nr
 
-    # TODO (sjr) Make these just cdef and use them somehow in BaseSimulation
-    #            after the _determine_changing_beam_params step
-    #            -> this requires accessing the detector workspaces from the
-    #               BaseSimulation though, which is currently not possible
-    cpdef pre_compute_geometries(self, complex_t qx, complex_t qy)
-    cpdef cache(self)
+    cpdef cache(self, complex_t qx, complex_t qy)
 
 ### CCD type camera workspaces ###
 

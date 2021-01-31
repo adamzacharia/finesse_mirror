@@ -108,22 +108,7 @@ cdef class CameraWorkspace(MaskedDetectorWorkspace):
 
         self.phase_cache = np.zeros((self.num_HOMs, 2))
 
-    cpdef pre_compute_geometries(self, complex_t qx, complex_t qy):
-        """Pre compute variables commonly used by the u_nm distribution function.
-
-        Parameters
-        ----------
-        qx : complex
-            Beam parameter in tangential plane.
-
-        qy : complex
-            Beam parameter in sagittal plane.
-        """
-        self.upd = cache_unm_params(
-            qx, qy, self.nr, self.sim.model_data.lambda0
-        )
-
-    cpdef cache(self):
+    cpdef cache(self, complex_t qx, complex_t qy):
         """Cache, or re-cache, the u_nm distribution and Gouy phase data."""
         cdef:
             Py_ssize_t i, j, k
@@ -134,6 +119,10 @@ cdef class CameraWorkspace(MaskedDetectorWorkspace):
             double n0 = 0.0
             double m0 = 0.0
             double phase
+
+        self.upd = cache_unm_params(
+            qx, qy, self.nr, self.sim.model_data.lambda0
+        )
 
         if not self.sim.model_data.zero_tem00_gouy:
             n0 = 0.5
@@ -322,8 +311,7 @@ cdef void check_changing_q(CameraWorkspace ws):
         NodeBeamParam q = ws.sim.trace[ws.node_id]
 
     if q.is_changing:
-        ws.pre_compute_geometries(q.qx, q.qy)
-        ws.cache()
+        ws.cache(q.qx, q.qy)
 
 
 field_pixel_output = OutputFuncWrapper.make_from_ptr(c_field_pixel_output)

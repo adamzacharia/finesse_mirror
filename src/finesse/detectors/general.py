@@ -84,6 +84,11 @@ class Detector(ABC, ModelElement):
     def dtype_shape(self):
         return self.__dtype_shape
 
+    def _update_dtype_shape(self, shape):
+        """Only to be used internally by detectors like Cameras
+        for updating the shape if resolution is changed."""
+        self.__dtype_shape = shape
+
     @property
     def dtype_size(self):
         """Size of the output in terms of number of elements.
