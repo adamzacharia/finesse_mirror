@@ -64,28 +64,28 @@ cdef class DetectorWorkspace(ElementWorkspace):
 cdef class MaskedDetectorWorkspace(DetectorWorkspace):
     """Specialised workspace for detectors which support masking of modes.
 
-    This workspace provides a `mode_indices` C pointer (only accessible from
+    This workspace provides a `unmasked_mode_indices` C pointer (only accessible from
     other Cython code) which stores the non-masked HOM indices. This array
     will be initialised via a call to `setup_mask` - something which should be
     performed in the _get_workspace method of the relevant detector OR the
     __init__ method of the relevant detector workspace.
 
     If the detector mask is empty (i.e. no modes are being masked) then the
-    `mode_indices` will simply be an array from `[0, Nhoms]` where `Nhoms` is
+    `unmasked_mode_indices` will simply be an array from `[0, Nhoms]` where `Nhoms` is
     the total number of modes in the simulation.
     """
     def __init__(self, owner, CarrierSignalMatrixSimulation sim, values=None):
         super().__init__(owner, sim, values)
 
-        self.mode_indices = NULL
-        self.num_HOMs = sim.model_data.num_HOMs
+        self.unmasked_mode_indices = NULL
+        self.num_unmasked_HOMs = sim.model_data.num_HOMs
         self.homs_view = sim.model_data.homs_view
         self.has_mask = False
 
     def __dealloc__(self):
-        if self.mode_indices != NULL:
-            free(self.mode_indices)
-            self.mode_indices = NULL
+        if self.unmasked_mode_indices != NULL:
+            free(self.unmasked_mode_indices)
+            self.unmasked_mode_indices = NULL
 
     @cython.boundscheck(False)
     @cython.wraparound(False)
@@ -101,33 +101,33 @@ cdef class MaskedDetectorWorkspace(DetectorWorkspace):
 
         self.has_mask = self.owner.has_mask
         if not self.has_mask: # no mask so just copy across all mode indices
-            self.mode_indices = <Py_ssize_t*> calloc(self.num_HOMs, sizeof(Py_ssize_t))
-            for i in range(self.num_HOMs):
-                self.mode_indices[i] = i
+            self.unmasked_mode_indices = <Py_ssize_t*> calloc(self.num_unmasked_HOMs, sizeof(Py_ssize_t))
+            for i in range(self.num_unmasked_HOMs):
+                self.unmasked_mode_indices[i] = i
         else:
             mask = self.owner.mask
             N_mask = mask.shape[0]
-            if N_mask >= self.num_HOMs:
+            if N_mask >= self.num_unmasked_HOMs:
                 raise RuntimeError(
                     f"Error in detector {self.owner.name}:\n"
                     f"    Length of mask array greater than or equal to number of modes"
                 )
 
-            self.num_HOMs = self.num_HOMs - N_mask
-            self.mode_indices = <Py_ssize_t*> calloc(self.num_HOMs, sizeof(Py_ssize_t))
+            self.num_unmasked_HOMs -= N_mask
+            self.unmasked_mode_indices = <Py_ssize_t*> calloc(self.num_unmasked_HOMs, sizeof(Py_ssize_t))
 
-            for i in range(self.num_HOMs):
+            for i in range(self.sim.model_data.num_HOMs):
                 n = self.homs_view[i][0]
                 m = self.homs_view[i][1]
 
                 if not in_mask(n, m, mask):
-                    if count >= self.num_HOMs:
+                    if count >= self.num_unmasked_HOMs:
                         raise RuntimeError(
                             f"Error in detector {self.owner.name}:\n"
                             f"    One or more modes in the mask array do not exist in "
                             "the model."
                         )
-                    self.mode_indices[count] = i
+                    self.unmasked_mode_indices[count] = i
                     count += 1
 
     cdef bint hom_in_modes(self, Py_ssize_t hom_idx):
@@ -136,8 +136,8 @@ cdef class MaskedDetectorWorkspace(DetectorWorkspace):
             return True
 
         cdef Py_ssize_t i
-        for i in range(self.num_HOMs):
-            if self.mode_indices[i] == hom_idx:
+        for i in range(self.num_unmasked_HOMs):
+            if self.unmasked_mode_indices[i] == hom_idx:
                 return True
 
         return False

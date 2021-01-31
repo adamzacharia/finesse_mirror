@@ -26,8 +26,8 @@ cdef class DetectorWorkspace(ElementWorkspace):
 
 cdef class MaskedDetectorWorkspace(DetectorWorkspace):
     cdef:
-        Py_ssize_t* mode_indices
-        readonly Py_ssize_t num_HOMs
+        Py_ssize_t* unmasked_mode_indices
+        readonly Py_ssize_t num_unmasked_HOMs
         readonly bint has_mask
         readonly int[:, ::1] homs_view
 

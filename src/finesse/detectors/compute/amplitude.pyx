@@ -45,7 +45,7 @@ cdef class ADWorkspace(MaskedDetectorWorkspace):
                 f = mtx.get_frequency_object(fval, owner.node)
                 if f is not None:
                     fs.append((f, mtx))
-                 
+
         if len(fs) == 0:
             raise Exception(
                 f"Error in amplitude detector {owner.name}:\n"
@@ -151,8 +151,8 @@ cdef c_ad_multi_field_output_masked(DetectorWorkspace dws):
         double phase = 0.0
         Py_ssize_t i # field index
 
-    for i in range(ws.num_HOMs):
-        field_amp = ws.mtx.out_view[ws.idx + ws.mode_indices[i]]
+    for i in range(ws.num_unmasked_HOMs):
+        field_amp = ws.mtx.out_view[ws.idx + ws.unmasked_mode_indices[i]]
         fields_sum += field_amp
         amp += cnorm(field_amp)
 
@@ -191,8 +191,8 @@ cdef c_ad_conj_multi_field_output_masked(DetectorWorkspace dws):
         double phase = 0.0
         Py_ssize_t i # field index
 
-    for i in range(ws.num_HOMs):
-        field_amp = conj(ws.mtx.out_view[ws.idx + ws.mode_indices[i]])
+    for i in range(ws.num_unmasked_HOMs):
+        field_amp = conj(ws.mtx.out_view[ws.idx + ws.unmasked_mode_indices[i]])
         fields_sum += field_amp
         amp += cnorm(field_amp)
 
