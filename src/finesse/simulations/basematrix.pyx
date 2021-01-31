@@ -1274,15 +1274,14 @@ cdef class CarrierSignalMatrixSimulation:
                 #      so that initial scattering matrices get computed, these flags
                 #      will then be updated in _determine_changing_beam_params
                 self.trace[i] = NodeBeamParam(qx.q, qy.q, True)
-                # else: #  ddb - nothing should be accessing trace if it isn't a modal simulation?
-                #     self.trace[i] = NodeBeamParam(COMPLEX_0, COMPLEX_0, False)
 
             if self.retrace:
-                # construct the forest of changing trace trees - need to do this
-                # here as the _get_workspace method of Connectors requires the
-                # simulation trace_forest field to be initialised when making
-                # the refill flags
+                # Construct the forest of changing trace trees - it's important
+                # that this is done before initialising connector workspaces as
+                # they need the changing forest to be present for refill flag
                 self.trace_forest = model_trace_forest.make_changing_forest()
+            else:
+                self.trace_forest = TraceForest(self.model)
         else:
             # just make an empty TraceForest
             self.trace_forest = TraceForest(self.model)
