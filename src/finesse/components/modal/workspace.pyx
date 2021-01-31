@@ -79,7 +79,7 @@ cdef class KnmAutoConnectorWorkspace(KnmConnectorWorkspace):
         self.N_opt_ports = len(oports)
         self.N_opt_conns = len(self.o2o)
 
-        self.onode_ids = <int*> malloc(sizeof(int) * self.N_opt_ports * 2)
+        self.onode_ids = <Py_ssize_t*> malloc(sizeof(Py_ssize_t) * self.N_opt_ports * 2)
         if not self.onode_ids:
             raise MemoryError()
 
@@ -162,14 +162,17 @@ cdef class KnmAutoConnectorWorkspace(KnmConnectorWorkspace):
             double lambda0 = self.sim.model_data.lambda0
             int maxtem = self.sim.model_data.maxtem
             int i = 0
+            
             double beta_x, beta_y
 
         # Loop over the node ids stored in input, output pairs and get the 
         # beam param data
         for i in range(self.N_opt_conns):
             info = &self.oconn_info[i]
-            q_from = &self.sim.trace[info.from_port_idx]
-            q_to = &self.sim.trace[info.to_port_idx]
+            ni_idx = self.onode_ids[info.from_port_idx]
+            no_idx = self.onode_ids[info.to_port_idx+1]
+            q_from = &self.sim.trace[ni_idx]
+            q_to = &self.sim.trace[no_idx]
             # 'From' Beam parameters after propagation through the connections ABCD
             qx_o_matched_trns = c_transform_q(info.abcd_x, q_from.qx, info.nr_from, info.nr_to)
             qy_o_matched_trns = c_transform_q(info.abcd_y, q_from.qy, info.nr_from, info.nr_to)
@@ -201,11 +204,14 @@ cdef class KnmAutoConnectorWorkspace(KnmConnectorWorkspace):
             # TODO decide how to access these parameters nicely
             bint xbeta_changing #= self.owner.xbeta.is_changing
             bint ybeta_changing #= self.owner.ybeta.is_changing
+            Py_ssize_t ni_idx, no_idx
 
         for i in range(self.N_opt_conns):
             info = &self.oconn_info[i]
-            q_from = &self.sim.trace[info.from_port_idx]
-            q_to = &self.sim.trace[info.to_port_idx]
+            ni_idx = self.onode_ids[info.from_port_idx]
+            no_idx = self.onode_ids[info.to_port_idx+1]
+            q_from = &self.sim.trace[ni_idx]
+            q_to = &self.sim.trace[no_idx]
             # TODO ddb - more granular changing checks for x and y?
             is_changing = q_from.is_changing or q_to.is_changing
             info.K_ws_x.is_mm_changing = is_changing
@@ -225,8 +231,10 @@ cdef class KnmAutoConnectorWorkspace(KnmConnectorWorkspace):
 
         for i in range(self.N_opt_conns):
             info = &self.oconn_info[i]
-            q_from = &self.sim.trace[info.from_port_idx]
-            q_to = &self.sim.trace[info.to_port_idx]
+            ni_idx = self.onode_ids[info.from_port_idx]
+            no_idx = self.onode_ids[info.to_port_idx+1]
+            q_from = &self.sim.trace[ni_idx]
+            q_to = &self.sim.trace[no_idx]
             # always pass on transmission, don't on TIR for BS
             if info.is_transmission or (not info.K_ws_x.total_reflection):
                 # if there's some changing Knm then we need to recompute it. Which parts need

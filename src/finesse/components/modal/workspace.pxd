@@ -43,7 +43,7 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
 cdef class KnmAutoConnectorWorkspace(KnmConnectorWorkspace): 
     cdef:
         readonly dict o2o # dict[str, (node, node)] for optical connections
-        int* onode_ids # An array of input, output ordered node ids for each port in index order
+        Py_ssize_t* onode_ids # An array of input, output ordered node ids for each port in index order
         KnmWorkspace* Kws # Array of workspaces for calculating Knm matricies
         int N_opt_ports
         int N_opt_conns
