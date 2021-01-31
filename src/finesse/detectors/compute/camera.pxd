@@ -20,13 +20,6 @@ cdef class CameraWorkspace(MaskedDetectorWorkspace):
 
         UnmPrecomputedData upd
 
-        # TODO (sjr) unm_cache can get pretty large in memory for high res.
-        #            beam image + lots of modes
-        #            - Is it possible to just store as 2D array where each element
-        #              is a sum of unm for each mode? Seems mathematically possible
-        #              as sum of products = product of sums, but gave different results
-        #              when I tried it initially. Need to test again maybe. If this is
-        #              do-able then this would drastically reduce mem. usage for high maxtem.
         complex_t[:, :, ::1] unm_cache
         double[:, ::1] phase_cache
 

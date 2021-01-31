@@ -124,3 +124,22 @@ mode with:
         model.homs = ["00", "11", "22", "11", "00"]
         # ... but this is taken care of
         print(model.homs)
+
+
+A note on specifying mode indices explicitly
+````````````````````````````````````````````
+
+If the `modes` argument to :meth:`.Model.select_modes` (or, indeed, :meth:`.Model.include_modes`
+and :meth:`.Model.remove_modes`) is specified as an iterable of mode indices, then care must be
+taken to define these modes properly. For example, if one tries to do::
+
+    model.select_modes(["010", "123"])
+
+then this would result in an exception being raised due to the ambiguity in the mode indices when
+they are larger than 9. For these large HOM indices, one should instead use tuples (or lists), e.g::
+
+    model.select_modes([(0, 10), (12, 3)])
+
+to select the HG(0,10) and HG(12,3) modes.
+
+This principle applies equally to selecting detector masks via :meth:`.Detector.select_mask`.

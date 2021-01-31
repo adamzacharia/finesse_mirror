@@ -90,6 +90,13 @@ cdef class CameraWorkspace(MaskedDetectorWorkspace):
         self.xpts = self.x_view.shape[0]
         self.ypts = self.y_view.shape[0]
 
+        # TODO (sjr) This is all quite memory-inefficient and can result
+        #            in v. high memory consumption for a simulation with
+        #            lots of cameras (especially if they are high-res and
+        #            the model has lots of modes). Need an alternative
+        #            solution which compromises between speed + memory, as
+        #            this current implementation is incredibly fast but at
+        #            a cost.
         unm_cache_size = self.xpts * self.ypts * self.num_unmasked_HOMs
         # limit the size of unm_cache -> if beyond this limit
         # then unm data is computed at each point instead

@@ -8,7 +8,7 @@ import numpy as np
 
 from finesse.element import ModelElement
 from finesse.components import Node
-from finesse.utilities import make_modes, insert_modes
+from finesse.utilities.homs import make_modes, insert_modes, remove_modes
 
 
 class Detector(ABC, ModelElement):
@@ -127,12 +127,16 @@ class Detector(ABC, ModelElement):
     def mask(self, value):
         self.select_mask(value)
 
-    def select_mask(self, select, maxtem=None):
+    def select_mask(self, modes=None, maxtem=None, exclude=None):
         """Select the HOM indices to include in the mask.
+
+        The mode-selecting examples in :ref:`selecting_modes` may be referred
+        to for typical patterns when using this method, as the same concepts
+        apply equally to making detector masks (equivalent code under-the-hood).
 
         Parameters
         ----------
-        select : sequence, str, optional; default: None
+        modes : sequence, str, optional; default: None
             Identifier for the mode indices to generate. This can be:
 
             - An iterable of mode indices, where each element in the iterable must unpack to two
@@ -141,25 +145,35 @@ class Detector(ABC, ModelElement):
             - A string identifying the type of modes to include, must be one of "even", "odd",
               "tangential" (or "x") or "sagittal" (or "y").
 
+            By default this is None, such that, for example, this method can be used to select a
+            mask of all modes up to a given `maxtem`.
+
         maxtem : int, optional; default: None
-            Optional maximum mode order, applicable only for when `select` is a string. This is
-            ignored if `select` is not a string. If `select` is not a string and this is None then
-            the models' maximum TEM order will be used.
+            Optional maximum mode order. If not specified then the maxtem used internally will be
+            equal to the maximum mode order of the associated model.
+
+            Note that this argument is ignored if `modes` is an iterable of mode indices.
+
+        exclude : sequence, str, optional; default: None
+            A mode, or iterable of modes, to exclude from the selected pattern. For example, if
+            one calls ``select_mask("even", exclude="00")`` then the mask will be an array of
+            all even-order HOM indices excluding the 00 mode.
 
         Examples
         --------
-
-        See :func:`finesse.utilities.homs.make_modes`.
+        See :ref:`selecting_modes`.
         """
-        if maxtem is None and not isinstance(select, str):
+        if maxtem is None:
             if self.has_model:
                 maxtem = self._model.modes_setting["maxtem"]
 
-        self._mask = make_modes(select, maxtem)
+        self._mask = make_modes(modes, maxtem)
+
+        if exclude is not None:
+            self.remove_from_mask(exclude)
 
     def add_to_mask(self, modes):
-        """Inserts the mode indices in `modes` into the :attr:`.Detector.mask` array
-        at the correct (sorted) position(s).
+        """Inserts the specified mode indices into the detector mask.
 
         Parameters
         ----------
@@ -168,6 +182,17 @@ class Detector(ABC, ModelElement):
             element must unpack to two integer convertible values.
         """
         self._mask = insert_modes(self._mask, modes)
+
+    def remove_from_mask(self, modes):
+        """Removes the specified mode indices from the detector mask.
+
+        Parameters
+        ----------
+        modes : sequence, str
+            A single mode index pair or an iterable of mode indices. Each
+            element must unpack to two integer convertible values.
+        """
+        self._mask = remove_modes(self._mask, modes)
 
 
 class SymbolDetector(Detector):

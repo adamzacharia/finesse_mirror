@@ -551,6 +551,8 @@ class Model:
     def select_modes(self, modes=None, maxtem=None, include=None, remove=None):
         """Select the HOM indices to include in the model.
 
+        See :ref:`selecting_modes` for examples on using this method.
+
         Parameters
         ----------
         modes : sequence, str, optional; default: None
@@ -583,7 +585,7 @@ class Model:
         Examples
         --------
 
-        See :func:`finesse.utilities.homs.make_modes`.
+        See :ref:`selecting_modes`.
         """
         if self.__spatial_type == SpatialType.PLANE:
             self.__spatial_type = SpatialType.MODAL
