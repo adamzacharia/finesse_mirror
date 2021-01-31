@@ -11,6 +11,8 @@ from finesse.knm cimport (
     knm_ws_free,
     knm_ws_is_changing,
     knm_ws_recompute_mismatch,
+    knm_ws_recompute,
+    knm_ws_recompute_misalignment,
     compute_knm_matrix_bh,
     reverse_gouy_phases,
     zero_tem00_phase,
@@ -136,7 +138,7 @@ cdef class KnmAutoConnectorWorkspace(KnmConnectorWorkspace):
         # First find the connection str in our connections then store the information)
         if connection not in self.o2o:
             raise Exception(f"Connection {connection} is not a valid connection in the element {self.owner}")
-        
+    
         index = list(self.o2o.keys()).index(connection)
         conn = &self.oconn_info[index]
         conn.abcd_x = &abcd_x[0, 0]
@@ -168,7 +170,7 @@ cdef class KnmAutoConnectorWorkspace(KnmConnectorWorkspace):
             info = &self.oconn_info[i]
             q_from = &self.sim.trace[info.from_port_idx]
             q_to = &self.sim.trace[info.to_port_idx]
-            # Beam parameters after propagation through the connections ABCD
+            # 'From' Beam parameters after propagation through the connections ABCD
             qx_o_matched_trns = c_transform_q(info.abcd_x, q_from.qx, info.nr_from, info.nr_to)
             qy_o_matched_trns = c_transform_q(info.abcd_y, q_from.qy, info.nr_from, info.nr_to)
             # Get any misalignment factor is one has been set
@@ -226,7 +228,7 @@ cdef class KnmAutoConnectorWorkspace(KnmConnectorWorkspace):
             q_from = &self.sim.trace[info.from_port_idx]
             q_to = &self.sim.trace[info.to_port_idx]
             # always pass on transmission, don't on TIR for BS
-            if info.is_transmission or (not info.K_ws_x.is_total_internal_reflection):
+            if info.is_transmission or (not info.K_ws_x.total_reflection):
                 # if there's some changing Knm then we need to recompute it. Which parts need
                 # to be recomputed are decided here then performed
                 if info.K_ws_x.is_mm_changing:
@@ -239,7 +241,7 @@ cdef class KnmAutoConnectorWorkspace(KnmConnectorWorkspace):
                 elif info.K_ws_x.is_alignment_changing and info.beta_x != NULL:
                     knm_ws_recompute_misalignment(info.K_ws_x, info.beta_x[0])
                     
-            if info.is_transmission or (not info.K_ws_y.is_total_internal_reflection):
+            if info.is_transmission or (not info.K_ws_y.total_reflection):
                 if info.K_ws_y.is_mm_changing:
                     qy_o_matched_trns = c_transform_q(info.abcd_y, q_from.qy, info.nr_from, info.nr_to)
                     if info.beta_y == NULL:
@@ -261,7 +263,7 @@ cdef class KnmAutoConnectorWorkspace(KnmConnectorWorkspace):
                 # Can't store memoryview in struct so have to do some converting here
                 view = <complex_t[:info.mtx.size1, :info.mtx.size2]>(info.mtx.ptr)
                 compute_knm_matrix_bh(info.K_ws_x, info.K_ws_y, self.sim.model_data.homs_view, view)
-                reverse_gouy_phases(view, self.sim.homs_view, info.K_ws_x, info.K_ws_y, view)
+                reverse_gouy_phases(view, self.sim.model_data.homs_view, info.K_ws_x, info.K_ws_y, view)
 
                 if self.sim.model_data.zero_K00:
                     zero_tem00_phase(view, view)

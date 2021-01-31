@@ -56,6 +56,9 @@ cdef class KnmMatrix:
     """
 
     def __init__(self, const int[:, ::1] modes, comp_name="", kdir=""):
+        if modes.shape[0] == 0 and modes.shape[1] == 0:
+            raise Exception(f"Empty mode list provided: {np.array(modes)}")
+
         if comp_name:
             self.name = f"{comp_name}.K{kdir}"
         else:
@@ -66,8 +69,10 @@ cdef class KnmMatrix:
         self.data = matrix
         self.data_view = self.data
         self.mtx.ptr = <complex_t*>&self.data_view[0,0]
-        self.mtx.stride1 = matrix[:].strides[0]//sizeof(complex_t)
-        self.mtx.stride2 = matrix[:].strides[1]//sizeof(complex_t)
+        self.mtx.size1 = matrix.shape[0]
+        self.mtx.size2 = matrix.shape[1]
+        self.mtx.stride1 = matrix.strides[0]//sizeof(complex_t)
+        self.mtx.stride2 = matrix.strides[1]//sizeof(complex_t)
         
     @staticmethod
     def from_buffer(
