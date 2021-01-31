@@ -78,9 +78,9 @@ cdef class MaskedDetectorWorkspace(DetectorWorkspace):
         super().__init__(owner, sim, values)
 
         self.unmasked_mode_indices = NULL
-        self.num_unmasked_HOMs = sim.model_data.num_HOMs
-        self.homs_view = sim.model_data.homs_view
         self.has_mask = False
+
+        self.setup_mask()
 
     def __dealloc__(self):
         if self.unmasked_mode_indices != NULL:
@@ -101,24 +101,26 @@ cdef class MaskedDetectorWorkspace(DetectorWorkspace):
 
         self.has_mask = self.owner.has_mask
         if not self.has_mask: # no mask so just copy across all mode indices
+            self.num_unmasked_HOMs = self.sim.model_data.num_HOMs
             self.unmasked_mode_indices = <Py_ssize_t*> calloc(self.num_unmasked_HOMs, sizeof(Py_ssize_t))
             for i in range(self.num_unmasked_HOMs):
                 self.unmasked_mode_indices[i] = i
         else:
             mask = self.owner.mask
             N_mask = mask.shape[0]
-            if N_mask >= self.num_unmasked_HOMs:
+            if N_mask >= self.sim.model_data.num_HOMs:
                 raise RuntimeError(
                     f"Error in detector {self.owner.name}:\n"
-                    f"    Length of mask array greater than or equal to number of modes"
+                    f"    Length of mask array ({N_mask}) greater than or equal to "
+                    f"number of modes ({self.sim.model_data.num_HOMs})"
                 )
 
-            self.num_unmasked_HOMs -= N_mask
+            self.num_unmasked_HOMs = self.sim.model_data.num_HOMs - N_mask
             self.unmasked_mode_indices = <Py_ssize_t*> calloc(self.num_unmasked_HOMs, sizeof(Py_ssize_t))
 
             for i in range(self.sim.model_data.num_HOMs):
-                n = self.homs_view[i][0]
-                m = self.homs_view[i][1]
+                n = self.sim.model_data.homs_view[i][0]
+                m = self.sim.model_data.homs_view[i][1]
 
                 if not in_mask(n, m, mask):
                     if count >= self.num_unmasked_HOMs:

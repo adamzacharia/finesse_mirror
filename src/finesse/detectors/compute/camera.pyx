@@ -71,7 +71,6 @@ cdef class CameraWorkspace(MaskedDetectorWorkspace):
 
         cdef int unm_cache_size
 
-        self.setup_mask()
         self.node_id = self.sim.carrier.node_id(owner._node)
         self.nr = owner._nr
 
@@ -96,7 +95,8 @@ cdef class CameraWorkspace(MaskedDetectorWorkspace):
         #            the model has lots of modes). Need an alternative
         #            solution which compromises between speed + memory, as
         #            this current implementation is incredibly fast but at
-        #            a cost.
+        #            a cost. Note that the phase_cache can stay though, as
+        #            this has a tiny memory footprint.
         unm_cache_size = self.xpts * self.ypts * self.num_unmasked_HOMs
         # limit the size of unm_cache -> if beyond this limit
         # then unm data is computed at each point instead

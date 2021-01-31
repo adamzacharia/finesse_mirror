@@ -58,7 +58,6 @@ cdef class ADWorkspace(MaskedDetectorWorkspace):
             )
 
         freq, self.mtx = fs[0]
-        self.setup_mask()
 
         cdef bint multi_field_mode = False
         cdef Py_ssize_t hom_idx = 0

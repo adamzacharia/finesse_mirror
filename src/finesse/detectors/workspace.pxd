@@ -29,7 +29,6 @@ cdef class MaskedDetectorWorkspace(DetectorWorkspace):
         Py_ssize_t* unmasked_mode_indices
         readonly Py_ssize_t num_unmasked_HOMs
         readonly bint has_mask
-        readonly int[:, ::1] homs_view
 
     cpdef setup_mask(self)
     cdef bint hom_in_modes(self, Py_ssize_t hom_idx)
