@@ -72,14 +72,14 @@ cdef class BeamsplitterOpticalConnections:
 cdef class BeamsplitterSignalConnections(BeamsplitterOpticalConnections):
     def __cinit__(self, MatrixSystemSolver mtx):
         Nf = mtx.optical_frequencies.size
-        self.P1i_Z = SubCCSView2DArray(Nf, 1)
-        self.P1o_Z = SubCCSView2DArray(Nf, 1)
-        self.P2i_Z = SubCCSView2DArray(Nf, 1)
-        self.P2o_Z = SubCCSView2DArray(Nf, 1)
-        self.P3i_Z = SubCCSView2DArray(Nf, 1)
-        self.P3o_Z = SubCCSView2DArray(Nf, 1)
-        self.P4i_Z = SubCCSView2DArray(Nf, 1)
-        self.P4o_Z = SubCCSView2DArray(Nf, 1)
+        self.P1i_Fz = SubCCSView2DArray(Nf, 1)
+        self.P1o_Fz = SubCCSView2DArray(Nf, 1)
+        self.P2i_Fz = SubCCSView2DArray(Nf, 1)
+        self.P2o_Fz = SubCCSView2DArray(Nf, 1)
+        self.P3i_Fz = SubCCSView2DArray(Nf, 1)
+        self.P3o_Fz = SubCCSView2DArray(Nf, 1)
+        self.P4i_Fz = SubCCSView2DArray(Nf, 1)
+        self.P4o_Fz = SubCCSView2DArray(Nf, 1)
 
         self.Z_P1o = SubCCSView2DArray(1, Nf)
         self.Z_P2o = SubCCSView2DArray(1, Nf)
@@ -758,15 +758,15 @@ cdef inline void beamsplitter_fill_optical_2_optical(
     cdef complex_t _r2 = r * cexp(1j * phi_r2 * phase_shift_scaling)
     cdef complex_t _t0 = t * cexp(1j * phi_t * phase_shift_scaling)
     # reflections
-    (<SubCCSView>conn.P1i_P2o[freq.index]).fill_za_zm_2(_r1, ws.K12.mtx.ptr, ws.K12.mtx.stride1, ws.K12.mtx.stride2)
-    (<SubCCSView>conn.P2i_P1o[freq.index]).fill_za_zm_2(_r1, ws.K21.mtx.ptr, ws.K21.mtx.stride1, ws.K21.mtx.stride2)
-    (<SubCCSView>conn.P3i_P4o[freq.index]).fill_za_zm_2(_r2, ws.K34.mtx.ptr, ws.K34.mtx.stride1, ws.K34.mtx.stride2)
-    (<SubCCSView>conn.P4i_P3o[freq.index]).fill_za_zm_2(_r2, ws.K43.mtx.ptr, ws.K43.mtx.stride1, ws.K43.mtx.stride2)
+    (<SubCCSView>conn.P1i_P2o[freq.index]).fill_negative_za_zm_2(_r1, ws.K12.mtx.ptr, ws.K12.mtx.stride1, ws.K12.mtx.stride2)
+    (<SubCCSView>conn.P2i_P1o[freq.index]).fill_negative_za_zm_2(_r1, ws.K21.mtx.ptr, ws.K21.mtx.stride1, ws.K21.mtx.stride2)
+    (<SubCCSView>conn.P3i_P4o[freq.index]).fill_negative_za_zm_2(_r2, ws.K34.mtx.ptr, ws.K34.mtx.stride1, ws.K34.mtx.stride2)
+    (<SubCCSView>conn.P4i_P3o[freq.index]).fill_negative_za_zm_2(_r2, ws.K43.mtx.ptr, ws.K43.mtx.stride1, ws.K43.mtx.stride2)
     # transmissions
-    (<SubCCSView>conn.P1i_P3o[freq.index]).fill_za_zm_2(_t0, ws.K13.mtx.ptr, ws.K13.mtx.stride1, ws.K13.mtx.stride2)
-    (<SubCCSView>conn.P3i_P1o[freq.index]).fill_za_zm_2(_t0, ws.K31.mtx.ptr, ws.K31.mtx.stride1, ws.K31.mtx.stride2)
-    (<SubCCSView>conn.P2i_P4o[freq.index]).fill_za_zm_2(_t0, ws.K24.mtx.ptr, ws.K24.mtx.stride1, ws.K24.mtx.stride2)
-    (<SubCCSView>conn.P4i_P2o[freq.index]).fill_za_zm_2(_t0, ws.K42.mtx.ptr, ws.K42.mtx.stride1, ws.K42.mtx.stride2)
+    (<SubCCSView>conn.P1i_P3o[freq.index]).fill_negative_za_zm_2(_t0, ws.K13.mtx.ptr, ws.K13.mtx.stride1, ws.K13.mtx.stride2)
+    (<SubCCSView>conn.P3i_P1o[freq.index]).fill_negative_za_zm_2(_t0, ws.K31.mtx.ptr, ws.K31.mtx.stride1, ws.K31.mtx.stride2)
+    (<SubCCSView>conn.P2i_P4o[freq.index]).fill_negative_za_zm_2(_t0, ws.K24.mtx.ptr, ws.K24.mtx.stride1, ws.K24.mtx.stride2)
+    (<SubCCSView>conn.P4i_P2o[freq.index]).fill_negative_za_zm_2(_t0, ws.K42.mtx.ptr, ws.K42.mtx.stride1, ws.K42.mtx.stride2)
 
 beamsplitter_carrier_fill = FillFuncWrapper.make_from_ptr(c_beamsplitter_carrier_fill)
 cdef object c_beamsplitter_carrier_fill(ConnectorWorkspace cws):
@@ -845,7 +845,7 @@ cdef object c_beamsplitter_carrier_fill(ConnectorWorkspace cws):
         double phi = DEG2RAD * ws.bv.phi
         double alpha = DEG2RAD * ws.bv.alpha
         double phase_shift_scaling
-        
+
         Py_ssize_t _i, size
         frequency_info_t *frequencies
         bs_optical_connections *conn = &ws.boc.opt_conn_ptrs

@@ -7,7 +7,7 @@ from finesse.knm cimport KnmMatrix
 from finesse.simulations.base cimport NodeBeamParam
 from finesse.frequency cimport frequency_info_t
 from finesse.cymath.math cimport sgn
-from finesse.simulations.basematrix cimport CarrierSignalMatrixSimulation
+from finesse.simulations.basematrix cimport MatrixSystemSolver, CarrierSignalMatrixSimulation
 
 import numpy as np
 cimport numpy as np
@@ -25,17 +25,26 @@ cdef extern from "constants.h":
     double DEG2RAD
 
 cdef class LaserConnections:
-    def __cinit__(self, CarrierSignalMatrixSimulation sim):
-        if sim.signal:
-            # There are no carrier connections at a laser, just signals
-            self.SIGAMP_P1o = SubCCSView2DArray(1, sim.signal.optical_frequencies.size)
-            self.SIGFRQ_P1o = SubCCSView2DArray(1, sim.signal.optical_frequencies.size)
-            self.SIGPHS_P1o = SubCCSView2DArray(1, sim.signal.optical_frequencies.size)
+    def __cinit__(self, MatrixSystemSolver mtx):
+        cdef:
+            int Nfo =  mtx.optical_frequencies.size
 
-            self.ptrs.SIGAMP_P1o = <PyObject***>self.SIGAMP_P1o.views
-            self.ptrs.SIGFRQ_P1o = <PyObject***>self.SIGFRQ_P1o.views
-            self.ptrs.SIGPHS_P1o = <PyObject***>self.SIGPHS_P1o.views
+        # There are no carrier connections at a laser, just signals
+        self.SIGAMP_P1o = SubCCSView2DArray(1, Nfo)
+        self.SIGFRQ_P1o = SubCCSView2DArray(1, Nfo)
+        self.SIGPHS_P1o = SubCCSView2DArray(1, Nfo)
 
+        self.ptrs.SIGAMP_P1o = <PyObject***>self.SIGAMP_P1o.views
+        self.ptrs.SIGFRQ_P1o = <PyObject***>self.SIGFRQ_P1o.views
+        self.ptrs.SIGPHS_P1o = <PyObject***>self.SIGPHS_P1o.views
+
+cdef class LaserNoiseSources:
+    def __cinit__(self, MatrixSystemSolver mtx):
+        cdef:
+            int Nfo =  mtx.optical_frequencies.size
+
+        self.P1o = SubCCSView2DArray(Nfo, Nfo)
+        self.ptrs.P1o = <PyObject***>self.P1o.views
 
 cdef class LaserValues(BaseCValues):
     def __init__(self):
@@ -46,9 +55,18 @@ cdef class LaserValues(BaseCValues):
 
 cdef class LaserWorkspace(ConnectorWorkspace):
     def __init__(self, object owner, CarrierSignalMatrixSimulation sim, bint refill):
-        super().__init__(owner, sim, refill, refill, None, LaserConnections(sim), LaserValues())
-        self.v = <LaserValues?>self.values
-        self.lc = <LaserConnections?>self.signal.connections
+        super().__init__(
+                owner,
+                sim,
+                refill,
+                refill,
+                None,
+                LaserConnections(sim.signal) if sim.signal else None,
+                LaserValues(),
+                LaserNoiseSources(sim.signal) if sim.signal else None)
+        self.v = self.values
+        self.lc = self.signal.connections if sim.signal else None
+        self.ns = self.signal.noise_sources if sim.signal else None
         self.PIj_2 = PI*0.5j
 
         # indexes for beam tracing
@@ -104,6 +122,25 @@ cdef object c_laser_carrier_fill_rhs(ConnectorWorkspace cws):
             )
 
 
+laser_fill_qnoise = FillFuncWrapper.make_from_ptr(c_laser_fill_qnoise)
+cdef object c_laser_fill_qnoise(ConnectorWorkspace cws):
+    r"""
+    Fills the quantum noise input matrix corresponding to the light source `laser`.
+    """
+    cdef:
+        LaserWorkspace ws = <LaserWorkspace>cws
+        laser_noise_sources noises = <laser_noise_sources> ws.ns.ptrs
+        frequency_info_t *freq
+
+        # Laser quantum noise injection
+        complex_t qn
+
+    for i in range(ws.sim.signal.optical_frequencies.size):
+        freq = &(ws.sim.signal.optical_frequencies.frequency_info[i])
+        qn = ws.sim.model_data.UNIT_VACUUM / 2 * (1 + freq.f / ws.sim.model_data.f0)
+        (<SubCCSView>noises.P1o[freq.index][freq.index]).fill_za(qn)
+
+
 laser_fill_signal = FillFuncWrapper.make_from_ptr(c_laser_fill_signal)
 cdef object c_laser_fill_signal(ConnectorWorkspace cws):
     cdef:
@@ -126,13 +163,13 @@ cdef object c_laser_fill_signal(ConnectorWorkspace cws):
         j = ws.sim.carrier.field_fast(ws.node_car_id, f.audio_carrier_index, 0)
         car = <complex_t*>&(ws.sim.carrier.out_view[j])
 
-        (<SubCCSView>conns.SIGAMP_P1o[0][f.index]).fill_za_zm_2(factor * 0.5 * 0.5, car, 1, 1)
+        (<SubCCSView>conns.SIGAMP_P1o[0][f.index]).fill_negative_za_zm_2(factor * 0.5 * 0.5, car, 1, 1)
 
         frq_sig =  0.5 / ws.sim.model_data.fsig * sgn(f.audio_order)
-        (<SubCCSView>conns.SIGFRQ_P1o[0][f.index]).fill_za_zm_2(factor * frq_sig, car, 1, 1)
+        (<SubCCSView>conns.SIGFRQ_P1o[0][f.index]).fill_negative_za_zm_2(factor * frq_sig, car, 1, 1)
 
         phs_sig = 1j * 0.5
-        (<SubCCSView>conns.SIGPHS_P1o[0][f.index]).fill_za_zm_2(factor * phs_sig, car, 1, 1)
+        (<SubCCSView>conns.SIGPHS_P1o[0][f.index]).fill_negative_za_zm_2(factor * phs_sig, car, 1, 1)
 
 laser_set_gouy = GouyFuncWrapper.make_from_ptr(set_tem_gouy_phases)
 @cython.boundscheck(False)

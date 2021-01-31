@@ -74,6 +74,7 @@ cdef class TraceForest:
         # appears in the trace_order dependency list
         cavities = list(filter(lambda x: isinstance(x, Cavity), self.dependencies))
         self._add_internal_cavity_trees(cavities)
+        LOGGER.debug("TraceForest with internal Cavity trees: %s", self)
 
         # Iterate through all dependencies by tracing order
         # and generate their associated trees
@@ -82,21 +83,36 @@ cdef class TraceForest:
                 self._add_external_cavity_tree(dep)
             else:
                 self._add_gauss_tree(dep)
+        LOGGER.debug(
+            "TraceForest with internal, external Cavity trees and Gauss trees: %s",
+            self,
+        )
 
         # Remove common sub-trees sequentially
         self.trim()
+        LOGGER.debug("TraceForest after trimming: %s", self)
         # Update the node coverage list to take account
         # for changes made during trim
         self.node_coverage = list(self.gather_nodes())
         # Add branch trees at beam splitters where the nodes weren't
         # reachable from a previous trace tree
         cdef int missing = self._add_beamsplitter_branch_trees()
+        LOGGER.debug("TraceForest after branch trees planted: %s", self)
 
         # If we're not symmetric and there are nodes which we can't
         # reach because of this (i.e. no path leading back to these
         # nodes), then we need to rectify this
         if not self.symmetric and missing:
             self._add_backwards_nonsymm_trees()
+            LOGGER.debug("TraceForest after first backwards, asymmetric trees added: %s", self)
+            # It's possible that there are still some branch nodes from beam splitters
+            # that we couldn't reach at this point in asymmetric traces (e.g. a typical PDH
+            # setup with a pick-off BS and one cav command), so we need to repeat the above
+            # all over again to catch these trees
+            if self._add_beamsplitter_branch_trees():
+                self._add_backwards_nonsymm_trees()
+            LOGGER.debug("TraceForest after last backwards, asymmetric trees added: %s", self)
+
 
         cdef set diff = self.find_untraversed_nodes()
         if len(diff):
@@ -369,6 +385,9 @@ cdef class TraceForest:
         unreachable_nodes = self.find_untraversed_nodes()
         for node in unreachable_nodes:
             tree = self.find_tree_from_node(node.opposite)
+            if tree is None:
+                continue
+
             is_dependency_changing = tree.dependency.is_changing
             # Here we begin the process of making a "twisted tree" where
             # the left sub-tree node is actually a pre-coupling of the

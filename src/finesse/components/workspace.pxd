@@ -6,7 +6,8 @@ ctypedef int (*fptr_c_gouy)(ConnectorWorkspace) except -1
 
 cpdef enum ConnectorCallbacks:
     FILL_MATRIX = 1,
-    FILL_RHS = 2
+    FILL_RHS = 2,
+    FILL_NOISE = 4
 
 
 cpdef enum ConnectionSetting:
@@ -28,10 +29,13 @@ cdef class GouyFuncWrapper:
 cdef class ConnectorMatrixSimulationInfo:
     cdef:
         readonly object connections
+        readonly object noise_sources
         FillFuncWrapper fn_c  # C fill function
         object fn_py  # Python fill function
         FillFuncWrapper fn_rhs_c  # C RHS fill function
         object fn_rhs_py  # Python RHS fill function
+        FillFuncWrapper fn_quantum_noise_c  # C noise input fill function
+        object fn_quantum_noise_py  # Python noise input fill function
         readonly ConnectorCallbacks callback_flag # flag stating which fill methods are to be called
         readonly bint refill # Should this matrix be refilled continuously
         readonly dict connection_settings

@@ -54,7 +54,7 @@ cdef class MirrorValues(BaseCValues):
 
 
 cdef class MirrorOpticalConnections:
-    """Contains C accessible references to submatrices for 
+    """Contains C accessible references to submatrices for
     optical connections for this element.
     """
     def __cinit__(self, object mirror, MatrixSystemSolver mtx):
@@ -72,7 +72,7 @@ cdef class MirrorOpticalConnections:
 
 
 cdef class MirrorSignalConnections(MirrorOpticalConnections):
-    """Contains C accessible references to submatrices for 
+    """Contains C accessible references to submatrices for
     optical, electrical, and mechanical connections for this
     element.
     """
@@ -95,6 +95,15 @@ cdef class MirrorSignalConnections(MirrorOpticalConnections):
         self.sig_conn_ptrs.Z_P1o = <PyObject***>self.Z_P1o.views
         self.sig_conn_ptrs.Z_P2o = <PyObject***>self.Z_P2o.views
 
+cdef class MirrorNoiseSources:
+    def __cinit__(self, MatrixSystemSolver mtx):
+        cdef:
+            int Nfo =  mtx.optical_frequencies.size
+
+        self.P1o = SubCCSView2DArray(Nfo, Nfo)
+        self.P2o = SubCCSView2DArray(Nfo, Nfo)
+        self.ptrs.P1o = <PyObject***>self.P1o.views
+        self.ptrs.P2o = <PyObject***>self.P2o.views
 
 cdef class MirrorWorkspace(KnmConnectorWorkspace):
     def __init__(self, owner, CarrierSignalMatrixSimulation sim, refill):
@@ -108,7 +117,8 @@ cdef class MirrorWorkspace(KnmConnectorWorkspace):
             refill,
             MirrorOpticalConnections(owner, sim.carrier),
             MirrorSignalConnections(owner, sim.signal) if sim.signal else None,
-            MirrorValues()
+            MirrorValues(),
+            MirrorNoiseSources(sim.signal) if sim.signal else None
         )
         self.mcc = self.carrier.connections
         if sim.signal:
@@ -117,6 +127,7 @@ cdef class MirrorWorkspace(KnmConnectorWorkspace):
             self.mcs = None
 
         self.mv = self.values
+        self.ns = self.signal.noise_sources if sim.signal else None
 
         # These are only use for beam tracing as far as I can tell
         # for the beam tracing, which only has optical nodes.
@@ -310,14 +321,14 @@ cdef class MirrorWorkspace(KnmConnectorWorkspace):
         if knm_ws_is_changing(&self.K11_ws_x) or knm_ws_is_changing(&self.K11_ws_y):
             compute_knm_matrix_bh(&self.K11_ws_x, &self.K11_ws_y, self.sim.model_data.homs_view, self.K11.data_view)
             reverse_gouy_phases(self.K11.data_view, self.sim.model_data.homs_view, &self.K11_ws_x, &self.K11_ws_y, self.K11.data_view)
-            
+
             if self.sim.model_data.zero_K00:
                 zero_tem00_phase(self.K11.data_view, self.K11.data_view)
-            
+
             flip_odd_horizontal(self.K11.data_view, self.sim.model_data.homs_view, self.K11.data_view)
-            
+
             knm_loss(self.K11.data_view, self.K11_loss)
-        
+
         # Reflection p2 -> p2
         if knm_ws_is_changing(&self.K22_ws_x) or knm_ws_is_changing(&self.K22_ws_y):
             compute_knm_matrix_bh(&self.K22_ws_x, &self.K22_ws_y, self.sim.model_data.homs_view, self.K22.data_view)
@@ -428,17 +439,17 @@ cdef inline void mirror_fill_optical_2_optical(
     cdef complex_t tuning = cexp(1.0j * phase_shift)
     cdef complex_t ctuning = conj(tuning)
     # Reflections
-    (<SubCCSView>conn.P1i_P1o[freq.index]).fill_za_zm_2(
+    (<SubCCSView>conn.P1i_P1o[freq.index]).fill_negative_za_zm_2(
         r * tuning, ws.K11.mtx.ptr, ws.K11.mtx.stride1, ws.K11.mtx.stride2
     )
-    (<SubCCSView>conn.P2i_P2o[freq.index]).fill_za_zm_2(
+    (<SubCCSView>conn.P2i_P2o[freq.index]).fill_negative_za_zm_2(
         r * ctuning, ws.K22.mtx.ptr, ws.K22.mtx.stride1, ws.K22.mtx.stride2
     )
     # Transmission
-    (<SubCCSView>conn.P1i_P2o[freq.index]).fill_za_zm_2(
+    (<SubCCSView>conn.P1i_P2o[freq.index]).fill_negative_za_zm_2(
         it, ws.K12.mtx.ptr, ws.K12.mtx.stride1, ws.K12.mtx.stride2
     )
-    (<SubCCSView>conn.P2i_P1o[freq.index]).fill_za_zm_2(
+    (<SubCCSView>conn.P2i_P1o[freq.index]).fill_negative_za_zm_2(
         it, ws.K21.mtx.ptr, ws.K21.mtx.stride1, ws.K21.mtx.stride2
     )
 
@@ -513,7 +524,7 @@ cdef object c_mirror_carrier_fill(ConnectorWorkspace cws):
         Py_ssize_t i, size
         mirror_optical_connections *conn = &ws.mcc.opt_conn_ptrs
         frequency_info_t *frequencies
-        
+
     size = ws.sim.carrier.optical_frequencies.size
     frequencies = ws.sim.carrier.optical_frequencies.frequency_info
 
@@ -633,21 +644,21 @@ cdef void single_z_mechanical_frequency_signal_calc (
     # These fill a nHOMx1 matrix to compute RP force
     # Using 0th index as this function assume there is a
     # single mechanical frequency.
-    (<SubCCSView>conn.P1i_Fz[freq.index][z_freq_idx]).fill_za_zmc (
+    (<SubCCSView>conn.P1i_Fz[freq.index][z_freq_idx]).fill_negative_za_zmc (
         -ws.field_to_Fz,
         c_p1_i, 1, 1
     )
-    (<SubCCSView>conn.P1o_Fz[freq.index][z_freq_idx]).fill_za_zmc (
+    (<SubCCSView>conn.P1o_Fz[freq.index][z_freq_idx]).fill_negative_za_zmc (
         -ws.field_to_Fz,
         c_p1_o, 1, 1
     )
     # Minus sign as we force the mirror in the opposite
     # direction from the other side
-    (<SubCCSView>conn.P2i_Fz[freq.index][z_freq_idx]).fill_za_zmc (
+    (<SubCCSView>conn.P2i_Fz[freq.index][z_freq_idx]).fill_negative_za_zmc (
         ws.field_to_Fz,
         c_p2_i, 1, 1
     )
-    (<SubCCSView>conn.P2o_Fz[freq.index][z_freq_idx]).fill_za_zmc (
+    (<SubCCSView>conn.P2o_Fz[freq.index][z_freq_idx]).fill_negative_za_zmc (
         ws.field_to_Fz,
         c_p2_o, 1, 1
     )
@@ -672,7 +683,7 @@ cdef void single_z_mechanical_frequency_signal_calc (
     # -----------------------------------------------------------------
     # Signal generation z->p1.o
     _tuning = cexp(1.0j * phase_shift)
-    (<SubCCSView>conn.Z_P1o[z_freq_idx][freq.index]).fill_za_zmv (
+    (<SubCCSView>conn.Z_P1o[z_freq_idx][freq.index]).fill_negative_za_zmv (
         ws.z_to_field*_tuning,
         ws.K11.mtx.ptr, ws.K11.mtx.stride1, ws.K11.mtx.stride2,
         c_p1_i, 1 # 1D contiguous array from outview
@@ -682,8 +693,38 @@ cdef void single_z_mechanical_frequency_signal_calc (
     # extra 180 phase here as we're doing the opposite
     # modulation when looked at from the other side of the mirror
     _ctuning = conj(_tuning)
-    (<SubCCSView>conn.Z_P2o[z_freq_idx][freq.index]).fill_za_zmv (
+    (<SubCCSView>conn.Z_P2o[z_freq_idx][freq.index]).fill_negative_za_zmv (
         -ws.z_to_field*_ctuning,
         ws.K22.mtx.ptr, ws.K22.mtx.stride1, ws.K22.mtx.stride2,
         c_p2_i, 1 # 1D contiguous array from outview
     )
+
+
+mirror_fill_qnoise = FillFuncWrapper.make_from_ptr(c_mirror_fill_qnoise)
+cdef object c_mirror_fill_qnoise(ConnectorWorkspace cws):
+    r"""
+    Fills the quantum noise input matrix elements corresponding to this `mirror`.
+    """
+    cdef:
+        MirrorWorkspace ws = cws
+        double L1
+        double L2
+        mirror_noise_sources noises = ws.ns.ptrs
+        frequency_info_t *freq
+
+        Py_ssize_t i, j
+
+    for i in range(ws.sim.signal.optical_frequencies.size):
+        freq = &(ws.sim.signal.optical_frequencies.frequency_info[i])
+        for j in range(ws.sim.signal.nhoms):
+            L1 = ws.mv.R * ws.K11_loss[j] + ws.mv.T * ws.K21_loss[j]
+            L2 = ws.mv.R * ws.K22_loss[j] + ws.mv.T * ws.K12_loss[j]
+
+        (<SubCCSView>noises.P1o[freq.index][freq.index]).fill_za(ws.mv.L / 2)
+        (<SubCCSView>noises.P2o[freq.index][freq.index]).fill_za(ws.mv.L / 2)
+        # TODO: Correct HOM handling
+        #(<SubCCSView>noises.P1o[freq.index]).fill_negative_za_zm_2(
+        #    _r * _tuning, ws.K11.ptr, ws.K11.stride1, ws.K11.stride2
+        #)
+            #(<SubCCSView>noises.P1o[freq.index]).ptr[j] = (L1 + ws.mv.L) / 2
+            #(<SubCCSView>noises.P2o[freq.index]).ptr[j] = (L2 + ws.mv.L) / 2

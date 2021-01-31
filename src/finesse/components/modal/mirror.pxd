@@ -45,6 +45,10 @@ cdef struct mirror_signal_connections:
     PyObject*** Z_P1o
     PyObject*** Z_P2o
 
+cdef struct mirror_noise_sources:
+    PyObject*** P1o
+    PyObject*** P2o
+
 cdef class MirrorOpticalConnections:
     cdef public:
         int P1i_P1o_idx
@@ -75,6 +79,13 @@ cdef class MirrorSignalConnections(MirrorOpticalConnections):
     cdef:
         mirror_signal_connections sig_conn_ptrs
 
+cdef class MirrorNoiseSources:
+    cdef readonly:
+        SubCCSView2DArray P1o
+        SubCCSView2DArray P2o
+    cdef:
+        mirror_noise_sources ptrs
+
 cdef class MirrorWorkspace(KnmConnectorWorkspace):
     cdef public:
         complex_t field_to_Fz
@@ -99,7 +110,7 @@ cdef class MirrorWorkspace(KnmConnectorWorkspace):
         Py_ssize_t car_p1o_rhs_idx, car_p1i_rhs_idx
         Py_ssize_t car_p2o_rhs_idx, car_p2i_rhs_idx
         Py_ssize_t car_p_num_hom
-        
+
         # Refractive indices of adjacent spaces
         double nr1
         double nr2
@@ -119,6 +130,7 @@ cdef class MirrorWorkspace(KnmConnectorWorkspace):
         MirrorValues mv
         MirrorOpticalConnections mcc
         MirrorSignalConnections mcs
+        MirrorNoiseSources ns
 
         # Indices (in sim._c_node_info and sim.trace) of nodes
         Py_ssize_t P1i_id
@@ -148,7 +160,7 @@ cdef class MirrorWorkspace(KnmConnectorWorkspace):
 
         frequency_info_t *z_mech_freqs
         Py_ssize_t z_mech_freqs_size
-        
+
     cpdef compile_abcd_cy_exprs(self)
     cpdef update_parameter_values(self)
 

@@ -107,16 +107,7 @@ class Beamsplitter(Surface):
         signal_gain=1e-9,
     ):
         super().__init__(
-            name,
-            R,
-            T,
-            L,
-            phi,
-            Rc,
-            xbeta,
-            ybeta,
-            mass,
-            signal_gain,
+            name, R, T, L, phi, Rc, xbeta, ybeta, mass, signal_gain,
         )
         self._cos_alpha = 1
         self._cos_alpha_2 = 1
@@ -181,14 +172,14 @@ class Beamsplitter(Surface):
         self.mech._add_node("z", NodeDirection.OUTPUT)
 
         # optic to motion couplings
-        self._register_node_coupling("P1i_Z", self.p1.i, self.mech.z)
-        self._register_node_coupling("P2i_Z", self.p2.i, self.mech.z)
-        self._register_node_coupling("P3i_Z", self.p3.i, self.mech.z)
-        self._register_node_coupling("P4i_Z", self.p4.i, self.mech.z)
-        self._register_node_coupling("P1o_Z", self.p1.o, self.mech.z)
-        self._register_node_coupling("P2o_Z", self.p2.o, self.mech.z)
-        self._register_node_coupling("P3o_Z", self.p3.o, self.mech.z)
-        self._register_node_coupling("P4o_Z", self.p4.o, self.mech.z)
+        self._register_node_coupling("P1i_Fz", self.p1.i, self.mech.z)
+        self._register_node_coupling("P2i_Fz", self.p2.i, self.mech.z)
+        self._register_node_coupling("P3i_Fz", self.p3.i, self.mech.z)
+        self._register_node_coupling("P4i_Fz", self.p4.i, self.mech.z)
+        self._register_node_coupling("P1o_Fz", self.p1.o, self.mech.z)
+        self._register_node_coupling("P2o_Fz", self.p2.o, self.mech.z)
+        self._register_node_coupling("P3o_Fz", self.p3.o, self.mech.z)
+        self._register_node_coupling("P4o_Fz", self.p4.o, self.mech.z)
         # motion to optic couplings: phase coupling on reflection
         self._register_node_coupling("Z_P1o", self.mech.z, self.p1.o)
         self._register_node_coupling("Z_P2o", self.mech.z, self.p2.o)
@@ -233,7 +224,7 @@ class Beamsplitter(Surface):
 
         nr1 = refractive_index(from_node, symbolic=True) or 1
         nr2 = refractive_index(to_node, symbolic=True) or 1
-        
+
         alpha1 = np.radians(alpha)
         # we get alpha2 from Snell's law
         if from_node.port is self.p3 or from_node.port is self.p4:
@@ -653,3 +644,23 @@ class Beamsplitter(Surface):
             ws.abcd_p4p2_y = self.ABCD(self.p4.i, self.p2.o, "y", copy=False)
 
         return ws
+
+    def _fill_qnoise_rhs(self, sim):
+        ws = sim.ws[self]
+        if sim.is_modal:
+            for freq in sim.frequencies:
+                for k in range(sim.nhoms):
+                    L1 = self.R * ws.K21_loss[k] + self.T * ws.K31_loss[k]
+                    L2 = self.R * ws.K12_loss[k] + self.T * ws.K42_loss[k]
+                    L3 = self.R * ws.K43_loss[k] + self.T * ws.K13_loss[k]
+                    L4 = self.R * ws.K34_loss[k] + self.T * ws.K24_loss[k]
+                    # TODO, can't access matrix like this!
+                    sim.Mq[sim.field(self.p1.o, freq.index, k)] = (L1 + self.L) / 2
+                    sim.Mq[sim.field(self.p2.o, freq.index, k)] = (L2 + self.L) / 2
+                    sim.Mq[sim.field(self.p3.o, freq.index, k)] = (L3 + self.L) / 2
+                    sim.Mq[sim.field(self.p4.o, freq.index, k)] = (L4 + self.L) / 2
+        else:
+            for freq in sim.frequencies:
+                # TODO, can't access matrix like this!
+                sim.Mq[sim.field(self.p1.o, freq.index, 0)] = self.L / 2
+                sim.Mq[sim.field(self.p2.o, freq.index, 0)] = self.L / 2

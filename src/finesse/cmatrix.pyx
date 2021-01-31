@@ -57,6 +57,7 @@ cdef class CCSMatrix:
         self.sub_columns = {}
         self.num_nodes   = 0
         self.num_eqs     = 0
+        self.num_rhs     = 1
         self.allocated   = 0
 
         self.values  = NULL
@@ -70,10 +71,19 @@ cdef class CCSMatrix:
     def num_equations(self): return int(self.num_eqs)
 
     @property
+    def num_rhs(self): return int(self.num_rhs)
+
+    @property
     def indexes(self): return self.__indexes
 
     @property
     def name(self): return self.__name
+
+    cdef unsigned request_rhs_view(self):
+        if self.rhs:
+            raise Exception("Can't request rhs_view after the matrix has been built")
+        self.num_rhs += 1
+        return self.num_rhs - 1
 
     def get_sub_matrix_view(self, Py_ssize_t from_node, Py_ssize_t to_node, unicode name, bint conjugate_fill):
         mat = SubCCSMatrixView(self, from_node, to_node, name, conjugate_fill)
@@ -163,10 +173,12 @@ cdef class CCSMatrix:
 
         if callback: self.__callbacks.append(callback)
 
-    cpdef void set_rhs(self, SuiteSparse_long index, complex_t value):
-        self.rhs[index] = value
+    cpdef void set_rhs(self, SuiteSparse_long index, complex_t value, unsigned rhs_index=0):
+        if rhs_index >= self.num_rhs:
+            raise ValueError(f"Invalid rhs index {rhs_index}")
+        self.rhs[rhs_index * self.num_eqs + index] = value
 
-    cpdef construct(self):
+    cpdef construct(self, complex_t diagonal_fill=complex(1, 0)):
         """
         Constructing the matrix involves taking the metadata submatrix positions
         throughout the matrix and allocating the memory and building the various
@@ -201,8 +213,8 @@ cdef class CCSMatrix:
         self.col_ptr  = <SuiteSparse_long*> malloc(sizeof(SuiteSparse_long) * (self.num_eqs + 1))
         self.row_idx  = <SuiteSparse_long*> malloc(sizeof(SuiteSparse_long) * nnz)
         self.values   = <complex_t*>        calloc(nnz, sizeof(complex_t))
-        self.rhs      = <complex_t*>        calloc(self.num_eqs, sizeof(complex_t))
-        self.rhs_view = <complex_t[:self.num_eqs]>self.rhs
+        self.rhs      = <complex_t*>       calloc(self.num_eqs * self.num_rhs, sizeof(complex_t))
+        self.rhs_view = <complex_t[:self.num_rhs, :self.num_eqs]>self.rhs
 
         for i, col in enumerate(self.sub_columns.values()): # For each subcolumn...
             col.start = cnnz # record index where this column starts
@@ -227,7 +239,7 @@ cdef class CCSMatrix:
                     elif sm.type == 'd': # a diagonal
                         self.row_idx[cnnz] = crow + j # set the diagonal position
                         if ccol == self.row_idx[cnnz]:
-                            self.values[cnnz] = complex(1, 0)
+                            self.values[cnnz] = diagonal_fill
                         else:
                             self.values[cnnz] = complex(0, 0) #complex(ccol, self.row_idx[cnnz])
                         cnnz += 1
@@ -322,6 +334,12 @@ cdef class CCSMatrix:
         else:
             return rtnD
 
+    cdef complex_t[::1] get_rhs_view(self, unsigned index):
+        """Returns a view of the rhs vector corresponding to `rhs_key`."""
+        if index >= self.num_rhs:
+            raise ValueError(f"Invalid rhs index {index}")
+        return self.rhs_view[index]
+
     @property
     def num_equations(self):
         """ Returns the number of equations (rows) in this matrix."""
@@ -387,10 +405,15 @@ cdef class CCSMatrix:
             value = f"{self.values[i]}"
             print(f"    {idx:{longest[0]}} = {value:{longest[1]}} : {cidx[ccol]} -> {cidx[self.row_idx[i]]}")
 
-    def print_rhs(self):
+    def print_rhs(self, unsigned rhs_index=0):
         cdef int i
+        cdef const complex_t[::1] rhs
         cidx = {}
         C = 0
+
+        if rhs_index >= self.num_rhs:
+            raise ValueError(f"Invalid rhs index {rhs_index}")
+        rhs = self.rhs_view[rhs_index]
 
         for col in self.sub_columns:
             for mat in self.sub_columns[col].submatrices:
@@ -405,17 +428,18 @@ cdef class CCSMatrix:
         longest = np.zeros(2, dtype=np.int)
         for i in range(self.num_eqs):
             longest[0] = max(longest[0], len(f"({i})"))
-            longest[1] = max(longest[1], len(f"{self.rhs_view[i]}"))
+            longest[1] = max(longest[1], len(f"{rhs[i]}"))
 
         for i in range(self.num_eqs):
             idx = f"({i})"
-            value = f"{self.rhs_view[i]}"
+            value = f"{rhs[i]}"
             print(f"    {idx:{longest[0]}} = {value:{longest[1]}} : {cidx[i]}")
 
 
-    cpdef clear_rhs(self):
-        #self.rhs_view[:] = 0
-        memset(self.rhs, 0, self.num_eqs*sizeof(complex_t))
+    cpdef clear_rhs(self, unsigned rhs_index=0):
+        if rhs_index >= self.num_rhs:
+            raise ValueError(f"Invalid rhs index {rhs_index}")
+        memset(&self.rhs[rhs_index * self.num_eqs], 0, self.num_eqs*sizeof(complex_t))
 
     cpdef factor(self):
         raise NotImplementedError()
@@ -423,9 +447,14 @@ cdef class CCSMatrix:
     cpdef refactor(self):
         raise NotImplementedError()
 
-    cpdef const complex_t[::1] solve(self, int transpose=False, bint conjugate=False):
+    cpdef const complex_t[::1] solve(self, int transpose=False, bint conjugate=False, unsigned rhs_index=0):
         raise NotImplementedError()
 
+    cpdef void solve_extra_rhs(self, int transpose=False, bint conjugate=False):
+        raise NotImplementedError()
+
+    cdef void zgemv(self, complex_t[::1] out, unsigned rhs_index=0):
+        raise NotImplementedError()
 
 cdef class SubCCSView:
     def __init__(self, CCSMatrix Matrix, Py_ssize_t _from, Py_ssize_t _to, unicode name, bint conjugate_fill):
@@ -500,6 +529,33 @@ cdef class SubCCSView:
     cdef void fill_zm(self, complex_t[:,::1] M):
         raise NotImplementedError()
 
+    cdef void fill_negative_za(self, complex_t a):
+        raise NotImplementedError()
+
+    cdef void fill_negative_zd(self, complex_t[::1] D):
+        raise NotImplementedError()
+
+    cdef void fill_negative_zd_2(self, const complex_t* D, int s1) nogil:
+        raise NotImplementedError()
+
+    cdef void fill_negative_za_zd_2(self, complex_t a, const complex_t* D, int stride) nogil:
+        raise NotImplementedError()
+
+    cdef void fill_negative_za_zm(self, complex_t a, complex_t[:,::1] M):
+        raise NotImplementedError()
+
+    cdef void fill_negative_za_zm_2(self, complex_t a, const complex_t* M, int s1, int s2):
+        raise NotImplementedError()
+
+    cdef void fill_negative_za_zmc(self, complex_t a, const complex_t* M, int s1, int s2):
+        raise NotImplementedError()
+
+    cdef void fill_negative_za_zmv(self, complex_t a, const complex_t* M, int s1, int s2, const complex_t* V, int sv):
+        raise NotImplementedError()
+
+    cdef void fill_negative_zm(self, complex_t[:,::1] M):
+        raise NotImplementedError()
+
 
 cdef class SubCCSMatrixView(SubCCSView):
     """
@@ -516,7 +572,6 @@ cdef class SubCCSMatrixView(SubCCSView):
     @cython.initializedcheck(False)
     cdef void fill_za(self, complex_t a):
         cdef Py_ssize_t i, j
-        a = -a # minus sign for filling off diagonal blocks
         if self.conjugate_fill:
             a = a.conjugate()
 
@@ -529,7 +584,6 @@ cdef class SubCCSMatrixView(SubCCSView):
     @cython.initializedcheck(False)
     cdef void fill_za_zm(self, complex_t a, complex_t[:,::1] M):
         cdef Py_ssize_t i, j
-        a = -a # minus sign for filling off diagonal blocks
         if self.conjugate_fill:
             for i in range(self.size1):
                 for j in range(self.size2):
@@ -544,7 +598,6 @@ cdef class SubCCSMatrixView(SubCCSView):
     @cython.initializedcheck(False)
     cdef void fill_za_zm_2(self, complex_t a, const complex_t* M, int s1, int s2):
         cdef int i, j
-        a = -a # minus sign for filling off diagonal blocks
         if self.conjugate_fill:
             for i in range(self.size1):
                 for j in range(self.size2):
@@ -559,7 +612,6 @@ cdef class SubCCSMatrixView(SubCCSView):
     @cython.initializedcheck(False)
     cdef void fill_za_zmc(self, complex_t a, const complex_t* M, int s1, int s2):
         cdef int i, j
-        a = -a # minus sign for filling off diagonal blocks
         if self.conjugate_fill:
             a = conj(a)
             for i in range(self.size1):
@@ -578,7 +630,6 @@ cdef class SubCCSMatrixView(SubCCSView):
     @cython.initializedcheck(False)
     cdef void fill_za_zmv(self, complex_t a, const complex_t* M, int s1, int s2, const complex_t* V, int sv):
         cdef int i, j, k
-        a = -a # minus sign for filling off diagonal blocks
         if self.conjugate_fill:
             for i in range(self.size1): # row
                 for j in range(self.size2): # col
@@ -595,6 +646,37 @@ cdef class SubCCSMatrixView(SubCCSView):
                         self.ptr[i*self.stride1 + j*self.stride2] += M[i*s1 + k*s2] * V[k*sv]
                     self.ptr[i*self.stride1 + j*self.stride2] *= a
 
+######
+    @cython.boundscheck(False)
+    @cython.wraparound(False)
+    @cython.initializedcheck(False)
+    cdef void fill_negative_za(self, complex_t a):
+        self.fill_za(-a)
+
+    @cython.boundscheck(False)
+    @cython.wraparound(False)
+    @cython.initializedcheck(False)
+    cdef void fill_negative_za_zm(self, complex_t a, complex_t[:,::1] M):
+        self.fill_za_zm(-a, M)
+
+    @cython.boundscheck(False)
+    @cython.wraparound(False)
+    @cython.initializedcheck(False)
+    cdef void fill_negative_za_zm_2(self, complex_t a, const complex_t* M, int s1, int s2):
+        self.fill_za_zm_2(-a, M, s1, s2)
+
+    @cython.boundscheck(False)
+    @cython.wraparound(False)
+    @cython.initializedcheck(False)
+    cdef void fill_negative_za_zmc(self, complex_t a, const complex_t* M, int s1, int s2):
+        self.fill_za_zmc(-a, M, s1, s2)
+
+    @cython.boundscheck(False)
+    @cython.wraparound(False)
+    @cython.initializedcheck(False)
+    cdef void fill_negative_za_zmv(self, complex_t a, const complex_t* M, int s1, int s2, const complex_t* V, int sv):
+        self.fill_za_zmv(-a, M, s1, s2, V, sv)
+
 
 cdef class SubCCSMatrixViewDiagonal(SubCCSView):
     """
@@ -608,7 +690,6 @@ cdef class SubCCSMatrixViewDiagonal(SubCCSView):
     """
     cdef void fill_za(self, complex_t a):
         cdef int i
-        a = -a # minus sign for filling off diagonal blocks
         if self.conjugate_fill:
             a = a.conjugate()
 
@@ -622,10 +703,10 @@ cdef class SubCCSMatrixViewDiagonal(SubCCSView):
         cdef int i
         if self.conjugate_fill:
             for i in range(self.size1):
-                self.ptr[i*self.stride1] = conj(-D[i]) # minus sign for off-diag blocks
+                self.ptr[i*self.stride1] = conj(D[i])
         else:
             for i in range(self.size1):
-                self.ptr[i*self.stride1] = -D[i] # minus sign for off-diag blocks
+                self.ptr[i*self.stride1] = D[i]
 
     @cython.boundscheck(False)
     @cython.wraparound(False)
@@ -634,17 +715,16 @@ cdef class SubCCSMatrixViewDiagonal(SubCCSView):
         cdef int i
         if self.conjugate_fill:
             for i in range(self.size1):
-                self.ptr[i*self.stride1] = conj(-D[i*s1]) # minus sign for off-diag blocks
+                self.ptr[i*self.stride1] = conj(D[i*s1])
         else:
             for i in range(self.size1):
-                self.ptr[i*self.stride1] = -D[i*s1] # minus sign for off-diag blocks
+                self.ptr[i*self.stride1] = D[i*s1]
 
     @cython.boundscheck(False)
     @cython.wraparound(False)
     @cython.initializedcheck(False)
     cdef void fill_za_zd_2(self, complex_t a, const complex_t* D, int D_stride) nogil:
         cdef int i
-        a = -a # minus sign for off-diag blocks
         if self.conjugate_fill:
             for i in range(self.size1):
                 self.ptr[i*self.stride1] = conj(D[i*D_stride]*a)
@@ -652,11 +732,44 @@ cdef class SubCCSMatrixViewDiagonal(SubCCSView):
             for i in range(self.size1):
                 self.ptr[i*self.stride1] = D[i*D_stride]*a
 
+    cdef void fill_negative_za(self, complex_t a):
+        self.fill_za(-a)
+
+    @cython.boundscheck(False)
+    @cython.wraparound(False)
+    @cython.initializedcheck(False)
+    cdef void fill_negative_zd(self, complex_t[::1] D):
+        cdef int i
+        if self.conjugate_fill:
+            for i in range(self.size1):
+                self.ptr[i*self.stride1] = conj(-D[i])
+        else:
+            for i in range(self.size1):
+                self.ptr[i*self.stride1] = -D[i]
+
+    @cython.boundscheck(False)
+    @cython.wraparound(False)
+    @cython.initializedcheck(False)
+    cdef void fill_negative_zd_2(self, const complex_t* D, int s1) nogil:
+        cdef int i
+        if self.conjugate_fill:
+            for i in range(self.size1):
+                self.ptr[i*self.stride1] = conj(-D[i*s1])
+        else:
+            for i in range(self.size1):
+                self.ptr[i*self.stride1] = -D[i*s1]
+
+    @cython.boundscheck(False)
+    @cython.wraparound(False)
+    @cython.initializedcheck(False)
+    cdef void fill_negative_za_zd_2(self, complex_t a, const complex_t* D, int D_stride) nogil:
+        self.fill_za_zd_2(-a, D, D_stride)
+
     # def test_za(self, value):
-    #     self.fill_za(value)
+    #     self.fill_negative_za(value)
 
     # def test_zd(self, value):
-    #     self.fill_zd(value)s
+    #     self.fill_negative_zd(value)s
 
 
 cdef class SubCCSView1DArray:
@@ -875,7 +988,7 @@ cdef class KLUMatrix(CCSMatrix):
 
 
 
-    cpdef const complex_t[::1] solve(self, int transpose=False, bint conjugate=False):
+    cpdef const complex_t[::1] solve(self, int transpose=False, bint conjugate=False, unsigned rhs_index=0):
         """
         solve(self, transpose, conjugate)
 
@@ -896,21 +1009,57 @@ cdef class KLUMatrix(CCSMatrix):
             Flag determining whether to solve :math:`A^T x =b` or :math:`A^H x = b`
             for the transposed linear system.
 
+        rhs_key : str, optional
+            Which rhs vector to solve for. If unset, the default rhs vector is used.
+
         Returns
         -------
         out : np.ndarray
             The (negative) solution vector.
         """
+        if rhs_index >= self.num_rhs:
+            raise ValueError(f"Invalid rhs index {rhs_index}")
+
         if transpose:
-            klu_zl_tsolve(self.Symbolic, self.Numeric, self.num_eqs, 1, <double*>self.rhs, conjugate, &self.Common);
+            klu_zl_tsolve(self.Symbolic, self.Numeric, self.num_eqs, 1, <double*>&self.rhs[rhs_index * self.num_eqs], conjugate, &self.Common);
         else:
-            klu_zl_solve( self.Symbolic, self.Numeric, self.num_eqs, 1, <double*>self.rhs, &self.Common);
+            klu_zl_solve( self.Symbolic, self.Numeric, self.num_eqs, 1, <double*>&self.rhs[rhs_index * self.num_eqs], &self.Common);
 
         # rtn = self.rhs_view.copy()
         # rtn.flags.writeable = False
 
         # return rtn
-        return self.rhs_view
+        return self.rhs_view[rhs_index]
+
+    cpdef void solve_extra_rhs(self, int transpose=False, bint conjugate=False):
+        """
+        solve(self, transpose, conjugate)
+
+        Solve the matrix for all present rhs vectors except the main one, with options for
+        transposing and conjugating.
+
+        If `transpose` is False, solves the linear system :math:`Ax = b` using the
+        ``Symbolic`` and ``Numeric`` objects stored by this class.
+
+        Otherwise, solves the linear system :math:`A^T x = b` or :math:`A^H x = b`. The
+        `conjugate` option is zero for :math:`A^T x = b` or non-zero for :math:`A^H x = b`.
+
+        As multiple rhs vectors are solved simultaneously, the result is not returned here,
+        and must be retrieved via ``get_rhs_view``.
+
+        Parameters
+        ----------
+        transpose : bool
+            Flag determining whether to solve the transpose of the matrix.
+
+        conjugate : bool
+            Flag determining whether to solve :math:`A^T x =b` or :math:`A^H x = b`
+            for the transposed linear system.
+        """
+        if transpose:
+            klu_zl_tsolve(self.Symbolic, self.Numeric, self.num_eqs, self.num_rhs - 1, <double*>&self.rhs[self.num_eqs], conjugate, &self.Common);
+        else:
+            klu_zl_solve( self.Symbolic, self.Numeric, self.num_eqs, self.num_rhs - 1, <double*>&self.rhs[self.num_eqs], &self.Common);
 
     cpdef double rgrowth(self):
         """klu_rgrowth : compute the reciprocal pivot growth
@@ -989,3 +1138,22 @@ cdef class KLUMatrix(CCSMatrix):
             raise Exception("Error occurred whilst computing condest")
 
         return self.Common.condest
+
+    cpdef void zgemv(self, complex_t[::1] out, unsigned rhs_index=0):
+        cdef:
+            int ccol
+            int crow
+
+        if rhs_index >= self.num_rhs:
+            raise ValueError(f"Invalid rhs index {rhs_index}")
+        x = self.rhs_view[rhs_index]
+
+        out[:] = 0
+        ccol = -1
+        for i in range(self.__nnz):
+            if self.col_ptr[ccol+1] == i:
+                ccol += 1
+
+            crow = self.row_idx[i]
+
+            out[ccol] += x[crow] * self.values[i]

@@ -18,6 +18,9 @@ cdef struct laser_connections:
     PyObject*** SIGFRQ_P1o
     PyObject*** SIGPHS_P1o
 
+cdef struct laser_noise_sources:
+    # 1D array of SubCCSViews
+    PyObject*** P1o
 
 cdef class LaserConnections:
     cdef public:
@@ -32,6 +35,14 @@ cdef class LaserConnections:
     cdef:
         laser_connections ptrs
 
+cdef class LaserNoiseSources:
+    cdef public:
+        int P1o_idx
+
+    cdef readonly:
+        SubCCSView2DArray P1o
+    cdef:
+        laser_noise_sources ptrs
 
 cdef class LaserValues(BaseCValues):
     cdef public:
@@ -48,6 +59,7 @@ cdef class LaserWorkspace(ConnectorWorkspace):
         Py_ssize_t node_car_id, node_sig_id
         LaserValues v
         LaserConnections lc
+        LaserNoiseSources ns
         complex_t PIj_2
 
         # Indices (in sim._c_node_info and sim.trace) of nodes
@@ -56,4 +68,3 @@ cdef class LaserWorkspace(ConnectorWorkspace):
 
 
 cdef object c_laser_carrier_fill_rhs(ConnectorWorkspace cws)
-

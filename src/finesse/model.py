@@ -2001,10 +2001,7 @@ class Model:
 
         return s
 
-    def _build(
-        self,
-        frequencies=None
-    ):
+    def _build(self, frequencies=None):
         """
         NOTE: Consider using :function:`finesse.model.Model.built()`
         instead of this method.
@@ -2035,7 +2032,7 @@ class Model:
         Returns
         -------
         sim : object
-            A single simulation object is returned that should be used to perform 
+            A single simulation object is returned that should be used to perform
             simulations with this model.
 
         Raises
@@ -2050,8 +2047,7 @@ class Model:
         nx.freeze(self.network)
         self.__is_built = True
         self.__toggle_param_locks(True)
-        
-        
+
         # TODO ddb I like this AccesSimulation idea but I think there's
         # some more refactoring to do with the simulations. Maybe
         #   BaseSimulation > TraceSimulation > CarrierSignalMatrixSimulation
@@ -2063,9 +2059,8 @@ class Model:
         # of simulation. Eventually here we need some logic to decide what to run
         # and return the relevant simulation object.
         from finesse.simulations.basematrix import CarrierSignalMatrixSimulation
-        return CarrierSignalMatrixSimulation(self, "sim", needs_matrix=needs_matrix)
 
-        
+        return CarrierSignalMatrixSimulation(self, "sim", needs_matrix=needs_matrix)
 
     @contextmanager
     def built(self):
@@ -2904,6 +2899,7 @@ class Model:
             )
             self._trace_forest.symmetric = symmetric
             self._trace_forest.plant(order)
+            LOGGER.info("Planted the full Model trace forest: %s", self._trace_forest)
             self._rebuild_trace_forest = False
 
         trace_results = self._trace_forest.full_beam_trace()

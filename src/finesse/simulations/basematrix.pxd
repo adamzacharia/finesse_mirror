@@ -18,18 +18,26 @@ cdef class MatrixSystemWorkspaces:
         list to_initial_fill
         list to_refill
         list to_rhs_refill
+        list to_noise_refill
+        list noise_detectors
         int num_to_refill
         int num_to_rhs_refill
+        int num_to_noise_refill
+        int num_noise_detectors
 
     cdef:
         PyObject** ptr_to_refill
         PyObject** ptr_to_rhs_refill
-        
+        PyObject** ptr_to_noise_refill
+        PyObject** ptr_noise_detectors
+
 
 cdef class MatrixSystemSolver:
     cdef:
         CCSMatrix _M
+        readonly dict _noise_matrices
         readonly dict _submatrices
+        readonly dict _noise_submatrices
         Py_ssize_t num_nodes
         readonly dict nodes
         readonly dict nodes_idx
@@ -38,19 +46,22 @@ cdef class MatrixSystemSolver:
         readonly dict mechanical_frequencies
         readonly dict electrical_frequencies
         readonly tuple unique_elec_mech_fcnts # Unique frequency containers for mech/elec
-        readonly int nhoms  
+        readonly dict noise_sources
+        readonly int nhoms
         const complex_t[::1] out_view
         readonly bint any_frequencies_changing
         bint is_signal_matrix
         public bint manual_rhs
         readonly MatrixSystemWorkspaces workspaces
-    
+
     cpdef setup_nodes(self, list nodes)
     cdef clear_rhs(self)
     cdef initial_fill(self)
     cdef refill(self)
     cdef fill_rhs(self)
+    cdef fill_noise_inputs(self)
     cdef solve(self)
+    cdef solve_noises(self)
     cdef construct(self)
     cdef initial_run(self)
     cpdef run(self)
@@ -60,6 +71,10 @@ cdef class MatrixSystemSolver:
 
     cdef update_frequency_info(self)
     cdef assign_submatrices(self, workspaces)
+    cdef assign_noise_submatrices(self, workspaces)
+
+    cdef add_noise_matrix(self, object key)
+    cdef add_rhs(self, unicode key)
 
     cpdef Py_ssize_t findex(self, object node, Py_ssize_t freq)
     cdef Py_ssize_t findex_fast(self, Py_ssize_t node_id, Py_ssize_t freq) nogil
@@ -77,8 +92,9 @@ cdef class MatrixSystemSolver:
     cpdef complex_t get_out(self, object node, Py_ssize_t freq=?, Py_ssize_t hom=?)
     cdef complex_t get_out_fast(self, Py_ssize_t node_id, Py_ssize_t freq=?, Py_ssize_t hom=?) nogil
 
-    cdef void set_source_fast(self, Py_ssize_t node_id, Py_ssize_t freq_idx, Py_ssize_t hom_idx, complex_t value)
-    cdef void set_source_fast_2(self, Py_ssize_t rhs_idx, complex_t value)
+    cdef void set_source_fast(self, Py_ssize_t node_id, Py_ssize_t freq_idx, Py_ssize_t hom_idx, complex_t value, unsigned rhs_index=?)
+
+    cdef void set_source_fast_2(self, Py_ssize_t rhs_idx, complex_t value, unsigned rhs_index=?)
 
     cpdef Py_ssize_t node_id(self, object node)
     cpdef get_node_info(self, name)
@@ -118,12 +134,14 @@ cdef class CarrierSignalMatrixSimulation:
         list to_scatter_matrix_compute
         readonly ModelData model_data
         object __weakref__
-        
+
     cdef initialise_model_data(self)
     cpdef initialise_workspaces(self)
+    cpdef initialise_noise_sources(self)
+    cpdef initialise_noise_selection_vectors(self)
     cdef initialise_trace_forest(self, optical_nodes)
     cdef void update_all_parameter_values(self)
-    
+
     cdef void update_cavities(self)
     cdef void compute_knm_matrices(self)
     cdef int set_gouy_phases(self) except -1
@@ -132,11 +150,11 @@ cdef class CarrierSignalMatrixSimulation:
     cpdef run_carrier(self)
     cpdef run_signal(self)
 
+    # Methods to construct the changing TraceForest for the simulation
     cdef void _determine_changing_beam_params(self)
-    # TODO (sjr) Would prefer to have the below methods in finesse.tracing.ctracer
-    #            (see commented out blocks there) but circular import nonsense
-    #            prevents that right now
     cdef void _setup_trace_forest(self)
     cdef void _setup_single_trace_tree(self, TraceTree tree)
+
+    # Perform the beam trace on the changing TraceForest
     cdef void _propagate_trace(self, TraceTree tree)
     cdef bint trace_beam(self)
