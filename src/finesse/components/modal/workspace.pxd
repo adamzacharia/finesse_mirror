@@ -60,7 +60,7 @@ cdef class KnmAutoConnectorWorkspace(KnmConnectorWorkspace):
     cdef void compute_scattering_matrices(KnmAutoConnectorWorkspace ws)
 
     cpdef set_knm_info(self, connection, double[:,::1] abcd_x, double[:,::1] abcd_y,
-            double nr1=?, double nr2=?,
+            double nr_from=?, double nr_to=?,
             bint is_transmission=?,
             Parameter beta_x = ?,
             double beta_x_factor = ?,

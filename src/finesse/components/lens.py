@@ -221,8 +221,8 @@ class Lens(Connector):
                     "P1i_P2o",
                     abcd_x = ws.abcd_x,
                     abcd_y = ws.abcd_y,
-                    nr1 = ws.nr1,
-                    nr2 = ws.nr2,
+                    nr_from = ws.nr1,
+                    nr_to = ws.nr2,
                     is_transmission = True
                 )
                 # TODO nr reversed here for now until it's forced to be same on both sides
@@ -230,8 +230,8 @@ class Lens(Connector):
                     "P2i_P1o",
                     abcd_x = ws.abcd_x,
                     abcd_y = ws.abcd_y,
-                    nr1 = ws.nr2,
-                    nr2 = ws.nr1,
+                    nr_from = ws.nr2,
+                    nr_to = ws.nr1,
                     is_transmission = True
                 )
 

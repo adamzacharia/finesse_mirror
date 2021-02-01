@@ -123,7 +123,7 @@ cdef class KnmAutoConnectorWorkspace(KnmConnectorWorkspace):
             free(self.Kws)
 
     cpdef set_knm_info(self, connection, double[:,::1] abcd_x, double[:,::1] abcd_y,
-            double nr1=1, double nr2=1,
+            double nr_from=1, double nr_to=1,
             bint is_transmission=False,
             Parameter beta_x = None,
             double beta_x_factor = 0,
@@ -154,8 +154,8 @@ cdef class KnmAutoConnectorWorkspace(KnmConnectorWorkspace):
         conn.abcd_x = &abcd_x[0, 0]
         conn.abcd_y = &abcd_y[0, 0]
         conn.is_transmission = is_transmission
-        conn.nr_from = nr1
-        conn.nr_to = nr2
+        conn.nr_from = nr_from
+        conn.nr_to = nr_to
         conn.beta_x = &beta_x.__cvalue
         conn.beta_x_is_changing = beta_x.is_changing if beta_x else False
         conn.beta_x_factor = beta_x_factor
@@ -168,8 +168,8 @@ cdef class KnmAutoConnectorWorkspace(KnmConnectorWorkspace):
             NodeBeamParam *q_from
             NodeBeamParam *q_to
             KnmInfo *info
-            # Beam parameters for matched propagation of inputs
-            complex_t qx_o_matched_trns, qy_o_matched_trns
+            # From Beam parameters transformed by ABCD
+            complex_t qx_from_trns, qy_from_trns
 
             double lambda0 = self.sim.model_data.lambda0
             int maxtem = self.sim.model_data.maxtem
@@ -198,17 +198,17 @@ cdef class KnmAutoConnectorWorkspace(KnmConnectorWorkspace):
             q_from = &self.sim.trace[ni_idx]
             q_to = &self.sim.trace[no_idx]
             # 'From' Beam parameters after propagation through the connections ABCD
-            qx_o_matched_trns = c_transform_q(info.abcd_x, q_from.qx, info.nr_from, info.nr_to)
-            qy_o_matched_trns = c_transform_q(info.abcd_y, q_from.qy, info.nr_from, info.nr_to)
+            qx_from_trns = c_transform_q(info.abcd_x, q_from.qx, info.nr_from, info.nr_to)
+            qy_from_trns = c_transform_q(info.abcd_y, q_from.qy, info.nr_from, info.nr_to)
             # Get any misalignment factor is one has been set
             beta_x = info.beta_x[0] if info.beta_x else 0
             beta_y = info.beta_y[0] if info.beta_y else 0
             # Initialise the Knm workspaces with the current values
             knm_ws_init(
-                info.K_ws_x, qx_o_matched_trns, q_to.qx, beta_x, info.beta_x_factor, info.nr_to, lambda0, maxtem
+                info.K_ws_x, qx_from_trns, q_to.qx, beta_x, info.beta_x_factor, info.nr_to, lambda0, maxtem
             )
             knm_ws_init(
-                info.K_ws_y, qy_o_matched_trns, q_to.qy, beta_y, info.beta_y_factor, info.nr_to, lambda0, maxtem,
+                info.K_ws_y, qy_from_trns, q_to.qy, beta_y, info.beta_y_factor, info.nr_to, lambda0, maxtem,
             )
 
     cdef void free_knm_workspaces(KnmAutoConnectorWorkspace self) nogil:
@@ -248,8 +248,8 @@ cdef class KnmAutoConnectorWorkspace(KnmConnectorWorkspace):
             NodeBeamParam *q_from
             NodeBeamParam *q_to
             KnmInfo *info
-            complex_t qx_o_matched_trns, qy_o_matched_trns
-
+            complex_t qx_from_trns, qy_from_trns
+            
         for i in range(self.N_opt_conns):
             info = &self.oconn_info[i]
             ni_idx = self.onode_ids[info.from_port_idx]
@@ -261,22 +261,22 @@ cdef class KnmAutoConnectorWorkspace(KnmConnectorWorkspace):
                 # if there's some changing Knm then we need to recompute it. Which parts need
                 # to be recomputed are decided here then performed
                 if info.K_ws_x.is_mm_changing:
-                    qx_o_matched_trns = c_transform_q(info.abcd_x, q_from.qx, info.nr_from, info.nr_to)
+                    qx_from_trns = c_transform_q(info.abcd_x, q_from.qx, info.nr_from, info.nr_to)
                     if info.beta_x == NULL:
-                        knm_ws_recompute_mismatch(info.K_ws_x, qx_o_matched_trns, q_to.qx)
+                        knm_ws_recompute_mismatch(info.K_ws_x, qx_from_trns, q_to.qx)
                     else:
-                        knm_ws_recompute(info.K_ws_x, qx_o_matched_trns, q_to.qx, info.beta_x[0])
+                        knm_ws_recompute(info.K_ws_x, qx_from_trns, q_to.qx, info.beta_x[0])
 
                 elif info.K_ws_x.is_alignment_changing and info.beta_x != NULL:
                     knm_ws_recompute_misalignment(info.K_ws_x, info.beta_x[0])
                     
             if info.is_transmission or (not info.K_ws_y.total_reflection):
                 if info.K_ws_y.is_mm_changing:
-                    qy_o_matched_trns = c_transform_q(info.abcd_y, q_from.qy, info.nr_from, info.nr_to)
+                    qy_from_trns = c_transform_q(info.abcd_y, q_from.qy, info.nr_from, info.nr_to)
                     if info.beta_y == NULL:
-                        knm_ws_recompute_mismatch(info.K_ws_y, qy_o_matched_trns, q_to.qy)
+                        knm_ws_recompute_mismatch(info.K_ws_y, qy_from_trns, q_to.qy)
                     else:
-                        knm_ws_recompute(info.K_ws_y, qy_o_matched_trns, q_to.qy, info.beta_y[0])
+                        knm_ws_recompute(info.K_ws_y, qy_from_trns, q_to.qy, info.beta_y[0])
 
                 elif info.K_ws_y.is_alignment_changing and info.beta_y != NULL:
                     knm_ws_recompute_misalignment(info.K_ws_y, info.beta_y[0])
