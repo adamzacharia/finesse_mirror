@@ -1273,11 +1273,9 @@ class Model:
 
             current_gauss = self.__gauss_commands.get(obj.node)
             if current_gauss is not None:
-                LOGGER.warning(
-                    "Overwriting Gauss object %s at %s with %s",
-                    current_gauss.name,
-                    obj.node.full_name,
-                    obj.name,
+                raise ValueError(
+                    f"A Gauss object with name {current_gauss.name} already exists "
+                    f"at the node {obj.node.full_name}"
                 )
 
             self.__gauss_commands[obj.node] = obj
