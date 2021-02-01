@@ -249,7 +249,7 @@ cdef class BeamsplitterWorkspace(KnmConnectorWorkspace):
                         self.sym_abcd_elements[k][i]
                     )
 
-    cdef void initialise_knm_workspaces(self) nogil:
+    cdef initialise_knm_workspaces(self):
         cdef:
             NodeBeamParam q_p1i = self.sim.trace[self.P1i_id]
             NodeBeamParam q_p1o = self.sim.trace[self.P1o_id]

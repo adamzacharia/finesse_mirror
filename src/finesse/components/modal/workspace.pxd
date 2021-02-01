@@ -8,6 +8,7 @@ import numpy as np
 cimport numpy as np
 
 cdef struct KnmInfo:
+    bint is_filled # False if component has not set the info for it
     int from_port_idx
     int to_port_idx
     bint is_transmission 
@@ -33,7 +34,7 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
     # used by initialise_knm_matrices for convenience
     cdef readonly tuple str_couplings
 
-    cdef void initialise_knm_workspaces(KnmConnectorWorkspace ws) nogil
+    cdef initialise_knm_workspaces(KnmConnectorWorkspace ws)
     cdef void free_knm_workspaces(KnmConnectorWorkspace ws) nogil
     cdef void flag_changing_knm_workspaces(KnmConnectorWorkspace ws)
     cdef void update_changing_knm_workspaces(KnmConnectorWorkspace ws) nogil
@@ -49,7 +50,7 @@ cdef class KnmAutoConnectorWorkspace(KnmConnectorWorkspace):
         int N_opt_conns
         KnmInfo *oconn_info
         
-    cdef void initialise_knm_workspaces(KnmAutoConnectorWorkspace ws) nogil
+    cdef initialise_knm_workspaces(KnmAutoConnectorWorkspace ws)
     cdef void free_knm_workspaces(KnmAutoConnectorWorkspace ws) nogil
     cdef void flag_changing_knm_workspaces(KnmAutoConnectorWorkspace ws)
     cdef void update_changing_knm_workspaces(KnmAutoConnectorWorkspace ws) nogil

@@ -43,7 +43,7 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
             if make_knm_losses:
                 setattr(self, f"K{coupling}_loss", np.ones(self.sim.model_data.num_HOMs))
 
-    cdef void initialise_knm_workspaces(KnmConnectorWorkspace self) nogil:
+    cdef initialise_knm_workspaces(KnmConnectorWorkspace self):
         pass
 
     cdef void free_knm_workspaces(KnmConnectorWorkspace self) nogil:
@@ -138,9 +138,10 @@ cdef class KnmAutoConnectorWorkspace(KnmConnectorWorkspace):
         # First find the connection str in our connections then store the information)
         if connection not in self.o2o:
             raise Exception(f"Connection {connection} is not a valid connection in the element {self.owner}")
-    
+            
         index = list(self.o2o.keys()).index(connection)
         conn = &self.oconn_info[index]
+        conn.is_filled = True
         conn.abcd_x = &abcd_x[0, 0]
         conn.abcd_y = &abcd_y[0, 0]
         conn.is_transmission = is_transmission
@@ -151,7 +152,7 @@ cdef class KnmAutoConnectorWorkspace(KnmConnectorWorkspace):
         conn.beta_x_factor = 0
         conn.beta_y_factor = 0
 
-    cdef void initialise_knm_workspaces(KnmAutoConnectorWorkspace self) nogil:
+    cdef initialise_knm_workspaces(KnmAutoConnectorWorkspace self):
         cdef:
             NodeBeamParam *q_from
             NodeBeamParam *q_to
@@ -165,10 +166,23 @@ cdef class KnmAutoConnectorWorkspace(KnmConnectorWorkspace):
             
             double beta_x, beta_y
 
+        oconn_names = tuple(self.o2o.keys())
         # Loop over the node ids stored in input, output pairs and get the 
         # beam param data
         for i in range(self.N_opt_conns):
             info = &self.oconn_info[i]
+            if not info.is_filled:
+                raise Exception(f"Information for connection {oconn_names[i]} at {self.owner.name} has not been set with `set_knm_info`")
+            
+            if info.abcd_x == NULL:
+                raise Exception(f"Knm info ABCDx for connection {oconn_names[i]} at {self.owner.name} is NULL")
+            if info.abcd_y == NULL:
+                raise Exception(f"Knm info ABCDy for connection {oconn_names[i]} at {self.owner.name} is NULL")
+            if info.beta_x == NULL and info.beta_x_factor != 0:
+                raise Exception(f"Knm info beta_x for connection {oconn_names[i]} at {self.owner.name} is NULL but has a beta_x_factor set")
+            if info.beta_y == NULL and info.beta_y_factor != 0:
+                raise Exception(f"Knm info beta_y for connection {oconn_names[i]} at {self.owner.name} is NULL but has a beta_y_factor set")
+
             ni_idx = self.onode_ids[info.from_port_idx]
             no_idx = self.onode_ids[info.to_port_idx+1]
             q_from = &self.sim.trace[ni_idx]

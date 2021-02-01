@@ -371,6 +371,39 @@ class Mirror(Surface):
                 ws.abcd_p1p2_y = self.ABCD(self.p1.i, self.p2.o, "y", copy=False)
                 ws.abcd_p2p1_x = self.ABCD(self.p2.i, self.p1.o, "x", copy=False)
                 ws.abcd_p2p1_y = self.ABCD(self.p2.i, self.p1.o, "y", copy=False)
+                
+                ws.set_knm_info(
+                    "P1i_P1o",
+                    abcd_x = ws.abcd_p1p1_x,
+                    abcd_y = ws.abcd_p1p1_y,
+                    nr1 = ws.nr1,
+                    nr2 = ws.nr1,
+                    is_transmission = False
+                )
+                ws.set_knm_info(
+                    "P2i_P2o",
+                    abcd_x = ws.abcd_p2p2_x,
+                    abcd_y = ws.abcd_p2p2_y,
+                    nr1 = ws.nr2,
+                    nr2 = ws.nr2,
+                    is_transmission = False
+                )
+                ws.set_knm_info(
+                    "P1i_P2o",
+                    abcd_x = ws.abcd_p1p2_x,
+                    abcd_y = ws.abcd_p1p2_y,
+                    nr1 = ws.nr1,
+                    nr2 = ws.nr2,
+                    is_transmission = True
+                )
+                ws.set_knm_info(
+                    "P2i_P1o",
+                    abcd_x = ws.abcd_p2p1_x,
+                    abcd_y = ws.abcd_p2p1_y,
+                    nr1 = ws.nr1,
+                    nr2 = ws.nr2,
+                    is_transmission = True
+                )
 
             if sim.signal:
                 ws.signal.set_fill_noise_function(NoiseType.QUANTUM, mirror_fill_qnoise)

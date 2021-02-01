@@ -35,7 +35,7 @@ cdef class ModulatorWorkspace(KnmConnectorWorkspace):
         KnmWorkspace K21_ws_x
         KnmWorkspace K21_ws_y
 
-    cdef void initialise_knm_workspaces(self) nogil
+    cdef initialise_knm_workspaces(self)
     cdef void free_knm_workspaces(self) nogil
     cdef void flag_changing_knm_workspaces(self)
     cdef void update_changing_knm_workspaces(self) nogil
