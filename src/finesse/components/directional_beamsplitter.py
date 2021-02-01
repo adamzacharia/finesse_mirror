@@ -7,8 +7,9 @@ import numpy as np
 
 from finesse.components.general import Connector, InteractionType
 from finesse.components.node import NodeDirection, NodeType
-from .workspace import ConnectorWorkspace, Connections
-
+from finesse.workspace import Connections
+from finesse.components.modal.workspace import KnmAutoConnectorWorkspace
+from finesse.utilities import refractive_index
 
 LOGGER = logging.getLogger(__name__)
 
@@ -77,6 +78,37 @@ class DirectionalBeamsplitter(Connector):
         ws = DBSWorkspace(self, sim, False)
         ws.I = np.eye(sim.model_data.num_HOMs, dtype=np.complex128)
         ws.set_fill_function(self._fill_matrix)
+
+        ws.nr1 = refractive_index(self.p1) or 1
+        ws.nr2 = refractive_index(self.p2) or 1
+        ws.nr3 = refractive_index(self.p3) or 1
+        ws.nr4 = refractive_index(self.p4) or 1
+
+        if sim.is_modal:
+            ws.set_knm_info(
+                "P1i_P3o",
+                nr_from = ws.nr1,
+                nr_to = ws.nr3,
+                is_transmission = True
+            )
+            ws.set_knm_info(
+                "P3i_P4o",
+                nr_from = ws.nr3,
+                nr_to = ws.nr4,
+                is_transmission = True
+            )
+            ws.set_knm_info(
+                "P4i_P2o",
+                nr_from = ws.nr4,
+                nr_to = ws.nr2,
+                is_transmission = True
+            )
+            ws.set_knm_info(
+                "P2i_P1o",
+                nr_from = ws.nr2,
+                nr_to = ws.nr1,
+                is_transmission = True
+            )
         return ws
 
     def _fill_matrix(self, ws):

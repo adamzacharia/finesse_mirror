@@ -24,9 +24,11 @@ cdef struct KnmInfo:
     KnmWorkspace *K_ws_y
     # misalignment information
     double *beta_x 
-    double *beta_y
+    double *beta_y 
+    double *alpha
     double beta_y_factor
     double beta_x_factor
+    bint alpha_is_changing
     bint beta_x_is_changing
     bint beta_y_is_changing
     # Pointer to a KnmMatrix

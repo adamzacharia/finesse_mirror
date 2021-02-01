@@ -162,12 +162,17 @@ cdef class KnmAutoConnectorWorkspace(KnmConnectorWorkspace):
         conn.is_transmission = is_transmission
         conn.nr_from = nr_from
         conn.nr_to = nr_to
-        conn.beta_x = &beta_x.__cvalue
-        conn.beta_x_is_changing = beta_x.is_changing if beta_x else False
-        conn.beta_x_factor = beta_x_factor
-        conn.beta_y = &beta_y.__cvalue
-        conn.beta_y_is_changing = beta_y.is_changing if beta_y else False
-        conn.beta_y_factor = beta_y_factor
+        if beta_x:
+            conn.beta_x = &beta_x.__cvalue 
+            conn.beta_x_is_changing = beta_x.is_changing if beta_x else False
+            conn.beta_x_factor = beta_x_factor
+        if beta_y:
+            conn.beta_y = &beta_y.__cvalue
+            conn.beta_y_is_changing = beta_y.is_changing if beta_y else False
+            conn.beta_y_factor = beta_y_factor
+        if alpha:
+            conn.alpha = &alpha.__cvalue
+            conn.alpha_is_changing = alpha.is_changing
 
     cdef initialise_knm_workspaces(KnmAutoConnectorWorkspace self):
         cdef:
