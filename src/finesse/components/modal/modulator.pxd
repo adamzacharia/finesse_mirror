@@ -4,13 +4,13 @@ from finesse.cmatrix cimport SubCCSView, SubCCSView1DArray
 from finesse.knm cimport KnmMatrix, KnmWorkspace
 from finesse.simulations.base cimport ModelData
 from finesse.frequency cimport frequency_info_t
-from finesse.components.modal.workspace cimport KnmConnectorWorkspace
+from finesse.components.modal.workspace cimport KnmAutoConnectorWorkspace
 
 import numpy as np
 cimport numpy as np
 
 
-cdef class ModulatorWorkspace(KnmConnectorWorkspace):
+cdef class ModulatorWorkspace(KnmAutoConnectorWorkspace):
     cdef public:
         # Complete scattering matrices for each propagation direction
         KnmMatrix K12
@@ -36,7 +36,3 @@ cdef class ModulatorWorkspace(KnmConnectorWorkspace):
         KnmWorkspace K21_ws_y
 
     cdef initialise_knm_workspaces(self)
-    cdef void free_knm_workspaces(self) nogil
-    cdef void flag_changing_knm_workspaces(self)
-    cdef void update_changing_knm_workspaces(self) nogil
-    cdef void compute_scattering_matrices(self)
