@@ -1,8 +1,10 @@
 #cython: profile=True, boundscheck=False, wraparound=False, initializedcheck=False
 
 from finesse.cymath cimport complex_t
+from finesse.frequency cimport frequency_info_t
 from finesse.simulations.base cimport NodeBeamParam
-from finesse.cmatrix cimport SubCCSView1DArray
+from finesse.cmatrix cimport SubCCSView, SubCCSView1DArray, SubCCSView2DArray
+from finesse.components.workspace cimport FillFuncWrapper
 from finesse.knm cimport (
     KnmMatrix,
     KnmWorkspace,
@@ -43,6 +45,17 @@ cdef class IsolatorConnections:
         self.conn_ptrs.P2i_P1o = <PyObject**>self.P2i_P1o.views
 
 
+cdef class IsolatorNoiseSources:
+    def __cinit__(self, MatrixSystemSolver mtx):
+        cdef:
+            int Nfo =  mtx.optical_frequencies.size
+
+        self.P1i = SubCCSView2DArray(Nfo, Nfo)
+        self.P2i = SubCCSView2DArray(Nfo, Nfo)
+        self.ptrs.P1i = <PyObject***>self.P1i.views
+        self.ptrs.P2i = <PyObject***>self.P2i.views
+
+
 cdef class IsolatorWorkspace(KnmConnectorWorkspace):
     def __init__(self, owner, CarrierSignalMatrixSimulation sim, bint refill):
         self.str_couplings = ("12", "21")
@@ -54,7 +67,8 @@ cdef class IsolatorWorkspace(KnmConnectorWorkspace):
             refill,
             IsolatorConnections(sim.carrier),
             IsolatorConnections(sim.signal),
-            IsolatorValues()
+            IsolatorValues(),
+            IsolatorNoiseSources(sim.signal) if sim.signal else None
         )
         self.P1i_id = sim.carrier.node_id(owner.p1.i)
         self.P1o_id = sim.carrier.node_id(owner.p1.o)
@@ -164,3 +178,25 @@ cdef class IsolatorWorkspace(KnmConnectorWorkspace):
 
             if self.sim.model_data.zero_K00:
                 zero_tem00_phase(self.K21.data_view, self.K21.data_view)
+
+isolator_fill_qnoise = FillFuncWrapper.make_from_ptr(c_isolator_fill_qnoise)
+cdef object c_isolator_fill_qnoise(ConnectorWorkspace cws):
+    r"""
+    Fills the quantum noise input matrix elements corresponding to this `isolator`.
+    """
+    cdef:
+        IsolatorWorkspace ws = cws
+        double qn
+        isolator_noise_sources noises = ws.ns.ptrs
+        frequency_info_t *freq
+
+        Py_ssize_t i
+
+    for i in range(ws.sim.signal.optical_frequencies.size):
+        freq = &(ws.sim.signal.optical_frequencies.frequency_info[i])
+        # Fill in empty port inputs if present
+        qn = ws.sim.model_data.UNIT_VACUUM / 2 * (1 + freq.f_car[0] / ws.sim.model_data.f0)
+        if noises.P1i[freq.index][freq.index]:
+            (<SubCCSView>noises.P1i[freq.index][freq.index]).fill_za(qn)
+        if noises.P2i[freq.index][freq.index]:
+            (<SubCCSView>noises.P2i[freq.index][freq.index]).fill_za(qn)

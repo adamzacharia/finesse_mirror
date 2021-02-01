@@ -99,6 +99,28 @@ cdef class BeamsplitterSignalConnections(BeamsplitterOpticalConnections):
         self.sig_conn_ptrs.Z_P3o = <PyObject***>self.Z_P3o.views
         self.sig_conn_ptrs.Z_P4o = <PyObject***>self.Z_P4o.views
 
+cdef class BeamsplitterNoiseSources:
+    def __cinit__(self, MatrixSystemSolver mtx):
+        cdef:
+            int Nfo =  mtx.optical_frequencies.size
+
+        self.P1i = SubCCSView2DArray(Nfo, Nfo)
+        self.P1o = SubCCSView2DArray(Nfo, Nfo)
+        self.P2i = SubCCSView2DArray(Nfo, Nfo)
+        self.P2o = SubCCSView2DArray(Nfo, Nfo)
+        self.P3i = SubCCSView2DArray(Nfo, Nfo)
+        self.P3o = SubCCSView2DArray(Nfo, Nfo)
+        self.P4i = SubCCSView2DArray(Nfo, Nfo)
+        self.P4o = SubCCSView2DArray(Nfo, Nfo)
+        self.ptrs.P1i = <PyObject***>self.P1i.views
+        self.ptrs.P1o = <PyObject***>self.P1o.views
+        self.ptrs.P2i = <PyObject***>self.P2i.views
+        self.ptrs.P2o = <PyObject***>self.P2o.views
+        self.ptrs.P3i = <PyObject***>self.P3i.views
+        self.ptrs.P3o = <PyObject***>self.P3o.views
+        self.ptrs.P4i = <PyObject***>self.P4i.views
+        self.ptrs.P4o = <PyObject***>self.P4o.views
+
 
 cdef class BeamsplitterValues(BaseCValues):
     def __init__(self):
@@ -117,7 +139,8 @@ cdef class BeamsplitterWorkspace(KnmConnectorWorkspace):
             refill,
             BeamsplitterOpticalConnections(sim.carrier),
             BeamsplitterSignalConnections(sim.signal) if sim.signal else None,
-            BeamsplitterValues()
+            BeamsplitterValues(),
+            BeamsplitterNoiseSources(sim.signal) if sim.signal else None,
         )
         # Store direct type cast for C access
         self.boc = self.carrier.connections
@@ -126,6 +149,7 @@ cdef class BeamsplitterWorkspace(KnmConnectorWorkspace):
         else:
             self.bsc = None
         self.bv = self.values
+        self.ns = self.signal.noise_sources if sim.signal else None
 
         # tracing node information
         self.P1i_id = sim.carrier.node_id(owner.p1.i)
@@ -889,3 +913,37 @@ cdef object c_beamsplitter_signal_fill(ConnectorWorkspace cws):
         beamsplitter_fill_optical_2_optical(
             conn, ws, &frequencies[i], r, t, phi, alpha
         )
+
+
+beamsplitter_fill_qnoise = FillFuncWrapper.make_from_ptr(c_beamsplitter_fill_qnoise)
+cdef object c_beamsplitter_fill_qnoise(ConnectorWorkspace cws):
+    r"""
+    Fills the quantum noise input matrix elements corresponding to this `beamsplitter`.
+    """
+    cdef:
+        BeamsplitterWorkspace ws = cws
+        double qn
+        beamsplitter_noise_sources noises = ws.ns.ptrs
+        frequency_info_t *freq
+
+        Py_ssize_t i
+
+    # TODO: Correct HOM handling (see mirror code)
+    for i in range(ws.sim.signal.optical_frequencies.size):
+        freq = &(ws.sim.signal.optical_frequencies.frequency_info[i])
+
+        (<SubCCSView>noises.P1o[freq.index][freq.index]).fill_za(ws.bv.L / 2)
+        (<SubCCSView>noises.P2o[freq.index][freq.index]).fill_za(ws.bv.L / 2)
+        (<SubCCSView>noises.P3o[freq.index][freq.index]).fill_za(ws.bv.L / 2)
+        (<SubCCSView>noises.P4o[freq.index][freq.index]).fill_za(ws.bv.L / 2)
+
+        # Fill in empty port inputs if present
+        qn = ws.sim.model_data.UNIT_VACUUM / 2 * (1 + freq.f_car[0] / ws.sim.model_data.f0)
+        if noises.P1i[freq.index][freq.index]:
+            (<SubCCSView>noises.P1i[freq.index][freq.index]).fill_za(qn)
+        if noises.P2i[freq.index][freq.index]:
+            (<SubCCSView>noises.P2i[freq.index][freq.index]).fill_za(qn)
+        if noises.P3i[freq.index][freq.index]:
+            (<SubCCSView>noises.P3i[freq.index][freq.index]).fill_za(qn)
+        if noises.P4i[freq.index][freq.index]:
+            (<SubCCSView>noises.P4i[freq.index][freq.index]).fill_za(qn)

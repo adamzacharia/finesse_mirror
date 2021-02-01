@@ -1,4 +1,4 @@
-from finesse.cmatrix cimport SubCCSView1DArray
+from finesse.cmatrix cimport SubCCSView1DArray, SubCCSView2DArray
 from finesse.knm cimport KnmMatrix, KnmWorkspace
 from finesse.components.workspace cimport ConnectorWorkspace
 from finesse.element cimport BaseCValues
@@ -18,6 +18,11 @@ cdef struct isolator_connections:
     PyObject** P2i_P1o
 
 
+cdef struct isolator_noise_sources:
+    PyObject*** P1i
+    PyObject*** P2i
+
+
 cdef class IsolatorConnections:
     cdef public:
         int P1i_P2o_idx
@@ -27,6 +32,14 @@ cdef class IsolatorConnections:
         SubCCSView1DArray P2i_P1o
     cdef:
         isolator_connections conn_ptrs
+
+
+cdef class IsolatorNoiseSources:
+    cdef readonly:
+        SubCCSView2DArray P1i
+        SubCCSView2DArray P2i
+    cdef:
+        isolator_noise_sources ptrs
 
 
 cdef class IsolatorWorkspace(KnmConnectorWorkspace):
@@ -43,6 +56,7 @@ cdef class IsolatorWorkspace(KnmConnectorWorkspace):
         IsolatorValues iv
         IsolatorConnections icc
         IsolatorConnections ics
+        IsolatorNoiseSources ns
 
         # Indices (in sim._c_node_info and sim.trace) of nodes
         Py_ssize_t P1i_id

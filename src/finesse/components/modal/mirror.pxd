@@ -46,7 +46,9 @@ cdef struct mirror_signal_connections:
     PyObject*** Z_P2o
 
 cdef struct mirror_noise_sources:
+    PyObject*** P1i
     PyObject*** P1o
+    PyObject*** P2i
     PyObject*** P2o
 
 cdef class MirrorOpticalConnections:
@@ -81,7 +83,9 @@ cdef class MirrorSignalConnections(MirrorOpticalConnections):
 
 cdef class MirrorNoiseSources:
     cdef readonly:
+        SubCCSView2DArray P1i
         SubCCSView2DArray P1o
+        SubCCSView2DArray P2i
         SubCCSView2DArray P2o
     cdef:
         mirror_noise_sources ptrs

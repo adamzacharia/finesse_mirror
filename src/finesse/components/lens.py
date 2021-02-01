@@ -6,9 +6,7 @@ import logging
 
 import numpy as np
 
-from finesse.components.modal.lens import (
-    LensWorkspace
-)
+from finesse.components.modal.lens import LensWorkspace
 from finesse.components.general import Connector, InteractionType
 from finesse.components.node import NodeDirection, NodeType
 from finesse.parameter import model_parameter, Rebuild
@@ -193,7 +191,7 @@ class Lens(Connector):
 
     def _get_workspace(self, sim):
         from finesse.simulations.basematrix import CarrierSignalMatrixSimulation
-        
+
         if isinstance(sim, CarrierSignalMatrixSimulation):
             _, is_changing = self._eval_parameters()
             refill = self in sim.trace_forest.changing_components or len(is_changing)

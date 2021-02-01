@@ -183,9 +183,9 @@ class NoiseGenerator:
         self, name, node, noise_type,
     ):
         if noise_type not in self.__noises.keys():
-            self.__noises[noise_type] = []
+            self.__noises[noise_type] = set()
 
-        self.__noises[noise_type].append((name, node))
+        self.__noises[noise_type].add((name, node))
 
     def _couples_noise(self, ws, node, noise_type, frequency_in, frequency_out):
         """
@@ -211,7 +211,7 @@ class NoiseGenerator:
         bool
             True if the specified sidebands are covariant.
         """
-        return False
+        return frequency_in.index == frequency_out.index
 
     @property
     def noises(self):

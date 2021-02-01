@@ -10,7 +10,7 @@ from finesse.exceptions import TotalReflectionError
 from finesse.parameter import model_parameter, Rebuild
 from finesse.utilities import refractive_index
 
-from finesse.components.general import InteractionType
+from finesse.components.general import InteractionType, NoiseType
 from finesse.components.surface import Surface
 from finesse.components.node import NodeDirection, NodeType
 
@@ -185,6 +185,12 @@ class Beamsplitter(Surface):
         self._register_node_coupling("Z_P2o", self.mech.z, self.p2.o)
         self._register_node_coupling("Z_P3o", self.mech.z, self.p3.o)
         self._register_node_coupling("Z_P4o", self.mech.z, self.p4.o)
+
+        # Quantum noise injection from losses
+        self._register_noise_output("P1o", self.p1.o, NoiseType.QUANTUM)
+        self._register_noise_output("P2o", self.p2.o, NoiseType.QUANTUM)
+        self._register_noise_output("P3o", self.p3.o, NoiseType.QUANTUM)
+        self._register_noise_output("P4o", self.p4.o, NoiseType.QUANTUM)
 
         # NOTE (pjj) temporarily moved after add_port, as validator depends on ports
         #            being present. Same fix as below.
@@ -579,6 +585,7 @@ class Beamsplitter(Surface):
         from finesse.components.modal.beamsplitter import (
             beamsplitter_carrier_fill,
             beamsplitter_signal_fill,
+            beamsplitter_fill_qnoise,
             BeamsplitterWorkspace,
         )
 
@@ -642,6 +649,16 @@ class Beamsplitter(Surface):
             ws.abcd_p2p4_y = self.ABCD(self.p2.i, self.p4.o, "y", copy=False)
             ws.abcd_p4p2_x = self.ABCD(self.p4.i, self.p2.o, "x", copy=False)
             ws.abcd_p4p2_y = self.ABCD(self.p4.i, self.p2.o, "y", copy=False)
+
+        if not self.p1.is_connected:
+            self._register_noise_output("P1i", self.p1.i, NoiseType.QUANTUM)
+        if not self.p2.is_connected:
+            self._register_noise_output("P2i", self.p2.i, NoiseType.QUANTUM)
+        if not self.p3.is_connected:
+            self._register_noise_output("P3i", self.p3.i, NoiseType.QUANTUM)
+        if not self.p4.is_connected:
+            self._register_noise_output("P4i", self.p4.i, NoiseType.QUANTUM)
+        ws.signal.set_fill_noise_function(NoiseType.QUANTUM, beamsplitter_fill_qnoise)
 
         return ws
 

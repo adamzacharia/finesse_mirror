@@ -6,10 +6,13 @@ import logging
 
 import numpy as np
 
-from finesse.components.modal.isolator import (
-    IsolatorWorkspace
+from finesse.components.modal.isolator import IsolatorWorkspace, isolator_fill_qnoise
+from finesse.components.general import (
+    Connector,
+    InteractionType,
+    NoiseType,
+    NoiseGenerator,
 )
-from finesse.components.general import Connector, InteractionType
 from finesse.components.node import NodeDirection, NodeType
 from finesse.parameter import model_parameter, Rebuild
 from finesse.utilities import refractive_index
@@ -18,7 +21,7 @@ LOGGER = logging.getLogger(__name__)
 
 
 @model_parameter("S", "Power suppression", 0.0, Rebuild.PlaneWave)
-class Isolator(Connector):
+class Isolator(Connector, NoiseGenerator):
     """Represents an isolator optical component with a suppression factor.
 
     Parameters
@@ -31,7 +34,8 @@ class Isolator(Connector):
     """
 
     def __init__(self, name, S=0.0):
-        super().__init__(name)
+        Connector.__init__(self, name)
+        NoiseGenerator.__init__(self)
 
         self.S = S
 
@@ -67,6 +71,16 @@ class Isolator(Connector):
         ws.nr2 = refractive_index(self.p2) or 1
 
         ws.set_fill_function(self._fill_matrix)
+
+        fill = False
+        if not self.p1.is_connected:
+            self._register_noise_output("P1i", self.p1.i, NoiseType.QUANTUM)
+            fill = True
+        if not self.p2.is_connected:
+            self._register_noise_output("P2i", self.p2.i, NoiseType.QUANTUM)
+            fill = True
+        if fill:
+            ws.signal.set_fill_noise_function(NoiseType.QUANTUM, isolator_fill_qnoise)
         return ws
 
     def _fill_matrix(self, ws):

@@ -45,6 +45,16 @@ cdef struct bs_signal_connections:
     PyObject*** Z_P3o
     PyObject*** Z_P4o
 
+cdef struct beamsplitter_noise_sources:
+    PyObject*** P1i
+    PyObject*** P1o
+    PyObject*** P2i
+    PyObject*** P2o
+    PyObject*** P3i
+    PyObject*** P3o
+    PyObject*** P4i
+    PyObject*** P4o
+
 cdef class BeamsplitterOpticalConnections:
     cdef public:
         Py_ssize_t P1i_P2o_idx
@@ -97,6 +107,19 @@ cdef class BeamsplitterSignalConnections(BeamsplitterOpticalConnections):
         SubCCSView2DArray Z_P4o
     cdef:
         bs_signal_connections sig_conn_ptrs
+
+cdef class BeamsplitterNoiseSources:
+    cdef readonly:
+        SubCCSView2DArray P1i
+        SubCCSView2DArray P1o
+        SubCCSView2DArray P2i
+        SubCCSView2DArray P2o
+        SubCCSView2DArray P3i
+        SubCCSView2DArray P3o
+        SubCCSView2DArray P4i
+        SubCCSView2DArray P4o
+    cdef:
+        beamsplitter_noise_sources ptrs
 
 cdef class BeamsplitterValues(BaseCValues):
     cdef public:
@@ -176,6 +199,7 @@ cdef class BeamsplitterWorkspace(KnmConnectorWorkspace):
         BeamsplitterValues bv
         BeamsplitterOpticalConnections boc
         BeamsplitterSignalConnections bsc
+        BeamsplitterNoiseSources ns
 
         # Indices (in sim._c_node_info and sim.trace) of nodes
         Py_ssize_t P1i_id

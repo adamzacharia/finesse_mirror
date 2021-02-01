@@ -100,9 +100,13 @@ cdef class MirrorNoiseSources:
         cdef:
             int Nfo =  mtx.optical_frequencies.size
 
+        self.P1i = SubCCSView2DArray(Nfo, Nfo)
         self.P1o = SubCCSView2DArray(Nfo, Nfo)
+        self.P2i = SubCCSView2DArray(Nfo, Nfo)
         self.P2o = SubCCSView2DArray(Nfo, Nfo)
+        self.ptrs.P1i = <PyObject***>self.P1i.views
         self.ptrs.P1o = <PyObject***>self.P1o.views
+        self.ptrs.P2i = <PyObject***>self.P2i.views
         self.ptrs.P2o = <PyObject***>self.P2o.views
 
 cdef class MirrorWorkspace(KnmConnectorWorkspace):
@@ -709,6 +713,7 @@ cdef object c_mirror_fill_qnoise(ConnectorWorkspace cws):
         MirrorWorkspace ws = cws
         double L1
         double L2
+        double qn
         mirror_noise_sources noises = ws.ns.ptrs
         frequency_info_t *freq
 
@@ -722,6 +727,14 @@ cdef object c_mirror_fill_qnoise(ConnectorWorkspace cws):
 
         (<SubCCSView>noises.P1o[freq.index][freq.index]).fill_za(ws.mv.L / 2)
         (<SubCCSView>noises.P2o[freq.index][freq.index]).fill_za(ws.mv.L / 2)
+
+        # Fill in empty port inputs if present
+        qn = ws.sim.model_data.UNIT_VACUUM / 2 * (1 + freq.f_car[0] / ws.sim.model_data.f0)
+        if noises.P1i[freq.index][freq.index]:
+            (<SubCCSView>noises.P1i[freq.index][freq.index]).fill_za(qn)
+        if noises.P2i[freq.index][freq.index]:
+            (<SubCCSView>noises.P2i[freq.index][freq.index]).fill_za(qn)
+
         # TODO: Correct HOM handling
         #(<SubCCSView>noises.P1o[freq.index]).fill_negative_za_zm_2(
         #    _r * _tuning, ws.K11.ptr, ws.K11.stride1, ws.K11.stride2

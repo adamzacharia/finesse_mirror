@@ -33,7 +33,6 @@ from finesse.components.modal.cavity cimport CavityWorkspace
 
 LOGGER = logging.getLogger(__name__)
 
-
 cdef class MatrixSystemSolver:
     """A linear set of systems can be represented as a matrix, each equation
     in this system is a particular state which we want to compute. The system
@@ -480,11 +479,11 @@ cdef class MatrixSystemSolver:
                         couples_noise = None
 
                     # Loop over all the noise sidebands we can couple between and add
-                    # submatrixes to the overall model
+                    # submatrices to the overall model
                     for ifreq, ofreq in itertools.product(freqs, freqs):
                         if couples_noise is None and ifreq.index != ofreq.index:
                             continue
-                        elif not couples_noise(ws, node, noise_type, ifreq, ofreq):
+                        elif couples_noise and not couples_noise(ws, node, noise_type, ifreq, ofreq):
                             continue
 
                         iodx = []  # submatrix indices
@@ -671,12 +670,6 @@ cdef class MatrixSystemSolver:
 
     cdef void set_source_fast_2(self, Py_ssize_t rhs_idx, complex_t value, unsigned rhs_index=0):
         self._M.set_rhs(rhs_idx, value, rhs_index)
-
-    def set_noise_source(self, object noise_type, object node, int freq_idx, int hom_idx, complex value):
-        mat = self._noise_submatrices[noise_type][self.findex(node, freq_idx)]
-        fill = np.zeros(mat.view.shape[0], dtype=np.complex128)
-        fill[hom_idx] = value
-        (<SubCCSView>mat).fill_za(fill)
 
     cpdef Py_ssize_t findex(self, object node, Py_ssize_t freq):
         """
@@ -1191,20 +1184,6 @@ cdef class CarrierSignalMatrixSimulation:
         if self.do_matrix_solving:
             self.signal.run()
 
-            # FIXME: Where should this live? Ideally in fill_noise_inputs, but MatrixSystemSolver
-            # doesn't know about model_data, components etc.
-            if NoiseType.QUANTUM in self.signal.noise_sources:
-                # Fill in all open port quantum noise vacuum contributions
-                for comp in self.model.components:
-                    for port in comp.ports:
-                        if port.type != NodeType.OPTICAL or port.is_connected:
-                            continue
-                        for i in range(self.signal.optical_frequencies.size):
-                            freq = self.signal.optical_frequencies.frequency_info[i]
-                            qn = self.model_data.UNIT_VACUUM / 2 * (1 + freq.f_car[0] / self.model_data.f0)
-                            for hom in range(self.model_data.num_HOMs):
-                                self.signal.set_noise_source(NoiseType.QUANTUM, port.i, freq.index, hom, qn)
-
             # Then ask components for their noise contributions
             self.signal.fill_noise_inputs()
 
@@ -1445,9 +1424,10 @@ cdef class CarrierSignalMatrixSimulation:
                         if info.callback_flag & ConnectorCallbacks.FILL_RHS:
                             ws_store.to_rhs_refill.append(ws)
 
-                        if info.callback_flag & ConnectorCallbacks.FILL_NOISE:
+                    if self.signal:
+                        if ws.signal.callback_flag & ConnectorCallbacks.FILL_NOISE:
                             if any([x in self.signal.noise_sources for x in ws.owner.noises]):
-                                ws_store.to_noise_refill.append(ws)
+                                self.signal.workspaces.to_noise_refill.append(ws)
 
                     if ws.fn_gouy_c is not None or ws.fn_gouy_py is not None:
                         self.gouy_phase_workspaces.append(ws)
@@ -1481,6 +1461,7 @@ cdef class CarrierSignalMatrixSimulation:
         self.carrier.workspaces.list_to_C()
         if self.signal:
             self.signal.workspaces.list_to_C()
+        print(self.signal.workspaces)
         # print(self.name)
         # print("MATRIX")
         # print("to_refill", self.to_refill)
