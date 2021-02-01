@@ -193,8 +193,8 @@ cdef class KnmAutoConnectorWorkspace(KnmConnectorWorkspace):
             if info.beta_y == NULL and info.beta_y_factor != 0:
                 raise Exception(f"Knm info beta_y for connection {oconn_names[i]} at {self.owner.name} is NULL but has a beta_y_factor set")
 
-            ni_idx = self.onode_ids[info.from_port_idx]
-            no_idx = self.onode_ids[info.to_port_idx+1]
+            ni_idx = self.onode_ids[2*info.from_port_idx]
+            no_idx = self.onode_ids[2*info.to_port_idx+1]
             q_from = &self.sim.trace[ni_idx]
             q_to = &self.sim.trace[no_idx]
             # 'From' Beam parameters after propagation through the connections ABCD
@@ -229,8 +229,8 @@ cdef class KnmAutoConnectorWorkspace(KnmConnectorWorkspace):
 
         for i in range(self.N_opt_conns):
             info = &self.oconn_info[i]
-            ni_idx = self.onode_ids[info.from_port_idx]
-            no_idx = self.onode_ids[info.to_port_idx+1]
+            ni_idx = self.onode_ids[2*info.from_port_idx]
+            no_idx = self.onode_ids[2*info.to_port_idx+1]
             q_from = &self.sim.trace[ni_idx]
             q_to = &self.sim.trace[no_idx]
             # TODO ddb - more granular changing checks for x and y?
@@ -252,8 +252,8 @@ cdef class KnmAutoConnectorWorkspace(KnmConnectorWorkspace):
             
         for i in range(self.N_opt_conns):
             info = &self.oconn_info[i]
-            ni_idx = self.onode_ids[info.from_port_idx]
-            no_idx = self.onode_ids[info.to_port_idx+1]
+            ni_idx = self.onode_ids[2*info.from_port_idx]
+            no_idx = self.onode_ids[2*info.to_port_idx+1]
             q_from = &self.sim.trace[ni_idx]
             q_to = &self.sim.trace[no_idx]
             # always pass on transmission, don't on TIR for BS

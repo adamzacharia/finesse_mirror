@@ -21,7 +21,7 @@ cdef complex_t c_transform_q(
     cdef:
         complex_t q1_factor = q1 / nr1
 
-    return nr2 * (M[0] * q1_factor + M[2]) / (M[1] * q1_factor + M[3])
+    return nr2 * (M[0] * q1_factor + M[1]) / (M[2] * q1_factor + M[3])
 
 cpdef complex_t inv_transform_q(
     const double[:, ::1] M,
