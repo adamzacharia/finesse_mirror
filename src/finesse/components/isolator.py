@@ -67,8 +67,23 @@ class Isolator(Connector):
         ws.nr2 = refractive_index(self.p2) or 1
 
         ws.set_fill_function(self._fill_matrix)
-        return ws
 
+        if sim.is_modal:
+            ws.set_knm_info(
+                "P1i_P2o",
+                nr_from = ws.nr1,
+                nr_to = ws.nr2,
+                is_transmission = True
+            )
+            ws.set_knm_info(
+                "P2i_P1o",
+                nr_from = ws.nr2,
+                nr_to = ws.nr1,
+                is_transmission = True
+            )
+
+        return ws
+        
     def _fill_matrix(self, ws):
         values, _ = self._eval_parameters()
         suppression = 10 ** (-values["S"] / 20)

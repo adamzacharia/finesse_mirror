@@ -28,6 +28,7 @@ import finesse.components as components
 
 LOGGER = logging.getLogger(__name__)
 
+cdef double[:,::1] abcd_unity = np.eye(2, dtype=float)
 
 cdef class KnmConnectorWorkspace(ConnectorWorkspace):
     def __init__(self, *args, **kwargs):
@@ -108,6 +109,9 @@ cdef class KnmAutoConnectorWorkspace(KnmConnectorWorkspace):
             self.oconn_info[i].to_port_idx = b
             self.oconn_info[i].K_ws_x = &self.Kws[2*i]
             self.oconn_info[i].K_ws_y = &self.Kws[2*i+1]
+            self.oconn_info[i].abcd_x = &abcd_unity[0,0]
+            self.oconn_info[i].abcd_y = &abcd_unity[0,0]
+
             knm = KnmMatrix(self.sim.model_data.homs_view, self.owner.name, coupling)
             self.oconn_info[i].mtx = &knm.mtx
             # Create the actual Knm matrix here based on the optical
@@ -122,7 +126,9 @@ cdef class KnmAutoConnectorWorkspace(KnmConnectorWorkspace):
         if self.Kws:
             free(self.Kws)
 
-    cpdef set_knm_info(self, connection, double[:,::1] abcd_x, double[:,::1] abcd_y,
+    cpdef set_knm_info(self, connection,
+            double[:,::1] abcd_x = abcd_unity,
+            double[:,::1] abcd_y = abcd_unity,
             double nr_from=1, double nr_to=1,
             bint is_transmission=False,
             Parameter beta_x = None,

@@ -191,6 +191,20 @@ class Modulator(Connector, FrequencyGenerator):
         if sim.signal:
             fn(sim.signal, ws.sig_coupling_orders)
 
+        if sim.is_modal:
+            ws.set_knm_info(
+                "P1i_P2o",
+                nr_from = ws.nr1,
+                nr_to = ws.nr2,
+                is_transmission = True
+            )
+            ws.set_knm_info(
+                "P2i_P1o",
+                nr_from = ws.nr2,
+                nr_to = ws.nr1,
+                is_transmission = True
+            )
+
         return ws
 
     # TODO ddb this doesn't get called by anything, probably should

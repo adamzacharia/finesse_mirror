@@ -37,11 +37,6 @@ cdef class ModulatorWorkspace(KnmAutoConnectorWorkspace):
     def __init__(self, object owner, CarrierSignalMatrixSimulation sim, bint refill):
         from finesse.components.workspace import Connections
         super().__init__(owner, sim, refill, refill, Connections(), Connections())
-
-        self.P1i_id = sim.carrier.node_id(owner.p1.i)
-        self.P1o_id = sim.carrier.node_id(owner.p1.o)
-        self.P2i_id = sim.carrier.node_id(owner.p2.i)
-        self.P2o_id = sim.carrier.node_id(owner.p2.o)
         
 
 def modulator_fill(object modulator, ModulatorWorkspace ws, MatrixSystemSolver mtx, connections, dict values, dict cporders, unicode
