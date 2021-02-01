@@ -551,6 +551,8 @@ class Model:
     def select_modes(self, modes=None, maxtem=None, include=None, remove=None):
         """Select the HOM indices to include in the model.
 
+        See :ref:`selecting_modes` for examples on using this method.
+
         Parameters
         ----------
         modes : sequence, str, optional; default: None
@@ -583,7 +585,7 @@ class Model:
         Examples
         --------
 
-        See :func:`finesse.utilities.homs.make_modes`.
+        See :ref:`selecting_modes`.
         """
         if self.__spatial_type == SpatialType.PLANE:
             self.__spatial_type = SpatialType.MODAL
@@ -804,9 +806,19 @@ class Model:
         To override this ordering for a simulation, one can similarly use the ``"order"`` key
         of :attr:`.Model.sim_trace_config` to use any arbitrary dependency order.
 
-        :getter: Returns a list giving the order in which dependencies will be traced.
+        :getter: Returns a list giving the order in which dependencies will be traced. Read-only.
         """
         return self.__trace_order.copy()
+
+    @property
+    def trace_order_names(self):
+        """A convenience property to retrieve a list of the names of each
+        :class:`.TraceDependency` instance in :attr:`.Model.trace_order`.
+
+        :getter: Returns a list of the names of the dependencies in the order
+                 they will be traced. Read-only.
+        """
+        return [d.name for d in self.trace_order]
 
     def __insert_trace_dependency(self, dep):
         self.__trace_order.append(dep)

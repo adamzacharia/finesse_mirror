@@ -77,11 +77,11 @@ cdef c_pd0_DC_output_masked(DetectorWorkspace dws):
 
     for i in range(ws.sim.carrier.optical_frequencies.size):
         freq_idx = ws.rhs_index + i
-        for j in range(ws.num_HOMs):
-            k = freq_idx + ws.mode_indices[j]
+        for j in range(ws.num_unmasked_HOMs):
+            k = freq_idx + ws.unmasked_mode_indices[j]
             tmp += cnorm(ws.sim.carrier.out_view[k])
 
-    return tmp * ws.sim.carrier.model_data.EPSILON0_C * 0.5
+    return tmp * ws.sim.model_data.EPSILON0_C * 0.5
 
 
 ### PD1 workspace & output funcs ###
@@ -217,8 +217,8 @@ cdef object c_pd1_DC_output(DetectorWorkspace dws):
             # Get the RHS view indices
             i = ws.pre_set_beats[0][n]
             j = ws.pre_set_beats[1][n]
-            for k in range(ws.num_HOMs):
-                m = ws.mode_indices[k]
+            for k in range(ws.num_unmasked_HOMs):
+                m = ws.unmasked_mode_indices[k]
                 ws.Aij += ws.sim.carrier.out_view[i+m] * conj(ws.sim.carrier.out_view[j+m])
     else:
         # Do dumb thing and check everything if we have/can not optimise
@@ -227,8 +227,8 @@ cdef object c_pd1_DC_output(DetectorWorkspace dws):
             for j in range(ws.sim.carrier.optical_frequencies.size):
                 f2 = &ws.sim.carrier.optical_frequencies.frequency_info[j]
                 if float_eq(f1.f - f2.f, ws.v.f):
-                    for k in range(ws.num_HOMs):
-                        m = ws.mode_indices[k]
+                    for k in range(ws.num_unmasked_HOMs):
+                        m = ws.unmasked_mode_indices[k]
                         ws.Aij += (ws.sim.carrier.get_out_fast(ws.dc_node_id, f1.index, m) *
                             conj(ws.sim.carrier.get_out_fast(ws.dc_node_id, f2.index, m)))
 
@@ -282,14 +282,14 @@ cdef object c_pd2_DC_output(DetectorWorkspace dws):
         for j in range(Nf):
             f2 = &ws.sim.carrier.optical_frequencies.frequency_info[j]
             if f1.f - f2.f == f_plus:
-                for k in range(ws.num_HOMs):
-                    m = ws.mode_indices[k]
+                for k in range(ws.num_unmasked_HOMs):
+                    m = ws.unmasked_mode_indices[k]
                     ws.z1 += (ws.sim.carrier.get_out_fast(ws.dc_node_id, f1.index, m) *
                         conj(ws.sim.carrier.get_out_fast(ws.dc_node_id, f2.index, m)))
 
             if f1.f - f2.f == f_minus:
-                for k in range(ws.num_HOMs):
-                    m = ws.mode_indices[k]
+                for k in range(ws.num_unmasked_HOMs):
+                    m = ws.unmasked_mode_indices[k]
                     ws.z2 += (ws.sim.carrier.get_out_fast(ws.dc_node_id, f1.index, m) *
                         conj(ws.sim.carrier.get_out_fast(ws.dc_node_id, f2.index, m)))
 
@@ -340,8 +340,8 @@ cdef object c_pd2_AC_output(DetectorWorkspace dws):
             f2 = &ws.sim.carrier.optical_frequencies.frequency_info[j]
             df = f1.f - f2.f
             if float_eq(df, -ws.v.f1):
-                for k in range(ws.num_HOMs):
-                    m = ws.mode_indices[k]
+                for k in range(ws.num_unmasked_HOMs):
+                    m = ws.unmasked_mode_indices[k]
                     car1 = ws.sim.carrier.get_out_fast(ws.dc_node_id, f1.index, m)
                     ws.z2 += car1 * ws.sim.signal.get_out_fast(ws.ac_node_id, f2.audio_lower_index, m)
 
@@ -349,8 +349,8 @@ cdef object c_pd2_AC_output(DetectorWorkspace dws):
                     ws.z2 += ws.sim.signal.get_out_fast(ws.ac_node_id, f1.audio_upper_index, m) * conj(car2)
 
             elif float_eq(df, ws.v.f1):
-                for k in range(ws.num_HOMs):
-                    m = ws.mode_indices[k]
+                for k in range(ws.num_unmasked_HOMs):
+                    m = ws.unmasked_mode_indices[k]
                     car1 = ws.sim.carrier.get_out_fast(ws.dc_node_id, f1.index, m)
                     ws.z1 += car1 * ws.sim.signal.get_out_fast(ws.ac_node_id, f2.audio_lower_index, m)
 

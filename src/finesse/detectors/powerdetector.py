@@ -92,7 +92,6 @@ class PowerDetectorDemod1(Detector):
             ws.ac_node_id = sim.signal.node_id(self._node)
             ws.is_audio_mixing = check_is_audio(ws, self.f)
 
-        ws.setup_mask()
         # Would there be any weird situation where AC and DC homs are different?
         ws.homs = ws.sim.model_data.homs_view
 
@@ -187,7 +186,6 @@ class PowerDetectorDemod2(Detector):
                 )
             ws.is_audio_mixing = check_is_audio(ws, self.f2)
 
-        ws.setup_mask()
         # Would there be any weird situation where AC and DC homs are different?
         ws.homs = ws.sim.model_data.homs_view
 
@@ -228,7 +226,6 @@ class PowerDetector(Detector):
         ni = sim.carrier.get_node_info(self.node)
         ws.rhs_index = ni["rhs_index"]
         ws.size = ni["nfreqs"] * ni["nhoms"]
-        ws.setup_mask()
 
         if ws.has_mask:
             ws.set_output_fn(pd0_DC_output_masked)

@@ -75,19 +75,15 @@ class Camera(Detector, ABC):
         """
         return self.__waist_scaled
 
-    # TODO (sjr) Need to re-implement a method for re-constructing CameraWorkspace.frequencies
-    #            if any frequency in DC.frequencies is changing
-
     def _common_workspace_params(self, sim):
-        node_q_map = sim.model.last_trace
-        qx, qy = node_q_map[self._node]
+        qx, qy = sim.model.last_trace[self._node]
 
         if self.is_waist_scaled:
-            x = qx.w0 * self.x
-            y = qy.w0 * self.y
+            x = qx.w0 * self._x
+            y = qy.w0 * self._y
         else:
-            x = self.x
-            y = self.y
+            x = self._x
+            y = self._y
 
         return x, y, qx, qy
 
@@ -116,34 +112,99 @@ class Image:
         xl, xu = _check_limits(xlim)
         yl, yu = _check_limits(ylim)
 
-        self._x = np.linspace(xl, xu, npts)
-        self._y = np.linspace(yl, yu, npts)
+        self.__set_x_space(npts, lower=xl, upper=xu)
+        self.__set_y_space(npts, lower=yl, upper=yu)
 
-        self._out = np.zeros((npts, npts), dtype=dtype)
+        self.__set_out_grid(dtype)
+
+    def __set_x_space(self, npts, lower=None, upper=None):
+        npts = int(npts)
+        if not npts > 0:
+            raise ValueError("Number of points must be a positive integer.")
+
+        if lower is None:
+            lower = self._x[0]
+        if upper is None:
+            upper = self._x[-1]
+
+        self._x = np.linspace(lower, upper, npts)
+
+    def __set_y_space(self, npts, lower=None, upper=None):
+        npts = int(npts)
+        if not npts > 0:
+            raise ValueError("Number of points must be a positive integer.")
+
+        if lower is None:
+            lower = self._y[0]
+        if upper is None:
+            upper = self._y[-1]
+
+        self._y = np.linspace(lower, upper, npts)
+
+    def __set_out_grid(self, dtype=None):
+        if dtype is None:
+            dtype = self._out.dtype
+
+        self._out = np.zeros(self.resolution, dtype=dtype)
 
     @property
     def x(self):
         """The array of data points for the x-axis.
 
-        :getter: Returns the :class:`numpy.ndarray` containing the x-axis points.
+        :getter: Returns a copy of the :class:`numpy.ndarray` containing the x-axis points.
         """
-        return self._x
+        return self._x.copy()
 
     @property
     def y(self):
         """The array of data points for the y-axis.
 
-        :getter: Returns the :class:`numpy.ndarray` containing the y-axis points.
+        :getter: Returns a copy of the :class:`numpy.ndarray` containing the y-axis points.
         """
-        return self._y
+        return self._y.copy()
+
+    @property
+    def xpts(self):
+        return self._x.shape[0]
+
+    @xpts.setter
+    def xpts(self, value):
+        self.__set_x_space(value)
+        self.__set_out_grid()
+
+    @property
+    def ypts(self):
+        return self._y.shape[0]
+
+    @ypts.setter
+    def ypts(self, value):
+        self.__set_y_space(value)
+        self.__set_out_grid()
 
     @property
     def resolution(self):
         """Image resolution - i.e. number of pixels in each axis.
 
         :getter: Returns a tuple of the number of x-pixels and number of y-pixels.
+        :setter: Sets the number of pixels in each axis.
         """
-        return self.__x.shape[0], self.__y.shape[0]
+        return self.xpts, self.ypts
+
+    @resolution.setter
+    def resolution(self, value):
+        if is_iterable(value):
+            if len(value) != 2:
+                raise ValueError("Expected a single number or iterable of two values.")
+
+            xpts, ypts = value
+        else:
+            xpts = ypts = value
+
+        # Avoids setting _out grid twice by not using
+        # self.xpts, self.ypts setters directly
+        self.__set_x_space(xpts)
+        self.__set_y_space(ypts)
+        self.__set_out_grid()
 
     def at(self, x=None, y=None):
         """Retrieves a slice or single pixel of the output image.
@@ -239,6 +300,33 @@ class ScanLine:
 
         self._out = np.zeros(npts, dtype=dtype)
 
+    def __set_ax_space(self, npts, lower=None, upper=None):
+        npts = int(npts)
+        if not npts > 0:
+            raise ValueError("Number of points must be a positive integer.")
+
+        if self.direction == "x":
+            ax = self._x
+        else:
+            ax = self._y
+
+        if lower is None:
+            lower = ax[0]
+        if upper is None:
+            upper = ax[-1]
+
+        ax = np.linspace(lower, upper, npts)
+        if self.direction == "x":
+            self._x = ax
+        else:
+            self._y = ax
+
+    def __set_out_line(self, dtype=None):
+        if dtype is None:
+            dtype = self._out.dtype
+
+        self._out = np.zeros(self.npts, dtype=dtype)
+
     @property
     def direction(self):
         """The slice axis - i.e. 'x' for x-axis, 'y' for y-axis.
@@ -255,8 +343,11 @@ class ScanLine:
         containing the x-slice data points, otherwise it will be a single
         value.
 
-        :getter: Returns the x co-ordinate or slice.
+        :getter: Returns the x co-ordinate or slice copy.
         """
+        if self.direction == "x":
+            return self._x.copy()
+
         return self._x
 
     @property
@@ -267,9 +358,24 @@ class ScanLine:
         containing the y-slice data points, otherwise it will be a single
         value.
 
-        :getter: Returns the y co-ordinate or slice.
+        :getter: Returns the y co-ordinate or slice copy.
         """
+        if self.direction == "y":
+            return self._y.copy()
+
         return self._y
+
+    @property
+    def npts(self):
+        if self.direction == "x":
+            return self._x.shape[0]
+
+        return self._y.shape[0]
+
+    @npts.setter
+    def npts(self, value):
+        self.__set_ax_space(value)
+        self.__set_out_line()
 
 
 class Pixel:
@@ -288,13 +394,39 @@ class Pixel:
     """
 
     def __init__(self, x, y, dtype):
-        self.x = x
-        self.y = y
+        self._x = x
+        self._y = y
 
         if dtype == np.complex128:
             self._out = complex(0, 0)
         else:
             self._out = 0.0
+
+    @property
+    def x(self):
+        """The x coordinate of the pixel.
+
+        :getter: Returns the x coordinate of the pixel.
+        :setter: Sets the x coordinate of the pixel.
+        """
+        return self._x
+
+    @x.setter
+    def x(self, value):
+        self._x = float(value)
+
+    @property
+    def y(self):
+        """The y coordinate of the pixel.
+
+        :getter: Returns the y coordinate of the pixel.
+        :setter: Sets the y coordinate of the pixel.
+        """
+        return self._y
+
+    @y.setter
+    def y(self, value):
+        self._y = float(value)
 
 
 class CCDCamera(Camera, ABC):
@@ -365,12 +497,38 @@ class CCD(CCDCamera, Image):
         Image.__init__(self, xlim, ylim, npts, dtype=np.float64)
         CCDCamera.__init__(self, name, node, w0_scaled)
 
+    @property
+    def xpts(self):
+        return super().xpts
+
+    @xpts.setter
+    def xpts(self, value):
+        super(CCD, self.__class__).xpts.fset(self, value)
+        self._update_dtype_shape(self.resolution)
+
+    @property
+    def ypts(self):
+        return super().ypts
+
+    @ypts.setter
+    def ypts(self, value):
+        super(CCD, self.__class__).ypts.fset(self, value)
+        self._update_dtype_shape(self.resolution)
+
+    @property
+    def resolution(self):
+        return super().resolution
+
+    @resolution.setter
+    def resolution(self, value):
+        super(CCD, self.__class__).resolution.fset(self, value)
+        self._update_dtype_shape(self.resolution)
+
     def _get_workspace(self, sim):
         x, y, qx, qy = self._common_workspace_params(sim)
 
         ws = CCDWorkspace(self, sim, x, y, self._out)
-        ws.pre_compute_geometries(qx, qy)
-        ws.cache()
+        ws.cache(qx, qy)
 
         ws.set_output_fn(ccd_output)
 
@@ -419,12 +577,20 @@ class CCDScanLine(CCDCamera, ScanLine):
         ScanLine.__init__(self, x, y, npts, direction, dtype=np.float64)
         CCDCamera.__init__(self, name, node, w0_scaled, label=label, unit=unit)
 
+    @property
+    def npts(self):
+        return super().npts
+
+    @npts.setter
+    def npts(self, value):
+        super(CCDScanLine, self.__class__).npts.fset(self, value)
+        self._update_dtype_shape(self.npts)
+
     def _get_workspace(self, sim):
         x, y, qx, qy = self._common_workspace_params(sim)
 
         ws = CCDLineWorkspace(self, sim, x, y, self._out)
-        ws.pre_compute_geometries(qx, qy)
-        ws.cache()
+        ws.cache(qx, qy)
 
         ws.set_output_fn(ccd_line_output)
 
@@ -464,8 +630,7 @@ class CCDPixel(CCDCamera, Pixel):
         x, y, qx, qy = self._common_workspace_params(sim)
 
         ws = CameraWorkspace(self, sim, x, y)
-        ws.pre_compute_geometries(qx, qy)
-        ws.cache()
+        ws.cache(qx, qy)
 
         ws.set_output_fn(ccd_pixel_output)
 
@@ -551,12 +716,38 @@ class FieldCamera(ComplexCamera, Image):
         Image.__init__(self, xlim, ylim, npts, dtype=np.complex128)
         ComplexCamera.__init__(self, name, node, f=f, w0_scaled=w0_scaled)
 
+    @property
+    def xpts(self):
+        return super().xpts
+
+    @xpts.setter
+    def xpts(self, value):
+        super(FieldCamera, self.__class__).xpts.fset(self, value)
+        self._update_dtype_shape(self.resolution)
+
+    @property
+    def ypts(self):
+        return super().ypts
+
+    @ypts.setter
+    def ypts(self, value):
+        super(FieldCamera, self.__class__).ypts.fset(self, value)
+        self._update_dtype_shape(self.resolution)
+
+    @property
+    def resolution(self):
+        return super().resolution
+
+    @resolution.setter
+    def resolution(self, value):
+        super(FieldCamera, self.__class__).resolution.fset(self, value)
+        self._update_dtype_shape(self.resolution)
+
     def _get_workspace(self, sim):
         x, y, qx, qy = self._common_workspace_params(sim)
 
         ws = FieldCameraWorkspace(self, sim, x, y, self._out)
-        ws.pre_compute_geometries(qx, qy)
-        ws.cache()
+        ws.cache(qx, qy)
 
         ws.set_output_fn(field_camera_output)
 
@@ -608,12 +799,20 @@ class FieldScanLine(ComplexCamera, ScanLine):
         ScanLine.__init__(self, x, y, npts, direction, dtype=np.complex128)
         ComplexCamera.__init__(self, name, node, f=f, w0_scaled=w0_scaled)
 
+    @property
+    def npts(self):
+        return super().npts
+
+    @npts.setter
+    def npts(self, value):
+        super(FieldScanLine, self.__class__).npts.fset(self, value)
+        self._update_dtype_shape(self.npts)
+
     def _get_workspace(self, sim):
         x, y, qx, qy = self._common_workspace_params(sim)
 
         ws = FieldLineWorkspace(self, sim, x, y, self._out)
-        ws.pre_compute_geometries(qx, qy)
-        ws.cache()
+        ws.cache(qx, qy)
 
         ws.set_output_fn(field_line_output)
 
@@ -655,8 +854,7 @@ class FieldPixel(ComplexCamera, Pixel):
         x, y, qx, qy = self._common_workspace_params(sim)
 
         ws = FieldPixelWorkspace(self, sim, x, y)
-        ws.pre_compute_geometries(qx, qy)
-        ws.cache()
+        ws.cache(qx, qy)
 
         ws.set_output_fn(field_pixel_output)
 
