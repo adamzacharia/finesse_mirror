@@ -4,11 +4,12 @@ from finesse.simulations.base cimport NodeBeamParam
 from finesse.simulations.basematrix cimport CarrierSignalMatrixSimulation
 from finesse.cymath.complex cimport complex_t, DenseZMatrix
 from cpython.ref cimport PyObject
+from finesse.parameter cimport Parameter
 import numpy as np
 cimport numpy as np
 
 cdef struct KnmInfo:
-    bint is_filled # False if component has not set the info for it
+    bint has_been_set # False if component has not set the info for it
     int from_port_idx
     int to_port_idx
     bint is_transmission 
@@ -26,6 +27,8 @@ cdef struct KnmInfo:
     double *beta_y
     double beta_y_factor
     double beta_x_factor
+    bint beta_x_is_changing
+    bint beta_y_is_changing
     # Pointer to a KnmMatrix
     DenseZMatrix *mtx
 
@@ -56,4 +59,12 @@ cdef class KnmAutoConnectorWorkspace(KnmConnectorWorkspace):
     cdef void update_changing_knm_workspaces(KnmAutoConnectorWorkspace ws) nogil
     cdef void compute_scattering_matrices(KnmAutoConnectorWorkspace ws)
 
-    cpdef set_knm_info(self, connection, double[:,::1] abcd_x, double[:,::1] abcd_y, double nr1, double nr2, bint is_transmission)
+    cpdef set_knm_info(self, connection, double[:,::1] abcd_x, double[:,::1] abcd_y,
+            double nr1=?, double nr2=?,
+            bint is_transmission=?,
+            Parameter beta_x = ?,
+            double beta_x_factor = ?,
+            Parameter beta_y = ?,
+            double beta_y_factor = ?,
+            Parameter alpha = ?
+        )

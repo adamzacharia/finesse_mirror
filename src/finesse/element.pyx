@@ -353,7 +353,7 @@ cdef class BaseCValues:
         self.N = data_size//sizeof(double)
 
         if len(self.params) != self.N:
-            raise ValueError("Tuple of parameters and length of double pointers does not mactch")
+            raise ValueError("Tuple of parameters and length of double pointers does not match")
 
         self.ptr = <double**> calloc(self.N, sizeof(double*))
 

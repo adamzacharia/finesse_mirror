@@ -22,6 +22,7 @@ from finesse.cymath.gaussbeam cimport c_transform_q
 from finesse.components.workspace cimport ConnectorWorkspace
 from finesse.components.general import NodeType
 from finesse.simulations.base cimport NodeBeamParam
+
 import finesse.components as components
 
 
@@ -121,7 +122,15 @@ cdef class KnmAutoConnectorWorkspace(KnmConnectorWorkspace):
         if self.Kws:
             free(self.Kws)
 
-    cpdef set_knm_info(self, connection, double[:,::1] abcd_x, double[:,::1] abcd_y, double nr1, double nr2, bint is_transmission):
+    cpdef set_knm_info(self, connection, double[:,::1] abcd_x, double[:,::1] abcd_y,
+            double nr1=1, double nr2=1,
+            bint is_transmission=False,
+            Parameter beta_x = None,
+            double beta_x_factor = 0,
+            Parameter beta_y = None,
+            double beta_y_factor = 0,
+            Parameter alpha = None
+        ):
         """Python facing method to set how Knm calculations should be handled for a 
         particular connection. When the workspace is being created this should be called if modal
         simualtions are being used. This then sets which ABCD matricies to use, various parameters
@@ -141,16 +150,18 @@ cdef class KnmAutoConnectorWorkspace(KnmConnectorWorkspace):
             
         index = list(self.o2o.keys()).index(connection)
         conn = &self.oconn_info[index]
-        conn.is_filled = True
+        conn.has_been_set = True
         conn.abcd_x = &abcd_x[0, 0]
         conn.abcd_y = &abcd_y[0, 0]
         conn.is_transmission = is_transmission
         conn.nr_from = nr1
         conn.nr_to = nr2
-        conn.beta_x = NULL
-        conn.beta_y = NULL
-        conn.beta_x_factor = 0
-        conn.beta_y_factor = 0
+        conn.beta_x = &beta_x.__cvalue
+        conn.beta_x_is_changing = beta_x.is_changing if beta_x else False
+        conn.beta_x_factor = beta_x_factor
+        conn.beta_y = &beta_x.__cvalue
+        conn.beta_y_is_changing = beta_y.is_changing if beta_y else False
+        conn.beta_y_factor = beta_y_factor
 
     cdef initialise_knm_workspaces(KnmAutoConnectorWorkspace self):
         cdef:
@@ -163,7 +174,6 @@ cdef class KnmAutoConnectorWorkspace(KnmConnectorWorkspace):
             double lambda0 = self.sim.model_data.lambda0
             int maxtem = self.sim.model_data.maxtem
             int i = 0
-            
             double beta_x, beta_y
 
         oconn_names = tuple(self.o2o.keys())
@@ -171,7 +181,7 @@ cdef class KnmAutoConnectorWorkspace(KnmConnectorWorkspace):
         # beam param data
         for i in range(self.N_opt_conns):
             info = &self.oconn_info[i]
-            if not info.is_filled:
+            if not info.has_been_set:
                 raise Exception(f"Information for connection {oconn_names[i]} at {self.owner.name} has not been set with `set_knm_info`")
             
             if info.abcd_x == NULL:
@@ -215,9 +225,6 @@ cdef class KnmAutoConnectorWorkspace(KnmConnectorWorkspace):
             NodeBeamParam *q_to
             KnmInfo *info
             bint is_changing
-            # TODO decide how to access these parameters nicely
-            bint xbeta_changing #= self.owner.xbeta.is_changing
-            bint ybeta_changing #= self.owner.ybeta.is_changing
             Py_ssize_t ni_idx, no_idx
 
         for i in range(self.N_opt_conns):
@@ -230,8 +237,8 @@ cdef class KnmAutoConnectorWorkspace(KnmConnectorWorkspace):
             is_changing = q_from.is_changing or q_to.is_changing
             info.K_ws_x.is_mm_changing = is_changing
             info.K_ws_y.is_mm_changing = is_changing
-            info.K_ws_x.is_alignment_changing = xbeta_changing
-            info.K_ws_y.is_alignment_changing = ybeta_changing
+            info.K_ws_x.is_alignment_changing = info.beta_x_is_changing
+            info.K_ws_y.is_alignment_changing = info.beta_y_is_changing
 
             if knm_ws_is_changing(info.K_ws_x) or knm_ws_is_changing(info.K_ws_y):
                 LOGGER.debug(f"{self.owner.name}.K{info.from_port_idx+1}{info.to_port_idx+2} is changing", )
