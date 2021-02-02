@@ -453,6 +453,8 @@ class KatParser(BaseKatParser):
                             raise KeyError(
                                 f"Invalid node '{gauss['node']}' for component '{gauss['component']}'."
                             )
+                        # If a space was specified, flip the direction around
+                        node = node.port.i
                     else:
                         raise KeyError(
                             f"Invalid node '{gauss['node']}' for component '{gauss['component']}'."
