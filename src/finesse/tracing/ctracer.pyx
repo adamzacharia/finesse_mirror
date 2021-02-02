@@ -1282,9 +1282,8 @@ cdef void _gather_changing_comps(TraceTree tree, set changing_comps):
         object space
 
     if tree.is_changing(recursive=False):
-        if tree.node.is_input:
-            changing_comps.add(tree.node.component)
-        else:
+        changing_comps.add(tree.node.component)
+        if not tree.node.is_input:
             space = tree.node.space
             if space is not None:
                 changing_comps.add(space)
