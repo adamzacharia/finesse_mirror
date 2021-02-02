@@ -7,15 +7,16 @@ import numpy as np
 
 from finesse.components.general import Connector, InteractionType
 from finesse.components.node import NodeDirection, NodeType
-from .workspace import ConnectorWorkspace, Connections
-
+from finesse.components.workspace import Connections
+from finesse.components.modal.workspace import KnmConnectorWorkspace
+from finesse.utilities import refractive_index
 
 LOGGER = logging.getLogger(__name__)
 
 
-class DBSWorkspace(ConnectorWorkspace):
+class DBSWorkspace(KnmConnectorWorkspace):
     def __init__(self, owner, sim, refill):
-        super().__init__(owner, sim, refill, Connections(sim))
+        super().__init__(owner, sim, refill, refill)
 
 
 class DirectionalBeamsplitter(Connector):
@@ -76,18 +77,57 @@ class DirectionalBeamsplitter(Connector):
     def _get_workspace(self, sim):
         ws = DBSWorkspace(self, sim, False)
         ws.I = np.eye(sim.model_data.num_HOMs, dtype=np.complex128)
-        ws.set_fill_function(self._fill_matrix)
+        ws.carrier.set_fill_function(self._fill_carrier)
+        if sim.signal:
+            ws.signal.set_fill_function(self._fill_signal)
+
+        ws.nr1 = refractive_index(self.p1) or 1
+        ws.nr2 = refractive_index(self.p2) or 1
+        ws.nr3 = refractive_index(self.p3) or 1
+        ws.nr4 = refractive_index(self.p4) or 1
+
+        if sim.is_modal:
+            ws.set_knm_info(
+                "P1i_P3o",
+                nr_from = ws.nr1,
+                nr_to = ws.nr3,
+                is_transmission = True
+            )
+            ws.set_knm_info(
+                "P3i_P4o",
+                nr_from = ws.nr3,
+                nr_to = ws.nr4,
+                is_transmission = True
+            )
+            ws.set_knm_info(
+                "P4i_P2o",
+                nr_from = ws.nr4,
+                nr_to = ws.nr2,
+                is_transmission = True
+            )
+            ws.set_knm_info(
+                "P2i_P1o",
+                nr_from = ws.nr2,
+                nr_to = ws.nr1,
+                is_transmission = True
+            )
         return ws
 
-    def _fill_matrix(self, ws):
-        for freq in ws.sim.frequencies:
+    def _fill_carrier(self, ws):
+        self._fill_matrix(ws.owner_id, ws.sim.carrier, ws.carrier.connections, ws.I)
+
+    def _fill_signal(self, ws):
+        self._fill_matrix(ws.owner_id, ws.sim.signal, ws.signal.connections, ws.I)
+        
+    def _fill_matrix(self, owner_id, mtx, connections, I):
+        for freq in mtx.optical_frequencies.frequencies:
             for idx in (
-                ws.connections.P1i_P3o_idx,
-                ws.connections.P3i_P4o_idx,
-                ws.connections.P4i_P2o_idx,
-                ws.connections.P2i_P1o_idx,
+                connections.P1i_P3o_idx,
+                connections.P3i_P4o_idx,
+                connections.P4i_P2o_idx,
+                connections.P2i_P1o_idx,
             ):
-                with ws.sim.component_edge_fill3(
-                    ws.owner_id, idx, freq.index, freq.index,
+                with mtx.component_edge_fill3(
+                    owner_id, idx, freq.index, freq.index,
                 ) as mat:
-                    mat[:] = ws.I
+                    mat[:] = I

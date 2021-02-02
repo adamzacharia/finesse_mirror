@@ -164,8 +164,3 @@ cdef class MirrorWorkspace(KnmConnectorWorkspace):
     cpdef compile_abcd_cy_exprs(self)
     cpdef update_parameter_values(self)
 
-    cdef void free_knm_workspaces(self) nogil
-    cdef void initialise_knm_workspaces(self) nogil
-    cdef void flag_changing_knm_workspaces(self)
-    cdef void update_changing_knm_workspaces(self) nogil
-    cdef void compute_scattering_matrices(self)

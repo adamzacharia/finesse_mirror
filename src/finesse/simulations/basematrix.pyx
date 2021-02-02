@@ -1421,7 +1421,7 @@ cdef class CarrierSignalMatrixSimulation:
                 # if the connector scatters modes then initialise the
                 # knm workspaces here and store the connector workspace
                 # in to_scatter_matrix_compute for future use
-                if self.is_modal and isinstance(ws, KnmConnectorWorkspace):
+                if self.is_modal and isinstance(ws, (KnmConnectorWorkspace)):
                     (<KnmConnectorWorkspace> ws).initialise_knm_workspaces()
                     self.to_scatter_matrix_compute.append(ws)
 

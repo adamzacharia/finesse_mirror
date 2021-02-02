@@ -55,6 +55,13 @@ cpdef complex_t transform_q(
     double nr2
 ) nogil
 
+cdef complex_t c_transform_q(
+    double* M,
+    complex_t q1,
+    double nr,
+    double lambda0
+) nogil
+
 cpdef complex_t inv_transform_q(
     const double[:, ::1] M,
     complex_t q2,

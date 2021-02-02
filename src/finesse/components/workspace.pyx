@@ -61,16 +61,13 @@ class Connections:
     """This is a container object for storing the connection submatrices defined by
     a component. This is used in the default case where no optimised C class is provided."""
     pass
-    # TODO ddb not entirely sure this sim reference is required
-    #def __init__(self, sim):
-    #    self.sim = sim
+
 
 class NoiseSources:
     """This is a container object for storing the noise submatrices defined by
     a component. This is used in the default case where no optimised C class is provided."""
     pass
-    #def __init__(self, sim):
-    #    pass
+    
 
 cdef class ConnectorMatrixSimulationInfo:
     def __init__(self, bint refill, object connections=None, object noise_sources=None):
@@ -127,6 +124,7 @@ cdef class ConnectorMatrixSimulationInfo:
             raise ValueError(f"Unsupported noise type {noise_type}")
 
         self.callback_flag = <ConnectorCallbacks> (self.callback_flag | ConnectorCallbacks.FILL_NOISE)
+
 
 cdef class ConnectorWorkspace(ElementWorkspace):
     """
