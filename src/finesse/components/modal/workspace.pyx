@@ -142,6 +142,8 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
         if alpha:
             conn.alpha = &alpha.__cvalue
             conn.alpha_is_changing = alpha.is_changing
+            if alpha.is_changing:
+                raise NotImplementedError("Changing angle of incidence not supported yet")
 
     cdef initialise_knm_workspaces(KnmConnectorWorkspace self):
         cdef:
