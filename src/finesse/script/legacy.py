@@ -442,6 +442,21 @@ class KatParser(BaseKatParser):
                 except KeyError:
                     raise KeyError(f"Node '{gauss['node']}' not in model.")
                 node = getattr(model.elements[comp[0]], f"p{comp[1]}").o
+                if gauss["component"] != comp[0]:
+                    if gauss["component"] not in model.elements:
+                        raise KeyError(
+                            f"Component '{gauss['component']}' not in model."
+                        )
+                    if isinstance(model.elements[gauss["component"]], components.Space):
+                        el = model.elements[gauss["component"]]
+                        if node.port.space != el:
+                            raise KeyError(
+                                f"Invalid node '{gauss['node']}' for component '{gauss['component']}'."
+                            )
+                    else:
+                        raise KeyError(
+                            f"Invalid node '{gauss['node']}' for component '{gauss['component']}'."
+                        )
 
                 gauss_kwargs = {}
                 if "qy_re" in gauss:
