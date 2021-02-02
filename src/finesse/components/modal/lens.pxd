@@ -56,6 +56,12 @@ cdef class LensWorkspace(KnmConnectorWorkspace):
         LensValues lv
         LensConnections lc
 
+        # Indices (in sim._c_node_info and sim.trace) of nodes
+        Py_ssize_t P1i_id
+        Py_ssize_t P1o_id
+        Py_ssize_t P2i_id
+        Py_ssize_t P2o_id
+
         # Only elements C of ABCD matrices can change, store pointers
         # to compiled changing expression for these elements here
         cy_expr* sym_abcd_Cx

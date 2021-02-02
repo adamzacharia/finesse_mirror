@@ -62,5 +62,9 @@ cdef class LaserWorkspace(ConnectorWorkspace):
         LaserNoiseSources ns
         complex_t PIj_2
 
+        # Indices (in sim._c_node_info and sim.trace) of nodes
+        Py_ssize_t P1i_id
+        Py_ssize_t P1o_id
+
 
 cdef object c_laser_carrier_fill_rhs(ConnectorWorkspace cws)

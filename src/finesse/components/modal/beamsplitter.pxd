@@ -177,6 +177,16 @@ cdef class BeamsplitterWorkspace(KnmConnectorWorkspace):
         BeamsplitterOpticalConnections boc
         BeamsplitterSignalConnections bsc
 
+        # Indices (in sim._c_node_info and sim.trace) of nodes
+        Py_ssize_t P1i_id
+        Py_ssize_t P1o_id
+        Py_ssize_t P2i_id
+        Py_ssize_t P2o_id
+        Py_ssize_t P3i_id
+        Py_ssize_t P3o_id
+        Py_ssize_t P4i_id
+        Py_ssize_t P4o_id
+
         # Changing expressions of each ABCD matrix
         # -> size 16 as there are 16 different coupling, plane combos
         # -> order of these corresponds exactly to order of matrix views above

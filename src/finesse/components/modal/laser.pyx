@@ -69,6 +69,10 @@ cdef class LaserWorkspace(ConnectorWorkspace):
         self.ns = self.signal.noise_sources if sim.signal else None
         self.PIj_2 = PI*0.5j
 
+        # indexes for beam tracing
+        self.P1i_id = sim.carrier.node_id(owner.p1.i)
+        self.P1o_id = sim.carrier.node_id(owner.p1.o)
+
 
 laser_carrier_fill_rhs = FillFuncWrapper.make_from_ptr(c_laser_carrier_fill_rhs)
 cdef object c_laser_carrier_fill_rhs(ConnectorWorkspace cws):

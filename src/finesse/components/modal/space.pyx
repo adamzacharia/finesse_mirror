@@ -67,6 +67,11 @@ cdef class SpaceWorkspace(ConnectorWorkspace):
         self.scs = self.signal.connections if sim.signal else None
         self.sv = self.values
 
+        self.P1i_id = sim.carrier.node_id(owner.p1.i)
+        self.P1o_id = sim.carrier.node_id(owner.p1.o)
+        self.P2i_id = sim.carrier.node_id(owner.p2.i)
+        self.P2o_id = sim.carrier.node_id(owner.p2.o)
+
         self.couplings = <complex_t*> calloc(sim.model_data.num_HOMs, sizeof(complex_t))
         self.sym_abcd_B = NULL
 

@@ -125,6 +125,16 @@ cdef class BeamsplitterWorkspace(KnmConnectorWorkspace):
             self.bsc = None
         self.bv = self.values
 
+        # tracing node information
+        self.P1i_id = sim.carrier.node_id(owner.p1.i)
+        self.P1o_id = sim.carrier.node_id(owner.p1.o)
+        self.P2i_id = sim.carrier.node_id(owner.p2.i)
+        self.P2o_id = sim.carrier.node_id(owner.p2.o)
+        self.P3i_id = sim.carrier.node_id(owner.p3.i)
+        self.P3o_id = sim.carrier.node_id(owner.p3.o)
+        self.P4i_id = sim.carrier.node_id(owner.p4.i)
+        self.P4o_id = sim.carrier.node_id(owner.p4.o)
+
         if sim.signal:
             self.car_p1o_rhs_idx = sim.carrier.get_node_info(owner.p1.o)['rhs_index']
             self.car_p1i_rhs_idx = sim.carrier.get_node_info(owner.p1.i)['rhs_index']
