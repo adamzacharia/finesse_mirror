@@ -108,8 +108,6 @@ cdef class BeamsplitterValues(BaseCValues):
 
 cdef class BeamsplitterWorkspace(KnmConnectorWorkspace):
     def __init__(self, owner, CarrierSignalMatrixSimulation sim, refill):
-        self.str_couplings = ("12", "21", "34", "43", "13", "31", "24", "42")
-
         super().__init__(
             owner,
             sim,
