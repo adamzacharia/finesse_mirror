@@ -43,13 +43,7 @@ cdef class IsolatorWorkspace(KnmConnectorWorkspace):
         IsolatorValues iv
         IsolatorConnections icc
         IsolatorConnections ics
-
-        # Indices (in sim._c_node_info and sim.trace) of nodes
-        Py_ssize_t P1i_id
-        Py_ssize_t P1o_id
-        Py_ssize_t P2i_id
-        Py_ssize_t P2o_id
-
+        
         KnmWorkspace K12_ws_x
         KnmWorkspace K12_ws_y
         KnmWorkspace K21_ws_x

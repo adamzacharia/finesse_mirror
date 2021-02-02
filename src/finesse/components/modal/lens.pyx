@@ -60,11 +60,6 @@ cdef class LensWorkspace(KnmConnectorWorkspace):
         self.lc = self.carrier.connections
         self.lv = self.values
 
-        self.P1i_id = sim.carrier.node_id(owner.p1.i)
-        self.P1o_id = sim.carrier.node_id(owner.p1.o)
-        self.P2i_id = sim.carrier.node_id(owner.p2.i)
-        self.P2o_id = sim.carrier.node_id(owner.p2.o)
-
         self.sym_abcd_Cx = NULL
         self.sym_abcd_Cy = NULL
 

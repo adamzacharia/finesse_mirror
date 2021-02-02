@@ -128,13 +128,6 @@ cdef class MirrorWorkspace(KnmConnectorWorkspace):
             self.mcs = None
             self.ns = None
 
-        # These are only use for beam tracing as far as I can tell
-        # for the beam tracing, which only has optical nodes.
-        self.P1i_id = sim.carrier.node_id(owner.p1.i)
-        self.P1o_id = sim.carrier.node_id(owner.p1.o)
-        self.P2i_id = sim.carrier.node_id(owner.p2.i)
-        self.P2o_id = sim.carrier.node_id(owner.p2.o)
-
         if sim.signal:
             # If we have a signal simulation then we need to cache some indicies
             # for grabbing data when filling
