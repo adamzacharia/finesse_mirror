@@ -105,7 +105,7 @@ cdef class MirrorNoiseSources:
         self.ptrs.P1o = <PyObject***>self.P1o.views
         self.ptrs.P2o = <PyObject***>self.P2o.views
 
-cdef class MirrorWorkspace(KnmAutoConnectorWorkspace):
+cdef class MirrorWorkspace(KnmConnectorWorkspace):
     def __init__(self, owner, CarrierSignalMatrixSimulation sim, refill):
         cdef FrequencyContainer fcnt
         super().__init__(

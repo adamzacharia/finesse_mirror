@@ -5,7 +5,7 @@ from finesse.cymath cimport complex_t
 from finesse.simulations.base cimport ModelData, NodeBeamParam
 from finesse.element cimport BaseCValues
 from finesse.components.workspace cimport ConnectorWorkspace, FillFuncWrapper
-from finesse.components.modal.workspace cimport KnmAutoConnectorWorkspace
+from finesse.components.modal.workspace cimport KnmConnectorWorkspace
 
 from finesse.cyexpr cimport (
     cy_expr,
@@ -86,7 +86,7 @@ cdef class MirrorNoiseSources:
     cdef:
         mirror_noise_sources ptrs
 
-cdef class MirrorWorkspace(KnmAutoConnectorWorkspace):
+cdef class MirrorWorkspace(KnmConnectorWorkspace):
     cdef public:
         complex_t field_to_Fz
         complex_t z_to_field

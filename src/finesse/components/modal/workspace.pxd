@@ -34,19 +34,8 @@ cdef struct KnmInfo:
     # Pointer to a KnmMatrix
     DenseZMatrix *mtx
 
-cdef class KnmConnectorWorkspace(ConnectorWorkspace):
-    # Sequence of string reprs of the optical couplings
-    # used by initialise_knm_matrices for convenience
-    cdef readonly tuple str_couplings
 
-    cdef initialise_knm_workspaces(KnmConnectorWorkspace ws)
-    cdef void free_knm_workspaces(KnmConnectorWorkspace ws) nogil
-    cdef void flag_changing_knm_workspaces(KnmConnectorWorkspace ws)
-    cdef void update_changing_knm_workspaces(KnmConnectorWorkspace ws) nogil
-    cdef void compute_scattering_matrices(KnmConnectorWorkspace ws)
-
-
-cdef class KnmAutoConnectorWorkspace(KnmConnectorWorkspace): 
+cdef class KnmConnectorWorkspace(ConnectorWorkspace): 
     cdef:
         readonly dict o2o # dict[str, (node, node)] for optical connections
         Py_ssize_t* onode_ids # An array of input, output ordered node ids for each port in index order
@@ -55,11 +44,11 @@ cdef class KnmAutoConnectorWorkspace(KnmConnectorWorkspace):
         int N_opt_conns
         KnmInfo *oconn_info
         
-    cdef initialise_knm_workspaces(KnmAutoConnectorWorkspace ws)
-    cdef void free_knm_workspaces(KnmAutoConnectorWorkspace ws) nogil
-    cdef void flag_changing_knm_workspaces(KnmAutoConnectorWorkspace ws)
-    cdef void update_changing_knm_workspaces(KnmAutoConnectorWorkspace ws) nogil
-    cdef void compute_scattering_matrices(KnmAutoConnectorWorkspace ws)
+    cdef initialise_knm_workspaces(KnmConnectorWorkspace ws)
+    cdef void free_knm_workspaces(KnmConnectorWorkspace ws) nogil
+    cdef void flag_changing_knm_workspaces(KnmConnectorWorkspace ws)
+    cdef void update_changing_knm_workspaces(KnmConnectorWorkspace ws) nogil
+    cdef void compute_scattering_matrices(KnmConnectorWorkspace ws)
 
     cpdef set_knm_info(self, connection, double[:,::1] abcd_x = ?, double[:,::1] abcd_y = ?,
             double nr_from=?, double nr_to=?,

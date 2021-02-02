@@ -33,7 +33,7 @@ cdef extern from "constants.h":
 LOGGER = logging.getLogger(__name__)
 
 
-cdef class ModulatorWorkspace(KnmAutoConnectorWorkspace):
+cdef class ModulatorWorkspace(KnmConnectorWorkspace):
     def __init__(self, object owner, CarrierSignalMatrixSimulation sim, bint refill):
         from finesse.components.workspace import Connections
         super().__init__(owner, sim, refill, refill, Connections(), Connections())

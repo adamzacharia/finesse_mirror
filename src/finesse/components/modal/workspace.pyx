@@ -30,40 +30,9 @@ LOGGER = logging.getLogger(__name__)
 
 cdef double[:,::1] abcd_unity = np.eye(2, dtype=float)
 
+
 cdef class KnmConnectorWorkspace(ConnectorWorkspace):
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-
-        # K<nm>_loss arrays should also be allocated for Surfaces
-        # -> these give scattering losses from each (n,m) -> all (n',m')
-        cdef bint make_knm_losses = isinstance(self.owner, components.Surface)
-
-        for coupling in self.str_couplings:
-            kmat = KnmMatrix(self.sim.model_data.homs_view, self.owner.name, coupling)
-            setattr(self, f"K{coupling}", kmat)
-
-            if make_knm_losses:
-                setattr(self, f"K{coupling}_loss", np.ones(self.sim.model_data.num_HOMs))
-
-    cdef initialise_knm_workspaces(KnmConnectorWorkspace self):
-        pass
-
-    cdef void free_knm_workspaces(KnmConnectorWorkspace self) nogil:
-        pass
-
-    cdef void flag_changing_knm_workspaces(KnmConnectorWorkspace self):
-        pass
-
-    cdef void update_changing_knm_workspaces(KnmConnectorWorkspace self) nogil:
-        pass
-
-    cdef void compute_scattering_matrices(KnmConnectorWorkspace self):
-        pass
-
-
-cdef class KnmAutoConnectorWorkspace(KnmConnectorWorkspace):
     def __init__(self, object owner, CarrierSignalMatrixSimulation sim, *args, **kwargs):
-        # Skip KnmConnectorWorkspace init call
         ConnectorWorkspace.__init__(self, owner, sim, *args, **kwargs)
 
         # Here we automatically generate the coupling strings used
@@ -174,7 +143,7 @@ cdef class KnmAutoConnectorWorkspace(KnmConnectorWorkspace):
             conn.alpha = &alpha.__cvalue
             conn.alpha_is_changing = alpha.is_changing
 
-    cdef initialise_knm_workspaces(KnmAutoConnectorWorkspace self):
+    cdef initialise_knm_workspaces(KnmConnectorWorkspace self):
         cdef:
             NodeBeamParam *q_from
             NodeBeamParam *q_to
@@ -222,7 +191,7 @@ cdef class KnmAutoConnectorWorkspace(KnmConnectorWorkspace):
                 info.K_ws_y, qy_from_trns, q_to.qy, beta_y, info.beta_y_factor, info.nr_to, lambda0, maxtem,
             )
 
-    cdef void free_knm_workspaces(KnmAutoConnectorWorkspace self) nogil:
+    cdef void free_knm_workspaces(KnmConnectorWorkspace self) nogil:
         cdef:
             int i
             KnmWorkspace *kws = NULL
@@ -230,7 +199,7 @@ cdef class KnmAutoConnectorWorkspace(KnmConnectorWorkspace):
         for i in range(2*self.N_opt_conns):
             knm_ws_free(&self.Kws[i])
 
-    cdef void flag_changing_knm_workspaces(KnmAutoConnectorWorkspace self):
+    cdef void flag_changing_knm_workspaces(KnmConnectorWorkspace self):
         cdef:
             NodeBeamParam *q_from
             NodeBeamParam *q_to
@@ -254,7 +223,7 @@ cdef class KnmAutoConnectorWorkspace(KnmConnectorWorkspace):
             if knm_ws_is_changing(info.K_ws_x) or knm_ws_is_changing(info.K_ws_y):
                 LOGGER.debug(f"{self.owner.name}.K{info.from_port_idx+1}{info.to_port_idx+2} is changing", )
 
-    cdef void update_changing_knm_workspaces(KnmAutoConnectorWorkspace self) nogil:
+    cdef void update_changing_knm_workspaces(KnmConnectorWorkspace self) nogil:
         cdef:
             NodeBeamParam *q_from
             NodeBeamParam *q_to
@@ -292,7 +261,7 @@ cdef class KnmAutoConnectorWorkspace(KnmConnectorWorkspace):
                 elif info.K_ws_y.is_alignment_changing and info.beta_y != NULL:
                     knm_ws_recompute_misalignment(info.K_ws_y, info.beta_y[0])
 
-    cdef void compute_scattering_matrices(KnmAutoConnectorWorkspace self):
+    cdef void compute_scattering_matrices(KnmConnectorWorkspace self):
         cdef:
             KnmInfo *info
             complex_t[:,::1] view

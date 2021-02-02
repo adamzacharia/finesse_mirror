@@ -6,7 +6,7 @@ from finesse.frequency cimport frequency_info_t
 from finesse.simulations.basematrix cimport MatrixSystemSolver, CarrierSignalMatrixSimulation
 from finesse.element cimport BaseCValues
 from finesse.components.workspace cimport ConnectorWorkspace, FillFuncWrapper
-from finesse.components.modal.workspace cimport KnmAutoConnectorWorkspace
+from finesse.components.modal.workspace cimport KnmConnectorWorkspace
 
 from finesse.cyexpr cimport (
     cy_expr,
@@ -113,7 +113,7 @@ cdef class BeamsplitterValues(BaseCValues):
         double alpha
 
 
-cdef class BeamsplitterWorkspace(KnmAutoConnectorWorkspace):
+cdef class BeamsplitterWorkspace(KnmConnectorWorkspace):
     cdef public:
         # Complete scattering matrices for each propagation direction
         KnmMatrix K12

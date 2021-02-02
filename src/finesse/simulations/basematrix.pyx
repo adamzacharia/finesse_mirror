@@ -27,7 +27,7 @@ from finesse.cymath.gaussbeam cimport transform_q, inv_transform_q
 
 from finesse.element cimport ElementWorkspace
 from finesse.components.workspace cimport ConnectorWorkspace, FillFuncWrapper, ConnectorMatrixSimulationInfo
-from finesse.components.modal.workspace cimport KnmConnectorWorkspace, KnmAutoConnectorWorkspace
+from finesse.components.modal.workspace cimport KnmConnectorWorkspace
 from finesse.components.workspace cimport ConnectorCallbacks
 from finesse.components.modal.cavity cimport CavityWorkspace
 
@@ -1421,7 +1421,7 @@ cdef class CarrierSignalMatrixSimulation:
                 # if the connector scatters modes then initialise the
                 # knm workspaces here and store the connector workspace
                 # in to_scatter_matrix_compute for future use
-                if self.is_modal and isinstance(ws, (KnmConnectorWorkspace, KnmAutoConnectorWorkspace)):
+                if self.is_modal and isinstance(ws, (KnmConnectorWorkspace)):
                     (<KnmConnectorWorkspace> ws).initialise_knm_workspaces()
                     self.to_scatter_matrix_compute.append(ws)
 

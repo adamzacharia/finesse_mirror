@@ -46,7 +46,7 @@ cdef class LensConnections:
         self.conn_ptrs.P2i_P1o = <PyObject**>self.P2i_P1o.views
 
 
-cdef class LensWorkspace(KnmAutoConnectorWorkspace):
+cdef class LensWorkspace(KnmConnectorWorkspace):
     def __init__(self, owner, CarrierSignalMatrixSimulation sim, refill):
         super().__init__(
             owner,

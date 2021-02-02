@@ -43,7 +43,7 @@ cdef class IsolatorConnections:
         self.conn_ptrs.P2i_P1o = <PyObject**>self.P2i_P1o.views
 
 
-cdef class IsolatorWorkspace(KnmAutoConnectorWorkspace):
+cdef class IsolatorWorkspace(KnmConnectorWorkspace):
     def __init__(self, owner, CarrierSignalMatrixSimulation sim, bint refill):
         super().__init__(
             owner,

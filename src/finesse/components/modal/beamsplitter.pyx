@@ -106,7 +106,7 @@ cdef class BeamsplitterValues(BaseCValues):
         cdef tuple params = ("R","T","L","phi","Rcx","Rcy","xbeta","ybeta","mass","signal_gain","alpha")
         self.setup(params, sizeof(ptr), <double**>&ptr)
 
-cdef class BeamsplitterWorkspace(KnmAutoConnectorWorkspace):
+cdef class BeamsplitterWorkspace(KnmConnectorWorkspace):
     def __init__(self, owner, CarrierSignalMatrixSimulation sim, refill):
         self.str_couplings = ("12", "21", "34", "43", "13", "31", "24", "42")
 

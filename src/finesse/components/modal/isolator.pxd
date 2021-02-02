@@ -3,7 +3,7 @@ from finesse.knm cimport KnmMatrix, KnmWorkspace
 from finesse.components.workspace cimport ConnectorWorkspace
 from finesse.element cimport BaseCValues
 from finesse.simulations.basematrix cimport MatrixSystemSolver, CarrierSignalMatrixSimulation
-from finesse.components.modal.workspace cimport KnmAutoConnectorWorkspace
+from finesse.components.modal.workspace cimport KnmConnectorWorkspace
 
 from cpython.ref cimport PyObject
 
@@ -29,7 +29,7 @@ cdef class IsolatorConnections:
         isolator_connections conn_ptrs
 
 
-cdef class IsolatorWorkspace(KnmAutoConnectorWorkspace):
+cdef class IsolatorWorkspace(KnmConnectorWorkspace):
     cdef public:
         # Complete scattering matrices for each propagation direction
         KnmMatrix K12

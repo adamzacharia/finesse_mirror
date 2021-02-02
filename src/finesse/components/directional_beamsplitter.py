@@ -8,13 +8,13 @@ import numpy as np
 from finesse.components.general import Connector, InteractionType
 from finesse.components.node import NodeDirection, NodeType
 from finesse.components.workspace import Connections
-from finesse.components.modal.workspace import KnmAutoConnectorWorkspace
+from finesse.components.modal.workspace import KnmConnectorWorkspace
 from finesse.utilities import refractive_index
 
 LOGGER = logging.getLogger(__name__)
 
 
-class DBSWorkspace(KnmAutoConnectorWorkspace):
+class DBSWorkspace(KnmConnectorWorkspace):
     def __init__(self, owner, sim, refill):
         super().__init__(owner, sim, refill, refill)
 
