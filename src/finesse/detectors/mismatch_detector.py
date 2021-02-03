@@ -1,3 +1,5 @@
+"""Detectors for calculating mode mismatches in an optical configuration."""
+
 import numpy as np
 
 from ..components.node import OpticalNode, Port
@@ -12,16 +14,31 @@ class ModeMismatchDetector(Detector):
     :math:`q_1` is the input beam parameter at `node1` propagated via the associated
     ABCD matrix to `node2`, and :math:`q_2` is the beam parameter at `node2`.
 
+    As mode mismatches cannot occur over spaces in Finesse, `node1` must be an input
+    node and `node2` must be an output node.
+
     Parameters
     ----------
     name : str
         Name of the detector.
 
-    node1 : :class:`.OpticalNode`
-        Input node.
+    node1 : :class:`.OpticalNode` or :class:`.Port`
+        Input node or port. If a :class:`.Port` instance is given then this
+        node will be the input node of that port. Note that this node cannot
+        be an output node.
 
-    node2 : :class:`.OpticalNode`
-        Output node.
+    node2 : :class:`.OpticalNode` or :class:`.Port`
+        Output node or port. If a :class:`.Port` instance is given then this
+        node will be the output node of that port. Note that this node cannot
+        be an input node.
+
+    direction : str, optional; default: "x"
+        Plane of computation, defaults to "x" for the tangential plane. Changing
+        to "y" will compute the mode mismatch in the sagittal plane.
+
+    percent : bool, optional; default: True
+        Whether to calculate the mode mismatch as a fraction (default behaviour)
+        or a percentage.
     """
 
     def __init__(self, name, node1, node2, direction="x", percent=False):
@@ -60,14 +77,35 @@ class ModeMismatchDetector(Detector):
 
     @property
     def in_node(self):
+        """Input node.
+
+        :getter: Returns the input node. Read-only.
+        """
         return self.__node1
 
     @property
     def out_node(self):
+        """Output node.
+
+        :getter: Returns the output node. Read-only.
+        """
         return self.__node2
 
     @property
+    def component(self):
+        """The component at which the mode mismatch is calculated.
+
+        :getter: Returns the associated component. Read-only.
+        """
+        return self.in_node.component
+
+    @property
     def in_percent(self):
+        """Flag indicating whether the mismatch is computed as a percentage.
+
+        :getter: Returns the percentage flag.
+        :setter: Sets the percentage flag.
+        """
         return self.__percent
 
     @in_percent.setter
@@ -76,6 +114,13 @@ class ModeMismatchDetector(Detector):
 
     @property
     def direction(self):
+        """The plane in which the mode mismatch is calculated.
+
+        A value of "x" represents the tangential plane, whilst "y" gives
+        the sagittal plane.
+
+        :getter: Returns the plane of computation as a string representation. Read-only.
+        """
         return self.__direction
 
     @property
