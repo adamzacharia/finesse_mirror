@@ -29,11 +29,11 @@ def matched_input_to_cavity_model():
     """
     )
     IFO.ITM.Rcy = IFO.ITM.Rcx.ref
-    IFO.ETM.Rcy = IFO.ETM.Rcy.ref
+    IFO.ETM.Rcy = IFO.ETM.Rcx.ref
 
     # Add an input beam with q matched to cavity
     trace = IFO.beam_trace()
-    IFO.add(Gauss("gL0", IFO.L0.p1.o, q=trace[IFO.L0.p1.o].qx))
+    IFO.add(Gauss("gL0", IFO.L0.p1.o, q=trace[IFO.L0.p1.o]))
 
     return IFO
 
