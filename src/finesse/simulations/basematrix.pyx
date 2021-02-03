@@ -482,8 +482,9 @@ cdef class MatrixSystemSolver:
                     # Loop over all the noise sidebands we can couple between and add
                     # submatrixes to the overall model
                     for ifreq, ofreq in itertools.product(freqs, freqs):
-                        if couples_noise is None and ifreq.index != ofreq.index:
-                            continue
+                        if couples_noise is None:
+                            if ifreq.index != ofreq.index:
+                                continue
                         elif not couples_noise(ws, node, noise_type, ifreq, ofreq):
                             continue
 
