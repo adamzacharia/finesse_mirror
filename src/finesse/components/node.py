@@ -126,7 +126,8 @@ class Port(Freezable):
             raise Exception("Cannot use kwargs when node is not None")
 
         assert node is not None
-
+        node.dc_parameter = dc_parameter
+        
         if node.type != self.type:
             raise Exception("Node and port type must be the same")
 
@@ -135,9 +136,6 @@ class Port(Freezable):
         assert not hasattr(self, name)
         setattr(self, name, node)
         self._freeze()
-
-        if dc_parameter:
-            node.dc_parameter = dc_parameter
 
     def __repr__(self):
         return f"<Port {self.component.name}.{self.name} @ {hex(id(self))}>"
