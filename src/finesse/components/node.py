@@ -86,17 +86,24 @@ class Port(Freezable):
         new.__component = weakref.ref(memo[id(self.component)])
         return new
 
-    def _add_node(self, name, direction=None, node=None, **kwargs):
+    def _add_node(self, name, direction=None, node=None, dc_parameter=None, **kwargs):
         """
         Adds a new node to this port. Once called the new node
         can be access with:
 
             obj.port.name
 
+        A ModelParameter can be associated with this node by providing `dc_parameter`.
+        This provides a link from some nodal input (typically an AC signal) to a DC
+        equivalent. For example, on a mirror we have a `mirror.mech.yaw` node for injecting
+        AC signals node as well as `mirror.xbeta` which sets the DC equivalent.
+
         Parameters
         ----------
         name : str
             Name of the new node
+        dof_parameter : ModelParameter
+            A model parameter to be associated with this node
         """
         if name in self.__nodes:
             raise Exception("Node already added to this component")
@@ -128,6 +135,9 @@ class Port(Freezable):
         assert not hasattr(self, name)
         setattr(self, name, node)
         self._freeze()
+
+        if dc_parameter:
+            node.dc_parameter = dc_parameter
 
     def __repr__(self):
         return f"<Port {self.component.name}.{self.name} @ {hex(id(self))}>"

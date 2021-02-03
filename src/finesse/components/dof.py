@@ -6,7 +6,7 @@ import numpy as np
 
 class DOFWorkspace(ConnectorWorkspace):
     def __init__(self, owner, sim, refill):
-        super().__init__(owner, sim, refill, Connections(sim))
+        super().__init__(owner, sim, refill, refill, Connections(), Connections())
 
 
 class DegreeOfFreedom(Connector):
@@ -23,27 +23,20 @@ class DegreeOfFreedom(Connector):
         for node in self.drives:
             if not isinstance(node, Node):
                 raise Exception(
-                    f"Signal generator ({name}) input `{node}` should be a Node"
+                    f"Degree of freedom ({name}) input `{node}` should be a Node"
                 )
-            if node.direction != NodeDirection.INPUT:
+            if not (node.type == NodeType.ELECTRICAL or node.type == NodeType.MECHANICAL):
                 raise Exception(
-                    f"Signal generator ({name}) input `{node}` is an output node"
-                )
-            if not (
-                node.type == NodeType.ELECTRICAL or node.type == NodeType.MECHANICAL
-            ):
-                raise Exception(
-                    f"Signal generator ({name}) input `{node}` should be an electrical or mechanical node"
+                    f"Degree of freedom ({name}) input `{node}` should be an electrical or mechanical node"
                 )
 
         for amp in self.amplitudes:
             if not (np.isscalar(amp) and np.real(amp)):
                 raise Exception(
-                    f"Signal generator ({name}) amplitude `{amp}` is not a real number"
+                    f"Degree of freedom ({name}) amplitude `{amp}` is not a real number"
                 )
 
         self._add_to_model_namespace = True
-        self._namespace = ".dofs"
 
         self._add_port("p1", NodeType.ELECTRICAL)
         self.p1._add_node("i", NodeDirection.INPUT)
@@ -74,7 +67,7 @@ class DegreeOfFreedom(Connector):
     def _get_workspace(self, sim):
         if sim.signal:
             ws = DOFWorkspace(self, sim, False)
-            ws.set_fill_function(self.__fill)
+            ws.signal.set_fill_function(self.__fill)
             ws.drives = self.drives
             ws.amplitudes = self.amplitudes
             return ws
@@ -84,7 +77,7 @@ class DegreeOfFreedom(Connector):
     def __fill(self, ws):
         # All connections are just the amplitude
         for idx in range(len(ws.drives)):
-            with ws.sim.component_edge_fill3(ws.owner_id, idx, 0, 0,) as mat:
+            with ws.sim.signal.component_edge_fill3(ws.owner_id, idx, 0, 0,) as mat:
                 mat[:] = ws.amplitudes[idx]
 
 

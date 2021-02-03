@@ -124,9 +124,9 @@ class Mirror(Surface):
 
         # Mirror motion couplings
         self._add_port("mech", NodeType.MECHANICAL)
-        self.mech._add_node("z", NodeDirection.OUTPUT)
-        self.mech._add_node("yaw", NodeDirection.OUTPUT)
-        self.mech._add_node("pitch", NodeDirection.OUTPUT)
+        self.mech._add_node("z", NodeDirection.OUTPUT, dc_parameter=self.phi)
+        self.mech._add_node("yaw", NodeDirection.OUTPUT, dc_parameter=self.ybeta)
+        self.mech._add_node("pitch", NodeDirection.OUTPUT, dc_parameter=self.xbeta)
         self.mech._add_node("F_z", NodeDirection.INPUT)
         self.mech._add_node("F_yaw", NodeDirection.INPUT)
         self.mech._add_node("F_pitch", NodeDirection.INPUT)
