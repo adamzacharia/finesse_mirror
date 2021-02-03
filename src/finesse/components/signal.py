@@ -32,9 +32,12 @@ class SignalGenerator(Connector):
         Connector.__init__(self, name)
 
         if isinstance(node, Port):
-            raise Exception(
-                f"Signal generator ({name}) input `{node}` should be a Node not a Port"
-            )
+            if len(node.nodes) == 1:
+                node = node.nodes[0]
+            else:
+                raise Exception(
+                    f"Signal generator ({name}) input `{node}` should be a Node not a Port"
+                )
         elif not isinstance(node, Node):
             raise Exception(
                 f"Signal generator ({name}) input `{node}` should be a Node"
