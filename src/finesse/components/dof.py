@@ -43,8 +43,8 @@ class DegreeOfFreedom(Connector):
 
         self._add_port("p2", node.type)
         for i, node in enumerate(self.drives):
-            self.p2._add_node(f"o{i}", None, self.drives[i])
-            self._register_node_coupling(f"P1_P2{i}", self.p1.i, self.p2.nodes[-1])
+            self.p2._add_node(f"o{i}", None, node=self.drives[i])
+            self._register_node_coupling(f"P1_P2{i}", self.p1.i, self.drives[i])
 
     @property
     def node(self):

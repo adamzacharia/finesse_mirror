@@ -5,7 +5,7 @@ from finesse.components.node import NodeType, Node, Port
 from finesse.components.general import Connector
 from finesse.parameter import model_parameter, info_parameter, Rebuild
 from finesse.components.modal.signal import siggen_fill_rhs, SignalGeneratorWorkspace
-
+from finesse.components.dof import DegreeOfFreedom
 
 @model_parameter("amplitude", "Amplitude", 1, Rebuild.NA, units="arb")
 @model_parameter("phase", "Phase", 0, Rebuild.NA, units="degrees")
@@ -31,7 +31,9 @@ class SignalGenerator(Connector):
     def __init__(self, name, node, amplitude=1, phase=0):
         Connector.__init__(self, name)
 
-        if isinstance(node, Port):
+        if isinstance(node, DegreeOfFreedom):
+            node = node.p1.i
+        elif isinstance(node, Port):
             if len(node.nodes) == 1:
                 node = node.nodes[0]
             else:
