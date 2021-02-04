@@ -3,7 +3,7 @@
 
 def refractive_index(port, symbolic=False):
     """Obtains the refractive index of the space attached to
-    the port/node `port`
+    the port/node `port`.
 
     Parameters
     ----------
@@ -13,17 +13,16 @@ def refractive_index(port, symbolic=False):
     Returns
     -------
     nr : float
-        The refractive index of the space attached to the port / node,
-        or None if no space is attached.
+        The refractive index of the space attached to the port / node.
+        Returns unity if no space is present.
     """
-    nr = None
-
     space = port.space
-
     if space is not None:
         if symbolic:
             nr = space.nr.ref
         else:
             nr = space.nr.eval()
+    else:
+        nr = 1
 
     return nr

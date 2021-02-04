@@ -12,7 +12,7 @@ cpdef complex_t transform_q(
     return nr2 * (M[0][0] * q1_factor + M[0][1]) / (M[1][0] * q1_factor + M[1][1])
 
 cdef complex_t c_transform_q(
-    double* M,
+    const double* M,
     complex_t q1,
     double nr1,
     double nr2
