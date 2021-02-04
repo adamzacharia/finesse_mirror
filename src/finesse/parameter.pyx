@@ -223,7 +223,7 @@ cdef class Parameter:
     def is_tunable(self, bint value):
         if self._locked:
             raise ParameterLocked()
-        if len(external_setters) > 0:
+        if len(self.external_setters) > 0:
             raise Exception(f"{repr(self)} is being externally controlled by {self.external_setters}, so it cannot be tuned explicitly.")
         if self.state == ParameterState.Symbolic:
             raise Exception(
