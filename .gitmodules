@@ -1,0 +1,3 @@
+[submodule "tests/referance"]
+	path = tests/referance
+	url = git@git.ligo.org:finesse/test.git
