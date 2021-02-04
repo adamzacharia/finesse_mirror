@@ -12,7 +12,7 @@ kat.parse(
 l l1 P=5000
 s s1 l1.p1 m1.p1
 m m1 R=0.99 T=0.01
-s s2 m1.p1 m2.p2 L=1
+s s2 m1.p2 m2.p2 L=1
 m m2 R=1 T=0 phi=0
 
 ligo_triple m1_sus m1.mech
