@@ -72,9 +72,6 @@ class Laser(Connector, FrequencyGenerator, NoiseGenerator):
     def _source_frequencies(self):
         return [self.f.ref]
 
-    def _couples_noise(self, ws, node, noise_type, frequency_in, frequency_out):
-        return frequency_in.index == frequency_out.index
-
     @property
     def power_coeffs(self):
         return self.__power_coeffs
