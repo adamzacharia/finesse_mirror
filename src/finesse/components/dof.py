@@ -3,11 +3,14 @@ from finesse.components.general import Connector, ModelElement
 from finesse.components.workspace import ConnectorWorkspace, Connections
 import numpy as np
 from finesse.parameter import model_parameter, Rebuild
-from finesse.utilities.misc import calltracker
+
 
 class DOFWorkspace(ConnectorWorkspace):
     def __init__(self, owner, sim, refill):
         super().__init__(owner, sim, refill, refill, Connections(), Connections())
+        self.drives = None
+        self.amplitudes = None
+
 
 @model_parameter(
     "DC", "DC state of degree of freedom", 0, Rebuild.PlaneWave,
@@ -70,18 +73,15 @@ class DegreeOfFreedom(Connector):
         ":getter: Returns the node to be used for driving."
         return self.p1.i
 
-    def eval(self, omega):
-        return 1
-
     @property
     def drives(self):
         ":getter: Returns The nodes this degree of freedom drives."
-        return self.__nodes
+        return tuple(self.__nodes)
 
     @property
     def amplitudes(self):
         ":getter: Returns the node amplitudes which a node is driven."
-        return self.__amplitudes
+        return tuple(self.__amplitudes)
 
     def _get_workspace(self, sim):
         if sim.signal:
