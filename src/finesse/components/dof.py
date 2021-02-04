@@ -56,8 +56,9 @@ class DegreeOfFreedom(Connector):
             if dc_param is None:
                 raise Exception(f"Node {node} does not have an associated DC parameter")
             # Here we set the DC parameter associated with a node to track the
-            # value of the DC parameter of this DOF
-            node.dc_parameter.value += amp * self.DC.ref
+            # value of the DC parameter of this DOF.
+            # mark that this element will be controlling the value of this parameter
+            node.dc_parameter.set_external_setter(self, amp * self.DC.ref)
 
     @property
     def node(self):

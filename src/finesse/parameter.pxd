@@ -25,6 +25,7 @@ cdef class Parameter:
         type __component_type
         public object __component
         public bint _locked
+        readonly list external_setters # If set the value of this parameter is being set by some other external element and should not be user settable
         readonly ParameterState state
         object __validator
         object __post_setter
@@ -36,7 +37,7 @@ cdef class Parameter:
     cdef _get_value(self)
     cdef _set_value(self, value)
     cdef void set_double_value(self, double value)
-
+    
 
 cdef class GeometricParameter(Parameter):
     cdef:
