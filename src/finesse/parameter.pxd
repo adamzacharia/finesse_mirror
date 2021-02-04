@@ -34,7 +34,7 @@ cdef class Parameter:
     cdef __update_state(self)
     cdef bint _is_changing(self)
     cdef _get_value(self)
-    cdef void _set_value(self, value)
+    cdef _set_value(self, value)
     cdef void set_double_value(self, double value)
 
 

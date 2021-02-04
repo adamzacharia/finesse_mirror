@@ -2,15 +2,18 @@ from finesse.components.node import NodeType, NodeDirection, Node
 from finesse.components.general import Connector, ModelElement
 from finesse.components.workspace import ConnectorWorkspace, Connections
 import numpy as np
-
+from finesse.parameter import model_parameter, Rebuild
+from finesse.utilities.misc import calltracker
 
 class DOFWorkspace(ConnectorWorkspace):
     def __init__(self, owner, sim, refill):
         super().__init__(owner, sim, refill, refill, Connections(), Connections())
 
-
+@model_parameter(
+    "DC", "DC state of degree of freedom", 0, Rebuild.PlaneWave,
+)
 class DegreeOfFreedom(Connector):
-    def __init__(self, name, node, amplitude=1, *node_amp_pairs):
+    def __init__(self, name, node, amplitude=1, *node_amp_pairs, DC=0):
         Connector.__init__(self, name)
         self.__nodes = tuple((node, *node_amp_pairs[::2]))
         self.__amplitudes = tuple((amplitude, *node_amp_pairs[1::2]))
@@ -46,8 +49,23 @@ class DegreeOfFreedom(Connector):
             self.p2._add_node(f"o{i}", None, node=self.drives[i])
             self._register_node_coupling(f"P1_P2{i}", self.p1.i, self.drives[i])
 
+        self.DC = DC
+
+        for node, amp in zip(self.drives, self.amplitudes):
+            dc_param = node.dc_parameter
+            if dc_param is None:
+                raise Exception(f"Node {node} does not have an associated DC parameter")
+            # Here we set the DC parameter associated with a node to track the
+            # value of the DC parameter of this DOF
+            node.dc_parameter.value += amp * self.DC.ref
+
     @property
     def node(self):
+        ":getter: Returns the node to be used for driving."
+        return self.p1.i
+
+    @property
+    def AC(self):
         ":getter: Returns the node to be used for driving."
         return self.p1.i
 
@@ -61,7 +79,7 @@ class DegreeOfFreedom(Connector):
 
     @property
     def amplitudes(self):
-        ":getter: Returns the node amplitude which a node is driven."
+        ":getter: Returns the node amplitudes which a node is driven."
         return self.__amplitudes
 
     def _get_workspace(self, sim):

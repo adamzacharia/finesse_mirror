@@ -287,12 +287,12 @@ cdef class Parameter:
     def value(self):
         return self._get_value()
 
-    cdef void _set_value(self, value):
+    cdef _set_value(self, value):
         from finesse.element import ModelElement
 
         cdef bint is_symbol = isinstance(value, Symbol)
-
         setting_fn = ModelElement._setters[type(self.owner)][self.name]
+        
         if setting_fn is not None and not self.__resolving and not is_symbol:
             handle = setting_fn(self.owner)
             if not handle.has_been_called:
