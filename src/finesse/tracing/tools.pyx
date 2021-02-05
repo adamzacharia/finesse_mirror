@@ -17,7 +17,6 @@ from finesse.cymath.gaussbeam cimport (
 from finesse.tracing.ctracer cimport (
     TraceTree,
     get_last_left_branch,
-    refractive_index,
 )
 
 from finesse.components import Cavity
@@ -28,6 +27,7 @@ from finesse.solutions import (
     PropagationSolution,
     AstigmaticPropagationSolution,
 )
+from finesse.utilities import refractive_index
 
 import logging
 

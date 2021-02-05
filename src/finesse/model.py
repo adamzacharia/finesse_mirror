@@ -34,6 +34,7 @@ from finesse.components import (
 )
 from finesse.components.node import NodeType, OpticalNode
 from finesse.components.general import CouplingType
+from finesse.components.trace_dependency import TraceDependency
 import finesse.detectors as detectors
 from finesse.element import ModelElement
 from finesse.enums import SpatialType
@@ -51,6 +52,7 @@ from finesse.solutions import BaseSolution, BeamTraceSolution
 import finesse.tracing.ctracer as ctracer
 import finesse.tracing.tools as tracetools
 from finesse.utilities import valid_name, pairwise, ngettext, is_iterable
+from finesse.utilities.components import refractive_index
 from finesse.utilities.homs import make_modes, insert_modes, remove_modes
 from finesse.frequency import Fsig
 
@@ -591,11 +593,15 @@ class Model:
             self.__spatial_type = SpatialType.MODAL
             LOGGER.info("Turning on HOMs --> switching model to modal.")
 
-            if modes is None and maxtem == 0 and include is None and remove is None:
-                LOGGER.warning(
-                    "Modal model enabled with only HG00. "
-                    "Call Model.select_modes to add modes."
-                )
+            # NOTE (sjr) Commenting this out for now as it can cause confusion when
+            #            parsing a file - e.g. adding a cavity, gauss object before
+            #            maxtem is set will trigger this statement and erroneously lead
+            #            the user to believe that only the 00 mode is present
+            # if modes is None and maxtem == 0 and include is None and remove is None:
+            # LOGGER.warning(
+            #    "Modal model enabled with only HG00. "
+            #    "Call Model.select_modes to add modes."
+            # )
 
         clear_modes_setting = False
         if modes is None:  # maxtem
@@ -1201,6 +1207,10 @@ class Model:
 
             self.__detectors[obj] = len(self.__detectors)
 
+            # TODO (sjr) Either create a ModalDetector base class for detectors which
+            #            do explicitly HOM stuff, or set an is_modal class variable for
+            #            these types of classes and check that here instead of these
+            #            type checks below
             # If the detector needs the model to be Modal then
             # switch on HOMs if still plane-wave
             if isinstance(
@@ -1329,7 +1339,7 @@ class Model:
 
         # Notify that the TraceForest needs rebuilding on next beam_trace call
         # when adding an object which can change the forest structure
-        self._rebuild_trace_forest = isinstance(obj, (Connector, Cavity, Gauss))
+        self._rebuild_trace_forest = isinstance(obj, (Connector, TraceDependency))
 
     def __add_node_to_graph(self, node, owner):
         if self.is_built:
@@ -2019,20 +2029,20 @@ class Model:
             * have output edges and is a signal input
             * is used by a detector
             * has an input optical edge and some output edge
-        
+
         This could be more sophisticated and perhaps use the graph
         in a more correct way. For example, this will not prune
         some long line of electrical components connected to a
         mechanical node that drives some optical field. Or in other
-        words, it will not determine if an input edge has an active 
+        words, it will not determine if an input edge has an active
         node on the other end.
-        
+
         Return
         ------
         tuple of nodes
         """
         import itertools
-        
+
         active = []
         for node in itertools.chain(model.mechanical_nodes, model.electrical_nodes):
             iedges = model.network.in_edges(node.full_name)
@@ -2050,9 +2060,9 @@ class Model:
             
             if is_active:
                 active.append(node)
-                
+
         return tuple(active)
-        
+
     def _build(self, frequencies=None):
         """
         NOTE: Consider using :function:`finesse.model.Model.built()`
@@ -2364,8 +2374,8 @@ class Model:
             qx_p2o, qy_p2o = trace[mirror.p2.o]
             qx_p2i, qy_p2i = trace[mirror.p2.i]
 
-            nr1 = ctracer.refractive_index(mirror.p1)
-            nr2 = ctracer.refractive_index(mirror.p2)
+            nr1 = refractive_index(mirror.p1)
+            nr2 = refractive_index(mirror.p2)
 
             couplings = {
                 (mirror.p1.i, mirror.p1.o): (
@@ -2418,8 +2428,8 @@ class Model:
             qx_p4i, qy_p4i = trace[bs.p4.i]
             qx_p4o, qy_p4o = trace[bs.p4.o]
 
-            nr1 = ctracer.refractive_index(bs.p1)
-            nr2 = ctracer.refractive_index(bs.p3)
+            nr1 = refractive_index(bs.p1)
+            nr2 = refractive_index(bs.p3)
 
             couplings = {
                 (bs.p1.i, bs.p2.o): (qx_p1i.q, qy_p1i.q, qx_p2o.q, qy_p2o.q, nr1, nr1),
@@ -2901,7 +2911,7 @@ class Model:
                 if isinstance(item, str):
                     item = self.__elements.get(item)
 
-                if isinstance(item, (Cavity, Gauss)):
+                if isinstance(item, TraceDependency):
                     order.remove(item)
                 else:
                     LOGGER.warning(
@@ -2919,7 +2929,7 @@ class Model:
                 else:
                     item_obj = item
 
-                if not isinstance(item_obj, (Gauss, Cavity)):
+                if not isinstance(item_obj, TraceDependency):
                     LOGGER.warning(
                         "Ignoring unrecognised item %s in enable_only sequence",
                         item_obj,
