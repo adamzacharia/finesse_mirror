@@ -44,13 +44,13 @@ class DegreeOfFreedom(Connector):
 
         self._add_to_model_namespace = True
 
-        self._add_port("p1", NodeType.ELECTRICAL)
-        self.p1._add_node("i", NodeDirection.INPUT)
+        self._add_port("AC", NodeType.ELECTRICAL)
+        self.AC._add_node("i", NodeDirection.INPUT)
 
-        self._add_port("p2", node.type)
+        self._add_port("out", node.type)
         for i, node in enumerate(self.drives):
-            self.p2._add_node(f"o{i}", None, node=self.drives[i])
-            self._register_node_coupling(f"P1_P2{i}", self.p1.i, self.drives[i])
+            self.out._add_node(f"o{i}", None, node=self.drives[i])
+            self._register_node_coupling(f"AC_out{i}", self.AC.i, self.drives[i])
 
         self.DC = DC
 
@@ -65,11 +65,6 @@ class DegreeOfFreedom(Connector):
 
     @property
     def node(self):
-        ":getter: Returns the node to be used for driving."
-        return self.p1.i
-
-    @property
-    def AC(self):
         ":getter: Returns the node to be used for driving."
         return self.p1.i
 
