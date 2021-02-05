@@ -85,15 +85,39 @@ cdef class MirrorSignalConnections(MirrorOpticalConnections):
         self.P1o_Fz = SubCCSView2DArray(Nfo, Nmz)
         self.P2i_Fz = SubCCSView2DArray(Nfo, Nmz)
         self.P2o_Fz = SubCCSView2DArray(Nfo, Nmz)
+        self.P1i_Fyaw = SubCCSView2DArray(Nfo, Nmz)
+        self.P1o_Fyaw = SubCCSView2DArray(Nfo, Nmz)
+        self.P2i_Fyaw = SubCCSView2DArray(Nfo, Nmz)
+        self.P2o_Fyaw = SubCCSView2DArray(Nfo, Nmz)
+        self.P1i_Fpitch = SubCCSView2DArray(Nfo, Nmz)
+        self.P1o_Fpitch = SubCCSView2DArray(Nfo, Nmz)
+        self.P2i_Fpitch = SubCCSView2DArray(Nfo, Nmz)
+        self.P2o_Fpitch = SubCCSView2DArray(Nfo, Nmz)
         self.Z_P1o = SubCCSView2DArray(Nmz, Nfo)
         self.Z_P2o = SubCCSView2DArray(Nmz, Nfo)
+        self.yaw_P1o = SubCCSView2DArray(Nmz, Nfo)
+        self.yaw_P2o = SubCCSView2DArray(Nmz, Nfo)
+        self.pitch_P1o = SubCCSView2DArray(Nmz, Nfo)
+        self.pitch_P2o = SubCCSView2DArray(Nmz, Nfo)
 
         self.sig_conn_ptrs.P1i_Fz = <PyObject***>self.P1i_Fz.views
         self.sig_conn_ptrs.P2i_Fz = <PyObject***>self.P2i_Fz.views
         self.sig_conn_ptrs.P1o_Fz = <PyObject***>self.P1o_Fz.views
         self.sig_conn_ptrs.P2o_Fz = <PyObject***>self.P2o_Fz.views
+        self.sig_conn_ptrs.P1i_Fyaw = <PyObject***>self.P1i_Fyaw.views
+        self.sig_conn_ptrs.P2i_Fyaw = <PyObject***>self.P2i_Fyaw.views
+        self.sig_conn_ptrs.P1o_Fyaw = <PyObject***>self.P1o_Fyaw.views
+        self.sig_conn_ptrs.P2o_Fyaw = <PyObject***>self.P2o_Fyaw.views
+        self.sig_conn_ptrs.P1i_Fpitch = <PyObject***>self.P1i_Fpitch.views
+        self.sig_conn_ptrs.P2i_Fpitch = <PyObject***>self.P2i_Fpitch.views
+        self.sig_conn_ptrs.P1o_Fpitch = <PyObject***>self.P1o_Fpitch.views
+        self.sig_conn_ptrs.P2o_Fpitch = <PyObject***>self.P2o_Fpitch.views
         self.sig_conn_ptrs.Z_P1o = <PyObject***>self.Z_P1o.views
         self.sig_conn_ptrs.Z_P2o = <PyObject***>self.Z_P2o.views
+        self.sig_conn_ptrs.yaw_P1o = <PyObject***>self.yaw_P1o.views
+        self.sig_conn_ptrs.yaw_P2o = <PyObject***>self.yaw_P2o.views
+        self.sig_conn_ptrs.pitch_P1o = <PyObject***>self.pitch_P1o.views
+        self.sig_conn_ptrs.pitch_P2o = <PyObject***>self.pitch_P2o.views
 
 cdef class MirrorNoiseSources:
     def __cinit__(self, MatrixSystemSolver mtx):
