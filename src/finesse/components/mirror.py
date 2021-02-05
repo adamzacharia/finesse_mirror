@@ -136,9 +136,22 @@ class Mirror(Surface):
         self._register_node_coupling("P2i_Fz", self.p2.i, self.mech.F_z)
         self._register_node_coupling("P1o_Fz", self.p1.o, self.mech.F_z)
         self._register_node_coupling("P2o_Fz", self.p2.o, self.mech.F_z)
+        self._register_node_coupling("P1i_Fyaw", self.p1.i, self.mech.F_yaw)
+        self._register_node_coupling("P2i_Fyaw", self.p2.i, self.mech.F_yaw)
+        self._register_node_coupling("P1o_Fyaw", self.p1.o, self.mech.F_yaw)
+        self._register_node_coupling("P2o_Fyaw", self.p2.o, self.mech.F_yaw)
+        self._register_node_coupling("P1i_Fpitch", self.p1.i, self.mech.F_pitch)
+        self._register_node_coupling("P2i_Fpitch", self.p2.i, self.mech.F_pitch)
+        self._register_node_coupling("P1o_Fpitch", self.p1.o, self.mech.F_pitch)
+        self._register_node_coupling("P2o_Fpitch", self.p2.o, self.mech.F_pitch)
+        
         # motion to optic coupling: phase coupling on reflection
         self._register_node_coupling("Z_P1o", self.mech.z, self.p1.o)
         self._register_node_coupling("Z_P2o", self.mech.z, self.p2.o)
+        self._register_node_coupling("yaw_P1o", self.mech.yaw, self.p1.o)
+        self._register_node_coupling("yaw_P2o", self.mech.yaw, self.p2.o)
+        self._register_node_coupling("pitch_P1o", self.mech.pitch, self.p1.o)
+        self._register_node_coupling("pitch_P2o", self.mech.pitch, self.p2.o)
 
         # Quantum noise injection from losses
         self._register_noise_output("P1o", self.p1.o, NoiseType.QUANTUM)
