@@ -138,6 +138,7 @@ class Beamsplitter(Surface):
         self._register_node_coupling(
             "P4i_P3o", self.p4.i, self.p3.o, interaction_type=InteractionType.REFLECTION
         )
+        
         # optic to optic couplings => transmissions
         self._register_node_coupling(
             "P1i_P3o",
@@ -641,7 +642,7 @@ class Beamsplitter(Surface):
             ws.abcd_p4p2_y = self.ABCD(self.p4.i, self.p2.o, "y", copy=False)
             
             alpha2 = np.arcsin((ws.nr1 / ws.nr2) * np.sin(np.deg2rad(self.alpha.value)))
-            cos_alpha = np.cos(np.deg2rad(self.alpha.value)))
+            cos_alpha = np.cos(np.deg2rad(self.alpha.value))
             cos_alpha2 = np.cos(alpha2)
 
             ws.set_knm_info("P1i_P2o",
