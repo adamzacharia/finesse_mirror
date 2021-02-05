@@ -2011,6 +2011,47 @@ class Model:
 
         return s
 
+    def get_active_elec_mech_nodes(model):
+        """Returns the electrical and mechanical nodes that are
+        active in a model, i.e. ones that need to be solved
+        for because:
+            * they have both input and output edges
+            * have output edges and is a signal input
+            * is used by a detector
+            * has an input optical edge and some output edge
+        
+        This could be more sophisticated and perhaps use the graph
+        in a more correct way. For example, this will not prune
+        some long line of electrical components connected to a
+        mechanical node that drives some optical field. Or in other
+        words, it will not determine if an input edge has an active 
+        node on the other end.
+        
+        Return
+        ------
+        tuple of nodes
+        """
+        import itertools
+        
+        active = []
+        for node in itertools.chain(model.mechanical_nodes, model.electrical_nodes):
+            iedges = model.network.in_edges(node.full_name)
+            oedges = model.network.out_edges(node.full_name)
+            # For a node to be potentially active it needs to have
+            # both input and output edges
+            is_active = len(iedges) > 0 and len(oedges) > 0
+            # or it can have some outputs and be a signal gen input
+            is_active |= len(oedges) > 0 and node.has_signal_injection
+            # or this node might be used as some output
+            is_active |= node.used_in_detector_output
+            # if this node has an optical input and an output edge
+            #is_active |= iedges
+            
+            if is_active:
+                active.append(node)
+                
+        return tuple(active)
+        
     def _build(self, frequencies=None):
         """
         NOTE: Consider using :function:`finesse.model.Model.built()`
