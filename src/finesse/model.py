@@ -2045,6 +2045,7 @@ class Model:
             # or this node might be used as some output
             is_active |= node.used_in_detector_output
             # if this node has an optical input and an output edge
+            # TODO ddb
             #is_active |= iedges
             
             if is_active:
