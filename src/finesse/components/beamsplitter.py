@@ -109,9 +109,6 @@ class Beamsplitter(Surface):
         super().__init__(
             name, R, T, L, phi, Rc, xbeta, ybeta, mass, signal_gain,
         )
-        self._cos_alpha = 1
-        self._cos_alpha_2 = 1
-
         self._add_port("p1", NodeType.OPTICAL)
         self.p1._add_node("i", NodeDirection.INPUT)
         self.p1._add_node("o", NodeDirection.OUTPUT)
