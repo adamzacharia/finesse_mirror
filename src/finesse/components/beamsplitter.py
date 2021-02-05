@@ -642,14 +642,17 @@ class Beamsplitter(Surface):
             ws.abcd_p2p4_y = self.ABCD(self.p2.i, self.p4.o, "y", copy=False)
             ws.abcd_p4p2_x = self.ABCD(self.p4.i, self.p2.o, "x", copy=False)
             ws.abcd_p4p2_y = self.ABCD(self.p4.i, self.p2.o, "y", copy=False)
-            # cos(alpha) terms are handled internally to the
-            # knm auto workspace functions
+            
+            alpha2 = np.arcsin((ws.nr1 / ws.nr2) * np.sin(np.deg2rad(self.alpha.value)))
+            cos_alpha = np.cos(np.deg2rad(self.alpha.value)))
+            cos_alpha2 = np.cos(alpha2)
+
             ws.set_knm_info("P1i_P2o",
                     alpha = self.alpha,
                     is_transmission = False,
                     nr_from = ws.nr1, nr_to = ws.nr1,
                     beta_x = self.xbeta, beta_x_factor = 2,
-                    beta_y = self.ybeta, beta_y_factor = 2,
+                    beta_y = self.ybeta, beta_y_factor = 2 * cos_alpha,
                     abcd_x = ws.abcd_p1p2_x, abcd_y = ws.abcd_p1p2_y,
                 )
             ws.set_knm_info("P2i_P1o",
@@ -657,7 +660,7 @@ class Beamsplitter(Surface):
                     is_transmission = False,
                     nr_from = ws.nr1, nr_to = ws.nr1,
                     beta_x = self.xbeta, beta_x_factor = 2,
-                    beta_y = self.ybeta, beta_y_factor = 2,
+                    beta_y = self.ybeta, beta_y_factor = 2 * cos_alpha,
                     abcd_x = ws.abcd_p2p1_x, abcd_y = ws.abcd_p2p1_y,
                 )
             ws.set_knm_info("P3i_P4o",
@@ -665,7 +668,7 @@ class Beamsplitter(Surface):
                     is_transmission = False,
                     nr_from = ws.nr2, nr_to = ws.nr2,
                     beta_x = self.xbeta, beta_x_factor = 2,
-                    beta_y = self.ybeta, beta_y_factor = -2,
+                    beta_y = self.ybeta, beta_y_factor = -2 * cos_alpha2,
                     abcd_x = ws.abcd_p3p4_x, abcd_y = ws.abcd_p3p4_y,
                 )
             ws.set_knm_info("P4i_P3o",
@@ -673,7 +676,7 @@ class Beamsplitter(Surface):
                     is_transmission = False,
                     nr_from = ws.nr2, nr_to = ws.nr2,
                     beta_x = self.xbeta, beta_x_factor = 2,
-                    beta_y = self.ybeta, beta_y_factor = -2,
+                    beta_y = self.ybeta, beta_y_factor = -2 * cos_alpha2,
                     abcd_x = ws.abcd_p4p3_x, abcd_y = ws.abcd_p4p3_y,
                 )
             ws.set_knm_info("P1i_P3o",
