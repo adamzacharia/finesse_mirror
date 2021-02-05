@@ -2021,6 +2021,22 @@ class Model:
 
         return s
 
+    def get_elements_of_type(self, element_type):
+        """Extracts elements of a specific type from this model.
+
+        Returns
+        -------
+        Filtered results : generator
+
+        Example
+        -------
+        >>> IFO.get_elements_of_type(finesse.components.Mirror)
+        <filter object at 0x7fa34da6a080>
+        >>> tuple(IFO.get_elements_of_type(finesse.components.Mirror))
+        (<'m2' @ 0x7ff81a50b6a0 (Mirror)>, <'m1' @ 0x7ff81a50be48 (Mirror)>)
+        """
+        return filter(lambda x: isinstance(x, element_type), self.elements.values())
+
     def get_active_elec_mech_nodes(model):
         """Returns the electrical and mechanical nodes that are
         active in a model, i.e. ones that need to be solved
