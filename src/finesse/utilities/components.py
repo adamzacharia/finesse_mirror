@@ -23,6 +23,9 @@ def refractive_index(port, coupled_port=None, symbolic=False):
         else:
             nr = space.nr.eval()
     else:
+        # TODO (sjr) Instead of below: Check if the port/node owner is a Beamsplitter
+        #            and get the refractive index associated with the node on the same
+        #            side of the surface as this port/node
         if coupled_port is not None:
             space = coupled_port.space
             if space is None:

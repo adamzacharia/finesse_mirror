@@ -19,6 +19,7 @@ import networkx as nx
 
 from finesse.gaussian import BeamParam, transform_beam_param
 from finesse.exceptions import TotalReflectionError
+from finesse.utilities import refractive_index
 
 
 LOGGER = logging.getLogger(__name__)
@@ -1332,16 +1333,6 @@ cpdef bint is_abcd_changing(object[:, ::1] M):
                 return True
 
     return False
-
-cpdef double refractive_index(object port):
-    cdef:
-        object space = port.space
-        double nr = 1.0
-
-    if space is not None:
-        nr = space.nr.eval()
-
-    return nr
 
 
 cpdef void update_rt_abcd(
