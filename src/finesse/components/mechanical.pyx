@@ -52,7 +52,9 @@ cdef class MIMOTFWorkspace(ConnectorWorkspace):
             owner,
             sim,
             refill,
-            Connections(sim)
+            refill,
+            Connections(),
+            Connections()
         )
 
     @property
@@ -138,7 +140,7 @@ cdef c_mimo_fill(ConnectorWorkspace cws):
     # Sets the complex s value for this step and precomputes the denominator
     ws.set_s(s)
     for i in range(ws.curr_num):
-        (<SubCCSView>ws.sim._submatrices[(ws.owner_id,i,0,0)]).fill_negative_za(ws.H(i))
+        (<SubCCSView>ws.sim.signal._submatrices[(ws.owner_id,i,0,0)]).fill_negative_za(ws.H(i))
 
 
 class Joint(Connector):
@@ -239,10 +241,9 @@ class Joint(Connector):
         self.__I = np.eye(sim.model_data.num_HOMs, dtype=np.complex128)
 
     def _fill_matrix(self, sim):
-        if sim.signal:
-            for c in list(self._registered_connections):
-                with sim.signal.component_edge_fill(self, c, None, None) as mat:
-                    mat[:] = self.__I
+        for c in list(self._registered_connections):
+            with sim.signal.component_edge_fill(self, c, None, None) as mat:
+                mat[:] = self.__I
 
 
 class FreeMassWorkspace(ConnectorWorkspace):
