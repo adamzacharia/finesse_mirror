@@ -2427,8 +2427,8 @@ class Model:
             qx_p4i, qy_p4i = trace[bs.p4.i]
             qx_p4o, qy_p4o = trace[bs.p4.o]
 
-            nr1 = refractive_index(bs.p1, bs.p2)
-            nr2 = refractive_index(bs.p3, bs.p4)
+            nr1 = refractive_index(bs.p1)
+            nr2 = refractive_index(bs.p3)
 
             couplings = {
                 (bs.p1.i, bs.p2.o): (qx_p1i.q, qy_p1i.q, qx_p2o.q, qy_p2o.q, nr1, nr1),

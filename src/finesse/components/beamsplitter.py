@@ -12,7 +12,7 @@ from finesse.utilities import refractive_index
 
 from finesse.components.general import InteractionType
 from finesse.components.surface import Surface
-from finesse.components.node import NodeDirection, NodeType
+from finesse.components.node import NodeDirection, NodeType, Node
 
 LOGGER = logging.getLogger(__name__)
 
@@ -192,6 +192,22 @@ class Beamsplitter(Surface):
             (self.R, self.T, self.phi, self.alpha, self.xbeta, self.ybeta)
         )
 
+    def get_adjacent_port(self, p):
+        """Get the port adjacent (on the same side of the surface) as `p`."""
+        if isinstance(p, Node):
+            p = p.port
+
+        adj_dict = {
+            self.p1: self.p2,
+            self.p2: self.p1,
+            self.p3: self.p4,
+            self.p4: self.p3,
+        }
+        if p not in adj_dict:
+            raise ValueError(f"Port {p} does not belong to Beamsplitter {self.name}")
+
+        return adj_dict[p]
+
     def _resymbolise_ABCDs(self):
         # -> reflections
         self.__symbolise_ABCD(self.p1.i, self.p2.o, "x")
@@ -220,8 +236,8 @@ class Beamsplitter(Surface):
 
         alpha = self.alpha.ref
 
-        nr1 = refractive_index(from_node, to_node, symbolic=True)
-        nr2 = refractive_index(to_node, from_node, symbolic=True)
+        nr1 = refractive_index(from_node, symbolic=True)
+        nr2 = refractive_index(to_node, symbolic=True)
 
         alpha1 = np.radians(alpha)
         # we get alpha2 from Snell's law
@@ -591,8 +607,8 @@ class Beamsplitter(Surface):
 
         ws = BeamsplitterWorkspace(self, sim, refill)
         # This assumes that nr1/nr2 cannot change during a simulation
-        ws.nr1 = refractive_index(self.p1, self.p2)  # or refractive_index(self.p2) or 1
-        ws.nr2 = refractive_index(self.p3, self.p4)  # or refractive_index(self.p4) or 1
+        ws.nr1 = refractive_index(self.p1)
+        ws.nr2 = refractive_index(self.p3)
 
         ws.carrier.set_fill_function(beamsplitter_carrier_fill)
         ws.signal.set_fill_function(beamsplitter_signal_fill)

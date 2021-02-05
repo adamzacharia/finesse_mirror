@@ -144,7 +144,7 @@ class Mirror(Surface):
         self._register_node_coupling("P2i_Fpitch", self.p2.i, self.mech.F_pitch)
         self._register_node_coupling("P1o_Fpitch", self.p1.o, self.mech.F_pitch)
         self._register_node_coupling("P2o_Fpitch", self.p2.o, self.mech.F_pitch)
-        
+
         # motion to optic coupling: phase coupling on reflection
         self._register_node_coupling("Z_P1o", self.mech.z, self.p1.o)
         self._register_node_coupling("Z_P2o", self.mech.z, self.p2.o)
@@ -179,7 +179,7 @@ class Mirror(Surface):
 
         # reflection
         if self.interaction_type(from_node, to_node) == InteractionType.REFLECTION:
-            nr = refractive_index(from_node, symbolic=True) or 1
+            nr = refractive_index(from_node, symbolic=True)
 
             C = 2 * nr / Rc
             if from_node.port is self.p1:
@@ -187,8 +187,8 @@ class Mirror(Surface):
 
         # transmission
         else:
-            nr1 = refractive_index(from_node, symbolic=True) or 1
-            nr2 = refractive_index(to_node, symbolic=True) or 1
+            nr1 = refractive_index(from_node, symbolic=True)
+            nr2 = refractive_index(to_node, symbolic=True)
 
             C = (nr2 - nr1) / Rc
             if from_node.port is not self.p1:
@@ -367,8 +367,8 @@ class Mirror(Surface):
 
             ws = MirrorWorkspace(self, sim, refill)
             # This assumes that nr1/nr2 cannot change during a simulation
-            ws.nr1 = refractive_index(self.p1) or 1
-            ws.nr2 = refractive_index(self.p2) or 1
+            ws.nr1 = refractive_index(self.p1)
+            ws.nr2 = refractive_index(self.p2)
 
             ws.carrier.set_fill_function(mirror_carrier_fill)
             ws.signal.set_fill_function(mirror_signal_fill)

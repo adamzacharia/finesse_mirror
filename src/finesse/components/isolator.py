@@ -6,9 +6,7 @@ import logging
 
 import numpy as np
 
-from finesse.components.modal.isolator import (
-    IsolatorWorkspace
-)
+from finesse.components.modal.isolator import IsolatorWorkspace
 from finesse.components.general import Connector, InteractionType
 from finesse.components.node import NodeDirection, NodeType
 from finesse.parameter import model_parameter, Rebuild
@@ -63,27 +61,21 @@ class Isolator(Connector):
 
         ws = IsolatorWorkspace(self, sim, refill)
         # This assumes that nr1/nr2 cannot change during a simulation
-        ws.nr1 = refractive_index(self.p1) or 1
-        ws.nr2 = refractive_index(self.p2) or 1
+        ws.nr1 = refractive_index(self.p1)
+        ws.nr2 = refractive_index(self.p2)
 
         ws.set_fill_function(self._fill_matrix)
 
         if sim.is_modal:
             ws.set_knm_info(
-                "P1i_P2o",
-                nr_from = ws.nr1,
-                nr_to = ws.nr2,
-                is_transmission = True
+                "P1i_P2o", nr_from=ws.nr1, nr_to=ws.nr2, is_transmission=True
             )
             ws.set_knm_info(
-                "P2i_P1o",
-                nr_from = ws.nr2,
-                nr_to = ws.nr1,
-                is_transmission = True
+                "P2i_P1o", nr_from=ws.nr2, nr_to=ws.nr1, is_transmission=True
             )
 
         return ws
-        
+
     def _fill_matrix(self, ws):
         values, _ = self._eval_parameters()
         suppression = 10 ** (-values["S"] / 20)

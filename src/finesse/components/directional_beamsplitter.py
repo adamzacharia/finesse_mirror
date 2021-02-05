@@ -81,35 +81,23 @@ class DirectionalBeamsplitter(Connector):
         if sim.signal:
             ws.signal.set_fill_function(self._fill_signal)
 
-        ws.nr1 = refractive_index(self.p1) or 1
-        ws.nr2 = refractive_index(self.p2) or 1
-        ws.nr3 = refractive_index(self.p3) or 1
-        ws.nr4 = refractive_index(self.p4) or 1
+        ws.nr1 = refractive_index(self.p1)
+        ws.nr2 = refractive_index(self.p2)
+        ws.nr3 = refractive_index(self.p3)
+        ws.nr4 = refractive_index(self.p4)
 
         if sim.is_modal:
             ws.set_knm_info(
-                "P1i_P3o",
-                nr_from = ws.nr1,
-                nr_to = ws.nr3,
-                is_transmission = True
+                "P1i_P3o", nr_from=ws.nr1, nr_to=ws.nr3, is_transmission=True
             )
             ws.set_knm_info(
-                "P3i_P4o",
-                nr_from = ws.nr3,
-                nr_to = ws.nr4,
-                is_transmission = True
+                "P3i_P4o", nr_from=ws.nr3, nr_to=ws.nr4, is_transmission=True
             )
             ws.set_knm_info(
-                "P4i_P2o",
-                nr_from = ws.nr4,
-                nr_to = ws.nr2,
-                is_transmission = True
+                "P4i_P2o", nr_from=ws.nr4, nr_to=ws.nr2, is_transmission=True
             )
             ws.set_knm_info(
-                "P2i_P1o",
-                nr_from = ws.nr2,
-                nr_to = ws.nr1,
-                is_transmission = True
+                "P2i_P1o", nr_from=ws.nr2, nr_to=ws.nr1, is_transmission=True
             )
         return ws
 
@@ -118,7 +106,7 @@ class DirectionalBeamsplitter(Connector):
 
     def _fill_signal(self, ws):
         self._fill_matrix(ws.owner_id, ws.sim.signal, ws.signal.connections, ws.I)
-        
+
     def _fill_matrix(self, owner_id, mtx, connections, I):
         for freq in mtx.optical_frequencies.frequencies:
             for idx in (
