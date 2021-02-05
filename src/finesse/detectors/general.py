@@ -43,6 +43,10 @@ class Detector(ABC, ModelElement):
                 f"got argument of type {type(node)}"
             )
             raise TypeError(msg)
+            
+        if node:
+            # TODO ddb - need to handle if this is removed set this to false
+            node.used_in_detector_output = True
 
         self._node = node
         self.__dtype = dtype

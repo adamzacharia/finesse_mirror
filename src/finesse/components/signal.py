@@ -47,6 +47,7 @@ class SignalGenerator(Connector):
 
         self._add_port("port", node.type)
         self.port._add_node("o", None, node)
+        node.has_signal_injection = True
 
         self.amplitude = amplitude
         self.phase = phase
