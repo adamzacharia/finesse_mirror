@@ -1,7 +1,7 @@
 """Utility functions related to component objects."""
 
 
-def refractive_index(port, symbolic=False):
+def refractive_index(port, coupled_port=None, symbolic=False):
     """Obtains the refractive index of the space attached to
     the port/node `port`.
 
@@ -23,6 +23,20 @@ def refractive_index(port, symbolic=False):
         else:
             nr = space.nr.eval()
     else:
-        nr = 1
+        if coupled_port is not None:
+            space = coupled_port.space
+            if space is None:
+                # FIXME (sjr) This should probably raise an exception but parsing
+                #             (at least for legacy files) means that both spaces
+                #             can be None initially somehow when symbolising
+                #             Beamsplitter ABCD matrices
+                nr = 1
+            else:
+                if symbolic:
+                    nr = space.nr.ref
+                else:
+                    nr = space.nr.eval()
+        else:
+            nr = 1
 
     return nr

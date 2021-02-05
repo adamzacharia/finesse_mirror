@@ -138,7 +138,7 @@ class Beamsplitter(Surface):
         self._register_node_coupling(
             "P4i_P3o", self.p4.i, self.p3.o, interaction_type=InteractionType.REFLECTION
         )
-        
+
         # optic to optic couplings => transmissions
         self._register_node_coupling(
             "P1i_P3o",
@@ -220,8 +220,8 @@ class Beamsplitter(Surface):
 
         alpha = self.alpha.ref
 
-        nr1 = refractive_index(from_node, symbolic=True) or 1
-        nr2 = refractive_index(to_node, symbolic=True) or 1
+        nr1 = refractive_index(from_node, to_node, symbolic=True)
+        nr2 = refractive_index(to_node, from_node, symbolic=True)
 
         alpha1 = np.radians(alpha)
         # we get alpha2 from Snell's law
@@ -591,8 +591,8 @@ class Beamsplitter(Surface):
 
         ws = BeamsplitterWorkspace(self, sim, refill)
         # This assumes that nr1/nr2 cannot change during a simulation
-        ws.nr1 = refractive_index(self.p1) or refractive_index(self.p2) or 1
-        ws.nr2 = refractive_index(self.p3) or refractive_index(self.p4) or 1
+        ws.nr1 = refractive_index(self.p1, self.p2)  # or refractive_index(self.p2) or 1
+        ws.nr2 = refractive_index(self.p3, self.p4)  # or refractive_index(self.p4) or 1
 
         ws.carrier.set_fill_function(beamsplitter_carrier_fill)
         ws.signal.set_fill_function(beamsplitter_signal_fill)
@@ -603,34 +603,25 @@ class Beamsplitter(Surface):
                 ws.abcd_p1p2_x = self.ABCD(self.p1.i, self.p2.o, "x", copy=False)
                 ws.abcd_p1p2_y = self.ABCD(self.p1.i, self.p2.o, "y", copy=False)
             except TotalReflectionError:
-                ws.abcd_p1p2_x = None
-                ws.abcd_p1p2_y = None
+                raise
 
-                ws.K12.data[:] = 0
             try:
                 ws.abcd_p2p1_x = self.ABCD(self.p2.i, self.p1.o, "x", copy=False)
                 ws.abcd_p2p1_y = self.ABCD(self.p2.i, self.p1.o, "y", copy=False)
             except TotalReflectionError:
-                ws.abcd_p2p1_x = None
-                ws.abcd_p2p1_y = None
+                raise
 
-                ws.K21.data[:] = 0
             try:
                 ws.abcd_p3p4_x = self.ABCD(self.p3.i, self.p4.o, "x", copy=False)
                 ws.abcd_p3p4_y = self.ABCD(self.p3.i, self.p4.o, "y", copy=False)
             except TotalReflectionError:
-                ws.abcd_p3p4_x = None
-                ws.abcd_p3p4_y = None
+                raise
 
-                ws.K34.data[:] = 0
             try:
                 ws.abcd_p4p3_x = self.ABCD(self.p4.i, self.p3.o, "x", copy=False)
                 ws.abcd_p4p3_y = self.ABCD(self.p4.i, self.p3.o, "y", copy=False)
             except TotalReflectionError:
-                ws.abcd_p4p3_x = None
-                ws.abcd_p4p3_y = None
-
-                ws.K43.data[:] = 0
+                raise
 
             ws.abcd_p1p3_x = self.ABCD(self.p1.i, self.p3.o, "x", copy=False)
             ws.abcd_p1p3_y = self.ABCD(self.p1.i, self.p3.o, "y", copy=False)
@@ -640,75 +631,115 @@ class Beamsplitter(Surface):
             ws.abcd_p2p4_y = self.ABCD(self.p2.i, self.p4.o, "y", copy=False)
             ws.abcd_p4p2_x = self.ABCD(self.p4.i, self.p2.o, "x", copy=False)
             ws.abcd_p4p2_y = self.ABCD(self.p4.i, self.p2.o, "y", copy=False)
-            
+
             alpha2 = np.arcsin((ws.nr1 / ws.nr2) * np.sin(np.deg2rad(self.alpha.value)))
             cos_alpha = np.cos(np.deg2rad(self.alpha.value))
             cos_alpha2 = np.cos(alpha2)
 
-            ws.set_knm_info("P1i_P2o",
-                    alpha = self.alpha,
-                    is_transmission = False,
-                    nr_from = ws.nr1, nr_to = ws.nr1,
-                    beta_x = self.xbeta, beta_x_factor = 2,
-                    beta_y = self.ybeta, beta_y_factor = 2 * cos_alpha,
-                    abcd_x = ws.abcd_p1p2_x, abcd_y = ws.abcd_p1p2_y,
-                )
-            ws.set_knm_info("P2i_P1o",
-                    alpha = self.alpha,
-                    is_transmission = False,
-                    nr_from = ws.nr1, nr_to = ws.nr1,
-                    beta_x = self.xbeta, beta_x_factor = 2,
-                    beta_y = self.ybeta, beta_y_factor = 2 * cos_alpha,
-                    abcd_x = ws.abcd_p2p1_x, abcd_y = ws.abcd_p2p1_y,
-                )
-            ws.set_knm_info("P3i_P4o",
-                    alpha = self.alpha,
-                    is_transmission = False,
-                    nr_from = ws.nr2, nr_to = ws.nr2,
-                    beta_x = self.xbeta, beta_x_factor = 2,
-                    beta_y = self.ybeta, beta_y_factor = -2 * cos_alpha2,
-                    abcd_x = ws.abcd_p3p4_x, abcd_y = ws.abcd_p3p4_y,
-                )
-            ws.set_knm_info("P4i_P3o",
-                    alpha = self.alpha,
-                    is_transmission = False,
-                    nr_from = ws.nr2, nr_to = ws.nr2,
-                    beta_x = self.xbeta, beta_x_factor = 2,
-                    beta_y = self.ybeta, beta_y_factor = -2 * cos_alpha2,
-                    abcd_x = ws.abcd_p4p3_x, abcd_y = ws.abcd_p4p3_y,
-                )
-            ws.set_knm_info("P1i_P3o",
-                    alpha = self.alpha,
-                    is_transmission = True,
-                    nr_from = ws.nr1, nr_to = ws.nr2,
-                    beta_x = self.xbeta, beta_x_factor = -(1 - ws.nr1 / ws.nr2),
-                    beta_y = self.ybeta, beta_y_factor = -(1 - ws.nr1 / ws.nr2),
-                    abcd_x = ws.abcd_p1p3_x, abcd_y = ws.abcd_p1p3_y,
-                )
-            ws.set_knm_info("P3i_P1o",
-                    alpha = self.alpha,
-                    is_transmission = True,
-                    nr_from = ws.nr2, nr_to = ws.nr1,
-                    beta_x = self.xbeta, beta_x_factor = (1 - ws.nr2 / ws.nr1),
-                    beta_y = self.ybeta, beta_y_factor = (1 - ws.nr2 / ws.nr1),
-                    abcd_x = ws.abcd_p3p1_x, abcd_y = ws.abcd_p3p1_y,
-                )
-            ws.set_knm_info("P2i_P4o",
-                    alpha = self.alpha,
-                    is_transmission = True,
-                    nr_from = ws.nr1, nr_to = ws.nr2,
-                    beta_x = self.xbeta, beta_x_factor = -(1 - ws.nr1 / ws.nr2),
-                    beta_y = self.ybeta, beta_y_factor = -(1 - ws.nr1 / ws.nr2),
-                    abcd_x = ws.abcd_p2p4_x, abcd_y = ws.abcd_p2p4_y,
-                )
-            ws.set_knm_info("P4i_P2o",
-                    alpha = self.alpha,
-                    is_transmission = True,
-                    nr_from = ws.nr2, nr_to = ws.nr1,
-                    beta_x = self.xbeta, beta_x_factor = (1 - ws.nr2 / ws.nr1),
-                    beta_y = self.ybeta, beta_y_factor = (1 - ws.nr2 / ws.nr1),
-                    abcd_x = ws.abcd_p4p2_x, abcd_y = ws.abcd_p4p2_y,
-                )
+            ws.set_knm_info(
+                "P1i_P2o",
+                alpha=self.alpha,
+                is_transmission=False,
+                nr_from=ws.nr1,
+                nr_to=ws.nr1,
+                beta_x=self.xbeta,
+                beta_x_factor=2,
+                beta_y=self.ybeta,
+                beta_y_factor=2 * cos_alpha,
+                abcd_x=ws.abcd_p1p2_x,
+                abcd_y=ws.abcd_p1p2_y,
+            )
+            ws.set_knm_info(
+                "P2i_P1o",
+                alpha=self.alpha,
+                is_transmission=False,
+                nr_from=ws.nr1,
+                nr_to=ws.nr1,
+                beta_x=self.xbeta,
+                beta_x_factor=2,
+                beta_y=self.ybeta,
+                beta_y_factor=2 * cos_alpha,
+                abcd_x=ws.abcd_p2p1_x,
+                abcd_y=ws.abcd_p2p1_y,
+            )
+            ws.set_knm_info(
+                "P3i_P4o",
+                alpha=self.alpha,
+                is_transmission=False,
+                nr_from=ws.nr2,
+                nr_to=ws.nr2,
+                beta_x=self.xbeta,
+                beta_x_factor=2,
+                beta_y=self.ybeta,
+                beta_y_factor=-2 * cos_alpha2,
+                abcd_x=ws.abcd_p3p4_x,
+                abcd_y=ws.abcd_p3p4_y,
+            )
+            ws.set_knm_info(
+                "P4i_P3o",
+                alpha=self.alpha,
+                is_transmission=False,
+                nr_from=ws.nr2,
+                nr_to=ws.nr2,
+                beta_x=self.xbeta,
+                beta_x_factor=2,
+                beta_y=self.ybeta,
+                beta_y_factor=-2 * cos_alpha2,
+                abcd_x=ws.abcd_p4p3_x,
+                abcd_y=ws.abcd_p4p3_y,
+            )
+            ws.set_knm_info(
+                "P1i_P3o",
+                alpha=self.alpha,
+                is_transmission=True,
+                nr_from=ws.nr1,
+                nr_to=ws.nr2,
+                beta_x=self.xbeta,
+                beta_x_factor=-(1 - ws.nr1 / ws.nr2),
+                beta_y=self.ybeta,
+                beta_y_factor=-(1 - ws.nr1 / ws.nr2),
+                abcd_x=ws.abcd_p1p3_x,
+                abcd_y=ws.abcd_p1p3_y,
+            )
+            ws.set_knm_info(
+                "P3i_P1o",
+                alpha=self.alpha,
+                is_transmission=True,
+                nr_from=ws.nr2,
+                nr_to=ws.nr1,
+                beta_x=self.xbeta,
+                beta_x_factor=(1 - ws.nr2 / ws.nr1),
+                beta_y=self.ybeta,
+                beta_y_factor=(1 - ws.nr2 / ws.nr1),
+                abcd_x=ws.abcd_p3p1_x,
+                abcd_y=ws.abcd_p3p1_y,
+            )
+            ws.set_knm_info(
+                "P2i_P4o",
+                alpha=self.alpha,
+                is_transmission=True,
+                nr_from=ws.nr1,
+                nr_to=ws.nr2,
+                beta_x=self.xbeta,
+                beta_x_factor=-(1 - ws.nr1 / ws.nr2),
+                beta_y=self.ybeta,
+                beta_y_factor=-(1 - ws.nr1 / ws.nr2),
+                abcd_x=ws.abcd_p2p4_x,
+                abcd_y=ws.abcd_p2p4_y,
+            )
+            ws.set_knm_info(
+                "P4i_P2o",
+                alpha=self.alpha,
+                is_transmission=True,
+                nr_from=ws.nr2,
+                nr_to=ws.nr1,
+                beta_x=self.xbeta,
+                beta_x_factor=(1 - ws.nr2 / ws.nr1),
+                beta_y=self.ybeta,
+                beta_y_factor=(1 - ws.nr2 / ws.nr1),
+                abcd_x=ws.abcd_p4p2_x,
+                abcd_y=ws.abcd_p4p2_y,
+            )
 
         return ws
 
