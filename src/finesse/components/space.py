@@ -108,6 +108,10 @@ class Space(Connector):
         # Modulation input
         self._add_port("phs", NodeType.ELECTRICAL)
         self.phs._add_node("i", NodeDirection.INPUT)
+        # strain input
+        self._add_port("h", NodeType.ELECTRICAL)
+        self.h._add_node("i", NodeDirection.INPUT)
+
         if portA is not None and portB is not None:
             self.connect(portA, portB)
         self.__changing_check = set((self.L, self.nr))
@@ -158,6 +162,8 @@ class Space(Connector):
         )
         self._register_node_coupling("SIGPHS_P1o", self.phs.i, self.p1.o)
         self._register_node_coupling("SIGPHS_P2o", self.phs.i, self.p2.o)
+        self._register_node_coupling("H_P1o", self.h.i, self.p1.o)
+        self._register_node_coupling("H_P2o", self.h.i, self.p2.o)
 
         # Set up symbolic ABCD matrices
         self.__symbolise_ABCDs()
