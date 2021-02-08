@@ -84,8 +84,11 @@ cdef class SpaceWorkspace(ConnectorWorkspace):
         # Only element B of ABCD matrix can change, store pointer
         # to compiled changing expression for this element here
         cy_expr* sym_abcd_B
-
         complex_t* couplings
+
+        Py_ssize_t car_p1o_rhs_idx
+        Py_ssize_t car_p2o_rhs_idx
+        Py_ssize_t car_p_num_hom
 
     cpdef compile_abcd_cy_exprs(self)
     cpdef update_parameter_values(self)

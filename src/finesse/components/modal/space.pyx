@@ -17,12 +17,15 @@ from cpython.ref cimport PyObject, Py_XINCREF, Py_XDECREF
 from libc.string cimport strcmp, memcpy
 from libc.stdlib cimport free, calloc
 
+
 ctypedef (double*, double*, double*, double*) ptr_tuple_4
+
 
 cdef extern from "constants.h":
     long double PI
     double C_LIGHT
     double DEG2RAD
+
 
 cdef class SpaceOpticalConnections:
     def __cinit__(self, MatrixSystemSolver mtx):
@@ -33,6 +36,7 @@ cdef class SpaceOpticalConnections:
         self.P2i_P1o = SubCCSView1DArray(Nf)
         self.opt_ptrs.P1i_P2o = <PyObject**>self.P1i_P2o.views
         self.opt_ptrs.P2i_P1o = <PyObject**>self.P2i_P1o.views
+
 
 cdef class SpaceSignalConnections(SpaceOpticalConnections):
     def __cinit__(self, MatrixSystemSolver mtx):
@@ -50,6 +54,7 @@ cdef class SpaceSignalConnections(SpaceOpticalConnections):
         self.sig_ptrs.SIGPHS_P2o = <PyObject***>self.SIGPHS_P2o.views
         self.sig_ptrs.H_P1o = <PyObject***>self.H_P1o.views
         self.sig_ptrs.H_P2o = <PyObject***>self.H_P2o.views
+
 
 cdef class SpaceValues(BaseCValues):
     def __init__(self):
@@ -76,6 +81,13 @@ cdef class SpaceWorkspace(ConnectorWorkspace):
         self.P1o_id = sim.carrier.node_id(owner.p1.o)
         self.P2i_id = sim.carrier.node_id(owner.p2.i)
         self.P2o_id = sim.carrier.node_id(owner.p2.o)
+
+        if sim.signal:
+            # If we have a signal simulation then we need to cache some indicies
+            # for grabbing data when filling
+            self.car_p1o_rhs_idx = sim.carrier.get_node_info(owner.p1.o)['rhs_index']
+            self.car_p2o_rhs_idx = sim.carrier.get_node_info(owner.p2.o)['rhs_index']
+            self.car_p_num_hom =   sim.carrier.get_node_info(owner.p1.o)['nhoms']
 
         self.couplings = <complex_t*> calloc(sim.model_data.num_HOMs, sizeof(complex_t))
         self.sym_abcd_B = NULL
@@ -179,6 +191,7 @@ cdef object c_space_carrier_fill(ConnectorWorkspace cws):
             ws.sim.model_data.homs_view
         )
 
+
 cdef inline void space_fill_optical_2_optical(
         space_optical_connections *conn,
         SpaceWorkspace ws,
@@ -235,11 +248,15 @@ cdef object c_space_signal_fill(ConnectorWorkspace cws):
         double ni, mi, gouy
         frequency_info_t *frequencies
         frequency_info_t *freq
+        double w_g, m_g, phi_g, w_0
+        const complex_t* c_p1_o = NULL
+        const complex_t* c_p2_o = NULL
+        complex_t z
 
     frequencies = ws.sim.signal.optical_frequencies.frequency_info
     size = ws.sim.signal.optical_frequencies.size
 
-    for i in range(size):
+    for i in range(size): # for each optical signal sideband
         freq = &frequencies[i]
         space_fill_optical_2_optical(
             oconns, ws, freq, pre_factor,
@@ -248,23 +265,54 @@ cdef object c_space_signal_fill(ConnectorWorkspace cws):
             ws.sim.model_data.homs_view
         )
 
+        # Reference for strain signal in a space...
+        # Interferometer responses to gravitational waves:
+        # Comparing Finesse simulations and analytical solutions
+        # Charlotte Bond, Daniel Brown and Andreas Freise
+        # LIGO DCC: T1300190
+        # https://arxiv.org/pdf/1306.6752.pdf
+        w_g = 2 * PI * ws.sim.model_data.fsig  # GW frequency [rad/s]
+        # What isn't really noted in the document is signals around multiple carrier
+        # fields, but this is really just a scaling of w0
+        w_0 = 2 * PI * (ws.sim.model_data.f0 + freq.f_car[0])
+        # 1/2 factor from Eq.7
+        m_g = -0.5 * w_0/w_g * np.sin(w_g * ws.sv.L / 2 / C_LIGHT) # GW signal per strain [1/h] Eq.14
+        phi_sb = - w_g * ws.sv.L / 2 / C_LIGHT # Eq.15
+        # audio order here takes care of minus sign options in Eq.17
+        z = 1j * m_g * cexp(1j * phi_sb * freq.audio_order) # i factor from pi/2 in Eq.17
+        # Carrier phase term in Eq.17 is included already using the out
+        # going field at the ports below
 
+        # Here we use the outgoing carrier field at each port.
+        # This ensures that we include any gouy phase terms, etc.
+        # that would otherwise need to be applied here as well,
+        # compared to using the incoming fields.
+        c_p1_o = &ws.sim.carrier.out_view[ws.sim.carrier.field_fast_2(
+            ws.car_p1o_rhs_idx,
+            ws.car_p_num_hom,
+            freq.audio_carrier_index,
+            0 # Select zeroth element, HOM storage is continuous in memory
+        )]
+        c_p2_o = &ws.sim.carrier.out_view[ws.sim.carrier.field_fast_2(
+            ws.car_p2o_rhs_idx,
+            ws.car_p_num_hom,
+            freq.audio_carrier_index,
+            0 # Select zeroth element, HOM storage is continuous in memory
+        )]
 
-        #     carrier = sim.DC
-        #     fs = sim.model.fsig.f.eval()
+        if sconns.H_P1o[0][freq.index]:
+            # Assume H only has a single frequency as input...
+            (<SubCCSView>sconns.H_P1o[0][freq.index]).fill_negative_za_zv (
+                z,
+                c_p1_o, 1 # 1D contiguous array from outview
+            )
 
-        #     # Carrier field amplitudes
-        #     _i = carrier.field(space.p1.i, freq.audio_carrier_index, 0)
-        #     c_p1_i = np.atleast_2d(carrier.out[_i:(_i + sim.nhoms)]).T
-
-        #     _i = carrier.field(space.p2.i, freq.audio_carrier_index, 0)
-        #     c_p2_i = np.atleast_2d(carrier.out[_i:(_i + sim.nhoms)]).T
-
-        #     if freq.audio_order < 0:
-        #         # Need to conjugate the carrier as we carry the conjugate of
-        #         # the lower sideband everywhere.
-        #         c_p1_i = c_p1_i.conj()
-        #         c_p2_i = c_p2_i.conj()
+        if sconns.H_P2o[0][freq.index]:
+            # Assume H only has a single frequency as input...
+            (<SubCCSView>sconns.H_P2o[0][freq.index]).fill_negative_za_zv (
+                z,
+                c_p2_o, 1 # 1D contiguous array from outview
+            )
 
         #     f_car = <double>carrier.frequencies[freq.audio_carrier_index].f
 
