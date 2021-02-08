@@ -14,12 +14,6 @@
 # documentation root, use os.path.abspath to make it absolute, like shown here.
 #
 
-# recommended for jupyter-execute
-import os
-
-package_path = os.path.abspath("../..")
-os.environ["PYTHONPATH"] = ":".join((package_path, os.environ.get("PYTHONPATH", "")))
-
 # ---------
 
 import datetime
@@ -64,6 +58,9 @@ needs_sphinx = "3.0.0"
 # Add any Sphinx extension module names here, as strings. They can be
 # extensions coming with Sphinx (named 'sphinx.ext.*') or your custom
 # ones.
+# Note that sphinxcontrib.rsvgconverter relies on an external converter
+# library being installed on the system 'librsvg'. This is only
+# needed for latex/pdf output.
 extensions = [
     "sphinx.ext.autodoc",
     "sphinx.ext.autosummary",
@@ -75,6 +72,7 @@ extensions = [
     "sphinx.ext.viewcode",
     "sphinxcontrib.bibtex",
     "sphinxcontrib.katex",
+    "sphinxcontrib.rsvgconverter",
     "sphinx_click",
     "finesse_sphinx",
     "numpydoc",
@@ -519,12 +517,12 @@ numpydoc_use_blockquotes = True
 # Don't show line numbers by default.
 jupyter_sphinx_linenos = False
 jupyter_sphinx_continue_linenos = False
-# removed 'image/svg+xml' for now as it caused 'no BoundingBox' errors in latex
 jupyter_execute_data_priority = [
-    "application/vnd.jupyter.widget-view+json",
     "text/html",
+    "image/svg+xml",
     "image/png",
     "image/jpeg",
     "text/latex",
     "text/plain",
+    "application/vnd.jupyter.widget-view+json",
 ]
