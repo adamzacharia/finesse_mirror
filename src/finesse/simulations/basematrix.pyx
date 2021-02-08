@@ -851,6 +851,9 @@ cdef class CarrierSignalMatrixSimulation:
     def build(self):
         from finesse.simulations.KLU import KLUMatrixSystemSolver
 
+        if self.model.fsig.f.is_changing and self.model.fsig.f.value is None:
+            raise Exception(f"Signal frequency is being changed but an initial value has not been set. Set initial value for `fsig` before running.")
+
         self.compute_signals = self.model.fsig.f.value is not None
         self.is_modal = self.model.is_modal
         self.initialise_model_data()
