@@ -204,6 +204,8 @@ class Space(Connector):
             ws.signal.connection_settings["P2i_P1o"] = ConnectionSetting.DIAGONAL
             ws.signal.connection_settings["SIGPHS_P1o"] = ConnectionSetting.DIAGONAL
             ws.signal.connection_settings["SIGPHS_P2o"] = ConnectionSetting.DIAGONAL
+            ws.signal.connection_settings["H_P1o"] = ConnectionSetting.DIAGONAL
+            ws.signal.connection_settings["H_P2o"] = ConnectionSetting.DIAGONAL
 
         # Initialise the ABCD matrix memory-views
         if sim.is_modal:

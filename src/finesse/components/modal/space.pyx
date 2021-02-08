@@ -302,14 +302,14 @@ cdef object c_space_signal_fill(ConnectorWorkspace cws):
 
         if sconns.H_P1o[0][freq.index]:
             # Assume H only has a single frequency as input...
-            (<SubCCSView>sconns.H_P1o[0][freq.index]).fill_negative_za_zv (
+            (<SubCCSView>sconns.H_P1o[0][freq.index]).fill_negative_za_zd_2 (
                 z,
                 c_p1_o, 1 # 1D contiguous array from outview
             )
 
         if sconns.H_P2o[0][freq.index]:
             # Assume H only has a single frequency as input...
-            (<SubCCSView>sconns.H_P2o[0][freq.index]).fill_negative_za_zv (
+            (<SubCCSView>sconns.H_P2o[0][freq.index]).fill_negative_za_zd_2 (
                 z,
                 c_p2_o, 1 # 1D contiguous array from outview
             )
