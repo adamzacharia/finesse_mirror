@@ -438,24 +438,29 @@ cdef void single_z_mechanical_frequency_signal_calc (
     # These fill a nHOMx1 matrix to compute RP force
     # Using 0th index as this function assume there is a
     # single mechanical frequency.
-    (<SubCCSView>conn.P1i_Fz[freq.index][z_freq_idx]).fill_negative_za_zmc (
-        -ws.field_to_Fz,
-        c_p1_i, 1, 1
-    )
-    (<SubCCSView>conn.P1o_Fz[freq.index][z_freq_idx]).fill_negative_za_zmc (
-        -ws.field_to_Fz,
-        c_p1_o, 1, 1
-    )
+    if conn.P1i_Fz[freq.index][z_freq_idx]:
+        (<SubCCSView>conn.P1i_Fz[freq.index][z_freq_idx]).fill_negative_za_zmc (
+            -ws.field_to_Fz,
+            c_p1_i, 1, 1
+        )
+    if conn.P1o_Fz[freq.index][z_freq_idx]:
+        (<SubCCSView>conn.P1o_Fz[freq.index][z_freq_idx]).fill_negative_za_zmc (
+            -ws.field_to_Fz,
+            c_p1_o, 1, 1
+        )
+
     # Minus sign as we force the mirror in the opposite
     # direction from the other side
-    (<SubCCSView>conn.P2i_Fz[freq.index][z_freq_idx]).fill_negative_za_zmc (
-        ws.field_to_Fz,
-        c_p2_i, 1, 1
-    )
-    (<SubCCSView>conn.P2o_Fz[freq.index][z_freq_idx]).fill_negative_za_zmc (
-        ws.field_to_Fz,
-        c_p2_o, 1, 1
-    )
+    if conn.P2i_Fz[freq.index][z_freq_idx]:
+        (<SubCCSView>conn.P2i_Fz[freq.index][z_freq_idx]).fill_negative_za_zmc (
+            ws.field_to_Fz,
+            c_p2_i, 1, 1
+        )
+    if conn.P2o_Fz[freq.index][z_freq_idx]:
+        (<SubCCSView>conn.P2o_Fz[freq.index][z_freq_idx]).fill_negative_za_zmc (
+            ws.field_to_Fz,
+            c_p2_o, 1, 1
+        )
 
     # -----------------------------------------------------------------
     # Mechanical to optical connections
@@ -476,22 +481,24 @@ cdef void single_z_mechanical_frequency_signal_calc (
 
     # -----------------------------------------------------------------
     # Signal generation z->p1.o
-    _tuning = cexp(1.0j * phase_shift)
-    (<SubCCSView>conn.Z_P1o[z_freq_idx][freq.index]).fill_negative_za_zmv (
-        ws.z_to_field*_tuning,
-        ws.K11.mtx.ptr, ws.K11.mtx.stride1, ws.K11.mtx.stride2,
-        c_p1_i, 1 # 1D contiguous array from outview
-    )
+    if conn.Z_P1o[z_freq_idx][freq.index]:
+        _tuning = cexp(1.0j * phase_shift)
+        (<SubCCSView>conn.Z_P1o[z_freq_idx][freq.index]).fill_negative_za_zmv (
+            ws.z_to_field*_tuning,
+            ws.K11.mtx.ptr, ws.K11.mtx.stride1, ws.K11.mtx.stride2,
+            c_p1_i, 1 # 1D contiguous array from outview
+        )
     # -----------------------------------------------------------------
     # Signal generation z->p2.o
     # extra 180 phase here as we're doing the opposite
     # modulation when looked at from the other side of the mirror
-    _ctuning = conj(_tuning)
-    (<SubCCSView>conn.Z_P2o[z_freq_idx][freq.index]).fill_negative_za_zmv (
-        -ws.z_to_field*_ctuning,
-        ws.K22.mtx.ptr, ws.K22.mtx.stride1, ws.K22.mtx.stride2,
-        c_p2_i, 1 # 1D contiguous array from outview
-    )
+    if conn.Z_P2o[z_freq_idx][freq.index]:
+        _ctuning = conj(_tuning)
+        (<SubCCSView>conn.Z_P2o[z_freq_idx][freq.index]).fill_negative_za_zmv (
+            -ws.z_to_field*_ctuning,
+            ws.K22.mtx.ptr, ws.K22.mtx.stride1, ws.K22.mtx.stride2,
+            c_p2_i, 1 # 1D contiguous array from outview
+        )
 
 
 mirror_fill_qnoise = FillFuncWrapper.make_from_ptr(c_mirror_fill_qnoise)

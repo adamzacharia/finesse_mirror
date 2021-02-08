@@ -31,6 +31,15 @@ cdef class MirrorValues(BaseCValues):
         double xbeta
         double ybeta
 
+cdef struct PyObject1DArray:
+    PyObject** ptr
+    Py_ssize_t size
+
+cdef struct PyObject2DArray:
+    PyObject*** ptr
+    Py_ssize_t size1
+    Py_ssize_t size2
+
 cdef struct mirror_optical_connections:
     PyObject** P1i_P1o
     PyObject** P1i_P2o

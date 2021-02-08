@@ -244,12 +244,10 @@ cdef class MatrixSystemSolver:
 
         self._submatrices  = {}
 
-        #print(f"Is signal {self.is_signal_matrix}")
-
         from finesse.components import FrequencyGenerator, Space
+        
         # Add in the diagonal elements of the matrix
         for n, node_info_idx in self.nodes_idx.items():
-            #print(n)
             node_inf = self._c_node_info[node_info_idx]
             Nsm = node_inf.nfreqs
             Neq = node_inf.nhoms
@@ -259,7 +257,7 @@ cdef class MatrixSystemSolver:
                 self._M.add_diagonal_elements(
                     Neq, fidx, f"I,node={n},f={freq},fidx={fidx},Neq={Neq}"
                 )
-
+                
         id_owner = -1
         # for everything that needs to fill the matrix...
         for ws in connector_workspaces:
@@ -267,14 +265,21 @@ cdef class MatrixSystemSolver:
             id_owner += 1
             ws.owner_id = id_owner # store the owner index
 
-            id_connection = -1
+            idx_connection = -1
             N_connections = owner._registered_connections
             SMs = []
 
             # For each connection this element wants...
             for name in owner._registered_connections:
                 #print(name)
-                id_connection += 1
+                idx_connection += 1
+
+                if self.is_signal_matrix:
+                    ws_conn = ws.signal.connections
+                    conn_settings = ws.signal.connection_settings
+                else:
+                    ws_conn = ws.carrier.connections
+                    conn_settings = ws.carrier.connection_settings
 
                 # convert weak ref (input, output)
                 nio = []
@@ -288,6 +293,19 @@ cdef class MatrixSystemSolver:
                     if (nio[0].type is not NodeType.OPTICAL
                         or nio[1].type is not NodeType.OPTICAL):
                         #print("excluded", name)
+                        continue
+                else:
+                    # elec and mech nodes from a connection are not all necessarily modelled
+                    # check if they are in the node list for this simulation
+                    if not (nio[0].full_name in self.nodes_idx and nio[1].full_name in self.nodes_idx):
+                        # If this connection hasn't been allocated then we set the
+                        # matrix view array which is stored in the workspace connections info
+                        # to None, so that fill methods can quickly check if they should
+                        # touch it or not
+                        idx_connection -= 1 # reduce connection idx count as we aren't allocating it now
+                        if not hasattr(ws_conn, name):
+                            setattr(ws_conn, name, None)
+                        setattr(ws_conn, name + "_idx", -1)
                         continue
 
                 dim = 0 # Dimension of the frequency coupling matrix
@@ -315,13 +333,6 @@ cdef class MatrixSystemSolver:
 
                 couples_f = is_freq_gen or (nio[0].type != nio[1].type) or does_f_couple is not None
                 #print(f"   is_freq_gen={is_freq_gen} couples_f={couples_f}")
-
-                if self.is_signal_matrix:
-                    ws_conn = ws.signal.connections
-                    conn_settings = ws.signal.connection_settings
-                else:
-                    ws_conn = ws.carrier.connections
-                    conn_settings = ws.carrier.connection_settings
 
                 if not hasattr(ws_conn, name):
                     if couples_f:
@@ -360,7 +371,7 @@ cdef class MatrixSystemSolver:
                         tags = []  # descriptive naming tags for submatrix key
                         key_name = re.sub(r"^[^.]*\.", "", name)
                         key_name = re.sub(r">[^.]*\.", ">", key_name)
-                        key = [id_owner, id_connection]
+                        key = [id_owner, idx_connection]
 
                         # Get simulation unique indices for submatrix
                         # position. How we get these depends on the type of
@@ -424,7 +435,7 @@ cdef class MatrixSystemSolver:
                                                   "Size of array of submatricies wrong, number of frequencies "
                                                   "assumed probably incorrect.")
 
-                            setattr(ws_conn, name + "_idx", id_connection)
+                            setattr(ws_conn, name + "_idx", idx_connection)
                             self._submatrices[tuple(key)] = SM
                             SMs.append(SM)
                         else:
@@ -851,8 +862,7 @@ cdef class CarrierSignalMatrixSimulation:
 
         if self.compute_signals:
             nodes = onodes.copy()
-            nodes.extend(self.model.mechanical_nodes)
-            nodes.extend(self.model.electrical_nodes)
+            nodes.extend(self.model.get_active_elec_mech_nodes())
             sf, mf, ef = self.generate_signal_frequencies(nodes, cf)
             self.signal = KLUMatrixSystemSolver("signal", nodes, sf, mf, ef, self.model_data.num_HOMs, True)
             self.initialise_noise_sources()
