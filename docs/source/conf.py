@@ -14,12 +14,6 @@
 # documentation root, use os.path.abspath to make it absolute, like shown here.
 #
 
-# recommended for jupyter-execute
-import os
-
-package_path = os.path.abspath("../..")
-os.environ["PYTHONPATH"] = ":".join((package_path, os.environ.get("PYTHONPATH", "")))
-
 # ---------
 
 import datetime
@@ -519,12 +513,12 @@ numpydoc_use_blockquotes = True
 # Don't show line numbers by default.
 jupyter_sphinx_linenos = False
 jupyter_sphinx_continue_linenos = False
-# removed 'image/svg+xml' for now as it caused 'no BoundingBox' errors in latex
 jupyter_execute_data_priority = [
-    "application/vnd.jupyter.widget-view+json",
     "text/html",
+    "image/svg+xml",
     "image/png",
     "image/jpeg",
     "text/latex",
     "text/plain",
+    "application/vnd.jupyter.widget-view+json",
 ]
