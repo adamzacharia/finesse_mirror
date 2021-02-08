@@ -37,6 +37,8 @@ cdef class ADWorkspace(MaskedDetectorWorkspace):
     def __init__(self, owner, sim):
         super().__init__(owner, sim)
         self.is_f_changing = owner.f.is_changing
+        if owner.f.eval() is None:
+            raise ValueError(f"{owner.f}: frequency value is `None`, check values have been set correctly.")
         fval = float(owner.f)
         fs = []
 
