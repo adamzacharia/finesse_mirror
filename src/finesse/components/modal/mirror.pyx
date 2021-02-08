@@ -508,8 +508,8 @@ cdef object c_mirror_fill_qnoise(ConnectorWorkspace cws):
     """
     cdef:
         MirrorWorkspace ws = cws
-        double L1
-        double L2
+        #double L1
+        #double L2
         mirror_noise_sources noises = ws.ns.ptrs
         frequency_info_t *freq
 
@@ -517,9 +517,9 @@ cdef object c_mirror_fill_qnoise(ConnectorWorkspace cws):
 
     for i in range(ws.sim.signal.optical_frequencies.size):
         freq = &(ws.sim.signal.optical_frequencies.frequency_info[i])
-        for j in range(ws.sim.signal.nhoms):
-            L1 = ws.mv.R * ws.K11_loss[j] + ws.mv.T * ws.K21_loss[j]
-            L2 = ws.mv.R * ws.K22_loss[j] + ws.mv.T * ws.K12_loss[j]
+        #for j in range(ws.sim.signal.nhoms):
+        #    L1 = ws.mv.R * ws.K11_loss[j] + ws.mv.T * ws.K21_loss[j]
+        #    L2 = ws.mv.R * ws.K22_loss[j] + ws.mv.T * ws.K12_loss[j]
 
         (<SubCCSView>noises.P1o[freq.index][freq.index]).fill_za(ws.mv.L / 2)
         (<SubCCSView>noises.P2o[freq.index][freq.index]).fill_za(ws.mv.L / 2)
