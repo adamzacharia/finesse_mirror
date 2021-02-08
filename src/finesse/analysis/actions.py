@@ -7,7 +7,7 @@ from finesse.solutions import BaseSolution
 from finesse.analysis.runners import run_axes_scan
 from finesse.solutions import ArraySolution
 from finesse.parameter import Parameter
-
+from finesse.solutions.base import ParameterChangingTreeNode
 import regex as re
 import logging
 import textwrap
@@ -47,7 +47,7 @@ class ActionWorkspace:
         self.fn_do = None
 
 
-class AnalysisStepInfo(finesse.solutions.base.ParameterChangingTreeNode):
+class AnalysisStepInfo(ParameterChangingTreeNode):
     def __init__(self, action, makes_solution=False, parameters_changing=tuple()):
         if action.name is None and makes_solution is True:
             raise Exception("A name must be supplied if an action produces a solution")
@@ -290,7 +290,7 @@ class XNaxis(StepParamND):
 
         if self.N == 0:
             raise Exception("XNaxis requires at least one axis to be specified")
-
+        # Here we map the XNaxis arguments to the StepParamND inputs
         self.__set_args = args
         new_args = []
 
@@ -309,13 +309,13 @@ class XNaxis(StepParamND):
             on_complete=on_complete,
         )
 
-    def setup(self, s_prev, sim):
-        # If the model has locks, set them up to happen on the
-        # pre-step of StepParamND action
-        if len(sim.model.locks) > 0:
-            self.pre_step = RunLocks(*sim.model.locks)
-
-        return super().setup(s_prev, sim)
+    # def setup(self, s_prev, sim):
+    #     # If the model has locks, set them up to happen on the
+    #     # pre-step of StepParamND action
+    #     if len(sim.model.locks) > 0:
+    #         self.pre_step = RunLocks(*sim.model.locks)
+            
+    #     return super().setup(s_prev, sim)
 
     def do(self, ws: StepParamNDWorkspace):
         model = ws.sim.model.deepcopy()
