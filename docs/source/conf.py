@@ -58,6 +58,9 @@ needs_sphinx = "3.0.0"
 # Add any Sphinx extension module names here, as strings. They can be
 # extensions coming with Sphinx (named 'sphinx.ext.*') or your custom
 # ones.
+# Note that sphinxcontrib.rsvgconverter relies on an external converter
+# library being installed on the system 'librsvg'. This is only
+# needed for latex/pdf output.
 extensions = [
     "sphinx.ext.autodoc",
     "sphinx.ext.autosummary",
@@ -69,6 +72,7 @@ extensions = [
     "sphinx.ext.viewcode",
     "sphinxcontrib.bibtex",
     "sphinxcontrib.katex",
+    "sphinxcontrib.rsvgconverter",
     "sphinx_click",
     "finesse_sphinx",
     "numpydoc",
