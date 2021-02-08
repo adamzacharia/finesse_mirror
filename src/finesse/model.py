@@ -2122,6 +2122,9 @@ class Model:
         if self.is_built:
             raise Exception("Model has already been built")
 
+        if frequencies:
+            raise NotImplementedError("Custom frequencies not implemented yet")
+        
         nx.freeze(self.network)
         self.__is_built = True
         self.__toggle_param_locks(True)
