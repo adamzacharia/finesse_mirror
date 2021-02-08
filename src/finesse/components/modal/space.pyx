@@ -276,8 +276,8 @@ cdef object c_space_signal_fill(ConnectorWorkspace cws):
         # fields, but this is really just a scaling of w0
         w_0 = 2 * PI * (ws.sim.model_data.f0 + freq.f_car[0])
         # 1/2 factor from Eq.7
-        m_g = -0.5 * w_0/w_g * np.sin(w_g * ws.sv.L / 2 / C_LIGHT) # GW signal per strain [1/h] Eq.14
-        phi_sb = - w_g * ws.sv.L / 2 / C_LIGHT # Eq.15
+        m_g = -0.5 * w_0/w_g * np.sin(w_g * ws.sv.L * ws.sv.nr / 2 / C_LIGHT) # GW signal per strain [1/h] Eq.14
+        phi_sb = - w_g * ws.sv.L * ws.sv.nr / 2 / C_LIGHT # Eq.15
         # audio order here takes care of minus sign options in Eq.17
         z = 1j * m_g * cexp(1j * phi_sb * freq.audio_order) # i factor from pi/2 in Eq.17
         # Carrier phase term in Eq.17 is included already using the out
