@@ -2037,7 +2037,7 @@ class Model:
         """
         return filter(lambda x: isinstance(x, element_type), self.elements.values())
 
-    def get_active_elec_mech_nodes(model):
+    def get_active_elec_mech_nodes(self):
         """Returns the electrical and mechanical nodes that are
         active in a model, i.e. ones that need to be solved
         for because:
@@ -2060,9 +2060,9 @@ class Model:
         import itertools
 
         active = []
-        for node in itertools.chain(model.mechanical_nodes, model.electrical_nodes):
-            iedges = model.network.in_edges(node.full_name)
-            oedges = model.network.out_edges(node.full_name)
+        for node in itertools.chain(self.mechanical_nodes, self.electrical_nodes):
+            iedges = self.network.in_edges(node.full_name)
+            oedges = self.network.out_edges(node.full_name)
             # For a node to be potentially active it needs to have
             # both input and output edges
             is_active = len(iedges) > 0 and len(oedges) > 0
@@ -2073,7 +2073,6 @@ class Model:
             # if this node has an optical input and an output edge
             # TODO ddb
             #is_active |= iedges
-            
             if is_active:
                 active.append(node)
 
