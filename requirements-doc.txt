@@ -9,3 +9,4 @@ sphinx-click == 2.5.0
 jupyter-sphinx == 0.3.2
 numpydoc == 1.1.0
 reslate >= 0.54.0
+sphinxcontrib-svg2pdfconverter
