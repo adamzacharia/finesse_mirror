@@ -88,6 +88,7 @@ cdef class SpaceWorkspace(ConnectorWorkspace):
             self.car_p1o_rhs_idx = sim.carrier.get_node_info(owner.p1.o)['rhs_index']
             self.car_p2o_rhs_idx = sim.carrier.get_node_info(owner.p2.o)['rhs_index']
             self.car_p_num_hom =   sim.carrier.get_node_info(owner.p1.o)['nhoms']
+            self.strain_signal_enabled = owner.h.i.full_name in sim.signal.nodes
 
         self.couplings = <complex_t*> calloc(sim.model_data.num_HOMs, sizeof(complex_t))
         self.sym_abcd_B = NULL
@@ -247,72 +248,79 @@ cdef object c_space_signal_fill(ConnectorWorkspace cws):
         int n, m, i
         double ni, mi, gouy
         frequency_info_t *frequencies
-        frequency_info_t *freq
-        double w_g, m_g, phi_g, w_0
-        const complex_t* c_p1_o = NULL
-        const complex_t* c_p2_o = NULL
-        complex_t z
-
+        
     frequencies = ws.sim.signal.optical_frequencies.frequency_info
     size = ws.sim.signal.optical_frequencies.size
 
     for i in range(size): # for each optical signal sideband
-        freq = &frequencies[i]
         space_fill_optical_2_optical(
-            oconns, ws, freq, pre_factor,
+            oconns, ws, &frequencies[i], pre_factor,
             gouy_x, gouy_y,
             ws.sim.model_data.zero_tem00_gouy,
             ws.sim.model_data.homs_view
         )
 
-        # Reference for strain signal in a space...
-        # Interferometer responses to gravitational waves:
-        # Comparing Finesse simulations and analytical solutions
-        # Charlotte Bond, Daniel Brown and Andreas Freise
-        # LIGO DCC: T1300190
-        # https://arxiv.org/pdf/1306.6752.pdf
-        w_g = 2 * PI * ws.sim.model_data.fsig  # GW frequency [rad/s]
-        # What isn't really noted in the document is signals around multiple carrier
-        # fields, but this is really just a scaling of w0
-        w_0 = 2 * PI * (ws.sim.model_data.f0 + freq.f_car[0])
-        # 1/2 factor from Eq.7
-        m_g = - 0.5 * w_0/w_g * np.sin(w_g * ws.sv.L * ws.sv.nr / 2 / C_LIGHT) # GW signal per strain [1/h] Eq.14
-        phi_sb = - w_g * ws.sv.L * ws.sv.nr / 2 / C_LIGHT # Eq.15
-        # audio order here takes care of minus sign options in Eq.17
-        z = 1j*m_g * cexp(1j * phi_sb * freq.audio_order) # i factor from pi/2 in Eq.17
-        # Carrier phase term in Eq.17 is included already using the out
-        # going field at the ports below
+    if ws.strain_signal_enabled:
+        for i in range(size): # for each optical signal sideband
+            strain_signal_fill(sconns, ws, &frequencies[i])
 
-        # Here we use the outgoing carrier field at each port.
-        # This ensures that we include any gouy phase terms, etc.
-        # that would otherwise need to be applied here as well,
-        # compared to using the incoming fields.
-        c_p1_o = &ws.sim.carrier.out_view[ws.sim.carrier.field_fast_2(
-            ws.car_p1o_rhs_idx,
-            ws.car_p_num_hom,
-            freq.audio_carrier_index,
-            0 # Select zeroth element, HOM storage is continuous in memory
-        )]
-        c_p2_o = &ws.sim.carrier.out_view[ws.sim.carrier.field_fast_2(
-            ws.car_p2o_rhs_idx,
-            ws.car_p_num_hom,
-            freq.audio_carrier_index,
-            0 # Select zeroth element, HOM storage is continuous in memory
-        )]
+cdef void strain_signal_fill(
+    space_signal_connections *sconns,
+    SpaceWorkspace ws,
+    frequency_info_t *freq
+):
+    cdef:
+        double w_g, m_g, phi_g, w_0
+        const complex_t* c_p1_o = NULL
+        const complex_t* c_p2_o = NULL
+        complex_t z
 
-        if sconns.H_P1o[0][freq.index]:
-            # Assume H only has a single frequency as input...
-            (<SubCCSView>sconns.H_P1o[0][freq.index]).fill_negative_za_zd_2 (
-                z,
-                c_p1_o, 1 # 1D contiguous array from outview
-            )
+    # Reference for strain signal over a space...
+    # Interferometer responses to gravitational waves:
+    # Comparing Finesse simulations and analytical solutions
+    # Charlotte Bond, Daniel Brown and Andreas Freise
+    # LIGO DCC: T1300190
+    # https://arxiv.org/pdf/1306.6752.pdf
+    w_g = 2 * PI * ws.sim.model_data.fsig  # GW frequency [rad/s]
+    # What isn't really noted in the document is signals around multiple carrier
+    # fields, but this is really just a scaling of w0
+    w_0 = 2 * PI * (ws.sim.model_data.f0 + freq.f_car[0])
+    # 1/2 factor from Eq.7
+    m_g = - 0.5 * w_0/w_g * np.sin(w_g * ws.sv.L * ws.sv.nr / 2 / C_LIGHT) # GW signal per strain [1/h] Eq.14
+    phi_sb = - w_g * ws.sv.L * ws.sv.nr / 2 / C_LIGHT # Eq.15
+    # audio order here takes care of minus sign options in Eq.17
+    z = 1j*m_g * cexp(1j * phi_sb * freq.audio_order) # i factor from pi/2 in Eq.17
+    # Carrier phase term in Eq.17 is included already using the out
+    # going field at the ports below
 
-        if sconns.H_P2o[0][freq.index]:
-            # Assume H only has a single frequency as input...
-            (<SubCCSView>sconns.H_P2o[0][freq.index]).fill_negative_za_zd_2 (
-                z,
-                c_p2_o, 1 # 1D contiguous array from outview
-            )
+    # Here we use the outgoing carrier field at each port.
+    # This ensures that we include any gouy phase terms, etc.
+    # that would otherwise need to be applied here as well,
+    # compared to using the incoming fields.
+    c_p1_o = &ws.sim.carrier.out_view[ws.sim.carrier.field_fast_2(
+        ws.car_p1o_rhs_idx,
+        ws.car_p_num_hom,
+        freq.audio_carrier_index,
+        0 # Select zeroth element, HOM storage is continuous in memory
+    )]
+    c_p2_o = &ws.sim.carrier.out_view[ws.sim.carrier.field_fast_2(
+        ws.car_p2o_rhs_idx,
+        ws.car_p_num_hom,
+        freq.audio_carrier_index,
+        0 # Select zeroth element, HOM storage is continuous in memory
+    )]
+
+    if sconns.H_P1o[0][freq.index]:
+        # Assume H only has a single frequency as input...
+        (<SubCCSView>sconns.H_P1o[0][freq.index]).fill_negative_za_zd_2 (
+            z, c_p1_o, 1 # 1D contiguous array from outview
+        )
+
+    if sconns.H_P2o[0][freq.index]:
+        # Assume H only has a single frequency as input...
+        (<SubCCSView>sconns.H_P2o[0][freq.index]).fill_negative_za_zd_2 (
+            z, c_p2_o, 1 # 1D contiguous array from outview
+        )
 
         #     f_car = <double>carrier.frequencies[freq.audio_carrier_index].f
 
