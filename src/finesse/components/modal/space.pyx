@@ -89,6 +89,7 @@ cdef class SpaceWorkspace(ConnectorWorkspace):
             self.car_p2o_rhs_idx = sim.carrier.get_node_info(owner.p2.o)['rhs_index']
             self.car_p_num_hom =   sim.carrier.get_node_info(owner.p1.o)['nhoms']
             self.strain_signal_enabled = owner.h.i.full_name in sim.signal.nodes
+            self.phase_signal_enabled = owner.phs.i.full_name in sim.signal.nodes
 
         self.couplings = <complex_t*> calloc(sim.model_data.num_HOMs, sizeof(complex_t))
         self.sym_abcd_B = NULL
@@ -264,6 +265,53 @@ cdef object c_space_signal_fill(ConnectorWorkspace cws):
         for i in range(size): # for each optical signal sideband
             strain_signal_fill(sconns, ws, &frequencies[i])
 
+    if ws.phase_signal_enabled:
+        for i in range(size): # for each optical signal sideband
+            phase_signal_fill(sconns, ws, &frequencies[i])
+
+
+cdef inline void phase_signal_fill(
+    space_signal_connections *sconns,
+    SpaceWorkspace ws,
+    frequency_info_t *freq
+):
+    cdef:
+        double A, f_c
+        const complex_t* c_p1_o = NULL
+        const complex_t* c_p2_o = NULL
+        complex_t z = -1j * 0.5 # Just some pure phase modulation on the space outputs
+        # Minus sign here because we model phase propagation as exp(-1j*(phi+A sin(Omega*t)))
+
+    # Here we use the outgoing carrier field at each port.
+    # This ensures that we include any gouy phase terms, etc.
+    # that would otherwise need to be applied here as well,
+    # compared to using the incoming fields.
+    c_p1_o = &ws.sim.carrier.out_view[ws.sim.carrier.field_fast_2(
+        ws.car_p1o_rhs_idx,
+        ws.car_p_num_hom,
+        freq.audio_carrier_index,
+        0 # Select zeroth element, HOM storage is continuous in memory
+    )]
+    c_p2_o = &ws.sim.carrier.out_view[ws.sim.carrier.field_fast_2(
+        ws.car_p2o_rhs_idx,
+        ws.car_p_num_hom,
+        freq.audio_carrier_index,
+        0 # Select zeroth element, HOM storage is continuous in memory
+    )]
+
+    if sconns.SIGPHS_P1o[0][freq.index]:
+        # Assume H only has a single frequency as input...
+        (<SubCCSView>sconns.SIGPHS_P1o[0][freq.index]).fill_negative_za_zd_2 (
+            z, c_p1_o, 1 # 1D contiguous array from outview
+        )
+
+    if sconns.SIGPHS_P2o[0][freq.index]:
+        # Assume H only has a single frequency as input...
+        (<SubCCSView>sconns.SIGPHS_P2o[0][freq.index]).fill_negative_za_zd_2 (
+            z, c_p2_o, 1 # 1D contiguous array from outview
+        )
+
+
 cdef void strain_signal_fill(
     space_signal_connections *sconns,
     SpaceWorkspace ws,
@@ -321,21 +369,6 @@ cdef void strain_signal_fill(
         (<SubCCSView>sconns.H_P2o[0][freq.index]).fill_negative_za_zd_2 (
             z, c_p2_o, 1 # 1D contiguous array from outview
         )
-
-        #     f_car = <double>carrier.frequencies[freq.audio_carrier_index].f
-
-        #     factor = 0.5 * epsilon0_c * sin(nr * L * 2 * PI * fs / (2 * C_LIGHT)) * (f0 + f_car) / fs
-        #     factor *= cexp(1j * (PI / 2 + nr * L * 2 * PI / C_LIGHT * (-f_car - 0.5 * freq.f)))
-
-        #     # TODO (pjj): these seem to be the correct equations from the manual, but don't match
-        #     # finesse 2 - where do the above equations come from?
-        #     #factor = 0.25 * (k0 / ks) * sin(ks * nr * L)
-        #     #factor *= cexp(1j * (-PI / 2 + (k0 + ks) * nr * L))
-
-        #     with sim.component_edge_fill(space, "phase_sig.i->p1.o", None, freq) as mat:
-        #         np.multiply(c_p2_i, factor, out=mat[:])
-        #     with sim.component_edge_fill(space, "phase_sig.i->p2.o", None, freq) as mat:
-        #         np.multiply(c_p1_i, factor, out=mat[:])
 
 
 space_set_gouy = GouyFuncWrapper.make_from_ptr(c_set_gouy_phase)

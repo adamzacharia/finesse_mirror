@@ -90,6 +90,7 @@ cdef class SpaceWorkspace(ConnectorWorkspace):
         Py_ssize_t car_p2o_rhs_idx
         Py_ssize_t car_p_num_hom
         bint strain_signal_enabled
+        bint phase_signal_enabled
 
     cpdef compile_abcd_cy_exprs(self)
     cpdef update_parameter_values(self)
