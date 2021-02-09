@@ -167,10 +167,12 @@ cdef class MirrorWorkspace(KnmConnectorWorkspace):
             self.car_p1i_rhs_idx = sim.carrier.get_node_info(owner.p1.i)['rhs_index']
             self.car_p2i_rhs_idx = sim.carrier.get_node_info(owner.p2.i)['rhs_index']
             self.car_p_num_hom =   sim.carrier.get_node_info(owner.p1.o)['nhoms']
-            # Get a reference to the mechanical node frequencies
-            fcnt = sim.signal.mechanical_frequencies[owner.mech.z]
-            self.z_mech_freqs = fcnt.frequency_info
-            self.z_mech_freqs_size = sim.signal.mechanical_frequencies[owner.mech.z].size
+            
+            if owner.mech.z.full_name in sim.signal.nodes:
+                # Get a reference to the mechanical node frequencies
+                fcnt = sim.signal.mechanical_frequencies[owner.mech.z]
+                self.z_mech_freqs = fcnt.frequency_info
+                self.z_mech_freqs_size = sim.signal.mechanical_frequencies[owner.mech.z].size
 
         self.sym_abcd_Cs[:] = [
             NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL
@@ -364,13 +366,7 @@ cdef void multiple_z_mechanical_freq_signal_calc (
     """
 
     cdef:
-        const complex_t* c_p1_i = NULL
-        const complex_t* c_p2_i = NULL
-        const complex_t* c_p1_o = NULL
-        const complex_t* c_p2_o = NULL
         Py_ssize_t i, j
-        frequency_info_t *c
-        frequency_info_t *s
         frequency_info_t *ofrequencies = ws.sim.carrier.optical_frequencies.frequency_info
         Py_ssize_t osize = ws.sim.carrier.optical_frequencies.size
         double fs, fc, fm
@@ -383,9 +379,7 @@ cdef void multiple_z_mechanical_freq_signal_calc (
 
             if (fc-fs == fm) or (fs-fc == fm):
                 single_z_mechanical_frequency_signal_calc(
-                    ws, conn, freq, phi,
-                    j,
-                    i
+                    ws, conn, freq, phi, j, i
                 )
 
 
