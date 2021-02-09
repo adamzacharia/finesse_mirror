@@ -256,7 +256,7 @@ cdef class CCSMatrix:
         for cb in self.__callbacks:
             cb._updateview_()
 
-    cdef np.ndarray get_matrix(self, SuiteSparse_long _from, SuiteSparse_long _to, complex_t** start_ptr):
+    cdef np.ndarray get_matrix(self, SuiteSparse_long _from, SuiteSparse_long _to, complex_t** start_ptr, SuiteSparse_long* from_rhs_index):
         """
         Returns the submatrix that describes the coupling from a given
         block to another. For example, if you know the index for the block
@@ -277,18 +277,31 @@ cdef class CCSMatrix:
             Index of the block for coupling from
         _to : int
             Index of the block for coupling to
+        start_ptr : complex_t**
+            where to store memory start pointer 
         """
         cdef:
             SuiteSparse_long cdx = 0 # index where subcolumn starts in values array
-            SuiteSparse_long rowcount = 0
+            SuiteSparse_long rowcount = 0 # number of non-zero rows in subcolumn
+            int i
 
             str _type = ""
             SuiteSparse_long sdx = 0 # actual row index where submatrix starts
 
             complex_t[:] ptr
 
+        from_rhs_index[0] = i = 0
+        # get the from block RHS vector index
+        for _ in self.sub_columns.values():
+            if i == _from:
+                break
+            else:
+                i+=1
+                from_rhs_index[0] += _.size
+
         # actual index in sparse format where this subcolumn starts
         cdx = self.sub_columns[_from].start
+        cols = self.sub_columns[_from].size
 
         # Loop over each submatrix in the subcolumn
         for _ in self.sub_columns[_from].submatrices:
@@ -303,8 +316,6 @@ cdef class CCSMatrix:
                 rowcount += _.rows
             else:
                 raise Exception("Unexpected result {}".format(_[0]))
-
-        cols = self.sub_columns[_from].size
 
         # get a memoryview of the entire subcolumn
         ptr = <complex_t[:(rowcount*cols)]>(self.values + cdx)
@@ -491,16 +502,16 @@ cdef class SubCCSView:
         # Here we store the numpy array wrapper for the memory location
         # as well as some details about it. The details are used in the
         # fast filling routines
-
+        
         cdef CCSMatrix m = self.M()
-        self.A = m.get_matrix(self._from, self._to, &self.ptr)
-
+        self.A = m.get_matrix(self._from, self._to, &self.ptr, &self.from_rhs_index)
         self.stride1 = self.A[:].strides[0]//16
-        self.size1 = self.A[:].shape[0]
-
         if len(self.A[:].strides) == 2:
             self.stride2 = self.A[:].strides[1]//16
             self.size2 = self.A[:].shape[1]
+            self.from_rhs_view = m.rhs_view[:, self.from_rhs_index:(self.from_rhs_index+self.size2)]
+        else:
+            self.from_rhs_view = m.rhs_view[:, self.from_rhs_index:(self.from_rhs_index+self.size1)]
 
     cdef void fill_za(self, complex_t a):
         raise NotImplementedError()
@@ -646,7 +657,6 @@ cdef class SubCCSMatrixView(SubCCSView):
                         self.ptr[i*self.stride1 + j*self.stride2] += M[i*s1 + k*s2] * V[k*sv]
                     self.ptr[i*self.stride1 + j*self.stride2] *= a
 
-######
     @cython.boundscheck(False)
     @cython.wraparound(False)
     @cython.initializedcheck(False)

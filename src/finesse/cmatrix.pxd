@@ -80,8 +80,7 @@ cdef class CCSMatrix:
         complex_t[:, ::1] rhs_view
 
         SuiteSparse_long   __nnz
-        int[:, :] viewa
-        dict sub_columns
+        readonly dict sub_columns
         dict diag_map
         list __callbacks
         object __weakref__
@@ -99,7 +98,7 @@ cdef class CCSMatrix:
     cdef unsigned request_rhs_view(self)
     cdef complex_t[::1] get_rhs_view(self, unsigned index)
     cpdef construct(self, complex_t diagonal_fill=?)
-    cdef np.ndarray get_matrix(self, SuiteSparse_long _from, SuiteSparse_long _to, complex_t** start_ptr)
+    cdef np.ndarray get_matrix(self, SuiteSparse_long _from, SuiteSparse_long _to, complex_t** start_ptr, SuiteSparse_long* from_rhs_index)
     cpdef clear_rhs(self, unsigned rhs_index=?)
     cpdef factor(self)
     cpdef refactor(self)
@@ -118,8 +117,10 @@ cdef class SubCCSView:
         readonly int size1
         readonly int size2
         readonly SuiteSparse_long start_idx
+        readonly SuiteSparse_long from_rhs_index
         complex_t* ptr
         np.ndarray A
+        readonly complex_t[:, ::1] from_rhs_view
 
     cdef void fill_za(self, complex_t a)
     cdef void fill_zd(self, complex_t[::1] D)
