@@ -26,6 +26,8 @@ cdef struct space_optical_connections:
 
 
 cdef struct space_signal_connections:
+    PyObject*** SIGAMP_P1o
+    PyObject*** SIGAMP_P2o
     PyObject*** SIGPHS_P1o
     PyObject*** SIGPHS_P2o
     PyObject*** H_P1o
@@ -47,11 +49,15 @@ cdef class SpaceSignalConnections(SpaceOpticalConnections):
     cdef public:
         int SIGPHS_P1o_idx
         int SIGPHS_P2o_idx
+        int SIGAMP_P1o_idx
+        int SIGAMP_P2o_idx
         int H_P1o_idx
         int H_P2o_idx
     cdef readonly:
         SubCCSView2DArray SIGPHS_P1o
         SubCCSView2DArray SIGPHS_P2o
+        SubCCSView2DArray SIGAMP_P1o
+        SubCCSView2DArray SIGAMP_P2o
         SubCCSView2DArray H_P1o
         SubCCSView2DArray H_P2o
     cdef:
@@ -91,6 +97,7 @@ cdef class SpaceWorkspace(ConnectorWorkspace):
         Py_ssize_t car_p_num_hom
         bint strain_signal_enabled
         bint phase_signal_enabled
+        bint amp_signal_enabled
 
     cpdef compile_abcd_cy_exprs(self)
     cpdef update_parameter_values(self)
