@@ -174,6 +174,9 @@ cdef class MirrorWorkspace(KnmConnectorWorkspace):
                 self.z_mech_freqs = fcnt.frequency_info
                 self.z_mech_freqs_size = sim.signal.mechanical_frequencies[owner.mech.z].size
 
+            # self.yaw_signal_enabled = owner.mech.yaw.full_name in sim.signal.nodes
+            # self.pitch_signal_enabled = owner.mech.pitch.full_name in sim.signal.nodes
+
         self.sym_abcd_Cs[:] = [
             NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL
         ]

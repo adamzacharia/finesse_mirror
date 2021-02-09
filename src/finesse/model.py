@@ -2063,11 +2063,12 @@ class Model:
         for node in itertools.chain(self.mechanical_nodes, self.electrical_nodes):
             iedges = self.network.in_edges(node.full_name)
             oedges = self.network.out_edges(node.full_name)
+            
             # For a node to be potentially active it needs to have
             # both input and output edges
             is_active = len(iedges) > 0 and len(oedges) > 0
-            # or it can have some outputs and be a signal gen input
-            is_active |= len(oedges) > 0 and node.has_signal_injection
+            # or it can be some signal gen input
+            is_active |= node.has_signal_injection
             # or this node might be used as some output
             is_active |= node.used_in_detector_output
             # if this node has an optical input and an output edge
@@ -2075,7 +2076,7 @@ class Model:
             #is_active |= iedges
             if is_active:
                 active.append(node)
-
+                
         return tuple(active)
 
     def _build(self, frequencies=None):
