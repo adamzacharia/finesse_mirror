@@ -166,6 +166,7 @@ cdef class MirrorWorkspace(KnmConnectorWorkspace):
         MirrorOpticalConnections mcc
         MirrorSignalConnections mcs
         MirrorNoiseSources ns
+        bint z_signal_enabled, yaw_signal_enabled, pitch_signal_enabled
 
         # Indices (in sim._c_node_info and sim.trace) of nodes
         Py_ssize_t P1i_id
@@ -195,6 +196,11 @@ cdef class MirrorWorkspace(KnmConnectorWorkspace):
 
         frequency_info_t *z_mech_freqs
         Py_ssize_t z_mech_freqs_size
+        frequency_info_t *yaw_mech_freqs
+        Py_ssize_t yaw_mech_freqs_size
+        frequency_info_t *pitch_mech_freqs
+        Py_ssize_t pitch_mech_freqs_size
+        
 
     cpdef compile_abcd_cy_exprs(self)
     cpdef update_parameter_values(self)

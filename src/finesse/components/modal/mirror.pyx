@@ -119,6 +119,7 @@ cdef class MirrorSignalConnections(MirrorOpticalConnections):
         self.sig_conn_ptrs.pitch_P1o = <PyObject***>self.pitch_P1o.views
         self.sig_conn_ptrs.pitch_P2o = <PyObject***>self.pitch_P2o.views
 
+
 cdef class MirrorNoiseSources:
     def __cinit__(self, MatrixSystemSolver mtx):
         cdef:
@@ -128,6 +129,7 @@ cdef class MirrorNoiseSources:
         self.P2o = SubCCSView2DArray(Nfo, Nfo)
         self.ptrs.P1o = <PyObject***>self.P1o.views
         self.ptrs.P2o = <PyObject***>self.P2o.views
+
 
 cdef class MirrorWorkspace(KnmConnectorWorkspace):
     def __init__(self, owner, CarrierSignalMatrixSimulation sim, refill):
@@ -168,14 +170,25 @@ cdef class MirrorWorkspace(KnmConnectorWorkspace):
             self.car_p2i_rhs_idx = sim.carrier.get_node_info(owner.p2.i)['rhs_index']
             self.car_p_num_hom =   sim.carrier.get_node_info(owner.p1.o)['nhoms']
             
-            if owner.mech.z.full_name in sim.signal.nodes:
+            self.z_signal_enabled = owner.mech.z.full_name in sim.signal.nodes
+            if self.z_signal_enabled:
                 # Get a reference to the mechanical node frequencies
                 fcnt = sim.signal.mechanical_frequencies[owner.mech.z]
                 self.z_mech_freqs = fcnt.frequency_info
                 self.z_mech_freqs_size = sim.signal.mechanical_frequencies[owner.mech.z].size
 
-            # self.yaw_signal_enabled = owner.mech.yaw.full_name in sim.signal.nodes
-            # self.pitch_signal_enabled = owner.mech.pitch.full_name in sim.signal.nodes
+            self.yaw_signal_enabled = owner.mech.yaw.full_name in sim.signal.nodes
+            if self.yaw_signal_enabled:
+                fcnt = sim.signal.mechanical_frequencies[owner.mech.yaw]
+                self.yaw_mech_freqs = fcnt.frequency_info
+                self.yaw_mech_freqs_size = sim.signal.mechanical_frequencies[owner.mech.yaw].size
+                #generate_alignment_scatter_matrix
+
+            self.pitch_signal_enabled = owner.mech.pitch.full_name in sim.signal.nodes
+            if self.yaw_signal_enabled:
+                fcnt = sim.signal.mechanical_frequencies[owner.mech.pitch]
+                self.pitch_mech_freqs = fcnt.frequency_info
+                self.pitch_mech_freqs_size = sim.signal.mechanical_frequencies[owner.mech.pitch].size
 
         self.sym_abcd_Cs[:] = [
             NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL
@@ -350,13 +363,65 @@ cdef object c_mirror_signal_fill(ConnectorWorkspace cws):
     ws.field_to_Fz = 1 / (C_LIGHT * ws.sim.model_data.x_scale)
 
     for i in range(size):
-        freq = &(frequencies[i])
-        mirror_fill_optical_2_optical(conn, ws, freq, _r, _it, phi)
+        mirror_fill_optical_2_optical(conn, ws, &(frequencies[i]), _r, _it, phi)
 
-        if ws.z_mech_freqs_size == 1:
-            single_z_mechanical_frequency_signal_calc(ws, sconn, freq, phi, 0, freq.audio_carrier_index)
-        else:
-            multiple_z_mechanical_freq_signal_calc(ws, sconn, freq, phi)
+    if ws.z_signal_enabled:
+        for i in range(size):
+            freq = &(frequencies[i])
+            if ws.z_mech_freqs_size == 1:
+                single_z_mechanical_frequency_signal_calc(ws, sconn,  freq, phi, 0, freq.audio_carrier_index)
+            else:
+                multiple_z_mechanical_freq_signal_calc(ws, sconn, freq, phi)
+
+    if ws.yaw_signal_enabled:
+        for i in range(size):
+            freq = &(frequencies[i])
+            if ws.yaw_mech_freqs_size == 1:
+                single_yaw_mechanical_frequency_signal_calc(ws, sconn,  freq, phi, 0, freq.audio_carrier_index)
+            else:
+                raise NotImplementedError()
+
+
+cdef void single_yaw_mechanical_frequency_signal_calc (
+        MirrorWorkspace ws,
+        mirror_signal_connections *conn,
+        frequency_info_t *freq, # audio sideband
+        double phi,
+        Py_ssize_t z_freq_idx,
+        Py_ssize_t carrier_index
+    ):
+    cdef:
+        complex_t _tuning, _ctuning
+        const complex_t* c_p1_i = NULL
+        const complex_t* c_p2_i = NULL
+        const complex_t* c_p1_o = NULL
+        const complex_t* c_p2_o = NULL
+
+    # Get incoming/outgoing carrier field amplitudes
+    c_p1_i = &ws.sim.carrier.out_view[ws.sim.carrier.field_fast_2(
+        ws.car_p1i_rhs_idx,
+        ws.car_p_num_hom,
+        carrier_index,
+        0
+    )]
+    c_p2_i = &ws.sim.carrier.out_view[ws.sim.carrier.field_fast_2(
+        ws.car_p2i_rhs_idx,
+        ws.car_p_num_hom,
+        carrier_index,
+        0
+    )]
+    c_p1_o = &ws.sim.carrier.out_view[ws.sim.carrier.field_fast_2(
+        ws.car_p1o_rhs_idx,
+        ws.car_p_num_hom,
+        carrier_index,
+        0
+    )]
+    c_p2_o = &ws.sim.carrier.out_view[ws.sim.carrier.field_fast_2(
+        ws.car_p2o_rhs_idx,
+        ws.car_p_num_hom,
+        carrier_index,
+        0
+    )]
 
 
 cdef void multiple_z_mechanical_freq_signal_calc (
@@ -433,8 +498,6 @@ cdef void single_z_mechanical_frequency_signal_calc (
     # - Longitudinal
     # -------------------------------------------------
     # These fill a nHOMx1 matrix to compute RP force
-    # Using 0th index as this function assume there is a
-    # single mechanical frequency.
     if conn.P1i_Fz[freq.index][z_freq_idx]:
         (<SubCCSView>conn.P1i_Fz[freq.index][z_freq_idx]).fill_negative_za_zmc (
             -ws.field_to_Fz,
@@ -526,3 +589,4 @@ cdef object c_mirror_fill_qnoise(ConnectorWorkspace cws):
         #)
             #(<SubCCSView>noises.P1o[freq.index]).ptr[j] = (L1 + ws.mv.L) / 2
             #(<SubCCSView>noises.P2o[freq.index]).ptr[j] = (L2 + ws.mv.L) / 2
+
