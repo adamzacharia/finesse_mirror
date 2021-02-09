@@ -73,7 +73,7 @@ cdef class KnmMatrix:
         self.mtx.size2 = matrix.shape[1]
         self.mtx.stride1 = matrix.strides[0]//sizeof(complex_t)
         self.mtx.stride2 = matrix.strides[1]//sizeof(complex_t)
-        
+
     @staticmethod
     def from_buffer(
         np.ndarray[complex_t, ndim=2, mode='c'] buffer,
@@ -383,7 +383,6 @@ cdef void knm_ws_init(
     kws.beta_factor = beta_factor
     kws.is_mm_changing = is_mismatch_changing
     kws.is_alignment_changing = is_alignment_changing
-    kws.total_reflection = False
 
     kws.cpow_cache_size = maxtem + 1
     kws.F_pow_cache = <complex_t*> calloc(kws.cpow_cache_size, sizeof(complex_t))
@@ -393,9 +392,6 @@ cdef void knm_ws_init(
 
     # compute the various parameters
     knm_ws_recompute(kws, q1, q2, beta)
-
-cdef inline void knm_ws_init_totalrefl(KnmWorkspace* kws) nogil:
-    kws.total_reflection = True
 
 cdef void knm_ws_free(KnmWorkspace* kws) nogil:
     if kws.F_pow_cache != NULL: free(kws.F_pow_cache)

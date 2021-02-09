@@ -7,17 +7,6 @@ from finesse.cymath.gaussbeam cimport transform_q
 from finesse.simulations.base cimport NodeBeamParam
 from finesse.simulations.basematrix cimport CarrierSignalMatrixSimulation
 from finesse.cmatrix cimport SubCCSView1DArray
-from finesse.knm cimport (
-    KnmMatrix,
-    KnmWorkspace,
-    knm_ws_init,
-    knm_ws_free,
-    knm_ws_is_changing,
-    knm_ws_recompute_mismatch,
-    compute_knm_matrix_bh,
-    reverse_gouy_phases,
-    zero_tem00_phase,
-)
 from finesse.symbols import Symbol
 
 from cpython.ref cimport PyObject

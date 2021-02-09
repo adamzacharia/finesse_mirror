@@ -26,7 +26,6 @@ cdef struct KnmWorkspace:
     bint aligned
     bint is_mm_changing
     bint is_alignment_changing
-    bint total_reflection
 
     complex_t q1
     complex_t q2
@@ -69,7 +68,6 @@ cdef void knm_ws_init(
     bint is_mismatch_changing=?,
     bint is_alignment_changing=?
 ) nogil
-cdef void knm_ws_init_totalrefl(KnmWorkspace* kws) nogil
 cdef void knm_ws_free(KnmWorkspace* kws) nogil
 
 cdef bint knm_ws_is_changing(KnmWorkspace* kws) nogil
