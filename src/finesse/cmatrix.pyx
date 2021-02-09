@@ -278,7 +278,7 @@ cdef class CCSMatrix:
         _to : int
             Index of the block for coupling to
         start_ptr : complex_t**
-            where to store memory start pointer 
+            where to store memory start pointer
         """
         cdef:
             SuiteSparse_long cdx = 0 # index where subcolumn starts in values array
@@ -502,10 +502,11 @@ cdef class SubCCSView:
         # Here we store the numpy array wrapper for the memory location
         # as well as some details about it. The details are used in the
         # fast filling routines
-        
+
         cdef CCSMatrix m = self.M()
         self.A = m.get_matrix(self._from, self._to, &self.ptr, &self.from_rhs_index)
         self.stride1 = self.A[:].strides[0]//16
+        self.size1 = self.A[:].shape[0]
         if len(self.A[:].strides) == 2:
             self.stride2 = self.A[:].strides[1]//16
             self.size2 = self.A[:].shape[1]
