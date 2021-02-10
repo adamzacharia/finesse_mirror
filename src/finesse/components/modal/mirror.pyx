@@ -352,6 +352,7 @@ cdef object c_mirror_signal_fill(ConnectorWorkspace cws):
         double _r = sqrt(ws.mv.R)
         double phi = radians(ws.mv.phi)
         Py_ssize_t i, size
+        mirror_optical_connections *car_conn = &ws.mcc.opt_conn_ptrs
         mirror_optical_connections *conn = &ws.mcs.opt_conn_ptrs
         mirror_signal_connections *sconn = &ws.mcs.sig_conn_ptrs
         frequency_info_t *freq
@@ -369,9 +370,9 @@ cdef object c_mirror_signal_fill(ConnectorWorkspace cws):
         for i in range(size):
             freq = &(frequencies[i])
             if ws.z_mech_freqs_size == 1:
-                single_z_mechanical_frequency_signal_calc(ws, sconn,  freq, phi, 0, freq.audio_carrier_index)
+                single_z_mechanical_frequency_signal_calc(ws, sconn, car_conn, freq, phi, 0, freq.audio_carrier_index)
             else:
-                multiple_z_mechanical_freq_signal_calc(ws, sconn, freq, phi)
+                multiple_z_mechanical_freq_signal_calc(ws, sconn, car_conn, freq, phi)
 
     if ws.yaw_signal_enabled:
         for i in range(size):
@@ -427,6 +428,7 @@ cdef void single_yaw_mechanical_frequency_signal_calc (
 cdef void multiple_z_mechanical_freq_signal_calc (
         MirrorWorkspace ws,
         mirror_signal_connections *conn,
+        mirror_optical_connections *car_conn,
         frequency_info_t *freq,
         double phi
     ):
@@ -447,13 +449,14 @@ cdef void multiple_z_mechanical_freq_signal_calc (
 
             if (fc-fs == fm) or (fs-fc == fm):
                 single_z_mechanical_frequency_signal_calc(
-                    ws, conn, freq, phi, j, i
+                    ws, conn, car_conn, freq, phi, j, i
                 )
 
 
 cdef void single_z_mechanical_frequency_signal_calc (
         MirrorWorkspace ws,
         mirror_signal_connections *conn,
+        mirror_optical_connections *car_conn,
         frequency_info_t *freq,
         double phi,
         Py_ssize_t z_freq_idx,
@@ -543,10 +546,8 @@ cdef void single_z_mechanical_frequency_signal_calc (
     # Signal generation z->p1.o
     if conn.Z_P1o[z_freq_idx][freq.index]:
         _tuning = cexp(1.0j * phase_shift)
-        (<SubCCSView>conn.Z_P1o[z_freq_idx][freq.index]).fill_negative_za_zmv (
-            ws.z_to_field*_tuning,
-            ws.K11.mtx.ptr, ws.K11.mtx.stride1, ws.K11.mtx.stride2,
-            c_p1_i, 1 # 1D contiguous array from outview
+        (<SubCCSView>conn.Z_P1o[z_freq_idx][freq.index]).fill_neg_prop_za (
+            (<SubCCSView>car_conn.P1i_P1o[carrier_index]), 0, ws.z_to_field, False
         )
     # -----------------------------------------------------------------
     # Signal generation z->p2.o
@@ -554,10 +555,8 @@ cdef void single_z_mechanical_frequency_signal_calc (
     # modulation when looked at from the other side of the mirror
     if conn.Z_P2o[z_freq_idx][freq.index]:
         _ctuning = conj(_tuning)
-        (<SubCCSView>conn.Z_P2o[z_freq_idx][freq.index]).fill_negative_za_zmv (
-            -ws.z_to_field*_ctuning,
-            ws.K22.mtx.ptr, ws.K22.mtx.stride1, ws.K22.mtx.stride2,
-            c_p2_i, 1 # 1D contiguous array from outview
+        (<SubCCSView>conn.Z_P2o[z_freq_idx][freq.index]).fill_neg_prop_za (
+            (<SubCCSView>car_conn.P2i_P2o[carrier_index]), 0, -ws.z_to_field, False
         )
 
 

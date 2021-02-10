@@ -568,6 +568,18 @@ cdef class SubCCSView:
     cdef void fill_negative_zm(self, complex_t[:,::1] M):
         raise NotImplementedError()
 
+    cdef void fill_prop_za_zm(self, SubCCSView V, int rhs_idx, complex_t a, complex_t[:,::1] M, bint increment):
+        raise NotImplementedError()
+
+    cdef void fill_neg_prop_za_zm(self, SubCCSView V, int rhs_idx, complex_t a, complex_t[:,::1] M, bint increment):
+        raise NotImplementedError()
+
+    cdef void fill_prop_za(self, SubCCSView V, int rhs_idx, complex_t a, bint increment):
+        raise NotImplementedError()
+
+    cdef void fill_neg_prop_za(self, SubCCSView V, int rhs_idx, complex_t a, bint increment):
+        raise NotImplementedError()
+
 
 cdef class SubCCSMatrixView(SubCCSView):
     """
@@ -661,15 +673,52 @@ cdef class SubCCSMatrixView(SubCCSView):
     @cython.boundscheck(False)
     @cython.wraparound(False)
     @cython.initializedcheck(False)
-    cpdef fill_prop_ccs_za_zm(self, SubCCSView V, int rhs_idx, complex_t a, complex_t[:,::1] M, bint increment):
+    cdef void fill_prop_za_zm(self, SubCCSView V, int rhs_idx, complex_t a, complex_t[:,::1] M, bint increment):
         # TODO ddb this can be optimised later once I know it works properly
         # For a given view of a matrix, propagate the current solved solution in it
         # then multiply it by some factor and apply some matrix operator to it
         V_rhs = np.atleast_2d(V.from_rhs_view[rhs_idx]).T
-        if increment:
-            self.view[:] += M @ (a * V.view @ V_rhs)
+        if self.conjugate_fill:
+            if increment:
+                self.view[:] += np.conj(M @ (a * V.view @ V_rhs))
+            else:
+                self.view[:] = np.conj(M @ (a * V.view @ V_rhs))
         else:
-            self.view[:] = M @ (a * V.view @ V_rhs)
+            if increment:
+                self.view[:] += M @ (a * V.view @ V_rhs)
+            else:
+                self.view[:] = M @ (a * V.view @ V_rhs)
+        
+    @cython.boundscheck(False)
+    @cython.wraparound(False)
+    @cython.initializedcheck(False)
+    cdef void fill_neg_prop_za_zm(self, SubCCSView V, int rhs_idx, complex_t a, complex_t[:,::1] M, bint increment):
+        self.fill_prop_za_zm(V, rhs_idx, -a, M, increment)
+
+    @cython.boundscheck(False)
+    @cython.wraparound(False)
+    @cython.initializedcheck(False)
+    cdef void fill_prop_za(self, SubCCSView V, int rhs_idx, complex_t a, bint increment):
+        # TODO ddb this can be optimised later once I know it works properly
+        # For a given view of a matrix, propagate the current solved solution in it
+        # then multiply it by some factor and apply some matrix operator to it
+        V_rhs = np.atleast_2d(V.from_rhs_view[rhs_idx]).T
+        if self.conjugate_fill:
+            if increment:
+                self.view[:] += np.conj(a * V.view @ V_rhs)
+            else:
+                self.view[:] = np.conj(a * V.view @ V_rhs)
+        else:
+            if increment:
+                self.view[:] += (a * V.view @ V_rhs)
+            else:
+                self.view[:] = (a * V.view @ V_rhs)
+    
+    @cython.boundscheck(False)
+    @cython.wraparound(False)
+    @cython.initializedcheck(False)
+    cdef void fill_neg_prop_za(self, SubCCSView V, int rhs_idx, complex_t a, bint increment):
+        self.fill_prop_za(V, rhs_idx, -a, increment)
 
     @cython.boundscheck(False)
     @cython.wraparound(False)

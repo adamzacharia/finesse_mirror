@@ -141,6 +141,11 @@ cdef class SubCCSView:
     cdef void fill_negative_za_zmv(self, complex_t a, const complex_t* M, int s1, int s2, const complex_t* V, int sv)
     cdef void fill_negative_zm(self, complex_t[:, ::1] M)
 
+    cdef void fill_prop_za_zm(self, SubCCSView V, int rhs_idx, complex_t a, complex_t[:,::1] M, bint increment)
+    cdef void fill_prop_za(self, SubCCSView V, int rhs_idx, complex_t a, bint increment)
+    cdef void fill_neg_prop_za_zm(self, SubCCSView V, int rhs_idx, complex_t a, complex_t[:,::1] M, bint increment)
+    cdef void fill_neg_prop_za(self, SubCCSView V, int rhs_idx, complex_t a, bint increment)
+
 
 cdef class SubCCSView1DArray:
     cdef PyObject** views
