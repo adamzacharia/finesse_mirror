@@ -105,9 +105,16 @@ class Space(Connector):
         self._add_port("p1", NodeType.OPTICAL)
         self._add_port("p2", NodeType.OPTICAL)
 
-        # Modulation input
+        # Phase modulation input
         self._add_port("phs", NodeType.ELECTRICAL)
         self.phs._add_node("i", NodeDirection.INPUT)
+        # Amplitude modulation input
+        self._add_port("amp", NodeType.ELECTRICAL)
+        self.amp._add_node("i", NodeDirection.INPUT)
+        # strain input
+        self._add_port("h", NodeType.ELECTRICAL)
+        self.h._add_node("i", NodeDirection.INPUT)
+
         if portA is not None and portB is not None:
             self.connect(portA, portB)
         self.__changing_check = set((self.L, self.nr))
@@ -158,6 +165,10 @@ class Space(Connector):
         )
         self._register_node_coupling("SIGPHS_P1o", self.phs.i, self.p1.o)
         self._register_node_coupling("SIGPHS_P2o", self.phs.i, self.p2.o)
+        self._register_node_coupling("SIGAMP_P1o", self.amp.i, self.p1.o)
+        self._register_node_coupling("SIGAMP_P2o", self.amp.i, self.p2.o)
+        self._register_node_coupling("H_P1o", self.h.i, self.p1.o)
+        self._register_node_coupling("H_P2o", self.h.i, self.p2.o)
 
         # Set up symbolic ABCD matrices
         self.__symbolise_ABCDs()
@@ -198,6 +209,10 @@ class Space(Connector):
             ws.signal.connection_settings["P2i_P1o"] = ConnectionSetting.DIAGONAL
             ws.signal.connection_settings["SIGPHS_P1o"] = ConnectionSetting.DIAGONAL
             ws.signal.connection_settings["SIGPHS_P2o"] = ConnectionSetting.DIAGONAL
+            ws.signal.connection_settings["SIGAMP_P1o"] = ConnectionSetting.DIAGONAL
+            ws.signal.connection_settings["SIGAMP_P2o"] = ConnectionSetting.DIAGONAL
+            ws.signal.connection_settings["H_P1o"] = ConnectionSetting.DIAGONAL
+            ws.signal.connection_settings["H_P2o"] = ConnectionSetting.DIAGONAL
 
         # Initialise the ABCD matrix memory-views
         if sim.is_modal:

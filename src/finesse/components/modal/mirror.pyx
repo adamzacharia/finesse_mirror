@@ -105,6 +105,7 @@ cdef class MirrorSignalConnections(MirrorOpticalConnections):
         self.sig_conn_ptrs.pitch_P1o = <PyObject***>self.pitch_P1o.views
         self.sig_conn_ptrs.pitch_P2o = <PyObject***>self.pitch_P2o.views
 
+
 cdef class MirrorNoiseSources:
     def __cinit__(self, MatrixSystemSolver mtx):
         cdef:
@@ -114,6 +115,7 @@ cdef class MirrorNoiseSources:
         self.P2o = SubCCSView2DArray(Nfo, Nfo)
         self.ptrs.P1o = <PyObject***>self.P1o.views
         self.ptrs.P2o = <PyObject***>self.P2o.views
+
 
 cdef class MirrorWorkspace(KnmConnectorWorkspace):
     def __init__(self, owner, CarrierSignalMatrixSimulation sim, refill):
@@ -153,10 +155,26 @@ cdef class MirrorWorkspace(KnmConnectorWorkspace):
             self.car_p1i_rhs_idx = sim.carrier.get_node_info(owner.p1.i)['rhs_index']
             self.car_p2i_rhs_idx = sim.carrier.get_node_info(owner.p2.i)['rhs_index']
             self.car_p_num_hom =   sim.carrier.get_node_info(owner.p1.o)['nhoms']
-            # Get a reference to the mechanical node frequencies
-            fcnt = sim.signal.mechanical_frequencies[owner.mech.z]
-            self.z_mech_freqs = fcnt.frequency_info
-            self.z_mech_freqs_size = sim.signal.mechanical_frequencies[owner.mech.z].size
+            
+            self.z_signal_enabled = owner.mech.z.full_name in sim.signal.nodes
+            if self.z_signal_enabled:
+                # Get a reference to the mechanical node frequencies
+                fcnt = sim.signal.mechanical_frequencies[owner.mech.z]
+                self.z_mech_freqs = fcnt.frequency_info
+                self.z_mech_freqs_size = sim.signal.mechanical_frequencies[owner.mech.z].size
+
+            self.yaw_signal_enabled = owner.mech.yaw.full_name in sim.signal.nodes
+            if self.yaw_signal_enabled:
+                fcnt = sim.signal.mechanical_frequencies[owner.mech.yaw]
+                self.yaw_mech_freqs = fcnt.frequency_info
+                self.yaw_mech_freqs_size = sim.signal.mechanical_frequencies[owner.mech.yaw].size
+                #generate_alignment_scatter_matrix
+
+            self.pitch_signal_enabled = owner.mech.pitch.full_name in sim.signal.nodes
+            if self.yaw_signal_enabled:
+                fcnt = sim.signal.mechanical_frequencies[owner.mech.pitch]
+                self.pitch_mech_freqs = fcnt.frequency_info
+                self.pitch_mech_freqs_size = sim.signal.mechanical_frequencies[owner.mech.pitch].size
 
         self.sym_abcd_Cs[:] = [
             NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL
@@ -320,6 +338,7 @@ cdef object c_mirror_signal_fill(ConnectorWorkspace cws):
         double _r = sqrt(ws.mv.R)
         double phi = radians(ws.mv.phi)
         Py_ssize_t i, size
+        mirror_optical_connections *car_conn = &ws.mcc.opt_conn_ptrs
         mirror_optical_connections *conn = &ws.mcs.opt_conn_ptrs
         mirror_signal_connections *sconn = &ws.mcs.sig_conn_ptrs
         frequency_info_t *freq
@@ -327,22 +346,75 @@ cdef object c_mirror_signal_fill(ConnectorWorkspace cws):
 
     size = ws.sim.signal.optical_frequencies.size
     frequencies = ws.sim.signal.optical_frequencies.frequency_info
-    ws.z_to_field = 1j * ws.sim.model_data.k0 * _r * ws.sim.model_data.x_scale
+    ws.z_to_field = 1j * ws.sim.model_data.k0 * ws.sim.model_data.x_scale
     ws.field_to_Fz = 1 / (C_LIGHT * ws.sim.model_data.x_scale)
 
     for i in range(size):
-        freq = &(frequencies[i])
-        mirror_fill_optical_2_optical(conn, ws, freq, _r, _it, phi)
+        mirror_fill_optical_2_optical(conn, ws, &(frequencies[i]), _r, _it, phi)
 
-        if ws.z_mech_freqs_size == 1:
-            single_z_mechanical_frequency_signal_calc(ws, sconn, freq, phi, 0, freq.audio_carrier_index)
-        else:
-            multiple_z_mechanical_freq_signal_calc(ws, sconn, freq, phi)
+    if ws.z_signal_enabled:
+        for i in range(size):
+            freq = &(frequencies[i])
+            if ws.z_mech_freqs_size == 1:
+                single_z_mechanical_frequency_signal_calc(ws, sconn, car_conn, freq, phi, 0, freq.audio_carrier_index)
+            else:
+                multiple_z_mechanical_freq_signal_calc(ws, sconn, car_conn, freq, phi)
+
+    if ws.yaw_signal_enabled:
+        for i in range(size):
+            freq = &(frequencies[i])
+            if ws.yaw_mech_freqs_size == 1:
+                single_yaw_mechanical_frequency_signal_calc(ws, sconn,  freq, phi, 0, freq.audio_carrier_index)
+            else:
+                raise NotImplementedError()
+
+
+cdef void single_yaw_mechanical_frequency_signal_calc (
+        MirrorWorkspace ws,
+        mirror_signal_connections *conn,
+        frequency_info_t *freq, # audio sideband
+        double phi,
+        Py_ssize_t z_freq_idx,
+        Py_ssize_t carrier_index
+    ):
+    cdef:
+        complex_t _tuning, _ctuning
+        const complex_t* c_p1_i = NULL
+        const complex_t* c_p2_i = NULL
+        const complex_t* c_p1_o = NULL
+        const complex_t* c_p2_o = NULL
+
+    # Get incoming/outgoing carrier field amplitudes
+    c_p1_i = &ws.sim.carrier.out_view[ws.sim.carrier.field_fast_2(
+        ws.car_p1i_rhs_idx,
+        ws.car_p_num_hom,
+        carrier_index,
+        0
+    )]
+    c_p2_i = &ws.sim.carrier.out_view[ws.sim.carrier.field_fast_2(
+        ws.car_p2i_rhs_idx,
+        ws.car_p_num_hom,
+        carrier_index,
+        0
+    )]
+    c_p1_o = &ws.sim.carrier.out_view[ws.sim.carrier.field_fast_2(
+        ws.car_p1o_rhs_idx,
+        ws.car_p_num_hom,
+        carrier_index,
+        0
+    )]
+    c_p2_o = &ws.sim.carrier.out_view[ws.sim.carrier.field_fast_2(
+        ws.car_p2o_rhs_idx,
+        ws.car_p_num_hom,
+        carrier_index,
+        0
+    )]
 
 
 cdef void multiple_z_mechanical_freq_signal_calc (
         MirrorWorkspace ws,
         mirror_signal_connections *conn,
+        mirror_optical_connections *car_conn,
         frequency_info_t *freq,
         double phi
     ):
@@ -350,13 +422,7 @@ cdef void multiple_z_mechanical_freq_signal_calc (
     """
 
     cdef:
-        const complex_t* c_p1_i = NULL
-        const complex_t* c_p2_i = NULL
-        const complex_t* c_p1_o = NULL
-        const complex_t* c_p2_o = NULL
         Py_ssize_t i, j
-        frequency_info_t *c
-        frequency_info_t *s
         frequency_info_t *ofrequencies = ws.sim.carrier.optical_frequencies.frequency_info
         Py_ssize_t osize = ws.sim.carrier.optical_frequencies.size
         double fs, fc, fm
@@ -369,15 +435,14 @@ cdef void multiple_z_mechanical_freq_signal_calc (
 
             if (fc-fs == fm) or (fs-fc == fm):
                 single_z_mechanical_frequency_signal_calc(
-                    ws, conn, freq, phi,
-                    j,
-                    i
+                    ws, conn, car_conn, freq, phi, j, i
                 )
 
 
 cdef void single_z_mechanical_frequency_signal_calc (
         MirrorWorkspace ws,
         mirror_signal_connections *conn,
+        mirror_optical_connections *car_conn,
         frequency_info_t *freq,
         double phi,
         Py_ssize_t z_freq_idx,
@@ -422,8 +487,6 @@ cdef void single_z_mechanical_frequency_signal_calc (
     # - Longitudinal
     # -------------------------------------------------
     # These fill a nHOMx1 matrix to compute RP force
-    # Using 0th index as this function assume there is a
-    # single mechanical frequency.
     if conn.P1i_Fz[freq.index][z_freq_idx]:
         (<SubCCSView>conn.P1i_Fz[freq.index][z_freq_idx]).fill_negative_za_zmc (
             -ws.field_to_Fz,
@@ -457,22 +520,21 @@ cdef void single_z_mechanical_frequency_signal_calc (
     # modulate the incoming and refl'd field so we have to propagate
     # the input
 
-    # Detuning phase is the phase the carrier picks up from reference point
-    # to the mirror surface, then scattered into a different frequency and
-    # propagated back to the reference point from the mirror surface.
-    #
-    # phase_shift = phi * (1 + car.f / f0) + phi * (1 + freq.f/f0)
-    #             = phi * (2 + (order*fsig + freq.f) / f0)
-    phase_shift = phi * (2 + (freq.f + freq.f_car[0]) / ws.sim.model_data.f0)
+    # As we are using the propagaged carrier, it already has the various phase
+    # static phase+amplitude factors, HOM scattering, etc. included, which is 
+    # useful as that means we don't duplicate the calculations here. However,
+    # the phase accumulated is slightly different, as frequency shift happens
+    # at the mirror so it picks up a slightly different detuning phase coming
+    # back from the mirror, here we correct that
+    phase_shift = phi * freq.f / ws.sim.model_data.f0
 
     # -----------------------------------------------------------------
     # Signal generation z->p1.o
     if conn.Z_P1o[z_freq_idx][freq.index]:
         _tuning = cexp(1.0j * phase_shift)
-        (<SubCCSView>conn.Z_P1o[z_freq_idx][freq.index]).fill_negative_za_zmv (
-            ws.z_to_field*_tuning,
-            ws.K11.mtx.ptr, ws.K11.mtx.stride1, ws.K11.mtx.stride2,
-            c_p1_i, 1 # 1D contiguous array from outview
+        # fill_prop_za as off-diagonal -1 is already included in the carrier connection
+        (<SubCCSView>conn.Z_P1o[z_freq_idx][freq.index]).fill_prop_za (
+            (<SubCCSView>car_conn.P1i_P1o[carrier_index]), 0, ws.z_to_field * _tuning, False
         )
     # -----------------------------------------------------------------
     # Signal generation z->p2.o
@@ -480,10 +542,9 @@ cdef void single_z_mechanical_frequency_signal_calc (
     # modulation when looked at from the other side of the mirror
     if conn.Z_P2o[z_freq_idx][freq.index]:
         _ctuning = conj(_tuning)
-        (<SubCCSView>conn.Z_P2o[z_freq_idx][freq.index]).fill_negative_za_zmv (
-            -ws.z_to_field*_ctuning,
-            ws.K22.mtx.ptr, ws.K22.mtx.stride1, ws.K22.mtx.stride2,
-            c_p2_i, 1 # 1D contiguous array from outview
+        # fill_prop_za as off-diagonal -1 is already included in the carrier connection
+        (<SubCCSView>conn.Z_P2o[z_freq_idx][freq.index]).fill_prop_za (
+            (<SubCCSView>car_conn.P2i_P2o[carrier_index]), 0, -ws.z_to_field * _ctuning, False
         )
 
 
@@ -494,8 +555,8 @@ cdef object c_mirror_fill_qnoise(ConnectorWorkspace cws):
     """
     cdef:
         MirrorWorkspace ws = cws
-        double L1
-        double L2
+        #double L1
+        #double L2
         mirror_noise_sources noises = ws.ns.ptrs
         frequency_info_t *freq
 
@@ -503,9 +564,9 @@ cdef object c_mirror_fill_qnoise(ConnectorWorkspace cws):
 
     for i in range(ws.sim.signal.optical_frequencies.size):
         freq = &(ws.sim.signal.optical_frequencies.frequency_info[i])
-        for j in range(ws.sim.signal.nhoms):
-            L1 = ws.mv.R * ws.K11_loss[j] + ws.mv.T * ws.K21_loss[j]
-            L2 = ws.mv.R * ws.K22_loss[j] + ws.mv.T * ws.K12_loss[j]
+        #for j in range(ws.sim.signal.nhoms):
+        #    L1 = ws.mv.R * ws.K11_loss[j] + ws.mv.T * ws.K21_loss[j]
+        #    L2 = ws.mv.R * ws.K22_loss[j] + ws.mv.T * ws.K12_loss[j]
 
         (<SubCCSView>noises.P1o[freq.index][freq.index]).fill_za(ws.mv.L / 2)
         (<SubCCSView>noises.P2o[freq.index][freq.index]).fill_za(ws.mv.L / 2)
@@ -515,3 +576,4 @@ cdef object c_mirror_fill_qnoise(ConnectorWorkspace cws):
         #)
             #(<SubCCSView>noises.P1o[freq.index]).ptr[j] = (L1 + ws.mv.L) / 2
             #(<SubCCSView>noises.P2o[freq.index]).ptr[j] = (L2 + ws.mv.L) / 2
+
