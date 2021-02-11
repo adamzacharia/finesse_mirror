@@ -209,13 +209,13 @@ def test_signal_refl_mech_z_model_sympy(signal_refl_mech_z_model):
     Er2 = Er.subs(z, z + m * sy.cos(Omega*t))
     Er3 = Er2.series(m, n=2).rewrite(sy.exp).removeO().expand()
     # Extract upper and lower signal side band terms
-    a = Wild('a')
-    b = Wild('b')
+    a = sy.Wild('a')
+    b = sy.Wild('b')
     expr = Er3
     fields = {0:0, 1:0, -1:0}
 
     for _ in expr.expand().args:
-        match = _.match(a*exp(b*1j*Omega*t))
+        match = _.match(a*sy.exp(b*1j*Omega*t))
     
         if match is None:
             fields[0] += _ * sy.exp(1j*phi) # phi propagation away from mirror
@@ -226,7 +226,7 @@ def test_signal_refl_mech_z_model_sympy(signal_refl_mech_z_model):
     values = {
         r : sy.sqrt(IFO.m1.R),
         E0: sy.sqrt(IFO.l1.P),
-        k: 2*pi/IFO.lambda0,
+        k: 2*sy.pi/IFO.lambda0,
         m: 1,  # signal amplitude 
         phi: np.deg2rad(IFO.m1.phi.value), # signal phase 
         z: 0,
