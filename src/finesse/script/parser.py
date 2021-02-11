@@ -257,7 +257,8 @@ class KatYACC(Parser):
         # terminal, and SLY doesn't track the lineno of non-terminals.
         try:
             params = p.params
-        except KeyError:
+        # Different error depending on SLY version...
+        except (KeyError, AttributeError):
             params = [], {}
 
         ret = p.PREAMBLE, params, p.lineno
@@ -352,7 +353,8 @@ class KatYACC(Parser):
     def action(self, p):
         try:
             params = p.params
-        except KeyError:
+        # Different error depending on SLY version...
+        except (KeyError, AttributeError):
             params = [], {}
 
         ret = p.ACTION, params
