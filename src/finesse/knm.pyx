@@ -132,8 +132,8 @@ cdef class KnmMatrix:
                 n2 = self.modes_view[j][0]
                 m2 = self.modes_view[j][1]
 
-                s += (f"{self.name}[{i}][{j}]: coupling {n1} {m1} "
-                      f"-> {n2} {m2} = {self.data_view[i][j]}\n")
+                s += (f"{self.name}[{j}][{i}]: {n1} {m1} "
+                      f"-> {n2} {m2} = {self.data_view[j][i]}\n")
 
         return s
 
@@ -509,7 +509,7 @@ cdef void knm_ws_recompute_misalignment(KnmWorkspace* kws, double beta) nogil:
         kws.ex = 0.5 * kws.XS * kws.X
 
         # and these correspond to the imag term of E^(x)
-        # i.e. exp(-ex) = exp(-Re(ex)) * exp(-Im(ex))
+        # i.e. exp(-ex) = exp(-Re(ex)) * exp(-i*Im(ex))
         #               = exp(-Re(ex)) * (cos(Im(ex)) - i*sin(Im(ex)))
         # we pre-calculate these for efficiency so that crotate2 can be used in k_mm
         kws.ex_cos_phase = cos(cimag(kws.ex))
