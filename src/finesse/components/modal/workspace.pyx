@@ -238,30 +238,28 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
             no_idx = self.onode_ids[2*info.to_port_idx+1]
             q_from = &self.sim.trace[ni_idx]
             q_to = &self.sim.trace[no_idx]
-            # always pass on transmission, don't on TIR for BS
-            if info.is_transmission or (not info.K_ws_x.total_reflection):
-                # if there's some changing Knm then we need to recompute it. Which parts need
-                # to be recomputed are decided here then performed
-                if info.K_ws_x.is_mm_changing:
-                    qx_from_trns = c_transform_q(info.abcd_x, q_from.qx, info.nr_from, info.nr_to)
-                    if info.beta_x == NULL:
-                        knm_ws_recompute_mismatch(info.K_ws_x, qx_from_trns, q_to.qx)
-                    else:
-                        knm_ws_recompute(info.K_ws_x, qx_from_trns, q_to.qx, info.beta_x[0])
 
-                elif info.K_ws_x.is_alignment_changing and info.beta_x != NULL:
-                    knm_ws_recompute_misalignment(info.K_ws_x, info.beta_x[0])
+            # if there's some changing Knm then we need to recompute it. Which parts need
+            # to be recomputed are decided here then performed
+            if info.K_ws_x.is_mm_changing:
+                qx_from_trns = c_transform_q(info.abcd_x, q_from.qx, info.nr_from, info.nr_to)
+                if info.beta_x == NULL:
+                    knm_ws_recompute_mismatch(info.K_ws_x, qx_from_trns, q_to.qx)
+                else:
+                    knm_ws_recompute(info.K_ws_x, qx_from_trns, q_to.qx, info.beta_x[0])
 
-            if info.is_transmission or (not info.K_ws_y.total_reflection):
-                if info.K_ws_y.is_mm_changing:
-                    qy_from_trns = c_transform_q(info.abcd_y, q_from.qy, info.nr_from, info.nr_to)
-                    if info.beta_y == NULL:
-                        knm_ws_recompute_mismatch(info.K_ws_y, qy_from_trns, q_to.qy)
-                    else:
-                        knm_ws_recompute(info.K_ws_y, qy_from_trns, q_to.qy, info.beta_y[0])
+            elif info.K_ws_x.is_alignment_changing and info.beta_x != NULL:
+                knm_ws_recompute_misalignment(info.K_ws_x, info.beta_x[0])
 
-                elif info.K_ws_y.is_alignment_changing and info.beta_y != NULL:
-                    knm_ws_recompute_misalignment(info.K_ws_y, info.beta_y[0])
+            if info.K_ws_y.is_mm_changing:
+                qy_from_trns = c_transform_q(info.abcd_y, q_from.qy, info.nr_from, info.nr_to)
+                if info.beta_y == NULL:
+                    knm_ws_recompute_mismatch(info.K_ws_y, qy_from_trns, q_to.qy)
+                else:
+                    knm_ws_recompute(info.K_ws_y, qy_from_trns, q_to.qy, info.beta_y[0])
+
+            elif info.K_ws_y.is_alignment_changing and info.beta_y != NULL:
+                knm_ws_recompute_misalignment(info.K_ws_y, info.beta_y[0])
 
     cdef void compute_scattering_matrices(KnmConnectorWorkspace self):
         cdef:

@@ -10,21 +10,6 @@ from finesse.cymath.gaussbeam cimport transform_q
 from finesse.cymath.math cimport exp, sqrt, cos, sin, asin
 from finesse.cymath.math cimport radians
 
-from finesse.knm cimport (
-    KnmMatrix,
-    KnmWorkspace,
-    knm_ws_init,
-    knm_ws_init_totalrefl,
-    knm_ws_free,
-    knm_ws_is_changing,
-    knm_ws_recompute,
-    knm_ws_recompute_misalignment,
-    compute_knm_matrix_bh,
-    reverse_gouy_phases,
-    zero_tem00_phase,
-    flip_odd_horizontal,
-    knm_loss
-)
 from finesse.cmatrix cimport SubCCSView, SubCCSView1DArray, SubCCSView2DArray
 from finesse.parameter cimport Parameter, ParameterState
 from finesse.symbols import Symbol

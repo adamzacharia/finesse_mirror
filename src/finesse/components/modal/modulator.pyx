@@ -6,17 +6,6 @@ from finesse.simulations.base cimport NodeBeamParam
 from finesse.simulations.basematrix cimport CarrierSignalMatrixSimulation, MatrixSystemSolver
 from finesse.frequency cimport frequency_info_t
 
-from finesse.knm cimport (
-    KnmMatrix,
-    KnmWorkspace,
-    knm_ws_init,
-    knm_ws_free,
-    knm_ws_is_changing,
-    knm_ws_recompute_mismatch,
-    compute_knm_matrix_bh,
-    reverse_gouy_phases,
-    zero_tem00_phase,
-)
 
 import numpy as np
 cimport numpy as np
@@ -37,7 +26,7 @@ cdef class ModulatorWorkspace(KnmConnectorWorkspace):
     def __init__(self, object owner, CarrierSignalMatrixSimulation sim, bint refill):
         from finesse.components.workspace import Connections
         super().__init__(owner, sim, refill, refill, Connections(), Connections())
-        
+
 
 def modulator_fill(object modulator, ModulatorWorkspace ws, MatrixSystemSolver mtx, connections, dict values, dict cporders, unicode
         mod_type, bint quantum_fill=False):

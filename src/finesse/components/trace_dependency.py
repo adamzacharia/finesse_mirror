@@ -57,7 +57,7 @@ class TraceDependency(ModelElement):
         Internally this will set the priority of this dependency to the
         current lowest priority in the model minus one.
         """
-        self.priority = self._model.trace_order[0].priority - 1
+        self.priority = self._model.trace_order[-1].priority - 1
 
 
 def _check_priority(value):
