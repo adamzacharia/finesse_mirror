@@ -122,12 +122,13 @@ class KatState:
         show_tracebacks(value)
 
     def print(
-        self, text, indent=0, error=False, exit_=False, exit_code=False, **kwargs
+        self, text=None, indent=0, error=False, exit_=False, exit_code=False, **kwargs
     ):
-        text = str(text)
+        if text:
+            text = str(text)
 
-        if indent > 0:
-            text = textwrap.indent(text, " " * 4)
+            if indent > 0:
+                text = textwrap.indent(text, " " * 4)
 
         click.secho(text, err=error, **kwargs)
 
@@ -135,29 +136,48 @@ class KatState:
             sys.exit(exit_code)
 
     def print_error(
-        self, title, exception_or_msg=None, exit_=True, exit_code=1, **kwargs
+        self, exception_or_msg, title=None, exit_=True, exit_code=1, **kwargs
     ):
-        if exception_or_msg is not None:
+        if title:
             self.print(title, error=True, fg="red", bold=True)
 
-            if self.debug and isinstance(exception_or_msg, BaseException):
-                # Print the full traceback.
-                import traceback
+        if self.debug and isinstance(exception_or_msg, BaseException):
+            # Print the full traceback.
+            from traceback import format_exception
 
-                # FIXME: use click stream.
-                exception_or_msg = traceback.format_exc()
+            # Only print the traceback part of the exception, because the message is printed below.
+            # FIXME: the `etype` is not used here, and the second parameter set to None results in
+            # "NoneType: None" being printed by `TracebackException` after the traceback...
+            etype, _, tb = sys.exc_info()
+            trace = "".join(format_exception(etype, None, tb))
+            self.print(trace, indent=1)
 
-            self.print(
-                exception_or_msg,
-                indent=1,
-                error=True,
-                fg="red",
-                exit_=True,
-                exit_code=1,
-                **kwargs,
-            )
+        try:
+            error_msg = exception_or_msg.rubric()
+            chunks = exception_or_msg.chunks()
+        except AttributeError:
+            # Format the whole error as red.
+            fg = "red"
         else:
-            self.print(title, error=True, fg="red", exit_=True, exit_code=1, **kwargs)
+            fg = None
+
+            # Format the error line as red.
+            msg = f"{error_msg}\n"
+            for bounds, is_error in chunks:
+                line = exception_or_msg.container.script(bounds)
+                chunkfg = "red" if is_error else None
+                msg += click.style(line, fg=chunkfg)
+
+            exception_or_msg = msg
+
+        self.print(
+            exception_or_msg,
+            error=True,
+            fg=fg,
+            exit_=exit_,
+            exit_code=exit_code,
+            **kwargs,
+        )
 
     def print_banner(self, kat_file=None, **kwargs):
         """Print Finesse banner."""
@@ -225,7 +245,7 @@ def parse_path(state, path, legacy=False, **error_kwargs):
         else:
             return parse_file(path)
     except Exception as error:
-        state.print_error(f"PARSING ERROR:", error, **error_kwargs)
+        state.print_error(error, title="PARSING ERROR:", **error_kwargs)
 
 
 def plot_graph(state, network, layout, graphviz=False):
@@ -235,7 +255,7 @@ def plot_graph(state, network, layout, graphviz=False):
         try:
             plot_graphviz(network, layout)
         except ImportError as e:
-            state.print_error("Dependency not installed", e)
+            state.print_error(e, title="Dependency not installed")
     else:
         plot_nx_graph(network, layout)
 
@@ -352,14 +372,14 @@ def run(
 
     try:
         solution = model.run()
-    except Exception as error:
-        state.print_error("ANALYSIS ERROR:", error)
+    except Exception as e:
+        state.print_error(e, title="ANALYSIS ERROR:")
 
     if trace:
         try:
             trace_solution = model.beam_trace()
-        except Exception as error:
-            state.print_error("TRACE ERROR:", error)
+        except Exception as e:
+            state.print_error(e, title="TRACE ERROR:")
 
         state.print("Trace:", fg="green", bold=True)
         state.print(trace_solution)
@@ -460,7 +480,7 @@ def config_reset(ctx):
     try:
         FinesseConfig.write_user_config(force=True)
     except Exception as e:
-        state.print_error("ERROR:", e)
+        state.print_error(e, title="ERROR:")
 
     state.print(f"Successfully reset user configuration.", fg="green", bold=True)
 
@@ -554,8 +574,8 @@ def mismatches(ctx, input_file, direction, legacy):
 
     try:
         model.print_cavity_mismatches(direction=direction)
-    except Exception as error:
-        state.print_error("TRACE ERROR:", error)
+    except Exception as e:
+        state.print_error(e, title="TRACE ERROR:")
 
 
 @cli.command()
@@ -607,8 +627,8 @@ def trace(
 
     try:
         trace_solution = model.propagate_beam(from_, to, symbolic=symbolic)
-    except Exception as error:
-        state.print_error("TRACE ERROR:", error)
+    except Exception as e:
+        state.print_error(e, title="TRACE ERROR:")
 
     state.print("Trace:", fg="green", bold=True)
     state.print(trace_solution)
@@ -678,8 +698,8 @@ def trace_animation(
 
     try:
         trace_solution = model.propagate_beam(from_, to, symbolic=True)
-    except Exception as error:
-        state.print_error("TRACE ERROR:", error)
+    except Exception as e:
+        state.print_error(e, title="TRACE ERROR:")
 
     def parse_param_sweep(param, scale, start, stop, step):
         import numpy as np
@@ -776,7 +796,7 @@ def ast(ctx, input_file, layout, graphviz):
     try:
         parser = builder._parse(script)
     except Exception as e:
-        state.print_error(f"PARSING ERROR:", e)
+        state.print_error(e, title="PARSING ERROR:")
 
     try:
         plot_graph(state, parser.ast, layout, graphviz)
