@@ -546,7 +546,8 @@ cdef void single_z_mechanical_frequency_signal_calc (
     # Signal generation z->p1.o
     if conn.Z_P1o[z_freq_idx][freq.index]:
         _tuning = cexp(1.0j * phase_shift)
-        (<SubCCSView>conn.Z_P1o[z_freq_idx][freq.index]).fill_neg_prop_za (
+        # fill_prop_za as off-diagonal -1 is already included in the carrier connection
+        (<SubCCSView>conn.Z_P1o[z_freq_idx][freq.index]).fill_prop_za (
             (<SubCCSView>car_conn.P1i_P1o[carrier_index]), 0, ws.z_to_field, False
         )
     # -----------------------------------------------------------------
@@ -555,7 +556,8 @@ cdef void single_z_mechanical_frequency_signal_calc (
     # modulation when looked at from the other side of the mirror
     if conn.Z_P2o[z_freq_idx][freq.index]:
         _ctuning = conj(_tuning)
-        (<SubCCSView>conn.Z_P2o[z_freq_idx][freq.index]).fill_neg_prop_za (
+        # fill_prop_za as off-diagonal -1 is already included in the carrier connection
+        (<SubCCSView>conn.Z_P2o[z_freq_idx][freq.index]).fill_prop_za (
             (<SubCCSView>car_conn.P2i_P2o[carrier_index]), 0, -ws.z_to_field, False
         )
 
