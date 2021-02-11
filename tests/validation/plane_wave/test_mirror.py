@@ -174,3 +174,60 @@ def test_mirror_tuning_reverse(reverse_model):
 
     assert_allclose(out["ad_trans"], transmitted, rtol=1e-5, atol=1e-8)
     assert_allclose(out["ad_refl"], reflected.conj(), rtol=1e-5, atol=1e-8)
+    
+@pytest.fixture
+def signal_refl_mech_z_model():
+    import finesse
+    IFO = finesse.Model()
+    IFO.parse(f"""
+    l l1 P=1
+    s s1 l1.p1 m1.p1 L=0
+    m m1 R=1 T=0 phi=100
+
+    ad carrier m1.p1.o 0
+    ad upper m1.p1.o &fsig.f
+    ad lower m1.p1.o -&fsig.f
+    fsig 100
+
+    sgen sig m1.mech.z
+    """)
+
+    return IFO
+
+def test_signal_refl_mech_z_model_sympy(signal_refl_mech_z_model):
+    import sympy as sy
+    IFO = signal_refl_mech_z_model
+    out = IFO.run()
+    m, k, t, z, Omega, phi = sy.var('m k t z Omega phi', real=True)
+    E0 = sy.var('E_0', real=False)
+    # extra minus sign here because we are 
+    # exp(-ikz) usual space propagator
+    # mirror normal motion for z is in the negative direction from port 1 side
+    Er = E0 * sy.exp(-1*-1j*k*2*z) 
+    Er2 = Er.subs(z, z + m * sy.cos(Omega*t + phi))
+    Er3 = Er2.series(m, n=2).rewrite(sy.exp).removeO().expand()
+    # Extract upper and lower signal side band terms
+    a = sy.Wild('a')
+    b = sy.Wild('b')
+    expr = Er3
+    fields = {0:0, 1:0, -1:0}
+
+    for _ in expr.expand().args:
+        match = _.match(a*sy.exp(b*1j*Omega*t))
+    
+        if match is None:
+            fields[0] += _
+        else:
+            fields[int(match[b])] += match[a]
+        
+    values = {
+        E0: sy.sqrt(IFO.l1.P),
+        k: 2*sy.pi/IFO.lambda0,
+        m: 1,  # signal amplitude 
+        phi: 0, # signal phase 
+        z: np.deg2rad(IFO.m1.phi.value)/(2*sy.pi/IFO.lambda0)
+    }
+
+    assert(abs(complex(fields[0].subs(values)) - out['carrier']) < 1e-10)
+    assert(abs(complex(fields[1].subs(values)) - out['upper']) < 1e-10)
+    assert(abs(complex(fields[-1].subs(values)) - out['lower']) < 1e-10)
