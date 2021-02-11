@@ -360,7 +360,7 @@ cdef object c_mirror_signal_fill(ConnectorWorkspace cws):
 
     size = ws.sim.signal.optical_frequencies.size
     frequencies = ws.sim.signal.optical_frequencies.frequency_info
-    ws.z_to_field = 1j * ws.sim.model_data.k0 * _r * ws.sim.model_data.x_scale
+    ws.z_to_field = 1j * ws.sim.model_data.k0 * ws.sim.model_data.x_scale
     ws.field_to_Fz = 1 / (C_LIGHT * ws.sim.model_data.x_scale)
 
     for i in range(size):
@@ -548,7 +548,7 @@ cdef void single_z_mechanical_frequency_signal_calc (
         _tuning = cexp(1.0j * phase_shift)
         # fill_prop_za as off-diagonal -1 is already included in the carrier connection
         (<SubCCSView>conn.Z_P1o[z_freq_idx][freq.index]).fill_prop_za (
-            (<SubCCSView>car_conn.P1i_P1o[carrier_index]), 0, ws.z_to_field*_tuning, False
+            (<SubCCSView>car_conn.P1i_P1o[carrier_index]), 0, ws.z_to_field * _tuning, False
         )
     # -----------------------------------------------------------------
     # Signal generation z->p2.o
@@ -558,7 +558,7 @@ cdef void single_z_mechanical_frequency_signal_calc (
         _ctuning = conj(_tuning)
         # fill_prop_za as off-diagonal -1 is already included in the carrier connection
         (<SubCCSView>conn.Z_P2o[z_freq_idx][freq.index]).fill_prop_za (
-            (<SubCCSView>car_conn.P2i_P2o[carrier_index]), 0, -ws.z_to_field*_ctuning, False
+            (<SubCCSView>car_conn.P2i_P2o[carrier_index]), 0, -ws.z_to_field * _ctuning, False
         )
 
 
