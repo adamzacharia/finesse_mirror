@@ -27,30 +27,40 @@ cdef struct KnmWorkspace:
     bint is_mm_changing
     bint is_alignment_changing
 
+    # Beam parameters for coupling from basis q1 -> q2
     complex_t q1
     complex_t q2
+    # Factor that applies to a tilt angle which yields
+    # the actual misalignment angle gamma
     double beta_factor
+    # Misalignment angle between the two systems
     double gamma
     double nr
     double lambda0
 
+    # The Gouy phases of q1 and q2, respectively. These are
+    # used in the reverse Gouy calculations.
     double gouy1
     double gouy2
 
+    # The following are mismatch parameters and dependencies
     complex_t K_conj
     complex_t k1
     double K0
     complex_t F
     complex_t FS
 
+    # These contain the misaligment parameters
     complex_t X
     complex_t XS
     complex_t ex
+    # pre-calculated cos and sin phases for application
+    # of imag part of E^(x) equation
     double ex_cos_phase
     double ex_sin_phase
 
     int cpow_cache_size
-    # caches for {F, FS, X, XS}**n
+    # Integer power caches for each of {F, FS, X, XS}
     complex_t* F_pow_cache
     complex_t* FS_pow_cache
     complex_t* X_pow_cache
