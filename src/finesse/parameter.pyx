@@ -3,7 +3,7 @@ cimport cython
 from copy import deepcopy
 import logging
 import numbers
-import regex as re
+import re
 import weakref
 
 #from finesse.element import ModelElement
@@ -306,7 +306,7 @@ cdef class Parameter:
 
         cdef bint is_symbol = isinstance(value, Symbol)
         setting_fn = ModelElement._setters[type(self.owner)][self.name]
-        
+
         if setting_fn is not None and not self.__resolving and not is_symbol:
             handle = setting_fn(self.owner)
             if not handle.has_been_called:
