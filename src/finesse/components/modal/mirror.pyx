@@ -534,13 +534,13 @@ cdef void single_z_mechanical_frequency_signal_calc (
     # modulate the incoming and refl'd field so we have to propagate
     # the input
 
-    # Detuning phase is the phase the carrier picks up from reference point
-    # to the mirror surface, then scattered into a different frequency and
-    # propagated back to the reference point from the mirror surface.
-    #
-    # phase_shift = phi * (1 + car.f / f0) + phi * (1 + freq.f/f0)
-    #             = phi * (2 + (order*fsig + freq.f) / f0)
-    phase_shift = phi * (2 + (freq.f + freq.f_car[0]) / ws.sim.model_data.f0)
+    # As we are using the propagaged carrier, it already has the various phase
+    # static phase+amplitude factors, HOM scattering, etc. included, which is 
+    # useful as that means we don't duplicate the calculations here. However,
+    # the phase accumulated is slightly different, as frequency shift happens
+    # at the mirror so it picks up a slightly different detuning phase coming
+    # back from the mirror, here we correct that
+    phase_shift = phi * freq.f / ws.sim.model_data.f0
 
     # -----------------------------------------------------------------
     # Signal generation z->p1.o
@@ -548,7 +548,7 @@ cdef void single_z_mechanical_frequency_signal_calc (
         _tuning = cexp(1.0j * phase_shift)
         # fill_prop_za as off-diagonal -1 is already included in the carrier connection
         (<SubCCSView>conn.Z_P1o[z_freq_idx][freq.index]).fill_prop_za (
-            (<SubCCSView>car_conn.P1i_P1o[carrier_index]), 0, ws.z_to_field, False
+            (<SubCCSView>car_conn.P1i_P1o[carrier_index]), 0, ws.z_to_field*_tuning, False
         )
     # -----------------------------------------------------------------
     # Signal generation z->p2.o
@@ -558,7 +558,7 @@ cdef void single_z_mechanical_frequency_signal_calc (
         _ctuning = conj(_tuning)
         # fill_prop_za as off-diagonal -1 is already included in the carrier connection
         (<SubCCSView>conn.Z_P2o[z_freq_idx][freq.index]).fill_prop_za (
-            (<SubCCSView>car_conn.P2i_P2o[carrier_index]), 0, -ws.z_to_field, False
+            (<SubCCSView>car_conn.P2i_P2o[carrier_index]), 0, -ws.z_to_field*_ctuning, False
         )
 
 
