@@ -182,7 +182,7 @@ def signal_refl_mech_z_model():
     IFO.parse(f"""
     l l1 P=1
     s s1 l1.p1 m1.p1 L=0
-    m m1 R=1 T=0 phi=100
+    m m1 R=0.9 T=0.1 phi=100
 
     ad carrier m1.p1.o 0
     ad upper m1.p1.o &fsig.f
@@ -198,37 +198,45 @@ def test_signal_refl_mech_z_model_sympy(signal_refl_mech_z_model):
     import sympy as sy
     IFO = signal_refl_mech_z_model
     out = IFO.run()
-    r, m, k, t, z, Omega, phi = sy.var('r, m k t z Omega phi', real=True)
+    r, m, k, t, z, Omega, Omega0, phi = sy.var('r m k t z Omega Omega_0 phi', real=True)
     E0 = sy.var('E_0', real=False)
     # extra minus sign here because we are 
-    # exp(-ikz) usual space propagator
+    # exp(-ikz) usual space propagator and
     # mirror normal motion for z is in the negative direction from port 1 side
-    Er = r*E0 * sy.exp(-1*-1j*k*2*z) 
-    Er2 = Er.subs(z, z + m * sy.cos(Omega*t + phi))
+    # so overall no minus sign here
+    # phi propgation up to mirror suface, then AC term 2kz reflection
+    Er = r*E0 * sy.exp(2j*k*z + 1j*phi)
+    Er2 = Er.subs(z, z + m * sy.cos(Omega*t))
     Er3 = Er2.series(m, n=2).rewrite(sy.exp).removeO().expand()
     # Extract upper and lower signal side band terms
-    a = sy.Wild('a')
-    b = sy.Wild('b')
+    a = Wild('a')
+    b = Wild('b')
     expr = Er3
     fields = {0:0, 1:0, -1:0}
 
     for _ in expr.expand().args:
-        match = _.match(a*sy.exp(b*1j*Omega*t))
+        match = _.match(a*exp(b*1j*Omega*t))
     
         if match is None:
-            fields[0] += _
+            fields[0] += _ * sy.exp(1j*phi) # phi propagation away from mirror
         else:
-            fields[int(match[b])] += match[a]
+            fields[int(match[b])] += match[a] * sy.exp(1j*phi*(1+match[b]*Omega/Omega0)) # plus phi propagation away from mirror
         
+    f0 = 299792458/IFO.lambda0
     values = {
-        r: sy.sqrt(IFO.m1.R),
+        r : sy.sqrt(IFO.m1.R),
         E0: sy.sqrt(IFO.l1.P),
-        k: 2*sy.pi/IFO.lambda0,
+        k: 2*pi/IFO.lambda0,
         m: 1,  # signal amplitude 
-        phi: 0, # signal phase 
-        z: np.deg2rad(IFO.m1.phi.value)/(2*sy.pi/IFO.lambda0)
+        phi: np.deg2rad(IFO.m1.phi.value), # signal phase 
+        z: 0,
+        Omega0: 2*sy.pi*f0,
+        Omega:  2*sy.pi*(IFO.fsig.f)
     }
+    carrier = complex(fields[0].subs(values))
+    upper = complex(fields[1].subs(values))
+    lower = complex(fields[-1].subs(values))
 
-    assert(abs(complex(fields[0].subs(values)) - out['carrier']) < 1e-10)
-    assert(abs(complex(fields[1].subs(values)) - out['upper']) < 1e-10)
-    assert(abs(complex(fields[-1].subs(values)) - out['lower']) < 1e-10)
+    assert(abs(carrier - out['carrier'])/abs(carrier) < 1e-15)
+    assert(abs(upper - out['upper'])/abs(upper) < 1e-15)
+    assert(abs(lower - out['lower'])/abs(lower) < 1e-15)
