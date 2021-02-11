@@ -509,8 +509,8 @@ cdef void knm_ws_recompute_misalignment(KnmWorkspace* kws, double beta) nogil:
         kws.ex = 0.5 * kws.XS * kws.X
 
         # and these correspond to the imag term of E^(x)
-        # i.e. imag(E^(x)) = exp(-ex) = exp(-Re(ex)) * exp(-Im(ex))
-        #                             = exp(-Re(ex)) * (cos(ex) - i*sin(ex))
+        # i.e. exp(-ex) = exp(-Re(ex)) * exp(-Im(ex))
+        #               = exp(-Re(ex)) * (cos(Im(ex)) - i*sin(Im(ex)))
         # we pre-calculate these for efficiency so that crotate2 can be used in k_mm
         kws.ex_cos_phase = cos(cimag(kws.ex))
         kws.ex_sin_phase = -sin(cimag(kws.ex))
