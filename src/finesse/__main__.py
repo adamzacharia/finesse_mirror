@@ -18,7 +18,7 @@ from . import (
 )
 from .config import FinesseConfig
 from .environment import show_tracebacks
-from .utilities import graph_layouts
+from .utilities import graph_layouts, ngettext, add_linenos
 
 
 class ClickLogColorFormatter(logging.Formatter):
@@ -154,7 +154,7 @@ class KatState:
 
         try:
             error_msg = exception_or_msg.rubric()
-            chunks = exception_or_msg.chunks()
+            chunks = exception_or_msg.chunkify()
         except AttributeError:
             # Format the whole error as red.
             fg = "red"
@@ -163,12 +163,37 @@ class KatState:
 
             # Format the error line as red.
             msg = f"{error_msg}\n"
-            for bounds, is_error in chunks:
-                line = exception_or_msg.container.script(bounds)
-                chunkfg = "red" if is_error else None
-                msg += click.style(line, fg=chunkfg)
+            errorlines = []
+            linenos = []
+            for lineno, linechunks in chunks.items():
+                line = ""
+                for bounds, is_error in linechunks:
+                    chunkfg = "red" if is_error else None
+                    chunktxt = exception_or_msg.container.script(bounds)
+                    # Don't style empty text, so we can avoid adding empty lines.
+                    if chunktxt:
+                        line += click.style(chunktxt, fg=chunkfg)
 
-            exception_or_msg = msg
+                if line:
+                    linenos.append(lineno)
+                    errorlines.append(line)
+
+            # Add line numbers.
+            numberedlines = add_linenos(linenos, errorlines)
+
+            # Add message for missing lines.
+            finallines = []
+            lastlineno = None
+            for lineno, line in zip(linenos, numberedlines):
+                if lastlineno:
+                    diff = lineno - lastlineno
+                    if diff > 1:
+                        finallines.append(
+                            ngettext(diff - 1, "%d missing line", "%d missing lines")
+                        )
+                finallines.append(line)
+                lastlineno = lineno
+            exception_or_msg = msg + "\n".join(finallines)
 
         self.print(
             exception_or_msg,
