@@ -71,6 +71,6 @@ def add_linenos(linenos, lines):
     sequence of str
         The lines with prepended line numbers.
     """
-    # Grow column size from 4 to fit larger line numbers, if necessary.
-    wlinenocol = max(4, len(max([str(lineno) for lineno in linenos])))
-    return [f"{lineno:>{wlinenocol}}  {line}" for lineno, line in zip(linenos, lines)]
+    # Use as many columns as required to fit the largest line number.
+    wlinenocol = len(max([str(lineno) for lineno in linenos]))
+    return [f"{lineno:>{wlinenocol}}: {line}" for lineno, line in zip(linenos, lines)]

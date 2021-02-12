@@ -165,10 +165,15 @@ class KatState:
             msg = f"{error_msg}\n"
             errorlines = []
             linenos = []
+            errorlinenos = set()
             for lineno, linechunks in chunks.items():
                 line = ""
                 for bounds, is_error in linechunks:
-                    chunkfg = "red" if is_error else None
+                    if is_error:
+                        chunkfg = "red"
+                        errorlinenos.add(lineno)
+                    else:
+                        chunkfg = None
                     chunktxt = exception_or_msg.container.script(bounds)
                     # Don't style empty text, so we can avoid adding empty lines.
                     if chunktxt:
@@ -188,10 +193,12 @@ class KatState:
                 if lastlineno:
                     diff = lineno - lastlineno
                     if diff > 1:
-                        finallines.append(
-                            ngettext(diff - 1, "%d missing line", "%d missing lines")
+                        missingmsg = ngettext(
+                            diff - 1, "%d missing line", "%d missing lines"
                         )
-                finallines.append(line)
+                        finallines.append(f"   *** {missingmsg} ***")
+                prefix = "-->" if lineno in errorlinenos else "   "
+                finallines.append(prefix + line)
                 lastlineno = lineno
             exception_or_msg = msg + "\n".join(finallines)
 
