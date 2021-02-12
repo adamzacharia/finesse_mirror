@@ -3,6 +3,9 @@
 # Core
 -r requirements.txt
 
+# Build
+-r requirements-build.txt
+
 # Tests
 -r requirements-test.txt
 

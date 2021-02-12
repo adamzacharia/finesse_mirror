@@ -1,6 +1,10 @@
 # Requirements for building documentation
 ### NOTE See https://finesse.readthedocs.io/en/latest/developer/codeguide/requirements.html
 
+# Need to install core dependencies for click because the Sphinx extension sphinx-click doesn't
+# depend on it.
+-r requirements.txt
+
 sphinx == 3.1.2
 sphinx_rtd_theme == 0.4.3
 sphinxcontrib-bibtex < 2.0.0  # Can't use v2 due to bug; see setup.py requirements for more info.
