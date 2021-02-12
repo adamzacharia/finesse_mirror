@@ -131,6 +131,9 @@ cdef class MirrorWorkspace(KnmConnectorWorkspace):
         KnmMatrix K12
         KnmMatrix K21
         KnmMatrix K22
+
+        KnmMatrix K_yaw_sig, K_pitch_sig
+        
         # NOTE (sjr) The above should remain as the full scattering matrices
         #            (i.e. composite over each scattering type) whilst extra
         #            KnmMatrix objects should be stored here for the different
