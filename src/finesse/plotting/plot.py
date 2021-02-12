@@ -51,6 +51,8 @@ def ws_phase_space(
     levels=None,
     wscale="mm",
     sscale="m",
+    contour_kwargs=None,
+    clabel_kwargs=None,
     show=True,
     fig=None,
     ax=None,
@@ -82,6 +84,21 @@ def ws_phase_space(
 
     sscale : str, optional; default: "m"
         Reciprocal units for S-axis (i.e. defocus units).
+
+    contour_kwargs : dict, optional
+        Dictionary of keyword arguments to pass to matplotlib contour function.
+        If not specified then the following defaults are used:
+
+        - "colors": "k"
+        - "linestyles": "--"
+        - "linewidths": 0.5
+
+    clabel_kwargs : dict, optional
+        Dictionary of keyword arguments to pass to matplotlib clabel function.
+        If not specified then the following defaults are used:
+
+        - "colors": same as `contour_kwargs`
+        - "inline": True
 
     show : bool, optional; default: True
         Whether to show the figure immediately.
@@ -124,9 +141,23 @@ def ws_phase_space(
             LOGGER.warn("Axes not specified, using first pair.")
             ax = fig.axes[0]
 
+    if contour_kwargs is None:
+        contour_kwargs = {}
+    if clabel_kwargs is None:
+        clabel_kwargs = {}
+
+    # Set some sensible defaults for the overlap contour line properties
+    contour_kwargs.setdefault("colors", "k")
+    contour_kwargs.setdefault("linestyles", "--")
+    contour_kwargs.setdefault("linewidths", 0.5)
+
+    # And some defaults for the overlap contour label properties
+    clabel_kwargs.setdefault("inline", True)
+    clabel_kwargs.setdefault("colors", contour_kwargs["colors"])
+
     CS = ax.contourf(W, S, OL, cmap=plt.cm.get_cmap(cmap), levels=levels)
-    CS2 = ax.contour(W, S, OL, levels=CS.levels, colors="k", linestyles="--")
-    ax.clabel(CS2, inline=True, colors="k")
+    CS2 = ax.contour(W, S, OL, levels=CS.levels, **contour_kwargs)
+    ax.clabel(CS2, **clabel_kwargs)
 
     if len(wscale) == 2:
         wsv = get_SI_value(wscale[0])
@@ -135,7 +166,7 @@ def ws_phase_space(
         ssv = get_SI_value(sscale[0])
         ax.set_yticklabels(f"{(y / ssv):.2f}" for y in ax.get_yticks())
 
-    ax.set_xlabel(f"Gaussian mode size $w$ [{wscale}]")
+    ax.set_xlabel(f"Gaussian mode size $W$ [{wscale}]")
     ax.set_ylabel(f"Gaussian defocus $S$ [1/{sscale}]")
 
     if show:
@@ -166,7 +197,7 @@ class Plotter:
     def __get_detectors(self, detectors=None):
         if detectors is None:
             detectors = self.out.detectors
-            assert(detectors is not None)
+            assert detectors is not None
 
         elif isinstance(detectors, type) or (
             hasattr(detectors, "__getitem__")
@@ -177,9 +208,7 @@ class Plotter:
             else:
                 det_types = [detectors]
 
-            detectors = list(
-                filter(lambda x: type(x) in det_types, self.out.detectors)
-            )
+            detectors = list(filter(lambda x: type(x) in det_types, self.out.detectors))
 
         elif isinstance(detectors, str) or isinstance(detectors, fd.Detector):
             detectors = [detectors]

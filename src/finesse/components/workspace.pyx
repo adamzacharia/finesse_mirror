@@ -1,4 +1,9 @@
+import numpy as np
+cimport numpy as np
 from finesse.components.general import NoiseType
+from libc.stdlib cimport calloc, free
+from finesse.cmatrix cimport SubCCSView
+from finesse.frequency cimport frequency_info_t
 
 cdef class FillFuncWrapper:
     """
@@ -61,16 +66,13 @@ class Connections:
     """This is a container object for storing the connection submatrices defined by
     a component. This is used in the default case where no optimised C class is provided."""
     pass
-    # TODO ddb not entirely sure this sim reference is required
-    #def __init__(self, sim):
-    #    self.sim = sim
+
 
 class NoiseSources:
     """This is a container object for storing the noise submatrices defined by
     a component. This is used in the default case where no optimised C class is provided."""
     pass
-    #def __init__(self, sim):
-    #    pass
+
 
 cdef class ConnectorMatrixSimulationInfo:
     def __init__(self, bint refill, object connections=None, object noise_sources=None):
@@ -80,6 +82,8 @@ cdef class ConnectorMatrixSimulationInfo:
         self.fn_rhs_py = None
         self.fn_quantum_noise_c = None
         self.fn_quantum_noise_py = None
+        self.fn_quantum_noise_input_c = None
+        self.fn_quantum_noise_input_py = None
         self.refill = refill
         self.connections = connections or Connections()
         self.connection_settings = {}
@@ -128,6 +132,20 @@ cdef class ConnectorMatrixSimulationInfo:
 
         self.callback_flag = <ConnectorCallbacks> (self.callback_flag | ConnectorCallbacks.FILL_NOISE)
 
+    def set_fill_quantum_noise_input_function(self, callback):
+        """ This sets the callback function that will be used by the model to
+        fill the quantum noise matrix elements due to input nodes.
+        """
+        if type(callback) is FillFuncWrapper:
+            self.fn_quantum_noise_input_c = callback
+        elif callable(callback):
+            self.fn_quantum_noise_input_py = callback
+        else:
+            raise ValueError(f"Callback {callback} should be callable or a FillFuncWrapper")
+
+        self.callback_flag = <ConnectorCallbacks> (self.callback_flag | ConnectorCallbacks.FILL_INPUT_NOISE)
+
+
 cdef class ConnectorWorkspace(ElementWorkspace):
     """
     This workspace represents the basic container for storing details
@@ -150,6 +168,35 @@ cdef class ConnectorWorkspace(ElementWorkspace):
         self.carrier = ConnectorMatrixSimulationInfo(carrier_refill, carrier_connections)
         self.signal = ConnectorMatrixSimulationInfo(signal_refill, signal_connections, noise_sources)
 
+        if sim.signal:
+            self.setup_quantum_noise_inputs()
+
+    cdef setup_quantum_noise_inputs(self):
+        cdef:
+            int i
+            int num_nodes
+        from finesse.components.space import Space
+
+        input_nodes = []
+        # Spaces don't own any nodes, and can't be unconnected
+        if not isinstance(self.owner, Space):
+            for node in self.owner.optical_nodes:
+                if node.is_input:
+                    input_nodes.append(node)
+
+        num_nodes = len(input_nodes)
+
+        self.input_noise = InputNoise(len(input_nodes), self.sim.signal.optical_frequencies.size)
+
+        for i in range(num_nodes):
+            node = input_nodes[i]
+            self.input_noise.node_info[i].idx = self.sim.signal.node_id(node)
+            self.input_noise.node_info[i].is_open = not node.port.is_connected
+            self.input_noise.node_info[i].is_lossy = False
+
+        # TODO: HOM version filling with knm losses
+        self.signal.set_fill_quantum_noise_input_function(optical_quantum_noise_plane_wave)
+
     def set_gouy_function(self, callback):
         """ This sets the callback function that will be used by the model to
         compute the gouy phase terms for an element.
@@ -164,3 +211,28 @@ cdef class ConnectorWorkspace(ElementWorkspace):
     cpdef compile_abcd_cy_exprs(self):
     # TODO ddb shouldn't this raise a not implemented error?
         pass
+
+cdef class InputNoise:
+    def __init__(self, int num_nodes, int num_frequencies):
+        self.num_nodes = num_nodes
+        self.nodes = SubCCSView2DArray(num_nodes, num_frequencies)
+        self.node_info = <node_noise_info *>calloc(num_nodes, sizeof(node_noise_info))
+        self.ptrs = self.nodes.views
+
+    def __del__(self):
+        if self.node_info:
+            free(self.node_info)
+
+optical_quantum_noise_plane_wave = FillFuncWrapper.make_from_ptr(c_optical_quantum_noise_plane_wave)
+cdef c_optical_quantum_noise_plane_wave(ConnectorWorkspace ws):
+    cdef:
+        int i, j
+        double qn
+        frequency_info_t *freq
+
+    for i in range(ws.sim.signal.optical_frequencies.size):
+        freq = &(ws.sim.signal.optical_frequencies.frequency_info[i])
+        qn  = ws.sim.model_data.UNIT_VACUUM / 2 * (1 + freq.f_car[0] / ws.sim.model_data.f0)
+        for j in range(ws.input_noise.num_nodes):
+            if ws.input_noise.node_info[j].is_open:
+                (<SubCCSView>ws.input_noise.ptrs[j][i]).fill_za(qn)

@@ -353,7 +353,7 @@ cdef class BaseCValues:
         self.N = data_size//sizeof(double)
 
         if len(self.params) != self.N:
-            raise ValueError("Tuple of parameters and length of double pointers does not mactch")
+            raise ValueError("Tuple of parameters and length of double pointers does not match")
 
         self.ptr = <double**> calloc(self.N, sizeof(double*))
 
@@ -437,9 +437,20 @@ cdef class ElementWorkspace:
                         symbolic_params.append(p)
                     else:
                         numeric_params.append(p)
-                # ddb : I don't see why a parameter that isn't changing should be added here?
-                # else:
-                #     numeric_params.append(p)
+
+            # Here we ensure that any symbolic parameters with self-references
+            # to symbolic parameters also within this object get ordered
+            # correctly so that those depending on others get placed after their
+            # dependencies
+            swaps = []
+            for i, p in enumerate(symbolic_params):
+                for dependent_p in p.value.parameters():
+                    if dependent_p in symbolic_params:
+                        j = symbolic_params.index(dependent_p)
+                        if j > i:
+                            swaps.append((i, j))
+            for i, j in swaps:
+                symbolic_params[j], symbolic_params[i] = symbolic_params[i], symbolic_params[j]
 
             params = numeric_params + symbolic_params
             if self.num_changing_parameters > 0:

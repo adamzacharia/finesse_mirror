@@ -71,7 +71,6 @@ cdef class CameraWorkspace(MaskedDetectorWorkspace):
 
         cdef int unm_cache_size
 
-        self.setup_mask()
         self.node_id = self.sim.carrier.node_id(owner._node)
         self.nr = owner._nr
 
@@ -90,12 +89,20 @@ cdef class CameraWorkspace(MaskedDetectorWorkspace):
         self.xpts = self.x_view.shape[0]
         self.ypts = self.y_view.shape[0]
 
-        unm_cache_size = self.xpts * self.ypts * self.num_HOMs
+        # TODO (sjr) This is all quite memory-inefficient and can result
+        #            in v. high memory consumption for a simulation with
+        #            lots of cameras (especially if they are high-res and
+        #            the model has lots of modes). Need an alternative
+        #            solution which compromises between speed + memory, as
+        #            this current implementation is incredibly fast but at
+        #            a cost. Note that the phase_cache can stay though, as
+        #            this has a tiny memory footprint.
+        unm_cache_size = self.xpts * self.ypts * self.num_unmasked_HOMs
         # limit the size of unm_cache -> if beyond this limit
         # then unm data is computed at each point instead
         if unm_cache_size < 10e6:
             self.unm_cache = np.zeros(
-                (self.xpts, self.ypts, self.num_HOMs),
+                (self.xpts, self.ypts, self.num_unmasked_HOMs),
                 dtype=np.complex128,
             )
         else:
@@ -106,24 +113,9 @@ cdef class CameraWorkspace(MaskedDetectorWorkspace):
             )
             self.unm_cache = None
 
-        self.phase_cache = np.zeros((self.num_HOMs, 2))
+        self.phase_cache = np.zeros((self.num_unmasked_HOMs, 2))
 
-    cpdef pre_compute_geometries(self, complex_t qx, complex_t qy):
-        """Pre compute variables commonly used by the u_nm distribution function.
-
-        Parameters
-        ----------
-        qx : complex
-            Beam parameter in tangential plane.
-
-        qy : complex
-            Beam parameter in sagittal plane.
-        """
-        self.upd = cache_unm_params(
-            qx, qy, self.nr, self.sim.model_data.lambda0
-        )
-
-    cpdef cache(self):
+    cpdef cache(self, complex_t qx, complex_t qy):
         """Cache, or re-cache, the u_nm distribution and Gouy phase data."""
         cdef:
             Py_ssize_t i, j, k
@@ -135,6 +127,10 @@ cdef class CameraWorkspace(MaskedDetectorWorkspace):
             double m0 = 0.0
             double phase
 
+        self.upd = cache_unm_params(
+            qx, qy, self.nr, self.sim.model_data.lambda0
+        )
+
         if not self.sim.model_data.zero_tem00_gouy:
             n0 = 0.5
             m0 = 0.5
@@ -145,15 +141,15 @@ cdef class CameraWorkspace(MaskedDetectorWorkspace):
                 for j in range(self.ypts):
                     yval = self.y_view[j]
 
-                    for k in range(self.num_HOMs):
-                        p = self.mode_indices[k]
+                    for k in range(self.num_unmasked_HOMs):
+                        p = self.unmasked_mode_indices[k]
                         n = self.sim.model_data.homs_view[p][0]
                         m = self.sim.model_data.homs_view[p][1]
 
                         self.unm_cache[i][j][k] = u_nm(n, m, xval, yval, &self.upd)
 
-        for i in range(self.num_HOMs):
-            p = self.mode_indices[i]
+        for i in range(self.num_unmasked_HOMs):
+            p = self.unmasked_mode_indices[i]
             n = self.sim.model_data.homs_view[p][0]
             m = self.sim.model_data.homs_view[p][1]
 
@@ -219,14 +215,14 @@ cdef complex_t field_beam_pixel(
         Py_ssize_t node_id = cws.node_id
 
         Py_ssize_t Nfreqs = cws.sim.carrier.optical_frequencies.size
-        Py_ssize_t Nfields = cws.num_HOMs
+        Py_ssize_t Nfields = cws.num_unmasked_HOMs
 
     for freq_idx in range(Nfreqs):
         freq = &cws.sim.carrier.optical_frequencies.frequency_info[freq_idx]
         if float_eq(freq.f, cws.v.f):
             at = COMPLEX_0
             for k in range(Nfields):
-                field_idx = cws.mode_indices[k]
+                field_idx = cws.unmasked_mode_indices[k]
                 n = cws.sim.model_data.homs_view[field_idx][0]
                 m = cws.sim.model_data.homs_view[field_idx][1]
 
@@ -259,7 +255,7 @@ cdef double ccd_beam_pixel(CameraWorkspace cws, Py_ssize_t i, Py_ssize_t j) nogi
         Py_ssize_t node_id = cws.node_id
 
         Py_ssize_t Nfreqs = cws.sim.carrier.optical_frequencies.size
-        Py_ssize_t Nfields = cws.num_HOMs
+        Py_ssize_t Nfields = cws.num_unmasked_HOMs
 
     for freq_idx_outer in range(Nfreqs):
         for freq_idx_inner in range(Nfreqs):
@@ -272,7 +268,7 @@ cdef double ccd_beam_pixel(CameraWorkspace cws, Py_ssize_t i, Py_ssize_t j) nogi
             at1 = at2 = COMPLEX_0
 
             for k in range(Nfields):
-                field_idx = cws.mode_indices[k]
+                field_idx = cws.unmasked_mode_indices[k]
                 n = cws.sim.model_data.homs_view[field_idx][0]
                 m = cws.sim.model_data.homs_view[field_idx][1]
 
@@ -322,8 +318,7 @@ cdef void check_changing_q(CameraWorkspace ws):
         NodeBeamParam q = ws.sim.trace[ws.node_id]
 
     if q.is_changing:
-        ws.pre_compute_geometries(q.qx, q.qy)
-        ws.cache()
+        ws.cache(q.qx, q.qy)
 
 
 field_pixel_output = OutputFuncWrapper.make_from_ptr(c_field_pixel_output)

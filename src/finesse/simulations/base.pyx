@@ -20,7 +20,6 @@ from finesse.frequency cimport Frequency
 from finesse.components.workspace cimport ConnectorCallbacks, ConnectorWorkspace
 from finesse.components.node import NodeType
 
-from finesse.components.modal.workspace cimport KnmConnectorWorkspace
 from finesse.components.modal.cavity cimport CavityWorkspace
 
 from cpython.ref cimport PyObject

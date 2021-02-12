@@ -157,8 +157,8 @@ class Modulator(Connector, FrequencyGenerator):
 
         ws = ModulatorWorkspace(self, sim, refill)
         # This assumes that nr1/nr2 cannot change during a simulation
-        ws.nr1 = refractive_index(self.p1) or 1
-        ws.nr2 = refractive_index(self.p2) or 1
+        ws.nr1 = refractive_index(self.p1)
+        ws.nr2 = refractive_index(self.p2)
 
         ws.carrier.set_fill_function(self._fill_carrier_matrix)
         ws.signal.set_fill_function(self._fill_signal_matrix)
@@ -190,6 +190,14 @@ class Modulator(Connector, FrequencyGenerator):
         fn(sim.carrier, ws.car_coupling_orders)
         if sim.signal:
             fn(sim.signal, ws.sig_coupling_orders)
+
+        if sim.is_modal:
+            ws.set_knm_info(
+                "P1i_P2o", nr_from=ws.nr1, nr_to=ws.nr2, is_transmission=True
+            )
+            ws.set_knm_info(
+                "P2i_P1o", nr_from=ws.nr2, nr_to=ws.nr1, is_transmission=True
+            )
 
         return ws
 

@@ -37,6 +37,8 @@ cdef class ADWorkspace(MaskedDetectorWorkspace):
     def __init__(self, owner, sim):
         super().__init__(owner, sim)
         self.is_f_changing = owner.f.is_changing
+        if owner.f.eval() is None:
+            raise ValueError(f"{owner.f}: frequency value is `None`, check values have been set correctly.")
         fval = float(owner.f)
         fs = []
 
@@ -45,7 +47,7 @@ cdef class ADWorkspace(MaskedDetectorWorkspace):
                 f = mtx.get_frequency_object(fval, owner.node)
                 if f is not None:
                     fs.append((f, mtx))
-                 
+
         if len(fs) == 0:
             raise Exception(
                 f"Error in amplitude detector {owner.name}:\n"
@@ -58,7 +60,6 @@ cdef class ADWorkspace(MaskedDetectorWorkspace):
             )
 
         freq, self.mtx = fs[0]
-        self.setup_mask()
 
         cdef bint multi_field_mode = False
         cdef Py_ssize_t hom_idx = 0
@@ -151,8 +152,8 @@ cdef c_ad_multi_field_output_masked(DetectorWorkspace dws):
         double phase = 0.0
         Py_ssize_t i # field index
 
-    for i in range(ws.num_HOMs):
-        field_amp = ws.mtx.out_view[ws.idx + ws.mode_indices[i]]
+    for i in range(ws.num_unmasked_HOMs):
+        field_amp = ws.mtx.out_view[ws.idx + ws.unmasked_mode_indices[i]]
         fields_sum += field_amp
         amp += cnorm(field_amp)
 
@@ -191,8 +192,8 @@ cdef c_ad_conj_multi_field_output_masked(DetectorWorkspace dws):
         double phase = 0.0
         Py_ssize_t i # field index
 
-    for i in range(ws.num_HOMs):
-        field_amp = conj(ws.mtx.out_view[ws.idx + ws.mode_indices[i]])
+    for i in range(ws.num_unmasked_HOMs):
+        field_amp = conj(ws.mtx.out_view[ws.idx + ws.unmasked_mode_indices[i]])
         fields_sum += field_amp
         amp += cnorm(field_amp)
 

@@ -1,5 +1,5 @@
 cimport numpy as np
-from finesse.cymath cimport complex_t # type: np.complex128_t (i.e. double complex)
+from finesse.cymath.complex cimport complex_t, DenseZMatrix
 
 cdef extern from "constants.h":
     double complex COMPLEX_0 # 0 + 0i
@@ -14,9 +14,7 @@ cdef class KnmMatrix:
 
     cdef:
         complex_t[:, ::1] data_view
-        complex_t* ptr
-        int stride1
-        int stride2
+        DenseZMatrix mtx
         const int[:, ::1] modes_view
 
     cdef (Py_ssize_t, Py_ssize_t) field_indices_from(self, key)
@@ -28,32 +26,41 @@ cdef struct KnmWorkspace:
     bint aligned
     bint is_mm_changing
     bint is_alignment_changing
-    bint total_reflection
 
+    # Beam parameters for coupling from basis q1 -> q2
     complex_t q1
     complex_t q2
+    # Factor that applies to a tilt angle which yields
+    # the actual misalignment angle gamma
     double beta_factor
+    # Misalignment angle between the two systems
     double gamma
     double nr
     double lambda0
 
+    # The Gouy phases of q1 and q2, respectively. These are
+    # used in the reverse Gouy calculations.
     double gouy1
     double gouy2
 
+    # The following are mismatch parameters and dependencies
     complex_t K_conj
     complex_t k1
     double K0
     complex_t F
     complex_t FS
 
+    # These contain the misaligment parameters
     complex_t X
     complex_t XS
     complex_t ex
+    # pre-calculated cos and sin phases for application
+    # of imag part of E^(x) equation
     double ex_cos_phase
     double ex_sin_phase
 
     int cpow_cache_size
-    # caches for {F, FS, X, XS}**n
+    # Integer power caches for each of {F, FS, X, XS}
     complex_t* F_pow_cache
     complex_t* FS_pow_cache
     complex_t* X_pow_cache
@@ -71,7 +78,6 @@ cdef void knm_ws_init(
     bint is_mismatch_changing=?,
     bint is_alignment_changing=?
 ) nogil
-cdef void knm_ws_init_totalrefl(KnmWorkspace* kws) nogil
 cdef void knm_ws_free(KnmWorkspace* kws) nogil
 
 cdef bint knm_ws_is_changing(KnmWorkspace* kws) nogil

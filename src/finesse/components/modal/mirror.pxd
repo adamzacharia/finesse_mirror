@@ -31,6 +31,15 @@ cdef class MirrorValues(BaseCValues):
         double xbeta
         double ybeta
 
+cdef struct PyObject1DArray:
+    PyObject** ptr
+    Py_ssize_t size
+
+cdef struct PyObject2DArray:
+    PyObject*** ptr
+    Py_ssize_t size1
+    Py_ssize_t size2
+
 cdef struct mirror_optical_connections:
     PyObject** P1i_P1o
     PyObject** P1i_P2o
@@ -42,8 +51,20 @@ cdef struct mirror_signal_connections:
     PyObject*** P1o_Fz
     PyObject*** P2i_Fz
     PyObject*** P2o_Fz
+    PyObject*** P1i_Fyaw
+    PyObject*** P1o_Fyaw
+    PyObject*** P2i_Fyaw
+    PyObject*** P2o_Fyaw
+    PyObject*** P1i_Fpitch
+    PyObject*** P1o_Fpitch
+    PyObject*** P2i_Fpitch
+    PyObject*** P2o_Fpitch
     PyObject*** Z_P1o
     PyObject*** Z_P2o
+    PyObject*** yaw_P1o
+    PyObject*** yaw_P2o
+    PyObject*** pitch_P1o
+    PyObject*** pitch_P2o
 
 cdef struct mirror_noise_sources:
     PyObject*** P1o
@@ -67,15 +88,29 @@ cdef class MirrorOpticalConnections:
 cdef class MirrorSignalConnections(MirrorOpticalConnections):
     cdef public:
         int P1i_Fz_idx, P2i_Fz_idx, P1o_Fz_idx, P2o_Fz_idx
-        int Z_P1o_idx, Z_P2o_idx
+        int P1i_Fyaw_idx, P2i_Fyaw_idx, P1o_Fyaw_idx, P2o_Fyaw_idx
+        int P1i_Fpitch_idx, P2i_Fpitch_idx, P1o_Fpitch_idx, P2o_Fpitch_idx
+        int Z_P1o_idx, Z_P2o_idx, yaw_P1o_idx, yaw_P2o_idx, pitch_P1o_idx, pitch_P2o_idx
 
     cdef readonly:
         SubCCSView2DArray P1i_Fz
         SubCCSView2DArray P1o_Fz
         SubCCSView2DArray P2i_Fz
         SubCCSView2DArray P2o_Fz
+        SubCCSView2DArray P1i_Fyaw
+        SubCCSView2DArray P1o_Fyaw
+        SubCCSView2DArray P2i_Fyaw
+        SubCCSView2DArray P2o_Fyaw
+        SubCCSView2DArray P1i_Fpitch
+        SubCCSView2DArray P1o_Fpitch
+        SubCCSView2DArray P2i_Fpitch
+        SubCCSView2DArray P2o_Fpitch
         SubCCSView2DArray Z_P1o
         SubCCSView2DArray Z_P2o
+        SubCCSView2DArray yaw_P1o
+        SubCCSView2DArray yaw_P2o
+        SubCCSView2DArray pitch_P1o
+        SubCCSView2DArray pitch_P2o
     cdef:
         mirror_signal_connections sig_conn_ptrs
 
@@ -131,6 +166,7 @@ cdef class MirrorWorkspace(KnmConnectorWorkspace):
         MirrorOpticalConnections mcc
         MirrorSignalConnections mcs
         MirrorNoiseSources ns
+        bint z_signal_enabled, yaw_signal_enabled, pitch_signal_enabled
 
         # Indices (in sim._c_node_info and sim.trace) of nodes
         Py_ssize_t P1i_id
@@ -160,12 +196,12 @@ cdef class MirrorWorkspace(KnmConnectorWorkspace):
 
         frequency_info_t *z_mech_freqs
         Py_ssize_t z_mech_freqs_size
+        frequency_info_t *yaw_mech_freqs
+        Py_ssize_t yaw_mech_freqs_size
+        frequency_info_t *pitch_mech_freqs
+        Py_ssize_t pitch_mech_freqs_size
+        
 
     cpdef compile_abcd_cy_exprs(self)
     cpdef update_parameter_values(self)
 
-    cdef void free_knm_workspaces(self) nogil
-    cdef void initialise_knm_workspaces(self) nogil
-    cdef void flag_changing_knm_workspaces(self)
-    cdef void update_changing_knm_workspaces(self) nogil
-    cdef void compute_scattering_matrices(self)

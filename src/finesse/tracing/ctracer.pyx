@@ -19,6 +19,7 @@ import networkx as nx
 
 from finesse.gaussian import BeamParam, transform_beam_param
 from finesse.exceptions import TotalReflectionError
+from finesse.utilities import refractive_index
 
 
 LOGGER = logging.getLogger(__name__)
@@ -1282,9 +1283,8 @@ cdef void _gather_changing_comps(TraceTree tree, set changing_comps):
         object space
 
     if tree.is_changing(recursive=False):
-        if tree.node.is_input:
-            changing_comps.add(tree.node.component)
-        else:
+        changing_comps.add(tree.node.component)
+        if not tree.node.is_input:
             space = tree.node.space
             if space is not None:
                 changing_comps.add(space)
@@ -1333,16 +1333,6 @@ cpdef bint is_abcd_changing(object[:, ::1] M):
                 return True
 
     return False
-
-cpdef double refractive_index(object port):
-    cdef:
-        object space = port.space
-        double nr = 1.0
-
-    if space is not None:
-        nr = space.nr.eval()
-
-    return nr
 
 
 cpdef void update_rt_abcd(

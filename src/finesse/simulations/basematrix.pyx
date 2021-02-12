@@ -244,12 +244,10 @@ cdef class MatrixSystemSolver:
 
         self._submatrices  = {}
 
-        #print(f"Is signal {self.is_signal_matrix}")
-
         from finesse.components import FrequencyGenerator, Space
+
         # Add in the diagonal elements of the matrix
         for n, node_info_idx in self.nodes_idx.items():
-            #print(n)
             node_inf = self._c_node_info[node_info_idx]
             Nsm = node_inf.nfreqs
             Neq = node_inf.nhoms
@@ -267,14 +265,21 @@ cdef class MatrixSystemSolver:
             id_owner += 1
             ws.owner_id = id_owner # store the owner index
 
-            id_connection = -1
+            idx_connection = -1
             N_connections = owner._registered_connections
             SMs = []
 
             # For each connection this element wants...
             for name in owner._registered_connections:
                 #print(name)
-                id_connection += 1
+                idx_connection += 1
+
+                if self.is_signal_matrix:
+                    ws_conn = ws.signal.connections
+                    conn_settings = ws.signal.connection_settings
+                else:
+                    ws_conn = ws.carrier.connections
+                    conn_settings = ws.carrier.connection_settings
 
                 # convert weak ref (input, output)
                 nio = []
@@ -288,6 +293,19 @@ cdef class MatrixSystemSolver:
                     if (nio[0].type is not NodeType.OPTICAL
                         or nio[1].type is not NodeType.OPTICAL):
                         #print("excluded", name)
+                        continue
+                else:
+                    # elec and mech nodes from a connection are not all necessarily modelled
+                    # check if they are in the node list for this simulation
+                    if not (nio[0].full_name in self.nodes_idx and nio[1].full_name in self.nodes_idx):
+                        # If this connection hasn't been allocated then we set the
+                        # matrix view array which is stored in the workspace connections info
+                        # to None, so that fill methods can quickly check if they should
+                        # touch it or not
+                        idx_connection -= 1 # reduce connection idx count as we aren't allocating it now
+                        if not hasattr(ws_conn, name):
+                            setattr(ws_conn, name, None)
+                        setattr(ws_conn, name + "_idx", -1)
                         continue
 
                 dim = 0 # Dimension of the frequency coupling matrix
@@ -315,13 +333,6 @@ cdef class MatrixSystemSolver:
 
                 couples_f = is_freq_gen or (nio[0].type != nio[1].type) or does_f_couple is not None
                 #print(f"   is_freq_gen={is_freq_gen} couples_f={couples_f}")
-
-                if self.is_signal_matrix:
-                    ws_conn = ws.signal.connections
-                    conn_settings = ws.signal.connection_settings
-                else:
-                    ws_conn = ws.carrier.connections
-                    conn_settings = ws.carrier.connection_settings
 
                 if not hasattr(ws_conn, name):
                     if couples_f:
@@ -360,7 +371,7 @@ cdef class MatrixSystemSolver:
                         tags = []  # descriptive naming tags for submatrix key
                         key_name = re.sub(r"^[^.]*\.", "", name)
                         key_name = re.sub(r">[^.]*\.", ">", key_name)
-                        key = [id_owner, id_connection]
+                        key = [id_owner, idx_connection]
 
                         # Get simulation unique indices for submatrix
                         # position. How we get these depends on the type of
@@ -424,7 +435,7 @@ cdef class MatrixSystemSolver:
                                                   "Size of array of submatricies wrong, number of frequencies "
                                                   "assumed probably incorrect.")
 
-                            setattr(ws_conn, name + "_idx", id_connection)
+                            setattr(ws_conn, name + "_idx", idx_connection)
                             self._submatrices[tuple(key)] = SM
                             SMs.append(SM)
                         else:
@@ -444,6 +455,7 @@ cdef class MatrixSystemSolver:
         cdef NodeInfoEntry node_inf
         cdef Frequency ifreq, ofreq
         cdef ConnectorWorkspace ws
+        cdef int i
 
         self._noise_submatrices  = {}
 
@@ -482,8 +494,9 @@ cdef class MatrixSystemSolver:
                     # Loop over all the noise sidebands we can couple between and add
                     # submatrixes to the overall model
                     for ifreq, ofreq in itertools.product(freqs, freqs):
-                        if couples_noise is None and ifreq.index != ofreq.index:
-                            continue
+                        if couples_noise is None:
+                            if ifreq.index != ofreq.index:
+                                continue
                         elif not couples_noise(ws, node, noise_type, ifreq, ofreq):
                             continue
 
@@ -527,6 +540,17 @@ cdef class MatrixSystemSolver:
                                 )
                             else:
                                 continue
+
+        if NoiseType.QUANTUM in self.noise_sources:
+            M = self._noise_matrices[NoiseType.QUANTUM]
+            for ws in connector_workspaces:
+                for i in range(ws.input_noise.num_nodes):
+                    n = ws.input_noise.node_info[i].idx
+                    node_inf = self._c_node_info[n]
+                    Nsm = node_inf.nfreqs
+                    for freq in range(Nsm):
+                        fidx = self.findex_fast(n, freq)  # Get index for this submatrix
+                        ws.input_noise.nodes[i, freq] = self._noise_submatrices[NoiseType.QUANTUM][fidx]
 
     cdef add_noise_matrix(self, object key):
         raise NotImplementedError
@@ -602,6 +626,13 @@ cdef class MatrixSystemSolver:
 
     cdef fill_noise_inputs(self):
         cdef ConnectorWorkspace ws
+        for ws in self.workspaces.to_noise_input_refill:
+            if NoiseType.QUANTUM in self.noise_sources:
+                if ws.signal.fn_quantum_noise_input_c is not None:
+                    ws.signal.fn_quantum_noise_input_c.func(ws)
+                elif ws.signal.fn_quantum_noise_input_py is not None:
+                    ws.signal.fn_quantum_noise_input_py(ws)
+
         for ws in self.workspaces.to_noise_refill:
             if NoiseType.QUANTUM in self.noise_sources:
                 if ws.signal.fn_quantum_noise_c is not None:
@@ -671,12 +702,6 @@ cdef class MatrixSystemSolver:
 
     cdef void set_source_fast_2(self, Py_ssize_t rhs_idx, complex_t value, unsigned rhs_index=0):
         self._M.set_rhs(rhs_idx, value, rhs_index)
-
-    def set_noise_source(self, object noise_type, object node, int freq_idx, int hom_idx, complex value):
-        mat = self._noise_submatrices[noise_type][self.findex(node, freq_idx)]
-        fill = np.zeros(mat.view.shape[0], dtype=np.complex128)
-        fill[hom_idx] = value
-        (<SubCCSView>mat).fill_za(fill)
 
     cpdef Py_ssize_t findex(self, object node, Py_ssize_t freq):
         """
@@ -839,6 +864,9 @@ cdef class CarrierSignalMatrixSimulation:
     def build(self):
         from finesse.simulations.KLU import KLUMatrixSystemSolver
 
+        if self.model.fsig.f.is_changing and self.model.fsig.f.value is None:
+            raise Exception(f"Signal frequency is being changed but an initial value has not been set. Set initial value for `fsig` before running.")
+
         self.compute_signals = self.model.fsig.f.value is not None
         self.is_modal = self.model.is_modal
         self.initialise_model_data()
@@ -850,16 +878,18 @@ cdef class CarrierSignalMatrixSimulation:
 
         if self.compute_signals:
             nodes = onodes.copy()
-            nodes.extend(self.model.mechanical_nodes)
-            nodes.extend(self.model.electrical_nodes)
+            nodes.extend(self.model.get_active_elec_mech_nodes())
             sf, mf, ef = self.generate_signal_frequencies(nodes, cf)
             self.signal = KLUMatrixSystemSolver("signal", nodes, sf, mf, ef, self.model_data.num_HOMs, True)
-            self.initialise_noise_sources()
-            self.initialise_noise_selection_vectors()
+            self.initialise_noise_matrices()
 
         self.initialise_trace_forest(onodes)
         self.initialise_workspaces()
         self.update_all_parameter_values()
+
+        if self.compute_signals:
+            self.initialise_noise_sources()
+            self.initialise_noise_selection_vectors()
 
         if self.is_modal:
             # compute all the initial:
@@ -1191,20 +1221,6 @@ cdef class CarrierSignalMatrixSimulation:
         if self.do_matrix_solving:
             self.signal.run()
 
-            # FIXME: Where should this live? Ideally in fill_noise_inputs, but MatrixSystemSolver
-            # doesn't know about model_data, components etc.
-            if NoiseType.QUANTUM in self.signal.noise_sources:
-                # Fill in all open port quantum noise vacuum contributions
-                for comp in self.model.components:
-                    for port in comp.ports:
-                        if port.type != NodeType.OPTICAL or port.is_connected:
-                            continue
-                        for i in range(self.signal.optical_frequencies.size):
-                            freq = self.signal.optical_frequencies.frequency_info[i]
-                            qn = self.model_data.UNIT_VACUUM / 2 * (1 + freq.f_car[0] / self.model_data.f0)
-                            for hom in range(self.model_data.num_HOMs):
-                                self.signal.set_noise_source(NoiseType.QUANTUM, port.i, freq.index, hom, qn)
-
             # Then ask components for their noise contributions
             self.signal.fill_noise_inputs()
 
@@ -1274,15 +1290,14 @@ cdef class CarrierSignalMatrixSimulation:
                 #      so that initial scattering matrices get computed, these flags
                 #      will then be updated in _determine_changing_beam_params
                 self.trace[i] = NodeBeamParam(qx.q, qy.q, True)
-                # else: #  ddb - nothing should be accessing trace if it isn't a modal simulation?
-                #     self.trace[i] = NodeBeamParam(COMPLEX_0, COMPLEX_0, False)
 
             if self.retrace:
-                # construct the forest of changing trace trees - need to do this
-                # here as the _get_workspace method of Connectors requires the
-                # simulation trace_forest field to be initialised when making
-                # the refill flags
+                # Construct the forest of changing trace trees - it's important
+                # that this is done before initialising connector workspaces as
+                # they need the changing forest to be present for refill flag
                 self.trace_forest = model_trace_forest.make_changing_forest()
+            else:
+                self.trace_forest = TraceForest(self.model)
         else:
             # just make an empty TraceForest
             self.trace_forest = TraceForest(self.model)
@@ -1422,7 +1437,7 @@ cdef class CarrierSignalMatrixSimulation:
                 # if the connector scatters modes then initialise the
                 # knm workspaces here and store the connector workspace
                 # in to_scatter_matrix_compute for future use
-                if self.is_modal and isinstance(ws, KnmConnectorWorkspace):
+                if self.is_modal and isinstance(ws, (KnmConnectorWorkspace)):
                     (<KnmConnectorWorkspace> ws).initialise_knm_workspaces()
                     self.to_scatter_matrix_compute.append(ws)
 
@@ -1449,6 +1464,12 @@ cdef class CarrierSignalMatrixSimulation:
                         if info.callback_flag & ConnectorCallbacks.FILL_NOISE:
                             if any([x in self.signal.noise_sources for x in ws.owner.noises]):
                                 ws_store.to_noise_refill.append(ws)
+
+                        # Quantum noise is special, as all connectors can be a source if they have
+                        # open inputs
+                        if info.callback_flag & ConnectorCallbacks.FILL_INPUT_NOISE:
+                            if NoiseType.QUANTUM in self.signal.noise_sources:
+                                ws_store.to_noise_input_refill.append(ws)
 
                     if ws.fn_gouy_c is not None or ws.fn_gouy_py is not None:
                         self.gouy_phase_workspaces.append(ws)
@@ -1487,8 +1508,7 @@ cdef class CarrierSignalMatrixSimulation:
         # print("to_refill", self.to_refill)
         # print("to_rhs_refill", self.to_rhs_refill)
 
-    cpdef initialise_noise_sources(self):
-        from finesse.components.general import NoiseGenerator
+    cpdef initialise_noise_matrices(self):
         from finesse.detectors.general import NoiseDetector
 
         # Which noise types are we measuring?
@@ -1496,6 +1516,10 @@ cdef class CarrierSignalMatrixSimulation:
             if isinstance(el, NoiseDetector):
                 if el.noise_type not in self.signal.noise_sources:
                     self.signal.noise_sources[el.noise_type] = []
+                    self.signal.add_noise_matrix(el.noise_type)
+
+    cpdef initialise_noise_sources(self):
+        from finesse.components.general import NoiseGenerator
 
         for el in self.model.elements.values():
             if isinstance(el, NoiseGenerator):
@@ -1503,9 +1527,6 @@ cdef class CarrierSignalMatrixSimulation:
                     # Only consider noise sources for the types of noise we'll be measuring
                     if _type in self.signal.noise_sources:
                         self.signal.noise_sources[_type].append((el, nodes))
-
-        for noise_type in self.signal.noise_sources.keys():
-            self.signal.add_noise_matrix(noise_type)
 
     cpdef initialise_noise_selection_vectors(self):
         for el in self.model.elements.values():
@@ -1520,6 +1541,7 @@ cdef class MatrixSystemWorkspaces:
         self.to_refill = []
         self.to_rhs_refill = []
         self.to_noise_refill = []
+        self.to_noise_input_refill = []
         self.noise_detectors = []
 
     def list_to_C(self):
@@ -1548,6 +1570,13 @@ cdef class MatrixSystemWorkspaces:
         for i in range(self.num_to_noise_refill):
             self.ptr_to_noise_refill[i] = <PyObject*>self.to_noise_refill[i]
 
+        self.num_to_noise_input_refill = len(self.to_noise_input_refill)
+        self.ptr_to_noise_input_refill = <PyObject**> malloc(self.num_to_noise_input_refill * sizeof(PyObject*))
+        if not self.ptr_to_noise_input_refill:
+            raise MemoryError()
+        for i in range(self.num_to_noise_input_refill):
+            self.ptr_to_noise_input_refill[i] = <PyObject*>self.to_noise_input_refill[i]
+
     def detector_list_to_C(self):
         self.num_noise_detectors = len(self.noise_detectors)
         self.ptr_noise_detectors = <PyObject**> malloc(self.num_noise_detectors * sizeof(PyObject*))
@@ -1565,6 +1594,9 @@ cdef class MatrixSystemWorkspaces:
 
         if self.ptr_to_noise_refill:
             free(self.ptr_to_noise_refill)
+
+        if self.ptr_to_noise_input_refill:
+            free(self.ptr_to_noise_input_refill)
 
         if self.ptr_noise_detectors:
             free(self.ptr_noise_detectors)

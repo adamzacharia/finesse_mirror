@@ -14,6 +14,8 @@
 # documentation root, use os.path.abspath to make it absolute, like shown here.
 #
 
+# ---------
+
 import datetime
 
 import sphinxcontrib.katex as katex
@@ -34,6 +36,7 @@ authors_str = reformat_authors(authors)
 copyright = u"1999 to {} by {}".format(
     datetime.datetime.now().year, " {}".format(authors_str)
 )
+# TODO replace this with more doc numbers or remove
 ligo_dcc_no = "LIGO-T1300431"
 ligo_dcc = "This document has been assigned the LIGO DCC number: {}.".format(
     ligo_dcc_no
@@ -55,6 +58,9 @@ needs_sphinx = "3.0.0"
 # Add any Sphinx extension module names here, as strings. They can be
 # extensions coming with Sphinx (named 'sphinx.ext.*') or your custom
 # ones.
+# Note that sphinxcontrib.rsvgconverter relies on an external converter
+# library being installed on the system 'librsvg'. This is only
+# needed for latex/pdf output.
 extensions = [
     "sphinx.ext.autodoc",
     "sphinx.ext.autosummary",
@@ -66,6 +72,7 @@ extensions = [
     "sphinx.ext.viewcode",
     "sphinxcontrib.bibtex",
     "sphinxcontrib.katex",
+    "sphinxcontrib.rsvgconverter",
     "sphinx_click",
     "finesse_sphinx",
     "numpydoc",
@@ -184,6 +191,7 @@ html_show_sourcelink = False
 
 # -- Options for LaTeX output ------------------------------------------------
 
+# TODO currently not used, check if something like this exists for xelatex
 pdf_info = """
     \\pdfinfo{{/Title (FINESSE 3.0, Frequency domain INterferomEter Simulation SoftwarE)
             /Subject (FINESSE manual)
@@ -193,6 +201,8 @@ pdf_info = """
     authors=authors_str
 )
 
+# Using xelatex for full Unicode support
+latex_engine = "xelatex"
 
 latex_elements = {
     # The paper size ('letterpaper' or 'a4paper').
@@ -201,6 +211,9 @@ latex_elements = {
     # The font size ('10pt', '11pt' or '12pt').
     #
     "pointsize": "10pt",
+    # "inputenc": "",
+    # "utf8extra": "",
+    #
     # Fancy chapter titles
     "fncychap": "\\usepackage[Bjornstrup]{fncychap}",
     #  remove extra empty pages for 'manual'
@@ -208,67 +221,67 @@ latex_elements = {
     # Additional stuff for the LaTeX preamble.
     #
     "preamble": r"""
-    \\usepackage{verbatim}
-    \\usepackage{amsmath, amssymb}
-    \\PassOptionsToPackage{dvipsnames,svgnames}{xcolor}
-    \\usepackage{parskip}
-    \\usepackage{xspace}
-    \\PassOptionsToPackage{german, english}{babel}
-    \\usepackage{datetime}
-    \\newdateformat{MY}{\\monthname[\\THEMONTH], \\THEYEAR}
-    \\usepackage{bigints}
-    \\PassOptionsToPackage{hyphens}{url}
-    \\PassOptionsToPackage{pdftex,a4paper,pagebackref=true,pdfpagelabels=true,breaklinks=true}{hyperref}
-    \\definecolor{linkcolor}{rgb}{.8,0,0}
-    \\definecolor{urlcolor}{rgb}{0,0,.7}
-    \\definecolor{citecolor}{rgb}{0,.5,0}
-    \\definecolor{acrocolor}{rgb}{0,0,.7}
-    \\hypersetup{bookmarksopen,colorlinks=true}
-    \\hypersetup{pdfstartview=FitH}
-    \\hypersetup{linktocpage=true,bookmarksnumbered=true}
-    \\hypersetup{plainpages=false,breaklinks=true}
-    \\hypersetup{linkcolor=linkcolor,citecolor=citecolor,urlcolor=urlcolor}
-    \\usepackage{float}
-    \\usepackage{tabularx}
-    \\usepackage{mdframed}
-    %\\usepackage{makeidx}
-    %\\makeindex
-    \\let \\IG \\includegraphics
-    \\newcommand{\katcode}[1]{{\\tt\\small #1}}
-    \\newcommand{\\mFig}[1]{Figure~\\ref{#1}}
-    \\newcommand{\\mfig}[1]{figure~\\ref{#1}}
-    \\usepackage{fancyvrb}
-    \\newcommand{\\tcr}{\\textcolor{red}}
-    \\newcommand{\\tcb}{\\textcolor{blue}}
-    \\newcommand{\\tcm}{\\textcolor{magenta}}
-    \\newcommand{\\tcg}{\\textcolor{green}}
-    %\\renewcommand{\\tcr}{}\\renewcommand{\\tcb}{}\\renewcommand{\\tcm}{}\\renewcommand{\\tcg}{}
+    \PassOptionsToPackage{dvipsnames,svgnames}{xcolor}
+    \PassOptionsToPackage{german, english}{babel}
+    \usepackage{verbatim}
+    \usepackage{amsmath, amssymb}
+    \usepackage{parskip}
+    \usepackage{xspace}
+    \usepackage{datetime}
+    \newdateformat{MY}{\monthname[\THEMONTH], \THEYEAR}
+    \usepackage{bigints}
+    \PassOptionsToPackage{hyphens}{url}
+    \PassOptionsToPackage{pdftex,a4paper,pagebackref=true,pdfpagelabels=true,breaklinks=true}{hyperref}
+    \definecolor{linkcolor}{rgb}{.8,0,0}
+    \definecolor{urlcolor}{rgb}{0,0,.7}
+    \definecolor{citecolor}{rgb}{0,.5,0}
+    \definecolor{acrocolor}{rgb}{0,0,.7}
+    \hypersetup{bookmarksopen,colorlinks=true}
+    \hypersetup{pdfstartview=FitH}
+    \hypersetup{linktocpage=true,bookmarksnumbered=true}
+    \hypersetup{plainpages=false,breaklinks=true}
+    \hypersetup{linkcolor=linkcolor,citecolor=citecolor,urlcolor=urlcolor}
+    \usepackage{float}
+    \usepackage{tabularx}
+    \usepackage{mdframed}
+    %\usepackage{makeidx}
+    %\makeindex
+    \let \IG \includegraphics
+    \newcommand{\katcode}[1]{{\tt\small #1}}
+    \newcommand{\mFig}[1]{Figure~\ref{#1}}
+    \newcommand{\mfig}[1]{figure~\ref{#1}}
+    \usepackage{fancyvrb}
+    \newcommand{\tcr}{\textcolor{red}}
+    \newcommand{\tcb}{\textcolor{blue}}
+    \newcommand{\tcm}{\textcolor{magenta}}
+    \newcommand{\tcg}{\textcolor{green}}
+    %\renewcommand{\tcr}{}\renewcommand{\tcb}{}\renewcommand{\tcm}{}\renewcommand{\tcg}{}
 
-    \\DefineVerbatimEnvironment{finesse}{Verbatim}{formatcom=\\small}
-    \\definecolor{katbg}{rgb}{0.99,0.99,0.99}
-    \\newmdenv[linecolor=blue,backgroundcolor=katbg,innermargin =+0.5cm, outermargin =+0.5cm]{katbox}
-    \\fvset{fontsize=\\small}
+    \DefineVerbatimEnvironment{finesse}{Verbatim}{formatcom=\small}
+    \definecolor{katbg}{rgb}{0.99,0.99,0.99}
+    \newmdenv[linecolor=blue,backgroundcolor=katbg,innermargin =+0.5cm, outermargin =+0.5cm]{katbox}
+    \fvset{fontsize=\small}
 
-    \\newcommand{\\Finesse}{\\textsc{Finesse}\\xspace}
+    \newcommand{\Finesse}{\textsc{Finesse}\xspace}
 
-    \\newcommand{\\loadkat}[1]{
-    \\begin{katbox}
-    \\VerbatimInput{files/#1}
+    \newcommand{\loadkat}[1]{
+    \begin{katbox}
+    \VerbatimInput{files/#1}
     \end{katbox}
     }
 
-    \\newcommand{\\iprod}[1]{\\left\\langle #1 \\right\\rangle}
+    \newcommand{\iprod}[1]{\left\langle #1 \\right\\rangle}
 
     % dummy counter, needed for correct page references inside the text
-    \\newcounter{dummy}
-    \\setcounter{tocdepth}{1}
+    \newcounter{dummy}
+    \setcounter{tocdepth}{1}
 
     % TODO: check and remove
     % switch on new stuff by using
-    %\\usepackage[new]{optional}
+    %\usepackage[new]{optional}
 
-    """
-    + pdf_info,
+    """,
+    # + pdf_info,
     "maketitle": """
     \\pagenumbering{Roman}
     \\begin{titlepage}
@@ -293,7 +306,7 @@ latex_elements = {
 
     \\begin{center}
     %\\thedate
-    \\newcommand{\\mydate}{\\MY\\formatdate{1}{5}{2018}}
+    \\newcommand{\mydate}{\MY\formatdate{1}{5}{2018}}
     \\mydate
     \\end{center}
     \\end{titlepage}
@@ -312,7 +325,7 @@ latex_elements = {
     optical systems like telescopes or the effects of mode matching
     and mirror angular positions.
 
-    \\Finesse is based on an object-oriented design and provvides a large set of uttility
+    \\Finesse is based on an object-oriented design and provides a large set of utility
     function for ease of use when handling complex simulation tasks, for example:
     chained simulations, advanced plotting of outputs, automation of simulations,
     the use of Jupyter notebooks to document simulation tasks, and much more!
@@ -504,3 +517,12 @@ numpydoc_use_blockquotes = True
 # Don't show line numbers by default.
 jupyter_sphinx_linenos = False
 jupyter_sphinx_continue_linenos = False
+jupyter_execute_data_priority = [
+    "text/html",
+    "image/svg+xml",
+    "image/png",
+    "image/jpeg",
+    "text/latex",
+    "text/plain",
+    "application/vnd.jupyter.widget-view+json",
+]

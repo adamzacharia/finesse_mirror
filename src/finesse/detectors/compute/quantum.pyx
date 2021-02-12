@@ -203,7 +203,6 @@ cdef class QNDNWorkspace(DetectorWorkspace):
                 (<PD2Workspace>self.pd_ws).sim.signal = self.sim.signal
                 (<PD2Workspace>self.pd_ws).dc_node_id = self.dc_node_id
                 (<PD2Workspace>self.pd_ws).ac_node_id = self.ac_node_id
-                (<PD2Workspace>self.pd_ws).setup_mask()
             else:
                 raise ValueError(f"Can't calculate NSR for {self.num_demod-1} RF demodulations")
 
@@ -544,7 +543,6 @@ cdef class QShotNWorkspace(DetectorWorkspace):
                 (<PD2Workspace>self.pd_ws).sim.signal = self.sim.signal
                 (<PD2Workspace>self.pd_ws).dc_node_id = self.dc_node_id
                 (<PD2Workspace>self.pd_ws).ac_node_id = self.ac_node_id
-                (<PD2Workspace>self.pd_ws).setup_mask()
             else:
                 raise ValueError(f"Can't calculate NSR for {self.num_demod-1} RF demodulations")
 

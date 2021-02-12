@@ -1,5 +1,10 @@
 from libc.stdlib cimport calloc, free
 
+cimport cython
+
+cimport numpy as np
+import numpy as np
+
 from finesse.cymath cimport complex_t
 from finesse.cymath.math cimport degrees
 from finesse.cymath.gaussbeam cimport (
@@ -11,23 +16,27 @@ from finesse.cymath.gaussbeam cimport (
     z_R,
     radius_curvature,
     overlap,
+    transform_q,
 )
 from finesse.detectors.workspace cimport (
     DetectorWorkspace,
     OutputFuncWrapper,
 )
+from finesse.components.workspace cimport ConnectorWorkspace
 from finesse.components.modal.cavity cimport CavityWorkspace
 from finesse.components.modal.space cimport SpaceWorkspace
 from finesse.simulations.base cimport NodeBeamParam
 
 from finesse.gaussian import BeamParam
+from finesse.utilities import refractive_index
 
 
 cdef enum Plane:
     X = 0
     Y = 1
 
-### bp detector ###
+
+### Beam Property Detector ###
 
 cpdef enum BeamProperty:
     SIZE = 0
@@ -95,7 +104,7 @@ cdef c_bp_detector_output(DetectorWorkspace dws):
         return BeamParam(lambda0, ws.nr, q)
 
 
-### cp detector ###
+### Cavity Detector ###
 
 cpdef enum CavityProperty:
     LENGTH = 0
@@ -199,7 +208,7 @@ cdef c_cp_detector_output(DetectorWorkspace dws):
         return radius_curvature(q)
 
 
-### astigmatism detector ###
+### Astigmatism Detector ###
 
 cdef class AstigmatismDetectorWorkspace(DetectorWorkspace):
     cdef readonly:
@@ -224,7 +233,95 @@ cdef c_astig_detector_output(DetectorWorkspace dws):
     return 1.0 - overlap(qx, qy)
 
 
-### accumulated Gouy phase detector ###
+### Mode Mismatch Detector ###
+
+cdef class ModeMismatchDetectorWorkspace(DetectorWorkspace):
+    cdef readonly:
+        Py_ssize_t node1_index
+        Py_ssize_t node2_index
+        double nr1
+        double nr2
+
+        int pscale
+        Plane plane
+    cdef:
+        const double[:, ::1] abcd
+
+    def __init__(self, owner, sim):
+        super().__init__(owner, sim)
+
+        node1, node2 = owner.in_node, owner.out_node
+        comp = node1.component
+        direction = owner.direction
+
+        cdef ConnectorWorkspace ws = None
+        for cws in self.sim.workspaces:
+            if cws.owner is comp:
+                ws = cws
+                break
+
+        if ws is None:
+            raise RuntimeError(
+                "Bug encountered! Could not find a workspace associated "
+                f"with the component of name {comp.name}"
+            )
+
+        self.node1_index = self.sim.carrier.node_id(node1)
+        self.node2_index = self.sim.carrier.node_id(node2)
+        self.nr1 = refractive_index(node1)
+        self.nr2 = refractive_index(node2)
+
+        self.pscale = 100 if owner.in_percent else 1
+        self.plane = X if owner.direction == "x" else Y
+
+        p1name, p2name = node1.port.name, node2.port.name
+        # First case is if connector ws has single abcd
+        # matrix view for all couplings
+        if hasattr(ws, "abcd"):
+            self.abcd = ws.abcd
+        # Next is a connector ws with abcd views same for
+        # each node coupling but different for x,y planes
+        # e.g. a lens
+        elif hasattr(ws, f"abcd_{direction}"):
+            self.abcd = getattr(ws, f"abcd_{direction}")
+        # If not then check for connector ws with abcd views
+        # which are different for each node coupling and x,y
+        # plane --- e.g. a mirror or beam splitter
+        elif hasattr(ws, f"abcd_{p1name}{p2name}_{direction}"):
+            self.abcd = getattr(ws, f"abcd_{p1name}{p2name}_{direction}")
+        # Finally, if the connector does not define any abcd
+        # matrix views then simply use identity matrix
+        else:
+            self.abcd = np.eye(2)
+
+        self.set_output_fn(mode_mismatch_detector_output)
+
+
+mode_mismatch_detector_output = OutputFuncWrapper.make_from_ptr(c_mode_mismatch_detector_output)
+@cython.boundscheck(False)
+@cython.wraparound(False)
+@cython.initializedcheck(False)
+cdef c_mode_mismatch_detector_output(DetectorWorkspace dws):
+    cdef:
+        ModeMismatchDetectorWorkspace ws = <ModeMismatchDetectorWorkspace> dws
+        NodeBeamParam bp1 = ws.sim.trace[ws.node1_index]
+        NodeBeamParam bp2 = ws.sim.trace[ws.node2_index]
+        complex_t q1, q2
+        complex_t q1p
+
+    if ws.plane == Plane.X:
+        q1 = bp1.qx
+        q2 = bp2.qx
+    else:
+        q1 = bp1.qy
+        q2 = bp2.qy
+
+    q1p = transform_q(ws.abcd, q1, ws.nr1, ws.nr2)
+
+    return ws.pscale * (1.0 - overlap(q1p, q2))
+
+
+### Accumulated Gouy Phase Detector ###
 
 cdef class GouyDetectorWorkspace(DetectorWorkspace):
     cdef double** gouy_targets

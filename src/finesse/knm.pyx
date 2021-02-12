@@ -17,8 +17,7 @@ from libc.string cimport memset
 cimport numpy as np
 import numpy as np
 
-from finesse.cymath cimport complex_t
-from finesse.cymath.complex cimport carg, conj, creal, cimag, csqrt # Standard complex.h functions
+from finesse.cymath.complex cimport complex_t, carg, conj, creal, cimag, csqrt # Standard complex.h functions
 from finesse.cymath.complex cimport ceq, inverse_unsafe, crotate, crotate2, cpow_re, cnorm
 from finesse.cymath.math cimport exp, sqrt, cos, sin # Standard math.h functions
 from finesse.cymath.math cimport factorial, msign, nmin, nmax
@@ -57,6 +56,9 @@ cdef class KnmMatrix:
     """
 
     def __init__(self, const int[:, ::1] modes, comp_name="", kdir=""):
+        if modes.shape[0] == 0 and modes.shape[1] == 0:
+            raise Exception(f"Empty mode list provided: {np.array(modes)}")
+
         if comp_name:
             self.name = f"{comp_name}.K{kdir}"
         else:
@@ -66,9 +68,11 @@ cdef class KnmMatrix:
         matrix = np.eye(self.modes_view.shape[0], dtype=np.complex128)
         self.data = matrix
         self.data_view = self.data
-        self.ptr = <complex_t*>&self.data_view[0,0]
-        self.stride1 = matrix[:].strides[0]//sizeof(complex_t)
-        self.stride2 = matrix[:].strides[1]//sizeof(complex_t)
+        self.mtx.ptr = <complex_t*>&self.data_view[0,0]
+        self.mtx.size1 = matrix.shape[0]
+        self.mtx.size2 = matrix.shape[1]
+        self.mtx.stride1 = matrix.strides[0]//sizeof(complex_t)
+        self.mtx.stride2 = matrix.strides[1]//sizeof(complex_t)
 
     @staticmethod
     def from_buffer(
@@ -128,8 +132,8 @@ cdef class KnmMatrix:
                 n2 = self.modes_view[j][0]
                 m2 = self.modes_view[j][1]
 
-                s += (f"{self.name}[{i}][{j}]: coupling {n1} {m1} "
-                      f"-> {n2} {m2} = {self.data_view[i][j]}\n")
+                s += (f"{self.name}[{j}][{i}]: {n1} {m1} "
+                      f"-> {n2} {m2} = {self.data_view[j][i]}\n")
 
         return s
 
@@ -379,7 +383,6 @@ cdef void knm_ws_init(
     kws.beta_factor = beta_factor
     kws.is_mm_changing = is_mismatch_changing
     kws.is_alignment_changing = is_alignment_changing
-    kws.total_reflection = False
 
     kws.cpow_cache_size = maxtem + 1
     kws.F_pow_cache = <complex_t*> calloc(kws.cpow_cache_size, sizeof(complex_t))
@@ -387,11 +390,10 @@ cdef void knm_ws_init(
     kws.X_pow_cache = <complex_t*> calloc(kws.cpow_cache_size, sizeof(complex_t))
     kws.XS_pow_cache = <complex_t*> calloc(kws.cpow_cache_size, sizeof(complex_t))
 
-    # compute the various parameters
+    # Compute all of the workspace parameters - i.e. both mismatch
+    # and misalignment terms, as well as other quantities like the
+    # Gouy phases of q1, q2 required for reverse Gouy operations
     knm_ws_recompute(kws, q1, q2, beta)
-
-cdef inline void knm_ws_init_totalrefl(KnmWorkspace* kws) nogil:
-    kws.total_reflection = True
 
 cdef void knm_ws_free(KnmWorkspace* kws) nogil:
     if kws.F_pow_cache != NULL: free(kws.F_pow_cache)
@@ -404,8 +406,8 @@ cdef void knm_ws_reset_mm_cpow_caches(KnmWorkspace* kws) nogil:
 
     memset(kws.F_pow_cache, 0, kws.cpow_cache_size * sizeof(complex_t))
     memset(kws.FS_pow_cache, 0, kws.cpow_cache_size * sizeof(complex_t))
-    kws.F_pow_cache[0] = COMPLEX_1
-    kws.FS_pow_cache[0] = COMPLEX_1
+    kws.F_pow_cache[0] = 1.0 + 0.0j
+    kws.FS_pow_cache[0] = 1.0 + 0.0j
 
     if not kws.matched:
         for i in range(1, kws.cpow_cache_size):
@@ -417,8 +419,8 @@ cdef void knm_ws_reset_alignment_cpow_caches(KnmWorkspace* kws) nogil:
 
     memset(kws.X_pow_cache, 0, kws.cpow_cache_size * sizeof(complex_t))
     memset(kws.XS_pow_cache, 0, kws.cpow_cache_size * sizeof(complex_t))
-    kws.X_pow_cache[0] = COMPLEX_1
-    kws.XS_pow_cache[0] = COMPLEX_1
+    kws.X_pow_cache[0] = 1.0 + 0.0j
+    kws.XS_pow_cache[0] = 1.0 + 0.0j
 
     if not kws.aligned:
         for i in range(1, kws.cpow_cache_size):
@@ -446,16 +448,19 @@ cdef void knm_ws_recompute_mismatch(KnmWorkspace* kws, complex_t q1, complex_t q
     kws.matched = ceq(q1, q2)
     if kws.matched:
         kws.K_conj = COMPLEX_0
-        kws.k1 = COMPLEX_1
+        kws.k1 = 1.0 + 0.0j
         kws.K0 = 0.0
         kws.FS = COMPLEX_0
         kws.F = COMPLEX_0
     else:
         zr = 1.0 / cimag(q2)
 
+        # K is the mismatch parameter
         K = 0.5 * zr * ((cimag(q1) - cimag(q2)) + (creal(q1) - creal(q2)) * 1.0j)
         kws.K_conj = conj(K)
-        kws.k1 = inverse_unsafe(csqrt(COMPLEX_1 + kws.K_conj))
+        # The X, XS variables contain a 1/sqrt(1+K*) factor, this
+        # is computed here then applied to kws.X, kws.XS later
+        kws.k1 = inverse_unsafe(csqrt(1.0 + kws.K_conj))
         kws.K0 = 2.0 * creal(K)
 
         kws.F = 0.5 * kws.K_conj
@@ -475,22 +480,38 @@ cdef void knm_ws_recompute_misalignment(KnmWorkspace* kws, double beta) nogil:
         kws.XS = COMPLEX_0
         kws.ex = COMPLEX_0
 
-        # below not actually used when aligned but initialise anyway
+        # These won't be used when system is aligned but here they
+        # will be initialised to correct corresponding values in
+        # case they get accessed accidentally at some point
         kws.ex_cos_phase = 1.0
         kws.ex_sin_phase = 0.0
     else:
+        # TODO (sjr) The following should also include lateral displacement
+        #            terms from Bayer-Helms (in X, XS, ex variables), see
+        #            Issue #238 which tracks this
+
+        # The divergence angle of the second mode
         Theta = waist_size(kws.q2, kws.nr, kws.lambda0) / z_R(kws.q2)
+        # this gives the factor (gamma / w0) * zr
         gg0 = kws.gamma / Theta
         z2z0 = z_q(kws.q2) / z_R(kws.q2)
 
-        x1 = (z2z0 + 0.0j) - COMPLEX_I
-        x2 = (z2z0 + 0.0j) + (COMPLEX_1 + 2.0 * kws.K_conj) * COMPLEX_I
+        x1 = z2z0 - 1.0j
+        x2 = z2z0 + (1.0 + 2.0 * kws.K_conj) * 1.0j
 
+        # Here we have X  = (gamma / w0) * zr * (z2 / zr +i*(1 + 2K*)) * 1/sqrt(1 + K*)
+        #                 = (gamma / w0) * (z2 + i*zr*(1 + 2K*)) / sqrt(1 + K*)
         kws.X = gg0 * x2 * kws.k1
+        # And Xbar = (gamma / w0) * zr * (z2 / zr - i) * 1/sqrt(1 + K*)
+        #          = (z2 - i*zr) * (gamma / w0) / sqrt(1 + K*)
         kws.XS = gg0 * x1 * kws.k1
+        # This is the exponent of the E^(x) equation seen in Bayer-Helms...
         kws.ex = 0.5 * kws.XS * kws.X
 
-        # pre-compute the rotation phase for use in k_mm
+        # and these correspond to the imag term of E^(x)
+        # i.e. exp(-ex) = exp(-Re(ex)) * exp(-i*Im(ex))
+        #               = exp(-Re(ex)) * (cos(Im(ex)) - i*sin(Im(ex)))
+        # we pre-calculate these for efficiency so that crotate2 can be used in k_mm
         kws.ex_cos_phase = cos(cimag(kws.ex))
         kws.ex_sin_phase = -sin(cimag(kws.ex))
 
@@ -643,7 +664,7 @@ cdef complex_t k_mm(
         out2 = sqrt(factorial(m1) * factorial(m2))
     else:
         out2 = (
-            cpow_re(COMPLEX_1 + kws.K_conj, 0.5 * (-m1 - m2 -1)) *
+            cpow_re(1.0 + kws.K_conj, 0.5 * (-m1 - m2 -1)) *
             sqrt(factorial(m1) * factorial(m2) * (1 + kws.K0)**(m1 + 0.5))
         )
 
@@ -653,6 +674,7 @@ cdef complex_t k_mm(
     if kws.aligned:
         return out1 * out2 * (sg - su)
 
+    # See comments at end of knm_ws_recompute_mismatch for description
     return out1 * exp(-creal(kws.ex)) * crotate2(
         out2 * (sg - su), kws.ex_cos_phase, kws.ex_sin_phase
     )
@@ -669,9 +691,9 @@ cdef complex_t k_nmnm(
     if kws_x.aligned and kws_y.aligned:
         if kws_x.matched and kws_y.matched:
             if n1 == n2 and m1 == m2:
-                return COMPLEX_1
+                return 1.0 + 0.0j
             else:
-                return COMPLEX_0
+                return 0.0 + 0.0j
 
     z1 = k_mm(n1, n2, kws_x)
     z2 = k_mm(m1, m2, kws_y)

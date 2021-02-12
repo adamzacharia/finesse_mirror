@@ -144,8 +144,6 @@ cpdef TraceTree get_last_left_branch(TraceTree tree)
 
 cpdef bint is_abcd_changing(object[:, ::1] M)
 
-cpdef double refractive_index(object port)
-
 cpdef void update_rt_abcd(
     TraceTree tree,
     double[:, ::1] ABCDx,

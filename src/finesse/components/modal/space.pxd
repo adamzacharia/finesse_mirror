@@ -19,15 +19,19 @@ from cpython.ref cimport PyObject
 import numpy as np
 cimport numpy as np
 
+
 cdef struct space_optical_connections:
-    # 1D array of SubCCSViews
     PyObject** P1i_P2o
     PyObject** P2i_P1o 
 
+
 cdef struct space_signal_connections:
-    # 2D array of SubCCSViews
+    PyObject*** SIGAMP_P1o
+    PyObject*** SIGAMP_P2o
     PyObject*** SIGPHS_P1o
     PyObject*** SIGPHS_P2o
+    PyObject*** H_P1o
+    PyObject*** H_P2o
 
 
 cdef class SpaceOpticalConnections:
@@ -40,13 +44,22 @@ cdef class SpaceOpticalConnections:
     cdef:
         space_optical_connections opt_ptrs
 
+
 cdef class SpaceSignalConnections(SpaceOpticalConnections):
     cdef public:
         int SIGPHS_P1o_idx
         int SIGPHS_P2o_idx
+        int SIGAMP_P1o_idx
+        int SIGAMP_P2o_idx
+        int H_P1o_idx
+        int H_P2o_idx
     cdef readonly:
         SubCCSView2DArray SIGPHS_P1o
         SubCCSView2DArray SIGPHS_P2o
+        SubCCSView2DArray SIGAMP_P1o
+        SubCCSView2DArray SIGAMP_P2o
+        SubCCSView2DArray H_P1o
+        SubCCSView2DArray H_P2o
     cdef:
         space_signal_connections sig_ptrs
 
@@ -77,11 +90,27 @@ cdef class SpaceWorkspace(ConnectorWorkspace):
         # Only element B of ABCD matrix can change, store pointer
         # to compiled changing expression for this element here
         cy_expr* sym_abcd_B
-
         complex_t* couplings
+
+        Py_ssize_t car_p1o_rhs_idx
+        Py_ssize_t car_p2o_rhs_idx
+        Py_ssize_t car_p_num_hom
+        bint strain_signal_enabled
+        bint phase_signal_enabled
+        bint amp_signal_enabled
 
     cpdef compile_abcd_cy_exprs(self)
     cpdef update_parameter_values(self)
 
 
 cdef object c_space_carrier_fill(ConnectorWorkspace cws)
+cdef void space_fill_optical_2_optical(
+        space_optical_connections *conn,
+        SpaceWorkspace ws,
+        frequency_info_t *freq,
+        double pre_factor,
+        double gouy_x,
+        double gouy_y,
+        bint zero_tem00_gouy,
+        int[:, ::1] homs_view
+    )

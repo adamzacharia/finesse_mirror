@@ -24,6 +24,7 @@ from finesse.detectors.cavity_detector import CavityProperty, CavityPropertyDete
 from finesse.detectors.gouy import Gouy
 from finesse.detectors.astigmatism_detector import AstigmatismDetector
 from finesse.detectors.knmdetector import KnmDetector
+from finesse.detectors.mismatch_detector import ModeMismatchDetector
 from finesse.detectors.motion_detector import MotionDetector
 from finesse.detectors.powerdetector import (
     PowerDetector,
@@ -64,6 +65,7 @@ __all__ = (
     "Gouy",
     "AstigmatismDetector",
     "KnmDetector",
+    "ModeMismatchDetector",
     "MotionDetector",
     "PowerDetector",
     "PowerDetectorDemod1",

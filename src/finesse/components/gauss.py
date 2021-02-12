@@ -45,7 +45,12 @@ class Gauss(TraceDependency):
             if len(kwargs) > 1:
                 raise ValueError("Cannot specify both q and another parameter")
 
-            qx = qy = complex(kwargs["q"])
+            from ..solutions.beamtrace import BeamTraceSolution
+
+            if isinstance(kwargs["q"], BeamTraceSolution.NodeData):
+                qx, qy = kwargs["q"]
+            else:
+                qx = qy = complex(kwargs["q"])
         elif len({"qx", "qy"} & kwargs.keys()) > 0:
             if len({"qx", "qy"} & kwargs.keys()) != 2:
                 raise ValueError("Must specify both qx and qy, or just q")

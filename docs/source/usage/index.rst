@@ -19,3 +19,4 @@ advanced usage via the new script syntax and Python API.
     homs/index
     logging
     cli
+    numerical_differences

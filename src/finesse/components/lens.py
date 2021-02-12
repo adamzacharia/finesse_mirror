@@ -6,9 +6,7 @@ import logging
 
 import numpy as np
 
-from finesse.components.modal.lens import (
-    LensWorkspace
-)
+from finesse.components.modal.lens import LensWorkspace
 from finesse.components.general import Connector, InteractionType
 from finesse.components.node import NodeDirection, NodeType
 from finesse.parameter import model_parameter, Rebuild
@@ -193,15 +191,19 @@ class Lens(Connector):
 
     def _get_workspace(self, sim):
         from finesse.simulations.basematrix import CarrierSignalMatrixSimulation
-        
+
         if isinstance(sim, CarrierSignalMatrixSimulation):
             _, is_changing = self._eval_parameters()
             refill = self in sim.trace_forest.changing_components or len(is_changing)
 
             ws = LensWorkspace(self, sim, refill)
             # This assumes that nr1/nr2 cannot change during a simulation
-            ws.nr1 = refractive_index(self.p1) or 1
-            ws.nr2 = refractive_index(self.p2) or 1
+            ws.nr1 = refractive_index(self.p1)
+            ws.nr2 = refractive_index(self.p2)
+            # TODO ddb refractive index should be equal on
+            # both sides of the lens as we are using the thin
+            # lens approximation
+            assert ws.nr1 == ws.nr2
 
             ws.carrier.set_fill_function(self._fill_carrier)
             ws.signal.set_fill_function(self._fill_signal)
@@ -211,6 +213,25 @@ class Lens(Connector):
                 _, ws.abcd_x = self._abcd_matrices[key]
                 key = (self.p1.i, self.p2.o, "y")
                 _, ws.abcd_y = self._abcd_matrices[key]
+                # Set the coupling matrix information
+                # ABCDs are same in each direction
+                ws.set_knm_info(
+                    "P1i_P2o",
+                    abcd_x=ws.abcd_x,
+                    abcd_y=ws.abcd_y,
+                    nr_from=ws.nr1,
+                    nr_to=ws.nr2,
+                    is_transmission=True,
+                )
+                # TODO nr reversed here for now until it's forced to be same on both sides
+                ws.set_knm_info(
+                    "P2i_P1o",
+                    abcd_x=ws.abcd_x,
+                    abcd_y=ws.abcd_y,
+                    nr_from=ws.nr2,
+                    nr_to=ws.nr1,
+                    is_transmission=True,
+                )
 
             return ws
         else:

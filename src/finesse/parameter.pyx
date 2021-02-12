@@ -3,7 +3,7 @@ cimport cython
 from copy import deepcopy
 import logging
 import numbers
-import regex as re
+import re
 import weakref
 
 #from finesse.element import ModelElement
@@ -126,6 +126,7 @@ cdef class Parameter:
         self.__component = weakref.ref(component)
         self.__component_type = type(component)
         self._locked = False
+        self.external_setters = []
         self.__rebuild_flag = flag
         self.__is_tunable = False
         self.__update_state()
@@ -139,6 +140,7 @@ cdef class Parameter:
         new.__full_name = self.__full_name
         new.__description = self.__description
         new._locked = self._locked
+        new.external_setters = deepcopy(self.external_setters, memo)
         new.__is_tunable = self.__is_tunable
         new.state = self.state
         new.__rebuild_flag = self.__rebuild_flag
@@ -221,6 +223,8 @@ cdef class Parameter:
     def is_tunable(self, bint value):
         if self._locked:
             raise ParameterLocked()
+        if len(self.external_setters) > 0:
+            raise Exception(f"{repr(self)} is being externally controlled by {self.external_setters}, so it cannot be tuned explicitly.")
         if self.state == ParameterState.Symbolic:
             raise Exception(
                 f"Tunable state of {repr(self)} cannot be set to True when its value is symbolic."
@@ -287,12 +291,22 @@ cdef class Parameter:
     def value(self):
         return self._get_value()
 
-    cdef void _set_value(self, value):
+    def set_external_setter(self, element, value):
+        """Sets an element as an external controller of the value of this parameter.
+        It is used in cases where an element is physically imposing its value onto this
+        one, such as degrees of freedom.
+        """
+        if element in self.external_setters:
+            raise Exception(f"{repr(element)} is already an external setter of {repr(self)}")
+        self.external_setters.append(element)
+        self._set_value(self.value + value)
+
+    cdef _set_value(self, value):
         from finesse.element import ModelElement
 
         cdef bint is_symbol = isinstance(value, Symbol)
-
         setting_fn = ModelElement._setters[type(self.owner)][self.name]
+
         if setting_fn is not None and not self.__resolving and not is_symbol:
             handle = setting_fn(self.owner)
             if not handle.has_been_called:
@@ -336,6 +350,9 @@ cdef class Parameter:
 
     @value.setter
     def value(self, value):
+        if len(self.external_setters) > 0:
+            raise Exception(f"Model parameter {repr(self)} is being externally controlled by {self.external_setters}")
+
         self._set_value(value)
 
     cdef void set_double_value(self, double value):

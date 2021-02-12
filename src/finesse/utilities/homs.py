@@ -11,7 +11,7 @@ import numpy as np
 LOGGER = logging.getLogger(__name__)
 
 
-def make_modes(select=None, maxtem=None, unique=True):
+def make_modes(select=None, maxtem=None):
     """Construct a 2D :class:`numpy.ndarray` of HOM indices.
 
     Parameters
@@ -28,13 +28,9 @@ def make_modes(select=None, maxtem=None, unique=True):
         Optional maximum mode order, applicable only for when `select` is
         a string. This is ignored if `select` is not a string.
 
-    unique : bool, optional; default: True
-        Flag indicating whether to ensure the mode index array returned is
-        an array of unique mode indices.
-
     Returns
     -------
-    out : :class:`numpy.ndarray`
+    modes : :class:`numpy.ndarray`
         An array of mode indices.
 
     Raises
@@ -150,10 +146,7 @@ def make_modes(select=None, maxtem=None, unique=True):
                 )
                 raise TypeError(msg)
 
-    if unique:
-        return np.unique(modes, axis=0)
-
-    return modes
+    return np.unique(modes, axis=0)
 
 
 def _make_even_modes(maxtem):
