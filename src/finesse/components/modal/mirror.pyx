@@ -505,7 +505,7 @@ cdef void single_pitch_mechanical_frequency_signal_calc (
     if conn.pitch_P1o[pitch_freq_idx][freq.index]:
         wy = beam_size(q_P1o.qy, ws.nr1, ws.sim.model_data.lambda0)
         # fill_prop_za as off-diagonal -1 is already included in the carrier connection
-        (<SubCCSView>conn.yaw_P1o[pitch_freq_idx][freq.index]).fill_prop_za_zm (
+        (<SubCCSView>conn.pitch_P1o[pitch_freq_idx][freq.index]).fill_prop_za_zm (
             (<SubCCSView>car_conn.P1i_P1o[carrier_index]), 0, ws.nr1 * wy * a_2_o_factor, ws.K_pitch_sig.data_view, False
         )
     
