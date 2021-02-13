@@ -1,162 +1,137 @@
 ## GitLab CI configuration.
 
-# This LVK image is directly derived from the Miniconda3 image provided by the makers of conda.
-image: igwn/base:conda
-
 stages:
   - build
   - test
   - docs
   - deploy
 
-# Template to build and install Finesse in a conda environment.
-.template/build/conda: &template-build-conda
+###############
+# Build stage #
+###############
+
+.template/build/manylinux: &template-build-manylinux
   stage: build
-  needs: []
+  image: quay.io/pypa/manylinux2014_x86_64
   script:
-    - apt update
-    - apt install -y build-essential
-    # Create the environment using the definition file and store it locally so we can pass it to
-    # other jobs.
-    - conda env create -f environment.yml -p .env
-    - source activate ./.env  # Needs to be "source", not "conda".
-    - python --version
-    - pip install .
-    - tar -cvzf environment.tar.gz .env
+    - yum install -y suitesparse-devel
+    - ${PYBIN}/pip install -r requirements-build.txt
+    - ${PYBIN}/pip wheel . --no-deps -w wheelhouse
+    - auditwheel repair wheelhouse/*.whl
   artifacts:
     paths:
-      - environment.tar.gz
+      - wheelhouse
 
-build/conda/3.7:
-  <<: *template-build-conda
-  before_script:
-    - sed -i -E "s/python [><=][=] [[:digit:]].[[:digit:]]/python == 3.7/g" environment.yml
+build/manylinux/3.8:
+  <<: *template-build-manylinux
+  needs: []
+  variables:
+    PYBIN: /opt/python/cp38-cp38/bin
 
-build/conda/3.8:
-  <<: *template-build-conda
-  before_script:
-    - sed -i -E "s/python [><=][=] [[:digit:]].[[:digit:]]/python == 3.8/g" environment.yml
+build/manylinux/3.9:
+  <<: *template-build-manylinux
+  needs: []
+  variables:
+    PYBIN: /opt/python/cp39-cp39/bin
 
-build/conda/3.9:
-  <<: *template-build-conda
-  before_script:
-    - sed -i -E "s/python [><=][=] [[:digit:]].[[:digit:]]/python == 3.9/g" environment.yml
+##############
+# Test stage #
+##############
 
-.template/test/functional: &template-test-functional
+.template/test/ubuntu: &template-test-ubuntu
   stage: test
   before_script:
-    - tar -xvf environment.tar.gz
-    - source activate ./.env  # Needs to be "source", not "conda".
-    - pip install -r requirements-test.txt
+    - pip3 install -r requirements-test.txt
+
+test/3.8/functional:
+  <<: *template-test-ubuntu
+  needs:
+    - build/manylinux/3.8
+  image: python:3.8
   script:
+    - pip3 install wheelhouse/finesse-*-cp38-cp38-manylinux2014_x86_64.whl
     - pytest tests/functional
 
-test/functional/3.7:
-  <<: *template-test-functional
+test/3.9/functional:
+  <<: *template-test-ubuntu
   needs:
-    - build/conda/3.7
-
-test/functional/3.8:
-  <<: *template-test-functional
-  needs:
-    - build/conda/3.8
-
-test/functional/3.9:
-  <<: *template-test-functional
-  needs:
-    - build/conda/3.9
-
-.template/test/validation: &template-test-validation
-  stage: test
-  before_script:
-    - tar -xvf environment.tar.gz
-    - source activate ./.env  # Needs to be "source", not "conda".
-    - pip install -r requirements-test.txt
+    - build/manylinux/3.9
+  image: python:3.9
   script:
+    - pip3 install wheelhouse/finesse-*-cp39-cp39-manylinux2014_x86_64.whl
+    - pytest tests/functional
+
+test/3.8/validation:
+  <<: *template-test-ubuntu
+  needs:
+    - build/manylinux/3.8
+  image: python:3.8
+  script:
+    - pip3 install wheelhouse/finesse-*-cp38-cp38-manylinux2014_x86_64.whl
     - pytest tests/validation
 
-test/validation/3.7:
-  <<: *template-test-validation
+test/3.9/validation:
+  <<: *template-test-ubuntu
   needs:
-    - build/conda/3.7
-
-test/validation/3.8:
-  <<: *template-test-validation
-  needs:
-    - build/conda/3.8
-
-test/validation/3.9:
-  <<: *template-test-validation
-  needs:
-    - build/conda/3.9
-
-test/validation/best:
- stage: test
- needs: []
- script:
-   - apk add --update ca-certificates openssl && update-ca-certificates
-   - wget --no-check-certificate https://agentx20.sr.bham.ac.uk:8080/static/scripts/brumsofttes_unsafe_certcheck.sh
-   - chmod +x brumsofttes_unsafe_certcheck.sh
-   - ./brumsofttes_unsafe_certcheck.sh -s https://best.sr.bham.ac.uk:8080 -u 1 -t 46 -g $CI_COMMIT_SHA
+    - build/manylinux/3.9
+  image: python:3.9
+  script:
+    - pip3 install wheelhouse/finesse-*-cp39-cp39-manylinux2014_x86_64.whl
+    - pytest tests/validation
 
 # Test coverage report generation. The report is used to show coverage details in merge request diff
 # views. See https://docs.gitlab.com/ee/user/project/merge_requests/test_coverage_visualization.html.
 # Some configuration here also based on https://github.com/lpsinger/ligo.skymap/blob/master/.gitlab-ci.yml.
 #
-# Note that this doesn't take the artifacts from build/conda because creating coverage report
-# involves rebuilding the Cython extensions with special flags anyway.
+# Note that this performs its own build because creating coverage report involves rebuilding the
+# Cython extensions with special flags anyway.
 test/coverage:
   stage: test
   needs: []
+  image: quay.io/pypa/manylinux2014_x86_64
+  variables:
+    PYBIN: /opt/python/cp39-cp39/bin
   script:
-    - apt update
-    - apt install -y build-essential
-    # Create the environment using the definition file and store it locally so we can pass it to
-    # other jobs.
-    - conda env create -n finesse-coverage -f environment.yml
-    - source activate finesse-coverage  # Needs to be "source", not "conda".
-    - python --version
-    - pip install -e .  # Install editable mode so in-place pyx files are picked up by coverage.
-    - pip install -r requirements-test.txt
-    - pip install coverage==4.5  # Needed until bug with Cython is fixed: Can't use latest version due to Cython bug: https://github.com/cython/cython/issues/3515
+    - yum install -y suitesparse-devel
+    - ${PYBIN}/pip install -r requirements-build.txt
+    - ${PYBIN}/pip install -r requirements-test.txt
+    # Install editable mode so in-place pyx files are picked up by coverage.
+    - ${PYBIN}/pip install -e .
     # Build Cython extensions with coverage support.
-    - make clean
-    - make coverage
+    - ${PYBIN}/python setup.py build_ext --force --inplace --define CYTHON_TRACE --define CYTHON_TRACE_NOGIL
     # Run all tests and generate Cobertura XML formatted coverage report.
-    - pytest --cov=finesse --cov-config=setup.cfg --cov-report=xml tests
+    - ${PYBIN}/pytest --cov=finesse --cov-config=setup.cfg --cov-report=xml tests
     # Generate human readable coverage report.
-    - pycobertura show coverage.xml -f html -o coverage.html  # HTML report saved as artifact.
-    - pycobertura show coverage.xml  # Necessary so the GitLab CI regex picks up the total.
+    - ${PYBIN}/pycobertura show coverage.xml  # Necessary so the GitLab CI regex picks up the total.
   coverage: '/^TOTAL\s+.*\s+(\d+\.?\d*)%/'  # Regex to allow GitLab to extract and display coverage.
   artifacts:
-    paths:
-      - coverage.html
     reports:
       # Displays coverage in MR diffs.
       cobertura: coverage.xml
 
-# Build docs.
-# Note that this doesn't take the artifacts from build/conda because building docs involves
-# calling the main build scripts again anyway.
+##############
+# Docs stage #
+##############
+
 docs/html:
   stage: docs
-  needs: []
+  needs:
+    - build/manylinux/3.9
+  image: python:3.9
   script:
-    - apt update
-    - apt install -y build-essential
-    # Create the environment using the definition file and store it locally so we can pass it to
-    # other jobs.
-    - conda env create -n finesse-docs -f environment.yml
-    - source activate finesse-docs  # Needs to be "source", not "conda".
-    - python --version
-    - pip install .
     - pip install -r requirements-doc.txt
+    # Sphinx autodoc needs to be able to import finesse and finesse_sphinx.
+    - pip install wheelhouse/finesse-*-cp39-cp39-manylinux2014_x86_64.whl
     - cd docs
     - make html
     - cd ..
   artifacts:
     paths:
       - docs/build/html/
+
+################
+# Deploy stage #
+################
 
 # Publish the documentation only for changes to master, and only when all tests pass.
 #
@@ -169,27 +144,20 @@ pages:
     - master
   needs:
     # Everything else must have passed. Grab artifacts only from the doc build job.
-    - job: test/functional/3.7
+    - job: test/3.8/functional
       artifacts: false
-    - job: test/functional/3.8
+    - job: test/3.9/functional
       artifacts: false
-    - job: test/functional/3.9
+    - job: test/3.8/validation
       artifacts: false
-    - job: test/validation/3.7
-      artifacts: false
-    - job: test/validation/3.8
-      artifacts: false
-    - job: test/validation/3.9
-      artifacts: false
-    - job: test/validation/best
+    - job: test/3.8/validation
       artifacts: false
     - job: test/coverage
-      artifacts: true
+      artifacts: false
     - job: docs/html
       artifacts: true
   script:
     - mv docs/build/html public
-    - mv coverage.html public/coverage.html
   artifacts:
     paths:
       - public
