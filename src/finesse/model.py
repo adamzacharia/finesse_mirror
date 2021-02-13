@@ -2076,7 +2076,6 @@ class Model:
             #is_active |= iedges
             if is_active:
                 active.append(node)
-                
         return tuple(active)
 
     def _build(self, frequencies=None):

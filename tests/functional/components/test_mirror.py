@@ -13,7 +13,7 @@ def component():
 
 
 class TestMirrorSurface(TestSurface):
-    """Test surface properties (R, T, L, Rc, mass, etc.)."""
+    """Test surface properties (R, T, L, Rc, etc.)."""
 
 
 @pytest.mark.parametrize(

@@ -50,8 +50,6 @@ LOGGER = logging.getLogger(__name__)
 )
 @model_parameter("xbeta", "Misalignment (x)", 0.0, Rebuild.HOM, units="radians")
 @model_parameter("ybeta", "Misalignment (y)", 0.0, Rebuild.HOM, units="radians")
-@model_parameter("mass", "Mass", np.inf, Rebuild.PlaneWave, "")
-@model_parameter("signal_gain", "Signal gain", 0.0, Rebuild.PlaneWave, "")
 class Beamsplitter(Surface):
     """Represents a beamsplitter optical component with associated properties such as reflectivity,
     tuning and angle of incidence.
@@ -82,14 +80,6 @@ class Beamsplitter(Surface):
     xbeta, ybeta : float, optional
         Angle of mis-alignment in the interferometer plane (xbeta) and perpendicular to the
         interferometer plane (ybeta), respectively (in radians); defaults to `0`.
-
-    mass : float, optional
-        Mass of the beamsplitter (in kilograms), defaults to ``numpy.inf`` to indicate a fixed
-        surface.
-
-    signal_gain : float, optional
-        The gain applied to actuation signal input (in metres / volt). Default is 1e-9 (1 nm per
-        volt).
     """
 
     def __init__(
@@ -102,12 +92,10 @@ class Beamsplitter(Surface):
         alpha=0,
         Rc=np.inf,
         xbeta=0,
-        ybeta=0,
-        mass=np.inf,
-        signal_gain=1e-9,
+        ybeta=0
     ):
         super().__init__(
-            name, R, T, L, phi, Rc, xbeta, ybeta, mass, signal_gain,
+            name, R, T, L, phi, Rc, xbeta, ybeta
         )
         self._add_port("p1", NodeType.OPTICAL)
         self.p1._add_node("i", NodeDirection.INPUT)

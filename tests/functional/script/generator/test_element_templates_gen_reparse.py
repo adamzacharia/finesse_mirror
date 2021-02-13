@@ -22,8 +22,7 @@ def test_beamsplitter_gen_parse__positional_args(parser, generator):
         alpha=45,
         Rc=1e3,
         xbeta=0.1,
-        ybeta=0.2,
-        mass=np.inf,  # This is the default value.
+        ybeta=0.2
     )
     model.add(beamsplitter)
     model.analysis = Noxaxis()
@@ -45,8 +44,7 @@ def test_beamsplitter_gen_parse__keyword_args(parser, generator):
         alpha=45,
         Rc=1e3,
         xbeta=0.1,
-        ybeta=0.2,
-        mass=np.inf,  # This is the default value.
+        ybeta=0.2
     )
     model.add(beamsplitter)
     model.analysis = Noxaxis()

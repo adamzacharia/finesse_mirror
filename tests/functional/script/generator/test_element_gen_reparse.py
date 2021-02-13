@@ -36,9 +36,7 @@ def test_beamsplitter_gen_parse(parser, generator):
         alpha=45,
         Rc=1e3,
         xbeta=0.1,
-        ybeta=0.2,
-        mass=10,
-        signal_gain=3.141e-6,
+        ybeta=0.2
     )
     model.add(beamsplitter)
     model.analysis = Noxaxis()
@@ -102,9 +100,7 @@ def test_mirror_gen_parse(parser, generator):
         phi=90,
         Rc=1e3,
         xbeta=0.1,
-        ybeta=0.2,
-        mass=10,
-        signal_gain=3.141e-6,
+        ybeta=0.2
     )
     model.add(mirror)
     model.analysis = Noxaxis()
