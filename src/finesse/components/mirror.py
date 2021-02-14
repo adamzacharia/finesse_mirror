@@ -97,22 +97,22 @@ class Mirror(Surface):
         self._register_node_coupling(
             "P1i_P1o", self.p1.i, self.p1.o,
             interaction_type=InteractionType.REFLECTION,
-            enabled_check=lambda: self.R > 0 and not self.R.is_changing
+            #enabled_check=lambda: self.R > 0 and not self.R.is_changing
         )
         self._register_node_coupling(
             "P2i_P2o", self.p2.i, self.p2.o,
             interaction_type=InteractionType.REFLECTION,
-            enabled_check=lambda: self.R > 0 and not self.R.is_changing
+            #enabled_check=lambda: self.R > 0 and not self.R.is_changing
         )
         self._register_node_coupling(
             "P1i_P2o", self.p1.i, self.p2.o,
             interaction_type=InteractionType.TRANSMISSION,
-            enabled_check=lambda: self.T > 0 and not self.R.is_changing
+            #enabled_check=lambda: self.T > 0 and not self.R.is_changing
         )
         self._register_node_coupling(
             "P2i_P1o", self.p2.i, self.p1.o,
             interaction_type=InteractionType.TRANSMISSION,
-            enabled_check=lambda: self.T > 0 and not self.R.is_changing
+            #enabled_check=lambda: self.T > 0 and not self.R.is_changing
         )
 
         # Mirror motion couplings
