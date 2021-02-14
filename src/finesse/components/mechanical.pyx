@@ -260,7 +260,7 @@ class FreeMass(Connector):
     nodes z, pitch, and yaw and forces F_z, F_pitch, and F_yaw.
     """
 
-    def __init__(self, name, mech_port, mass=1, I_yaw=1, I_pitch=1):
+    def __init__(self, name, mech_port, mass=np.inf, I_yaw=np.inf, I_pitch=np.inf):
         super().__init__(name)
         self.mass = mass
         self.I_yaw = I_yaw
@@ -277,9 +277,18 @@ class FreeMass(Connector):
         self.mech._add_node("F_yaw", None, mech_port.F_yaw)
         self.mech._add_node("F_pitch", None, mech_port.F_pitch)
         # We just have direct coupling between DOF, no cross-couplings
-        self._register_node_coupling("F_to_Z", self.mech.F_z, self.mech.z)
-        self._register_node_coupling("F_to_YAW", self.mech.F_yaw, self.mech.yaw)
-        self._register_node_coupling("F_to_PITCH", self.mech.F_pitch, self.mech.pitch)
+        self._register_node_coupling(
+            "F_to_Z", self.mech.F_z, self.mech.z,
+            enabled_check=lambda: self.mass < np.inf and not self.mass.is_changing
+        )
+        self._register_node_coupling(
+            "F_to_YAW", self.mech.F_yaw, self.mech.yaw,
+            enabled_check=lambda: self.I_yaw < np.inf and not self.I_yaw.is_changing
+        )
+        self._register_node_coupling(
+            "F_to_PITCH", self.mech.F_pitch, self.mech.pitch,
+            enabled_check=lambda: self.I_pitch < np.inf and not self.I_pitch.is_changing
+        )
 
     def _get_workspace(self, sim):
         if sim.signal:
@@ -292,8 +301,21 @@ class FreeMass(Connector):
 
     def fill(self, ws):
         f = ws.sim.model_data.fsig
-        Hz = -1 / (self.mass.value * (2*PI*f)**2)
-        with ws.sim.signal.component_edge_fill3(
-            ws.owner_id, ws.signal.connections.F_to_Z_idx, 0, 0,
-        ) as mat:
-            mat[:] = Hz
+        
+        if ws.signal.connections.F_to_Z_idx >= 0:
+            with ws.sim.signal.component_edge_fill3(
+                ws.owner_id, ws.signal.connections.F_to_Z_idx, 0, 0,
+            ) as mat:
+                mat[:] = -1 / (ws.values.mass * (2*PI*f)**2)
+                
+        if ws.signal.connections.F_to_YAW_idx >= 0:
+            with ws.sim.signal.component_edge_fill3(
+                ws.owner_id, ws.signal.connections.F_to_YAW_idx, 0, 0,
+            ) as mat:
+                mat[:] = -1 / (ws.values.I_yaw * (2*PI*f)**2)
+            
+        if ws.signal.connections.F_to_PITCH_idx >= 0:
+            with ws.sim.signal.component_edge_fill3(
+                ws.owner_id, ws.signal.connections.F_to_PITCH_idx, 0, 0,
+            ) as mat:
+                mat[:] = -1 / (ws.values.I_pitch * (2*PI*f)**2)

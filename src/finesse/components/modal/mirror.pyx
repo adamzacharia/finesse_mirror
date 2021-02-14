@@ -239,19 +239,23 @@ cdef inline void mirror_fill_optical_2_optical(
     cdef complex_t tuning = cexp(1.0j * phase_shift)
     cdef complex_t ctuning = conj(tuning)
     # Reflections
-    (<SubCCSView>conn.P1i_P1o[freq.index]).fill_negative_za_zm_2(
-        r * tuning, ws.K11.mtx.ptr, ws.K11.mtx.stride1, ws.K11.mtx.stride2
-    )
-    (<SubCCSView>conn.P2i_P2o[freq.index]).fill_negative_za_zm_2(
-        r * ctuning, ws.K22.mtx.ptr, ws.K22.mtx.stride1, ws.K22.mtx.stride2
-    )
+    if conn.P1i_P1o[freq.index]:
+        (<SubCCSView>conn.P1i_P1o[freq.index]).fill_negative_za_zm_2(
+            r * tuning, ws.K11.mtx.ptr, ws.K11.mtx.stride1, ws.K11.mtx.stride2
+        )
+    if conn.P2i_P2o[freq.index]:
+        (<SubCCSView>conn.P2i_P2o[freq.index]).fill_negative_za_zm_2(
+            r * ctuning, ws.K22.mtx.ptr, ws.K22.mtx.stride1, ws.K22.mtx.stride2
+        )
     # Transmission
-    (<SubCCSView>conn.P1i_P2o[freq.index]).fill_negative_za_zm_2(
-        it, ws.K12.mtx.ptr, ws.K12.mtx.stride1, ws.K12.mtx.stride2
-    )
-    (<SubCCSView>conn.P2i_P1o[freq.index]).fill_negative_za_zm_2(
-        it, ws.K21.mtx.ptr, ws.K21.mtx.stride1, ws.K21.mtx.stride2
-    )
+    if conn.P1i_P2o[freq.index]:
+        (<SubCCSView>conn.P1i_P2o[freq.index]).fill_negative_za_zm_2(
+            it, ws.K12.mtx.ptr, ws.K12.mtx.stride1, ws.K12.mtx.stride2
+        )
+    if conn.P2i_P1o[freq.index]:
+        (<SubCCSView>conn.P2i_P1o[freq.index]).fill_negative_za_zm_2(
+            it, ws.K21.mtx.ptr, ws.K21.mtx.stride1, ws.K21.mtx.stride2
+        )
 
 mirror_carrier_fill = FillFuncWrapper.make_from_ptr(c_mirror_carrier_fill)
 cdef object c_mirror_carrier_fill(ConnectorWorkspace cws):
