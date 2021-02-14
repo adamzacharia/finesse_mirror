@@ -73,7 +73,6 @@ cdef class ADWorkspace(MaskedDetectorWorkspace):
                         f"Error in amplitude detector {owner.name}:\n"
                         f"    HOM (n={owner.n}, m={owner.m}) not found in the model"
                     )
-
         self.idx = self.mtx.field(owner.node, freq.index, hom_idx)
 
         if not multi_field_mode:
@@ -98,7 +97,7 @@ cdef class ADWorkspace(MaskedDetectorWorkspace):
                     self.set_output_fn(ad_multi_field_output_masked)
                 else:
                     self.set_output_fn(ad_multi_field_output)
-
+        
         if owner.node.type == NodeType.OPTICAL:
             self.scaling = sqrt(0.5 * self.sim.model_data.EPSILON0_C)
         elif owner.node.type == NodeType.MECHANICAL:
@@ -139,8 +138,7 @@ cdef c_ad_multi_field_output(DetectorWorkspace dws):
 
     phase = carg(fields_sum)
     amp = sqrt(amp)
-
-    return amp * cexp(1j * phase)
+    return ws.scaling * amp * cexp(1j * phase)
 
 ad_multi_field_output_masked = OutputFuncWrapper.make_from_ptr(c_ad_multi_field_output_masked)
 cdef c_ad_multi_field_output_masked(DetectorWorkspace dws):
@@ -160,7 +158,7 @@ cdef c_ad_multi_field_output_masked(DetectorWorkspace dws):
     phase = carg(fields_sum)
     amp = sqrt(amp)
 
-    return amp * cexp(1j * phase)
+    return ws.scaling * amp * cexp(1j * phase)
 
 ad_conj_multi_field_output = OutputFuncWrapper.make_from_ptr(c_ad_conj_multi_field_output)
 cdef c_ad_conj_multi_field_output(DetectorWorkspace dws):
@@ -180,7 +178,7 @@ cdef c_ad_conj_multi_field_output(DetectorWorkspace dws):
     phase = carg(fields_sum)
     amp = sqrt(amp)
 
-    return amp * cexp(1j * phase)
+    return ws.scaling * amp * cexp(1j * phase)
 
 ad_conj_multi_field_output_masked = OutputFuncWrapper.make_from_ptr(c_ad_conj_multi_field_output_masked)
 cdef c_ad_conj_multi_field_output_masked(DetectorWorkspace dws):
@@ -200,7 +198,7 @@ cdef c_ad_conj_multi_field_output_masked(DetectorWorkspace dws):
     phase = carg(fields_sum)
     amp = sqrt(amp)
 
-    return amp * cexp(1j * phase)
+    return ws.scaling * amp * cexp(1j * phase)
 
 ### Knm detector workspace & output funcs ###
 
