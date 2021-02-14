@@ -301,7 +301,6 @@ class FreeMass(Connector):
 
     def fill(self, ws):
         f = ws.sim.model_data.fsig
-        
         if ws.signal.connections.F_to_Z_idx >= 0:
             with ws.sim.signal.component_edge_fill3(
                 ws.owner_id, ws.signal.connections.F_to_Z_idx, 0, 0,

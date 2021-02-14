@@ -70,6 +70,7 @@ cdef class KLUMatrixSystemSolver(MatrixSystemSolver):
         self.refactor()
         self._M.solve()
         #self._M.print_rhs()
+        #self._M.print_matrix()
 
     cdef solve_noises(self):
         cdef:

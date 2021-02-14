@@ -357,7 +357,7 @@ cdef object c_mirror_signal_fill(ConnectorWorkspace cws):
 
     for i in range(size):
         mirror_fill_optical_2_optical(conn, ws, &(frequencies[i]), _r, _it, phi)
-
+    print("&", ws.signal.connections.P1o_Fz[0,0].view)
     if ws.z_signal_enabled:
         for i in range(size):
             freq = &(frequencies[i])
@@ -366,6 +366,7 @@ cdef object c_mirror_signal_fill(ConnectorWorkspace cws):
             else:
                 multiple_z_mechanical_freq_signal_calc(ws, sconn, car_conn, freq, phi)
 
+    print("&", ws.signal.connections.P1o_Fz[0,0].view)
     if ws.yaw_signal_enabled:
         for i in range(size):
             freq = &(frequencies[i])
@@ -374,6 +375,7 @@ cdef object c_mirror_signal_fill(ConnectorWorkspace cws):
             else:
                 raise NotImplementedError()
 
+    print("&", ws.signal.connections.P1o_Fz[0,0].view)
     if ws.pitch_signal_enabled:
         for i in range(size):
             freq = &(frequencies[i])
@@ -382,6 +384,7 @@ cdef object c_mirror_signal_fill(ConnectorWorkspace cws):
             else:
                 raise NotImplementedError()
 
+    print("&", ws.signal.connections.P1o_Fz[0,0].view)
 
 cdef void single_yaw_mechanical_frequency_signal_calc (
         MirrorWorkspace ws,
@@ -445,7 +448,6 @@ cdef void single_yaw_mechanical_frequency_signal_calc (
             (<SubCCSView>conn.yaw_P1o[yaw_freq_idx][freq.index]).fill_prop_za_zm (
                 (<SubCCSView>car_conn.P1i_P1o[carrier_index]), 0, ws.nr1 * wx * a_2_o_factor, ws.K_yaw_sig.data_view, False
             )
-        
         if conn.yaw_P2o[yaw_freq_idx][freq.index]:
             wx = beam_size(q_P2o.qx, ws.nr2, ws.sim.model_data.lambda0)
             # fill_prop_za as off-diagonal -1 is already included in the carrier connection
@@ -457,28 +459,26 @@ cdef void single_yaw_mechanical_frequency_signal_calc (
         # -------------------------------------------------
         # Optical to mechanical connections
         # -------------------------------------------------
-        # - Longitudinal
-        # -------------------------------------------------
         # These fill a nHOMx1 matrix to compute RP force
+        # There is a minus sign difference between side 1 and 2 here, because
+        # of the coordinate system change 
         if conn.P1i_Fyaw[freq.index][yaw_freq_idx]:
-            (<SubCCSView>conn.P1i_Fz[freq.index][yaw_freq_idx]).fill_negative_za_zmvc (
+            (<SubCCSView>conn.P1i_Fyaw[freq.index][yaw_freq_idx]).fill_negative_za_zmvc (
                 -ws.nr1 * wx * ws.field_to_F, ws.K_yaw_sig.mtx.ptr, ws.K_yaw_sig.mtx.stride1, ws.K_yaw_sig.mtx.stride2, c_p1_i, 1
             )
         if conn.P1o_Fyaw[freq.index][yaw_freq_idx]:
-            (<SubCCSView>conn.P1o_Fz[freq.index][yaw_freq_idx]).fill_negative_za_zmvc (
+            (<SubCCSView>conn.P1o_Fyaw[freq.index][yaw_freq_idx]).fill_negative_za_zmvc (
                 -ws.nr1 * wx * ws.field_to_F, ws.K_yaw_sig.mtx.ptr, ws.K_yaw_sig.mtx.stride1, ws.K_yaw_sig.mtx.stride2, c_p1_o, 1
             )
         if conn.P2i_Fyaw[freq.index][yaw_freq_idx]:
-            (<SubCCSView>conn.P2i_Fz[freq.index][yaw_freq_idx]).fill_negative_za_zmvc (
+            (<SubCCSView>conn.P2i_Fyaw[freq.index][yaw_freq_idx]).fill_negative_za_zmvc (
                 ws.nr2 * wx * ws.field_to_F, ws.K_yaw_sig.mtx.ptr, ws.K_yaw_sig.mtx.stride1, ws.K_yaw_sig.mtx.stride2, c_p2_i, 1
             )
         if conn.P2o_Fyaw[freq.index][yaw_freq_idx]:
-            (<SubCCSView>conn.P2o_Fz[freq.index][yaw_freq_idx]).fill_negative_za_zmvc (
+            (<SubCCSView>conn.P2o_Fyaw[freq.index][yaw_freq_idx]).fill_negative_za_zmvc (
                 ws.nr2 * wx * ws.field_to_F, ws.K_yaw_sig.mtx.ptr, ws.K_yaw_sig.mtx.stride1, ws.K_yaw_sig.mtx.stride2, c_p2_o, 1
             )
         
-
-
 cdef void single_pitch_mechanical_frequency_signal_calc (
         MirrorWorkspace ws,
         mirror_signal_connections *conn,
@@ -548,6 +548,27 @@ cdef void single_pitch_mechanical_frequency_signal_calc (
             (<SubCCSView>conn.pitch_P2o[pitch_freq_idx][freq.index]).fill_prop_za_zm (
                 (<SubCCSView>car_conn.P2i_P2o[carrier_index]), 0, -ws.nr2 * wy * a_2_o_factor, ws.K_pitch_sig.data_view, False
             )
+        # -------------------------------------------------
+        # Optical to mechanical connections
+        # -------------------------------------------------
+        # These fill a nHOMx1 matrix to compute RP force
+        if conn.P1i_Fpitch[freq.index][pitch_freq_idx]:
+            (<SubCCSView>conn.P1i_Fpitch[freq.index][pitch_freq_idx]).fill_negative_za_zmvc (
+                ws.nr1 * wy * ws.field_to_F, ws.K_pitch_sig.mtx.ptr, ws.K_pitch_sig.mtx.stride1, ws.K_pitch_sig.mtx.stride2, c_p1_i, 1
+            )
+        if conn.P1o_Fpitch[freq.index][pitch_freq_idx]:
+            (<SubCCSView>conn.P1o_Fpitch[freq.index][pitch_freq_idx]).fill_negative_za_zmvc (
+                ws.nr1 * wy * ws.field_to_F, ws.K_pitch_sig.mtx.ptr, ws.K_pitch_sig.mtx.stride1, ws.K_pitch_sig.mtx.stride2, c_p1_o, 1
+            )
+        if conn.P2i_Fpitch[freq.index][pitch_freq_idx]:
+            (<SubCCSView>conn.P2i_Fpitch[freq.index][pitch_freq_idx]).fill_negative_za_zmvc (
+                ws.nr2 * wy * ws.field_to_F, ws.K_pitch_sig.mtx.ptr, ws.K_pitch_sig.mtx.stride1, ws.K_pitch_sig.mtx.stride2, c_p2_i, 1
+            )
+        if conn.P2o_Fpitch[freq.index][pitch_freq_idx]:
+            (<SubCCSView>conn.P2o_Fpitch[freq.index][pitch_freq_idx]).fill_negative_za_zmvc (
+                ws.nr2 * wy * ws.field_to_F, ws.K_pitch_sig.mtx.ptr, ws.K_pitch_sig.mtx.stride1, ws.K_pitch_sig.mtx.stride2, c_p2_o, 1
+            )
+        
 
 cdef void multiple_z_mechanical_freq_signal_calc (
         MirrorWorkspace ws,
