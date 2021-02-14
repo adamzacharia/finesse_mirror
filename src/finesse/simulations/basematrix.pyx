@@ -285,19 +285,25 @@ cdef class MatrixSystemSolver:
                 nio = []
                 for _ in owner._registered_connections[name]:
                     nio.append(owner.nodes[_])
+                
+                enabled_check = owner._enabled_checks.get(name, None)
+                if enabled_check:
+                    enabled_check = enabled_check()
+                else:
+                    enabled_check = True              
 
                 nio = tuple(nio)
 
                 # If we are a carrier matrix only compute optics, no AC electronics or mechanics
                 if not self.is_signal_matrix:
                     if (nio[0].type is not NodeType.OPTICAL
-                        or nio[1].type is not NodeType.OPTICAL):
+                        or nio[1].type is not NodeType.OPTICAL) or not enabled_check:
                         #print("excluded", name)
                         continue
                 else:
                     # elec and mech nodes from a connection are not all necessarily modelled
                     # check if they are in the node list for this simulation
-                    if not (nio[0].full_name in self.nodes_idx and nio[1].full_name in self.nodes_idx):
+                    if (not (nio[0].full_name in self.nodes_idx and nio[1].full_name in self.nodes_idx)) or not enabled_check:
                         # If this connection hasn't been allocated then we set the
                         # matrix view array which is stored in the workspace connections info
                         # to None, so that fill methods can quickly check if they should
