@@ -357,7 +357,7 @@ cdef object c_mirror_signal_fill(ConnectorWorkspace cws):
 
     for i in range(size):
         mirror_fill_optical_2_optical(conn, ws, &(frequencies[i]), _r, _it, phi)
-    print("&", ws.signal.connections.P1o_Fz[0,0].view)
+        
     if ws.z_signal_enabled:
         for i in range(size):
             freq = &(frequencies[i])
@@ -366,7 +366,6 @@ cdef object c_mirror_signal_fill(ConnectorWorkspace cws):
             else:
                 multiple_z_mechanical_freq_signal_calc(ws, sconn, car_conn, freq, phi)
 
-    print("&", ws.signal.connections.P1o_Fz[0,0].view)
     if ws.yaw_signal_enabled:
         for i in range(size):
             freq = &(frequencies[i])
@@ -375,7 +374,6 @@ cdef object c_mirror_signal_fill(ConnectorWorkspace cws):
             else:
                 raise NotImplementedError()
 
-    print("&", ws.signal.connections.P1o_Fz[0,0].view)
     if ws.pitch_signal_enabled:
         for i in range(size):
             freq = &(frequencies[i])
@@ -383,8 +381,7 @@ cdef object c_mirror_signal_fill(ConnectorWorkspace cws):
                 single_pitch_mechanical_frequency_signal_calc(ws, sconn, car_conn, freq, phi, 0, freq.audio_carrier_index)
             else:
                 raise NotImplementedError()
-
-    print("&", ws.signal.connections.P1o_Fz[0,0].view)
+                
 
 cdef void single_yaw_mechanical_frequency_signal_calc (
         MirrorWorkspace ws,
