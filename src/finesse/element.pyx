@@ -73,6 +73,11 @@ class ModelElement:
         self._add_to_model_namespace = True
         self._namespace = "."
 
+    def __repr__(self):
+        return "<'{}' @ {} ({})>".format(
+            self.name, hex(id(self)), self.__class__.__name__
+        )
+        
     def __deepcopy__(self, memo):
         new = object.__new__(type(self))
         memo[id(self)] = new
