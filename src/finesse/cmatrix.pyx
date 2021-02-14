@@ -537,6 +537,9 @@ cdef class SubCCSView:
 
     cdef void fill_za_zmv(self, complex_t a, const complex_t* M, int s1, int s2, const complex_t* V, int sv):
         raise NotImplementedError()
+    
+    cdef void fill_za_zmvc(self, complex_t a, const complex_t* M, int s1, int s2, const complex_t* V, int sv):
+        raise NotImplementedError()
 
     cdef void fill_zm(self, complex_t[:,::1] M):
         raise NotImplementedError()
@@ -563,6 +566,9 @@ cdef class SubCCSView:
         raise NotImplementedError()
 
     cdef void fill_negative_za_zmv(self, complex_t a, const complex_t* M, int s1, int s2, const complex_t* V, int sv):
+        raise NotImplementedError()
+
+    cdef void fill_negative_za_zmvc(self, complex_t a, const complex_t* M, int s1, int s2, const complex_t* V, int sv):
         raise NotImplementedError()
 
     cdef void fill_negative_zm(self, complex_t[:,::1] M):
@@ -673,6 +679,27 @@ cdef class SubCCSMatrixView(SubCCSView):
     @cython.boundscheck(False)
     @cython.wraparound(False)
     @cython.initializedcheck(False)
+    cdef void fill_za_zmvc(self, complex_t a, const complex_t* M, int s1, int s2, const complex_t* V, int sv):
+        cdef int i, j, k
+        if self.conjugate_fill:
+            for i in range(self.size1): # row
+                for j in range(self.size2): # col
+                    self.ptr[i*self.stride1 + j*self.stride2] = 0 # reset for M@V
+                    for k in range(self.size1): # row
+                        self.ptr[i*self.stride1 + j*self.stride2] += M[i*s1 + k*s2] * conj(V[k*sv])
+                    self.ptr[i*self.stride1 + j*self.stride2] *= a
+                    self.ptr[i*self.stride1 + j*self.stride2].imag *= -1 # conjugate
+        else:
+            for i in range(self.size1): # row
+                for j in range(self.size2): # col
+                    self.ptr[i*self.stride1 + j*self.stride2] = 0
+                    for k in range(self.size1): # row
+                        self.ptr[i*self.stride1 + j*self.stride2] += M[i*s1 + k*s2] * conj(V[k*sv])
+                    self.ptr[i*self.stride1 + j*self.stride2] *= a
+
+    @cython.boundscheck(False)
+    @cython.wraparound(False)
+    @cython.initializedcheck(False)
     cdef void fill_prop_za_zm(self, SubCCSView V, int rhs_idx, complex_t a, complex_t[:,::1] M, bint increment):
         # TODO ddb this can be optimised later once I know it works properly
         # For a given view of a matrix, propagate the current solved solution in it
@@ -749,6 +776,12 @@ cdef class SubCCSMatrixView(SubCCSView):
     @cython.initializedcheck(False)
     cdef void fill_negative_za_zmv(self, complex_t a, const complex_t* M, int s1, int s2, const complex_t* V, int sv):
         self.fill_za_zmv(-a, M, s1, s2, V, sv)
+
+    @cython.boundscheck(False)
+    @cython.wraparound(False)
+    @cython.initializedcheck(False)
+    cdef void fill_negative_za_zmvc(self, complex_t a, const complex_t* M, int s1, int s2, const complex_t* V, int sv):
+        self.fill_za_zmvc(-a, M, s1, s2, V, sv)
 
 
 cdef class SubCCSMatrixViewDiagonal(SubCCSView):
