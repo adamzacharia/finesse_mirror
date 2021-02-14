@@ -353,7 +353,7 @@ cdef object c_mirror_signal_fill(ConnectorWorkspace cws):
     size = ws.sim.signal.optical_frequencies.size
     frequencies = ws.sim.signal.optical_frequencies.frequency_info
     ws.z_to_field = 1j * ws.sim.model_data.k0 * ws.sim.model_data.x_scale
-    ws.field_to_Fz = 1 / (C_LIGHT * ws.sim.model_data.x_scale)
+    ws.field_to_F = 1 / (C_LIGHT * ws.sim.model_data.x_scale)
 
     for i in range(size):
         mirror_fill_optical_2_optical(conn, ws, &(frequencies[i]), _r, _it, phi)
@@ -401,6 +401,7 @@ cdef void single_yaw_mechanical_frequency_signal_calc (
         double wx
         NodeBeamParam *q_P1o
         NodeBeamParam *q_P2o
+        complex_t a_2_o_factor
 
     # Get incoming/outgoing carrier field amplitudes
     c_p1_i = &ws.sim.carrier.out_view[ws.sim.carrier.field_fast_2(
@@ -433,8 +434,8 @@ cdef void single_yaw_mechanical_frequency_signal_calc (
     # k0 scaling with nr is done in code jsut below, along with spot size
     # TODO ddb - these matrix multiplications would be more efficient with a sparse matrix
     # format, CSR maybe? As dense product scales badly with maxtem
-    cdef complex_t a_2_o_factor = 1j * ws.sim.model_data.k0 * ws.sim.model_data.x_scale * (1 + freq.f_car[0]/ws.sim.model_data.f0)
-    if ws.sim.trace:
+    if ws.sim.trace: # ignore filling this if doing plane-wave
+        a_2_o_factor = 1j * ws.sim.model_data.k0 * ws.sim.model_data.x_scale * (1 + freq.f_car[0]/ws.sim.model_data.f0)
         q_P1o = &ws.sim.trace[ws.P1o_id]
         q_P2o = &ws.sim.trace[ws.P2o_id]
 
@@ -451,6 +452,31 @@ cdef void single_yaw_mechanical_frequency_signal_calc (
             (<SubCCSView>conn.yaw_P2o[yaw_freq_idx][freq.index]).fill_prop_za_zm (
                 (<SubCCSView>car_conn.P2i_P2o[carrier_index]), 0, ws.nr2 * wx * a_2_o_factor, ws.K_yaw_sig.data_view, False
             )
+        # TODO ddb - need to add in transmission signal effects
+
+        # -------------------------------------------------
+        # Optical to mechanical connections
+        # -------------------------------------------------
+        # - Longitudinal
+        # -------------------------------------------------
+        # These fill a nHOMx1 matrix to compute RP force
+        if conn.P1i_Fyaw[freq.index][yaw_freq_idx]:
+            (<SubCCSView>conn.P1i_Fz[freq.index][yaw_freq_idx]).fill_negative_za_zmvc (
+                -ws.nr1 * wx * ws.field_to_F, ws.K_yaw_sig.mtx.ptr, ws.K_yaw_sig.mtx.stride1, ws.K_yaw_sig.mtx.stride2, c_p1_i, 1
+            )
+        if conn.P1o_Fyaw[freq.index][yaw_freq_idx]:
+            (<SubCCSView>conn.P1o_Fz[freq.index][yaw_freq_idx]).fill_negative_za_zmvc (
+                -ws.nr1 * wx * ws.field_to_F, ws.K_yaw_sig.mtx.ptr, ws.K_yaw_sig.mtx.stride1, ws.K_yaw_sig.mtx.stride2, c_p1_o, 1
+            )
+        if conn.P2i_Fyaw[freq.index][yaw_freq_idx]:
+            (<SubCCSView>conn.P2i_Fz[freq.index][yaw_freq_idx]).fill_negative_za_zmvc (
+                ws.nr2 * wx * ws.field_to_F, ws.K_yaw_sig.mtx.ptr, ws.K_yaw_sig.mtx.stride1, ws.K_yaw_sig.mtx.stride2, c_p2_i, 1
+            )
+        if conn.P2o_Fyaw[freq.index][yaw_freq_idx]:
+            (<SubCCSView>conn.P2o_Fz[freq.index][yaw_freq_idx]).fill_negative_za_zmvc (
+                ws.nr2 * wx * ws.field_to_F, ws.K_yaw_sig.mtx.ptr, ws.K_yaw_sig.mtx.stride1, ws.K_yaw_sig.mtx.stride2, c_p2_o, 1
+            )
+        
 
 
 cdef void single_pitch_mechanical_frequency_signal_calc (
@@ -601,12 +627,12 @@ cdef void single_z_mechanical_frequency_signal_calc (
     # These fill a nHOMx1 matrix to compute RP force
     if conn.P1i_Fz[freq.index][z_freq_idx]:
         (<SubCCSView>conn.P1i_Fz[freq.index][z_freq_idx]).fill_negative_za_zmc (
-            -ws.field_to_Fz,
+            -ws.field_to_F,
             c_p1_i, 1, 1
         )
     if conn.P1o_Fz[freq.index][z_freq_idx]:
         (<SubCCSView>conn.P1o_Fz[freq.index][z_freq_idx]).fill_negative_za_zmc (
-            -ws.field_to_Fz,
+            -ws.field_to_F,
             c_p1_o, 1, 1
         )
 
@@ -614,12 +640,12 @@ cdef void single_z_mechanical_frequency_signal_calc (
     # direction from the other side
     if conn.P2i_Fz[freq.index][z_freq_idx]:
         (<SubCCSView>conn.P2i_Fz[freq.index][z_freq_idx]).fill_negative_za_zmc (
-            ws.field_to_Fz,
+            ws.field_to_F,
             c_p2_i, 1, 1
         )
     if conn.P2o_Fz[freq.index][z_freq_idx]:
         (<SubCCSView>conn.P2o_Fz[freq.index][z_freq_idx]).fill_negative_za_zmc (
-            ws.field_to_Fz,
+            ws.field_to_F,
             c_p2_o, 1, 1
         )
 

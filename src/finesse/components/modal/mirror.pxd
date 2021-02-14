@@ -123,7 +123,7 @@ cdef class MirrorNoiseSources:
 
 cdef class MirrorWorkspace(KnmConnectorWorkspace):
     cdef public:
-        complex_t field_to_Fz
+        complex_t field_to_F
         complex_t z_to_field
 
         # Complete scattering matrices for each propagation direction
