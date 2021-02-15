@@ -19,7 +19,7 @@ from finesse.simulations.basematrix cimport MatrixSystemSolver, CarrierSignalMat
 from cpython.ref cimport PyObject, Py_XINCREF, Py_XDECREF
 from libc.string cimport strcmp, memcpy
 from libc.stdlib cimport free, calloc
-
+from finesse.cymath.complex cimport DenseZVector
 import logging
 
 ctypedef (double*, double*, double*, double*, double*, double*, double*, double*) ptr_tuple_8
@@ -381,7 +381,7 @@ cdef object c_mirror_signal_fill(ConnectorWorkspace cws):
                 single_pitch_mechanical_frequency_signal_calc(ws, sconn, car_conn, freq, phi, 0, freq.audio_carrier_index)
             else:
                 raise NotImplementedError()
-                
+
 
 cdef void single_yaw_mechanical_frequency_signal_calc (
         MirrorWorkspace ws,
@@ -394,35 +394,34 @@ cdef void single_yaw_mechanical_frequency_signal_calc (
     ):
     cdef:
         complex_t _tuning, _ctuning
-        const complex_t* c_p1_i = NULL
-        const complex_t* c_p2_i = NULL
-        const complex_t* c_p1_o = NULL
-        const complex_t* c_p2_o = NULL
         double wx
         NodeBeamParam *q_P1o
         NodeBeamParam *q_P2o
         complex_t a_2_o_factor
+        DenseZVector c_p1_i, c_p2_i, c_p1_o, c_p2_o
 
+    c_p1_i.size = c_p1_o.size = c_p2_i.size = c_p2_o.size = ws.car_p_num_hom
+    c_p1_i.stride = c_p1_o.stride = c_p2_i.stride = c_p2_o.stride = 1
     # Get incoming/outgoing carrier field amplitudes
-    c_p1_i = &ws.sim.carrier.out_view[ws.sim.carrier.field_fast_2(
+    c_p1_i.ptr = &ws.sim.carrier.out_view[ws.sim.carrier.field_fast_2(
         ws.car_p1i_rhs_idx,
         ws.car_p_num_hom,
         carrier_index,
         0
     )]
-    c_p2_i = &ws.sim.carrier.out_view[ws.sim.carrier.field_fast_2(
+    c_p2_i.ptr = &ws.sim.carrier.out_view[ws.sim.carrier.field_fast_2(
         ws.car_p2i_rhs_idx,
         ws.car_p_num_hom,
         carrier_index,
         0
     )]
-    c_p1_o = &ws.sim.carrier.out_view[ws.sim.carrier.field_fast_2(
+    c_p1_o.ptr = &ws.sim.carrier.out_view[ws.sim.carrier.field_fast_2(
         ws.car_p1o_rhs_idx,
         ws.car_p_num_hom,
         carrier_index,
         0
     )]
-    c_p2_o = &ws.sim.carrier.out_view[ws.sim.carrier.field_fast_2(
+    c_p2_o.ptr = &ws.sim.carrier.out_view[ws.sim.carrier.field_fast_2(
         ws.car_p2o_rhs_idx,
         ws.car_p_num_hom,
         carrier_index,
@@ -461,19 +460,19 @@ cdef void single_yaw_mechanical_frequency_signal_calc (
         # of the coordinate system change 
         if conn.P1i_Fyaw[freq.index][yaw_freq_idx]:
             (<SubCCSView>conn.P1i_Fyaw[freq.index][yaw_freq_idx]).fill_negative_za_zmvc (
-                -ws.nr1 * wx * ws.field_to_F, ws.K_yaw_sig.mtx.ptr, ws.K_yaw_sig.mtx.stride1, ws.K_yaw_sig.mtx.stride2, c_p1_i, 1
+                -ws.nr1 * wx * ws.field_to_F, &ws.K_yaw_sig.mtx, &c_p1_i
             )
         if conn.P1o_Fyaw[freq.index][yaw_freq_idx]:
             (<SubCCSView>conn.P1o_Fyaw[freq.index][yaw_freq_idx]).fill_negative_za_zmvc (
-                -ws.nr1 * wx * ws.field_to_F, ws.K_yaw_sig.mtx.ptr, ws.K_yaw_sig.mtx.stride1, ws.K_yaw_sig.mtx.stride2, c_p1_o, 1
+                -ws.nr1 * wx * ws.field_to_F, &ws.K_yaw_sig.mtx, &c_p1_o
             )
         if conn.P2i_Fyaw[freq.index][yaw_freq_idx]:
             (<SubCCSView>conn.P2i_Fyaw[freq.index][yaw_freq_idx]).fill_negative_za_zmvc (
-                ws.nr2 * wx * ws.field_to_F, ws.K_yaw_sig.mtx.ptr, ws.K_yaw_sig.mtx.stride1, ws.K_yaw_sig.mtx.stride2, c_p2_i, 1
+                ws.nr2 * wx * ws.field_to_F, &ws.K_yaw_sig.mtx,  &c_p2_i
             )
         if conn.P2o_Fyaw[freq.index][yaw_freq_idx]:
             (<SubCCSView>conn.P2o_Fyaw[freq.index][yaw_freq_idx]).fill_negative_za_zmvc (
-                ws.nr2 * wx * ws.field_to_F, ws.K_yaw_sig.mtx.ptr, ws.K_yaw_sig.mtx.stride1, ws.K_yaw_sig.mtx.stride2, c_p2_o, 1
+                ws.nr2 * wx * ws.field_to_F, &ws.K_yaw_sig.mtx, &c_p2_o
             )
         
 cdef void single_pitch_mechanical_frequency_signal_calc (
@@ -487,38 +486,25 @@ cdef void single_pitch_mechanical_frequency_signal_calc (
     ):
     cdef:
         complex_t _tuning, _ctuning
-        const complex_t* c_p1_i = NULL
-        const complex_t* c_p2_i = NULL
-        const complex_t* c_p1_o = NULL
-        const complex_t* c_p2_o = NULL
         double wy
         NodeBeamParam *q_P1o
         NodeBeamParam *q_P2o
+        DenseZVector c_p1_i, c_p2_i, c_p1_o, c_p2_o
 
+    c_p1_i.size = c_p1_o.size = c_p2_i.size = c_p2_o.size = ws.car_p_num_hom
+    c_p1_i.stride = c_p1_o.stride = c_p2_i.stride = c_p2_o.stride = 1
     # Get incoming/outgoing carrier field amplitudes
-    c_p1_i = &ws.sim.carrier.out_view[ws.sim.carrier.field_fast_2(
-        ws.car_p1i_rhs_idx,
-        ws.car_p_num_hom,
-        carrier_index,
-        0
+    c_p1_i.ptr = &ws.sim.carrier.out_view[ws.sim.carrier.field_fast_2(
+        ws.car_p1i_rhs_idx, ws.car_p_num_hom, carrier_index, 0
     )]
-    c_p2_i = &ws.sim.carrier.out_view[ws.sim.carrier.field_fast_2(
-        ws.car_p2i_rhs_idx,
-        ws.car_p_num_hom,
-        carrier_index,
-        0
+    c_p2_i.ptr = &ws.sim.carrier.out_view[ws.sim.carrier.field_fast_2(
+        ws.car_p2i_rhs_idx, ws.car_p_num_hom, carrier_index, 0
     )]
-    c_p1_o = &ws.sim.carrier.out_view[ws.sim.carrier.field_fast_2(
-        ws.car_p1o_rhs_idx,
-        ws.car_p_num_hom,
-        carrier_index,
-        0
+    c_p1_o.ptr = &ws.sim.carrier.out_view[ws.sim.carrier.field_fast_2(
+        ws.car_p1o_rhs_idx, ws.car_p_num_hom, carrier_index, 0
     )]
-    c_p2_o = &ws.sim.carrier.out_view[ws.sim.carrier.field_fast_2(
-        ws.car_p2o_rhs_idx,
-        ws.car_p_num_hom,
-        carrier_index,
-        0
+    c_p2_o.ptr = &ws.sim.carrier.out_view[ws.sim.carrier.field_fast_2(
+        ws.car_p2o_rhs_idx, ws.car_p_num_hom, carrier_index, 0
     )]
 
     # We use an unscaled Knm matrix, so we need to apply the waist size and gouy phase
@@ -551,19 +537,19 @@ cdef void single_pitch_mechanical_frequency_signal_calc (
         # These fill a nHOMx1 matrix to compute RP force
         if conn.P1i_Fpitch[freq.index][pitch_freq_idx]:
             (<SubCCSView>conn.P1i_Fpitch[freq.index][pitch_freq_idx]).fill_negative_za_zmvc (
-                ws.nr1 * wy * ws.field_to_F, ws.K_pitch_sig.mtx.ptr, ws.K_pitch_sig.mtx.stride1, ws.K_pitch_sig.mtx.stride2, c_p1_i, 1
+                ws.nr1 * wy * ws.field_to_F, &ws.K_pitch_sig.mtx, &c_p1_i
             )
         if conn.P1o_Fpitch[freq.index][pitch_freq_idx]:
             (<SubCCSView>conn.P1o_Fpitch[freq.index][pitch_freq_idx]).fill_negative_za_zmvc (
-                ws.nr1 * wy * ws.field_to_F, ws.K_pitch_sig.mtx.ptr, ws.K_pitch_sig.mtx.stride1, ws.K_pitch_sig.mtx.stride2, c_p1_o, 1
+                ws.nr1 * wy * ws.field_to_F, &ws.K_pitch_sig.mtx, &c_p1_o
             )
         if conn.P2i_Fpitch[freq.index][pitch_freq_idx]:
             (<SubCCSView>conn.P2i_Fpitch[freq.index][pitch_freq_idx]).fill_negative_za_zmvc (
-                ws.nr2 * wy * ws.field_to_F, ws.K_pitch_sig.mtx.ptr, ws.K_pitch_sig.mtx.stride1, ws.K_pitch_sig.mtx.stride2, c_p2_i, 1
+                ws.nr2 * wy * ws.field_to_F, &ws.K_pitch_sig.mtx, &c_p2_i
             )
         if conn.P2o_Fpitch[freq.index][pitch_freq_idx]:
             (<SubCCSView>conn.P2o_Fpitch[freq.index][pitch_freq_idx]).fill_negative_za_zmvc (
-                ws.nr2 * wy * ws.field_to_F, ws.K_pitch_sig.mtx.ptr, ws.K_pitch_sig.mtx.stride1, ws.K_pitch_sig.mtx.stride2, c_p2_o, 1
+                ws.nr2 * wy * ws.field_to_F, &ws.K_pitch_sig.mtx, &c_p2_o
             )
         
 

@@ -15,14 +15,20 @@ cdef extern from "math.h" nogil:
 
 ctypedef np.complex128_t complex_t
 
-"""Dense complex matrix, C-contiguous."""
+"""Dense complex matrix, contiguous in memory"""
 cdef struct DenseZMatrix:
     complex_t *ptr
     Py_ssize_t stride1 # in units of 16 bytes
     Py_ssize_t stride2 # in units of 16 bytes
     Py_ssize_t size1
     Py_ssize_t size2
-    
+
+"""Dense complex vector, contiguous in memory"""
+cdef struct DenseZVector:
+    complex_t *ptr
+    Py_ssize_t stride # in units of 16 bytes
+    Py_ssize_t size
+
 cpdef inline double cnorm(complex_t z) nogil:
     return creal(z) * creal(z) + cimag(z) * cimag(z)
 
