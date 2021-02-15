@@ -12,6 +12,8 @@ stages:
 
 .template/build/manylinux: &template-build-manylinux
   stage: build
+  only:
+    - .*
   image: quay.io/pypa/manylinux2014_x86_64
   script:
     - yum install -y suitesparse-devel
@@ -40,6 +42,8 @@ build/manylinux/3.9:
 
 .template/test/ubuntu: &template-test-ubuntu
   stage: test
+  only:
+    - .*
   before_script:
     - pip3 install -r requirements-test.txt
 
@@ -87,6 +91,8 @@ test/3.9/validation:
 # Cython extensions with special flags anyway.
 test/coverage:
   stage: test
+  only:
+    - .*
   needs: []
   image: quay.io/pypa/manylinux2014_x86_64
   variables:
@@ -115,6 +121,8 @@ test/coverage:
 
 docs/html:
   stage: docs
+  only:
+    - .*
   needs:
     - build/manylinux/3.9
   image: python:3.9
