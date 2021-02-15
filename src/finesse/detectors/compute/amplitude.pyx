@@ -63,16 +63,18 @@ cdef class ADWorkspace(MaskedDetectorWorkspace):
 
         cdef bint multi_field_mode = False
         cdef Py_ssize_t hom_idx = 0
-        if self.sim.is_modal:
-            multi_field_mode = owner.n is None and owner.m is None
-            if not multi_field_mode:
-                try:
-                    hom_idx = self.sim.model.mode_index_map[(owner.n, owner.m)]
-                except KeyError:
-                    raise Exception(
-                        f"Error in amplitude detector {owner.name}:\n"
-                        f"    HOM (n={owner.n}, m={owner.m}) not found in the model"
-                    )
+        if owner.node.type == NodeType.OPTICAL:
+            if self.sim.is_modal:
+                multi_field_mode = owner.n is None and owner.m is None
+                if not multi_field_mode:
+                    try:
+                        hom_idx = self.sim.model.mode_index_map[(owner.n, owner.m)]
+                    except KeyError:
+                        raise Exception(
+                            f"Error in amplitude detector {owner.name}:\n"
+                            f"    HOM (n={owner.n}, m={owner.m}) not found in the model"
+                        )
+
         self.idx = self.mtx.field(owner.node, freq.index, hom_idx)
 
         if not multi_field_mode:

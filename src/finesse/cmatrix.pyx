@@ -698,7 +698,7 @@ cdef class SubCCSMatrixView(SubCCSView):
     cdef void fill_za_zmvc(self, complex_t a, DenseZMatrix* M, DenseZVector* V):
         """Sets view of submatrix to a * M @ V
         """
-        cdef int i, j, k, stride
+        cdef int i, k, stride
         assert(self.size1 == 1 or self.size2 == 1) # This view must be some 1D array either col or row
         assert(M.size1 == V.size) # Make sure size of matrix is correct for product
         assert( # check we vector is right size for this input matrix

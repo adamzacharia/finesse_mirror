@@ -177,7 +177,7 @@ cdef class MirrorWorkspace(KnmConnectorWorkspace):
                 self.pitch_mech_freqs = fcnt.frequency_info
                 self.pitch_mech_freqs_size = sim.signal.mechanical_frequencies[owner.mech.pitch].size
                 self.K_pitch_sig = make_unscaled_Y_scatter_knm_matrix(self.sim.model_data.homs_view)
-                
+
         self.sym_abcd_Cs[:] = [
             NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL
         ]
