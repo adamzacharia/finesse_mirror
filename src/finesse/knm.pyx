@@ -115,7 +115,11 @@ cdef class KnmMatrix:
         cdef KnmMatrix kmat = KnmMatrix(modes, **kwargs)
         kmat.data = buffer
         kmat.data_view = buffer
-
+        kmat.mtx.ptr = <complex_t*>&kmat.data_view[0,0]
+        kmat.mtx.size1 = kmat.data_view.shape[0]
+        kmat.mtx.size2 = kmat.data_view.shape[1]
+        kmat.mtx.stride1 = kmat.data_view.strides[0]//sizeof(complex_t)
+        kmat.mtx.stride2 = kmat.data_view.strides[1]//sizeof(complex_t)
         return kmat
 
     def __str__(self):
@@ -415,7 +419,7 @@ cpdef make_unscaled_Y_scatter_knm_matrix(int[:, ::1] modes):
     KnmMatrix
     """
     cdef i, j, n_, m_, n, m
-    k = KnmMatrix.from_buffer(
+    cdef KnmMatrix k = KnmMatrix.from_buffer(
         np.zeros((modes.shape[0],modes.shape[0]), dtype=np.complex128),
         modes
     )
