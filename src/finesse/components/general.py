@@ -240,6 +240,7 @@ class Connector(ModelElement):
         super().__init__(name)
 
         self.__connections = OrderedDict()
+        self.__enabled_checks = OrderedDict()
         self.__ports = OrderedDict()
         self.__interaction_types = {}
 
@@ -247,11 +248,6 @@ class Connector(ModelElement):
         self.__abcds_symbolised = False
 
         self.knm_logging = set()  # set of "Knm" strings representing matrices to log
-
-    def __repr__(self):
-        return "<'{}' @ {} ({})>".format(
-            self.name, hex(id(self)), self.__class__.__name__
-        )
 
     def __nodes_of(self, node_type):
         return tuple([node for node in self.nodes.values() if node.type == node_type])
@@ -322,6 +318,10 @@ class Connector(ModelElement):
         setattr(self, name, p)
         # self._freeze()
 
+    @property
+    def _enabled_checks(self):
+        return copy(self.__enabled_checks)
+        
     @property
     def _registered_connections(self):
         return copy(self.__connections)
@@ -406,6 +406,7 @@ class Connector(ModelElement):
         to_node,
         interaction_type=None,
         forced_name=None,
+        enabled_check=None
     ):
         """
         Registers that this element will connect the output of
@@ -416,20 +417,10 @@ class Connector(ModelElement):
         model will allocate the required matrix elements for
         this element to fill in.
 
-        Once the model knows which connections the element
-        will want, when it builds the matrix it will provide
-        this element with a SubMatrixView. For example:
-
-            self._register_node_coupling(self.n1.i, self.n1.o)
-
-        this will take the input of node n1 and connect it to
-        the output of node n1. For a Mirror component, this would be a
-        reflection.
-
         Parameters
         ----------
-        connection_id : int
-            Integer ID for this connection. Must be unique for this element
+        connection_id : str
+            A unique string ID for this element which is used to identify this connection.
 
         from_node : :class:`.Node`
             The input node
@@ -443,6 +434,10 @@ class Connector(ModelElement):
         forced_name : str, optional
             Can force the name of a connection. Used by spaces/wires/joints for
             using the correct name as it doesn't own the node
+        
+        enabled_check : function, optional
+            A function that returns a True/False if this connection should be enabled
+            when a simulation is built from a model. The default value None means True.
         """
         from finesse.components import Space, Wire
 
@@ -489,8 +484,10 @@ class Connector(ModelElement):
             raise Exception(
                 f"Connection between {(from_node.full_name, to_node.full_name)} already exists"
             )
-
+        
         self.__connections[connection_id] = (from_node.full_name, to_node.full_name)
+        if enabled_check:
+            self.__enabled_checks[connection_id] = enabled_check
 
         if interaction_type is not None:
             self.__interaction_types[
@@ -621,11 +618,6 @@ class Variable(ModelElement):
     def __init__(self, name, value):
         super().__init__(name)
         self.value = value
-
-    def __repr__(self):
-        return "<'{}' @ {} ({})>".format(
-            self.name, hex(id(self)), self.__class__.__name__
-        )
 
     def _get_workspace(self, sim):
         return VariableWorkspace(self)

@@ -2010,7 +2010,6 @@ class Model:
             Solution to the analysis being performed
         """
         s = self.analysis.run(self)
-
         # Return first actual solution for something rather than base
         # unless there's multiple children
         while type(s) is BaseSolution and len(s.children) == 1:
@@ -2053,8 +2052,8 @@ class Model:
         words, it will not determine if an input edge has an active
         node on the other end.
 
-        Return
-        ------
+        Returns
+        -------
         tuple of nodes
         """
         import itertools
@@ -2063,7 +2062,6 @@ class Model:
         for node in itertools.chain(self.mechanical_nodes, self.electrical_nodes):
             iedges = self.network.in_edges(node.full_name)
             oedges = self.network.out_edges(node.full_name)
-            
             # For a node to be potentially active it needs to have
             # both input and output edges
             is_active = len(iedges) > 0 and len(oedges) > 0
@@ -2076,7 +2074,6 @@ class Model:
             #is_active |= iedges
             if is_active:
                 active.append(node)
-                
         return tuple(active)
 
     def _build(self, frequencies=None):

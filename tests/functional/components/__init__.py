@@ -107,20 +107,6 @@ class TestSurface(TestComponent, metaclass=abc.ABCMeta):
         with pytest.raises(ValueError):
             component(name="cmp1", R=0.5, T=0.5, Rc=0)
 
-    @pytest.mark.skip(
-        reason="May need to be moved to integration test on BaseAnaylsis - see #34"
-    )
-    def test_mass__negative_invalid(self, component):
-        """Test that a surface's mass cannot be negative."""
-        with pytest.raises(ValueError):
-            component(name="cmp1", R=0.5, T=0.5, mass=-1)
-        with pytest.raises(ValueError):
-            component(name="cmp1", R=0.5, T=0.5, mass=-314.15)
-        with pytest.raises(ValueError):
-            component(name="cmp1", R=0.5, T=0.5, mass=float("-inf"))
-        with pytest.raises(ValueError):
-            component(name="cmp1", R=0.5, T=0.5, mass=-np.inf)
-
     def test_rc_sets_rcx_and_rcy__single(self, component):
         """Test that setting a surface's Rc to a single value sets Rcx and Rcy to that value."""
         obj = component(name="cmp1")

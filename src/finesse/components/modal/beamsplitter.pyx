@@ -20,7 +20,7 @@ from libc.stdlib cimport free, calloc
 
 import logging
 
-ctypedef (double*, double*, double*, double*, double*, double*, double*, double*, double*, double*, double*) ptr_tuple_11
+ctypedef (double*, double*, double*, double*, double*, double*, double*, double*, double*) ptr_tuple_9
 
 cdef extern from "constants.h":
     long double PI
@@ -87,8 +87,8 @@ cdef class BeamsplitterSignalConnections(BeamsplitterOpticalConnections):
 
 cdef class BeamsplitterValues(BaseCValues):
     def __init__(self):
-        cdef ptr_tuple_11 ptr = (&self.R, &self.T, &self.L, &self.phi, &self.Rcx, &self.Rcy, &self.xbeta, &self.ybeta, &self.mass, &self.signal_gain, &self.alpha)
-        cdef tuple params = ("R","T","L","phi","Rcx","Rcy","xbeta","ybeta","mass","signal_gain","alpha")
+        cdef ptr_tuple_9 ptr = (&self.R, &self.T, &self.L, &self.phi, &self.Rcx, &self.Rcy, &self.xbeta, &self.ybeta, &self.alpha)
+        cdef tuple params = ("R","T","L","phi","Rcx","Rcy","xbeta","ybeta","alpha")
         self.setup(params, sizeof(ptr), <double**>&ptr)
 
 cdef class BeamsplitterWorkspace(KnmConnectorWorkspace):

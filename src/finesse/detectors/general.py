@@ -57,11 +57,6 @@ class Detector(ABC, ModelElement):
         self.__label = label
         self._mask = np.zeros(0, dtype=(np.intc, 2))
 
-    def __repr__(self):
-        return "<'{}' @ {} ({})>".format(
-            self.name, hex(id(self)), self.__class__.__name__
-        )
-
     def _set_dtype(self, dtype):
         self.__dtype = dtype
 

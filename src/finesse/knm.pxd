@@ -146,3 +146,6 @@ cdef void knm_loss(
     const complex_t[:, ::1] knm_mat,
     double[::1] out
 ) nogil
+
+cpdef make_unscaled_X_scatter_knm_matrix(int[:,::1] modes)
+cpdef make_unscaled_Y_scatter_knm_matrix(int[:,::1] modes)

@@ -115,7 +115,11 @@ cdef class KnmMatrix:
         cdef KnmMatrix kmat = KnmMatrix(modes, **kwargs)
         kmat.data = buffer
         kmat.data_view = buffer
-
+        kmat.mtx.ptr = <complex_t*>&kmat.data_view[0,0]
+        kmat.mtx.size1 = kmat.data_view.shape[0]
+        kmat.mtx.size2 = kmat.data_view.shape[1]
+        kmat.mtx.stride1 = kmat.data_view.strides[0]//sizeof(complex_t)
+        kmat.mtx.stride2 = kmat.data_view.strides[1]//sizeof(complex_t)
         return kmat
 
     def __str__(self):
@@ -364,6 +368,74 @@ cdef class KnmMatrix:
             plt.show()
 
         return fig
+
+
+cpdef make_unscaled_X_scatter_knm_matrix(int[:, ::1] modes):
+    """ This method returns an unscaled KnmMatrix object that represents
+    a distortion from the integral:
+
+    iint_inf U_nm(x,y) x U_n'm'(x,y) dx dy
+
+    This essentially scatters modes by mode index n ± 1. There are some scalings
+    proportional to w(x)*exp(±1j*Gouy(z)) missing as these can be applied as single
+    scalars in addition to this matrix if needed.
+
+    Returns
+    -------
+    KnmMatrix
+    """
+    cdef i, j, n_, m_, n, m
+    k_yaw = KnmMatrix.from_buffer(
+        np.zeros((modes.shape[0],modes.shape[0]), dtype=np.complex128),
+        modes
+    )
+    i = j = -1
+    for n_, m_ in modes: # from
+        i += 1
+        j = -1
+        for n, m in modes: # to
+            j += 1
+            if m == m_:
+                if n + 1 == n_:
+                    # matrix is hermitian
+                    k_yaw.data[j, i] = np.sqrt(n+1)/2
+                    k_yaw.data[i, j] = np.sqrt(n+1)/2
+                
+    return k_yaw
+
+
+cpdef make_unscaled_Y_scatter_knm_matrix(int[:, ::1] modes):
+    """ This method returns an unscaled KnmMatrix object that represents
+    a distortion from the integral:
+
+    iint_inf U_nm(x,y) y U_n'm'(x,y) dx dy
+
+    This essentially scatters modes by mode index m ± 1. There are some scalings
+    proportional to w(x)*exp(±1j*Gouy(z)) missing as these can be applied as single
+    scalars in addition to this matrix if needed.
+
+    Returns
+    -------
+    KnmMatrix
+    """
+    cdef i, j, n_, m_, n, m
+    cdef KnmMatrix k = KnmMatrix.from_buffer(
+        np.zeros((modes.shape[0],modes.shape[0]), dtype=np.complex128),
+        modes
+    )
+    i = j = -1
+    for n_, m_ in modes: # from
+        i += 1
+        j = -1
+        for n, m in modes: # to
+            j += 1
+            if n == n_:
+                if m + 1 == m_:
+                    # matrix is hermitian
+                    k.data[j, i] = np.sqrt(m+1)/2
+                    k.data[i, j] = np.sqrt(m+1)/2
+                
+    return k
 
 
 cdef void knm_ws_init(

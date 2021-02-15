@@ -48,6 +48,7 @@ class KLUStatsDetector(Detector):
     def fill(self, ws):
         return ws.fn()
 
+
 cdef class KLUMatrixSystemSolver(MatrixSystemSolver):
     cdef double prev_rcond
     cdef double rcond_diff_lim
@@ -66,10 +67,11 @@ cdef class KLUMatrixSystemSolver(MatrixSystemSolver):
         else:
             self._M.refactor()
 
-
     cdef solve(self):
         self.refactor()
         self._M.solve()
+        #self._M.print_rhs()
+        #self._M.print_matrix()
 
     cdef solve_noises(self):
         cdef:

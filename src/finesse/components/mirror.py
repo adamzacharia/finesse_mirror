@@ -70,13 +70,6 @@ class Mirror(Surface):
     Rc : float or container of two floats, optional
         The radius of curvature of the mirror (in metres); defaults to a flat mirror (`Rc=np.inf`).
         Astigmatic mirrors can also be set with `Rc=(Rcx, Rcy)`.
-
-    mass : float, optional
-        Mass of the mirror (in kilograms); defaults to ``numpy.inf`` to indicate a fixed surface.
-
-    signal_gain : float, optional
-        The gain applied to actuation signal input (in metres / volt), default is 1e-9 (1 nm per
-        volt).
     """
 
     def __init__(
@@ -88,11 +81,9 @@ class Mirror(Surface):
         phi=0,
         Rc=np.inf,
         xbeta=0,
-        ybeta=0,
-        mass=np.inf,
-        signal_gain=1e-9,
+        ybeta=0
     ):
-        super().__init__(name, R, T, L, phi, Rc, xbeta, ybeta, mass, signal_gain)
+        super().__init__(name, R, T, L, phi, Rc, xbeta, ybeta)
 
         self._add_port("p1", NodeType.OPTICAL)
         self.p1._add_node("i", NodeDirection.INPUT)
@@ -104,22 +95,24 @@ class Mirror(Surface):
 
         # Optic to optic couplings
         self._register_node_coupling(
-            "P1i_P1o", self.p1.i, self.p1.o, interaction_type=InteractionType.REFLECTION
+            "P1i_P1o", self.p1.i, self.p1.o,
+            interaction_type=InteractionType.REFLECTION,
+            #enabled_check=lambda: self.R > 0 and not self.R.is_changing
         )
         self._register_node_coupling(
-            "P2i_P2o", self.p2.i, self.p2.o, interaction_type=InteractionType.REFLECTION
+            "P2i_P2o", self.p2.i, self.p2.o,
+            interaction_type=InteractionType.REFLECTION,
+            #enabled_check=lambda: self.R > 0 and not self.R.is_changing
         )
         self._register_node_coupling(
-            "P1i_P2o",
-            self.p1.i,
-            self.p2.o,
+            "P1i_P2o", self.p1.i, self.p2.o,
             interaction_type=InteractionType.TRANSMISSION,
+            enabled_check=lambda: self.T > 0 and not self.T.is_changing
         )
         self._register_node_coupling(
-            "P2i_P1o",
-            self.p2.i,
-            self.p1.o,
+            "P2i_P1o", self.p2.i, self.p1.o,
             interaction_type=InteractionType.TRANSMISSION,
+            enabled_check=lambda: self.T > 0 and not self.T.is_changing
         )
 
         # Mirror motion couplings

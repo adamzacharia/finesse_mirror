@@ -161,7 +161,7 @@ cdef object c_laser_fill_signal(ConnectorWorkspace cws):
         # Update this so that frequency rhs idx is store in workspace
         j = ws.sim.carrier.field_fast(ws.node_car_id, f.audio_carrier_index, 0)
         car = <complex_t*>&(ws.sim.carrier.out_view[j])
-
+        # TODO ddb - these are all assuming a single electronic frequency here
         if conns.SIGAMP_P1o[0][f.index]:
             (<SubCCSView>conns.SIGAMP_P1o[0][f.index]).fill_negative_za_zm_2(factor * 0.5 * 0.5, car, 1, 1)
 
