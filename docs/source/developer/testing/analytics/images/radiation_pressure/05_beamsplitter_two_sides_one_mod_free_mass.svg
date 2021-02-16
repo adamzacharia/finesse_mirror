@@ -1,0 +1,75 @@
+<svg height="166.15" viewBox="0 0 262.54 166.15" width="262.54" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+	<linearGradient id="a" gradientUnits="userSpaceOnUse" x1=".002" x2=".002" y1="33.346" y2="12.754">
+		<stop offset="0" stop-color="#fff"/>
+		<stop offset=".0051" stop-color="#fefcfc"/>
+		<stop offset=".1497" stop-color="#e6a4a4"/>
+		<stop offset=".277" stop-color="#d35e5e"/>
+		<stop offset=".3823" stop-color="#c62b2b"/>
+		<stop offset=".4615" stop-color="#bd0c0c"/>
+		<stop offset=".5056" stop-color="#ba0000"/>
+		<stop offset=".7077" stop-color="#d86e6e"/>
+		<stop offset=".9099" stop-color="#f4d6d6"/>
+		<stop offset="1" stop-color="#fff"/>
+	</linearGradient>
+	<linearGradient id="b" gradientTransform="matrix(.35 0 0 1 -116.29 -14.31)" gradientUnits="userSpaceOnUse" x1="0" x2="10.67" y1="14.55" y2="14.55">
+		<stop offset="0" stop-color="#fff"/>
+		<stop offset="1" stop-color="#89a4b6"/>
+	</linearGradient>
+	<radialGradient id="c" cx="9.59" cy="8.25" gradientTransform="matrix(2.71 0 0 2.66 -16.42 -15.83)" gradientUnits="userSpaceOnUse" r="6.75">
+		<stop offset="0" stop-color="#fede58"/>
+		<stop offset=".6854" stop-color="#ba0000"/>
+	</radialGradient>
+	<radialGradient id="d" cx="14.55" cy="14.55" gradientUnits="userSpaceOnUse" r="14.55">
+		<stop offset=".0056" stop-color="#a0a0a0"/>
+		<stop offset=".2268" stop-color="#a3a3a3"/>
+		<stop offset=".3952" stop-color="#adadad"/>
+		<stop offset=".5462" stop-color="#bdbdbd"/>
+		<stop offset=".6869" stop-color="#d4d4d4"/>
+		<stop offset=".8195" stop-color="#f1f1f1"/>
+		<stop offset=".8708" stop-color="#fff"/>
+		<stop offset=".8855" stop-color="#fafafa"/>
+		<stop offset=".9032" stop-color="#ebebec"/>
+		<stop offset=".9227" stop-color="#d3d2d4"/>
+		<stop offset=".9433" stop-color="#b2b0b3"/>
+		<stop offset=".9648" stop-color="#878489"/>
+		<stop offset=".9867" stop-color="#534f56"/>
+		<stop offset="1" stop-color="#302b33"/>
+	</radialGradient>
+	<g transform="translate(-98.25 -277.96)">
+		<path d="m274.2 322.36v60.02" fill="none" stroke="#f00" stroke-linecap="round" stroke-width="2"/>
+		<path d="m159.62 322.36h192.81" fill="none" stroke="#f00" stroke-linecap="round" stroke-width="2"/>
+		<text font-family="Latin Modern Roman" font-size="12.5" letter-spacing="0" text-anchor="middle" word-spacing="0" x="273.46" y="286.46"><tspan font-family="Latin Modern Roman" font-size="12.5" x="273.46" y="286.46">Free mass</tspan><tspan font-family="Latin Modern Roman" font-size="12.5" x="273.46" y="302.09">T=0</tspan></text>
+		<g enable-background="new" transform="matrix(-1 0 0 -.87 160 342.34)">
+			<path d="m.38.38h56.69v12.76h-56.69z" fill="#302b33"/>
+			<path d="m.38 32.97h56.69v12.76h-56.69z" fill="#302b33"/>
+			<g stroke="#000" stroke-width=".75">
+				<path d="m.38 13.13h56.69v19.84h-56.69z" fill="url(#a)"/>
+				<path d="m57.07 3.21h4.25v39.69h-4.25z"/>
+				<path d="m.38.38h56.69v45.35h-56.69z" fill="none"/>
+			</g>
+		</g>
+		<g enable-background="new" transform="matrix(0 1 .87 0 254.47 382.36)">
+			<path d="m.38.38h56.69v12.76h-56.69z" fill="#302b33"/>
+			<path d="m.38 32.97h56.69v12.76h-56.69z" fill="#302b33"/>
+			<g stroke="#000" stroke-width=".75">
+				<path d="m.38 13.13h56.69v19.84h-56.69z" fill="url(#a)"/>
+				<path d="m57.07 3.21h4.25v39.69h-4.25z"/>
+				<path d="m.38.38h56.69v45.35h-56.69z" fill="none"/>
+			</g>
+		</g>
+		<g stroke="#000">
+			<g enable-background="new" transform="matrix(.87 0 0 .87 112.27 377.03)">
+				<circle cx="14.55" cy="14.55" fill="url(#d)" r="14.17" stroke-width=".75"/>
+				<path d="m5.34 15.26c.18-1.11 2.04-7.09 5.11-7.09s5.12 11.34 8.19 11.34 5.01-5.97 5.12-7.09" fill="none" stroke-width="1.5"/>
+			</g>
+			<path d="m125 377.36v-35" fill="none"/>
+			<path d="m120 352.36 5-10 5 10" fill="none"/>
+		</g>
+		<text font-family="monospace" letter-spacing="0" text-anchor="middle" word-spacing="0" x="171.32" y="383.33"><tspan font-family="Latin Modern Roman" font-size="12.5" x="171.32" y="383.33">Amplitude</tspan><tspan font-family="Latin Modern Roman" font-size="12.5" x="171.32" y="398.96">modulation</tspan></text>
+		<path d="m.38.38h9.92v28.35h-9.92z" fill="url(#b)" stroke="#000" stroke-width=".75" transform="matrix(.71 .71 -.71 .71 281.51 307.85)"/>
+		<g enable-background="new" stroke="#000" stroke-width=".75" transform="matrix(1.06 0 0 -1.07 343.45 334.89)">
+			<path d="m6.04 1.79c-.99 0-1.94.15-2.84.42v19.01c.9.27 1.85.42 2.84.42 5.48 0 9.92-4.44 9.92-9.92s-4.44-9.92-9.92-9.92z" fill="url(#c)"/>
+			<path d="m.38.38h2.84v22.68h-2.84z"/>
+		</g>
+	</g>
+</svg>
