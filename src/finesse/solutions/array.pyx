@@ -254,7 +254,7 @@ cdef class ArraySolution(BaseSolution):
             # detectors with array-like outputs
             Py_ssize_t block_i, block_f
 
-        self.masked = mask
+        self.masked |= mask
         for i in range(self.num_workspaces):
             dws = <DetectorWorkspace> self.workspaces[i]
 
