@@ -48,6 +48,8 @@ def plot_nx_graph(
     Exception
         If the graph cannot be represented with the specified layout.
     """
+    from ..utilities import stringify
+
     layouts = graph_layouts()
 
     try:
@@ -88,7 +90,7 @@ def plot_nx_graph(
 
         node_labels = {
             node: "\n".join(
-                [f"{key}={str(value)}" for key, value in node_attrs.items()]
+                [f"{key}={stringify(value)}" for key, value in node_attrs.items()]
             )
             for node, node_attrs in data
         }
@@ -116,7 +118,7 @@ def plot_nx_graph(
 
         edge_labels = {
             (u, v): "\n".join(
-                [f"{key}={str(value)}" for key, value in edge_attrs.items()]
+                [f"{key}={stringify(value)}" for key, value in edge_attrs.items()]
             )
             for u, v, edge_attrs in data
         }

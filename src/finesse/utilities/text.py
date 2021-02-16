@@ -74,3 +74,26 @@ def add_linenos(linenos, lines):
     # Use as many columns as required to fit the largest line number.
     wlinenocol = len(max([str(lineno) for lineno in linenos]))
     return [f"{lineno:>{wlinenocol}}: {line}" for lineno, line in zip(linenos, lines)]
+
+
+def stringify(item):
+    """Recursively stringify `item`.
+
+    This is useful for when it doesn't make sense or isn't possible to override the __repr__ method
+    of an object to get a compact string representation.
+    """
+    if isinstance(item, (list, tuple)):
+        return f"[{', '.join(stringify(i) for i in item)}]"
+    return str(item)
+
+
+def stringify_graph_gml(graph):
+    """Convert the specified NetworkX graph to string representation using GML markup."""
+    from io import BytesIO
+    import networkx as nx
+
+    graphbytes = BytesIO()
+    nx.write_gml(graph, graphbytes, stringify)
+    graphbytes.seek(0)
+
+    return graphbytes.read().decode("utf-8")

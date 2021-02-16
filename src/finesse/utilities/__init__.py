@@ -9,7 +9,15 @@ a brief description of the contents of each.
 # TODO: sort out which things get imported at the module level here
 from .components import refractive_index
 from .homs import make_modes, insert_modes
-from .text import ngettext, option_list, format_section, format_bullet_list, add_linenos
+from .text import (
+    ngettext,
+    option_list,
+    format_section,
+    format_bullet_list,
+    add_linenos,
+    stringify,
+    stringify_graph_gml,
+)
 from finesse.utilities.misc import (
     check_name,
     pairwise,
@@ -32,6 +40,8 @@ __all__ = (
     "format_section",
     "format_bullet_list",
     "add_linenos",
+    "stringify",
+    "stringify_graph_gml",
     "check_name",
     "pairwise",
     "valid_name",
