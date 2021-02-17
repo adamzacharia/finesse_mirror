@@ -52,3 +52,111 @@ def test_mirror_pitch_yaw_mode_content():
     # and beam goes up
     assert(out['u210'] - (-a10) < 1e-15)
     assert(out['u201'] - (+a01) < 1e-15)
+    
+    
+def test_mirror_z_pitch_yaw_forces_side1():
+    IFO = finesse.Model()
+
+    IFO.parse(f"""
+    l l1 P=1
+    s s1 l1.p1 m1.p1 L=0
+    m m1 R=1 T=0
+    s s2 l2.p1 m1.p2 L=0
+    l l2 P=1
+
+    gauss g1 m1.p1.o z=0 w0=1e-3
+    modes maxtem=1
+    free_mass m1_sus m1.mech mass=inf I_yaw=inf I_pitch=inf
+
+    ad u100 m1.p1.i 0 n=0 m=0
+    ad u200 m1.p2.i 0 n=0 m=0
+    ad u110 m1.p1.i 0 n=1 m=0
+    ad u210 m1.p2.i 0 n=1 m=0
+    ad u101 m1.p1.i 0 n=0 m=1
+    ad u201 m1.p2.i 0 n=0 m=1
+    
+    fsig {1/(2*np.pi)}
+
+    ad Fz m1.mech.F_z &fsig.f
+    ad Fyaw m1.mech.F_yaw &fsig.f
+    ad Fpitch m1.mech.F_pitch &fsig.f
+
+    sgen s l1.amp
+    noxaxis
+    """)
+    IFO.l1.tem(1, 0, 1e-3, 0)
+    IFO.l1.tem(0, 1, 1e-3, 0)
+
+    q = finesse.BeamParam(w0=1e-3, z=0)
+
+    out = IFO.run()
+
+    dx  = out['u110'] * q.w0
+    dy  = out['u101'] * q.w0
+
+    # negative here because mirror z direction is opposite to beams
+    # so an increase in power applies a neative force
+    Fz = -2 * IFO.l1.P / 299792458
+    # positive beam x displacements should generate
+    # a positive torque on the mirror from right-handed
+    # rotation
+    Fyaw = dx * 2 * IFO.l1.P / 299792458
+    # a positive beam displacement in y should be negative...
+    Fpitch = -dx * 2 * IFO.l1.P / 299792458
+
+    assert(abs(out['Fz'] - Fz) < 1e-15)
+    assert(abs(out['Fyaw'] - Fyaw) < 1e-15)
+    assert(abs(out['Fpitch'] - Fpitch) < 1e-15)
+    
+    
+def test_mirror_z_pitch_yaw_forces_side2():
+    IFO = finesse.Model()
+
+    IFO.parse(f"""
+    l l1 P=1
+    s s1 l1.p1 m1.p1 L=0
+    m m1 R=1 T=0
+    s s2 l2.p1 m1.p2 L=0
+    l l2 P=1
+
+    gauss g1 m1.p1.o z=0 w0=1e-3
+    modes maxtem=1
+    free_mass m1_sus m1.mech mass=inf I_yaw=inf I_pitch=inf
+
+    ad u100 m1.p1.i 0 n=0 m=0
+    ad u200 m1.p2.i 0 n=0 m=0
+    ad u110 m1.p1.i 0 n=1 m=0
+    ad u210 m1.p2.i 0 n=1 m=0
+    ad u101 m1.p1.i 0 n=0 m=1
+    ad u201 m1.p2.i 0 n=0 m=1
+    
+    fsig {1/(2*np.pi)}
+
+    ad Fz m1.mech.F_z &fsig.f
+    ad Fyaw m1.mech.F_yaw &fsig.f
+    ad Fpitch m1.mech.F_pitch &fsig.f
+
+    sgen s l2.amp
+    noxaxis
+    """)
+    IFO.l1.tem(1, 0, 1e-3, 0)
+    IFO.l1.tem(0, 1, 1e-3, 0)
+
+    q = finesse.BeamParam(w0=1e-3, z=0)
+
+    out = IFO.run()
+
+    dx  = out['u210'] * q.w0
+    dy  = out['u201'] * q.w0
+
+    Fz = 2 * IFO.l1.P / 299792458
+    # positive beam x displacements should generate
+    # a positive torque on the mirror from right-handed
+    # rotation
+    Fyaw = dx * 2 * IFO.l1.P / 299792458
+    Fpitch = dx * 2 * IFO.l1.P / 299792458
+
+    assert(abs(out['Fz'] - Fz) < 1e-15)
+    assert(abs(out['Fyaw'] - Fyaw) < 1e-15)
+    assert(abs(out['Fpitch'] - Fpitch) < 1e-15)
+    

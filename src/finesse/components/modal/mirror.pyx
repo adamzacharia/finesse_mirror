@@ -460,8 +460,9 @@ cdef void single_yaw_mechanical_frequency_signal_calc (
         # of the coordinate system change 
         if conn.P1i_Fyaw[freq.index][yaw_freq_idx]:
             (<SubCCSView>conn.P1i_Fyaw[freq.index][yaw_freq_idx]).fill_negative_za_zmvc (
-                -ws.nr1 * wx * ws.field_to_F, &ws.K_yaw_sig.mtx, &c_p1_i
+                ws.nr1 * wx * ws.field_to_F, &ws.K_yaw_sig.mtx, &c_p1_i
             )
+        # minus sign here because of the x coordinate flip compared to mechanical node x
         if conn.P1o_Fyaw[freq.index][yaw_freq_idx]:
             (<SubCCSView>conn.P1o_Fyaw[freq.index][yaw_freq_idx]).fill_negative_za_zmvc (
                 -ws.nr1 * wx * ws.field_to_F, &ws.K_yaw_sig.mtx, &c_p1_o
@@ -535,13 +536,14 @@ cdef void single_pitch_mechanical_frequency_signal_calc (
         # Optical to mechanical connections
         # -------------------------------------------------
         # These fill a nHOMx1 matrix to compute RP force
+        # negative sign because a positive displacemtn from side 1 generates a negative pitch torque
         if conn.P1i_Fpitch[freq.index][pitch_freq_idx]:
             (<SubCCSView>conn.P1i_Fpitch[freq.index][pitch_freq_idx]).fill_negative_za_zmvc (
-                ws.nr1 * wy * ws.field_to_F, &ws.K_pitch_sig.mtx, &c_p1_i
+                - ws.nr1 * wy * ws.field_to_F, &ws.K_pitch_sig.mtx, &c_p1_i
             )
         if conn.P1o_Fpitch[freq.index][pitch_freq_idx]:
             (<SubCCSView>conn.P1o_Fpitch[freq.index][pitch_freq_idx]).fill_negative_za_zmvc (
-                ws.nr1 * wy * ws.field_to_F, &ws.K_pitch_sig.mtx, &c_p1_o
+                - ws.nr1 * wy * ws.field_to_F, &ws.K_pitch_sig.mtx, &c_p1_o
             )
         if conn.P2i_Fpitch[freq.index][pitch_freq_idx]:
             (<SubCCSView>conn.P2i_Fpitch[freq.index][pitch_freq_idx]).fill_negative_za_zmvc (
