@@ -138,24 +138,12 @@ docs/html:
 # Useful reading:
 #   https://git.ligo.org/lscsoft/example-ci-project/wikis/automatically-produce-documentation
 #   https://wiki.ligo.org/viewauth/DASWG/GitLigoOrg#Accessing_GitLab_Pages
-# pages:
-#   stage: deploy
-#   needs:
-#     # Everything else must have passed. Grab artifacts only from the doc build job.
-#     - job: test/3.8/functional
-#       artifacts: false
-#     - job: test/3.9/functional
-#       artifacts: false
-#     - job: test/3.8/validation
-#       artifacts: false
-#     - job: test/3.8/validation
-#       artifacts: false
-#     - job: test/coverage
-#       artifacts: false
-#     - job: docs/html
-#       artifacts: true
-#   script:
-#     - mv docs/build/html public
-#   artifacts:
-#     paths:
-#       - public
+pages:
+  stage: deploy
+  needs:
+    - job: docs/html
+  script:
+    - mv docs/build/html public
+  artifacts:
+    paths:
+      - public
