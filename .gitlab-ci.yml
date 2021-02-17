@@ -10,7 +10,10 @@ stages:
 # Build stage #
 ###############
 
-.template/build/manylinux: &template-build-manylinux
+build/manylinux/3.8:
+  needs: []
+  variables:
+    PYBIN: /opt/python/cp38-cp38/bin
   stage: build
   image: quay.io/pypa/manylinux2014_x86_64
   script:
@@ -22,29 +25,29 @@ stages:
     paths:
       - wheelhouse
 
-build/manylinux/3.8:
-  <<: *template-build-manylinux
-  needs: []
-  variables:
-    PYBIN: /opt/python/cp38-cp38/bin
-
 build/manylinux/3.9:
-  <<: *template-build-manylinux
   needs: []
   variables:
     PYBIN: /opt/python/cp39-cp39/bin
+  stage: build
+  image: quay.io/pypa/manylinux2014_x86_64
+  script:
+    - yum install -y suitesparse-devel
+    - ${PYBIN}/pip install -r requirements-build.txt
+    - ${PYBIN}/pip wheel . --no-deps -w wheelhouse
+    - auditwheel repair wheelhouse/*.whl
+  artifacts:
+    paths:
+      - wheelhouse
 
 ##############
 # Test stage #
 ##############
 
-.template/test/ubuntu: &template-test-ubuntu
+test/3.8/functional:
   stage: test
   before_script:
     - pip3 install -r requirements-test.txt
-
-test/3.8/functional:
-  <<: *template-test-ubuntu
   needs:
     - build/manylinux/3.8
   image: python:3.8
@@ -53,7 +56,9 @@ test/3.8/functional:
     - pytest tests/functional
 
 test/3.9/functional:
-  <<: *template-test-ubuntu
+  stage: test
+  before_script:
+    - pip3 install -r requirements-test.txt
   needs:
     - build/manylinux/3.9
   image: python:3.9
@@ -62,7 +67,9 @@ test/3.9/functional:
     - pytest tests/functional
 
 test/3.8/validation:
-  <<: *template-test-ubuntu
+  stage: test
+  before_script:
+    - pip3 install -r requirements-test.txt
   needs:
     - build/manylinux/3.8
   image: python:3.8
@@ -71,7 +78,9 @@ test/3.8/validation:
     - pytest tests/validation
 
 test/3.9/validation:
-  <<: *template-test-ubuntu
+  stage: test
+  before_script:
+    - pip3 install -r requirements-test.txt
   needs:
     - build/manylinux/3.9
   image: python:3.9
