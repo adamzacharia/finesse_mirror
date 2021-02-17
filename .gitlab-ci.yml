@@ -1,5 +1,8 @@
 ## GitLab CI configuration.
 
+# Shouldn't be needed...
+image: quay.io/pypa/manylinux2014_x86_64
+
 stages:
   - build
   - test
