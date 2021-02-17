@@ -117,9 +117,6 @@ docs/html:
   stage: docs
   needs:
     - build/manylinux/3.9
-  only:
-    refs:
-      - master
   image: python:3.9
   script:
     - pip install -r requirements-doc.txt
@@ -145,6 +142,9 @@ pages:
   stage: deploy
   needs:
     - job: docs/html
+  only:
+    refs:
+      - master
   script:
     - mv docs/build/html public
   artifacts:
