@@ -442,13 +442,15 @@ cdef void single_yaw_mechanical_frequency_signal_calc (
             wx = beam_size(q_P1o.qx, ws.nr1, ws.sim.model_data.lambda0)
             # fill_prop_za as off-diagonal -1 is already included in the carrier connection
             (<SubCCSView>conn.yaw_P1o[yaw_freq_idx][freq.index]).fill_prop_za_zm (
-                (<SubCCSView>car_conn.P1i_P1o[carrier_index]), 0, ws.nr1 * wx * a_2_o_factor, ws.K_yaw_sig.data_view, False
+                # factor of 2 because misalignment is 2 * x/ybeta
+                (<SubCCSView>car_conn.P1i_P1o[carrier_index]), 0, 2*ws.nr1 * wx * a_2_o_factor, ws.K_yaw_sig.data_view, False
             )
         if conn.yaw_P2o[yaw_freq_idx][freq.index]:
             wx = beam_size(q_P2o.qx, ws.nr2, ws.sim.model_data.lambda0)
             # fill_prop_za as off-diagonal -1 is already included in the carrier connection
             (<SubCCSView>conn.yaw_P2o[yaw_freq_idx][freq.index]).fill_prop_za_zm (
-                (<SubCCSView>car_conn.P2i_P2o[carrier_index]), 0, ws.nr2 * wx * a_2_o_factor, ws.K_yaw_sig.data_view, False
+                # factor of 2 because misalignment is 2 * x/ybeta
+                (<SubCCSView>car_conn.P2i_P2o[carrier_index]), 0, 2*ws.nr2 * wx * a_2_o_factor, ws.K_yaw_sig.data_view, False
             )
         # TODO ddb - need to add in transmission signal effects
 
@@ -522,7 +524,8 @@ cdef void single_pitch_mechanical_frequency_signal_calc (
             wy = beam_size(q_P1o.qy, ws.nr1, ws.sim.model_data.lambda0)
             # fill_prop_za as off-diagonal -1 is already included in the carrier connection
             (<SubCCSView>conn.pitch_P1o[pitch_freq_idx][freq.index]).fill_prop_za_zm (
-                (<SubCCSView>car_conn.P1i_P1o[carrier_index]), 0, ws.nr1 * wy * a_2_o_factor, ws.K_pitch_sig.data_view, False
+                # factor of 2 because misalignment is 2 * x/ybeta
+                (<SubCCSView>car_conn.P1i_P1o[carrier_index]), 0, 2 * ws.nr1 * wy * a_2_o_factor, ws.K_pitch_sig.data_view, False
             )
         
         if conn.pitch_P2o[pitch_freq_idx][freq.index]:
@@ -530,7 +533,9 @@ cdef void single_pitch_mechanical_frequency_signal_calc (
             # fill_prop_za as off-diagonal -1 is already included in the carrier connection
             # Extra minus sign here because of coordinate system from back side of of tilted mirror
             (<SubCCSView>conn.pitch_P2o[pitch_freq_idx][freq.index]).fill_prop_za_zm (
-                (<SubCCSView>car_conn.P2i_P2o[carrier_index]), 0, -ws.nr2 * wy * a_2_o_factor, ws.K_pitch_sig.data_view, False
+                # factor of 2 because misalignment is 2 * x/ybeta
+                # minus because side 2 pitch sends beam upwards
+                (<SubCCSView>car_conn.P2i_P2o[carrier_index]), 0, -2 * ws.nr2 * wy * a_2_o_factor, ws.K_pitch_sig.data_view, False
             )
         # -------------------------------------------------
         # Optical to mechanical connections

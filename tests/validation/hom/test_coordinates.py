@@ -160,3 +160,44 @@ def test_mirror_z_pitch_yaw_forces_side2():
     assert(abs(out['Fyaw'] - Fyaw) < 1e-15)
     assert(abs(out['Fpitch'] - Fpitch) < 1e-15)
     
+    
+def test_mirror_drive_signal_mode_content():
+    IFO = finesse.Model()
+
+    IFO.parse(f"""
+    l l1 P=1
+    s s1 l1.p1 m1.p1 L=1e9
+    m m1 R=1 T=0
+    s s2 l2.p1 m1.p2 L=1e9
+    l l2 P=1
+
+    gauss g1 m1.p1.o z=0 w0=1e-3
+    modes maxtem=1
+
+    ad u100 l1.p1.i n=0 m=0 f=&fsig.f
+    ad u200 l2.p1.i n=0 m=0 f=&fsig.f
+    ad u110 l1.p1.i n=1 m=0 f=&fsig.f
+    ad u210 l2.p1.i n=1 m=0 f=&fsig.f
+    ad u101 l1.p1.i n=0 m=1 f=&fsig.f
+    ad u201 l2.p1.i n=0 m=1 f=&fsig.f
+    
+    fsig 1
+
+    sgen sz m1.mech.z
+    sgen sy m1.mech.yaw
+    sgen sp m1.mech.pitch
+    noxaxis
+    """)
+
+    q = finesse.BeamParam(w0=1e-3, z=0)
+
+    out = IFO.run()
+    f0 = 299792458 / IFO.lambda0
+    phi = np.exp(1j*2*np.pi/IFO.lambda0 * IFO.spaces.s1.L * IFO.fsig.f/f0)
+    
+    assert((out['u100']*phi).imag > 0)
+    assert((out['u200']*phi).imag < 0)
+    assert((out['u110']*phi).real < 0)
+    assert((out['u210']*phi).real < 0)
+    assert((out['u101']*phi).real < 0)
+    assert((out['u201']*phi).real > 0)
