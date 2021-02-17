@@ -22,7 +22,7 @@ help:
 .PHONY: help clean apipages html latex latexpdf man epub text
 
 clean:
-	rm .apipages
+	-rm -f .apipages
 	-rm -rf $(BUILDDIR)/* ./html
 	find $(SOURCEDIR)/api -type d -name "generated" -exec rm -r {} +
 
