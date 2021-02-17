@@ -1,7 +1,7 @@
-.. _numerical_differences:
+.. _internal_differences:
 
-Numerical differences with Finesse 2
-====================================
+Internal differences from Finesse 2
+===================================
 
 Modulator sideband amplitudes
 -----------------------------

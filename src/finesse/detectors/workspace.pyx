@@ -42,6 +42,7 @@ cdef class DetectorWorkspace(ElementWorkspace):
         super().__init__(owner, values)
         self.sim = sim
         self.block_size = owner.dtype_size
+        self.ignore_sim_mask = False
 
     cpdef get_output(self):
         self.update_parameter_values()

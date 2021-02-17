@@ -1,0 +1,28 @@
+<svg height="31.43mm" viewBox="0 0 117.01 111.37" width="33.02mm" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+	<marker id="a" orient="auto" overflow="visible" refX="0" refY="0">
+		<path d="m0 0 5-5-17.5 5 17.5 5z" fill-rule="evenodd" stroke="#000" stroke-width="1pt" transform="matrix(-.4 0 0 -.4 -4 0)"/>
+	</marker>
+	<pattern id="b" patternTransform="matrix(2.46 3.15 -9.75 7.6 0 0)" xlink:href="#c"/>
+	<pattern id="c" height="1" patternTransform="scale(10)" patternUnits="userSpaceOnUse" width="2.5">
+		<path d="m0-.5h1v2h-1z"/>
+	</pattern>
+	<linearGradient id="d" gradientUnits="userSpaceOnUse" x1=".002" x2=".002" y1="29.098" y2=".002">
+		<stop offset=".0056" stop-color="#89a4b6"/>
+		<stop offset=".5" stop-color="#fff"/>
+		<stop offset="1" stop-color="#89a4b6"/>
+	</linearGradient>
+	<g transform="translate(-350 -257.36)">
+		<g enable-background="new" stroke="#000" stroke-width=".75" transform="translate(379.33 307.81)">
+			<path d="m.38.38h9.92v28.35h-9.92z" fill="url(#d)"/>
+			<path d="m7.46.38h2.84v28.35h-2.84z"/>
+		</g>
+		<path d="m385 307.36v-40" fill="none" stroke="#000"/>
+		<path d="m350 257.36h70v10h-70z" fill="url(#b)"/>
+		<path d="m350 267.36h70" fill="none" stroke="#000"/>
+		<path d="m430 322.36h-36.46" fill="none" marker-end="url(#a)" stroke="#000" stroke-width="3"/>
+		<g font-family="monospace" font-size="20" letter-spacing="0" word-spacing="0">
+			<text x="432.72" y="331.26"><tspan x="432.72" y="331.26">F<tspan baseline-shift="sub" font-size="65%">sig</tspan></tspan></text>
+			<text x="354.43" xml:space="preserve" y="364.56"><tspan x="354.43" y="364.56">m,ω<tspan baseline-shift="sub" font-size="65%">0</tspan>,Q </tspan></text>
+		</g>
+	</g>
+</svg>
