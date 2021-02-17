@@ -141,19 +141,10 @@ docs/html:
 pages:
   stage: deploy
   needs:
-    # Everything else must have passed. Grab artifacts only from the doc build job.
-    - job: test/3.8/functional
-      artifacts: false
-    - job: test/3.9/functional
-      artifacts: false
-    - job: test/3.8/validation
-      artifacts: false
-    - job: test/3.8/validation
-      artifacts: false
-    - job: test/coverage
-      artifacts: false
     - job: docs/html
-      artifacts: true
+  only:
+    refs:
+      - master
   script:
     - mv docs/build/html public
   artifacts:

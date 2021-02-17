@@ -403,9 +403,7 @@ class KatParser(BaseKatParser):
                     if attr == "mass":
                         name = component.name + "_free_mass"
                         model.add(
-                            components.mechanical.FreeMass(
-                                name, component.mech, val, 0, 0
-                            )
+                            components.mechanical.FreeMass(name, component.mech, val)
                         )
                     else:
                         setattr(component, attr, val)

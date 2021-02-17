@@ -107,19 +107,19 @@ class Mirror(Surface):
         self._register_node_coupling(
             "P1i_P2o", self.p1.i, self.p2.o,
             interaction_type=InteractionType.TRANSMISSION,
-            enabled_check=lambda: self.T > 0 and not self.T.is_changing
+            #enabled_check=lambda: self.T > 0 and not self.T.is_changing
         )
         self._register_node_coupling(
             "P2i_P1o", self.p2.i, self.p1.o,
             interaction_type=InteractionType.TRANSMISSION,
-            enabled_check=lambda: self.T > 0 and not self.T.is_changing
+            #enabled_check=lambda: self.T > 0 and not self.T.is_changing
         )
 
         # Mirror motion couplings
         self._add_port("mech", NodeType.MECHANICAL)
         self.mech._add_node("z", NodeDirection.OUTPUT, dc_parameter=self.phi)
-        self.mech._add_node("yaw", NodeDirection.OUTPUT, dc_parameter=self.ybeta)
-        self.mech._add_node("pitch", NodeDirection.OUTPUT, dc_parameter=self.xbeta)
+        self.mech._add_node("yaw", NodeDirection.OUTPUT, dc_parameter=self.xbeta)
+        self.mech._add_node("pitch", NodeDirection.OUTPUT, dc_parameter=self.ybeta)
         self.mech._add_node("F_z", NodeDirection.INPUT)
         self.mech._add_node("F_yaw", NodeDirection.INPUT)
         self.mech._add_node("F_pitch", NodeDirection.INPUT)
@@ -388,7 +388,7 @@ class Mirror(Surface):
                     beta_x=self.xbeta,
                     beta_x_factor=2,
                     beta_y=self.ybeta,
-                    beta_y_factor=2,
+                    beta_y_factor=-2,
                 )
                 ws.set_knm_info(
                     "P2i_P2o",

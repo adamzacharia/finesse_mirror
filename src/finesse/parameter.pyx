@@ -489,40 +489,39 @@ cdef class Parameter:
         return id(self)
 
     def __eq__(A, B):
-        if isinstance(A, Parameter):
+        if hasattr(A, "value"):
+            if hasattr(B, "value"):
+                return A.value == B.value
             return A.value == B
-        else:
-            return A == B.value
+        return A == B.value
 
     def __ge__(A, B):
-        if isinstance(A, Parameter):
+        if hasattr(A, "value"):
+            if hasattr(B, "value"):
+                return A.value >= B.value
             return A.value >= B
-        else:
-            return A >= B.value
+        return A >= B.value
 
     def __gt__(A, B):
-        if isinstance(A, Parameter):
+        if hasattr(A, "value"):
+            if hasattr(B, "value"):
+                return A.value > B.value
             return A.value > B
-        else:
-            return A > B.value
-    
+        return A > B.value
+
     def __le__(A, B):
-        if isinstance(A, Parameter):
+        if hasattr(A, "value"):
+            if hasattr(B, "value"):
+                return A.value <= B.value
             return A.value <= B
-        else:
-            return A <= B.value
+        return A <= B.value
 
     def __lt__(A, B):
-        if isinstance(A, Parameter):
+        if hasattr(A, "value"):
+            if hasattr(B, "value"):
+                return A.value < B.value
             return A.value < B
-        else:
-            return A < B.value
-
-    def __ge__(A, B):
-        if isinstance(A, Parameter):
-            return A.value >= B
-        else:
-            return A >= B.value
+        return A < B.value
 
 
 cdef class GeometricParameter(Parameter):

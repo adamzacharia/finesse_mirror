@@ -254,7 +254,7 @@ cdef class ArraySolution(BaseSolution):
             # detectors with array-like outputs
             Py_ssize_t block_i, block_f
 
-        self.masked = mask
+        self.masked |= mask
         for i in range(self.num_workspaces):
             dws = <DetectorWorkspace> self.workspaces[i]
 
@@ -263,13 +263,13 @@ cdef class ArraySolution(BaseSolution):
                 block_i = index * dws.block_size
                 block_f = (index + 1) * dws.block_size
 
-                if mask:
+                if mask and not dws.ignore_sim_mask:
                     dws.flatiter[block_i : block_f] = np.nan
                 else:
                     dws.flatiter[block_i : block_f] = dws.get_output().flat[:]
 
             else:
-                if mask:
+                if mask and not dws.ignore_sim_mask:
                     dws.flatiter[index] = np.nan
                 else:
                     dws.flatiter[index] = dws.get_output()

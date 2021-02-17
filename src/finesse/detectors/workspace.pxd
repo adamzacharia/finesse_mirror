@@ -20,6 +20,7 @@ cdef class DetectorWorkspace(ElementWorkspace):
         np.flatiter flatiter
 
         Py_ssize_t block_size # Size of output (typically unity)
+        bint ignore_sim_mask # Whether to ignore masking and continue call to get_output
 
     cpdef get_output(self)
 
