@@ -462,7 +462,7 @@ cdef void single_yaw_mechanical_frequency_signal_calc (
             (<SubCCSView>conn.P1i_Fyaw[freq.index][yaw_freq_idx]).fill_negative_za_zmvc (
                 ws.nr1 * wx * ws.field_to_F, &ws.K_yaw_sig.mtx, &c_p1_i
             )
-        # minus sign here because of the x coordinate flip compared to mechanical node x
+        # differing minus signs here because of the x coordinate flip compared to mechanical node x
         if conn.P1o_Fyaw[freq.index][yaw_freq_idx]:
             (<SubCCSView>conn.P1o_Fyaw[freq.index][yaw_freq_idx]).fill_negative_za_zmvc (
                 -ws.nr1 * wx * ws.field_to_F, &ws.K_yaw_sig.mtx, &c_p1_o
@@ -473,7 +473,7 @@ cdef void single_yaw_mechanical_frequency_signal_calc (
             )
         if conn.P2o_Fyaw[freq.index][yaw_freq_idx]:
             (<SubCCSView>conn.P2o_Fyaw[freq.index][yaw_freq_idx]).fill_negative_za_zmvc (
-                ws.nr2 * wx * ws.field_to_F, &ws.K_yaw_sig.mtx, &c_p2_o
+                -ws.nr2 * wx * ws.field_to_F, &ws.K_yaw_sig.mtx, &c_p2_o
             )
         
 cdef void single_pitch_mechanical_frequency_signal_calc (
