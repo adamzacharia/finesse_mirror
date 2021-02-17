@@ -117,6 +117,9 @@ docs/html:
   stage: docs
   needs:
     - build/manylinux/3.9
+  only:
+    refs:
+      - master
   image: python:3.9
   script:
     - pip install -r requirements-doc.txt
