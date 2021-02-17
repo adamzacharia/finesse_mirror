@@ -2071,7 +2071,7 @@ class Model:
             is_active |= node.used_in_detector_output
             # if this node has an optical input and an output edge
             # TODO ddb
-            #is_active |= iedges
+            # is_active |= iedges
             if is_active:
                 active.append(node)
         return tuple(active)
@@ -2121,7 +2121,7 @@ class Model:
 
         if frequencies:
             raise NotImplementedError("Custom frequencies not implemented yet")
-        
+
         nx.freeze(self.network)
         self.__is_built = True
         self.__toggle_param_locks(True)
@@ -2474,11 +2474,6 @@ class Model:
         ----------
         table_fmt : str, optional
             Table format option to pass to tabulate.
-
-        Returns
-        -------
-        out : str
-            A string representation of the formatted table.
         """
         from tabulate import tabulate
 
@@ -2495,8 +2490,6 @@ class Model:
 
         tb = tabulate(table, headers, tablefmt=table_fmt)
         print(tb)
-
-        return tb
 
     def create_mismatch(self, node, w0_mm=0, z_mm=0):
         """Sets the beam parameters such that a mismatch of the
@@ -2600,6 +2593,9 @@ class Model:
         self, direction=None, percent=False, tablefmt="fancy_grid"
     ):
         """Prints the mismatches between each cavity in an easily readable table format.
+
+        If either of each cavity in a coupling is unstable then the mismatch values
+        between these will be displayed as ``nan``.
 
         Parameters
         ----------
@@ -2961,6 +2957,16 @@ class Model:
         if not stable_cavities and not gausses:
             raise BeamTraceException(_invalid_trace_reason(all_cavities))
 
+        # Ensure only gausses and *stable* cavities get passed to trace forest planting
+        order = list(filter(lambda x: x in stable_cavities or x in gausses, order))
+        unstable_cavities = set(all_cavities).difference(stable_cavities)
+        if unstable_cavities:
+            LOGGER.warning(
+                "The cavities %s are unstable and will not be "
+                "planted in the model trace forest.",
+                [uc.name for uc in unstable_cavities],
+            )
+
         # Save the planet! Here we only clear and re-plant the forest if:
         #  - a component has been added / removed from the model since last
         #    call (taken into account in Model.add, Model.remove already)
@@ -2972,12 +2978,12 @@ class Model:
         )
         if self._rebuild_trace_forest:
             LOGGER.info(
-                "Re-planting the Model trace forest with dependency order: %s",
+                "Re-planting the model trace forest with dependency order: %s",
                 [d.name for d in order],
             )
             self._trace_forest.symmetric = symmetric
             self._trace_forest.plant(order)
-            LOGGER.info("Planted the full Model trace forest: %s", self._trace_forest)
+            LOGGER.info("Planted the full model trace forest: %s", self._trace_forest)
             self._rebuild_trace_forest = False
 
         trace_results = self._trace_forest.full_beam_trace()

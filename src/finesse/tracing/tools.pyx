@@ -621,6 +621,9 @@ def compute_cavity_mismatches(model, cav1=None, cav2=None):
     all the cavities of the model. This means that the default behaviour of this method
     (specifying no args) is to compute mismatches between each cavity in the model.
 
+    If either of each cavity in a coupling is unstable then the mismatch values
+    between these will be given as ``np.nan``.
+
     Parameters
     ----------
     cav1 : :class:`.Cavity`, str, optional; default: None
@@ -673,36 +676,36 @@ def compute_cavity_mismatches(model, cav1=None, cav2=None):
 
         cavs_inner = [_c2]
 
-    mismatches_x = {}
-    mismatches_y = {}
+    mm_x = {}
+    mm_y = {}
     for c1 in cavs_outer:
-        trace = model.beam_trace(store=False, enable_only=c1)
-        for c2 in cavs_inner:
-            if c1 is c2:
-                mismatches_x[(c1.name, c2.name)] = mismatches_x[
-                    (c2.name, c1.name)
-                ] = 0
-                mismatches_y[(c1.name, c2.name)] = mismatches_y[
-                    (c2.name, c1.name)
-                ] = 0
-            else:
-                q1x, q1y = trace[c2.source]
-                q2x, q2y = c2.qx, c2.qy
+        if not c1.is_stable:
+            for c2 in cavs_inner:
+                mm_x[(c1.name, c2.name)] = mm_x[(c2.name, c1.name)] = np.nan
+                mm_y[(c1.name, c2.name)] = mm_y[(c2.name, c1.name)] = np.nan
+        else:
+            trace = model.beam_trace(store=False, enable_only=c1)
+            for c2 in cavs_inner:
+                if not c2.is_stable:
+                    mm_x[(c1.name, c2.name)] = mm_x[(c2.name, c1.name)] = np.nan
+                    mm_y[(c1.name, c2.name)] = mm_y[(c2.name, c1.name)] = np.nan
+                elif c1 is c2:
+                    mm_x[(c1.name, c2.name)] = mm_x[(c2.name, c1.name)] = 0
+                    mm_y[(c1.name, c2.name)] = mm_y[(c2.name, c1.name)] = 0
+                else:
+                    q1x, q1y = trace[c2.source]
+                    q2x, q2y = c2.qx, c2.qy
 
-                mmx = BeamParam.mismatch(q1x, q2x)
-                mmy = BeamParam.mismatch(q1y, q2y)
+                    mmx = BeamParam.mismatch(q1x, q2x)
+                    mmy = BeamParam.mismatch(q1y, q2y)
 
-                mismatches_x[(c1.name, c2.name)] = mismatches_x[
-                    (c2.name, c1.name)
-                ] = mmx
-                mismatches_y[(c1.name, c2.name)] = mismatches_y[
-                    (c2.name, c1.name)
-                ] = mmy
+                    mm_x[(c1.name, c2.name)] = mm_x[(c2.name, c1.name)] = mmx
+                    mm_y[(c1.name, c2.name)] = mm_y[(c2.name, c1.name)] = mmy
 
     if cav1 is not None and cav2 is not None:
-        return list(mismatches_x.values())[0], list(mismatches_y.values())[0]
+        return list(mm_x.values())[0], list(mm_y.values())[0]
 
-    return mismatches_x, mismatches_y
+    return mm_x, mm_y
 
 
 ### Convenience functions ###
