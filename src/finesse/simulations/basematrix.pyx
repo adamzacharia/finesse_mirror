@@ -869,6 +869,10 @@ cdef class CarrierSignalMatrixSimulation:
         self.needs_reflag_changing_q = False
         self.do_matrix_solving = needs_matrix
 
+    def __dealloc__(self):
+        if self.trace:
+            free(self.trace)
+
     def build(self):
         from finesse.simulations.KLU import KLUMatrixSystemSolver
 
