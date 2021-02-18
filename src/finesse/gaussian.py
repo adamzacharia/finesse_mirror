@@ -101,6 +101,7 @@ def transform_beam_param(ABCD, q1, nr1=1, nr2=1):
     return q2
 
 
+# TODO (sjr) Cite my thesis derivation of below equation eventually
 def ws_overlap(qp, woffset, soffset, wpts=200, spts=200):
     r"""Computes the WS phase space overlap with the primary beam parameter `qp`.
 
@@ -108,7 +109,7 @@ def ws_overlap(qp, woffset, soffset, wpts=200, spts=200):
 
     .. math::
 
-        OL(W,S) = \frac{4}{W^2 W_P^2} \frac{1}{ \left( \frac{W^2 + W_P^2}{W^2 W_P^2} \right)^2 + \frac{k^2}{4}\left(S - S_P\right)^2},
+        O(W,S) = \frac{4}{W^2 W_P^2} \frac{1}{\left(\frac{1}{W^2} + \frac{1}{W_p^2}\right)^2 + \frac{k^2}{4}\left(S - S_P\right)^2},
 
     where :math:`W` and :math:`S` are the beam size and defocus, respectively, of a gaussian beam propagated
     to the same plane as the primary mode (which has :math:`W_p`, :math:`S_p`).
@@ -206,10 +207,10 @@ def ws_overlap(qp, woffset, soffset, wpts=200, spts=200):
 
     W, S = np.meshgrid(w, s)
 
-    # Now compute the OL(W, S) function analytically
+    # Now compute the O(W, S) function analytically
     k = 2 * np.pi / wavelength
     A = 4 / (W ** 2 * Wp ** 2)
-    B = (W ** 2 + Wp ** 2) / (W ** 2 * Wp ** 2)
+    B = 1 / W ** 2 + 1 / Wp ** 2
     C = (k / 2) * (S - Sp)
 
     OL = A / (B ** 2 + C ** 2)
