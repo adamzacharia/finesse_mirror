@@ -1,5 +1,5 @@
 # You can set these variables from the command line.
-SPHINXOPTS    = -n
+SPHINXOPTS    = -n -j auto
 PAPER         =
 SPHINXBUILD   = sphinx-build
 SPHINXPROJ    = Finesse
@@ -19,31 +19,33 @@ ALLSPHINXOPTS   = -d $(BUILDDIR)/doctrees $(PAPEROPT_$(PAPER)) $(SPHINXOPTS)
 help:
 	@$(SPHINXBUILD) -M help "$(SOURCEDIR)" "$(BUILDDIR)" $(SPHINXOPTS) $(O)
 
-.PHONY: help clean html latex latexpdf man epub text
+.PHONY: help clean apipages html latex latexpdf man epub text
 
 clean:
+	-rm -f .apipages
 	-rm -rf $(BUILDDIR)/* ./html
 	find $(SOURCEDIR)/api -type d -name "generated" -exec rm -r {} +
 
-apipages:
-	$(RESLATE) $(PKGDIR) -v
-
-clean_apipages:
+.apipages: $(SRCFILES)
 	$(RESLATE) --clean
+	$(RESLATE) $(PKGDIR) -v
+	touch $@
+
+apipages: .apipages
 
 html_build: apipages
 	$(SPHINXBUILD) -M html $(SOURCEDIR) $(BUILDDIR) $(ALLSPHINXOPTS)
 	@echo
 	@echo "Build finished. The HTML pages are in $(BUILDDIR)/html."
 
-html: html_build clean_apipages
+html: html_build
 
 latex_build: apipages
 	$(SPHINXBUILD) -M latex $(SOURCEDIR) $(BUILDDIR) $(ALLSPHINXOPTS)
 	@echo
 	@echo "Build finished. The LaTeX files are in $(BUILDDIR)/latex."
 
-latex: latex_build clean_apipages
+latex: latex_build
 
 latexpdf_build: apipages
 	$(SPHINXBUILD) -M latex $(SOURCEDIR) $(BUILDDIR) $(ALLSPHINXOPTS)
@@ -52,25 +54,25 @@ latexpdf_build: apipages
 	@echo "Running make on the LaTeX files in $(BUILDDIR)/latex..."
 	$(MAKE) -C $(BUILDDIR)/latex all-pdf
 
-latexpdf: latexpdf_build clean_apipages
+latexpdf: latexpdf_build
 
 man_build: apipages
 	$(SPHINXBUILD) -M man $(SOURCEDIR) $(BUILDDIR) $(ALLSPHINXOPTS)
 	@echo
 	@echo "Build finished. The manual pages are in $(BUILDDIR)/man."
 
-man: man_build clean_apipages
+man: man_build
 
 epub_build: apipages
 	$(SPHINXBUILD) -M epub $(ALLSPHINXOPTS) $(BUILDDIR)/epub
 	@echo
 	@echo "Build finished. The epub file is in $(BUILDDIR)/epub."
 
-epub: epub_build clean_apipages
+epub: epub_build
 
 text_build: apipages
 	$(SPHINXBUILD) -M text $(ALLSPHINXOPTS) $(BUILDDIR)/text
 	@echo
 	@echo "Build finished. The text files are in $(BUILDDIR)/text."
 
-text: text_build clean_apipages
+text: text_build
