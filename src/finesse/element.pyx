@@ -77,7 +77,7 @@ class ModelElement:
         return "<'{}' @ {} ({})>".format(
             self.name, hex(id(self)), self.__class__.__name__
         )
-        
+
     def __deepcopy__(self, memo):
         new = object.__new__(type(self))
         memo[id(self)] = new
@@ -450,8 +450,8 @@ cdef class ElementWorkspace:
             swaps = []
             for i, p in enumerate(symbolic_params):
                 for dependent_p in p.value.parameters():
-                    if dependent_p in symbolic_params:
-                        j = symbolic_params.index(dependent_p)
+                    if dependent_p.parameter in symbolic_params:
+                        j = symbolic_params.index(dependent_p.parameter)
                         if j > i:
                             swaps.append((i, j))
             for i, j in swaps:

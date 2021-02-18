@@ -1272,6 +1272,7 @@ class KatSpec(metaclass=Singleton):
         ("nothing", components.Nothing),
         # Mechanics.
         ("free_mass", mechanical.FreeMass),
+        ("pendulum", mechanical.Pendulum),
         ("ligo_triple", ligo.LIGOTripleSuspension),
         # Lock.
         ("lock", locks.Lock),

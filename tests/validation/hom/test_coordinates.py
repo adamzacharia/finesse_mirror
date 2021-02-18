@@ -201,3 +201,40 @@ def test_mirror_drive_signal_mode_content():
     assert((out['u210']*phi).real < 0)
     assert((out['u101']*phi).real < 0)
     assert((out['u201']*phi).real > 0)
+    
+def test_mirror_xybeta_curved_mirror():
+    q = finesse.BeamParam(w0=1e-3, z=100)
+
+    IFO = finesse.Model()
+    IFO.parse(f"""
+    l l1 P=1
+    s s1 l1.p1 m1.p1 L={q.z}
+    m m1 R=1 T=0 Rc={q.Rc} xbeta=1e-9 ybeta=1e-9
+
+    gauss g1 l1.p1.o z=0 w0=1e-3
+    modes maxtem=1
+
+    ad u100 l1.p1.i n=0 m=0 f=0
+    ad u110 l1.p1.i n=1 m=0 f=0
+    ad u101 l1.p1.i n=0 m=1 f=0
+
+    noxaxis
+    """)
+
+    out = IFO.run()
+
+    q = finesse.BeamParam(w0=1e-3, z=0)
+
+    out = IFO.run()
+
+    dx  = out['u110'].real * q.w0
+    dy  = out['u101'].real * q.w0
+    
+    # reflect beam from curved mirror some distance away.
+    # back at the waist the beam should be displaced by the lever
+    # arm and still tilted the same direction
+    assert(abs(dx - IFO.m1.xbeta*-2*IFO.spaces.s1.L) < 1e-14)
+    assert(abs(dy - IFO.m1.ybeta*-2*IFO.spaces.s1.L) < 1e-14)
+    # accuracy on numerics here isn't as good
+    assert(abs(out['u101'].imag * q.divergence - IFO.m1.ybeta) < 1e-9)
+    assert(abs(out['u110'].imag * q.divergence - IFO.m1.xbeta) < 1e-9)
