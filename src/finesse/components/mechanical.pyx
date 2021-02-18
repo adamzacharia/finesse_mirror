@@ -142,11 +142,14 @@ mimo_fill = FillFuncWrapper.make_from_ptr(c_mimo_fill)
 cdef c_mimo_fill(ConnectorWorkspace cws):
     cdef MIMOTFWorkspace ws = <MIMOTFWorkspace>cws
     cdef complex_t s = 0
+    cdef tuple key
     s.imag = 2 * PI * ws.sim.model_data.fsig
     # Sets the complex s value for this step and precomputes the denominator
     ws.set_s(s)
     for i in range(ws.curr_num):
-        (<SubCCSView>ws.sim.signal._submatrices[(ws.owner_id,i,0,0)]).fill_negative_za(ws.H(i))
+        key = (ws.owner_id,i,0,0)
+        if key in ws.sim.signal._submatrices:
+            (<SubCCSView>ws.sim.signal._submatrices[key]).fill_negative_za(ws.H(i))
 
 
 class Joint(Connector):

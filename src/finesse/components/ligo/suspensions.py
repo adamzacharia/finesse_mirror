@@ -125,6 +125,7 @@ class LIGOTripleSuspension(Connector):
                 idx = self.inputs[node_2_ligo_node("in", i, name_map)]
                 odx = self.outputs[node_2_ligo_node("out", o, name_map)]
                 ws.add_numerator(self.tfs.num[odx][idx])
+                
             return ws
         else:
             return None
