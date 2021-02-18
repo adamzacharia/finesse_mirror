@@ -443,14 +443,14 @@ cdef void single_yaw_mechanical_frequency_signal_calc (
             # fill_prop_za as off-diagonal -1 is already included in the carrier connection
             (<SubCCSView>conn.yaw_P1o[yaw_freq_idx][freq.index]).fill_prop_za_zm (
                 # factor of 2 because misalignment is 2 * x/ybeta, but 0.5 factor from upper/lower SB gain
-                (<SubCCSView>car_conn.P1i_P1o[carrier_index]), 0, 2/2*ws.nr1 * wx * a_2_o_factor, ws.K_yaw_sig.data_view, False
+                (<SubCCSView>car_conn.P1i_P1o[carrier_index]), 0, -2/2*ws.nr1 * wx * a_2_o_factor, ws.K_yaw_sig.data_view, False
             )
         if conn.yaw_P2o[yaw_freq_idx][freq.index]:
             wx = beam_size(q_P2o.qx, ws.nr2, ws.sim.model_data.lambda0)
             # fill_prop_za as off-diagonal -1 is already included in the carrier connection
             (<SubCCSView>conn.yaw_P2o[yaw_freq_idx][freq.index]).fill_prop_za_zm (
                 # factor of 2 because misalignment is 2 * x/ybeta, but 0.5 factor from upper/lower SB gain
-                (<SubCCSView>car_conn.P2i_P2o[carrier_index]), 0, 2/2*ws.nr2 * wx * a_2_o_factor, ws.K_yaw_sig.data_view, False
+                (<SubCCSView>car_conn.P2i_P2o[carrier_index]), 0, -2/2*ws.nr2 * wx * a_2_o_factor, ws.K_yaw_sig.data_view, False
             )
         # TODO ddb - need to add in transmission signal effects
 
