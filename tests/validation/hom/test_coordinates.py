@@ -235,5 +235,6 @@ def test_mirror_xybeta_curved_mirror():
     # arm and still tilted the same direction
     assert(abs(dx - IFO.m1.xbeta*-2*IFO.spaces.s1.L) < 1e-14)
     assert(abs(dy - IFO.m1.ybeta*-2*IFO.spaces.s1.L) < 1e-14)
+    # accuracy on numerics here isn't as good
     assert(abs(out['u101'].imag * q.divergence - IFO.m1.ybeta) < 1e-9)
     assert(abs(out['u110'].imag * q.divergence - IFO.m1.xbeta) < 1e-9)
