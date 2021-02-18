@@ -2921,10 +2921,17 @@ class Model:
 
             for item in disable:
                 if isinstance(item, str):
-                    item = self.__elements.get(item)
+                    item_obj = self.__elements.get(item)
+                else:
+                    item_obj = item
 
-                if isinstance(item, TraceDependency):
-                    order.remove(item)
+                if isinstance(item_obj, TraceDependency):
+                    try:
+                        order.remove(item_obj)
+                    except ValueError:
+                        LOGGER.warning(
+                            "Ignoring duplicate item %s in disable sequence", item,
+                        )
                 else:
                     LOGGER.warning(
                         "Ignoring unrecognised item %s in disable sequence", item,
@@ -3059,14 +3066,22 @@ def _invalid_trace_reason(cavities=None):
 - No manually set beam parameters have been specified.
         """
 
+    def gfactor_str(cavity):
+        gx, gy = cavity.g
+        if cavity.gx == cavity.gy:
+            return f"g = {gx}"
+
+        return f"gx = {gx}, gy = {gy}"
+
     if cavities is None:
         cavities = []
+
     crit = ", ".join(
-        [f"{cav.name}: g = {cav.g}" for cav in cavities if cav.is_critical]
+        [f"{cav.name}: {gfactor_str(cav)}" for cav in cavities if cav.is_critical]
     )
     unst = ", ".join(
         [
-            f"{cav.name}: g = {cav.g}"
+            f"{cav.name}: {gfactor_str(cav)}"
             for cav in cavities
             if not cav.is_stable and not cav.is_critical
         ]
@@ -3081,7 +3096,7 @@ def _invalid_trace_reason(cavities=None):
     else:
         msg += """
 - No cavities are present in the model. Note that cavity objects must be
-    explicitly added, they are NOT auto-generated from your configuration.
+  explicitly added, they are NOT auto-generated from your configuration.
         """
 
     return msg
