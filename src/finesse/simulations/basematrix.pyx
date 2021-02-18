@@ -1119,10 +1119,8 @@ cdef class CarrierSignalMatrixSimulation:
 
     cdef TraceForest _initialise_contingent_forest(self, tuple unstable_cavities):
         cdef TraceForest contingent_forest = TraceForest(self.model)
-        # FIXME (sjr) Currently not taking the model.sim_trace_config into account,
-        #             need to replace order accordingly if there are entries in this
-        #             config dict
-        cdef list order = self.model.trace_order
+        cdef TraceForest model_trace_forest = self.model._trace_forest
+        cdef list order = model_trace_forest.dependencies.copy()
         for uc in unstable_cavities:
             order.remove(uc)
 
@@ -1203,7 +1201,6 @@ cdef class CarrierSignalMatrixSimulation:
             bint source_is_cav
 
             complex_t qx_src, qy_src
-            Py_ssize_t source_node_id, source_opp_node_id
 
             # The actual trace forest which gets traced. In most circumstances
             # this will be self.trace_forest but if changing cavities enter an
@@ -1293,8 +1290,6 @@ cdef class CarrierSignalMatrixSimulation:
                 cav_ws = self.cavity_workspaces.get(tree.dependency)
                 source_is_cav = cav_ws is not None
 
-                source_node_id = tree.node_id
-                source_opp_node_id = tree.opp_node_id
                 if not source_is_cav: # Source tree is from a Gauss
                     qx_src = tree.dependency.qx
                     qy_src = tree.dependency.qy
@@ -1302,11 +1297,11 @@ cdef class CarrierSignalMatrixSimulation:
                     qx_src = cav_ws.qx
                     qy_src = cav_ws.qy
 
-                self.trace[source_node_id].qx = qx_src
-                self.trace[source_node_id].qy = qy_src
+                self.trace[tree.node_id].qx = qx_src
+                self.trace[tree.node_id].qy = qy_src
                 if trace_forest.symmetric:
-                    self.trace[source_opp_node_id].qx = -conj(qx_src)
-                    self.trace[source_opp_node_id].qy = -conj(qy_src)
+                    self.trace[tree.opp_node_id].qx = -conj(qx_src)
+                    self.trace[tree.opp_node_id].qy = -conj(qy_src)
 
             self._propagate_trace(tree, trace_forest.symmetric)
 
