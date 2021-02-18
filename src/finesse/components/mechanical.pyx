@@ -57,6 +57,12 @@ cdef class MIMOTFWorkspace(ConnectorWorkspace):
             Connections()
         )
 
+    def __dealloc__(self):
+        if self.numerators:
+            free(self.numerators)
+        if self.numerator_sizes:
+            free(self.numerator_sizes)
+
     @property
     def num_numerators(self):
         return self.curr_num
