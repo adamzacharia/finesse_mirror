@@ -869,6 +869,10 @@ cdef class CarrierSignalMatrixSimulation:
         self.needs_reflag_changing_q = False
         self.do_matrix_solving = needs_matrix
 
+    def __dealloc__(self):
+        if self.trace:
+            free(self.trace)
+
     def build(self):
         from finesse.simulations.KLU import KLUMatrixSystemSolver
 
@@ -1108,7 +1112,10 @@ cdef class CarrierSignalMatrixSimulation:
                                 gy,
                             )
 
-        return tuple(ch_unstable_cavities)
+        # Return tuple of the unstable cavities sorted by name so that
+        # all permutations of the same combination of cavities give same
+        # tuple --- important for look-ups in contingent_trace_forests dict
+        return tuple(sorted(ch_unstable_cavities, key=lambda x: x.name))
 
     cdef TraceForest _initialise_contingent_forest(self, tuple unstable_cavities):
         cdef TraceForest contingent_forest = TraceForest(self.model)
