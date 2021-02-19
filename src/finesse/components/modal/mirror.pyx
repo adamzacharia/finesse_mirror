@@ -503,6 +503,7 @@ cdef void single_pitch_mechanical_frequency_signal_calc (
         NodeBeamParam *q_P1o
         NodeBeamParam *q_P2o
         DenseZVector c_p1_i, c_p2_i, c_p1_o, c_p2_o
+        complex_t phase_shift = cexp(1j*phi * freq.f / ws.sim.model_data.f0)
 
     get_carrier_vectors(ws, carrier_index, &c_p1_i, &c_p2_i, &c_p1_o, &c_p2_o)
 
@@ -521,7 +522,7 @@ cdef void single_pitch_mechanical_frequency_signal_calc (
             # fill_prop_za as off-diagonal -1 is already included in the carrier connection
             (<SubCCSView>conn.pitch_P1o[pitch_freq_idx][freq.index]).fill_prop_za_zm (
                 # factor of 2 because misalignment is 2 * x/ybeta, but 0.5 factor from upper/lower SB gain
-                (<SubCCSView>car_conn.P1i_P1o[carrier_index]), 0, -2/2 * ws.nr1 * wy * a_2_o_factor, ws.K_pitch_sig.data_view, False
+                (<SubCCSView>car_conn.P1i_P1o[carrier_index]), 0, -2/2 * ws.nr1 * wy * a_2_o_factor * phase_shift, ws.K_pitch_sig.data_view, False
             )
         
         if conn.pitch_P2o[pitch_freq_idx][freq.index]:
@@ -531,7 +532,7 @@ cdef void single_pitch_mechanical_frequency_signal_calc (
             (<SubCCSView>conn.pitch_P2o[pitch_freq_idx][freq.index]).fill_prop_za_zm (
                 # factor of 2 because misalignment is 2 * x/ybeta, but 0.5 factor from upper/lower SB gain
                 # minus because side 2 pitch sends beam upwards
-                (<SubCCSView>car_conn.P2i_P2o[carrier_index]), 0, 2/2 * ws.nr2 * wy * a_2_o_factor, ws.K_pitch_sig.data_view, False
+                (<SubCCSView>car_conn.P2i_P2o[carrier_index]), 0, 2/2 * ws.nr2 * wy * a_2_o_factor * conj(phase_shift), ws.K_pitch_sig.data_view, False
             )
         # -------------------------------------------------
         # Optical to mechanical connections
