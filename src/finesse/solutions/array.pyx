@@ -6,7 +6,6 @@ cimport numpy as np
 import logging
 import cython
 
-from collections import Iterable
 from finesse.plotting import Plotter
 from finesse.detectors.workspace cimport DetectorWorkspace
 from finesse.solutions.base cimport BaseSolution
