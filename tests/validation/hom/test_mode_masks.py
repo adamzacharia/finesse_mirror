@@ -1,0 +1,218 @@
+"""Tests for mode masks on detectors."""
+
+import numpy as np
+import pytest
+from finesse import Model
+from finesse.analysis import noxaxis
+from finesse.utilities.homs import make_modes, remove_modes
+
+
+@pytest.fixture(scope="module")
+def fp_cavity_model():
+    IFO = Model()
+    IFO.parse(
+        """
+    l L0 P=1
+    s s0 L0.p1 ITM.p1
+
+    m ITM R=0.9 T=0.1 Rc=-2
+    s sc ITM.p2 ETM.p1 L=1
+    m ETM R=0.9 T=0.1 Rc=2
+
+    pd P_total ETM.p2.o
+    pd P_masked ETM.p2.o
+
+    cav FP ITM.p2
+    """
+    )
+    IFO.ITM.Rcy = IFO.ITM.Rcx.ref
+    IFO.ETM.Rcy = IFO.ETM.Rcx.ref
+
+    return IFO
+
+
+def test_masked_tem00_gives_null(fp_cavity_model: Model):
+    """Test that masking the 00 mode for a model with no mismatches
+    nor misalignments gives zero response in the masked power detector."""
+    IFO = fp_cavity_model.deepcopy()
+
+    IFO.select_modes("even", maxtem=4)
+
+    # Mask the 00 mode
+    IFO.P_masked.mask = ["00"]
+
+    # Check the mask itself has been interpreted correctly
+    assert np.all(IFO.P_masked.mask == [[0, 0]])
+
+    out = noxaxis(IFO)
+
+    # No mismatches nor misalignments present so masking
+    # HG00 should give a null response
+    assert out["P_masked"] == 0
+    # Impedance matched so total transmitted power should
+    # equal input power
+    assert out["P_total"] == pytest.approx(IFO.L0.P.value)
+
+
+def test_masked_tem00_gives_null_image(fp_cavity_model: Model):
+    """Test that masking the 00 mode for a model with no mismatches
+    nor misalignments gives zero response in the masked CCD."""
+    IFO = fp_cavity_model.deepcopy()
+
+    Npts = 100
+    IFO.select_modes("even", maxtem=4)
+    IFO.parse(f"ccd CCD ETM.p2.o xlim=5 ylim=5 npts={Npts}")
+
+    # Mask the 00 mode
+    IFO.CCD.mask = ["00"]
+
+    # Check the mask itself has been interpreted correctly
+    assert np.all(IFO.CCD.mask == [[0, 0]])
+
+    out = noxaxis(IFO)
+
+    # No mismatches nor misalignments present so masking
+    # HG00 should give an image of zeros
+    assert np.all(out["CCD"] == np.zeros((Npts, Npts)))
+
+
+def test_masked_even_order_tem_mismatched_file_gives_null(fp_cavity_model: Model):
+    """Test that masking all even-order modes for a mismatched model
+    gives zero response in the masked power detector."""
+    IFO = fp_cavity_model.deepcopy()
+
+    IFO.select_modes("even", maxtem=4)
+    # Add another mode so that size of P_masked.mask is
+    # not same as number of HOMs in the model
+    IFO.include_modes("01")
+
+    # Create mismatch originating at L0 of 5% in w0, 5% in z
+    IFO.create_mismatch(IFO.L0.p1.o, w0_mm=5, z_mm=5)
+
+    # Mask all even order modes
+    IFO.P_masked.select_mask("even")
+
+    assert np.all(IFO.P_masked.mask == make_modes("even", maxtem=4))
+
+    out = noxaxis(IFO)
+
+    # Only mismatch present (no misalignment) so masking all
+    # even order modes on P_masked should give a null response
+    assert out["P_masked"] == 0
+
+
+def test_masked_x_modes_itmyaw_file_gives_null(fp_cavity_model: Model):
+    """Test that masking all x modes for a model with yawed mirror
+    gives zero response in the masked power detector."""
+    IFO = fp_cavity_model.deepcopy()
+
+    # Apply a yaw misalignment to ITM of 1% of the cavity divergence angle
+    IFO.ITM.xbeta = IFO.FP.qx.divergence / 100
+
+    IFO.select_modes("x", maxtem=4)
+    # Add another mode so that size of P_masked.mask is
+    # not same as number of HOMs in the model
+    IFO.include_modes("02")
+
+    # Mask all x order modes
+    IFO.P_masked.select_mask("x")
+
+    assert np.all(IFO.P_masked.mask == make_modes("x", maxtem=4))
+
+    out = noxaxis(IFO)
+
+    # Only yaw misalignment present so masking all yaw modes
+    # on P_masked should give a null response
+    assert out["P_masked"] == 0
+
+
+def test_masked_y_modes_itmpitch_file_gives_null(fp_cavity_model: Model):
+    """Test that masking all x modes for a model with yawed mirror
+    gives zero response in the masked power detector."""
+    IFO = fp_cavity_model.deepcopy()
+
+    # Apply a pitch misalignment to ITM of 1% of the cavity divergence angle
+    IFO.ITM.ybeta = IFO.FP.qx.divergence / 100
+
+    IFO.select_modes("y", maxtem=4)
+    # Add another mode so that size of P_masked.mask is
+    # not same as number of HOMs in the model
+    IFO.include_modes("20")
+
+    # Mask all x order modes
+    IFO.P_masked.select_mask("y")
+
+    assert np.all(IFO.P_masked.mask == make_modes("y", maxtem=4))
+
+    out = noxaxis(IFO)
+
+    # Only pitch misalignment present so masking all pitch modes
+    # on P_masked should give a null response
+    assert out["P_masked"] == 0
+
+
+def test_masked_tem00_mismatched_file(fp_cavity_model: Model):
+    """Test that masking the 00 mode for a mismatched model
+    gives response equal to abs sum sqd of HOM field amplitudes."""
+    IFO = fp_cavity_model.deepcopy()
+
+    IFO.select_modes("even", maxtem=4)
+    for n, m in IFO.homs:
+        IFO.parse(f"ad ad{n}{m} ETM.p2.o 0 n={n} m={m}")
+
+    # Create mismatch originating at L0 of 5% in w0, 5% in z
+    IFO.create_mismatch(IFO.L0.p1.o, w0_mm=5, z_mm=5)
+
+    # Mask the 00 mode
+    IFO.P_masked.mask = ["00"]
+    IFO.ad00.mask = ["00"]
+
+    assert np.all(IFO.P_masked.mask == [[0, 0]])
+    assert np.all(IFO.ad00.mask == [[0, 0]])
+
+    out = noxaxis(IFO)
+    hom_amp_sum = 0
+    for n, m in IFO.homs:
+        if not n and not m:
+            continue
+
+        hom_amp_sum += np.abs(out[f"ad{n}{m}"] ** 2)
+
+    # Only mismatch present so masking 00 mode means
+    # P_masked should equal abs sum sqd of HOm fields
+    assert out["P_masked"] == pytest.approx(hom_amp_sum)
+
+    # Masking the mode itself on an ad should always give zero
+    assert out["ad00"] == 0 + 0j
+
+
+def test_masked_even_modes_mismatched_file_detect_tem00(fp_cavity_model: Model):
+    """Test that masking the 00 mode for a mismatched model
+    gives response equal to abs sum sqd of HOM field amplitudes."""
+    IFO = fp_cavity_model.deepcopy()
+
+    IFO.select_modes("even", maxtem=4)
+    IFO.parse(f"ad ad00 ETM.p2.o 0 n=0 m=0")
+
+    # Create mismatch originating at L0 of 5% in w0, 5% in z
+    IFO.create_mismatch(IFO.L0.p1.o, w0_mm=5, z_mm=5)
+
+    # Mask the 00 mode
+    IFO.P_masked.select_mask("even", exclude="00")
+
+    mask = make_modes("even", maxtem=4)
+    mask = remove_modes(mask, "00")
+    assert np.all(IFO.P_masked.mask == mask)
+
+    out = noxaxis(IFO)
+
+    # Only mismatch present so masking even modes means
+    # P_masked should equal abs sqd of 00 field
+    assert out["P_masked"] == pytest.approx(np.abs(out["ad00"]) ** 2)
+
+
+# TODO (sjr) Above covers masks on pd0, CCD, ad single field. Need to
+#            add mode mask tests for:
+#                - ComplexCamera (e.g. FieldCamera)
+#                - ad in multi-field mode (i.e. n=m=None)
+#                - pd1 and pd2
