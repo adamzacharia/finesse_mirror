@@ -194,3 +194,103 @@ def test_mirror_xybeta_curved_mirror():
     # accuracy on numerics here isn't as good
     assert(abs(out['u101'].imag * q.divergence - IFO.m1.ybeta) < 1e-9)
     assert(abs(out['u110'].imag * q.divergence - IFO.m1.xbeta) < 1e-9)
+    
+@pytest.fixture
+def tilted_plate():
+    """Transmissive 1m thick plate, refractive index = 2"""
+    return """
+    l l1 1 0 n0
+    l l2 1 0 n5
+
+    s s1 1 1 n0 n1
+    m m1 0 1 0 n1 n2
+    s s2 1 2 n2 n3
+    m m2 0 1 0 n3 n4
+    s s3 0 1 n4 n5
+
+    maxtem 1
+    """
+
+def test_tilted_plate_offset_12_yaw(tilted_plate):
+    # Tests beam gets displaced by a thick plate at an angle correctly
+    # Going side 1 to 2
+    IFO = finesse.Model()
+    q = finesse.BeamParam(w0=1e-3, z=0)
+    IFO.parse_legacy(f"""
+    {tilted_plate}
+    
+    xaxis m1 xbeta lin -1n 1n 1
+    put m2 xbeta $x1
+
+    gauss g1 s3 n5 {q.w0} {q.z}
+    ad a10 1 0 0 n5
+
+    yaxis abs:deg
+    """)
+
+    out = IFO.run()
+    delta = IFO.spaces.s2.L * IFO.m1.xbeta* (1-IFO.spaces.s1.nr/IFO.spaces.s2.nr)
+    assert(all(abs(delta/q.w0*np.array([1, -1]) - out['a10']) < 1e-13))
+    
+def test_tilted_plate_offset_21_yaw(tilted_plate):
+    # Tests beam gets displaced by a thick plate at an angle correctly
+    # Going side 2 to 1
+    IFO = finesse.Model()
+    q = finesse.BeamParam(w0=1e-3, z=0)
+    IFO.parse_legacy(f"""
+    {tilted_plate}
+    
+    xaxis m1 xbeta lin -1n 1n 1
+    put m2 xbeta $x1
+
+    gauss g1 s1 n0 {q.w0} {q.z}
+    ad a10 1 0 0 n0
+
+    yaxis abs:deg
+    """)
+
+    out = IFO.run()
+    delta = IFO.spaces.s2.L * IFO.m1.xbeta* (1-IFO.spaces.s1.nr/IFO.spaces.s2.nr)
+    assert(all(abs(delta/q.w0*np.array([1, -1]) - out['a10']) < 1e-13))
+    
+def test_tilted_plate_offset_12_pitch(tilted_plate):
+    # Tests beam gets displaced by a thick plate at an angle correctly
+    # Going side 1 to 2
+    IFO = finesse.Model()
+    q = finesse.BeamParam(w0=1e-3, z=0)
+    IFO.parse_legacy(f"""
+    {tilted_plate}
+    
+    xaxis m1 ybeta lin -1n 1n 1
+    put m2 ybeta $x1
+
+    gauss g1 s3 n5 {q.w0} {q.z}
+    ad a01 0 1 0 n5
+
+    yaxis abs:deg
+    """)
+
+    out = IFO.run()
+    delta = IFO.spaces.s2.L * IFO.m1.ybeta* (1-IFO.spaces.s1.nr/IFO.spaces.s2.nr)
+    assert(all(abs(delta/q.w0*np.array([-1, 1]) - out['a01']) < 1e-13))
+    
+def test_tilted_plate_offset_21_pitch(tilted_plate):
+    # Tests beam gets displaced by a thick plate at an angle correctly
+    # Going side 2 to 1
+    IFO = finesse.Model()
+    q = finesse.BeamParam(w0=1e-3, z=0)
+    IFO.parse_legacy(f"""
+    {tilted_plate}
+    
+    xaxis m1 ybeta lin -1n 1n 1
+    put m2 ybeta $x1
+
+    gauss g1 s1 n0 {q.w0} {q.z}
+    ad a01 0 1 0 n0 
+
+    yaxis abs:deg
+    """)
+
+    out = IFO.run()
+    delta = IFO.spaces.s2.L * IFO.m1.ybeta* (1-IFO.spaces.s1.nr/IFO.spaces.s2.nr)
+    assert(all(abs(delta/q.w0*np.array([1, -1]) - out['a01']) < 1e-13))
