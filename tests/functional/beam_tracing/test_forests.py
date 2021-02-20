@@ -1,9 +1,10 @@
+import pytest
 import finesse.tracing.ctracer as ctracer
 
 
 def assert_trees_equal(t1, t2):
     # Both t1 and t2 must be None or not None.
-    if t1 is None or t2 is None:
+    if t1 is None and t2 is None:
         # Nothing to test.
         return
     elif (t1 is None and t2 is not None) or (t1 is not None and t2 is None):
@@ -21,11 +22,9 @@ def assert_trees_equal(t1, t2):
 ##### Simple Fabry-Perot cavity tests #####
 
 
-def test_fp_single_cavity_forest(model):
-    """Check forest structure for simple FP cavity file with single Cavity object
-    as dependency."""
-    model.parse(
-        """
+@pytest.fixture(scope="module")
+def fp_cavity_script():
+    return """
     l L0 P=1
 
     s s0 L0.p1 ITM.p1
@@ -33,10 +32,14 @@ def test_fp_single_cavity_forest(model):
     m ITM R=0.99 T=0.01 Rc=-10
     s CAV ITM.p2 ETM.p1 L=1
     m ETM R=0.99 T=0.01 Rc=10
-
-    cav FP ITM.p2.o
     """
-    )
+
+
+def test_fp_single_cavity_forest(model, fp_cavity_script):
+    """Check forest structure for simple FP cavity file with single Cavity object
+    as dependency."""
+    model.parse(fp_cavity_script)
+    model.parse("cav FP ITM.p2")
 
     model.beam_trace()
 
@@ -56,22 +59,11 @@ def test_fp_single_cavity_forest(model):
         assert_trees_equal(tree, ttree)
 
 
-def test_fp_single_gauss_at_laser_forest(model):
+def test_fp_single_gauss_at_laser_forest(model, fp_cavity_script):
     """Check forest structure for simple FP cavity file with single Gauss object,
     positioned at Laser output, as dependency."""
-    model.parse(
-        """
-    l L0 P=1
-
-    s s0 L0.p1 ITM.p1
-
-    m ITM R=0.99 T=0.01 Rc=-10
-    s CAV ITM.p2 ETM.p1 L=1
-    m ETM R=0.99 T=0.01 Rc=10
-
-    gauss gL0 L0.p1.o w0=1.2m z=-1.2
-    """
-    )
+    model.parse(fp_cavity_script)
+    model.parse("gauss gL0 L0.p1.o w0=1.2m z=-1.2")
 
     model.beam_trace()
 
@@ -87,21 +79,14 @@ def test_fp_single_gauss_at_laser_forest(model):
         assert_trees_equal(tree, ttree)
 
 
-def test_fp_cavity_with_laser_gauss_forest__implicit_order(model):
+def test_fp_cavity_with_laser_gauss_forest__implicit_order(model, fp_cavity_script):
     """Check forest structure for simple FP cavity file with Gauss object,
     positioned at Laser output, and Cavity object as dependencies. No
     tracing priorities given, using implicit ordering."""
+    model.parse(fp_cavity_script)
     model.parse(
         """
-    l L0 P=1
-
-    s s0 L0.p1 ITM.p1
-
-    m ITM R=0.99 T=0.01 Rc=-10
-    s CAV ITM.p2 ETM.p1 L=1
-    m ETM R=0.99 T=0.01 Rc=10
-
-    cav FP ITM.p2.o
+    cav FP ITM.p2
     gauss gL0 L0.p1.o w0=1.2m z=-1.2
     """
     )
@@ -128,21 +113,14 @@ def test_fp_cavity_with_laser_gauss_forest__implicit_order(model):
         assert_trees_equal(tree, ttree)
 
 
-def test_fp_cavity_with_laser_gauss_forest__explicit_order(model):
+def test_fp_cavity_with_laser_gauss_forest__explicit_order(model, fp_cavity_script):
     """Check forest structure for simple FP cavity file with Gauss object,
     positioned at Laser output, and Cavity object as dependencies. Set
     Gauss object as highest priority."""
+    model.parse(fp_cavity_script)
     model.parse(
         """
-    l L0 P=1
-
-    s s0 L0.p1 ITM.p1
-
-    m ITM R=0.99 T=0.01 Rc=-10
-    s CAV ITM.p2 ETM.p1 L=1
-    m ETM R=0.99 T=0.01 Rc=10
-
-    cav FP ITM.p2.o
+    cav FP ITM.p2
     gauss gL0 L0.p1.o w0=1.2m z=-1.2 priority=1
     """
     )
@@ -172,30 +150,36 @@ def test_fp_cavity_with_laser_gauss_forest__explicit_order(model):
 ##### Michelson (no recycling) tests #####
 
 
-def test_mfp_forest_xy_arm_cavities__implicit_order(model):
+@pytest.fixture(scope="module")
+def michelson_fp_script():
+    return """
+    l L0 P=1
+    s s0 L0.p1 BS.p1 L=10
+
+    bs BS
+
+    s sY BS.p2 ITMY.p1 L=100
+
+    m ITMY R=0.99 T=0.01 Rc=-5580
+    s LY ITMY.p2 ETMY.p1 L=10k
+    m ETMY R=0.99 T=0.01 Rc=5580
+
+    s sX BS.p3 ITMX.p1 L=50
+
+    m ITMX R=0.99 T=0.01 Rc=-5580
+    s LX ITMX.p2 ETMX.p1 L=10k
+    m ETMX R=0.99 T=0.01 Rc=5580
+    """
+
+
+def test_mfp_forest_xy_arm_cavities__implicit_order(model, michelson_fp_script):
     """Check forest structure for Michelson with both ARM cavities. No priorities
     given so using implicit order."""
+    model.parse(michelson_fp_script)
     model.parse(
         """
-    l L0 P=1
-    s s0 L0.p1 BS.p1 L=10
-
-    bs BS
-
-    s sY BS.p2 ITMY.p1 L=100
-
-    m ITMY R=0.99 T=0.01 Rc=-5580
-    s LY ITMY.p2 ETMY.p1 L=10k
-    m ETMY R=0.99 T=0.01 Rc=5580
-
-    s sX BS.p3 ITMX.p1 L=50
-
-    m ITMX R=0.99 T=0.01 Rc=-5580
-    s LX ITMX.p2 ETMX.p1 L=10k
-    m ETMX R=0.99 T=0.01 Rc=5580
-
-    cav FPX ITMX.p2.o
-    cav FPY ITMY.p2.o
+    cav FPX ITMX.p2
+    cav FPY ITMY.p2
     """
     )
     model.beam_trace()
@@ -236,30 +220,14 @@ def test_mfp_forest_xy_arm_cavities__implicit_order(model):
         assert_trees_equal(tree, ttree)
 
 
-def test_mfp_forest_xy_arm_cavities__explicit_order(model):
+def test_mfp_forest_xy_arm_cavities__explicit_order(model, michelson_fp_script):
     """Check forest structure for Michelson with both ARM cavities. Set YARM
     as highest priority."""
+    model.parse(michelson_fp_script)
     model.parse(
         """
-    l L0 P=1
-    s s0 L0.p1 BS.p1 L=10
-
-    bs BS
-
-    s sY BS.p2 ITMY.p1 L=100
-
-    m ITMY R=0.99 T=0.01 Rc=-5580
-    s LY ITMY.p2 ETMY.p1 L=10k
-    m ETMY R=0.99 T=0.01 Rc=5580
-
-    s sX BS.p3 ITMX.p1 L=50
-
-    m ITMX R=0.99 T=0.01 Rc=-5580
-    s LX ITMX.p2 ETMX.p1 L=10k
-    m ETMX R=0.99 T=0.01 Rc=5580
-
-    cav FPX ITMX.p2.o
-    cav FPY ITMY.p2.o priority=2
+    cav FPX ITMX.p2
+    cav FPY ITMY.p2 priority=2
     """
     )
     model.beam_trace()
@@ -271,18 +239,18 @@ def test_mfp_forest_xy_arm_cavities__explicit_order(model):
         model.ETMX.p2.o, model.FPX, symmetric=True, pre_node=model.ETMX.p1.i,
     )
     external_Xcav_back = ctracer.TraceTree.from_node(
-        model.ITMX.p1.o, model.FPX, symmetric=True, pre_node=model.ITMX.p2.i,
+        model.ITMX.p1.o,
+        model.FPX,
+        symmetric=True,
+        pre_node=model.ITMX.p2.i,
+        exclude=[model.BS.p1.o, model.BS.p4.o],
     )
 
     external_Ycav_out = ctracer.TraceTree.from_node(
         model.ETMY.p2.o, model.FPY, symmetric=True, pre_node=model.ETMY.p1.i,
     )
     external_Ycav_back = ctracer.TraceTree.from_node(
-        model.ITMY.p1.o,
-        model.FPY,
-        symmetric=True,
-        pre_node=model.ITMY.p2.i,
-        exclude=[model.BS.p1.o, model.BS.p4.o],
+        model.ITMY.p1.o, model.FPY, symmetric=True, pre_node=model.ITMY.p2.i,
     )
 
     forest = [
@@ -300,31 +268,11 @@ def test_mfp_forest_xy_arm_cavities__explicit_order(model):
         assert_trees_equal(tree, ttree)
 
 
-def test_mfp_forest_gauss_laser(model):
+def test_mfp_forest_gauss_laser(model, michelson_fp_script):
     """Check forest structure for Michelson with neither ARM cavity, but single
     gauss at laser output."""
-    model.parse(
-        """
-    l L0 P=1
-    s s0 L0.p1 BS.p1 L=10
-
-    bs BS
-
-    s sY BS.p2 ITMY.p1 L=100
-
-    m ITMY R=0.99 T=0.01 Rc=-5580
-    s LY ITMY.p2 ETMY.p1 L=10k
-    m ETMY R=0.99 T=0.01 Rc=5580
-
-    s sX BS.p3 ITMX.p1 L=50
-
-    m ITMX R=0.99 T=0.01 Rc=-5580
-    s LX ITMX.p2 ETMX.p1 L=10k
-    m ETMX R=0.99 T=0.01 Rc=5580
-
-    gauss gL0 L0.p1.o w0=1.2m z=-1.2
-    """
-    )
+    model.parse(michelson_fp_script)
+    model.parse("gauss gL0 L0.p1.o w0=1.2m z=-1.2")
     model.beam_trace()
 
     gauss_tree = ctracer.TraceTree.from_node(
@@ -345,28 +293,14 @@ def test_mfp_forest_gauss_laser(model):
         assert_trees_equal(tree, ttree)
 
 
-def test_mfp_forest_xy_arm_cavities_gauss_laser__implicit_order(model):
+def test_mfp_forest_xy_arm_cavities_gauss_laser__implicit_order(
+    model, michelson_fp_script
+):
     """Check forest structure for Michelson with both ARM cavities and a gauss
     at the laser. No priorities given so using implicit order."""
+    model.parse(michelson_fp_script)
     model.parse(
         """
-    l L0 P=1
-    s s0 L0.p1 BS.p1 L=10
-
-    bs BS
-
-    s sY BS.p2 ITMY.p1 L=100
-
-    m ITMY R=0.99 T=0.01 Rc=-5580
-    s LY ITMY.p2 ETMY.p1 L=10k
-    m ETMY R=0.99 T=0.01 Rc=5580
-
-    s sX BS.p3 ITMX.p1 L=50
-
-    m ITMX R=0.99 T=0.01 Rc=-5580
-    s LX ITMX.p2 ETMX.p1 L=10k
-    m ETMX R=0.99 T=0.01 Rc=5580
-
     cav FPX ITMX.p2.o
     cav FPY ITMY.p2.o
     gauss gL0 L0.p1.o w0=1.2m z=-1.2
@@ -381,7 +315,11 @@ def test_mfp_forest_xy_arm_cavities_gauss_laser__implicit_order(model):
         model.ETMX.p2.o, model.FPX, symmetric=True, pre_node=model.ETMX.p1.i,
     )
     external_Xcav_back = ctracer.TraceTree.from_node(
-        model.ITMX.p1.o, model.FPX, symmetric=True, pre_node=model.ITMX.p2.i,
+        model.ITMX.p1.o,
+        model.FPX,
+        symmetric=True,
+        pre_node=model.ITMX.p2.i,
+        exclude=[model.BS.p1.o],
     )
 
     external_Ycav_out = ctracer.TraceTree.from_node(
@@ -416,28 +354,14 @@ def test_mfp_forest_xy_arm_cavities_gauss_laser__implicit_order(model):
         assert_trees_equal(tree, ttree)
 
 
-def test_mfp_forest_xy_arm_cavities_gauss_laser__explicit_order1(model):
+def test_mfp_forest_xy_arm_cavities_gauss_laser__explicit_order1(
+    model, michelson_fp_script
+):
     """Check forest structure for Michelson with both ARM cavities and a gauss
     at the laser. Gauss has higher priority than both cavities."""
+    model.parse(michelson_fp_script)
     model.parse(
         """
-    l L0 P=1
-    s s0 L0.p1 BS.p1 L=10
-
-    bs BS
-
-    s sY BS.p2 ITMY.p1 L=100
-
-    m ITMY R=0.99 T=0.01 Rc=-5580
-    s LY ITMY.p2 ETMY.p1 L=10k
-    m ETMY R=0.99 T=0.01 Rc=5580
-
-    s sX BS.p3 ITMX.p1 L=50
-
-    m ITMX R=0.99 T=0.01 Rc=-5580
-    s LX ITMX.p2 ETMX.p1 L=10k
-    m ETMX R=0.99 T=0.01 Rc=5580
-
     cav FPX ITMX.p2.o
     cav FPY ITMY.p2.o
     gauss gL0 L0.p1.o w0=1.2m z=-1.2 priority=1
@@ -479,29 +403,15 @@ def test_mfp_forest_xy_arm_cavities_gauss_laser__explicit_order1(model):
         assert_trees_equal(tree, ttree)
 
 
-def test_mfp_forest_xy_arm_cavities_gauss_laser__explicit_order2(model):
+def test_mfp_forest_xy_arm_cavities_gauss_laser__explicit_order2(
+    model, michelson_fp_script
+):
     """Check forest structure for Michelson with both ARM cavities and a gauss
     at the laser. XARM cavity has highest priority, followed by Gauss then YARM
     last as implicit."""
+    model.parse(michelson_fp_script)
     model.parse(
         """
-    l L0 P=1
-    s s0 L0.p1 BS.p1 L=10
-
-    bs BS
-
-    s sY BS.p2 ITMY.p1 L=100
-
-    m ITMY R=0.99 T=0.01 Rc=-5580
-    s LY ITMY.p2 ETMY.p1 L=10k
-    m ETMY R=0.99 T=0.01 Rc=5580
-
-    s sX BS.p3 ITMX.p1 L=50
-
-    m ITMX R=0.99 T=0.01 Rc=-5580
-    s LX ITMX.p2 ETMX.p1 L=10k
-    m ETMX R=0.99 T=0.01 Rc=5580
-
     cav FPX ITMX.p2.o priority=2
     cav FPY ITMY.p2.o
     gauss gL0 L0.p1.o w0=1.2m z=-1.2 priority=1
@@ -516,7 +426,11 @@ def test_mfp_forest_xy_arm_cavities_gauss_laser__explicit_order2(model):
         model.ETMX.p2.o, model.FPX, symmetric=True, pre_node=model.ETMX.p1.i,
     )
     external_Xcav_back = ctracer.TraceTree.from_node(
-        model.ITMX.p1.o, model.FPX, symmetric=True, pre_node=model.ITMX.p2.i,
+        model.ITMX.p1.o,
+        model.FPX,
+        symmetric=True,
+        pre_node=model.ITMX.p2.i,
+        exclude=[model.BS.p1.o],
     )
 
     external_Ycav_out = ctracer.TraceTree.from_node(
