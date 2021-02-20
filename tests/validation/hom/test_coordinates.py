@@ -223,14 +223,16 @@ def test_tilted_plate_offset_12_yaw(tilted_plate):
     put m2 xbeta $x1
 
     gauss g1 s3 n5 {q.w0} {q.z}
-    ad a10 1 0 0 n5
+    ad a 1 0 0 n5 
+    ad c 0 0 0 n5
 
     yaxis abs:deg
     """)
 
     out = IFO.run()
+    a = out['a'] * np.exp(-1j*np.angle(out['c']))
     delta = IFO.spaces.s2.L * IFO.m1.xbeta* (1-IFO.spaces.s1.nr/IFO.spaces.s2.nr)
-    assert(all(abs(delta/q.w0*np.array([1, -1]) - out['a10']) < 1e-13))
+    assert(all(abs(delta/q.w0*np.array([1, -1]) - a) < 1e-13))
     
 def test_tilted_plate_offset_21_yaw(tilted_plate):
     # Tests beam gets displaced by a thick plate at an angle correctly
@@ -244,14 +246,16 @@ def test_tilted_plate_offset_21_yaw(tilted_plate):
     put m2 xbeta $x1
 
     gauss g1 s1 n0 {q.w0} {q.z}
-    ad a10 1 0 0 n0
+    ad a 1 0 0 n0 
+    ad c 0 0 0 n0
 
     yaxis abs:deg
     """)
 
     out = IFO.run()
+    a = out['a'] * np.exp(-1j*np.angle(out['c']))
     delta = IFO.spaces.s2.L * IFO.m1.xbeta* (1-IFO.spaces.s1.nr/IFO.spaces.s2.nr)
-    assert(all(abs(delta/q.w0*np.array([1, -1]) - out['a10']) < 1e-13))
+    assert(all(abs(delta/q.w0*np.array([1, -1]) - a) < 1e-13))
     
 def test_tilted_plate_offset_12_pitch(tilted_plate):
     # Tests beam gets displaced by a thick plate at an angle correctly
@@ -265,14 +269,16 @@ def test_tilted_plate_offset_12_pitch(tilted_plate):
     put m2 ybeta $x1
 
     gauss g1 s3 n5 {q.w0} {q.z}
-    ad a01 0 1 0 n5
+    ad a 0 1 0 n5 
+    ad c 0 0 0 n5
 
     yaxis abs:deg
     """)
 
     out = IFO.run()
+    a = out['a'] * np.exp(-1j*np.angle(out['c']))
     delta = IFO.spaces.s2.L * IFO.m1.ybeta* (1-IFO.spaces.s1.nr/IFO.spaces.s2.nr)
-    assert(all(abs(delta/q.w0*np.array([-1, 1]) - out['a01']) < 1e-13))
+    assert(all(abs(delta/q.w0*np.array([-1, 1]) - a) < 1e-13))
     
 def test_tilted_plate_offset_21_pitch(tilted_plate):
     # Tests beam gets displaced by a thick plate at an angle correctly
@@ -286,14 +292,17 @@ def test_tilted_plate_offset_21_pitch(tilted_plate):
     put m2 ybeta $x1
 
     gauss g1 s1 n0 {q.w0} {q.z}
-    ad a01 0 1 0 n0 
-
+    ad a 0 1 0 n0 
+    ad c 0 0 0 n0
+    
     yaxis abs:deg
     """)
-
+    
     out = IFO.run()
+    a = out['a'] * np.exp(-1j*np.angle(out['c']))
+    
     delta = IFO.spaces.s2.L * IFO.m1.ybeta* (1-IFO.spaces.s1.nr/IFO.spaces.s2.nr)
-    assert(all(abs(delta/q.w0*np.array([1, -1]) - out['a01']) < 1e-13))
+    assert(all(abs(delta/q.w0*np.array([1, -1]) - a) < 1e-13))
     
 def test_tilted_beam_incident_on_normal_plate():
     IFO = finesse.Model()
