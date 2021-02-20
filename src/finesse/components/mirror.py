@@ -410,7 +410,7 @@ class Mirror(Surface):
                     nr_to=ws.nr2,
                     is_transmission=True,
                     beta_x=self.xbeta,
-                    beta_x_factor=-(1 - ws.nr1 / ws.nr2),
+                    beta_x_factor=(1 - ws.nr1 / ws.nr2),
                     beta_y=self.ybeta,
                     beta_y_factor=-(1 - ws.nr1 / ws.nr2),
                 )
@@ -422,7 +422,7 @@ class Mirror(Surface):
                     nr_to=ws.nr1,
                     is_transmission=True,
                     beta_x=self.xbeta,
-                    beta_x_factor=-(1 - ws.nr2 / ws.nr1),
+                    beta_x_factor=(1 - ws.nr2 / ws.nr1),
                     beta_y=self.ybeta,
                     beta_y_factor=(1 - ws.nr2 / ws.nr1),
                 )
