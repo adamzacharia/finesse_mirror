@@ -2550,6 +2550,48 @@ class Model:
 
         return self.__gauss_commands.get(node)
 
+    def add_matched_gauss(self, node, name=None, priority=0, matched_to=None):
+        """Adds a :class:`.Gauss` object mode matched to the model at the specified `node`.
+        If `matched_to` is given then the Gauss object will be matched to this, otherwise
+        it will be mode matched to whichever dependency the `node` relies upon currently.
+
+        Parameters
+        ----------
+        node :class:`.OpticalNode`
+            The node instance to add the Gauss at.
+
+        name : str, optional
+            Optional name of the new Gauss object. If not specified then the name
+            will be automatically given as "AUTO_MM_nodename" where nodename is
+            :attr:`.OpticalNode.full_name`.
+
+        priority : int, optional; default: 0
+            The priority value of the Gauss object. See :attr:`.TraceDependency.priority`
+            for details on the argument.
+
+        matched_to : :class:`.TraceDependency`, optional
+            The trace dependency to solely match to.
+        """
+        if not self.__network.has_node(node.full_name):
+            raise NodeException("Specified node does not exist within the model", node)
+
+        if node in self.__gauss_commands:
+            raise ValueError(f"A Gauss object already exists at node {node.full_name}")
+
+        if matched_to is not None and not isinstance(
+            matched_to, (TraceDependency, str)
+        ):
+            raise ValueError("Expected matched_to arg to be of type TraceDependency.")
+
+        trace = self.beam_trace(enable_only=matched_to, store=False)
+        qx, qy = trace[node]
+
+        if name is None:
+            name = f"AUTO_MM_{node.component.name}"
+
+        self.add(Gauss(name, node, qx=qx, qy=qy, priority=priority))
+        return self.__gauss_commands.get(node)
+
     def update_gauss(self, node, qx=None, qy=None):
         """Update the value of a manual beam parameter (i.e. :class:`.Gauss` object)
         at the specified `node`.
