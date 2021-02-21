@@ -205,10 +205,10 @@ cdef c_cp_detector_output(DetectorWorkspace dws):
             return ws.cav_ws.Sx
         return ws.cav_ws.Sy
 
-    # FIXME (sjr) Should add is_stable_x and is_stable_y fields to CavityWorkspace
-    #             as one plane could be unstable but the other not so following
-    #             properties would indeed be computable for former plane
-    if not ws.cav_ws.is_stable:
+    if (
+        (ws.plane == X and not ws.cav_ws.is_stable_x) or
+        (ws.plane == Y and not ws.cav_ws.is_stable_y)
+    ):
         return np.nan
 
     if ws.plane == X:

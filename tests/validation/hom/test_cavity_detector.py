@@ -87,18 +87,55 @@ def test_symm_fp_cav_rtgouy(model: Model, fp_cavity_script, L, Rc):
     # Add a mode matched gauss at laser so that unstable cavity
     # values still run the file
     model.add_matched_gauss(model.L0.p1.o)
-    model.parse("cp ygouy FP gouy x")
-    model.parse("cp xgouy FP gouy y")
+    model.parse("cp xgouy FP gouy x")
+    model.parse("cp ygouy FP gouy y")
     model.ITM.Rc = -1 * Rc
     model.ETM.Rc = Rc
     model.elements["sc"].L = L
 
+    # For symm cav, psi_rt = 2 acos(g)
     gouy_analytic = lambda L, Rc: np.degrees(2 * np.arccos(1 - L / Rc))
 
     out = noxaxis(model)
 
     assert abs(out["xgouy"] - out["ygouy"]) == pytest.approx(0)
     assert out["xgouy"] == pytest.approx(gouy_analytic(L, Rc))
+
+
+@pytest.mark.parametrize(
+    "L, Rc1, Rc2",
+    (
+        (1, 1, 0.9),
+        (1, 1.9, 2.1),
+        (1, np.inf, 2),
+        (3994, 1934, 2245),
+        (10e3, 5500, 5700),
+        (10, 12, np.inf),
+    ),
+)
+def test_asymm_fp_cav_rtgouy(model: Model, fp_cavity_script, L, Rc1, Rc2):
+    """Test detecting of round-trip Gouy phase for an asymmetric Fabry-Perot cavity, using
+    analytics to compare results."""
+    model.parse(fp_cavity_script)
+    # Add a mode matched gauss at laser so that unstable cavity
+    # values still run the file
+    model.add_matched_gauss(model.L0.p1.o)
+    model.parse("cp xgouy FP gouy x")
+    model.parse("cp ygouy FP gouy y")
+    model.ITM.Rc = -1 * Rc1
+    model.ETM.Rc = Rc2
+    model.elements["sc"].L = L
+
+    gs_analytic = lambda L, Rc: 1 - L / Rc
+    g1 = gs_analytic(L, Rc1)
+    g2 = gs_analytic(L, Rc2)
+    # psi_rt = 2 acos(sgn(B) sqrt(g1 g2)); where B = 2L(1 - L/Rc2) --- i.e. sgn(B) = sgn(g2)
+    gouy_analytic = np.degrees(2 * np.arccos(np.sign(g2) * np.sqrt(g1 * g2)))
+
+    out = noxaxis(model)
+
+    assert abs(out["xgouy"] - out["ygouy"]) == pytest.approx(0)
+    assert out["xgouy"] == pytest.approx(gouy_analytic)
 
 
 @pytest.mark.parametrize(
@@ -289,3 +326,38 @@ def test_symm_fp_cav_waistpos(model: Model, fp_cavity_script, L, Rc):
     # waist position should be at - L / 2 as measured from cavity
     # source node
     assert out["zx"] == pytest.approx(-1 * 0.5 * L)
+
+
+@pytest.mark.parametrize(
+    "L, Rc1, Rc2",
+    (
+        (1, 1.9, 2.1),
+        (1, np.inf, 2),
+        (3994, 1934, 2245),
+        (10e3, 5500, 5700),
+        (10, 12, np.inf),
+    ),
+)
+def test_asymm_fp_cav_waistpos(model: Model, fp_cavity_script, L, Rc1, Rc2):
+    """Test detecting of waist position for an asymmetric Fabry-Perot cavity, using
+    analytics to compare results."""
+    model.parse(fp_cavity_script)
+    model.parse("cp zx FP z x")
+    model.parse("cp zy FP z y")
+    model.ITM.Rc = -1 * Rc1
+    model.ETM.Rc = Rc2
+    model.elements["sc"].L = L
+
+    out = noxaxis(model)
+
+    gs_analytic = lambda L, Rc: 1 - L / Rc
+    g1 = gs_analytic(L, Rc1)
+    g2 = gs_analytic(L, Rc2)
+    # Equation for waist position, relative to ITM, for asymmetric cavity
+    z_analytic = lambda L: -L * g2 * (1 - g1) / (g1 * (1 - g2) + g2 * (1 - g1))
+
+    assert abs(out["zx"] - out["zy"]) == pytest.approx(0)
+    # Factor of -1 because Finesse uses +z towards beam waist so
+    # waist position should be at - L / 2 as measured from cavity
+    # source node
+    assert out["zx"] == pytest.approx(z_analytic(L))
