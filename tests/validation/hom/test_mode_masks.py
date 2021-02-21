@@ -187,8 +187,8 @@ def test_masked_tem00_mismatched_file(fp_cavity_model: Model):
 
 
 def test_masked_even_modes_mismatched_file_detect_tem00(fp_cavity_model: Model):
-    """Test that masking the 00 mode for a mismatched model
-    gives response equal to abs sum sqd of HOM field amplitudes."""
+    """Test that masking all modes but 00 for a mismatched model
+    gives response equal to abs sqd of a00 field."""
     IFO = fp_cavity_model.deepcopy()
 
     IFO.select_modes("even", maxtem=4)
@@ -197,7 +197,7 @@ def test_masked_even_modes_mismatched_file_detect_tem00(fp_cavity_model: Model):
     # Create mismatch originating at L0 of 5% in w0, 5% in z
     IFO.create_mismatch(IFO.L0.p1.o, w0_mm=5, z_mm=5)
 
-    # Mask the 00 mode
+    # Mask all but 00 mode
     IFO.P_masked.select_mask("even", exclude="00")
 
     mask = make_modes("even", maxtem=4)

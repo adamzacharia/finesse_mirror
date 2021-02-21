@@ -170,7 +170,6 @@ cp_detector_output = OutputFuncWrapper.make_from_ptr(c_cp_detector_output)
 cdef c_cp_detector_output(DetectorWorkspace dws):
     cdef:
         CPDetectorWorkspace ws = <CPDetectorWorkspace> dws
-        NodeBeamParam trace_entry = ws.sim.trace[ws.node_index]
         complex_t q
 
         double lambda0 = ws.sim.model_data.lambda0
@@ -207,9 +206,9 @@ cdef c_cp_detector_output(DetectorWorkspace dws):
         return ws.cav_ws.Sy
 
     if ws.plane == X:
-        q = trace_entry.qx
+        q = ws.cav_ws.qx
     else:
-        q = trace_entry.qy
+        q = ws.cav_ws.qy
 
     if ws.detecting == CavityProperty.EIGENMODE:
         if not ws.q_as_bp:
