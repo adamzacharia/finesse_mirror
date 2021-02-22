@@ -15,10 +15,12 @@ from finesse.knm cimport (
     knm_ws_recompute_mismatch,
     knm_ws_recompute,
     knm_ws_recompute_misalignment,
-    compute_knm_matrix_bh,
-    reverse_gouy_phases,
-    zero_tem00_phase,
-    flip_odd_horizontal,
+)
+from finesse.knm.bayerhelms cimport (
+    fast_compute_refl_knm_matrix_bh__k00_zeroed,
+    fast_compute_trns_knm_matrix_bh__k00_zeroed,
+    fast_compute_refl_knm_matrix_bh,
+    fast_compute_trns_knm_matrix_bh,
 )
 from finesse.cymath.gaussbeam cimport c_transform_q
 from finesse.components.workspace cimport ConnectorWorkspace
@@ -274,13 +276,33 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
         for i in range(self.N_opt_conns):
             info = &self.oconn_info[i]
             if knm_ws_is_changing(info.K_ws_x) or knm_ws_is_changing(info.K_ws_y):
-                # Can't store memoryview in struct so have to do some converting here
-                view = <complex_t[:info.mtx.size1, :info.mtx.size2]>(info.mtx.ptr)
-                compute_knm_matrix_bh(info.K_ws_x, info.K_ws_y, self.sim.model_data.homs_view, view)
-                reverse_gouy_phases(view, self.sim.model_data.homs_view, info.K_ws_x, info.K_ws_y, view)
-
-                if self.sim.model_data.zero_K00:
-                    zero_tem00_phase(view, view)
-
-                if not info.is_transmission: # if reflection...
-                    flip_odd_horizontal(view, self.sim.model_data.homs_view, view)
+                if info.is_transmission:
+                    if self.sim.model_data.zero_K00:
+                        fast_compute_trns_knm_matrix_bh__k00_zeroed(
+                            info.K_ws_x,
+                            info.K_ws_y,
+                            self.sim.model_data.homs_view,
+                            info.mtx.ptr,
+                        )
+                    else:
+                        fast_compute_trns_knm_matrix_bh(
+                            info.K_ws_x,
+                            info.K_ws_y,
+                            self.sim.model_data.homs_view,
+                            info.mtx.ptr,
+                        )
+                else:
+                    if self.sim.model_data.zero_K00:
+                        fast_compute_refl_knm_matrix_bh__k00_zeroed(
+                            info.K_ws_x,
+                            info.K_ws_y,
+                            self.sim.model_data.homs_view,
+                            info.mtx.ptr,
+                        )
+                    else:
+                        fast_compute_refl_knm_matrix_bh(
+                            info.K_ws_x,
+                            info.K_ws_y,
+                            self.sim.model_data.homs_view,
+                            info.mtx.ptr,
+                        )

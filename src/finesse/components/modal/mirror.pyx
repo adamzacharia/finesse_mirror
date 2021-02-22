@@ -5,7 +5,7 @@ cimport cython
 cimport numpy as np
 import numpy as np
 
-from finesse.knm import make_unscaled_X_scatter_knm_matrix, make_unscaled_Y_scatter_knm_matrix
+from finesse.knm.matrix cimport make_unscaled_X_scatter_knm_matrix, make_unscaled_Y_scatter_knm_matrix
 from finesse.cymath cimport complex_t
 from finesse.cymath.complex cimport conj, cexp
 from finesse.cymath.gaussbeam cimport transform_q, beam_size
@@ -156,7 +156,7 @@ cdef class MirrorWorkspace(KnmConnectorWorkspace):
             self.car_p1i_rhs_idx = sim.carrier.get_node_info(owner.p1.i)['rhs_index']
             self.car_p2i_rhs_idx = sim.carrier.get_node_info(owner.p2.i)['rhs_index']
             self.car_p_num_hom =   sim.carrier.get_node_info(owner.p1.o)['nhoms']
-            
+
             self.z_signal_enabled = owner.mech.z.full_name in sim.signal.nodes
             if self.z_signal_enabled:
                 # Get a reference to the mechanical node frequencies
@@ -357,7 +357,7 @@ cdef object c_mirror_signal_fill(ConnectorWorkspace cws):
 
     for i in range(size):
         mirror_fill_optical_2_optical(conn, ws, &(frequencies[i]), _r, _it, phi)
-        
+
     if ws.z_signal_enabled:
         for i in range(size):
             freq = &(frequencies[i])
@@ -449,7 +449,7 @@ cdef void single_yaw_mechanical_frequency_signal_calc (
             # fill_prop_za as off-diagonal -1 is already included in the carrier connection
             (<SubCCSView>conn.yaw_P1o[yaw_freq_idx][freq.index]).fill_prop_za_zm (
                 # factor of 2 because misalignment is 2 * x/ybeta, but 0.5 factor from upper/lower SB gain
-                (<SubCCSView>car_conn.P1i_P1o[carrier_index]), 0, 
+                (<SubCCSView>car_conn.P1i_P1o[carrier_index]), 0,
                 -2/2*ws.nr1 * wx * a_2_o_factor * phase_shift,
                 ws.K_yaw_sig.data_view, False
             )
@@ -469,7 +469,7 @@ cdef void single_yaw_mechanical_frequency_signal_calc (
         # -------------------------------------------------
         # These fill a nHOMx1 matrix to compute RP force
         # There is a minus sign difference between side 1 and 2 here, because
-        # of the coordinate system change 
+        # of the coordinate system change
         if conn.P1i_Fyaw[freq.index][yaw_freq_idx]:
             (<SubCCSView>conn.P1i_Fyaw[freq.index][yaw_freq_idx]).fill_negative_za_zmvc (
                 ws.nr1 * wx * ws.field_to_F, &ws.K_yaw_sig.mtx, &c_p1_i
@@ -487,7 +487,7 @@ cdef void single_yaw_mechanical_frequency_signal_calc (
             (<SubCCSView>conn.P2o_Fyaw[freq.index][yaw_freq_idx]).fill_negative_za_zmvc (
                 -ws.nr2 * wx * ws.field_to_F, &ws.K_yaw_sig.mtx, &c_p2_o
             )
-        
+
 cdef void single_pitch_mechanical_frequency_signal_calc (
         MirrorWorkspace ws,
         mirror_signal_connections *conn,
@@ -524,7 +524,7 @@ cdef void single_pitch_mechanical_frequency_signal_calc (
                 # factor of 2 because misalignment is 2 * x/ybeta, but 0.5 factor from upper/lower SB gain
                 (<SubCCSView>car_conn.P1i_P1o[carrier_index]), 0, -2/2 * ws.nr1 * wy * a_2_o_factor * phase_shift, ws.K_pitch_sig.data_view, False
             )
-        
+
         if conn.pitch_P2o[pitch_freq_idx][freq.index]:
             wy = beam_size(q_P2o.qy, ws.nr2, ws.sim.model_data.lambda0)
             # fill_prop_za as off-diagonal -1 is already included in the carrier connection
@@ -555,7 +555,7 @@ cdef void single_pitch_mechanical_frequency_signal_calc (
             (<SubCCSView>conn.P2o_Fpitch[freq.index][pitch_freq_idx]).fill_negative_za_zmvc (
                 ws.nr2 * wy * ws.field_to_F, &ws.K_pitch_sig.mtx, &c_p2_o
             )
-        
+
 
 cdef void multiple_z_mechanical_freq_signal_calc (
         MirrorWorkspace ws,
@@ -667,7 +667,7 @@ cdef void single_z_mechanical_frequency_signal_calc (
     # the input
 
     # As we are using the propagaged carrier, it already has the various phase
-    # static phase+amplitude factors, HOM scattering, etc. included, which is 
+    # static phase+amplitude factors, HOM scattering, etc. included, which is
     # useful as that means we don't duplicate the calculations here. However,
     # the phase accumulated is slightly different, as frequency shift happens
     # at the mirror so it picks up a slightly different detuning phase coming
@@ -722,4 +722,3 @@ cdef object c_mirror_fill_qnoise(ConnectorWorkspace cws):
         #)
             #(<SubCCSView>noises.P1o[freq.index]).ptr[j] = (L1 + ws.mv.L) / 2
             #(<SubCCSView>noises.P2o[freq.index]).ptr[j] = (L2 + ws.mv.L) / 2
-
