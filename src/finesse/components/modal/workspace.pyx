@@ -149,6 +149,21 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
             if alpha.is_changing:
                 raise NotImplementedError("Changing angle of incidence not supported yet")
 
+        # Set the appropriate scatter matrix function to use based on
+        # whether this is a transmission or reflection coupling, and
+        # also whether the 00->00 coupling coefficient should have
+        # zeroed phase (i.e. zero_K00 config flag)
+        if conn.is_transmission:
+            if self.sim.model_data.zero_K00:
+                conn.bhelms_mtx_func = fast_compute_trns_knm_matrix_bh__k00_zeroed
+            else:
+                conn.bhelms_mtx_func = fast_compute_trns_knm_matrix_bh
+        else:
+            if self.sim.model_data.zero_K00:
+                conn.bhelms_mtx_func = fast_compute_refl_knm_matrix_bh__k00_zeroed
+            else:
+                conn.bhelms_mtx_func = fast_compute_refl_knm_matrix_bh
+
     cdef initialise_knm_workspaces(KnmConnectorWorkspace self):
         cdef:
             NodeBeamParam *q_from
@@ -276,36 +291,9 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
         for i in range(self.N_opt_conns):
             info = &self.oconn_info[i]
             if knm_ws_is_changing(info.K_ws_x) or knm_ws_is_changing(info.K_ws_y):
-                # TODO (sjr) Can get rid of these continual checks at some point by using
-                #            model_data.homs_ptr instead of homs_view. See relevant todo
-                #            in bayerhelms.pyx (line ~346).
-                if info.is_transmission:
-                    if self.sim.model_data.zero_K00:
-                        fast_compute_trns_knm_matrix_bh__k00_zeroed(
-                            info.K_ws_x,
-                            info.K_ws_y,
-                            self.sim.model_data.homs_view,
-                            info.mtx.ptr,
-                        )
-                    else:
-                        fast_compute_trns_knm_matrix_bh(
-                            info.K_ws_x,
-                            info.K_ws_y,
-                            self.sim.model_data.homs_view,
-                            info.mtx.ptr,
-                        )
-                else:
-                    if self.sim.model_data.zero_K00:
-                        fast_compute_refl_knm_matrix_bh__k00_zeroed(
-                            info.K_ws_x,
-                            info.K_ws_y,
-                            self.sim.model_data.homs_view,
-                            info.mtx.ptr,
-                        )
-                    else:
-                        fast_compute_refl_knm_matrix_bh(
-                            info.K_ws_x,
-                            info.K_ws_y,
-                            self.sim.model_data.homs_view,
-                            info.mtx.ptr,
-                        )
+                info.bhelms_mtx_func(
+                    info.K_ws_x,
+                    info.K_ws_y,
+                    self.sim.model_data.homs_view,
+                    info.mtx.ptr
+                )

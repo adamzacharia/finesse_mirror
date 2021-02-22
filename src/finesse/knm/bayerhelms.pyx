@@ -343,17 +343,11 @@ cdef void knm_ws_recompute_misalignment(KnmWorkspace* kws, double beta) nogil:
 ### Below are the functions to be used in the compute_scattering_matrices ###
 ###  function of KnmConnectorWorkspace, each is optimised to the extreme  ###
 
-# TODO (sjr) If we change homs type in below funcs to const int* (i.e. use sim.model_data.homs_ptr
-#            in the function calls), then we can store a function pointer of signature:
-#               void (*bhelms_mtx_func)(KnmWorkspace*, KnmWorkspace*, const int*, complex_t*)
-#            in KnmInfo struct. This would allow setting of which of the below to use in set_knm_info
-#            rather than checking for zero_k00 and is_transmission each time in compute_scatter_matrices.
 
 cdef void fast_compute_refl_knm_matrix_bh(
     KnmWorkspace* kws_x, KnmWorkspace* kws_y,
     const int[:, ::1] homs,
     complex_t* out,
-    int parallel=0,
 ):
     """Compute a reflection Bayer-Helms scattering matrix in a very highly
     optimised way. Does a single pass over the matrix: computing
@@ -368,7 +362,7 @@ cdef void fast_compute_refl_knm_matrix_bh(
         Py_ssize_t N = homs.shape[0]
         Py_ssize_t i
 
-    if parallel == -1 or (not parallel and N < 50):
+    if N < 50:
         for i in range(N):
             _fast_refl_bayer_helms_outer_loop(
                 out, homs, kws_x, kws_y, i, N
@@ -415,7 +409,6 @@ cdef void fast_compute_trns_knm_matrix_bh(
     KnmWorkspace* kws_x, KnmWorkspace* kws_y,
     const int[:, ::1] homs,
     complex_t* out,
-    int parallel=0,
 ):
     """Compute a transmission Bayer-Helms scattering matrix in a very highly
     optimised way. Does a single pass over the matrix: computing
@@ -429,7 +422,7 @@ cdef void fast_compute_trns_knm_matrix_bh(
         Py_ssize_t N = homs.shape[0]
         Py_ssize_t i
 
-    if parallel == -1 or (not parallel and N < 50):
+    if N < 50:
         for i in range(N):
             _fast_trns_bayer_helms_outer_loop(
                 out, homs, kws_x, kws_y, i, N
@@ -473,7 +466,6 @@ cdef void fast_compute_refl_knm_matrix_bh__k00_zeroed(
     KnmWorkspace* kws_x, KnmWorkspace* kws_y,
     const int[:, ::1] homs,
     complex_t* out,
-    int parallel=0,
 ):
     """Compute a reflection Bayer-Helms scattering matrix in a very highly
     optimised way. Does a single pass over the matrix: computing
@@ -494,7 +486,7 @@ cdef void fast_compute_refl_knm_matrix_bh__k00_zeroed(
         double cph = cos(phase_k00)
         double sph = -sin(phase_k00)
 
-    if parallel == -1 or (not parallel and N < 50):
+    if N < 50:
         for i in range(N):
             _fast_refl_bayer_helms_outer_loop__k00_zeroed(
                 out, homs, kws_x, kws_y, cph, sph, i, N
@@ -544,7 +536,6 @@ cdef void fast_compute_trns_knm_matrix_bh__k00_zeroed(
     KnmWorkspace* kws_x, KnmWorkspace* kws_y,
     const int[:, ::1] homs,
     complex_t* out,
-    int parallel=0,
 ):
     """Compute a transmission Bayer-Helms scattering matrix in a very highly
     optimised way. Does a single pass over the matrix: computing
@@ -564,17 +555,11 @@ cdef void fast_compute_trns_knm_matrix_bh__k00_zeroed(
         double cph = cos(phase_k00)
         double sph = -sin(phase_k00)
 
-    # Single-threaded execution when parallelisation is
-    # explicitly turned off or number of modes less than
-    # threshold if running in auto-parallel mode
-    if parallel == -1 or (not parallel and N < 50):
+    if N < 50:
         for i in range(N):
             _fast_trns_bayer_helms_outer_loop__k00_zeroed(
                 out, homs, kws_x, kws_y, cph, sph, i, N
             )
-    # And multi-threaded if parallelisation explicitly
-    # switched on or number of modes is greater than threshold
-    # if running in auto-parallel mode
     else:
         for i in prange(N, nogil=True, schedule="static"):
             _fast_trns_bayer_helms_outer_loop__k00_zeroed(

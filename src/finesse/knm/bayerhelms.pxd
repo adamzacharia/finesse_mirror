@@ -79,28 +79,24 @@ cdef void fast_compute_refl_knm_matrix_bh__k00_zeroed(
     KnmWorkspace* kws_x, KnmWorkspace* kws_y,
     const int[:, ::1] homs,
     complex_t* out,
-    int parallel=?,
 )
 
 cdef void fast_compute_trns_knm_matrix_bh__k00_zeroed(
     KnmWorkspace* kws_x, KnmWorkspace* kws_y,
     const int[:, ::1] homs,
     complex_t* out,
-    int parallel=?,
 )
 
 cdef void fast_compute_refl_knm_matrix_bh(
     KnmWorkspace* kws_x, KnmWorkspace* kws_y,
     const int[:, ::1] homs,
     complex_t* out,
-    int parallel=?,
 )
 
 cdef void fast_compute_trns_knm_matrix_bh(
     KnmWorkspace* kws_x, KnmWorkspace* kws_y,
     const int[:, ::1] homs,
     complex_t* out,
-    int parallel=?,
 )
 
 ### Function for computing BH matrix with no modifications. ###
