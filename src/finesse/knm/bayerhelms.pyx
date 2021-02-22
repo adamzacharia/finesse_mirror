@@ -343,6 +343,12 @@ cdef void knm_ws_recompute_misalignment(KnmWorkspace* kws, double beta) nogil:
 ### Below are the functions to be used in the compute_scattering_matrices ###
 ###  function of KnmConnectorWorkspace, each is optimised to the extreme  ###
 
+# TODO (sjr) If we change homs type in below funcs to const int* (i.e. use sim.model_data.homs_ptr
+#            in the function calls), then we can store a function pointer of signature:
+#               void (*bhelms_mtx_func)(KnmWorkspace*, KnmWorkspace*, const int*, complex_t*)
+#            in KnmInfo struct. This would allow setting of which of the below to use in set_knm_info
+#            rather than checking for zero_k00 and is_transmission each time in compute_scatter_matrices.
+
 cdef void fast_compute_refl_knm_matrix_bh(
     KnmWorkspace* kws_x, KnmWorkspace* kws_y,
     const int[:, ::1] homs,
@@ -484,7 +490,7 @@ cdef void fast_compute_refl_knm_matrix_bh__k00_zeroed(
         Py_ssize_t i
 
         complex_t k00 = k_nmnm(0, 0, 0, 0, kws_x, kws_y)
-        double phase_k00 = carg(k00)
+        double phase_k00 = carg(rev_gouy(k00, 0, 0, 0, 0, kws_x, kws_y))
         double cph = cos(phase_k00)
         double sph = -sin(phase_k00)
 
@@ -554,7 +560,7 @@ cdef void fast_compute_trns_knm_matrix_bh__k00_zeroed(
         Py_ssize_t i
 
         complex_t k00 = k_nmnm(0, 0, 0, 0, kws_x, kws_y)
-        double phase_k00 = carg(k00)
+        double phase_k00 = carg(rev_gouy(k00, 0, 0, 0, 0, kws_x, kws_y))
         double cph = cos(phase_k00)
         double sph = -sin(phase_k00)
 

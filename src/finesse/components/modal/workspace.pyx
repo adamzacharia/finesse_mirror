@@ -271,11 +271,14 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
     cdef void compute_scattering_matrices(KnmConnectorWorkspace self):
         cdef:
             KnmInfo *info
-            complex_t[:,::1] view
+            Py_ssize_t i
 
         for i in range(self.N_opt_conns):
             info = &self.oconn_info[i]
             if knm_ws_is_changing(info.K_ws_x) or knm_ws_is_changing(info.K_ws_y):
+                # TODO (sjr) Can get rid of these continual checks at some point by using
+                #            model_data.homs_ptr instead of homs_view. See relevant todo
+                #            in bayerhelms.pyx (line ~346).
                 if info.is_transmission:
                     if self.sim.model_data.zero_K00:
                         fast_compute_trns_knm_matrix_bh__k00_zeroed(

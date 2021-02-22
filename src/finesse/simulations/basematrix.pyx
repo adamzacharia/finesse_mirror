@@ -1442,6 +1442,7 @@ cdef class CarrierSignalMatrixSimulation:
         self.model_data.f0 = C_LIGHT / self.model_data.lambda0
         self.model_data.k0 = 2.0 * PI / self.model_data.lambda0
         self.model_data.homs_view = self.model.homs
+        self.model_data.homs_ptr = <int*>&self.model_data.homs_view[0, 0]
         self.model_data.maxtem = np.max(self.model.homs[:, 0] + self.model.homs[:, 1])
         self.model_data.num_HOMs = len(self.model.homs)
         self.model_data.x_scale = self.model._x_scale
