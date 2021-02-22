@@ -1,3 +1,5 @@
+cimport cython
+
 import numpy as np
 cimport numpy as np
 import logging
@@ -261,6 +263,9 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
             elif info.K_ws_y.is_alignment_changing and info.beta_y != NULL:
                 knm_ws_recompute_misalignment(info.K_ws_y, info.beta_y[0])
 
+    @cython.boundscheck(False)
+    @cython.wraparound(False)
+    @cython.initializedcheck(False)
     cdef void compute_scattering_matrices(KnmConnectorWorkspace self):
         cdef:
             KnmInfo *info

@@ -29,6 +29,8 @@ cdef class CavityWorkspace(ElementWorkspace):
         # in the changing forest of the simulation
         bint is_changing
         bint is_stable # is 0 < {gx, gy} < 1
+        bint is_stable_x # is 0 < gx < 1
+        bint is_stable_y # is 0 < gy < 1
 
         # Store both symbolic and numeric expressions for
         # the relevant cavity parameters - the symbolic

@@ -22,8 +22,9 @@ def fp_cavity_model_with_gauss():
     s sc ITM.p2 ETM.p1 L=1
     m ETM Rc=2
 
+    cp cav_q FP q
     # Add a detector relying on internal FP trace tree
-    cp fp_q FP q
+    bp fp_q q ITM.p2.o
     # and another relying on an external FP trace tree
     bp in_w w L0.p1.o
 
@@ -52,6 +53,7 @@ def test_critically_stable_fp(fp_cavity_model_with_gauss: Model):
 
     # Scan lengths [1.9, 2.0, 2.1] -> 2 should give g = 0
     out = xaxis(IFO.elements["sc"].L, "lin", 1.9, 2.1, 2)
+    q_modes = out["cav_q"]
     qs = out["fp_q"]
     ws = out["in_w"]
     gs = out["fp_g"]
@@ -73,12 +75,16 @@ def test_critically_stable_fp(fp_cavity_model_with_gauss: Model):
     # for the point where the cavity becomes critically stable
     assert qs[1] == gauss_q
 
+    # Cavity eigenmode at g = 0 point should be NaN
+    assert np.isnan(q_modes[1])
+
 
 def test_unstable_fp(fp_cavity_model_with_gauss: Model):
     IFO = fp_cavity_model_with_gauss
 
     # Scan lengths [3.9, 4.0, 4.1] -> 4 should give g = 1, 4.1 should give g > 1
     out = xaxis(IFO.elements["sc"].L, "lin", 3.9, 4.1, 2)
+    q_modes = out["cav_q"]
     qs = out["fp_q"]
     ws = out["in_w"]
     gs = out["fp_g"]
@@ -100,6 +106,10 @@ def test_unstable_fp(fp_cavity_model_with_gauss: Model):
     # for g = 1 and g > 1
     assert qs[1] == gauss_q
     assert qs[2] == gauss_q
+
+    # Cavity eigenmode at g >= 1 points should be NaN
+    assert np.isnan(q_modes[1])
+    assert np.isnan(q_modes[2])
 
 
 # TODO (sjr) More tests for other configurations, especially those which include
