@@ -10,6 +10,7 @@ from finesse.frequency cimport frequency_info_t
 from finesse.utilities import refractive_index
 from finesse.cmatrix cimport SubCCSView
 from libc.stdlib cimport calloc, free, malloc, realloc
+from numpy cimport ndarray
 
 import numpy as np
 cimport numpy as np
@@ -66,7 +67,7 @@ cdef class ModulatorSignalConnections:
         self.sig_conn_ptrs.phs_P1o = <PyObject***>self.phs_P1o.views
 
 
-cdef void set_coupling_orders(int set_order, double f, mtx, modulator_coupling_order** rtn, Py_ssize_t* N, dict coupling_orders):
+cdef void set_coupling_orders(ndarray orders, int set_order, double f, mtx, modulator_coupling_order** rtn, Py_ssize_t* N, dict coupling_orders):
     """Returns a [frequency input index, frequency output index, order] array
     free must be called on rtn* once finished with object.
     """
@@ -93,9 +94,9 @@ cdef void set_coupling_orders(int set_order, double f, mtx, modulator_coupling_o
 
     for i, ((f1, f2), _order) in enumerate(items):
         rtn[0][i].f1_index = f1.index
-        rtn[0][i].f1_index = f2.index
+        rtn[0][i].f2_index = f2.index
         rtn[0][i].order = _order
-        rtn[0][i].order_index = _order + set_order
+        rtn[0][i].order_index = int(np.argwhere(orders == _order))
 
 
 cdef class ModulatorWorkspace(KnmConnectorWorkspace):
@@ -160,6 +161,7 @@ cdef class ModulatorWorkspace(KnmConnectorWorkspace):
 
         # need to free this memory later
         set_coupling_orders(
+            self.orders,
             self.order, owner.f,
             sim.carrier, &self.car_coupling_orders,
             &self.N_car_coupling_orders,
@@ -167,6 +169,7 @@ cdef class ModulatorWorkspace(KnmConnectorWorkspace):
         )
         if sim.signal:
             set_coupling_orders(
+                self.orders,
                 self.order, owner.f, sim.signal, &self.sig_coupling_orders,
                 &self.N_sig_coupling_orders,
                 self.signal_frequency_couplings
@@ -195,7 +198,7 @@ cdef object compute_factors(ModulatorWorkspace ws):
     elif ws.mod_type == ModulatorType.PHASE:
         ws.amps[:] = jn(ws.orders, midx)
         phi += 0.5 * PI
-    
+        
     np.exp(1j * phi * ws.orders, out=ws.phases)
 
     if ws.positive_only:
@@ -224,7 +227,6 @@ cdef void fill_optical_2_optical(
 
     for i in range(N_cpl_orders):
         mco = (cpl_orders + i)
-
         if conn.P1i_P2o[mco.f1_index][mco.f2_index]:
             (<SubCCSView>conn.P1i_P2o[mco.f1_index][mco.f2_index]).fill_za_zm(
                 -1, ws.factors_12[mco.order_index][:]
