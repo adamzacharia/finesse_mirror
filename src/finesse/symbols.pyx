@@ -264,6 +264,21 @@ CONSTANTS = {
 }
 
 
+class ResolvingSymbol(Symbol):
+    """A special symbol that represents a symbol that is not yet resolved.
+
+    This is used in the parser to support self-referencing parameters.
+
+    An error is thrown if the value is attempted to be read.
+    """
+    def eval(self):
+        raise RuntimeError(
+            "an attempt has been made to read the value of a resolving symbol (hint: symbols "
+            "should not evaluated until parsing has fully finished)"
+        )
+
+
+
 class Operation(Symbol):
     """
     This is a symbol to represent a mathematical operation. This could be

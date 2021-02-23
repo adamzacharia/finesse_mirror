@@ -8,11 +8,20 @@ import weakref
 
 #from finesse.element import ModelElement
 from finesse.exceptions import ComponentNotConnected, ParameterLocked
-from finesse.symbols import Symbol, FUNCTIONS
+from finesse.symbols import FUNCTIONS, Symbol, ResolvingSymbol
 
 
 LOGGER = logging.getLogger(__name__)
 c_reference = re.compile(r"([a-zA-Z][a-zA-Z0-9_]*).([a-zA-Z][a-zA-Z0-9_]*)")
+
+
+class ResolvingParameter(Symbol):
+    """A symbol indicating a parameter that has not yet been resolved.
+
+    This is used in the parser to handle self-references.
+    """
+    def eval(self):
+        return ResolvingSymbol()
 
 
 class ParameterRef(Symbol):
