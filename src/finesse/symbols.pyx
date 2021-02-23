@@ -3,6 +3,7 @@
 from enum import Flag
 from itertools import combinations
 import warnings
+import abc
 
 import numpy as np
 
@@ -135,7 +136,7 @@ def evaluate(x):
         return x.eval()
 
 
-class Symbol:
+class Symbol(abc.ABC):
     __add__ = OPERATORS["__add__"]
     __sub__ = OPERATORS["__sub__"]
     __mul__ = OPERATORS["__mul__"]
@@ -277,6 +278,45 @@ class ResolvingSymbol(Symbol):
             "should not evaluated until parsing has fully finished)"
         )
 
+
+class Variable(Symbol):
+    """
+    Makes a variable symbol that can be used in symbolic math. Values must be substituted
+    in when evaluating an expression.
+
+    Example
+    -------
+    Using some variables to make an expression and evaluating it:
+
+    import numpy as np
+    x = Variable('x')
+    y = Variable('y')
+    z = 4*x**2 - np.cos(y)
+    print(f"{z} = {z.eval(subs={x:2, y:3})} : x={2}, y={3}")
+
+    >>>> (4*x**2-y) = 13 : x=2, y=3
+
+    Parameters
+    ----------
+    value : float, int
+        Value of constant
+
+    name : str, optional
+        Name of the constant to use when printing
+    """
+
+    def __init__(self, name):
+        self.__name = name
+
+    def __str__(self):
+        return self.__name
+
+    def eval(self, subs=None, **kwargs):
+        if subs:
+            if self in subs:
+                return subs[self]
+
+        return self
 
 
 class Operation(Symbol):

@@ -1,6 +1,6 @@
 import finesse
 
-def test_angular_spring():
+def test_angular_spring_phi_dependence():
     # This really just tests the model runs, I don't have an analytic solution
     # for the TF to test against.
     IFO = finesse.Model()
@@ -28,5 +28,17 @@ def test_angular_spring():
     sgen s m2.mech.F_yaw
     xaxis s.f log 0.01 10 1000
     """)
-
-    out = IFO.run()
+    out1 = IFO.run()
+    # Shift cavity but length still on resonance
+    # result should be the same
+    IFO.m1.phi = 90
+    IFO.m2.phi = 90
+    out2 = IFO.run()
+    # if this isn't true then the signal sidebands are not
+    # picking up the correct tuning phase
+    assert(
+        all(abs(out1['y1'] - out2['y1'])/abs(out1['y1']) < 1e-11)
+    )
+    assert(
+        all((abs(out1['y2'] - out2['y2'])/abs(out1['y2'])) < 1e-11)
+    )

@@ -36,8 +36,8 @@ cdef class CavityWorkspace(ElementWorkspace):
 
         self.is_changing = self.tree is not None
 
-        self.abcd_x = owner._ABCDx
-        self.abcd_y = owner._ABCDy
+        self.abcd_x = owner.ABCDx
+        self.abcd_y = owner.ABCDy
 
         ch_sym_length = owner._length.eval(keep_changing_symbols=True)
         self.length = float(ch_sym_length)
@@ -115,12 +115,11 @@ cdef class CavityWorkspace(ElementWorkspace):
 
         self.update_stability(cavity_plane.X)
         self.update_stability(cavity_plane.Y)
-        self.is_stable = (
-            self.gx > 0.0 and self.gx < 1.0 and
-            self.gy > 0.0 and self.gy < 1.0
-        )
+        self.is_stable_x = self.gx > 0.0 and self.gx < 1.0
+        self.is_stable_y = self.gy > 0.0 and self.gy < 1.0
+        self.is_stable = self.is_stable_x and self.is_stable_y
 
-        if qx_ok:
+        if qx_ok or self.gx == 0 or self.gx == 1:
             self.update_rt_gouy(cavity_plane.X)
             self.update_Df(cavity_plane.X)
             self.update_S(cavity_plane.X)
@@ -130,7 +129,7 @@ cdef class CavityWorkspace(ElementWorkspace):
             self.Df_x = 0.0
             self.Sx = 0.0
 
-        if qy_ok:
+        if qy_ok or self.gy == 0 or self.gy == 1:
             self.update_rt_gouy(cavity_plane.Y)
             self.update_Df(cavity_plane.Y)
             self.update_S(cavity_plane.Y)
