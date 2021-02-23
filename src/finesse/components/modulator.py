@@ -11,6 +11,7 @@ from finesse.components.modal.modulator import modulator_fill, ModulatorWorkspac
 from finesse.parameter import model_parameter, info_parameter, Rebuild
 from finesse.utilities import refractive_index
 
+
 LOGGER = logging.getLogger(__name__)
 
 
@@ -154,52 +155,8 @@ class Modulator(Connector, FrequencyGenerator):
             )
             or any(_.is_changing for _ in self.parameters)
         )
-
-        ws = ModulatorWorkspace(self, sim, refill)
-        # This assumes that nr1/nr2 cannot change during a simulation
-        ws.nr1 = refractive_index(self.p1)
-        ws.nr2 = refractive_index(self.p2)
-
-        ws.carrier.set_fill_function(self._fill_carrier_matrix)
-        ws.signal.set_fill_function(self._fill_signal_matrix)
-
-        # TODO ddb : change this from a dict to an array, it should just be
-        # doing a direct frequency index lookup to a boolean or something
-        # rather than having to use `in` checks all the time.
-        ws.sig_coupling_orders = {}
-        ws.car_coupling_orders = {}
-
-        def fn(mtx, coupling_orders):
-            for f1 in mtx.optical_frequencies.frequencies:
-                coupling_orders[f1, f1] = 0
-                for f2 in mtx.optical_frequencies.frequencies:
-                    df = f2.f - f1.f
-                    order = df / float(self.f)
-                    if hasattr(order, "eval"):
-                        order = order.eval()
-
-                    if not order.is_integer():
-                        continue
-
-                    order = int(round(order))
-
-                    if abs(order) <= self.order:
-                        coupling_orders[f1, f2] = order
-                        coupling_orders[f2, f1] = -order
-
-        fn(sim.carrier, ws.car_coupling_orders)
-        if sim.signal:
-            fn(sim.signal, ws.sig_coupling_orders)
-
-        if sim.is_modal:
-            ws.set_knm_info(
-                "P1i_P2o", nr_from=ws.nr1, nr_to=ws.nr2, is_transmission=True
-            )
-            ws.set_knm_info(
-                "P2i_P1o", nr_from=ws.nr2, nr_to=ws.nr1, is_transmission=True
-            )
-
-        return ws
+        
+        return ModulatorWorkspace(self, sim, refill)
 
     # TODO ddb this doesn't get called by anything, probably should
     # def _update_source_frequency(self, sim, freq):
@@ -218,41 +175,17 @@ class Modulator(Connector, FrequencyGenerator):
     #             ws.coupling_orders[freq, f2] = order
     #             ws.coupling_orders[f2, freq] = -order
 
-    def _fill_carrier_matrix(self, ws):
-        # TODO ddb : move all this over to new C verions
-        values, is_changing = self._eval_parameters()
-        modulator_fill(
-            self,
-            ws,
-            ws.sim.carrier,
-            ws.carrier.connections,
-            values,
-            ws.car_coupling_orders,
-            self.mod_type,
-        )
-
-    def _fill_signal_matrix(self, ws):
-        # TODO ddb : move all this over to new C verions
-        values, is_changing = self._eval_parameters()
-        modulator_fill(
-            self,
-            ws,
-            ws.sim.signal,
-            ws.signal.connections,
-            values,
-            ws.sig_coupling_orders,
-            self.mod_type,
-        )
-
     def _fill_quantum_matrix(self, ws):
-        values, is_changing = self._eval_parameters()
-        modulator_fill(
-            self,
-            ws,
-            ws.sim.signal,
-            ws.signal.connections,
-            values,
-            ws.sig_coupling_orders,
-            self.mod_type,
-            True,
-        )
+        # TODO ddb - needs changing to a C function
+        pass
+        # values, is_changing = self._eval_parameters()
+        # modulator_fill(
+        #     self,
+        #     ws,
+        #     ws.sim.signal,
+        #     ws.signal.connections,
+        #     values,
+        #     ws.sig_coupling_orders,
+        #     self.mod_type,
+        #     True,
+        # )

@@ -1,13 +1,50 @@
 from finesse.components.workspace cimport ConnectorWorkspace, FillFuncWrapper
 from finesse.element cimport BaseCValues
-from finesse.cmatrix cimport SubCCSView, SubCCSView1DArray
+from finesse.cmatrix cimport SubCCSView, SubCCSView2DArray
 from finesse.knm cimport KnmMatrix, KnmWorkspace
 from finesse.simulations.base cimport ModelData
 from finesse.frequency cimport frequency_info_t
 from finesse.components.modal.workspace cimport KnmConnectorWorkspace
-
+from finesse.cymath cimport complex_t
+from cpython.ref cimport PyObject
+from numpy cimport ndarray
 import numpy as np
 cimport numpy as np
+
+cdef enum ModulatorType:
+    PHASE = 0
+    AMPLITUDE = 1
+    # TODO ddb need to add in alignment and mode-matching modulator
+
+
+cdef struct modulator_coupling_order:
+    Py_ssize_t f1_index
+    Py_ssize_t f2_index
+    Py_ssize_t order_index
+    int order
+
+
+cdef class ModulatorValues(BaseCValues):
+    cdef public:
+        double f
+        double midx
+        double phase
+
+cdef struct modulator_optical_connections:
+    # Couples frequencies
+    PyObject*** P1i_P2o
+    PyObject*** P2i_P1o
+
+cdef class ModulatorOpticalConnections:
+    cdef public:
+        int P1i_P2o_idx
+        int P2i_P1o_idx
+
+    cdef readonly:
+        SubCCSView2DArray P1i_P2o
+        SubCCSView2DArray P2i_P1o
+    cdef:
+        modulator_optical_connections opt_conn_ptrs
 
 
 cdef class ModulatorWorkspace(KnmConnectorWorkspace):
@@ -15,18 +52,31 @@ cdef class ModulatorWorkspace(KnmConnectorWorkspace):
         # Complete scattering matrices for each propagation direction
         KnmMatrix K12
         KnmMatrix K21
-
         # Refractive indices of adjacent spaces
         double nr1
         double nr2
-
-        dict sig_coupling_orders
-        dict car_coupling_orders
-
     cdef:
         KnmWorkspace K12_ws_x
         KnmWorkspace K12_ws_y
         KnmWorkspace K21_ws_x
         KnmWorkspace K21_ws_y
+
+        ModulatorType mod_type
+        bint positive_only
+        int order
+        int N_orders
+        ndarray orders
+        ndarray amps
+        ndarray phases
+        complex_t[:, :, ::1] factors_12
+        complex_t[:, :, ::1] factors_21
+        modulator_coupling_order* sig_coupling_orders
+        modulator_coupling_order* car_coupling_orders
+        Py_ssize_t N_sig_coupling_orders
+        Py_ssize_t N_car_coupling_orders
+
+        ModulatorValues mv
+        ModulatorOpticalConnections mcc
+        ModulatorOpticalConnections mcs
 
     cdef initialise_knm_workspaces(self)
