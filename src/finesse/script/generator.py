@@ -1,134 +1,95 @@
-"""Kat script generator."""
+from io import StringIO
 
-import logging
-from datetime import datetime
+from .containers import (
+    KatElement,
+    KatFunction,
+    KatArgument,
+    KatExpression,
+    KatGroupedExpression,
+    KatArray,
+)
+from .graph import KatNodeType
+from .util import scriptsorted
 
-from .. import __version__
-from .base import BaseKatGenerator
-from .spec import KatSpec, CommandAdapter
+
+class KatUnbuilder:
+    def unbuild(self, node, graph):
+        fobj = StringIO()
+        self.unbuild_file(fobj, node, graph)
+        fobj.seek(0)
+        return fobj.read()
+
+    def unbuild_file(self, fobj, node, graph):
+        unparser = KatUnparser()
+        unparser.unparse_file(fobj, self.item(node, graph))
+
+    def item(self, node, graph):
+        data = graph.nodes[node]
+        nodetype = data["type"]
+
+        # Create any dependent arguments.
+        arguments = scriptsorted(
+            [
+                self.item(argument_node, graph)
+                for argument_node in graph.dependent_argument_nodes(node)
+            ]
+        )
+        # Grab any extra tokens.
+        extra = scriptsorted(data.get("extra_tokens", []))
+
+        if nodetype in KatNodeType.GENERATOR_TERMINAL_NODES:
+            return data["token"]
+        elif nodetype == KatNodeType.ELEMENT:
+            return KatElement(
+                directive=data["token"],
+                arguments=arguments,
+                extra=extra,
+                name=data.get("name_token"),
+            )
+        elif nodetype == KatNodeType.FUNCTION:
+            return KatFunction(
+                directive=data["token"], arguments=arguments, extra=extra
+            )
+        elif nodetype == KatNodeType.ARGUMENT:
+            return KatArgument(
+                name=data.get("key_token"),
+                value=self.item(graph.dependent_argument_value_node(node), graph),
+                extra=data.get("extra_tokens", []),
+            )
+        elif nodetype == KatNodeType.GROUPED_EXPRESSION:
+            expression = self.item(graph.grouped_expression_contents_node(node), graph)
+            return KatGroupedExpression(expression=expression, extra=extra)
+        elif nodetype == KatNodeType.EXPRESSION:
+            operator = self.item(data["operator_token"], graph)
+            # Arguments are already in order.
+            assert len(arguments) == 2
+            lhs, rhs = arguments
+            return KatExpression(operator=operator, lhs=lhs, rhs=rhs)
+        elif nodetype == KatNodeType.ARRAY:
+            return KatArray(arguments=arguments, extra=extra)
+
+        raise RuntimeError(f"don't know how to generate '{nodetype}'")
 
 
-LOGGER = logging.getLogger(__name__)
+class KatUnparser:
+    def unparse(self, container):
+        fobj = StringIO()
+        self.unparse_file(fobj, container)
+        fobj.seek(0)
+        return fobj.read()
+
+    def unparse_file(self, fobj, container):
+        untokenizer = KatUntokenizer()
+        untokenizer.untokenize_file(fobj, container.sorted_tokens)
 
 
-class KatGenerator(BaseKatGenerator):
-    """Kat script generator.
+class KatUntokenizer:
+    def untokenize(self, tokens):
+        fobj = StringIO()
+        self.untokenize_file(fobj, tokens)
+        fobj.seek(0)
+        return fobj.read()
 
-    This class uses the information defined in :class:`.KatSpec` to generate kat script from
-    Finesse Python objects ("reverse" parsing).
-
-    It also provides methods for generating kat script for single instructions, fuzzy matching of
-    instructions, and other utilities.
-
-    Notes
-    -----
-    This object should not maintain any model- or component-specific state.
-    """
-
-    # Model element types not dumped.
-    IGNORED_ELEMENTS = [
-        "Fsig",  # Models always contain an Fsig. The actual value is dumped as a command.
-    ]
-
-    # Action types not dumped.
-    IGNORED_ACTIONS = [
-        "Noxaxis",  # Noxaxis is assumed when there are is no analysis in a kat script.
-    ]
-
-    def __init__(self):
-        super().__init__()
-        self._kat_spec = KatSpec()
-
-    def _do_generate(self, model, include_meta=True, **kwargs):
-        """Generate kat script for the specified model.
-
-        Parameters
-        ----------
-        model : :class:`.Model`
-            The model to serialise.
-
-        include_meta : bool, optional
-            Include metadata in comments in the dumped script; defaults to True.
-
-        Other Parameters
-        ----------------
-        **kwargs
-            Keyword parameters supported by :meth:`.InstructionAdapter.script`.
-
-        Returns
-        -------
-        str
-            The generated kat script.
-        """
-        meta_lines = []
-        if include_meta:
-            meta_lines.extend(self.meta_info())
-
-        # Dump elements.
-        element_lines = []
-        for element in model.elements.values():
-            if element.__class__.__name__ in self.IGNORED_ELEMENTS:
-                LOGGER.debug(
-                    f"Skipping element {element} because it is in the list of elements to ignore"
-                )
-                continue
-
-            script_line = self.element_script(element, **kwargs)
-            if script_line is not None:
-                element_lines.append(script_line)
-
-        if include_meta and element_lines:
-            element_lines.insert(0, "# Elements")
-
-        # Dump commands.
-        command_lines = []
-        for name, adapter in self._kat_spec.directives.items():
-            if not isinstance(adapter, CommandAdapter):
-                continue
-
-            script_line = self.command_script(model, name, **kwargs)
-            if script_line is not None:
-                command_lines.append(script_line)
-
-        if include_meta and command_lines:
-            command_lines.insert(0, "# Commands")
-
-        # Dump analysis.
-        analysis_lines = []
-        if model.analysis is not None:
-            if model.analysis.__class__.__name__ in self.IGNORED_ACTIONS:
-                LOGGER.debug(
-                    f"Skipping root analysis {model.analysis} because it is in the list of "
-                    f"actions to ignore"
-                )
-            else:
-                script_line = self.analysis_script(model.analysis, **kwargs)
-                if script_line is not None:
-                    analysis_lines.append(script_line)
-
-        if include_meta and analysis_lines:
-            analysis_lines.insert(0, "# Analysis")
-
-        return meta_lines + element_lines + command_lines + analysis_lines
-
-    def element_script(self, element, **kwargs):
-        adapter = self._kat_spec.adapter_by_type(element.__class__)
-        LOGGER.debug(f"Generating script for element '{element.name}'")
-        return adapter.script(element, **kwargs)
-
-    def command_script(self, model, command, **kwargs):
-        adapter = self._kat_spec.directives[command]
-        LOGGER.debug(f"Generating script for command '{command}'")
-        return adapter.script(model, **kwargs)
-
-    def analysis_script(self, analysis, **kwargs):
-        adapter = self._kat_spec.adapter_by_type(analysis.__class__)
-        LOGGER.debug(f"Generating script for analysis 'analysis {adapter.full_name}'")
-        return adapter.script(analysis, **kwargs)
-
-    def meta_info(self):
-        lines = []
-        lines.append(f"# Finesse {__version__}")
-        lines.append(f"# Generated {datetime.utcnow().isoformat()}")
-
-        return lines
+    def untokenize_file(self, fobj, tokens):
+        for token in tokens:
+            fobj.write(token.raw_value)

@@ -1,84 +1,48 @@
-"""Script test fixtures."""
-
 import pytest
-from finesse.components import Isolator
-from finesse.detectors import AmplitudeDetector
-from finesse.parameter import model_parameter, Rebuild
-from finesse.analysis.actions import Xaxis
+from finesse.script.tokenizer import KatTokenizer
+from finesse.script.parser import KatParser
+from finesse.script.builder import KatBuilder
+from finesse.script.graph import KatGraph
+from finesse.script.generator import KatUnbuilder, KatUnparser, KatUntokenizer
+from .util import EmptyTestSpec
 
 
-@model_parameter("S", "Power suppression", 0.0, Rebuild.PlaneWave)
-class CustomIsolator(Isolator):
-    """Custom element."""
-
-    # Override default S value.
-    def __init__(self, name, S=3.141):
-        super().__init__(name, S)
+@pytest.fixture
+def spec():
+    """Kat spec with no registered elements, commands, etc."""
+    return EmptyTestSpec()
 
 
-@model_parameter("f", "Frequency", None, Rebuild.Frequencies, units="Hz")
-class CustomDetector(AmplitudeDetector):
-    """Custom detector."""
-
-    # Override default f value.
-    def __init__(self, name, node, f=3.141, **kwargs):
-        super().__init__(name, node, f, **kwargs)
+@pytest.fixture
+def tokenizer():
+    return KatTokenizer(raise_exceptions=True)
 
 
-class CustomAnalysis(Xaxis):
-    """Custom analysis."""
-
-    # Override default name.
-    # We can't use *args and **kwargs here because of the way the generator inspects the signature.
-    def __init__(
-        self,
-        parameter,
-        mode,
-        start,
-        stop,
-        steps,
-        *,
-        offset=False,
-        pre_step=None,
-        post_step=None,
-        on_complete=None
-    ):
-        super().__init__(
-            parameter,
-            mode,
-            start,
-            stop,
-            steps,
-            offset=False,
-            pre_step=None,
-            post_step=None,
-            on_complete=None,
-            name="custom_analysis",
-        )
+@pytest.fixture
+def parser():
+    return KatParser()
 
 
-@pytest.fixture(scope="package")
-def custom_element():
-    return CustomIsolator
+@pytest.fixture
+def builder(spec):
+    return KatBuilder(spec=spec)
 
 
-@pytest.fixture(scope="package")
-def custom_detector():
-    return CustomDetector
+@pytest.fixture
+def graph(spec):
+    return KatGraph()
 
 
-@pytest.fixture(scope="package")
-def custom_analysis():
-    return CustomAnalysis
+@pytest.fixture
+def unbuilder():
+    return KatUnbuilder()
 
 
-@pytest.fixture(scope="package")
-def custom_function_1():
-    """Custom function with one argument."""
-    return lambda x: x ** 3
+@pytest.fixture
+def unparser():
+    return KatUnparser()
 
 
-@pytest.fixture(scope="package")
-def custom_function_2():
-    """Custom function with two arguments."""
-    return lambda x, y: x * y
+@pytest.fixture
+def untokenizer():
+    return KatUntokenizer()

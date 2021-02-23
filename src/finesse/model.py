@@ -1382,7 +1382,7 @@ class Model:
             coupling_type=owner.coupling_type(From, To),
         )
 
-    def parse(self, text):
+    def parse(self, text, spec=None):
         """Parses kat script and adds the resulting objects to the model.
 
         Parameters
@@ -1390,31 +1390,41 @@ class Model:
         text : :py:class:`str`
             The kat script to parse.
 
+        spec : :class:`.spec.BaseSpec`, optional
+            The language specification to use. Defaults to :class:`.script.spec.KatSpec`.
+
         See Also
         --------
-        parse_legacy : Parse Finesse 2 style files.
-        parse_file : Parse a file
-        parse_legacy_file : Parse a Finesse 2 style file
+        parse_file : Parse script file.
+        parse_legacy : Parse Finesse 2 kat script.
+        parse_legacy_file : Parse Finesse 2 kat script file.
         """
         from .script import parse
 
-        parse(text, model=self)
+        parse(text, model=self, spec=spec)
 
-    def parse_file(self, path):
+    def parse_file(self, path, spec=None):
         """Parses kat script from a file and adds the resulting objects to the model.
 
         Parameters
         ----------
-        path : :py:class:`str`
-            The kat file path to parse.
+        path : str or :py:class:`io.FileIO`
+            The path or file object to read kat script from. If an open file object is passed, it
+            will be read from and left open. If a path is passed, it will be opened, read from, then
+            closed.
+
+        spec : :class:`.spec.BaseSpec`, optional
+            The language specification to use. Defaults to :class:`.script.spec.KatSpec`.
 
         See Also
         --------
-        parse : Base parse function.
+        parse : Parse script.
+        parse_legacy : Parse Finesse 2 kat script.
+        parse_legacy_file : Parse Finesse 2 kat script file.
         """
         from .script import parse_file
 
-        parse_file(path, model=self)
+        parse_file(path, model=self, spec=spec)
 
     def parse_legacy(self, text):
         """Parses legacy (Finesse 2) kat script and adds the resulting objects to the model.
@@ -1426,7 +1436,9 @@ class Model:
 
         See Also
         --------
-        parse : Base parse function.
+        parse_legacy_file : Parse Finesse 2 kat script file.
+        parse : Parse Finesse 3 kat script.
+        parse_file : Parse Finesse 3 kat script file.
         """
         from .script import parse_legacy
 
@@ -1438,24 +1450,23 @@ class Model:
 
         Parameters
         ----------
-        path : :py:class:`str`
-            The kat file path to parse.
+        path : str or :py:class:`io.FileIO`
+            The path or file object to read kat script from. If an open file object is passed, it
+            will be read from and left open. If a path is passed, it will be opened, read from, then
+            closed.
 
         See Also
         --------
-        parse : Base parse function.
+        parse_legacy : Parse Finesse 2 kat script.
+        parse : Parse Finesse 3 kat script.
+        parse_file : Parse Finesse 3 kat script file.
         """
         from .script import parse_legacy_file
 
         parse_legacy_file(path, model=self)
 
-    def unparse(self, **kwargs):
+    def unparse(self):
         """Serialise the model to kat script.
-
-        Other Parameters
-        ----------------
-        **kwargs
-            Keyword arguments supported by :meth:`unparse`.
 
         Returns
         -------
@@ -1464,24 +1475,21 @@ class Model:
         """
         from .script import unparse
 
-        return unparse(self, **kwargs)
+        return unparse(self)
 
-    def unparse_file(self, path, **kwargs):
+    def unparse_file(self, path):
         """Serialise the model to kat script in a file.
 
         Parameters
         ----------
-        path : str
-            The kat file path to parse.
-
-        Other Parameters
-        ----------------
-        **kwargs
-            Keyword arguments supported by :meth:`unparse_file`.
+        path : str or :py:class:`io.FileIO`
+            The path or file object to write kat script to. If an open file object is passed, it
+            will be written to and left open. If a path is passed, it will be opened, written to,
+            then closed.
         """
         from .script import unparse_file
 
-        return unparse_file(path, self, **kwargs)
+        return unparse_file(path, self)
 
     def merge(
         self, other, from_comp, from_port, to_comp, to_port, name=None, L=0, nr=1
@@ -2009,7 +2017,11 @@ class Model:
         sol : Solution Object
             Solution to the analysis being performed
         """
-        s = self.analysis.run(self)
+        from .analysis.actions import Noxaxis
+
+        analysis = self.analysis or Noxaxis()
+
+        s = analysis.run(self)
         # Return first actual solution for something rather than base
         # unless there's multiple children
         while type(s) is BaseSolution and len(s.children) == 1:
@@ -3103,7 +3115,7 @@ class Model:
 
 
 def _invalid_trace_reason(cavities=None):
-    msg = f"""Unable to perform a beam trace!
+    msg = """Unable to perform a beam trace!
 
 - No manually set beam parameters have been specified.
         """

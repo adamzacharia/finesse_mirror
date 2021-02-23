@@ -1,0 +1,126 @@
+"""Kat file parser reference syntax tests."""
+
+import re
+import pytest
+from finesse.script.exceptions import KatScriptError
+from ..util import dedent_multiline
+
+
+@pytest.fixture
+def model_with_references(model):
+    model.parse(
+        """
+        var L 1
+        pd P ITM.p1.o
+
+        l L0 P=1
+        s s1 L0.p1 ITM.p1
+        m ITM R=1-&ETM.T L=0
+        s sCAV ITM.p2 ETM.p1 L=&L
+        m ETM R=0.99 T=0.01
+        """
+    )
+
+    return model
+
+
+@pytest.fixture
+def model_with_references_second_parse(model_with_references):
+    model_with_references.parse("xaxis(L0.P, lin, 0, 100, 10)")
+    return model_with_references
+
+
+def test_reference(builder):
+    """Test parameter reference syntax."""
+    builder.build(
+        """
+        l l1
+        l l2 P=&l1.P
+        """
+    )
+
+
+def test_default_reference(builder):
+    """Test that references to elements (and not their model parameters) return their default."""
+    model = builder.build(
+        """
+        var myvar 180
+        l l1
+        l l2 P=&l1.P phase=&myvar
+        """
+    )
+    assert model.l2.phase.eval() == 180
+
+
+@pytest.mark.parametrize(
+    "script,error",
+    (
+        pytest.param(
+            dedent_multiline(
+                """
+                l l1
+                l l2 P=&l1.P phase=&l1
+                """
+            ),
+            (
+                "\nline 2: l1 cannot be referenced because Laser has no default model parameter\n"
+                "   1: l l1\n"
+                "-->2: l l2 P=&l1.P phase=&l1\n"
+                "                         ^^^"
+            ),
+            id="ref to element without defined default parameter",
+        ),
+        pytest.param(
+            "l l1 P=&l2.P",
+            (
+                "\nline 1: 'l2' does not exist in the model\n"
+                "-->1: l l1 P=&l2.P\n"
+                "             ^^^^^"
+            ),
+            id="ref to element without defined default parameter",
+        ),
+    ),
+)
+def test_invalid_reference(builder, script, error):
+    with pytest.raises(KatScriptError, match=re.escape(error)):
+        builder.build(script)
+
+
+def test_references(model_with_references):
+    assert model_with_references.ITM.R.eval() == 1 - model_with_references.ETM.T.eval()
+    assert model_with_references.spaces.sCAV.L.eval() == 1
+
+
+def test_first_run(model_with_references):
+    model_with_references.run()
+
+
+def test_second_parse_run(model_with_references_second_parse):
+    model_with_references_second_parse.run()
+
+
+def test_geometric_parameters_as_references(builder):
+    """Test a model containing a geometric model parameter referencing another element's value.
+
+    See #172.
+    """
+    model = builder.build(
+        """
+        l L0 P=1
+
+        s s0 L0.p1 ITM.p1
+
+        m ITM R=0.99 T=0.01 Rc=-10
+        s CAV ITM.p2 ETM.p1 L=&L    # <-------
+        m ETM R=0.99 T=0.01 Rc=10
+
+        cav FP ITM.p2.o
+
+        var L 1
+        """
+    )
+
+    # Check reference.
+    assert model.spaces.CAV.L.value == model.L.value
+    # Check value.
+    assert model.spaces.CAV.L.eval() == 1

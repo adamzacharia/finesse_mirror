@@ -1,121 +1,574 @@
-"""Kat file parser expression unit tests.
-
-These are tests of the expression functions themselves, not their syntax. For syntax tests, see
-`unit/script/parser/syntax/test_expressions.py`.
-"""
-
 import pytest
-from finesse.script import KatParserError
-from finesse.symbols import FUNCTIONS, CONSTANTS, Constant
+from finesse.script.containers import (
+    KatScript,
+    KatElement,
+    KatFunction,
+    KatArgument,
+    KatExpression,
+    KatGroupedExpression,
+)
+from ..util import (
+    NAME,
+    NUMBER,
+    SPACE,
+    COMMA,
+    PLUS,
+    MINUS,
+    TIMES,
+    DIVIDE,
+    FLOORDIVIDE,
+    POWER,
+    LPAREN,
+    RPAREN,
+)
 
 
-def test_expressions_with_numbers(parser):
-    """Test that expressions with numbers evaluate to the correct objects."""
-    model = parser.parse("laser l1 3.141+3.141")
-    assert model.l1.P.value == Constant(3.141) + Constant(3.141)
-
-    model = parser.parse("laser l1 3.141-3.141")
-    assert model.l1.P.value == Constant(3.141) - Constant(3.141)
-
-    model = parser.parse("laser l1 3.141*10")
-    assert model.l1.P.value == Constant(3.141) * Constant(10)
-
-    model = parser.parse("laser l1 3.141/10")
-    assert model.l1.P.value == Constant(3.141) / Constant(10)
-
-    model = parser.parse("laser l1 3.141//10")
-    assert model.l1.P.value == Constant(3.141) // Constant(10)
-
-    model = parser.parse("laser l1 3.141**3")
-    assert model.l1.P.value == Constant(3.141) ** Constant(3)
-
-
-def test_expressions_with_constants(parser):
-    """Test that expressions with constants evaluate to the correct objects."""
-    model = parser.parse("laser l1 pi")
-    assert model.l1.P.value == CONSTANTS["pi"]
-
-    model = parser.parse("laser l1 c")
-    assert model.l1.P.value == CONSTANTS["c"]
-
-
-def test_expressions_with_functions__single(parser):
-    """Test that expressions with single parameter functions evaluate to the correct objects."""
-    model = parser.parse("laser l1 cos(0)")
-    assert model.l1.P.value == FUNCTIONS["cos"](0)
-
-    model = parser.parse("laser l1 cos(pi)")
-    assert model.l1.P.value == FUNCTIONS["cos"](CONSTANTS["pi"])
-
-    model = parser.parse("laser l1 cos(pi/2)")
-    assert model.l1.P.value == FUNCTIONS["cos"](CONSTANTS["pi"] / 2)
-
-    model = parser.parse("laser l1 cos(3*pi/2)")
-    assert model.l1.P.value == FUNCTIONS["cos"](3 * CONSTANTS["pi"] / 2)
-
-    model = parser.parse("laser l1 exp(1j*pi)")
-    assert model.l1.P.value == FUNCTIONS["exp"](1j * CONSTANTS["pi"])
-
-
-def test_expressions_with_functions__multiple(parser):
-    """Test that expressions with multiple parameter functions evaluate to the correct objects."""
-    model = parser.parse("laser l1 arctan2(0, 0)")
-    assert model.l1.P.value == FUNCTIONS["arctan2"](Constant(0), Constant(0))
-
-    model = parser.parse("laser l1 arctan2(1, 1)")
-    assert model.l1.P.value == FUNCTIONS["arctan2"](Constant(1), Constant(1))
-
-    model = parser.parse("laser l1 arctan2(pi, pi)")
-    assert model.l1.P.value == FUNCTIONS["arctan2"](CONSTANTS["pi"], CONSTANTS["pi"])
-
-    model = parser.parse("laser l1 arctan2(1.23e-5, 6.43e-7)")
-    assert model.l1.P.value == FUNCTIONS["arctan2"](
-        Constant(1.23e-5), Constant(6.43e-7)
+@pytest.mark.parametrize(
+    "expression,expected",
+    (
+        (
+            "1+2",
+            KatExpression(
+                operator=PLUS(1, 19),
+                arguments=[NUMBER(1, 18, "1"), NUMBER(1, 20, "2")],
+                extra=[],
+            ),
+        ),
+        (
+            "3.6-2.2",
+            KatExpression(
+                operator=MINUS(1, 21),
+                arguments=[NUMBER(1, 18, "3.6"), NUMBER(1, 22, "2.2")],
+                extra=[],
+            ),
+        ),
+        (
+            "3.141*10",
+            KatExpression(
+                operator=TIMES(1, 23),
+                arguments=[NUMBER(1, 18, "3.141"), NUMBER(1, 24, "10")],
+                extra=[],
+            ),
+        ),
+        (
+            "5.04/1",
+            KatExpression(
+                operator=DIVIDE(1, 22),
+                arguments=[NUMBER(1, 18, "5.04"), NUMBER(1, 23, "1")],
+                extra=[],
+            ),
+        ),
+        (
+            "4//8.",
+            KatExpression(
+                operator=FLOORDIVIDE(1, 19),
+                arguments=[NUMBER(1, 18, "4"), NUMBER(1, 21, "8.")],
+                extra=[],
+            ),
+        ),
+        (
+            "8.4**3.0",
+            KatExpression(
+                operator=POWER(1, 21),
+                arguments=[NUMBER(1, 18, "8.4"), NUMBER(1, 23, "3.0")],
+                extra=[],
+            ),
+        ),
+    ),
+)
+def test_binary_expression(parser, expression, expected):
+    assert parser.parse(f"fake_element el1 {expression}") == KatScript(
+        arguments=[
+            KatElement(
+                directive=NAME(1, 1, "fake_element"),
+                name=NAME(1, 14, "el1"),
+                arguments=[KatArgument(value=expected, extra=[])],
+                extra=[SPACE(1, 13), SPACE(1, 17)],
+            )
+        ],
+        extra=[],
     )
 
 
-def test_expressions_with_nested_functions(parser):
-    """Test that expressions with nested functions evaluate to the correct objects."""
-    model = parser.parse("laser l1 arccos(cos(pi))")
-    assert model.l1.P.value == FUNCTIONS["arccos"](FUNCTIONS["cos"](CONSTANTS["pi"]))
-
-    model = parser.parse("laser l1 arcsin(sin(pi/2))")
-    assert model.l1.P.value == FUNCTIONS["arcsin"](
-        FUNCTIONS["sin"](CONSTANTS["pi"] / 2)
+@pytest.mark.parametrize(
+    "expression,expected",
+    (
+        (
+            "1+2+3",
+            KatExpression(
+                operator=PLUS(1, 21),
+                arguments=[
+                    KatExpression(
+                        operator=PLUS(1, 19),
+                        arguments=[NUMBER(1, 18, "1"), NUMBER(1, 20, "2")],
+                        extra=[],
+                    ),
+                    NUMBER(1, 22, "3"),
+                ],
+                extra=[],
+            ),
+        ),
+        (
+            "-1+2-3+4",
+            KatExpression(
+                operator=PLUS(1, 24),
+                arguments=[
+                    KatExpression(
+                        operator=MINUS(1, 22),
+                        arguments=[
+                            KatExpression(
+                                operator=PLUS(1, 20),
+                                arguments=[
+                                    KatFunction(
+                                        directive=MINUS(1, 18),
+                                        arguments=[
+                                            KatArgument(
+                                                value=NUMBER(1, 19, "1"), extra=[]
+                                            )
+                                        ],
+                                        extra=[],
+                                    ),
+                                    NUMBER(1, 21, "2"),
+                                ],
+                                extra=[],
+                            ),
+                            NUMBER(1, 23, "3"),
+                        ],
+                        extra=[],
+                    ),
+                    NUMBER(1, 25, "4"),
+                ],
+                extra=[],
+            ),
+        ),
+    ),
+)
+def test_nested_expression(parser, expression, expected):
+    assert parser.parse(f"fake_element el1 {expression}") == KatScript(
+        arguments=[
+            KatElement(
+                directive=NAME(1, 1, "fake_element"),
+                name=NAME(1, 14, "el1"),
+                arguments=[KatArgument(value=expected, extra=[])],
+                extra=[SPACE(1, 13), SPACE(1, 17)],
+            )
+        ],
+        extra=[],
     )
 
-    model = parser.parse("laser l1 (1-cos(2*8.8))/2")
-    assert model.l1.P.value == (
-        Constant(1) - FUNCTIONS["cos"](Constant(2) * Constant(8.8))
-    ) / Constant(2)
 
-    model = parser.parse("laser l1 cos(1.8446744073709552923592595329252523523e+19)")
-    assert model.l1.P.value == FUNCTIONS["cos"](
-        Constant(1.8446744073709552923592595329252523523e19)
+@pytest.mark.parametrize(
+    "expression,expected",
+    (
+        (
+            "(1)",
+            KatGroupedExpression(
+                expression=NUMBER(1, 19, "1"), extra=[LPAREN(1, 18), RPAREN(1, 20)]
+            ),
+        ),
+        (
+            "(((1)))",
+            KatGroupedExpression(
+                expression=KatGroupedExpression(
+                    expression=KatGroupedExpression(
+                        expression=NUMBER(1, 21, "1"),
+                        extra=[LPAREN(1, 20), RPAREN(1, 22)],
+                    ),
+                    extra=[LPAREN(1, 19), RPAREN(1, 23)],
+                ),
+                extra=[LPAREN(1, 18), RPAREN(1, 24)],
+            ),
+        ),
+        (
+            "(((((1)))))",
+            KatGroupedExpression(
+                expression=KatGroupedExpression(
+                    expression=KatGroupedExpression(
+                        expression=KatGroupedExpression(
+                            expression=KatGroupedExpression(
+                                expression=NUMBER(1, 23, "1"),
+                                extra=[LPAREN(1, 22), RPAREN(1, 24)],
+                            ),
+                            extra=[LPAREN(1, 21), RPAREN(1, 25)],
+                        ),
+                        extra=[LPAREN(1, 20), RPAREN(1, 26)],
+                    ),
+                    extra=[LPAREN(1, 19), RPAREN(1, 27)],
+                ),
+                extra=[LPAREN(1, 18), RPAREN(1, 28)],
+            ),
+        ),
+    ),
+)
+def test_parentheses(parser, expression, expected):
+    assert parser.parse(f"fake_element el1 {expression}") == KatScript(
+        arguments=[
+            KatElement(
+                directive=NAME(1, 1, "fake_element"),
+                name=NAME(1, 14, "el1"),
+                arguments=[KatArgument(value=expected, extra=[])],
+                extra=[SPACE(1, 13), SPACE(1, 17)],
+            )
+        ],
+        extra=[],
     )
 
 
-@pytest.mark.xfail(message="See !33")
-def test_expressions_with_references_as_non_model_parameter_arguments_are_invalid(
-    parser,
-):
-    """Test that non model parameter arguments cannot be expressions containing references.
+@pytest.mark.parametrize(
+    "expression,expected",
+    (
+        # Standard precendence.
+        (
+            "2+3*4",
+            KatExpression(
+                operator=PLUS(1, 19),
+                arguments=[
+                    NUMBER(1, 18, "2"),
+                    KatExpression(
+                        operator=TIMES(1, 21),
+                        arguments=[NUMBER(1, 20, "3"), NUMBER(1, 22, "4")],
+                        extra=[],
+                    ),
+                ],
+                extra=[],
+            ),
+        ),
+        (
+            "3*4+2",
+            KatExpression(
+                operator=PLUS(1, 21),
+                arguments=[
+                    KatExpression(
+                        operator=TIMES(1, 19),
+                        arguments=[NUMBER(1, 18, "3"), NUMBER(1, 20, "4")],
+                        extra=[],
+                    ),
+                    NUMBER(1, 22, "2"),
+                ],
+                extra=[],
+            ),
+        ),
+        (
+            "3+5**2",
+            KatExpression(
+                operator=PLUS(1, 19),
+                arguments=[
+                    NUMBER(1, 18, "3"),
+                    KatExpression(
+                        operator=POWER(1, 21),
+                        arguments=[NUMBER(1, 20, "5"), NUMBER(1, 23, "2"),],
+                        extra=[],
+                    ),
+                ],
+                extra=[],
+            ),
+        ),
+        (
+            "4**3**2",
+            KatExpression(
+                operator=POWER(1, 19),
+                arguments=[
+                    NUMBER(1, 18, "4"),
+                    KatExpression(
+                        operator=POWER(1, 22),
+                        arguments=[NUMBER(1, 21, "3"), NUMBER(1, 24, "2")],
+                        extra=[],
+                    ),
+                ],
+                extra=[],
+            ),
+        ),
+        (
+            "10/5/2",
+            KatExpression(
+                operator=DIVIDE(1, 22),
+                arguments=[
+                    KatExpression(
+                        operator=DIVIDE(1, 20),
+                        arguments=[NUMBER(1, 18, "10"), NUMBER(1, 21, "5")],
+                        extra=[],
+                    ),
+                    NUMBER(1, 23, "2"),
+                ],
+                extra=[],
+            ),
+        ),
+        # Bracket-enforced precendence.
+        (
+            "(3*5)**2",
+            KatExpression(
+                operator=POWER(1, 23),
+                arguments=[
+                    KatGroupedExpression(
+                        expression=KatExpression(
+                            operator=TIMES(1, 20),
+                            arguments=[NUMBER(1, 19, "3"), NUMBER(1, 21, "5")],
+                            extra=[],
+                        ),
+                        extra=[LPAREN(1, 18), RPAREN(1, 22)],
+                    ),
+                    NUMBER(1, 25, "2"),
+                ],
+                extra=[],
+            ),
+        ),
+        (
+            "(2+3)*4",
+            KatExpression(
+                operator=TIMES(1, 23),
+                arguments=[
+                    KatGroupedExpression(
+                        expression=KatExpression(
+                            operator=PLUS(1, 20),
+                            arguments=[NUMBER(1, 19, "2"), NUMBER(1, 21, "3")],
+                            extra=[],
+                        ),
+                        extra=[LPAREN(1, 18), RPAREN(1, 22)],
+                    ),
+                    NUMBER(1, 24, "4"),
+                ],
+                extra=[],
+            ),
+        ),
+        (
+            "(4**3)**2",
+            KatExpression(
+                operator=POWER(1, 24),
+                arguments=[
+                    KatGroupedExpression(
+                        expression=KatExpression(
+                            operator=POWER(1, 20),
+                            arguments=[NUMBER(1, 19, "4"), NUMBER(1, 22, "3")],
+                            extra=[],
+                        ),
+                        extra=[LPAREN(1, 18), RPAREN(1, 23)],
+                    ),
+                    NUMBER(1, 26, "2"),
+                ],
+                extra=[],
+            ),
+        ),
+        (
+            "10/(5/2)",
+            KatExpression(
+                operator=DIVIDE(1, 20),
+                arguments=[
+                    NUMBER(1, 18, "10"),
+                    KatGroupedExpression(
+                        expression=KatExpression(
+                            operator=DIVIDE(1, 23),
+                            arguments=[NUMBER(1, 22, "5"), NUMBER(1, 24, "2")],
+                            extra=[],
+                        ),
+                        extra=[LPAREN(1, 21), RPAREN(1, 25)],
+                    ),
+                ],
+                extra=[],
+            ),
+        ),
+    ),
+)
+def test_precendence(parser, expression, expected):
+    assert parser.parse(f"fake_element el1 {expression}") == KatScript(
+        arguments=[
+            KatElement(
+                directive=NAME(1, 1, "fake_element"),
+                name=NAME(1, 14, "el1"),
+                arguments=[KatArgument(value=expected, extra=[])],
+                extra=[SPACE(1, 13), SPACE(1, 17)],
+            )
+        ],
+        extra=[],
+    )
 
-    See #130.
+
+@pytest.mark.parametrize(
+    "sign,expression",
+    (
+        # Integers.
+        ("+", "0"),
+        ("-", "0"),
+        ("+", "15"),
+        ("-", "15"),
+        ("+", "50505"),
+        ("-", "50505"),
+        ## Long.
+        ("+", "123141242151251616110"),
+        ("-", "123141242151251616110"),
+        # Floats.
+        ("+", "0.0"),
+        ("-", "0.0"),
+        ("+", "15.151"),
+        ("-", "15.151"),
+        ## Scientific.
+        ("+", "0.e7"),
+        ("-", "0.e7"),
+        ("+", "0.0e7"),
+        ("-", "0.0e7"),
+        ("+", "1.23e7"),
+        ("-", "1.23e7"),
+        ("+", "1.23e+7"),
+        ("-", "1.23e+7"),
+        ("+", "1.23e-7"),
+        ("-", "1.23e-7"),
+        ## Infinities.
+        ("+", "inf"),
+        ("-", "inf"),
+        ## Imaginaries.
+        ("+", "0j"),
+        ("-", "0j"),
+        ("+", "0.j"),
+        ("-", "0.j"),
+        ("+", "0.0j"),
+        ("-", "0.0j"),
+        ("+", "10j"),
+        ("-", "10j"),
+        ("+", "1.32j"),
+        ("-", "1.32j"),
+        ## Scientific.
+        ("+", "0e7j"),
+        ("-", "0e7j"),
+        ("+", "0.e7j"),
+        ("-", "0.e7j"),
+        ("+", "0.0e7j"),
+        ("-", "0.0e7j"),
+        ("+", "1.23e7j"),
+        ("-", "1.23e7j"),
+        ("+", "1.23e+7j"),
+        ("-", "1.23e+7j"),
+        ("+", "1.23e-7j"),
+        ("-", "1.23e-7j"),
+        ## Infinities.
+        ("+", "infj"),
+        ("-", "infj"),
+    ),
+)
+def test_unary_number(parser, sign, expression):
+    """Test unary numbers.
+
+    Unary numbers like -1 get parsed into the function MINUS(1). That means the number is always
+    parsed without the sign and the sign determines the function (MINUS or PLUS).
     """
-    # Positional.
-    with pytest.raises(KatParserError, match=r"not expression"):
-        parser.parse(
-            """
-            var order 2
-            modulator mod1 10M 0.1 1+&order.value
-            """
-        )
-    # Keyword.
-    with pytest.raises(KatParserError, match=r"not expression"):
-        parser.parse(
-            """
-            var order 2
-            modulator mod1 10M 0.1 order=1+&order.value
-            """
-        )
+    assert parser.parse(f"fake_element el1 {sign}{expression}") == KatScript(
+        arguments=[
+            KatElement(
+                directive=NAME(1, 1, "fake_element"),
+                name=NAME(1, 14, "el1"),
+                arguments=[
+                    KatArgument(
+                        value=KatFunction(
+                            directive=MINUS(1, 18) if sign == "-" else PLUS(1, 18),
+                            arguments=[
+                                KatArgument(value=NUMBER(1, 19, expression), extra=[])
+                            ],
+                            extra=[],
+                        ),
+                        extra=[],
+                    ),
+                ],
+                extra=[SPACE(1, 13), SPACE(1, 17)],
+            )
+        ],
+        extra=[],
+    )
+
+
+@pytest.mark.parametrize(
+    "expression,expected",
+    (
+        (
+            # Empty functions parse instead as statements (via the `nestable_statement` production).
+            # This is corrected in the build step.
+            "a()",
+            KatFunction(
+                directive=NAME(1, 18, "a"),
+                arguments=[],
+                extra=[LPAREN(1, 19), RPAREN(1, 20)],
+            ),
+        ),
+        (
+            "a(3.141)",
+            KatFunction(
+                directive=NAME(1, 18, "a"),
+                arguments=[KatArgument(value=NUMBER(1, 20, "3.141"), extra=[])],
+                extra=[LPAREN(1, 19), RPAREN(1, 25)],
+            ),
+        ),
+        (
+            "b(1, 2, 3)",
+            KatFunction(
+                directive=NAME(1, 18, "b"),
+                arguments=[
+                    KatArgument(value=NUMBER(1, 20, "1"), extra=[]),
+                    KatArgument(value=NUMBER(1, 23, "2"), extra=[]),
+                    KatArgument(value=NUMBER(1, 26, "3"), extra=[]),
+                ],
+                extra=[
+                    LPAREN(1, 19),
+                    COMMA(1, 21),
+                    SPACE(1, 22),
+                    COMMA(1, 24),
+                    SPACE(1, 25),
+                    RPAREN(1, 27),
+                ],
+            ),
+        ),
+        (
+            "a(a(a(1), 2), 3, 4)",
+            KatFunction(
+                directive=NAME(1, 18, "a"),
+                arguments=[
+                    KatArgument(
+                        value=KatFunction(
+                            directive=NAME(1, 20, "a"),
+                            arguments=[
+                                KatArgument(
+                                    value=KatFunction(
+                                        directive=NAME(1, 22, "a"),
+                                        arguments=[
+                                            KatArgument(
+                                                value=NUMBER(1, 24, "1"), extra=[]
+                                            )
+                                        ],
+                                        extra=[LPAREN(1, 23), RPAREN(1, 25)],
+                                    ),
+                                    extra=[],
+                                ),
+                                KatArgument(value=NUMBER(1, 28, "2"), extra=[]),
+                            ],
+                            extra=[
+                                LPAREN(1, 21),
+                                COMMA(1, 26),
+                                SPACE(1, 27),
+                                RPAREN(1, 29),
+                            ],
+                        ),
+                        extra=[],
+                    ),
+                    KatArgument(value=NUMBER(1, 32, "3"), extra=[]),
+                    KatArgument(value=NUMBER(1, 35, "4"), extra=[]),
+                ],
+                extra=[
+                    LPAREN(1, 19),
+                    COMMA(1, 30),
+                    SPACE(1, 31),
+                    COMMA(1, 33),
+                    SPACE(1, 34),
+                    RPAREN(1, 36),
+                ],
+            ),
+        ),
+    ),
+)
+def test_function(parser, expression, expected):
+    assert parser.parse(f"fake_element el1 {expression}") == KatScript(
+        arguments=[
+            KatElement(
+                directive=NAME(1, 1, "fake_element"),
+                name=NAME(1, 14, "el1"),
+                arguments=[KatArgument(value=expected, extra=[])],
+                extra=[SPACE(1, 13), SPACE(1, 17)],
+            )
+        ],
+        extra=[],
+    )

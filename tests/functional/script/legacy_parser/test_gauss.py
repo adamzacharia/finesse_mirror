@@ -3,7 +3,7 @@
 import pytest
 
 
-def test_nonexistent_node_invalid(legacy_parser):
+def test_nonexistent_node_invalid(parser):
     """
     Test that creating a gauss command with a component/node that
     doesn't exist throws an error.
@@ -11,7 +11,7 @@ def test_nonexistent_node_invalid(legacy_parser):
     See #221.
     """
     with pytest.raises(Exception):
-        legacy_parser.parse(
+        parser.parse(
             """
             l laser 2.5 0.0 0.0 n1
             s s1 1 n1 n2

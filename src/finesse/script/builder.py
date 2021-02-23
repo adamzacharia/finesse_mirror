@@ -1,273 +1,659 @@
-"""Model builder for parsed statements."""
+"""Kat model builder.
 
-import re
+Sean Leavey <sean.leavey@ligo.org>
+"""
+
 import logging
-
-import networkx as nx
-from networkx.algorithms.dag import topological_sort
-from networkx.exception import NetworkXUnfeasible
-
-from .base import BaseKatParser
+from collections import defaultdict, ChainMap
+from io import StringIO
+import re
+from networkx import topological_sort, simple_cycles, NetworkXUnfeasible
+from .. import Model
+from ..parameter import ResolvingParameter
+from ..utilities import option_list, ngettext
 from .spec import KatSpec
-from .lexer import KatLexer
-from .parser import KatYACC, BaseClosure
-from .exceptions import KatParserError, KatReferenceError, DirectiveNotFoundError
-from ..utilities import ngettext, option_list
+from .graph import KatGraph, KatNodeType, KatEdgeType
+from .containers import (
+    KatToken,
+    KatBooleanToken,
+    KatNumberToken,
+    KatStringToken,
+    KatReferenceToken,
+    KatScript,
+    KatElement,
+    KatFunction,
+    KatArgument,
+    KatGroupedExpression,
+    KatExpression,
+    KatArray,
+)
+from .parser import KatParser
+from .exceptions import KatScriptError
+from .util import duplicates
 
 LOGGER = logging.getLogger(__name__)
 
 
-class KatParser(BaseKatParser):
-    """Kat script lexer, parser and builder.
+class KatBuilder:
+    """Kat model builder."""
 
-    Notes
-    -----
-    This object should not maintain any model- or component-specific state.
-    """
+    # Map of production types to node filler methods.
+    _ITEM_FILLERS = {
+        KatToken: "_fill_token",
+        KatBooleanToken: "_fill_token",
+        KatNumberToken: "_fill_token",
+        KatStringToken: "_fill_token",
+        KatReferenceToken: "_fill_parameter_reference",
+        KatScript: "_fill_script",
+        KatElement: "_fill_element",
+        KatFunction: "_fill_function",
+        KatArgument: "_fill_argument",
+        KatGroupedExpression: "_fill_grouped_expression",
+        KatExpression: "_fill_expression",
+        KatArray: "_fill_array",
+    }
 
-    def __init__(self):
-        super().__init__()
-        self.text = None
+    def __init__(self, spec=None):
+        if spec is None:
+            spec = KatSpec()
 
-    def _parse(self, text):
-        """Parses kat code into an abstract syntax tree.
+        self.spec = spec
+        self.graph = None
+        self._parser = None
+        self._parameter_dependencies = None
+        self._self_referencing_parameters = None
 
-        Parameters
-        ----------
-        text : str
-            String containing the kat code to be parsed.
+    @property
+    def script(self):
+        return self._parser.script
 
-        Returns
-        -------
-        :class:`.KatYACC`
-            The parser object containing the parsed abstract syntax tree.
+    def build(self, string, **kwargs):
+        return self.build_file(StringIO(string), **kwargs)
 
-        Raises
-        ------
-        :class:`.KatParserError`
-            If an error occurs during parsing.
-        """
-        # As we have no way of detecting EOF and calling pop_state() from within the component
-        # lexer, we must ensure that all files end in a newline.
-        self.text = f"{text}\n"
+    def build_file(self, fobj, model=None, resolve=True, compile_=True):
+        """Build the contents of the specified file."""
+        # Reset state.
+        self._parser = KatParser()
+        self.graph = KatGraph()
+        self._parameter_dependencies = []
+        self._self_referencing_parameters = {}
 
-        lexer = KatLexer()
-        tokens = lexer.tokenize(self.text)
+        script = self._parser.parse_file(fobj)
+        self._fill(self.graph.ROOT_NODE_NAME, script)
 
-        parser = KatYACC(self.text)
+        # At this stage there shouldn't be any dependencies between branches.
+        assert self.graph.is_tree()
 
-        try:
-            parser.parse(tokens)
-        except DirectiveNotFoundError as e:
-            # A directive was not found.
-            msg = str(e)
+        if resolve:
+            self._resolve()
 
-            # Try to figure out what the user meant.
-            possibilities = [
-                f"'{guess}'" for guess in KatSpec().match_fuzzy_directive(e.directive)
-            ]
+            if compile_:
+                if model is None:
+                    model = Model()
 
-            if possibilities:
-                msg += f" Perhaps you meant {option_list(possibilities)}?"
+                return self._compile(self.graph.ROOT_NODE_NAME, model)
 
-            raise KatParserError.with_syntax_error(
-                msg, e.lineno, e.index, script=self.text
-            ) from e
+    @property
+    def _directive_functions(self):
+        return ChainMap(self.spec.commands, self.spec.analyses)
 
-        # Sort and throw errors from tokenisation and parsing that weren't thrown immediately (e.g.
-        # unclosed delimiters).
-        errors = sorted(
-            lexer.errors + parser.errors,
-            key=lambda tup: tup[1] if tup[1] is not None else float("inf"),
-        )
-        if errors:
-            raise KatParserError.with_syntax_errors(errors, self.text)
+    @property
+    def _expression_functions(self):
+        return ChainMap(self.spec.expression_functions, self.spec.unary_operators)
 
-        return parser
+    @property
+    def _available_functions(self):
+        return ChainMap(self._directive_functions, self._expression_functions)
 
-    def _build(self, parser, model):
-        """Updates the specified model using the parsed syntax.
-
-        Parameters
-        ----------
-        parser : :class:`.KatYACC`
-            The parser object containing the parsed abstract syntax tree.
-
-        model : :class:`.Model`
-            Model object to update.
-
-        Returns
-        -------
-        :class:`.Model`
-            The updated model.
-
-        Raises
-        ------
-        :class:`.KatParserError`
-            If an error occurs during building.
-        """
-
-        def build_from(node_names):
-            for node_name in node_names:
-                try:
-                    ast_node = parser.ast.nodes[node_name]
-
-                    # Get the statement stored as node data for the node name.
-                    statement = ast_node["statement"]
-                except KeyError as e:
-                    # The statement refers to another statement that's not in the current text.
-                    # Check if it's already in the model (e.g. if the user is parsing into an
-                    # existing model).
-                    if node_name not in model.elements:
-                        raise KatReferenceError(node_name, model) from e
-
-                    # The node name is a reference from a parsed statement that exists in the model
-                    # already, so we don't need to build it.
-                    continue
-
-                self._build_statement(statement, model)
-
-        def node_build_order(graph):
-            # Get the nodes to build in topological order, i.e. the order that ensures dependent
-            # statements are parsed ahead of dependee statements. There are some exceptions such as
-            # cavities which have an indirect requirement to be parsed last.
-            try:
-                # Convert to list to avoid issues from changing graph during iteration later.
-                return list(topological_sort(graph))
-            except NetworkXUnfeasible:
-                # The script contains at least one cyclic dependency. Work out what causes them.
-                from networkx.algorithms.cycles import simple_cycles
-
-                cyclic_statements = []
-                for cycle_nodes in simple_cycles(parser.ast):
-                    cyclic_statements.append(
-                        [parser.ast.nodes[node]["statement"] for node in cycle_nodes]
-                    )
-
-                raise KatParserError.with_cyclic_statements(cyclic_statements)
-
-        # Split the nodes into groups depending on whether they descend from a node with the
-        # "build_last" flag.
-        first_build_nodes = set(parser.ast.nodes)
-        second_build_nodes = set()
-        for node, statement in parser.ast.nodes(data="statement"):
-            if (
-                not getattr(statement, "build_last", False)
-                or node in second_build_nodes
-            ):
-                continue
-
-            # All nodes that descend from (depend on) specified node.
-            descendants = nx.algorithms.dag.descendants(parser.ast, node)
-
-            # Move node and descendants from first to second build step.
-            first_build_nodes.remove(node)
-            first_build_nodes.difference_update(descendants)
-            second_build_nodes.add(node)
-            second_build_nodes.update(descendants)
-
-        first_build_subgraph = parser.ast.subgraph(first_build_nodes)
-        first_build_order = node_build_order(first_build_subgraph)
-        LOGGER.debug(f"First pass build order: {', '.join(first_build_order)}")
-
-        # First build pass. Most elements will be built here, but some that have implicit
-        # dependencies (e.g. cavities) or that depend on an element with implicit dependencies (e.g.
-        # cavity property detectors) will not necessarily build here due to the topological order.
-        build_from(first_build_order)
-
-        # Compute the topological order for the nodes ignored in the last step.
-        second_build_subgraph = parser.ast.subgraph(second_build_nodes)
-        second_build_order = node_build_order(second_build_subgraph)
-        LOGGER.debug(f"Second pass build order: {', '.join(second_build_order)}")
-
-        # Second build pass: all the elements that weren't built in the first step, such as
-        # cavities, and those that depend on these elements.
-        build_from(second_build_order)
-
-        if model.analysis is None:
-            # No analysis was set by the script. Default to noxaxis.
-            analysis = KatSpec().actions["noxaxis"]()
-            LOGGER.info(f"No analysis specified; defaulting to '{analysis.name}'.")
-            model.analysis = analysis
-
-        return model
-
-    def _build_statement(self, statement, model):
-        LOGGER.debug(f"Building {statement!s} into {model!r}.")
+    def _fill(self, path, value, **attributes):
+        assert path not in self.graph
 
         try:
-            # Resolve closures to instead point to the real Python objects.
-            self._resolve_closures(model, statement.args, statement.kwargs)
-
-            # Do what the instruction is supposed to do: add the component to the model,
-            # set the model field, etc.
-            statement.adapter.apply(model, statement)
-        except Exception as e:
-            # Actions set the particular sub-statement that caused the error.
-            statement = getattr(e, "statement", statement)
-
-            # Replace the called method name with the instruction's canonical name.
-            msg = re.sub(
-                r"(\<lambda\>|\w+)\(\)", f"'{statement.user_directive}'", e.args[0],
+            attribute_filler = self._ITEM_FILLERS[type(value)]
+        except KeyError:
+            raise RuntimeError(
+                f"don't know how to handle a '{value.__class__.__name__}' item"
             )
 
-            if isinstance(e, TypeError):
-                # Compile some patterns to use to figure out why the call failed.
-                unexpected_kwarg = re.match(
-                    fr"'{statement.user_directive}' got an unexpected keyword argument '\w+'",
-                    msg,
+        attributes.update(getattr(self, attribute_filler)(value, path))
+        self.graph.add_node(path, **attributes)
+
+        if hasattr(value, "arguments"):
+            # Assemble arguments.
+            for order, argument in enumerate(value.arguments):
+                arg_path = self._fill(self.graph.item_node_name(order, path), argument)
+                self.graph.add_edge(
+                    arg_path, path, type=KatEdgeType.ARGUMENT, order=order
                 )
-                too_many_args = re.match(
-                    fr"'{statement.user_directive}' takes (\d+) positional arguments? but (\d+) "
-                    fr"were given",
-                    msg,
-                )
 
-                if unexpected_kwarg:
-                    kwarglist = ", ".join(statement.adapter.signature_keyword_args)
-                    msg = f"{msg} (available keyword arguments: {kwarglist})"
-                elif too_many_args:
-                    # Positional args issue.
-                    arglist = ", ".join(statement.adapter.signature_positional_args)
-                    supported_nargs = statement.adapter.signature_type_nargs
-                    extra_nargs = statement.adapter.signature_type_extra_nargs
+        return path
 
-                    argstr = ngettext(
-                        supported_nargs, "argument", "arguments", sub=False
-                    )
-                    ngiven = int(too_many_args.group(2)) - extra_nargs
+    def _fill_token(self, token, path):
+        attributes = {"token": token}
+        if token.type == "NAME":
+            # This could be a keyword, constant or parameter reference.
+            name = token.value
 
-                    msg = (
-                        f"'{statement.user_directive}' takes {supported_nargs} positional "
-                        f"{argstr} ({arglist}) but {ngiven} were given"
-                    )
+            if name in self.spec.keywords:
+                token_type = KatNodeType.KEYWORD
+            elif name in self.spec.constants:
+                token_type = KatNodeType.CONSTANT
+            else:
+                # Assume this is a parameter like `l1.P`.
+                self._parameter_dependencies.append(path)
+                token_type = KatNodeType.PARAMETER
+        else:
+            # This is some other token like a number or string.
+            token_type = KatNodeType.VALUE
 
-            # Update the exception message.
-            e.args = (msg, *e.args[1:]) if len(e.args) >= 1 else (msg,)
+        attributes["type"] = token_type
 
-            # Raise exception with bad line.
-            raise KatParserError.with_parsed_statement(e, statement, self.text)
+        return attributes
 
-    def _resolve_closures(self, model, args, kwargs):
-        """Resolve statement closures to point to their real model targets.
+    def _fill_parameter_reference(self, token, path):
+        attributes = {"token": token, "type": KatNodeType.PARAMETER_REFERENCE}
+        self._parameter_dependencies.append(path)
+        return attributes
 
-        This replaces in the passed `args` and `kwargs` data structures closures encapsulating
-        parameters like `m1.p2.o`, `&l1.P`, `1-&l1.P`, etc. with objects that are either themselves
-        part of the model (e.g. :class:`.Mirror`) or contain references to the model (e.g.
-        :class:`.ParameterRef` or :class:`.Operation`).
+    def _fill_script(self, script, path):
+        return {"type": KatNodeType.ROOT, "extra_tokens": script.extra}
+
+    def _fill_element(self, element, path):
+        directive_token = element.directive
+        attributes = {
+            "token": element.directive,
+            "name_token": element.name,
+            "type": KatNodeType.ELEMENT,
+            "extra_tokens": element.extra,
+        }
+        if directive_token.value not in self.spec.elements:
+            raise KatFillError(
+                f"unknown element '{directive_token.raw_value}'",
+                self.script,
+                directive_token,
+            )
+
+        return attributes
+
+    def _fill_function(self, function, path):
+        directive_token = function.directive
+        attributes = {
+            "token": directive_token,
+            "type": KatNodeType.FUNCTION,
+            "extra_tokens": function.extra,
+        }
+        if directive_token.value not in self._available_functions:
+            raise KatFillError(
+                f"unknown function '{directive_token.raw_value}'",
+                self.script,
+                directive_token,
+            )
+
+        return attributes
+
+    def _fill_argument(self, argument, path):
+        attributes = {"type": KatNodeType.ARGUMENT, "extra_tokens": argument.extra}
+        if argument.is_keyword:
+            attributes["key_token"] = argument.name
+        value_path = self._fill(
+            self.graph.item_node_name("value", path), argument.value
+        )
+        self.graph.add_edge(value_path, path, type=KatEdgeType.ARGUMENT_VALUE)
+        return attributes
+
+    def _fill_grouped_expression(self, group, path):
+        attributes = {
+            "type": KatNodeType.GROUPED_EXPRESSION,
+            "extra_tokens": group.extra,
+        }
+        expression_path = self._fill(
+            self.graph.item_node_name("contents", path), group.expression
+        )
+        self.graph.add_edge(expression_path, path, type=KatEdgeType.ARGUMENT, order=0)
+        return attributes
+
+    def _fill_expression(self, expression, path):
+        operator_token = expression.operator
+        attributes = {"type": KatNodeType.EXPRESSION, "operator_token": operator_token}
+        if operator_token.value not in self.spec.binary_operators:
+            raise KatFillError(
+                f"unknown expression operator '{operator_token.raw_value}'",
+                self.script,
+                expression.operator,
+            )
+        return attributes
+
+    def _fill_array(self, array, path):
+        attributes = {"type": KatNodeType.ARRAY, "extra_tokens": array.extra}
+        return attributes
+
+    def _resolve(self):
+        """Resolve references and perform sanity checks on the graph.
+
+        Dependencies due to parameters (e.g. `m1.p1.o`) and parameter references (e.g. `&l1.P`)
+        are created by drawing edges to the relevant nodes, transforming the parse tree into a
+        graph.
+
+        This additionally checks that:
+
+        - element names are unique,
+        - keyword arguments aren't defined in duplicate, and
+        - no cycles exist due to dependencies (i.e. if a reference depends on the referencing
+          component or its ancestors in any way).
+
+        The `order` attributes of the root edges are overwritten using a topological sort to ensure
+        the resulting graph is built in a way that most types of dependency can be resolved.
         """
-        for index, value in enumerate(args):
-            if isinstance(value, tuple):
-                # This is an action; value is (action_name, (args, kwargs)). Resolve nested
-                # args/kwargs.
-                self._resolve_closures(model, *value[1])
-            elif isinstance(value, BaseClosure):
-                args[index] = value(model)
+        # Various types of node that we need to validate.
+        elements = defaultdict(list)
+        singular_directives = defaultdict(list)
+        analyses = []
 
-        for key, value in kwargs.items():
-            if isinstance(value, tuple):
-                # This is an action; value is (action_name, (args, kwargs)). Resolve nested
-                # args/kwargs.
-                self._resolve_closures(model, *value[1])
-            elif isinstance(value, BaseClosure):
-                kwargs[key] = value(model)
+        for node, data in self.graph.root_directive_nodes(data=True):
+            node_type = data["type"]
+            token = data["token"]
+            directive = token.value
+
+            if node_type in KatNodeType.DIRECTIVE_NODES:
+                if node_type in KatNodeType.ELEMENT:
+                    try:
+                        adapter = self._element_adapter(directive)
+                    except ValueError as e:
+                        raise KatFillError(e, self.script, token)
+                    elements[data["name_token"].value].append(node)
+                elif node_type in KatNodeType.FUNCTION:
+                    try:
+                        adapter = self._function_adapter(directive)
+                    except ValueError as e:
+                        raise KatFillError(e, self.script, token)
+
+                    if directive in self.spec.analyses:
+                        analyses.append(token)
+
+                if adapter.singular:
+                    singular_directives[directive].append(node)
+
+                # Check for duplicate keyword arguments.
+                dupekvs = duplicates(
+                    [
+                        self.graph.nodes[node]["key_token"]
+                        for node in self.graph.argument_nodes(node)
+                        if "key_token" in self.graph.nodes[node]
+                    ],
+                    key=lambda token: token.raw_value,
+                )
+                if dupekvs:
+                    keys, dupetokens = zip(*dupekvs)
+                    keylist = option_list([f"'{key}'" for key in keys], final_sep="and")
+                    msg = ngettext(
+                        len(keys),
+                        f"duplicate arguments with key {keylist}",
+                        f"duplicate arguments with keys {keylist}",
+                        sub=False,
+                    )
+                    error_tokens = [
+                        [token] for tokens in dupetokens for token in tokens
+                    ]
+                    raise KatScriptError(msg, self.script, error_tokens)
+
+        for directive, nodes in singular_directives.items():
+            if len(nodes) > 1:
+                raise KatScriptError(
+                    f"there can only be one '{directive}' directive",
+                    self.script,
+                    [[self.graph.nodes[node]["token"]] for node in nodes],
+                )
+
+        for name, nodes in elements.items():
+            if len(nodes) > 1:
+                raise KatScriptError(
+                    f"multiple elements with name '{name}'",
+                    self.script,
+                    [[self.graph.nodes[node]["name_token"]] for node in nodes],
+                )
+
+        # Check that there isn't more than one root analysis.
+        if len(analyses) > 1:
+            raise KatScriptError(
+                "duplicate analysis trees (combine with 'series' or 'parallel')",
+                self.script,
+                [[token] for token in analyses],
+            )
+
+        # Create a copy of the graph with just the root directives.
+        root_directive_graph = self.graph.root_directive_graph().copy()
+
+        # Create dependencies for parameters and parameter references.
+        for source_param_path in self._parameter_dependencies:
+            source_directive_path = self.graph.path_branch_base(source_param_path)
+            source_token = self.graph.nodes[source_param_path]["token"]
+
+            # Targets may not exist in the current script; they may already be in the model prior to
+            # parsing.
+            try:
+                target_directive_path = self.graph.parameter_target_root_element_path(
+                    source_token.value
+                )
+            except ValueError:
+                LOGGER.debug(
+                    f"parameter '{source_token.raw_value}' targetted by '{source_param_path}' "
+                    f"does not exist in the script - ignoring"
+                )
+                continue
+
+            if target_directive_path == source_directive_path:
+                # This is a self-reference, which we fix in the compile step.
+                LOGGER.debug(
+                    f"self-reference {source_param_path} pointing to {source_token.value} detected"
+                )
+                self._self_referencing_parameters[
+                    source_param_path
+                ] = source_directive_path
+            else:
+                # Add the dependency in both the original graph (from the parameter token) and the
+                # directive graph (from the parameter's owning directive). We do this so we can show
+                # decent error messages to the user later.
+                self.graph.add_edge(
+                    target_directive_path,
+                    source_param_path,
+                    type=KatEdgeType.PARAMETER_DEPENDENCY,
+                )
+                root_directive_graph.add_edge(
+                    target_directive_path,
+                    source_directive_path,
+                    type=KatEdgeType.PARAMETER_DEPENDENCY,
+                )
+
+        # Reorder the root directives topologically.
+        try:
+            # Convert to list so we know immediately if there are cycles.
+            build_order = list(topological_sort(root_directive_graph))
+        except NetworkXUnfeasible:
+            # The graph contains at least one cyclic dependency. Work out the cause(s) by finding
+            # cycles using the full graph.
+            cyclic_param_nodes = set()
+            for cycle_nodes in simple_cycles(self.graph):
+                for cycle_node in cycle_nodes:
+                    data = self.graph.nodes[cycle_node]
+                    if data["type"] not in KatNodeType.DEPENDENT_NODES:
+                        # Ignore anything in the cycle that isn't a reference node (e.g.
+                        # directives).
+                        continue
+
+                    cyclic_param_nodes.add(cycle_node)
+
+            # Grab and sort the cyclic tokens in line order.
+            cyclic_parameter_tokens = sorted(
+                [self.graph.nodes[node]["token"] for node in cyclic_param_nodes],
+                key=lambda tok: tok.lineno,
+            )
+
+            raise KatCycleError(self.script, cyclic_parameter_tokens)
+
+        # Punt adapters with the `build_last` flag to the end. This allows us to ensure that
+        # statements with implicit dependencies, such as cavities, have their dependencies built
+        # before they themselves are built.
+        def build_step(item):
+            adapter = self._directive_adapter(self.graph.nodes[item]["token"].value)
+            return 1 if adapter.build_last else 0
+
+        build_order = sorted(build_order, key=build_step)
+
+        # Reorder the root edges topologically.
+        for source, target in self.graph.root_argument_edges():
+            self.graph.edges[(source, target)]["order"] = build_order.index(source)
+
+    def _compile(self, node, model):
+        data = self.graph.nodes[node]
+        nodetype = data["type"]
+
+        def compiled_arguments():
+            """Get compiled dependent arguments of the current node."""
+            return [
+                self._compile(argument_node, model)
+                for argument_node in self.graph.argument_nodes(node)
+            ]
+
+        def compiled_sig_params():
+            """Get compiled dependent arguments of the current node in Python signature form."""
+            args = []
+            kwargs = {}
+            for argument_node in self.graph.argument_nodes(node):
+                item = self._compile(argument_node, model)
+                # Argument values are returned as lists or dicts containing single items.
+                assert len(list(item)) == 1
+                if isinstance(item, dict):
+                    kwargs.update(item)
+                else:
+                    args.extend(item)
+            return args, kwargs
+
+        if nodetype in KatNodeType.COMPILER_TERMINAL_NODES:
+            # Just use the value.
+            return data["token"].value
+        elif nodetype == KatNodeType.CONSTANT:
+            # Look up the symbol corresponding to the constant.
+            return self.spec.constants[data["token"].value]
+        elif nodetype == KatNodeType.PARAMETER:
+            # Copy existing model parameter by value.
+            LOGGER.debug(f"copying {data['token'].value} value to {node}")
+            return model.reduce_get_attr(data["token"].value)
+        elif nodetype == KatNodeType.PARAMETER_REFERENCE:
+            if node in self._self_referencing_parameters:
+                # Set to special resolving symbol.
+                LOGGER.debug(
+                    f"setting {node} to ResolvingParameter as it's a self-reference"
+                )
+                return ResolvingParameter()
+            else:
+                # Copy existing model parameter by reference.
+                LOGGER.debug(f"copying {data['token'].value} reference to {node}")
+                try:
+                    return model.reduce_get_attr(data["token"].value).ref
+                except (ValueError, AttributeError) as e:
+                    # There was an error getting a reference to the target.
+                    # ValueError thrown when components don't have a default model parameter.
+                    # AttributeError thrown when a referenced parameter doesn't exist in the model.
+                    # FIXME: throw a special error from Finesse here.
+                    raise KatParameterCompilationError(e, self.script, node, self.graph)
+        elif nodetype == KatNodeType.EXPRESSION:
+            operator = self.spec.binary_operators[data["operator_token"].value]
+            arguments = compiled_arguments()
+            # Arguments are already in order.
+            assert len(arguments) == 2
+            lhs, rhs = arguments
+            return operator(lhs, rhs)
+        elif nodetype == KatNodeType.GROUPED_EXPRESSION:
+            return self._compile(
+                self.graph.grouped_expression_contents_node(node), model
+            )
+        elif nodetype == KatNodeType.ARRAY:
+            return compiled_arguments()
+        elif nodetype == KatNodeType.ARGUMENT:
+            value = self._compile(self.graph.dependent_argument_value_node(node), model)
+            if "key_token" in data:
+                return {data["key_token"].value: value}
+            return [value]
+        elif nodetype == KatNodeType.ELEMENT:
+            args, kwargs = compiled_sig_params()
+            adapter = self._element_adapter(data["token"].value)
+
+            if node in self._self_referencing_parameters:
+                # This is a self-reference.
+                LOGGER.debug(f"{node} contains a self reference - skipping")
+                # First build the object with its model parameters set to None.
+                # adapter.apply(model, args, kwargs)
+                raise NotImplementedError
+
+            # Add name to arguments.
+            name = data["name_token"].value
+            args = [name, *args]
+
+            try:
+                return adapter.compile(args, kwargs)
+            except Exception as e:
+                raise KatStatementCompilationError.with_exception(
+                    e, self.script, node, self.graph
+                )
+        elif nodetype == KatNodeType.FUNCTION:
+            function_name = data["token"].value
+
+            if function_name in self._expression_functions:
+                function = self._expression_functions[function_name]
+                args, kwargs = compiled_sig_params()
+                try:
+                    return function(*args, **kwargs)
+                except TypeError as e:
+                    # Replace 'lambda' in the function init error with the function name.
+                    args = list(e.args)
+                    args[0] = re.sub(
+                        r"(\<lambda\>(\d+)?|\w+)\(\)", f"'{function_name}'", args[0],
+                    )
+                    raise TypeError(*args)
+
+            # A directive function.
+            adapter = self._function_adapter(data["token"].value)
+            args, kwargs = compiled_sig_params()
+
+            if hasattr(adapter, "compile"):
+                try:
+                    return adapter.compile(args, kwargs)
+                except Exception as e:
+                    raise KatStatementCompilationError.with_exception(
+                        e, self.script, node, self.graph
+                    )
+
+            return args, kwargs
+        elif nodetype == KatNodeType.ROOT:
+            for argument_node in self.graph.argument_nodes(node):
+                item = self._compile(argument_node, model)
+                directive = self.graph.nodes[argument_node]["token"].value
+                adapter = self._directive_adapter(directive)
+
+                try:
+                    adapter.apply(model, item)
+                except Exception as e:
+                    raise KatStatementCompilationError.with_exception(
+                        e, self.script, argument_node, self.graph
+                    )
+
+                # Finalise self-referencing parameters.
+                for (
+                    param_path,
+                    directive_path,
+                ) in self._self_referencing_parameters.items():
+                    raise NotImplementedError
+                    # LOGGER.debug(f"finalising value of self-reference '{param_path}'")
+                    # owner_name = self.graph.nodes[directive_path]["name_token"].value
+                    # source_model_path = f"{owner_name}.{param_path}"
+                    # target_model_path = self.graph.nodes[param_path]["token"].value
+                    # model.reduce_set_attr(
+                    #     source_model_path,
+                    #     model.reduce_get_attr(target_model_path).ref
+                    # )
+
+            LOGGER.info("finished compiling model")
+            return model
+
+        raise RuntimeError(f"don't know how to compile parameter '{nodetype}'")
+
+    def _element_adapter(self, element):
+        if element := self.spec.elements.get(element):
+            return element
+
+        raise ValueError(f"could not find element corresponding to '{element}'")
+
+    def _function_adapter(self, function):
+        if command := self.spec.commands.get(function):
+            return command
+        if analysis := self.spec.analyses.get(function):
+            return analysis
+
+        raise ValueError(f"could not find function corresponding to '{function}'")
+
+    def _directive_adapter(self, directive):
+        try:
+            return self._element_adapter(directive)
+        except ValueError:
+            try:
+                return self._function_adapter(directive)
+            except ValueError:
+                raise ValueError(
+                    f"could not find directive corresponding to '{directive}'"
+                )
+
+
+class KatFillError(KatScriptError):
+    """An error with the filling of kat script productions into the graph."""
+
+    def __init__(self, message, script, item):
+        super().__init__(message, script, [[item]])
+
+
+class KatBuildError(KatScriptError):
+    """Error during the parser build step."""
+
+
+class KatCycleError(KatBuildError):
+    """Cyclic parameters."""
+
+    def __init__(self, script, cyclic_nodes):
+        # Convert list of error tokens to error item lists.
+        items = [[item] for item in cyclic_nodes]
+        super().__init__("cyclic parameters", script, items)
+
+
+class KatStatementCompilationError(KatBuildError):
+    def __init__(self, msg, script, statement_node, graph):
+        data = graph.nodes[statement_node]
+        show_item = data["token"]
+        error_items = [show_item]
+        directive = show_item.value
+
+        if msg:
+            # Replace the called Finesse Python API function name, if present, with the directive
+            # name.
+            msg = re.sub(r"(\<lambda\>|\w+)\(\)", f"'{directive}'", msg,)
+
+            # Handle specific error messages.
+            if matches := re.search(r"unexpected keyword argument '(\w+)'", msg):
+                # Unpack the matching kwarg edge and mark its token in the error.
+                kwargpath = graph.item_node_name(matches.group(1), statement_node)
+                if kwargdata := next(
+                    filter(
+                        # Ensure key_token is present (means it's a kwarg).
+                        lambda k: k[0] == kwargpath and k[1] is not None,
+                        graph.dependent_argument_nodes(
+                            statement_node, data="key_token"
+                        ),
+                    ),
+                    None,
+                ):
+                    _, key_token = kwargdata
+                    error_items.append(key_token)
+
+        super().__init__(msg, script, [error_items])
+
+
+class KatParameterCompilationError(KatBuildError):
+    def __init__(self, msg, script, param_node, graph):
+        msg = str(msg)
+        data = graph.nodes[param_node]
+        value_token = data["token"]
+        show_items = [value_token]
+
+        # Add the key if it exists.
+        try:
+            show_items.append(data["key_token"])
+        except KeyError:
+            pass
+
+        if msg:
+            if matches := re.search(r"'Model' object has no attribute '(.*)'", msg):
+                # A parameter / parameter reference made to an existing model item doesn't exist.
+                # Figure out which parameter made the reference.
+                msg = f"'{matches.group(1)}' does not exist in the model"
+                # Mark only the value.
+                show_items = [value_token]
+
+        super().__init__(msg, script, [show_items])

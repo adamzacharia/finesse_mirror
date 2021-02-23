@@ -1,12 +1,9 @@
 """Parsing and unparsing of Finesse kat files and models."""
 
-from .builder import KatParser
-from .legacy import KatParser as LegacyKatParser
-from .generator import KatGenerator
-from .exceptions import KatParserError, KatReferenceError
+from ..utilities import opened_file
 
 
-def parse(text, model=None):
+def parse(text, model=None, spec=None):
     """Parse kat script into a model.
 
     Parameters
@@ -14,36 +11,49 @@ def parse(text, model=None):
     text : str
         The kat script to parse.
 
-    model : :class:`.Model`
-        The Finesse model to add the parsed objects to.
+    model : :class:`.Model`, optional
+        The Finesse model to add the parsed objects to. Defaults to a new, empty model.
+
+    spec : :class:`.spec.BaseSpec`, optional
+        The language specification to use. Defaults to :class:`.spec.KatSpec`.
 
     Returns
     -------
     :class:`.Model`
         The parsed model.
     """
-    parser = KatParser()
-    return parser.parse(text, model=model)
+    from .builder import KatBuilder
+
+    builder = KatBuilder(spec=spec)
+    return builder.build(text, model=model)
 
 
-def parse_file(path, model=None):
+def parse_file(path, model=None, spec=None):
     """Parse kat script from a file into a model.
 
     Parameters
     ----------
-    path : str
-        The kat file path to parse.
+    path : str or :py:class:`io.FileIO`
+        The path or file object to read kat script from. If an open file object is passed, it
+        will be read from and left open. If a path is passed, it will be opened, read from, then
+        closed.
 
-    model : :class:`.Model`
-        The Finesse model to add the parsed objects to.
+    model : :class:`.Model`, optional
+        The Finesse model to add the parsed objects to. Defaults to a new, empty model.
+
+    spec : :class:`.spec.BaseSpec`, optional
+        The language specification to use. Defaults to :class:`.spec.KatSpec`.
 
     Returns
     -------
     :class:`.Model`
         The parsed model.
     """
-    parser = KatParser()
-    return parser.parse_file(path, model=model)
+    from .builder import KatBuilder
+
+    builder = KatBuilder(spec=spec)
+    with opened_file(path, "r") as fobj:
+        return builder.build_file(fobj, model=model)
 
 
 def parse_legacy(text, model=None, ignored_blocks=None):
@@ -66,7 +76,9 @@ def parse_legacy(text, model=None, ignored_blocks=None):
     :class:`.Model`
         The parsed model.
     """
-    parser = LegacyKatParser()
+    from .legacy import KatParser
+
+    parser = KatParser()
     return parser.parse(text, model=model, ignored_blocks=ignored_blocks)
 
 
@@ -75,8 +87,10 @@ def parse_legacy_file(path, model=None, ignored_blocks=None):
 
     Parameters
     ----------
-    path : str
-        The kat file path to parse.
+    path : str or :py:class:`io.FileIO`
+        The path or file object to read kat script from. If an open file object is passed, it
+        will be read from and left open. If a path is passed, it will be opened, read from, then
+        closed.
 
     model : :class:`.Model`
         The Finesse model to add the parsed objects to.
@@ -90,11 +104,14 @@ def parse_legacy_file(path, model=None, ignored_blocks=None):
     :class:`.Model`
         The parsed model.
     """
-    parser = LegacyKatParser()
-    return parser.parse_file(path, model=model, ignored_blocks=ignored_blocks)
+    from .legacy import KatParser
+
+    parser = KatParser()
+    with opened_file(path, "r") as fobj:
+        return parser.parse(fobj.read(), model=model, ignored_blocks=ignored_blocks)
 
 
-def unparse(model, **kwargs):
+def unparse(model):
     """Serialise a model to kat script.
 
     Parameters
@@ -107,8 +124,10 @@ def unparse(model, **kwargs):
     str
         The generated kat script.
     """
-    generator = KatGenerator()
-    return generator.dump(model, **kwargs)
+    from .generator import KatUnbuilder
+
+    unbuilder = KatUnbuilder()
+    return unbuilder.unbuild(model)
 
 
 def unparse_file(path, model, **kwargs):
@@ -127,8 +146,11 @@ def unparse_file(path, model, **kwargs):
     str
         The generated kat script.
     """
-    generator = KatGenerator()
-    return generator.dump_file(path, model, **kwargs)
+    from .generator import KatUnbuilder
+
+    unbuilder = KatUnbuilder()
+    with opened_file(path, "w") as fobj:
+        return unbuilder.unbuild_file(fobj, model)
 
 
 __all__ = (

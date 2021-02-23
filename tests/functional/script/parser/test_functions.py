@@ -1,0 +1,327 @@
+import pytest
+from finesse.script.containers import KatScript, KatFunction, KatArgument
+from ..util import (
+    SPACE,
+    COMMA,
+    NEWLINE,
+    NAME,
+    NUMBER,
+    EQUALS,
+    LPAREN,
+    RPAREN,
+    dedent_multiline,
+)
+
+
+@pytest.mark.parametrize(
+    "script,function",
+    (
+        (
+            # Function with 4 positional arguments.
+            "fake_function(1, 2, 3, 4)",
+            KatFunction(
+                directive=NAME(1, 1, "fake_function"),
+                arguments=[
+                    KatArgument(value=NUMBER(1, 15, "1"), extra=[]),
+                    KatArgument(value=NUMBER(1, 18, "2"), extra=[]),
+                    KatArgument(value=NUMBER(1, 21, "3"), extra=[]),
+                    KatArgument(value=NUMBER(1, 24, "4"), extra=[]),
+                ],
+                extra=[
+                    LPAREN(1, 14),
+                    COMMA(1, 16),
+                    SPACE(1, 17),
+                    COMMA(1, 19),
+                    SPACE(1, 20),
+                    COMMA(1, 22),
+                    SPACE(1, 23),
+                    RPAREN(1, 25),
+                ],
+            ),
+        ),
+        (
+            # Function with 2 positional arguments and 2 keyword arguments.
+            "fake_function(1, 2, c=3, d=4)",
+            KatFunction(
+                directive=NAME(1, 1, "fake_function"),
+                arguments=[
+                    KatArgument(value=NUMBER(1, 15, "1"), extra=[]),
+                    KatArgument(value=NUMBER(1, 18, "2"), extra=[]),
+                    KatArgument(
+                        value=NUMBER(1, 23, "3"),
+                        name=NAME(1, 21, "c"),
+                        extra=[EQUALS(1, 22)],
+                    ),
+                    KatArgument(
+                        value=NUMBER(1, 28, "4"),
+                        name=NAME(1, 26, "d"),
+                        extra=[EQUALS(1, 27)],
+                    ),
+                ],
+                extra=[
+                    LPAREN(1, 14),
+                    COMMA(1, 16),
+                    SPACE(1, 17),
+                    COMMA(1, 19),
+                    SPACE(1, 20),
+                    COMMA(1, 24),
+                    SPACE(1, 25),
+                    RPAREN(1, 29),
+                ],
+            ),
+        ),
+        (
+            # Function with 4 keyword arguments.
+            "fake_function(a=1, b=2, c=3, d=4)",
+            KatFunction(
+                directive=NAME(1, 1, "fake_function"),
+                arguments=[
+                    KatArgument(
+                        value=NUMBER(1, 17, "1"),
+                        name=NAME(1, 15, "a"),
+                        extra=[EQUALS(1, 16)],
+                    ),
+                    KatArgument(
+                        value=NUMBER(1, 22, "2"),
+                        name=NAME(1, 20, "b"),
+                        extra=[EQUALS(1, 21)],
+                    ),
+                    KatArgument(
+                        value=NUMBER(1, 27, "3"),
+                        name=NAME(1, 25, "c"),
+                        extra=[EQUALS(1, 26)],
+                    ),
+                    KatArgument(
+                        value=NUMBER(1, 32, "4"),
+                        name=NAME(1, 30, "d"),
+                        extra=[EQUALS(1, 31)],
+                    ),
+                ],
+                extra=[
+                    LPAREN(1, 14),
+                    COMMA(1, 18),
+                    SPACE(1, 19),
+                    COMMA(1, 23),
+                    SPACE(1, 24),
+                    COMMA(1, 28),
+                    SPACE(1, 29),
+                    RPAREN(1, 33),
+                ],
+            ),
+        ),
+    ),
+)
+def test_single_line(parser, script, function):
+    """Single line function."""
+    assert parser.parse(script) == KatScript(arguments=[function], extra=[])
+
+
+@pytest.mark.parametrize(
+    "script,function",
+    (
+        (
+            dedent_multiline(
+                """
+                fake_function(
+                    1, 2, 3, 4
+                )
+                """
+            ),
+            KatFunction(
+                directive=NAME(1, 1, "fake_function"),
+                arguments=[
+                    KatArgument(value=NUMBER(2, 5, "1"), extra=[]),
+                    KatArgument(value=NUMBER(2, 8, "2"), extra=[]),
+                    KatArgument(value=NUMBER(2, 11, "3"), extra=[]),
+                    KatArgument(value=NUMBER(2, 14, "4"), extra=[]),
+                ],
+                extra=[
+                    LPAREN(1, 14),
+                    NEWLINE(1, 15),
+                    SPACE(2, 1, 4),
+                    COMMA(2, 6),
+                    SPACE(2, 7),
+                    COMMA(2, 9),
+                    SPACE(2, 10),
+                    COMMA(2, 12),
+                    SPACE(2, 13),
+                    NEWLINE(2, 15),
+                    RPAREN(3, 1),
+                ],
+            ),
+        ),
+        (
+            dedent_multiline(
+                """
+                fake_function(
+                    1,
+                    2,
+                    a=3,
+                    b=4
+                )
+                """
+            ),
+            KatFunction(
+                directive=NAME(1, 1, "fake_function"),
+                arguments=[
+                    KatArgument(value=NUMBER(2, 5, "1"), extra=[]),
+                    KatArgument(value=NUMBER(3, 5, "2"), extra=[]),
+                    KatArgument(
+                        value=NUMBER(4, 7, "3"),
+                        name=NAME(4, 5, "a"),
+                        extra=[EQUALS(4, 6)],
+                    ),
+                    KatArgument(
+                        value=NUMBER(5, 7, "4"),
+                        name=NAME(5, 5, "b"),
+                        extra=[EQUALS(5, 6)],
+                    ),
+                ],
+                extra=[
+                    LPAREN(1, 14),
+                    NEWLINE(1, 15),
+                    SPACE(2, 1, 4),
+                    COMMA(2, 6),
+                    NEWLINE(2, 7),
+                    SPACE(3, 1, 4),
+                    COMMA(3, 6),
+                    NEWLINE(3, 7),
+                    SPACE(4, 1, 4),
+                    COMMA(4, 8),
+                    NEWLINE(4, 9),
+                    SPACE(5, 1, 4),
+                    NEWLINE(5, 8),
+                    RPAREN(6, 1),
+                ],
+            ),
+        ),
+    ),
+)
+def test_multi_line(parser, script, function):
+    """Multi-line function."""
+    assert parser.parse(script) == KatScript(arguments=[function], extra=[])
+
+
+@pytest.mark.parametrize(
+    "script,function",
+    (
+        (
+            "fake_function()",
+            KatFunction(
+                directive=NAME(1, 1, "fake_function"),
+                arguments=[],
+                extra=[LPAREN(1, 14), RPAREN(1, 15)],
+            ),
+        ),
+        (
+            "fake_function( )",
+            KatFunction(
+                directive=NAME(1, 1, "fake_function"),
+                arguments=[],
+                extra=[LPAREN(1, 14), SPACE(1, 15), RPAREN(1, 16)],
+            ),
+        ),
+        (
+            "fake_function(  )",
+            KatFunction(
+                directive=NAME(1, 1, "fake_function"),
+                arguments=[],
+                extra=[LPAREN(1, 14), SPACE(1, 15, 2), RPAREN(1, 17)],
+            ),
+        ),
+    ),
+)
+def test_empty_arguments(parser, script, function):
+    assert parser.parse(script) == KatScript(arguments=[function], extra=[])
+
+
+@pytest.mark.parametrize(
+    "script,function",
+    (
+        (
+            # Nested statement without parameters.
+            dedent_multiline(
+                """
+                fake_analysis(
+                    nested1(
+                        1, 2
+                    ),
+                    nested2(
+                        3, 4
+                    ),
+                    on_complete=subanalysis()
+                )
+                """
+            ),
+            KatFunction(
+                directive=NAME(1, 1, "fake_analysis"),
+                arguments=[
+                    KatArgument(
+                        value=KatFunction(
+                            directive=NAME(2, 5, "nested1"),
+                            arguments=[
+                                KatArgument(value=NUMBER(3, 9, "1"), extra=[]),
+                                KatArgument(value=NUMBER(3, 12, "2"), extra=[]),
+                            ],
+                            extra=[
+                                LPAREN(2, 12),
+                                NEWLINE(2, 13),
+                                SPACE(3, 1, 8),
+                                COMMA(3, 10),
+                                SPACE(3, 11),
+                                NEWLINE(3, 13),
+                                SPACE(4, 1, 4),
+                                RPAREN(4, 5),
+                            ],
+                        ),
+                        extra=[],
+                    ),
+                    KatArgument(
+                        value=KatFunction(
+                            directive=NAME(5, 5, "nested2"),
+                            arguments=[
+                                KatArgument(value=NUMBER(6, 9, "3"), extra=[]),
+                                KatArgument(value=NUMBER(6, 12, "4"), extra=[]),
+                            ],
+                            extra=[
+                                LPAREN(5, 12),
+                                NEWLINE(5, 13),
+                                SPACE(6, 1, 8),
+                                COMMA(6, 10),
+                                SPACE(6, 11),
+                                NEWLINE(6, 13),
+                                SPACE(7, 1, 4),
+                                RPAREN(7, 5),
+                            ],
+                        ),
+                        extra=[],
+                    ),
+                    KatArgument(
+                        value=KatFunction(
+                            directive=NAME(8, 17, "subanalysis"),
+                            arguments=[],
+                            extra=[LPAREN(8, 28), RPAREN(8, 29)],
+                        ),
+                        name=NAME(8, 5, "on_complete"),
+                        extra=[EQUALS(8, 16)],
+                    ),
+                ],
+                extra=[
+                    LPAREN(1, 14),
+                    NEWLINE(1, 15),
+                    SPACE(2, 1, 4),
+                    COMMA(4, 6),
+                    NEWLINE(4, 7),
+                    SPACE(5, 1, 4),
+                    COMMA(7, 6),
+                    NEWLINE(7, 7),
+                    SPACE(8, 1, 4),
+                    NEWLINE(8, 30),
+                    RPAREN(9, 1),
+                ],
+            ),
+        ),
+    ),
+)
+def test_nested(parser, script, function):
+    assert parser.parse(script) == KatScript(arguments=[function], extra=[])

@@ -1,0 +1,14 @@
+[tool.black]
+target-version = ['py37', 'py38']
+exclude = '''
+(
+  /(
+      \.eggs         # exclude a few common directories in the
+    | \.git          # root of the project
+    | _build
+    | build
+    | dist
+  )/
+  | src/finesse/script/parser.py
+)
+'''
