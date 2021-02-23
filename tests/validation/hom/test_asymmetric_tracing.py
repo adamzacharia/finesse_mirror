@@ -10,15 +10,15 @@ def test_reflection_from_surface_mismatch(model):
     is zero when tracing asymmetrically."""
     model.parse(
         """
-    l L0 P=1
-    s s0 L0.p1 M.p1 L=1
-    m M Rc=50
+        l L0 P=1
+        s s0 L0.p1 M.p1 L=1
+        m M Rc=50
 
-    gauss gL0 L0.p1.o w0=1m z=0
+        gauss gL0 L0.p1.o w0=1m z=0
 
-    mmd mmrx M.p1.i M.p1.o x
-    mmd mmry M.p1.i M.p1.o y
-    """
+        mmd mmrx M.p1.i M.p1.o x
+        mmd mmry M.p1.i M.p1.o y
+        """
     )
 
     model.sim_trace_config["symmetric"] = False
@@ -38,23 +38,23 @@ def test_flat_michelson_output_power(model):
     """
     model.parse(
         """
-    l L0 P=1
-    s s0 L0.p1 BS.p1 L=5
+        l L0 P=1
+        s s0 L0.p1 BS.p1 L=5
 
-    bs BS
+        bs BS
 
-    s sY BS.p2 MY.p1 L=10
-    m MY R=1 T=0
+        s sY BS.p2 MY.p1 L=10
+        m MY R=1 T=0
 
-    s sX BS.p3 MX.p1 L=10
-    m MX R=1 T=0
+        s sX BS.p3 MX.p1 L=10
+        m MX R=1 T=0
 
-    gauss gL0 L0.p1.o z=-2.5 w0=1m
+        gauss gL0 L0.p1.o z=-2.5 w0=1m
 
-    modes maxtem=0
+        pd P BS.p4.o
 
-    pd P BS.p4.o
-    """
+        modes(maxtem=0)
+        """
     )
 
     model.sim_trace_config["symmetric"] = False

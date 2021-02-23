@@ -238,6 +238,7 @@ class KatSpec(BaseSpec):
         ("readout", components.Readout),
         ("signaldiode", components.Photodiode),
         ("signaldiode1", components.Photodiode1Demod),
+        (("squeezer", "sq"), components.Squeezer),
         (("variable", "var"), components.Variable),
         # Detectors.
         (("amplitude_detector", "ad"), detectors.AmplitudeDetector),
@@ -250,12 +251,29 @@ class KatSpec(BaseSpec):
         ("fline", detectors.FieldScanLine),
         ("fpx", detectors.FieldPixel),
         ("gouy", detectors.Gouy),
+        ("mmd", detectors.ModeMismatchDetector),
         (("motion_detector", "xd"), detectors.MotionDetector),
         (("power_detector_dc", "pd"), detectors.PowerDetector),
         (("power_detector_demod_1", "pd1"), detectors.PowerDetectorDemod1),
         (("power_detector_demod_2", "pd2"), detectors.PowerDetectorDemod2),
-        # (("quantum_noise_detector", "qd"), None),  # Not implemented yet.
-        # ("quantum_shot_noise_detector", None),  # Not implemented yet.
+        (("quantum_noise_detector", "qnoised"), detectors.QuantumNoiseDetector),
+        (
+            ("quantum_noise_detector_demod_1", "qnoised1"),
+            detectors.QuantumNoiseDetectorDemod1,
+        ),
+        (
+            ("quantum_noise_detector_demod_2", "qnoised2"),
+            detectors.QuantumNoiseDetectorDemod2,
+        ),
+        (("quantum_shot_noise_detector", "qshot"), detectors.QuantumShotNoiseDetector),
+        (
+            ("quantum_shot_noise_detector_demod_1", "qshot1"),
+            detectors.QuantumShotNoiseDetectorDemod1,
+        ),
+        (
+            ("quantum_shot_noise_detector_demod_2", "qshot2"),
+            detectors.QuantumShotNoiseDetectorDemod2,
+        ),
         (("signal_generator", "sgen"), components.SignalGenerator),
         ("splitpd", detectors.SplitPD),
         (("zpk_actuator", "actuator"), electronics.ZPKNodeActuator),
@@ -264,6 +282,7 @@ class KatSpec(BaseSpec):
         ("nothing", components.Nothing),
         # Mechanics.
         ("free_mass", mechanical.FreeMass),
+        ("pendulum", mechanical.Pendulum),
         ("ligo_triple", ligo.LIGOTripleSuspension),
         # Lock.
         ("lock", locks.Lock),

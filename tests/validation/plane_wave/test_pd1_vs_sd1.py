@@ -10,10 +10,10 @@ def kat(model):
 
         signaldiode REFL l1.p1.o
 
-        fsig 1
-
         pd1 REFL_DC1 l1.p1.o &fsig
         ad REFL_DC2 REFL.DC.o &fsig
+
+        fsig(1)
         """
     )
     return model

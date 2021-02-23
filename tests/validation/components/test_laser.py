@@ -18,8 +18,9 @@ def solution():
         ad a01 m1.p2.o 0 n=0 m=1
         pd P m1.p2.o
 
-        modes maxtem=1
         gauss g1 L0.p1.o w0=1m z=0
+
+        modes(maxtem=1)
         """
     )
 

@@ -25,7 +25,7 @@ def model_reference_expression():
         s sCAV ITM.p2 ETM.p1 L=1
         m ETM R=0.99 T=0.01
 
-        xaxis ETM.phi lin 0 1 100
+        xaxis(ETM.phi, lin, 0, 1, 100)
         """
     )
     return kat
