@@ -109,7 +109,13 @@ class Modulator(Connector, FrequencyGenerator):
     def _couples_frequency(self, ws, connection, f_in, f_out):
         if f_in == f_out:
             return True
-        elif float(f_in.f) == float(f_out.f):
+        elif (f_in, f_out) in ws.carrier_frequency_couplings:
+            return True
+        elif (f_out, f_in) in ws.carrier_frequency_couplings:
+            return True
+        elif (f_in, f_out) in ws.signal_frequency_couplings:
+            return True
+        elif (f_out, f_in) in ws.signal_frequency_couplings:
             return True
         else:
             return False

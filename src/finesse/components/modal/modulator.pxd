@@ -78,6 +78,10 @@ cdef class ModulatorWorkspace(KnmConnectorWorkspace):
         # Refractive indices of adjacent spaces
         double nr1
         double nr2
+
+    cdef readonly:
+        dict carrier_frequency_couplings
+        dict signal_frequency_couplings
     cdef:
         KnmWorkspace K12_ws_x
         KnmWorkspace K12_ws_y

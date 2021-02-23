@@ -66,11 +66,10 @@ cdef class ModulatorSignalConnections:
         self.sig_conn_ptrs.phs_P1o = <PyObject***>self.phs_P1o.views
 
 
-cdef void set_coupling_orders(int set_order, double f, mtx, modulator_coupling_order** rtn, Py_ssize_t* N):
+cdef void set_coupling_orders(int set_order, double f, mtx, modulator_coupling_order** rtn, Py_ssize_t* N, dict coupling_orders):
     """Returns a [frequency input index, frequency output index, order] array
     free must be called on rtn* once finished with object.
     """
-    coupling_orders = {}
     for f1 in mtx.optical_frequencies.frequencies:
         coupling_orders[f1, f1] = 0
         for f2 in mtx.optical_frequencies.frequencies:
@@ -156,10 +155,22 @@ cdef class ModulatorWorkspace(KnmConnectorWorkspace):
         self.factors_12 = np.zeros((self.N_orders, sim.model_data.num_HOMs, sim.model_data.num_HOMs), dtype=np.complex128)
         self.factors_21 = np.zeros((self.N_orders, sim.model_data.num_HOMs, sim.model_data.num_HOMs), dtype=np.complex128)
         
+        self.carrier_frequency_couplings = {}
+        self.signal_frequency_couplings = {}
+
         # need to free this memory later
-        set_coupling_orders(self.order, owner.f, sim.carrier, &self.car_coupling_orders, &self.N_car_coupling_orders)
+        set_coupling_orders(
+            self.order, owner.f,
+            sim.carrier, &self.car_coupling_orders,
+            &self.N_car_coupling_orders,
+            self.carrier_frequency_couplings
+        )
         if sim.signal:
-            set_coupling_orders(self.order, owner.f, sim.signal, &self.sig_coupling_orders, &self.N_sig_coupling_orders)
+            set_coupling_orders(
+                self.order, owner.f, sim.signal, &self.sig_coupling_orders,
+                &self.N_sig_coupling_orders,
+                self.signal_frequency_couplings
+            )
     
     def __dealloc__(self):
         if self.sig_coupling_orders:
