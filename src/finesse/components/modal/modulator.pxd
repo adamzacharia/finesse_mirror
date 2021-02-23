@@ -35,6 +35,13 @@ cdef struct modulator_optical_connections:
     PyObject*** P1i_P2o
     PyObject*** P2i_P1o
 
+cdef struct modulator_signal_connections:
+    # Couples frequencies
+    PyObject*** amp_P1o
+    PyObject*** amp_P2o
+    PyObject*** phs_P1o
+    PyObject*** phs_P2o
+
 cdef class ModulatorOpticalConnections:
     cdef public:
         int P1i_P2o_idx
@@ -45,6 +52,22 @@ cdef class ModulatorOpticalConnections:
         SubCCSView2DArray P2i_P1o
     cdef:
         modulator_optical_connections opt_conn_ptrs
+
+
+cdef class ModulatorSignalConnections(ModulatorOpticalConnections):
+    cdef public:
+        int amp_P1o_idx
+        int phs_P1o_idx
+        int amp_P2o_idx
+        int phs_P2o_idx
+
+    cdef readonly:
+        SubCCSView2DArray amp_P1o
+        SubCCSView2DArray amp_P2o
+        SubCCSView2DArray phs_P1o
+        SubCCSView2DArray phs_P2o
+    cdef:
+        modulator_signal_connections sig_conn_ptrs
 
 
 cdef class ModulatorWorkspace(KnmConnectorWorkspace):
@@ -68,8 +91,8 @@ cdef class ModulatorWorkspace(KnmConnectorWorkspace):
         ndarray orders
         ndarray amps
         ndarray phases
-        complex_t[:, :, ::1] factors_12
-        complex_t[:, :, ::1] factors_21
+        ndarray factors_12
+        ndarray factors_21
         modulator_coupling_order* sig_coupling_orders
         modulator_coupling_order* car_coupling_orders
         Py_ssize_t N_sig_coupling_orders

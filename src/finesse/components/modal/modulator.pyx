@@ -39,13 +39,31 @@ cdef class ModulatorOpticalConnections:
     """Contains C accessible references to submatrices for
     optical connections for this element.
     """
-    def __cinit__(self, object mirror, MatrixSystemSolver mtx):
+    def __cinit__(self, MatrixSystemSolver mtx):
         cdef int Nf = mtx.optical_frequencies.size
 
         self.P1i_P2o = SubCCSView2DArray(Nf, Nf)
         self.P2i_P1o = SubCCSView2DArray(Nf, Nf)
         self.opt_conn_ptrs.P1i_P2o = <PyObject***>self.P1i_P2o.views
         self.opt_conn_ptrs.P2i_P1o = <PyObject***>self.P2i_P1o.views
+
+
+cdef class ModulatorSignalConnections:
+    """Contains C accessible references to submatrices for
+    optical connections for this element.
+    """
+    def __cinit__(self, MatrixSystemSolver mtx):
+        cdef int Nf = mtx.optical_frequencies.size
+
+        self.amp_P2o = SubCCSView2DArray(1, Nf)
+        self.amp_P1o = SubCCSView2DArray(1, Nf)
+        self.phs_P2o = SubCCSView2DArray(1, Nf)
+        self.phs_P1o = SubCCSView2DArray(1, Nf)
+        
+        self.sig_conn_ptrs.amp_P2o = <PyObject***>self.amp_P2o.views
+        self.sig_conn_ptrs.amp_P1o = <PyObject***>self.amp_P1o.views
+        self.sig_conn_ptrs.phs_P2o = <PyObject***>self.phs_P2o.views
+        self.sig_conn_ptrs.phs_P1o = <PyObject***>self.phs_P1o.views
 
 
 cdef void set_coupling_orders(int set_order, double f, mtx, modulator_coupling_order** rtn, Py_ssize_t* N):
@@ -87,8 +105,8 @@ cdef class ModulatorWorkspace(KnmConnectorWorkspace):
         from finesse.components.workspace import Connections
         super().__init__(owner,
             sim, refill, refill,
-            ModulatorOpticalConnections(),
-            Connections(),
+            ModulatorOpticalConnections(sim.carrier),
+            ModulatorSignalConnections(sim.signal) if sim.signal else None,
             ModulatorValues()
         )
 
@@ -102,10 +120,8 @@ cdef class ModulatorWorkspace(KnmConnectorWorkspace):
         self.mcc = self.carrier.connections
         if sim.signal:
             self.mcs = self.signal.connections
-            self.ns = self.signal.noise_sources
         else:
             self.mcs = None
-            self.ns = None
         
         if sim.is_modal:
             self.set_knm_info(
@@ -130,15 +146,15 @@ cdef class ModulatorWorkspace(KnmConnectorWorkspace):
                 self.orders[i] = i
         
         if owner.mod_type == "am":
+            assert(self.order == 1)
             self.mod_type = ModulatorType.AMPLITUDE
         elif owner.mod_type == "pm":
-            assert(self.order == 1)
             self.mod_type = ModulatorType.PHASE
         else:
             raise Exception()
 
-        self.factors_12 = np.zeros((self.N_orders, sim.model_data.N_homs, sim.model_data.N_homs), dtype=np.complex128)
-        self.factors_21 = np.zeros((self.N_orders, sim.model_data.N_homs, sim.model_data.N_homs), dtype=np.complex128)
+        self.factors_12 = np.zeros((self.N_orders, sim.model_data.num_HOMs, sim.model_data.num_HOMs), dtype=np.complex128)
+        self.factors_21 = np.zeros((self.N_orders, sim.model_data.num_HOMs, sim.model_data.num_HOMs), dtype=np.complex128)
         
         # need to free this memory later
         set_coupling_orders(self.order, owner.f, sim.carrier, &self.car_coupling_orders, &self.N_car_coupling_orders)
@@ -151,7 +167,7 @@ cdef class ModulatorWorkspace(KnmConnectorWorkspace):
         if self.car_coupling_orders:
             free(self.car_coupling_orders)
 
-cdef void compute_factors(ModulatorWorkspace ws):
+cdef object compute_factors(ModulatorWorkspace ws):
     """
     ToDo
     ----

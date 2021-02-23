@@ -7,7 +7,6 @@ import numpy as np
 
 from finesse.components.general import InteractionType, Connector, FrequencyGenerator
 from finesse.components.node import NodeType, NodeDirection
-from finesse.components.modal.modulator import modulator_fill, ModulatorWorkspace
 from finesse.parameter import model_parameter, info_parameter, Rebuild
 from finesse.utilities import refractive_index
 
@@ -79,6 +78,11 @@ class Modulator(Connector, FrequencyGenerator):
         self.p2._add_node("i", NodeDirection.INPUT)
         self.p2._add_node("o", NodeDirection.OUTPUT)
 
+        self._add_port("amp", NodeType.ELECTRICAL)
+        self.amp._add_node("i", NodeDirection.INPUT, dc_parameter=self.midx)
+        self._add_port("phs", NodeType.ELECTRICAL)
+        self.phs._add_node("i", NodeDirection.INPUT, dc_parameter=self.phase)
+
         # optic to optic couplings
         self._register_node_coupling(
             "P1i_P2o",
@@ -105,13 +109,7 @@ class Modulator(Connector, FrequencyGenerator):
     def _couples_frequency(self, ws, connection, f_in, f_out):
         if f_in == f_out:
             return True
-        elif (f_in, f_out) in ws.car_coupling_orders:
-            return True
-        elif (f_out, f_in) in ws.car_coupling_orders:
-            return True
-        elif (f_in, f_out) in ws.sig_coupling_orders:
-            return True
-        elif (f_out, f_in) in ws.sig_coupling_orders:
+        elif float(f_in.f) == float(f_out.f):
             return True
         else:
             return False
@@ -155,7 +153,7 @@ class Modulator(Connector, FrequencyGenerator):
             )
             or any(_.is_changing for _ in self.parameters)
         )
-        
+        from finesse.components.modal.modulator import ModulatorWorkspace
         return ModulatorWorkspace(self, sim, refill)
 
     # TODO ddb this doesn't get called by anything, probably should
