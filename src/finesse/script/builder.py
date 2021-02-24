@@ -27,7 +27,7 @@ from .containers import (
     KatScript,
     KatElement,
     KatFunction,
-    KatArgument,
+    KatKwarg,
     KatGroupedExpression,
     KatExpression,
     KatArray,
@@ -37,6 +37,32 @@ from .exceptions import KatScriptError
 from .util import duplicates
 
 LOGGER = logging.getLogger(__name__)
+
+
+def _merge_attributes(attr1, attr2):
+    """Deep dict merge."""
+    out = {}
+    secondkeys = set(attr2)
+
+    # Add keys in attr1 and optionally attr2.
+    for key, value in attr1.items():
+        if isinstance(value, list):
+            value = [*value, *attr2.get(key, [])]
+        elif isinstance(value, tuple):
+            value = (*value, *attr2.get(key, ()))
+        elif key in attr2:
+            raise ValueError(
+                f"don't know how to merge {type(value)} and {type(attr2[key])}"
+            )
+
+        out[key] = value
+        secondkeys.discard(key)
+
+    # Add keys only in attr2.
+    for key in secondkeys:
+        out[key] = attr2[key]
+
+    return out
 
 
 class KatBuilder:
@@ -49,10 +75,10 @@ class KatBuilder:
         KatNumberToken: "_fill_token",
         KatStringToken: "_fill_token",
         KatReferenceToken: "_fill_parameter_reference",
+        KatKwarg: "_fill_kwarg",
         KatScript: "_fill_script",
         KatElement: "_fill_element",
         KatFunction: "_fill_function",
-        KatArgument: "_fill_argument",
         KatGroupedExpression: "_fill_grouped_expression",
         KatExpression: "_fill_expression",
         KatArray: "_fill_array",
@@ -84,7 +110,7 @@ class KatBuilder:
         self._self_referencing_parameters = {}
 
         script = self._parser.parse_file(fobj)
-        self._fill(self.graph.ROOT_NODE_NAME, script)
+        self._fill(script, self.graph.ROOT_NODE_NAME)
 
         # At this stage there shouldn't be any dependencies between branches.
         assert self.graph.is_tree()
@@ -110,7 +136,7 @@ class KatBuilder:
     def _available_functions(self):
         return ChainMap(self._directive_functions, self._expression_functions)
 
-    def _fill(self, path, value, **attributes):
+    def _fill(self, value, path, **attributes):
         assert path not in self.graph
 
         try:
@@ -120,18 +146,21 @@ class KatBuilder:
                 f"don't know how to handle a '{value.__class__.__name__}' item"
             )
 
-        attributes.update(getattr(self, attribute_filler)(value, path))
+        attributes = _merge_attributes(
+            attributes, getattr(self, attribute_filler)(value, path)
+        )
         self.graph.add_node(path, **attributes)
 
         if hasattr(value, "arguments"):
             # Assemble arguments.
             for order, argument in enumerate(value.arguments):
-                arg_path = self._fill(self.graph.item_node_name(order, path), argument)
+                argument_path = self.graph.item_node_name(order, path)
+                self._fill(argument, argument_path)
                 self.graph.add_edge(
-                    arg_path, path, type=KatEdgeType.ARGUMENT, order=order
+                    argument_path, path, type=KatEdgeType.ARGUMENT, order=order
                 )
 
-        return path
+        return attributes
 
     def _fill_token(self, token, path):
         attributes = {"token": token}
@@ -154,6 +183,11 @@ class KatBuilder:
         attributes["type"] = token_type
 
         return attributes
+
+    def _fill_kwarg(self, kwarg, path):
+        return self._fill(
+            kwarg.value, path, key_token=kwarg.name, extra_tokens=kwarg.extra
+        )
 
     def _fill_parameter_reference(self, token, path):
         attributes = {"token": token, "type": KatNodeType.PARAMETER_REFERENCE}
@@ -196,25 +230,11 @@ class KatBuilder:
 
         return attributes
 
-    def _fill_argument(self, argument, path):
-        attributes = {"type": KatNodeType.ARGUMENT, "extra_tokens": argument.extra}
-        if argument.is_keyword:
-            attributes["key_token"] = argument.name
-        value_path = self._fill(
-            self.graph.item_node_name("value", path), argument.value
-        )
-        self.graph.add_edge(value_path, path, type=KatEdgeType.ARGUMENT_VALUE)
-        return attributes
-
     def _fill_grouped_expression(self, group, path):
         attributes = {
             "type": KatNodeType.GROUPED_EXPRESSION,
             "extra_tokens": group.extra,
         }
-        expression_path = self._fill(
-            self.graph.item_node_name("contents", path), group.expression
-        )
-        self.graph.add_edge(expression_path, path, type=KatEdgeType.ARGUMENT, order=0)
         return attributes
 
     def _fill_expression(self, expression, path):
@@ -282,7 +302,7 @@ class KatBuilder:
                 dupekvs = duplicates(
                     [
                         self.graph.nodes[node]["key_token"]
-                        for node in self.graph.argument_nodes(node)
+                        for node in self.graph.dependent_argument_nodes(node)
                         if "key_token" in self.graph.nodes[node]
                     ],
                     key=lambda token: token.raw_value,
@@ -431,97 +451,78 @@ class KatBuilder:
         data = self.graph.nodes[node]
         nodetype = data["type"]
 
+        def sorted_arguments():
+            return sorted(
+                self.graph.dependent_argument_nodes(node),
+                key=self.graph.argument_node_order,
+            )
+
         def compiled_arguments():
             """Get compiled dependent arguments of the current node."""
             return [
                 self._compile(argument_node, model)
-                for argument_node in self.graph.argument_nodes(node)
+                for argument_node in sorted_arguments()
             ]
 
         def compiled_sig_params():
             """Get compiled dependent arguments of the current node in Python signature form."""
             args = []
             kwargs = {}
-            for argument_node in self.graph.argument_nodes(node):
+            for argument_node in sorted_arguments():
                 item = self._compile(argument_node, model)
-                # Argument values are returned as lists or dicts containing single items.
-                assert len(list(item)) == 1
                 if isinstance(item, dict):
                     kwargs.update(item)
                 else:
-                    args.extend(item)
+                    args.append(item)
             return args, kwargs
 
         if nodetype in KatNodeType.COMPILER_TERMINAL_NODES:
             # Just use the value.
             value = data["token"].value
-            LOGGER.debug(f"compiled value {node} to {value}")
-            return value
         elif nodetype == KatNodeType.CONSTANT:
             # Look up the symbol corresponding to the constant.
             value = self.spec.constants[data["token"].value]
-            LOGGER.debug(f"compiled constant {node} to {value}")
-            return value
         elif nodetype == KatNodeType.PARAMETER:
             # Copy existing model parameter by value.
             target = data["token"].value
             value = model.reduce_get_attr(target)
-            LOGGER.debug(
-                f"compiled parameter {node} (target {target}) to value {value}"
-            )
-            return value
+            LOGGER.debug(f"parameter {node} targets {target} by value")
         elif nodetype == KatNodeType.PARAMETER_REFERENCE:
             if node in self._self_referencing_parameters:
                 # Set to special resolving symbol.
                 LOGGER.debug(
                     f"setting {node} to ResolvingParameter as it's a self-reference"
                 )
-                return ResolvingParameter()
+                value = ResolvingParameter()
             else:
                 # Copy existing model parameter by reference.
                 target = data["token"].value
                 try:
-                    ref = model.reduce_get_attr(target).ref
+                    value = model.reduce_get_attr(target).ref
                 except FinesseException as e:
                     # There was an error getting a reference to the target.
                     raise KatParameterCompilationError(e, self.script, node, self.graph)
-                LOGGER.debug(
-                    f"compiled parameter {node} (target {target}) to reference {ref}"
-                )
-                return ref
+                LOGGER.debug(f"parameter {node} targets {target} by reference")
         elif nodetype == KatNodeType.EXPRESSION:
             operator = self.spec.binary_operators[data["operator_token"].value]
             arguments = compiled_arguments()
             # Arguments are already in order.
             assert len(arguments) == 2
             lhs, rhs = arguments
-            expression = operator(lhs, rhs)
+            value = operator(lhs, rhs)
 
             # Eagerly evaluate the expression if its arguments don't depend on anything else.
-            # if self.graph.arguments_are_terminals(node):
-            #     expression = expression.eval()
-            #     LOGGER.debug(f"eagerly evaluated dependencyless expression '{node}' to a {type(expression)}")
-
-            LOGGER.debug(f"compiled expression {node} to {expression}")
-            return expression
+            if self.graph.is_independent(node):
+                value = value.eval()
+                LOGGER.debug(
+                    f"eagerly evaluated dependencyless expression '{node}' to a {type(value)}"
+                )
         elif nodetype == KatNodeType.GROUPED_EXPRESSION:
-            expression = self._compile(
-                self.graph.grouped_expression_contents_node(node), model
-            )
-            LOGGER.debug(f"compiled grouped expression {node} to {expression}")
-            return expression
+            arguments = compiled_arguments()
+            assert len(arguments) == 1
+            value = arguments[0]
         elif nodetype == KatNodeType.ARRAY:
-            array = compiled_arguments()
-            LOGGER.debug(f"compiled array {node} to {array}")
-            return array
-        elif nodetype == KatNodeType.ARGUMENT:
-            value = self._compile(self.graph.dependent_argument_value_node(node), model)
-            if "key_token" in data:
-                value = {data["key_token"].value: value}
-            else:
-                value = [value]
-            LOGGER.debug(f"compiled argument {node} to {value}")
-            return value
+            value = compiled_arguments()
         elif nodetype == KatNodeType.ELEMENT:
             args, kwargs = compiled_sig_params()
             adapter = self._element_adapter(data["token"].value)
@@ -538,14 +539,11 @@ class KatBuilder:
             args = [name, *args]
 
             try:
-                element = adapter.compile(args, kwargs)
+                value = adapter.compile(args, kwargs)
             except Exception as e:
                 raise KatStatementCompilationError.with_exception(
                     e, self.script, node, self.graph
                 )
-
-            LOGGER.debug(f"compiled element {node} to {element}")
-            return element
         elif nodetype == KatNodeType.FUNCTION:
             function_name = data["token"].value
 
@@ -554,7 +552,7 @@ class KatBuilder:
                 args, kwargs = compiled_sig_params()
 
                 try:
-                    function = operator(*args, **kwargs)
+                    value = operator(*args, **kwargs)
                 except TypeError as e:
                     # Replace 'lambda' in the function init error with the function name.
                     args = list(e.args)
@@ -564,34 +562,28 @@ class KatBuilder:
                     raise TypeError(*args)
 
                 # Eagerly evaluate the function if its arguments don't depend on anything else.
-                if self.graph.arguments_are_terminals(node):
-                    function = function.eval()
+                if self.graph.is_independent(node):
+                    value = value.eval()
                     LOGGER.debug(
-                        f"eagerly evaluated dependencyless function '{node}' to a {type(function)}"
+                        f"eagerly evaluated dependencyless function '{node}' to a {type(value)}"
                     )
+            else:
+                # A directive function.
+                adapter = self._function_adapter(data["token"].value)
+                args, kwargs = compiled_sig_params()
 
-                LOGGER.debug(f"compiled function {node} to {function}")
-                return function
-
-            # A directive function.
-            adapter = self._function_adapter(data["token"].value)
-            args, kwargs = compiled_sig_params()
-
-            if hasattr(adapter, "compile"):
-                try:
-                    item = adapter.compile(args, kwargs)
-                except Exception as e:
-                    raise KatStatementCompilationError.with_exception(
-                        e, self.script, node, self.graph
-                    )
-
-                LOGGER.debug(f"compiled function {node} to {item}")
-                return item
-
-            LOGGER.debug(f"resolved function {node} arguments to {args}, {kwargs}")
-            return args, kwargs
+                if hasattr(adapter, "compile"):
+                    try:
+                        value = adapter.compile(args, kwargs)
+                    except Exception as e:
+                        raise KatStatementCompilationError.with_exception(
+                            e, self.script, node, self.graph
+                        )
+                else:
+                    LOGGER.debug(f"function {node} has arguments {args}, {kwargs}")
+                    value = args, kwargs
         elif nodetype == KatNodeType.ROOT:
-            for argument_node in self.graph.argument_nodes(node):
+            for argument_node in sorted_arguments():
                 item = self._compile(argument_node, model)
                 directive = self.graph.nodes[argument_node]["token"].value
                 adapter = self._directive_adapter(directive)
@@ -618,10 +610,16 @@ class KatBuilder:
                     #     model.reduce_get_attr(target_model_path).ref
                     # )
 
-            LOGGER.info("finished compiling model")
-            return model
+            value = model
+        else:
+            raise RuntimeError(f"don't know how to compile parameter '{nodetype}'")
 
-        raise RuntimeError(f"don't know how to compile parameter '{nodetype}'")
+        # Detect kwargs.
+        if "key_token" in data:
+            value = {data["key_token"].value: value}
+
+        LOGGER.debug(f"compiled {nodetype} {node} to {value}")
+        return value
 
     def _element_adapter(self, element):
         if element := self.spec.elements.get(element):

@@ -11,7 +11,6 @@ class KatNodeType(Flag):
     # Containers.
     ELEMENT = auto()
     FUNCTION = auto()
-    ARGUMENT = auto()
     EXPRESSION = auto()
     GROUPED_EXPRESSION = auto()
     ARRAY = auto()
@@ -42,7 +41,6 @@ class KatNodeType(Flag):
 
 class KatEdgeType(Flag):
     ARGUMENT = auto()
-    ARGUMENT_VALUE = auto()
     # Dependent parameter values/references.
     PARAMETER_DEPENDENCY = auto()
 
@@ -132,37 +130,15 @@ class KatGraph(nx.DiGraph):
 
     def root_directive_nodes(self, **kwargs):
         # Return nodes that are a DIRECTIVE_NODES type but don't have outgoing edges
-        # (dependencies) of type ARGUMENT_VALUE which would indicate they are not a root directive.
+        # (dependencies) of type ARGUMENT which would indicate they are not a root directive.
         return self.in_edge_source_nodes_by_edge_type(
             self.ROOT_NODE_NAME, KatEdgeType.ARGUMENT, **kwargs
         )
-
-    def dependent_nodes(self, node, **kwargs):
-        return self._node_view([source for source, _ in self.in_edges(node)], **kwargs)
 
     def dependent_argument_nodes(self, node, **kwargs):
         return self.in_edge_source_nodes_by_edge_type(
             node, KatEdgeType.ARGUMENT, **kwargs
         )
-
-    def arguments_are_terminals(self, node):
-        """Check if the arguments of the specified node have no further dependencies.
-
-        A node's arguments are dependencyless if their argument values have no incoming edges and
-        are a terminal type.
-        """
-        dependencies = self.dependent_argument_nodes(node)
-
-        if dependencies:
-            return all(self.arguments_are_terminals(dep) for dep in dependencies)
-
-        value_node = self.dependent_argument_value_node(node)
-        if self.nodes[value_node][
-            "type"
-        ] not in KatNodeType.COMPILER_TERMINAL_NODES or self.in_edges(value_node):
-            return False
-
-        return True
 
     def argument_node_order(self, node):
         edges = self.out_edges_by_edge_type(node, KatEdgeType.ARGUMENT, data="order")
@@ -171,19 +147,18 @@ class KatGraph(nx.DiGraph):
         _, __, order = next(iter(edges))
         return order
 
-    def argument_nodes(self, node, sort=True):
-        nodes = self.dependent_argument_nodes(node)
-        return sorted(nodes, key=self.argument_node_order)
+    def is_independent(self, node):
+        """Check if the node has no external dependencies.
 
-    def dependent_argument_value_node(self, node, **kwargs):
-        nodes = self.in_edge_source_nodes_by_edge_type(
-            node, KatEdgeType.ARGUMENT_VALUE, **kwargs
-        )
-
-        if (nnodes := len(nodes)) != 1:
-            raise RuntimeError(f"expected 1 argument value node, got {nnodes}")
-
-        return next(iter(nodes))
+        A node is independent if it is a terminal type or if it or its arguments have no
+        non-argument incoming edges.
+        """
+        if dependencies := self.dependent_argument_nodes(node):
+            return all(self.is_independent(dep) for dep in dependencies)
+        node_type = self.nodes[node]["type"]
+        if node_type not in KatNodeType.COMPILER_TERMINAL_NODES or self.in_edges(node):
+            return False
+        return True
 
     def function_func_node(self, function_node, **kwargs):
         nodes = self.in_edge_source_nodes_by_edge_type(

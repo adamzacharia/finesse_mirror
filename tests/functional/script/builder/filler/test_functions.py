@@ -69,12 +69,6 @@ def builder(builder):
                     node [
                         id 2
                         label ".script.0.0"
-                        type "ARGUMENT"
-                        extra_tokens "[]"
-                    ]
-                    node [
-                        id 3
-                        label ".script.0.0.value"
                         token "'1'"
                         type "VALUE"
                     ]
@@ -89,11 +83,6 @@ def builder(builder):
                         target 1
                         type "ARGUMENT"
                         order "0"
-                    ]
-                    edge [
-                        source 3
-                        target 2
-                        type "ARGUMENT_VALUE"
                     ]
                 ]
                 """
@@ -122,24 +111,12 @@ def builder(builder):
                     node [
                         id 2
                         label ".script.0.0"
-                        type "ARGUMENT"
-                        extra_tokens "[]"
-                    ]
-                    node [
-                        id 3
-                        label ".script.0.1"
-                        type "ARGUMENT"
-                        extra_tokens "[]"
-                    ]
-                    node [
-                        id 4
-                        label ".script.0.0.value"
                         token "'1'"
                         type "VALUE"
                     ]
                     node [
-                        id 5
-                        label ".script.0.1.value"
+                        id 3
+                        label ".script.0.1"
                         token "'2'"
                         type "VALUE"
                     ]
@@ -160,16 +137,6 @@ def builder(builder):
                         target 1
                         type "ARGUMENT"
                         order "1"
-                    ]
-                    edge [
-                        source 4
-                        target 2
-                        type "ARGUMENT_VALUE"
-                    ]
-                    edge [
-                        source 5
-                        target 3
-                        type "ARGUMENT_VALUE"
                     ]
                 ]
                 """
@@ -198,25 +165,13 @@ def builder(builder):
                     node [
                         id 2
                         label ".script.0.0"
-                        type "ARGUMENT"
-                        extra_tokens "[]"
-                    ]
-                    node [
-                        id 3
-                        label ".script.0.0.value"
                         token "'fake_command'"
                         type "FUNCTION"
                         extra_tokens "['(', ')']"
                     ]
                     node [
-                        id 4
-                        label ".script.0.0.value.0"
-                        type "ARGUMENT"
-                        extra_tokens "[]"
-                    ]
-                    node [
-                        id 5
-                        label ".script.0.0.value.0.value"
+                        id 3
+                        label ".script.0.0.0"
                         token "'3'"
                         type "VALUE"
                     ]
@@ -235,18 +190,8 @@ def builder(builder):
                     edge [
                         source 3
                         target 2
-                        type "ARGUMENT_VALUE"
-                    ]
-                    edge [
-                        source 4
-                        target 3
                         type "ARGUMENT"
                         order "0"
-                    ]
-                    edge [
-                        source 5
-                        target 4
-                        type "ARGUMENT_VALUE"
                     ]
                 ]
                 """,
@@ -281,25 +226,13 @@ def builder(builder):
                     node [
                         id 2
                         label ".script.0.0"
-                        type "ARGUMENT"
-                        extra_tokens "[]"
-                    ]
-                    node [
-                        id 3
-                        label ".script.0.0.value"
                         token "'fake_command'"
                         type "FUNCTION"
                         extra_tokens "['(', ')']"
                     ]
                     node [
-                        id 4
-                        label ".script.0.0.value.0"
-                        type "ARGUMENT"
-                        extra_tokens "[]"
-                    ]
-                    node [
-                        id 5
-                        label ".script.0.0.value.0.value"
+                        id 3
+                        label ".script.0.0.0"
                         token "'3'"
                         type "VALUE"
                     ]
@@ -318,18 +251,8 @@ def builder(builder):
                     edge [
                         source 3
                         target 2
-                        type "ARGUMENT_VALUE"
-                    ]
-                    edge [
-                        source 4
-                        target 3
                         type "ARGUMENT"
                         order "0"
-                    ]
-                    edge [
-                        source 5
-                        target 4
-                        type "ARGUMENT_VALUE"
                     ]
                 ]
                 """,
@@ -363,31 +286,19 @@ def builder(builder):
                     node [
                         id 2
                         label ".script.0.0"
-                        type "ARGUMENT"
-                        extra_tokens "[]"
-                    ]
-                    node [
-                        id 3
-                        label ".script.0.0.value"
                         token "'1'"
                         type "VALUE"
                     ]
                     node [
-                        id 4
+                        id 3
                         label ".script.1"
                         token "'fake_command'"
                         type "FUNCTION"
                         extra_tokens "['(', ')']"
                     ]
                     node [
-                        id 5
+                        id 4
                         label ".script.1.0"
-                        type "ARGUMENT"
-                        extra_tokens "[]"
-                    ]
-                    node [
-                        id 6
-                        label ".script.1.0.value"
                         token "'2'"
                         type "VALUE"
                     ]
@@ -405,25 +316,15 @@ def builder(builder):
                     ]
                     edge [
                         source 3
-                        target 2
-                        type "ARGUMENT_VALUE"
-                    ]
-                    edge [
-                        source 4
                         target 0
                         type "ARGUMENT"
                         order "1"
                     ]
                     edge [
-                        source 5
-                        target 4
+                        source 4
+                        target 3
                         type "ARGUMENT"
                         order "0"
-                    ]
-                    edge [
-                        source 6
-                        target 5
-                        type "ARGUMENT_VALUE"
                     ]
                 ]
                 """

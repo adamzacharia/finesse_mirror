@@ -3,7 +3,6 @@ from finesse.script.containers import (
     KatScript,
     KatElement,
     KatFunction,
-    KatArgument,
     KatExpression,
     KatGroupedExpression,
 )
@@ -82,7 +81,7 @@ def test_binary_expression(parser, expression, expected):
             KatElement(
                 directive=NAME(1, 1, "fake_element"),
                 name=NAME(1, 14, "el1"),
-                arguments=[KatArgument(value=expected, extra=[])],
+                arguments=[expected],
                 extra=[SPACE(1, 13), SPACE(1, 17)],
             )
         ],
@@ -121,11 +120,7 @@ def test_binary_expression(parser, expression, expected):
                                 arguments=[
                                     KatFunction(
                                         directive=MINUS(1, 18),
-                                        arguments=[
-                                            KatArgument(
-                                                value=NUMBER(1, 19, "1"), extra=[]
-                                            )
-                                        ],
+                                        arguments=[NUMBER(1, 19, "1")],
                                         extra=[],
                                     ),
                                     NUMBER(1, 21, "2"),
@@ -149,7 +144,7 @@ def test_nested_expression(parser, expression, expected):
             KatElement(
                 directive=NAME(1, 1, "fake_element"),
                 name=NAME(1, 14, "el1"),
-                arguments=[KatArgument(value=expected, extra=[])],
+                arguments=[expected],
                 extra=[SPACE(1, 13), SPACE(1, 17)],
             )
         ],
@@ -163,38 +158,50 @@ def test_nested_expression(parser, expression, expected):
         (
             "(1)",
             KatGroupedExpression(
-                expression=NUMBER(1, 19, "1"), extra=[LPAREN(1, 18), RPAREN(1, 20)]
+                arguments=[NUMBER(1, 19, "1")], extra=[LPAREN(1, 18), RPAREN(1, 20)]
             ),
         ),
         (
             "(((1)))",
             KatGroupedExpression(
-                expression=KatGroupedExpression(
-                    expression=KatGroupedExpression(
-                        expression=NUMBER(1, 21, "1"),
-                        extra=[LPAREN(1, 20), RPAREN(1, 22)],
+                arguments=[
+                    KatGroupedExpression(
+                        arguments=[
+                            KatGroupedExpression(
+                                arguments=[NUMBER(1, 21, "1")],
+                                extra=[LPAREN(1, 20), RPAREN(1, 22)],
+                            ),
+                        ],
+                        extra=[LPAREN(1, 19), RPAREN(1, 23)],
                     ),
-                    extra=[LPAREN(1, 19), RPAREN(1, 23)],
-                ),
+                ],
                 extra=[LPAREN(1, 18), RPAREN(1, 24)],
             ),
         ),
         (
             "(((((1)))))",
             KatGroupedExpression(
-                expression=KatGroupedExpression(
-                    expression=KatGroupedExpression(
-                        expression=KatGroupedExpression(
-                            expression=KatGroupedExpression(
-                                expression=NUMBER(1, 23, "1"),
-                                extra=[LPAREN(1, 22), RPAREN(1, 24)],
+                arguments=[
+                    KatGroupedExpression(
+                        arguments=[
+                            KatGroupedExpression(
+                                arguments=[
+                                    KatGroupedExpression(
+                                        arguments=[
+                                            KatGroupedExpression(
+                                                arguments=[NUMBER(1, 23, "1")],
+                                                extra=[LPAREN(1, 22), RPAREN(1, 24)],
+                                            ),
+                                        ],
+                                        extra=[LPAREN(1, 21), RPAREN(1, 25)],
+                                    ),
+                                ],
+                                extra=[LPAREN(1, 20), RPAREN(1, 26)],
                             ),
-                            extra=[LPAREN(1, 21), RPAREN(1, 25)],
-                        ),
-                        extra=[LPAREN(1, 20), RPAREN(1, 26)],
+                        ],
+                        extra=[LPAREN(1, 19), RPAREN(1, 27)],
                     ),
-                    extra=[LPAREN(1, 19), RPAREN(1, 27)],
-                ),
+                ],
                 extra=[LPAREN(1, 18), RPAREN(1, 28)],
             ),
         ),
@@ -206,7 +213,7 @@ def test_parentheses(parser, expression, expected):
             KatElement(
                 directive=NAME(1, 1, "fake_element"),
                 name=NAME(1, 14, "el1"),
-                arguments=[KatArgument(value=expected, extra=[])],
+                arguments=[expected],
                 extra=[SPACE(1, 13), SPACE(1, 17)],
             )
         ],
@@ -300,11 +307,13 @@ def test_parentheses(parser, expression, expected):
                 operator=POWER(1, 23),
                 arguments=[
                     KatGroupedExpression(
-                        expression=KatExpression(
-                            operator=TIMES(1, 20),
-                            arguments=[NUMBER(1, 19, "3"), NUMBER(1, 21, "5")],
-                            extra=[],
-                        ),
+                        arguments=[
+                            KatExpression(
+                                operator=TIMES(1, 20),
+                                arguments=[NUMBER(1, 19, "3"), NUMBER(1, 21, "5")],
+                                extra=[],
+                            ),
+                        ],
                         extra=[LPAREN(1, 18), RPAREN(1, 22)],
                     ),
                     NUMBER(1, 25, "2"),
@@ -318,11 +327,13 @@ def test_parentheses(parser, expression, expected):
                 operator=TIMES(1, 23),
                 arguments=[
                     KatGroupedExpression(
-                        expression=KatExpression(
-                            operator=PLUS(1, 20),
-                            arguments=[NUMBER(1, 19, "2"), NUMBER(1, 21, "3")],
-                            extra=[],
-                        ),
+                        arguments=[
+                            KatExpression(
+                                operator=PLUS(1, 20),
+                                arguments=[NUMBER(1, 19, "2"), NUMBER(1, 21, "3")],
+                                extra=[],
+                            ),
+                        ],
                         extra=[LPAREN(1, 18), RPAREN(1, 22)],
                     ),
                     NUMBER(1, 24, "4"),
@@ -336,11 +347,13 @@ def test_parentheses(parser, expression, expected):
                 operator=POWER(1, 24),
                 arguments=[
                     KatGroupedExpression(
-                        expression=KatExpression(
-                            operator=POWER(1, 20),
-                            arguments=[NUMBER(1, 19, "4"), NUMBER(1, 22, "3")],
-                            extra=[],
-                        ),
+                        arguments=[
+                            KatExpression(
+                                operator=POWER(1, 20),
+                                arguments=[NUMBER(1, 19, "4"), NUMBER(1, 22, "3")],
+                                extra=[],
+                            ),
+                        ],
                         extra=[LPAREN(1, 18), RPAREN(1, 23)],
                     ),
                     NUMBER(1, 26, "2"),
@@ -355,11 +368,13 @@ def test_parentheses(parser, expression, expected):
                 arguments=[
                     NUMBER(1, 18, "10"),
                     KatGroupedExpression(
-                        expression=KatExpression(
-                            operator=DIVIDE(1, 23),
-                            arguments=[NUMBER(1, 22, "5"), NUMBER(1, 24, "2")],
-                            extra=[],
-                        ),
+                        arguments=[
+                            KatExpression(
+                                operator=DIVIDE(1, 23),
+                                arguments=[NUMBER(1, 22, "5"), NUMBER(1, 24, "2")],
+                                extra=[],
+                            ),
+                        ],
                         extra=[LPAREN(1, 21), RPAREN(1, 25)],
                     ),
                 ],
@@ -374,7 +389,7 @@ def test_precendence(parser, expression, expected):
             KatElement(
                 directive=NAME(1, 1, "fake_element"),
                 name=NAME(1, 14, "el1"),
-                arguments=[KatArgument(value=expected, extra=[])],
+                arguments=[expected],
                 extra=[SPACE(1, 13), SPACE(1, 17)],
             )
         ],
@@ -455,14 +470,9 @@ def test_unary_number(parser, sign, expression):
                 directive=NAME(1, 1, "fake_element"),
                 name=NAME(1, 14, "el1"),
                 arguments=[
-                    KatArgument(
-                        value=KatFunction(
-                            directive=MINUS(1, 18) if sign == "-" else PLUS(1, 18),
-                            arguments=[
-                                KatArgument(value=NUMBER(1, 19, expression), extra=[])
-                            ],
-                            extra=[],
-                        ),
+                    KatFunction(
+                        directive=MINUS(1, 18) if sign == "-" else PLUS(1, 18),
+                        arguments=[NUMBER(1, 19, expression)],
                         extra=[],
                     ),
                 ],
@@ -490,7 +500,7 @@ def test_unary_number(parser, sign, expression):
             "a(3.141)",
             KatFunction(
                 directive=NAME(1, 18, "a"),
-                arguments=[KatArgument(value=NUMBER(1, 20, "3.141"), extra=[])],
+                arguments=[NUMBER(1, 20, "3.141")],
                 extra=[LPAREN(1, 19), RPAREN(1, 25)],
             ),
         ),
@@ -498,11 +508,7 @@ def test_unary_number(parser, sign, expression):
             "b(1, 2, 3)",
             KatFunction(
                 directive=NAME(1, 18, "b"),
-                arguments=[
-                    KatArgument(value=NUMBER(1, 20, "1"), extra=[]),
-                    KatArgument(value=NUMBER(1, 23, "2"), extra=[]),
-                    KatArgument(value=NUMBER(1, 26, "3"), extra=[]),
-                ],
+                arguments=[NUMBER(1, 20, "1"), NUMBER(1, 23, "2"), NUMBER(1, 26, "3"),],
                 extra=[
                     LPAREN(1, 19),
                     COMMA(1, 21),
@@ -518,35 +524,25 @@ def test_unary_number(parser, sign, expression):
             KatFunction(
                 directive=NAME(1, 18, "a"),
                 arguments=[
-                    KatArgument(
-                        value=KatFunction(
-                            directive=NAME(1, 20, "a"),
-                            arguments=[
-                                KatArgument(
-                                    value=KatFunction(
-                                        directive=NAME(1, 22, "a"),
-                                        arguments=[
-                                            KatArgument(
-                                                value=NUMBER(1, 24, "1"), extra=[]
-                                            )
-                                        ],
-                                        extra=[LPAREN(1, 23), RPAREN(1, 25)],
-                                    ),
-                                    extra=[],
-                                ),
-                                KatArgument(value=NUMBER(1, 28, "2"), extra=[]),
-                            ],
-                            extra=[
-                                LPAREN(1, 21),
-                                COMMA(1, 26),
-                                SPACE(1, 27),
-                                RPAREN(1, 29),
-                            ],
-                        ),
-                        extra=[],
+                    KatFunction(
+                        directive=NAME(1, 20, "a"),
+                        arguments=[
+                            KatFunction(
+                                directive=NAME(1, 22, "a"),
+                                arguments=[NUMBER(1, 24, "1")],
+                                extra=[LPAREN(1, 23), RPAREN(1, 25)],
+                            ),
+                            NUMBER(1, 28, "2"),
+                        ],
+                        extra=[
+                            LPAREN(1, 21),
+                            COMMA(1, 26),
+                            SPACE(1, 27),
+                            RPAREN(1, 29),
+                        ],
                     ),
-                    KatArgument(value=NUMBER(1, 32, "3"), extra=[]),
-                    KatArgument(value=NUMBER(1, 35, "4"), extra=[]),
+                    NUMBER(1, 32, "3"),
+                    NUMBER(1, 35, "4"),
                 ],
                 extra=[
                     LPAREN(1, 19),
@@ -566,7 +562,7 @@ def test_function(parser, expression, expected):
             KatElement(
                 directive=NAME(1, 1, "fake_element"),
                 name=NAME(1, 14, "el1"),
-                arguments=[KatArgument(value=expected, extra=[])],
+                arguments=[expected],
                 extra=[SPACE(1, 13), SPACE(1, 17)],
             )
         ],

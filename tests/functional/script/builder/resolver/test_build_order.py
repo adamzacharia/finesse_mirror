@@ -20,7 +20,7 @@ def builder(builder):
 
 
 @pytest.mark.parametrize(
-    "script,build_order",
+    "script,expected",
     (
         pytest.param(
             # el2 is a dependency to el1.
@@ -77,6 +77,10 @@ def builder(builder):
         ),
     ),
 )
-def test_resolved_graph(builder, script, build_order):
+def test_build_order(builder, script, expected):
     builder.build(script)
-    assert builder.graph.argument_nodes(builder.graph.ROOT_NODE_NAME) == build_order
+    build_order = sorted(
+        builder.graph.dependent_argument_nodes(builder.graph.ROOT_NODE_NAME),
+        key=builder.graph.argument_node_order,
+    )
+    assert build_order == expected

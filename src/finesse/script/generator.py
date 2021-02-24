@@ -3,7 +3,7 @@ from io import StringIO
 from .containers import (
     KatElement,
     KatFunction,
-    KatArgument,
+    KatKwarg,
     KatExpression,
     KatGroupedExpression,
     KatArray,
@@ -51,7 +51,7 @@ class KatUnbuilder:
                 directive=data["token"], arguments=arguments, extra=extra
             )
         elif nodetype == KatNodeType.ARGUMENT:
-            return KatArgument(
+            return KatKwarg(
                 name=data.get("key_token"),
                 value=self.item(graph.dependent_argument_value_node(node), graph),
                 extra=data.get("extra_tokens", []),

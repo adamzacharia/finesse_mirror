@@ -46,48 +46,24 @@ def builder(builder):
                     node [
                         id 2
                         label ".script.0.0"
-                        type "ARGUMENT"
-                        extra_tokens "[]"
-                    ]
-                    node [
-                        id 3
-                        label ".script.0.1"
-                        type "ARGUMENT"
-                        extra_tokens "[]"
-                    ]
-                    node [
-                        id 4
-                        label ".script.0.2"
-                        type "ARGUMENT"
-                        extra_tokens "[]"
-                    ]
-                    node [
-                        id 5
-                        label ".script.0.3"
-                        type "ARGUMENT"
-                        extra_tokens "[]"
-                    ]
-                    node [
-                        id 6
-                        label ".script.0.0.value"
                         token "'A'"
                         type "CONSTANT"
                     ]
                     node [
-                        id 7
-                        label ".script.0.1.value"
+                        id 3
+                        label ".script.0.1"
                         token "'B'"
                         type "CONSTANT"
                     ]
                     node [
-                        id 8
-                        label ".script.0.2.value"
+                        id 4
+                        label ".script.0.2"
                         token "'C'"
                         type "CONSTANT"
                     ]
                     node [
-                        id 9
-                        label ".script.0.3.value"
+                        id 5
+                        label ".script.0.3"
                         token "'D'"
                         type "CONSTANT"
                     ]
@@ -120,26 +96,6 @@ def builder(builder):
                         target 1
                         type "ARGUMENT"
                         order "3"
-                    ]
-                    edge [
-                        source 6
-                        target 2
-                        type "ARGUMENT_VALUE"
-                    ]
-                    edge [
-                        source 7
-                        target 3
-                        type "ARGUMENT_VALUE"
-                    ]
-                    edge [
-                        source 8
-                        target 4
-                        type "ARGUMENT_VALUE"
-                    ]
-                    edge [
-                        source 9
-                        target 5
-                        type "ARGUMENT_VALUE"
                     ]
                 ]
                 """

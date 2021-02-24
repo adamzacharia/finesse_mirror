@@ -1,5 +1,5 @@
 import pytest
-from finesse.script.containers import KatScript, KatElement, KatArgument
+from finesse.script.containers import KatScript, KatElement
 from finesse.script.exceptions import KatScriptError
 from ..util import NAME, NUMBER, SPACE
 from ..data import SI_PREFICES, INTEGERS, FLOATS, IMAGINARIES
@@ -12,7 +12,7 @@ def test_number(parser, number, _):
             KatElement(
                 directive=NAME(1, 1, "fake_element"),
                 name=NAME(1, 14, "el1"),
-                arguments=[KatArgument(value=NUMBER(1, 18, number), extra=[])],
+                arguments=[NUMBER(1, 18, number)],
                 extra=[SPACE(1, 13), SPACE(1, 17)],
             )
         ],
@@ -37,7 +37,7 @@ def test_numbers_with_si_prefices(parser, prefix, exponent):
             KatElement(
                 directive=NAME(1, 1, "fake_element"),
                 name=NAME(1, 14, "el1"),
-                arguments=[KatArgument(value=NUMBER(1, 18, strval), extra=[])],
+                arguments=[NUMBER(1, 18, strval)],
                 extra=[SPACE(1, 13), SPACE(1, 17)],
             )
         ],

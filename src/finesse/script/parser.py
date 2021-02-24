@@ -21,7 +21,7 @@ from .containers import (
     KatScript,
     KatElement,
     KatFunction,
-    KatArgument,
+    KatKwarg,
     KatExpression,
     KatGroupedExpression,
     KatArray,
@@ -627,7 +627,7 @@ class KatParser:
             is not None
             and self.negative_lookahead("EQUALS")
         ):
-            return KatArgument(value=value, extra=[])
+            return value
 
         self.reset(pos)
 
@@ -672,7 +672,7 @@ class KatParser:
             and (value := self.expect_production("value", multiline, whitespace))
             is not None
         ):
-            return KatArgument(name=NAME, value=value, extra=[EQUALS])
+            return KatKwarg(name=NAME, value=value, extra=[EQUALS])
 
         self.reset(pos)
 
@@ -770,10 +770,7 @@ class KatParser:
                 is not None
             ):
                 return KatFunction(
-                    directive=unary_operator,
-                    # Functions contain :class:`.KatArgument` objects.
-                    arguments=[KatArgument(value=expr2, extra=[])],
-                    extra=[],
+                    directive=unary_operator, arguments=[expr2], extra=[],
                 )
 
             self.reset(pos)
@@ -838,7 +835,7 @@ class KatParser:
             and (RPAREN := self.expect_token("RPAREN")) is not None
         ):
             return KatGroupedExpression(
-                expression=expr, extra=[LPAREN, *whitespace1, *whitespace2, RPAREN]
+                arguments=[expr], extra=[LPAREN, *whitespace1, *whitespace2, RPAREN]
             )
 
         self.reset(pos)

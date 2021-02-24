@@ -1,5 +1,5 @@
 import pytest
-from finesse.script.containers import KatScript, KatFunction, KatArgument
+from finesse.script.containers import KatScript, KatFunction, KatKwarg
 from ..util import (
     SPACE,
     COMMA,
@@ -22,10 +22,10 @@ from ..util import (
             KatFunction(
                 directive=NAME(1, 1, "fake_function"),
                 arguments=[
-                    KatArgument(value=NUMBER(1, 15, "1"), extra=[]),
-                    KatArgument(value=NUMBER(1, 18, "2"), extra=[]),
-                    KatArgument(value=NUMBER(1, 21, "3"), extra=[]),
-                    KatArgument(value=NUMBER(1, 24, "4"), extra=[]),
+                    NUMBER(1, 15, "1"),
+                    NUMBER(1, 18, "2"),
+                    NUMBER(1, 21, "3"),
+                    NUMBER(1, 24, "4"),
                 ],
                 extra=[
                     LPAREN(1, 14),
@@ -45,16 +45,16 @@ from ..util import (
             KatFunction(
                 directive=NAME(1, 1, "fake_function"),
                 arguments=[
-                    KatArgument(value=NUMBER(1, 15, "1"), extra=[]),
-                    KatArgument(value=NUMBER(1, 18, "2"), extra=[]),
-                    KatArgument(
-                        value=NUMBER(1, 23, "3"),
+                    NUMBER(1, 15, "1"),
+                    NUMBER(1, 18, "2"),
+                    KatKwarg(
                         name=NAME(1, 21, "c"),
+                        value=NUMBER(1, 23, "3"),
                         extra=[EQUALS(1, 22)],
                     ),
-                    KatArgument(
-                        value=NUMBER(1, 28, "4"),
+                    KatKwarg(
                         name=NAME(1, 26, "d"),
+                        value=NUMBER(1, 28, "4"),
                         extra=[EQUALS(1, 27)],
                     ),
                 ],
@@ -76,24 +76,24 @@ from ..util import (
             KatFunction(
                 directive=NAME(1, 1, "fake_function"),
                 arguments=[
-                    KatArgument(
-                        value=NUMBER(1, 17, "1"),
+                    KatKwarg(
                         name=NAME(1, 15, "a"),
+                        value=NUMBER(1, 17, "1"),
                         extra=[EQUALS(1, 16)],
                     ),
-                    KatArgument(
-                        value=NUMBER(1, 22, "2"),
+                    KatKwarg(
                         name=NAME(1, 20, "b"),
+                        value=NUMBER(1, 22, "2"),
                         extra=[EQUALS(1, 21)],
                     ),
-                    KatArgument(
-                        value=NUMBER(1, 27, "3"),
+                    KatKwarg(
                         name=NAME(1, 25, "c"),
+                        value=NUMBER(1, 27, "3"),
                         extra=[EQUALS(1, 26)],
                     ),
-                    KatArgument(
-                        value=NUMBER(1, 32, "4"),
+                    KatKwarg(
                         name=NAME(1, 30, "d"),
+                        value=NUMBER(1, 32, "4"),
                         extra=[EQUALS(1, 31)],
                     ),
                 ],
@@ -130,10 +130,10 @@ def test_single_line(parser, script, function):
             KatFunction(
                 directive=NAME(1, 1, "fake_function"),
                 arguments=[
-                    KatArgument(value=NUMBER(2, 5, "1"), extra=[]),
-                    KatArgument(value=NUMBER(2, 8, "2"), extra=[]),
-                    KatArgument(value=NUMBER(2, 11, "3"), extra=[]),
-                    KatArgument(value=NUMBER(2, 14, "4"), extra=[]),
+                    NUMBER(2, 5, "1"),
+                    NUMBER(2, 8, "2"),
+                    NUMBER(2, 11, "3"),
+                    NUMBER(2, 14, "4"),
                 ],
                 extra=[
                     LPAREN(1, 14),
@@ -164,16 +164,16 @@ def test_single_line(parser, script, function):
             KatFunction(
                 directive=NAME(1, 1, "fake_function"),
                 arguments=[
-                    KatArgument(value=NUMBER(2, 5, "1"), extra=[]),
-                    KatArgument(value=NUMBER(3, 5, "2"), extra=[]),
-                    KatArgument(
-                        value=NUMBER(4, 7, "3"),
+                    NUMBER(2, 5, "1"),
+                    NUMBER(3, 5, "2"),
+                    KatKwarg(
                         name=NAME(4, 5, "a"),
+                        value=NUMBER(4, 7, "3"),
                         extra=[EQUALS(4, 6)],
                     ),
-                    KatArgument(
-                        value=NUMBER(5, 7, "4"),
+                    KatKwarg(
                         name=NAME(5, 5, "b"),
+                        value=NUMBER(5, 7, "4"),
                         extra=[EQUALS(5, 6)],
                     ),
                 ],
@@ -256,53 +256,41 @@ def test_empty_arguments(parser, script, function):
             KatFunction(
                 directive=NAME(1, 1, "fake_analysis"),
                 arguments=[
-                    KatArgument(
-                        value=KatFunction(
-                            directive=NAME(2, 5, "nested1"),
-                            arguments=[
-                                KatArgument(value=NUMBER(3, 9, "1"), extra=[]),
-                                KatArgument(value=NUMBER(3, 12, "2"), extra=[]),
-                            ],
-                            extra=[
-                                LPAREN(2, 12),
-                                NEWLINE(2, 13),
-                                SPACE(3, 1, 8),
-                                COMMA(3, 10),
-                                SPACE(3, 11),
-                                NEWLINE(3, 13),
-                                SPACE(4, 1, 4),
-                                RPAREN(4, 5),
-                            ],
-                        ),
-                        extra=[],
+                    KatFunction(
+                        directive=NAME(2, 5, "nested1"),
+                        arguments=[NUMBER(3, 9, "1"), NUMBER(3, 12, "2"),],
+                        extra=[
+                            LPAREN(2, 12),
+                            NEWLINE(2, 13),
+                            SPACE(3, 1, 8),
+                            COMMA(3, 10),
+                            SPACE(3, 11),
+                            NEWLINE(3, 13),
+                            SPACE(4, 1, 4),
+                            RPAREN(4, 5),
+                        ],
                     ),
-                    KatArgument(
-                        value=KatFunction(
-                            directive=NAME(5, 5, "nested2"),
-                            arguments=[
-                                KatArgument(value=NUMBER(6, 9, "3"), extra=[]),
-                                KatArgument(value=NUMBER(6, 12, "4"), extra=[]),
-                            ],
-                            extra=[
-                                LPAREN(5, 12),
-                                NEWLINE(5, 13),
-                                SPACE(6, 1, 8),
-                                COMMA(6, 10),
-                                SPACE(6, 11),
-                                NEWLINE(6, 13),
-                                SPACE(7, 1, 4),
-                                RPAREN(7, 5),
-                            ],
-                        ),
-                        extra=[],
+                    KatFunction(
+                        directive=NAME(5, 5, "nested2"),
+                        arguments=[NUMBER(6, 9, "3"), NUMBER(6, 12, "4"),],
+                        extra=[
+                            LPAREN(5, 12),
+                            NEWLINE(5, 13),
+                            SPACE(6, 1, 8),
+                            COMMA(6, 10),
+                            SPACE(6, 11),
+                            NEWLINE(6, 13),
+                            SPACE(7, 1, 4),
+                            RPAREN(7, 5),
+                        ],
                     ),
-                    KatArgument(
+                    KatKwarg(
+                        name=NAME(8, 5, "on_complete"),
                         value=KatFunction(
                             directive=NAME(8, 17, "subanalysis"),
                             arguments=[],
                             extra=[LPAREN(8, 28), RPAREN(8, 29)],
                         ),
-                        name=NAME(8, 5, "on_complete"),
                         extra=[EQUALS(8, 16)],
                     ),
                 ],

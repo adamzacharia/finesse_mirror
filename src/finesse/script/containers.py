@@ -478,9 +478,9 @@ class KatFunction(ArgumentContainer, ExtraTokenContainer, KatScriptItem):
 
 
 @dataclass(eq=True)
-class KatArgument(ExtraTokenContainer, TokenContainer):
+class KatKwarg(ExtraTokenContainer, TokenContainer):
+    name: KatToken
     value: Union[KatToken, KatFunction, KatExpression, KatGroupedExpression, KatArray]
-    name: KatToken = None
 
     @property
     def tokens(self):
@@ -525,12 +525,10 @@ class KatExpression(ArgumentContainer, ExtraTokenContainer, TokenContainer):
 
 
 @dataclass(eq=True)
-class KatGroupedExpression(ExtraTokenContainer, TokenContainer):
-    expression: KatExpression
-
+class KatGroupedExpression(ArgumentContainer, ExtraTokenContainer, TokenContainer):
     @property
-    def tokens(self):
-        return super().tokens + self.expression.tokens
+    def expression(self):
+        return self.arguments[0]
 
     def __str__(self):
         return f"({self.expression})"
@@ -539,4 +537,4 @@ class KatGroupedExpression(ExtraTokenContainer, TokenContainer):
 @dataclass(eq=True)
 class KatArray(ArgumentContainer, ExtraTokenContainer, TokenContainer):
     def __str__(self):
-        return f"[{', '.join([str(value) for value in self.values])}]"
+        return f"[{', '.join([str(argument) for argument in self.arguments])}]"

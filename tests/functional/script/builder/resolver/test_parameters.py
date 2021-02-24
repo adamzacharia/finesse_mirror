@@ -60,12 +60,6 @@ def builder(builder):
                     node [
                         id 3
                         label ".script.1.0"
-                        type "ARGUMENT"
-                        extra_tokens "[]"
-                    ]
-                    node [
-                        id 4
-                        label ".script.1.0.value"
                         token "'myelement1.a'"
                         type "PARAMETER"
                     ]
@@ -88,13 +82,8 @@ def builder(builder):
                         order "0"
                     ]
                     edge [
-                        source 4
-                        target 3
-                        type "ARGUMENT_VALUE"
-                    ]
-                    edge [
                         source 1
-                        target 4
+                        target 3
                         type "PARAMETER_DEPENDENCY"
                     ]
                 ]
@@ -147,12 +136,6 @@ def test_parameter(build_graph_matcher, script, graph_definition):
                     node [
                         id 3
                         label ".script.1.0"
-                        type "ARGUMENT"
-                        extra_tokens "[]"
-                    ]
-                    node [
-                        id 4
-                        label ".script.1.0.value"
                         token "'&myelement1.a'"
                         type "PARAMETER_REFERENCE"
                     ]
@@ -175,13 +158,8 @@ def test_parameter(build_graph_matcher, script, graph_definition):
                         order "0"
                     ]
                     edge [
-                        source 4
-                        target 3
-                        type "ARGUMENT_VALUE"
-                    ]
-                    edge [
                         source 1
-                        target 4
+                        target 3
                         type "PARAMETER_DEPENDENCY"
                     ]
                 ]

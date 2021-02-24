@@ -1,5 +1,5 @@
 import pytest
-from finesse.script.containers import KatFile, KatElement, KatArgument
+from finesse.script.containers import KatFile, KatElement, KatKwarg
 from finesse.script.exceptions import KatScriptError
 from ..util import NAME, NUMBER, SPACE, EQUALS, dedent_multiline
 
@@ -94,14 +94,14 @@ def test_token_error(three_components, error_items, error):
                         directive=NAME(1, 1, "fake_component"),
                         name=NAME(1, 16, "mycomponent1"),
                         arguments=[
-                            KatArgument(
-                                value=NUMBER(1, 31, "1"),
+                            KatKwarg(
                                 name=NAME(1, 29, "A"),
+                                value=NUMBER(1, 31, "1"),
                                 extra=[EQUALS(1, 30)],
                             ),
-                            KatArgument(
-                                value=NUMBER(1, 35, "2"),
+                            KatKwarg(
                                 name=NAME(1, 33, "B"),
+                                value=NUMBER(1, 35, "2"),
                                 extra=[EQUALS(1, 34)],
                             ),
                         ],
@@ -124,14 +124,14 @@ def test_token_error(three_components, error_items, error):
                         directive=NAME(2, 1, "fake_component"),
                         name=NAME(2, 16, "mycomponent2"),
                         arguments=[
-                            KatArgument(
-                                value=NUMBER(2, 31, "3"),
+                            KatKwarg(
                                 name=NAME(2, 29, "A"),
+                                value=NUMBER(2, 31, "3"),
                                 extra=[EQUALS(2, 30)],
                             ),
-                            KatArgument(
-                                value=NUMBER(2, 35, "4"),
+                            KatKwarg(
                                 name=NAME(2, 33, "B"),
+                                value=NUMBER(2, 35, "4"),
                                 extra=[EQUALS(2, 34)],
                             ),
                         ],
@@ -155,14 +155,14 @@ def test_token_error(three_components, error_items, error):
                         directive=NAME(3, 1, "fake_component"),
                         name=NAME(3, 16, "mycomponent3"),
                         arguments=[
-                            KatArgument(
-                                value=NUMBER(3, 31, "5"),
+                            KatKwarg(
                                 name=NAME(3, 29, "A"),
+                                value=NUMBER(3, 31, "5"),
                                 extra=[EQUALS(3, 30)],
                             ),
-                            KatArgument(
-                                value=NUMBER(3, 35, "6"),
+                            KatKwarg(
                                 name=NAME(3, 33, "B"),
+                                value=NUMBER(3, 35, "6"),
                                 extra=[EQUALS(3, 34)],
                             ),
                         ],
@@ -186,14 +186,14 @@ def test_token_error(three_components, error_items, error):
                         directive=NAME(5, 1, "fake_component"),
                         name=NAME(5, 16, "mycomponent4"),
                         arguments=[
-                            KatArgument(
-                                value=NUMBER(5, 31, "7"),
+                            KatKwarg(
                                 name=NAME(5, 29, "A"),
+                                value=NUMBER(5, 31, "7"),
                                 extra=[EQUALS(5, 30)],
                             ),
-                            KatArgument(
-                                value=NUMBER(5, 35, "8"),
+                            KatKwarg(
                                 name=NAME(5, 33, "B"),
+                                value=NUMBER(5, 35, "8"),
                                 extra=[EQUALS(5, 34)],
                             ),
                         ],
@@ -217,14 +217,14 @@ def test_token_error(three_components, error_items, error):
                         directive=NAME(6, 1, "fake_component"),
                         name=NAME(6, 16, "mycomponent5"),
                         arguments=[
-                            KatArgument(
-                                value=NUMBER(6, 31, "9"),
+                            KatKwarg(
                                 name=NAME(6, 29, "A"),
+                                value=NUMBER(6, 31, "9"),
                                 extra=[EQUALS(6, 30)],
                             ),
-                            KatArgument(
-                                value=NUMBER(6, 35, "10"),
+                            KatKwarg(
                                 name=NAME(6, 33, "B"),
+                                value=NUMBER(6, 35, "10"),
                                 extra=[EQUALS(6, 34)],
                             ),
                         ],
@@ -258,14 +258,14 @@ def test_element_error(three_components, error_items, error):
                         directive=NAME(1, 1, "fake_component"),
                         name=NAME(1, 16, "mycomponent1"),
                         arguments=[
-                            KatArgument(
-                                value=NUMBER(1, 31, "1"),
+                            KatKwarg(
                                 name=NAME(1, 29, "A"),
+                                value=NUMBER(1, 31, "1"),
                                 extra=[EQUALS(1, 30)],
                             ),
-                            KatArgument(
+                            KatKwarg(
+                                name=NAME(1, 29, "A"),
                                 value=NUMBER(1, 35, "2"),
-                                name=NAME(1, 33, "B"),
                                 extra=[EQUALS(1, 34)],
                             ),
                         ],
@@ -289,14 +289,14 @@ def test_element_error(three_components, error_items, error):
                         directive=NAME(2, 1, "fake_component"),
                         name=NAME(2, 16, "mycomponent2"),
                         arguments=[
-                            KatArgument(
-                                value=NUMBER(2, 31, "3"),
+                            KatKwarg(
                                 name=NAME(2, 29, "A"),
+                                value=NUMBER(2, 31, "3"),
                                 extra=[EQUALS(2, 30)],
                             ),
-                            KatArgument(
-                                value=NUMBER(2, 35, "4"),
+                            KatKwarg(
                                 name=NAME(2, 33, "B"),
+                                value=NUMBER(2, 35, "4"),
                                 extra=[EQUALS(2, 34)],
                             ),
                         ],
@@ -321,14 +321,14 @@ def test_element_error(three_components, error_items, error):
                         directive=NAME(3, 1, "fake_component"),
                         name=NAME(3, 16, "mycomponent3"),
                         arguments=[
-                            KatArgument(
-                                value=NUMBER(3, 31, "5"),
+                            KatKwarg(
                                 name=NAME(3, 29, "A"),
+                                value=NUMBER(3, 31, "5"),
                                 extra=[EQUALS(3, 30)],
                             ),
-                            KatArgument(
+                            KatKwarg(
+                                name=NAME(3, 29, "A"),
                                 value=NUMBER(3, 35, "6"),
-                                name=NAME(3, 33, "B"),
                                 extra=[EQUALS(3, 34)],
                             ),
                         ],
@@ -353,14 +353,14 @@ def test_element_error(three_components, error_items, error):
                         directive=NAME(5, 1, "fake_component"),
                         name=NAME(5, 16, "mycomponent4"),
                         arguments=[
-                            KatArgument(
-                                value=NUMBER(5, 31, "7"),
+                            KatKwarg(
                                 name=NAME(5, 29, "A"),
+                                value=NUMBER(5, 31, "7"),
                                 extra=[EQUALS(5, 30)],
                             ),
-                            KatArgument(
+                            KatKwarg(
+                                name=NAME(5, 33, "A"),
                                 value=NUMBER(5, 35, "8"),
-                                name=NAME(5, 33, "B"),
                                 extra=[EQUALS(5, 34)],
                             ),
                         ],
@@ -385,14 +385,14 @@ def test_element_error(three_components, error_items, error):
                         directive=NAME(6, 1, "fake_component"),
                         name=NAME(6, 16, "mycomponent5"),
                         arguments=[
-                            KatArgument(
-                                value=NUMBER(6, 31, "9"),
+                            KatKwarg(
                                 name=NAME(6, 29, "A"),
+                                value=NUMBER(6, 31, "9"),
                                 extra=[EQUALS(6, 30)],
                             ),
-                            KatArgument(
+                            KatKwarg(
+                                name=NAME(6, 29, "A"),
                                 value=NUMBER(6, 35, "10"),
-                                name=NAME(6, 33, "B"),
                                 extra=[EQUALS(6, 34)],
                             ),
                         ],

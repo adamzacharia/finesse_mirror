@@ -1,6 +1,6 @@
 import re
 import pytest
-from finesse.script.containers import KatScript, KatElement, KatArgument, KatArray
+from finesse.script.containers import KatScript, KatElement, KatArray
 from finesse.script.exceptions import KatScriptError
 from ..util import (
     NAME,
@@ -192,7 +192,7 @@ def test_array_single_line(parser, string, array):
             KatElement(
                 directive=NAME(1, 1, "fake_element"),
                 name=NAME(1, 14, "el1"),
-                arguments=[KatArgument(value=array, extra=[])],
+                arguments=[array],
                 extra=[SPACE(1, 13), SPACE(1, 17)],
             )
         ],
@@ -209,12 +209,9 @@ def test_array_numbers(parser, number, _):
                 directive=NAME(1, 1, "fake_element"),
                 name=NAME(1, 14, "el1"),
                 arguments=[
-                    KatArgument(
-                        value=KatArray(
-                            arguments=[NUMBER(1, 19, number)],
-                            extra=[LBRACKET(1, 18), RBRACKET(1, 19 + len(number))],
-                        ),
-                        extra=[],
+                    KatArray(
+                        arguments=[NUMBER(1, 19, number)],
+                        extra=[LBRACKET(1, 18), RBRACKET(1, 19 + len(number))],
                     ),
                 ],
                 extra=[SPACE(1, 13), SPACE(1, 17)],
@@ -234,12 +231,9 @@ def test_array_si_prefix_values(parser, prefix, _):
                 directive=NAME(1, 1, "fake_element"),
                 name=NAME(1, 14, "el1"),
                 arguments=[
-                    KatArgument(
-                        value=KatArray(
-                            arguments=[NUMBER(1, 19, number)],
-                            extra=[LBRACKET(1, 18), RBRACKET(1, 19 + len(number))],
-                        ),
-                        extra=[],
+                    KatArray(
+                        arguments=[NUMBER(1, 19, number)],
+                        extra=[LBRACKET(1, 18), RBRACKET(1, 19 + len(number))],
                     ),
                 ],
                 extra=[SPACE(1, 13), SPACE(1, 17)],

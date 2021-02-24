@@ -1,5 +1,5 @@
 import pytest
-from finesse.script.containers import KatScript, KatElement, KatArgument
+from finesse.script.containers import KatScript, KatElement, KatKwarg
 from ..util import SPACE, NAME, NUMBER, EQUALS
 
 
@@ -23,10 +23,10 @@ from ..util import SPACE, NAME, NUMBER, EQUALS
                 directive=NAME(1, 1, "fake_element"),
                 name=NAME(1, 14, "el1"),
                 arguments=[
-                    KatArgument(value=NUMBER(1, 18, "1"), extra=[]),
-                    KatArgument(value=NUMBER(1, 20, "2"), extra=[]),
-                    KatArgument(value=NUMBER(1, 22, "3"), extra=[]),
-                    KatArgument(value=NUMBER(1, 24, "4"), extra=[]),
+                    NUMBER(1, 18, "1"),
+                    NUMBER(1, 20, "2"),
+                    NUMBER(1, 22, "3"),
+                    NUMBER(1, 24, "4"),
                 ],
                 extra=[
                     SPACE(1, 13),
@@ -44,16 +44,16 @@ from ..util import SPACE, NAME, NUMBER, EQUALS
                 directive=NAME(1, 1, "fake_element"),
                 name=NAME(1, 14, "el1"),
                 arguments=[
-                    KatArgument(value=NUMBER(1, 18, "1"), extra=[]),
-                    KatArgument(value=NUMBER(1, 20, "2"), extra=[]),
-                    KatArgument(
-                        value=NUMBER(1, 24, "3"),
+                    NUMBER(1, 18, "1"),
+                    NUMBER(1, 20, "2"),
+                    KatKwarg(
                         name=NAME(1, 22, "c"),
+                        value=NUMBER(1, 24, "3"),
                         extra=[EQUALS(1, 23)],
                     ),
-                    KatArgument(
-                        value=NUMBER(1, 28, "4"),
+                    KatKwarg(
                         name=NAME(1, 26, "d"),
+                        value=NUMBER(1, 28, "4"),
                         extra=[EQUALS(1, 27)],
                     ),
                 ],
@@ -73,24 +73,24 @@ from ..util import SPACE, NAME, NUMBER, EQUALS
                 directive=NAME(1, 1, "fake_element"),
                 name=NAME(1, 14, "el1"),
                 arguments=[
-                    KatArgument(
-                        value=NUMBER(1, 20, "1"),
+                    KatKwarg(
                         name=NAME(1, 18, "a"),
+                        value=NUMBER(1, 20, "1"),
                         extra=[EQUALS(1, 19)],
                     ),
-                    KatArgument(
-                        value=NUMBER(1, 24, "2"),
+                    KatKwarg(
                         name=NAME(1, 22, "b"),
+                        value=NUMBER(1, 24, "2"),
                         extra=[EQUALS(1, 23)],
                     ),
-                    KatArgument(
-                        value=NUMBER(1, 28, "3"),
+                    KatKwarg(
                         name=NAME(1, 26, "c"),
+                        value=NUMBER(1, 28, "3"),
                         extra=[EQUALS(1, 27)],
                     ),
-                    KatArgument(
-                        value=NUMBER(1, 32, "4"),
+                    KatKwarg(
                         name=NAME(1, 30, "d"),
+                        value=NUMBER(1, 32, "4"),
                         extra=[EQUALS(1, 31)],
                     ),
                 ],

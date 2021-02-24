@@ -41,24 +41,18 @@ def builder(builder):
                     node [
                         id 2
                         label ".script.0.0"
-                        type "ARGUMENT"
-                        extra_tokens "[]"
-                    ]
-                    node [
-                        id 3
-                        label ".script.0.0.value"
                         type "EXPRESSION"
                         operator_token "'+'"
                     ]
                     node [
-                        id 4
-                        label ".script.0.0.value.0"
+                        id 3
+                        label ".script.0.0.0"
                         token "'1'"
                         type "VALUE"
                     ]
                     node [
-                        id 5
-                        label ".script.0.0.value.1"
+                        id 4
+                        label ".script.0.0.1"
                         token "'2'"
                         type "VALUE"
                     ]
@@ -77,17 +71,12 @@ def builder(builder):
                     edge [
                         source 3
                         target 2
-                        type "ARGUMENT_VALUE"
-                    ]
-                    edge [
-                        source 4
-                        target 3
                         type "ARGUMENT"
                         order "0"
                     ]
                     edge [
-                        source 5
-                        target 3
+                        source 4
+                        target 2
                         type "ARGUMENT"
                         order "1"
                     ]
@@ -119,18 +108,12 @@ def builder(builder):
                     node [
                         id 2
                         label ".script.0.0"
-                        type "ARGUMENT"
-                        extra_tokens "[]"
-                    ]
-                    node [
-                        id 3
-                        label ".script.0.0.value"
                         type "GROUPED_EXPRESSION"
                         extra_tokens "['(', ')']"
                     ]
                     node [
-                        id 4
-                        label ".script.0.0.value.contents"
+                        id 3
+                        label ".script.0.0.0"
                         token "'1'"
                         type "VALUE"
                     ]
@@ -149,11 +132,6 @@ def builder(builder):
                     edge [
                         source 3
                         target 2
-                        type "ARGUMENT_VALUE"
-                    ]
-                    edge [
-                        source 4
-                        target 3
                         type "ARGUMENT"
                         order "0"
                     ]
