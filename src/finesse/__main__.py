@@ -4,6 +4,7 @@ import sys
 import logging
 import datetime
 import textwrap
+from fnmatch import fnmatch
 
 import click
 from click_default_group import (
@@ -66,12 +67,26 @@ class ClickLogHandler(logging.Handler):
     # Use stderr instead of stdout.
     _USE_STDERR = True
 
+    def __init__(self):
+        super().__init__()
+        self.__excluded_channels = []
+
+    def exclude(self, pattern):
+        self.__excluded_channels.append(pattern)
+
     def emit(self, record):
         try:
             msg = self.format(record)
             click.echo(msg, err=self._USE_STDERR)
         except Exception:
             self.handleError(record)
+
+    def filter(self, record):
+        for pattern in self.__excluded_channels:
+            if fnmatch(record.name, pattern):
+                # Skip the record.
+                return
+        return record
 
 
 class KatState:
@@ -86,9 +101,9 @@ class KatState:
     def __init__(self):
         # Set up the Finesse logger.
         self.logger = logging.getLogger(PROGRAM)
-        handler = ClickLogHandler()
-        handler.setFormatter(ClickLogColorFormatter())
-        self.logger.addHandler(handler)
+        self.handler = ClickLogHandler()
+        self.handler.setFormatter(ClickLogColorFormatter())
+        self.logger.addHandler(self.handler)
 
         self.verbosity = self.VERBOSITY_DEFAULT
 
@@ -120,6 +135,10 @@ class KatState:
     @debug.setter
     def debug(self, value):
         show_tracebacks(value)
+
+    def exclude(self, pattern):
+        """Exclude records from loggers with names matching the specified pattern."""
+        self.handler.exclude(pattern)
 
     def print(
         self, text=None, indent=0, error=False, exit_=False, exit_code=False, **kwargs
@@ -259,6 +278,15 @@ def set_debug(ctx, option, value):
     state.debug = value
 
 
+def set_log_excludes(ctx, option, value):
+    if not value:
+        return
+
+    state = ctx.ensure_object(KatState)
+    for exclude in value:
+        state.exclude(exclude)
+
+
 def print_banner(ctx, option, value):
     """Show the Finesse banner and exit."""
     if not value:
@@ -366,6 +394,14 @@ debug_option = click.option(
     is_eager=True,
     help="Enable debug mode (print tracebacks).",
 )
+log_exclude_option = click.option(
+    "--log-exclude",
+    multiple=True,
+    callback=set_log_excludes,
+    expose_value=False,
+    is_eager=True,
+    help="Ignore log records from a particular logger (wildcards allowed).",
+)
 
 
 @click.group(cls=DefaultGroup, default="run", help=DESCRIPTION)
@@ -392,6 +428,7 @@ def cli(ctx):
 @verbose_option
 @quiet_option
 @debug_option
+@log_exclude_option
 @click.pass_context
 def run(
     ctx, input_file, plot, trace, legacy,
@@ -446,6 +483,7 @@ def run(
 @verbose_option
 @quiet_option
 @debug_option
+@log_exclude_option
 @click.pass_context
 def config(ctx, paths, dump, table_format):
     """Configuration information."""
@@ -485,6 +523,7 @@ def config(ctx, paths, dump, table_format):
 @verbose_option
 @quiet_option
 @debug_option
+@log_exclude_option
 @click.pass_context
 def config_edit(ctx):
     """Open the user configuration in the system default editor."""
@@ -504,6 +543,7 @@ def config_edit(ctx):
 @verbose_option
 @quiet_option
 @debug_option
+@log_exclude_option
 @click.pass_context
 def config_reset(ctx):
     """Reset the user configuration."""
@@ -514,7 +554,7 @@ def config_reset(ctx):
     except Exception as e:
         state.print_error(e, title="ERROR:")
 
-    state.print(f"Successfully reset user configuration.", fg="green", bold=True)
+    state.print("Successfully reset user configuration.", fg="green", bold=True)
 
 
 @cli.command()
@@ -526,6 +566,7 @@ def config_reset(ctx):
 @verbose_option
 @quiet_option
 @debug_option
+@log_exclude_option
 @click.pass_context
 def info(ctx, input_file, summary, legacy):
     """Print information about a model parsed from a script."""
@@ -551,6 +592,7 @@ def info(ctx, input_file, summary, legacy):
 @verbose_option
 @quiet_option
 @debug_option
+@log_exclude_option
 @click.pass_context
 def path(ctx, input_file, from_, to, legacy):
     """Print information about a path through the parsed model."""
@@ -571,6 +613,7 @@ def path(ctx, input_file, from_, to, legacy):
 @verbose_option
 @quiet_option
 @debug_option
+@log_exclude_option
 @click.pass_context
 def graph(ctx, input_file, network_type, layout, graphviz, legacy):
     """Show the parsed model graph."""
@@ -596,6 +639,7 @@ def graph(ctx, input_file, network_type, layout, graphviz, legacy):
 @verbose_option
 @quiet_option
 @debug_option
+@log_exclude_option
 @click.pass_context
 def mismatches(ctx, input_file, direction, legacy):
     """Mismatch tools."""
@@ -647,6 +691,7 @@ def mismatches(ctx, input_file, direction, legacy):
 @verbose_option
 @quiet_option
 @debug_option
+@log_exclude_option
 @click.pass_context
 def trace(
     ctx, input_file, from_, to, symbolic, print_distances, plot, save_figure, legacy
@@ -718,6 +763,7 @@ def trace(
 @verbose_option
 @quiet_option
 @debug_option
+@log_exclude_option
 @click.pass_context
 def trace_animation(
     ctx, input_file, from_, to, params, props, interval, save_figure, legacy
@@ -751,6 +797,7 @@ def trace_animation(
 @verbose_option
 @quiet_option
 @debug_option
+@log_exclude_option
 @click.pass_context
 def convert(ctx, input_file, output_file, legacy):
     """Convert and normalize kat script to canonical form.
@@ -784,6 +831,7 @@ def debug(ctx):
 @verbose_option
 @quiet_option
 @debug_option
+@log_exclude_option
 @click.pass_context
 def run_debug(
     ctx, input_file, plot, trace, legacy,
@@ -814,6 +862,7 @@ def run_debug(
 @verbose_option
 @quiet_option
 @debug_option
+@log_exclude_option
 @click.pass_context
 def ast(ctx, input_file, layout, graphviz):
     """Plot parsed syntax tree."""

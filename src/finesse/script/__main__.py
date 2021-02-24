@@ -13,6 +13,7 @@ from ..__main__ import (
     verbose_option,
     quiet_option,
     debug_option,
+    log_exclude_option,
 )
 from .exceptions import KatScriptError
 
@@ -76,6 +77,7 @@ def kat_script(ctx):
 @verbose_option
 @quiet_option
 @debug_option
+@log_exclude_option
 @click.pass_context
 def tokenize(ctx, input_file, raw, errors):
     """Tokenize a Finesse script."""
@@ -107,6 +109,7 @@ def tokenize(ctx, input_file, raw, errors):
 @verbose_option
 @quiet_option
 @debug_option
+@log_exclude_option
 @click.pass_context
 def parse(ctx, input_file, raw):
     """Parse a Finesse script and display items."""
@@ -161,7 +164,10 @@ def parse(ctx, input_file, raw):
     "--dump-graph", is_flag=True, default=False, help="Dump the graph to GML markup."
 )
 @click.option(
-    "--statements", is_flag=True, default=False, help="Show only statement graph."
+    "--build-order-nodes",
+    is_flag=True,
+    default=False,
+    help="Show only the build order nodes.",
 )
 @click.option("--node-labels", is_flag=True, default=True, help="Show node labels.")
 @click.option(
@@ -185,6 +191,7 @@ def parse(ctx, input_file, raw):
 @verbose_option
 @quiet_option
 @debug_option
+@log_exclude_option
 @click.pass_context
 def build(
     ctx,
@@ -193,7 +200,7 @@ def build(
     compile_,
     graph,
     dump_graph,
-    statements,
+    build_order_nodes,
     node_labels,
     node_attr,
     edge_attr,
@@ -215,7 +222,7 @@ def build(
 
     if graph:
         view_graph = (
-            builder.graph.root_directive_graph() if statements else builder.graph
+            builder.graph.root_directive_graph() if build_order_nodes else builder.graph
         )
 
         if dump_graph:

@@ -7,7 +7,7 @@ import logging
 from collections import defaultdict, ChainMap
 from io import StringIO
 import re
-from networkx import topological_sort, simple_cycles, NetworkXUnfeasible
+from networkx import topological_sort, simple_cycles, descendants, NetworkXUnfeasible
 from .. import Model
 from ..parameter import ResolvingParameter
 from ..utilities import option_list, ngettext
@@ -325,7 +325,7 @@ class KatBuilder:
                 [[token] for token in analyses],
             )
 
-        # Create a copy of the graph with just the root directives.
+        # Create graph with just the root directives (use a copy because we're going to modify it).
         root_directive_graph = self.graph.root_directive_graph().copy()
 
         # Create dependencies for parameters and parameter references.
@@ -369,44 +369,63 @@ class KatBuilder:
                     type=KatEdgeType.PARAMETER_DEPENDENCY,
                 )
 
-        # Reorder the root directives topologically.
-        try:
-            # Convert to list so we know immediately if there are cycles.
-            build_order = list(topological_sort(root_directive_graph))
-        except NetworkXUnfeasible:
-            # The graph contains at least one cyclic dependency. Work out the cause(s) by finding
-            # cycles using the full graph.
-            cyclic_param_nodes = set()
-            for cycle_nodes in simple_cycles(self.graph):
-                for cycle_node in cycle_nodes:
-                    data = self.graph.nodes[cycle_node]
-                    if data["type"] not in KatNodeType.DEPENDENT_NODES:
-                        # Ignore anything in the cycle that isn't a reference node (e.g.
-                        # directives).
-                        continue
+        def node_build_order(graph):
+            """Compute node topological order, or throw a cycle error."""
+            try:
+                # Convert to list so we know immediately if there are cycles.
+                return list(topological_sort(graph))
+            except NetworkXUnfeasible:
+                # The graph contains at least one cyclic dependency. Work out the cause(s) by finding
+                # cycles using the full graph.
+                cyclic_param_nodes = set()
+                for cycle_nodes in simple_cycles(self.graph):
+                    for cycle_node in cycle_nodes:
+                        data = self.graph.nodes[cycle_node]
+                        if data["type"] not in KatNodeType.DEPENDENT_NODES:
+                            # Ignore anything in the cycle that isn't a reference node (e.g.
+                            # directives).
+                            continue
 
-                    cyclic_param_nodes.add(cycle_node)
+                        cyclic_param_nodes.add(cycle_node)
 
-            # Grab and sort the cyclic tokens in line order.
-            cyclic_parameter_tokens = sorted(
-                [self.graph.nodes[node]["token"] for node in cyclic_param_nodes],
-                key=lambda tok: tok.lineno,
-            )
+                # Grab and sort the cyclic tokens in line order.
+                cyclic_parameter_tokens = sorted(
+                    [self.graph.nodes[node]["token"] for node in cyclic_param_nodes],
+                    key=lambda tok: tok.lineno,
+                )
 
-            raise KatCycleError(self.script, cyclic_parameter_tokens)
+                raise KatCycleError(self.script, cyclic_parameter_tokens)
 
-        # Punt adapters with the `build_last` flag to the end. This allows us to ensure that
-        # statements with implicit dependencies, such as cavities, have their dependencies built
-        # before they themselves are built.
-        def build_step(item):
-            adapter = self._directive_adapter(self.graph.nodes[item]["token"].value)
-            return 1 if adapter.build_last else 0
+        # Split the nodes into groups depending on whether they descend from a node with the
+        # "build_last" flag.
+        first_build_nodes = set(root_directive_graph.nodes)
+        second_build_nodes = set()
+        for node in root_directive_graph.nodes():
+            adapter = self._directive_adapter(self.graph.nodes[node]["token"].value)
+            if not adapter.build_last or node in second_build_nodes:
+                # Keep the directive in the first set.
+                continue
 
-        build_order = sorted(build_order, key=build_step)
+            # All nodes that descend from (depend on) specified node.
+            children = descendants(root_directive_graph, node)
+
+            # Move node and descendants from first to second build step.
+            first_build_nodes.remove(node)
+            first_build_nodes.difference_update(children)
+            second_build_nodes.add(node)
+            second_build_nodes.update(children)
+
+        first_build_subgraph = root_directive_graph.subgraph(first_build_nodes)
+        second_build_subgraph = root_directive_graph.subgraph(second_build_nodes)
+        final_build_order = node_build_order(first_build_subgraph) + node_build_order(
+            second_build_subgraph
+        )
 
         # Reorder the root edges topologically.
         for source, target in self.graph.root_argument_edges():
-            self.graph.edges[(source, target)]["order"] = build_order.index(source)
+            index = final_build_order.index(source)
+            LOGGER.debug(f"{source} has build order {index}")
+            self.graph.edges[(source, target)]["order"] = index
 
     def _compile(self, node, model):
         data = self.graph.nodes[node]
@@ -435,14 +454,22 @@ class KatBuilder:
 
         if nodetype in KatNodeType.COMPILER_TERMINAL_NODES:
             # Just use the value.
-            return data["token"].value
+            value = data["token"].value
+            LOGGER.debug(f"compiled value {node} to {value}")
+            return value
         elif nodetype == KatNodeType.CONSTANT:
             # Look up the symbol corresponding to the constant.
-            return self.spec.constants[data["token"].value]
+            value = self.spec.constants[data["token"].value]
+            LOGGER.debug(f"compiled constant {node} to {value}")
+            return value
         elif nodetype == KatNodeType.PARAMETER:
             # Copy existing model parameter by value.
-            LOGGER.debug(f"copying {data['token'].value} value to {node}")
-            return model.reduce_get_attr(data["token"].value)
+            target = data["token"].value
+            value = model.reduce_get_attr(target)
+            LOGGER.debug(
+                f"compiled parameter {node} (target {target}) to value {value}"
+            )
+            return value
         elif nodetype == KatNodeType.PARAMETER_REFERENCE:
             if node in self._self_referencing_parameters:
                 # Set to special resolving symbol.
@@ -452,30 +479,43 @@ class KatBuilder:
                 return ResolvingParameter()
             else:
                 # Copy existing model parameter by reference.
-                LOGGER.debug(f"copying {data['token'].value} reference to {node}")
+                target = data["token"].value
                 try:
-                    return model.reduce_get_attr(data["token"].value).ref
+                    ref = model.reduce_get_attr(target).ref
                 except FinesseException as e:
                     # There was an error getting a reference to the target.
                     raise KatParameterCompilationError(e, self.script, node, self.graph)
+                LOGGER.debug(
+                    f"compiled parameter {node} (target {target}) to reference {ref}"
+                )
+                return ref
         elif nodetype == KatNodeType.EXPRESSION:
             operator = self.spec.binary_operators[data["operator_token"].value]
             arguments = compiled_arguments()
             # Arguments are already in order.
             assert len(arguments) == 2
             lhs, rhs = arguments
-            return operator(lhs, rhs)
+            expression = operator(lhs, rhs)
+            LOGGER.debug(f"compiled expression {node} to {expression}")
+            return expression
         elif nodetype == KatNodeType.GROUPED_EXPRESSION:
-            return self._compile(
+            expression = self._compile(
                 self.graph.grouped_expression_contents_node(node), model
             )
+            LOGGER.debug(f"compiled grouped expression {node} to {expression}")
+            return expression
         elif nodetype == KatNodeType.ARRAY:
-            return compiled_arguments()
+            array = compiled_arguments()
+            LOGGER.debug(f"compiled array {node} to {array}")
+            return array
         elif nodetype == KatNodeType.ARGUMENT:
             value = self._compile(self.graph.dependent_argument_value_node(node), model)
             if "key_token" in data:
-                return {data["key_token"].value: value}
-            return [value]
+                value = {data["key_token"].value: value}
+            else:
+                value = [value]
+            LOGGER.debug(f"compiled argument {node} to {value}")
+            return value
         elif nodetype == KatNodeType.ELEMENT:
             args, kwargs = compiled_sig_params()
             adapter = self._element_adapter(data["token"].value)
@@ -492,11 +532,14 @@ class KatBuilder:
             args = [name, *args]
 
             try:
-                return adapter.compile(args, kwargs)
+                item = adapter.compile(args, kwargs)
             except Exception as e:
                 raise KatStatementCompilationError.with_exception(
                     e, self.script, node, self.graph
                 )
+
+            LOGGER.debug(f"compiled element {node} to {item}")
+            return item
         elif nodetype == KatNodeType.FUNCTION:
             function_name = data["token"].value
 
@@ -519,12 +562,16 @@ class KatBuilder:
 
             if hasattr(adapter, "compile"):
                 try:
-                    return adapter.compile(args, kwargs)
+                    item = adapter.compile(args, kwargs)
                 except Exception as e:
                     raise KatStatementCompilationError.with_exception(
                         e, self.script, node, self.graph
                     )
 
+                LOGGER.debug(f"compiled function {node} to {item}")
+                return item
+
+            LOGGER.debug(f"resolved function {node} arguments to {args}, {kwargs}")
             return args, kwargs
         elif nodetype == KatNodeType.ROOT:
             for argument_node in self.graph.argument_nodes(node):
