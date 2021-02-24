@@ -337,7 +337,11 @@ cdef class MatrixSystemSolver:
                 else:
                     does_f_couple = None
 
-                couples_f = is_freq_gen or (nio[0].type != nio[1].type) or does_f_couple is not None
+                couples_f = (
+                    is_freq_gen
+                    or (nio[0].type != nio[1].type)
+                    or does_f_couple is not None
+                )
                 #print(f"   is_freq_gen={is_freq_gen} couples_f={couples_f}")
 
                 if not hasattr(ws_conn, name):
@@ -351,6 +355,7 @@ cdef class MatrixSystemSolver:
                         setattr(ws_conn, name, np.empty(Nfi, dtype=object))
                         dim = 1
                 else:
+                    #print("DEFINED")
                     # If a specialist object already exists lets probe it's shape
                     # as that will describe what can actually be coupled or not
                     dim = getattr(ws_conn, name).dimensions
@@ -362,9 +367,10 @@ cdef class MatrixSystemSolver:
                         #print("   &&& TRY ", ifreq, ofreq, does_f_couple)
                         # For each input and output frequency check if our
                         # element wants to couple them at this
-                        if couples_f and (does_f_couple is not None and not does_f_couple(
-                            ws, name, ifreq, ofreq
-                        )):
+                        if (
+                            couples_f
+                            and (does_f_couple is not None and not does_f_couple(ws, name, ifreq, ofreq))
+                        ):
                             continue
                         elif not couples_f and ifreq.index != ofreq.index:
                             # If it doesn't couple frequencies and the

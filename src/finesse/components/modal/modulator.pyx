@@ -254,9 +254,10 @@ cdef object c_modulator_signal_fill(ConnectorWorkspace cws):
     fill_optical_2_optical(ws, &ws.mcs.opt_conn_ptrs, ws.sig_coupling_orders, ws.N_sig_coupling_orders)
 
     if ws.amp_signal_enabled:
-        fill_amp_2_optical_signals(ws)
+        if ws.mod_type == ModulatorType.PHASE:
+            fill_phase_mod_amp_2_optical_signals(ws)
 
-cdef object fill_amp_2_optical_signals(
+cdef object fill_phase_mod_amp_2_optical_signals(
         ModulatorWorkspace ws
     ):
     cdef:
