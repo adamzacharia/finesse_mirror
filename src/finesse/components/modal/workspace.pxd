@@ -33,6 +33,9 @@ cdef struct KnmInfo:
     bint beta_y_is_changing
     # Pointer to a KnmMatrix
     DenseZMatrix *mtx
+    # Pointer to bayerhelms scatter matrix function to use
+    # -> see end of set_knm_info definition for details
+    void (*bhelms_mtx_func)(KnmWorkspace*, KnmWorkspace*, const int[:, ::1], complex_t*)
 
 
 cdef class KnmConnectorWorkspace(ConnectorWorkspace):
