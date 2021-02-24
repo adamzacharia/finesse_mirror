@@ -103,7 +103,7 @@ cdef class ModulatorWorkspace(KnmConnectorWorkspace):
         modulator_coupling_order* car_coupling_orders
         Py_ssize_t N_sig_coupling_orders
         Py_ssize_t N_car_coupling_orders
-
+        bint* increment_sig
         ModulatorValues mv
         ModulatorOpticalConnections mcc
         ModulatorSignalConnections mcs
