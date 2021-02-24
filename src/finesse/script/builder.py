@@ -496,6 +496,12 @@ class KatBuilder:
             assert len(arguments) == 2
             lhs, rhs = arguments
             expression = operator(lhs, rhs)
+
+            # Eagerly evaluate the expression if its arguments don't depend on anything else.
+            # if self.graph.arguments_are_terminals(node):
+            #     expression = expression.eval()
+            #     LOGGER.debug(f"eagerly evaluated dependencyless expression '{node}' to a {type(expression)}")
+
             LOGGER.debug(f"compiled expression {node} to {expression}")
             return expression
         elif nodetype == KatNodeType.GROUPED_EXPRESSION:
@@ -532,22 +538,23 @@ class KatBuilder:
             args = [name, *args]
 
             try:
-                item = adapter.compile(args, kwargs)
+                element = adapter.compile(args, kwargs)
             except Exception as e:
                 raise KatStatementCompilationError.with_exception(
                     e, self.script, node, self.graph
                 )
 
-            LOGGER.debug(f"compiled element {node} to {item}")
-            return item
+            LOGGER.debug(f"compiled element {node} to {element}")
+            return element
         elif nodetype == KatNodeType.FUNCTION:
             function_name = data["token"].value
 
             if function_name in self._expression_functions:
-                function = self._expression_functions[function_name]
+                operator = self._expression_functions[function_name]
                 args, kwargs = compiled_sig_params()
+
                 try:
-                    return function(*args, **kwargs)
+                    function = operator(*args, **kwargs)
                 except TypeError as e:
                     # Replace 'lambda' in the function init error with the function name.
                     args = list(e.args)
@@ -555,6 +562,16 @@ class KatBuilder:
                         r"(\<lambda\>(\d+)?|\w+)\(\)", f"'{function_name}'", args[0],
                     )
                     raise TypeError(*args)
+
+                # Eagerly evaluate the function if its arguments don't depend on anything else.
+                if self.graph.arguments_are_terminals(node):
+                    function = function.eval()
+                    LOGGER.debug(
+                        f"eagerly evaluated dependencyless function '{node}' to a {type(function)}"
+                    )
+
+                LOGGER.debug(f"compiled function {node} to {function}")
+                return function
 
             # A directive function.
             adapter = self._function_adapter(data["token"].value)

@@ -2,8 +2,7 @@
 
 from hypothesis import given, assume
 from hypothesis.strategies import from_regex
-from ..util import dedent_multiline
-from .data import RESERVED_NAMES
+from ..util import RESERVED_NAMES, dedent_multiline
 
 
 @given(name=from_regex("^[a-zA-Z_][a-zA-Z0-9_]*$", fullmatch=True))

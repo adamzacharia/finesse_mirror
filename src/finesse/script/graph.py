@@ -145,6 +145,25 @@ class KatGraph(nx.DiGraph):
             node, KatEdgeType.ARGUMENT, **kwargs
         )
 
+    def arguments_are_terminals(self, node):
+        """Check if the arguments of the specified node have no further dependencies.
+
+        A node's arguments are dependencyless if their argument values have no incoming edges and
+        are a terminal type.
+        """
+        dependencies = self.dependent_argument_nodes(node)
+
+        if dependencies:
+            return all(self.arguments_are_terminals(dep) for dep in dependencies)
+
+        value_node = self.dependent_argument_value_node(node)
+        if self.nodes[value_node][
+            "type"
+        ] not in KatNodeType.COMPILER_TERMINAL_NODES or self.in_edges(value_node):
+            return False
+
+        return True
+
     def argument_node_order(self, node):
         edges = self.out_edges_by_edge_type(node, KatEdgeType.ARGUMENT, data="order")
         if (nedges := len(edges)) != 1:

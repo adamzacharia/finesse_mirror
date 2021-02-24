@@ -1,6 +1,7 @@
 from io import BytesIO
 from textwrap import dedent
 import networkx as nx
+from finesse import Model
 from finesse.script.spec import KatSpec
 from finesse.script.containers import (
     KatMetaToken,
@@ -56,6 +57,10 @@ EQUALS = lambda lineno, start: KatToken(lineno, start, start + 1, "EQUALS", "=")
 IMPLICITLINEEND = lambda lineno, start: KatMetaToken(lineno, start, start, "NEWLINE")
 ENDMARKER = lambda lineno: KatMetaToken(lineno, 1, 1, "ENDMARKER")
 
+
+# Kat model.
+_MODEL = Model()
+
 # Kat spec fields. These are defined here for use in parametrized tests. Tests may also use the
 # 'spec' fixture inside tests.
 _SPEC = KatSpec()
@@ -63,6 +68,10 @@ BINARY_OPERATORS = _SPEC.binary_operators
 UNARY_OPERATORS = _SPEC.unary_operators
 CONSTANTS = _SPEC.constants
 EXPRESSION_FUNCTIONS = _SPEC.expression_functions
+
+
+# Names that cannot be used for elements.
+RESERVED_NAMES = {*dir(_MODEL), *_SPEC.reserved_names}
 
 
 def dedent_multiline(text):
