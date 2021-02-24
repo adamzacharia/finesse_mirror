@@ -355,7 +355,7 @@ cdef class Parameter:
 
         self._set_value(value)
 
-    cdef void set_double_value(self, double value):
+    cdef int set_double_value(self, double value) except -1:
         """
         UNSAFE!
         Only use when you know the parameter should be changing.
@@ -372,6 +372,8 @@ cdef class Parameter:
         self.__cvalue = value
         if self.__post_setter is not None:
             self.__post_setter(self.owner)()
+
+        return 0
 
     @property
     def units(self):
@@ -616,8 +618,8 @@ cdef class GeometricParameter(Parameter):
                 for k in range(2):
                     M_num[j][k] = float(M_sym[j][k])
 
-    cdef void set_double_value(self, double value):
-        Parameter.set_double_value(self, value)
+    cdef int set_double_value(self, double value) except -1:
+        cdef int code = Parameter.set_double_value(self, value)
         # If the parameter is changing that means we're in a simulation so
         # don't call update_abcd_matrices as ABCD matrix elements are updated
         # in an optimised way with cy_expr pointers during a simulation. Note
@@ -625,6 +627,8 @@ cdef class GeometricParameter(Parameter):
         # property.
         if not self._is_changing():
             self.update_abcd_matrices()
+
+        return code
 
     # NOTE (sjr) Seems that Cython doesn't currently support overriding
     #            of properties for cdef classes, so need to do the below
