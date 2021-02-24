@@ -120,6 +120,8 @@ cdef class ModulatorWorkspace(KnmConnectorWorkspace):
         self.mcc = self.carrier.connections
         if sim.signal:
             self.mcs = self.signal.connections
+            self.amp_signal_enabled = owner.amp.i.full_name in sim.signal.nodes
+            self.phs_signal_enabled = owner.phs.i.full_name in sim.signal.nodes
         else:
             self.mcs = None
         
@@ -167,8 +169,7 @@ cdef class ModulatorWorkspace(KnmConnectorWorkspace):
             &self.N_car_coupling_orders,
             self.carrier_frequency_couplings
         )
-        if sim.signal:
-            set_coupling_orders(
+        if sim.signal:    set_coupling_orders(
                 self.orders,
                 self.order, owner.f, sim.signal, &self.sig_coupling_orders,
                 &self.N_sig_coupling_orders,
@@ -251,6 +252,53 @@ cdef object c_modulator_signal_fill(ConnectorWorkspace cws):
         ModulatorWorkspace ws = <ModulatorWorkspace>cws
 
     fill_optical_2_optical(ws, &ws.mcs.opt_conn_ptrs, ws.sig_coupling_orders, ws.N_sig_coupling_orders)
+
+    if ws.amp_signal_enabled:
+        fill_amp_2_optical_signals(ws)
+
+cdef object fill_amp_2_optical_signals(
+        ModulatorWorkspace ws
+    ):
+    cdef:
+        double midx = ws.mv.midx
+        modulator_coupling_order* mco = NULL
+        Py_ssize_t i = 0
+        int car_cpl_index
+        double J_m1, J, J_p1
+        frequency_info_t *f
+        frequency_info_t* fs[2]
+        complex_t factor
+        modulator_signal_connections *signal_conn = &ws.mcs.sig_conn_ptrs
+        modulator_optical_connections *carrier_conn = &ws.mcc.opt_conn_ptrs
+
+    # Steps here:
+    # 1 - Get each carrier coupling order
+    # 2 - compute the bessel function delta*(J(order-1)-J(order+1)) factor
+    # 3 - get the upper and lower sidebands around the outgoing carrier frequency
+    # 4 - apply this amplitude modulation only around incoming carrier that gets coupled
+    for i in range(ws.N_car_coupling_orders):
+        mco = (ws.car_coupling_orders + i)
+        # need to divide by J(order, midx) because this is included in the carrier coupling
+        # and not in the signal sideband terms
+        J = jn(mco.order, midx) 
+        J_m1 = jn(mco.order-1, midx)
+        J_p1 = jn(mco.order+1, midx)
+        # get audio sidebands
+        f = &ws.sim.carrier.optical_frequencies.frequency_info[mco.f2_index]
+        fs[0] = &ws.sim.signal.optical_frequencies.frequency_info[f.audio_upper_index]
+        fs[1] = &ws.sim.signal.optical_frequencies.frequency_info[f.audio_lower_index]
+        factor = 0.5 * 0.5 * (J_m1 - J_p1)/J # two half factor from two cosine gains
+        
+        for f in fs:
+            if signal_conn.amp_P2o[0][f.index]:
+                (<SubCCSView>signal_conn.amp_P2o[0][f.index]).fill_prop_za (
+                    (<SubCCSView>carrier_conn.P1i_P2o[mco.f1_index][mco.f2_index]), 0, factor, True
+                )
+            if signal_conn.amp_P1o[0][f.index]:
+                (<SubCCSView>signal_conn.amp_P1o[0][f.index]).fill_prop_za (
+                    (<SubCCSView>carrier_conn.P2i_P1o[mco.f1_index][mco.f2_index]), 0, factor, True
+                )
+
 
 # def modulator_fill(object modulator, ModulatorWorkspace ws, MatrixSystemSolver mtx, connections, dict values, dict cporders, unicode
 #         mod_type, bint quantum_fill=False):

@@ -97,6 +97,9 @@ class Modulator(Connector, FrequencyGenerator):
             interaction_type=InteractionType.TRANSMISSION,
         )
 
+        self._register_node_coupling("amp_P1o", self.amp.i, self.p1.o)
+        self._register_node_coupling("amp_P2o", self.amp.i, self.p2.o)
+
         self.__freqs_changing = None
         self.__changing_check = set((self.midx, self.phase))
 
