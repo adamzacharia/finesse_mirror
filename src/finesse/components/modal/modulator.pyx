@@ -288,7 +288,7 @@ cdef object fill_phase_mod_amp_2_optical_signals(
         f = &ws.sim.carrier.optical_frequencies.frequency_info[mco.f2_index]
         fs[0] = &ws.sim.signal.optical_frequencies.frequency_info[f.audio_upper_index]
         fs[1] = &ws.sim.signal.optical_frequencies.frequency_info[f.audio_lower_index]
-        factor = 0.5 * 0.5 * (J_m1 - J_p1)/J # two half factor from two cosine gains
+        factor = midx * 0.5 * 0.5 * (J_m1 - J_p1)/J # two half factor from two cosine gains
         
         for f in fs:
             if signal_conn.amp_P2o[0][f.index]:
