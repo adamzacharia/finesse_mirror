@@ -453,6 +453,13 @@ cdef void single_yaw_mechanical_frequency_signal_calc (
                 -2/2*ws.nr1 * wx * a_2_o_factor * phase_shift,
                 ws.K_yaw_sig.data_view, False
             )
+            # Transmission
+            (<SubCCSView>conn.yaw_P1o[yaw_freq_idx][freq.index]).fill_prop_za_zm (
+                (<SubCCSView>car_conn.P2i_P1o[carrier_index]), 0,
+                -0.5 * (ws.nr1 - ws.nr2) * wx * a_2_o_factor,
+                ws.K_yaw_sig.data_view, True
+            )
+
         if conn.yaw_P2o[yaw_freq_idx][freq.index]:
             wx = beam_size(q_P2o.qx, ws.nr2, ws.sim.model_data.lambda0)
             # fill_prop_za as off-diagonal -1 is already included in the carrier connection
@@ -462,7 +469,12 @@ cdef void single_yaw_mechanical_frequency_signal_calc (
                 -2/2*ws.nr2 * wx * a_2_o_factor * conj(phase_shift),
                 ws.K_yaw_sig.data_view, False
             )
-        # TODO ddb - need to add in transmission signal effects
+            # Transmission coupling
+            (<SubCCSView>conn.yaw_P2o[yaw_freq_idx][freq.index]).fill_prop_za_zm (
+                (<SubCCSView>car_conn.P1i_P2o[carrier_index]), 0,
+                -0.5 * (ws.nr1 - ws.nr2) * wx * a_2_o_factor,
+                ws.K_yaw_sig.data_view, True
+            )
 
         # -------------------------------------------------
         # Optical to mechanical connections
@@ -502,8 +514,8 @@ cdef void single_pitch_mechanical_frequency_signal_calc (
         double wy
         NodeBeamParam *q_P1o
         NodeBeamParam *q_P2o
-        DenseZVector c_p1_i, c_p2_i, c_p1_o, c_p2_o
         complex_t phase_shift = cexp(1j*phi * freq.f / ws.sim.model_data.f0)
+        DenseZVector c_p1_i, c_p2_i, c_p1_o, c_p2_o
 
     get_carrier_vectors(ws, carrier_index, &c_p1_i, &c_p2_i, &c_p1_o, &c_p2_o)
 
@@ -522,7 +534,15 @@ cdef void single_pitch_mechanical_frequency_signal_calc (
             # fill_prop_za as off-diagonal -1 is already included in the carrier connection
             (<SubCCSView>conn.pitch_P1o[pitch_freq_idx][freq.index]).fill_prop_za_zm (
                 # factor of 2 because misalignment is 2 * x/ybeta, but 0.5 factor from upper/lower SB gain
-                (<SubCCSView>car_conn.P1i_P1o[carrier_index]), 0, -2/2 * ws.nr1 * wy * a_2_o_factor * phase_shift, ws.K_pitch_sig.data_view, False
+                (<SubCCSView>car_conn.P1i_P1o[carrier_index]), 0,
+                -2/2 * ws.nr1 * wy * a_2_o_factor * phase_shift,
+                ws.K_pitch_sig.data_view, False
+            )
+            # Transmission
+            (<SubCCSView>conn.pitch_P1o[pitch_freq_idx][freq.index]).fill_prop_za_zm (
+                (<SubCCSView>car_conn.P2i_P1o[carrier_index]), 0,
+                -0.5 * (ws.nr1 - ws.nr2) * wy * a_2_o_factor,
+                ws.K_pitch_sig.data_view, True
             )
 
         if conn.pitch_P2o[pitch_freq_idx][freq.index]:
@@ -533,6 +553,12 @@ cdef void single_pitch_mechanical_frequency_signal_calc (
                 # factor of 2 because misalignment is 2 * x/ybeta, but 0.5 factor from upper/lower SB gain
                 # minus because side 2 pitch sends beam upwards
                 (<SubCCSView>car_conn.P2i_P2o[carrier_index]), 0, 2/2 * ws.nr2 * wy * a_2_o_factor * conj(phase_shift), ws.K_pitch_sig.data_view, False
+            )
+            # Transmission
+            (<SubCCSView>conn.pitch_P2o[pitch_freq_idx][freq.index]).fill_prop_za_zm (
+                (<SubCCSView>car_conn.P1i_P2o[carrier_index]), 0,
+                0.5 * (ws.nr1 - ws.nr2) * wy * a_2_o_factor,
+                ws.K_pitch_sig.data_view, True
             )
         # -------------------------------------------------
         # Optical to mechanical connections
@@ -596,36 +622,9 @@ cdef void single_z_mechanical_frequency_signal_calc (
     ):
     cdef:
         complex_t _tuning, _ctuning
-        const complex_t* c_p1_i = NULL
-        const complex_t* c_p2_i = NULL
-        const complex_t* c_p1_o = NULL
-        const complex_t* c_p2_o = NULL
+        DenseZVector c_p1_i, c_p2_i, c_p1_o, c_p2_o
 
-    # Get incoming/outgoing carrier field amplitudes
-    c_p1_i = &ws.sim.carrier.out_view[ws.sim.carrier.field_fast_2(
-        ws.car_p1i_rhs_idx,
-        ws.car_p_num_hom,
-        carrier_index,
-        0
-    )]
-    c_p2_i = &ws.sim.carrier.out_view[ws.sim.carrier.field_fast_2(
-        ws.car_p2i_rhs_idx,
-        ws.car_p_num_hom,
-        carrier_index,
-        0
-    )]
-    c_p1_o = &ws.sim.carrier.out_view[ws.sim.carrier.field_fast_2(
-        ws.car_p1o_rhs_idx,
-        ws.car_p_num_hom,
-        carrier_index,
-        0
-    )]
-    c_p2_o = &ws.sim.carrier.out_view[ws.sim.carrier.field_fast_2(
-        ws.car_p2o_rhs_idx,
-        ws.car_p_num_hom,
-        carrier_index,
-        0
-    )]
+    get_carrier_vectors(ws, carrier_index, &c_p1_i, &c_p2_i, &c_p1_o, &c_p2_o)
 
     # -------------------------------------------------
     # Optical to mechanical connections
@@ -636,12 +635,12 @@ cdef void single_z_mechanical_frequency_signal_calc (
     if conn.P1i_Fz[freq.index][z_freq_idx]:
         (<SubCCSView>conn.P1i_Fz[freq.index][z_freq_idx]).fill_negative_za_zmc (
             -ws.field_to_F,
-            c_p1_i, 1, 1
+            c_p1_i.ptr, 1, 1
         )
     if conn.P1o_Fz[freq.index][z_freq_idx]:
         (<SubCCSView>conn.P1o_Fz[freq.index][z_freq_idx]).fill_negative_za_zmc (
             -ws.field_to_F,
-            c_p1_o, 1, 1
+            c_p1_o.ptr, 1, 1
         )
 
     # Minus sign as we force the mirror in the opposite
@@ -649,12 +648,12 @@ cdef void single_z_mechanical_frequency_signal_calc (
     if conn.P2i_Fz[freq.index][z_freq_idx]:
         (<SubCCSView>conn.P2i_Fz[freq.index][z_freq_idx]).fill_negative_za_zmc (
             ws.field_to_F,
-            c_p2_i, 1, 1
+            c_p2_i.ptr, 1, 1
         )
     if conn.P2o_Fz[freq.index][z_freq_idx]:
         (<SubCCSView>conn.P2o_Fz[freq.index][z_freq_idx]).fill_negative_za_zmc (
             ws.field_to_F,
-            c_p2_o, 1, 1
+            c_p2_o.ptr, 1, 1
         )
 
     # -----------------------------------------------------------------
