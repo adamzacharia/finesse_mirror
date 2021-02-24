@@ -11,6 +11,11 @@ from networkx import topological_sort, simple_cycles, NetworkXUnfeasible
 from .. import Model
 from ..parameter import ResolvingParameter
 from ..utilities import option_list, ngettext
+from ..exceptions import (
+    FinesseException,
+    ModelAttributeError,
+    ModelParameterDefaultValueError,
+)
 from .spec import KatSpec
 from .graph import KatGraph, KatNodeType, KatEdgeType
 from .containers import (
@@ -450,11 +455,8 @@ class KatBuilder:
                 LOGGER.debug(f"copying {data['token'].value} reference to {node}")
                 try:
                     return model.reduce_get_attr(data["token"].value).ref
-                except (ValueError, AttributeError) as e:
+                except FinesseException as e:
                     # There was an error getting a reference to the target.
-                    # ValueError thrown when components don't have a default model parameter.
-                    # AttributeError thrown when a referenced parameter doesn't exist in the model.
-                    # FIXME: throw a special error from Finesse here.
                     raise KatParameterCompilationError(e, self.script, node, self.graph)
         elif nodetype == KatNodeType.EXPRESSION:
             operator = self.spec.binary_operators[data["operator_token"].value]
@@ -637,7 +639,6 @@ class KatStatementCompilationError(KatBuildError):
 
 class KatParameterCompilationError(KatBuildError):
     def __init__(self, msg, script, param_node, graph):
-        msg = str(msg)
         data = graph.nodes[param_node]
         value_token = data["token"]
         show_items = [value_token]
@@ -649,10 +650,15 @@ class KatParameterCompilationError(KatBuildError):
             pass
 
         if msg:
-            if matches := re.search(r"'Model' object has no attribute '(.*)'", msg):
-                # A parameter / parameter reference made to an existing model item doesn't exist.
-                # Figure out which parameter made the reference.
-                msg = f"'{matches.group(1)}' does not exist in the model"
+            if isinstance(msg, ModelAttributeError):
+                # A reference was made to a model item that doesn't exist.
+                msg = f"'{msg.path}' does not exist"
+                # Mark only the value.
+                show_items = [value_token]
+            elif isinstance(msg, ModelParameterDefaultValueError):
+                # A referenced component doesn't have a default model parameter.
+                target = data["token"].value
+                msg = f"{str(msg).strip()} (hint: try '&{target}.[some parameter]')"
                 # Mark only the value.
                 show_items = [value_token]
 

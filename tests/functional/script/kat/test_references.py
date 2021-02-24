@@ -63,7 +63,8 @@ def test_default_reference(builder):
                 """
             ),
             (
-                "\nline 2: l1 cannot be referenced because Laser has no default model parameter\n"
+                "\nline 2: l1 cannot be referenced because type 'Laser' has no default model "
+                "parameter (hint: try '&l1.[some parameter]')\n"
                 "   1: l l1\n"
                 "-->2: l l2 P=&l1.P phase=&l1\n"
                 "                         ^^^"
@@ -73,7 +74,7 @@ def test_default_reference(builder):
         pytest.param(
             "l l1 P=&l2.P",
             (
-                "\nline 1: 'l2' does not exist in the model\n"
+                "\nline 1: 'l2.P' does not exist\n"
                 "-->1: l l1 P=&l2.P\n"
                 "             ^^^^^"
             ),

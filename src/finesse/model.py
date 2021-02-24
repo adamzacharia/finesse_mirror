@@ -42,6 +42,7 @@ from finesse.exceptions import (
     NodeException,
     ComponentNotConnected,
     BeamTraceException,
+    ModelAttributeError,
 )
 from finesse.freeze import canFreeze, Freezable
 from finesse.gaussian import BeamParam
@@ -1108,7 +1109,19 @@ class Model:
     def _do_reduce_attr(self, attrs):
         from functools import reduce
 
-        return reduce(getattr, attrs, self)
+        # First try direct attributes (for components etc.).
+        try:
+            return reduce(getattr, attrs, self)
+        except AttributeError:
+            pass
+
+        # Now try spaces.
+        try:
+            return reduce(getattr, attrs, self.spaces)
+        except AttributeError:
+            pass
+
+        raise ModelAttributeError(attrs)
 
     def add(self, obj):
         """Adds an element (or sequence of elements) to the model - these can be
