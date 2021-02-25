@@ -113,7 +113,7 @@ class InstructionDirective(ObjectDescription, metaclass=abc.ABCMeta):
         required_params = []
         optional_params = []
 
-        show_full = "show_short_syntax" not in self.options
+        # show_full = "show_short_syntax" not in self.options
 
         ptype = self.adapter.ptype
 
@@ -137,13 +137,13 @@ class InstructionDirective(ObjectDescription, metaclass=abc.ABCMeta):
         add_text(" ".join(self.doc_obj["Summary"]))
         add_text("\n\n")
 
-        # Add available productions.
-        add_text(":Syntax:")
-        add_text("\n\n")
-        add_text("::")
-        add_text("\n\n")
-        add_text(indent(f"{self.adapter.syntax(full=show_full)}", "  ",))
-        add_text("\n\n")
+        # # Add available productions.
+        # add_text(":Syntax:")
+        # add_text("\n\n")
+        # add_text("::")
+        # add_text("\n\n")
+        # add_text(indent(f"{self.adapter.syntax(full=show_full)}", "  ",))
+        # add_text("\n\n")
 
         # Add parameters.
         if required_params:

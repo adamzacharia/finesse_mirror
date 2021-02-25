@@ -89,7 +89,7 @@ node argument in order for the cavity path to include the surface itself. See th
     s ITMsub ITMAR.p2 ITM.p1 L=0.2 nr=1.44963098985906
     m ITM T=7000u L=37.5u Rc=-5580
 
-    lambda 1550n
+    lambda(1550n)
     """)
 
     # INCORRECT -- doesn't include ITM
@@ -132,12 +132,11 @@ is detected.
     # set a beam parameter with w0 = 1 mm, z-z0 = -0.3 m at the laser
     gauss gL0 L0.p1.o w0=1m z=-0.3
 
-    modes maxtem=4
-
     # detect the transmitted power
     pd trns ETM.p2.o
 
-    xaxis ETM.phi lin -180 180 500
+    modes(maxtem=4)
+    xaxis(ETM.phi, lin, -180, 180, 500)
     """)
 
     out_no_cav = model.run()
