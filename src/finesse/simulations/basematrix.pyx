@@ -285,12 +285,12 @@ cdef class MatrixSystemSolver:
                 nio = []
                 for _ in owner._registered_connections[name]:
                     nio.append(owner.nodes[_])
-                
+
                 enabled_check = owner._enabled_checks.get(name, None)
                 if enabled_check:
                     enabled_check = enabled_check()
                 else:
-                    enabled_check = True              
+                    enabled_check = True
 
                 nio = tuple(nio)
 
@@ -337,7 +337,11 @@ cdef class MatrixSystemSolver:
                 else:
                     does_f_couple = None
 
-                couples_f = is_freq_gen or (nio[0].type != nio[1].type) or does_f_couple is not None
+                couples_f = (
+                    is_freq_gen
+                    or (nio[0].type != nio[1].type)
+                    or does_f_couple is not None
+                )
                 #print(f"   is_freq_gen={is_freq_gen} couples_f={couples_f}")
 
                 if not hasattr(ws_conn, name):
@@ -351,6 +355,7 @@ cdef class MatrixSystemSolver:
                         setattr(ws_conn, name, np.empty(Nfi, dtype=object))
                         dim = 1
                 else:
+                    #print("DEFINED")
                     # If a specialist object already exists lets probe it's shape
                     # as that will describe what can actually be coupled or not
                     dim = getattr(ws_conn, name).dimensions
@@ -362,9 +367,10 @@ cdef class MatrixSystemSolver:
                         #print("   &&& TRY ", ifreq, ofreq, does_f_couple)
                         # For each input and output frequency check if our
                         # element wants to couple them at this
-                        if couples_f and (does_f_couple is not None and not does_f_couple(
-                            ws, name, ifreq, ofreq
-                        )):
+                        if (
+                            couples_f
+                            and (does_f_couple is not None and not does_f_couple(ws, name, ifreq, ofreq))
+                        ):
                             continue
                         elif not couples_f and ifreq.index != ofreq.index:
                             # If it doesn't couple frequencies and the
@@ -865,7 +871,13 @@ cdef class CarrierSignalMatrixSimulation:
         self.model = model
         self.name = name
         self.trace = NULL
+        self.contingent_trace_forests = {}
+        self.needs_reflag_changing_q = False
         self.do_matrix_solving = needs_matrix
+
+    def __dealloc__(self):
+        if self.trace:
+            free(self.trace)
 
     def build(self):
         from finesse.simulations.KLU import KLUMatrixSystemSolver
@@ -1006,14 +1018,16 @@ cdef class CarrierSignalMatrixSimulation:
         # and TEM Gouy phases at lasers
         return self.set_gouy_phases()
 
-    cdef void _determine_changing_beam_params(self):
+    cdef void _determine_changing_beam_params(
+        self, TraceForest forest=None, bint set_tree_node_ids=True,
+    ):
         cdef:
             Py_ssize_t i
             Py_ssize_t num_nodes = self.carrier.num_nodes
             ConnectorWorkspace ws
             KnmConnectorWorkspace kws
 
-        # re-set all beam parameter changing flags to false initially
+        # Re-set all beam parameter changing flags to false initially
         for i in range(num_nodes):
             self.trace[i].is_changing = False
 
@@ -1021,33 +1035,42 @@ cdef class CarrierSignalMatrixSimulation:
             LOGGER.info("Flagging changing beam parameters.")
             # Prepare the forest for simulation by setting all the node_id attributes
             # and flag the corresponding self.trace entries as changing
-            self._setup_trace_forest()
+            self._setup_trace_forest(forest, set_tree_node_ids)
 
-        # now tell each knm workspace whether it is changing or not
+        # Now tell each knm workspace whether it is changing or not
         # so that only changing scattering matrices get recomputed
         # from here on
         for kws in self.to_scatter_matrix_compute:
             kws.flag_changing_knm_workspaces()
 
-    cdef void _setup_trace_forest(self):
+    cdef void _setup_trace_forest(self, TraceForest forest=None, bint set_tree_node_ids=True):
         cdef:
             Py_ssize_t tree_idx
             TraceTree tree
 
-        for tree_idx in range(self.trace_forest.N_trees):
-            tree = self.trace_forest.forest[tree_idx]
-            self._setup_single_trace_tree(tree)
+        if forest is None:
+            forest = self.trace_forest
+
+        for tree_idx in range(forest.N_trees):
+            tree = forest.forest[tree_idx]
+            self._setup_single_trace_tree(tree, set_tree_node_ids)
 
         if self.trace_forest.N_trees:
-            LOGGER.info("Determined changing trace trees:%s", self.trace_forest.draw())
+            LOGGER.info(
+                "Determined changing trace trees:%s", self.trace_forest.draw_by_order()
+            )
 
-    cdef void _setup_single_trace_tree(self, TraceTree tree):
+    cdef void _setup_single_trace_tree(self, TraceTree tree, bint set_tree_node_ids=True):
         cdef:
             TraceTree ltree = tree.left
             TraceTree rtree = tree.right
 
-        tree.node_id = self.carrier.node_id(tree.node)
-        tree.opp_node_id = self.carrier.node_id(tree.node.opposite)
+        # Only ever need to do this once, so avoid repeating when reflagging
+        # changing beam params after exiting unstable cavity regions
+        if set_tree_node_ids:
+            tree.node_id = self.carrier.node_id(tree.node)
+            tree.opp_node_id = self.carrier.node_id(tree.node.opposite)
+
         self.trace[tree.node_id].is_changing = True
         self.trace[tree.opp_node_id].is_changing = True
 
@@ -1056,8 +1079,76 @@ cdef class CarrierSignalMatrixSimulation:
         if rtree is not None:
             self._setup_single_trace_tree(rtree)
 
+    cdef tuple _find_new_unstable_cavities(self):
+        cdef:
+            Py_ssize_t tree_idx
+            TraceTree tree
+
+            CavityWorkspace cav_ws
+            bint source_is_cav
+            double gx, gy
+
+            list ch_unstable_cavities = []
+
+        for tree_idx in range(self.trace_forest.N_trees):
+            tree = self.trace_forest.forest[tree_idx]
+
+            if tree.is_source:
+                cav_ws = self.cavity_workspaces.get(tree.dependency)
+                source_is_cav = cav_ws is not None
+                if source_is_cav: # Tree is an internal cavity tree
+                    # The geometrically changing cavity has become unstable
+                    # so inform that this is the case
+                    if not cav_ws.is_stable:
+                        ch_unstable_cavities.append(cav_ws.owner)
+
+                        gx = cav_ws.gx
+                        gy = cav_ws.gy
+                        if float_eq(gx, gy):
+                            LOGGER.warning(
+                                "Cavity %s is unstable with g = %s",
+                                tree.dependency.name,
+                                gx,
+                            )
+                        else:
+                            LOGGER.warning(
+                                "Cavity %s is unstable with gx = %s, gy = %s",
+                                tree.dependency.name,
+                                gx,
+                                gy,
+                            )
+
+        # Return tuple of the unstable cavities sorted by name so that
+        # all permutations of the same combination of cavities give same
+        # tuple --- important for look-ups in contingent_trace_forests dict
+        return tuple(sorted(ch_unstable_cavities, key=lambda x: x.name))
+
+    cdef TraceForest _initialise_contingent_forest(self, tuple unstable_cavities):
+        cdef TraceForest contingent_forest = TraceForest(self.model)
+        cdef TraceForest model_trace_forest = self.model._trace_forest
+        cdef list order = model_trace_forest.dependencies.copy()
+        for uc in unstable_cavities:
+            order.remove(uc)
+
+        # If there are no dependencies left after disabling the
+        # unstable cavities then a beam trace cannot be performed
+        # at this data point so no forest can be planted
+        if not order:
+            LOGGER.warning(
+                "Cannot build a contingent trace forest as the simulation "
+                "is in a regime with no stable cavities nor Gauss objects."
+            )
+            return None
+
+        contingent_forest.symmetric = self.trace_forest.symmetric
+        contingent_forest.plant(order)
+
+        self._determine_changing_beam_params(contingent_forest)
+
+        return contingent_forest
+
     @cython.initializedcheck(False)
-    cdef void _propagate_trace(self, TraceTree tree):
+    cdef void _propagate_trace(self, TraceTree tree, bint symmetric):
         cdef:
             TraceTree ltree = tree.left
             TraceTree rtree = tree.right
@@ -1073,7 +1164,7 @@ cdef class CarrierSignalMatrixSimulation:
             # other dependency trees. Note these are only performed
             # on the left tree; see TraceForest._add_backwards_nonsymm_trees
             # for details.
-            if self.trace_forest.symmetric or (not tree.do_nonsymm_reverse and not tree.do_inv_transform):
+            if symmetric or (not tree.do_nonsymm_reverse and not tree.do_inv_transform):
                 qx2 = transform_q(tree.left_abcd_x, qx1, tree.nr, ltree.nr)
                 qy2 = transform_q(tree.left_abcd_y, qy1, tree.nr, ltree.nr)
             elif tree.do_inv_transform:
@@ -1089,11 +1180,11 @@ cdef class CarrierSignalMatrixSimulation:
 
             self.trace[ltree.node_id].qx = qx2
             self.trace[ltree.node_id].qy = qy2
-            if self.trace_forest.symmetric:
+            if symmetric:
                 self.trace[ltree.opp_node_id].qx = -conj(qx2)
                 self.trace[ltree.opp_node_id].qy = -conj(qy2)
 
-            self._propagate_trace(ltree)
+            self._propagate_trace(ltree, symmetric)
 
         if rtree is not None:
             qx2 = transform_q(tree.right_abcd_x, qx1, tree.nr, rtree.nr)
@@ -1101,11 +1192,11 @@ cdef class CarrierSignalMatrixSimulation:
 
             self.trace[rtree.node_id].qx = qx2
             self.trace[rtree.node_id].qy = qy2
-            if self.trace_forest.symmetric:
+            if symmetric:
                 self.trace[rtree.opp_node_id].qx = -conj(qx2)
                 self.trace[rtree.opp_node_id].qy = -conj(qy2)
 
-            self._propagate_trace(rtree)
+            self._propagate_trace(rtree, symmetric)
 
     cdef bint trace_beam(self):
         cdef:
@@ -1114,72 +1205,113 @@ cdef class CarrierSignalMatrixSimulation:
 
             CavityWorkspace cav_ws
             bint source_is_cav
-            double gx, gy
 
             complex_t qx_src, qy_src
-            Py_ssize_t source_node_id, source_opp_node_id
 
-            bint valid = not self.trace_forest.num_source_trees
+            # The actual trace forest which gets traced. In most circumstances
+            # this will be self.trace_forest but if changing cavities enter an
+            # unstable regime then this will be temporarily swapped out for the
+            # contingent forest for this data point (see below).
+            TraceForest trace_forest
 
-        for tree_idx in range(self.trace_forest.N_trees):
-            tree = self.trace_forest.forest[tree_idx]
+            # Objects necessary for dealing with newly unstable cavities
+            tuple ch_unstable_cavities
+            TraceForest contingent_forest
+
+        # No changing beam parameters, do nothing
+        if not self.trace_forest.N_trees:
+            return True
+
+        # First we loop over the source trees and find any changing
+        # cavities which have become unstable
+        ch_unstable_cavities = self._find_new_unstable_cavities()
+
+        # If we did find any newly unstable cavities then the current trace_forest
+        # is invalidated at the current data point so we must build a new forest with
+        # the unstable cavities disabled
+        # NOTE (sjr) Don't worry about increased Python interaction in
+        #            this block as this will rarely be executed anyway
+        if ch_unstable_cavities:
+            LOGGER.info(
+                "Attempting to use a contingent trace forest due "
+                "to the presence of unstable cavities"
+            )
+            # Look-up the combination of unstable cavities to see if a
+            # contingent forest was already built from this
+            contingent_forest = self.contingent_trace_forests.get(ch_unstable_cavities)
+
+            # No previous forest built from the given combination of disabled
+            # unstable cavities so need to build one here
+            if contingent_forest is None:
+                LOGGER.debug(
+                    "For unstable cavity combination %s no cached contingent "
+                    "trace forest found, now attempting to build a new one...",
+                    [uc.name for uc in ch_unstable_cavities],
+                )
+                contingent_forest = self._initialise_contingent_forest(ch_unstable_cavities)
+                # If there are no dependencies left after disabling the
+                # unstable cavities then a beam trace cannot be performed
+                # at this data point so inform of this on return
+                if contingent_forest is None:
+                    return False
+
+                # Cache the contingent forest for this combination of unstable
+                # cavities as these typically occur in blocks (or across strides)
+                # of data points so we don't want to keep rebuilding the same
+                # contingency forests for identical unstable cavity combos
+                self.contingent_trace_forests[ch_unstable_cavities] = contingent_forest
+            else:
+                LOGGER.debug(
+                    "For unstable cavity combination %s found and using "
+                    "cached contingent trace forest:%s",
+                    [uc.name for uc in ch_unstable_cavities],
+                    contingent_forest.draw_by_order()
+                )
+
+            # Make sure only the correctly changing beam parameters, according
+            # to self.trace_forest, get reflagged when exiting from the unstable
+            # region again
+            self.needs_reflag_changing_q = True
+
+            # Use the contingent forest for this data point
+            trace_forest = contingent_forest
+
+        # Otherwise we just use the standard changing trace forest of the simulation
+        else:
+            trace_forest = self.trace_forest
+
+            # If we've just exited an unstable cavity region where a contingent trace
+            # forest was being used, then we need to reflag the beam parameters which
+            # are changing
+            if self.needs_reflag_changing_q:
+                self._determine_changing_beam_params(forest=None, set_tree_node_ids=False)
+                self.needs_reflag_changing_q = False
+
+        # Now do the actual beam tracing by simply traversing the forest
+        # and propagating the beam through each tree
+        for tree_idx in range(trace_forest.N_trees):
+            tree = trace_forest.forest[tree_idx]
 
             if tree.is_source:
                 cav_ws = self.cavity_workspaces.get(tree.dependency)
                 source_is_cav = cav_ws is not None
-                if source_is_cav: # cavity source
-                    if not cav_ws.is_stable:
-                        gx = cav_ws.gx
-                        gy = cav_ws.gy
-                        if float_eq(gx, gy):
-                            LOGGER.warning(
-                                "Skipping beam traces from cavity %s as it is unstable "
-                                "with g = %s",
-                                tree.dependency.name,
-                                gx,
-                            )
-                        else:
-                            LOGGER.warning(
-                                "Skipping beam traces from cavity %s as it is unstable "
-                                "with gx = %s, gy = %s",
-                                tree.dependency.name,
-                                gx,
-                                gy,
-                            )
 
-                        continue
-
-                # TODO (sjr) If the above statement is triggered then I need to
-                #            notify the dependent sub-trees that their dependency
-                #            now has an invalid beam parameter
-                #            -> not too sure what will happen currently but I suspect
-                #               that the previous data point trace data will just be
-                #               used for these external cavity tree traces; at worst
-                #               though we may have UB occurring
-
-                # If tree is a source and beam parameter is not None then
-                # we have at least one valid dependency so the beam trace
-                # is ok
-                valid = True
-
-                source_node_id = tree.node_id
-                source_opp_node_id = tree.opp_node_id
-                if not source_is_cav: # gauss command
+                if not source_is_cav: # Source tree is from a Gauss
                     qx_src = tree.dependency.qx
                     qy_src = tree.dependency.qy
-                else:
+                else: # Source tree is from a Cavity
                     qx_src = cav_ws.qx
                     qy_src = cav_ws.qy
 
-                self.trace[source_node_id].qx = qx_src
-                self.trace[source_node_id].qy = qy_src
-                if self.trace_forest.symmetric:
-                    self.trace[source_opp_node_id].qx = -conj(qx_src)
-                    self.trace[source_opp_node_id].qy = -conj(qy_src)
+                self.trace[tree.node_id].qx = qx_src
+                self.trace[tree.node_id].qy = qy_src
+                if trace_forest.symmetric:
+                    self.trace[tree.opp_node_id].qx = -conj(qx_src)
+                    self.trace[tree.opp_node_id].qy = -conj(qy_src)
 
-            self._propagate_trace(tree)
+            self._propagate_trace(tree, trace_forest.symmetric)
 
-        return valid
+        return True
 
     cpdef run_carrier(self):
         """Runs the carrier matrix solver for the current state of the model.
@@ -1316,6 +1448,7 @@ cdef class CarrierSignalMatrixSimulation:
         self.model_data.f0 = C_LIGHT / self.model_data.lambda0
         self.model_data.k0 = 2.0 * PI / self.model_data.lambda0
         self.model_data.homs_view = self.model.homs
+        self.model_data.homs_ptr = <int*>&self.model_data.homs_view[0, 0]
         self.model_data.maxtem = np.max(self.model.homs[:, 0] + self.model.homs[:, 1])
         self.model_data.num_HOMs = len(self.model.homs)
         self.model_data.x_scale = self.model._x_scale

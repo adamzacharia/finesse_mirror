@@ -19,6 +19,8 @@ from finesse.element import ModelElement
 
 
 def borrows_nodes():
+    """Flags that a ModelElement will be making references to nodes
+    owner by other elements, or borrows a reference."""
     def func(cls):
         cls._borrows_nodes = True
         return cls

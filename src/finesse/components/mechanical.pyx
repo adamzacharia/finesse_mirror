@@ -57,6 +57,12 @@ cdef class MIMOTFWorkspace(ConnectorWorkspace):
             Connections()
         )
 
+    def __dealloc__(self):
+        if self.numerators:
+            free(self.numerators)
+        if self.numerator_sizes:
+            free(self.numerator_sizes)
+
     @property
     def num_numerators(self):
         return self.curr_num
@@ -136,11 +142,14 @@ mimo_fill = FillFuncWrapper.make_from_ptr(c_mimo_fill)
 cdef c_mimo_fill(ConnectorWorkspace cws):
     cdef MIMOTFWorkspace ws = <MIMOTFWorkspace>cws
     cdef complex_t s = 0
+    cdef tuple key
     s.imag = 2 * PI * ws.sim.model_data.fsig
     # Sets the complex s value for this step and precomputes the denominator
     ws.set_s(s)
     for i in range(ws.curr_num):
-        (<SubCCSView>ws.sim.signal._submatrices[(ws.owner_id,i,0,0)]).fill_negative_za(ws.H(i))
+        key = (ws.owner_id,i,0,0)
+        if key in ws.sim.signal._submatrices:
+            (<SubCCSView>ws.sim.signal._submatrices[key]).fill_negative_za(ws.H(i))
 
 
 class Joint(Connector):
@@ -318,3 +327,97 @@ class FreeMass(Connector):
                 ws.owner_id, ws.signal.connections.F_to_PITCH_idx, 0, 0,
             ) as mat:
                 mat[:] = -1 / (ws.values.I_pitch * (2*PI*f)**2)
+
+
+class PendulumMassWorkspace(ConnectorWorkspace):
+    pass
+
+
+@model_parameter("mass", "Mass", 1, 0, "kg")
+@model_parameter("Qz", "Qz", 1, 0, "")
+@model_parameter("fz", "fz", 1, 0, "Hz")
+@model_parameter("I_pitch", "Moment of inertia (pitch)", 1, 0, "kg·m^2")
+@model_parameter("Qyaw", "Qyaw", 1, 0, "")
+@model_parameter("fyaw", "fyaw", 1, 0, "Hz")
+@model_parameter("I_yaw", "Moment of inertia (yaw)", 1, 0, "kg·m^2")
+@model_parameter("Qpitch", "Qpitch", 1, 0, "")
+@model_parameter("fpitch", "fpitch", 1, 0, "Hz")
+class Pendulum(Connector):
+    """Simple pendulum suspension of an object.
+
+    The object being suspended must have a mechanical port with
+    nodes z, pitch, and yaw and forces F_z, F_pitch, and F_yaw.
+    """
+
+    def __init__(self, name, mech_port, mass=np.inf, Qz=1000, fz=1, I_yaw=np.inf, Qyaw=1000, fyaw=1, I_pitch=np.inf, Qpitch=1000, fpitch=1):
+        super().__init__(name)
+        self.mass = mass
+        self.Qz = Qz
+        self.fz = fz
+        self.Qyaw = Qyaw
+        self.fyaw = fyaw
+        self.Qpitch = Qpitch
+        self.fpitch = fpitch
+        self.I_yaw = I_yaw
+        self.I_pitch = I_pitch
+
+        # Add motion and force nodes to mech port.
+        # Here we duplicate the already created mechanical
+        # nodes in some other connector element
+        self._add_port("mech", NodeType.MECHANICAL)
+        self.mech._add_node("z", None, mech_port.z)
+        self.mech._add_node("yaw", None, mech_port.yaw)
+        self.mech._add_node("pitch", None, mech_port.pitch)
+        self.mech._add_node("F_z", None, mech_port.F_z)
+        self.mech._add_node("F_yaw", None, mech_port.F_yaw)
+        self.mech._add_node("F_pitch", None, mech_port.F_pitch)
+        # We just have direct coupling between DOF, no cross-couplings
+        self._register_node_coupling(
+            "F_to_Z", self.mech.F_z, self.mech.z,
+            enabled_check=lambda: self.mass < np.inf and not self.mass.is_changing
+        )
+        self._register_node_coupling(
+            "F_to_YAW", self.mech.F_yaw, self.mech.yaw,
+            enabled_check=lambda: self.I_yaw < np.inf and not self.I_yaw.is_changing
+        )
+        self._register_node_coupling(
+            "F_to_PITCH", self.mech.F_pitch, self.mech.pitch,
+            enabled_check=lambda: self.I_pitch < np.inf and not self.I_pitch.is_changing
+        )
+
+    def _get_workspace(self, sim):
+        if sim.signal:
+            refill = sim.model.fsig.f.is_changing or any(p.is_changing for p in self.parameters)
+            ws = PendulumMassWorkspace(self, sim, refill, refill)
+            ws.signal.set_fill_function(self.fill)
+            return ws
+        else:
+            return None
+
+    def fill(self, ws):
+        cdef:
+            complex_t s = 2j* PI * ws.sim.model_data.fsig
+            complex_t num = 1
+            complex_t den = 1
+            double omega0
+
+        if ws.signal.connections.F_to_Z_idx >= 0:
+            with ws.sim.signal.component_edge_fill3(
+                ws.owner_id, ws.signal.connections.F_to_Z_idx, 0, 0,
+            ) as mat:
+                omega0 = 2 * PI * ws.values.fz
+                mat[:] = 1 / ws.values.mass * 1/(s**2  + s * omega0/ws.values.Qz + omega0**2)
+                
+        if ws.signal.connections.F_to_YAW_idx >= 0:
+            with ws.sim.signal.component_edge_fill3(
+                ws.owner_id, ws.signal.connections.F_to_YAW_idx, 0, 0,
+            ) as mat:
+                omega0 = 2 * PI * ws.values.fyaw
+                mat[:] = 1 / ws.values.I_yaw * 1/(s**2  + s * omega0/ws.values.Qyaw + omega0**2)
+            
+        if ws.signal.connections.F_to_PITCH_idx >= 0:
+            with ws.sim.signal.component_edge_fill3(
+                ws.owner_id, ws.signal.connections.F_to_PITCH_idx, 0, 0,
+            ) as mat:
+                omega0 = 2 * PI * ws.values.fpitch
+                mat[:] = 1 / ws.values.I_pitch * 1/(s**2  + s * omega0/ws.values.Qpitch + omega0**2)

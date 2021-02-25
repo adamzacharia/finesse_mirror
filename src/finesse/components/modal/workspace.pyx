@@ -1,3 +1,5 @@
+cimport cython
+
 import numpy as np
 cimport numpy as np
 import logging
@@ -13,10 +15,12 @@ from finesse.knm cimport (
     knm_ws_recompute_mismatch,
     knm_ws_recompute,
     knm_ws_recompute_misalignment,
-    compute_knm_matrix_bh,
-    reverse_gouy_phases,
-    zero_tem00_phase,
-    flip_odd_horizontal,
+)
+from finesse.knm.bayerhelms cimport (
+    fast_compute_refl_knm_matrix_bh__k00_zeroed,
+    fast_compute_trns_knm_matrix_bh__k00_zeroed,
+    fast_compute_refl_knm_matrix_bh,
+    fast_compute_trns_knm_matrix_bh,
 )
 from finesse.cymath.gaussbeam cimport c_transform_q
 from finesse.components.workspace cimport ConnectorWorkspace
@@ -145,6 +149,21 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
             if alpha.is_changing:
                 raise NotImplementedError("Changing angle of incidence not supported yet")
 
+        # Set the appropriate scatter matrix function to use based on
+        # whether this is a transmission or reflection coupling, and
+        # also whether the 00->00 coupling coefficient should have
+        # zeroed phase (i.e. zero_K00 config flag)
+        if conn.is_transmission:
+            if self.sim.model_data.zero_K00:
+                conn.bhelms_mtx_func = fast_compute_trns_knm_matrix_bh__k00_zeroed
+            else:
+                conn.bhelms_mtx_func = fast_compute_trns_knm_matrix_bh
+        else:
+            if self.sim.model_data.zero_K00:
+                conn.bhelms_mtx_func = fast_compute_refl_knm_matrix_bh__k00_zeroed
+            else:
+                conn.bhelms_mtx_func = fast_compute_refl_knm_matrix_bh
+
     cdef initialise_knm_workspaces(KnmConnectorWorkspace self):
         cdef:
             NodeBeamParam *q_from
@@ -261,21 +280,20 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
             elif info.K_ws_y.is_alignment_changing and info.beta_y != NULL:
                 knm_ws_recompute_misalignment(info.K_ws_y, info.beta_y[0])
 
+    @cython.boundscheck(False)
+    @cython.wraparound(False)
+    @cython.initializedcheck(False)
     cdef void compute_scattering_matrices(KnmConnectorWorkspace self):
         cdef:
             KnmInfo *info
-            complex_t[:,::1] view
+            Py_ssize_t i
 
         for i in range(self.N_opt_conns):
             info = &self.oconn_info[i]
             if knm_ws_is_changing(info.K_ws_x) or knm_ws_is_changing(info.K_ws_y):
-                # Can't store memoryview in struct so have to do some converting here
-                view = <complex_t[:info.mtx.size1, :info.mtx.size2]>(info.mtx.ptr)
-                compute_knm_matrix_bh(info.K_ws_x, info.K_ws_y, self.sim.model_data.homs_view, view)
-                reverse_gouy_phases(view, self.sim.model_data.homs_view, info.K_ws_x, info.K_ws_y, view)
-
-                if self.sim.model_data.zero_K00:
-                    zero_tem00_phase(view, view)
-
-                if not info.is_transmission: # if reflection...
-                    flip_odd_horizontal(view, self.sim.model_data.homs_view, view)
+                info.bhelms_mtx_func(
+                    info.K_ws_x,
+                    info.K_ws_y,
+                    self.sim.model_data.homs_view,
+                    info.mtx.ptr
+                )

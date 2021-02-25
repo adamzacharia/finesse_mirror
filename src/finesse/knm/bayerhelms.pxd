@@ -1,25 +1,11 @@
-cimport numpy as np
-from finesse.cymath.complex cimport complex_t, DenseZMatrix
+from finesse.cymath.complex cimport complex_t
 
 cdef extern from "constants.h":
     double complex COMPLEX_0 # 0 + 0i
     double complex COMPLEX_1 # 1 + 0i
     double complex COMPLEX_I # 0 + 1i
 
-
-cdef class KnmMatrix:
-    cdef readonly:
-        np.ndarray data
-        str name
-
-    cdef:
-        complex_t[:, ::1] data_view
-        DenseZMatrix mtx
-        const int[:, ::1] modes_view
-
-    cdef (Py_ssize_t, Py_ssize_t) field_indices_from(self, key)
-    cdef complex_t coupling(self, int n1, int m1, int n2, int m2) nogil
-
+### Workspace for Bayer-Helms calculations ###
 
 cdef struct KnmWorkspace:
     bint matched
@@ -86,36 +72,35 @@ cdef void knm_ws_recompute_mismatch(KnmWorkspace* kws, complex_t q1, complex_t q
 cdef void knm_ws_recompute_misalignment(KnmWorkspace* kws, double beta) nogil
 
 
-cdef complex_t rev_gouy(
-    complex_t k,
-    int n1, int m1, int n2, int m2,
+### Below are the functions to be used in the compute_scattering_matrices ###
+###  function of KnmConnectorWorkspace, each is optimised to the extreme  ###
+
+cdef void fast_compute_refl_knm_matrix_bh__k00_zeroed(
     KnmWorkspace* kws_x, KnmWorkspace* kws_y,
-) nogil
-
-cdef complex_t S_g(KnmWorkspace* kws, int m1, int m2) nogil
-cdef complex_t S_u(KnmWorkspace* kws, int m1, int m2) nogil
-
-cdef complex_t k_mm(
-    int m1, int m2,
-    KnmWorkspace* kws,
-) nogil
-
-cdef complex_t k_nmnm(
-    int n1, int m1,
-    int n2, int m2,
-    KnmWorkspace* kws_x, KnmWorkspace* kws_y,
-) nogil
-
-cdef void _bayer_helms_outer_loop(
-    complex_t[:, ::1] out,
     const int[:, ::1] homs,
-    KnmWorkspace* kws_x, KnmWorkspace* kws_y,
-    Py_ssize_t outer_index,
-    Py_ssize_t N
-) nogil
+    complex_t* out,
+)
 
-# Below are the functions to be used in the compute_scattering_matrices
-# functions of modal component cython extensions
+cdef void fast_compute_trns_knm_matrix_bh__k00_zeroed(
+    KnmWorkspace* kws_x, KnmWorkspace* kws_y,
+    const int[:, ::1] homs,
+    complex_t* out,
+)
+
+cdef void fast_compute_refl_knm_matrix_bh(
+    KnmWorkspace* kws_x, KnmWorkspace* kws_y,
+    const int[:, ::1] homs,
+    complex_t* out,
+)
+
+cdef void fast_compute_trns_knm_matrix_bh(
+    KnmWorkspace* kws_x, KnmWorkspace* kws_y,
+    const int[:, ::1] homs,
+    complex_t* out,
+)
+
+### Function for computing BH matrix with no modifications. ###
+### The modification functions are defined separately here. ###
 
 cdef void compute_knm_matrix_bh(
     KnmWorkspace* kws_x, KnmWorkspace* kws_y,
@@ -141,11 +126,3 @@ cdef void reverse_gouy_phases(
     KnmWorkspace* kws_x, KnmWorkspace* kws_y,
     complex_t[:, ::1] out
 ) nogil
-
-cdef void knm_loss(
-    const complex_t[:, ::1] knm_mat,
-    double[::1] out
-) nogil
-
-cpdef make_unscaled_X_scatter_knm_matrix(int[:,::1] modes)
-cpdef make_unscaled_Y_scatter_knm_matrix(int[:,::1] modes)
