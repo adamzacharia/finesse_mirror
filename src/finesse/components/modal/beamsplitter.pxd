@@ -21,6 +21,7 @@ from cpython.ref cimport PyObject
 import numpy as np
 cimport numpy as np
 
+
 cdef struct bs_optical_connections:
     PyObject** P1i_P2o
     PyObject** P2i_P1o
@@ -30,6 +31,7 @@ cdef struct bs_optical_connections:
     PyObject** P3i_P1o
     PyObject** P2i_P4o
     PyObject** P4i_P2o
+
 
 cdef struct bs_signal_connections:
     PyObject*** P1i_Fz
@@ -70,6 +72,7 @@ cdef struct bs_signal_connections:
     PyObject*** pitch_P2o
     PyObject*** pitch_P3o
     PyObject*** pitch_P4o
+
 
 cdef class BeamsplitterOpticalConnections:
     cdef public:
@@ -175,6 +178,7 @@ cdef class BeamsplitterSignalConnections(BeamsplitterOpticalConnections):
         SubCCSView2DArray pitch_P4o
     cdef:
         bs_signal_connections sig_conn_ptrs
+
 
 cdef class BeamsplitterValues(BaseCValues):
     cdef public:
