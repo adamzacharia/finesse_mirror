@@ -195,6 +195,11 @@ cdef class BeamsplitterValues(BaseCValues):
 
 cdef class BeamsplitterWorkspace(KnmConnectorWorkspace):
     cdef public:
+        complex_t field1_to_F
+        complex_t field2_to_F
+        complex_t z_to_field1
+        complex_t z_to_field2
+
         # Complete scattering matrices for each propagation direction
         KnmMatrix K12
         KnmMatrix K21
@@ -204,6 +209,9 @@ cdef class BeamsplitterWorkspace(KnmConnectorWorkspace):
         KnmMatrix K42
         KnmMatrix K34
         KnmMatrix K43
+
+        KnmMatrix K_yaw_sig, K_pitch_sig
+
         # NOTE (sjr) The above should remain as the full scattering matrices
         #            (i.e. composite over each scattering type) whilst extra
         #            KnmMatrix objects should be stored here for the different
@@ -252,6 +260,9 @@ cdef class BeamsplitterWorkspace(KnmConnectorWorkspace):
         double[:, ::1] abcd_p4p2_x
         double[:, ::1] abcd_p4p2_y
 
+        bint z_signal_enabled
+        bint yaw_signal_enabled
+        bint pitch_signal_enabled
     cdef:
         BeamsplitterValues bv
         BeamsplitterOpticalConnections boc
@@ -296,6 +307,13 @@ cdef class BeamsplitterWorkspace(KnmConnectorWorkspace):
         KnmWorkspace K24_ws_y
         KnmWorkspace K42_ws_x
         KnmWorkspace K42_ws_y
+
+        frequency_info_t *z_mech_freqs
+        Py_ssize_t z_mech_freqs_size
+        frequency_info_t *yaw_mech_freqs
+        Py_ssize_t yaw_mech_freqs_size
+        frequency_info_t *pitch_mech_freqs
+        Py_ssize_t pitch_mech_freqs_size
 
     cpdef compile_abcd_cy_exprs(self)
     cpdef update_parameter_values(self)

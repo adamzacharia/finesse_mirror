@@ -3,13 +3,13 @@
 cimport numpy as np
 import numpy as np
 cimport cython
-
+from finesse.knm.matrix cimport make_unscaled_X_scatter_knm_matrix, make_unscaled_Y_scatter_knm_matrix
 from finesse.cymath cimport complex_t
 from finesse.cymath.complex cimport conj, cexp
 from finesse.cymath.gaussbeam cimport transform_q
 from finesse.cymath.math cimport exp, sqrt, cos, sin, asin
 from finesse.cymath.math cimport radians
-
+from finesse.frequency cimport FrequencyContainer
 from finesse.cmatrix cimport SubCCSView, SubCCSView1DArray, SubCCSView2DArray
 from finesse.parameter cimport Parameter, ParameterState
 from finesse.symbols import Symbol
@@ -33,7 +33,7 @@ LOGGER = logging.getLogger(__name__)
 
 
 cdef class BeamsplitterOpticalConnections:
-    def __cinit__(self, MatrixSystemSolver mtx):
+    def __cinit__(self, object bs, MatrixSystemSolver mtx):
         # Only 1D arrays of views as spaces don't
         # couple frequencies together.
         Nf = mtx.optical_frequencies.size
@@ -152,13 +152,15 @@ cdef class BeamsplitterValues(BaseCValues):
 
 cdef class BeamsplitterWorkspace(KnmConnectorWorkspace):
     def __init__(self, owner, CarrierSignalMatrixSimulation sim, refill):
+        cdef FrequencyContainer fcnt
+
         super().__init__(
             owner,
             sim,
             refill,
             refill,
-            BeamsplitterOpticalConnections(sim.carrier),
-            BeamsplitterSignalConnections(sim.signal) if sim.signal else None,
+            BeamsplitterOpticalConnections(owner, sim.carrier),
+            BeamsplitterSignalConnections(owner, sim.signal) if sim.signal else None,
             BeamsplitterValues()
         )
         # Store direct type cast for C access
@@ -189,6 +191,27 @@ cdef class BeamsplitterWorkspace(KnmConnectorWorkspace):
             self.car_p4o_rhs_idx = sim.carrier.get_node_info(owner.p4.o)['rhs_index']
             self.car_p4i_rhs_idx = sim.carrier.get_node_info(owner.p4.i)['rhs_index']
             self.car_p_num_hom =   sim.carrier.get_node_info(owner.p1.o)['nhoms']
+
+            self.z_signal_enabled = owner.mech.z.full_name in sim.signal.nodes
+            if self.z_signal_enabled:
+                # Get a reference to the mechanical node frequencies
+                fcnt = sim.signal.mechanical_frequencies[owner.mech.z]
+                self.z_mech_freqs = fcnt.frequency_info
+                self.z_mech_freqs_size = sim.signal.mechanical_frequencies[owner.mech.z].size
+
+            self.yaw_signal_enabled = owner.mech.yaw.full_name in sim.signal.nodes
+            if self.yaw_signal_enabled:
+                fcnt = sim.signal.mechanical_frequencies[owner.mech.yaw]
+                self.yaw_mech_freqs = fcnt.frequency_info
+                self.yaw_mech_freqs_size = sim.signal.mechanical_frequencies[owner.mech.yaw].size
+                self.K_yaw_sig = make_unscaled_X_scatter_knm_matrix(self.sim.model_data.homs_view)
+
+            self.pitch_signal_enabled = owner.mech.pitch.full_name in sim.signal.nodes
+            if self.pitch_signal_enabled:
+                fcnt = sim.signal.mechanical_frequencies[owner.mech.pitch]
+                self.pitch_mech_freqs = fcnt.frequency_info
+                self.pitch_mech_freqs_size = sim.signal.mechanical_frequencies[owner.mech.pitch].size
+                self.K_pitch_sig = make_unscaled_Y_scatter_knm_matrix(self.sim.model_data.homs_view)
 
         self.sym_abcd_elements[:] = [
             <cy_expr**> calloc(4, sizeof(cy_expr*)), <cy_expr**> calloc(4, sizeof(cy_expr*)),
@@ -434,26 +457,21 @@ beamsplitter_signal_fill = FillFuncWrapper.make_from_ptr(c_beamsplitter_signal_f
 cdef object c_beamsplitter_signal_fill(ConnectorWorkspace cws):
     cdef:
         BeamsplitterWorkspace ws = <BeamsplitterWorkspace>cws
-        double f0 = ws.sim.model_data.f0
-        double k0 = ws.sim.model_data.k0
-
         double r = sqrt(ws.bv.R)
         double t = sqrt(ws.bv.T)
-
         double phi = DEG2RAD * ws.bv.phi
         double alpha = DEG2RAD * ws.bv.alpha
-        double phase_shift_scaling
-
-        double fval # current value of the frequency object
-        double f_car # current value of the frequency object's carrier
-        double x_scale = ws.sim.model_data.x_scale # scaling for optical signals to motion
-
         Py_ssize_t _i, size
 
         frequency_info_t *frequencies
+        bs_optical_connections *car_conn = &ws.boc.opt_conn_ptrs
         bs_optical_connections *conn = &ws.bsc.opt_conn_ptrs
         bs_signal_connections *sconn = &ws.bsc.sig_conn_ptrs
 
+    ws.z_to_field1 = 1j * ws.cos_alpha * ws.sim.model_data.k0 * ws.sim.model_data.x_scale
+    ws.z_to_field2 = 1j * ws.cos_alpha_2 * ws.sim.model_data.k0 * ws.sim.model_data.x_scale
+    ws.field1_to_F = ws.cos_alpha / (C_LIGHT * ws.sim.model_data.x_scale)
+    ws.field2_to_F = ws.cos_alpha_2 / (C_LIGHT * ws.sim.model_data.x_scale)
     size = ws.sim.signal.optical_frequencies.size
     frequencies = ws.sim.signal.optical_frequencies.frequency_info
 
@@ -461,6 +479,14 @@ cdef object c_beamsplitter_signal_fill(ConnectorWorkspace cws):
         beamsplitter_fill_optical_2_optical(
             conn, ws, &frequencies[i], r, t, phi, alpha
         )
+
+    if ws.z_signal_enabled:
+        for i in range(size):
+            freq = &(frequencies[i])
+            if ws.z_mech_freqs_size == 1:
+                single_z_mechanical_frequency_signal_calc(ws, sconn, car_conn, freq, phi, 0, freq.audio_carrier_index)
+            else:
+                multiple_z_mechanical_freq_signal_calc(ws, sconn, car_conn, freq, phi)
 
 
 cdef void get_carrier_vectors(BeamsplitterWorkspace ws, int carrier_index,
@@ -500,6 +526,12 @@ cdef void get_carrier_vectors(BeamsplitterWorkspace ws, int carrier_index,
     )]
     c_p2_o.ptr = &ws.sim.carrier.out_view[ws.sim.carrier.field_fast_2(
         ws.car_p2o_rhs_idx, ws.car_p_num_hom, carrier_index, 0
+    )]
+    c_p3_o.ptr = &ws.sim.carrier.out_view[ws.sim.carrier.field_fast_2(
+        ws.car_p3o_rhs_idx, ws.car_p_num_hom, carrier_index, 0
+    )]
+    c_p4_o.ptr = &ws.sim.carrier.out_view[ws.sim.carrier.field_fast_2(
+        ws.car_p4o_rhs_idx, ws.car_p_num_hom, carrier_index, 0
     )]
 
 
@@ -558,38 +590,38 @@ cdef void single_z_mechanical_frequency_signal_calc (
     # These fill a nHOMx1 matrix to compute RP force
     if conn.P1i_Fz[freq.index][z_freq_idx]:
         (<SubCCSView>conn.P1i_Fz[freq.index][z_freq_idx]).fill_negative_za_zmc (
-            -ws.field_to_F, c_p1_i.ptr, 1, 1
+            -ws.field1_to_F, c_p1_i.ptr, 1, 1
         )
     if conn.P1o_Fz[freq.index][z_freq_idx]:
         (<SubCCSView>conn.P1o_Fz[freq.index][z_freq_idx]).fill_negative_za_zmc (
-            -ws.field_to_F, c_p1_o.ptr, 1, 1
+            -ws.field1_to_F, c_p1_o.ptr, 1, 1
         )
     if conn.P2i_Fz[freq.index][z_freq_idx]:
         (<SubCCSView>conn.P2i_Fz[freq.index][z_freq_idx]).fill_negative_za_zmc (
-            -ws.field_to_F, c_p2_i.ptr, 1, 1
+            -ws.field1_to_F, c_p2_i.ptr, 1, 1
         )
     if conn.P2o_Fz[freq.index][z_freq_idx]:
         (<SubCCSView>conn.P2o_Fz[freq.index][z_freq_idx]).fill_negative_za_zmc (
-            -ws.field_to_F, c_p2_o.ptr, 1, 1
+            -ws.field1_to_F, c_p2_o.ptr, 1, 1
         )
 
     # Minus sign as we force the mirror in the opposite
     # direction from the other side
     if conn.P3i_Fz[freq.index][z_freq_idx]:
         (<SubCCSView>conn.P3i_Fz[freq.index][z_freq_idx]).fill_negative_za_zmc (
-            ws.field_to_F, c_p3_i.ptr, 1, 1
+            ws.field2_to_F, c_p3_i.ptr, 1, 1
         )
     if conn.P3o_Fz[freq.index][z_freq_idx]:
         (<SubCCSView>conn.P3o_Fz[freq.index][z_freq_idx]).fill_negative_za_zmc (
-            ws.field_to_F, c_p3_o.ptr, 1, 1
+            ws.field2_to_F, c_p3_o.ptr, 1, 1
         )
     if conn.P4i_Fz[freq.index][z_freq_idx]:
         (<SubCCSView>conn.P4i_Fz[freq.index][z_freq_idx]).fill_negative_za_zmc (
-            ws.field_to_F, c_p4_i.ptr, 1, 1
+            ws.field2_to_F, c_p4_i.ptr, 1, 1
         )
     if conn.P4o_Fz[freq.index][z_freq_idx]:
         (<SubCCSView>conn.P4o_Fz[freq.index][z_freq_idx]).fill_negative_za_zmc (
-            ws.field_to_F, c_p4_o.ptr, 1, 1
+            ws.field2_to_F, c_p4_o.ptr, 1, 1
         )
 
     # -----------------------------------------------------------------
@@ -615,12 +647,12 @@ cdef void single_z_mechanical_frequency_signal_calc (
     if conn.Z_P1o[z_freq_idx][freq.index]:
         # fill_prop_za as off-diagonal -1 is already included in the carrier connection
         (<SubCCSView>conn.Z_P1o[z_freq_idx][freq.index]).fill_prop_za (
-            (<SubCCSView>car_conn.P2i_P1o[carrier_index]), 0, ws.z_to_field * _tuning, False
+            (<SubCCSView>car_conn.P2i_P1o[carrier_index]), 0, ws.z_to_field1 * _tuning, False
         )
     if conn.Z_P2o[z_freq_idx][freq.index]:
         # fill_prop_za as off-diagonal -1 is already included in the carrier connection
         (<SubCCSView>conn.Z_P2o[z_freq_idx][freq.index]).fill_prop_za (
-            (<SubCCSView>car_conn.P1i_P2o[carrier_index]), 0, ws.z_to_field * _tuning, False
+            (<SubCCSView>car_conn.P1i_P2o[carrier_index]), 0, ws.z_to_field1 * _tuning, False
         )
     # -----------------------------------------------------------------
     # Signal generation z->p2.o
@@ -630,11 +662,11 @@ cdef void single_z_mechanical_frequency_signal_calc (
         _ctuning = conj(_tuning)
         # fill_prop_za as off-diagonal -1 is already included in the carrier connection
         (<SubCCSView>conn.Z_P3o[z_freq_idx][freq.index]).fill_prop_za (
-            (<SubCCSView>car_conn.P4i_P3o[carrier_index]), 0, -ws.z_to_field * _ctuning, False
+            (<SubCCSView>car_conn.P4i_P3o[carrier_index]), 0, -ws.z_to_field2 * _ctuning, False
         )
     if conn.Z_P4o[z_freq_idx][freq.index]:
         _ctuning = conj(_tuning)
         # fill_prop_za as off-diagonal -1 is already included in the carrier connection
         (<SubCCSView>conn.Z_P4o[z_freq_idx][freq.index]).fill_prop_za (
-            (<SubCCSView>car_conn.P3i_P4o[carrier_index]), 0, -ws.z_to_field * _ctuning, False
+            (<SubCCSView>car_conn.P3i_P4o[carrier_index]), 0, -ws.z_to_field2 * _ctuning, False
         )
