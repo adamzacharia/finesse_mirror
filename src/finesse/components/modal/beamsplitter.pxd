@@ -45,6 +45,32 @@ cdef struct bs_signal_connections:
     PyObject*** Z_P3o
     PyObject*** Z_P4o
 
+    PyObject*** P1i_Fyaw
+    PyObject*** P1o_Fyaw
+    PyObject*** P2i_Fyaw
+    PyObject*** P2o_Fyaw
+    PyObject*** P3i_Fyaw
+    PyObject*** P3o_Fyaw
+    PyObject*** P4i_Fyaw
+    PyObject*** P4o_Fyaw
+    PyObject*** yaw_P1o
+    PyObject*** yaw_P2o
+    PyObject*** yaw_P3o
+    PyObject*** yaw_P4o
+
+    PyObject*** P1i_Fpitch
+    PyObject*** P1o_Fpitch
+    PyObject*** P2i_Fpitch
+    PyObject*** P2o_Fpitch
+    PyObject*** P3i_Fpitch
+    PyObject*** P3o_Fpitch
+    PyObject*** P4i_Fpitch
+    PyObject*** P4o_Fpitch
+    PyObject*** pitch_P1o
+    PyObject*** pitch_P2o
+    PyObject*** pitch_P3o
+    PyObject*** pitch_P4o
+
 cdef class BeamsplitterOpticalConnections:
     cdef public:
         Py_ssize_t P1i_P2o_idx
@@ -82,6 +108,32 @@ cdef class BeamsplitterSignalConnections(BeamsplitterOpticalConnections):
         Py_ssize_t Z_P2o_idx
         Py_ssize_t Z_P3o_idx
         Py_ssize_t Z_P4o_idx
+
+        Py_ssize_t P1i_Fyaw_idx
+        Py_ssize_t P1o_Fyaw_idx
+        Py_ssize_t P2i_Fyaw_idx
+        Py_ssize_t P2o_Fyaw_idx
+        Py_ssize_t P3i_Fyaw_idx
+        Py_ssize_t P3o_Fyaw_idx
+        Py_ssize_t P4i_Fyaw_idx
+        Py_ssize_t P4o_Fyaw_idx
+        Py_ssize_t yaw_P1o_idx
+        Py_ssize_t yaw_P2o_idx
+        Py_ssize_t yaw_P3o_idx
+        Py_ssize_t yaw_P4o_idx
+
+        Py_ssize_t P1i_Fpitch_idx
+        Py_ssize_t P1o_Fpitch_idx
+        Py_ssize_t P2i_Fpitch_idx
+        Py_ssize_t P2o_Fpitch_idx
+        Py_ssize_t P3i_Fpitch_idx
+        Py_ssize_t P3o_Fpitch_idx
+        Py_ssize_t P4i_Fpitch_idx
+        Py_ssize_t P4o_Fpitch_idx
+        Py_ssize_t pitch_P1o_idx
+        Py_ssize_t pitch_P2o_idx
+        Py_ssize_t pitch_P3o_idx
+        Py_ssize_t pitch_P4o_idx
     cdef readonly:
         SubCCSView2DArray P1i_Fz
         SubCCSView2DArray P1o_Fz
@@ -95,6 +147,32 @@ cdef class BeamsplitterSignalConnections(BeamsplitterOpticalConnections):
         SubCCSView2DArray Z_P2o
         SubCCSView2DArray Z_P3o
         SubCCSView2DArray Z_P4o
+
+        SubCCSView2DArray P1i_Fyaw
+        SubCCSView2DArray P1o_Fyaw
+        SubCCSView2DArray P2i_Fyaw
+        SubCCSView2DArray P2o_Fyaw
+        SubCCSView2DArray P3i_Fyaw
+        SubCCSView2DArray P3o_Fyaw
+        SubCCSView2DArray P4i_Fyaw
+        SubCCSView2DArray P4o_Fyaw
+        SubCCSView2DArray yaw_P1o
+        SubCCSView2DArray yaw_P2o
+        SubCCSView2DArray yaw_P3o
+        SubCCSView2DArray yaw_P4o
+
+        SubCCSView2DArray P1i_Fpitch
+        SubCCSView2DArray P1o_Fpitch
+        SubCCSView2DArray P2i_Fpitch
+        SubCCSView2DArray P2o_Fpitch
+        SubCCSView2DArray P3i_Fpitch
+        SubCCSView2DArray P3o_Fpitch
+        SubCCSView2DArray P4i_Fpitch
+        SubCCSView2DArray P4o_Fpitch
+        SubCCSView2DArray pitch_P1o
+        SubCCSView2DArray pitch_P2o
+        SubCCSView2DArray pitch_P3o
+        SubCCSView2DArray pitch_P4o
     cdef:
         bs_signal_connections sig_conn_ptrs
 

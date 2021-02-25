@@ -55,21 +55,25 @@ cdef class BeamsplitterOpticalConnections:
         self.opt_conn_ptrs.P4i_P2o = <PyObject**>self.P4i_P2o.views
 
 cdef class BeamsplitterSignalConnections(BeamsplitterOpticalConnections):
-    def __cinit__(self, MatrixSystemSolver mtx):
-        Nf = mtx.optical_frequencies.size
-        self.P1i_Fz = SubCCSView2DArray(Nf, 1)
-        self.P1o_Fz = SubCCSView2DArray(Nf, 1)
-        self.P2i_Fz = SubCCSView2DArray(Nf, 1)
-        self.P2o_Fz = SubCCSView2DArray(Nf, 1)
-        self.P3i_Fz = SubCCSView2DArray(Nf, 1)
-        self.P3o_Fz = SubCCSView2DArray(Nf, 1)
-        self.P4i_Fz = SubCCSView2DArray(Nf, 1)
-        self.P4o_Fz = SubCCSView2DArray(Nf, 1)
+    def __cinit__(self, object bs, MatrixSystemSolver mtx):
+        cdef:
+            int Nfo =  mtx.optical_frequencies.size
 
-        self.Z_P1o = SubCCSView2DArray(1, Nf)
-        self.Z_P2o = SubCCSView2DArray(1, Nf)
-        self.Z_P3o = SubCCSView2DArray(1, Nf)
-        self.Z_P4o = SubCCSView2DArray(1, Nf)
+        Nmz = bs.mech.z.num_frequencies # num of mechanic frequencies
+        
+        self.P1i_Fz = SubCCSView2DArray(Nfo, Nmz)
+        self.P1o_Fz = SubCCSView2DArray(Nfo, Nmz)
+        self.P2i_Fz = SubCCSView2DArray(Nfo, Nmz)
+        self.P2o_Fz = SubCCSView2DArray(Nfo, Nmz)
+        self.P3i_Fz = SubCCSView2DArray(Nfo, Nmz)
+        self.P3o_Fz = SubCCSView2DArray(Nfo, Nmz)
+        self.P4i_Fz = SubCCSView2DArray(Nfo, Nmz)
+        self.P4o_Fz = SubCCSView2DArray(Nfo, Nmz)
+
+        self.Z_P1o = SubCCSView2DArray(Nmz, Nfo)
+        self.Z_P2o = SubCCSView2DArray(Nmz, Nfo)
+        self.Z_P3o = SubCCSView2DArray(Nmz, Nfo)
+        self.Z_P4o = SubCCSView2DArray(Nmz, Nfo)
 
         self.sig_conn_ptrs.P1i_Fz = <PyObject***>self.P1i_Fz.views
         self.sig_conn_ptrs.P1o_Fz = <PyObject***>self.P1o_Fz.views
@@ -83,6 +87,60 @@ cdef class BeamsplitterSignalConnections(BeamsplitterOpticalConnections):
         self.sig_conn_ptrs.Z_P2o = <PyObject***>self.Z_P2o.views
         self.sig_conn_ptrs.Z_P3o = <PyObject***>self.Z_P3o.views
         self.sig_conn_ptrs.Z_P4o = <PyObject***>self.Z_P4o.views
+
+        self.P1i_Fyaw = SubCCSView2DArray(Nfo, 1)
+        self.P1o_Fyaw = SubCCSView2DArray(Nfo, 1)
+        self.P2i_Fyaw = SubCCSView2DArray(Nfo, 1)
+        self.P2o_Fyaw = SubCCSView2DArray(Nfo, 1)
+        self.P3i_Fyaw = SubCCSView2DArray(Nfo, 1)
+        self.P3o_Fyaw = SubCCSView2DArray(Nfo, 1)
+        self.P4i_Fyaw = SubCCSView2DArray(Nfo, 1)
+        self.P4o_Fyaw = SubCCSView2DArray(Nfo, 1)
+
+        self.yaw_P1o = SubCCSView2DArray(1, Nfo)
+        self.yaw_P2o = SubCCSView2DArray(1, Nfo)
+        self.yaw_P3o = SubCCSView2DArray(1, Nfo)
+        self.yaw_P4o = SubCCSView2DArray(1, Nfo)
+
+        self.sig_conn_ptrs.P1i_Fyaw = <PyObject***>self.P1i_Fyaw.views
+        self.sig_conn_ptrs.P1o_Fyaw = <PyObject***>self.P1o_Fyaw.views
+        self.sig_conn_ptrs.P2i_Fyaw = <PyObject***>self.P2i_Fyaw.views
+        self.sig_conn_ptrs.P2o_Fyaw = <PyObject***>self.P2o_Fyaw.views
+        self.sig_conn_ptrs.P3i_Fyaw = <PyObject***>self.P3i_Fyaw.views
+        self.sig_conn_ptrs.P3o_Fyaw = <PyObject***>self.P3o_Fyaw.views
+        self.sig_conn_ptrs.P4i_Fyaw = <PyObject***>self.P4i_Fyaw.views
+        self.sig_conn_ptrs.P4o_Fyaw = <PyObject***>self.P4o_Fyaw.views
+        self.sig_conn_ptrs.yaw_P1o = <PyObject***>self.yaw_P1o.views
+        self.sig_conn_ptrs.yaw_P2o = <PyObject***>self.yaw_P2o.views
+        self.sig_conn_ptrs.yaw_P3o = <PyObject***>self.yaw_P3o.views
+        self.sig_conn_ptrs.yaw_P4o = <PyObject***>self.yaw_P4o.views
+
+        self.P1i_Fpitch = SubCCSView2DArray(Nfo, 1)
+        self.P1o_Fpitch = SubCCSView2DArray(Nfo, 1)
+        self.P2i_Fpitch = SubCCSView2DArray(Nfo, 1)
+        self.P2o_Fpitch = SubCCSView2DArray(Nfo, 1)
+        self.P3i_Fpitch = SubCCSView2DArray(Nfo, 1)
+        self.P3o_Fpitch = SubCCSView2DArray(Nfo, 1)
+        self.P4i_Fpitch = SubCCSView2DArray(Nfo, 1)
+        self.P4o_Fpitch = SubCCSView2DArray(Nfo, 1)
+
+        self.pitch_P1o = SubCCSView2DArray(1, Nfo)
+        self.pitch_P2o = SubCCSView2DArray(1, Nfo)
+        self.pitch_P3o = SubCCSView2DArray(1, Nfo)
+        self.pitch_P4o = SubCCSView2DArray(1, Nfo)
+
+        self.sig_conn_ptrs.P1i_Fpitch = <PyObject***>self.P1i_Fpitch.views
+        self.sig_conn_ptrs.P1o_Fpitch = <PyObject***>self.P1o_Fpitch.views
+        self.sig_conn_ptrs.P2i_Fpitch = <PyObject***>self.P2i_Fpitch.views
+        self.sig_conn_ptrs.P2o_Fpitch = <PyObject***>self.P2o_Fpitch.views
+        self.sig_conn_ptrs.P3i_Fpitch = <PyObject***>self.P3i_Fpitch.views
+        self.sig_conn_ptrs.P3o_Fpitch = <PyObject***>self.P3o_Fpitch.views
+        self.sig_conn_ptrs.P4i_Fpitch = <PyObject***>self.P4i_Fpitch.views
+        self.sig_conn_ptrs.P4o_Fpitch = <PyObject***>self.P4o_Fpitch.views
+        self.sig_conn_ptrs.pitch_P1o = <PyObject***>self.pitch_P1o.views
+        self.sig_conn_ptrs.pitch_P2o = <PyObject***>self.pitch_P2o.views
+        self.sig_conn_ptrs.pitch_P3o = <PyObject***>self.pitch_P3o.views
+        self.sig_conn_ptrs.pitch_P4o = <PyObject***>self.pitch_P4o.views
 
 
 cdef class BeamsplitterValues(BaseCValues):
