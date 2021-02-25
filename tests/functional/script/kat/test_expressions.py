@@ -2,19 +2,45 @@
 
 import pytest
 from ..util import dedent_multiline
-from .data import CONSTANTS, EAGER_EXPRESSIONS
+from .data import (
+    EAGER_EXPRESSIONS,
+    EAGER_EXPRESSIONS_COMPLEX as _EAGER_EXPRESSIONS_COMPLEX,
+    LAZY_EXPRESSIONS,
+)
 
 
-@pytest.mark.parametrize("name,constant", CONSTANTS)
-def test_constants(builder, name, constant):
-    model = builder.build(f"var myvar {name}")
-    assert model.myvar.value.value == constant
+# Only use positive complex numbers for parser tests because the parameter used in the tests (a q
+# parameter) doesn't allow negative numbers.
+EAGER_EXPRESSIONS_COMPLEX = (
+    (script, expected)
+    for script, expected in _EAGER_EXPRESSIONS_COMPLEX
+    if expected.imag > 0 and expected.imag != float("inf")
+)
 
 
-@pytest.mark.parametrize("number,expected", EAGER_EXPRESSIONS)
-def test_expressions_eager(builder, number, expected):
+@pytest.mark.parametrize("expression,expected", EAGER_EXPRESSIONS)
+def test_expressions_eager(builder, expression, expected):
     """Expressions that should be eagerly evaluated."""
-    model = builder.build(f"var myvar {number}")
+    model = builder.build(f"var myvar {expression}")
+    assert model.myvar.value.value == expected
+
+
+@pytest.mark.parametrize("expression,expected", EAGER_EXPRESSIONS_COMPLEX)
+def test_expressions_eager_complex(builder, expression, expected):
+    """Complex expressions that should be eagerly evaluated."""
+    model = builder.build(
+        f"""
+        laser l1
+        gauss mygauss l1.p1.o q={expression}
+        """
+    )
+    pytest.approx(model.mygauss.qx.q, expected)
+
+
+@pytest.mark.parametrize("expression,expected", LAZY_EXPRESSIONS)
+def test_expressions_lazy(builder, expression, expected):
+    """Expressions that should be lazily evaluated."""
+    model = builder.build(f"var myvar {expression}")
     assert model.myvar.value.value == expected
 
 

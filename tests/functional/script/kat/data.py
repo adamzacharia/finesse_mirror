@@ -271,15 +271,15 @@ FUNCTION_EXPRESSIONS_EAGER = (
 
 FUNCTION_EXPRESSIONS_LAZY = (
     # Single argument.
-    ("cos(pi)", _COS(_PI).eval()),
-    ("cos(pi/2)", _COS(_PI / 2).eval()),
-    ("cos(3*pi/2)", _COS(3 * _PI / 2).eval()),
-    ("exp(1j*pi)", _EXP(1j * _PI).eval()),
+    ("cos(pi)", _COS(_PI)),
+    ("cos(pi/2)", _COS(_PI / 2)),
+    ("cos(3*pi/2)", _COS(3 * _PI / 2)),
+    ("exp(1j*pi)", _EXP(1j * _PI)),
     # Multiple arguments.
-    ("arctan2(pi, pi)", _ATAN2(_PI, _PI).eval(),),
+    ("arctan2(pi, pi)", _ATAN2(_PI, _PI)),
     # Nested functions.
-    ("arccos(cos(pi))", _ACOS(_COS(_PI)).eval(),),
-    ("arcsin(sin(pi/2))", _ASIN(_SIN(_PI / 2)).eval(),),
+    ("arccos(cos(pi))", _ACOS(_COS(_PI)),),
+    ("arcsin(sin(pi/2))", _ASIN(_SIN(_PI / 2))),
 )
 
 
@@ -304,21 +304,28 @@ PARENTHESISED_EXPRESSIONS_EAGER = (
 
 
 PARENTHESISED_EXPRESSIONS_LAZY = (
-    ("(cos(pi)+(10//4)-3)*5", _MUL(_SUB(_ADD(_COS(_PI), _FLOORDIV(10, 4)), 3), 5)),
+    # The 10//4 branch gets eagerly evaluated, but the rest is left as symbolic because of `pi`.
+    ("(cos(pi)+(10//4)-3)*5", _MUL(_SUB(_ADD(_COS(_PI), 2), 3), 5)),
     # With whitespace.
-    (
-        "((( cos(  pi ) + (10//4) - 3) ) * 5)",
-        _MUL(_SUB(_ADD(_COS(_PI), _FLOORDIV(10, 4)), 3), 5),
-    ),
+    ("((( cos(  pi ) + (10//4) - 3) ) * 5)", _MUL(_SUB(_ADD(_COS(_PI), 2), 3), 5),),
 )
 
 
 # Expressions that are eagerly evaluated by the compiler.
-# Note: we don't test imaginary numbers here because they're not allowed as model element values.
+# Note: we separate out complex/imaginary numbers here; they're not allowed as model element values
+# so we apply a separate test.
 EAGER_EXPRESSIONS = (
     UNARY_INTEGERS
     + UNARY_FLOATS
     + NUMBER_EXPRESSIONS
     + FUNCTION_EXPRESSIONS_EAGER
     + PARENTHESISED_EXPRESSIONS_EAGER
+)
+EAGER_EXPRESSIONS_COMPLEX = (
+    UNARY_IMAGINARIES + UNARY_COMPLEX + COMPLEX_NUMBER_EXPRESSIONS
+)
+
+# Expressions that are kept as symbols due to dependencies on other symbols.
+LAZY_EXPRESSIONS = (
+    CONSTANTS + FUNCTION_EXPRESSIONS_LAZY + PARENTHESISED_EXPRESSIONS_LAZY
 )
