@@ -262,6 +262,58 @@ cdef object c_modulator_signal_fill(ConnectorWorkspace cws):
         if ws.mod_type == ModulatorType.PHASE:
             fill_phase_mod_amp_2_optical_signals(ws)
 
+    if ws.phs_signal_enabled:
+        if ws.mod_type == ModulatorType.PHASE:
+            fill_phase_mod_phs_2_optical_signals(ws)
+
+
+cdef object fill_phase_mod_phs_2_optical_signals(
+        ModulatorWorkspace ws
+    ):
+    """Fills the phase noise to output optical field coupling for a phase modulator
+    """
+    cdef:
+        double midx = ws.mv.midx
+        modulator_coupling_order* mco = NULL
+        Py_ssize_t i = 0
+        int car_cpl_index
+        frequency_info_t *f
+        frequency_info_t* fs[2]
+        complex_t factor
+        double k
+        modulator_signal_connections *signal_conn = &ws.mcs.sig_conn_ptrs
+        modulator_optical_connections *carrier_conn = &ws.mcc.opt_conn_ptrs
+    # we use this flag array to keep track of whether we will
+    # increment or reset a coupling.
+    memset(ws.increment_sig, 0, ws.sim.signal.optical_frequencies.size * sizeof(bint))
+    # Steps here:
+    # 1 - Get each carrier coupling order
+    # 2 - compute the factor i*k*midx/2
+    # 3 - get the upper and lower sidebands around the outgoing carrier frequency
+    # 4 - apply this amplitude modulation only around incoming carrier that gets coupled
+    for i in range(ws.N_car_coupling_orders):
+        mco = (ws.car_coupling_orders + i)
+        # get audio sidebands
+        f = &ws.sim.carrier.optical_frequencies.frequency_info[mco.f2_index]
+        k = ws.sim.model_data.k0 * (1 + f.f_car[0]/ws.sim.model_data.f0)
+        fs[0] = &ws.sim.signal.optical_frequencies.frequency_info[f.audio_upper_index]
+        fs[1] = &ws.sim.signal.optical_frequencies.frequency_info[f.audio_lower_index]
+        factor = 1j * k * midx * 0.5 # two half factor from two cosine gains
+        
+        for f in fs:
+            if signal_conn.phs_P2o[0][f.index]:
+                (<SubCCSView>signal_conn.phs_P2o[0][f.index]).fill_prop_za (
+                    (<SubCCSView>carrier_conn.P1i_P2o[mco.f1_index][mco.f2_index]), 0, factor, ws.increment_sig[f.index]
+                )
+            if signal_conn.phs_P1o[0][f.index]:
+                (<SubCCSView>signal_conn.phs_P1o[0][f.index]).fill_prop_za (
+                    (<SubCCSView>carrier_conn.P2i_P1o[mco.f1_index][mco.f2_index]), 0, factor, ws.increment_sig[f.index]
+                )
+            # flag that any other coupling into this output frequency needs to increment now
+            # otherwise we'll overwrite previouslly set couplings
+            ws.increment_sig[f.index] |= 1
+
+
 cdef object fill_phase_mod_amp_2_optical_signals(
         ModulatorWorkspace ws
     ):
