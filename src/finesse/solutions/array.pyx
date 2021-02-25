@@ -294,3 +294,220 @@ cdef class ArraySolution(BaseSolution):
         plotter.scale = figsize_scale
 
         return plotter.plot(detectors, log, logx, logy, degrees, cmap, show,)
+
+
+    def get_legacy_data(self,model):
+        """ Get legacy style data
+
+        This produces a NumPy array and set of headers which
+        is equivelent to parsing a Finesse2 output file.
+
+        See Also
+        --------
+        :meth:`.finesse.solutions.array.ArraySolution.write_legacy_output`
+
+        Parameters
+        ----------
+        model : finesse.model.Model
+           The Model used to produce this output file.
+
+        Returns
+        -------
+        legacy_data : numpy.array
+            The data array
+        column_names : list
+            List of column names
+
+        plot_type : ('2D plot', '3D plot')
+            String indicating if the data should represent
+            2D or 3D scan.
+
+
+        """
+        import finesse
+        LOGGER.info("Assembling data")
+
+        # This first block creates the x axes in a Finesse 2 style
+
+        axes = []
+        column_names = []
+        i = 1
+
+        # Create a list with the same length
+        # as the number of axes (i.e. 1 for xaxis, 2 for x2axis etc)
+        while True:
+            try:
+                axes.append(getattr(self, f"x{i}"))
+                column_names.append(f"x{i}")
+                i += 1
+            except IndexError:
+                break
+
+        outfile = [[] for ax in axes]
+        for idx in np.ndindex(self.shape):
+            for ax, val in enumerate(idx):
+                outfile[ax].append(axes[ax][val])
+        for idx, ax in enumerate(outfile):
+            outfile[idx] = np.array(ax)
+
+        if not outfile:
+            # noxaxis in finesse2 produces a single 0
+            outfile = [np.zeros(1)]
+
+
+        data = []
+        def add_yaxis(el, d):
+
+            def check_real(el):
+                real = (
+                    isinstance(el, finesse.detectors.FieldPixel)
+                    or isinstance(el, finesse.detectors.FieldScanLine)
+                    or isinstance(el, finesse.detectors.FieldCamera)
+                    or isinstance(el, finesse.detectors.Gouy)
+                    or isinstance(el, finesse.detectors.BeamPropertyDetector)
+                    or isinstance(el, finesse.detectors.PowerDetector)
+                )
+                if isinstance(el, finesse.detectors.PowerDetectorDemod1):
+                    real = (el.phase.value is not None)
+                if isinstance(el, finesse.detectors.PowerDetectorDemod2):
+                    real = (el.phase2.value is not None)
+                return real
+
+            real = check_real(el)
+            axis = model.yaxis or {"axes": ["abs"]}
+            if real:
+                any_complex = False
+                for el2 in model.detectors:
+                    any_complex = any_complex or not check_real(el2)
+
+                if "abs" in axis["axes"]:
+                    data.append(np.real(d))
+                    column_names.append(str(name)+' abs')
+                if "deg" in axis["axes"] and any_complex:
+                    data.append(np.angle(d, deg=True))
+                    column_names.append(str(name)+' deg')
+                if "db" in axis["axes"]:
+                    data.append(20 * np.log10(np.abs(d)))
+                    column_names.append(str(name)+' db')
+                if "re" in axis["axes"]:
+                    data.append(np.real(d))
+                    column_names.append(str(name)+' re')
+                if "im" in axis["axes"]:
+                    data.append(np.imag(d))
+                    column_names.append(str(name)+' im')
+            else:
+                if "abs" in axis["axes"]:
+                    data.append(np.abs(d))
+                    column_names.append(str(name)+' abs')
+                if "deg" in axis["axes"]:
+                    data.append(np.angle(d, deg=True))
+                    column_names.append(str(name)+' deg')
+                if "db" in axis["axes"]:
+                    data.append(20 * np.log10(np.abs(d)))
+                    column_names.append(str(name)+' db')
+                if "re" in axis["axes"]:
+                    data.append(np.real(d))
+                    column_names.append(str(name)+' re')
+                if "im" in axis["axes"]:
+                    data.append(np.imag(d))
+                    column_names.append(str(name)+' im')
+
+
+        plot_type = '2D plot'
+        for name, el in model.elements.items():
+            if isinstance(el, finesse.detectors.CCDScanLine) or isinstance(
+                el, finesse.detectors.FieldScanLine
+            ):
+                # The scanline is a little weird, as it's really a beam
+                # sweep, so we have to do some rearranging of the data.
+                axes = [el.x, *axes]
+                outfile = [[] for ax in axes]
+                d = np.stack(self[name]).T
+                for idx in np.ndindex(d.shape):
+                    for ax, val in enumerate(idx):
+                        outfile[ax].append(axes[ax][val])
+                for idx, ax in enumerate(outfile):
+                    outfile[idx] = np.array(ax)
+                add_yaxis(el, data, np.ravel(d))
+                plot_type = '3D plot'
+                break
+
+            if isinstance(el, finesse.detectors.CCDCamera) or isinstance(
+                el, finesse.detectors.FieldCamera
+            ):
+                # Same for the camera
+                # Finesse 2 seems to put a 2D beam sweep last, even if the sweeps are the
+                # first two axes (see e.g. random/astigmatic_mc02.kat)
+                axes = [*axes, el.x, el.y]
+                outfile = [[] for ax in axes]
+                d = np.stack(self[name])
+                for idx in np.ndindex(d.shape):
+                    for ax, val in enumerate(idx):
+                        outfile[ax].append(axes[ax][val])
+                for idx, ax in enumerate(outfile):
+                    outfile[idx] = np.array(ax)
+                for idx, point in enumerate(data):
+                    data[idx] = point * np.ones(np.ravel(d).shape)
+                add_yaxis(el, np.ravel(d))
+                plot_type = '3D plot'
+                break
+            if isinstance(el, finesse.detectors.Detector):
+                d = np.array(self[name]).flatten()
+                add_yaxis(el, d)
+
+        outfile.extend(data)
+
+        return np.array(outfile).T, column_names, plot_type
+
+
+    def write_legacy_data(self,model,filename='data.out',
+                            legacy_data=None,column_names=None,
+                            plot_type=None):
+        """ Write an Finesse2 style ASCII output file
+
+        See Also
+        --------
+        :meth:`.finesse.solutions.array.ArraySolution.prep_legacy_output`
+
+        Parameters
+        ----------
+
+        model : finesse.model.Model
+           The Model used to produce this output file.
+
+        filename : string
+            The path of the output file.
+
+        legacy_data : (np.array, None)
+            The legacy output data to be written.
+
+        column_names : (list, None)
+            The colomn names which correspond to the
+            legacy data.
+
+        plot_type : ('2D plot', '3D plot', None)
+            String indicating if the data should represent
+            2D or 3D scan.
+
+        Notes
+        -----
+        If any of legacy_data, column_names or plot_type are None
+        then all three will be automatically computed.
+
+        """
+        from os import path
+        import finesse
+
+        filename = path.abspath(path.expanduser(filename))
+
+        if legacy_data is None or column_names is None or plot_type is None:
+            if not (legacy_data is None and column_names is None and plot_type is None):
+                LOGGER.warning('legacy_data, column_names and plot_type are being recomputed.')
+            legacy_data, column_names, plot_type = self.get_legacy_data(model)
+
+        hdr = 'Finesse3 '+'({})\n'.format(finesse.__version__)
+        hdr += str(plot_type) + '\n'
+        hdr += ', '.join([_n for _n in column_names]) + '\n'
+        hdr += '\n'
+
+        np.savetxt(filename, legacy_data, header=hdr,comments=r'%')
