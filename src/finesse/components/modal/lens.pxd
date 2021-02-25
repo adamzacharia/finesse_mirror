@@ -45,6 +45,10 @@ cdef class LensWorkspace(KnmConnectorWorkspace):
         KnmMatrix K12
         KnmMatrix K21
 
+        # Arrays of scattering losses for each mode coupling
+        double[::1] K12_loss
+        double[::1] K21_loss
+
         # Refractive indices of adjacent spaces
         double nr1
         double nr2

@@ -22,6 +22,7 @@ from finesse.knm.bayerhelms cimport (
     fast_compute_refl_knm_matrix_bh,
     fast_compute_trns_knm_matrix_bh,
 )
+from finesse.knm.matrix cimport knm_loss
 from finesse.cymath.gaussbeam cimport c_transform_q
 from finesse.components.workspace cimport ConnectorWorkspace
 from finesse.components.general import NodeType
@@ -72,6 +73,7 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
             self.onode_ids[2*i] = sim.carrier.node_id(p.i)
             self.onode_ids[2*i+1] = sim.carrier.node_id(p.o)
 
+        cdef np.ndarray[double, ndim=1, mode='c'] scatter_loss
         for i, (conn, (f, t)) in enumerate(self.o2o.items()):
             # TODO ddb should probably use some fixed index rather than a list of the order
             # they are defined in the element definition
@@ -90,6 +92,12 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
             # Create the actual Knm matrix here based on the optical
             # port coupling indices
             setattr(self, f"K{coupling}", knm)
+
+            # Make the buffer of knm loss data
+            scatter_loss = np.zeros(self.sim.model_data.num_HOMs)
+            setattr(self, f"K{coupling}_loss", scatter_loss)
+            # Keep ptr to the buffer for use in compute_knm_losses
+            self.oconn_info[i].loss = &scatter_loss[0]
 
     def __dealloc__(self):
         if self.onode_ids:
@@ -297,3 +305,16 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
                     self.sim.model_data.homs_view,
                     info.mtx.ptr
                 )
+
+    @cython.boundscheck(False)
+    @cython.wraparound(False)
+    @cython.initializedcheck(False)
+    cdef void compute_knm_losses(KnmConnectorWorkspace self) nogil:
+        cdef:
+            KnmInfo *info
+            Py_ssize_t i
+
+        for i in range(self.N_opt_conns):
+            info = &self.oconn_info[i]
+            if knm_ws_is_changing(info.K_ws_x) or knm_ws_is_changing(info.K_ws_y):
+                knm_loss(info.mtx.ptr, info.loss, self.sim.model_data.num_HOMs)
