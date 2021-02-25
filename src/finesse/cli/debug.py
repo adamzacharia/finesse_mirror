@@ -9,6 +9,7 @@ from .util import (
     verbose_option,
     quiet_option,
     debug_option,
+    log_exclude_option,
     graph_layout_argument,
     graphviz_option,
     plot_graph,
@@ -32,6 +33,7 @@ def debug(ctx):
 @verbose_option
 @quiet_option
 @debug_option
+@log_exclude_option
 @click.pass_context
 def run_debug(
     ctx, input_file, plot, trace, legacy,
@@ -62,6 +64,7 @@ def run_debug(
 @verbose_option
 @quiet_option
 @debug_option
+@log_exclude_option
 @click.pass_context
 def ast(ctx, input_file, layout, graphviz):
     """Plot parsed syntax tree."""

@@ -6,6 +6,7 @@ from .util import (
     verbose_option,
     quiet_option,
     debug_option,
+    log_exclude_option,
     parse_path,
     KatState,
 )
@@ -18,6 +19,7 @@ from .util import (
 @verbose_option
 @quiet_option
 @debug_option
+@log_exclude_option
 @click.pass_context
 def convert(ctx, input_file, output_file, legacy):
     """Convert and normalize kat script to canonical form.

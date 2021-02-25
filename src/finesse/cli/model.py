@@ -8,6 +8,7 @@ from .util import (
     verbose_option,
     quiet_option,
     debug_option,
+    log_exclude_option,
     network_type_argument,
     graph_layout_argument,
     graphviz_option,
@@ -24,6 +25,7 @@ from .util import (
 @verbose_option
 @quiet_option
 @debug_option
+@log_exclude_option
 @click.pass_context
 def run(
     ctx, input_file, plot, trace, legacy,
@@ -68,6 +70,7 @@ def run(
 @verbose_option
 @quiet_option
 @debug_option
+@log_exclude_option
 @click.pass_context
 def info(ctx, input_file, summary, legacy):
     """Print information about a model parsed from a script."""
@@ -93,6 +96,7 @@ def info(ctx, input_file, summary, legacy):
 @verbose_option
 @quiet_option
 @debug_option
+@log_exclude_option
 @click.pass_context
 def path(ctx, input_file, from_, to, legacy):
     """Print information about a path through the parsed model."""
@@ -113,6 +117,7 @@ def path(ctx, input_file, from_, to, legacy):
 @verbose_option
 @quiet_option
 @debug_option
+@log_exclude_option
 @click.pass_context
 def graph(ctx, input_file, network_type, layout, graphviz, legacy):
     """Show the parsed model graph."""
@@ -138,6 +143,7 @@ def graph(ctx, input_file, network_type, layout, graphviz, legacy):
 @verbose_option
 @quiet_option
 @debug_option
+@log_exclude_option
 @click.pass_context
 def mismatches(ctx, input_file, direction, legacy):
     """Mismatch tools."""
@@ -189,6 +195,7 @@ def mismatches(ctx, input_file, direction, legacy):
 @verbose_option
 @quiet_option
 @debug_option
+@log_exclude_option
 @click.pass_context
 def trace(
     ctx, input_file, from_, to, symbolic, print_distances, plot, save_figure, legacy
@@ -260,6 +267,7 @@ def trace(
 @verbose_option
 @quiet_option
 @debug_option
+@log_exclude_option
 @click.pass_context
 def trace_animation(
     ctx, input_file, from_, to, params, props, interval, save_figure, legacy

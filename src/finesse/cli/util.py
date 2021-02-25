@@ -2,6 +2,7 @@ import sys
 import logging
 import datetime
 import textwrap
+from fnmatch import fnmatch
 import click
 import tabulate
 from .. import __version__, PROGRAM
@@ -32,6 +33,15 @@ def set_debug(ctx, option, value):
 
     state = ctx.ensure_object(KatState)
     state.debug = value
+
+
+def set_log_excludes(ctx, option, value):
+    if not value:
+        return
+
+    state = ctx.ensure_object(KatState)
+    for exclude in value:
+        state.exclude(exclude)
 
 
 def print_banner(ctx, option, value):
@@ -141,6 +151,14 @@ debug_option = click.option(
     is_eager=True,
     help="Enable debug mode (print tracebacks).",
 )
+log_exclude_option = click.option(
+    "--log-exclude",
+    multiple=True,
+    callback=set_log_excludes,
+    expose_value=False,
+    is_eager=True,
+    help="Ignore log records from a particular logger (wildcards allowed).",
+)
 
 
 class ClickLogColorFormatter(logging.Formatter):
@@ -188,12 +206,26 @@ class ClickLogHandler(logging.Handler):
     # Use stderr instead of stdout.
     _USE_STDERR = True
 
+    def __init__(self):
+        super().__init__()
+        self.__excluded_channels = []
+
+    def exclude(self, pattern):
+        self.__excluded_channels.append(pattern)
+
     def emit(self, record):
         try:
             msg = self.format(record)
             click.echo(msg, err=self._USE_STDERR)
         except Exception:
             self.handleError(record)
+
+    def filter(self, record):
+        for pattern in self.__excluded_channels:
+            if fnmatch(record.name, pattern):
+                # Skip the record.
+                return
+        return record
 
 
 class KatState:
@@ -208,9 +240,9 @@ class KatState:
     def __init__(self):
         # Set up the Finesse logger.
         self.logger = logging.getLogger(PROGRAM)
-        handler = ClickLogHandler()
-        handler.setFormatter(ClickLogColorFormatter())
-        self.logger.addHandler(handler)
+        self.handler = ClickLogHandler()
+        self.handler.setFormatter(ClickLogColorFormatter())
+        self.logger.addHandler(self.handler)
 
         self.verbosity = self.VERBOSITY_DEFAULT
 
@@ -242,6 +274,10 @@ class KatState:
     @debug.setter
     def debug(self, value):
         show_tracebacks(value)
+
+    def exclude(self, pattern):
+        """Exclude records from loggers with names matching the specified pattern."""
+        self.handler.exclude(pattern)
 
     def print(
         self, text, indent=0, error=False, exit_=False, exit_code=False, **kwargs

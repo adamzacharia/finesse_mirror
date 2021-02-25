@@ -5,6 +5,7 @@ from .util import (
     verbose_option,
     quiet_option,
     debug_option,
+    log_exclude_option,
     KatState,
 )
 from ..config import FinesseConfig
@@ -29,6 +30,7 @@ from ..config import FinesseConfig
 @verbose_option
 @quiet_option
 @debug_option
+@log_exclude_option
 @click.pass_context
 def config(ctx, paths, dump, table_format):
     """Configuration information."""
@@ -68,6 +70,7 @@ def config(ctx, paths, dump, table_format):
 @verbose_option
 @quiet_option
 @debug_option
+@log_exclude_option
 @click.pass_context
 def config_edit(ctx):
     """Open the user configuration in the system default editor."""
@@ -87,6 +90,7 @@ def config_edit(ctx):
 @verbose_option
 @quiet_option
 @debug_option
+@log_exclude_option
 @click.pass_context
 def config_reset(ctx):
     """Reset the user configuration."""
