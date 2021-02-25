@@ -97,6 +97,9 @@ class Modulator(Connector, FrequencyGenerator):
             interaction_type=InteractionType.TRANSMISSION,
         )
 
+        self._register_node_coupling("amp_P1o", self.amp.i, self.p1.o)
+        self._register_node_coupling("amp_P2o", self.amp.i, self.p2.o)
+
         self.__freqs_changing = None
         self.__changing_check = set((self.midx, self.phase))
 
@@ -107,18 +110,21 @@ class Modulator(Connector, FrequencyGenerator):
         return fm
 
     def _couples_frequency(self, ws, connection, f_in, f_out):
-        if f_in == f_out:
+        if connection in ("P2i_P1o", "P1i_P2o"):
+            if f_in == f_out:
+                return True
+            elif (f_in, f_out) in ws.carrier_frequency_couplings:
+                return True
+            elif (f_out, f_in) in ws.carrier_frequency_couplings:
+                return True
+            elif (f_in, f_out) in ws.signal_frequency_couplings:
+                return True
+            elif (f_out, f_in) in ws.signal_frequency_couplings:
+                return True
+            else:
+                return False
+        else: # any other signal connection
             return True
-        elif (f_in, f_out) in ws.carrier_frequency_couplings:
-            return True
-        elif (f_out, f_in) in ws.carrier_frequency_couplings:
-            return True
-        elif (f_in, f_out) in ws.signal_frequency_couplings:
-            return True
-        elif (f_out, f_in) in ws.signal_frequency_couplings:
-            return True
-        else:
-            return False
 
     @property
     def f(self):

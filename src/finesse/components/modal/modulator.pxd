@@ -90,6 +90,8 @@ cdef class ModulatorWorkspace(KnmConnectorWorkspace):
 
         ModulatorType mod_type
         bint positive_only
+        bint amp_signal_enabled
+        bint phs_signal_enabled
         int order
         int N_orders
         ndarray orders
@@ -101,9 +103,9 @@ cdef class ModulatorWorkspace(KnmConnectorWorkspace):
         modulator_coupling_order* car_coupling_orders
         Py_ssize_t N_sig_coupling_orders
         Py_ssize_t N_car_coupling_orders
-
+        bint* increment_sig
         ModulatorValues mv
         ModulatorOpticalConnections mcc
-        ModulatorOpticalConnections mcs
+        ModulatorSignalConnections mcs
 
     cdef initialise_knm_workspaces(self)
