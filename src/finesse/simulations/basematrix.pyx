@@ -244,12 +244,10 @@ cdef class MatrixSystemSolver:
 
         self._submatrices  = {}
 
-        #print(f"Is signal {self.is_signal_matrix}")
-
         from finesse.components import FrequencyGenerator, Space
+
         # Add in the diagonal elements of the matrix
         for n, node_info_idx in self.nodes_idx.items():
-            #print(n)
             node_inf = self._c_node_info[node_info_idx]
             Nsm = node_inf.nfreqs
             Neq = node_inf.nhoms
@@ -267,27 +265,53 @@ cdef class MatrixSystemSolver:
             id_owner += 1
             ws.owner_id = id_owner # store the owner index
 
-            id_connection = -1
+            idx_connection = -1
             N_connections = owner._registered_connections
             SMs = []
 
             # For each connection this element wants...
             for name in owner._registered_connections:
                 #print(name)
-                id_connection += 1
+                idx_connection += 1
+
+                if self.is_signal_matrix:
+                    ws_conn = ws.signal.connections
+                    conn_settings = ws.signal.connection_settings
+                else:
+                    ws_conn = ws.carrier.connections
+                    conn_settings = ws.carrier.connection_settings
 
                 # convert weak ref (input, output)
                 nio = []
                 for _ in owner._registered_connections[name]:
                     nio.append(owner.nodes[_])
 
+                enabled_check = owner._enabled_checks.get(name, None)
+                if enabled_check:
+                    enabled_check = enabled_check()
+                else:
+                    enabled_check = True
+
                 nio = tuple(nio)
 
                 # If we are a carrier matrix only compute optics, no AC electronics or mechanics
                 if not self.is_signal_matrix:
                     if (nio[0].type is not NodeType.OPTICAL
-                        or nio[1].type is not NodeType.OPTICAL):
+                        or nio[1].type is not NodeType.OPTICAL) or not enabled_check:
                         #print("excluded", name)
+                        continue
+                else:
+                    # elec and mech nodes from a connection are not all necessarily modelled
+                    # check if they are in the node list for this simulation
+                    if (not (nio[0].full_name in self.nodes_idx and nio[1].full_name in self.nodes_idx)) or not enabled_check:
+                        # If this connection hasn't been allocated then we set the
+                        # matrix view array which is stored in the workspace connections info
+                        # to None, so that fill methods can quickly check if they should
+                        # touch it or not
+                        idx_connection -= 1 # reduce connection idx count as we aren't allocating it now
+                        if not hasattr(ws_conn, name):
+                            setattr(ws_conn, name, None)
+                        setattr(ws_conn, name + "_idx", -1)
                         continue
 
                 dim = 0 # Dimension of the frequency coupling matrix
@@ -313,15 +337,12 @@ cdef class MatrixSystemSolver:
                 else:
                     does_f_couple = None
 
-                couples_f = is_freq_gen or (nio[0].type != nio[1].type) or does_f_couple is not None
+                couples_f = (
+                    is_freq_gen
+                    or (nio[0].type != nio[1].type)
+                    or does_f_couple is not None
+                )
                 #print(f"   is_freq_gen={is_freq_gen} couples_f={couples_f}")
-
-                if self.is_signal_matrix:
-                    ws_conn = ws.signal.connections
-                    conn_settings = ws.signal.connection_settings
-                else:
-                    ws_conn = ws.carrier.connections
-                    conn_settings = ws.carrier.connection_settings
 
                 if not hasattr(ws_conn, name):
                     if couples_f:
@@ -334,6 +355,7 @@ cdef class MatrixSystemSolver:
                         setattr(ws_conn, name, np.empty(Nfi, dtype=object))
                         dim = 1
                 else:
+                    #print("DEFINED")
                     # If a specialist object already exists lets probe it's shape
                     # as that will describe what can actually be coupled or not
                     dim = getattr(ws_conn, name).dimensions
@@ -345,9 +367,10 @@ cdef class MatrixSystemSolver:
                         #print("   &&& TRY ", ifreq, ofreq, does_f_couple)
                         # For each input and output frequency check if our
                         # element wants to couple them at this
-                        if couples_f and (does_f_couple is not None and not does_f_couple(
-                            ws, name, ifreq, ofreq
-                        )):
+                        if (
+                            couples_f
+                            and (does_f_couple is not None and not does_f_couple(ws, name, ifreq, ofreq))
+                        ):
                             continue
                         elif not couples_f and ifreq.index != ofreq.index:
                             # If it doesn't couple frequencies and the
@@ -360,7 +383,7 @@ cdef class MatrixSystemSolver:
                         tags = []  # descriptive naming tags for submatrix key
                         key_name = re.sub(r"^[^.]*\.", "", name)
                         key_name = re.sub(r">[^.]*\.", ">", key_name)
-                        key = [id_owner, id_connection]
+                        key = [id_owner, idx_connection]
 
                         # Get simulation unique indices for submatrix
                         # position. How we get these depends on the type of
@@ -424,7 +447,7 @@ cdef class MatrixSystemSolver:
                                                   "Size of array of submatricies wrong, number of frequencies "
                                                   "assumed probably incorrect.")
 
-                            setattr(ws_conn, name + "_idx", id_connection)
+                            setattr(ws_conn, name + "_idx", idx_connection)
                             self._submatrices[tuple(key)] = SM
                             SMs.append(SM)
                         else:
@@ -444,6 +467,7 @@ cdef class MatrixSystemSolver:
         cdef NodeInfoEntry node_inf
         cdef Frequency ifreq, ofreq
         cdef ConnectorWorkspace ws
+        cdef int i
 
         self._noise_submatrices  = {}
 
@@ -529,6 +553,17 @@ cdef class MatrixSystemSolver:
                             else:
                                 continue
 
+        if NoiseType.QUANTUM in self.noise_sources:
+            M = self._noise_matrices[NoiseType.QUANTUM]
+            for ws in connector_workspaces:
+                for i in range(ws.input_noise.num_nodes):
+                    n = ws.input_noise.node_info[i].idx
+                    node_inf = self._c_node_info[n]
+                    Nsm = node_inf.nfreqs
+                    for freq in range(Nsm):
+                        fidx = self.findex_fast(n, freq)  # Get index for this submatrix
+                        ws.input_noise.nodes[i, freq] = self._noise_submatrices[NoiseType.QUANTUM][fidx]
+
     cdef add_noise_matrix(self, object key):
         raise NotImplementedError
 
@@ -603,6 +638,13 @@ cdef class MatrixSystemSolver:
 
     cdef fill_noise_inputs(self):
         cdef ConnectorWorkspace ws
+        for ws in self.workspaces.to_noise_input_refill:
+            if NoiseType.QUANTUM in self.noise_sources:
+                if ws.signal.fn_quantum_noise_input_c is not None:
+                    ws.signal.fn_quantum_noise_input_c.func(ws)
+                elif ws.signal.fn_quantum_noise_input_py is not None:
+                    ws.signal.fn_quantum_noise_input_py(ws)
+
         for ws in self.workspaces.to_noise_refill:
             if NoiseType.QUANTUM in self.noise_sources:
                 if ws.signal.fn_quantum_noise_c is not None:
@@ -672,12 +714,6 @@ cdef class MatrixSystemSolver:
 
     cdef void set_source_fast_2(self, Py_ssize_t rhs_idx, complex_t value, unsigned rhs_index=0):
         self._M.set_rhs(rhs_idx, value, rhs_index)
-
-    def set_noise_source(self, object noise_type, object node, int freq_idx, int hom_idx, complex value):
-        mat = self._noise_submatrices[noise_type][self.findex(node, freq_idx)]
-        fill = np.zeros(mat.view.shape[0], dtype=np.complex128)
-        fill[hom_idx] = value
-        (<SubCCSView>mat).fill_za(fill)
 
     cpdef Py_ssize_t findex(self, object node, Py_ssize_t freq):
         """
@@ -835,10 +871,19 @@ cdef class CarrierSignalMatrixSimulation:
         self.model = model
         self.name = name
         self.trace = NULL
+        self.contingent_trace_forests = {}
+        self.needs_reflag_changing_q = False
         self.do_matrix_solving = needs_matrix
+
+    def __dealloc__(self):
+        if self.trace:
+            free(self.trace)
 
     def build(self):
         from finesse.simulations.KLU import KLUMatrixSystemSolver
+
+        if self.model.fsig.f.is_changing and self.model.fsig.f.value is None:
+            raise Exception(f"Signal frequency is being changed but an initial value has not been set. Set initial value for `fsig` before running.")
 
         self.compute_signals = self.model.fsig.f.value is not None
         self.is_modal = self.model.is_modal
@@ -851,16 +896,18 @@ cdef class CarrierSignalMatrixSimulation:
 
         if self.compute_signals:
             nodes = onodes.copy()
-            nodes.extend(self.model.mechanical_nodes)
-            nodes.extend(self.model.electrical_nodes)
+            nodes.extend(self.model.get_active_elec_mech_nodes())
             sf, mf, ef = self.generate_signal_frequencies(nodes, cf)
             self.signal = KLUMatrixSystemSolver("signal", nodes, sf, mf, ef, self.model_data.num_HOMs, True)
-            self.initialise_noise_sources()
-            self.initialise_noise_selection_vectors()
+            self.initialise_noise_matrices()
 
         self.initialise_trace_forest(onodes)
         self.initialise_workspaces()
         self.update_all_parameter_values()
+
+        if self.compute_signals:
+            self.initialise_noise_sources()
+            self.initialise_noise_selection_vectors()
 
         if self.is_modal:
             # compute all the initial:
@@ -971,14 +1018,16 @@ cdef class CarrierSignalMatrixSimulation:
         # and TEM Gouy phases at lasers
         return self.set_gouy_phases()
 
-    cdef void _determine_changing_beam_params(self):
+    cdef void _determine_changing_beam_params(
+        self, TraceForest forest=None, bint set_tree_node_ids=True,
+    ):
         cdef:
             Py_ssize_t i
             Py_ssize_t num_nodes = self.carrier.num_nodes
             ConnectorWorkspace ws
             KnmConnectorWorkspace kws
 
-        # re-set all beam parameter changing flags to false initially
+        # Re-set all beam parameter changing flags to false initially
         for i in range(num_nodes):
             self.trace[i].is_changing = False
 
@@ -986,33 +1035,42 @@ cdef class CarrierSignalMatrixSimulation:
             LOGGER.info("Flagging changing beam parameters.")
             # Prepare the forest for simulation by setting all the node_id attributes
             # and flag the corresponding self.trace entries as changing
-            self._setup_trace_forest()
+            self._setup_trace_forest(forest, set_tree_node_ids)
 
-        # now tell each knm workspace whether it is changing or not
+        # Now tell each knm workspace whether it is changing or not
         # so that only changing scattering matrices get recomputed
         # from here on
         for kws in self.to_scatter_matrix_compute:
             kws.flag_changing_knm_workspaces()
 
-    cdef void _setup_trace_forest(self):
+    cdef void _setup_trace_forest(self, TraceForest forest=None, bint set_tree_node_ids=True):
         cdef:
             Py_ssize_t tree_idx
             TraceTree tree
 
-        for tree_idx in range(self.trace_forest.N_trees):
-            tree = self.trace_forest.forest[tree_idx]
-            self._setup_single_trace_tree(tree)
+        if forest is None:
+            forest = self.trace_forest
+
+        for tree_idx in range(forest.N_trees):
+            tree = forest.forest[tree_idx]
+            self._setup_single_trace_tree(tree, set_tree_node_ids)
 
         if self.trace_forest.N_trees:
-            LOGGER.info("Determined changing trace trees:%s", self.trace_forest.draw())
+            LOGGER.info(
+                "Determined changing trace trees:%s", self.trace_forest.draw_by_order()
+            )
 
-    cdef void _setup_single_trace_tree(self, TraceTree tree):
+    cdef void _setup_single_trace_tree(self, TraceTree tree, bint set_tree_node_ids=True):
         cdef:
             TraceTree ltree = tree.left
             TraceTree rtree = tree.right
 
-        tree.node_id = self.carrier.node_id(tree.node)
-        tree.opp_node_id = self.carrier.node_id(tree.node.opposite)
+        # Only ever need to do this once, so avoid repeating when reflagging
+        # changing beam params after exiting unstable cavity regions
+        if set_tree_node_ids:
+            tree.node_id = self.carrier.node_id(tree.node)
+            tree.opp_node_id = self.carrier.node_id(tree.node.opposite)
+
         self.trace[tree.node_id].is_changing = True
         self.trace[tree.opp_node_id].is_changing = True
 
@@ -1021,8 +1079,76 @@ cdef class CarrierSignalMatrixSimulation:
         if rtree is not None:
             self._setup_single_trace_tree(rtree)
 
+    cdef tuple _find_new_unstable_cavities(self):
+        cdef:
+            Py_ssize_t tree_idx
+            TraceTree tree
+
+            CavityWorkspace cav_ws
+            bint source_is_cav
+            double gx, gy
+
+            list ch_unstable_cavities = []
+
+        for tree_idx in range(self.trace_forest.N_trees):
+            tree = self.trace_forest.forest[tree_idx]
+
+            if tree.is_source:
+                cav_ws = self.cavity_workspaces.get(tree.dependency)
+                source_is_cav = cav_ws is not None
+                if source_is_cav: # Tree is an internal cavity tree
+                    # The geometrically changing cavity has become unstable
+                    # so inform that this is the case
+                    if not cav_ws.is_stable:
+                        ch_unstable_cavities.append(cav_ws.owner)
+
+                        gx = cav_ws.gx
+                        gy = cav_ws.gy
+                        if float_eq(gx, gy):
+                            LOGGER.warning(
+                                "Cavity %s is unstable with g = %s",
+                                tree.dependency.name,
+                                gx,
+                            )
+                        else:
+                            LOGGER.warning(
+                                "Cavity %s is unstable with gx = %s, gy = %s",
+                                tree.dependency.name,
+                                gx,
+                                gy,
+                            )
+
+        # Return tuple of the unstable cavities sorted by name so that
+        # all permutations of the same combination of cavities give same
+        # tuple --- important for look-ups in contingent_trace_forests dict
+        return tuple(sorted(ch_unstable_cavities, key=lambda x: x.name))
+
+    cdef TraceForest _initialise_contingent_forest(self, tuple unstable_cavities):
+        cdef TraceForest contingent_forest = TraceForest(self.model)
+        cdef TraceForest model_trace_forest = self.model._trace_forest
+        cdef list order = model_trace_forest.dependencies.copy()
+        for uc in unstable_cavities:
+            order.remove(uc)
+
+        # If there are no dependencies left after disabling the
+        # unstable cavities then a beam trace cannot be performed
+        # at this data point so no forest can be planted
+        if not order:
+            LOGGER.warning(
+                "Cannot build a contingent trace forest as the simulation "
+                "is in a regime with no stable cavities nor Gauss objects."
+            )
+            return None
+
+        contingent_forest.symmetric = self.trace_forest.symmetric
+        contingent_forest.plant(order)
+
+        self._determine_changing_beam_params(contingent_forest)
+
+        return contingent_forest
+
     @cython.initializedcheck(False)
-    cdef void _propagate_trace(self, TraceTree tree):
+    cdef void _propagate_trace(self, TraceTree tree, bint symmetric):
         cdef:
             TraceTree ltree = tree.left
             TraceTree rtree = tree.right
@@ -1038,7 +1164,7 @@ cdef class CarrierSignalMatrixSimulation:
             # other dependency trees. Note these are only performed
             # on the left tree; see TraceForest._add_backwards_nonsymm_trees
             # for details.
-            if self.trace_forest.symmetric or (not tree.do_nonsymm_reverse and not tree.do_inv_transform):
+            if symmetric or (not tree.do_nonsymm_reverse and not tree.do_inv_transform):
                 qx2 = transform_q(tree.left_abcd_x, qx1, tree.nr, ltree.nr)
                 qy2 = transform_q(tree.left_abcd_y, qy1, tree.nr, ltree.nr)
             elif tree.do_inv_transform:
@@ -1054,11 +1180,11 @@ cdef class CarrierSignalMatrixSimulation:
 
             self.trace[ltree.node_id].qx = qx2
             self.trace[ltree.node_id].qy = qy2
-            if self.trace_forest.symmetric:
+            if symmetric:
                 self.trace[ltree.opp_node_id].qx = -conj(qx2)
                 self.trace[ltree.opp_node_id].qy = -conj(qy2)
 
-            self._propagate_trace(ltree)
+            self._propagate_trace(ltree, symmetric)
 
         if rtree is not None:
             qx2 = transform_q(tree.right_abcd_x, qx1, tree.nr, rtree.nr)
@@ -1066,11 +1192,11 @@ cdef class CarrierSignalMatrixSimulation:
 
             self.trace[rtree.node_id].qx = qx2
             self.trace[rtree.node_id].qy = qy2
-            if self.trace_forest.symmetric:
+            if symmetric:
                 self.trace[rtree.opp_node_id].qx = -conj(qx2)
                 self.trace[rtree.opp_node_id].qy = -conj(qy2)
 
-            self._propagate_trace(rtree)
+            self._propagate_trace(rtree, symmetric)
 
     cdef bint trace_beam(self):
         cdef:
@@ -1079,72 +1205,113 @@ cdef class CarrierSignalMatrixSimulation:
 
             CavityWorkspace cav_ws
             bint source_is_cav
-            double gx, gy
 
             complex_t qx_src, qy_src
-            Py_ssize_t source_node_id, source_opp_node_id
 
-            bint valid = not self.trace_forest.num_source_trees
+            # The actual trace forest which gets traced. In most circumstances
+            # this will be self.trace_forest but if changing cavities enter an
+            # unstable regime then this will be temporarily swapped out for the
+            # contingent forest for this data point (see below).
+            TraceForest trace_forest
 
-        for tree_idx in range(self.trace_forest.N_trees):
-            tree = self.trace_forest.forest[tree_idx]
+            # Objects necessary for dealing with newly unstable cavities
+            tuple ch_unstable_cavities
+            TraceForest contingent_forest
+
+        # No changing beam parameters, do nothing
+        if not self.trace_forest.N_trees:
+            return True
+
+        # First we loop over the source trees and find any changing
+        # cavities which have become unstable
+        ch_unstable_cavities = self._find_new_unstable_cavities()
+
+        # If we did find any newly unstable cavities then the current trace_forest
+        # is invalidated at the current data point so we must build a new forest with
+        # the unstable cavities disabled
+        # NOTE (sjr) Don't worry about increased Python interaction in
+        #            this block as this will rarely be executed anyway
+        if ch_unstable_cavities:
+            LOGGER.info(
+                "Attempting to use a contingent trace forest due "
+                "to the presence of unstable cavities"
+            )
+            # Look-up the combination of unstable cavities to see if a
+            # contingent forest was already built from this
+            contingent_forest = self.contingent_trace_forests.get(ch_unstable_cavities)
+
+            # No previous forest built from the given combination of disabled
+            # unstable cavities so need to build one here
+            if contingent_forest is None:
+                LOGGER.debug(
+                    "For unstable cavity combination %s no cached contingent "
+                    "trace forest found, now attempting to build a new one...",
+                    [uc.name for uc in ch_unstable_cavities],
+                )
+                contingent_forest = self._initialise_contingent_forest(ch_unstable_cavities)
+                # If there are no dependencies left after disabling the
+                # unstable cavities then a beam trace cannot be performed
+                # at this data point so inform of this on return
+                if contingent_forest is None:
+                    return False
+
+                # Cache the contingent forest for this combination of unstable
+                # cavities as these typically occur in blocks (or across strides)
+                # of data points so we don't want to keep rebuilding the same
+                # contingency forests for identical unstable cavity combos
+                self.contingent_trace_forests[ch_unstable_cavities] = contingent_forest
+            else:
+                LOGGER.debug(
+                    "For unstable cavity combination %s found and using "
+                    "cached contingent trace forest:%s",
+                    [uc.name for uc in ch_unstable_cavities],
+                    contingent_forest.draw_by_order()
+                )
+
+            # Make sure only the correctly changing beam parameters, according
+            # to self.trace_forest, get reflagged when exiting from the unstable
+            # region again
+            self.needs_reflag_changing_q = True
+
+            # Use the contingent forest for this data point
+            trace_forest = contingent_forest
+
+        # Otherwise we just use the standard changing trace forest of the simulation
+        else:
+            trace_forest = self.trace_forest
+
+            # If we've just exited an unstable cavity region where a contingent trace
+            # forest was being used, then we need to reflag the beam parameters which
+            # are changing
+            if self.needs_reflag_changing_q:
+                self._determine_changing_beam_params(forest=None, set_tree_node_ids=False)
+                self.needs_reflag_changing_q = False
+
+        # Now do the actual beam tracing by simply traversing the forest
+        # and propagating the beam through each tree
+        for tree_idx in range(trace_forest.N_trees):
+            tree = trace_forest.forest[tree_idx]
 
             if tree.is_source:
                 cav_ws = self.cavity_workspaces.get(tree.dependency)
                 source_is_cav = cav_ws is not None
-                if source_is_cav: # cavity source
-                    if not cav_ws.is_stable:
-                        gx = cav_ws.gx
-                        gy = cav_ws.gy
-                        if float_eq(gx, gy):
-                            LOGGER.warning(
-                                "Skipping beam traces from cavity %s as it is unstable "
-                                "with g = %s",
-                                tree.dependency.name,
-                                gx,
-                            )
-                        else:
-                            LOGGER.warning(
-                                "Skipping beam traces from cavity %s as it is unstable "
-                                "with gx = %s, gy = %s",
-                                tree.dependency.name,
-                                gx,
-                                gy,
-                            )
 
-                        continue
-
-                # TODO (sjr) If the above statement is triggered then I need to
-                #            notify the dependent sub-trees that their dependency
-                #            now has an invalid beam parameter
-                #            -> not too sure what will happen currently but I suspect
-                #               that the previous data point trace data will just be
-                #               used for these external cavity tree traces; at worst
-                #               though we may have UB occurring
-
-                # If tree is a source and beam parameter is not None then
-                # we have at least one valid dependency so the beam trace
-                # is ok
-                valid = True
-
-                source_node_id = tree.node_id
-                source_opp_node_id = tree.opp_node_id
-                if not source_is_cav: # gauss command
+                if not source_is_cav: # Source tree is from a Gauss
                     qx_src = tree.dependency.qx
                     qy_src = tree.dependency.qy
-                else:
+                else: # Source tree is from a Cavity
                     qx_src = cav_ws.qx
                     qy_src = cav_ws.qy
 
-                self.trace[source_node_id].qx = qx_src
-                self.trace[source_node_id].qy = qy_src
-                if self.trace_forest.symmetric:
-                    self.trace[source_opp_node_id].qx = -conj(qx_src)
-                    self.trace[source_opp_node_id].qy = -conj(qy_src)
+                self.trace[tree.node_id].qx = qx_src
+                self.trace[tree.node_id].qy = qy_src
+                if trace_forest.symmetric:
+                    self.trace[tree.opp_node_id].qx = -conj(qx_src)
+                    self.trace[tree.opp_node_id].qy = -conj(qy_src)
 
-            self._propagate_trace(tree)
+            self._propagate_trace(tree, trace_forest.symmetric)
 
-        return valid
+        return True
 
     cpdef run_carrier(self):
         """Runs the carrier matrix solver for the current state of the model.
@@ -1191,20 +1358,6 @@ cdef class CarrierSignalMatrixSimulation:
         # Probably some other preparatory stuff needs to go here in the future
         if self.do_matrix_solving:
             self.signal.run()
-
-            # FIXME: Where should this live? Ideally in fill_noise_inputs, but MatrixSystemSolver
-            # doesn't know about model_data, components etc.
-            if NoiseType.QUANTUM in self.signal.noise_sources:
-                # Fill in all open port quantum noise vacuum contributions
-                for comp in self.model.components:
-                    for port in comp.ports:
-                        if port.type != NodeType.OPTICAL or port.is_connected:
-                            continue
-                        for i in range(self.signal.optical_frequencies.size):
-                            freq = self.signal.optical_frequencies.frequency_info[i]
-                            qn = self.model_data.UNIT_VACUUM / 2 * (1 + freq.f_car[0] / self.model_data.f0)
-                            for hom in range(self.model_data.num_HOMs):
-                                self.signal.set_noise_source(NoiseType.QUANTUM, port.i, freq.index, hom, qn)
 
             # Then ask components for their noise contributions
             self.signal.fill_noise_inputs()
@@ -1295,6 +1448,7 @@ cdef class CarrierSignalMatrixSimulation:
         self.model_data.f0 = C_LIGHT / self.model_data.lambda0
         self.model_data.k0 = 2.0 * PI / self.model_data.lambda0
         self.model_data.homs_view = self.model.homs
+        self.model_data.homs_ptr = <int*>&self.model_data.homs_view[0, 0]
         self.model_data.maxtem = np.max(self.model.homs[:, 0] + self.model.homs[:, 1])
         self.model_data.num_HOMs = len(self.model.homs)
         self.model_data.x_scale = self.model._x_scale
@@ -1450,6 +1604,12 @@ cdef class CarrierSignalMatrixSimulation:
                             if any([x in self.signal.noise_sources for x in ws.owner.noises]):
                                 ws_store.to_noise_refill.append(ws)
 
+                        # Quantum noise is special, as all connectors can be a source if they have
+                        # open inputs
+                        if info.callback_flag & ConnectorCallbacks.FILL_INPUT_NOISE:
+                            if NoiseType.QUANTUM in self.signal.noise_sources:
+                                ws_store.to_noise_input_refill.append(ws)
+
                     if ws.fn_gouy_c is not None or ws.fn_gouy_py is not None:
                         self.gouy_phase_workspaces.append(ws)
 
@@ -1487,8 +1647,7 @@ cdef class CarrierSignalMatrixSimulation:
         # print("to_refill", self.to_refill)
         # print("to_rhs_refill", self.to_rhs_refill)
 
-    cpdef initialise_noise_sources(self):
-        from finesse.components.general import NoiseGenerator
+    cpdef initialise_noise_matrices(self):
         from finesse.detectors.general import NoiseDetector
 
         # Which noise types are we measuring?
@@ -1496,6 +1655,10 @@ cdef class CarrierSignalMatrixSimulation:
             if isinstance(el, NoiseDetector):
                 if el.noise_type not in self.signal.noise_sources:
                     self.signal.noise_sources[el.noise_type] = []
+                    self.signal.add_noise_matrix(el.noise_type)
+
+    cpdef initialise_noise_sources(self):
+        from finesse.components.general import NoiseGenerator
 
         for el in self.model.elements.values():
             if isinstance(el, NoiseGenerator):
@@ -1503,9 +1666,6 @@ cdef class CarrierSignalMatrixSimulation:
                     # Only consider noise sources for the types of noise we'll be measuring
                     if _type in self.signal.noise_sources:
                         self.signal.noise_sources[_type].append((el, nodes))
-
-        for noise_type in self.signal.noise_sources.keys():
-            self.signal.add_noise_matrix(noise_type)
 
     cpdef initialise_noise_selection_vectors(self):
         for el in self.model.elements.values():
@@ -1520,6 +1680,7 @@ cdef class MatrixSystemWorkspaces:
         self.to_refill = []
         self.to_rhs_refill = []
         self.to_noise_refill = []
+        self.to_noise_input_refill = []
         self.noise_detectors = []
 
     def list_to_C(self):
@@ -1548,6 +1709,13 @@ cdef class MatrixSystemWorkspaces:
         for i in range(self.num_to_noise_refill):
             self.ptr_to_noise_refill[i] = <PyObject*>self.to_noise_refill[i]
 
+        self.num_to_noise_input_refill = len(self.to_noise_input_refill)
+        self.ptr_to_noise_input_refill = <PyObject**> malloc(self.num_to_noise_input_refill * sizeof(PyObject*))
+        if not self.ptr_to_noise_input_refill:
+            raise MemoryError()
+        for i in range(self.num_to_noise_input_refill):
+            self.ptr_to_noise_input_refill[i] = <PyObject*>self.to_noise_input_refill[i]
+
     def detector_list_to_C(self):
         self.num_noise_detectors = len(self.noise_detectors)
         self.ptr_noise_detectors = <PyObject**> malloc(self.num_noise_detectors * sizeof(PyObject*))
@@ -1565,6 +1733,9 @@ cdef class MatrixSystemWorkspaces:
 
         if self.ptr_to_noise_refill:
             free(self.ptr_to_noise_refill)
+
+        if self.ptr_to_noise_input_refill:
+            free(self.ptr_to_noise_input_refill)
 
         if self.ptr_noise_detectors:
             free(self.ptr_noise_detectors)

@@ -56,10 +56,10 @@ cpdef complex_t transform_q(
 ) nogil
 
 cdef complex_t c_transform_q(
-    double* M,
+    const double* M,
     complex_t q1,
     double nr,
-    double lambda0
+    double nr2
 ) nogil
 
 cpdef complex_t inv_transform_q(

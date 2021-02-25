@@ -1,13 +1,16 @@
 from finesse.components.node import NodeType, NodeDirection, Node
 from finesse.components.general import Connector, ModelElement
-from finesse.components.workspace import ConnectorWorkspace, Connections
+from finesse.components.workspace import ConnectorWorkspace, Connections, ConnectionSetting
 import numpy as np
 from finesse.parameter import model_parameter, Rebuild
-from finesse.utilities.misc import calltracker
+
 
 class DOFWorkspace(ConnectorWorkspace):
     def __init__(self, owner, sim, refill):
         super().__init__(owner, sim, refill, refill, Connections(), Connections())
+        self.drives = None
+        self.amplitudes = None
+
 
 @model_parameter(
     "DC", "DC state of degree of freedom", 0, Rebuild.PlaneWave,
@@ -41,14 +44,14 @@ class DegreeOfFreedom(Connector):
 
         self._add_to_model_namespace = True
 
-        self._add_port("p1", NodeType.ELECTRICAL)
-        self.p1._add_node("i", NodeDirection.INPUT)
+        self._add_port("AC", NodeType.ELECTRICAL)
+        self.AC._add_node("i", NodeDirection.INPUT)
 
-        self._add_port("p2", node.type)
+        self._add_port("out", node.type)
         for i, node in enumerate(self.drives):
-            self.p2._add_node(f"o{i}", None, node=self.drives[i])
-            self._register_node_coupling(f"P1_P2{i}", self.p1.i, self.drives[i])
-
+            self.out._add_node(f"o{i}", None, node=self.drives[i])
+            self._register_node_coupling(f"AC_out{i}", self.AC.i, self.drives[i])
+        
         self.DC = DC
 
         for node, amp in zip(self.drives, self.amplitudes):
@@ -59,29 +62,21 @@ class DegreeOfFreedom(Connector):
             # value of the DC parameter of this DOF.
             # mark that this element will be controlling the value of this parameter
             node.dc_parameter.set_external_setter(self, amp * self.DC.ref)
-
+    
     @property
     def node(self):
         ":getter: Returns the node to be used for driving."
         return self.p1.i
 
     @property
-    def AC(self):
-        ":getter: Returns the node to be used for driving."
-        return self.p1.i
-
-    def eval(self, omega):
-        return 1
-
-    @property
     def drives(self):
         ":getter: Returns The nodes this degree of freedom drives."
-        return self.__nodes
+        return tuple(self.__nodes)
 
     @property
     def amplitudes(self):
         ":getter: Returns the node amplitudes which a node is driven."
-        return self.__amplitudes
+        return tuple(self.__amplitudes)
 
     def _get_workspace(self, sim):
         if sim.signal:
@@ -94,11 +89,16 @@ class DegreeOfFreedom(Connector):
             return None
 
     def __fill(self, ws):
-        # All connections are just the amplitude
         for idx in range(len(ws.drives)):
-            with ws.sim.signal.component_edge_fill3(ws.owner_id, idx, 0, 0,) as mat:
-                mat[:] = ws.amplitudes[idx]
-
+            # Need to loop and determine if our connections have
+            # been allocated or not
+            mat_views = getattr(ws.signal.connections, "AC_out"+str(idx))
+            if mat_views:
+                # All connections are just their amplitude value
+                # assumes no HOM couplings or anything between elec
+                # and mechanical nodes
+                mat_views[0,0][:] = ws.amplitudes[idx]
+            
 
 class Readout(ModelElement):
     def __init__(self, name, node):

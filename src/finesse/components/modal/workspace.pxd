@@ -12,9 +12,9 @@ cdef struct KnmInfo:
     bint has_been_set # False if component has not set the info for it
     int from_port_idx
     int to_port_idx
-    bint is_transmission 
+    bint is_transmission
     # Refractive indices of adjacent spaces
-    double nr_from 
+    double nr_from
     double nr_to
     # C-contiguous ABCD matrix views for this connection: assumes it is a 2x2!!
     double* abcd_x
@@ -23,8 +23,8 @@ cdef struct KnmInfo:
     KnmWorkspace *K_ws_x
     KnmWorkspace *K_ws_y
     # misalignment information
-    double *beta_x 
-    double *beta_y 
+    double *beta_x
+    double *beta_y
     double *alpha
     double beta_y_factor
     double beta_x_factor
@@ -33,9 +33,12 @@ cdef struct KnmInfo:
     bint beta_y_is_changing
     # Pointer to a KnmMatrix
     DenseZMatrix *mtx
+    # Pointer to bayerhelms scatter matrix function to use
+    # -> see end of set_knm_info definition for details
+    void (*bhelms_mtx_func)(KnmWorkspace*, KnmWorkspace*, const int[:, ::1], complex_t*)
 
 
-cdef class KnmConnectorWorkspace(ConnectorWorkspace): 
+cdef class KnmConnectorWorkspace(ConnectorWorkspace):
     cdef:
         readonly dict o2o # dict[str, (node, node)] for optical connections
         Py_ssize_t* onode_ids # An array of input, output ordered node ids for each port in index order
@@ -43,19 +46,23 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
         int N_opt_ports
         int N_opt_conns
         KnmInfo *oconn_info
-        
-    cdef initialise_knm_workspaces(KnmConnectorWorkspace ws)
-    cdef void free_knm_workspaces(KnmConnectorWorkspace ws) nogil
-    cdef void flag_changing_knm_workspaces(KnmConnectorWorkspace ws)
-    cdef void update_changing_knm_workspaces(KnmConnectorWorkspace ws) nogil
-    cdef void compute_scattering_matrices(KnmConnectorWorkspace ws)
 
-    cpdef set_knm_info(self, connection, double[:,::1] abcd_x = ?, double[:,::1] abcd_y = ?,
-            double nr_from=?, double nr_to=?,
-            bint is_transmission=?,
-            Parameter beta_x = ?,
-            double beta_x_factor = ?,
-            Parameter beta_y = ?,
-            double beta_y_factor = ?,
-            Parameter alpha = ?
-        )
+    cdef initialise_knm_workspaces(KnmConnectorWorkspace self)
+    cdef void free_knm_workspaces(KnmConnectorWorkspace self) nogil
+    cdef void flag_changing_knm_workspaces(KnmConnectorWorkspace self)
+    cdef void update_changing_knm_workspaces(KnmConnectorWorkspace self) nogil
+    cdef void compute_scattering_matrices(KnmConnectorWorkspace self)
+
+    cpdef set_knm_info(
+        self,
+        connection,
+        double[:,::1] abcd_x = ?,
+        double[:,::1] abcd_y = ?,
+        double nr_from=?, double nr_to=?,
+        bint is_transmission=?,
+        Parameter beta_x = ?,
+        double beta_x_factor = ?,
+        Parameter beta_y = ?,
+        double beta_y_factor = ?,
+        Parameter alpha = ?
+    )

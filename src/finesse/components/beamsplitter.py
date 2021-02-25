@@ -12,7 +12,7 @@ from finesse.utilities import refractive_index
 
 from finesse.components.general import InteractionType
 from finesse.components.surface import Surface
-from finesse.components.node import NodeDirection, NodeType
+from finesse.components.node import NodeDirection, NodeType, Node
 
 LOGGER = logging.getLogger(__name__)
 
@@ -50,8 +50,6 @@ LOGGER = logging.getLogger(__name__)
 )
 @model_parameter("xbeta", "Misalignment (x)", 0.0, Rebuild.HOM, units="radians")
 @model_parameter("ybeta", "Misalignment (y)", 0.0, Rebuild.HOM, units="radians")
-@model_parameter("mass", "Mass", np.inf, Rebuild.PlaneWave, "")
-@model_parameter("signal_gain", "Signal gain", 0.0, Rebuild.PlaneWave, "")
 class Beamsplitter(Surface):
     """Represents a beamsplitter optical component with associated properties such as reflectivity,
     tuning and angle of incidence.
@@ -82,14 +80,6 @@ class Beamsplitter(Surface):
     xbeta, ybeta : float, optional
         Angle of mis-alignment in the interferometer plane (xbeta) and perpendicular to the
         interferometer plane (ybeta), respectively (in radians); defaults to `0`.
-
-    mass : float, optional
-        Mass of the beamsplitter (in kilograms), defaults to ``numpy.inf`` to indicate a fixed
-        surface.
-
-    signal_gain : float, optional
-        The gain applied to actuation signal input (in metres / volt). Default is 1e-9 (1 nm per
-        volt).
     """
 
     def __init__(
@@ -102,16 +92,11 @@ class Beamsplitter(Surface):
         alpha=0,
         Rc=np.inf,
         xbeta=0,
-        ybeta=0,
-        mass=np.inf,
-        signal_gain=1e-9,
+        ybeta=0
     ):
         super().__init__(
-            name, R, T, L, phi, Rc, xbeta, ybeta, mass, signal_gain,
+            name, R, T, L, phi, Rc, xbeta, ybeta
         )
-        self._cos_alpha = 1
-        self._cos_alpha_2 = 1
-
         self._add_port("p1", NodeType.OPTICAL)
         self.p1._add_node("i", NodeDirection.INPUT)
         self.p1._add_node("o", NodeDirection.OUTPUT)
@@ -141,6 +126,7 @@ class Beamsplitter(Surface):
         self._register_node_coupling(
             "P4i_P3o", self.p4.i, self.p3.o, interaction_type=InteractionType.REFLECTION
         )
+
         # optic to optic couplings => transmissions
         self._register_node_coupling(
             "P1i_P3o",
@@ -169,22 +155,51 @@ class Beamsplitter(Surface):
 
         # mirror motion couplings
         self._add_port("mech", NodeType.MECHANICAL)
-        self.mech._add_node("z", NodeDirection.OUTPUT)
+        self.mech._add_node("z", NodeDirection.OUTPUT, dc_parameter=self.phi)
+        self.mech._add_node("yaw", NodeDirection.OUTPUT, dc_parameter=self.xbeta)
+        self.mech._add_node("pitch", NodeDirection.OUTPUT, dc_parameter=self.ybeta)
+        self.mech._add_node("F_z", NodeDirection.INPUT)
+        self.mech._add_node("F_yaw", NodeDirection.INPUT)
+        self.mech._add_node("F_pitch", NodeDirection.INPUT)
 
         # optic to motion couplings
-        self._register_node_coupling("P1i_Fz", self.p1.i, self.mech.z)
-        self._register_node_coupling("P2i_Fz", self.p2.i, self.mech.z)
-        self._register_node_coupling("P3i_Fz", self.p3.i, self.mech.z)
-        self._register_node_coupling("P4i_Fz", self.p4.i, self.mech.z)
-        self._register_node_coupling("P1o_Fz", self.p1.o, self.mech.z)
-        self._register_node_coupling("P2o_Fz", self.p2.o, self.mech.z)
-        self._register_node_coupling("P3o_Fz", self.p3.o, self.mech.z)
-        self._register_node_coupling("P4o_Fz", self.p4.o, self.mech.z)
+        self._register_node_coupling("P1i_Fz", self.p1.i, self.mech.F_z)
+        self._register_node_coupling("P2i_Fz", self.p2.i, self.mech.F_z)
+        self._register_node_coupling("P3i_Fz", self.p3.i, self.mech.F_z)
+        self._register_node_coupling("P4i_Fz", self.p4.i, self.mech.F_z)
+        self._register_node_coupling("P1o_Fz", self.p1.o, self.mech.F_z)
+        self._register_node_coupling("P2o_Fz", self.p2.o, self.mech.F_z)
+        self._register_node_coupling("P3o_Fz", self.p3.o, self.mech.F_z)
+        self._register_node_coupling("P4o_Fz", self.p4.o, self.mech.F_z)
+        self._register_node_coupling("P1i_Fyaw", self.p1.i, self.mech.F_yaw)
+        self._register_node_coupling("P2i_Fyaw", self.p2.i, self.mech.F_yaw)
+        self._register_node_coupling("P3i_Fyaw", self.p3.i, self.mech.F_yaw)
+        self._register_node_coupling("P4i_Fyaw", self.p4.i, self.mech.F_yaw)
+        self._register_node_coupling("P1o_Fyaw", self.p1.o, self.mech.F_yaw)
+        self._register_node_coupling("P2o_Fyaw", self.p2.o, self.mech.F_yaw)
+        self._register_node_coupling("P3o_Fyaw", self.p3.o, self.mech.F_yaw)
+        self._register_node_coupling("P4o_Fyaw", self.p4.o, self.mech.F_yaw)
+        self._register_node_coupling("P1i_Fpitch", self.p1.i, self.mech.F_pitch)
+        self._register_node_coupling("P2i_Fpitch", self.p2.i, self.mech.F_pitch)
+        self._register_node_coupling("P3i_Fpitch", self.p3.i, self.mech.F_pitch)
+        self._register_node_coupling("P4i_Fpitch", self.p4.i, self.mech.F_pitch)
+        self._register_node_coupling("P1o_Fpitch", self.p1.o, self.mech.F_pitch)
+        self._register_node_coupling("P2o_Fpitch", self.p2.o, self.mech.F_pitch)
+        self._register_node_coupling("P3o_Fpitch", self.p3.o, self.mech.F_pitch)
+        self._register_node_coupling("P4o_Fpitch", self.p4.o, self.mech.F_pitch)
         # motion to optic couplings: phase coupling on reflection
         self._register_node_coupling("Z_P1o", self.mech.z, self.p1.o)
         self._register_node_coupling("Z_P2o", self.mech.z, self.p2.o)
         self._register_node_coupling("Z_P3o", self.mech.z, self.p3.o)
         self._register_node_coupling("Z_P4o", self.mech.z, self.p4.o)
+        self._register_node_coupling("yaw_P1o", self.mech.yaw, self.p1.o)
+        self._register_node_coupling("yaw_P2o", self.mech.yaw, self.p2.o)
+        self._register_node_coupling("yaw_P3o", self.mech.yaw, self.p3.o)
+        self._register_node_coupling("yaw_P4o", self.mech.yaw, self.p4.o)
+        self._register_node_coupling("pitch_P1o", self.mech.pitch, self.p1.o)
+        self._register_node_coupling("pitch_P2o", self.mech.pitch, self.p2.o)
+        self._register_node_coupling("pitch_P3o", self.mech.pitch, self.p3.o)
+        self._register_node_coupling("pitch_P4o", self.mech.pitch, self.p4.o)
 
         # NOTE (pjj) temporarily moved after add_port, as validator depends on ports
         #            being present. Same fix as below.
@@ -193,6 +208,22 @@ class Beamsplitter(Surface):
         self.__changing_check = set(
             (self.R, self.T, self.phi, self.alpha, self.xbeta, self.ybeta)
         )
+
+    def get_adjacent_port(self, p):
+        """Get the port adjacent (on the same side of the surface) as `p`."""
+        if isinstance(p, Node):
+            p = p.port
+
+        adj_dict = {
+            self.p1: self.p2,
+            self.p2: self.p1,
+            self.p3: self.p4,
+            self.p4: self.p3,
+        }
+        if p not in adj_dict:
+            raise ValueError(f"Port {p} does not belong to Beamsplitter {self.name}")
+
+        return adj_dict[p]
 
     def _resymbolise_ABCDs(self):
         # -> reflections
@@ -222,8 +253,8 @@ class Beamsplitter(Surface):
 
         alpha = self.alpha.ref
 
-        nr1 = refractive_index(from_node, symbolic=True) or 1
-        nr2 = refractive_index(to_node, symbolic=True) or 1
+        nr1 = refractive_index(from_node, symbolic=True)
+        nr2 = refractive_index(to_node, symbolic=True)
 
         alpha1 = np.radians(alpha)
         # we get alpha2 from Snell's law
@@ -593,8 +624,8 @@ class Beamsplitter(Surface):
 
         ws = BeamsplitterWorkspace(self, sim, refill)
         # This assumes that nr1/nr2 cannot change during a simulation
-        ws.nr1 = refractive_index(self.p1) or refractive_index(self.p2) or 1
-        ws.nr2 = refractive_index(self.p3) or refractive_index(self.p4) or 1
+        ws.nr1 = refractive_index(self.p1)
+        ws.nr2 = refractive_index(self.p3)
 
         ws.carrier.set_fill_function(beamsplitter_carrier_fill)
         ws.signal.set_fill_function(beamsplitter_signal_fill)
@@ -605,34 +636,25 @@ class Beamsplitter(Surface):
                 ws.abcd_p1p2_x = self.ABCD(self.p1.i, self.p2.o, "x", copy=False)
                 ws.abcd_p1p2_y = self.ABCD(self.p1.i, self.p2.o, "y", copy=False)
             except TotalReflectionError:
-                ws.abcd_p1p2_x = None
-                ws.abcd_p1p2_y = None
+                raise
 
-                ws.K12.data[:] = 0
             try:
                 ws.abcd_p2p1_x = self.ABCD(self.p2.i, self.p1.o, "x", copy=False)
                 ws.abcd_p2p1_y = self.ABCD(self.p2.i, self.p1.o, "y", copy=False)
             except TotalReflectionError:
-                ws.abcd_p2p1_x = None
-                ws.abcd_p2p1_y = None
+                raise
 
-                ws.K21.data[:] = 0
             try:
                 ws.abcd_p3p4_x = self.ABCD(self.p3.i, self.p4.o, "x", copy=False)
                 ws.abcd_p3p4_y = self.ABCD(self.p3.i, self.p4.o, "y", copy=False)
             except TotalReflectionError:
-                ws.abcd_p3p4_x = None
-                ws.abcd_p3p4_y = None
+                raise
 
-                ws.K34.data[:] = 0
             try:
                 ws.abcd_p4p3_x = self.ABCD(self.p4.i, self.p3.o, "x", copy=False)
                 ws.abcd_p4p3_y = self.ABCD(self.p4.i, self.p3.o, "y", copy=False)
             except TotalReflectionError:
-                ws.abcd_p4p3_x = None
-                ws.abcd_p4p3_y = None
-
-                ws.K43.data[:] = 0
+                raise
 
             ws.abcd_p1p3_x = self.ABCD(self.p1.i, self.p3.o, "x", copy=False)
             ws.abcd_p1p3_y = self.ABCD(self.p1.i, self.p3.o, "y", copy=False)
@@ -642,91 +664,114 @@ class Beamsplitter(Surface):
             ws.abcd_p2p4_y = self.ABCD(self.p2.i, self.p4.o, "y", copy=False)
             ws.abcd_p4p2_x = self.ABCD(self.p4.i, self.p2.o, "x", copy=False)
             ws.abcd_p4p2_y = self.ABCD(self.p4.i, self.p2.o, "y", copy=False)
-            # cos(alpha) terms are handled internally to the
-            # knm auto workspace functions
-            ws.set_knm_info("P1i_P2o",
-                    alpha = self.alpha,
-                    is_transmission = False,
-                    nr_from = ws.nr1, nr_to = ws.nr1,
-                    beta_x = self.xbeta, beta_x_factor = 2,
-                    beta_y = self.ybeta, beta_y_factor = 2,
-                    abcd_x = ws.abcd_p1p2_x, abcd_y = ws.abcd_p1p2_y,
-                )
-            ws.set_knm_info("P2i_P1o",
-                    alpha = self.alpha,
-                    is_transmission = False,
-                    nr_from = ws.nr1, nr_to = ws.nr1,
-                    beta_x = self.xbeta, beta_x_factor = 2,
-                    beta_y = self.ybeta, beta_y_factor = 2,
-                    abcd_x = ws.abcd_p2p1_x, abcd_y = ws.abcd_p2p1_y,
-                )
-            ws.set_knm_info("P3i_P4o",
-                    alpha = self.alpha,
-                    is_transmission = False,
-                    nr_from = ws.nr2, nr_to = ws.nr2,
-                    beta_x = self.xbeta, beta_x_factor = 2,
-                    beta_y = self.ybeta, beta_y_factor = -2,
-                    abcd_x = ws.abcd_p3p4_x, abcd_y = ws.abcd_p3p4_y,
-                )
-            ws.set_knm_info("P4i_P3o",
-                    alpha = self.alpha,
-                    is_transmission = False,
-                    nr_from = ws.nr2, nr_to = ws.nr2,
-                    beta_x = self.xbeta, beta_x_factor = 2,
-                    beta_y = self.ybeta, beta_y_factor = -2,
-                    abcd_x = ws.abcd_p4p3_x, abcd_y = ws.abcd_p4p3_y,
-                )
-            ws.set_knm_info("P1i_P3o",
-                    alpha = self.alpha,
-                    is_transmission = True,
-                    nr_from = ws.nr1, nr_to = ws.nr2,
-                    beta_x = self.xbeta, beta_x_factor = -(1 - ws.nr1 / ws.nr2),
-                    beta_y = self.ybeta, beta_y_factor = -(1 - ws.nr1 / ws.nr2),
-                    abcd_x = ws.abcd_p1p3_x, abcd_y = ws.abcd_p1p3_y,
-                )
-            ws.set_knm_info("P3i_P1o",
-                    alpha = self.alpha,
-                    is_transmission = True,
-                    nr_from = ws.nr2, nr_to = ws.nr1,
-                    beta_x = self.xbeta, beta_x_factor = (1 - ws.nr2 / ws.nr1),
-                    beta_y = self.ybeta, beta_y_factor = (1 - ws.nr2 / ws.nr1),
-                    abcd_x = ws.abcd_p3p1_x, abcd_y = ws.abcd_p3p1_y,
-                )
-            ws.set_knm_info("P2i_P4o",
-                    alpha = self.alpha,
-                    is_transmission = True,
-                    nr_from = ws.nr1, nr_to = ws.nr2,
-                    beta_x = self.xbeta, beta_x_factor = -(1 - ws.nr1 / ws.nr2),
-                    beta_y = self.ybeta, beta_y_factor = -(1 - ws.nr1 / ws.nr2),
-                    abcd_x = ws.abcd_p2p4_x, abcd_y = ws.abcd_p2p4_y,
-                )
-            ws.set_knm_info("P4i_P2o",
-                    alpha = self.alpha,
-                    is_transmission = True,
-                    nr_from = ws.nr2, nr_to = ws.nr1,
-                    beta_x = self.xbeta, beta_x_factor = (1 - ws.nr2 / ws.nr1),
-                    beta_y = self.ybeta, beta_y_factor = (1 - ws.nr2 / ws.nr1),
-                    abcd_x = ws.abcd_p4p2_x, abcd_y = ws.abcd_p4p2_y,
-                )
+
+            alpha2 = np.arcsin((ws.nr1 / ws.nr2) * np.sin(np.deg2rad(self.alpha.value)))
+            cos_alpha = np.cos(np.deg2rad(self.alpha.value))
+            cos_alpha2 = np.cos(alpha2)
+
+            ws.set_knm_info(
+                "P1i_P2o",
+                alpha=self.alpha,
+                is_transmission=False,
+                nr_from=ws.nr1,
+                nr_to=ws.nr1,
+                beta_x=self.xbeta,
+                beta_x_factor=2,
+                beta_y=self.ybeta,
+                beta_y_factor=-2 * cos_alpha,
+                abcd_x=ws.abcd_p1p2_x,
+                abcd_y=ws.abcd_p1p2_y,
+            )
+            ws.set_knm_info(
+                "P2i_P1o",
+                alpha=self.alpha,
+                is_transmission=False,
+                nr_from=ws.nr1,
+                nr_to=ws.nr1,
+                beta_x=self.xbeta,
+                beta_x_factor=2,
+                beta_y=self.ybeta,
+                beta_y_factor=-2 * cos_alpha,
+                abcd_x=ws.abcd_p2p1_x,
+                abcd_y=ws.abcd_p2p1_y,
+            )
+            ws.set_knm_info(
+                "P3i_P4o",
+                alpha=self.alpha,
+                is_transmission=False,
+                nr_from=ws.nr2,
+                nr_to=ws.nr2,
+                beta_x=self.xbeta,
+                beta_x_factor=2,
+                beta_y=self.ybeta,
+                beta_y_factor=2 * cos_alpha2,
+                abcd_x=ws.abcd_p3p4_x,
+                abcd_y=ws.abcd_p3p4_y,
+            )
+            ws.set_knm_info(
+                "P4i_P3o",
+                alpha=self.alpha,
+                is_transmission=False,
+                nr_from=ws.nr2,
+                nr_to=ws.nr2,
+                beta_x=self.xbeta,
+                beta_x_factor=2,
+                beta_y=self.ybeta,
+                beta_y_factor=2 * cos_alpha2,
+                abcd_x=ws.abcd_p4p3_x,
+                abcd_y=ws.abcd_p4p3_y,
+            )
+            ws.set_knm_info(
+                "P1i_P3o",
+                alpha=self.alpha,
+                is_transmission=True,
+                nr_from=ws.nr1,
+                nr_to=ws.nr2,
+                beta_x=self.xbeta,
+                beta_x_factor=-(1 - ws.nr1 / ws.nr2),
+                beta_y=self.ybeta,
+                beta_y_factor=(1 - ws.nr1 / ws.nr2),
+                abcd_x=ws.abcd_p1p3_x,
+                abcd_y=ws.abcd_p1p3_y,
+            )
+            ws.set_knm_info(
+                "P3i_P1o",
+                alpha=self.alpha,
+                is_transmission=True,
+                nr_from=ws.nr2,
+                nr_to=ws.nr1,
+                beta_x=self.xbeta,
+                beta_x_factor=-(1 - ws.nr2 / ws.nr1),
+                beta_y=self.ybeta,
+                beta_y_factor=-(1 - ws.nr2 / ws.nr1),
+                abcd_x=ws.abcd_p3p1_x,
+                abcd_y=ws.abcd_p3p1_y,
+            )
+            ws.set_knm_info(
+                "P2i_P4o",
+                alpha=self.alpha,
+                is_transmission=True,
+                nr_from=ws.nr1,
+                nr_to=ws.nr2,
+                beta_x=self.xbeta,
+                beta_x_factor=-(1 - ws.nr1 / ws.nr2),
+                beta_y=self.ybeta,
+                beta_y_factor=(1 - ws.nr1 / ws.nr2),
+                abcd_x=ws.abcd_p2p4_x,
+                abcd_y=ws.abcd_p2p4_y,
+            )
+            ws.set_knm_info(
+                "P4i_P2o",
+                alpha=self.alpha,
+                is_transmission=True,
+                nr_from=ws.nr2,
+                nr_to=ws.nr1,
+                beta_x=self.xbeta,
+                beta_x_factor=-(1 - ws.nr2 / ws.nr1),
+                beta_y=self.ybeta,
+                beta_y_factor=-(1 - ws.nr2 / ws.nr1),
+                abcd_x=ws.abcd_p4p2_x,
+                abcd_y=ws.abcd_p4p2_y,
+            )
 
         return ws
-
-    def _fill_qnoise_rhs(self, sim):
-        ws = sim.ws[self]
-        if sim.is_modal:
-            for freq in sim.frequencies:
-                for k in range(sim.nhoms):
-                    L1 = self.R * ws.K21_loss[k] + self.T * ws.K31_loss[k]
-                    L2 = self.R * ws.K12_loss[k] + self.T * ws.K42_loss[k]
-                    L3 = self.R * ws.K43_loss[k] + self.T * ws.K13_loss[k]
-                    L4 = self.R * ws.K34_loss[k] + self.T * ws.K24_loss[k]
-                    # TODO, can't access matrix like this!
-                    sim.Mq[sim.field(self.p1.o, freq.index, k)] = (L1 + self.L) / 2
-                    sim.Mq[sim.field(self.p2.o, freq.index, k)] = (L2 + self.L) / 2
-                    sim.Mq[sim.field(self.p3.o, freq.index, k)] = (L3 + self.L) / 2
-                    sim.Mq[sim.field(self.p4.o, freq.index, k)] = (L4 + self.L) / 2
-        else:
-            for freq in sim.frequencies:
-                # TODO, can't access matrix like this!
-                sim.Mq[sim.field(self.p1.o, freq.index, 0)] = self.L / 2
-                sim.Mq[sim.field(self.p2.o, freq.index, 0)] = self.L / 2

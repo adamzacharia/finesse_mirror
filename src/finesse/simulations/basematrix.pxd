@@ -19,16 +19,19 @@ cdef class MatrixSystemWorkspaces:
         list to_refill
         list to_rhs_refill
         list to_noise_refill
+        list to_noise_input_refill
         list noise_detectors
         int num_to_refill
         int num_to_rhs_refill
         int num_to_noise_refill
+        int num_to_noise_input_refill
         int num_noise_detectors
 
     cdef:
         PyObject** ptr_to_refill
         PyObject** ptr_to_rhs_refill
         PyObject** ptr_to_noise_refill
+        PyObject** ptr_to_noise_input_refill
         PyObject** ptr_noise_detectors
 
 
@@ -120,10 +123,18 @@ cdef class CarrierSignalMatrixSimulation:
         public list variable_workspaces
         readonly list gouy_phase_workspaces
 
-        # Tracing stuff
+        ### Tracing stuff ###
         public dict cavity_workspaces
         NodeBeamParam* trace
+        # The TraceForest of geometrically changing branches. This is an
+        # empty forest for any simulation in which geometric parameters
+        # are not changing.
         readonly TraceForest trace_forest
+        # A dict of {<tuple of newly unstable cavities> : <contingent TraceForest>}
+        # required for when a scan results in a geometrically changing cavity becoming
+        # unstable -> invalidating self.trace_forest temporarily for that data point
+        dict contingent_trace_forests
+        bint needs_reflag_changing_q # Used when exiting from unstable cavity regions
         bint retrace
 
         # List of workspaces for components which scatter modes
@@ -133,6 +144,7 @@ cdef class CarrierSignalMatrixSimulation:
 
     cdef initialise_model_data(self)
     cpdef initialise_workspaces(self)
+    cpdef initialise_noise_matrices(self)
     cpdef initialise_noise_sources(self)
     cpdef initialise_noise_selection_vectors(self)
     cdef initialise_trace_forest(self, optical_nodes)
@@ -147,10 +159,14 @@ cdef class CarrierSignalMatrixSimulation:
     cpdef run_signal(self)
 
     # Methods to construct the changing TraceForest for the simulation
-    cdef void _determine_changing_beam_params(self)
-    cdef void _setup_trace_forest(self)
-    cdef void _setup_single_trace_tree(self, TraceTree tree)
+    cdef void _determine_changing_beam_params(self, TraceForest forest=?, bint set_tree_node_ids=?)
+    cdef void _setup_trace_forest(self, TraceForest forest=?, bint set_tree_node_ids=?)
+    cdef void _setup_single_trace_tree(self, TraceTree tree, bint set_tree_node_ids=?)
+
+    # Find the newly unstable cavity instances from the changing forest
+    cdef tuple _find_new_unstable_cavities(self)
+    cdef TraceForest _initialise_contingent_forest(self, tuple unstable_cavities)
 
     # Perform the beam trace on the changing TraceForest
-    cdef void _propagate_trace(self, TraceTree tree)
+    cdef void _propagate_trace(self, TraceTree tree, bint symmetric)
     cdef bint trace_beam(self)

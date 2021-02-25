@@ -265,6 +265,8 @@ class Node:
         self.__tag_name = None
         self.__connection = None
         self._dc_parameter = None
+        self.used_in_detector_output = False
+        self.has_signal_injection = False
 
     def __deepcopy__(self, memo):
         new = object.__new__(type(self))

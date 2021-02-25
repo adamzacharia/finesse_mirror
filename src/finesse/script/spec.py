@@ -1241,6 +1241,7 @@ class KatSpec(metaclass=Singleton):
         ("fline", detectors.FieldScanLine),
         ("fpx", detectors.FieldPixel),
         ("gouy", detectors.Gouy),
+        ("mmd", detectors.ModeMismatchDetector),
         (("motion_detector", "xd"), detectors.MotionDetector),
         (("power_detector_dc", "pd"), detectors.PowerDetector),
         (("power_detector_demod_1", "pd1"), detectors.PowerDetectorDemod1),
@@ -1271,6 +1272,7 @@ class KatSpec(metaclass=Singleton):
         ("nothing", components.Nothing),
         # Mechanics.
         ("free_mass", mechanical.FreeMass),
+        ("pendulum", mechanical.Pendulum),
         ("ligo_triple", ligo.LIGOTripleSuspension),
         # Lock.
         ("lock", locks.Lock),

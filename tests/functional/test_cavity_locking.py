@@ -37,14 +37,14 @@ def fabry_perot_with_length_lock():
     )
     return kat
 
-
+@pytest.mark.skip(reason="Fix https://git.ligo.org/finesse/finesse3/-/issues/236")
 def test_xaxis_lock(fabry_perot_with_length_lock):
     kat = fabry_perot_with_length_lock.deepcopy()
     sol = kat.run()
     # Check error signal is kept within accuracy limits
     assert all(sol[kat.lock_length.error_signal.name] <= kat.lock_length.accuracy)
 
-
+@pytest.mark.skip(reason="Fix https://git.ligo.org/finesse/finesse3/-/issues/236")
 def test_pre_step_action(fabry_perot_with_length_lock):
     kat = fabry_perot_with_length_lock.deepcopy()
     lock = RunLocks(kat.lock_length)
@@ -53,7 +53,7 @@ def test_pre_step_action(fabry_perot_with_length_lock):
     # If lock works then ETM phi tracks ITM phi
     assert abs(kat.ITM.phi - kat.ETM.phi) <= kat.lock_length.accuracy
 
-
+@pytest.mark.skip(reason="Fix https://git.ligo.org/finesse/finesse3/-/issues/236")
 def test_lock_action(fabry_perot_with_length_lock):
     """Checks lock fixes initial offset and lock running in serial.
     Mirror should be brought back to the zero position"""
@@ -93,7 +93,7 @@ def lock_action_parsed():
     )
     return kat
 
-
+@pytest.mark.skip(reason="Fix https://git.ligo.org/finesse/finesse3/-/issues/236")
 def test_lock_action_parsed(lock_action_parsed):
     lock_action_parsed.run()
     assert (

@@ -40,8 +40,7 @@ def test_custom_params__positional_arg_mode(generator):
                 alpha=45,
                 Rc=(10, 11),
                 xbeta=0.1,
-                ybeta=0.2,
-                mass=np.inf,  # This is the default value.
+                ybeta=0.2
             ),
             template_flags=TemplateSpec.STANDARD,
         )
@@ -64,11 +63,10 @@ def test_custom_params__keyword_arg_mode(generator):
                 alpha=45,
                 Rc=(10, 11),
                 xbeta=0.1,
-                ybeta=0.2,
-                mass=np.inf,  # This is the default value.
+                ybeta=0.2
             ),
             template_flags=TemplateSpec.KWARGS,
         )
-        # No phi, mass nor signal_gain gets dumped.
+        # No phi gets dumped.
         == "bs bs1 R=0.95 T=0.04 L=0.01 alpha=45 Rc=[10, 11] xbeta=0.1 ybeta=0.2"
     )

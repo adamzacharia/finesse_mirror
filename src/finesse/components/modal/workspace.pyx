@@ -1,3 +1,5 @@
+cimport cython
+
 import numpy as np
 cimport numpy as np
 import logging
@@ -13,10 +15,12 @@ from finesse.knm cimport (
     knm_ws_recompute_mismatch,
     knm_ws_recompute,
     knm_ws_recompute_misalignment,
-    compute_knm_matrix_bh,
-    reverse_gouy_phases,
-    zero_tem00_phase,
-    flip_odd_horizontal,
+)
+from finesse.knm.bayerhelms cimport (
+    fast_compute_refl_knm_matrix_bh__k00_zeroed,
+    fast_compute_trns_knm_matrix_bh__k00_zeroed,
+    fast_compute_refl_knm_matrix_bh,
+    fast_compute_trns_knm_matrix_bh,
 )
 from finesse.cymath.gaussbeam cimport c_transform_q
 from finesse.components.workspace cimport ConnectorWorkspace
@@ -59,7 +63,7 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
             raise MemoryError()
 
         # 2 lots per connection because of x and y planes
-        self.Kws = <KnmWorkspace*> calloc(sizeof(KnmWorkspace), 2*self.N_opt_conns) 
+        self.Kws = <KnmWorkspace*> calloc(sizeof(KnmWorkspace), 2*self.N_opt_conns)
         if not self.Kws:
             raise MemoryError()
 
@@ -67,7 +71,7 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
         for i, p in enumerate(oports):
             self.onode_ids[2*i] = sim.carrier.node_id(p.i)
             self.onode_ids[2*i+1] = sim.carrier.node_id(p.o)
-        
+
         for i, (conn, (f, t)) in enumerate(self.o2o.items()):
             # TODO ddb should probably use some fixed index rather than a list of the order
             # they are defined in the element definition
@@ -96,21 +100,21 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
             free(self.Kws)
 
     cpdef set_knm_info(self, connection,
-            double[:,::1] abcd_x = abcd_unity,
-            double[:,::1] abcd_y = abcd_unity,
-            double nr_from=1, double nr_to=1,
-            bint is_transmission=False,
-            Parameter beta_x = None,
-            double beta_x_factor = 0,
-            Parameter beta_y = None,
-            double beta_y_factor = 0,
-            Parameter alpha = None
-        ):
-        """Python facing method to set how Knm calculations should be handled for a 
+        double[:,::1] abcd_x = abcd_unity,
+        double[:,::1] abcd_y = abcd_unity,
+        double nr_from=1, double nr_to=1,
+        bint is_transmission=False,
+        Parameter beta_x = None,
+        double beta_x_factor = 0,
+        Parameter beta_y = None,
+        double beta_y_factor = 0,
+        Parameter alpha = None
+    ):
+        """Python facing method to set how Knm calculations should be handled for a
         particular connection. When the workspace is being created this should be called if modal
         simualtions are being used. This then sets which ABCD matricies to use, various parameters
         required, and whether the connection is a transmission or reflection.
-        """   
+        """
         cdef:
             KnmInfo *conn
             int index
@@ -122,7 +126,7 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
         # First find the connection str in our connections then store the information)
         if connection not in self.o2o:
             raise Exception(f"Connection {connection} is not a valid connection in the element {self.owner}")
-            
+
         index = list(self.o2o.keys()).index(connection)
         conn = &self.oconn_info[index]
         conn.has_been_set = True
@@ -132,7 +136,7 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
         conn.nr_from = nr_from
         conn.nr_to = nr_to
         if beta_x:
-            conn.beta_x = &beta_x.__cvalue 
+            conn.beta_x = &beta_x.__cvalue
             conn.beta_x_is_changing = beta_x.is_changing if beta_x else False
             conn.beta_x_factor = beta_x_factor
         if beta_y:
@@ -144,6 +148,21 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
             conn.alpha_is_changing = alpha.is_changing
             if alpha.is_changing:
                 raise NotImplementedError("Changing angle of incidence not supported yet")
+
+        # Set the appropriate scatter matrix function to use based on
+        # whether this is a transmission or reflection coupling, and
+        # also whether the 00->00 coupling coefficient should have
+        # zeroed phase (i.e. zero_K00 config flag)
+        if conn.is_transmission:
+            if self.sim.model_data.zero_K00:
+                conn.bhelms_mtx_func = fast_compute_trns_knm_matrix_bh__k00_zeroed
+            else:
+                conn.bhelms_mtx_func = fast_compute_trns_knm_matrix_bh
+        else:
+            if self.sim.model_data.zero_K00:
+                conn.bhelms_mtx_func = fast_compute_refl_knm_matrix_bh__k00_zeroed
+            else:
+                conn.bhelms_mtx_func = fast_compute_refl_knm_matrix_bh
 
     cdef initialise_knm_workspaces(KnmConnectorWorkspace self):
         cdef:
@@ -159,13 +178,13 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
             double beta_x, beta_y
 
         oconn_names = tuple(self.o2o.keys())
-        # Loop over the node ids stored in input, output pairs and get the 
+        # Loop over the node ids stored in input, output pairs and get the
         # beam param data
         for i in range(self.N_opt_conns):
             info = &self.oconn_info[i]
             if not info.has_been_set:
                 raise Exception(f"Information for connection {oconn_names[i]} at {self.owner.name} has not been set with `set_knm_info`")
-            
+
             if info.abcd_x == NULL:
                 raise Exception(f"Knm info ABCDx for connection {oconn_names[i]} at {self.owner.name} is NULL")
             if info.abcd_y == NULL:
@@ -197,7 +216,7 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
         cdef:
             int i
             KnmWorkspace *kws = NULL
-            
+
         for i in range(2*self.N_opt_conns):
             knm_ws_free(&self.Kws[i])
 
@@ -231,53 +250,50 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
             NodeBeamParam *q_to
             KnmInfo *info
             complex_t qx_from_trns, qy_from_trns
-            
+
         for i in range(self.N_opt_conns):
             info = &self.oconn_info[i]
             ni_idx = self.onode_ids[2*info.from_port_idx]
             no_idx = self.onode_ids[2*info.to_port_idx+1]
             q_from = &self.sim.trace[ni_idx]
             q_to = &self.sim.trace[no_idx]
-            # always pass on transmission, don't on TIR for BS
-            if info.is_transmission or (not info.K_ws_x.total_reflection):
-                # if there's some changing Knm then we need to recompute it. Which parts need
-                # to be recomputed are decided here then performed
-                if info.K_ws_x.is_mm_changing:
-                    qx_from_trns = c_transform_q(info.abcd_x, q_from.qx, info.nr_from, info.nr_to)
-                    if info.beta_x == NULL:
-                        knm_ws_recompute_mismatch(info.K_ws_x, qx_from_trns, q_to.qx)
-                    else:
-                        knm_ws_recompute(info.K_ws_x, qx_from_trns, q_to.qx, info.beta_x[0])
 
-                elif info.K_ws_x.is_alignment_changing and info.beta_x != NULL:
-                    knm_ws_recompute_misalignment(info.K_ws_x, info.beta_x[0])
-                    
-            if info.is_transmission or (not info.K_ws_y.total_reflection):
-                if info.K_ws_y.is_mm_changing:
-                    qy_from_trns = c_transform_q(info.abcd_y, q_from.qy, info.nr_from, info.nr_to)
-                    if info.beta_y == NULL:
-                        knm_ws_recompute_mismatch(info.K_ws_y, qy_from_trns, q_to.qy)
-                    else:
-                        knm_ws_recompute(info.K_ws_y, qy_from_trns, q_to.qy, info.beta_y[0])
+            # if there's some changing Knm then we need to recompute it. Which parts need
+            # to be recomputed are decided here then performed
+            if info.K_ws_x.is_mm_changing:
+                qx_from_trns = c_transform_q(info.abcd_x, q_from.qx, info.nr_from, info.nr_to)
+                if info.beta_x == NULL:
+                    knm_ws_recompute_mismatch(info.K_ws_x, qx_from_trns, q_to.qx)
+                else:
+                    knm_ws_recompute(info.K_ws_x, qx_from_trns, q_to.qx, info.beta_x[0])
 
-                elif info.K_ws_y.is_alignment_changing and info.beta_y != NULL:
-                    knm_ws_recompute_misalignment(info.K_ws_y, info.beta_y[0])
+            elif info.K_ws_x.is_alignment_changing and info.beta_x != NULL:
+                knm_ws_recompute_misalignment(info.K_ws_x, info.beta_x[0])
 
+            if info.K_ws_y.is_mm_changing:
+                qy_from_trns = c_transform_q(info.abcd_y, q_from.qy, info.nr_from, info.nr_to)
+                if info.beta_y == NULL:
+                    knm_ws_recompute_mismatch(info.K_ws_y, qy_from_trns, q_to.qy)
+                else:
+                    knm_ws_recompute(info.K_ws_y, qy_from_trns, q_to.qy, info.beta_y[0])
+
+            elif info.K_ws_y.is_alignment_changing and info.beta_y != NULL:
+                knm_ws_recompute_misalignment(info.K_ws_y, info.beta_y[0])
+
+    @cython.boundscheck(False)
+    @cython.wraparound(False)
+    @cython.initializedcheck(False)
     cdef void compute_scattering_matrices(KnmConnectorWorkspace self):
         cdef:
             KnmInfo *info
-            complex_t[:,::1] view
-            
+            Py_ssize_t i
+
         for i in range(self.N_opt_conns):
             info = &self.oconn_info[i]
             if knm_ws_is_changing(info.K_ws_x) or knm_ws_is_changing(info.K_ws_y):
-                # Can't store memoryview in struct so have to do some converting here
-                view = <complex_t[:info.mtx.size1, :info.mtx.size2]>(info.mtx.ptr)
-                compute_knm_matrix_bh(info.K_ws_x, info.K_ws_y, self.sim.model_data.homs_view, view)
-                reverse_gouy_phases(view, self.sim.model_data.homs_view, info.K_ws_x, info.K_ws_y, view)
-
-                if self.sim.model_data.zero_K00:
-                    zero_tem00_phase(view, view)
-
-                if not info.is_transmission: # if reflection...
-                    flip_odd_horizontal(view, self.sim.model_data.homs_view, view)
+                info.bhelms_mtx_func(
+                    info.K_ws_x,
+                    info.K_ws_y,
+                    self.sim.model_data.homs_view,
+                    info.mtx.ptr
+                )

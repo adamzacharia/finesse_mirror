@@ -20,6 +20,7 @@ cdef class DetectorWorkspace(ElementWorkspace):
         np.flatiter flatiter
 
         Py_ssize_t block_size # Size of output (typically unity)
+        bint ignore_sim_mask # Whether to ignore masking and continue call to get_output
 
     cpdef get_output(self)
 
@@ -30,5 +31,5 @@ cdef class MaskedDetectorWorkspace(DetectorWorkspace):
         readonly Py_ssize_t num_unmasked_HOMs
         readonly bint has_mask
 
-    cpdef setup_mask(self)
+    cdef int setup_mask(self) except -1
     cdef bint hom_in_modes(self, Py_ssize_t hom_idx)

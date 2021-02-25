@@ -70,7 +70,6 @@ cdef class LaserWorkspace(ConnectorWorkspace):
         self.PIj_2 = PI*0.5j
 
         # indexes for beam tracing
-        self.P1i_id = sim.carrier.node_id(owner.p1.i)
         self.P1o_id = sim.carrier.node_id(owner.p1.o)
 
 
@@ -137,7 +136,7 @@ cdef object c_laser_fill_qnoise(ConnectorWorkspace cws):
 
     for i in range(ws.sim.signal.optical_frequencies.size):
         freq = &(ws.sim.signal.optical_frequencies.frequency_info[i])
-        qn = ws.sim.model_data.UNIT_VACUUM / 2 * (1 + freq.f / ws.sim.model_data.f0)
+        qn = ws.sim.model_data.UNIT_VACUUM / 2 * (1 + freq.f_car[0] / ws.sim.model_data.f0)
         (<SubCCSView>noises.P1o[freq.index][freq.index]).fill_za(qn)
 
 
@@ -162,14 +161,18 @@ cdef object c_laser_fill_signal(ConnectorWorkspace cws):
         # Update this so that frequency rhs idx is store in workspace
         j = ws.sim.carrier.field_fast(ws.node_car_id, f.audio_carrier_index, 0)
         car = <complex_t*>&(ws.sim.carrier.out_view[j])
+        # TODO ddb - these are all assuming a single electronic frequency here
+        if conns.SIGAMP_P1o[0][f.index]:
+            (<SubCCSView>conns.SIGAMP_P1o[0][f.index]).fill_negative_za_zm_2(factor * 0.5 * 0.5, car, 1, 1)
 
-        (<SubCCSView>conns.SIGAMP_P1o[0][f.index]).fill_negative_za_zm_2(factor * 0.5 * 0.5, car, 1, 1)
+        if conns.SIGFRQ_P1o[0][f.index]:
+            frq_sig =  0.5 / ws.sim.model_data.fsig * sgn(f.audio_order)
+            (<SubCCSView>conns.SIGFRQ_P1o[0][f.index]).fill_negative_za_zm_2(factor * frq_sig, car, 1, 1)
 
-        frq_sig =  0.5 / ws.sim.model_data.fsig * sgn(f.audio_order)
-        (<SubCCSView>conns.SIGFRQ_P1o[0][f.index]).fill_negative_za_zm_2(factor * frq_sig, car, 1, 1)
+        if conns.SIGPHS_P1o[0][f.index]:
+            phs_sig = 1j * 0.5
+            (<SubCCSView>conns.SIGPHS_P1o[0][f.index]).fill_negative_za_zm_2(factor * phs_sig, car, 1, 1)
 
-        phs_sig = 1j * 0.5
-        (<SubCCSView>conns.SIGPHS_P1o[0][f.index]).fill_negative_za_zm_2(factor * phs_sig, car, 1, 1)
 
 laser_set_gouy = GouyFuncWrapper.make_from_ptr(set_tem_gouy_phases)
 @cython.boundscheck(False)

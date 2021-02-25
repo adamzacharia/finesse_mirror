@@ -10,7 +10,7 @@ from finesse.utilities import refractive_index
 CP_KEYWORDS = {
     "length": CavityProperty.LENGTH,
     "l": CavityProperty.LENGTH,
-    "gouy": CavityProperty.SOURCEGOUY,
+    "gouy": CavityProperty.RTGOUY,
     "loss": CavityProperty.LOSS,
     "finesse": CavityProperty.FINESSE,
     "fsr": CavityProperty.FSR,
@@ -72,7 +72,7 @@ class CavityPropertyDetector(Detector):
                 dtype = np.complex128
         else:
             dtype = np.float64
-            if prop == CavityProperty.SOURCEGOUY:
+            if prop == CavityProperty.RTGOUY:
                 units = "degrees"
             elif prop == CavityProperty.TAU:
                 units = "s"
@@ -88,7 +88,7 @@ class CavityPropertyDetector(Detector):
 
         property_to_label = {
             CavityProperty.LENGTH: "Cavity round-trip length",
-            CavityProperty.SOURCEGOUY: "Cavity round-trip Gouy phase",
+            CavityProperty.RTGOUY: "Cavity round-trip Gouy phase",
             CavityProperty.LOSS: "Cavity loss",
             CavityProperty.FINESSE: "Cavity finesse",
             CavityProperty.FSR: "Cavity FSR",
@@ -147,6 +147,6 @@ class CavityPropertyDetector(Detector):
 
     def _get_workspace(self, sim):
         ws = CPDetectorWorkspace(self, sim)
-        ws.nr = refractive_index(self.cavity.source) or 1.0
+        ws.nr = refractive_index(self.cavity.source)
         ws.q_as_bp = self.q_as_bp
         return ws

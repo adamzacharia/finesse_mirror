@@ -1,22 +1,21 @@
-"""
-Actions
-"""
+"""Actions"""
+
+import weakref
+from copy import deepcopy
+import re
+import logging
+import textwrap
+
+import numpy as np
 
 from finesse.exceptions import ParameterLocked
 from finesse.solutions import BaseSolution
 from finesse.analysis.runners import run_axes_scan
 from finesse.solutions import ArraySolution
 from finesse.parameter import Parameter
-
-import regex as re
-import logging
-import textwrap
-import numpy as np
+from finesse.solutions.base import ParameterChangingTreeNode
 
 LOGGER = logging.getLogger(__name__)
-import weakref
-import finesse
-from copy import deepcopy
 
 
 def get_param(model, attr):
@@ -47,7 +46,7 @@ class ActionWorkspace:
         self.fn_do = None
 
 
-class AnalysisStepInfo(finesse.solutions.base.ParameterChangingTreeNode):
+class AnalysisStepInfo(ParameterChangingTreeNode):
     def __init__(self, action, makes_solution=False, parameters_changing=tuple()):
         if action.name is None and makes_solution is True:
             raise Exception("A name must be supplied if an action produces a solution")
@@ -232,7 +231,9 @@ class StepParamND(Action):
         ws.info = self.copy_info()
         ws.fn_do = self.do
 
-        ws.params = tuple(get_param(ws.model, p) for p in self._info.parameters_changing)
+        ws.params = tuple(
+            get_param(ws.model, p) for p in self._info.parameters_changing
+        )
         for p in ws.params:
             if not p.is_tunable:
                 raise ParameterLocked(
@@ -242,7 +243,12 @@ class StepParamND(Action):
 
     def do(self, ws: StepParamNDWorkspace):
         ws.sol = ArraySolution(
-            self.name, ws.s_prev, ws.sim.detector_workspaces, self.out_shape, self.axes, ws.params
+            self.name,
+            ws.s_prev,
+            ws.sim.detector_workspaces,
+            self.out_shape,
+            self.axes,
+            ws.params,
         )
 
         if self.pre_step:
@@ -290,7 +296,7 @@ class XNaxis(StepParamND):
 
         if self.N == 0:
             raise Exception("XNaxis requires at least one axis to be specified")
-
+        # Here we map the XNaxis arguments to the StepParamND inputs
         self.__set_args = args
         new_args = []
 
@@ -309,13 +315,13 @@ class XNaxis(StepParamND):
             on_complete=on_complete,
         )
 
-    def setup(self, s_prev, sim):
-        # If the model has locks, set them up to happen on the
-        # pre-step of StepParamND action
-        if len(sim.model.locks) > 0:
-            self.pre_step = RunLocks(*sim.model.locks)
+    # def setup(self, s_prev, sim):
+    #     # If the model has locks, set them up to happen on the
+    #     # pre-step of StepParamND action
+    #     if len(sim.model.locks) > 0:
+    #         self.pre_step = RunLocks(*sim.model.locks)
 
-        return super().setup(s_prev, sim)
+    #     return super().setup(s_prev, sim)
 
     def do(self, ws: StepParamNDWorkspace):
         model = ws.sim.model.deepcopy()
@@ -330,11 +336,10 @@ class XNaxis(StepParamND):
 
             with model.built():
                 super().do(ws)
-                
+
         finally:
             for p in params:
                 p.is_tunable = False
-
 
     def __getattr__(self, key):
         res = re.match("(parameter|mode|start|stop|steps|offset)([0-9]*)", key)
@@ -713,7 +718,9 @@ class RunLocks(Action):
         ws.info = self.copy_info()
         ws.s_prev = s_prev
         ws.fn_do = do_lock
-        ws.params = tuple(get_param(sim.model, p) for p in self._info.parameters_changing)
+        ws.params = tuple(
+            get_param(sim.model, p) for p in self._info.parameters_changing
+        )
         ws.max_iterations = self.max_iterations
 
         for p in ws.params:

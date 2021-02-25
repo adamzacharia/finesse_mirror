@@ -61,15 +61,9 @@ class Surface(ABC, Connector, NoiseGenerator):
     Rc : float, optional
         Radius of curvature (in metres); defaults to ``numpy.inf`` to indicate a planar surface. An
         astigmatic surface can be set with `Rc = (Rcx, Rcy)`.
-
-    mass : float, optional
-        Mass of the surface (in kilograms).
-
-    signal_gain : float, optional
-        Actuator gain for applied signals (in metres / volt).
     """
 
-    def __init__(self, name, R, T, L, phi, Rc, xbeta, ybeta, mass, signal_gain):
+    def __init__(self, name, R, T, L, phi, Rc, xbeta, ybeta):
         Connector.__init__(self, name)
         NoiseGenerator.__init__(self)
 
@@ -83,10 +77,8 @@ class Surface(ABC, Connector, NoiseGenerator):
 
         self.phi = phi
         self.Rc = Rc
-        self.mass = mass
         self.xbeta = xbeta
         self.ybeta = ybeta
-        self.signal_gain = signal_gain
 
     def _check_R(self, value):
         if not 0 <= value <= 1:

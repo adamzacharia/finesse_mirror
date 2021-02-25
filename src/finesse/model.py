@@ -34,6 +34,7 @@ from finesse.components import (
 )
 from finesse.components.node import NodeType, OpticalNode
 from finesse.components.general import CouplingType
+from finesse.components.trace_dependency import TraceDependency
 import finesse.detectors as detectors
 from finesse.element import ModelElement
 from finesse.enums import SpatialType
@@ -51,6 +52,7 @@ from finesse.solutions import BaseSolution, BeamTraceSolution
 import finesse.tracing.ctracer as ctracer
 import finesse.tracing.tools as tracetools
 from finesse.utilities import valid_name, pairwise, ngettext, is_iterable
+from finesse.utilities.components import refractive_index
 from finesse.utilities.homs import make_modes, insert_modes, remove_modes
 from finesse.frequency import Fsig
 
@@ -591,11 +593,15 @@ class Model:
             self.__spatial_type = SpatialType.MODAL
             LOGGER.info("Turning on HOMs --> switching model to modal.")
 
-            if modes is None and maxtem == 0 and include is None and remove is None:
-                LOGGER.warning(
-                    "Modal model enabled with only HG00. "
-                    "Call Model.select_modes to add modes."
-                )
+            # NOTE (sjr) Commenting this out for now as it can cause confusion when
+            #            parsing a file - e.g. adding a cavity, gauss object before
+            #            maxtem is set will trigger this statement and erroneously lead
+            #            the user to believe that only the 00 mode is present
+            # if modes is None and maxtem == 0 and include is None and remove is None:
+            # LOGGER.warning(
+            #    "Modal model enabled with only HG00. "
+            #    "Call Model.select_modes to add modes."
+            # )
 
         clear_modes_setting = False
         if modes is None:  # maxtem
@@ -1201,6 +1207,10 @@ class Model:
 
             self.__detectors[obj] = len(self.__detectors)
 
+            # TODO (sjr) Either create a ModalDetector base class for detectors which
+            #            do explicitly HOM stuff, or set an is_modal class variable for
+            #            these types of classes and check that here instead of these
+            #            type checks below
             # If the detector needs the model to be Modal then
             # switch on HOMs if still plane-wave
             if isinstance(
@@ -1329,7 +1339,7 @@ class Model:
 
         # Notify that the TraceForest needs rebuilding on next beam_trace call
         # when adding an object which can change the forest structure
-        self._rebuild_trace_forest = isinstance(obj, (Connector, Cavity, Gauss))
+        self._rebuild_trace_forest = isinstance(obj, (Connector, TraceDependency))
 
     def __add_node_to_graph(self, node, owner):
         if self.is_built:
@@ -2000,7 +2010,6 @@ class Model:
             Solution to the analysis being performed
         """
         s = self.analysis.run(self)
-
         # Return first actual solution for something rather than base
         # unless there's multiple children
         while type(s) is BaseSolution and len(s.children) == 1:
@@ -2010,6 +2019,62 @@ class Model:
             s = _s
 
         return s
+
+    def get_elements_of_type(self, element_type):
+        """Extracts elements of a specific type from this model.
+
+        Returns
+        -------
+        Filtered results : generator
+
+        Example
+        -------
+        >>> IFO.get_elements_of_type(finesse.components.Mirror)
+        <filter object at 0x7fa34da6a080>
+        >>> tuple(IFO.get_elements_of_type(finesse.components.Mirror))
+        (<'m2' @ 0x7ff81a50b6a0 (Mirror)>, <'m1' @ 0x7ff81a50be48 (Mirror)>)
+        """
+        return filter(lambda x: isinstance(x, element_type), self.elements.values())
+
+    def get_active_elec_mech_nodes(self):
+        """Returns the electrical and mechanical nodes that are
+        active in a model, i.e. ones that need to be solved
+        for because:
+            * they have both input and output edges
+            * have output edges and is a signal input
+            * is used by a detector
+            * has an input optical edge and some output edge
+
+        This could be more sophisticated and perhaps use the graph
+        in a more correct way. For example, this will not prune
+        some long line of electrical components connected to a
+        mechanical node that drives some optical field. Or in other
+        words, it will not determine if an input edge has an active
+        node on the other end.
+
+        Returns
+        -------
+        tuple of nodes
+        """
+        import itertools
+
+        active = []
+        for node in itertools.chain(self.mechanical_nodes, self.electrical_nodes):
+            iedges = self.network.in_edges(node.full_name)
+            oedges = self.network.out_edges(node.full_name)
+            # For a node to be potentially active it needs to have
+            # both input and output edges
+            is_active = len(iedges) > 0 and len(oedges) > 0
+            # or it can be some signal gen input
+            is_active |= node.has_signal_injection
+            # or this node might be used as some output
+            is_active |= node.used_in_detector_output
+            # if this node has an optical input and an output edge
+            # TODO ddb
+            # is_active |= iedges
+            if is_active:
+                active.append(node)
+        return tuple(active)
 
     def _build(self, frequencies=None):
         """
@@ -2053,6 +2118,9 @@ class Model:
         """
         if self.is_built:
             raise Exception("Model has already been built")
+
+        if frequencies:
+            raise NotImplementedError("Custom frequencies not implemented yet")
 
         nx.freeze(self.network)
         self.__is_built = True
@@ -2322,8 +2390,8 @@ class Model:
             qx_p2o, qy_p2o = trace[mirror.p2.o]
             qx_p2i, qy_p2i = trace[mirror.p2.i]
 
-            nr1 = ctracer.refractive_index(mirror.p1)
-            nr2 = ctracer.refractive_index(mirror.p2)
+            nr1 = refractive_index(mirror.p1)
+            nr2 = refractive_index(mirror.p2)
 
             couplings = {
                 (mirror.p1.i, mirror.p1.o): (
@@ -2376,8 +2444,8 @@ class Model:
             qx_p4i, qy_p4i = trace[bs.p4.i]
             qx_p4o, qy_p4o = trace[bs.p4.o]
 
-            nr1 = ctracer.refractive_index(bs.p1)
-            nr2 = ctracer.refractive_index(bs.p3)
+            nr1 = refractive_index(bs.p1)
+            nr2 = refractive_index(bs.p3)
 
             couplings = {
                 (bs.p1.i, bs.p2.o): (qx_p1i.q, qy_p1i.q, qx_p2o.q, qy_p2o.q, nr1, nr1),
@@ -2406,11 +2474,6 @@ class Model:
         ----------
         table_fmt : str, optional
             Table format option to pass to tabulate.
-
-        Returns
-        -------
-        out : str
-            A string representation of the formatted table.
         """
         from tabulate import tabulate
 
@@ -2427,8 +2490,6 @@ class Model:
 
         tb = tabulate(table, headers, tablefmt=table_fmt)
         print(tb)
-
-        return tb
 
     def create_mismatch(self, node, w0_mm=0, z_mm=0):
         """Sets the beam parameters such that a mismatch of the
@@ -2489,6 +2550,48 @@ class Model:
 
         return self.__gauss_commands.get(node)
 
+    def add_matched_gauss(self, node, name=None, priority=0, matched_to=None):
+        """Adds a :class:`.Gauss` object mode matched to the model at the specified `node`.
+        If `matched_to` is given then the Gauss object will be matched to this, otherwise
+        it will be mode matched to whichever dependency the `node` relies upon currently.
+
+        Parameters
+        ----------
+        node :class:`.OpticalNode`
+            The node instance to add the Gauss at.
+
+        name : str, optional
+            Optional name of the new Gauss object. If not specified then the name
+            will be automatically given as "AUTO_MM_nodename" where nodename is
+            :attr:`.OpticalNode.full_name`.
+
+        priority : int, optional; default: 0
+            The priority value of the Gauss object. See :attr:`.TraceDependency.priority`
+            for details on the argument.
+
+        matched_to : :class:`.TraceDependency`, optional
+            The trace dependency to solely match to.
+        """
+        if not self.__network.has_node(node.full_name):
+            raise NodeException("Specified node does not exist within the model", node)
+
+        if node in self.__gauss_commands:
+            raise ValueError(f"A Gauss object already exists at node {node.full_name}")
+
+        if matched_to is not None and not isinstance(
+            matched_to, (TraceDependency, str)
+        ):
+            raise ValueError("Expected matched_to arg to be of type TraceDependency.")
+
+        trace = self.beam_trace(enable_only=matched_to, store=False)
+        qx, qy = trace[node]
+
+        if name is None:
+            name = f"AUTO_MM_{node.component.name}"
+
+        self.add(Gauss(name, node, qx=qx, qy=qy, priority=priority))
+        return self.__gauss_commands.get(node)
+
     def update_gauss(self, node, qx=None, qy=None):
         """Update the value of a manual beam parameter (i.e. :class:`.Gauss` object)
         at the specified `node`.
@@ -2532,6 +2635,9 @@ class Model:
         self, direction=None, percent=False, tablefmt="fancy_grid"
     ):
         """Prints the mismatches between each cavity in an easily readable table format.
+
+        If either of each cavity in a coupling is unstable then the mismatch values
+        between these will be displayed as ``nan``.
 
         Parameters
         ----------
@@ -2857,10 +2963,17 @@ class Model:
 
             for item in disable:
                 if isinstance(item, str):
-                    item = self.__elements.get(item)
+                    item_obj = self.__elements.get(item)
+                else:
+                    item_obj = item
 
-                if isinstance(item, (Cavity, Gauss)):
-                    order.remove(item)
+                if isinstance(item_obj, TraceDependency):
+                    try:
+                        order.remove(item_obj)
+                    except ValueError:
+                        LOGGER.warning(
+                            "Ignoring duplicate item %s in disable sequence", item,
+                        )
                 else:
                     LOGGER.warning(
                         "Ignoring unrecognised item %s in disable sequence", item,
@@ -2877,7 +2990,7 @@ class Model:
                 else:
                     item_obj = item
 
-                if not isinstance(item_obj, (Gauss, Cavity)):
+                if not isinstance(item_obj, TraceDependency):
                     LOGGER.warning(
                         "Ignoring unrecognised item %s in enable_only sequence",
                         item_obj,
@@ -2893,6 +3006,16 @@ class Model:
         if not stable_cavities and not gausses:
             raise BeamTraceException(_invalid_trace_reason(all_cavities))
 
+        # Ensure only gausses and *stable* cavities get passed to trace forest planting
+        order = list(filter(lambda x: x in stable_cavities or x in gausses, order))
+        unstable_cavities = set(all_cavities).difference(stable_cavities)
+        if unstable_cavities:
+            LOGGER.warning(
+                "The cavities %s are unstable and will not be "
+                "planted in the model trace forest.",
+                [uc.name for uc in unstable_cavities],
+            )
+
         # Save the planet! Here we only clear and re-plant the forest if:
         #  - a component has been added / removed from the model since last
         #    call (taken into account in Model.add, Model.remove already)
@@ -2904,12 +3027,12 @@ class Model:
         )
         if self._rebuild_trace_forest:
             LOGGER.info(
-                "Re-planting the Model trace forest with dependency order: %s",
+                "Re-planting the model trace forest with dependency order: %s",
                 [d.name for d in order],
             )
             self._trace_forest.symmetric = symmetric
             self._trace_forest.plant(order)
-            LOGGER.info("Planted the full Model trace forest: %s", self._trace_forest)
+            LOGGER.info("Planted the full model trace forest: %s", self._trace_forest)
             self._rebuild_trace_forest = False
 
         trace_results = self._trace_forest.full_beam_trace()
@@ -2985,14 +3108,22 @@ def _invalid_trace_reason(cavities=None):
 - No manually set beam parameters have been specified.
         """
 
+    def gfactor_str(cavity):
+        gx, gy = cavity.g
+        if cavity.gx == cavity.gy:
+            return f"g = {gx}"
+
+        return f"gx = {gx}, gy = {gy}"
+
     if cavities is None:
         cavities = []
+
     crit = ", ".join(
-        [f"{cav.name}: g = {cav.g}" for cav in cavities if cav.is_critical]
+        [f"{cav.name}: {gfactor_str(cav)}" for cav in cavities if cav.is_critical]
     )
     unst = ", ".join(
         [
-            f"{cav.name}: g = {cav.g}"
+            f"{cav.name}: {gfactor_str(cav)}"
             for cav in cavities
             if not cav.is_stable and not cav.is_critical
         ]
@@ -3007,7 +3138,7 @@ def _invalid_trace_reason(cavities=None):
     else:
         msg += """
 - No cavities are present in the model. Note that cavity objects must be
-    explicitly added, they are NOT auto-generated from your configuration.
+  explicitly added, they are NOT auto-generated from your configuration.
         """
 
     return msg

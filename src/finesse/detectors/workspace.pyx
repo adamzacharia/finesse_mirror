@@ -42,6 +42,7 @@ cdef class DetectorWorkspace(ElementWorkspace):
         super().__init__(owner, values)
         self.sim = sim
         self.block_size = owner.dtype_size
+        self.ignore_sim_mask = False
 
     cpdef get_output(self):
         self.update_parameter_values()
@@ -64,15 +65,13 @@ cdef class DetectorWorkspace(ElementWorkspace):
 cdef class MaskedDetectorWorkspace(DetectorWorkspace):
     """Specialised workspace for detectors which support masking of modes.
 
-    This workspace provides a `unmasked_mode_indices` C pointer (only accessible from
-    other Cython code) which stores the non-masked HOM indices. This array
-    will be initialised via a call to `setup_mask` - something which should be
-    performed in the _get_workspace method of the relevant detector OR the
-    __init__ method of the relevant detector workspace.
+    This workspace provides a `unmasked_mode_indices` array (only accessible from
+    other Cython code) which stores the non-masked HOM indices. The size of this
+    array is given by the attribute `num_unmasked_homs`.
 
     If the detector mask is empty (i.e. no modes are being masked) then the
-    `unmasked_mode_indices` will simply be an array from `[0, Nhoms]` where `Nhoms` is
-    the total number of modes in the simulation.
+    `unmasked_mode_indices` will simply be an array from ``[0, Nhoms]`` where
+    ``Nhoms`` is the total number of modes in the simulation.
     """
     def __init__(self, owner, CarrierSignalMatrixSimulation sim, values=None):
         super().__init__(owner, sim, values)
@@ -90,7 +89,7 @@ cdef class MaskedDetectorWorkspace(DetectorWorkspace):
     @cython.boundscheck(False)
     @cython.wraparound(False)
     @cython.initializedcheck(False)
-    cpdef setup_mask(self):
+    cdef int setup_mask(self) except -1:
         cdef:
             int[:, ::1] mask
             Py_ssize_t N_mask
@@ -131,6 +130,8 @@ cdef class MaskedDetectorWorkspace(DetectorWorkspace):
                         )
                     self.unmasked_mode_indices[count] = i
                     count += 1
+
+        return 0
 
     cdef bint hom_in_modes(self, Py_ssize_t hom_idx):
         """Check whether a HOM index is in the non-masked modes of the detector."""

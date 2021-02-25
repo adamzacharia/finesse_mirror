@@ -70,13 +70,6 @@ class Mirror(Surface):
     Rc : float or container of two floats, optional
         The radius of curvature of the mirror (in metres); defaults to a flat mirror (`Rc=np.inf`).
         Astigmatic mirrors can also be set with `Rc=(Rcx, Rcy)`.
-
-    mass : float, optional
-        Mass of the mirror (in kilograms); defaults to ``numpy.inf`` to indicate a fixed surface.
-
-    signal_gain : float, optional
-        The gain applied to actuation signal input (in metres / volt), default is 1e-9 (1 nm per
-        volt).
     """
 
     def __init__(
@@ -88,11 +81,9 @@ class Mirror(Surface):
         phi=0,
         Rc=np.inf,
         xbeta=0,
-        ybeta=0,
-        mass=np.inf,
-        signal_gain=1e-9,
+        ybeta=0
     ):
-        super().__init__(name, R, T, L, phi, Rc, xbeta, ybeta, mass, signal_gain)
+        super().__init__(name, R, T, L, phi, Rc, xbeta, ybeta)
 
         self._add_port("p1", NodeType.OPTICAL)
         self.p1._add_node("i", NodeDirection.INPUT)
@@ -104,29 +95,31 @@ class Mirror(Surface):
 
         # Optic to optic couplings
         self._register_node_coupling(
-            "P1i_P1o", self.p1.i, self.p1.o, interaction_type=InteractionType.REFLECTION
+            "P1i_P1o", self.p1.i, self.p1.o,
+            interaction_type=InteractionType.REFLECTION,
+            #enabled_check=lambda: self.R > 0 and not self.R.is_changing
         )
         self._register_node_coupling(
-            "P2i_P2o", self.p2.i, self.p2.o, interaction_type=InteractionType.REFLECTION
+            "P2i_P2o", self.p2.i, self.p2.o,
+            interaction_type=InteractionType.REFLECTION,
+            #enabled_check=lambda: self.R > 0 and not self.R.is_changing
         )
         self._register_node_coupling(
-            "P1i_P2o",
-            self.p1.i,
-            self.p2.o,
+            "P1i_P2o", self.p1.i, self.p2.o,
             interaction_type=InteractionType.TRANSMISSION,
+            #enabled_check=lambda: self.T > 0 and not self.T.is_changing
         )
         self._register_node_coupling(
-            "P2i_P1o",
-            self.p2.i,
-            self.p1.o,
+            "P2i_P1o", self.p2.i, self.p1.o,
             interaction_type=InteractionType.TRANSMISSION,
+            #enabled_check=lambda: self.T > 0 and not self.T.is_changing
         )
 
         # Mirror motion couplings
         self._add_port("mech", NodeType.MECHANICAL)
         self.mech._add_node("z", NodeDirection.OUTPUT, dc_parameter=self.phi)
-        self.mech._add_node("yaw", NodeDirection.OUTPUT, dc_parameter=self.ybeta)
-        self.mech._add_node("pitch", NodeDirection.OUTPUT, dc_parameter=self.xbeta)
+        self.mech._add_node("yaw", NodeDirection.OUTPUT, dc_parameter=self.xbeta)
+        self.mech._add_node("pitch", NodeDirection.OUTPUT, dc_parameter=self.ybeta)
         self.mech._add_node("F_z", NodeDirection.INPUT)
         self.mech._add_node("F_yaw", NodeDirection.INPUT)
         self.mech._add_node("F_pitch", NodeDirection.INPUT)
@@ -136,9 +129,22 @@ class Mirror(Surface):
         self._register_node_coupling("P2i_Fz", self.p2.i, self.mech.F_z)
         self._register_node_coupling("P1o_Fz", self.p1.o, self.mech.F_z)
         self._register_node_coupling("P2o_Fz", self.p2.o, self.mech.F_z)
+        self._register_node_coupling("P1i_Fyaw", self.p1.i, self.mech.F_yaw)
+        self._register_node_coupling("P2i_Fyaw", self.p2.i, self.mech.F_yaw)
+        self._register_node_coupling("P1o_Fyaw", self.p1.o, self.mech.F_yaw)
+        self._register_node_coupling("P2o_Fyaw", self.p2.o, self.mech.F_yaw)
+        self._register_node_coupling("P1i_Fpitch", self.p1.i, self.mech.F_pitch)
+        self._register_node_coupling("P2i_Fpitch", self.p2.i, self.mech.F_pitch)
+        self._register_node_coupling("P1o_Fpitch", self.p1.o, self.mech.F_pitch)
+        self._register_node_coupling("P2o_Fpitch", self.p2.o, self.mech.F_pitch)
+
         # motion to optic coupling: phase coupling on reflection
         self._register_node_coupling("Z_P1o", self.mech.z, self.p1.o)
         self._register_node_coupling("Z_P2o", self.mech.z, self.p2.o)
+        self._register_node_coupling("yaw_P1o", self.mech.yaw, self.p1.o)
+        self._register_node_coupling("yaw_P2o", self.mech.yaw, self.p2.o)
+        self._register_node_coupling("pitch_P1o", self.mech.pitch, self.p1.o)
+        self._register_node_coupling("pitch_P2o", self.mech.pitch, self.p2.o)
 
         # Quantum noise injection from losses
         self._register_noise_output("P1o", self.p1.o, NoiseType.QUANTUM)
@@ -166,7 +172,7 @@ class Mirror(Surface):
 
         # reflection
         if self.interaction_type(from_node, to_node) == InteractionType.REFLECTION:
-            nr = refractive_index(from_node, symbolic=True) or 1
+            nr = refractive_index(from_node, symbolic=True)
 
             C = 2 * nr / Rc
             if from_node.port is self.p1:
@@ -174,8 +180,8 @@ class Mirror(Surface):
 
         # transmission
         else:
-            nr1 = refractive_index(from_node, symbolic=True) or 1
-            nr2 = refractive_index(to_node, symbolic=True) or 1
+            nr1 = refractive_index(from_node, symbolic=True)
+            nr2 = refractive_index(to_node, symbolic=True)
 
             C = (nr2 - nr1) / Rc
             if from_node.port is not self.p1:
@@ -354,8 +360,8 @@ class Mirror(Surface):
 
             ws = MirrorWorkspace(self, sim, refill)
             # This assumes that nr1/nr2 cannot change during a simulation
-            ws.nr1 = refractive_index(self.p1) or 1
-            ws.nr2 = refractive_index(self.p2) or 1
+            ws.nr1 = refractive_index(self.p1)
+            ws.nr2 = refractive_index(self.p2)
 
             ws.carrier.set_fill_function(mirror_carrier_fill)
             ws.signal.set_fill_function(mirror_signal_fill)
@@ -382,7 +388,7 @@ class Mirror(Surface):
                     beta_x=self.xbeta,
                     beta_x_factor=2,
                     beta_y=self.ybeta,
-                    beta_y_factor=2,
+                    beta_y_factor=-2,
                 )
                 ws.set_knm_info(
                     "P2i_P2o",
@@ -406,7 +412,7 @@ class Mirror(Surface):
                     beta_x=self.xbeta,
                     beta_x_factor=-(1 - ws.nr1 / ws.nr2),
                     beta_y=self.ybeta,
-                    beta_y_factor=-(1 - ws.nr1 / ws.nr2),
+                    beta_y_factor=(1 - ws.nr1 / ws.nr2),
                 )
                 ws.set_knm_info(
                     "P2i_P1o",
@@ -416,9 +422,9 @@ class Mirror(Surface):
                     nr_to=ws.nr1,
                     is_transmission=True,
                     beta_x=self.xbeta,
-                    beta_x_factor=(1 - ws.nr2 / ws.nr1),
+                    beta_x_factor=-(1 - ws.nr2 / ws.nr1),
                     beta_y=self.ybeta,
-                    beta_y_factor=(1 - ws.nr2 / ws.nr1),
+                    beta_y_factor=-(1 - ws.nr2 / ws.nr1),
                 )
 
             if sim.signal:
