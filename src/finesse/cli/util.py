@@ -13,7 +13,7 @@ from ..script.exceptions import KatScriptError
 
 def set_verbosity(ctx, option, value):
     """Callback to set stdout verbosity for root CLI command."""
-    if not value:
+    if value is None:
         return
 
     state = ctx.ensure_object(KatState)
@@ -26,6 +26,14 @@ def set_verbosity(ctx, option, value):
         raise ValueError("Unsupported option.")
 
     state.verbosity = state.VERBOSITY_DEFAULT + offset
+
+
+def set_fancy_error_formatting(ctx, option, value):
+    if not value:
+        return
+
+    state = ctx.ensure_object(KatState)
+    state.fancy_errors = value
 
 
 def set_debug(ctx, option, value):
@@ -78,7 +86,7 @@ def plot_graph(state, network, layout, graphviz=False):
         plot_nx_graph(network, layout)
 
 
-def _format_kat_exception(exception):
+def _fancy_format_kat_error(exception):
     """Format each marked error in red."""
     assert isinstance(exception, KatScriptError)
 
@@ -98,7 +106,11 @@ def _format_kat_exception(exception):
             else:
                 chunkfg = None
             chunktxt = exception.container.script(bounds)
-            # Don't style empty text, so we can avoid adding empty lines.
+
+            if is_error and len(chunktxt) == chunktxt.count(" "):
+                # Error chunk is just spaces. Replace with interpunct.
+                chunktxt = "·" * len(chunktxt)
+
             line += click.style(chunktxt, fg=chunkfg)
 
         # Get rid of trailing newline.
@@ -190,6 +202,14 @@ quiet_option = click.option(
     expose_value=False,
     is_eager=True,
     help="Decrease verbosity of log output (can be specified multiple times).",
+)
+fancy_error_option = click.option(
+    "--fancy-errors/--no-fancy-errors",
+    is_flag=True,
+    default=True,
+    callback=set_fancy_error_formatting,
+    expose_value=False,
+    help="Highlight script error locations in red rather than marking them on the following line.",
 )
 debug_option = click.option(
     "--debug",
@@ -287,6 +307,10 @@ class KatState:
     VERBOSITY_DEFAULT = logging.WARNING
 
     def __init__(self):
+        # Fancy error flag. This is NOT the default value for the CLI - it is set on by default via
+        # the @fancy_error_option decorators.
+        self.fancy_errors = False
+
         # Set up the Finesse logger.
         self.logger = logging.getLogger(PROGRAM)
         self.handler = ClickLogHandler()
@@ -359,8 +383,8 @@ class KatState:
             trace = "".join(format_exception(etype, None, tb))
             self.print(trace, indent=1)
 
-        if isinstance(exception_or_msg, KatScriptError):
-            msg = _format_kat_exception(exception_or_msg)
+        if self.fancy_errors and isinstance(exception_or_msg, KatScriptError):
+            msg = _fancy_format_kat_error(exception_or_msg)
             fg = None
         else:
             # Format the whole error as red.

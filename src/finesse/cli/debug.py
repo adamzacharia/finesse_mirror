@@ -8,6 +8,7 @@ from .util import (
     legacy_option,
     verbose_option,
     quiet_option,
+    fancy_error_option,
     debug_option,
     log_exclude_option,
     graph_layout_argument,
@@ -32,6 +33,7 @@ def debug(ctx):
 @legacy_option
 @verbose_option
 @quiet_option
+@fancy_error_option
 @debug_option
 @log_exclude_option
 @click.pass_context
@@ -63,6 +65,7 @@ def run_debug(
 @graphviz_option
 @verbose_option
 @quiet_option
+@fancy_error_option
 @debug_option
 @log_exclude_option
 @click.pass_context
