@@ -1,6 +1,3 @@
-# DO NOT AUTOFORMAT THIS FILE - it contains code purposefully indented and delimited for clarity of
-# parser rules!
-
 """Kat parser to convert tokens to productions.
 
 This is a recursive descent parser, providing unlimited lookahead capabilities to allow arbitrary
