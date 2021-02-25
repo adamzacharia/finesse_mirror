@@ -34,6 +34,25 @@ build/manylinux/3.9:
   variables:
     PYBIN: /opt/python/cp39-cp39/bin
 
+# A build with special flags set on Cython extensions to enable debugging.
+build/debug:
+  stage: build
+  image: python:3.9
+  needs: []
+  script:
+    - apt update
+    - apt install -y libsuitesparse-dev
+    - pip3 install -r requirements-build.txt
+    # Install editable mode so in-place pyx files are picked up by coverage.
+    - pip3 install -e .
+    # Build Cython extensions with coverage support.
+    - python3 setup.py build_ext --force --inplace --define CYTHON_TRACE --define CYTHON_TRACE_NOGIL
+    # Make a platform-specific wheel.
+    - python3 setup.py bdist_wheel -d wheelhouse
+  artifacts:
+    paths:
+      - wheelhouse
+
 ##############
 # Test stage #
 ##############
@@ -81,28 +100,22 @@ test/3.9/validation:
 
 # Test coverage report generation. The report is used to show coverage details in merge request diff
 # views. See https://docs.gitlab.com/ee/user/project/merge_requests/test_coverage_visualization.html.
-# Some configuration here also based on https://github.com/lpsinger/ligo.skymap/blob/master/.gitlab-ci.yml.
-#
-# Note that this performs its own build because creating coverage report involves rebuilding the
-# Cython extensions with special flags anyway.
 test/coverage:
   stage: test
-  needs: []
-  image: quay.io/pypa/manylinux2014_x86_64
-  variables:
-    PYBIN: /opt/python/cp39-cp39/bin
+  needs:
+    - build/debug
+  image: python:3.9
   script:
-    - yum install -y suitesparse-devel
-    - ${PYBIN}/pip install -r requirements-build.txt
-    - ${PYBIN}/pip install -r requirements-test.txt
-    # Install editable mode so in-place pyx files are picked up by coverage.
-    - ${PYBIN}/pip install -e .
-    # Build Cython extensions with coverage support.
-    - ${PYBIN}/python setup.py build_ext --force --inplace --define CYTHON_TRACE --define CYTHON_TRACE_NOGIL
+    # Dependencies for the wheel provided by the debug build.
+    - apt update
+    - apt install -y libsuitesparse-dev
+    # Dependencies for running the tests.
+    - pip3 install -r requirements-test.txt
+    - pip3 install wheelhouse/finesse-*.whl
     # Run all tests and generate Cobertura XML formatted coverage report.
-    - ${PYBIN}/pytest --cov=finesse --cov-config=setup.cfg --cov-report=xml tests
+    - pytest --cov=finesse --cov-config=setup.cfg --cov-report=xml tests
     # Generate human readable coverage report.
-    - ${PYBIN}/pycobertura show coverage.xml  # Necessary so the GitLab CI regex picks up the total.
+    - pycobertura show coverage.xml  # Necessary so the GitLab CI regex picks up the total.
   coverage: '/^TOTAL\s+.*\s+(\d+\.?\d*)%/'  # Regex to allow GitLab to extract and display coverage.
   artifacts:
     reports:
