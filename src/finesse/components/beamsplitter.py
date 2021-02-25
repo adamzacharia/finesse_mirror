@@ -155,22 +155,51 @@ class Beamsplitter(Surface):
 
         # mirror motion couplings
         self._add_port("mech", NodeType.MECHANICAL)
-        self.mech._add_node("z", NodeDirection.OUTPUT)
+        self.mech._add_node("z", NodeDirection.OUTPUT, dc_parameter=self.phi)
+        self.mech._add_node("yaw", NodeDirection.OUTPUT, dc_parameter=self.xbeta)
+        self.mech._add_node("pitch", NodeDirection.OUTPUT, dc_parameter=self.ybeta)
+        self.mech._add_node("F_z", NodeDirection.INPUT)
+        self.mech._add_node("F_yaw", NodeDirection.INPUT)
+        self.mech._add_node("F_pitch", NodeDirection.INPUT)
 
         # optic to motion couplings
-        self._register_node_coupling("P1i_Fz", self.p1.i, self.mech.z)
-        self._register_node_coupling("P2i_Fz", self.p2.i, self.mech.z)
-        self._register_node_coupling("P3i_Fz", self.p3.i, self.mech.z)
-        self._register_node_coupling("P4i_Fz", self.p4.i, self.mech.z)
-        self._register_node_coupling("P1o_Fz", self.p1.o, self.mech.z)
-        self._register_node_coupling("P2o_Fz", self.p2.o, self.mech.z)
-        self._register_node_coupling("P3o_Fz", self.p3.o, self.mech.z)
-        self._register_node_coupling("P4o_Fz", self.p4.o, self.mech.z)
+        self._register_node_coupling("P1i_Fz", self.p1.i, self.mech.F_z)
+        self._register_node_coupling("P2i_Fz", self.p2.i, self.mech.F_z)
+        self._register_node_coupling("P3i_Fz", self.p3.i, self.mech.F_z)
+        self._register_node_coupling("P4i_Fz", self.p4.i, self.mech.F_z)
+        self._register_node_coupling("P1o_Fz", self.p1.o, self.mech.F_z)
+        self._register_node_coupling("P2o_Fz", self.p2.o, self.mech.F_z)
+        self._register_node_coupling("P3o_Fz", self.p3.o, self.mech.F_z)
+        self._register_node_coupling("P4o_Fz", self.p4.o, self.mech.F_z)
+        self._register_node_coupling("P1i_Fyaw", self.p1.i, self.mech.F_yaw)
+        self._register_node_coupling("P2i_Fyaw", self.p2.i, self.mech.F_yaw)
+        self._register_node_coupling("P3i_Fyaw", self.p3.i, self.mech.F_yaw)
+        self._register_node_coupling("P4i_Fyaw", self.p4.i, self.mech.F_yaw)
+        self._register_node_coupling("P1o_Fyaw", self.p1.o, self.mech.F_yaw)
+        self._register_node_coupling("P2o_Fyaw", self.p2.o, self.mech.F_yaw)
+        self._register_node_coupling("P3o_Fyaw", self.p3.o, self.mech.F_yaw)
+        self._register_node_coupling("P4o_Fyaw", self.p4.o, self.mech.F_yaw)
+        self._register_node_coupling("P1i_Fpitch", self.p1.i, self.mech.F_pitch)
+        self._register_node_coupling("P2i_Fpitch", self.p2.i, self.mech.F_pitch)
+        self._register_node_coupling("P3i_Fpitch", self.p3.i, self.mech.F_pitch)
+        self._register_node_coupling("P4i_Fpitch", self.p4.i, self.mech.F_pitch)
+        self._register_node_coupling("P1o_Fpitch", self.p1.o, self.mech.F_pitch)
+        self._register_node_coupling("P2o_Fpitch", self.p2.o, self.mech.F_pitch)
+        self._register_node_coupling("P3o_Fpitch", self.p3.o, self.mech.F_pitch)
+        self._register_node_coupling("P4o_Fpitch", self.p4.o, self.mech.F_pitch)
         # motion to optic couplings: phase coupling on reflection
         self._register_node_coupling("Z_P1o", self.mech.z, self.p1.o)
         self._register_node_coupling("Z_P2o", self.mech.z, self.p2.o)
         self._register_node_coupling("Z_P3o", self.mech.z, self.p3.o)
         self._register_node_coupling("Z_P4o", self.mech.z, self.p4.o)
+        self._register_node_coupling("yaw_P1o", self.mech.yaw, self.p1.o)
+        self._register_node_coupling("yaw_P2o", self.mech.yaw, self.p2.o)
+        self._register_node_coupling("yaw_P3o", self.mech.yaw, self.p3.o)
+        self._register_node_coupling("yaw_P4o", self.mech.yaw, self.p4.o)
+        self._register_node_coupling("pitch_P1o", self.mech.pitch, self.p1.o)
+        self._register_node_coupling("pitch_P2o", self.mech.pitch, self.p2.o)
+        self._register_node_coupling("pitch_P3o", self.mech.pitch, self.p3.o)
+        self._register_node_coupling("pitch_P4o", self.mech.pitch, self.p4.o)
 
         # NOTE (pjj) temporarily moved after add_port, as validator depends on ports
         #            being present. Same fix as below.
@@ -649,7 +678,7 @@ class Beamsplitter(Surface):
                 beta_x=self.xbeta,
                 beta_x_factor=2,
                 beta_y=self.ybeta,
-                beta_y_factor=2 * cos_alpha,
+                beta_y_factor=-2 * cos_alpha,
                 abcd_x=ws.abcd_p1p2_x,
                 abcd_y=ws.abcd_p1p2_y,
             )
@@ -662,7 +691,7 @@ class Beamsplitter(Surface):
                 beta_x=self.xbeta,
                 beta_x_factor=2,
                 beta_y=self.ybeta,
-                beta_y_factor=2 * cos_alpha,
+                beta_y_factor=-2 * cos_alpha,
                 abcd_x=ws.abcd_p2p1_x,
                 abcd_y=ws.abcd_p2p1_y,
             )
@@ -675,7 +704,7 @@ class Beamsplitter(Surface):
                 beta_x=self.xbeta,
                 beta_x_factor=2,
                 beta_y=self.ybeta,
-                beta_y_factor=-2 * cos_alpha2,
+                beta_y_factor=2 * cos_alpha2,
                 abcd_x=ws.abcd_p3p4_x,
                 abcd_y=ws.abcd_p3p4_y,
             )
@@ -688,7 +717,7 @@ class Beamsplitter(Surface):
                 beta_x=self.xbeta,
                 beta_x_factor=2,
                 beta_y=self.ybeta,
-                beta_y_factor=-2 * cos_alpha2,
+                beta_y_factor=2 * cos_alpha2,
                 abcd_x=ws.abcd_p4p3_x,
                 abcd_y=ws.abcd_p4p3_y,
             )
@@ -701,7 +730,7 @@ class Beamsplitter(Surface):
                 beta_x=self.xbeta,
                 beta_x_factor=-(1 - ws.nr1 / ws.nr2),
                 beta_y=self.ybeta,
-                beta_y_factor=-(1 - ws.nr1 / ws.nr2),
+                beta_y_factor=(1 - ws.nr1 / ws.nr2),
                 abcd_x=ws.abcd_p1p3_x,
                 abcd_y=ws.abcd_p1p3_y,
             )
@@ -712,9 +741,9 @@ class Beamsplitter(Surface):
                 nr_from=ws.nr2,
                 nr_to=ws.nr1,
                 beta_x=self.xbeta,
-                beta_x_factor=(1 - ws.nr2 / ws.nr1),
+                beta_x_factor=-(1 - ws.nr2 / ws.nr1),
                 beta_y=self.ybeta,
-                beta_y_factor=(1 - ws.nr2 / ws.nr1),
+                beta_y_factor=-(1 - ws.nr2 / ws.nr1),
                 abcd_x=ws.abcd_p3p1_x,
                 abcd_y=ws.abcd_p3p1_y,
             )
@@ -727,7 +756,7 @@ class Beamsplitter(Surface):
                 beta_x=self.xbeta,
                 beta_x_factor=-(1 - ws.nr1 / ws.nr2),
                 beta_y=self.ybeta,
-                beta_y_factor=-(1 - ws.nr1 / ws.nr2),
+                beta_y_factor=(1 - ws.nr1 / ws.nr2),
                 abcd_x=ws.abcd_p2p4_x,
                 abcd_y=ws.abcd_p2p4_y,
             )
@@ -738,31 +767,11 @@ class Beamsplitter(Surface):
                 nr_from=ws.nr2,
                 nr_to=ws.nr1,
                 beta_x=self.xbeta,
-                beta_x_factor=(1 - ws.nr2 / ws.nr1),
+                beta_x_factor=-(1 - ws.nr2 / ws.nr1),
                 beta_y=self.ybeta,
-                beta_y_factor=(1 - ws.nr2 / ws.nr1),
+                beta_y_factor=-(1 - ws.nr2 / ws.nr1),
                 abcd_x=ws.abcd_p4p2_x,
                 abcd_y=ws.abcd_p4p2_y,
             )
 
         return ws
-
-    def _fill_qnoise_rhs(self, sim):
-        ws = sim.ws[self]
-        if sim.is_modal:
-            for freq in sim.frequencies:
-                for k in range(sim.nhoms):
-                    L1 = self.R * ws.K21_loss[k] + self.T * ws.K31_loss[k]
-                    L2 = self.R * ws.K12_loss[k] + self.T * ws.K42_loss[k]
-                    L3 = self.R * ws.K43_loss[k] + self.T * ws.K13_loss[k]
-                    L4 = self.R * ws.K34_loss[k] + self.T * ws.K24_loss[k]
-                    # TODO, can't access matrix like this!
-                    sim.Mq[sim.field(self.p1.o, freq.index, k)] = (L1 + self.L) / 2
-                    sim.Mq[sim.field(self.p2.o, freq.index, k)] = (L2 + self.L) / 2
-                    sim.Mq[sim.field(self.p3.o, freq.index, k)] = (L3 + self.L) / 2
-                    sim.Mq[sim.field(self.p4.o, freq.index, k)] = (L4 + self.L) / 2
-        else:
-            for freq in sim.frequencies:
-                # TODO, can't access matrix like this!
-                sim.Mq[sim.field(self.p1.o, freq.index, 0)] = self.L / 2
-                sim.Mq[sim.field(self.p2.o, freq.index, 0)] = self.L / 2

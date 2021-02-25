@@ -150,6 +150,10 @@ cdef class ModulatorWorkspace(KnmConnectorWorkspace):
         
         if owner.mod_type == "am":
             assert(self.order == 1)
+            if self.amp_signal_enabled:
+                raise NotImplementedError("amplitude signal injection not supported yet with amplitude modulators")
+            if self.phs_signal_enabled:
+                raise NotImplementedError("phase signal injection not supported yet with amplitude modulators")
             self.mod_type = ModulatorType.AMPLITUDE
         elif owner.mod_type == "pm":
             self.mod_type = ModulatorType.PHASE
@@ -290,7 +294,7 @@ cdef object fill_phase_mod_phs_2_optical_signals(
     # 1 - Get each carrier coupling order
     # 2 - compute the factor i*k*midx/2
     # 3 - get the upper and lower sidebands around the outgoing carrier frequency
-    # 4 - apply this amplitude modulation only around incoming carrier that gets coupled
+    # 4 - apply this phase modulation only around incoming carrier that gets coupled
     for i in range(ws.N_car_coupling_orders):
         mco = (ws.car_coupling_orders + i)
         # get audio sidebands
