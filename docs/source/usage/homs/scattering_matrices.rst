@@ -37,7 +37,7 @@ up to a `maxtem` of 5 (see :ref:`selecting_modes`):
     import finesse
     finesse.configure(plotting=True)
 
-    from finesse.knm import make_scatter_matrix
+    from finesse.knm.tools import make_scatter_matrix
 
     # Non-astigmatic beam with 20% mismatch in w0
     # from input to output

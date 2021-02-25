@@ -1,5 +1,5 @@
 from finesse.cymath cimport complex_t
-from finesse.cymath.complex cimport conj, cexp, ceq
+from finesse.cymath.complex cimport conj, cexp, ceq, creal, cimag, cabs
 from finesse.cymath.math cimport fabs, radians, degrees
 from finesse.cymath.gaussbeam cimport gouy, transform_q
 from finesse.cmatrix cimport SubCCSView, SubCCSView1DArray, SubCCSView2DArray
@@ -254,7 +254,7 @@ cdef object c_space_signal_fill(ConnectorWorkspace cws):
         int n, m, i
         double ni, mi, gouy
         frequency_info_t *frequencies
-        
+
     frequencies = ws.sim.signal.optical_frequencies.frequency_info
     size = ws.sim.signal.optical_frequencies.size
 
@@ -330,7 +330,7 @@ cdef inline void amplitude_signal_fill(
         const complex_t* c_p2_o = NULL
         # Just some pure amplitude modulate whatever
         # is coming out of the space ports
-        complex_t z = 0.5 
+        complex_t z = 0.5
 
     # Here we use the outgoing carrier field at each port.
     # This ensures that we include any gouy phase terms, etc.
@@ -444,22 +444,41 @@ cdef int c_set_gouy_phase(ConnectorWorkspace cws) except -1:
         ws.abcd, q_p1o.qy, nr, nr
     )
 
+    # Can't have mismatches across spaces, these must occur at
+    # components, so if a mismatch is present then report a bug
+    # with an informative error message.
     if not ceq(q_p2i.qx, qx_p1o_propagated):
+        node1_name = list(ws.sim.carrier.nodes.keys())[ws.P1i_id]
+        node2_name = list(ws.sim.carrier.nodes.keys())[ws.P2o_id]
+        z_diff = fabs(creal(q_p2i.qx) - creal(qx_p1o_propagated))
+        zr_diff = fabs(cimag(q_p2i.qx) - cimag(qx_p1o_propagated))
+        mag_diff = cabs(q_p2i.qx - qx_p1o_propagated)
         raise RuntimeError(
-            f"Mismatch in space: {ws.owner.name} from p1 -> p2:"
-            f"\n\tSTORED qx @ p2 = {q_p2i.qx}"
-            f"\n\tEXPECTED qx = {qx_p1o_propagated}"
-            f"\n\t\tgiven qx @ p1 = {q_p1o.qx},"
-            f"\n\t\twith ABCD = {ws.abcd.base}"
+            f"Bug encountered! Mismatch in space {ws.owner.name} "
+            f"from {node1_name} -> {node2_name}:"
+            f"\n    STORED qx @ {node2_name} = {q_p2i.qx}"
+            f"\n    EXPECTED qx = {qx_p1o_propagated}"
+            f"\n        given qx @ {node1_name} = {q_p1o.qx},"
+            f"\n        with ABCD = {ws.abcd.base.tolist()}"
+            f"\n    DIFFERENCES: |z2 - z1| = {z_diff}, |zr2 - zr1| = {zr_diff};"
+            f"\n                 |q1 - q2| = {mag_diff}"
         )
 
     if not ceq(q_p2i.qy, qy_p1o_propagated):
+        node1_name = list(ws.sim.carrier.nodes.keys())[ws.P1i_id]
+        node2_name = list(ws.sim.carrier.nodes.keys())[ws.P2o_id]
+        z_diff = fabs(creal(q_p2i.qy) - creal(qy_p1o_propagated))
+        zr_diff = fabs(cimag(q_p2i.qy) - cimag(qy_p1o_propagated))
+        mag_diff = cabs(q_p2i.qy - qy_p1o_propagated)
         raise RuntimeError(
-            f"Mismatch in space: {ws.owner.name} from p1 -> p2:"
-            f"\n\tSTORED qy @ p2 = {q_p2i.qy}"
+            f"Bug encountered! Mismatch in space: {ws.owner.name} "
+            f"from {node1_name} -> {node2_name}:"
+            f"\n\tSTORED qy @ {node2_name} = {q_p2i.qy}"
             f"\n\tEXPECTED qy = {qy_p1o_propagated}"
-            f"\n\t\tgiven qy @ p1 = {q_p1o.qy},"
-            f"\n\t\twith ABCD = {ws.abcd.base}"
+            f"\n\t\tgiven qy @ {node1_name} = {q_p1o.qy},"
+            f"\n\t\twith ABCD = {ws.abcd.base.tolist()}"
+            f"\n    DIFFERENCES: |z2 - z1| = {z_diff}, |zr2 - zr1| = {zr_diff};"
+            f"\n                 |q1 - q2| = {mag_diff}"
         )
 
     ws.owner.gouy_x = degrees(
