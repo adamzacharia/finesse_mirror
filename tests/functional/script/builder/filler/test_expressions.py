@@ -41,8 +41,8 @@ def builder(builder):
                     node [
                         id 2
                         label ".script.0.0"
+                        token "'+'"
                         type "EXPRESSION"
-                        operator_token "'+'"
                     ]
                     node [
                         id 3

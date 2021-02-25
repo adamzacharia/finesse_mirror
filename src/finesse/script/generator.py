@@ -38,37 +38,36 @@ class KatUnbuilder:
         extra = scriptsorted(data.get("extra_tokens", []))
 
         if nodetype in KatNodeType.GENERATOR_TERMINAL_NODES:
-            return data["token"]
+            value = data["token"]
+
+            # Detect kwargs.
+            if "key_token" in data:
+                value = KatKwarg(
+                    name=data["key_token"], value=value, extra=data["extra_tokens"]
+                )
         elif nodetype == KatNodeType.ELEMENT:
-            return KatElement(
+            value = KatElement(
                 directive=data["token"],
                 arguments=arguments,
                 extra=extra,
                 name=data.get("name_token"),
             )
         elif nodetype == KatNodeType.FUNCTION:
-            return KatFunction(
+            value = KatFunction(
                 directive=data["token"], arguments=arguments, extra=extra
             )
-        elif nodetype == KatNodeType.ARGUMENT:
-            return KatKwarg(
-                name=data.get("key_token"),
-                value=self.item(graph.dependent_argument_value_node(node), graph),
-                extra=data.get("extra_tokens", []),
-            )
         elif nodetype == KatNodeType.GROUPED_EXPRESSION:
-            expression = self.item(graph.grouped_expression_contents_node(node), graph)
-            return KatGroupedExpression(expression=expression, extra=extra)
+            value = KatGroupedExpression(arguments=arguments, extra=extra)
         elif nodetype == KatNodeType.EXPRESSION:
-            operator = self.item(data["operator_token"], graph)
-            # Arguments are already in order.
-            assert len(arguments) == 2
-            lhs, rhs = arguments
-            return KatExpression(operator=operator, lhs=lhs, rhs=rhs)
+            value = KatExpression(
+                operator=data["token"], arguments=arguments, extra=extra
+            )
         elif nodetype == KatNodeType.ARRAY:
-            return KatArray(arguments=arguments, extra=extra)
+            value = KatArray(arguments=arguments, extra=extra)
+        else:
+            raise RuntimeError(f"don't know how to generate '{nodetype}'")
 
-        raise RuntimeError(f"don't know how to generate '{nodetype}'")
+        return value
 
 
 class KatUnparser:

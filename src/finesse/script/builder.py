@@ -239,7 +239,7 @@ class KatBuilder:
 
     def _fill_expression(self, expression, path):
         operator_token = expression.operator
-        attributes = {"type": KatNodeType.EXPRESSION, "operator_token": operator_token}
+        attributes = {"type": KatNodeType.EXPRESSION, "token": operator_token}
         if operator_token.value not in self.spec.binary_operators:
             raise KatFillError(
                 f"unknown expression operator '{operator_token.raw_value}'",
@@ -504,7 +504,7 @@ class KatBuilder:
                     raise KatParameterCompilationError(e, self.script, node, self.graph)
                 LOGGER.debug(f"parameter {node} targets {target} by reference")
         elif nodetype == KatNodeType.EXPRESSION:
-            operator = self.spec.binary_operators[data["operator_token"].value]
+            operator = self.spec.binary_operators[data["token"].value]
             arguments = compiled_arguments()
             # Arguments are already in order.
             assert len(arguments) == 2
