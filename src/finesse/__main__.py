@@ -6,11 +6,21 @@ import click
 from click_default_group import DefaultGroup
 
 from . import __version__, PROGRAM, DESCRIPTION
-from .cli.model import run, info, path, graph, mismatches, trace, trace_animation
-from .cli.config import config, config_edit, config_reset
-from .cli.script import convert
-from .cli.debug import debug
-from .cli.util import print_banner
+from .cli import (
+    run,
+    info,
+    path,
+    graph,
+    mismatches,
+    trace,
+    trace_animation,
+    config,
+    config_edit,
+    config_reset,
+    convert,
+    debug,
+    print_banner,
+)
 
 
 @click.group(cls=DefaultGroup, default="run", help=DESCRIPTION)

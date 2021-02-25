@@ -5,7 +5,7 @@ from collections import defaultdict
 import click
 
 from .. import __version__, PROGRAM
-from ..__main__ import (
+from ..cli import (
     KatState,
     input_file_argument,
     graph_layout_argument,
@@ -245,6 +245,19 @@ def build(
             edge_attrs=edge_attr,
             graphviz=graphviz,
         )
+
+
+@kat_script.command()
+@verbose_option
+@quiet_option
+@debug_option
+@click.pass_context
+def shell(ctx):
+    """Start an interactive Finesse shell."""
+    from ..script.shell import KatShell
+
+    repl = KatShell()
+    repl.cmdloop()
 
 
 if __name__ == "__main__":
