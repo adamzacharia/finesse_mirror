@@ -16,7 +16,6 @@ from ..exceptions import (
     ModelAttributeError,
     ModelParameterDefaultValueError,
 )
-from .spec import KatSpec
 from .graph import KatGraph, KatNodeType, KatEdgeType
 from .containers import (
     KatToken,
@@ -34,35 +33,9 @@ from .containers import (
 )
 from .parser import KatParser
 from .exceptions import KatScriptError
-from .util import duplicates
+from .util import duplicates, merge_attributes
 
 LOGGER = logging.getLogger(__name__)
-
-
-def _merge_attributes(attr1, attr2):
-    """Deep dict merge."""
-    out = {}
-    secondkeys = set(attr2)
-
-    # Add keys in attr1 and optionally attr2.
-    for key, value in attr1.items():
-        if isinstance(value, list):
-            value = [*value, *attr2.get(key, [])]
-        elif isinstance(value, tuple):
-            value = (*value, *attr2.get(key, ()))
-        elif key in attr2:
-            raise ValueError(
-                f"don't know how to merge {type(value)} and {type(attr2[key])}"
-            )
-
-        out[key] = value
-        secondkeys.discard(key)
-
-    # Add keys only in attr2.
-    for key in secondkeys:
-        out[key] = attr2[key]
-
-    return out
 
 
 class KatBuilder:
@@ -86,6 +59,8 @@ class KatBuilder:
 
     def __init__(self, spec=None):
         if spec is None:
+            from .spec import KatSpec
+
             spec = KatSpec()
 
         self.spec = spec
@@ -146,7 +121,7 @@ class KatBuilder:
                 f"don't know how to handle a '{value.__class__.__name__}' item"
             )
 
-        attributes = _merge_attributes(
+        attributes = merge_attributes(
             attributes, getattr(self, attribute_filler)(value, path)
         )
         self.graph.add_node(path, **attributes)

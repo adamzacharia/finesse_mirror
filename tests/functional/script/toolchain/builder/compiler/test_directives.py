@@ -1,0 +1,111 @@
+import pytest
+from ....util import dedent_multiline
+
+
+def myfunc(model, *args, **kwargs):
+    # Convert kwarg dict into items tuple so it's hashable.
+    model.semaphores.append((args, tuple(kwargs.items())))
+
+
+@pytest.fixture
+def builder(builder, fake_element_cls):
+    builder.spec.register_element(("fake_element",), fake_element_cls)
+
+    builder.spec.register_command(
+        "fake_command", myfunc, {"singular": False, "callspec": {"exclude": []}}
+    )
+
+    builder.spec.binary_operators["-"] = lambda a, b: a - b
+
+    return builder
+
+
+@pytest.mark.parametrize(
+    "script,element_def",
+    (
+        pytest.param(
+            "fake_element myelement 1", ("myelement", 1), id="element with arg",
+        ),
+        pytest.param(
+            "fake_element myelement a=1", ("myelement", 1), id="element with kwarg",
+        ),
+    ),
+)
+def test_element(model_matcher, fake_element_cls, script, element_def):
+    model_matcher(script, [fake_element_cls(*element_def)], [])
+
+
+@pytest.mark.parametrize(
+    "script,element_defs",
+    (
+        pytest.param(
+            dedent_multiline(
+                """
+                fake_element myelement1 1
+                fake_element myelement2 1-&myelement1.a
+                """
+            ),
+            [("myelement1", 1), ("myelement2", 0)],
+        ),
+    ),
+)
+def test_argument_reference(model_matcher, fake_element_cls, script, element_defs):
+    model_matcher(script, [fake_element_cls(*defs) for defs in element_defs], [])
+
+
+@pytest.mark.xfail(reason="self-referencing not implemented yet")
+@pytest.mark.parametrize(
+    "script,element_def",
+    (
+        pytest.param(
+            "fake_element myelement 1 1-&myelement.a",
+            ("myelement", 1),
+            id="element with arg self-reference to arg",
+        ),
+        pytest.param(
+            "fake_element myelement 1 b=1-&myelement.a",
+            ("myelement", 1),
+            id="element with kwarg self-reference to arg",
+        ),
+        pytest.param(
+            "fake_element myelement a=1 b=1-&myelement.a",
+            ("myelement", 1),
+            id="element with kwarg self-reference to kwarg",
+        ),
+    ),
+)
+def test_self_referencing_element(model_matcher, fake_element_cls, script, element_def):
+    model_matcher(script, [fake_element_cls(*element_def)], [])
+
+
+@pytest.mark.parametrize(
+    "script,semaphore",
+    (pytest.param("fake_command(1, 2, c=3)", ((1, 2), (("c", 3),)), id="command"),),
+)
+def test_function(model_matcher, script, semaphore):
+    model_matcher(script, [], [semaphore])
+
+
+@pytest.mark.parametrize(
+    "script,element_defs,semaphores",
+    (
+        pytest.param(
+            dedent_multiline(
+                """
+                fake_element myelement1 1
+                fake_element myelement2 2
+                fake_command(1, 2, c=3)
+                fake_element myelement3 3
+                fake_command(4, 5, d=6)
+                """
+            ),
+            [("myelement1", 1), ("myelement2", 2), ("myelement3", 3),],
+            [((1, 2), (("c", 3),)), ((4, 5), (("d", 6),))],
+            id="elements and functions",
+        ),
+    ),
+)
+def test_script(model_matcher, fake_element_cls, script, element_defs, semaphores):
+    model_matcher(
+        script, [fake_element_cls(*defs) for defs in element_defs], semaphores
+    )

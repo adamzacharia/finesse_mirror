@@ -43,3 +43,29 @@ def duplicates(items, key=None):
     for item in items:
         groups[key(item)].append(item)
     return [(k, v) for k, v in groups.items() if len(v) > 1]
+
+
+def merge_attributes(attr1, attr2):
+    """Deep dict merge."""
+    out = {}
+    secondkeys = set(attr2)
+
+    # Add keys in attr1 and optionally attr2.
+    for key, value in attr1.items():
+        if isinstance(value, list):
+            value = [*value, *attr2.get(key, [])]
+        elif isinstance(value, tuple):
+            value = (*value, *attr2.get(key, ()))
+        elif key in attr2:
+            raise ValueError(
+                f"don't know how to merge {type(value)} and {type(attr2[key])}"
+            )
+
+        out[key] = value
+        secondkeys.discard(key)
+
+    # Add keys only in attr2.
+    for key in secondkeys:
+        out[key] = attr2[key]
+
+    return out

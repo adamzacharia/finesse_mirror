@@ -59,12 +59,6 @@ class KatGraph(nx.DiGraph):
     def root_directive_graph(self):
         return self.subgraph(self.root_directive_nodes())
 
-    def item(self, node):
-        from .generator import KatUnbuilder
-
-        unbuilder = KatUnbuilder()
-        return unbuilder.item(node, self)
-
     def _node_view(self, nodes, data=False, default=None):
         """Return a node view in the same way that calling :class:`nx.DiGraph.nodes` would."""
         nodegraph = self.subgraph(nodes)

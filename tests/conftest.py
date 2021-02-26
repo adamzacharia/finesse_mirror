@@ -1,8 +1,5 @@
 """Test fixtures shared by all tests."""
 
-import pytest
-from finesse import Model
-
 
 def pytest_addoption(parser):
     # Add an option to change the Hypothesis max_examples setting.
@@ -25,8 +22,3 @@ def pytest_configure(config):
         )
 
         hypothesis.settings.load_profile("hypothesis-overridden")
-
-
-@pytest.fixture
-def model():
-    return Model()

@@ -180,6 +180,14 @@ class BaseSpec(metaclass=abc.ABCMeta):
 
             self.analyses[alias] = adapter
 
+    def element_adapter_by_type(self, ptype):
+        """Get element adapter given its Python type."""
+        for adapter in self.elements.values():
+            if adapter.ptype == ptype:
+                return adapter
+
+        raise ValueError(f"Could not find adapter for element '{ptype!r}'")
+
     def match_fuzzy_directive(self, search, limit=3, cutoff=0.5):
         """Get the directives that most closely match the specified string.
 

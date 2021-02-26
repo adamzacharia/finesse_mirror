@@ -389,6 +389,15 @@ class KatStringToken(BaseCustomToken):
 
 
 @dataclass(eq=True)
+class KatNoneToken(BaseCustomToken):
+    """A null token."""
+
+    @property
+    def value(self):
+        return None
+
+
+@dataclass(eq=True)
 class ArgumentContainer(TokenContainer, metaclass=abc.ABCMeta):
     """Mixin for containers that contain arguments."""
 
