@@ -102,20 +102,64 @@ def transform_beam_param(ABCD, q1, nr1=1, nr2=1):
 
 
 # TODO (sjr) Cite my thesis derivation of below equation eventually
-def ws_overlap(qp, woffset, soffset, wpts=200, spts=200):
-    r"""Computes the WS phase space overlap with the primary beam parameter `qp`.
+def ws_overlap(W, S, Wp, Sp, wavelength=None):
+    r"""Calculates the WS phase space overlap.
 
-    The overlap function computed is given by,
+    This overlap function is computed by,
 
     .. math::
 
         O(W,S) = \frac{4}{W^2 W_P^2} \frac{1}{\left(\frac{1}{W^2} + \frac{1}{W_p^2}\right)^2 + \frac{k^2}{4}\left(S - S_P\right)^2},
 
+    .. note::
+        The equation above was derived from the work in :cite:`PhysRevD.101.102005`.
+
     where :math:`W` and :math:`S` are the beam size and defocus, respectively, of a gaussian beam propagated
     to the same plane as the primary mode (which has :math:`W_p`, :math:`S_p`).
 
-    .. note::
-        The equation above was derived from the work in :cite:`PhysRevD.101.102005`.
+    Parameters
+    ----------
+    W : number, array-like
+        Beam size of mode [metres].
+
+    S : number, array-like
+        Defocus of mode [1/metres].
+
+    Wp : number, array-like
+        Beam size of primary mode [metres].
+
+    Sp : number, array-like
+        Defocus of primary mode [1/metres].
+
+    wavelength : float, optional
+        Wavelength of the beam. Defaults to the value in the
+        loaded config file.
+
+    Returns
+    -------
+    O : number, array-like
+        The overlap between the mode :math:`(W,S)` and the primary mode :math:`(W_p,S_p)`.
+    """
+    if wavelength is None:
+        wavelength = FinesseConfig()["constants"].getfloat("lambda0")
+
+    k = 2 * np.pi / wavelength
+    A = 4 / (W ** 2 * Wp ** 2)
+    B = 1 / W ** 2 + 1 / Wp ** 2
+    C = (k / 2) * (S - Sp)
+
+    return A / (B ** 2 + C ** 2)
+
+
+def ws_overlap_grid(qp, woffset, soffset, wpts=200, spts=200):
+    r"""Computes the WS phase space overlap with the primary beam parameter `qp`
+    over a grid of W, S data.
+
+    See :func:`.ws_overlap` for a definition of the overlap quantity.
+
+    The :math:`W` and :math:`S` spaces are formed by creating arrays around the
+    :attr:`.BeamParam.w` and :attr:`.BeamParam.S` values of `qp`, according to
+    the offsets given in `woffset` and `soffset`, respectively.
 
     Parameters
     ----------
@@ -167,7 +211,7 @@ def ws_overlap(qp, woffset, soffset, wpts=200, spts=200):
 
         # Compute the WS phase space overlap with qp, using
         # maximum offset of 1 mm in beam size and 1 cm in defocus
-        W, S, OL = gaussian.ws_overlap(qp, woffset=1e-3, soffset=1e-2)
+        W, S, OL = gaussian.ws_overlap_grid(qp, woffset=1e-3, soffset=1e-2)
 
         # Now plot this as contours of overlap with custom levels
         fig, ax = ws_phase_space(
@@ -181,7 +225,7 @@ def ws_overlap(qp, woffset, soffset, wpts=200, spts=200):
     if qp.symbolic:
         LOGGER.warning(
             "Beam parameter argument 'qp' is symbolic, evaluating this "
-            "parameter with current parameter values for use in ws_overlap."
+            "with current parameter values for use in ws_overlap_grid."
         )
         qp = qp.eval()
 
@@ -206,14 +250,7 @@ def ws_overlap(qp, woffset, soffset, wpts=200, spts=200):
     s = np.linspace(Sp - slim1, Sp + slim2, spts)
 
     W, S = np.meshgrid(w, s)
-
-    # Now compute the O(W, S) function analytically
-    k = 2 * np.pi / wavelength
-    A = 4 / (W ** 2 * Wp ** 2)
-    B = 1 / W ** 2 + 1 / Wp ** 2
-    C = (k / 2) * (S - Sp)
-
-    OL = A / (B ** 2 + C ** 2)
+    OL = ws_overlap(W, S, Wp, Sp, wavelength)
 
     return W, S, OL
 

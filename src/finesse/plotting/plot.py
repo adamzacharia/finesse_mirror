@@ -59,7 +59,7 @@ def ws_phase_space(
 ):
     """Plots the overlap contours for WS phase space data.
 
-    The return values of :func:`.ws_overlap` correspond to the first three arguments
+    The return values of :func:`.ws_overlap_grid` correspond to the first three arguments
     of this function.
 
     Parameters
@@ -122,7 +122,7 @@ def ws_phase_space(
 
     See Also
     --------
-    finesse.gaussian.ws_overlap
+    finesse.gaussian.ws_overlap_grid
     """
     import matplotlib.pyplot as plt
 
