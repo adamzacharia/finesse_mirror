@@ -69,3 +69,61 @@ def test_bs_pitch_yaw_mode_content():
     assert(abs(out['u301'] - (+a01)) < 1e-15)
     assert(abs(out['u410'] - (-a10)) < 1e-15)
     assert(abs(out['u401'] - (+a01)) < 1e-15)
+    
+
+@pytest.mark.parametrize("port", ("m1.p1", "m1.p2", "m1.p3", "m1.p4"))
+def test_z_pitch_yaw_forces_side1(port):
+    IFO = finesse.Model()
+
+    IFO.parse(f"""
+    l l1 P=1
+    s s1 l1.p1 {port} L=0
+    bs m1 R=1 T=0
+
+    gauss g1 {port}.i z=0 w0=1e-3
+    modes maxtem=1
+    free_mass m1_sus m1.mech mass=inf I_yaw=inf I_pitch=inf
+
+    ad u100 {port}.i 0 n=0 m=0
+    ad u110 {port}.i 0 n=1 m=0
+    ad u101 {port}.i 0 n=0 m=1
+    
+    fsig {1/(2*np.pi)}
+
+    ad Fz m1.mech.F_z &fsig.f
+    ad Fyaw m1.mech.F_yaw &fsig.f
+    ad Fpitch m1.mech.F_pitch &fsig.f
+
+    sgen s l1.amp
+    noxaxis
+    """)
+    IFO.l1.tem(1, 0, 1e-3, 0)
+    IFO.l1.tem(0, 1, 1e-3, 0)
+
+    q = finesse.BeamParam(w0=1e-3, z=0)
+
+    out = IFO.run()
+
+    dx  = out['u110'] * q.w0
+    dy  = out['u101'] * q.w0
+    side = 1 if ("p1" in port) or ("p2" in port) else 2
+    
+    if side == 1:
+        # negative here because mirror z direction is opposite to beams
+        # so an increase in power applies a neative force
+        Fz = -2 * IFO.l1.P / 299792458
+        # positive beam x displacements should generate
+        # a positive torque on the mirror from right-handed
+        # rotation
+        Fyaw = dx * 2 * IFO.l1.P / 299792458
+        # a positive beam displacement in y should be negative...
+        Fpitch = -dx * 2 * IFO.l1.P / 299792458
+    else:
+        # all opposite from side 2 except yaw
+        Fz = 2 * IFO.l1.P / 299792458
+        Fyaw = dx * 2 * IFO.l1.P / 299792458
+        Fpitch = dx * 2 * IFO.l1.P / 299792458
+
+    assert(abs(out['Fz'] - Fz) < 1e-15)
+    assert(abs(out['Fyaw'] - Fyaw) < 1e-15)
+    assert(abs(out['Fpitch'] - Fpitch) < 1e-15)

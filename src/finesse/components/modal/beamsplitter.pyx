@@ -496,13 +496,13 @@ cdef object c_beamsplitter_signal_fill(ConnectorWorkspace cws):
             else:
                 raise NotImplementedError()
 
-    # if ws.pitch_signal_enabled:
-    #     for i in range(size):
-    #         freq = &(frequencies[i])
-    #         if ws.pitch_mech_freqs_size == 1:
-    #             single_pitch_mechanical_frequency_signal_calc(ws, sconn, car_conn, freq, phi, 0, freq.audio_carrier_index)
-    #         else:
-    #             raise NotImplementedError()
+    if ws.pitch_signal_enabled:
+        for i in range(size):
+            freq = &(frequencies[i])
+            if ws.pitch_mech_freqs_size == 1:
+                single_pitch_mechanical_frequency_signal_calc(ws, sconn, car_conn, freq, phi, 0, freq.audio_carrier_index)
+            else:
+                raise NotImplementedError()
 
 
 cdef void get_carrier_vectors(BeamsplitterWorkspace ws, int carrier_index,
@@ -751,7 +751,7 @@ cdef void single_yaw_mechanical_frequency_signal_calc (
                 -0.5 * (ws.nr1 - ws.nr2) * wx1o * a_2_o_factor,
                 ws.K_yaw_sig.data_view, True
             )
-
+            
         if conn.yaw_P2o[yaw_freq_idx][freq.index]:
             wx2o = beam_size(q_P2o.qx, ws.nr1, ws.sim.model_data.lambda0)
             # fill_prop_za as off-diagonal -1 is already included in the carrier connection
@@ -809,40 +809,195 @@ cdef void single_yaw_mechanical_frequency_signal_calc (
         if conn.P1i_Fyaw[freq.index][yaw_freq_idx]:
             wx1i = beam_size(q_P1i.qx, ws.nr1, ws.sim.model_data.lambda0)
             (<SubCCSView>conn.P1i_Fyaw[freq.index][yaw_freq_idx]).fill_negative_za_zmvc (
-                ws.nr1 * wx1i * ws.field_to_F, &ws.K_yaw_sig.mtx, &c_p1_i
+                ws.nr1 * wx1i * ws.field1_to_F, &ws.K_yaw_sig.mtx, &c_p1_i
             )
         # differing minus signs here because of the x coordinate flip compared to mechanical node x
         if conn.P1o_Fyaw[freq.index][yaw_freq_idx]:
             (<SubCCSView>conn.P1o_Fyaw[freq.index][yaw_freq_idx]).fill_negative_za_zmvc (
-                -ws.nr1 * wx1o * ws.field_to_F, &ws.K_yaw_sig.mtx, &c_p1_o
+                -ws.nr1 * wx1o * ws.field1_to_F, &ws.K_yaw_sig.mtx, &c_p1_o
             )
 
         if conn.P2i_Fyaw[freq.index][yaw_freq_idx]:
             wx2i = beam_size(q_P2i.qx, ws.nr1, ws.sim.model_data.lambda0)
             (<SubCCSView>conn.P2i_Fyaw[freq.index][yaw_freq_idx]).fill_negative_za_zmvc (
-                ws.nr1 * wx2i * ws.field_to_F, &ws.K_yaw_sig.mtx, &c_p2_i
+                ws.nr1 * wx2i * ws.field1_to_F, &ws.K_yaw_sig.mtx, &c_p2_i
             )
         if conn.P2o_Fyaw[freq.index][yaw_freq_idx]:
             (<SubCCSView>conn.P2o_Fyaw[freq.index][yaw_freq_idx]).fill_negative_za_zmvc (
-                -ws.nr1 * wx2o * ws.field_to_F, &ws.K_yaw_sig.mtx, &c_p2_o
+                -ws.nr1 * wx2o * ws.field1_to_F, &ws.K_yaw_sig.mtx, &c_p2_o
             )
             
         if conn.P3i_Fyaw[freq.index][yaw_freq_idx]:
             wx3i = beam_size(q_P3i.qx, ws.nr2, ws.sim.model_data.lambda0)
             (<SubCCSView>conn.P3i_Fyaw[freq.index][yaw_freq_idx]).fill_negative_za_zmvc (
-                ws.nr2 * wx3i * ws.field_to_F, &ws.K_yaw_sig.mtx,  &c_p3_i
+                ws.nr2 * wx3i * ws.field2_to_F, &ws.K_yaw_sig.mtx,  &c_p3_i
             )
         if conn.P3o_Fyaw[freq.index][yaw_freq_idx]:
             (<SubCCSView>conn.P3o_Fyaw[freq.index][yaw_freq_idx]).fill_negative_za_zmvc (
-                -ws.nr2 * wx3o * ws.field_to_F, &ws.K_yaw_sig.mtx, &c_p3_o
+                -ws.nr2 * wx3o * ws.field2_to_F, &ws.K_yaw_sig.mtx, &c_p3_o
             )
 
         if conn.P4i_Fyaw[freq.index][yaw_freq_idx]:
             wx4i = beam_size(q_P4i.qx, ws.nr2, ws.sim.model_data.lambda0)
             (<SubCCSView>conn.P4i_Fyaw[freq.index][yaw_freq_idx]).fill_negative_za_zmvc (
-                ws.nr2 * wx4i * ws.field_to_F, &ws.K_yaw_sig.mtx,  &c_p4_i
+                ws.nr2 * wx4i * ws.field2_to_F, &ws.K_yaw_sig.mtx,  &c_p4_i
             )
         if conn.P4o_Fyaw[freq.index][yaw_freq_idx]:
             (<SubCCSView>conn.P4o_Fyaw[freq.index][yaw_freq_idx]).fill_negative_za_zmvc (
-                -ws.nr2 * wx4o * ws.field_to_F, &ws.K_yaw_sig.mtx, &c_p4_o
+                -ws.nr2 * wx4o * ws.field2_to_F, &ws.K_yaw_sig.mtx, &c_p4_o
+            )
+
+
+cdef void single_pitch_mechanical_frequency_signal_calc (
+        BeamsplitterWorkspace ws,
+        bs_signal_connections *conn,
+        bs_optical_connections *car_conn,
+        frequency_info_t *freq, # audio sideband
+        double phi,
+        Py_ssize_t pitch_freq_idx,
+        Py_ssize_t carrier_index
+    ):
+    cdef:
+        complex_t tuning, ctuning
+        double wy1i, wy2i, wy3i, wy4i
+        double wy1o, wy2o, wy3o, wy4o
+        NodeBeamParam *q_P1o
+        NodeBeamParam *q_P1i
+        NodeBeamParam *q_P2o
+        NodeBeamParam *q_P2i
+        NodeBeamParam *q_P3o
+        NodeBeamParam *q_P3i
+        NodeBeamParam *q_P4o
+        NodeBeamParam *q_P4i
+        complex_t a_2_o_factor
+        complex_t phase_shift = cexp(1j*phi * freq.f / ws.sim.model_data.f0)
+        DenseZVector c_p1_i, c_p2_i, c_p1_o, c_p2_o
+        DenseZVector c_p3_i, c_p4_i, c_p3_o, c_p4_o
+
+    get_carrier_vectors(ws, carrier_index,
+        &c_p1_i, &c_p2_i, &c_p3_i, &c_p4_i,
+        &c_p1_o, &c_p2_o, &c_p3_o, &c_p4_o,
+    )
+
+    if ws.sim.trace: # ignore filling this if doing plane-wave
+        a1_2_o_factor = 1j * ws.cos_alpha * ws.sim.model_data.k0 * ws.sim.model_data.x_scale * (1 + freq.f_car[0]/ws.sim.model_data.f0)
+        a2_2_o_factor = 1j * ws.cos_alpha_2 * ws.sim.model_data.k0 * ws.sim.model_data.x_scale * (1 + freq.f_car[0]/ws.sim.model_data.f0)
+        q_P1o = &ws.sim.trace[ws.P1o_id]
+        q_P2o = &ws.sim.trace[ws.P2o_id]
+        q_P3o = &ws.sim.trace[ws.P3o_id]
+        q_P4o = &ws.sim.trace[ws.P4o_id]
+        q_P1i = &ws.sim.trace[ws.P1i_id]
+        q_P2i = &ws.sim.trace[ws.P2i_id]
+        q_P3i = &ws.sim.trace[ws.P3i_id]
+        q_P4i = &ws.sim.trace[ws.P4i_id]
+
+        if conn.pitch_P1o[pitch_freq_idx][freq.index]:
+            wy1o = beam_size(q_P1o.qy, ws.nr1, ws.sim.model_data.lambda0)
+            # fill_prop_za as off-diagonal -1 is already included in the carrier connection
+            (<SubCCSView>conn.pitch_P1o[pitch_freq_idx][freq.index]).fill_prop_za_zm (
+                # factor of 2 because misalignment is 2 * x/ybeta, but 0.5 factor from upper/lower SB gain
+                (<SubCCSView>car_conn.P2i_P1o[carrier_index]), 0,
+                -2/2*ws.nr1 * wy1o * a_2_o_factor * phase_shift,
+                ws.K_pitch_sig.data_view, False
+            )
+            # Transmission
+            (<SubCCSView>conn.pitch_P1o[pitch_freq_idx][freq.index]).fill_prop_za_zm (
+                (<SubCCSView>car_conn.P3i_P1o[carrier_index]), 0,
+                -0.5 * (ws.nr1 - ws.nr2) * wy1o * a_2_o_factor,
+                ws.K_pitch_sig.data_view, True
+            )
+            
+        if conn.pitch_P2o[pitch_freq_idx][freq.index]:
+            wy2o = beam_size(q_P2o.qy, ws.nr1, ws.sim.model_data.lambda0)
+            # fill_prop_za as off-diagonal -1 is already included in the carrier connection
+            (<SubCCSView>conn.pitch_P2o[pitch_freq_idx][freq.index]).fill_prop_za_zm (
+                # factor of 2 because misalignment is 2 * x/ybeta, but 0.5 factor from upper/lower SB gain
+                (<SubCCSView>car_conn.P1i_P2o[carrier_index]), 0,
+                -2/2*ws.nr1 * wy2o * a_2_o_factor * phase_shift,
+                ws.K_pitch_sig.data_view, False
+            )
+            # Transmission
+            (<SubCCSView>conn.pitch_P2o[pitch_freq_idx][freq.index]).fill_prop_za_zm (
+                (<SubCCSView>car_conn.P1i_P2o[carrier_index]), 0,
+                -0.5 * (ws.nr1 - ws.nr2) * wy2o * a_2_o_factor,
+                ws.K_pitch_sig.data_view, True
+            )
+
+        if conn.pitch_P3o[pitch_freq_idx][freq.index]:
+            wy3o = beam_size(q_P3o.qy, ws.nr2, ws.sim.model_data.lambda0)
+            # fill_prop_za as off-diagonal -1 is already included in the carrier connection
+            (<SubCCSView>conn.pitch_P3o[pitch_freq_idx][freq.index]).fill_prop_za_zm (
+                # factor of 2 because misalignment is 2 * x/ybeta, but 0.5 factor from upper/lower SB gain
+                (<SubCCSView>car_conn.P4i_P3o[carrier_index]), 0,
+                2/2*ws.nr2 * wy3o * a_2_o_factor * conj(phase_shift),
+                ws.K_pitch_sig.data_view, False
+            )
+            # Transmission coupling
+            (<SubCCSView>conn.pitch_P3o[pitch_freq_idx][freq.index]).fill_prop_za_zm (
+                (<SubCCSView>car_conn.P1i_P3o[carrier_index]), 0,
+                0.5 * (ws.nr1 - ws.nr2) * wy3o * a_2_o_factor,
+                ws.K_pitch_sig.data_view, True
+            )
+
+        if conn.pitch_P4o[pitch_freq_idx][freq.index]:
+            wy4o = beam_size(q_P4o.qy, ws.nr2, ws.sim.model_data.lambda0)
+            # fill_prop_za as off-diagonal -1 is already included in the carrier connection
+            (<SubCCSView>conn.pitch_P4o[pitch_freq_idx][freq.index]).fill_prop_za_zm (
+                # factor of 2 because misalignment is 2 * x/ybeta, but 0.5 factor from upper/lower SB gain
+                (<SubCCSView>car_conn.P3i_P4o[carrier_index]), 0,
+                2/2*ws.nr2 * wy4o * a_2_o_factor * conj(phase_shift),
+                ws.K_pitch_sig.data_view, False
+            )
+            # Transmission coupling
+            (<SubCCSView>conn.pitch_P4o[pitch_freq_idx][freq.index]).fill_prop_za_zm (
+                (<SubCCSView>car_conn.P2i_P4o[carrier_index]), 0,
+                0.5 * (ws.nr1 - ws.nr2) * wy4o * a_2_o_factor,
+                ws.K_pitch_sig.data_view, True
+            )
+
+        # -------------------------------------------------
+        # Optical to mechanical connections
+        # -------------------------------------------------
+        # These fill a nHOMx1 matrix to compute RP force
+        # There is a minus sign difference between side 1 and 2 here, because
+        # of the coordinate system change
+        if conn.P1i_Fpitch[freq.index][pitch_freq_idx]:
+            wy1i = beam_size(q_P1i.qy, ws.nr1, ws.sim.model_data.lambda0)
+            (<SubCCSView>conn.P1i_Fpitch[freq.index][pitch_freq_idx]).fill_negative_za_zmvc (
+                -ws.nr1 * wy1i * ws.field1_to_F, &ws.K_pitch_sig.mtx, &c_p1_i
+            )
+        # differing minus signs here because of the x coordinate flip compared to mechanical node x
+        if conn.P1o_Fpitch[freq.index][pitch_freq_idx]:
+            (<SubCCSView>conn.P1o_Fpitch[freq.index][pitch_freq_idx]).fill_negative_za_zmvc (
+                -ws.nr1 * wy1o * ws.field1_to_F, &ws.K_pitch_sig.mtx, &c_p1_o
+            )
+
+        if conn.P2i_Fpitch[freq.index][pitch_freq_idx]:
+            wy2i = beam_size(q_P2i.qy, ws.nr1, ws.sim.model_data.lambda0)
+            (<SubCCSView>conn.P2i_Fpitch[freq.index][pitch_freq_idx]).fill_negative_za_zmvc (
+                -ws.nr1 * wy2i * ws.field1_to_F, &ws.K_pitch_sig.mtx, &c_p2_i
+            )
+        if conn.P2o_Fpitch[freq.index][pitch_freq_idx]:
+            (<SubCCSView>conn.P2o_Fpitch[freq.index][pitch_freq_idx]).fill_negative_za_zmvc (
+                -ws.nr1 * wy2o * ws.field1_to_F, &ws.K_pitch_sig.mtx, &c_p2_o
+            )
+            
+        if conn.P3i_Fpitch[freq.index][pitch_freq_idx]:
+            wy3i = beam_size(q_P3i.qy, ws.nr2, ws.sim.model_data.lambda0)
+            (<SubCCSView>conn.P3i_Fpitch[freq.index][pitch_freq_idx]).fill_negative_za_zmvc (
+                ws.nr2 * wy3i * ws.field2_to_F, &ws.K_pitch_sig.mtx,  &c_p3_i
+            )
+        if conn.P3o_Fpitch[freq.index][pitch_freq_idx]:
+            (<SubCCSView>conn.P3o_Fpitch[freq.index][pitch_freq_idx]).fill_negative_za_zmvc (
+                ws.nr2 * wy3o * ws.field2_to_F, &ws.K_pitch_sig.mtx, &c_p3_o
+            )
+
+        if conn.P4i_Fpitch[freq.index][pitch_freq_idx]:
+            wy4i = beam_size(q_P4i.qy, ws.nr2, ws.sim.model_data.lambda0)
+            (<SubCCSView>conn.P4i_Fpitch[freq.index][pitch_freq_idx]).fill_negative_za_zmvc (
+                ws.nr2 * wy4i * ws.field2_to_F, &ws.K_pitch_sig.mtx,  &c_p4_i
+            )
+        if conn.P4o_Fpitch[freq.index][pitch_freq_idx]:
+            (<SubCCSView>conn.P4o_Fpitch[freq.index][pitch_freq_idx]).fill_negative_za_zmvc (
+                ws.nr2 * wy4o * ws.field2_to_F, &ws.K_pitch_sig.mtx, &c_p4_o
             )
