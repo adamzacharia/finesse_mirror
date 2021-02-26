@@ -7,7 +7,6 @@ from finesse.script.containers import (
     KatBooleanToken,
     KatWhitespaceToken,
 )
-from finesse.script.spec import BaseSpec
 
 # Tokens.
 NEWLINE = lambda lineno, index: KatToken(lineno, index, index + 1, "NEWLINE", "\n")
@@ -51,7 +50,3 @@ EQUALS = lambda lineno, start: KatToken(lineno, start, start + 1, "EQUALS", "=")
 # Meta tokens.
 IMPLICITLINEEND = lambda lineno, start: KatMetaToken(lineno, start, start, "NEWLINE")
 ENDMARKER = lambda lineno: KatMetaToken(lineno, 1, 1, "ENDMARKER")
-
-
-class EmptyTestSpec(BaseSpec):
-    """Empty specification class, used by tests."""

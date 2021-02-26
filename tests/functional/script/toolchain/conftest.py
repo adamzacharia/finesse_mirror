@@ -2,7 +2,7 @@ import pytest
 from finesse.model import Model
 from finesse.element import ModelElement
 from finesse.parameter import model_parameter, Rebuild
-from .util import EmptyTestSpec
+from finesse.script.spec import BaseSpec
 
 
 @pytest.fixture
@@ -11,6 +11,10 @@ def spec():
 
     The spec is shared by builder and generator tests.
     """
+
+    class EmptyTestSpec(BaseSpec):
+        """Empty specification class, used by tests."""
+
     return EmptyTestSpec()
 
 
