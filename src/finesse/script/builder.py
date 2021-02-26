@@ -67,7 +67,7 @@ class KatBuilder:
         self.graph = None
         self._parser = None
         self._parameter_dependencies = None
-        self._self_referencing_parameters = None
+        self._self_ref_params = None
 
     @property
     def script(self):
@@ -82,7 +82,7 @@ class KatBuilder:
         self._parser = KatParser()
         self.graph = KatGraph()
         self._parameter_dependencies = []
-        self._self_referencing_parameters = {}
+        self._self_ref_params = {}
 
         script = self._parser.parse_file(fobj)
         self._fill(script, self.graph.ROOT_NODE_NAME)
@@ -346,9 +346,7 @@ class KatBuilder:
                 LOGGER.debug(
                     f"self-reference {source_param_path} pointing to {source_token.value} detected"
                 )
-                self._self_referencing_parameters[
-                    source_param_path
-                ] = source_directive_path
+                self._self_ref_params[source_param_path] = source_directive_path
             else:
                 # Add the dependency in both the original graph (from the parameter token) and the
                 # directive graph (from the parameter's owning directive). We do this so we can show
@@ -463,7 +461,7 @@ class KatBuilder:
             value = model.reduce_get_attr(target)
             LOGGER.debug(f"parameter {node} targets {target} by value")
         elif nodetype == KatNodeType.PARAMETER_REFERENCE:
-            if node in self._self_referencing_parameters:
+            if node in self._self_ref_params:
                 # Set to special resolving symbol.
                 LOGGER.debug(
                     f"setting {node} to ResolvingParameter as it's a self-reference"
@@ -502,7 +500,7 @@ class KatBuilder:
             args, kwargs = compiled_sig_params()
             adapter = self._element_adapter(data["token"].value)
 
-            if node in self._self_referencing_parameters:
+            if node in self._self_ref_params:
                 # This is a self-reference.
                 LOGGER.debug(f"{node} contains a self reference - skipping")
                 # First build the object with its model parameters set to None.
@@ -571,10 +569,7 @@ class KatBuilder:
                     )
 
                 # Finalise self-referencing parameters.
-                for (
-                    param_path,
-                    directive_path,
-                ) in self._self_referencing_parameters.items():
+                for (param_path, directive_path,) in self._self_ref_params.items():
                     raise NotImplementedError
                     # LOGGER.debug(f"finalising value of self-reference '{param_path}'")
                     # owner_name = self.graph.nodes[directive_path]["name_token"].value
