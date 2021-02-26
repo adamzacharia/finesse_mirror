@@ -18,3 +18,30 @@ def test_space_instruction_order_doesnt_matter(builder):
         modes(even, 4)
         """
     )
+
+
+def test_cavity_property_detector(builder):
+    """Cavity property detector should parse after cavity.
+
+    The cavity property detector takes a cavity as a parameter, but cavities are `build_last`
+    components so get built after everything that isn't. Cavity property detectors therefore have
+    to be built after cavities.
+    """
+    # Shouldn't throw an error.
+    builder.build(
+        """
+        l L0 P=1
+        s s0 L0.p1 ITM.p1
+
+        m ITM Rc=-2
+        s sc ITM.p2 ETM.p1 L=1
+        m ETM Rc=2
+
+        cav FP ITM.p2
+        cp gx FP g x
+
+        modes(maxtem=2)
+
+        xaxis(ITM.phi, lin, 0, 180, 100)
+        """
+    )
