@@ -736,21 +736,6 @@ cdef complex_t rev_gouy(
 
     return crotate(k, phase2 - phase1)
 
-# TODO (sjr) Move this elsewhere
-cdef void knm_loss(
-    const complex_t[:, ::1] knm_mat,
-    double[::1] out
-) nogil:
-    """Computes total scattering losses from each mode (n, m)
-    to all mode couplings."""
-    cdef:
-        Py_ssize_t i, j
-        Py_ssize_t N = knm_mat.shape[0]
-
-    for i in range(N):
-        for j in range(N):
-            out[i] -= cnorm(knm_mat[j][i])
-
 
 ### The functions for computing the coefficients themselves ###
 

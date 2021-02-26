@@ -971,6 +971,9 @@ cdef class CarrierSignalMatrixSimulation:
         for ws in self.to_scatter_matrix_compute:
             ws.update_changing_knm_workspaces()
             ws.compute_scattering_matrices()
+            # TODO (sjr) Probably want a flag to check if quantum noise calcs
+            #            being performed and to only do this call if so
+            ws.compute_knm_losses()
 
     cdef int set_gouy_phases(self) except -1:
         cdef ConnectorWorkspace ws
