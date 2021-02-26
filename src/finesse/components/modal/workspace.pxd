@@ -36,6 +36,8 @@ cdef struct KnmInfo:
     # Pointer to bayerhelms scatter matrix function to use
     # -> see end of set_knm_info definition for details
     void (*bhelms_mtx_func)(KnmWorkspace*, KnmWorkspace*, const int[:, ::1], complex_t*)
+    # Pointer to buffer of knm loss data
+    double* loss
 
 
 cdef class KnmConnectorWorkspace(ConnectorWorkspace):
@@ -52,6 +54,7 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
     cdef void flag_changing_knm_workspaces(KnmConnectorWorkspace self)
     cdef void update_changing_knm_workspaces(KnmConnectorWorkspace self) nogil
     cdef void compute_scattering_matrices(KnmConnectorWorkspace self)
+    cdef void compute_knm_losses(KnmConnectorWorkspace self) nogil
 
     cpdef set_knm_info(
         self,
