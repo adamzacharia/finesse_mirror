@@ -29,6 +29,12 @@ cpdef bint ceq(complex_t z1, complex_t z2) nogil:
 
     if maximum < 1e-13: return True
 
+    # Clip denominator at 1 to avoid amplification of
+    # difference for small complex number equality checks
+    # NOTE (sjr) Leaving a note here just in case this causes issues in
+    #            the future, see Issue #252 for reason for this change
+    maximum = fmax(maximum, 1.0)
+
     if creal(z1) == 0.0 and creal(z2) == 0.0:
         re = 1
     else:
