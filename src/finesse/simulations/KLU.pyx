@@ -60,7 +60,7 @@ cdef class KLUMatrixSystemSolver(MatrixSystemSolver):
     cdef refactor(self):
         cdef double rcond = (<KLUMatrix>self._M).rcond()
         cdef double diff = abs((self.prev_rcond - rcond)/self.prev_rcond)
-
+        
         if diff > self.rcond_diff_lim:
             self._M.factor()
             self.prev_rcond = rcond

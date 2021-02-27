@@ -46,22 +46,26 @@ class DegreeOfFreedom(Connector):
 
         self._add_port("AC", NodeType.ELECTRICAL)
         self.AC._add_node("i", NodeDirection.INPUT)
-
         self._add_port("out", node.type)
+
         for i, node in enumerate(self.drives):
             self.out._add_node(f"o{i}", None, node=self.drives[i])
             self._register_node_coupling(f"AC_out{i}", self.AC.i, self.drives[i])
         
-        self.DC = DC
+        try:
+            for node, amp in zip(self.drives, self.amplitudes):
+                dc_param = node.dc_parameter
+                if dc_param is None:
+                    raise Exception(f"Node {node} does not have an associated DC parameter")
+                # Here we set the DC parameter associated with a node to track the
+                # value of the DC parameter of this DOF.
+                # mark that this element will be controlling the value of this parameter
+                node.dc_parameter.set_external_setter(self, amp * self.DC.ref)
 
-        for node, amp in zip(self.drives, self.amplitudes):
-            dc_param = node.dc_parameter
-            if dc_param is None:
-                raise Exception(f"Node {node} does not have an associated DC parameter")
-            # Here we set the DC parameter associated with a node to track the
-            # value of the DC parameter of this DOF.
-            # mark that this element will be controlling the value of this parameter
-            node.dc_parameter.set_external_setter(self, amp * self.DC.ref)
+            self.DC = DC
+        except AttributeError:
+            pass
+
     
     @property
     def node(self):
@@ -77,6 +81,11 @@ class DegreeOfFreedom(Connector):
     def amplitudes(self):
         ":getter: Returns the node amplitudes which a node is driven."
         return tuple(self.__amplitudes)
+
+    @property
+    def dc_enabled(self):
+        """:getter: Returns True if all driving nodes have an associated DC parameter that can be varied."""
+        return all((_.dc_parameter is not None for _ in self.drives))
 
     def _get_workspace(self, sim):
         if sim.signal:
@@ -97,7 +106,10 @@ class DegreeOfFreedom(Connector):
                 # All connections are just their amplitude value
                 # assumes no HOM couplings or anything between elec
                 # and mechanical nodes
-                mat_views[0,0][:] = ws.amplitudes[idx]
+                try:
+                    mat_views[0][:] = ws.amplitudes[idx]
+                except:
+                    breakpoint()
             
 
 class Readout(ModelElement):
