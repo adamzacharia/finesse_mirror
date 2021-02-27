@@ -103,6 +103,8 @@ def display(a):
         return sop.format(*sargs)
     elif hasattr(a, "name"):  # Anything with a name attribute just display that
         return a.name
+    elif type(a) is Symbol:
+        return f"<Symbol @ {hex(id(a))}>"
     else:
         return str(a)
 
@@ -184,7 +186,7 @@ class Symbol(abc.ABC):
         return display(self)
 
     def __repr__(self):
-        return display(self)
+        return f"<expression='{display(self)}' @ {hex(id(self))}>"
 
     @property
     def is_changing(self):
@@ -241,6 +243,9 @@ class Constant(Symbol):
     def __str__(self):
         return self.__name or str(self.__value)
 
+    def __repr__(self):
+        return str(self.__name or self.__value)
+
     def __eq__(self, obj):
         if isinstance(obj, Constant):
             return obj.value == self.value
@@ -285,9 +290,12 @@ class Variable(Symbol):
     """
 
     def __init__(self, name):
-        self.__name = name
+        if name is None:
+            raise ValueError("Name must be provided")
+        self.__name = str(name)
 
-    def __str__(self):
+    @property
+    def name(self):
         return self.__name
     
     def eval(self, subs=None, **kwargs):
