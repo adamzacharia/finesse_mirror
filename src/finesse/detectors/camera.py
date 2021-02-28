@@ -13,7 +13,7 @@ import logging
 
 from finesse.parameter import model_parameter, Rebuild
 
-from finesse.detectors.general import Detector
+from finesse.detectors.general import MaskedDetector
 from finesse.detectors.compute.camera import (
     CameraWorkspace,
     CCDWorkspace,
@@ -36,7 +36,7 @@ from finesse.utilities.misc import find_nearest, is_iterable
 LOGGER = logging.getLogger(__name__)
 
 
-class Camera(Detector, ABC):
+class Camera(MaskedDetector, ABC):
     """Base camera class.
 
     Parameters
@@ -60,7 +60,7 @@ class Camera(Detector, ABC):
     """
 
     def __init__(self, name, node, w0_scaled, dtype, shape, **kwargs):
-        Detector.__init__(self, name, node, dtype=dtype, shape=shape, **kwargs)
+        MaskedDetector.__init__(self, name, node, dtype=dtype, shape=shape, **kwargs)
         self.__waist_scaled = w0_scaled in (True, 1, "True", "true", "Y", "y")
         self._nr = self._node.space.nr if self._node.space is not None else 1.0
 
