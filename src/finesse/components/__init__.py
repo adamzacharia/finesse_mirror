@@ -19,7 +19,7 @@ from .lens import Lens
 from .mirror import Mirror
 from .modulator import Modulator
 from .nothing import Nothing
-from .photodiode import ReadoutDC, ReadoutRF
+from .readout import ReadoutDC, ReadoutRF
 from .signal import SignalGenerator
 from .space import Space
 from .squeezer import Squeezer
