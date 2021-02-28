@@ -1067,8 +1067,11 @@ class IntrixCommandAdapter(CommandAdapter):
             The parsed statement.
         """
         DOF = statement.args[0]
-        for factor, readout in zip(statement.args[1:], statement.args[2:]):
-            model.input_matrix_dc[DOF][readout] = factor
+        factors, readouts = statement.args[1::2], statement.args[2::2]
+        if len(factors) != len(readouts):
+            raise Exception("Must specify 'factor, readout' pairs")
+        for factor, readout in zip(factors, readouts):
+            model.input_matrix_dc[DOF, readout] = factor
 
 
 class AnalysisAdapter(InstructionAdapter):

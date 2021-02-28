@@ -69,7 +69,7 @@ class PhaseConfig:
 class IOMatrix:
     def __init__(self, model):
         self._model = model
-        self._terms = defaultdict(dict)
+        self._terms = {}
     
     def clear(self):
         self._terms.clear()
@@ -79,47 +79,40 @@ class IOMatrix:
     
     def __getitem__(self, key):
         if type(key) is tuple:
-            return self._terms[key[0]][key[1]]
+            if key[0] in self._terms:
+                return self._terms[key[0]][key[1]]
+            else:
+                raise KeyError(f"{key[0]} not in Matrix")
         else:
-            return self._terms[key]
-    
+            if key in self._terms:
+                return self._terms[key]
+            else:
+                raise KeyError(f"{key} not in Matrix")
+            
     def __setitem__(self, key, value):
         if len(key) != 2:
             raise Exception("Expected pair of string names as key")
-        a, b = key
         
-        try:
-            a1, a2 = a.split('.')
-        except ValueError:
-            a1 = a
-            a2 = None
-            
-        try:
-            b1, b2 = b.split('.')
-        except ValueError:
-            b1 = b
-            b2 = None
-            
-        A, B = self._check_key(a1, b1)
+        a, b = key
+        if key[0] not in self._terms:
+            self._terms[key[0]] = {}
         self._terms[key[0]][key[1]] = value
 
 
 class OutputMatrix(IOMatrix):
     def _check_key(self, a, b):
-        if not isinstance(self._model.elements[a], finesse.components.readout.Readout):
+        if not isinstance(a, finesse.components.readout.Readout):
             raise Exception(f"First index should be a Readout element name not `{a}`")
-        if not isinstance(self._model.elements[b], finesse.components.dof.DegreeOfFreedom):
+        if not isinstance(b, finesse.components.dof.DegreeOfFreedom):
             raise Exception(f"Second index should be a DegreeOfFreedom element name not `{a}`")
-        return self._model.elements[a], self._model.elements[b]
     
 
 class InputMatrix(IOMatrix):
     def _check_key(self, a, b):
-        if not isinstance(self._model.elements[a], finesse.components.dof.DegreeOfFreedom):
+        if not isinstance(a, finesse.components.dof.DegreeOfFreedom):
             raise Exception(f"First index should be a DegreeOfFreedom element name not `{a}`")
-        if not isinstance(self._model.elements[b], finesse.components.readout.Readout):
+        if not isinstance(b, finesse.components.readout.Readout):
             raise Exception(f"Second index should be a Readout element name not `{a}`")
-        return self._model.elements[a], self._model.elements[b]
 
 
 @canFreeze
