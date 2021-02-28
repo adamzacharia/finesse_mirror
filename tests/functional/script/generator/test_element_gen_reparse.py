@@ -14,7 +14,7 @@ from finesse.components import (
     Mirror,
     Modulator,
     Nothing,
-    Photodiode,
+    ReadoutDC,
 )
 from finesse.components.electronics import ZPKFilter
 from finesse.analysis.actions import Noxaxis
@@ -131,7 +131,7 @@ def test_nothing_gen_parse(parser, generator):
 def test_photodiode_gen_parse(parser, generator):
     """Test that kat script generated from photodiode parses into the same component."""
     model = Model()
-    photodiode = Photodiode("det1", qeff=0.95)
+    photodiode = ReadoutDC("det1", qeff=0.95)
     model.add(photodiode)
     model.analysis = Noxaxis()
     assert_generate_reparse_equivalent(parser, generator, model)
