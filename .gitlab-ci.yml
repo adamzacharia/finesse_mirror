@@ -154,7 +154,7 @@ docs/pdf:
   allow_failure: true
   script:
     - apt update
-    - apt install -y texlive-latex-base librsvg cairo
+    - apt install -y texlive-latex-base librsvg2-bin
     - pip install -r requirements-doc.txt
     # Sphinx autodoc needs to be able to import finesse and finesse_sphinx.
     - pip install wheelhouse/finesse-*-cp39-cp39-manylinux2014_x86_64.whl
