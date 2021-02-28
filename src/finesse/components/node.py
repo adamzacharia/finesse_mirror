@@ -86,18 +86,12 @@ class Port(Freezable):
         new.__component = weakref.ref(memo[id(self.component)])
         return new
 
-    def _add_node(self, name, direction=None, node=None, dc_parameter=None, **kwargs):
+    def _add_node(self, name, direction=None, node=None, **kwargs):
         """
         Adds a new node to this port. Once called the new node
         can be access with:
 
             obj.port.name
-
-        A ModelParameter can be associated with this node by providing `dc_parameter`.
-        This provides a link from some nodal input (typically an AC signal) to a DC
-        equivalent. For example, on a mirror we have a `mirror.mech.yaw` node for injecting
-        AC signals node as well as `mirror.xbeta` which sets the DC equivalent. DC
-        parameters can only be set for electronic and mechanical nodes.
 
         Parameters
         ----------
@@ -109,22 +103,17 @@ class Port(Freezable):
         if name in self.__nodes:
             raise Exception("Node already added to this component")
 
-        if node is not None and dc_parameter is not None:
-            raise Exception("Can't set DC parameter if reusing a node")
-
         if node is None:
             if self.__type == NodeType.OPTICAL:
-                if dc_parameter is not None:
-                    raise Exception("Can't set DC parameter for optical nodes")
                 if direction is None:
                     raise Exception(
                         "Node direction must be specified for optical nodes"
                     )
                 node = OpticalNode(name, self, direction, **kwargs)
             elif self.__type == NodeType.MECHANICAL:
-                node = MechanicalNode(name, self, direction, dc_parameter=dc_parameter, **kwargs)
+                node = MechanicalNode(name, self, direction, **kwargs)
             elif self.__type == NodeType.ELECTRICAL:
-                node = ElectricalNode(name, self, direction, dc_parameter=dc_parameter, **kwargs)
+                node = ElectricalNode(name, self, direction, **kwargs)
             else:
                 raise Exception("Unexpected node type")
 
@@ -264,7 +253,6 @@ class Node:
         self.__port_name = "{}.{}".format(port.name, name)
         self.__tag_name = None
         self.__connection = None
-        self._dc_parameter = None
         self.used_in_detector_output = False
         self.has_signal_injection = False
 
@@ -474,11 +462,10 @@ class MechanicalNode(Node):
         Number of mechanical frequencies to model
     """
 
-    def __init__(self, name, port, direction, dc_parameter=None):
+    def __init__(self, name, port, direction):
         super().__init__(name, port, NodeType.MECHANICAL, direction)
         self.__frequencies = None
         self.__num_frequencies = 1
-        self._dc_parameter = dc_parameter
 
     @property
     def num_frequencies(self):
@@ -496,10 +483,6 @@ class MechanicalNode(Node):
         self.__frequencies = value
         self.__num_frequencies = len(value)
 
-    @property
-    def dc_parameter(self):
-        return self._dc_parameter
-
 
 class ElectricalNode(Node):
     """Represents a specific electrical degree of freedom of a component.
@@ -513,11 +496,10 @@ class ElectricalNode(Node):
         The port that this node belongs to.
     """
 
-    def __init__(self, name, port, direction, dc_parameter=None):
+    def __init__(self, name, port, direction):
         super().__init__(name, port, NodeType.ELECTRICAL, direction)
         self.__frequencies = None
         self.__num_frequencies = 1
-        self._dc_parameter = dc_parameter
 
     @property
     def num_frequencies(self):

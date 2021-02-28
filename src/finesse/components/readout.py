@@ -15,10 +15,12 @@ from finesse.parameter import model_parameter
 class PhotodiodeWorkspace(ConnectorWorkspace):
     pass
 
+class Readout(Connector):
+    pass
 
 @borrows_nodes()
 @model_parameter("qeff", "Quantum efficiency", 1, 0)
-class Photodiode(Connector):
+class ReadoutDC(Readout):
     def __init__(self, name, optical_node=None, *, qeff=1):
         super().__init__(name)
         self.qeff = qeff
@@ -73,7 +75,7 @@ class Photodiode(Connector):
 @model_parameter("qeff", "Quantum efficiency", 1, 0)
 @model_parameter("f", "Frequency", None, 0)
 @model_parameter("phase", "Phase", 0, 0)
-class Photodiode1Demod(Connector):
+class ReadoutRF(Readout):
     def __init__(self, name, optical_node, *, f=None, phase=0, qeff=1):
         super().__init__(name)
         self.f = f

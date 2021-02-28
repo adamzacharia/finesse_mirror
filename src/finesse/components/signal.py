@@ -32,7 +32,7 @@ class SignalGenerator(Connector):
         Connector.__init__(self, name)
 
         if isinstance(node, DegreeOfFreedom):
-            node = node.p1.i
+            node = node.AC.i
         elif isinstance(node, Port):
             if len(node.nodes) == 1:
                 node = node.nodes[0]

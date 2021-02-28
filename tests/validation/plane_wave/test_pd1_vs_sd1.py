@@ -8,7 +8,7 @@ def kat(model):
         """
         l l1 P=1 phase=2.19571
 
-        signaldiode REFL l1.p1.o
+        readout_dc REFL l1.p1.o
 
         pd1 REFL_DC1 l1.p1.o &fsig
         ad REFL_DC2 REFL.DC.o &fsig

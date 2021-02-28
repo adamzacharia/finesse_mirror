@@ -244,9 +244,9 @@ class KatSpec(BaseSpec):
         (("mirror", "m"), components.Mirror),
         (("modulator", "mod"), components.Modulator),
         ("readout", components.Readout),
-        ("signaldiode", components.Photodiode),
-        ("signaldiode1", components.Photodiode1Demod),
         (("squeezer", "sq"), components.Squeezer),
+        ("readout_dc", components.ReadoutDC),
+        ("readout_rf", components.ReadoutRF),
         (("variable", "var"), components.Variable),
         # Detectors.
         (("amplitude_detector", "ad"), detectors.AmplitudeDetector),

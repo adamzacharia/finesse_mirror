@@ -17,6 +17,9 @@ from finesse.parameter import model_parameter, Rebuild
 from finesse.utilities import check_name
 from finesse.element import ModelElement
 
+from collections import namedtuple
+
+DOFDefinition = namedtuple("DOFDefinition", ('DC', 'AC', 'DC_2_AC_scaling'))
 
 def borrows_nodes():
     """Flags that a ModelElement will be making references to nodes

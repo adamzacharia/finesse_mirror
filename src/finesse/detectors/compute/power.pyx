@@ -332,7 +332,7 @@ cdef object c_pd2_AC_output(DetectorWorkspace dws):
     ws.z2 = 0
 
     # Here we loop over each of the carrier beats and apply the relevant signal sideband
-    # beats. This should be the equivalent code in signaldiodes but they fill the maxtrix
+    # beats. This should be the equivalent code in readout elements but they fill the maxtrix
     # instead.
     for i in range(Nf):
         f1 = &ws.sim.carrier.optical_frequencies.frequency_info[i]
