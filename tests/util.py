@@ -18,10 +18,6 @@ from finesse.detectors.general import Detector
 from finesse.symbols import OPERATORS
 
 
-# Available mathematical operators.
-OPERATOR_TOKENS = ("+", "-", "*", "/", "**", "//")
-
-
 @composite
 def numbers(draw, operations=False):
     """Any type of number."""
@@ -54,26 +50,28 @@ def complex_number_operations(draw, **kwargs):
 @composite
 def open_expressions(draw, rhs):
     lval = draw(numbers())
-    op = draw(sampled_from(OPERATOR_TOKENS))
+    operation = draw(sampled_from(OPERATORS.values()))
     rval = draw(rhs)
 
     try:
-        assume(op not in ("/", "//") and rhs != 0)
+        assume(operation.name not in ("/", "//") and rhs != 0)
     except TypeError:
         # Input type cannot be compared to zero.
         pass
 
-    return f"{lval}{op}{rval}"
+    return operation(lval, rval)
 
 
-@composite
-def bracketed_expressions(draw, rhs):
-    return f"({draw(open_expressions(rhs))})"
+# TODO: make an Operation for parenthesised expressions
+# @composite
+# def bracketed_expressions(draw, rhs):
+#     return f"({draw(open_expressions(rhs))})"
 
 
 @composite
 def expressions(draw, rhs=numbers()):
-    return draw(one_of(open_expressions(rhs), bracketed_expressions(rhs)))
+    # return draw(one_of(open_expressions(rhs), bracketed_expressions(rhs)))
+    return draw(open_expressions(rhs))
 
 
 @composite

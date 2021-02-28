@@ -142,6 +142,28 @@ docs/html:
     paths:
       - docs/build/html/
 
+# This is allowed to fail because we don't want to force people to fix random LaTeX issues that
+# appear from time to time (we can periodically fix them all at once instead, probably before a
+# release).
+docs/pdf:
+  stage: docs
+  needs:
+    - build/manylinux/3.9
+  image: sphinxdoc/sphinx-latexpdf
+  allow_failure: true
+  script:
+    - apt update
+    - apt install texlive-latex-base
+    - pip install -r requirements-doc.txt
+    # Sphinx autodoc needs to be able to import finesse and finesse_sphinx.
+    - pip install wheelhouse/finesse-*-cp39-cp39-manylinux2014_x86_64.whl
+    - cd docs
+    - make latexpdf
+    - cd ..
+  artifacts:
+    paths:
+      - docs/build/latex/Finesse3.pdf
+
 ################
 # Deploy stage #
 ################

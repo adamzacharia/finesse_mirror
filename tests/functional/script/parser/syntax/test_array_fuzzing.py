@@ -2,14 +2,18 @@
 
 from hypothesis import given, note
 from .....util import recursive_arrays
-import pytest
+
+
+def stringify(array):
+    if isinstance(array, list):
+        return f"[{', '.join(stringify(item) for item in array)}]"
+    return str(array)
+
 
 @given(value=recursive_arrays(operations=True))
-@pytest.mark.xfail(reason="See merge request !62, problem with Symbol Repr")
 def test_array_fuzzing(syntax_parser, value):
     """Test that arrays parse properly."""
-    array = f"[{', '.join([str(item) for item in value])}]"
-
+    array = stringify(value)
     note(f"Array: {array}")
 
     result = syntax_parser.parse(f"fakefield {array}")
