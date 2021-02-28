@@ -16,10 +16,11 @@ class DOFWorkspace(ConnectorWorkspace):
     "DC", "DC state of degree of freedom", 0, Rebuild.PlaneWave,
 )
 class DegreeOfFreedom(Connector):
-    def __init__(self, name, node, amplitude=1, *node_amp_pairs, DC=0):
+    def __init__(self, name, node, amplitude=1, *node_amp_pairs, DC=0, lock_accuracy=1e-3):
         Connector.__init__(self, name)
         self.__nodes = tuple((node, *node_amp_pairs[::2]))
         self.__amplitudes = tuple((amplitude, *node_amp_pairs[1::2]))
+        self.__lock_accuracy = lock_accuracy
 
         if len(self.drives) != len(self.amplitudes):
             raise Exception(
@@ -90,6 +91,14 @@ class DegreeOfFreedom(Connector):
     def dc_enabled(self):
         """:getter: Returns True if all driving nodes have an associated DC parameter that can be varied."""
         return all((_.dc_parameter is not None for _ in self.drives))
+
+    @property
+    def lock_accuracy(self):
+        return self.__lock_accuracy
+
+    @lock_accuracy.setter
+    def lock_accuracy(self, value):
+        self.__lock_accuracy = float(value)
 
     def _get_workspace(self, sim):
         if sim.signal:

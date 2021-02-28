@@ -66,6 +66,62 @@ class PhaseConfig:
     ZERO_TEM00_GOUY: bool
 
 
+class IOMatrix:
+    def __init__(self, model):
+        self._model = model
+        self._terms = defaultdict(dict)
+    
+    def clear(self):
+        self._terms.clear()
+
+    def _check_key(a, b):
+        raise NotImplementedError()
+    
+    def __getitem__(self, key):
+        if type(key) is tuple:
+            return self._terms[key[0]][key[1]]
+        else:
+            return self._terms[key]
+    
+    def __setitem__(self, key, value):
+        if len(key) != 2:
+            raise Exception("Expected pair of string names as key")
+        a, b = key
+        
+        try:
+            a1, a2 = a.split('.')
+        except ValueError:
+            a1 = a
+            a2 = None
+            
+        try:
+            b1, b2 = b.split('.')
+        except ValueError:
+            b1 = b
+            b2 = None
+            
+        A, B = self._check_key(a1, b1)
+        self._terms[key[0]][key[1]] = value
+
+
+class OutputMatrix(IOMatrix):
+    def _check_key(self, a, b):
+        if not isinstance(self._model.elements[a], finesse.components.readout.Readout):
+            raise Exception(f"First index should be a Readout element name not `{a}`")
+        if not isinstance(self._model.elements[b], finesse.components.dof.DegreeOfFreedom):
+            raise Exception(f"Second index should be a DegreeOfFreedom element name not `{a}`")
+        return self._model.elements[a], self._model.elements[b]
+    
+
+class InputMatrix(IOMatrix):
+    def _check_key(self, a, b):
+        if not isinstance(self._model.elements[a], finesse.components.dof.DegreeOfFreedom):
+            raise Exception(f"First index should be a DegreeOfFreedom element name not `{a}`")
+        if not isinstance(self._model.elements[b], finesse.components.readout.Readout):
+            raise Exception(f"Second index should be a Readout element name not `{a}`")
+        return self._model.elements[a], self._model.elements[b]
+
+
 @canFreeze
 class Model:
     """Optical configuration class for handling models of interferometers.
@@ -126,7 +182,7 @@ class Model:
         }
         self.__sim_trace_config = self.__default_sim_trace_config.copy()
         self.__analysis = None  # the root action
-
+        self.__inmtx_dc = InputMatrix(self)
         self.yaxis = None
 
         # constants
@@ -293,6 +349,17 @@ class Model:
         del new.after_deepcopy  # cleanup as this shouldn't be kept
 
         return new
+
+    @property
+    def input_matrix_dc(self):
+        """The DC input matrix is used to relate degrees of freedoms
+        and readouts within a model. This information is used to generate
+        DC locks to put the model at an operating point defined by the error
+        signals used.
+
+        :getter: Returns an InputMatrix object.
+        """
+        return self.__inmtx_dc
 
     @property
     def analysis(self):
