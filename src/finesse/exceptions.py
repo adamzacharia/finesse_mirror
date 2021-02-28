@@ -10,9 +10,9 @@ class FinesseException(Exception):
     """
 
     def __init__(self, message, **kwargs):
-        from .environment import is_interactive, TracebackHandler
+        from .environment import TracebackHandler
 
-        if is_interactive() and not TracebackHandler().show_tb:
+        if not TracebackHandler().show_tb:
             head = "\t(use finesse.tb() to see the full traceback)\n"
         else:
             head = "\n"
@@ -25,6 +25,7 @@ class FinesseException(Exception):
 
         tb = TracebackHandler()
         tb.store_tb()
+
         return tb.get_stb()
 
 
