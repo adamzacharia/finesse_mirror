@@ -76,37 +76,22 @@ class TracebackHandler:
     __instance = None
 
     def __new__(cls):
-        if cls.__instance is None:
-            cls.__instance = object.__new__(cls)
-            cls.__instance.show_tb = False
-            cls.__instance.etype = None
-            cls.__instance.evalue = None
-            cls.__instance.tb = None
-            cls.__instance.stb = None
-            cls.__instance.text = None
-            cls.__instance.a = None
+        if TracebackHandler.__instance is None:
+            TracebackHandler.__instance = object.__new__(cls)
+            TracebackHandler.__instance.show_tb = False
+            TracebackHandler.__instance.etype = None
+            TracebackHandler.__instance.evalue = None
+            TracebackHandler.__instance.tb = None
+            TracebackHandler.__instance.stb = None
+            TracebackHandler.__instance.text = None
+            TracebackHandler.__instance.a = None
 
             if AutoFormattedTB is not None:
-                cls.__instance.a = AutoFormattedTB(
+                TracebackHandler.__instance.a = AutoFormattedTB(
                     mode="Context", color_scheme="Neutral", tb_offset=1
                 )
 
-        return cls.__instance
-
-    def __init__(self):
-        self.show_tb = False
-        self.etype = None
-        self.evalue = None
-        self.tb = None
-        self.stb = None
-        self.text = None
-
-        try:
-            self.a = AutoFormattedTB(
-                mode="Context", color_scheme="Neutral", tb_offset=1
-            )
-        except ImportError:
-            self.a = None
+        return TracebackHandler.__instance
 
     def store_tb(self):
         import traceback
