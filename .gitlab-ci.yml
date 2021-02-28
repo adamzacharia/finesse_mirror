@@ -145,6 +145,7 @@ docs/html:
 # This is allowed to fail because we don't want to force people to fix random LaTeX issues that
 # appear from time to time (we can periodically fix them all at once instead, probably before a
 # release).
+# Also see: #234.
 docs/pdf:
   stage: docs
   needs:
@@ -153,7 +154,7 @@ docs/pdf:
   allow_failure: true
   script:
     - apt update
-    - apt install texlive-latex-base
+    - apt install -y texlive-latex-base librsvg cairo
     - pip install -r requirements-doc.txt
     # Sphinx autodoc needs to be able to import finesse and finesse_sphinx.
     - pip install wheelhouse/finesse-*-cp39-cp39-manylinux2014_x86_64.whl
@@ -162,7 +163,7 @@ docs/pdf:
     - cd ..
   artifacts:
     paths:
-      - docs/build/latex/Finesse3.pdf
+      - docs/build/latex/Finesse3.*
 
 ################
 # Deploy stage #
