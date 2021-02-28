@@ -8,7 +8,7 @@ from libc.stdlib cimport free, malloc, calloc
 
 from finesse.knm cimport (
     KnmMatrix,
-    KnmWorkspace,
+    knm_bh_workspace,
     knm_ws_init,
     knm_ws_free,
     knm_ws_is_changing,
@@ -64,7 +64,7 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
             raise MemoryError()
 
         # 2 lots per connection because of x and y planes
-        self.Kws = <KnmWorkspace*> calloc(sizeof(KnmWorkspace), 2*self.N_opt_conns)
+        self.Kws = <knm_bh_workspace*> calloc(sizeof(knm_bh_workspace), 2*self.N_opt_conns)
         if not self.Kws:
             raise MemoryError()
 
@@ -223,7 +223,7 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
     cdef void free_knm_workspaces(KnmConnectorWorkspace self) nogil:
         cdef:
             int i
-            KnmWorkspace *kws = NULL
+            knm_bh_workspace *kws = NULL
 
         for i in range(2*self.N_opt_conns):
             knm_ws_free(&self.Kws[i])

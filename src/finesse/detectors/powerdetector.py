@@ -16,7 +16,7 @@ from finesse.detectors.compute import (
     pd2_AC_output,
 )
 from finesse.detectors.compute.power import PD0Workspace, PD1Workspace, PD2Workspace
-from finesse.detectors.general import Detector
+from finesse.detectors.general import MaskedDetector
 from finesse.parameter import model_parameter, Rebuild, ParameterState, Parameter
 
 LOGGER = logging.getLogger(__name__)
@@ -33,7 +33,7 @@ def check_is_audio(ws, f: Parameter):
 
 @model_parameter("f", "Frequency", None, Rebuild.Frequencies)
 @model_parameter("phase", "Phase", None, Rebuild.NA)
-class PowerDetectorDemod1(Detector):
+class PowerDetectorDemod1(MaskedDetector):
     """Represents a power detector with one RF demodulation.
     It calculates the RF beat power at a node in Watts of optical power.
 
@@ -68,7 +68,7 @@ class PowerDetectorDemod1(Detector):
 
         self._beats = None
 
-        Detector.__init__(self, name, node, dtype=dtype, unit="W", label="Power")
+        MaskedDetector.__init__(self, name, node, dtype=dtype, unit="W", label="Power")
         self.f = f
         self.phase = phase
 
@@ -114,7 +114,7 @@ class PowerDetectorDemod1(Detector):
 @model_parameter("phase1", "Phase 1", None, Rebuild.NA)
 @model_parameter("f2", "Frequency 2", None, Rebuild.Frequencies)
 @model_parameter("phase2", "Phase 2", None, Rebuild.NA)
-class PowerDetectorDemod2(Detector):
+class PowerDetectorDemod2(MaskedDetector):
     """Represents a power detector with two RF demodulation.
     It calculates the RF beat power at a node in Watts of optical power.
 
@@ -153,7 +153,7 @@ class PowerDetectorDemod2(Detector):
 
         self._beats = None
 
-        Detector.__init__(self, name, node, dtype=dtype, unit="W", label="Power")
+        MaskedDetector.__init__(self, name, node, dtype=dtype, unit="W", label="Power")
         self.f1 = f1
         self.phase1 = phase1
         self.f2 = f2
@@ -204,7 +204,7 @@ class PowerDetectorDemod2(Detector):
         return ws
 
 
-class PowerDetector(Detector):
+class PowerDetector(MaskedDetector):
     """Represents a power detector with no RF demodulations.
     It calculates the DC laser power at a node in Watts of optical power.
 
@@ -218,7 +218,9 @@ class PowerDetector(Detector):
     """
 
     def __init__(self, name, node):
-        Detector.__init__(self, name, node, dtype=np.float64, unit="W", label="Power")
+        MaskedDetector.__init__(
+            self, name, node, dtype=np.float64, unit="W", label="Power"
+        )
 
     def _get_workspace(self, sim):
         ws = PD0Workspace(self, sim)
