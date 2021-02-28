@@ -2,7 +2,7 @@
 
 from hypothesis import given, note
 from .....util import recursive_arrays
-
+import pytest
 
 @given(value=recursive_arrays(operations=True))
 @pytest.mark.xfail(reason="See merge request !62, problem with Symbol Repr")
