@@ -4,12 +4,13 @@ Space-type objects representing physical distances between components.
 
 import logging
 import numpy as np
-
+import types
 from finesse.parameter import model_parameter, Rebuild
 from finesse.components.general import (
     Connector,
     InteractionType,
     borrows_nodes,
+    DOFDefinition
 )
 from finesse.components.workspace import ConnectionSetting
 from finesse.components.node import NodeDirection, NodeType, Port
@@ -118,6 +119,12 @@ class Space(Connector):
         if portA is not None and portB is not None:
             self.connect(portA, portB)
         self.__changing_check = set((self.L, self.nr))
+
+        # Define typical degrees of freedom for this component
+        self.dofs = types.SimpleNamespace()
+        # Strain doesn't have a DC term really in Finesse
+        # changing a space length won't generate a signal
+        self.dofs.h = DOFDefinition(None, self.h.i, 1)
 
     @property
     def portA(self):

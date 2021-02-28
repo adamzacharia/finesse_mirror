@@ -1,5 +1,5 @@
 from finesse.components.node import NodeType, NodeDirection, Node
-from finesse.components.general import Connector, ModelElement
+from finesse.components.general import Connector, ModelElement, DOFDefinition
 from finesse.components.workspace import ConnectorWorkspace, Connections, ConnectionSetting
 import numpy as np
 from finesse.parameter import model_parameter, Rebuild
@@ -26,15 +26,21 @@ class DegreeOfFreedom(Connector):
                 f"Nodes and amplitudes were not the same length, {len(self.drives)} vs {len(self.amplitudes)}"
             )
 
+        AC_type = None
         for node in self.drives:
-            if not isinstance(node, Node):
+            if not isinstance(node, DOFDefinition):
                 raise Exception(
-                    f"Degree of freedom ({name}) input `{node}` should be a Node"
+                    f"Degree of freedom ({name}) input `{node}` should be a {DOFDefinition}"
                 )
-            if not (node.type == NodeType.ELECTRICAL or node.type == NodeType.MECHANICAL):
+
+            if not (node.AC.type == NodeType.ELECTRICAL or node.AC.type == NodeType.MECHANICAL):
                 raise Exception(
                     f"Degree of freedom ({name}) input `{node}` should be an electrical or mechanical node"
                 )
+            if AC_type and AC_type != node.AC.type:
+                raise Exception(f"Degree of freedom ({name}) input `{node}` should be the same type as other nodes, {AC_type}")
+            else:
+                AC_type = node.AC.type
 
         for amp in self.amplitudes:
             if not (np.isscalar(amp) and np.real(amp)):
@@ -44,27 +50,26 @@ class DegreeOfFreedom(Connector):
 
         self._add_to_model_namespace = True
 
-        self._add_port("AC", NodeType.ELECTRICAL)
-        self.AC._add_node("i", NodeDirection.INPUT)
-        self._add_port("out", node.type)
+        if AC_type:
+            # Only add an AC port if there are some AC drives
+            self._add_port("AC", NodeType.ELECTRICAL)
+            self.AC._add_node("i", NodeDirection.INPUT)
+            self._add_port("out", AC_type)
 
-        for i, node in enumerate(self.drives):
-            self.out._add_node(f"o{i}", None, node=self.drives[i])
-            self._register_node_coupling(f"AC_out{i}", self.AC.i, self.drives[i])
+            for i, node in enumerate(self.drives):
+                self.out._add_node(f"o{i}", None, node=self.drives[i].AC)
+                self._register_node_coupling(f"AC_out{i}", self.AC.i, self.drives[i].AC)
         
-        try:
-            for node, amp in zip(self.drives, self.amplitudes):
-                dc_param = node.dc_parameter
-                if dc_param is None:
-                    raise Exception(f"Node {node} does not have an associated DC parameter")
-                # Here we set the DC parameter associated with a node to track the
-                # value of the DC parameter of this DOF.
-                # mark that this element will be controlling the value of this parameter
-                node.dc_parameter.set_external_setter(self, amp * self.DC.ref)
+        for node, amp in zip(self.drives, self.amplitudes):
+            dc_param = node.DC
+            if dc_param is None:
+                raise Exception(f"Node {node} does not have an associated DC parameter")
+            # Here we set the DC parameter associated with a node to track the
+            # value of the DC parameter of this DOF.
+            # mark that this element will be controlling the value of this parameter
+            node.DC.set_external_setter(self, amp * self.DC.ref)
 
-            self.DC = DC
-        except AttributeError:
-            pass
+        self.DC = DC
 
     
     @property
