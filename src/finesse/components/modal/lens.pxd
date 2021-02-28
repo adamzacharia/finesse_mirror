@@ -1,7 +1,7 @@
 from libc.stdlib cimport free, calloc
 
 from finesse.cmatrix cimport SubCCSView1DArray
-from finesse.knm cimport KnmMatrix, KnmWorkspace
+from finesse.knm cimport KnmMatrix
 from finesse.components.workspace cimport ConnectorWorkspace
 from finesse.element cimport BaseCValues
 from finesse.simulations.basematrix cimport CarrierSignalMatrixSimulation
@@ -70,8 +70,3 @@ cdef class LensWorkspace(KnmConnectorWorkspace):
         # to compiled changing expression for these elements here
         cy_expr* sym_abcd_Cx
         cy_expr* sym_abcd_Cy
-
-        KnmWorkspace K12_ws_x
-        KnmWorkspace K12_ws_y
-        KnmWorkspace K21_ws_x
-        KnmWorkspace K21_ws_y

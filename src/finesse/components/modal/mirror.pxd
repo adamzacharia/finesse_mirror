@@ -1,6 +1,6 @@
 from finesse.frequency cimport frequency_info_t
 from finesse.cmatrix cimport SubCCSView, SubCCSView1DArray, SubCCSView2DArray
-from finesse.knm cimport KnmMatrix, KnmWorkspace
+from finesse.knm cimport KnmMatrix
 from finesse.cymath cimport complex_t
 from finesse.simulations.base cimport ModelData, NodeBeamParam
 from finesse.element cimport BaseCValues
@@ -133,7 +133,7 @@ cdef class MirrorWorkspace(KnmConnectorWorkspace):
         KnmMatrix K22
 
         KnmMatrix K_yaw_sig, K_pitch_sig
-        
+
         # NOTE (sjr) The above should remain as the full scattering matrices
         #            (i.e. composite over each scattering type) whilst extra
         #            KnmMatrix objects should be stored here for the different
@@ -187,24 +187,13 @@ cdef class MirrorWorkspace(KnmConnectorWorkspace):
         # convenience in updating
         double* abcd_Cs[8]
 
-        KnmWorkspace K11_ws_x
-        KnmWorkspace K11_ws_y
-        KnmWorkspace K22_ws_x
-        KnmWorkspace K22_ws_y
-
-        KnmWorkspace K12_ws_x
-        KnmWorkspace K12_ws_y
-        KnmWorkspace K21_ws_x
-        KnmWorkspace K21_ws_y
-
         frequency_info_t *z_mech_freqs
         Py_ssize_t z_mech_freqs_size
         frequency_info_t *yaw_mech_freqs
         Py_ssize_t yaw_mech_freqs_size
         frequency_info_t *pitch_mech_freqs
         Py_ssize_t pitch_mech_freqs_size
-        
+
 
     cpdef compile_abcd_cy_exprs(self)
     cpdef update_parameter_values(self)
-
