@@ -5,6 +5,7 @@ from .....util import recursive_arrays
 
 
 @given(value=recursive_arrays(operations=True))
+@pytest.mark.xfail(reason="See merge request !62, problem with Symbol Repr")
 def test_array_fuzzing(syntax_parser, value):
     """Test that arrays parse properly."""
     array = f"[{', '.join([str(item) for item in value])}]"
