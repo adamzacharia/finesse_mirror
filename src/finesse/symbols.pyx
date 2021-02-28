@@ -265,7 +265,7 @@ CONSTANTS = {
 }
 
 
-class ResolvingSymbol(Symbol):
+class Resolving(Symbol):
     """A special symbol that represents a symbol that is not yet resolved.
 
     This is used in the parser to support self-referencing parameters.
