@@ -122,6 +122,16 @@ class CavityPropertyDetector(Detector):
         return False
 
     @property
+    def needs_trace(self):
+        return self.detecting in (
+            CavityProperty.EIGENMODE,
+            CavityProperty.W,
+            CavityProperty.W0,
+            CavityProperty.Z,
+            CavityProperty.SOURCEROC,
+        )
+
+    @property
     def detecting(self):
         """The property of the cavity which is being detected.
 

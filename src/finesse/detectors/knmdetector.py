@@ -45,6 +45,10 @@ class KnmDetector(Detector):
         if any(k < 0 for k in (self.n1, self.m1, self.n2, self.m2)):
             raise ValueError("Mode indices cannot be negative.")
 
+    @property
+    def needs_trace(self):
+        return True
+
     def _get_workspace(self, sim):
         ws = KnmDetectorWorkspace(self, sim)
         ws.n1 = self.n1

@@ -67,6 +67,11 @@ class Detector(ABC, ModelElement):
         return True
 
     @property
+    def needs_trace(self):
+        """Flag indicating whether the detector requires beam traces."""
+        return False
+
+    @property
     def node(self):
         """The node this detector observes.
 

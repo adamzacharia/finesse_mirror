@@ -1207,22 +1207,9 @@ class Model:
 
             self.__detectors[obj] = len(self.__detectors)
 
-            # TODO (sjr) Either create a ModalDetector base class for detectors which
-            #            do explicitly HOM stuff, or set an is_modal class variable for
-            #            these types of classes and check that here instead of these
-            #            type checks below
-            # If the detector needs the model to be Modal then
-            # switch on HOMs if still plane-wave
-            if isinstance(
-                obj,
-                (
-                    detectors.BeamPropertyDetector,
-                    detectors.CavityPropertyDetector,
-                    detectors.Gouy,
-                    detectors.AstigmatismDetector,
-                    detectors.KnmDetector,
-                ),
-            ):
+            # If the detector needs a modal basis defined then
+            # switch on modes if not modal already
+            if obj.needs_trace:
                 if not self.is_modal:
                     self.select_modes(maxtem=0)
 
@@ -2076,6 +2063,27 @@ class Model:
                 active.append(node)
         return tuple(active)
 
+    def __pre_build_checks(self):
+        # TODO (sjr) Probably need different checks dependent upon what type
+        #            of simulation is about to built and executed eventually
+
+        if not self.is_modal:
+            dets_req_trace = list(filter(lambda d: d.needs_trace, self.detectors))
+            if dets_req_trace:
+                LOGGER.warning(
+                    "Switching on modes (at maxtem = 0) as the model contains "
+                    "the following detectors which require a modal basis: %s",
+                    [d.name for d in dets_req_trace],
+                )
+                self.select_modes(maxtem=0)
+
+        if self.phase_config.ZERO_K00:
+            if not np.all(self.homs[0] == [0, 0]):
+                raise RuntimeError(
+                    "Model phase configuration is set up to zero HG00 -> HG00 "
+                    "coupling coefficients but the HG00 mode is not included!"
+                )
+
     def _build(self, frequencies=None):
         """
         NOTE: Consider using :function:`finesse.model.Model.built()`
@@ -2121,6 +2129,8 @@ class Model:
 
         if frequencies:
             raise NotImplementedError("Custom frequencies not implemented yet")
+
+        self.__pre_build_checks()
 
         nx.freeze(self.network)
         self.__is_built = True
