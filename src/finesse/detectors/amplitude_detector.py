@@ -8,14 +8,14 @@ import logging
 import numpy as np
 
 from finesse.detectors.compute.amplitude import ADWorkspace
-from finesse.detectors.general import Detector
+from finesse.detectors.general import MaskedDetector
 from finesse.parameter import model_parameter, Rebuild
 
 LOGGER = logging.getLogger(__name__)
 
 
 @model_parameter("f", "Frequency", None, Rebuild.Frequencies, units="Hz")
-class AmplitudeDetector(Detector):
+class AmplitudeDetector(MaskedDetector):
     """Represents an amplitude detector which calculates the amplitude and phase of light fields
     at one frequency.
 
@@ -40,7 +40,9 @@ class AmplitudeDetector(Detector):
     """
 
     def __init__(self, name, node, f, n=None, m=None):
-        Detector.__init__(self, name, node, dtype=np.complex128, label="Amplitude")
+        MaskedDetector.__init__(
+            self, name, node, dtype=np.complex128, label="Amplitude"
+        )
 
         self.f = f
 

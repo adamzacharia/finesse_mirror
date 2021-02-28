@@ -2,7 +2,10 @@
 
 import sys
 
-from .utilities import Singleton
+try:
+    from IPython.core.ultratb import AutoFormattedTB
+except ImportError:
+    AutoFormattedTB = None
 
 # Platform detection.
 IS_WINDOWS = sys.platform.startswith("win")
@@ -57,7 +60,7 @@ def tb():
     tb.show_last()
 
 
-class TracebackHandler(metaclass=Singleton):
+class TracebackHandler:
     """Handler for user errors during parse and build.
 
     This detects the environment within which the user is running Finesse - either a normal Python
@@ -66,32 +69,36 @@ class TracebackHandler(metaclass=Singleton):
 
     The behaviour of this handler can be configured globally using :func:`.show_tracebacks`.
 
-    This is a singleton.
+    This is a singleton. The particular singleton implementation here is required in order for this
+    to work, in contrast to e.g. :class:`.Singleton`.
     """
 
-    def __init__(self):
-        self.show_tb = False
-        self.etype = None
-        self.evalue = None
-        self.tb = None
-        self.stb = None
-        self.text = None
+    __instance = None
 
-        try:
-            from IPython.core.ultratb import AutoFormattedTB
+    def __new__(cls):
+        if TracebackHandler.__instance is None:
+            TracebackHandler.__instance = object.__new__(cls)
+            TracebackHandler.__instance.show_tb = False
+            TracebackHandler.__instance.etype = None
+            TracebackHandler.__instance.evalue = None
+            TracebackHandler.__instance.tb = None
+            TracebackHandler.__instance.stb = None
+            TracebackHandler.__instance.text = None
+            TracebackHandler.__instance.a = None
 
-            self.a = AutoFormattedTB(
-                mode="Context", color_scheme="Neutral", tb_offset=1
-            )
-        except ImportError:
-            self.a = None
+            if AutoFormattedTB is not None:
+                TracebackHandler.__instance.a = AutoFormattedTB(
+                    mode="Context", color_scheme="Neutral", tb_offset=1
+                )
+
+        return TracebackHandler.__instance
 
     def store_tb(self):
         import traceback
 
         self.etype, self.evalue, self.tb = sys.exc_info()
 
-        if AutoFormattedTB is not None:  # noqa: F821
+        if AutoFormattedTB is not None:
             self.stb = self.a.structured_traceback(
                 self.etype, self.evalue, self.tb, tb_offset=1
             )

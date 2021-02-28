@@ -1,7 +1,7 @@
 from finesse.components.workspace cimport ConnectorWorkspace, FillFuncWrapper
 from finesse.element cimport BaseCValues
 from finesse.cmatrix cimport SubCCSView, SubCCSView2DArray
-from finesse.knm cimport KnmMatrix, KnmWorkspace
+from finesse.knm cimport KnmMatrix
 from finesse.simulations.base cimport ModelData
 from finesse.frequency cimport frequency_info_t
 from finesse.components.modal.workspace cimport KnmConnectorWorkspace
@@ -88,11 +88,6 @@ cdef class ModulatorWorkspace(KnmConnectorWorkspace):
         dict carrier_frequency_couplings
         dict signal_frequency_couplings
     cdef:
-        KnmWorkspace K12_ws_x
-        KnmWorkspace K12_ws_y
-        KnmWorkspace K21_ws_x
-        KnmWorkspace K21_ws_y
-
         ModulatorType mod_type
         bint positive_only
         bint amp_signal_enabled

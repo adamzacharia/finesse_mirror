@@ -78,8 +78,8 @@ def compute_bayerhelms_coeff(
         The complex coupling coefficient for the specified mode coupling.
     """
     cdef:
-        KnmWorkspace kws_x
-        KnmWorkspace kws_y
+        knm_bh_workspace kws_x
+        knm_bh_workspace kws_y
         int maxtem = nmax(n1 + m1, n2 + m2)
 
     knm_ws_init(&kws_x, qx1, qx2, xgamma, 1.0, nr, wavelength, maxtem)
@@ -158,8 +158,8 @@ def make_bayerhelms_matrix(
     from finesse.utilities.homs import make_modes
 
     cdef:
-        KnmWorkspace kws_x
-        KnmWorkspace kws_y
+        knm_bh_workspace kws_x
+        knm_bh_workspace kws_y
 
     modes = make_modes(**mode_selection_kwargs)
     cdef int[:, ::1] modes_view = modes
@@ -189,7 +189,7 @@ def make_bayerhelms_matrix(
 ### Workspace for Bayer-Helms calculations ###
 
 cdef void knm_ws_init(
-    KnmWorkspace* kws,
+    knm_bh_workspace* kws,
     complex_t q1,
     complex_t q2,
     double beta,
@@ -217,13 +217,13 @@ cdef void knm_ws_init(
     # Gouy phases of q1, q2 required for reverse Gouy operations
     knm_ws_recompute(kws, q1, q2, beta)
 
-cdef void knm_ws_free(KnmWorkspace* kws) nogil:
+cdef void knm_ws_free(knm_bh_workspace* kws) nogil:
     if kws.F_pow_cache != NULL: free(kws.F_pow_cache)
     if kws.FS_pow_cache != NULL: free(kws.FS_pow_cache)
     if kws.X_pow_cache != NULL: free(kws.X_pow_cache)
     if kws.XS_pow_cache != NULL: free(kws.XS_pow_cache)
 
-cdef void knm_ws_reset_mm_cpow_caches(KnmWorkspace* kws) nogil:
+cdef void knm_ws_reset_mm_cpow_caches(knm_bh_workspace* kws) nogil:
     cdef Py_ssize_t i
 
     memset(kws.F_pow_cache, 0, kws.cpow_cache_size * sizeof(complex_t))
@@ -236,7 +236,7 @@ cdef void knm_ws_reset_mm_cpow_caches(KnmWorkspace* kws) nogil:
             kws.F_pow_cache[i] = kws.F * kws.F_pow_cache[i - 1]
             kws.FS_pow_cache[i] = kws.FS * kws.FS_pow_cache[i - 1]
 
-cdef void knm_ws_reset_alignment_cpow_caches(KnmWorkspace* kws) nogil:
+cdef void knm_ws_reset_alignment_cpow_caches(knm_bh_workspace* kws) nogil:
     cdef Py_ssize_t i
 
     memset(kws.X_pow_cache, 0, kws.cpow_cache_size * sizeof(complex_t))
@@ -249,14 +249,14 @@ cdef void knm_ws_reset_alignment_cpow_caches(KnmWorkspace* kws) nogil:
             kws.X_pow_cache[i] = kws.X * kws.X_pow_cache[i - 1]
             kws.XS_pow_cache[i] = kws.XS * kws.XS_pow_cache[i - 1]
 
-cdef inline bint knm_ws_is_changing(KnmWorkspace* kws) nogil:
+cdef inline bint knm_ws_is_changing(knm_bh_workspace* kws) nogil:
     return kws.is_mm_changing or kws.is_alignment_changing
 
-cdef void knm_ws_recompute(KnmWorkspace* kws, complex_t q1, complex_t q2, double beta) nogil:
+cdef void knm_ws_recompute(knm_bh_workspace* kws, complex_t q1, complex_t q2, double beta) nogil:
     knm_ws_recompute_mismatch(kws, q1, q2)
     knm_ws_recompute_misalignment(kws, beta)
 
-cdef void knm_ws_recompute_mismatch(KnmWorkspace* kws, complex_t q1, complex_t q2) nogil:
+cdef void knm_ws_recompute_mismatch(knm_bh_workspace* kws, complex_t q1, complex_t q2) nogil:
     cdef:
         double zr
         complex_t K
@@ -290,7 +290,7 @@ cdef void knm_ws_recompute_mismatch(KnmWorkspace* kws, complex_t q1, complex_t q
 
     knm_ws_reset_mm_cpow_caches(kws)
 
-cdef void knm_ws_recompute_misalignment(KnmWorkspace* kws, double beta) nogil:
+cdef void knm_ws_recompute_misalignment(knm_bh_workspace* kws, double beta) nogil:
     cdef:
         double Theta, gg0, z2z0
         complex_t x1, x2
@@ -345,7 +345,7 @@ cdef void knm_ws_recompute_misalignment(KnmWorkspace* kws, double beta) nogil:
 
 
 cdef void fast_compute_refl_knm_matrix_bh(
-    KnmWorkspace* kws_x, KnmWorkspace* kws_y,
+    knm_bh_workspace* kws_x, knm_bh_workspace* kws_y,
     const int[:, ::1] homs,
     complex_t* out,
 ):
@@ -376,7 +376,7 @@ cdef void fast_compute_refl_knm_matrix_bh(
 cdef void _fast_refl_bayer_helms_outer_loop(
     complex_t* out,
     const int[:, ::1] homs,
-    KnmWorkspace* kws_x, KnmWorkspace* kws_y,
+    knm_bh_workspace* kws_x, knm_bh_workspace* kws_y,
     Py_ssize_t outer_index,
     Py_ssize_t N
 ) nogil:
@@ -406,7 +406,7 @@ cdef void _fast_refl_bayer_helms_outer_loop(
         out[j*N + i] = coeff
 
 cdef void fast_compute_trns_knm_matrix_bh(
-    KnmWorkspace* kws_x, KnmWorkspace* kws_y,
+    knm_bh_workspace* kws_x, knm_bh_workspace* kws_y,
     const int[:, ::1] homs,
     complex_t* out,
 ):
@@ -436,7 +436,7 @@ cdef void fast_compute_trns_knm_matrix_bh(
 cdef void _fast_trns_bayer_helms_outer_loop(
     complex_t* out,
     const int[:, ::1] homs,
-    KnmWorkspace* kws_x, KnmWorkspace* kws_y,
+    knm_bh_workspace* kws_x, knm_bh_workspace* kws_y,
     Py_ssize_t outer_index,
     Py_ssize_t N
 ) nogil:
@@ -463,7 +463,7 @@ cdef void _fast_trns_bayer_helms_outer_loop(
         out[j*N + i] = coeff
 
 cdef void fast_compute_refl_knm_matrix_bh__k00_zeroed(
-    KnmWorkspace* kws_x, KnmWorkspace* kws_y,
+    knm_bh_workspace* kws_x, knm_bh_workspace* kws_y,
     const int[:, ::1] homs,
     complex_t* out,
 ):
@@ -500,7 +500,7 @@ cdef void fast_compute_refl_knm_matrix_bh__k00_zeroed(
 cdef void _fast_refl_bayer_helms_outer_loop__k00_zeroed(
     complex_t* out,
     const int[:, ::1] homs,
-    KnmWorkspace* kws_x, KnmWorkspace* kws_y,
+    knm_bh_workspace* kws_x, knm_bh_workspace* kws_y,
     double cph, double sph,
     Py_ssize_t outer_index,
     Py_ssize_t N
@@ -533,7 +533,7 @@ cdef void _fast_refl_bayer_helms_outer_loop__k00_zeroed(
         out[j*N + i] = coeff
 
 cdef void fast_compute_trns_knm_matrix_bh__k00_zeroed(
-    KnmWorkspace* kws_x, KnmWorkspace* kws_y,
+    knm_bh_workspace* kws_x, knm_bh_workspace* kws_y,
     const int[:, ::1] homs,
     complex_t* out,
 ):
@@ -569,7 +569,7 @@ cdef void fast_compute_trns_knm_matrix_bh__k00_zeroed(
 cdef void _fast_trns_bayer_helms_outer_loop__k00_zeroed(
     complex_t* out,
     const int[:, ::1] homs,
-    KnmWorkspace* kws_x, KnmWorkspace* kws_y,
+    knm_bh_workspace* kws_x, knm_bh_workspace* kws_y,
     double cph, double sph,
     Py_ssize_t outer_index,
     Py_ssize_t N
@@ -604,7 +604,7 @@ cdef void _fast_trns_bayer_helms_outer_loop__k00_zeroed(
 
 
 cdef void compute_knm_matrix_bh(
-    KnmWorkspace* kws_x, KnmWorkspace* kws_y,
+    knm_bh_workspace* kws_x, knm_bh_workspace* kws_y,
     const int[:, ::1] homs,
     complex_t[:, ::1] out,
     int parallel=0,
@@ -630,7 +630,7 @@ cdef void compute_knm_matrix_bh(
 cdef void _bayer_helms_outer_loop(
     complex_t[:, ::1] out,
     const int[:, ::1] homs,
-    KnmWorkspace* kws_x, KnmWorkspace* kws_y,
+    knm_bh_workspace* kws_x, knm_bh_workspace* kws_y,
     Py_ssize_t outer_index,
     Py_ssize_t N
 ) nogil:
@@ -693,7 +693,7 @@ cdef void flip_odd_horizontal(
 cdef void reverse_gouy_phases(
     const complex_t[:, ::1] knm_mat,
     const int[:, ::1] homs,
-    KnmWorkspace* kws_x, KnmWorkspace* kws_y,
+    knm_bh_workspace* kws_x, knm_bh_workspace* kws_y,
     complex_t[:, ::1] out
 ) nogil:
     """
@@ -726,7 +726,7 @@ cdef void reverse_gouy_phases(
 cdef complex_t rev_gouy(
     complex_t k,
     int n1, int m1, int n2, int m2,
-    KnmWorkspace* kws_x, KnmWorkspace* kws_y,
+    knm_bh_workspace* kws_x, knm_bh_workspace* kws_y,
 ) nogil:
     cdef:
         double phase1, phase2
@@ -742,7 +742,7 @@ cdef complex_t rev_gouy(
 cdef complex_t k_nmnm(
     int n1, int m1,
     int n2, int m2,
-    KnmWorkspace* kws_x, KnmWorkspace* kws_y,
+    knm_bh_workspace* kws_x, knm_bh_workspace* kws_y,
 ) nogil:
     cdef:
         complex_t z1, z2
@@ -761,7 +761,7 @@ cdef complex_t k_nmnm(
 
 cdef complex_t k_mm(
     int m1, int m2,
-    KnmWorkspace* kws,
+    knm_bh_workspace* kws,
 ) nogil:
     cdef:
         double out1
@@ -788,7 +788,7 @@ cdef complex_t k_mm(
         out2 * (sg - su), kws.ex_cos_phase, kws.ex_sin_phase
     )
 
-cdef complex_t S_g(KnmWorkspace* kws, int m1, int m2) nogil:
+cdef complex_t S_g(knm_bh_workspace* kws, int m1, int m2) nogil:
     cdef:
         int s1, s2
         complex_t z, z1, z2
@@ -846,7 +846,7 @@ cdef complex_t S_g(KnmWorkspace* kws, int m1, int m2) nogil:
 
     return z
 
-cdef complex_t S_u(KnmWorkspace* kws, int m1, int m2) nogil:
+cdef complex_t S_u(knm_bh_workspace* kws, int m1, int m2) nogil:
     cdef:
         int s3, s4
         complex_t z, z1, z2

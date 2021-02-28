@@ -1,5 +1,5 @@
 from finesse.cmatrix cimport SubCCSView1DArray
-from finesse.knm cimport KnmMatrix, KnmWorkspace
+from finesse.knm cimport KnmMatrix
 from finesse.components.workspace cimport ConnectorWorkspace
 from finesse.element cimport BaseCValues
 from finesse.simulations.basematrix cimport MatrixSystemSolver, CarrierSignalMatrixSimulation
@@ -53,8 +53,3 @@ cdef class IsolatorWorkspace(KnmConnectorWorkspace):
         Py_ssize_t P1o_id
         Py_ssize_t P2i_id
         Py_ssize_t P2o_id
-
-        KnmWorkspace K12_ws_x
-        KnmWorkspace K12_ws_y
-        KnmWorkspace K21_ws_x
-        KnmWorkspace K21_ws_y
