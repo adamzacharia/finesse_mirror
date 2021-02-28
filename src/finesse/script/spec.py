@@ -1227,8 +1227,8 @@ class KatSpec(metaclass=Singleton):
         (("modulator", "mod"), components.Modulator),
         ("readout", components.Readout),
         (("squeezer", "sq"), components.Squeezer),
-        ("signaldiode", components.Photodiode),
-        ("signaldiode1", components.Photodiode1Demod),
+        ("readout_dc", components.ReadoutDC),
+        ("readout_rf", components.ReadoutRF),
         (("variable", "var"), components.Variable),
         # Detectors.
         (("amplitude_detector", "ad"), detectors.AmplitudeDetector),

@@ -1,7 +1,7 @@
 """Kat script photodiode component generator unit tests."""
 
 import pytest
-from finesse.components import Photodiode, Mirror
+from finesse.components import ReadoutDC, Mirror
 
 
 @pytest.fixture
@@ -13,15 +13,15 @@ def photodiode_model(model):
 
 def test_photodiode_canonical__default_params(generator):
     """Test dumped canonical kat script for photodiodes, with default parameters."""
-    assert generator.element_script(Photodiode("pd1")) == "signaldiode pd1"
+    assert generator.element_script(ReadoutDC("pd1")) == "readout_dc pd1"
 
 
 def test_photodiode_canonical__default_params__full(generator):
     """Test dumped canonical kat script for photodiodes, with default parameters, in archival \
     mode."""
     assert (
-        generator.element_script(Photodiode("pd1"), full=True)
-        == "signaldiode pd1 optical_node=none qeff=1"
+        generator.element_script(ReadoutDC("pd1"), full=True)
+        == "readout_dc pd1 optical_node=none qeff=1"
     )
 
 
@@ -29,7 +29,7 @@ def test_photodiode_canonical__custom_params(generator, photodiode_model):
     """Test dumped canonical kat script for photodiodes, with custom parameters."""
     assert (
         generator.element_script(
-            Photodiode("pd1", optical_node=photodiode_model.m1.p2.o, qeff=0.95)
+            ReadoutDC("pd1", optical_node=photodiode_model.m1.p2.o, qeff=0.95)
         )
-        == "signaldiode pd1 optical_node=m1.p2.o qeff=0.95"
+        == "readout_dc pd1 optical_node=m1.p2.o qeff=0.95"
     )

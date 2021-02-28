@@ -62,12 +62,11 @@ class DegreeOfFreedom(Connector):
         
         for node, amp in zip(self.drives, self.amplitudes):
             dc_param = node.DC
-            if dc_param is None:
-                raise Exception(f"Node {node} does not have an associated DC parameter")
-            # Here we set the DC parameter associated with a node to track the
-            # value of the DC parameter of this DOF.
-            # mark that this element will be controlling the value of this parameter
-            node.DC.set_external_setter(self, amp * self.DC.ref)
+            if dc_param is not None:
+                # Here we set the DC parameter associated with a node to track the
+                # value of the DC parameter of this DOF.
+                # mark that this element will be controlling the value of this parameter
+                node.DC.set_external_setter(self, amp * self.DC.ref)
 
         self.DC = DC
 
