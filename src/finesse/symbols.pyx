@@ -277,7 +277,7 @@ class Resolving(Symbol):
 
     An error is thrown if the value is attempted to be read.
     """
-    def eval(self):
+    def eval(self, **kwargs):
         raise RuntimeError(
             "an attempt has been made to read the value of a resolving symbol (hint: symbols "
             "should not evaluated until parsing has fully finished)"
