@@ -252,7 +252,3 @@ class KatScriptError(KatParsingError):
                 )
 
         return linebounds
-
-    @classmethod
-    def with_exception(cls, e, *args, **kwargs):
-        return cls(next(iter(e.args), None), *args, **kwargs)

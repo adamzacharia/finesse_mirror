@@ -7,7 +7,9 @@ import re
 import weakref
 
 #from finesse.element import ModelElement
-from finesse.exceptions import ComponentNotConnected, ParameterLocked
+from finesse.exceptions import (
+    ComponentNotConnected, ParameterLocked, ModelParameterSelfReferenceError
+)
 from finesse.symbols import FUNCTIONS, Symbol
 
 
@@ -326,7 +328,7 @@ cdef class Parameter:
         if is_symbol:
             for p in value.parameters():
                 if p == self.ref:
-                    raise ValueError(f"Cannot set value of {self.component.name}.{self.name} to refer to itself")
+                    raise ModelParameterSelfReferenceError(value, self)
 
         if self.__is_tunable and self.state == ParameterState.Symbolic:
             LOGGER.warn(

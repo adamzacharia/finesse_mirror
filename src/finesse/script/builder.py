@@ -21,6 +21,7 @@ from ..exceptions import (
     FinesseException,
     ModelAttributeError,
     ModelParameterDefaultValueError,
+    ModelParameterSelfReferenceError,
 )
 from .graph import KatGraph, KatNodeType, KatEdgeType
 from .containers import (
@@ -42,6 +43,13 @@ from .exceptions import KatScriptError
 from .util import duplicates, merge_attributes
 
 LOGGER = logging.getLogger(__name__)
+
+
+def production(node, graph):
+    from .generator import KatUnbuilder
+
+    unbuilder = KatUnbuilder()
+    return unbuilder.production(node, graph)
 
 
 class KatBuilder:
@@ -486,7 +494,9 @@ class KatBuilder:
                 value = model.reduce_get_attr(target).ref
             except FinesseException as e:
                 # There was an error getting a reference to the target.
-                raise KatParameterCompilationError(e, self.script, node, self.graph)
+                raise KatParameterCompilationError(
+                    e, self.script, node, self.graph
+                ) from e
             LOGGER.debug(f"parameter {node} targets {target} by reference")
         elif nodetype == KatNodeType.EXPRESSION:
             operator = self.spec.binary_operators[data["token"].value]
@@ -519,9 +529,9 @@ class KatBuilder:
             try:
                 value = adapter.compile(args, kwargs)
             except Exception as e:
-                raise KatStatementCompilationError.with_exception(
+                raise KatStatementCompilationError(
                     e, self.script, node, self.graph
-                )
+                ) from e
         elif nodetype == KatNodeType.FUNCTION:
             function_name = data["token"].value
 
@@ -554,9 +564,9 @@ class KatBuilder:
                     try:
                         value = adapter.compile(args, kwargs)
                     except Exception as e:
-                        raise KatStatementCompilationError.with_exception(
+                        raise KatStatementCompilationError(
                             e, self.script, node, self.graph
-                        )
+                        ) from e
                 else:
                     LOGGER.debug(f"function {node} has arguments {args}, {kwargs}")
                     value = args, kwargs
@@ -570,9 +580,9 @@ class KatBuilder:
                 try:
                     adapter.apply(model, item)
                 except Exception as e:
-                    raise KatStatementCompilationError.with_exception(
+                    raise KatStatementCompilationError(
                         e, self.script, argument_node, self.graph
-                    )
+                    ) from e
 
                 self_references = [
                     node
@@ -608,7 +618,12 @@ class KatBuilder:
                         self.graph.remove_edge(argument_node, self_ref_path)
 
                         LOGGER.debug(f"resolving self-referencing {param.full_name}")
-                        value = self._compile(self_ref_param_path, model)
+                        try:
+                            value = self._compile(self_ref_param_path, model)
+                        except Exception as e:
+                            raise KatParameterCompilationError(
+                                e, self.script, self_ref_param_path, self.graph
+                            ) from e
 
                         # Get rid of keys.
                         if isinstance(value, dict):
@@ -616,7 +631,13 @@ class KatBuilder:
                             _, value = value.popitem()
 
                         LOGGER.debug(f"setting {param.full_name} to {value}")
-                        param.value = value
+
+                        try:
+                            param.value = value
+                        except Exception as e:
+                            raise KatParameterCompilationError(
+                                e, self.script, self_ref_param_path, self.graph
+                            ) from e
 
                     LOGGER.debug(f"finished resolving self-refs for {item}")
 
@@ -685,6 +706,9 @@ class KatStatementCompilationError(KatBuildError):
         directive = show_item.value
 
         if msg:
+            # Convert exceptions.
+            msg = str(msg)
+
             # Replace the called Finesse Python API function name, if present, with the directive
             # name.
             msg = re.sub(r"(\<lambda\>|\w+)\(\)", f"'{directive}'", msg,)
@@ -733,6 +757,12 @@ class KatParameterCompilationError(KatBuildError):
                 msg = f"{str(msg).strip()} (hint: try '&{target}.[some parameter]')"
                 # Mark only the value.
                 show_items = [value_token]
+            elif isinstance(msg, ModelParameterSelfReferenceError):
+                msg = str(msg).strip()
+                # Grab the production.
+                item = production(param_node, graph)
+                # Mark the key and the value.
+                show_items = item.sorted_tokens
 
         super().__init__(msg, script, [show_items])
 

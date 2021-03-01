@@ -124,3 +124,14 @@ class ModelParameterDefaultValueError(FinesseException):
             f"{element.name} cannot be referenced because type '{element.__class__.__name__}' has "
             f"no default model parameter"
         )
+
+
+class ModelParameterSelfReferenceError(FinesseException):
+    """Error indicating a model parameter cannot be set to refer to itself."""
+
+    def __init__(self, value, parameter):
+        super().__init__(
+            f"cannot set {parameter.full_name} to self-referencing value {value}"
+        )
+        self.value = value
+        self.parameter = parameter

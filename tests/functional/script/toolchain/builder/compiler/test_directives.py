@@ -24,10 +24,10 @@ def builder(builder, fake_element_cls):
     "script,element_def",
     (
         pytest.param(
-            "fake_element myelement 1", ("myelement", 1), id="element with arg",
+            "fake_element myelement 1", ("myelement", 1), id="element-with-arg",
         ),
         pytest.param(
-            "fake_element myelement a=1", ("myelement", 1), id="element with kwarg",
+            "fake_element myelement a=1", ("myelement", 1), id="element-with-kwarg",
         ),
     ),
 )
@@ -112,7 +112,7 @@ def test_function(model_matcher, script, semaphore):
             ),
             [("myelement1", 1), ("myelement2", 2), ("myelement3", 3),],
             [((1, 2), (("c", 3),)), ((4, 5), (("d", 6),))],
-            id="elements and functions",
+            id="elements-and-functions",
         ),
     ),
 )

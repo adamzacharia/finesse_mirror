@@ -69,7 +69,7 @@ def test_default_reference(builder):
                 "-->2: l l2 P=&l1.P phase=&l1\n"
                 "                         ^^^"
             ),
-            id="ref to element without defined default parameter",
+            id="ref-to-element-without-default-parameter",
         ),
         pytest.param(
             "l l1 P=&l2.P",
@@ -78,7 +78,16 @@ def test_default_reference(builder):
                 "-->1: l l1 P=&l2.P\n"
                 "             ^^^^^"
             ),
-            id="ref to element without defined default parameter",
+            id="ref-to-non-existent-element",
+        ),
+        pytest.param(
+            "l l1 P=&l1.P",
+            (
+                "\nline 1: cannot set l1.P to self-referencing value l1.P\n"
+                "-->1: l l1 P=&l1.P\n"
+                "             ^^^^^"
+            ),
+            id="ref-to-self",
         ),
     ),
 )
