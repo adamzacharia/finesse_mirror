@@ -283,6 +283,10 @@ class Resolving(Symbol):
             "should not evaluated until parsing has fully finished)"
         )
 
+    @property
+    def name(self):
+        return "RESOLVING"
+
 
 class Variable(Symbol):
     """

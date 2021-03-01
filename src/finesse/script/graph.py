@@ -154,65 +154,6 @@ class KatGraph(nx.DiGraph):
             return False
         return True
 
-    def function_func_node(self, function_node, **kwargs):
-        nodes = self.in_edge_source_nodes_by_edge_type(
-            function_node, KatEdgeType.FUNCTION_CALLABLE, **kwargs
-        )
-
-        if (ncallable := len(nodes)) != 1:
-            raise RuntimeError(f"expected 1 function callable node, got {ncallable}")
-
-        return next(iter(nodes))
-
-    def grouped_expression_contents_node(self, group_node, **kwargs):
-        nodes = self.in_edge_source_nodes_by_edge_type(
-            group_node, KatEdgeType.ARGUMENT, **kwargs
-        )
-
-        if (ncallable := len(nodes)) != 1:
-            raise RuntimeError(f"expected 1 group contents node, got {ncallable}")
-
-        return next(iter(nodes))
-
-    def expression_operator_node(self, expression_node, **kwargs):
-        nodes = self.in_edge_source_nodes_by_edge_type(
-            expression_node, KatEdgeType.EXPRESSION_OPERATOR, **kwargs
-        )
-
-        if (ncallable := len(nodes)) != 1:
-            raise RuntimeError(f"expected 1 expression callable node, got {ncallable}")
-
-        return next(iter(nodes))
-
-    def expression_operand_l_node(self, expression_node, **kwargs):
-        nodes = self.in_edge_source_nodes_by_edge_type(
-            expression_node, KatEdgeType.ARGUMENT, **kwargs
-        )
-
-        if (ncallable := len(nodes)) != 1:
-            raise RuntimeError(
-                f"expected 1 expression left operand node, got {ncallable}"
-            )
-
-        return next(iter(nodes))
-
-    def expression_operand_r_node(self, expression_node, **kwargs):
-        nodes = self.in_edge_source_nodes_by_edge_type(
-            expression_node, KatEdgeType.ARGUMENT, **kwargs
-        )
-
-        if (ncallable := len(nodes)) != 1:
-            raise RuntimeError(
-                f"expected 1 expression right operand node, got {ncallable}"
-            )
-
-        return next(iter(nodes))
-
-    def array_item_nodes(self, array_node, **kwargs):
-        return self.in_edge_source_nodes_by_edge_type(
-            array_node, KatEdgeType.ARGUMENT, **kwargs
-        )
-
     def _inclusive_descendants(self, node):
         """The descendant nodes of `node`, including `node` if it is part of a cycle.
 
@@ -260,24 +201,26 @@ class KatGraph(nx.DiGraph):
         return f"{parent_path}.{name}"
 
     @classmethod
-    def function_operator_node_name(cls, operator, parent_path):
-        return f"{parent_path}.func#{operator.display_value}"
-
-    @classmethod
     def path_branch_base(cls, path):
         """The base node name of `path`'s branch."""
         assert path.startswith(cls.ROOT_NODE_NAME), f"{path} is invalid"
         return ".".join(path.split(".")[:3])
 
-    def parameter_target_root_element_path(self, target):
-        # Grab the element name.
-        target_owner = target.split(".")[0]
+    def param_target_element_path(self, target):
+        """The owning element path for `target`.
 
-        for path, data in self.root_directive_nodes(data=True):
-            if "name_token" not in data:
+        Target should be in the form "element_name{.param_name{.param_name {...}}}.
+        """
+        # Grab the target's element name.
+        pieces = target.split(".")
+        assert len(pieces) >= 1, f"{target} is an invalid param path"
+        owner = pieces[0]
+
+        for path, name_token in self.root_directive_nodes(data="name_token"):
+            if not name_token:
                 # Not an element.
                 continue
-            if data["name_token"].value == target_owner:
+            if name_token.value == owner:
                 return path
 
         raise ValueError(f"target '{target}' not found")

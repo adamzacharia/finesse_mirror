@@ -53,29 +53,30 @@ def test_argument_reference(model_matcher, fake_element_cls, script, element_def
     model_matcher(script, [fake_element_cls(*defs) for defs in element_defs], [])
 
 
-@pytest.mark.xfail(reason="self-referencing not implemented yet")
 @pytest.mark.parametrize(
-    "script,element_def",
+    "script,element_values",
     (
         pytest.param(
-            "fake_element myelement 1 1-&myelement.a",
-            ("myelement", 1),
-            id="element with arg self-reference to arg",
+            "fake_element myelement 1 0.5-&myelement.a",
+            {"a": 1, "b": -0.5},
+            id="arg-self-ref-to-arg",
         ),
         pytest.param(
-            "fake_element myelement 1 b=1-&myelement.a",
-            ("myelement", 1),
-            id="element with kwarg self-reference to arg",
+            "fake_element myelement 1 b=0.5-&myelement.a",
+            {"a": 1, "b": -0.5},
+            id="kwarg-self-ref-to-arg",
         ),
         pytest.param(
-            "fake_element myelement a=1 b=1-&myelement.a",
-            ("myelement", 1),
-            id="element with kwarg self-reference to kwarg",
+            "fake_element myelement a=1 b=0.5-&myelement.a",
+            {"a": 1, "b": -0.5},
+            id="kwarg-self-ref-to-kwarg",
         ),
     ),
 )
-def test_self_referencing_element(model_matcher, fake_element_cls, script, element_def):
-    model_matcher(script, [fake_element_cls(*element_def)], [])
+def test_self_referencing_element(builder, fake_element_cls, script, element_values):
+    model = builder.build(script)
+    for key, value in element_values.items():
+        assert model.reduce_get_attr(f"myelement.{key}").eval() == value
 
 
 @pytest.mark.parametrize(
