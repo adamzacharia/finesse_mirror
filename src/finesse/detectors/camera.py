@@ -67,6 +67,10 @@ class Camera(MaskedDetector, ABC):
         self._changing_check = set()
 
     @property
+    def needs_trace(self):
+        return True
+
+    @property
     def is_waist_scaled(self):
         """Flag for whether the x and y co-ordinates have been scaled by the waist-size
         of the beam parameter at the detection node.

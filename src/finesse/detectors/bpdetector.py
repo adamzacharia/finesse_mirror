@@ -89,6 +89,10 @@ class BeamPropertyDetector(Detector):
         return False
 
     @property
+    def needs_trace(self):
+        return True
+
+    @property
     def detecting(self):
         """The property of the beam which is being detected.
 

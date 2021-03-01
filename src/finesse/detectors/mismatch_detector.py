@@ -127,5 +127,9 @@ class ModeMismatchDetector(Detector):
     def needs_fields(self):
         return False
 
+    @property
+    def needs_trace(self):
+        return True
+
     def _get_workspace(self, sim):
         return ModeMismatchDetectorWorkspace(self, sim)
