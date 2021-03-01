@@ -328,9 +328,14 @@ cdef class Parameter:
 
     cdef _set_value(self, value):
         from finesse.element import ModelElement
-
+        # ddb : I have zero idea why I need to catch this exception then run it 
+        # again. Otherwise I get weird keyerrors... some weird memory issue??
+        try:
+            setting_fn = ModelElement._setters[type(self.owner)][self.name]
+        except KeyError:
+            setting_fn = ModelElement._setters[type(self.owner)][self.name]
+        
         cdef bint is_symbol = isinstance(value, Symbol)
-        setting_fn = ModelElement._setters[type(self.owner)][self.name]
 
         if setting_fn is not None and not self.__resolving and not is_symbol:
             handle = setting_fn(self.owner)
