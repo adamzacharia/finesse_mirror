@@ -1,4 +1,6 @@
+import re
 import pytest
+from finesse.script.exceptions import KatParsingError
 from ....util import dedent_multiline
 
 
@@ -54,6 +56,52 @@ def test_argument_reference(model_matcher, fake_element_cls, script, element_def
 
 
 @pytest.mark.parametrize(
+    "script,error",
+    (
+        pytest.param(
+            "fake_element myelement1 &myelement1.a",
+            (
+                "\nline 1: cannot set myelement1.a to self-referencing value myelement1.a\n"
+                "-->1: fake_element myelement1 &myelement1.a\n"
+                "                              ^^^^^^^^^^^^^"
+            ),
+            id="arg-self-ref",
+        ),
+        pytest.param(
+            "fake_element myelement1 1-&myelement1.a",
+            (
+                "\nline 1: cannot set myelement1.a to self-referencing value (1-myelement1.a)\n"
+                "-->1: fake_element myelement1 1-&myelement1.a\n"
+                "                                ^^^^^^^^^^^^^"
+            ),
+            id="arg-expr-self-ref",
+        ),
+        pytest.param(
+            "fake_element myelement1 a=&myelement1.a",
+            (
+                "\nline 1: cannot set myelement1.a to self-referencing value myelement1.a\n"
+                "-->1: fake_element myelement1 a=&myelement1.a\n"
+                "                                ^^^^^^^^^^^^^"
+            ),
+            id="kwarg-self-ref",
+        ),
+        pytest.param(
+            "fake_element myelement1 a=1-&myelement1.a",
+            (
+                "\nline 1: cannot set myelement1.a to self-referencing value (1-myelement1.a)\n"
+                "-->1: fake_element myelement1 a=1-&myelement1.a\n"
+                "                                  ^^^^^^^^^^^^^"
+            ),
+            id="kwarg-expr-self-ref",
+        ),
+    ),
+)
+def test_directly_self_referencing_parameter_invalid(builder, script, error):
+    with pytest.raises(KatParsingError, match=re.escape(error)):
+        builder.build(script)
+
+
+@pytest.mark.parametrize(
     "script,element_values",
     (
         pytest.param(
@@ -83,7 +131,7 @@ def test_argument_reference(model_matcher, fake_element_cls, script, element_def
         ),
     ),
 )
-def test_self_referencing_element(builder, fake_element_cls, script, element_values):
+def test_same_element_referencing_element(builder, script, element_values):
     model = builder.build(script)
     for key, value in element_values.items():
         assert model.reduce_get_attr(f"myelement1.{key}").eval() == value

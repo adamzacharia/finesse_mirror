@@ -155,6 +155,11 @@ class KatGraph(nx.DiGraph):
         _, __, order = next(iter(edges))
         return order
 
+    def filter_argument_nodes(self, node, key):
+        for argument_node, data in self.dependent_argument_nodes(node, data=True):
+            if key(data):
+                yield argument_node
+
     def is_independent(self, node):
         """Check if the node has no external dependencies.
 
@@ -191,24 +196,6 @@ class KatGraph(nx.DiGraph):
             for v in found:
                 nextlevel.update(self.adj[v])
         del seen
-
-    @classmethod
-    def statement_node_name(cls, statement, adapter, parent_path=None):
-        if adapter.singular:
-            path = statement.directive.value
-        else:
-            if adapter.named:
-                path = statement.name.value
-            else:
-                # This is a directive that can be specified multiple times, but has no name (e.g.
-                # `link`). This means we can't use the name as a unique node name. Append the line
-                # number instead.
-                path = f"{statement.directive.value}__{statement.directive.lineno}"
-
-        if parent_path is not None:
-            path = f"{parent_path}.{path}"
-
-        return path
 
     @classmethod
     def item_node_name(cls, name, parent_path):

@@ -52,6 +52,15 @@ def production(node, graph):
     return unbuilder.production(node, graph)
 
 
+def argument_signature_parameter(argument_node, adapter, graph):
+    data = graph.nodes[argument_node]
+    parameters = adapter.signature.parameters
+
+    if key_token := data.get("key_token"):
+        return parameters[key_token.value]
+    return list(parameters.values())[graph.argument_node_order(argument_node)]
+
+
 class KatBuilder:
     """Kat model builder."""
 
@@ -529,8 +538,8 @@ class KatBuilder:
             try:
                 value = adapter.compile(args, kwargs)
             except Exception as e:
-                raise KatStatementCompilationError(
-                    e, self.script, node, self.graph
+                raise KatDirectiveCompilationError(
+                    e, self.script, node, adapter, self.graph
                 ) from e
         elif nodetype == KatNodeType.FUNCTION:
             function_name = data["token"].value
@@ -564,8 +573,8 @@ class KatBuilder:
                     try:
                         value = adapter.compile(args, kwargs)
                     except Exception as e:
-                        raise KatStatementCompilationError(
-                            e, self.script, node, self.graph
+                        raise KatDirectiveCompilationError(
+                            e, self.script, node, adapter, self.graph
                         ) from e
                 else:
                     LOGGER.debug(f"function {node} has arguments {args}, {kwargs}")
@@ -580,8 +589,8 @@ class KatBuilder:
                 try:
                     adapter.apply(model, item)
                 except Exception as e:
-                    raise KatStatementCompilationError(
-                        e, self.script, argument_node, self.graph
+                    raise KatDirectiveCompilationError(
+                        e, self.script, argument_node, adapter, self.graph
                     ) from e
 
                 self_references = [
@@ -597,21 +606,18 @@ class KatBuilder:
                         self_ref_param_path = self.graph.path_branch_base(
                             self_ref_path, argument_node
                         )
-                        # This is a little bit complicate: we have to use the argument number in the
-                        # node name to figure out which parameter of the element to update.
-                        # Once we have this number we can't however just grab the corresponding
-                        # index from the element's :attr:`.ModelElement.parameters` because this is
-                        # not guaranteed to be in order. Instead we inspect the init signature.
-                        pieces = self_ref_param_path.split(".")
-                        assert len(pieces) >= 1
-                        param_index = int(pieces[-1])
-                        param_obj = list(adapter.signature.parameters.values())[
-                            param_index
-                        ]
+
+                        # Figure out the signature parameter's name and use it to grab the
+                        # corresponding element's parameter. We have to do it this way because
+                        # element parameters are unordered, and we might be dealing with positional
+                        # arguments.
+                        sigparam = argument_signature_parameter(
+                            self_ref_param_path, adapter, self.graph
+                        )
                         param = next(
                             param
                             for param in item.parameters
-                            if param.name == param_obj.name
+                            if param.name == sigparam.name
                         )
 
                         # Delete the dependency so that references resolve this time.
@@ -698,8 +704,8 @@ class KatCycleError(KatBuildError):
         super().__init__("cyclic parameters", script, items)
 
 
-class KatStatementCompilationError(KatBuildError):
-    def __init__(self, msg, script, statement_node, graph):
+class KatDirectiveCompilationError(KatBuildError):
+    def __init__(self, msg, script, statement_node, adapter, graph):
         data = graph.nodes[statement_node]
         show_item = data["token"]
         error_items = [show_item]
@@ -715,20 +721,18 @@ class KatStatementCompilationError(KatBuildError):
 
             # Handle specific error messages.
             if matches := re.search(r"unexpected keyword argument '(\w+)'", msg):
-                # Unpack the matching kwarg edge and mark its token in the error.
-                kwargpath = graph.item_node_name(matches.group(1), statement_node)
-                if kwargdata := next(
-                    filter(
-                        # Ensure key_token is present (means it's a kwarg).
-                        lambda k: k[0] == kwargpath and k[1] is not None,
-                        graph.dependent_argument_nodes(
-                            statement_node, data="key_token"
-                        ),
-                    ),
-                    None,
-                ):
-                    _, key_token = kwargdata
-                    error_items.append(key_token)
+
+                def keyfunc(data):
+                    try:
+                        return data["key_token"].value == matches.group(1)
+                    except KeyError:
+                        return False
+
+                kwarg_node = next(graph.filter_argument_nodes(statement_node, keyfunc))
+                # Mark the matching kwarg.
+                item = production(kwarg_node, graph)
+                # Mark the key and the value.
+                error_items = [item.name]
 
         super().__init__(msg, script, [error_items])
 
