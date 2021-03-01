@@ -110,7 +110,6 @@ def test_changing_post_cavity_space_length_forest(cavity_model: Model):
             assert_trace_trees_equal(tree1, tree2)
 
 
-@pytest.mark.xfail(reason="See Issue #258")
 def test_changing_pre_cavity_space_length_forest(cavity_model: Model):
     """Check that the changing forest is just the tree from the input mirror
     backwards when length of space before cavity is set to tunable."""
@@ -222,7 +221,10 @@ def test_changing_pre_bs_space_length_with_laser_gauss_forest(cavity_model: Mode
             assert_trace_trees_equal(tree1, tree2)
 
 
-def test_changing_laser_gauss_forest(cavity_model: Model):
+@pytest.mark.parametrize(
+    "change", ("gL0.w0x", "gL0.w0y", "gL0.zx", "gL0.zy"),
+)
+def test_changing_laser_gauss_forest(cavity_model: Model, change):
     """Check that the changing forest is just the tree from the laser
     forwards when setting a Gauss parameter tunable."""
     IFO = cavity_model
@@ -234,7 +236,8 @@ def test_changing_laser_gauss_forest(cavity_model: Model):
 
     expect_forest = [gauss_tree_forward]
 
-    pchange = IFO.elements["gL0"].w0x
+    comp, param = change.split(".")
+    pchange = getattr(IFO.elements[comp], param)
     pchange.is_tunable = True
     with IFO.built() as sim:
         chng_forest = sim.trace_forest.forest
@@ -287,9 +290,14 @@ def test_changing_cavity_geometry_with_laser_gauss_disabled_forest(
 
 
 @pytest.mark.parametrize(
-    "change", ("CAV.L", "ITM.Rcx", "ETM.Rcy"),
+    "change_cav", ("gL0.w0x", "gL0.w0y", "gL0.zx", "gL0.zy"),
 )
-def test_changing_cavity_geometry_and_laser_gauss_forest(cavity_model: Model, change):
+@pytest.mark.parametrize(
+    "change_gauss", ("CAV.L", "ITM.Rcx", "ETM.Rcy"),
+)
+def test_changing_cavity_geometry_and_laser_gauss_forest(
+    cavity_model: Model, change_cav, change_gauss
+):
     """Check that the changing forest is the whole cavity model when setting
     a geometric parameter of the cavity and the laser gauss to tunable."""
     IFO = cavity_model
@@ -317,11 +325,11 @@ def test_changing_cavity_geometry_and_laser_gauss_forest(cavity_model: Model, ch
         gauss_tree_forward,
     ]
 
-    comp, param = change.split(".")
-    pchange_cav = getattr(IFO.elements[comp], param)
-    pchange_cav.is_tunable = True
-    pchange_gauss = IFO.elements["gL0"].zx
-    pchange_gauss.is_tunable = True
+    for change in change_cav, change_gauss:
+        comp, param = change.split(".")
+        pchange = getattr(IFO.elements[comp], param)
+        pchange.is_tunable = True
+
     with IFO.built() as sim:
         chng_forest = sim.trace_forest.forest
 
