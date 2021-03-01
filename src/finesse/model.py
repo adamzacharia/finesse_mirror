@@ -115,6 +115,44 @@ class InputMatrix(IOMatrix):
             raise Exception(f"Second index should be a Readout element name not `{a}`")
 
 
+class Event(list):
+    """Event subscription.
+
+    A list of callable objects. Calling an instance of this will cause a
+    call to each item in the list in ascending order by index.
+
+    Example Usage:
+    >>> def f(x):
+    ...     print 'f(%s)' % x
+    >>> def g(x):
+    ...     print 'g(%s)' % x
+    >>> e = Event()
+    >>> e()
+    >>> e.append(f)
+    >>> e(123)
+    f(123)
+    >>> e.remove(f)
+    >>> e()
+    >>> e += (f, g)
+    >>> e(10)
+    f(10)
+    g(10)
+    >>> del e[0]
+    >>> e(2)
+    g(2)
+
+    Notes
+    -----
+    Code from https://stackoverflow.com/questions/1092531/event-system-in-python
+    """
+    def __call__(self, *args, **kwargs):
+        for f in self:
+            f(*args, **kwargs)
+
+    def __repr__(self):
+        return "Event(%s)" % list.__repr__(self)
+
+
 @canFreeze
 class Model:
     """Optical configuration class for handling models of interferometers.
@@ -134,12 +172,15 @@ class Model:
             == CouplingType.OPTICAL_TO_OPTICAL,
         )
         self.__is_built = False
+        # Some simple Events that occur within the model that elements
+        # can register themselves with
+        self._on_pre_build = Event() # Called just before a simulation is built
+        self._on_unbuild = Event() # Called after unbuild() has been completed
 
         # components and detectors
         self.__cavities = OrderedDict()
         self.__components = OrderedDict()
         self.__detectors = OrderedDict()
-
         self.__locks = OrderedDict()
 
         # frequency storage
@@ -158,7 +199,7 @@ class Model:
         self.alternate_name_map = {}
 
         self.phase_config = PhaseConfig(ZERO_K00=True, ZERO_TEM00_GOUY=True)
-
+        
         # beam tracing attributes
         self._trace_forest = ctracer.TraceForest(self)
         self._rebuild_trace_forest = True
@@ -2059,6 +2100,7 @@ class Model:
         self.__network = nx.DiGraph(self.__network)
         self.__toggle_param_locks(False)
         self.__is_built = False
+        self._on_unbuild() # fire event
 
     def run(self):
         """
@@ -2181,7 +2223,8 @@ class Model:
 
         if frequencies:
             raise NotImplementedError("Custom frequencies not implemented yet")
-
+        
+        self._on_pre_build()
         nx.freeze(self.network)
         self.__is_built = True
         self.__toggle_param_locks(True)
