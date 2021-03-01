@@ -1,10 +1,12 @@
 import finesse
 
+
 def test_parse():
     model = finesse.Model()
 
-    model.parse("""
-    # modulators for core interferometer sensing - Advanced LIGO, CQG, 2015 
+    model.parse(
+        """
+    # modulators for core interferometer sensing - Advanced LIGO, CQG, 2015
     # http://iopscience.iop.org/article/10.1088/0264-9381/32/7/074001/meta#cqg507871s4-8
     # 9MHz (CARM, PRC, SRC loops)
     variable f1 9099471
@@ -21,9 +23,9 @@ def test_parse():
 
     mod mod1 f=&f1 midx=0.18 order=1 mod_type=pm
     # 45MHz (MICH, SRC loops)
-    mod mod2 f=&f2 midx=0.18 order=1 mod_type=pm 
+    mod mod2 f=&f2 midx=0.18 order=1 mod_type=pm
 
-    link L0 mod1 mod2
+    link(L0, mod1, mod2)
     ###########################################################################
 
 
@@ -31,10 +33,10 @@ def test_parse():
     ###########################################################################
     s sPRCin mod2.p2 PRMAR.p1
     m PRMAR R=0 L=40u xbeta=&PRM.xbeta ybeta=&PRM.ybeta phi=&PRM.phi
-    s sPRMsub1 PRMAR.p2 PRM.p1 L=0.0737 nr=&nsilica          
-    m PRM T=0.03 L=8.5u Rc=11.009 
+    s sPRMsub1 PRMAR.p2 PRM.p1 L=0.0737 nr=&nsilica
+    m PRM T=0.03 L=8.5u Rc=11.009
     s lp1 PRM.p2 PR2.p1 L=16.6107
-    bs PR2 T=250u L=&Mloss alpha=-0.79 Rc=-4.545 
+    bs PR2 T=250u L=&Mloss alpha=-0.79 Rc=-4.545
     s lp2 PR2.p2 PR3.p1 L=16.1647
     bs PR3 T=0 L=&Mloss alpha=0.615 Rc=36.027
     s lp3 PR3.p2 BS.p1 L=19.5381
@@ -98,4 +100,5 @@ def test_parse():
     s SRMsub SRM.p2 SRMAR.p1 L=0.0749 nr=&nsilica
     m SRMAR R=0 L=50n
     ###########################################################################
-    """)
+    """
+    )
