@@ -249,3 +249,21 @@ def assert_generate_reparse_equivalent(parser, generator, model, **kwargs):
     script = generator.dump(model, **kwargs)
     parsed_model = parser.parse(script)
     assert_models_equivalent(model, parsed_model)
+
+
+def assert_trace_trees_equal(t1, t2):
+    """Check TraceTree equality."""
+    # Both t1 and t2 must be None or not None.
+    if t1 is None and t2 is None:
+        # Nothing to test.
+        return
+    elif (t1 is None and t2 is not None) or (t1 is not None and t2 is None):
+        assert False
+
+    assert t1.node == t2.node, f"{t1} node {t1.node} != {t2} node {t2.node}"
+    assert (
+        t1.dependency == t2.dependency
+    ), f"{t1} dependency {t1.dependency} != {t2} dependency {t2.dependency}"
+
+    assert_trace_trees_equal(t1.left, t2.left)
+    assert_trace_trees_equal(t1.right, t2.right)

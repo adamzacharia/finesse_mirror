@@ -7,23 +7,7 @@ import logging
 import pytest
 import finesse.tracing.ctracer as ctracer
 from finesse.exceptions import BeamTraceException
-
-
-def assert_trees_equal(t1, t2):
-    # Both t1 and t2 must be None or not None.
-    if t1 is None and t2 is None:
-        # Nothing to test.
-        return
-    elif (t1 is None and t2 is not None) or (t1 is not None and t2 is None):
-        assert False
-
-    assert t1.node == t2.node, f"{t1} node {t1.node} != {t2} node {t2.node}"
-    assert (
-        t1.dependency == t2.dependency
-    ), f"{t1} dependency {t1.dependency} != {t2} dependency {t2.dependency}"
-
-    assert_trees_equal(t1.left, t2.left)
-    assert_trees_equal(t1.right, t2.right)
+from ...util import assert_trace_trees_equal
 
 
 ##### Simple Fabry-Perot cavity tests #####
@@ -63,7 +47,7 @@ def test_fp_single_cavity_forest(model, fp_cavity_script):
     assert len(forest) == len(model._trace_forest.forest)
 
     for tree, ttree in zip(forest, model._trace_forest.forest):
-        assert_trees_equal(tree, ttree)
+        assert_trace_trees_equal(tree, ttree)
 
 
 def test_fp_single_gauss_at_laser_forest(model, fp_cavity_script):
@@ -83,7 +67,7 @@ def test_fp_single_gauss_at_laser_forest(model, fp_cavity_script):
     assert len(forest) == len(model._trace_forest.forest)
 
     for tree, ttree in zip(forest, model._trace_forest.forest):
-        assert_trees_equal(tree, ttree)
+        assert_trace_trees_equal(tree, ttree)
 
 
 def test_fp_single_gauss_at_laser_reversed_forest(model, fp_cavity_script):
@@ -106,7 +90,7 @@ def test_fp_single_gauss_at_laser_reversed_forest(model, fp_cavity_script):
     assert len(forest) == len(model._trace_forest.forest)
 
     for tree, ttree in zip(forest, model._trace_forest.forest):
-        assert_trees_equal(tree, ttree)
+        assert_trace_trees_equal(tree, ttree)
 
 
 def test_fp_cavity_with_laser_gauss_forest__implicit_order(model, fp_cavity_script):
@@ -140,7 +124,7 @@ def test_fp_cavity_with_laser_gauss_forest__implicit_order(model, fp_cavity_scri
     assert len(forest) == len(model._trace_forest.forest)
 
     for tree, ttree in zip(forest, model._trace_forest.forest):
-        assert_trees_equal(tree, ttree)
+        assert_trace_trees_equal(tree, ttree)
 
 
 def test_fp_cavity_with_laser_gauss_forest__explicit_order(model, fp_cavity_script):
@@ -174,7 +158,7 @@ def test_fp_cavity_with_laser_gauss_forest__explicit_order(model, fp_cavity_scri
     assert len(forest) == len(model._trace_forest.forest)
 
     for tree, ttree in zip(forest, model._trace_forest.forest):
-        assert_trees_equal(tree, ttree)
+        assert_trace_trees_equal(tree, ttree)
 
 
 def test_fp_single_gauss_at_back_of_cavity(model, fp_cavity_script):
@@ -194,7 +178,7 @@ def test_fp_single_gauss_at_back_of_cavity(model, fp_cavity_script):
     assert len(forest) == len(model._trace_forest.forest)
 
     for tree, ttree in zip(forest, model._trace_forest.forest):
-        assert_trees_equal(tree, ttree)
+        assert_trace_trees_equal(tree, ttree)
 
 
 def test_fp_cavity_with_gauss_at_back(model, fp_cavity_script):
@@ -228,7 +212,7 @@ def test_fp_cavity_with_gauss_at_back(model, fp_cavity_script):
     assert len(forest) == len(model._trace_forest.forest)
 
     for tree, ttree in zip(forest, model._trace_forest.forest):
-        assert_trees_equal(tree, ttree)
+        assert_trace_trees_equal(tree, ttree)
 
 
 def test_fp_cavity_with_gauss_in_cavity_logs_error(model, fp_cavity_script, caplog):
@@ -260,7 +244,7 @@ def test_fp_cavity_with_gauss_in_cavity_logs_error(model, fp_cavity_script, capl
     assert len(forest) == len(model._trace_forest.forest)
 
     for tree, ttree in zip(forest, model._trace_forest.forest):
-        assert_trees_equal(tree, ttree)
+        assert_trace_trees_equal(tree, ttree)
 
 
 def test_fp_single_cavity_unstable_raises_exception(model, fp_cavity_script):
@@ -300,7 +284,7 @@ def test_fp_gauss_at_laser_and_unstable_cavity_forest(model, fp_cavity_script, c
     assert len(forest) == len(model._trace_forest.forest)
 
     for tree, ttree in zip(forest, model._trace_forest.forest):
-        assert_trees_equal(tree, ttree)
+        assert_trace_trees_equal(tree, ttree)
 
 
 ##### Michelson (no recycling) tests #####
@@ -373,7 +357,7 @@ def test_mfp_forest_xy_arm_cavities__implicit_order(model, michelson_fp_script):
     assert len(forest) == len(model._trace_forest.forest)
 
     for tree, ttree in zip(forest, model._trace_forest.forest):
-        assert_trees_equal(tree, ttree)
+        assert_trace_trees_equal(tree, ttree)
 
 
 def test_mfp_forest_xy_arm_cavities__explicit_order(model, michelson_fp_script):
@@ -421,7 +405,7 @@ def test_mfp_forest_xy_arm_cavities__explicit_order(model, michelson_fp_script):
     assert len(forest) == len(model._trace_forest.forest)
 
     for tree, ttree in zip(forest, model._trace_forest.forest):
-        assert_trees_equal(tree, ttree)
+        assert_trace_trees_equal(tree, ttree)
 
 
 def test_mfp_forest_gauss_laser(model, michelson_fp_script):
@@ -446,7 +430,7 @@ def test_mfp_forest_gauss_laser(model, michelson_fp_script):
     assert len(forest) == len(model._trace_forest.forest)
 
     for tree, ttree in zip(forest, model._trace_forest.forest):
-        assert_trees_equal(tree, ttree)
+        assert_trace_trees_equal(tree, ttree)
 
 
 def test_mfp_forest_xy_arm_cavities_gauss_laser__implicit_order(
@@ -507,7 +491,7 @@ def test_mfp_forest_xy_arm_cavities_gauss_laser__implicit_order(
     assert len(forest) == len(model._trace_forest.forest)
 
     for tree, ttree in zip(forest, model._trace_forest.forest):
-        assert_trees_equal(tree, ttree)
+        assert_trace_trees_equal(tree, ttree)
 
 
 def test_mfp_forest_xy_arm_cavities_gauss_laser__explicit_order1(
@@ -556,7 +540,7 @@ def test_mfp_forest_xy_arm_cavities_gauss_laser__explicit_order1(
     assert len(forest) == len(model._trace_forest.forest)
 
     for tree, ttree in zip(forest, model._trace_forest.forest):
-        assert_trees_equal(tree, ttree)
+        assert_trace_trees_equal(tree, ttree)
 
 
 def test_mfp_forest_xy_arm_cavities_gauss_laser__explicit_order2(
@@ -613,7 +597,7 @@ def test_mfp_forest_xy_arm_cavities_gauss_laser__explicit_order2(
     assert len(forest) == len(model._trace_forest.forest)
 
     for tree, ttree in zip(forest, model._trace_forest.forest):
-        assert_trees_equal(tree, ttree)
+        assert_trace_trees_equal(tree, ttree)
 
 
 def test_mfp_forest_only_xarm(model, michelson_fp_script):
@@ -649,7 +633,7 @@ def test_mfp_forest_only_xarm(model, michelson_fp_script):
     assert len(forest) == len(model._trace_forest.forest)
 
     for tree, ttree in zip(forest, model._trace_forest.forest):
-        assert_trees_equal(tree, ttree)
+        assert_trace_trees_equal(tree, ttree)
 
 
 def test_mfp_forest_only_yarm(model, michelson_fp_script):
@@ -685,7 +669,7 @@ def test_mfp_forest_only_yarm(model, michelson_fp_script):
     assert len(forest) == len(model._trace_forest.forest)
 
     for tree, ttree in zip(forest, model._trace_forest.forest):
-        assert_trees_equal(tree, ttree)
+        assert_trace_trees_equal(tree, ttree)
 
 
 ##### Linear coupled cavity (with no overlapping) tests #####
@@ -738,7 +722,7 @@ def test_linear_coupled_cavity_implicit_ordering(model, linear_coupled_cav_scrip
     assert len(forest) == len(model._trace_forest.forest)
 
     for tree, ttree in zip(forest, model._trace_forest.forest):
-        assert_trees_equal(tree, ttree)
+        assert_trace_trees_equal(tree, ttree)
 
 
 def test_linear_coupled_cavity_explicit_ordering(model, linear_coupled_cav_script):
@@ -773,7 +757,7 @@ def test_linear_coupled_cavity_explicit_ordering(model, linear_coupled_cav_scrip
     assert len(forest) == len(model._trace_forest.forest)
 
     for tree, ttree in zip(forest, model._trace_forest.forest):
-        assert_trees_equal(tree, ttree)
+        assert_trace_trees_equal(tree, ttree)
 
 
 # TODO (sjr) Overlapping cavities forest tests should be in a separate file as they
