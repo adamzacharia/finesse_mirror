@@ -291,21 +291,45 @@ cdef class Parameter:
     def value(self):
         return self._get_value()
 
-    def set_external_setter(self, element, value):
+    def set_external_setter(self, element, symbol):
         """Sets an element as an external controller of the value of this parameter.
         It is used in cases where an element is physically imposing its value onto this
         one, such as degrees of freedom.
+
+        Parameters
+        ----------
+        element : ModelElement
+            Element that will be controlling this parameter
+
+        symbol : symbolic expression
+            The expression that this element is imposing upon the parameter.
         """
         if element in self.external_setters:
             raise Exception(f"{repr(element)} is already an external setter of {repr(self)}")
         self.external_setters.append(element)
-        self._set_value(self.value + value)
+        self._set_value(self.value + symbol)
+
+    def remove_external_setter(self, element, symbol):
+        """Stops an element from being an external setter.
+
+        Parameters
+        ----------
+        element : ModelElement
+            Element that is controlling this parameter
+        symbol : symbolic expression
+            The symbolic expression that was added to this parameters value, this will
+            be subtracted.
+        """
+        if element not in self.external_setters:
+            raise Exception(f"{repr(element)} is not an external setter of {repr(self)}")
+        self.external_setters.remove(element)
+        # Use sympy to simplify the expression to remove the symbol
+        self._set_value((self.value - symbol).sympy_simplify())
 
     cdef _set_value(self, value):
         from finesse.element import ModelElement
-
+        setting_fn = ModelElement._setters[type(self.owner)].get(self.name)
         cdef bint is_symbol = isinstance(value, Symbol)
-        setting_fn = ModelElement._setters[type(self.owner)][self.name]
 
         if setting_fn is not None and not self.__resolving and not is_symbol:
             handle = setting_fn(self.owner)
