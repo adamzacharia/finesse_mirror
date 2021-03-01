@@ -247,6 +247,59 @@ def test_changing_laser_gauss_forest(cavity_model: Model, change):
             assert_trace_trees_equal(tree1, tree2)
 
 
+def test_changing_bs_roc_with_cavity_priority_forest(cavity_model: Model):
+    """Check that the changing forest is the trees coming from BS1 when
+    setting BS1.Rcx tunable and cavity has highest trace priority."""
+    IFO = cavity_model
+    IFO.parse("gauss gL0 L0.p1.o q=-1+1j priority=-1")
+
+    to_as_port_tree = ctracer.TraceTree.from_node(
+        IFO.BS1.p3.i, IFO.FP, symmetric=True, exclude=[IFO.BS1.p1.o],
+    )
+    to_y_port_tree = ctracer.TraceTree.from_node(
+        IFO.BS1.p1.i, IFO.gL0, symmetric=True, is_gauss=True, exclude=[IFO.BS1.p3.o],
+    )
+
+    expect_forest = [to_as_port_tree, to_y_port_tree]
+
+    pchange = IFO.elements["BS1"].Rcx
+    pchange.is_tunable = True
+    with IFO.built() as sim:
+        chng_forest = sim.trace_forest.forest
+
+        assert len(expect_forest) == len(chng_forest)
+        for tree1, tree2 in zip(expect_forest, chng_forest):
+            assert_trace_trees_equal(tree1, tree2)
+
+
+def test_changing_bs_roc_with_gauss_priority_forest(cavity_model: Model):
+    """Check that the changing forest is the trees coming from BS1 when
+    setting BS1.Rcx tunable and gauss has highest trace priority."""
+    IFO = cavity_model
+    IFO.parse("gauss gL0 L0.p1.o q=-1+1j priority=1")
+
+    from_bs_tree_forward = ctracer.TraceTree.from_node(
+        IFO.BS1.p1.i, IFO.gL0, symmetric=True, is_gauss=True, exclude=[IFO.ITM.p2.i],
+    )
+    branch_tree = ctracer.TraceTree.from_node(
+        IFO.BS1.p3.i, IFO.gL0, symmetric=True, is_gauss=True, exclude=[IFO.BS1.p1.o],
+    )
+
+    expect_forest = [
+        from_bs_tree_forward,
+        branch_tree,
+    ]
+
+    pchange = IFO.elements["BS1"].Rcx
+    pchange.is_tunable = True
+    with IFO.built() as sim:
+        chng_forest = sim.trace_forest.forest
+
+        assert len(expect_forest) == len(chng_forest)
+        for tree1, tree2 in zip(expect_forest, chng_forest):
+            assert_trace_trees_equal(tree1, tree2)
+
+
 @pytest.mark.parametrize(
     "change", ("CAV.L", "ITM.Rcx", "ETM.Rcy"),
 )
