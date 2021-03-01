@@ -16,11 +16,12 @@ class DOFWorkspace(ConnectorWorkspace):
     "DC", "DC state of degree of freedom", 0, Rebuild.PlaneWave,
 )
 class DegreeOfFreedom(Connector):
-    def __init__(self, name, node, amplitude=1, *node_amp_pairs, DC=0, lock_accuracy=1e-3):
+    def __init__(self, name, node, amplitude=1, *node_amp_pairs, DC=0):
         Connector.__init__(self, name)
+        self._add_to_model_namespace = True
         self.__nodes = tuple((node, *node_amp_pairs[::2]))
         self.__amplitudes = tuple((amplitude, *node_amp_pairs[1::2]))
-        self.__lock_accuracy = lock_accuracy
+        self.DC = DC
 
         if len(self.drives) != len(self.amplitudes):
             raise Exception(
@@ -33,7 +34,6 @@ class DegreeOfFreedom(Connector):
                 raise Exception(
                     f"Degree of freedom ({name}) input `{node}` should be a {DOFDefinition}"
                 )
-
             if not (node.AC.type == NodeType.ELECTRICAL or node.AC.type == NodeType.MECHANICAL):
                 raise Exception(
                     f"Degree of freedom ({name}) input `{node}` should be an electrical or mechanical node"
@@ -49,8 +49,6 @@ class DegreeOfFreedom(Connector):
                     f"Degree of freedom ({name}) amplitude `{amp}` is not a real number"
                 )
 
-        self._add_to_model_namespace = True
-
         if AC_type:
             # Only add an AC port if there are some AC drives
             self._add_port("AC", NodeType.ELECTRICAL)
@@ -60,7 +58,13 @@ class DegreeOfFreedom(Connector):
             for i, node in enumerate(self.drives):
                 self.out._add_node(f"o{i}", None, node=self.drives[i].AC)
                 self._register_node_coupling(f"AC_out{i}", self.AC.i, self.drives[i].AC)
-        
+
+    def _on_add(self, model):
+        model._on_pre_build.append(self._pre_build)
+        model._on_unbuild.append(self._on_unbuild)
+
+    def _pre_build(self):
+        # Set up the DC parameters to be controlled externally, by this DOF element
         for node, amp in zip(self.drives, self.amplitudes):
             dc_param = node.DC
             if dc_param is not None:
@@ -69,9 +73,13 @@ class DegreeOfFreedom(Connector):
                 # mark that this element will be controlling the value of this parameter
                 node.DC.set_external_setter(self, amp * self.DC.ref)
 
-        self.DC = DC
+    def _on_unbuild(self):
+        # need to remove our 
+        for node, amp in zip(self.drives, self.amplitudes):
+            dc_param = node.DC
+            if dc_param is not None:
+                node.DC.remove_external_setter(self, amp * self.DC.ref)
 
-    
     @property
     def node(self):
         ":getter: Returns the node to be used for driving."
@@ -91,14 +99,6 @@ class DegreeOfFreedom(Connector):
     def dc_enabled(self):
         """:getter: Returns True if all driving nodes have an associated DC parameter that can be varied."""
         return all((_.dc_parameter is not None for _ in self.drives))
-
-    @property
-    def lock_accuracy(self):
-        return self.__lock_accuracy
-
-    @lock_accuracy.setter
-    def lock_accuracy(self, value):
-        self.__lock_accuracy = float(value)
 
     def _get_workspace(self, sim):
         if sim.signal:

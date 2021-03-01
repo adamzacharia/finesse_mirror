@@ -197,7 +197,7 @@ def ext_modules():
             "cdivision": True,
             "linetrace": True,
         },
-        # gdb_debug=True,
+        gdb_debug=True,
     )
 
 
