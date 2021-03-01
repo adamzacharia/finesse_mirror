@@ -9,7 +9,7 @@ LOGGER = logging.getLogger(__name__)
 
 
 class Lock(ModelElement):
-    """A simple lock which computes and applies the feedback to a given parameter using an error \
+    """A simple lock which computes and applies the feedback to a given parameter using an error
     signal.
 
     Parameters
@@ -29,14 +29,6 @@ class Lock(ModelElement):
 
     accuracy : float
         Threshold to decide whether the loop is locked.
-
-    additive_fb : bool, optional
-        Adds the feedback signal to the initially set value of the `feedback_to` parameter. Defaults
-        to false.
-
-    initial_only : bool, optional
-        The lock stops after the first data point so that only the initial lock is found and the
-        rest is computed without locking. Defaults to false.
     """
 
     def __init__(self, name, errsig, feedback_to, gain, accuracy):
@@ -51,12 +43,6 @@ class Lock(ModelElement):
         if isinstance(self.__errsig, str):
             self.__errsig = self._model.elements[self.__errsig]
         self.__from_detector = isinstance(self.__errsig, detectors.Detector)
-
-    @property
-    def initial_only(self):
-        """Flag for determining if this lock should only run for the
-        first data point of a simulation."""
-        return self.__initial_only
 
     @property
     def error_signal(self):
