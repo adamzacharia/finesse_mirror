@@ -7,7 +7,13 @@ import logging
 from collections import defaultdict, ChainMap
 from io import StringIO
 import re
-from networkx import topological_sort, simple_cycles, descendants, NetworkXUnfeasible
+from networkx import (
+    selfloop_edges,
+    topological_sort,
+    simple_cycles,
+    descendants,
+    NetworkXUnfeasible,
+)
 from .. import Model
 from ..symbols import Resolving
 from ..utilities import option_list, ngettext
@@ -65,10 +71,9 @@ class KatBuilder:
 
         self.spec = spec
         self.graph = None
+        self.build_graph = None
         self._parser = None
         self._parameter_dependencies = None
-        self._self_ref_params = None
-        self._resolving_params = None
 
     @property
     def script(self):
@@ -82,9 +87,8 @@ class KatBuilder:
         # Reset state.
         self._parser = KatParser()
         self.graph = KatGraph()
+        self.build_graph = None
         self._parameter_dependencies = []
-        self._self_ref_params = {}
-        self._resolving_params = defaultdict(list)
 
         script = self._parser.parse_file(fobj)
         self._fill(script, self.graph.ROOT_NODE_NAME)
@@ -322,12 +326,8 @@ class KatBuilder:
                 [[token] for token in analyses],
             )
 
-        # Create graph with just the root directives (use a copy because we're going to modify it).
-        root_directive_graph = self.graph.root_directive_graph().copy()
-
         # Create dependencies for parameters and parameter references.
         for source_param_path in self._parameter_dependencies:
-            source_directive_path = self.graph.path_branch_base(source_param_path)
             source_token = self.graph.nodes[source_param_path]["token"]
 
             # Targets may not exist in the current script; they may already be in the model prior to
@@ -343,27 +343,24 @@ class KatBuilder:
                 )
                 continue
 
-            # Add the dependency in both the original graph (from the parameter token) and the
-            # directive graph (from the parameter's owning directive). We do this so we can show
-            # decent error messages to the user later.
+            # Add the dependency.
             self.graph.add_edge(
                 target_directive_path,
                 source_param_path,
                 type=KatEdgeType.PARAMETER_DEPENDENCY,
             )
-            # Only add dependency to the directive graph if it's not a self-reference (avoid
-            # creating cycle).
-            if target_directive_path != source_directive_path:
-                root_directive_graph.add_edge(
-                    target_directive_path,
-                    source_directive_path,
-                    type=KatEdgeType.PARAMETER_DEPENDENCY,
-                )
-            else:
-                self._self_ref_params[source_param_path] = target_directive_path
 
-        def node_build_order(graph):
+        # Create graph with just the root directives (use a copy because it may be modified during
+        # compilation).
+        self.build_graph = self.graph.root_directive_graph()
+
+        def node_build_order(source_graph):
             """Compute node topological order, or throw a cycle error."""
+            # Remove self-references, since these will be dealt with by the compiler.
+            graph = source_graph.copy()
+            for edge in selfloop_edges(source_graph):
+                graph.remove_edge(*edge)
+
             try:
                 # Convert to list so we know immediately if there are cycles.
                 return list(topological_sort(graph))
@@ -391,16 +388,16 @@ class KatBuilder:
 
         # Split the nodes into groups depending on whether they descend from a node with the
         # "build_last" flag.
-        first_build_nodes = set(root_directive_graph.nodes)
+        first_build_nodes = set(self.build_graph.nodes)
         second_build_nodes = set()
-        for node in root_directive_graph.nodes():
+        for node in self.build_graph.nodes():
             adapter = self._directive_adapter(self.graph.nodes[node]["token"].value)
             if not adapter.build_last or node in second_build_nodes:
                 # Keep the directive in the first set.
                 continue
 
             # All nodes that descend from (depend on) specified node.
-            children = descendants(root_directive_graph, node)
+            children = descendants(self.build_graph, node)
 
             # Move node and descendants from first to second build step.
             first_build_nodes.remove(node)
@@ -408,8 +405,8 @@ class KatBuilder:
             second_build_nodes.add(node)
             second_build_nodes.update(children)
 
-        first_build_subgraph = root_directive_graph.subgraph(first_build_nodes)
-        second_build_subgraph = root_directive_graph.subgraph(second_build_nodes)
+        first_build_subgraph = self.build_graph.subgraph(first_build_nodes)
+        second_build_subgraph = self.build_graph.subgraph(second_build_nodes)
         final_build_order = node_build_order(first_build_subgraph) + node_build_order(
             second_build_subgraph
         )
@@ -451,9 +448,6 @@ class KatBuilder:
                 except KatParameterSelfReferenceException:
                     item = Resolving()
 
-                    # Store the target so we can resolve it later.
-                    self._resolving_params[node].append(argument_node)
-
                     # Detect kwargs.
                     if key_token := self.graph.nodes[argument_node].get("key_token"):
                         item = {key_token.value: item}
@@ -476,21 +470,24 @@ class KatBuilder:
             value = model.reduce_get_attr(target)
             LOGGER.debug(f"parameter {node} targets {target} by value")
         elif nodetype == KatNodeType.PARAMETER_REFERENCE:
-            if node in self._self_ref_params:
-                # Throw an exception that can get caught by the argument compiler. This ensures
-                # expressions with embedded self-references (like `1-&m1.T` in `m m1 1-&m1.T 0`)
-                # get set as resolving.
+            source_directive_path = self.graph.path_branch_base(node)
+
+            if self.graph.has_edge(source_directive_path, node):
+                # This is a reference to another parameter in the same element.
+                # Throw an exception that can get caught by the argument compiler. Doing it this
+                # way ensures expressions with nested self-references (like `1-&m1.T` in
+                # `m m1 1-&m1.T 0`) get set as resolving.
                 LOGGER.debug(f"{node} is a self-reference")
                 raise KatParameterSelfReferenceException()
-            else:
-                # Copy existing model parameter by reference.
-                target = data["token"].value
-                try:
-                    value = model.reduce_get_attr(target).ref
-                except FinesseException as e:
-                    # There was an error getting a reference to the target.
-                    raise KatParameterCompilationError(e, self.script, node, self.graph)
-                LOGGER.debug(f"parameter {node} targets {target} by reference")
+
+            # Copy existing model parameter by reference.
+            target = data["token"].value
+            try:
+                value = model.reduce_get_attr(target).ref
+            except FinesseException as e:
+                # There was an error getting a reference to the target.
+                raise KatParameterCompilationError(e, self.script, node, self.graph)
+            LOGGER.debug(f"parameter {node} targets {target} by reference")
         elif nodetype == KatNodeType.EXPRESSION:
             operator = self.spec.binary_operators[data["token"].value]
             arguments = compiled_arguments()
@@ -577,22 +574,25 @@ class KatBuilder:
                         e, self.script, argument_node, self.graph
                     )
 
-                if self_references := self._resolving_params.get(argument_node):
-                    # Finalise self-referencing parameters.
-                    LOGGER.debug(
-                        f"resolving self-reference(s): {', '.join(self_references)}"
+                self_references = [
+                    node
+                    for node in self.graph.out_edge_target_nodes_by_edge_type(
+                        argument_node, KatEdgeType.PARAMETER_DEPENDENCY
                     )
+                    if self.graph.path_branch_base(node) == argument_node
+                ]
 
-                    # Empty the self-references dict so resolving will work this time.
-                    self._self_ref_params = {}
-
-                    for argument_path in self_references:
+                if self_references:
+                    for self_ref_path in self_references:
+                        self_ref_param_path = self.graph.path_branch_base(
+                            self_ref_path, argument_node
+                        )
                         # This is a little bit complicate: we have to use the argument number in the
                         # node name to figure out which parameter of the element to update.
                         # Once we have this number we can't however just grab the corresponding
                         # index from the element's :attr:`.ModelElement.parameters` because this is
                         # not guaranteed to be in order. Instead we inspect the init signature.
-                        pieces = argument_path.split(".")
+                        pieces = self_ref_param_path.split(".")
                         assert len(pieces) >= 1
                         param_index = int(pieces[-1])
                         param_obj = list(adapter.signature.parameters.values())[
@@ -603,14 +603,22 @@ class KatBuilder:
                             for param in item.parameters
                             if param.name == param_obj.name
                         )
-                        value = self._compile(argument_path, model)
+
+                        # Delete the dependency so that references resolve this time.
+                        self.graph.remove_edge(argument_node, self_ref_path)
+
+                        LOGGER.debug(f"resolving self-referencing {param.full_name}")
+                        value = self._compile(self_ref_param_path, model)
 
                         # Get rid of keys.
                         if isinstance(value, dict):
                             assert len(value) == 1
                             _, value = value.popitem()
 
+                        LOGGER.debug(f"setting {param.full_name} to {value}")
                         param.value = value
+
+                    LOGGER.debug(f"finished resolving self-refs for {item}")
 
             value = model
         else:

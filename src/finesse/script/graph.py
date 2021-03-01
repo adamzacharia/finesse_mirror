@@ -57,7 +57,17 @@ class KatGraph(nx.DiGraph):
         return nx.is_tree(self)
 
     def root_directive_graph(self):
-        return self.subgraph(self.root_directive_nodes())
+        graph = self.subgraph(self.root_directive_nodes()).copy()
+
+        # Reassign parameter dependencies so the source is from the owning element.
+        for target_directive, source_argument, data in self.edges(data=True):
+            if data["type"] != KatEdgeType.PARAMETER_DEPENDENCY:
+                continue
+
+            source_directive = self.path_branch_base(source_argument)
+            graph.add_edge(target_directive, source_directive, **data)
+
+        return graph
 
     def _node_view(self, nodes, data=False, default=None):
         """Return a node view in the same way that calling :class:`nx.DiGraph.nodes` would."""
@@ -112,6 +122,10 @@ class KatGraph(nx.DiGraph):
     def in_edge_source_nodes_by_edge_type(self, node, edge_types, **kwargs):
         edges = self.in_edges_by_edge_type(node, edge_types)
         return self._node_view([edge[0] for edge in edges], **kwargs)
+
+    def out_edge_target_nodes_by_edge_type(self, node, edge_types, **kwargs):
+        edges = self.out_edges_by_edge_type(node, edge_types)
+        return self._node_view([edge[1] for edge in edges], **kwargs)
 
     def root_argument_edges(self, **kwargs):
         return self.in_edges_by_edge_type(
@@ -201,10 +215,13 @@ class KatGraph(nx.DiGraph):
         return f"{parent_path}.{name}"
 
     @classmethod
-    def path_branch_base(cls, path):
+    def path_branch_base(cls, path, reference=ROOT_NODE_NAME):
         """The base node name of `path`'s branch."""
-        assert path.startswith(cls.ROOT_NODE_NAME), f"{path} is invalid"
-        return ".".join(path.split(".")[:3])
+        prefix = f"{reference}."
+
+        assert path.startswith(prefix), f"{path} must start with {prefix}"
+        path = path[len(prefix) :]
+        return f"{prefix}{path.split('.')[0]}"
 
     def param_target_element_path(self, target):
         """The owning element path for `target`.

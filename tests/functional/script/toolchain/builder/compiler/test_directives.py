@@ -57,26 +57,36 @@ def test_argument_reference(model_matcher, fake_element_cls, script, element_def
     "script,element_values",
     (
         pytest.param(
-            "fake_element myelement 1 0.5-&myelement.a",
+            "fake_element myelement1 1 0.5-&myelement1.a",
             {"a": 1, "b": -0.5},
             id="arg-self-ref-to-arg",
         ),
         pytest.param(
-            "fake_element myelement 1 b=0.5-&myelement.a",
+            "fake_element myelement1 1 b=0.5-&myelement1.a",
             {"a": 1, "b": -0.5},
             id="kwarg-self-ref-to-arg",
         ),
         pytest.param(
-            "fake_element myelement a=1 b=0.5-&myelement.a",
+            "fake_element myelement1 a=1 b=0.5-&myelement1.a",
             {"a": 1, "b": -0.5},
             id="kwarg-self-ref-to-kwarg",
+        ),
+        pytest.param(
+            dedent_multiline(
+                """
+                fake_element myelement1 a=&myelement2.a b=0.5-&myelement1.a
+                fake_element myelement2 a=0.5-&myelement2.b b=1
+                """
+            ),
+            {"a": -0.5, "b": 1},
+            id="second-order-self-ref",
         ),
     ),
 )
 def test_self_referencing_element(builder, fake_element_cls, script, element_values):
     model = builder.build(script)
     for key, value in element_values.items():
-        assert model.reduce_get_attr(f"myelement.{key}").eval() == value
+        assert model.reduce_get_attr(f"myelement1.{key}").eval() == value
 
 
 @pytest.mark.parametrize(

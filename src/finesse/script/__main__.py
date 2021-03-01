@@ -164,10 +164,7 @@ def parse(ctx, input_file, raw):
     "--dump-graph", is_flag=True, default=False, help="Dump the graph to GML markup."
 )
 @click.option(
-    "--build-order-nodes",
-    is_flag=True,
-    default=False,
-    help="Show only the build order nodes.",
+    "--build-order", is_flag=True, default=False, help="Show only the build graph.",
 )
 @click.option("--node-labels", is_flag=True, default=True, help="Show node labels.")
 @click.option(
@@ -200,7 +197,7 @@ def build(
     compile_,
     graph,
     dump_graph,
-    build_order_nodes,
+    build_order,
     node_labels,
     node_attr,
     edge_attr,
@@ -221,9 +218,7 @@ def build(
         state.print(model.info())
 
     if graph:
-        view_graph = (
-            builder.graph.root_directive_graph() if build_order_nodes else builder.graph
-        )
+        view_graph = builder.build_graph if build_order else builder.graph
 
         if dump_graph:
             from finesse.utilities import stringify_graph_gml
