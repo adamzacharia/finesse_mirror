@@ -41,13 +41,36 @@ def make_extension(relpath, **kwargs):
 
         return ".".join(names)
 
-    include_dirs = [finesse_dir, np.get_include()]
-    library_dirs = []
+    # The optional arguments consisting of various directories,
+    # macros, compilation args, etc. that will be passed to
+    # Extension object constructor
+    ext_args = {
+        "include_dirs": [],
+        "define_macros": [],
+        "undef_macros": [],
+        "library_dirs": [],
+        "libraries": [],
+        "runtime_library_dirs": [],
+        "extra_objects": [],
+        "extra_compile_args": [],
+        "extra_link_args": [],
+        "export_symbols": [],
+        "cython_include_dirs": [],
+        "cython_directives": [],
+    }
+    ### Setting up some global options that need to be passed ###
+    ###                   to all extensions                   ###
 
+    include_dirs = ext_args.get("include_dirs")
+    # Include the src/finesse and NumPy header file directories
+    include_dirs.extend([finesse_dir, np.get_include()])
+
+    # Now ensure suitesparse headers get included
     USR_SUITESPARSE_PATH = "/usr/include/suitesparse"
     if os.path.exists(USR_SUITESPARSE_PATH):
         include_dirs.append(USR_SUITESPARSE_PATH)
 
+    # Grab the paths to suitesparse from conda if using this
     conda_include, conda_lib = get_conda_paths()
     if conda_include is not None:
         CONDA_SUITESPARSE_PATH = os.path.join(conda_include, "suitesparse")
@@ -55,65 +78,43 @@ def make_extension(relpath, **kwargs):
             include_dirs.append(CONDA_SUITESPARSE_PATH)
 
         include_dirs.append(conda_include)
-        library_dirs.append(conda_lib)
+        ext_args.get("library_dirs").append(conda_lib)
 
-    if "library_dirs" in kwargs:
-        ldirs = kwargs["library_dirs"]
-        if isinstance(ldirs, str):
-            ldirs = [ldirs]
+    define_macros = ext_args.get("define_macros")
+    define_macros.extend(
+        [
+            # Stops numpy version warning, cython uses an older API on purpose
+            ("NPY_NO_DEPRECATED_API", "NPY_1_7_API_VERSION"),
+        ]
+    )
 
-        library_dirs += ldirs
+    extra_compile_args = ext_args.get("extra_compile_args")
+    extra_compile_args.extend(
+        [
+            "-O3",
+            # Inlined cpdef functions in finesse.cymath extensions complain
+            # about not being used (they are used outside of these extensions)
+            # so we suppress these warnings for the moment
+            "-Wno-unused-function",
+            "-Wno-unused-variable",
+            # "-DCYTHON_WITHOUT_ASSERTIONS"
+        ]
+    )
 
-    libraries = None
-    if "libraries" in kwargs:
-        libs = kwargs["libraries"]
-        if isinstance(libs, str):
-            libs = [libs]
+    ### Now adding the optional extra args needed for this specific extension ###
 
-        libraries = libs
+    for arg_opt, arg_list in ext_args.items():
+        extra_args = kwargs.get(arg_opt)
+        if extra_args:
+            if isinstance(extra_args, str):
+                extra_args = [extra_args]
 
-    # Stops numpy version warning, cython uses an older API on purpose
-    define_macros = [
-        ("NPY_NO_DEPRECATED_API", "NPY_1_7_API_VERSION"),
-        # ("CYTHON_TRACE", "1"),
-    ]
-
-    extra_compile_args = [
-        "-O3",
-        "-Wno-unused-function",
-        "-Wno-unused-variable",
-        # "-DCYTHON_WITHOUT_ASSERTIONS"
-    ]
-
-    if "extra_compile_args" in kwargs:
-        eca = kwargs["extra_compile_args"]
-        if isinstance(eca, str):
-            eca = [eca]
-
-        extra_compile_args += eca
-
-    extra_link_args = None
-    if "extra_link_args" in kwargs:
-        ela = kwargs["extra_link_args"]
-        if isinstance(ela, str):
-            ela = [ela]
-
-        extra_link_args = ela
+            arg_list += extra_args
 
     ext_name = "finesse." + construct_ext_name(relpath)
     sources = [os.path.join(finesse_dir, relpath)]
 
-    return Extension(
-        ext_name,
-        sources,
-        include_dirs=include_dirs,
-        library_dirs=library_dirs,
-        libraries=libraries,
-        extra_compile_args=extra_compile_args,
-        extra_link_args=extra_link_args,
-        define_macros=define_macros,
-        language="c",
-    )
+    return Extension(ext_name, sources, language="c", **ext_args,)
 
 
 def ext_modules():
@@ -127,6 +128,9 @@ def ext_modules():
 
     cmatrix_args = {"libraries": "klu"}
 
+    # NOTE (sjr) Pass any extra arguments that a specific extension needs via a
+    #            dict of the arg names: values here. See ext_args in make_extension
+    #            function above for the options.
     ext_args = [
         ("cymath/complex.pyx", {}),
         ("cymath/math.pyx", {}),
