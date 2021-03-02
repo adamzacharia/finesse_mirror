@@ -7,33 +7,18 @@ from ..utilities import graph_layouts, option_list
 
 
 def plot_graph(
-    network,
-    layout,
-    node_labels=True,
-    node_attrs=True,
-    edge_attrs=True,
-    graphviz=False,
-    **kwargs,
+    network, layout, graphviz=False, **kwargs,
 ):
-    if graphviz:
-        plot_graphviz(network, layout, **kwargs)
-    else:
-        plot_nx_graph(
-            network,
-            layout,
-            node_labels=node_labels,
-            node_attrs=node_attrs,
-            edge_attrs=edge_attrs,
-            **kwargs,
-        )
+    plotter = plot_graphviz if graphviz else plot_nx_graph
+    plotter(network, layout, **kwargs)
 
 
 def plot_nx_graph(
     network,
-    layout="planar",
+    layout,
     node_labels=True,
-    node_attrs=True,
-    edge_attrs=True,
+    node_attrs=False,
+    edge_attrs=False,
     node_color_key=None,
     label_font_size=12,
     attr_font_size=6,
@@ -47,9 +32,9 @@ def plot_nx_graph(
     network : :class:`nx.Graph`
         The network to plot.
 
-    layout : str, optional
+    layout : str
         The layout type to use. Any layout algorithm provided by :mod:`nx.drawing.layout` is
-        supported. Defaults to "planar".
+        supported.
 
     node_labels : :py:class:`bool`, optional
         Show node names; defaults to True.
@@ -188,7 +173,7 @@ def plot_nx_graph(
     plt.show()
 
 
-def plot_graphviz(network, layout="neato"):
+def plot_graphviz(network, layout):
     """Plot graph with graphviz.
 
     The `pygraphviz` Python package must be installed and available on the current Python path, and
@@ -199,9 +184,8 @@ def plot_graphviz(network, layout="neato"):
     network : :class:`nx.Graph`
         The network to plot.
 
-    layout : str, optional
-        The layout type to use. Any layout algorithm provided by graphviz is supported. Defaults to
-        "neato".
+    layout : str
+        The layout type to use. Any layout algorithm provided by graphviz is supported.
 
     Raises
     ------

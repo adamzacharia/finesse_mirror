@@ -197,10 +197,12 @@ convenience function to let us see them:*
         # Plot the graph, colouring nodes by their type.
         plot_graph(
             compiler.graph,
-            layout="neato",
+            layout="planar",
             node_labels=False,  # Reduce clutter.
+            node_attrs=True,
+            edge_attrs=True,
             attr_font_size=12,
-            edge_font_size=12,
+            edge_font_size=8,
             ax=plt.figure(figsize=(12, 16)).gca(),
             node_color_key=lambda node, data: data["type"]
         )

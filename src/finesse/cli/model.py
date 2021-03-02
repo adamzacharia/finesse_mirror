@@ -132,7 +132,12 @@ def graph(ctx, input_file, network_type, layout, graphviz, legacy):
     model = parse_path(state, input_file, legacy=legacy)
 
     try:
-        plot_graph(state, model.get_network(network_type), layout, graphviz)
+        plot_graph(
+            state,
+            network=model.get_network(network_type),
+            layout=layout,
+            graphviz=graphviz,
+        )
     except Exception as e:
         state.print_error(e)
 

@@ -75,10 +75,10 @@ def parse_path(state, path, legacy=False, **error_kwargs):
 
 
 def plot_graph(state, *args, **kwargs):
-    from finesse.plotting.graph import plot_graph
+    from finesse.plotting.graph import plot_graph as finesse_plot_graph
 
     try:
-        plot_graph(*args, **kwargs)
+        finesse_plot_graph(*args, **kwargs)
     except ImportError as e:
         state.print_error("Graphviz is not installed", e)
 
