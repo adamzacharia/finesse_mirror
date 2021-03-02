@@ -118,6 +118,7 @@ def make_extension(relpath, **kwargs):
 
 
 def ext_modules():
+    # Argument pattern for extensions requiring OpenMP
     if SYS_NAME == "Darwin":
         open_mp_args = {
             "extra_compile_args": ["-Xpreprocessor", "-fopenmp"],
@@ -126,54 +127,68 @@ def ext_modules():
     else:
         open_mp_args = {"extra_compile_args": "-fopenmp", "extra_link_args": "-fopenmp"}
 
+    # Argument pattern for extensions using KLU
     cmatrix_args = {"libraries": "klu"}
+
+    # The argument patterns that get passed to all extensions
+    default_ext_args = {}
+
+    COVERAGE_MODE = "--coverage" in sys.argv
+    if COVERAGE_MODE:
+        # If we're in coverage report mode, then add the trace
+        # macros to all extensions so that proper line tracing
+        # is performed
+        default_ext_args["define_macros"] = [
+            ("CYTHON_TRACE", "1"),
+            ("CYTHON_TRACE_NOGIL", "1"),
+        ]
 
     # NOTE (sjr) Pass any extra arguments that a specific extension needs via a
     #            dict of the arg names: values here. See ext_args in make_extension
     #            function above for the options.
     ext_args = [
-        ("cymath/complex.pyx", {}),
-        ("cymath/math.pyx", {}),
-        ("cymath/gaussbeam.pyx", {}),
-        ("cymath/homs.pyx", {}),
-        ("tree.pyx", {}),
-        ("constants.pyx", {}),
-        ("frequency.pyx", {}),
-        ("symbols.pyx", {}),
-        ("parameter.pyx", {}),
-        ("cyexpr.pyx", {}),
-        ("element.pyx", {}),
-        ("cmatrix.pyx", cmatrix_args),
-        ("knm/matrix.pyx", {}),
-        ("knm/bayerhelms.pyx", open_mp_args),
-        ("simulations/base.pyx", {}),
-        ("simulations/basematrix.pyx", {}),
-        ("simulations/KLU.pyx", {}),
-        ("components/workspace.pyx", {}),
-        ("components/mechanical.pyx", {}),
-        ("components/modal/workspace.pyx", {}),
-        ("components/modal/mirror.pyx", {}),
-        ("components/modal/beamsplitter.pyx", {}),
-        ("components/modal/signal.pyx", {}),
-        ("components/modal/space.pyx", {}),
-        ("components/modal/laser.pyx", {}),
-        ("components/modal/lens.pyx", {}),
-        ("components/modal/modulator.pyx", {}),
-        ("components/modal/isolator.pyx", {}),
-        ("components/modal/cavity.pyx", {}),
-        ("components/modal/variable.pyx", {}),
-        ("components/modal/squeezer.pyx", {}),
-        ("detectors/workspace.pyx", {}),
-        ("detectors/compute/amplitude.pyx", {}),
-        ("detectors/compute/camera.pyx", open_mp_args),
-        ("detectors/compute/power.pyx", open_mp_args),
-        ("detectors/compute/quantum.pyx", {}),
-        ("detectors/compute/gaussian.pyx", {}),
-        ("tracing/ctracer.pyx", {}),
-        ("tracing/tools.pyx", {}),
-        ("analysis/runners.pyx", {}),
-        ("solutions/base.pyx", {}),
-        ("solutions/array.pyx", {}),
+        ("cymath/complex.pyx", default_ext_args),
+        ("cymath/math.pyx", default_ext_args),
+        ("cymath/gaussbeam.pyx", default_ext_args),
+        ("cymath/homs.pyx", default_ext_args),
+        ("tree.pyx", default_ext_args),
+        ("constants.pyx", default_ext_args),
+        ("frequency.pyx", default_ext_args),
+        ("symbols.pyx", default_ext_args),
+        ("parameter.pyx", default_ext_args),
+        ("cyexpr.pyx", default_ext_args),
+        ("element.pyx", default_ext_args),
+        ("cmatrix.pyx", {**default_ext_args, **cmatrix_args}),
+        ("knm/matrix.pyx", default_ext_args),
+        ("knm/bayerhelms.pyx", {**default_ext_args, **open_mp_args}),
+        ("simulations/base.pyx", default_ext_args),
+        ("simulations/basematrix.pyx", default_ext_args),
+        ("simulations/KLU.pyx", default_ext_args),
+        ("components/workspace.pyx", default_ext_args),
+        ("components/mechanical.pyx", default_ext_args),
+        ("components/modal/workspace.pyx", default_ext_args),
+        ("components/modal/mirror.pyx", default_ext_args),
+        ("components/modal/beamsplitter.pyx", default_ext_args),
+        ("components/modal/signal.pyx", default_ext_args),
+        ("components/modal/space.pyx", default_ext_args),
+        ("components/modal/laser.pyx", default_ext_args),
+        ("components/modal/lens.pyx", default_ext_args),
+        ("components/modal/modulator.pyx", default_ext_args),
+        ("components/modal/isolator.pyx", default_ext_args),
+        ("components/modal/cavity.pyx", default_ext_args),
+        ("components/modal/variable.pyx", default_ext_args),
+        ("components/modal/squeezer.pyx", default_ext_args),
+        ("detectors/workspace.pyx", default_ext_args),
+        ("detectors/compute/amplitude.pyx", default_ext_args),
+        ("detectors/compute/camera.pyx", {**default_ext_args, **open_mp_args}),
+        ("detectors/compute/power.pyx", {**default_ext_args, **open_mp_args}),
+        ("detectors/compute/quantum.pyx", default_ext_args),
+        ("detectors/compute/gaussian.pyx", default_ext_args),
+        ("tracing/ctracer.pyx", default_ext_args),
+        ("tracing/tools.pyx", default_ext_args),
+        ("analysis/runners.pyx", default_ext_args),
+        ("solutions/base.pyx", default_ext_args),
+        ("solutions/array.pyx", default_ext_args),
     ]
 
     exts = []
@@ -193,23 +208,19 @@ def ext_modules():
         # No checks are performed on division by zero (for big perfomance boost)
         "cdivision": True,
     }
-    # TODO (sjr) If some 'debug' variable or something is set then add
-    #            "profile": True to this dict. And / or if some 'coverage'
-    #            variable is set then put "linetrace": True in the dict.
 
-    ## Naively, this could be something as simple as:
-    ##
-    ## if "--debug" in sys.argv:
-    ##     compiler_directives["profile"] = True
-    ##     sys.argv.remove("--debug")
-    ##
-    ## if "--coverage" in sys.argv:
-    ##     compiler_directives["linetrace"] = True
-    ##     sys.argv.remove("--coverage")
-    ##     # NOTE (sjr) Could even check for this above and pass
-    ##                  define_macros = [("CYTHON_TRACE_NOGIL", "1")]
-    ##                  to each Extension arg rather than needing do
-    ##                  use --define in Makefile target
+    # If coverage mode is set the ensure line tracing
+    # is switched on for all extensions
+    if COVERAGE_MODE:
+        compiler_directives["linetrace"] = True
+        sys.argv.remove("--coverage")
+
+    # If debug mode is set then ensure profiling
+    # is switched on for all extensions
+    DEBUG_MODE = "--debug" in sys.argv
+    if DEBUG_MODE:
+        compiler_directives["profile"] = True
+        sys.argv.remove("--debug")
 
     return cythonize(
         exts,
