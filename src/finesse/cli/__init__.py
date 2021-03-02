@@ -4,6 +4,7 @@ from .script import convert
 from .debug import debug
 from .util import (
     print_banner,
+    plot_graph,
     input_file_argument,
     graph_layout_argument,
     graphviz_option,
@@ -28,6 +29,7 @@ __all__ = (
     "convert",
     "debug",
     "print_banner",
+    "plot_graph",
     "input_file_argument",
     "graph_layout_argument",
     "graphviz_option",

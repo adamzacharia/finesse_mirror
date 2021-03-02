@@ -1,12 +1,11 @@
 """Kat script command line interface"""
 
-from collections import defaultdict
-
 import click
 
 from .. import __version__, PROGRAM
 from ..cli import (
     KatState,
+    plot_graph,
     input_file_argument,
     graph_layout_argument,
     graphviz_option,
@@ -19,42 +18,6 @@ from .exceptions import KatScriptError
 
 
 BOUND_WIDTH = 18
-
-
-def plot_graph(
-    state,
-    network,
-    layout,
-    node_labels=True,
-    node_attrs=True,
-    edge_attrs=True,
-    graphviz=False,
-):
-    import matplotlib.pyplot as plt
-    from finesse.plotting.graph import plot_nx_graph, plot_graphviz
-
-    if graphviz:
-        try:
-            plot_graphviz(network, layout)
-        except ImportError as e:
-            state.print_error("Graphviz is not installed", e)
-    else:
-        # Assign unique colour per node type.
-        cycler = iter(plt.rcParams["axes.prop_cycle"].by_key()["color"])
-        node_type_colors = defaultdict(lambda: next(cycler))
-        node_colors = [
-            node_type_colors[node_type]
-            for node, node_type in network.nodes(data="type")
-        ]
-
-        plot_nx_graph(
-            network,
-            layout,
-            node_labels=node_labels,
-            node_attrs=node_attrs,
-            edge_attrs=edge_attrs,
-            node_color=node_colors,
-        )
 
 
 @click.group(help="Kat script interface.")
@@ -231,6 +194,12 @@ def build(
         if not edge_attr:
             edge_attr = True
 
+        kwargs = {}
+
+        if not graphviz:
+            # Apply colours to the nodes.
+            kwargs["node_color_key"] = lambda node, data: data["type"]
+
         plot_graph(
             state,
             view_graph,
@@ -239,6 +208,7 @@ def build(
             node_attrs=node_attr,
             edge_attrs=edge_attr,
             graphviz=graphviz,
+            **kwargs,
         )
 
 

@@ -1,8 +1,31 @@
 """Graph plotting."""
 
+from collections import defaultdict
 import matplotlib.pyplot as plt
 import networkx as nx
 from ..utilities import graph_layouts, option_list
+
+
+def plot_graph(
+    network,
+    layout,
+    node_labels=True,
+    node_attrs=True,
+    edge_attrs=True,
+    graphviz=False,
+    **kwargs,
+):
+    if graphviz:
+        plot_graphviz(network, layout, **kwargs)
+    else:
+        plot_nx_graph(
+            network,
+            layout,
+            node_labels=node_labels,
+            node_attrs=node_attrs,
+            edge_attrs=edge_attrs,
+            **kwargs,
+        )
 
 
 def plot_nx_graph(
@@ -11,6 +34,7 @@ def plot_nx_graph(
     node_labels=True,
     node_attrs=True,
     edge_attrs=True,
+    node_color_key=None,
     **kwargs,
 ):
     """Plot graph with NetworkX.
@@ -35,6 +59,10 @@ def plot_nx_graph(
         Show edge data. This can be `True`, in which case all edge data is shown, or a list, in
         which case only the specified keys are shown. Defaults to `True`.
 
+    node_color_key : callable, optional
+        Key function accepting a node and a node attribute dict and returning a group. Each group is
+        assigned a unique color. If not specified, nodes are not colored.
+
     Other Parameters
     ----------------
     kwargs
@@ -49,6 +77,20 @@ def plot_nx_graph(
         If the graph cannot be represented with the specified layout.
     """
     from ..utilities import stringify
+
+    if node_color_key is not None:
+        if "node_color" in kwargs:
+            raise ValueError(
+                "cannot specify both 'node_color' and 'node_color_key' arguments"
+            )
+
+        # Assign node colors.
+        cycler = iter(plt.rcParams["axes.prop_cycle"].by_key()["color"])
+        group_colors = defaultdict(lambda: next(cycler))
+        kwargs["node_color"] = [
+            group_colors[node_color_key(node, data)]
+            for node, data in network.nodes(data=True)
+        ]
 
     layouts = graph_layouts()
 

@@ -74,16 +74,13 @@ def parse_path(state, path, legacy=False, **error_kwargs):
         state.print_error(error, "PARSING ERROR:", **error_kwargs)
 
 
-def plot_graph(state, network, layout, graphviz=False):
-    from .plotting.graph import plot_nx_graph, plot_graphviz
+def plot_graph(state, *args, **kwargs):
+    from finesse.plotting.graph import plot_graph
 
-    if graphviz:
-        try:
-            plot_graphviz(network, layout)
-        except ImportError as e:
-            state.print_error("Dependency not installed", e)
-    else:
-        plot_nx_graph(network, layout)
+    try:
+        plot_graph(*args, **kwargs)
+    except ImportError as e:
+        state.print_error("Graphviz is not installed", e)
 
 
 def _fancy_format_kat_error(exception):
