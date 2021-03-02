@@ -21,7 +21,13 @@ In any case, you may still wish to control the *level* of the messages made visi
 system, such as to show `INFO` and/or `DEBUG` messages in addition to `WARNING` and `ERROR`
 messages. If you use Finesse via a script or notebook or terminal, you have three options:
 
-Option 1: call :func:`finesse.configure`
+Option 1: use command line interface option
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+The command line interface (CLI) supports changing the log verbosity via option flags. See the
+:ref:`CLI docs <cli>` for more information.
+
+Option 2: call :func:`finesse.configure`
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 The function :func:`~finesse.configure` can be imported from :mod:`finesse` and used to set the
@@ -35,7 +41,7 @@ printed log level::
 
 Logs with level at or above that which you specify will from this point onwards be displayed.
 
-Option 2: wrap your code in a :func:`~finesse.utilities.logs` context
+Option 3: wrap your code in a :func:`~finesse.utilities.logs` context
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 The context manager :func:`finesse.utilities.logs` provides a quick way to turn on verbose
@@ -49,7 +55,7 @@ logging for a small block of code::
     with logs(level="info"):
         model.parse("laser l1 P=1")  # Info messages emitted by this call get printed to stderr.
 
-Option 3: configure via the Python :py:mod:`logging` module
+Option 4: configure via the Python :py:mod:`logging` module
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 This approach is useful if you use |Finesse| as part of a collection of other Python programs or
