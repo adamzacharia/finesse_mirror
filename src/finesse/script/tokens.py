@@ -19,6 +19,7 @@ def maybe(*choices):
 WHITESPACE = r"[ \f\t]+"
 NEWLINE = r"\r?\n+"
 COMMENT = r"#[^\r\n]*"
+NONE = r"none"
 BOOLEAN = group(r"true", r"false")
 REFERENCE = r"&[a-zA-Z_][a-zA-Z0-9_.]*"  # Reference to element name or property.
 NAME = r"[a-zA-Z_][a-zA-Z0-9_.]*"  # Element name or property.

@@ -3,6 +3,7 @@ from finesse.script.containers import (
     KatToken,
     KatNumberToken,
     KatStringToken,
+    KatNoneToken,
     KatReferenceToken,
     KatBooleanToken,
     KatWhitespaceToken,
@@ -25,6 +26,9 @@ NUMBER = lambda lineno, start, value: KatNumberToken(
 )
 STRING = lambda lineno, start, value: KatStringToken(
     lineno, start, start + len(value), "STRING", value
+)
+NONE = lambda lineno, start: KatNoneToken(
+    lineno, start, start + len("none"), "NONE", "none"
 )
 REFERENCE = lambda lineno, start, value: KatReferenceToken(
     lineno, start, start + len(value), "REFERENCE", value

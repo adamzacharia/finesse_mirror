@@ -59,7 +59,7 @@ approximated by the following::
     function_key_value_list ← (function_key_value_list empty* ',' empty* function_key_value_list)
                               / key_value
     positional_value        ← value !'='
-    value                   ← expr / function / array / NONE/ BOOLEAN / STRING
+    value                   ← expr / function / array / NONE / BOOLEAN / STRING
     key_value               ← NAME '=' value
     expr                    ← (expr empty* ('+' / '-') empty* expr1) / expr1
     expr1                   ← (expr1 empty* ('*' / '/' / '//') empty* expr2) / expr2
@@ -67,7 +67,8 @@ approximated by the following::
     expr3                   ← (expr4 empty* '**' empty* expr2) / expr4
     expr4                   ← ('(' expr ')') / function / NUMBER / NAME / REFERENCE
     array                   ← '[' empty* array_values? empty* ']'
-    array_values            ← (array (empty* ',' empty* array_values)*) / expr / array
+    array_values            ← (array_value (empty* ',' empty* array_values)*)
+    array_value             ← expr / array / NONE / NUMBER / NAME / BOOLEAN / REFERENCE / STRING
     empty                   ← WHITESPACE / COMMENT / NEWLINE
 
 The above is not an exact definition of kat script; the real grammar is more complicated due to the

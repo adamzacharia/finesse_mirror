@@ -14,6 +14,12 @@ SI_PREFICES = {
 }
 
 
+BOOLEANS = (
+    (r"false", False),
+    (r"true", True),
+)
+
+
 STRINGS = (
     # Single quotes.
     (r"'my string'", "my string"),

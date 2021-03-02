@@ -903,10 +903,11 @@ class KatParser:
     def array_values(self, multiline):
         pos = self.mark()
 
-        # array_values -> expr inline_empty* COMMA inline_empty* array_values
+        # array_values -> array_value inline_empty* COMMA inline_empty* array_values
         if (
             True
-            and (expr := self.expect_production("expr", multiline, True)) is not None
+            and (array_value := self.expect_production("array_value", multiline))
+            is not None
             and (empty1 := self.loop("empty", False, False)) is not None
             and (COMMA := self.expect_token("COMMA")) is not None
             and (empty2 := self.loop("empty", False, False)) is not None
@@ -914,42 +915,37 @@ class KatParser:
             is not None
         ):
             values, value_extra = array_values
-            return ([expr, *values], [*empty1, COMMA, *empty2, *value_extra])
+            return [array_value, *values], [*empty1, COMMA, *empty2, *value_extra]
 
         self.reset(pos)
 
-        # array_values -> array inline_empty* COMMA inline_empty* array_values
+        # array_values -> array_value
         if (
-            True
-            and (array := self.expect_production("array", multiline)) is not None
-            and (empty1 := self.loop("empty", False, False)) is not None
-            and (COMMA := self.expect_token("COMMA")) is not None
-            and (empty2 := self.loop("empty", False, False)) is not None
-            and (array_values := self.expect_production("array_values", multiline))
-            is not None
-        ):
-            values, value_extra = array_values
-            return ([array, *values], [*empty1, COMMA, *empty2, *value_extra])
+            array_value := self.expect_production("array_value", multiline)
+        ) is not None:
+            return [array_value], []
 
         self.reset(pos)
 
-        # array_values -> expr
+    @memoize
+    def array_value(self, multiline):
+        pos = self.mark()
+
+        # array_value -> expr
         if (expr := self.expect_production("expr", multiline, True)) is not None:
-            return [expr], []
+            return expr
 
         self.reset(pos)
 
-        # array_values -> array
+        # array_value -> array
         if (array := self.expect_production("array", multiline)) is not None:
-            return [array], []
+            return array
 
-        # INVALID -> STRING
-        for invalid_type in ("STRING",):
-            if (VALUE := self.expect_token(invalid_type)) is not None:
-                raise KatScriptError(
-                    f"{VALUE.type.lower()} values are invalid in arrays",
-                    self.script,
-                    [[VALUE]],
-                )
+        self.reset(pos)
+
+        # array_value -> NONE / NUMBER / NAME / BOOLEAN / REFERENCE / STRING
+        for token_type in ("NONE", "NUMBER", "NAME", "BOOLEAN", "REFERENCE", "STRING"):
+            if (TOKEN := self.expect_token(token_type)) is not None:
+                return TOKEN
 
             self.reset(pos)

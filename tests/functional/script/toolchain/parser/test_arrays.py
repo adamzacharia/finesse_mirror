@@ -4,13 +4,16 @@ from finesse.script.containers import KatScript, KatElement, KatArray
 from finesse.script.exceptions import KatScriptError
 from ..util import (
     NAME,
+    BOOLEAN,
     NUMBER,
+    STRING,
+    NONE,
     SPACE,
     COMMA,
     LBRACKET,
     RBRACKET,
 )
-from ..data import SI_PREFICES, INTEGERS, FLOATS, IMAGINARIES
+from ..data import SI_PREFICES, INTEGERS, FLOATS, IMAGINARIES, STRINGS, BOOLEANS
 
 
 @pytest.mark.parametrize(
@@ -243,39 +246,63 @@ def test_array_si_prefix_values(parser, prefix, _):
     )
 
 
-@pytest.mark.parametrize(
-    "expression,error",
-    (
-        (
-            '["string"]',
-            (
-                "\nline 1: string values are invalid in arrays\n"
-                '-->1: fake_element el1 ["string"]\n'
-                "                        ^^^^^^^^"
-            ),
-        ),
-        (
-            '[5, "string"]',
-            (
-                "\nline 1: string values are invalid in arrays\n"
-                '-->1: fake_element el1 [5, "string"]\n'
-                "                           ^^^^^^^^"
-            ),
-        ),
-        (
-            '[[1, 0], "string"]',
-            (
-                "\nline 1: string values are invalid in arrays\n"
-                '-->1: fake_element el1 [[1, 0], "string"]\n'
-                "                                ^^^^^^^^"
-            ),
-        ),
-    ),
-)
-def test_string_array_values_invalid(parser, expression, error):
-    """Test that non-float values in arrays are invalid."""
-    with pytest.raises(KatScriptError, match=re.escape(error)):
-        parser.parse(f"fake_element el1 {expression}")
+@pytest.mark.parametrize("string,_", STRINGS)
+def test_array_string_values(parser, string, _):
+    assert parser.parse(f"fake_element el1 [{string}]") == KatScript(
+        arguments=[
+            KatElement(
+                directive=NAME(1, 1, "fake_element"),
+                name=NAME(1, 14, "el1"),
+                arguments=[
+                    KatArray(
+                        arguments=[STRING(1, 19, string)],
+                        extra=[LBRACKET(1, 18), RBRACKET(1, 19 + len(string))],
+                    ),
+                ],
+                extra=[SPACE(1, 13), SPACE(1, 17)],
+            )
+        ],
+        extra=[],
+    )
+
+
+def test_array_empty_value(parser):
+    assert parser.parse("fake_element el1 [none]") == KatScript(
+        arguments=[
+            KatElement(
+                directive=NAME(1, 1, "fake_element"),
+                name=NAME(1, 14, "el1"),
+                arguments=[
+                    KatArray(
+                        arguments=[NONE(1, 19)],
+                        extra=[LBRACKET(1, 18), RBRACKET(1, 19 + len("none"))],
+                    ),
+                ],
+                extra=[SPACE(1, 13), SPACE(1, 17)],
+            )
+        ],
+        extra=[],
+    )
+
+
+@pytest.mark.parametrize("value,_", BOOLEANS)
+def test_array_boolean_values(parser, value, _):
+    assert parser.parse(f"fake_element el1 [{value}]") == KatScript(
+        arguments=[
+            KatElement(
+                directive=NAME(1, 1, "fake_element"),
+                name=NAME(1, 14, "el1"),
+                arguments=[
+                    KatArray(
+                        arguments=[BOOLEAN(1, 19, value)],
+                        extra=[LBRACKET(1, 18), RBRACKET(1, 19 + len(value))],
+                    ),
+                ],
+                extra=[SPACE(1, 13), SPACE(1, 17)],
+            )
+        ],
+        extra=[],
+    )
 
 
 @pytest.mark.parametrize(

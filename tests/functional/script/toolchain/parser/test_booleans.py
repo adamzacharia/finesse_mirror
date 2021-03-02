@@ -1,10 +1,11 @@
 import pytest
 from finesse.script.containers import KatScript, KatElement
 from ..util import NAME, BOOLEAN, SPACE
+from ..data import BOOLEANS
 
 
-@pytest.mark.parametrize("value", ("true", "false"))
-def test_boolean(parser, value):
+@pytest.mark.parametrize("value,_", BOOLEANS)
+def test_boolean(parser, value, _):
     assert parser.parse(f"fake_element el1 {value}") == KatScript(
         arguments=[
             KatElement(
