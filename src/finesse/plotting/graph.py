@@ -35,6 +35,9 @@ def plot_nx_graph(
     node_attrs=True,
     edge_attrs=True,
     node_color_key=None,
+    label_font_size=12,
+    attr_font_size=6,
+    edge_font_size=6,
     **kwargs,
 ):
     """Plot graph with NetworkX.
@@ -62,6 +65,9 @@ def plot_nx_graph(
     node_color_key : callable, optional
         Key function accepting a node and a node attribute dict and returning a group. Each group is
         assigned a unique color. If not specified, nodes are not colored.
+
+    label_font_size, attr_font_size, edge_font_size : :py:class:`int`, optional
+        Font size for node labels, attributes and edges. Defaults to 12, 6 and 6, respectively.
 
     Other Parameters
     ----------------
@@ -111,7 +117,14 @@ def plot_nx_graph(
                 "Graph cannot be represented with a planar layout. Try a different layout."
             ) from e
 
-    nx.draw(network, pos, with_labels=node_labels, verticalalignment="bottom", **kwargs)
+    nx.draw(
+        network,
+        pos,
+        with_labels=node_labels,
+        verticalalignment="bottom",
+        font_size=label_font_size,
+        **kwargs,
+    )
 
     if node_attrs:
         data = network.nodes(data=True)
@@ -137,7 +150,11 @@ def plot_nx_graph(
             for node, node_attrs in data
         }
         nx.draw_networkx_labels(
-            network, pos, labels=node_labels, verticalalignment="top", font_size=6,
+            network,
+            pos,
+            labels=node_labels,
+            verticalalignment="top",
+            font_size=attr_font_size,
         )
 
     if edge_attrs:
@@ -165,7 +182,7 @@ def plot_nx_graph(
             for u, v, edge_attrs in data
         }
         nx.draw_networkx_edge_labels(
-            network, pos, edge_labels=edge_labels, font_size=6,
+            network, pos, edge_labels=edge_labels, font_size=edge_font_size,
         )
 
     plt.show()

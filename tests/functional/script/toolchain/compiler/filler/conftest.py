@@ -5,6 +5,6 @@ import pytest
 @pytest.fixture
 def compiler(monkeypatch, compiler):
     monkeypatch.setattr(
-        compiler, "compile", partial(compiler.compile, resolve=False, compile_=False)
+        compiler, "compile", partial(compiler.compile, resolve=False, build=False)
     )
     return compiler

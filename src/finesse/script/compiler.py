@@ -99,7 +99,7 @@ class KatCompiler:
     def compile(self, string, **kwargs):
         return self.compile_file(StringIO(string), **kwargs)
 
-    def compile_file(self, fobj, model=None, resolve=True, compile_=True):
+    def compile_file(self, fobj, model=None, resolve=True, build=True):
         """Compile the contents of the specified file."""
         # Reset state.
         self._parser = KatParser()
@@ -116,10 +116,7 @@ class KatCompiler:
         if resolve:
             self._resolve()
 
-            if compile_:
-                if model is None:
-                    model = Model()
-
+            if build:
                 return self._build(self.graph.ROOT_NODE_NAME, model)
 
     @property
@@ -362,9 +359,7 @@ class KatCompiler:
 
             # Add the dependency.
             self.graph.add_edge(
-                target_directive_path,
-                source_param_path,
-                type=KatEdgeType.PARAMETER_DEPENDENCY,
+                target_directive_path, source_param_path, type=KatEdgeType.DEPENDENCY,
             )
 
         # Create graph with just the root directives (use a copy because it may be modified during
@@ -580,6 +575,12 @@ class KatCompiler:
                     LOGGER.debug(f"function {node} has arguments {args}, {kwargs}")
                     value = args, kwargs
         elif nodetype == KatNodeType.ROOT:
+            if model is None:
+                LOGGER.debug("creating new model")
+                model = Model()
+            else:
+                LOGGER.debug(f"building into existing model {model}")
+
             for argument_node in sorted_arguments():
                 item = self._build(argument_node, model)
                 directive = self.graph.nodes[argument_node]["token"].value
@@ -596,7 +597,7 @@ class KatCompiler:
                 self_references = [
                     node
                     for node in self.graph.out_edge_target_nodes_by_edge_type(
-                        argument_node, KatEdgeType.PARAMETER_DEPENDENCY
+                        argument_node, KatEdgeType.DEPENDENCY
                     )
                     if self.graph.path_branch_base(node) == argument_node
                 ]

@@ -84,7 +84,7 @@ def compiler(compiler):
                     edge [
                         source 1
                         target 3
-                        type "PARAMETER_DEPENDENCY"
+                        type "DEPENDENCY"
                     ]
                 ]
                 """
@@ -160,7 +160,7 @@ def test_parameter(assert_graphs_match, script, graph_definition):
                     edge [
                         source 1
                         target 3
-                        type "PARAMETER_DEPENDENCY"
+                        type "DEPENDENCY"
                     ]
                 ]
                 """

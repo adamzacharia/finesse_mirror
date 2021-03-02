@@ -42,7 +42,7 @@ class KatNodeType(Flag):
 class KatEdgeType(Flag):
     ARGUMENT = auto()
     # Dependent parameter values/references.
-    PARAMETER_DEPENDENCY = auto()
+    DEPENDENCY = auto()
 
     def __str__(self):
         return self.name
@@ -61,7 +61,7 @@ class KatGraph(nx.DiGraph):
 
         # Reassign parameter dependencies so the source is from the owning element.
         for target_directive, source_argument, data in self.edges(data=True):
-            if data["type"] != KatEdgeType.PARAMETER_DEPENDENCY:
+            if data["type"] != KatEdgeType.DEPENDENCY:
                 continue
 
             source_directive = self.path_branch_base(source_argument)

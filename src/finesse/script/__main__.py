@@ -116,11 +116,7 @@ def parse(ctx, input_file, raw):
     help="Resolve model references.",
 )
 @click.option(
-    "--compile/--no-compile",
-    "compile_",
-    is_flag=True,
-    default=True,
-    help="Compile the model.",
+    "--build/--no-build", is_flag=True, default=True, help="Build the model.",
 )
 @click.option("--graph", is_flag=True, default=False, help="Show graph.")
 @click.option(
@@ -153,11 +149,11 @@ def parse(ctx, input_file, raw):
 @debug_option
 @log_exclude_option
 @click.pass_context
-def build(
+def compile(
     ctx,
     input_file,
     resolve,
-    compile_,
+    build,
     graph,
     dump_graph,
     build_order,
@@ -167,7 +163,7 @@ def build(
     layout,
     graphviz,
 ):
-    """Parse a Finesse script and display statements."""
+    """Compile a Finesse script and display the model."""
     from .compiler import KatCompiler
 
     state = ctx.ensure_object(KatState)
@@ -175,7 +171,7 @@ def build(
 
     compiler = KatCompiler()
 
-    model = compiler.compile_file(input_file, resolve=resolve, compile_=compile_)
+    model = compiler.compile_file(input_file, resolve=resolve, build=build)
 
     if model:
         state.print(model.info())
