@@ -344,40 +344,74 @@ class KatUntokenizer:
             fobj.write(token.raw_value)
 
 
-# class KatSyntaxUnbuilder(BaseUnbuilder):
-#     """Unbuilder for kat script meta-language."""
-#     def item(self, node, graph):
-#         data = graph.nodes[node]
-#         nodetype = data["type"]
+class KatSyntaxUnparser:
+    """Unparser for kat script meta-language."""
 
-#         # Create any dependent arguments.
-#         arguments = scriptsorted(
-#             [
-#                 self.item(argument_node, graph)
-#                 for argument_node in graph.dependent_argument_nodes(node)
-#             ]
-#         )
-#         # Grab any extra tokens.
-#         extra = scriptsorted(data.get("extra_tokens", []))
+    def syntax(self, adapter):
+        from finesse.script.adapter import (
+            ElementAdapter,
+            CommandAdapter,
+            AnalysisAdapter,
+        )
 
-#         if nodetype in KatSyntaxNodeType.GENERATOR_TERMINAL_NODES:
-#             value = data["token"]
+        name = adapter.full_name
+        args, has_var_positional, has_var_keyword = self._arguments(adapter)
 
-#             # Detect kwargs.
-#             if "key_token" in data:
-#                 value = KatKwarg(
-#                     name=data["key_token"], value=value, extra=data["extra_tokens"]
-#                 )
-#         elif nodetype == KatSyntaxNodeType.ELEMENT:
-#             value = KatElement(
-#                 directive=data["token"],
-#                 arguments=arguments,
-#                 extra=extra,
-#                 name=data.get("name_token"),
-#             )
-#         elif nodetype == KatSyntaxNodeType.FUNCTION:
-#             value = KatFunction(
-#                 directive=data["token"], arguments=arguments, extra=extra
-#             )
+        if isinstance(adapter, ElementAdapter):
+            argsyntax = " ".join(arg for arg in args)
 
-#         return value
+            if has_var_positional:
+                argsyntax += " {arg1{ arg2{ ...}}}"
+            if has_var_keyword:
+                argsyntax += " {kwarg1=value{ kwarg2=value{ ...}}}"
+
+            return f"{name} {argsyntax}"
+        elif isinstance(adapter, (CommandAdapter, AnalysisAdapter)):
+            argsyntax = ", ".join(arg for arg in args)
+
+            if has_var_positional:
+                argsyntax += " {arg1{, arg2{, ...}}}"
+            if has_var_keyword:
+                argsyntax += " {kwarg1=value{, kwarg2=value{, ...}}}"
+
+            return f"{name}({argsyntax})"
+        else:
+            raise ValueError(f"unrecognised adapter type '{type(adapter)}'")
+
+    def _arguments(self, adapter, optional_as_positional=False):
+        from inspect import Parameter as SigParameter
+
+        args = []
+        has_var_positional = False
+        has_var_keyword = False
+
+        for arg, parameter in adapter.proxy_signature.parameters.items():
+            if parameter.kind == SigParameter.VAR_POSITIONAL:
+                # This is the *args variable argument.
+                has_var_positional = True
+            elif parameter.kind == SigParameter.VAR_KEYWORD:
+                # This is the **kwargs variable argument.
+                has_var_keyword = True
+            else:
+                # FIXME: properly katify the value here.
+                default = parameter.default
+
+                pos_value = arg
+
+                if parameter.default is parameter.empty:
+                    # The parameter does not have a default.
+                    key_value = arg
+                else:
+                    key_value = f"{arg}={default}"
+
+                if parameter.kind == SigParameter.POSITIONAL_ONLY:
+                    args.append(pos_value)
+                elif parameter.kind == SigParameter.KEYWORD_ONLY:
+                    args.append(key_value)
+                else:
+                    if optional_as_positional:
+                        args.append(pos_value)
+                    else:
+                        args.append(key_value)
+
+        return args, has_var_positional, has_var_keyword
