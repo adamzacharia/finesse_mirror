@@ -3,20 +3,20 @@ from ....util import dedent_multiline
 
 
 @pytest.fixture
-def builder(builder):
-    builder.spec.register_element(("fake_element",), lambda a, b: None)
+def compiler(compiler):
+    compiler.spec.register_element(("fake_element",), lambda a, b: None)
 
-    builder.spec.register_element(
+    compiler.spec.register_element(
         ("fake_build_last",), lambda a, b: None, {"build_last": True},
     )
 
-    builder.spec.register_analysis(("fake_analysis",), lambda a: None)
+    compiler.spec.register_analysis(("fake_analysis",), lambda a: None)
 
-    builder.spec.binary_operators["-"] = lambda: None
-    builder.spec.binary_operators["+"] = lambda: None
-    builder.spec.unary_operators["-"] = lambda: None
+    compiler.spec.binary_operators["-"] = lambda: None
+    compiler.spec.binary_operators["+"] = lambda: None
+    compiler.spec.unary_operators["-"] = lambda: None
 
-    return builder
+    return compiler
 
 
 @pytest.mark.parametrize(
@@ -77,10 +77,10 @@ def builder(builder):
         ),
     ),
 )
-def test_build_order(builder, script, expected):
-    builder.build(script)
+def test_build_order(compiler, script, expected):
+    compiler.compile(script)
     build_order = sorted(
-        builder.graph.dependent_argument_nodes(builder.graph.ROOT_NODE_NAME),
-        key=builder.graph.argument_node_order,
+        compiler.graph.dependent_argument_nodes(compiler.graph.ROOT_NODE_NAME),
+        key=compiler.graph.argument_node_order,
     )
     assert build_order == expected

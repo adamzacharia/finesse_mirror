@@ -3,15 +3,15 @@ from ....util import dedent_multiline
 
 
 @pytest.fixture
-def builder(builder):
+def compiler(compiler):
     # Register a command.
-    builder.spec.register_command(
+    compiler.spec.register_command(
         ("fake_command",),
         lambda a=None, b=None, c=None, d=None: None,
         {"singular": True, "callspec": {}},
     )
 
-    return builder
+    return compiler
 
 
 @pytest.mark.parametrize(
@@ -333,5 +333,5 @@ def builder(builder):
         ),
     ),
 )
-def test_function(build_graph_matcher, script, graph_definition):
-    build_graph_matcher(script, graph_definition)
+def test_function(assert_graphs_match, script, graph_definition):
+    assert_graphs_match(script, graph_definition)

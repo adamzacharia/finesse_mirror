@@ -1,10 +1,10 @@
 """Tests for making sure that order in katscript doesn't matter."""
 
 
-def test_space_instruction_order_doesnt_matter(builder):
+def test_space_instruction_order_doesnt_matter(compiler):
     """Test that the order in which a space is defined in kat script does not matter."""
     # Shouldn't throw an error.
-    builder.build(
+    compiler.compile(
         """
         l L0 P=1
 
@@ -20,7 +20,7 @@ def test_space_instruction_order_doesnt_matter(builder):
     )
 
 
-def test_cavity_property_detector(builder):
+def test_cavity_property_detector(compiler):
     """Cavity property detector should parse after cavity.
 
     The cavity property detector takes a cavity as a parameter, but cavities are `build_last`
@@ -28,7 +28,7 @@ def test_cavity_property_detector(builder):
     to be built after cavities.
     """
     # Shouldn't throw an error.
-    builder.build(
+    compiler.compile(
         """
         l L0 P=1
         s s0 L0.p1 ITM.p1

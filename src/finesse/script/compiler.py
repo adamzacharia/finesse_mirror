@@ -1,4 +1,4 @@
-"""Kat model builder.
+"""Kat model compiler.
 
 Sean Leavey <sean.leavey@ligo.org>
 """
@@ -46,10 +46,10 @@ LOGGER = logging.getLogger(__name__)
 
 
 def production(node, graph):
-    from .generator import KatUnbuilder
+    from .generator import KatUnfiller
 
-    unbuilder = KatUnbuilder()
-    return unbuilder.production(node, graph)
+    unfiller = KatUnfiller()
+    return unfiller.production(node, graph)
 
 
 def argument_signature_parameter(argument_node, adapter, graph):
@@ -61,8 +61,8 @@ def argument_signature_parameter(argument_node, adapter, graph):
     return list(parameters.values())[graph.argument_node_order(argument_node)]
 
 
-class KatBuilder:
-    """Kat model builder."""
+class KatCompiler:
+    """Kat model compiler."""
 
     # Map of production types to node filler methods.
     _ITEM_FILLERS = {
@@ -96,11 +96,11 @@ class KatBuilder:
     def script(self):
         return self._parser.script
 
-    def build(self, string, **kwargs):
-        return self.build_file(StringIO(string), **kwargs)
+    def compile(self, string, **kwargs):
+        return self.compile_file(StringIO(string), **kwargs)
 
-    def build_file(self, fobj, model=None, resolve=True, compile_=True):
-        """Build the contents of the specified file."""
+    def compile_file(self, fobj, model=None, resolve=True, compile_=True):
+        """Compile the contents of the specified file."""
         # Reset state.
         self._parser = KatParser()
         self.graph = KatGraph()
@@ -120,7 +120,7 @@ class KatBuilder:
                 if model is None:
                     model = Model()
 
-                return self._compile(self.graph.ROOT_NODE_NAME, model)
+                return self._build(self.graph.ROOT_NODE_NAME, model)
 
     @property
     def _directive_functions(self):
@@ -434,7 +434,7 @@ class KatBuilder:
             LOGGER.debug(f"{source} has build order {index}")
             self.graph.edges[(source, target)]["order"] = index
 
-    def _compile(self, node, model):
+    def _build(self, node, model):
         data = self.graph.nodes[node]
         nodetype = data["type"]
 
@@ -447,7 +447,7 @@ class KatBuilder:
         def compiled_arguments():
             """Get compiled dependent arguments of the current node."""
             return [
-                self._compile(argument_node, model)
+                self._build(argument_node, model)
                 for argument_node in sorted_arguments()
             ]
 
@@ -461,7 +461,7 @@ class KatBuilder:
             kwargs = {}
             for argument_node in sorted_arguments():
                 try:
-                    item = self._compile(argument_node, model)
+                    item = self._build(argument_node, model)
                 except KatParameterSelfReferenceException:
                     item = Resolving()
 
@@ -581,7 +581,7 @@ class KatBuilder:
                     value = args, kwargs
         elif nodetype == KatNodeType.ROOT:
             for argument_node in sorted_arguments():
-                item = self._compile(argument_node, model)
+                item = self._build(argument_node, model)
                 directive = self.graph.nodes[argument_node]["token"].value
                 adapter = self._directive_adapter(directive)
 
@@ -625,7 +625,7 @@ class KatBuilder:
 
                         LOGGER.debug(f"resolving self-referencing {param.full_name}")
                         try:
-                            value = self._compile(self_ref_param_path, model)
+                            value = self._build(self_ref_param_path, model)
                         except Exception as e:
                             raise KatParameterCompilationError(
                                 e, self.script, self_ref_param_path, self.graph

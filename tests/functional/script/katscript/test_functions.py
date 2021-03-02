@@ -28,9 +28,9 @@ from ..util import dedent_multiline
         ),
     ),
 )
-def test_duplicate_singular_functions_invalid(builder, script, error):
+def test_duplicate_singular_functions_invalid(compiler, script, error):
     with pytest.raises(KatScriptError, match=re.escape(error)):
-        builder.build(script)
+        compiler.compile(script)
 
 
 @pytest.mark.parametrize(
@@ -69,6 +69,6 @@ def test_duplicate_singular_functions_invalid(builder, script, error):
         ),
     ),
 )
-def test_duplicate_nonsingular_functions_valid(builder, script):
+def test_duplicate_nonsingular_functions_valid(compiler, script):
     """Test that non-singular instructions can be specified multiple times."""
-    builder.build(script)
+    compiler.compile(script)

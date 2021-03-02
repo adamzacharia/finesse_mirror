@@ -6,17 +6,17 @@ from ..util import RESERVED_NAMES, dedent_multiline
 
 
 @given(name=from_regex("^[a-zA-Z_][a-zA-Z0-9_]*$", fullmatch=True))
-def test_component_name_fuzzing(builder, name):
+def test_component_name_fuzzing(compiler, name):
     """Test that valid component names parse properly."""
     assume(name not in RESERVED_NAMES)
-    builder.build(f"mirror {name}")
+    compiler.compile(f"mirror {name}")
 
 
 @given(name=from_regex("^[a-zA-Z_][a-zA-Z0-9_]*$", fullmatch=True))
-def test_analysis_name_fuzzing(builder, name):
+def test_analysis_name_fuzzing(compiler, name):
     """Test that valid analysis names parse properly."""
     assume(name != "m1" and name not in RESERVED_NAMES)
-    builder.build(
+    compiler.compile(
         dedent_multiline(
             f"""
             mirror m1

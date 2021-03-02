@@ -3,22 +3,22 @@ from ....util import dedent_multiline
 
 
 @pytest.fixture
-def builder(builder):
+def compiler(compiler):
     # Register some elements.
-    builder.spec.register_element(
+    compiler.spec.register_element(
         ("fake_element1",), lambda a=None, b=None, c=None, d=None: None
     )
-    builder.spec.register_element(
+    compiler.spec.register_element(
         ("fake_element2",), lambda a=None, b=None, c=None, d=None: None
     )
 
     # Register some constants.
-    builder.spec.constants = {"A": 1, "B": "2", "C": object, "D": lambda: "hi"}
+    compiler.spec.constants = {"A": 1, "B": "2", "C": object, "D": lambda: "hi"}
 
     # Register some keywords.
-    builder.spec.keywords = {"E", "F", "G", "H"}
+    compiler.spec.keywords = {"E", "F", "G", "H"}
 
-    return builder
+    return compiler
 
 
 @pytest.mark.parametrize(
@@ -93,8 +93,8 @@ def builder(builder):
         ),
     ),
 )
-def test_parameter(build_graph_matcher, script, graph_definition):
-    build_graph_matcher(script, graph_definition)
+def test_parameter(assert_graphs_match, script, graph_definition):
+    assert_graphs_match(script, graph_definition)
 
 
 @pytest.mark.parametrize(
@@ -169,5 +169,5 @@ def test_parameter(build_graph_matcher, script, graph_definition):
         ),
     ),
 )
-def test_parameter_reference(build_graph_matcher, script, graph_definition):
-    build_graph_matcher(script, graph_definition)
+def test_parameter_reference(assert_graphs_match, script, graph_definition):
+    assert_graphs_match(script, graph_definition)

@@ -1,12 +1,12 @@
-"""Kat file builder analysis parsing tests."""
+"""Kat file compiler analysis parsing tests."""
 
 from finesse.analysis.actions import Xaxis, BeamTrace, ABCD, Plot
 from ...diff import assert_actions_equivalent
 
 
-def test_nested_analysis(builder):
+def test_nested_analysis(compiler):
     """Test that a kat script with a two level nested analysis builds correctly."""
-    model = builder.build(
+    model = compiler.compile(
         """
         mirror m1
         xaxis(
@@ -44,8 +44,8 @@ def test_nested_analysis(builder):
     )
 
 
-def test_parallel(builder):
-    model = builder.build(
+def test_parallel(compiler):
+    model = compiler.compile(
         """
         l L0 P=1
         s s0 L0.p1 m1.p1
@@ -85,12 +85,12 @@ def test_parallel(builder):
     # FIXME: test pre_step, etc. too - see #93
 
 
-def test_expressions_as_action_arguments(builder):
+def test_expressions_as_action_arguments(compiler):
     """Test that action arguments can be expressions.
 
     See #130.
     """
-    model = builder.build(
+    model = compiler.compile(
         """
         var f_m 1e5
 

@@ -22,10 +22,10 @@ def parse(text, model=None, spec=None):
     :class:`.Model`
         The parsed model.
     """
-    from .builder import KatBuilder
+    from .compiler import KatCompiler
 
-    builder = KatBuilder(spec=spec)
-    return builder.build(text, model=model)
+    compiler = KatCompiler(spec=spec)
+    return compiler.compile(text, model=model)
 
 
 def parse_file(path, model=None, spec=None):
@@ -49,11 +49,11 @@ def parse_file(path, model=None, spec=None):
     :class:`.Model`
         The parsed model.
     """
-    from .builder import KatBuilder
+    from .compiler import KatCompiler
 
-    builder = KatBuilder(spec=spec)
+    compiler = KatCompiler(spec=spec)
     with opened_file(path, "r") as fobj:
-        return builder.build_file(fobj, model=model)
+        return compiler.compile_file(fobj, model=model)
 
 
 def parse_legacy(text, model=None, ignored_blocks=None):

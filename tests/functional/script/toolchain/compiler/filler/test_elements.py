@@ -3,13 +3,13 @@ from ....util import dedent_multiline
 
 
 @pytest.fixture
-def builder(builder):
+def compiler(compiler):
     # Register an element.
-    builder.spec.register_element(
+    compiler.spec.register_element(
         ("fake_element",), lambda a=None, b=None, c=None, d=None: None
     )
 
-    return builder
+    return compiler
 
 
 @pytest.mark.parametrize(
@@ -182,5 +182,5 @@ def builder(builder):
         ),
     ),
 )
-def test_element(build_graph_matcher, script, graph_definition):
-    build_graph_matcher(script, graph_definition)
+def test_element(assert_graphs_match, script, graph_definition):
+    assert_graphs_match(script, graph_definition)

@@ -3,15 +3,15 @@ import pytest
 
 
 @pytest.fixture
-def builder(monkeypatch, builder, model):
-    monkeypatch.setattr(builder, "build", partial(builder.build, model=model))
-    return builder
+def compiler(monkeypatch, compiler, model):
+    monkeypatch.setattr(compiler, "compile", partial(compiler.compile, model=model))
+    return compiler
 
 
 @pytest.fixture
-def model_matcher(builder, model):
+def model_matcher(compiler, model):
     def matcher(script, elements, semaphores):
-        builder.build(script)
+        compiler.compile(script)
         # Just check names for simplicity.
         assert set(
             element.name

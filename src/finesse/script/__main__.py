@@ -168,20 +168,20 @@ def build(
     graphviz,
 ):
     """Parse a Finesse script and display statements."""
-    from .builder import KatBuilder
+    from .compiler import KatCompiler
 
     state = ctx.ensure_object(KatState)
     state.print_banner(input_file)
 
-    builder = KatBuilder()
+    compiler = KatCompiler()
 
-    model = builder.build_file(input_file, resolve=resolve, compile_=compile_)
+    model = compiler.compile_file(input_file, resolve=resolve, compile_=compile_)
 
     if model:
         state.print(model.info())
 
     if graph:
-        view_graph = builder.build_graph if build_order else builder.graph
+        view_graph = compiler.build_graph if build_order else compiler.graph
 
         if dump_graph:
             from finesse.utilities import stringify_graph_gml

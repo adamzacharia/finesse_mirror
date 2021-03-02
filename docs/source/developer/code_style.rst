@@ -27,12 +27,12 @@ like ``from finesse.script import parse`` in order to take advantage of a few mi
 * They allow you to install multiple versions of Finesse in your environment if you so wish, and
   have them all "just work".
 * You often don't need to rename imports if you move subpackages around, e.g. an ``__init__.py``
-  with ``from .builder import KatParser`` will import from ``.builder`` regardless of whether
+  with ``from .parser import KatParser`` will import from ``.parser`` regardless of whether
   ``__init__.py`` is in ``/finesse/script/`` or ``/finesse/other/``.
 * You can quickly see if an import is part of the same package or another one, e.g. a system
   library, based on whether or not it starts with ``..``.
-* Less text. Instead of ``from finesse.script.builder import KatParser`` it's e.g.
-  ``from .builder import KatParser``.
+* Less text. Instead of ``from finesse.script.parser import KatParser`` it's e.g.
+  ``from .parser import KatParser``.
 
 Indentation of multi-line quotes
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~

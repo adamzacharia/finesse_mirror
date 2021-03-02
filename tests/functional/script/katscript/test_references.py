@@ -30,9 +30,9 @@ def model_with_references_second_parse(model_with_references):
     return model_with_references
 
 
-def test_reference(builder):
+def test_reference(compiler):
     """Test parameter reference syntax."""
-    builder.build(
+    compiler.compile(
         """
         l l1
         l l2 P=&l1.P
@@ -40,9 +40,9 @@ def test_reference(builder):
     )
 
 
-def test_default_reference(builder):
+def test_default_reference(compiler):
     """Test that references to elements (and not their model parameters) return their default."""
-    model = builder.build(
+    model = compiler.compile(
         """
         var myvar 180
         l l1
@@ -91,9 +91,9 @@ def test_default_reference(builder):
         ),
     ),
 )
-def test_invalid_reference(builder, script, error):
+def test_invalid_reference(compiler, script, error):
     with pytest.raises(KatScriptError, match=re.escape(error)):
-        builder.build(script)
+        compiler.compile(script)
 
 
 def test_references(model_with_references):
@@ -109,12 +109,12 @@ def test_second_parse_run(model_with_references_second_parse):
     model_with_references_second_parse.run()
 
 
-def test_geometric_parameters_as_references(builder):
+def test_geometric_parameters_as_references(compiler):
     """Test a model containing a geometric model parameter referencing another element's value.
 
     See #172.
     """
-    model = builder.build(
+    model = compiler.compile(
         """
         l L0 P=1
 

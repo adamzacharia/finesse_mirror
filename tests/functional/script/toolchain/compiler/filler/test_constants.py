@@ -3,23 +3,28 @@ from ....util import dedent_multiline
 
 
 @pytest.fixture
-def builder(builder):
+def compiler(compiler):
     # Register an element.
-    builder.spec.register_element(
+    compiler.spec.register_element(
         ("fake_element",), lambda a=None, b=None, c=None, d=None: None
     )
 
-    # Register some keywords.
-    builder.spec.keywords = {"E", "F", "G", "H"}
+    # Register some constants.
+    compiler.spec.constants = {
+        "A": 1,
+        "B": 2,
+        "C": 3,
+        "D": 4,
+    }
 
-    return builder
+    return compiler
 
 
 @pytest.mark.parametrize(
     "script,graph_definition",
     (
         pytest.param(
-            "fake_element myelement E F G H",
+            "fake_element myelement A B C D",
             dedent_multiline(
                 """
                 graph [
@@ -41,26 +46,26 @@ def builder(builder):
                     node [
                         id 2
                         label ".script.0.0"
-                        token "'E'"
-                        type "KEYWORD"
+                        token "'A'"
+                        type "CONSTANT"
                     ]
                     node [
                         id 3
                         label ".script.0.1"
-                        token "'F'"
-                        type "KEYWORD"
+                        token "'B'"
+                        type "CONSTANT"
                     ]
                     node [
                         id 4
                         label ".script.0.2"
-                        token "'G'"
-                        type "KEYWORD"
+                        token "'C'"
+                        type "CONSTANT"
                     ]
                     node [
                         id 5
                         label ".script.0.3"
-                        token "'H'"
-                        type "KEYWORD"
+                        token "'D'"
+                        type "CONSTANT"
                     ]
                     edge [
                         source 1
@@ -95,9 +100,9 @@ def builder(builder):
                 ]
                 """
             ),
-            id="element with 4 keywords",
+            id="element with 4 constants",
         ),
     ),
 )
-def test_keywords(build_graph_matcher, script, graph_definition):
-    build_graph_matcher(script, graph_definition)
+def test_constants(assert_graphs_match, script, graph_definition):
+    assert_graphs_match(script, graph_definition)

@@ -30,10 +30,10 @@ token_value_parameters = pytest.mark.parametrize(
 
 
 @token_value_parameters
-def test_value(unbuilder, graph, token):
+def test_value(unfiller, graph, token):
     """Single values."""
     graph.add_node("myval", token=token, type=KatNodeType.VALUE)
-    assert unbuilder.unbuild("myval", graph) == token.raw_value
+    assert unfiller.unfill("myval", graph) == token.raw_value
 
 
 @pytest.mark.parametrize(
@@ -50,7 +50,7 @@ def test_value(unbuilder, graph, token):
         (NAME(1, 1, "a"), EQUALS(1, 2), NAME(1, 3, "lin")),
     ),
 )
-def test_kwarg(unbuilder, graph, key_token, equals_token, value_token):
+def test_kwarg(unfiller, graph, key_token, equals_token, value_token):
     """Keyword values in arguments."""
     graph.add_node(
         "myarg",
@@ -62,7 +62,7 @@ def test_kwarg(unbuilder, graph, key_token, equals_token, value_token):
     expected = "".join(
         [tok.raw_value for tok in (key_token, equals_token, value_token)]
     )
-    assert unbuilder.unbuild("myarg", graph) == expected
+    assert unfiller.unfill("myarg", graph) == expected
 
 
 @pytest.mark.parametrize(
@@ -77,7 +77,7 @@ def test_kwarg(unbuilder, graph, key_token, equals_token, value_token):
         ),
     ),
 )
-def test_expression(unbuilder, graph, operator, arguments, extra, expected):
+def test_expression(unfiller, graph, operator, arguments, extra, expected):
     expression_node = "myexpr"
     graph.add_node(
         expression_node, token=operator, type=KatNodeType.EXPRESSION, extra_tokens=extra
@@ -89,7 +89,7 @@ def test_expression(unbuilder, graph, operator, arguments, extra, expected):
             arg_node, expression_node, type=KatEdgeType.ARGUMENT, order=order
         )
 
-    assert unbuilder.unbuild(expression_node, graph) == expected
+    assert unfiller.unfill(expression_node, graph) == expected
 
 
 @pytest.mark.parametrize(
@@ -118,7 +118,7 @@ def test_expression(unbuilder, graph, operator, arguments, extra, expected):
         ),
     ),
 )
-def test_expression_function(unbuilder, graph, function, arguments, extra, expected):
+def test_expression_function(unfiller, graph, function, arguments, extra, expected):
     function_node = "myfunc"
     graph.add_node(
         function_node, token=function, type=KatNodeType.FUNCTION, extra_tokens=extra
@@ -128,7 +128,7 @@ def test_expression_function(unbuilder, graph, function, arguments, extra, expec
         graph.add_node(arg_node, token=argument, type=KatNodeType.VALUE)
         graph.add_edge(arg_node, function_node, type=KatEdgeType.ARGUMENT, order=order)
 
-    assert unbuilder.unbuild(function_node, graph) == expected
+    assert unfiller.unfill(function_node, graph) == expected
 
 
 @pytest.mark.parametrize(
@@ -139,7 +139,7 @@ def test_expression_function(unbuilder, graph, function, arguments, extra, expec
         ),
     ),
 )
-def test_grouped_expression(unbuilder, graph, arguments, extra, expected):
+def test_grouped_expression(unfiller, graph, arguments, extra, expected):
     group_node = "mygroup"
     graph.add_node(group_node, type=KatNodeType.GROUPED_EXPRESSION, extra_tokens=extra)
     for order, argument in enumerate(arguments):
@@ -147,7 +147,7 @@ def test_grouped_expression(unbuilder, graph, arguments, extra, expected):
         graph.add_node(arg_node, token=argument, type=KatNodeType.VALUE)
         graph.add_edge(arg_node, group_node, type=KatEdgeType.ARGUMENT, order=order)
 
-    assert unbuilder.unbuild(group_node, graph) == expected
+    assert unfiller.unfill(group_node, graph) == expected
 
 
 @pytest.mark.parametrize(
@@ -164,7 +164,7 @@ def test_grouped_expression(unbuilder, graph, arguments, extra, expected):
         ),
     ),
 )
-def test_array(unbuilder, graph, arguments, extra, expected):
+def test_array(unfiller, graph, arguments, extra, expected):
     array_node = "myarray"
     graph.add_node(array_node, type=KatNodeType.ARRAY, extra_tokens=extra)
     for order, argument in enumerate(arguments):
@@ -172,7 +172,7 @@ def test_array(unbuilder, graph, arguments, extra, expected):
         graph.add_node(arg_node, token=argument, type=KatNodeType.VALUE)
         graph.add_edge(arg_node, array_node, type=KatEdgeType.ARGUMENT, order=order)
 
-    assert unbuilder.unbuild(array_node, graph) == expected
+    assert unfiller.unfill(array_node, graph) == expected
 
 
 @pytest.mark.parametrize(
@@ -204,7 +204,7 @@ def test_array(unbuilder, graph, arguments, extra, expected):
         ),
     ),
 )
-def test_element(unbuilder, graph, directive, element_name, arguments, extra, expected):
+def test_element(unfiller, graph, directive, element_name, arguments, extra, expected):
     element_node = "myelement"
     graph.add_node(
         element_node,
@@ -218,7 +218,7 @@ def test_element(unbuilder, graph, directive, element_name, arguments, extra, ex
         graph.add_node(arg_node, token=argument, type=KatNodeType.VALUE)
         graph.add_edge(arg_node, element_node, type=KatEdgeType.ARGUMENT, order=order)
 
-    assert unbuilder.unbuild(element_node, graph) == expected
+    assert unfiller.unfill(element_node, graph) == expected
 
 
 @pytest.mark.parametrize(
@@ -247,7 +247,7 @@ def test_element(unbuilder, graph, directive, element_name, arguments, extra, ex
         ),
     ),
 )
-def test_function(unbuilder, graph, directive, arguments, extra, expected):
+def test_function(unfiller, graph, directive, arguments, extra, expected):
     function_node = "myfunction"
     graph.add_node(
         function_node, token=directive, type=KatNodeType.FUNCTION, extra_tokens=extra
@@ -257,4 +257,4 @@ def test_function(unbuilder, graph, directive, arguments, extra, expected):
         graph.add_node(arg_node, token=argument, type=KatNodeType.VALUE)
         graph.add_edge(arg_node, function_node, type=KatEdgeType.ARGUMENT, order=order)
 
-    assert unbuilder.unbuild(function_node, graph) == expected
+    assert unfiller.unfill(function_node, graph) == expected

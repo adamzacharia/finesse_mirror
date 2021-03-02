@@ -1,6 +1,6 @@
 import pytest
 from finesse.script.spec import KatSpec
-from finesse.script.builder import KatBuilder
+from finesse.script.compiler import KatCompiler
 
 
 @pytest.fixture
@@ -9,5 +9,5 @@ def spec():
 
 
 @pytest.fixture
-def builder(spec):
-    return KatBuilder(spec=spec)
+def compiler(spec):
+    return KatCompiler(spec=spec)

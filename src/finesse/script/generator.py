@@ -27,7 +27,7 @@ from .util import scriptsorted, merge_attributes
 LOGGER = logging.getLogger(__name__)
 
 
-class KatUncompiler:
+class KatUnbuilder:
     """Model to kat script."""
 
     # Model element types not dumped.
@@ -58,20 +58,20 @@ class KatUncompiler:
         self._lineno = None
         self._index = None
 
-    def uncompile(self, model):
+    def unbuild(self, model):
         fobj = StringIO()
-        self.uncompile_file(fobj, model)
+        self.unbuild_file(fobj, model)
         fobj.seek(0)
         return fobj.read()
 
-    def uncompile_file(self, fobj, model):
+    def unbuild_file(self, fobj, model):
         self.graph = KatGraph()
         self._lineno = 1
         self._index = 1
         self._fill(model, self.graph.ROOT_NODE_NAME)
 
-        unbuilder = KatUnbuilder()
-        unbuilder.unbuild_file(fobj, self.graph.ROOT_NODE_NAME, self.graph)
+        unfiller = KatUnfiller()
+        unfiller.unfill_file(fobj, self.graph.ROOT_NODE_NAME, self.graph)
 
     def _fill(self, value, path, **attributes):
         assert path not in self.graph
@@ -254,16 +254,16 @@ class KatUncompiler:
         return self._token("EQUALS", "=")
 
 
-class KatUnbuilder:
+class KatUnfiller:
     """KatGraph to kat script."""
 
-    def unbuild(self, node, graph):
+    def unfill(self, node, graph):
         fobj = StringIO()
-        self.unbuild_file(fobj, node, graph)
+        self.unfill_file(fobj, node, graph)
         fobj.seek(0)
         return fobj.read()
 
-    def unbuild_file(self, fobj, node, graph):
+    def unfill_file(self, fobj, node, graph):
         unparser = KatUnparser()
         unparser.unparse_file(fobj, self.production(node, graph))
 

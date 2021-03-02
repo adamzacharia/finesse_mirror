@@ -2,10 +2,10 @@ import pytest
 
 
 @pytest.fixture
-def uncompiler(uncompiler, fake_element_cls):
-    uncompiler.spec.register_element(("fake_element",), fake_element_cls)
+def unbuilder(unbuilder, fake_element_cls):
+    unbuilder.spec.register_element(("fake_element",), fake_element_cls)
 
-    return uncompiler
+    return unbuilder
 
 
 @pytest.mark.parametrize(
@@ -29,6 +29,6 @@ def uncompiler(uncompiler, fake_element_cls):
         ("myelement", [], {"a": 1, "b": 2}, "fake_element myelement a=1 b=2"),
     ),
 )
-def test_element(uncompiler, fake_element_cls, model, name, args, kwargs, expected):
+def test_element(unbuilder, fake_element_cls, model, name, args, kwargs, expected):
     model.add(fake_element_cls(name, *args, **kwargs))
-    assert uncompiler.uncompile(model) == expected
+    assert unbuilder.unbuild(model) == expected

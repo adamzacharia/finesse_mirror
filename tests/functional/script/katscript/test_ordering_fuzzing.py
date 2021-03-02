@@ -20,17 +20,17 @@ cav FP ITM.p2.o
 
 
 @pytest.fixture
-def reference_model(builder):
+def reference_model(compiler):
     """The parsed model without any re-ordering."""
-    return builder.build(SCRIPT)
+    return compiler.compile(SCRIPT)
 
 
 @given(scriptlines=permutations(SCRIPT.splitlines()))
-def test_script_order_doesnt_matter(builder, scriptlines, reference_model):
+def test_script_order_doesnt_matter(compiler, scriptlines, reference_model):
     """Test that script order does not matter.
 
     This test works by randomly reordering the lines of the reference script, then parsing and
     comparing the model to the reference model.
     """
-    model = builder.build("\n".join(scriptlines))
+    model = compiler.compile("\n".join(scriptlines))
     assert_models_equivalent(reference_model, model)

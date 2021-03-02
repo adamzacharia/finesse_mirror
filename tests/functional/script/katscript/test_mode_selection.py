@@ -18,8 +18,8 @@ from finesse.script.exceptions import KatScriptError
         ("[[0, 0], [1, 1], [2, 2], [1, 1], [0, 0]]", [[0, 0], [1, 1], [2, 2]]),
     ),
 )
-def test_modes(builder, modes, expected):
-    model = builder.build(f"modes({modes})")
+def test_modes(compiler, modes, expected):
+    model = compiler.compile(f"modes({modes})")
     assert np.all(model.homs == expected)
 
 
@@ -57,6 +57,6 @@ def test_modes(builder, modes, expected):
         ),
     ),
 )
-def test_invalid_modes(builder, modes, error):
+def test_invalid_modes(compiler, modes, error):
     with pytest.raises(KatScriptError, match=re.escape(error)):
-        builder.build(f"modes({modes})")
+        compiler.compile(f"modes({modes})")

@@ -10,16 +10,16 @@ def myfunc(model, *args, **kwargs):
 
 
 @pytest.fixture
-def builder(builder, fake_element_cls):
-    builder.spec.register_element(("fake_element",), fake_element_cls)
+def compiler(compiler, fake_element_cls):
+    compiler.spec.register_element(("fake_element",), fake_element_cls)
 
-    builder.spec.register_command(
+    compiler.spec.register_command(
         "fake_command", myfunc, {"singular": False, "callspec": {"exclude": []}}
     )
 
-    builder.spec.binary_operators["-"] = lambda a, b: a - b
+    compiler.spec.binary_operators["-"] = lambda a, b: a - b
 
-    return builder
+    return compiler
 
 
 @pytest.mark.parametrize(
@@ -96,9 +96,9 @@ def test_argument_reference(model_matcher, fake_element_cls, script, element_def
         ),
     ),
 )
-def test_directly_self_referencing_parameter_invalid(builder, script, error):
+def test_directly_self_referencing_parameter_invalid(compiler, script, error):
     with pytest.raises(KatParsingError, match=re.escape(error)):
-        builder.build(script)
+        compiler.compile(script)
 
 
 @pytest.mark.parametrize(
@@ -131,8 +131,8 @@ def test_directly_self_referencing_parameter_invalid(builder, script, error):
         ),
     ),
 )
-def test_same_element_referencing_element(builder, script, element_values):
-    model = builder.build(script)
+def test_same_element_referencing_element(compiler, script, element_values):
+    model = compiler.compile(script)
     for key, value in element_values.items():
         assert model.reduce_get_attr(f"myelement1.{key}").eval() == value
 

@@ -14,11 +14,11 @@ class FakeElement(ModelElement):
 
 
 @pytest.fixture
-def builder(builder):
-    builder.spec.register_element(("fake_element",), FakeElement)
-    builder.spec.binary_operators["-"] = lambda: None
+def compiler(compiler):
+    compiler.spec.register_element(("fake_element",), FakeElement)
+    compiler.spec.binary_operators["-"] = lambda: None
 
-    return builder
+    return compiler
 
 
 @pytest.mark.parametrize(
@@ -96,6 +96,6 @@ def builder(builder):
         ),
     ),
 )
-def test_cycles_invalid(builder, script, error):
+def test_cycles_invalid(compiler, script, error):
     with pytest.raises(KatScriptError, match=re.escape(error)):
-        builder.build(script)
+        compiler.compile(script)

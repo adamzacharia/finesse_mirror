@@ -1,4 +1,4 @@
-"""Kat builder expression unit tests."""
+"""Kat compiler expression unit tests."""
 
 import pytest
 from ..util import dedent_multiline
@@ -19,16 +19,16 @@ EAGER_EXPRESSIONS_COMPLEX = (
 
 
 @pytest.mark.parametrize("expression,expected", EAGER_EXPRESSIONS)
-def test_expressions_eager(builder, expression, expected):
+def test_expressions_eager(compiler, expression, expected):
     """Expressions that should be eagerly evaluated."""
-    model = builder.build(f"var myvar {expression}")
+    model = compiler.compile(f"var myvar {expression}")
     assert model.myvar.value.value == expected
 
 
 @pytest.mark.parametrize("expression,expected", EAGER_EXPRESSIONS_COMPLEX)
-def test_expressions_eager_complex(builder, expression, expected):
+def test_expressions_eager_complex(compiler, expression, expected):
     """Complex expressions that should be eagerly evaluated."""
-    model = builder.build(
+    model = compiler.compile(
         f"""
         laser l1
         gauss mygauss l1.p1.o q={expression}
@@ -38,9 +38,9 @@ def test_expressions_eager_complex(builder, expression, expected):
 
 
 @pytest.mark.parametrize("expression,expected", LAZY_EXPRESSIONS)
-def test_expressions_lazy(builder, expression, expected):
+def test_expressions_lazy(compiler, expression, expected):
     """Expressions that should be lazily evaluated."""
-    model = builder.build(f"var myvar {expression}")
+    model = compiler.compile(f"var myvar {expression}")
     assert model.myvar.value.value == expected
 
 
@@ -59,10 +59,10 @@ def test_expressions_lazy(builder, expression, expected):
         ),
     ),
 )
-def test_expressions_with_info_parameter_arguments(builder, script, attr, expected):
+def test_expressions_with_info_parameter_arguments(compiler, script, attr, expected):
     """Test that info parameter arguments can be referenced in expressions.
 
     See #130 and !57.
     """
-    model = builder.build(script)
+    model = compiler.compile(script)
     assert model.reduce_get_attr(attr) == expected

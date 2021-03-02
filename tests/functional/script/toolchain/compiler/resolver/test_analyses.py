@@ -5,10 +5,10 @@ from ....util import dedent_multiline
 
 
 @pytest.fixture
-def builder(builder):
-    builder.spec.register_analysis(("fake_analysis",), lambda a: None)
+def compiler(compiler):
+    compiler.spec.register_analysis(("fake_analysis",), lambda a: None)
 
-    return builder
+    return compiler
 
 
 @pytest.mark.parametrize(
@@ -30,6 +30,6 @@ def builder(builder):
         ),
     ),
 )
-def test_multiple_analyses_invalid(builder, script, error):
+def test_multiple_analyses_invalid(compiler, script, error):
     with pytest.raises(KatParsingError, match=re.escape(error)):
-        builder.build(script)
+        compiler.compile(script)
