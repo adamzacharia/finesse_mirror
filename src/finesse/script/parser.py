@@ -6,8 +6,9 @@ which runs in linear time at the expense of potentially unlimited memory use. In
 is limited by the simplicity of typical kat scripts (e.g. expressions don't tend to have many
 subexpressions).
 
-This is inspired by Python (as of 3.9)'s parser. Some introductory information can be found in `this
-series of blog posts <https://medium.com/@gvanrossum_83706/peg-parsing-series-de5d41b2ed60>`__.
+This is inspired by Python's PEG parser, used as of 3.9. Some introductory information can be found
+in `this series of blog posts
+<https://medium.com/@gvanrossum_83706/peg-parsing-series-de5d41b2ed60>`__.
 
 Sean Leavey <sean.leavey@ligo.org>
 """
@@ -444,7 +445,7 @@ class KatParser:
     def function(self, multiline):
         pos = self.mark()
 
-        # function -> NAME LPAREN empty* function_params empty* RPAREN
+        # function -> NAME '(' empty* function_params empty* ')'
         if (
             True
             and (FUNCTION := self.expect_token("NAME")) is not None
@@ -466,7 +467,7 @@ class KatParser:
 
         self.reset(pos)
 
-        # function -> NAME LPAREN empty* RPAREN
+        # function -> NAME '(' empty* ')'
         if (
             True
             and (FUNCTION := self.expect_token("NAME")) is not None
@@ -484,7 +485,7 @@ class KatParser:
     def function_params(self, multiline):
         pos = self.mark()
 
-        # function_params -> function_value_list empty* COMMA empty* function_key_value_list
+        # function_params -> function_value_list empty* ',' empty* function_key_value_list
         if (
             True
             and (
@@ -536,7 +537,7 @@ class KatParser:
     def function_value_list(self, multiline):
         pos = self.mark()
 
-        # function_value_list -> positional_value empty* COMMA empty* function_value_list
+        # function_value_list -> positional_value empty* ',' empty* function_value_list
         if (
             True
             and (
@@ -577,7 +578,7 @@ class KatParser:
     def function_key_value_list(self, multiline):
         pos = self.mark()
 
-        # function_key_value_list -> function_key_value_list empty* COMMA empty* function_key_value_list
+        # function_key_value_list -> function_key_value_list empty* ',' empty* function_key_value_list
         if (
             True
             and (
@@ -650,7 +651,7 @@ class KatParser:
 
         self.reset(pos)
 
-        # value -> [NONE | BOOLEAN | STRING]
+        # value -> NONE / BOOLEAN / STRING
         for token_type in ("NONE", "BOOLEAN", "STRING"):
             if (TOKEN := self.expect_token(token_type)) is not None:
                 return TOKEN
@@ -661,7 +662,7 @@ class KatParser:
     def key_value(self, multiline, whitespace):
         pos = self.mark()
 
-        # key_value -> NAME EQUALS value
+        # key_value -> NAME '=' value
         if (
             True
             and (NAME := self.expect_token("NAME")) is not None
@@ -688,7 +689,7 @@ class KatParser:
         pos = self.mark()
 
         # NOTE: operator precedence is set by defining productions within productions.
-        # expr -> expr [ PLUS | MINUS ] expr1
+        # expr -> expr ( '+' / '-' ) expr1
         for operator in ("PLUS", "MINUS"):
             if (
                 True
@@ -723,7 +724,7 @@ class KatParser:
         """Times, divide and floordivide operators."""
         pos = self.mark()
 
-        # expr1 -> expr1 [ TIMES | DIVIDE | FLOORDIVIDE ] expr2
+        # expr1 -> expr1 ( '*' / '/' / '//' ) expr2
         for operator in ("TIMES", "DIVIDE", "FLOORDIVIDE"):
             if (
                 True
@@ -758,7 +759,7 @@ class KatParser:
         """Unary operators."""
         pos = self.mark()
 
-        # expr2 -> [ PLUS | MINUS ] expr2
+        # expr2 -> ( '+' / '-' ) expr2
         for unary_operator in ("PLUS", "MINUS"):
             if (
                 True
@@ -785,7 +786,7 @@ class KatParser:
         """Power operator."""
         pos = self.mark()
 
-        # expr3 -> expr4 POWER expr2
+        # expr3 -> expr4 '**' expr2
         if (
             True
             and (expr4 := self.expect_production("expr4", multiline, whitespace))
@@ -822,7 +823,7 @@ class KatParser:
         """
         pos = self.mark()
 
-        # expr4 -> LPAREN inline_empty* expr inline_empty* RPAREN
+        # expr4 -> '(' inline_empty* expr inline_empty* ')'
         if (
             True
             and (LPAREN := self.expect_token("LPAREN")) is not None
@@ -843,7 +844,7 @@ class KatParser:
 
         self.reset(pos)
 
-        # expr4 -> [NUMBER, NAME, REFERENCE]
+        # expr4 -> NUMBER / NAME / REFERENCE
         for token_type in ("NUMBER", "NAME", "REFERENCE"):
             if (TOKEN := self.expect_token(token_type)) is not None:
                 return TOKEN
@@ -854,7 +855,7 @@ class KatParser:
     def array(self, multiline):
         pos = self.mark()
 
-        # array -> LBRACKET empty* array_values empty* RBRACKET
+        # array -> '[' empty* array_values empty* ']'
         if (
             True
             and (LBRACKET := self.expect_token("LBRACKET")) is not None
@@ -872,7 +873,7 @@ class KatParser:
 
         self.reset(pos)
 
-        # array -> LBRACKET empty* RBRACKET
+        # array -> '[' empty* ']'
         if (
             True
             and (LBRACKET := self.expect_token("LBRACKET")) is not None
@@ -883,7 +884,7 @@ class KatParser:
 
         self.reset(pos)
 
-        # INVALID -> LBRACKET array_values empty* COMMA empty* RBRACKET
+        # INVALID -> '[' array_values empty* ',' empty* ']'
         if (
             True
             and self.expect_token("LBRACKET") is not None
@@ -903,7 +904,7 @@ class KatParser:
     def array_values(self, multiline):
         pos = self.mark()
 
-        # array_values -> array_value inline_empty* COMMA inline_empty* array_values
+        # array_values -> array_value inline_empty* ',' inline_empty* array_values
         if (
             True
             and (array_value := self.expect_production("array_value", multiline))
