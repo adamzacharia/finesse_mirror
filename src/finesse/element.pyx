@@ -1,5 +1,3 @@
-# cython: profile=True
-
 from libc.stdlib cimport free, calloc
 from libc.string cimport memcpy
 

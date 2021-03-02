@@ -1,4 +1,4 @@
-#cython: boundscheck=False, wraparound=False, initializedcheck=False, profile=True
+#cython: boundscheck=False, wraparound=False, initializedcheck=False
 
 from finesse.cymath cimport complex_t
 from finesse.cymath.complex cimport conj, cexp, carg
@@ -99,7 +99,7 @@ cdef class ADWorkspace(MaskedDetectorWorkspace):
                     self.set_output_fn(ad_multi_field_output_masked)
                 else:
                     self.set_output_fn(ad_multi_field_output)
-        
+
         if owner.node.type == NodeType.OPTICAL:
             self.scaling = sqrt(0.5 * self.sim.model_data.EPSILON0_C)
         elif owner.node.type == NodeType.MECHANICAL:

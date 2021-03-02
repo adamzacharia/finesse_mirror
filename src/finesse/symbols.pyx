@@ -1,5 +1,3 @@
-# cython: profile=True
-
 from enum import Flag
 from itertools import combinations
 import warnings
@@ -105,7 +103,7 @@ def finesse2sympy(expr, iter_num=0):
         return op(*sympy_args)
     else:
         raise Exception(f'{expr} undefined')
-    
+
 def sympy2finesse(expr, symbol_dict={}, iter_num=0):
     import sympy
     iter_num += 1
@@ -347,9 +345,9 @@ class Variable(Symbol):
     y = Variable('y')
     z = 4*x**2 - np.cos(y)
     print(f"{z} = {z.eval(subs={x:2, y:3})} : x={2}, y={3}")
-    
+
     >>>> (4*x**2-y) = 13 : x=2, y=3
-    
+
     Parameters
     ----------
     value : float, int
@@ -367,12 +365,12 @@ class Variable(Symbol):
     @property
     def name(self):
         return self.__name
-    
+
     def eval(self, subs=None, **kwargs):
         if subs:
             if self in subs:
                 return subs[self]
-            
+
         return self
 
 

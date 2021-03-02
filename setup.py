@@ -180,23 +180,41 @@ def ext_modules():
         num_jobs = 0
     else:
         num_jobs = os.cpu_count()
-    #
-    # from Cython.Compiler.Options import directive_defaults
-    #
-    # directive_defaults['linetrace'] = True
-    # directive_defaults['binding'] = True
 
-    # annotate flag produces html files showing level of python interaction in each cython file
+    # See https://cython.readthedocs.io/en/latest/src/userguide/source_files_and_compilation.html#compiler-directives
+    # for in-depth details on the options for compiler directives
+    compiler_directives = {
+        # Embeds call signature in docstring of Python visible functions
+        "embedsignature": True,
+        # No checks are performed on division by zero (for big perfomance boost)
+        "cdivision": True,
+    }
+    # TODO (sjr) If some 'debug' variable or something is set then add
+    #            "profile": True to this dict. And / or if some 'coverage'
+    #            variable is set then put "linetrace": True in the dict.
+
+    ## Naively, this could be something as simple as:
+    ##
+    ## if "--debug" in sys.argv:
+    ##     compiler_directives["profile"] = True
+    ##     sys.argv.remove("--debug")
+    ##
+    ## if "--coverage" in sys.argv:
+    ##     compiler_directives["linetrace"] = True
+    ##     sys.argv.remove("--coverage")
+    ##     # NOTE (sjr) Could even check for this above and pass
+    ##                  define_macros = [("CYTHON_TRACE_NOGIL", "1")]
+    ##                  to each Extension arg rather than needing do
+    ##                  use --define in Makefile target
+
     return cythonize(
         exts,
+        # Produces HTML files showing level of CPython interaction
+        # per-line of each Cython extension (.pyx) file
         annotate=True,
         language_level=3,
         nthreads=num_jobs,
-        compiler_directives={
-            "embedsignature": True,
-            "cdivision": True,
-            "linetrace": True,
-        },
+        compiler_directives=compiler_directives,
         gdb_debug=True,
     )
 
@@ -301,8 +319,6 @@ setup(
     package_data={
         "finesse": [
             "plotting/style/*.mplstyle",
-            "cmath/*.pxd",
-            "simulations/*.pxd",
             "finesse.ini",  # Base config file.
             "usr.ini.dist",  # Barebone user config file.
         ]
