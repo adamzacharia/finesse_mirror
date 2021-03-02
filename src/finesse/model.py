@@ -32,8 +32,9 @@ from finesse.components import (
     Joint,
     Gauss,
 )
-from finesse.components.node import NodeType, OpticalNode
+from finesse.components.dof import DegreeOfFreedom
 from finesse.components.general import CouplingType
+from finesse.components.node import NodeType, OpticalNode
 from finesse.components.trace_dependency import TraceDependency
 import finesse.detectors as detectors
 from finesse.element import ModelElement
@@ -48,6 +49,7 @@ from finesse.freeze import canFreeze, Freezable
 from finesse.gaussian import BeamParam
 from finesse.locks import Lock
 from finesse.paths import OpticalPath
+from finesse.components.readout import Readout
 from finesse.tree import TreeNode
 from finesse.solutions import BaseSolution, BeamTraceSolution
 import finesse.tracing.ctracer as ctracer
@@ -65,6 +67,98 @@ LOGGER = logging.getLogger(__name__)
 class PhaseConfig:
     ZERO_K00: bool
     ZERO_TEM00_GOUY: bool
+
+
+class IOMatrix:
+    def __init__(self, model):
+        self._model = model
+        self._terms = {}
+
+    def clear(self):
+        self._terms.clear()
+
+    def _check_key(a, b):
+        raise NotImplementedError()
+
+    def __getitem__(self, key):
+        if type(key) is tuple:
+            if key[0] in self._terms:
+                return self._terms[key[0]][key[1]]
+            else:
+                raise KeyError(f"{key[0]} not in Matrix")
+        else:
+            if key in self._terms:
+                return self._terms[key]
+            else:
+                raise KeyError(f"{key} not in Matrix")
+
+    def __setitem__(self, key, value):
+        if len(key) != 2:
+            raise Exception("Expected pair of string names as key")
+
+        a, b = key
+        if key[0] not in self._terms:
+            self._terms[key[0]] = {}
+        self._terms[key[0]][key[1]] = value
+
+
+class OutputMatrix(IOMatrix):
+    def _check_key(self, a, b):
+        if not isinstance(a, Readout):
+            raise Exception(f"First index should be a Readout element name not `{a}`")
+        if not isinstance(b, DegreeOfFreedom):
+            raise Exception(
+                f"Second index should be a DegreeOfFreedom element name not `{a}`"
+            )
+
+
+class InputMatrix(IOMatrix):
+    def _check_key(self, a, b):
+        if not isinstance(a, DegreeOfFreedom):
+            raise Exception(
+                f"First index should be a DegreeOfFreedom element name not `{a}`"
+            )
+        if not isinstance(b, Readout):
+            raise Exception(f"Second index should be a Readout element name not `{a}`")
+
+
+class Event(list):
+    """Event subscription.
+
+    A list of callable objects. Calling an instance of this will cause a
+    call to each item in the list in ascending order by index.
+
+    Example Usage:
+    >>> def f(x):
+    ...     print 'f(%s)' % x
+    >>> def g(x):
+    ...     print 'g(%s)' % x
+    >>> e = Event()
+    >>> e()
+    >>> e.append(f)
+    >>> e(123)
+    f(123)
+    >>> e.remove(f)
+    >>> e()
+    >>> e += (f, g)
+    >>> e(10)
+    f(10)
+    g(10)
+    >>> del e[0]
+    >>> e(2)
+    g(2)
+
+    Notes
+    -----
+    Code from https://stackoverflow.com/questions/1092531/event-system-in-python
+    """
+
+    def __call__(self, *args, **kwargs):
+        for f in self:
+            f(*args, **kwargs)
+
+    def __repr__(self):
+        return "Event(%s)" % list.__repr__(self)
 
 
 @canFreeze
@@ -86,12 +180,15 @@ class Model:
             == CouplingType.OPTICAL_TO_OPTICAL,
         )
         self.__is_built = False
+        # Some simple Events that occur within the model that elements
+        # can register themselves with
+        self._on_pre_build = Event()  # Called just before a simulation is built
+        self._on_unbuild = Event()  # Called after unbuild() has been completed
 
         # components and detectors
         self.__cavities = OrderedDict()
         self.__components = OrderedDict()
         self.__detectors = OrderedDict()
-
         self.__locks = OrderedDict()
 
         # frequency storage
@@ -127,7 +224,7 @@ class Model:
         }
         self.__sim_trace_config = self.__default_sim_trace_config.copy()
         self.__analysis = None  # the root action
-
+        self.__inmtx_dc = InputMatrix(self)
         self.yaxis = None
 
         # constants
@@ -294,6 +391,17 @@ class Model:
         del new.after_deepcopy  # cleanup as this shouldn't be kept
 
         return new
+
+    @property
+    def input_matrix_dc(self):
+        """The DC input matrix is used to relate degrees of freedoms
+        and readouts within a model. This information is used to generate
+        DC locks to put the model at an operating point defined by the error
+        signals used.
+
+        :getter: Returns an InputMatrix object.
+        """
+        return self.__inmtx_dc
 
     @property
     def analysis(self):
@@ -1220,22 +1328,9 @@ class Model:
 
             self.__detectors[obj] = len(self.__detectors)
 
-            # TODO (sjr) Either create a ModalDetector base class for detectors which
-            #            do explicitly HOM stuff, or set an is_modal class variable for
-            #            these types of classes and check that here instead of these
-            #            type checks below
-            # If the detector needs the model to be Modal then
-            # switch on HOMs if still plane-wave
-            if isinstance(
-                obj,
-                (
-                    detectors.BeamPropertyDetector,
-                    detectors.CavityPropertyDetector,
-                    detectors.Gouy,
-                    detectors.AstigmatismDetector,
-                    detectors.KnmDetector,
-                ),
-            ):
+            # If the detector needs a modal basis defined then
+            # switch on modes if not modal already
+            if obj.needs_trace:
                 if not self.is_modal:
                     self.select_modes(maxtem=0)
 
@@ -2020,6 +2115,7 @@ class Model:
         self.__network = nx.DiGraph(self.__network)
         self.__toggle_param_locks(False)
         self.__is_built = False
+        self._on_unbuild()  # fire event
 
     def run(self):
         """
@@ -2101,6 +2197,27 @@ class Model:
                 active.append(node)
         return tuple(active)
 
+    def __pre_build_checks(self):
+        # TODO (sjr) Probably need different checks dependent upon what type
+        #            of simulation is about to built and executed eventually
+
+        if not self.is_modal:
+            dets_req_trace = list(filter(lambda d: d.needs_trace, self.detectors))
+            if dets_req_trace:
+                LOGGER.warning(
+                    "Switching on modes (at maxtem = 0) as the model contains "
+                    "the following detectors which require a modal basis: %s",
+                    [d.name for d in dets_req_trace],
+                )
+                self.select_modes(maxtem=0)
+
+        if self.phase_config.ZERO_K00:
+            if not np.all(self.homs[0] == [0, 0]):
+                raise RuntimeError(
+                    "Model phase configuration is set up to zero HG00 -> HG00 "
+                    "coupling coefficients but the HG00 mode is not included!"
+                )
+
     def _build(self, frequencies=None):
         """
         NOTE: Consider using :function:`finesse.model.Model.built()`
@@ -2146,6 +2263,9 @@ class Model:
 
         if frequencies:
             raise NotImplementedError("Custom frequencies not implemented yet")
+
+        self.__pre_build_checks()
+        self._on_pre_build()
 
         nx.freeze(self.network)
         self.__is_built = True

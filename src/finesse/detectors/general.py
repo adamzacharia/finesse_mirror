@@ -67,6 +67,11 @@ class Detector(ABC, ModelElement):
         return True
 
     @property
+    def needs_trace(self):
+        """Flag indicating whether the detector requires beam traces."""
+        return False
+
+    @property
     def node(self):
         """The node this detector observes.
 
@@ -139,7 +144,7 @@ class MaskedDetector(Detector, ABC):
         modes will be zeroed when calculating the detector output.
 
         :getter: Returns the array of masked indices.
-        :setter: Sets the masked indices. See :meth:`.Detector.select_mask` for
+        :setter: Sets the masked indices. See :meth:`.MaskedDetector.select_mask` for
                  the options available.
         """
         return self._mask

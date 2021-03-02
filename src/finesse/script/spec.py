@@ -21,6 +21,17 @@ def set_fsig(model, args, kwargs):
     model.fsig.f = args[0] if args else kwargs.popitem()[1]
 
 
+def set_intrix(model, args, kwargs):
+    assert not kwargs
+
+    DOF = args[0]
+    factors, readouts = args[1::2], args[2::2]
+    if len(factors) != len(readouts):
+        raise Exception("must specify 'factor, readout' pairs")
+    for factor, readout in zip(factors, readouts):
+        model.input_matrix_dc[DOF, readout] = factor
+
+
 class BaseSpec(metaclass=abc.ABCMeta):
     """Empty language specification."""
 
@@ -346,6 +357,15 @@ class KatSpec(BaseSpec):
             {"singular": True, "callspec": {"exclude": ["self"]},},
         ),
         ("link", Model.link, {"singular": False, "callspec": {"exclude": ["self"]},}),
+        (
+            "intrix",
+            Model.input_matrix_dc,
+            {
+                "singular": False,
+                "callspec": {"exclude": ["self"]},
+                "setter_proxy": set_intrix,
+            },
+        ),
     ]
 
     _DEFAULT_ANALYSES = [

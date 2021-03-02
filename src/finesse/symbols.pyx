@@ -73,6 +73,70 @@ op_repr = {
 }
 
 
+def finesse2sympy(expr, iter_num=0):
+    """"""
+    import sympy
+    from finesse.parameter import ParameterRef
+    iter_num += 1
+    if isinstance(expr, Constant):
+        return expr.value
+    elif isinstance(expr, ParameterRef):
+        return sympy.Symbol(expr.name)
+    elif isinstance(expr, Operation):
+        sympy_args = [finesse2sympy(arg,iter_num) for arg in expr.args]
+        if expr.op == operator.mul:
+            op = sympy.Mul
+        elif expr.op == operator.add:
+            op = sympy.Add
+        elif expr.op == operator.sub:
+            op = lambda x,y: sympy.Add(x,-y)
+        elif expr.op == np.conj:
+            op = sympy.conjugate
+        elif expr.op == np.radians:
+            op = sympy.rad
+        elif expr.op == np.exp:
+            op = sympy.exp
+        elif expr.op == np.sqrt:
+            op = sympy.sqrt
+        elif expr.op == operator.neg:
+            op = lambda x: sympy.Mul(-1, x)
+        else:
+            raise Exception(f"undefined Operation {expr.op} in {expr}")
+        return op(*sympy_args)
+    else:
+        raise Exception(f'{expr} undefined')
+
+def sympy2finesse(expr, symbol_dict={}, iter_num=0):
+    import sympy
+    iter_num += 1
+    if isinstance(expr,sympy.Mul):
+        return np.product([sympy2finesse(arg, symbol_dict, iter_num=iter_num) for arg in expr.args])
+    elif isinstance(expr,sympy.Add):
+        return np.sum([sympy2finesse(arg, symbol_dict, iter_num=iter_num) for arg in expr.args])
+    elif isinstance(expr,sympy.conjugate):
+        return np.conj(sympy2finesse(*expr.args, symbol_dict))
+    elif isinstance(expr,sympy.exp):
+        return np.exp(sympy2finesse(*expr.args, symbol_dict))
+    elif isinstance(expr,sympy.Pow):
+        return np.power(sympy2finesse(expr.args[0], symbol_dict), sympy2finesse(expr.args[1], symbol_dict))
+    elif expr.is_NumberSymbol: # sympy class for named symbols (eg Pi, golden ratio, ...)
+        if str(expr) == 'pi':
+            return CONSTANTS['pi']
+        else:
+            return complex(expr)
+    elif expr.is_number:
+        if expr.is_integer:
+            return int(expr)
+        elif expr.is_real:
+            return float(expr)
+        else:
+            return complex(expr)
+    elif expr.is_symbol:
+        return symbol_dict[str(expr)]
+    else:
+        raise Exception(f'{expr} undefined')
+
+
 def as_symbol(x):
     return x if isinstance(x, Symbol) else Constant(x)
 
@@ -186,7 +250,7 @@ class Symbol(abc.ABC):
         return display(self)
 
     def __repr__(self):
-        return f"<expression='{display(self)}' @ {hex(id(self))}>"
+        return f"<Symbolic='{display(self)}' @ {hex(id(self))}>"
 
     @property
     def is_changing(self):
@@ -222,6 +286,12 @@ class Symbol(abc.ABC):
         p = np.array(self.parameters())
         return list(p[list(map(lambda x: x.is_changing, p))])
 
+    def sympy_simplify(self):
+        """Converts this expression into a Sympy symbol
+        """
+        refs = {_.name: _ for _ in self.parameters()} # get a list of symbols we're using
+        sympy = finesse2sympy(self)
+        return sympy2finesse(sympy.simplify(), refs)
 
 class Constant(Symbol):
     """Defines a constant symbol that can be used in symbolic math.

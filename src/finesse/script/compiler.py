@@ -579,14 +579,14 @@ class KatCompiler:
                 LOGGER.debug("creating new model")
                 model = Model()
             else:
-                LOGGER.debug(f"building into existing model {model}")
+                LOGGER.debug(f"building into existing model {model!r}")
 
             for argument_node in sorted_arguments():
                 item = self._build(argument_node, model)
                 directive = self.graph.nodes[argument_node]["token"].value
                 adapter = self._directive_adapter(directive)
 
-                LOGGER.debug(f"applying {item} to {model}")
+                LOGGER.debug(f"applying {item!r} to {model!r}")
                 try:
                     adapter.apply(model, item)
                 except Exception as e:
@@ -637,7 +637,7 @@ class KatCompiler:
                             assert len(value) == 1
                             _, value = value.popitem()
 
-                        LOGGER.debug(f"setting {param.full_name} to {value}")
+                        LOGGER.debug(f"setting {param.full_name} to {type(value)}")
 
                         try:
                             param.value = value
@@ -646,7 +646,7 @@ class KatCompiler:
                                 e, self.script, self_ref_param_path, self.graph
                             ) from e
 
-                    LOGGER.debug(f"finished resolving self-refs for {item}")
+                    LOGGER.debug(f"finished resolving self-refs for {item!r}")
 
             value = model
         else:
@@ -656,7 +656,7 @@ class KatCompiler:
         if "key_token" in data:
             value = {data["key_token"].value: value}
 
-        LOGGER.debug(f"compiled {nodetype} {node} to {value}")
+        LOGGER.debug(f"compiled {nodetype} {node} to {type(value)}")
         return value
 
     def _element_adapter(self, element):

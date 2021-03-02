@@ -10,7 +10,7 @@ from finesse.components import Gauss
 from finesse.gaussian import BeamParam
 
 
-@pytest.fixture(scope="module")
+@pytest.fixture
 def fp_cavity_model_with_gauss():
     IFO = Model()
     IFO.parse(
