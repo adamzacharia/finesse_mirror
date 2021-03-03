@@ -7,7 +7,7 @@ from finesse.analysis import noxaxis
 from finesse.utilities.homs import make_modes, remove_modes
 
 
-@pytest.fixture(scope="module")
+@pytest.fixture
 def fp_cavity_model():
     IFO = Model()
     IFO.parse(
@@ -34,7 +34,7 @@ def fp_cavity_model():
 def test_masked_tem00_gives_null(fp_cavity_model: Model):
     """Test that masking the 00 mode for a model with no mismatches
     nor misalignments gives zero response in the masked power detector."""
-    IFO = fp_cavity_model.deepcopy()
+    IFO = fp_cavity_model
 
     IFO.select_modes("even", maxtem=4)
 
@@ -54,10 +54,10 @@ def test_masked_tem00_gives_null(fp_cavity_model: Model):
     assert out["P_total"] == pytest.approx(IFO.L0.P.value)
 
 
-def test_masked_tem00_gives_null_image(fp_cavity_model: Model):
+def test_masked_tem00_gives_null_ccd_image(fp_cavity_model: Model):
     """Test that masking the 00 mode for a model with no mismatches
     nor misalignments gives zero response in the masked CCD."""
-    IFO = fp_cavity_model.deepcopy()
+    IFO = fp_cavity_model
 
     Npts = 100
     IFO.select_modes("even", maxtem=4)
@@ -76,10 +76,32 @@ def test_masked_tem00_gives_null_image(fp_cavity_model: Model):
     assert np.all(out["CCD"] == np.zeros((Npts, Npts)))
 
 
+def test_masked_tem00_gives_null_field_image(fp_cavity_model: Model):
+    """Test that masking the 00 mode for a model with no mismatches
+    nor misalignments gives zero response in the masked FieldCamera."""
+    IFO = fp_cavity_model
+
+    Npts = 100
+    IFO.select_modes("even", maxtem=4)
+    IFO.parse(f"fcam FCAM ETM.p2.o f=0 xlim=5 ylim=5 npts={Npts}")
+
+    # Mask the 00 mode
+    IFO.FCAM.mask = ["00"]
+
+    # Check the mask itself has been interpreted correctly
+    assert np.all(IFO.FCAM.mask == [[0, 0]])
+
+    out = noxaxis(IFO)
+
+    # No mismatches nor misalignments present so masking
+    # HG00 should give an image of complex zeros
+    assert np.all(out["FCAM"] == np.zeros((Npts, Npts), dtype=np.complex128))
+
+
 def test_masked_even_order_tem_mismatched_file_gives_null(fp_cavity_model: Model):
     """Test that masking all even-order modes for a mismatched model
     gives zero response in the masked power detector."""
-    IFO = fp_cavity_model.deepcopy()
+    IFO = fp_cavity_model
 
     IFO.select_modes("even", maxtem=4)
     # Add another mode so that size of P_masked.mask is
@@ -104,7 +126,7 @@ def test_masked_even_order_tem_mismatched_file_gives_null(fp_cavity_model: Model
 def test_masked_x_modes_itmyaw_file_gives_null(fp_cavity_model: Model):
     """Test that masking all x modes for a model with yawed mirror
     gives zero response in the masked power detector."""
-    IFO = fp_cavity_model.deepcopy()
+    IFO = fp_cavity_model
 
     # Apply a yaw misalignment to ITM of 1% of the cavity divergence angle
     IFO.ITM.xbeta = IFO.FP.qx.divergence / 100
@@ -129,7 +151,7 @@ def test_masked_x_modes_itmyaw_file_gives_null(fp_cavity_model: Model):
 def test_masked_y_modes_itmpitch_file_gives_null(fp_cavity_model: Model):
     """Test that masking all x modes for a model with yawed mirror
     gives zero response in the masked power detector."""
-    IFO = fp_cavity_model.deepcopy()
+    IFO = fp_cavity_model
 
     # Apply a pitch misalignment to ITM of 1% of the cavity divergence angle
     IFO.ITM.ybeta = IFO.FP.qx.divergence / 100
@@ -154,7 +176,7 @@ def test_masked_y_modes_itmpitch_file_gives_null(fp_cavity_model: Model):
 def test_masked_tem00_mismatched_file(fp_cavity_model: Model):
     """Test that masking the 00 mode for a mismatched model
     gives response equal to abs sum sqd of HOM field amplitudes."""
-    IFO = fp_cavity_model.deepcopy()
+    IFO = fp_cavity_model
 
     IFO.select_modes("even", maxtem=4)
     for n, m in IFO.homs:
@@ -189,7 +211,7 @@ def test_masked_tem00_mismatched_file(fp_cavity_model: Model):
 def test_masked_even_modes_mismatched_file_detect_tem00(fp_cavity_model: Model):
     """Test that masking all modes but 00 for a mismatched model
     gives response equal to abs sqd of a00 field."""
-    IFO = fp_cavity_model.deepcopy()
+    IFO = fp_cavity_model
 
     IFO.select_modes("even", maxtem=4)
     IFO.parse(f"ad ad00 ETM.p2.o 0 n=0 m=0")
@@ -211,8 +233,36 @@ def test_masked_even_modes_mismatched_file_detect_tem00(fp_cavity_model: Model):
     assert out["P_masked"] == pytest.approx(np.abs(out["ad00"]) ** 2)
 
 
+def test_masking_all_modes_raises_exception(fp_cavity_model: Model):
+    """Test that masking all modes on a detector raises a RuntimeError."""
+    IFO = fp_cavity_model
+
+    IFO.select_modes("even", maxtem=4)
+
+    # Mask all modes...
+    IFO.P_masked.select_mask("even")
+
+    # ... and check that this raises an error
+    with pytest.raises(RuntimeError):
+        noxaxis(IFO)
+
+
+def test_masking_non_existent_mode_raises_exception(fp_cavity_model: Model):
+    """Test that masking modes which are not present in
+    the model raises a RuntimeError."""
+    IFO = fp_cavity_model
+
+    IFO.select_modes("even", maxtem=4)
+
+    # Mask modes which aren't in the model...
+    IFO.P_masked.select_mask(["01", "33"])
+
+    # ... and check that this raises an error
+    with pytest.raises(RuntimeError):
+        noxaxis(IFO)
+
+
 # TODO (sjr) Above covers masks on pd0, CCD, ad single field. Need to
 #            add mode mask tests for:
-#                - ComplexCamera (e.g. FieldCamera)
 #                - ad in multi-field mode (i.e. n=m=None)
 #                - pd1 and pd2

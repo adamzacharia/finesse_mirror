@@ -1060,7 +1060,7 @@ cdef class CarrierSignalMatrixSimulation:
 
         if self.trace_forest.N_trees:
             LOGGER.info(
-                "Determined changing trace trees:%s", self.trace_forest.draw_by_order()
+                "Determined changing trace trees:%s", self.trace_forest
             )
 
     cdef void _setup_single_trace_tree(self, TraceTree tree, bint set_tree_node_ids=True):
@@ -1268,7 +1268,7 @@ cdef class CarrierSignalMatrixSimulation:
                     "For unstable cavity combination %s found and using "
                     "cached contingent trace forest:%s",
                     [uc.name for uc in ch_unstable_cavities],
-                    contingent_forest.draw_by_order()
+                    contingent_forest
                 )
 
             # Make sure only the correctly changing beam parameters, according

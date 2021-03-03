@@ -144,7 +144,7 @@ class MaskedDetector(Detector, ABC):
         modes will be zeroed when calculating the detector output.
 
         :getter: Returns the array of masked indices.
-        :setter: Sets the masked indices. See :meth:`.Detector.select_mask` for
+        :setter: Sets the masked indices. See :meth:`.MaskedDetector.select_mask` for
                  the options available.
         """
         return self._mask

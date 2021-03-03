@@ -46,7 +46,7 @@ build/debug:
     # Install editable mode so in-place pyx files are picked up by coverage.
     - pip3 install -e .
     # Build Cython extensions with coverage support.
-    - python3 setup.py build_ext --force --inplace --define CYTHON_TRACE --define CYTHON_TRACE_NOGIL
+    - python3 setup.py --coverage build_ext --force --inplace
     # Make a platform-specific wheel.
     - python3 setup.py bdist_wheel -d wheelhouse
   artifacts:
@@ -154,6 +154,7 @@ docs/pdf:
   allow_failure: true
   script:
     - apt update
+    # NOTE: can remove `xindy` once Sphinx is updated beyond 3.5.1 (see https://github.com/sphinx-doc/sphinx/issues/8941).
     - apt install -y texlive-latex-base librsvg2-bin xindy
     - pip install -r requirements-doc.txt
     # Sphinx autodoc needs to be able to import finesse and finesse_sphinx.

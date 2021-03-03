@@ -1,4 +1,4 @@
-#cython: profile=True, boundscheck=False, wraparound=False, initializedcheck=False
+#cython: boundscheck=False, wraparound=False, initializedcheck=False
 
 cimport numpy as np
 import numpy as np
@@ -61,7 +61,7 @@ cdef class BeamsplitterSignalConnections(BeamsplitterOpticalConnections):
             int Nfo =  mtx.optical_frequencies.size
 
         Nmz = bs.mech.z.num_frequencies # num of mechanic frequencies
-        
+
         self.P1i_Fz = SubCCSView2DArray(Nfo, Nmz)
         self.P1o_Fz = SubCCSView2DArray(Nfo, Nmz)
         self.P2i_Fz = SubCCSView2DArray(Nfo, Nmz)
@@ -297,9 +297,6 @@ cdef class BeamsplitterWorkspace(KnmConnectorWorkspace):
                                 ch_sym,
                             )
 
-    @cython.boundscheck(False)
-    @cython.wraparound(False)
-    @cython.initializedcheck(False)
     cpdef update_parameter_values(self):
         ConnectorWorkspace.update_parameter_values(self)
 
@@ -506,8 +503,8 @@ cdef object c_beamsplitter_signal_fill(ConnectorWorkspace cws):
 
 
 cdef void get_carrier_vectors(BeamsplitterWorkspace ws, int carrier_index,
-        DenseZVector *c_p1_i, DenseZVector *c_p2_i, 
-        DenseZVector *c_p3_i, DenseZVector *c_p4_i, 
+        DenseZVector *c_p1_i, DenseZVector *c_p2_i,
+        DenseZVector *c_p3_i, DenseZVector *c_p4_i,
         DenseZVector *c_p1_o, DenseZVector *c_p2_o,
         DenseZVector *c_p3_o, DenseZVector *c_p4_o
     ):
@@ -577,7 +574,7 @@ cdef void multiple_z_mechanical_freq_signal_calc (
                 single_z_mechanical_frequency_signal_calc(
                     ws, conn, car_conn, freq, phi, j, i
                 )
-    
+
 
 cdef void single_z_mechanical_frequency_signal_calc (
         BeamsplitterWorkspace ws,
@@ -751,7 +748,7 @@ cdef void single_yaw_mechanical_frequency_signal_calc (
                 -0.5 * (ws.nr1 - ws.nr2) * wx1o * a_2_o_factor,
                 ws.K_yaw_sig.data_view, True
             )
-            
+
         if conn.yaw_P2o[yaw_freq_idx][freq.index]:
             wx2o = beam_size(q_P2o.qx, ws.nr1, ws.sim.model_data.lambda0)
             # fill_prop_za as off-diagonal -1 is already included in the carrier connection
@@ -826,7 +823,7 @@ cdef void single_yaw_mechanical_frequency_signal_calc (
             (<SubCCSView>conn.P2o_Fyaw[freq.index][yaw_freq_idx]).fill_negative_za_zmvc (
                 -ws.nr1 * wx2o * ws.field1_to_F, &ws.K_yaw_sig.mtx, &c_p2_o
             )
-            
+
         if conn.P3i_Fyaw[freq.index][yaw_freq_idx]:
             wx3i = beam_size(q_P3i.qx, ws.nr2, ws.sim.model_data.lambda0)
             (<SubCCSView>conn.P3i_Fyaw[freq.index][yaw_freq_idx]).fill_negative_za_zmvc (
@@ -906,7 +903,7 @@ cdef void single_pitch_mechanical_frequency_signal_calc (
                 -0.5 * (ws.nr1 - ws.nr2) * wy1o * a_2_o_factor,
                 ws.K_pitch_sig.data_view, True
             )
-            
+
         if conn.pitch_P2o[pitch_freq_idx][freq.index]:
             wy2o = beam_size(q_P2o.qy, ws.nr1, ws.sim.model_data.lambda0)
             # fill_prop_za as off-diagonal -1 is already included in the carrier connection
@@ -981,7 +978,7 @@ cdef void single_pitch_mechanical_frequency_signal_calc (
             (<SubCCSView>conn.P2o_Fpitch[freq.index][pitch_freq_idx]).fill_negative_za_zmvc (
                 -ws.nr1 * wy2o * ws.field1_to_F, &ws.K_pitch_sig.mtx, &c_p2_o
             )
-            
+
         if conn.P3i_Fpitch[freq.index][pitch_freq_idx]:
             wy3i = beam_size(q_P3i.qy, ws.nr2, ws.sim.model_data.lambda0)
             (<SubCCSView>conn.P3i_Fpitch[freq.index][pitch_freq_idx]).fill_negative_za_zmvc (

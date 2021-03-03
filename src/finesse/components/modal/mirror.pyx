@@ -1,4 +1,4 @@
-#cython: profile=True, boundscheck=False, wraparound=False, initializedcheck=False
+#cython: boundscheck=False, wraparound=False, initializedcheck=False
 
 cimport cython
 
@@ -215,9 +215,6 @@ cdef class MirrorWorkspace(KnmConnectorWorkspace):
                     self.sym_abcd_Cs[i] = cy_expr_new()
                     cy_expr_init(self.sym_abcd_Cs[i], ch_sym)
 
-    @cython.boundscheck(False)
-    @cython.wraparound(False)
-    @cython.initializedcheck(False)
     cpdef update_parameter_values(self):
         ConnectorWorkspace.update_parameter_values(self)
 

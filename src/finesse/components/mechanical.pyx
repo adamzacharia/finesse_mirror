@@ -96,7 +96,6 @@ cdef class MIMOTFWorkspace(ConnectorWorkspace):
 @cython.wraparound(False)
 @cython.boundscheck(False)
 @cython.initializedcheck(False)
-@cython.cdivision(True)
 cdef inline complex_t eval_tf_term(complex_t s, double* coeffs, int N):
     cdef:
         int i
@@ -110,7 +109,6 @@ cdef inline complex_t eval_tf_term(complex_t s, double* coeffs, int N):
 @cython.wraparound(False)
 @cython.boundscheck(False)
 @cython.initializedcheck(False)
-@cython.cdivision(True)
 cdef inline complex_t eval_tf(complex_t s, double* num, int N, complex_t den):
     return eval_tf_term(s, num, N)/den
 
@@ -118,7 +116,6 @@ cdef inline complex_t eval_tf(complex_t s, double* num, int N, complex_t den):
 @cython.wraparound(False)
 @cython.boundscheck(False)
 @cython.initializedcheck(False)
-@cython.cdivision(True)
 cpdef eval_tf_vec(const complex_t[::1] s, const double[::1] num, const double[::1] den, complex_t[::1] out):
     cdef:
         int i
@@ -315,13 +312,13 @@ class FreeMass(Connector):
                 ws.owner_id, ws.signal.connections.F_to_Z_idx, 0, 0,
             ) as mat:
                 mat[:] = -1 / (ws.values.mass * (2*PI*f)**2)
-                
+
         if ws.signal.connections.F_to_YAW_idx >= 0:
             with ws.sim.signal.component_edge_fill3(
                 ws.owner_id, ws.signal.connections.F_to_YAW_idx, 0, 0,
             ) as mat:
                 mat[:] = -1 / (ws.values.I_yaw * (2*PI*f)**2)
-            
+
         if ws.signal.connections.F_to_PITCH_idx >= 0:
             with ws.sim.signal.component_edge_fill3(
                 ws.owner_id, ws.signal.connections.F_to_PITCH_idx, 0, 0,
@@ -407,14 +404,14 @@ class Pendulum(Connector):
             ) as mat:
                 omega0 = 2 * PI * ws.values.fz
                 mat[:] = 1 / ws.values.mass * 1/(s**2  + s * omega0/ws.values.Qz + omega0**2)
-                
+
         if ws.signal.connections.F_to_YAW_idx >= 0:
             with ws.sim.signal.component_edge_fill3(
                 ws.owner_id, ws.signal.connections.F_to_YAW_idx, 0, 0,
             ) as mat:
                 omega0 = 2 * PI * ws.values.fyaw
                 mat[:] = 1 / ws.values.I_yaw * 1/(s**2  + s * omega0/ws.values.Qyaw + omega0**2)
-            
+
         if ws.signal.connections.F_to_PITCH_idx >= 0:
             with ws.sim.signal.component_edge_fill3(
                 ws.owner_id, ws.signal.connections.F_to_PITCH_idx, 0, 0,

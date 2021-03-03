@@ -1,6 +1,5 @@
 # distutils: sources = src/finesse/tinyexpr.c
 # distutils: include_dirs = src/finesse/
-# cython: profile=True
 
 """Compiled symbolic expressions used internally via parameters and element workspaces.
 
