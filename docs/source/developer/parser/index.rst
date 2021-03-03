@@ -122,7 +122,8 @@ lookahead, in contrast to e.g. `LALR(1)` parsers that can only look at the next 
 which production to use to reduce the current tokens. This algorithm uses potentially unlimited
 memory but is guaranteed to run in linear time due to the use of caching. In practice memory use is
 limited by the input script size and kat script grammar, which are both typically small with respect
-to available memory on modern computers.
+to available memory on modern computers. Packrat parsers also provide other advantages over LALR(1)
+such as the ability to handle left-recursive rules.
 
 The first parser rule searches for *all* tokens followed by an ``ENDMARKER``. The ``ENDMARKER`` is a
 special token yielded by the tokeniser to indicate the end of the file, and there should only be
