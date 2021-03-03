@@ -79,7 +79,7 @@ cpdef run_fsig_sweep(
 @cython.wraparound(False)
 @cython.initializedcheck(False)
 def run_axes_scan(
-        CarrierSignalMatrixSimulation sim,
+        object state,
         tuple axes,
         tuple params,
         double[:] offsets,
@@ -89,6 +89,7 @@ def run_axes_scan(
         object post_step,
     ):
     cdef:
+        CarrierSignalMatrixSimulation sim = state.sim
         int Np = len(params)
         int No = len(offsets)
         int Na = len(axes)
@@ -149,7 +150,7 @@ def run_axes_scan(
             # PRE STEP
             # ------------------------------------------------------
             if pre_step is not None:
-                pre_step.fn_do(pre_step)
+                pre_step.do(state)
             # ------------------------------------------------------
             # DO STEP
             # ------------------------------------------------------
@@ -183,7 +184,7 @@ def run_axes_scan(
             solution.update(step, mask_this_point)
 
             if post_step is not None:
-                post_step.fn_do(post_step)
+                post_step.do(state)
 
             # ------------------------------------------------------
 
