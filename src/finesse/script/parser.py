@@ -28,7 +28,7 @@ from .tokenizer import KatTokenizer
 from .memoize import memoize, memoize_left_rec
 from .exceptions import KatParsingError, KatScriptError
 
-LOGGER = logging.getLogger("finesse.parser")
+LOGGER = logging.getLogger(__name__)
 
 
 class KatParser:

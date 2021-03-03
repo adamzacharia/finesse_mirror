@@ -13,7 +13,8 @@ from ..script.exceptions import KatScriptError
 
 def set_verbosity(ctx, option, value):
     """Callback to set stdout verbosity for root CLI command."""
-    if value is None:
+    # If neither -v nor -q is set, value is 0.
+    if not value:
         return
 
     state = ctx.ensure_object(KatState)
@@ -29,7 +30,7 @@ def set_verbosity(ctx, option, value):
 
 
 def set_fancy_error_formatting(ctx, option, value):
-    if not value:
+    if value is None:
         return
 
     state = ctx.ensure_object(KatState)
@@ -37,7 +38,7 @@ def set_fancy_error_formatting(ctx, option, value):
 
 
 def set_debug(ctx, option, value):
-    if not value:
+    if value is None:
         return
 
     state = ctx.ensure_object(KatState)
@@ -45,7 +46,7 @@ def set_debug(ctx, option, value):
 
 
 def set_log_excludes(ctx, option, value):
-    if not value:
+    if value is None:
         return
 
     state = ctx.ensure_object(KatState)
@@ -55,7 +56,7 @@ def set_log_excludes(ctx, option, value):
 
 def print_banner(ctx, option, value):
     """Show the Finesse banner and exit."""
-    if not value:
+    if not value or ctx.resilient_parsing:  # Keep this check as-is!
         return
 
     state = ctx.ensure_object(KatState)
@@ -197,7 +198,6 @@ quiet_option = click.option(
     count=True,
     callback=set_verbosity,
     expose_value=False,
-    is_eager=True,
     help="Decrease verbosity of log output (can be specified multiple times).",
 )
 fancy_error_option = click.option(
@@ -214,7 +214,6 @@ debug_option = click.option(
     default=False,
     callback=set_debug,
     expose_value=False,
-    is_eager=True,
     help="Enable debug mode (print tracebacks).",
 )
 log_exclude_option = click.option(
@@ -222,7 +221,6 @@ log_exclude_option = click.option(
     multiple=True,
     callback=set_log_excludes,
     expose_value=False,
-    is_eager=True,
     help="Ignore log records from a particular logger (wildcards allowed).",
 )
 
@@ -233,14 +231,14 @@ class ClickLogColorFormatter(logging.Formatter):
     # Log prefix format.
     # NOTE: this is NOT a :py:class:`logging.Formatter` compatible format string, but rather a
     # format specific to this class.
-    PREFIX_FORMAT = "{short_name:>25s} [{record.levelname:>8s}]:"
+    PREFIX_FORMAT = "{short_name:>16s} [{record.levelname:>8s}]:"
 
     STYLES = {
-        "critical": {"fg": "red",},
-        "error": {"fg": "red",},
-        "warning": {"fg": "yellow",},
-        "info": {"fg": "green",},
-        "debug": {"fg": "blue",},
+        "critical": {"fg": "red"},
+        "error": {"fg": "red"},
+        "warning": {"fg": "yellow"},
+        "info": {"fg": "green"},
+        "debug": {"fg": "blue"},
     }
 
     def format(self, record):
