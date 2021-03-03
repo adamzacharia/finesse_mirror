@@ -1,0 +1,25 @@
+import abc
+from dataclasses import dataclass
+from typing import Any
+
+
+@dataclass
+class Arg:
+    """Kat script argument value and expected parsed form."""
+
+    param: str
+    value: str
+    expected: Any
+
+
+# DON'T call this TestElement or similar or else pytest will try to run tests on this instance!
+class ElementTest(metaclass=abc.ABCMeta):
+    directive = None
+    name = None
+    params = {}
+
+    def test_element(self, compiler, directive, name, args, kwargs, expected):
+        model = compiler.compile(f"{directive} {name} {' '.join(arg for arg in args)}")
+
+        for param, value in expected.items():
+            assert model.reduce_get_attr(f"{name}.{param}") == value
