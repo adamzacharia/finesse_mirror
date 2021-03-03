@@ -232,6 +232,23 @@ class KatParser:
 
         self.reset(pos)
 
+        # Invalid parameter.
+        # This has to be located here because we want the above rules to first check for NEWLINE,
+        # to avoid matching valid elements.
+        if (
+            True
+            and self.expect_token("NAME") is not None
+            and self.expect_token("WHITESPACE") is not None
+            and self.expect_token("NAME") is not None
+            and self.expect_token("WHITESPACE") is not None
+            and self.expect_production("element_params") is not None
+            and (element_params := self.expect_production("element_params")) is not None
+        ):
+            arguments, _ = element_params
+            raise KatScriptError("invalid syntax", self.script, [[arguments[0]]])
+
+        self.reset(pos)
+
         # Invalid element: no name.
         # This has to be located here because we want the above rules to first check for NEWLINE,
         # to avoid matching valid elements.

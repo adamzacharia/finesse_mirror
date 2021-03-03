@@ -55,6 +55,13 @@ def test_numbers_with_si_prefices_and_scientific_notation_invalid__first(
 
 
 @pytest.mark.parametrize("prefix", SI_PREFICES)
+def test_numbers_with_scientific_exponents_and_si_prefices_invalid(parser, prefix):
+    """Test that numbers with both scientific exponents and SI prefices are invalid."""
+    with pytest.raises(KatScriptError):
+        parser.parse(f"fake_element el1 3.141e-2{prefix}")
+
+
+@pytest.mark.parametrize("prefix", SI_PREFICES)
 def test_numbers_with_si_prefices_and_scientific_notation_invalid__second(
     parser, prefix
 ):
@@ -69,10 +76,3 @@ def test_numbers_with_invalid_si_prefices_invalid(parser, fakeprefix):
     # Note: we can't search the error message for exact token because e.g. 'pp' will match 'p'.
     with pytest.raises(KatScriptError):
         parser.parse(f"fake_element el1 3.141{fakeprefix}")
-
-
-@pytest.mark.parametrize("prefix", SI_PREFICES)
-def test_numbers_with_scientific_exponents_and_si_prefices_invalid(parser, prefix):
-    """Test that numbers with both scientific exponents and SI prefices are invalid."""
-    with pytest.raises(KatScriptError):
-        parser.parse(f"fake_element el1 3.141e-2{prefix}")
