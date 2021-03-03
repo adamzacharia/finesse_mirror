@@ -325,6 +325,8 @@ class KatParser(BaseKatParser):
                         elif mod_type is None:
                             if isinstance(comp, components.Laser):
                                 node = comp.frq.i
+                            elif isinstance(comp, components.Space):
+                                node = comp.h.i
                             else:
                                 node = comp.phs.i
                         else:
