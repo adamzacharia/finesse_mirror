@@ -1,4 +1,4 @@
-#cython: profile=True, boundscheck=False, wraparound=False, initializedcheck=False
+#cython: boundscheck=False, wraparound=False, initializedcheck=False
 
 from finesse.cymath cimport complex_t
 from finesse.simulations.base cimport NodeBeamParam

@@ -46,7 +46,7 @@ build/debug:
     # Install editable mode so in-place pyx files are picked up by coverage.
     - pip3 install -e .
     # Build Cython extensions with coverage support.
-    - python3 setup.py build_ext --force --inplace --define CYTHON_TRACE --define CYTHON_TRACE_NOGIL
+    - python3 setup.py --coverage build_ext --force --inplace
     # Make a platform-specific wheel.
     - python3 setup.py bdist_wheel -d wheelhouse
   artifacts:

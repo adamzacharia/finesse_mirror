@@ -1,4 +1,4 @@
-#cython: boundscheck=False, wraparound=False, initializedcheck=False, profile=True
+#cython: boundscheck=False, wraparound=False, initializedcheck=False
 
 cimport numpy as np
 import numpy as np
@@ -164,9 +164,6 @@ cdef class PD1Workspace(MaskedDetectorWorkspace):
 
 
 pd1_AC_output = OutputFuncWrapper.make_from_ptr(c_pd1_AC_output)
-@cython.boundscheck(False)
-@cython.wraparound(False)
-@cython.initializedcheck(False)
 cdef object c_pd1_AC_output(DetectorWorkspace dws):
     """This expects a `PD1Workspace` input"""
     cdef:
@@ -196,9 +193,6 @@ cdef object c_pd1_AC_output(DetectorWorkspace dws):
 
 
 pd1_DC_output = OutputFuncWrapper.make_from_ptr(c_pd1_DC_output)
-@cython.boundscheck(False)
-@cython.wraparound(False)
-@cython.initializedcheck(False)
 cdef object c_pd1_DC_output(DetectorWorkspace dws):
     """This expects a `PD1Workspace` input"""
     cdef:
@@ -258,9 +252,6 @@ cdef class PD2Workspace(MaskedDetectorWorkspace):
         self.v = <PD2Values>self.values
 
 pd2_DC_output = OutputFuncWrapper.make_from_ptr(c_pd2_DC_output)
-@cython.boundscheck(False)
-@cython.wraparound(False)
-@cython.initializedcheck(False)
 cdef object c_pd2_DC_output(DetectorWorkspace dws):
     """This expects a `PD2Workspace` input"""
     cdef:
@@ -311,9 +302,6 @@ cdef object c_pd2_DC_output(DetectorWorkspace dws):
 
 
 pd2_AC_output = OutputFuncWrapper.make_from_ptr(c_pd2_AC_output)
-@cython.boundscheck(False)
-@cython.wraparound(False)
-@cython.initializedcheck(False)
 cdef object c_pd2_AC_output(DetectorWorkspace dws):
     """This expects a `PD2Workspace` input"""
     cdef:

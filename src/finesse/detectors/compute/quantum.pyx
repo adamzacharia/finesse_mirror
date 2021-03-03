@@ -1,4 +1,4 @@
-#cython: boundscheck=False, wraparound=False, initializedcheck=False, profile=True
+#cython: boundscheck=False, wraparound=False, initializedcheck=False
 
 cimport numpy as np
 import numpy as np
@@ -110,9 +110,6 @@ cdef class QND0Workspace(DetectorWorkspace):
         self.cov = v
 
 qnd0_output = OutputFuncWrapper.make_from_ptr(c_qnd0_output)
-@cython.boundscheck(False)
-@cython.wraparound(False)
-@cython.initializedcheck(False)
 cdef object c_qnd0_output(DetectorWorkspace self):
     cdef:
         QND0Workspace ws = <QND0Workspace> self
@@ -314,9 +311,6 @@ cdef class QNDNWorkspace(DetectorWorkspace):
 
 
 qndN_output = OutputFuncWrapper.make_from_ptr(c_qndN_output)
-@cython.boundscheck(False)
-@cython.wraparound(False)
-@cython.initializedcheck(False)
 cdef object c_qndN_output(DetectorWorkspace self):
     cdef:
         QNDNWorkspace ws = <QNDNWorkspace> self
@@ -439,9 +433,6 @@ cdef class QShot0Workspace(DetectorWorkspace):
 
 
 qshot0_output = OutputFuncWrapper.make_from_ptr(c_qshot0_output)
-@cython.boundscheck(False)
-@cython.wraparound(False)
-@cython.initializedcheck(False)
 cdef object c_qshot0_output(DetectorWorkspace self):
     cdef:
         QShot0Workspace ws = <QShot0Workspace> self
@@ -604,9 +595,6 @@ cdef class QShotNWorkspace(DetectorWorkspace):
 
 
 qshotN_output = OutputFuncWrapper.make_from_ptr(c_qshotN_output)
-@cython.boundscheck(False)
-@cython.wraparound(False)
-@cython.initializedcheck(False)
 cdef object c_qshotN_output(DetectorWorkspace self):
     cdef:
         QShotNWorkspace ws = <QShotNWorkspace> self
