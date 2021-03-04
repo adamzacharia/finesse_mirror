@@ -41,13 +41,36 @@ def make_extension(relpath, **kwargs):
 
         return ".".join(names)
 
-    include_dirs = [finesse_dir, np.get_include()]
-    library_dirs = []
+    # The optional arguments consisting of various directories,
+    # macros, compilation args, etc. that will be passed to
+    # Extension object constructor
+    ext_args = {
+        "include_dirs": [],
+        "define_macros": [],
+        "undef_macros": [],
+        "library_dirs": [],
+        "libraries": [],
+        "runtime_library_dirs": [],
+        "extra_objects": [],
+        "extra_compile_args": [],
+        "extra_link_args": [],
+        "export_symbols": [],
+        "cython_include_dirs": [],
+        "cython_directives": [],
+    }
+    ### Setting up some global options that need to be passed ###
+    ###                   to all extensions                   ###
 
+    include_dirs = ext_args.get("include_dirs")
+    # Include the src/finesse and NumPy header file directories
+    include_dirs.extend([finesse_dir, np.get_include()])
+
+    # Now ensure suitesparse headers get included
     USR_SUITESPARSE_PATH = "/usr/include/suitesparse"
     if os.path.exists(USR_SUITESPARSE_PATH):
         include_dirs.append(USR_SUITESPARSE_PATH)
 
+    # Grab the paths to suitesparse from conda if using this
     conda_include, conda_lib = get_conda_paths()
     if conda_include is not None:
         CONDA_SUITESPARSE_PATH = os.path.join(conda_include, "suitesparse")
@@ -55,68 +78,47 @@ def make_extension(relpath, **kwargs):
             include_dirs.append(CONDA_SUITESPARSE_PATH)
 
         include_dirs.append(conda_include)
-        library_dirs.append(conda_lib)
+        ext_args.get("library_dirs").append(conda_lib)
 
-    if "library_dirs" in kwargs:
-        ldirs = kwargs["library_dirs"]
-        if isinstance(ldirs, str):
-            ldirs = [ldirs]
+    define_macros = ext_args.get("define_macros")
+    define_macros.extend(
+        [
+            # Stops numpy version warning, cython uses an older API on purpose
+            ("NPY_NO_DEPRECATED_API", "NPY_1_7_API_VERSION"),
+        ]
+    )
 
-        library_dirs += ldirs
+    extra_compile_args = ext_args.get("extra_compile_args")
+    extra_compile_args.extend(
+        [
+            "-O3",
+            # Inlined cpdef functions in finesse.cymath extensions complain
+            # about not being used (they are used outside of these extensions)
+            # so we suppress these warnings for the moment
+            "-Wno-unused-function",
+            "-Wno-unused-variable",
+            # "-DCYTHON_WITHOUT_ASSERTIONS"
+        ]
+    )
 
-    libraries = None
-    if "libraries" in kwargs:
-        libs = kwargs["libraries"]
-        if isinstance(libs, str):
-            libs = [libs]
+    ### Now adding the optional extra args needed for this specific extension ###
 
-        libraries = libs
+    for arg_opt, arg_list in ext_args.items():
+        extra_args = kwargs.get(arg_opt)
+        if extra_args:
+            if isinstance(extra_args, str):
+                extra_args = [extra_args]
 
-    # Stops numpy version warning, cython uses an older API on purpose
-    define_macros = [
-        ("NPY_NO_DEPRECATED_API", "NPY_1_7_API_VERSION"),
-        # ("CYTHON_TRACE", "1"),
-    ]
-
-    extra_compile_args = [
-        "-O3",
-        "-Wno-unused-function",
-        "-Wno-unused-variable",
-        # "-DCYTHON_WITHOUT_ASSERTIONS"
-    ]
-
-    if "extra_compile_args" in kwargs:
-        eca = kwargs["extra_compile_args"]
-        if isinstance(eca, str):
-            eca = [eca]
-
-        extra_compile_args += eca
-
-    extra_link_args = None
-    if "extra_link_args" in kwargs:
-        ela = kwargs["extra_link_args"]
-        if isinstance(ela, str):
-            ela = [ela]
-
-        extra_link_args = ela
+            arg_list += extra_args
 
     ext_name = "finesse." + construct_ext_name(relpath)
     sources = [os.path.join(finesse_dir, relpath)]
 
-    return Extension(
-        ext_name,
-        sources,
-        include_dirs=include_dirs,
-        library_dirs=library_dirs,
-        libraries=libraries,
-        extra_compile_args=extra_compile_args,
-        extra_link_args=extra_link_args,
-        define_macros=define_macros,
-        language="c",
-    )
+    return Extension(ext_name, sources, language="c", **ext_args,)
 
 
 def ext_modules():
+    # Argument pattern for extensions requiring OpenMP
     if SYS_NAME == "Darwin":
         open_mp_args = {
             "extra_compile_args": ["-Xpreprocessor", "-fopenmp"],
@@ -125,51 +127,68 @@ def ext_modules():
     else:
         open_mp_args = {"extra_compile_args": "-fopenmp", "extra_link_args": "-fopenmp"}
 
+    # Argument pattern for extensions using KLU
     cmatrix_args = {"libraries": "klu"}
 
+    # The argument patterns that get passed to all extensions
+    default_ext_args = {}
+
+    COVERAGE_MODE = "--coverage" in sys.argv
+    if COVERAGE_MODE:
+        # If we're in coverage report mode, then add the trace
+        # macros to all extensions so that proper line tracing
+        # is performed
+        default_ext_args["define_macros"] = [
+            ("CYTHON_TRACE", "1"),
+            ("CYTHON_TRACE_NOGIL", "1"),
+        ]
+
+    # NOTE (sjr) Pass any extra arguments that a specific extension needs via a
+    #            dict of the arg names: values here. See ext_args in make_extension
+    #            function above for the options.
     ext_args = [
-        ("cymath/complex.pyx", {}),
-        ("cymath/math.pyx", {}),
-        ("cymath/gaussbeam.pyx", {}),
-        ("cymath/homs.pyx", {}),
-        ("tree.pyx", {}),
-        ("constants.pyx", {}),
-        ("frequency.pyx", {}),
-        ("symbols.pyx", {}),
-        ("parameter.pyx", {}),
-        ("cyexpr.pyx", {}),
-        ("element.pyx", {}),
-        ("cmatrix.pyx", cmatrix_args),
-        ("knm/matrix.pyx", {}),
-        ("knm/bayerhelms.pyx", open_mp_args),
-        ("simulations/base.pyx", {}),
-        ("simulations/basematrix.pyx", {}),
-        ("simulations/KLU.pyx", {}),
-        ("components/workspace.pyx", {}),
-        ("components/mechanical.pyx", {}),
-        ("components/modal/workspace.pyx", {}),
-        ("components/modal/mirror.pyx", {}),
-        ("components/modal/beamsplitter.pyx", {}),
-        ("components/modal/signal.pyx", {}),
-        ("components/modal/space.pyx", {}),
-        ("components/modal/laser.pyx", {}),
-        ("components/modal/lens.pyx", {}),
-        ("components/modal/modulator.pyx", {}),
-        ("components/modal/isolator.pyx", {}),
-        ("components/modal/cavity.pyx", {}),
-        ("components/modal/variable.pyx", {}),
-        ("components/modal/squeezer.pyx", {}),
-        ("detectors/workspace.pyx", {}),
-        ("detectors/compute/amplitude.pyx", {}),
-        ("detectors/compute/camera.pyx", open_mp_args),
-        ("detectors/compute/power.pyx", open_mp_args),
-        ("detectors/compute/quantum.pyx", {}),
-        ("detectors/compute/gaussian.pyx", {}),
-        ("tracing/ctracer.pyx", {}),
-        ("tracing/tools.pyx", {}),
-        ("analysis/runners.pyx", {}),
-        ("solutions/base.pyx", {}),
-        ("solutions/array.pyx", {}),
+        ("cymath/complex.pyx", default_ext_args),
+        ("cymath/math.pyx", default_ext_args),
+        ("cymath/gaussbeam.pyx", default_ext_args),
+        ("cymath/homs.pyx", default_ext_args),
+        ("tree.pyx", default_ext_args),
+        ("constants.pyx", default_ext_args),
+        ("frequency.pyx", default_ext_args),
+        ("symbols.pyx", default_ext_args),
+        ("parameter.pyx", default_ext_args),
+        ("cyexpr.pyx", default_ext_args),
+        ("element.pyx", default_ext_args),
+        ("cmatrix.pyx", {**default_ext_args, **cmatrix_args}),
+        ("knm/matrix.pyx", default_ext_args),
+        ("knm/bayerhelms.pyx", {**default_ext_args, **open_mp_args}),
+        ("simulations/base.pyx", default_ext_args),
+        ("simulations/basematrix.pyx", default_ext_args),
+        ("simulations/KLU.pyx", default_ext_args),
+        ("components/workspace.pyx", default_ext_args),
+        ("components/mechanical.pyx", default_ext_args),
+        ("components/modal/workspace.pyx", default_ext_args),
+        ("components/modal/mirror.pyx", default_ext_args),
+        ("components/modal/beamsplitter.pyx", default_ext_args),
+        ("components/modal/signal.pyx", default_ext_args),
+        ("components/modal/space.pyx", default_ext_args),
+        ("components/modal/laser.pyx", default_ext_args),
+        ("components/modal/lens.pyx", default_ext_args),
+        ("components/modal/modulator.pyx", default_ext_args),
+        ("components/modal/isolator.pyx", default_ext_args),
+        ("components/modal/cavity.pyx", default_ext_args),
+        ("components/modal/variable.pyx", default_ext_args),
+        ("components/modal/squeezer.pyx", default_ext_args),
+        ("detectors/workspace.pyx", default_ext_args),
+        ("detectors/compute/amplitude.pyx", default_ext_args),
+        ("detectors/compute/camera.pyx", {**default_ext_args, **open_mp_args}),
+        ("detectors/compute/power.pyx", {**default_ext_args, **open_mp_args}),
+        ("detectors/compute/quantum.pyx", default_ext_args),
+        ("detectors/compute/gaussian.pyx", default_ext_args),
+        ("tracing/ctracer.pyx", default_ext_args),
+        ("tracing/tools.pyx", default_ext_args),
+        ("analysis/runners.pyx", default_ext_args),
+        ("solutions/base.pyx", default_ext_args),
+        ("solutions/array.pyx", default_ext_args),
     ]
 
     exts = []
@@ -180,23 +199,37 @@ def ext_modules():
         num_jobs = 0
     else:
         num_jobs = os.cpu_count()
-    #
-    # from Cython.Compiler.Options import directive_defaults
-    #
-    # directive_defaults['linetrace'] = True
-    # directive_defaults['binding'] = True
 
-    # annotate flag produces html files showing level of python interaction in each cython file
+    # See https://cython.readthedocs.io/en/latest/src/userguide/source_files_and_compilation.html#compiler-directives
+    # for in-depth details on the options for compiler directives
+    compiler_directives = {
+        # Embeds call signature in docstring of Python visible functions
+        "embedsignature": True,
+        # No checks are performed on division by zero (for big perfomance boost)
+        "cdivision": True,
+    }
+
+    # If coverage mode is set the ensure line tracing
+    # is switched on for all extensions
+    if COVERAGE_MODE:
+        compiler_directives["linetrace"] = True
+        sys.argv.remove("--coverage")
+
+    # If debug mode is set then ensure profiling
+    # is switched on for all extensions
+    DEBUG_MODE = "--debug" in sys.argv
+    if DEBUG_MODE:
+        compiler_directives["profile"] = True
+        sys.argv.remove("--debug")
+
     return cythonize(
         exts,
+        # Produces HTML files showing level of CPython interaction
+        # per-line of each Cython extension (.pyx) file
         annotate=True,
         language_level=3,
         nthreads=num_jobs,
-        compiler_directives={
-            "embedsignature": True,
-            "cdivision": True,
-            "linetrace": True,
-        },
+        compiler_directives=compiler_directives,
         gdb_debug=True,
     )
 
@@ -301,8 +334,6 @@ setup(
     package_data={
         "finesse": [
             "plotting/style/*.mplstyle",
-            "cmath/*.pxd",
-            "simulations/*.pxd",
             "finesse.ini",  # Base config file.
             "usr.ini.dist",  # Barebone user config file.
         ]

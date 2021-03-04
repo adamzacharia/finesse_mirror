@@ -78,6 +78,14 @@ def parse_legacy(text, model=None, ignored_blocks=None):
     """
     from .legacy import KatParser
 
+    if model:
+        # Newly-created models contain an fsig, so we need to account for that
+        if len(model.elements) > 1:
+            raise ValueError(
+                "Legacy parsing of extra commands with an existing model is unsupported. "
+                "Please switch to the new syntax, or only call 'parse_legacy' on a complete kat"
+                "file."
+            )
     parser = KatParser()
     return parser.parse(text, model=model, ignored_blocks=ignored_blocks)
 
@@ -105,6 +113,15 @@ def parse_legacy_file(path, model=None, ignored_blocks=None):
         The parsed model.
     """
     from .legacy import KatParser
+
+    if model:
+        # Newly-created models contain an fsig, so we need to account for that
+        if len(model.elements) > 1:
+            raise ValueError(
+                "Legacy parsing of extra commands with an existing model is unsupported. "
+                "Please switch to the new syntax, or only call 'parse_legacy' on a complete kat"
+                "file."
+            )
 
     parser = KatParser()
     with opened_file(path, "r") as fobj:

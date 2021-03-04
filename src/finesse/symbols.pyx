@@ -1,5 +1,3 @@
-# cython: profile=True
-
 from enum import Flag
 from itertools import combinations
 import warnings

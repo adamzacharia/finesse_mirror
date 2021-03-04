@@ -353,7 +353,6 @@ def beamsplitter_radiation_pressure_two_sides_two_modulations_model(model):
     return model
 
 
-@pytest.mark.xfail()
 def test_beamsplitter_radiation_pressure_single_side(
     beamsplitter_radiation_pressure_single_side_model,
 ):
@@ -407,7 +406,6 @@ def test_beamsplitter_radiation_pressure_single_side(
     assert np.all(abs(lower - out["lower"]) / abs(lower) < 1e-13)
 
 
-@pytest.mark.xfail()
 def test_beamsplitter_radiation_pressure_two_sides_one_mod(
     beamsplitter_radiation_pressure_two_sides_one_modulation_model,
 ):
@@ -455,7 +453,6 @@ def test_beamsplitter_radiation_pressure_two_sides_one_mod(
     assert np.all(abs(lower - out["lower"]) / abs(lower) < 1e-13)
 
 
-@pytest.mark.xfail()
 def test_beamsplitter_radiation_pressure_two_sides_two_mod(
     beamsplitter_radiation_pressure_two_sides_two_modulations_model,
 ):
@@ -530,7 +527,7 @@ def test_beamsplitter_radiation_pressure_two_sides_two_mod(
         P2: model.l2.P,
         m: model.bs1_sus.mass,
         R: model.bs1.R,
-        alpha: np.radians(model.bs1.alpha),
+        alpha: np.radians(model.bs1.alpha.value),
         n1: model.sig1.amplitude,
         n2: model.sig2.amplitude,
         psi: np.radians(model.sig2.phase.value),
