@@ -1,11 +1,11 @@
-"""Kat script serial analysis generator unit tests."""
+"""Kat script series analysis generator unit tests."""
 
 import pytest
 from finesse.analysis.actions import Serial, Xaxis
 
 
 @pytest.fixture(scope="module")
-def serial_analysis__one_child(analysis_model):
+def series_analysis__one_child(analysis_model):
     """Serial action fixture with one child action."""
     analysis_model.analysis = Serial(
         Xaxis(
@@ -26,7 +26,7 @@ def serial_analysis__one_child(analysis_model):
 
 
 @pytest.fixture(scope="module")
-def serial_analysis__two_children(analysis_model):
+def series_analysis__two_children(analysis_model):
     """Serial action fixture with two child actions."""
     analysis_model.analysis = Serial(
         Xaxis(
@@ -59,7 +59,7 @@ def serial_analysis__two_children(analysis_model):
 
 
 @pytest.fixture(scope="module")
-def serial_analysis__nested(analysis_model):
+def series_analysis__nested(analysis_model):
     """Serial action fixture with nested child actions."""
     analysis_model.analysis = Serial(
         Xaxis(
@@ -105,11 +105,11 @@ def serial_analysis__nested(analysis_model):
     return analysis_model
 
 
-def test_serial_analysis__one_child(generator, serial_analysis__one_child):
-    """Test dumped canonical kat script for a serial analysis, with one child."""
+def test_series_analysis__one_child(generator, series_analysis__one_child):
+    """Test dumped canonical kat script for a series analysis, with one child."""
     assert (
-        generator.analysis_script(serial_analysis__one_child.analysis)
-        == """serial (
+        generator.analysis_script(series_analysis__one_child.analysis)
+        == """series (
     xaxis (
         "m1.phi"
         lin
@@ -144,12 +144,12 @@ def test_serial_analysis__one_child(generator, serial_analysis__one_child):
     )
 
 
-def test_serial_analysis__one_child__full(generator, serial_analysis__one_child):
-    """Test dumped canonical kat script for a serial analysis, with one child, in full archival \
+def test_series_analysis__one_child__full(generator, series_analysis__one_child):
+    """Test dumped canonical kat script for a series analysis, with one child, in full archival \
     mode."""
     assert (
-        generator.analysis_script(serial_analysis__one_child.analysis, full=True)
-        == """serial (
+        generator.analysis_script(series_analysis__one_child.analysis, full=True)
+        == """series (
     xaxis (
         "m1.phi"
         lin
@@ -199,11 +199,11 @@ def test_serial_analysis__one_child__full(generator, serial_analysis__one_child)
     )
 
 
-def test_serial_analysis__two_children(generator, serial_analysis__two_children):
-    """Test dumped canonical kat script for a serial analysis, with two children."""
+def test_series_analysis__two_children(generator, series_analysis__two_children):
+    """Test dumped canonical kat script for a series analysis, with two children."""
     assert (
-        generator.analysis_script(serial_analysis__two_children.analysis)
-        == """serial (
+        generator.analysis_script(series_analysis__two_children.analysis)
+        == """series (
     xaxis (
         "m1.phi"
         lin
@@ -268,12 +268,12 @@ def test_serial_analysis__two_children(generator, serial_analysis__two_children)
     )
 
 
-def test_serial_analysis__two_children__full(generator, serial_analysis__two_children):
-    """Test dumped canonical kat script for a serial analysis, with two children, in full archival \
+def test_series_analysis__two_children__full(generator, series_analysis__two_children):
+    """Test dumped canonical kat script for a series analysis, with two children, in full archival \
     mode."""
     assert (
-        generator.analysis_script(serial_analysis__two_children.analysis, full=True)
-        == """serial (
+        generator.analysis_script(series_analysis__two_children.analysis, full=True)
+        == """series (
     xaxis (
         "m1.phi"
         lin
@@ -368,11 +368,11 @@ def test_serial_analysis__two_children__full(generator, serial_analysis__two_chi
     )
 
 
-def test_serial_analysis__nested(generator, serial_analysis__nested):
-    """Test dumped canonical kat script for a serial analysis, with nested children."""
+def test_series_analysis__nested(generator, series_analysis__nested):
+    """Test dumped canonical kat script for a series analysis, with nested children."""
     assert (
-        generator.analysis_script(serial_analysis__nested.analysis)
-        == """serial (
+        generator.analysis_script(series_analysis__nested.analysis)
+        == """series (
     xaxis (
         "m1.phi"
         lin
@@ -403,7 +403,7 @@ def test_serial_analysis__nested(generator, serial_analysis__nested):
         )
         name="myxaxis1"
     )
-    serial (
+    series (
         xaxis (
             "m2.phi"
             lin
@@ -469,12 +469,12 @@ def test_serial_analysis__nested(generator, serial_analysis__nested):
     )
 
 
-def test_serial_analysis__nested__full(generator, serial_analysis__nested):
-    """Test dumped canonical kat script for a serial analysis, with nested children, in full \
+def test_series_analysis__nested__full(generator, series_analysis__nested):
+    """Test dumped canonical kat script for a series analysis, with nested children, in full \
     archival mode."""
     assert (
-        generator.analysis_script(serial_analysis__nested.analysis, full=True)
-        == """serial (
+        generator.analysis_script(series_analysis__nested.analysis, full=True)
+        == """series (
     xaxis (
         "m1.phi"
         lin
@@ -520,7 +520,7 @@ def test_serial_analysis__nested__full(generator, serial_analysis__nested):
         )
         name="myxaxis1"
     )
-    serial (
+    series (
         xaxis (
             "m2.phi"
             lin

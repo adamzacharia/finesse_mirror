@@ -1342,7 +1342,7 @@ class KatSpec(metaclass=Singleton):
     _DEFAULT_ACTIONS = [
         # Group actions.
         ("parallel", actions.Parallel),
-        ("serial", actions.Serial),
+        ("series", actions.Series),
         # Axes.
         ("noxaxis", actions.Noxaxis),
         ("xaxis", actions.Xaxis),
@@ -1356,10 +1356,6 @@ class KatSpec(metaclass=Singleton):
         ("debug", actions.Debug),
         ("plot", actions.Plot),
         ("print", actions.Printer),
-        ("print_model", actions.PrintModel),
-        ("print_solution", actions.PrintSolution),
-        ("print_attr", actions.PrintAttr),
-        ("repr_attr", actions.ReprAttr),
         ("run_locks", actions.RunLocks),
     ]
 
