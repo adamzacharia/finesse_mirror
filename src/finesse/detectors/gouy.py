@@ -70,6 +70,10 @@ class Gouy(Detector):
         return False
 
     @property
+    def needs_trace(self):
+        return True
+
+    @property
     def spaces(self):
         return self.__spaces
 

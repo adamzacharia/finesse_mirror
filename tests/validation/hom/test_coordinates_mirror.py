@@ -46,12 +46,12 @@ def test_mirror_pitch_yaw_mode_content():
     
     # right-handed rotation pitch yaw tilts beam in negative directions
     # after propagation 1e15m it should all be real valued, so a pure displacement
-    assert(out['u110'] - (-a10) < 1e-15)
-    assert(out['u101'] - (-a01) < 1e-15)
+    assert(abs(out['u110'] - (-a10)) < 1e-15)
+    assert(abs(out['u101'] - (-a01)) < 1e-15)
     # Yaw other side is same negative sign, but pitch is reversed
     # and beam goes up
-    assert(out['u210'] - (-a10) < 1e-15)
-    assert(out['u201'] - (+a01) < 1e-15)
+    assert(abs(out['u210'] - (-a10)) < 1e-15)
+    assert(abs(out['u201'] - (+a01)) < 1e-15)
     
     
 def test_mirror_z_pitch_yaw_forces_side1():

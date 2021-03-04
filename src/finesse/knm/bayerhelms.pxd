@@ -7,7 +7,7 @@ cdef extern from "constants.h":
 
 ### Workspace for Bayer-Helms calculations ###
 
-cdef struct KnmWorkspace:
+cdef struct knm_bh_workspace:
     bint matched
     bint aligned
     bint is_mm_changing
@@ -53,7 +53,7 @@ cdef struct KnmWorkspace:
     complex_t* XS_pow_cache
 
 cdef void knm_ws_init(
-    KnmWorkspace* kws,
+    knm_bh_workspace* kws,
     complex_t q1,
     complex_t q2,
     double beta,
@@ -64,37 +64,37 @@ cdef void knm_ws_init(
     bint is_mismatch_changing=?,
     bint is_alignment_changing=?
 ) nogil
-cdef void knm_ws_free(KnmWorkspace* kws) nogil
+cdef void knm_ws_free(knm_bh_workspace* kws) nogil
 
-cdef bint knm_ws_is_changing(KnmWorkspace* kws) nogil
-cdef void knm_ws_recompute(KnmWorkspace* kws, complex_t q1, complex_t q2, double beta) nogil
-cdef void knm_ws_recompute_mismatch(KnmWorkspace* kws, complex_t q1, complex_t q2) nogil
-cdef void knm_ws_recompute_misalignment(KnmWorkspace* kws, double beta) nogil
+cdef bint knm_ws_is_changing(knm_bh_workspace* kws) nogil
+cdef void knm_ws_recompute(knm_bh_workspace* kws, complex_t q1, complex_t q2, double beta) nogil
+cdef void knm_ws_recompute_mismatch(knm_bh_workspace* kws, complex_t q1, complex_t q2) nogil
+cdef void knm_ws_recompute_misalignment(knm_bh_workspace* kws, double beta) nogil
 
 
 ### Below are the functions to be used in the compute_scattering_matrices ###
 ###  function of KnmConnectorWorkspace, each is optimised to the extreme  ###
 
 cdef void fast_compute_refl_knm_matrix_bh__k00_zeroed(
-    KnmWorkspace* kws_x, KnmWorkspace* kws_y,
+    knm_bh_workspace* kws_x, knm_bh_workspace* kws_y,
     const int[:, ::1] homs,
     complex_t* out,
 )
 
 cdef void fast_compute_trns_knm_matrix_bh__k00_zeroed(
-    KnmWorkspace* kws_x, KnmWorkspace* kws_y,
+    knm_bh_workspace* kws_x, knm_bh_workspace* kws_y,
     const int[:, ::1] homs,
     complex_t* out,
 )
 
 cdef void fast_compute_refl_knm_matrix_bh(
-    KnmWorkspace* kws_x, KnmWorkspace* kws_y,
+    knm_bh_workspace* kws_x, knm_bh_workspace* kws_y,
     const int[:, ::1] homs,
     complex_t* out,
 )
 
 cdef void fast_compute_trns_knm_matrix_bh(
-    KnmWorkspace* kws_x, KnmWorkspace* kws_y,
+    knm_bh_workspace* kws_x, knm_bh_workspace* kws_y,
     const int[:, ::1] homs,
     complex_t* out,
 )
@@ -103,7 +103,7 @@ cdef void fast_compute_trns_knm_matrix_bh(
 ### The modification functions are defined separately here. ###
 
 cdef void compute_knm_matrix_bh(
-    KnmWorkspace* kws_x, KnmWorkspace* kws_y,
+    knm_bh_workspace* kws_x, knm_bh_workspace* kws_y,
     const int[:, ::1] homs,
     complex_t[:, ::1] out,
     int parallel=?
@@ -123,6 +123,6 @@ cdef void flip_odd_horizontal(
 cdef void reverse_gouy_phases(
     const complex_t[:, ::1] knm_mat,
     const int[:, ::1] homs,
-    KnmWorkspace* kws_x, KnmWorkspace* kws_y,
+    knm_bh_workspace* kws_x, knm_bh_workspace* kws_y,
     complex_t[:, ::1] out
 ) nogil

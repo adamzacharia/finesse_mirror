@@ -43,7 +43,7 @@ class Detector(ABC, ModelElement):
                 f"got argument of type {type(node)}"
             )
             raise TypeError(msg)
-            
+
         if node:
             # TODO ddb - need to handle if this is removed set this to false
             node.used_in_detector_output = True
@@ -55,7 +55,6 @@ class Detector(ABC, ModelElement):
         self.__dtype_shape = shape
         self.__unit = unit
         self.__label = label
-        self._mask = np.zeros(0, dtype=(np.intc, 2))
 
     def _set_dtype(self, dtype):
         self.__dtype = dtype
@@ -66,6 +65,11 @@ class Detector(ABC, ModelElement):
         of the interferometer matrix).
         """
         return True
+
+    @property
+    def needs_trace(self):
+        """Flag indicating whether the detector requires beam traces."""
+        return False
 
     @property
     def node(self):
@@ -107,17 +111,40 @@ class Detector(ABC, ModelElement):
     def label(self):
         return self.__label
 
+
+class MaskedDetector(Detector, ABC):
+    """An abstract class from which detector types which can have mode masks derive.
+
+    Any detector object which calculates quantities involving loops over the
+    modes of a model should inherit from this --- allowing masks to be applied
+    to mode patterns via the methods of this class. Examples of detectors which
+    should derive from `MaskedDetector` are power-detectors, amplitude-detectors
+    and cameras.
+    """
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+
+        # The mode indices which will be masked
+        # on this detector in simulations
+        self._mask = np.zeros(0, dtype=(np.intc, 2))
+
     @property
     def has_mask(self):
+        """Whether the detector has a mask applied to it.
+
+        Simply checks to see if the :attr:`.MaskedDetector.mask`
+        length is non-zero.
+        """
         return len(self.mask)
 
     @property
     def mask(self):
         """An array of HOMs to mask from the output. Any contributions from these
-        modes will be zeroed when computing :meth:`.Detector.get_output`.
+        modes will be zeroed when calculating the detector output.
 
         :getter: Returns the array of masked indices.
-        :setter: Sets the masked indices. See :meth:`.Detector.select_mask` for
+        :setter: Sets the masked indices. See :meth:`.MaskedDetector.select_mask` for
                  the options available.
         """
         return self._mask

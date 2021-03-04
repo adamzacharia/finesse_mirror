@@ -41,8 +41,8 @@ cdef class TraceForest:
 
     cdef void trim(self)
 
+    cpdef draw_by_dependency(self)
     cpdef draw(self)
-    cpdef draw_by_order(self)
 
 
 cdef class TraceTree:

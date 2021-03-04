@@ -3,13 +3,14 @@ Dielectric interface type components representing physical mirrors.
 """
 
 import logging
+import types
 
 import numpy as np
 
 from finesse.parameter import model_parameter, Rebuild
 from finesse.utilities import refractive_index
 
-from finesse.components.general import InteractionType, NoiseType
+from finesse.components.general import InteractionType, NoiseType, DOFDefinition
 from finesse.components.surface import Surface
 from finesse.components.node import NodeDirection, NodeType
 
@@ -117,9 +118,9 @@ class Mirror(Surface):
 
         # Mirror motion couplings
         self._add_port("mech", NodeType.MECHANICAL)
-        self.mech._add_node("z", NodeDirection.OUTPUT, dc_parameter=self.phi)
-        self.mech._add_node("yaw", NodeDirection.OUTPUT, dc_parameter=self.xbeta)
-        self.mech._add_node("pitch", NodeDirection.OUTPUT, dc_parameter=self.ybeta)
+        self.mech._add_node("z", NodeDirection.OUTPUT)
+        self.mech._add_node("yaw", NodeDirection.OUTPUT)
+        self.mech._add_node("pitch", NodeDirection.OUTPUT)
         self.mech._add_node("F_z", NodeDirection.INPUT)
         self.mech._add_node("F_yaw", NodeDirection.INPUT)
         self.mech._add_node("F_pitch", NodeDirection.INPUT)
@@ -151,6 +152,12 @@ class Mirror(Surface):
         self._register_noise_output("P2o", self.p2.o, NoiseType.QUANTUM)
 
         self.__changing_check = set((self.R, self.T, self.phi, self.xbeta, self.ybeta))
+        
+        # Define typical degrees of freedom for this component
+        self.dofs = types.SimpleNamespace()
+        self.dofs.z = DOFDefinition(self.phi, self.mech.z, 1)
+        self.dofs.yaw = DOFDefinition(self.xbeta, self.mech.yaw, 1)
+        self.dofs.pitch = DOFDefinition(self.ybeta, self.mech.pitch, 1)
 
     def _resymbolise_ABCDs(self):
         # -> reflections

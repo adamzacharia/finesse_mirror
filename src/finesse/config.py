@@ -137,7 +137,7 @@ def configure(plotting=False, log_level=None, tracebacks=None):
         init_plotting(mode="display")
 
     if tracebacks is None:
-        tracebacks = is_interactive()
+        tracebacks = not is_interactive()
 
     show_tracebacks(tracebacks)
 

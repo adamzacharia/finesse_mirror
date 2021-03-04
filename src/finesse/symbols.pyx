@@ -1,5 +1,3 @@
-# cython: profile=True
-
 from enum import Flag
 from itertools import combinations
 import warnings
@@ -73,6 +71,70 @@ op_repr = {
 }
 
 
+def finesse2sympy(expr, iter_num=0):
+    """"""
+    import sympy
+    from finesse.parameter import ParameterRef
+    iter_num += 1
+    if isinstance(expr, Constant):
+        return expr.value
+    elif isinstance(expr, ParameterRef):
+        return sympy.Symbol(expr.name)
+    elif isinstance(expr, Operation):
+        sympy_args = [finesse2sympy(arg,iter_num) for arg in expr.args]
+        if expr.op == operator.mul:
+            op = sympy.Mul
+        elif expr.op == operator.add:
+            op = sympy.Add
+        elif expr.op == operator.sub:
+            op = lambda x,y: sympy.Add(x,-y)
+        elif expr.op == np.conj:
+            op = sympy.conjugate
+        elif expr.op == np.radians:
+            op = sympy.rad
+        elif expr.op == np.exp:
+            op = sympy.exp
+        elif expr.op == np.sqrt:
+            op = sympy.sqrt
+        elif expr.op == operator.neg:
+            op = lambda x: sympy.Mul(-1, x)
+        else:
+            raise Exception(f"undefined Operation {expr.op} in {expr}")
+        return op(*sympy_args)
+    else:
+        raise Exception(f'{expr} undefined')
+
+def sympy2finesse(expr, symbol_dict={}, iter_num=0):
+    import sympy
+    iter_num += 1
+    if isinstance(expr,sympy.Mul):
+        return np.product([sympy2finesse(arg, symbol_dict, iter_num=iter_num) for arg in expr.args])
+    elif isinstance(expr,sympy.Add):
+        return np.sum([sympy2finesse(arg, symbol_dict, iter_num=iter_num) for arg in expr.args])
+    elif isinstance(expr,sympy.conjugate):
+        return np.conj(sympy2finesse(*expr.args, symbol_dict))
+    elif isinstance(expr,sympy.exp):
+        return np.exp(sympy2finesse(*expr.args, symbol_dict))
+    elif isinstance(expr,sympy.Pow):
+        return np.power(sympy2finesse(expr.args[0], symbol_dict), sympy2finesse(expr.args[1], symbol_dict))
+    elif expr.is_NumberSymbol: # sympy class for named symbols (eg Pi, golden ratio, ...)
+        if str(expr) == 'pi':
+            return CONSTANTS['pi']
+        else:
+            return complex(expr)
+    elif expr.is_number:
+        if expr.is_integer:
+            return int(expr)
+        elif expr.is_real:
+            return float(expr)
+        else:
+            return complex(expr)
+    elif expr.is_symbol:
+        return symbol_dict[str(expr)]
+    else:
+        raise Exception(f'{expr} undefined')
+
+
 def as_symbol(x):
     return x if isinstance(x, Symbol) else Constant(x)
 
@@ -103,6 +165,8 @@ def display(a):
         return sop.format(*sargs)
     elif hasattr(a, "name"):  # Anything with a name attribute just display that
         return a.name
+    elif type(a) is Symbol:
+        return f"<Symbol @ {hex(id(a))}>"
     else:
         return str(a)
 
@@ -184,7 +248,7 @@ class Symbol(abc.ABC):
         return display(self)
 
     def __repr__(self):
-        return display(self)
+        return f"<Symbolic='{display(self)}' @ {hex(id(self))}>"
 
     @property
     def is_changing(self):
@@ -220,6 +284,12 @@ class Symbol(abc.ABC):
         p = np.array(self.parameters())
         return list(p[list(map(lambda x: x.is_changing, p))])
 
+    def sympy_simplify(self):
+        """Converts this expression into a Sympy symbol
+        """
+        refs = {_.name: _ for _ in self.parameters()} # get a list of symbols we're using
+        sympy = finesse2sympy(self)
+        return sympy2finesse(sympy.simplify(), refs)
 
 class Constant(Symbol):
     """
@@ -240,6 +310,9 @@ class Constant(Symbol):
 
     def __str__(self):
         return self.__name or str(self.__value)
+
+    def __repr__(self):
+        return str(self.__name or self.__value)
 
     def __eq__(self, obj):
         if isinstance(obj, Constant):
@@ -272,9 +345,9 @@ class Variable(Symbol):
     y = Variable('y')
     z = 4*x**2 - np.cos(y)
     print(f"{z} = {z.eval(subs={x:2, y:3})} : x={2}, y={3}")
-    
+
     >>>> (4*x**2-y) = 13 : x=2, y=3
-    
+
     Parameters
     ----------
     value : float, int
@@ -285,16 +358,19 @@ class Variable(Symbol):
     """
 
     def __init__(self, name):
-        self.__name = name
+        if name is None:
+            raise ValueError("Name must be provided")
+        self.__name = str(name)
 
-    def __str__(self):
+    @property
+    def name(self):
         return self.__name
-    
+
     def eval(self, subs=None, **kwargs):
         if subs:
             if self in subs:
                 return subs[self]
-            
+
         return self
 
 

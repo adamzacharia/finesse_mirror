@@ -101,3 +101,14 @@ errors and critical errors, respectively.
 
 By default, exceptions raised by |Finesse| code will display only the *message*. To also display the
 exception's corresponding *traceback*, specify the :option:`--debug` flag.
+
+Filtering log channels
+~~~~~~~~~~~~~~~~~~~~~~
+
+You may wish to exclude a particular channel from being displayed by the logging system. For
+instance, enabling ``DEBUG`` logs results in a large amount of messaging from the parser. Individual
+channels can be disabled via the ``--log-exclude`` flag, which can be specified multiple times for
+multiple channels. Specify a log channel after ``--log-exclude``, such as ``--log-exclude
+finesse.script``. Simple wildcards are supported: use ``*`` for zero or more characters, ``?``
+to match zero or one of the previous character, ``[seq]`` to match any character in `seq`, and
+``[!seq]`` to match any character *not* in `seq`.

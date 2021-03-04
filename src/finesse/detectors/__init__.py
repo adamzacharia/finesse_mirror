@@ -6,7 +6,12 @@ Listed below are all the sub-modules within ``detectors`` with brief
 descriptions of what is contained in each.
 """
 
-from finesse.detectors.general import Detector, NoiseDetector, SymbolDetector
+from finesse.detectors.general import (
+    Detector,
+    MaskedDetector,
+    NoiseDetector,
+    SymbolDetector,
+)
 from finesse.detectors.amplitude_detector import AmplitudeDetector
 from finesse.detectors.bpdetector import BeamProperty, BeamPropertyDetector
 from finesse.detectors.camera import (
@@ -46,6 +51,7 @@ from finesse.detectors.quantum_noise_detector import (
 
 __all__ = (
     "Detector",
+    "MaskedDetector",
     "NoiseDetector",
     "SymbolDetector",
     "AmplitudeDetector",

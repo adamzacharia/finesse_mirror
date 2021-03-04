@@ -1,5 +1,3 @@
-# cython: profile=True
-
 """
 Sub-module consisting of the :class:`.Simulation` for
 performing specific executions of a :class:`.Model`.

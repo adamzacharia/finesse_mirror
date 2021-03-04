@@ -1,5 +1,5 @@
 from finesse.components.workspace cimport ConnectorWorkspace
-from finesse.knm cimport KnmWorkspace
+from finesse.knm cimport knm_bh_workspace
 from finesse.simulations.base cimport NodeBeamParam
 from finesse.simulations.basematrix cimport CarrierSignalMatrixSimulation
 from finesse.cymath.complex cimport complex_t, DenseZMatrix
@@ -20,8 +20,8 @@ cdef struct KnmInfo:
     double* abcd_x
     double* abcd_y
     # references to the Knm workspaces this information is associated with
-    KnmWorkspace *K_ws_x
-    KnmWorkspace *K_ws_y
+    knm_bh_workspace *K_ws_x
+    knm_bh_workspace *K_ws_y
     # misalignment information
     double *beta_x
     double *beta_y
@@ -35,14 +35,16 @@ cdef struct KnmInfo:
     DenseZMatrix *mtx
     # Pointer to bayerhelms scatter matrix function to use
     # -> see end of set_knm_info definition for details
-    void (*bhelms_mtx_func)(KnmWorkspace*, KnmWorkspace*, const int[:, ::1], complex_t*)
+    void (*bhelms_mtx_func)(knm_bh_workspace*, knm_bh_workspace*, const int[:, ::1], complex_t*)
+    # Pointer to buffer of knm loss data
+    double* loss
 
 
 cdef class KnmConnectorWorkspace(ConnectorWorkspace):
     cdef:
         readonly dict o2o # dict[str, (node, node)] for optical connections
         Py_ssize_t* onode_ids # An array of input, output ordered node ids for each port in index order
-        KnmWorkspace* Kws # Array of workspaces for calculating Knm matricies
+        knm_bh_workspace* Kws # Array of workspaces for calculating Knm matricies
         int N_opt_ports
         int N_opt_conns
         KnmInfo *oconn_info
@@ -52,6 +54,7 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
     cdef void flag_changing_knm_workspaces(KnmConnectorWorkspace self)
     cdef void update_changing_knm_workspaces(KnmConnectorWorkspace self) nogil
     cdef void compute_scattering_matrices(KnmConnectorWorkspace self)
+    cdef void compute_knm_losses(KnmConnectorWorkspace self) nogil
 
     cpdef set_knm_info(
         self,

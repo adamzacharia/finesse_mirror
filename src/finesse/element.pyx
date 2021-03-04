@@ -1,22 +1,18 @@
-# cython: profile=True
-
 from libc.stdlib cimport free, calloc
 from libc.string cimport memcpy
 
 from cpython.ref cimport Py_XINCREF, Py_XDECREF
+
+from collections import defaultdict, ChainMap
+import weakref
+from copy import deepcopy
+import logging
 
 from .parameter cimport (
     Parameter,
     ParameterState,
     GeometricParameter,
 )
-
-from collections import defaultdict
-import weakref
-
-from copy import deepcopy
-
-import logging
 
 
 LOGGER = logging.getLogger(__name__)
@@ -72,6 +68,12 @@ class ModelElement:
         self.__name = check_name(name)
         self._add_to_model_namespace = True
         self._namespace = "."
+
+    def __str__(self):
+        params = {param.name: str(param.value) for param in self.parameters}
+        info_params = {param: str(getattr(self, param)) for param in self._info_params}
+        values = [repr(self.name)] + [f"{k}={v}" for k, v in ChainMap(info_params, params).items()]
+        return f"{self.__class__.__name__}({', '.join(values)})"
 
     def __repr__(self):
         return "<'{}' @ {} ({})>".format(

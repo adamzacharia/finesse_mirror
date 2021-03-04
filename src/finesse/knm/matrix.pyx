@@ -3,6 +3,7 @@
 cimport numpy as np
 import numpy as np
 
+from finesse.cymath.complex cimport cnorm
 from finesse.cymath.homs cimport field_index
 
 import copy
@@ -417,3 +418,17 @@ cpdef make_unscaled_Y_scatter_knm_matrix(int[:, ::1] modes):
                     k.data[i, j] = np.sqrt(m+1)/2
 
     return k
+
+
+cdef void knm_loss(const complex_t* knm_mat, double* out, Py_ssize_t N) nogil:
+    """Compute per mode losses due to scattering.
+
+    Each entry in out is then 1 - \sum_{n'm'} |k_{n'm'nm}|^2 for the mode nm.
+    """
+    cdef:
+        Py_ssize_t i, j
+
+    for i in range(N):
+        out[i] = 1.0
+        for j in range(N):
+            out[i] -= cnorm(knm_mat[j*N + i])

@@ -18,10 +18,6 @@ from finesse.detectors.general import Detector
 from finesse.symbols import OPERATORS
 
 
-# Available mathematical operators.
-OPERATOR_TOKENS = ("+", "-", "*", "/", "**", "//")
-
-
 @composite
 def numbers(draw, operations=False):
     """Any type of number."""
@@ -54,26 +50,28 @@ def complex_number_operations(draw, **kwargs):
 @composite
 def open_expressions(draw, rhs):
     lval = draw(numbers())
-    op = draw(sampled_from(OPERATOR_TOKENS))
+    operation = draw(sampled_from(OPERATORS.values()))
     rval = draw(rhs)
 
     try:
-        assume(op not in ("/", "//") and rhs != 0)
+        assume(operation.name not in ("/", "//") and rhs != 0)
     except TypeError:
         # Input type cannot be compared to zero.
         pass
 
-    return f"{lval}{op}{rval}"
+    return operation(lval, rval)
 
 
-@composite
-def bracketed_expressions(draw, rhs):
-    return f"({draw(open_expressions(rhs))})"
+# TODO: make an Operation for parenthesised expressions
+# @composite
+# def bracketed_expressions(draw, rhs):
+#     return f"({draw(open_expressions(rhs))})"
 
 
 @composite
 def expressions(draw, rhs=numbers()):
-    return draw(one_of(open_expressions(rhs), bracketed_expressions(rhs)))
+    # return draw(one_of(open_expressions(rhs), bracketed_expressions(rhs)))
+    return draw(open_expressions(rhs))
 
 
 @composite
@@ -251,3 +249,21 @@ def assert_generate_reparse_equivalent(parser, generator, model, **kwargs):
     script = generator.dump(model, **kwargs)
     parsed_model = parser.parse(script)
     assert_models_equivalent(model, parsed_model)
+
+
+def assert_trace_trees_equal(t1, t2):
+    """Check TraceTree equality."""
+    # Both t1 and t2 must be None or not None.
+    if t1 is None and t2 is None:
+        # Nothing to test.
+        return
+    elif (t1 is None and t2 is not None) or (t1 is not None and t2 is None):
+        assert False
+
+    assert t1.node == t2.node, f"{t1} node {t1.node} != {t2} node {t2.node}"
+    assert (
+        t1.dependency == t2.dependency
+    ), f"{t1} dependency {t1.dependency} != {t2} dependency {t2.dependency}"
+
+    assert_trace_trees_equal(t1.left, t2.left)
+    assert_trace_trees_equal(t1.right, t2.right)

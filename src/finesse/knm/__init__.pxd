@@ -1,6 +1,6 @@
 from finesse.knm.matrix cimport KnmMatrix
 from finesse.knm.bayerhelms cimport (
-    KnmWorkspace,
+    knm_bh_workspace,
     knm_ws_init,
     knm_ws_free,
     knm_ws_is_changing,

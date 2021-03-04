@@ -534,16 +534,29 @@ cdef class TraceForest:
         """
         cdef:
             Py_ssize_t tree_idx
-            TraceTree tree
+            TraceTree tree, chtree
 
             list changing_trees = []
+            bint branch_added = False
             TraceForest changing_forest = TraceForest(self.model)
 
         for tree_idx in range(self.N_trees):
             tree = self.forest[tree_idx]
-            # From this tree, obtain the broadest sub-trees which
-            # will have changing beam parameters
-            changing_trees.extend(tree.get_broadest_changing_subtrees())
+            branch_added = False
+            # For branched beamsplitter trees, need to see if the root
+            # node opposite is already present in the changing trees
+            # list --- if so then add the branch tree as this will also
+            # be changing
+            for chtree in changing_trees:
+                if chtree.find_tree_at_node(tree.node.opposite) is not None:
+                    changing_trees.append(tree)
+                    branch_added = True
+                    break
+
+            if not branch_added:
+                # From this tree, obtain the broadest sub-trees which
+                # will have changing beam parameters
+                changing_trees.extend(tree.get_broadest_changing_subtrees())
 
         cdef Py_ssize_t Nchanging_nominal = len(changing_trees)
         cdef set roots = set() # Parents of changing trees
@@ -645,7 +658,7 @@ cdef class TraceForest:
         for i, j in swaps:
             self.forest[j], self.forest[i] = self.forest[i], self.forest[j]
 
-    cpdef draw(self):
+    cpdef draw_by_dependency(self):
         """Draws the forest as a string representation.
 
         All the trees in the forest are sorted by their dependency and
@@ -686,7 +699,7 @@ cdef class TraceForest:
 
         return all_trees_str
 
-    cpdef draw_by_order(self):
+    cpdef draw(self):
         """Draws the forest, by trace priority, as a string representation.
 
         The order in which trees appear in this string represents the order in which

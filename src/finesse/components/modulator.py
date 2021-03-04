@@ -79,9 +79,9 @@ class Modulator(Connector, FrequencyGenerator):
         self.p2._add_node("o", NodeDirection.OUTPUT)
 
         self._add_port("amp", NodeType.ELECTRICAL)
-        self.amp._add_node("i", NodeDirection.INPUT, dc_parameter=self.midx)
+        self.amp._add_node("i", NodeDirection.INPUT)
         self._add_port("phs", NodeType.ELECTRICAL)
-        self.phs._add_node("i", NodeDirection.INPUT, dc_parameter=self.phase)
+        self.phs._add_node("i", NodeDirection.INPUT)
 
         # optic to optic couplings
         self._register_node_coupling(

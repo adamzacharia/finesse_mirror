@@ -1,5 +1,5 @@
 from finesse.cmatrix cimport SubCCSView, SubCCSView1DArray, SubCCSView2DArray
-from finesse.knm cimport KnmMatrix, KnmWorkspace
+from finesse.knm cimport KnmMatrix
 from finesse.cymath cimport complex_t
 from finesse.simulations.base cimport ModelData, NodeBeamParam
 from finesse.frequency cimport frequency_info_t
@@ -290,24 +290,6 @@ cdef class BeamsplitterWorkspace(KnmConnectorWorkspace):
         # each ABCD matrix for speed and convenience in updating
         double* abcd_elements[16]
 
-        KnmWorkspace K12_ws_x
-        KnmWorkspace K12_ws_y
-        KnmWorkspace K21_ws_x
-        KnmWorkspace K21_ws_y
-        KnmWorkspace K34_ws_x
-        KnmWorkspace K34_ws_y
-        KnmWorkspace K43_ws_x
-        KnmWorkspace K43_ws_y
-
-        KnmWorkspace K13_ws_x
-        KnmWorkspace K13_ws_y
-        KnmWorkspace K31_ws_x
-        KnmWorkspace K31_ws_y
-        KnmWorkspace K24_ws_x
-        KnmWorkspace K24_ws_y
-        KnmWorkspace K42_ws_x
-        KnmWorkspace K42_ws_y
-
         frequency_info_t *z_mech_freqs
         Py_ssize_t z_mech_freqs_size
         frequency_info_t *yaw_mech_freqs
@@ -317,7 +299,7 @@ cdef class BeamsplitterWorkspace(KnmConnectorWorkspace):
 
     cpdef compile_abcd_cy_exprs(self)
     cpdef update_parameter_values(self)
-    
+
 
 cdef object c_beamsplitter_carrier_fill(ConnectorWorkspace cws)
 cdef object c_beamsplitter_signal_fill(ConnectorWorkspace cws)

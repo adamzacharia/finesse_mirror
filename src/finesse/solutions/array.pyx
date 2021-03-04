@@ -1,4 +1,3 @@
-# cython: profile=True
 """Simulation output"""
 
 import numpy as np

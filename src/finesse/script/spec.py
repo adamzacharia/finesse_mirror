@@ -1039,6 +1039,41 @@ class LinkCommandAdapter(CommandAdapter):
         model.link(*statement.args, **statement.kwargs)
 
 
+class IntrixCommandAdapter(CommandAdapter):
+    """Adapter for the "intrix" command.
+
+    Link commands may be specified multiple times.
+    """
+
+    def __init__(self):
+        super().__init__(
+            "intrix",
+            None,
+            singular=False,
+            named=False,
+            callspec={"exclude": ["self"]},
+            can_unparse=False,
+        )
+
+    def apply(self, model, statement):
+        """The "setter" for the equivalent Python type.
+
+        Parameters
+        ----------
+        model : :class:`.Model`
+            The model to use to execute this instruction.
+
+        statement : ParsedStatement
+            The parsed statement.
+        """
+        DOF = statement.args[0]
+        factors, readouts = statement.args[1::2], statement.args[2::2]
+        if len(factors) != len(readouts):
+            raise Exception("Must specify 'factor, readout' pairs")
+        for factor, readout in zip(factors, readouts):
+            model.input_matrix_dc[DOF, readout] = factor
+
+
 class AnalysisAdapter(InstructionAdapter):
     """Adapter for analyses."""
 
@@ -1227,8 +1262,8 @@ class KatSpec(metaclass=Singleton):
         (("modulator", "mod"), components.Modulator),
         ("readout", components.Readout),
         (("squeezer", "sq"), components.Squeezer),
-        ("signaldiode", components.Photodiode),
-        ("signaldiode1", components.Photodiode1Demod),
+        ("readout_dc", components.ReadoutDC),
+        ("readout_rf", components.ReadoutRF),
         (("variable", "var"), components.Variable),
         # Detectors.
         (("amplitude_detector", "ad"), detectors.AmplitudeDetector),
@@ -1300,6 +1335,7 @@ class KatSpec(metaclass=Singleton):
         LambdaCommandAdapter(),
         ModesCommandAdapter(),
         LinkCommandAdapter(),
+        IntrixCommandAdapter(),
     ]
 
     # List of default action names and types.
