@@ -19,7 +19,7 @@ cav FP ITM.p2.o
 """
 
 
-@pytest.fixture
+@pytest.fixture(scope="package")
 def reference_model(compiler):
     """The parsed model without any re-ordering."""
     return compiler.compile(SCRIPT)
