@@ -18,7 +18,6 @@ def series_analysis__one_child(analysis_model):
             name="myxaxis",
             pre_step=Xaxis("m1.phi", "lin", 0, 90, 100),
             post_step=Xaxis("m1.phi", "lin", 0, 90, 100),
-            on_complete=Xaxis("m1.phi", "lin", 0, 90, 100),
         )
     )
 
@@ -39,7 +38,6 @@ def series_analysis__two_children(analysis_model):
             name="myxaxis1",
             pre_step=Xaxis("m1.phi", "lin", 0, 90, 100),
             post_step=Xaxis("m1.phi", "lin", 0, 90, 100),
-            on_complete=Xaxis("m1.phi", "lin", 0, 90, 100),
         ),
         Xaxis(
             "m2.phi",
@@ -51,7 +49,6 @@ def series_analysis__two_children(analysis_model):
             name="myxaxis2",
             pre_step=Xaxis("m2.phi", "lin", 0, 90, 100),
             post_step=Xaxis("m2.phi", "lin", 0, 90, 100),
-            on_complete=Xaxis("m2.phi", "lin", 0, 90, 100),
         ),
     )
 
@@ -72,7 +69,6 @@ def series_analysis__nested(analysis_model):
             name="myxaxis1",
             pre_step=Xaxis("m1.phi", "lin", 0, 90, 100),
             post_step=Xaxis("m1.phi", "lin", 0, 90, 100),
-            on_complete=Xaxis("m1.phi", "lin", 0, 90, 100),
         ),
         Series(
             Xaxis(
@@ -85,7 +81,6 @@ def series_analysis__nested(analysis_model):
                 name="myxaxis2",
                 pre_step=Xaxis("m2.phi", "lin", 0, 90, 100),
                 post_step=Xaxis("m2.phi", "lin", 0, 90, 100),
-                on_complete=Xaxis("m2.phi", "lin", 0, 90, 100),
             ),
             Xaxis(
                 "m3.phi",
@@ -97,7 +92,6 @@ def series_analysis__nested(analysis_model):
                 name="myxaxis3",
                 pre_step=Xaxis("m2.phi", "lin", 0, 90, 100),
                 post_step=Xaxis("m2.phi", "lin", 0, 90, 100),
-                on_complete=Xaxis("m2.phi", "lin", 0, 90, 100),
             ),
         ),
     )
@@ -125,13 +119,6 @@ def test_series_analysis__one_child(generator, series_analysis__one_child):
             100
         )
         post_step=xaxis (
-            "m1.phi"
-            lin
-            0
-            90
-            100
-        )
-        on_complete=xaxis (
             "m1.phi"
             lin
             0
@@ -166,7 +153,6 @@ def test_series_analysis__one_child__full(generator, series_analysis__one_child)
             relative=false
             pre_step=none
             post_step=none
-            on_complete=none
             name="xaxis"
         )
         post_step=xaxis (
@@ -178,19 +164,6 @@ def test_series_analysis__one_child__full(generator, series_analysis__one_child)
             relative=false
             pre_step=none
             post_step=none
-            on_complete=none
-            name="xaxis"
-        )
-        on_complete=xaxis (
-            "m1.phi"
-            lin
-            0
-            90
-            100
-            relative=false
-            pre_step=none
-            post_step=none
-            on_complete=none
             name="xaxis"
         )
         name="myxaxis"
@@ -225,13 +198,6 @@ def test_series_analysis__two_children(generator, series_analysis__two_children)
             90
             100
         )
-        on_complete=xaxis (
-            "m1.phi"
-            lin
-            0
-            90
-            100
-        )
         name="myxaxis1"
     )
     xaxis (
@@ -249,13 +215,6 @@ def test_series_analysis__two_children(generator, series_analysis__two_children)
             100
         )
         post_step=xaxis (
-            "m2.phi"
-            lin
-            0
-            90
-            100
-        )
-        on_complete=xaxis (
             "m2.phi"
             lin
             0
@@ -290,7 +249,6 @@ def test_series_analysis__two_children__full(generator, series_analysis__two_chi
             relative=false
             pre_step=none
             post_step=none
-            on_complete=none
             name="xaxis"
         )
         post_step=xaxis (
@@ -302,19 +260,6 @@ def test_series_analysis__two_children__full(generator, series_analysis__two_chi
             relative=false
             pre_step=none
             post_step=none
-            on_complete=none
-            name="xaxis"
-        )
-        on_complete=xaxis (
-            "m1.phi"
-            lin
-            0
-            90
-            100
-            relative=false
-            pre_step=none
-            post_step=none
-            on_complete=none
             name="xaxis"
         )
         name="myxaxis1"
@@ -335,7 +280,6 @@ def test_series_analysis__two_children__full(generator, series_analysis__two_chi
             relative=false
             pre_step=none
             post_step=none
-            on_complete=none
             name="xaxis"
         )
         post_step=xaxis (
@@ -347,19 +291,6 @@ def test_series_analysis__two_children__full(generator, series_analysis__two_chi
             relative=false
             pre_step=none
             post_step=none
-            on_complete=none
-            name="xaxis"
-        )
-        on_complete=xaxis (
-            "m2.phi"
-            lin
-            0
-            90
-            100
-            relative=false
-            pre_step=none
-            post_step=none
-            on_complete=none
             name="xaxis"
         )
         name="myxaxis2"
@@ -394,13 +325,6 @@ def test_series_analysis__nested(generator, series_analysis__nested):
             90
             100
         )
-        on_complete=xaxis (
-            "m1.phi"
-            lin
-            0
-            90
-            100
-        )
         name="myxaxis1"
     )
     series (
@@ -425,13 +349,6 @@ def test_series_analysis__nested(generator, series_analysis__nested):
                 90
                 100
             )
-            on_complete=xaxis (
-                "m2.phi"
-                lin
-                0
-                90
-                100
-            )
             name="myxaxis2"
         )
         xaxis (
@@ -449,13 +366,6 @@ def test_series_analysis__nested(generator, series_analysis__nested):
                 100
             )
             post_step=xaxis (
-                "m2.phi"
-                lin
-                0
-                90
-                100
-            )
-            on_complete=xaxis (
                 "m2.phi"
                 lin
                 0
@@ -491,7 +401,6 @@ def test_series_analysis__nested__full(generator, series_analysis__nested):
             relative=false
             pre_step=none
             post_step=none
-            on_complete=none
             name="xaxis"
         )
         post_step=xaxis (
@@ -503,19 +412,6 @@ def test_series_analysis__nested__full(generator, series_analysis__nested):
             relative=false
             pre_step=none
             post_step=none
-            on_complete=none
-            name="xaxis"
-        )
-        on_complete=xaxis (
-            "m1.phi"
-            lin
-            0
-            90
-            100
-            relative=false
-            pre_step=none
-            post_step=none
-            on_complete=none
             name="xaxis"
         )
         name="myxaxis1"
@@ -537,7 +433,6 @@ def test_series_analysis__nested__full(generator, series_analysis__nested):
                 relative=false
                 pre_step=none
                 post_step=none
-                on_complete=none
                 name="xaxis"
             )
             post_step=xaxis (
@@ -549,19 +444,6 @@ def test_series_analysis__nested__full(generator, series_analysis__nested):
                 relative=false
                 pre_step=none
                 post_step=none
-                on_complete=none
-                name="xaxis"
-            )
-            on_complete=xaxis (
-                "m2.phi"
-                lin
-                0
-                90
-                100
-                relative=false
-                pre_step=none
-                post_step=none
-                on_complete=none
                 name="xaxis"
             )
             name="myxaxis2"
@@ -582,7 +464,6 @@ def test_series_analysis__nested__full(generator, series_analysis__nested):
                 relative=false
                 pre_step=none
                 post_step=none
-                on_complete=none
                 name="xaxis"
             )
             post_step=xaxis (
@@ -594,19 +475,6 @@ def test_series_analysis__nested__full(generator, series_analysis__nested):
                 relative=false
                 pre_step=none
                 post_step=none
-                on_complete=none
-                name="xaxis"
-            )
-            on_complete=xaxis (
-                "m2.phi"
-                lin
-                0
-                90
-                100
-                relative=false
-                pre_step=none
-                post_step=none
-                on_complete=none
                 name="xaxis"
             )
             name="myxaxis3"

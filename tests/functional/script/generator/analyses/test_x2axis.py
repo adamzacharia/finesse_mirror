@@ -33,7 +33,6 @@ def x2axis_canonical__custom_params(analysis_model):
         name="myx2axis",
         pre_step=Xaxis("m1.phi", "lin", 0, 90, 100),
         post_step=Xaxis("m1.phi", "lin", 0, 90, 100),
-        on_complete=Xaxis("m1.phi", "lin", 0, 90, 100),
     )
 
     return analysis_model
@@ -80,7 +79,6 @@ def test_x2axis_canonical__default_params__full(
     offset2=false
     pre_step=none
     post_step=none
-    on_complete=none
     name="x2axis"
 )"""
     )
@@ -110,13 +108,6 @@ def test_x2axis_canonical__custom_params(generator, x2axis_canonical__custom_par
         100
     )
     post_step=xaxis (
-        "m1.phi"
-        lin
-        0
-        90
-        100
-    )
-    on_complete=xaxis (
         "m1.phi"
         lin
         0
@@ -157,7 +148,6 @@ def test_x2axis_canonical__custom_params__full(
         offset=false
         pre_step=none
         post_step=none
-        on_complete=none
         name="xaxis"
     )
     post_step=xaxis (
@@ -169,19 +159,6 @@ def test_x2axis_canonical__custom_params__full(
         offset=false
         pre_step=none
         post_step=none
-        on_complete=none
-        name="xaxis"
-    )
-    on_complete=xaxis (
-        "m1.phi"
-        lin
-        0
-        90
-        100
-        offset=false
-        pre_step=none
-        post_step=none
-        on_complete=none
         name="xaxis"
     )
     name="myx2axis"

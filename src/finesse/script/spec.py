@@ -1357,6 +1357,7 @@ class KatSpec(metaclass=Singleton):
         ("plot", actions.Plot),
         ("print", actions.Printer),
         ("run_locks", actions.RunLocks),
+        ("print_model", actions.PrintModel),
     ]
 
     _SUPPORTED_KEYWORDS = {

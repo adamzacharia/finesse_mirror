@@ -30,10 +30,8 @@ def test_custom_analysis_registration(model, mock_katspec_instance, custom_analy
     0
     90
     1000
-    offset=false
     pre_step=none
     post_step=none
-    on_complete=none
 )""" in generator.dump(
         model, full=True
     )

@@ -38,10 +38,8 @@ class CustomAnalysis(Xaxis):
         stop,
         steps,
         *,
-        offset=False,
         pre_step=None,
-        post_step=None,
-        on_complete=None
+        post_step=None
     ):
         super().__init__(
             parameter,
@@ -49,10 +47,8 @@ class CustomAnalysis(Xaxis):
             start,
             stop,
             steps,
-            offset=False,
             pre_step=None,
             post_step=None,
-            on_complete=None,
             name="custom_analysis",
         )
 

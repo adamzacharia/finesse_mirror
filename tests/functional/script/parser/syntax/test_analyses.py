@@ -87,27 +87,22 @@ def test_script_with_single_x3axis_analysis(syntax_parser, statement, args, kwar
     "statement,args,kwargs",
     (
         (
-            "xaxis m1.phi lin 0 90 100 on_complete=print_model name=mynested",
+            "xaxis m1.phi lin 0 90 100 name=mynested",
             ["m1.phi", "lin", 0, 90, 100],
-            {"on_complete": ("print_model", ([], {"name": "mynested"}))},
+            {},
         ),
         (
-            "xaxis m1.phi lin 0 90 100 on_complete=print_model() name=mynested",
+            "xaxis m1.phi lin 0 90 100 name=mynested",
             ["m1.phi", "lin", 0, 90, 100],
-            {"on_complete": ("print_model", ([], {})), "name": "mynested"},
+            {},
         ),
         (
             """xaxis (
                 m1.phi lin 0 90 100
-                on_complete=print_model (
-                    5.5e-9
-                    label="mylabel"
-                )
                 name=mynested
             )""",
             ["m1.phi", "lin", 0, 90, 100],
             {
-                "on_complete": ("print_model", ([5.5e-9], {"label": "mylabel"})),
                 "name": "mynested",
             },
         ),
@@ -122,16 +117,11 @@ def test_script_with_single_x3axis_analysis(syntax_parser, statement, args, kwar
                     3.141
                     label="abcd"
                 )
-                on_complete=print_model (
-                    5.5e-9
-                    label="mylabel"
-                )
                 name=mynested
             )""",
             ["m1.phi", "lin", 0, 90, 100, ("beam_trace", (["my beam trace"], {}))],
             {
                 "on_step": ("abcd", (["some string", 3.141], {"label": "abcd"})),
-                "on_complete": ("print_model", ([5.5e-9], {"label": "mylabel"})),
                 "name": "mynested",
             },
         ),
@@ -147,10 +137,6 @@ def test_script_with_single_x3axis_analysis(syntax_parser, statement, args, kwar
                         some_field=cos(5)
                     )
                     label="abcd"
-                )
-                on_complete=print_model (
-                    5.5e-9
-                    label="mylabel"
                 )
                 name=mynested
             )""",
@@ -174,7 +160,6 @@ def test_script_with_single_x3axis_analysis(syntax_parser, statement, args, kwar
                         {"label": "abcd"},
                     ),
                 ),
-                "on_complete": ("print_model", ([5.5e-9], {"label": "mylabel"})),
             },
         ),
         (
@@ -192,10 +177,6 @@ def test_script_with_single_x3axis_analysis(syntax_parser, statement, args, kwar
                     )
                     label="abcd"
                 )
-                on_complete=print_model (
-                    5.5e-9
-                    label="mylabel"
-                )
                 name=mynested
             )""",
             ["m1.phi", "lin", 0, 90, 100],
@@ -212,7 +193,6 @@ def test_script_with_single_x3axis_analysis(syntax_parser, statement, args, kwar
                         {"label": "abcd"},
                     ),
                 ),
-                "on_complete": ("print_model", ([5.5e-9], {"label": "mylabel"})),
             },
         ),
     ),

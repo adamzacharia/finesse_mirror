@@ -29,7 +29,6 @@ def test_xaxis(analysis_model, parser, generator):
         relative=True,
         pre_step=Xaxis("m2.phi", "lin", 45, -45, 2000, relative=False,),
         post_step=PrintModel(),
-        on_complete=Plot(),
     )
     assert_generate_reparse_equivalent(parser, generator, analysis_model)
 

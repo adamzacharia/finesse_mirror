@@ -38,9 +38,6 @@ def test_script_with_nested_analysis(parser):
             post_step=abcd(
                 "My ABCD"
             )
-            on_complete=plot(
-                name="My Plot"
-            )
             name="myxaxis"
         )
         """

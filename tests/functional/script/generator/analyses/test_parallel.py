@@ -14,11 +14,10 @@ def parallel_analysis__one_child(analysis_model):
             0,
             90,
             100,
-            offset=True,
+            relative=True,
             name="myxaxis",
             pre_step=Xaxis("m1.phi", "lin", 0, 90, 100),
             post_step=Xaxis("m1.phi", "lin", 0, 90, 100),
-            on_complete=Xaxis("m1.phi", "lin", 0, 90, 100),
         )
     )
 
@@ -35,11 +34,10 @@ def parallel_analysis__two_children(analysis_model):
             0,
             90,
             100,
-            offset=True,
+            relative=True,
             name="myxaxis1",
             pre_step=Xaxis("m1.phi", "lin", 0, 90, 100),
             post_step=Xaxis("m1.phi", "lin", 0, 90, 100),
-            on_complete=Xaxis("m1.phi", "lin", 0, 90, 100),
         ),
         Xaxis(
             "m2.phi",
@@ -47,11 +45,10 @@ def parallel_analysis__two_children(analysis_model):
             90,
             0,
             100,
-            offset=True,
+            relative=True,
             name="myxaxis2",
             pre_step=Xaxis("m2.phi", "lin", 0, 90, 100),
             post_step=Xaxis("m2.phi", "lin", 0, 90, 100),
-            on_complete=Xaxis("m2.phi", "lin", 0, 90, 100),
         ),
     )
 
@@ -68,11 +65,10 @@ def parallel_analysis__nested(analysis_model):
             0,
             90,
             100,
-            offset=True,
+            relative=True,
             name="myxaxis1",
             pre_step=Xaxis("m1.phi", "lin", 0, 90, 100),
             post_step=Xaxis("m1.phi", "lin", 0, 90, 100),
-            on_complete=Xaxis("m1.phi", "lin", 0, 90, 100),
         ),
         Parallel(
             Xaxis(
@@ -81,11 +77,10 @@ def parallel_analysis__nested(analysis_model):
                 90,
                 0,
                 200,
-                offset=True,
+                relative=True,
                 name="myxaxis2",
                 pre_step=Xaxis("m2.phi", "lin", 0, 90, 100),
                 post_step=Xaxis("m2.phi", "lin", 0, 90, 100),
-                on_complete=Xaxis("m2.phi", "lin", 0, 90, 100),
             ),
             Xaxis(
                 "m3.phi",
@@ -93,11 +88,10 @@ def parallel_analysis__nested(analysis_model):
                 180,
                 90,
                 300,
-                offset=True,
+                relative=True,
                 name="myxaxis3",
                 pre_step=Xaxis("m2.phi", "lin", 0, 90, 100),
                 post_step=Xaxis("m2.phi", "lin", 0, 90, 100),
-                on_complete=Xaxis("m2.phi", "lin", 0, 90, 100),
             ),
         ),
     )
@@ -117,7 +111,7 @@ def test_parallel_analysis__one_child(generator, parallel_analysis__one_child):
         0
         90
         100
-        offset=true
+        relative=true
         pre_step=xaxis (
             "m1.phi"
             lin
@@ -126,13 +120,6 @@ def test_parallel_analysis__one_child(generator, parallel_analysis__one_child):
             100
         )
         post_step=xaxis (
-            "m1.phi"
-            lin
-            0
-            90
-            100
-        )
-        on_complete=xaxis (
             "m1.phi"
             lin
             0
@@ -157,17 +144,16 @@ def test_parallel_analysis__one_child__full(generator, parallel_analysis__one_ch
         0
         90
         100
-        offset=true
+        relative=true
         pre_step=xaxis (
             "m1.phi"
             lin
             0
             90
             100
-            offset=false
+            relative=false
             pre_step=none
             post_step=none
-            on_complete=none
             name="xaxis"
         )
         post_step=xaxis (
@@ -176,22 +162,9 @@ def test_parallel_analysis__one_child__full(generator, parallel_analysis__one_ch
             0
             90
             100
-            offset=false
+            relative=false
             pre_step=none
             post_step=none
-            on_complete=none
-            name="xaxis"
-        )
-        on_complete=xaxis (
-            "m1.phi"
-            lin
-            0
-            90
-            100
-            offset=false
-            pre_step=none
-            post_step=none
-            on_complete=none
             name="xaxis"
         )
         name="myxaxis"
@@ -211,7 +184,7 @@ def test_parallel_analysis__two_children(generator, parallel_analysis__two_child
         0
         90
         100
-        offset=true
+        relative=true
         pre_step=xaxis (
             "m1.phi"
             lin
@@ -220,13 +193,6 @@ def test_parallel_analysis__two_children(generator, parallel_analysis__two_child
             100
         )
         post_step=xaxis (
-            "m1.phi"
-            lin
-            0
-            90
-            100
-        )
-        on_complete=xaxis (
             "m1.phi"
             lin
             0
@@ -241,7 +207,7 @@ def test_parallel_analysis__two_children(generator, parallel_analysis__two_child
         90
         0
         100
-        offset=true
+        relative=true
         pre_step=xaxis (
             "m2.phi"
             lin
@@ -250,13 +216,6 @@ def test_parallel_analysis__two_children(generator, parallel_analysis__two_child
             100
         )
         post_step=xaxis (
-            "m2.phi"
-            lin
-            0
-            90
-            100
-        )
-        on_complete=xaxis (
             "m2.phi"
             lin
             0
@@ -283,17 +242,16 @@ def test_parallel_analysis__two_children__full(
         0
         90
         100
-        offset=true
+        relative=true
         pre_step=xaxis (
             "m1.phi"
             lin
             0
             90
             100
-            offset=false
+            relative=false
             pre_step=none
             post_step=none
-            on_complete=none
             name="xaxis"
         )
         post_step=xaxis (
@@ -302,22 +260,9 @@ def test_parallel_analysis__two_children__full(
             0
             90
             100
-            offset=false
+            relative=false
             pre_step=none
             post_step=none
-            on_complete=none
-            name="xaxis"
-        )
-        on_complete=xaxis (
-            "m1.phi"
-            lin
-            0
-            90
-            100
-            offset=false
-            pre_step=none
-            post_step=none
-            on_complete=none
             name="xaxis"
         )
         name="myxaxis1"
@@ -328,17 +273,16 @@ def test_parallel_analysis__two_children__full(
         90
         0
         100
-        offset=true
+        relative=true
         pre_step=xaxis (
             "m2.phi"
             lin
             0
             90
             100
-            offset=false
+            relative=false
             pre_step=none
             post_step=none
-            on_complete=none
             name="xaxis"
         )
         post_step=xaxis (
@@ -347,22 +291,9 @@ def test_parallel_analysis__two_children__full(
             0
             90
             100
-            offset=false
+            relative=false
             pre_step=none
             post_step=none
-            on_complete=none
-            name="xaxis"
-        )
-        on_complete=xaxis (
-            "m2.phi"
-            lin
-            0
-            90
-            100
-            offset=false
-            pre_step=none
-            post_step=none
-            on_complete=none
             name="xaxis"
         )
         name="myxaxis2"
@@ -382,7 +313,7 @@ def test_parallel_analysis__nested(generator, parallel_analysis__nested):
         0
         90
         100
-        offset=true
+        relative=true
         pre_step=xaxis (
             "m1.phi"
             lin
@@ -391,13 +322,6 @@ def test_parallel_analysis__nested(generator, parallel_analysis__nested):
             100
         )
         post_step=xaxis (
-            "m1.phi"
-            lin
-            0
-            90
-            100
-        )
-        on_complete=xaxis (
             "m1.phi"
             lin
             0
@@ -413,7 +337,7 @@ def test_parallel_analysis__nested(generator, parallel_analysis__nested):
             90
             0
             200
-            offset=true
+            relative=true
             pre_step=xaxis (
                 "m2.phi"
                 lin
@@ -422,13 +346,6 @@ def test_parallel_analysis__nested(generator, parallel_analysis__nested):
                 100
             )
             post_step=xaxis (
-                "m2.phi"
-                lin
-                0
-                90
-                100
-            )
-            on_complete=xaxis (
                 "m2.phi"
                 lin
                 0
@@ -443,7 +360,7 @@ def test_parallel_analysis__nested(generator, parallel_analysis__nested):
             180
             90
             300
-            offset=true
+            relative=true
             pre_step=xaxis (
                 "m2.phi"
                 lin
@@ -452,13 +369,6 @@ def test_parallel_analysis__nested(generator, parallel_analysis__nested):
                 100
             )
             post_step=xaxis (
-                "m2.phi"
-                lin
-                0
-                90
-                100
-            )
-            on_complete=xaxis (
                 "m2.phi"
                 lin
                 0
@@ -484,17 +394,16 @@ def test_parallel_analysis__nested__full(generator, parallel_analysis__nested):
         0
         90
         100
-        offset=true
+        relative=true
         pre_step=xaxis (
             "m1.phi"
             lin
             0
             90
             100
-            offset=false
+            relative=false
             pre_step=none
             post_step=none
-            on_complete=none
             name="xaxis"
         )
         post_step=xaxis (
@@ -503,22 +412,9 @@ def test_parallel_analysis__nested__full(generator, parallel_analysis__nested):
             0
             90
             100
-            offset=false
+            relative=false
             pre_step=none
             post_step=none
-            on_complete=none
-            name="xaxis"
-        )
-        on_complete=xaxis (
-            "m1.phi"
-            lin
-            0
-            90
-            100
-            offset=false
-            pre_step=none
-            post_step=none
-            on_complete=none
             name="xaxis"
         )
         name="myxaxis1"
@@ -530,17 +426,16 @@ def test_parallel_analysis__nested__full(generator, parallel_analysis__nested):
             90
             0
             200
-            offset=true
+            relative=true
             pre_step=xaxis (
                 "m2.phi"
                 lin
                 0
                 90
                 100
-                offset=false
+                relative=false
                 pre_step=none
                 post_step=none
-                on_complete=none
                 name="xaxis"
             )
             post_step=xaxis (
@@ -549,22 +444,9 @@ def test_parallel_analysis__nested__full(generator, parallel_analysis__nested):
                 0
                 90
                 100
-                offset=false
+                relative=false
                 pre_step=none
                 post_step=none
-                on_complete=none
-                name="xaxis"
-            )
-            on_complete=xaxis (
-                "m2.phi"
-                lin
-                0
-                90
-                100
-                offset=false
-                pre_step=none
-                post_step=none
-                on_complete=none
                 name="xaxis"
             )
             name="myxaxis2"
@@ -575,17 +457,16 @@ def test_parallel_analysis__nested__full(generator, parallel_analysis__nested):
             180
             90
             300
-            offset=true
+            relative=true
             pre_step=xaxis (
                 "m2.phi"
                 lin
                 0
                 90
                 100
-                offset=false
+                relative=false
                 pre_step=none
                 post_step=none
-                on_complete=none
                 name="xaxis"
             )
             post_step=xaxis (
@@ -594,22 +475,9 @@ def test_parallel_analysis__nested__full(generator, parallel_analysis__nested):
                 0
                 90
                 100
-                offset=false
+                relative=false
                 pre_step=none
                 post_step=none
-                on_complete=none
-                name="xaxis"
-            )
-            on_complete=xaxis (
-                "m2.phi"
-                lin
-                0
-                90
-                100
-                offset=false
-                pre_step=none
-                post_step=none
-                on_complete=none
                 name="xaxis"
             )
             name="myxaxis3"
