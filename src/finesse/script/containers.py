@@ -475,6 +475,14 @@ class KatElement(ArgumentContainer, ExtraTokenContainer, KatScriptItem):
 @dataclass(eq=True)
 class KatFunction(ArgumentContainer, ExtraTokenContainer, KatScriptItem):
     @property
+    def name(self):
+        """The token that represents the function name.
+
+        This is used by the error handler for invalid keyword arguments, for example.
+        """
+        return self.directive
+
+    @property
     def node_name(self):
         return f"{self.directive.display_value}[{self.directive.start.compact()}]"
 

@@ -1,6 +1,6 @@
 """Kat file compiler analysis parsing tests."""
 
-from finesse.analysis.actions import Xaxis, BeamTrace, ABCD, Plot
+from finesse.analysis.actions import Xaxis, BeamTrace, ABCD
 from ...diff import assert_actions_equivalent
 
 
@@ -21,13 +21,11 @@ def test_nested_analysis(compiler):
             post_step=abcd(
                 "My ABCD"
             ),
-            on_complete=plot(
-                name="My Plot"
-            ),
             name="myxaxis"
         )
         """
     )
+    # FIXME: the assert function below doesn't check much here - needs improved.
     assert_actions_equivalent(
         model.analysis,
         Xaxis(
@@ -38,7 +36,6 @@ def test_nested_analysis(compiler):
             100,
             pre_step=BeamTrace(name="My Beam Trace"),
             post_step=ABCD("My ABCD"),
-            on_complete=Plot(name="My Plot"),
             name="myxaxis",
         ),
     )

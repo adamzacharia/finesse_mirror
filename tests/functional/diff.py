@@ -81,7 +81,10 @@ def assert_models_equivalent(model_a, model_b):
 
     This is implemented here and not as `Model.__eq__` because :class:`.Model` must be hashable.
     """
-    assert_actions_equivalent(model_a.analysis, model_b.analysis)
+    if model_a.analysis is not None and model_b.analysis is not None:
+        assert_actions_equivalent(model_a.analysis, model_b.analysis)
+    elif (model_a.analysis is None) != (model_b.analysis is None):
+        raise AssertionError("analyses don't match")
 
     assert set(model_a.elements) == set(model_b.elements)
     assert_array_equal(model_a.homs, model_b.homs, "HOMs don't match")
@@ -121,11 +124,11 @@ def assert_parameters_equivalent(param_a, param_b, expected=None):
         assert val_b == expected
 
 
+# FIXME: make this check far more than just the name of the top action...
 def assert_actions_equivalent(act_a, act_b):
     """Check action equality.
 
     This is implemented here and not as `Action.__eq__` because `Action` must be hashable.
     """
     # TODO: compare more things.
-    # Compare trees.
-    assert str(act_a) == str(act_b)
+    assert act_a.name == act_b.name
