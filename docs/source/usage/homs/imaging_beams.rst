@@ -66,18 +66,15 @@ on reflection from a mirror whilst tilting the mirror in the x-direction.
     ifo = finesse.Model()
     ifo.parse("""
     l L0 P=1
-
     s s0 L0.p1 ITM.p1 L=1
-
     m ITM R=0.99 T=0.01
-
     gauss gL0 L0.p1.o q=(-2+3j)
-    modes maxtem=2
 
     # a FieldPixel detector - defaults to x = y = 0 and f = 0
     fpx refl_px ITM.p1.o
 
-    xaxis ITM.xbeta lin 0 100u 400
+    modes(maxtem=2)
+    xaxis(ITM.xbeta, lin, 0, 100u, 400)
     """
     )
 
@@ -101,13 +98,11 @@ image, in terms of the intensity, is computed and plotted using a :class:`.CCDSc
     ifo = finesse.Model()
     ifo.parse("""
     l L0 P=1
-
     s s0 L0.p1 ITM.p1 L=1
-
     m ITM R=0.99 T=0.01
-
     gauss gL0 L0.p1.o q=(-2+3j)
-    modes maxtem=2
+
+    modes(maxtem=2)
     """
     )
 
@@ -169,7 +164,8 @@ bash-like environment.
     from IPython.display import HTML
 
     ifo = finesse.Model()
-    ifo.parse("""
+    ifo.parse(
+    """
     l L0 P=1
 
     s s0 L0.p1 ITM.p1
@@ -178,13 +174,12 @@ bash-like environment.
     s CAV ITM.p2 ETM.p1 L=1
     m ETM R=0.99 T=0.01 Rc=10
 
-    modes maxtem=3
-
     cav FP ITM.p2.o
 
     ccd trns ETM.p2.o xlim=3 ylim=3 npts=300
 
-    xaxis ITM.phi lin 0 180 90
+    modes(maxtem=3)
+    xaxis(ITM.phi, lin, 0, 180, 90)
     """
     )
 

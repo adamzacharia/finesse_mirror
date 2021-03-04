@@ -1,16 +1,28 @@
 """Graph plotting."""
 
+from collections import defaultdict
 import matplotlib.pyplot as plt
 import networkx as nx
 from ..utilities import graph_layouts, option_list
 
 
+def plot_graph(
+    network, layout, graphviz=False, **kwargs,
+):
+    plotter = plot_graphviz if graphviz else plot_nx_graph
+    plotter(network, layout, **kwargs)
+
+
 def plot_nx_graph(
     network,
-    layout="planar",
+    layout,
     node_labels=True,
-    node_attrs=True,
-    edge_attrs=True,
+    node_attrs=False,
+    edge_attrs=False,
+    node_color_key=None,
+    label_font_size=12,
+    attr_font_size=6,
+    edge_font_size=6,
     **kwargs,
 ):
     """Plot graph with NetworkX.
@@ -20,9 +32,9 @@ def plot_nx_graph(
     network : :class:`nx.Graph`
         The network to plot.
 
-    layout : str, optional
+    layout : str
         The layout type to use. Any layout algorithm provided by :mod:`nx.drawing.layout` is
-        supported. Defaults to "planar".
+        supported.
 
     node_labels : :py:class:`bool`, optional
         Show node names; defaults to True.
@@ -34,6 +46,13 @@ def plot_nx_graph(
     edge_attrs : :py:class:`bool` or :py:class:`list`, optional
         Show edge data. This can be `True`, in which case all edge data is shown, or a list, in
         which case only the specified keys are shown. Defaults to `True`.
+
+    node_color_key : callable, optional
+        Key function accepting a node and a node attribute dict and returning a group. Each group is
+        assigned a unique color. If not specified, nodes are not colored.
+
+    label_font_size, attr_font_size, edge_font_size : :py:class:`int`, optional
+        Font size for node labels, attributes and edges. Defaults to 12, 6 and 6, respectively.
 
     Other Parameters
     ----------------
@@ -48,6 +67,22 @@ def plot_nx_graph(
     Exception
         If the graph cannot be represented with the specified layout.
     """
+    from ..utilities import stringify
+
+    if node_color_key is not None:
+        if "node_color" in kwargs:
+            raise ValueError(
+                "cannot specify both 'node_color' and 'node_color_key' arguments"
+            )
+
+        # Assign node colors.
+        cycler = iter(plt.rcParams["axes.prop_cycle"].by_key()["color"])
+        group_colors = defaultdict(lambda: next(cycler))
+        kwargs["node_color"] = [
+            group_colors[node_color_key(node, data)]
+            for node, data in network.nodes(data=True)
+        ]
+
     layouts = graph_layouts()
 
     try:
@@ -67,7 +102,14 @@ def plot_nx_graph(
                 "Graph cannot be represented with a planar layout. Try a different layout."
             ) from e
 
-    nx.draw(network, pos, with_labels=node_labels, verticalalignment="bottom", **kwargs)
+    nx.draw(
+        network,
+        pos,
+        with_labels=node_labels,
+        verticalalignment="bottom",
+        font_size=label_font_size,
+        **kwargs,
+    )
 
     if node_attrs:
         data = network.nodes(data=True)
@@ -88,12 +130,16 @@ def plot_nx_graph(
 
         node_labels = {
             node: "\n".join(
-                [f"{key}={str(value)}" for key, value in node_attrs.items()]
+                [f"{key}={stringify(value)}" for key, value in node_attrs.items()]
             )
             for node, node_attrs in data
         }
         nx.draw_networkx_labels(
-            network, pos, labels=node_labels, verticalalignment="top", font_size=6,
+            network,
+            pos,
+            labels=node_labels,
+            verticalalignment="top",
+            font_size=attr_font_size,
         )
 
     if edge_attrs:
@@ -116,18 +162,18 @@ def plot_nx_graph(
 
         edge_labels = {
             (u, v): "\n".join(
-                [f"{key}={str(value)}" for key, value in edge_attrs.items()]
+                [f"{key}={stringify(value)}" for key, value in edge_attrs.items()]
             )
             for u, v, edge_attrs in data
         }
         nx.draw_networkx_edge_labels(
-            network, pos, edge_labels=edge_labels, font_size=6,
+            network, pos, edge_labels=edge_labels, font_size=edge_font_size,
         )
 
     plt.show()
 
 
-def plot_graphviz(network, layout="neato"):
+def plot_graphviz(network, layout):
     """Plot graph with graphviz.
 
     The `pygraphviz` Python package must be installed and available on the current Python path, and
@@ -138,9 +184,8 @@ def plot_graphviz(network, layout="neato"):
     network : :class:`nx.Graph`
         The network to plot.
 
-    layout : str, optional
-        The layout type to use. Any layout algorithm provided by graphviz is supported. Defaults to
-        "neato".
+    layout : str
+        The layout type to use. Any layout algorithm provided by graphviz is supported.
 
     Raises
     ------

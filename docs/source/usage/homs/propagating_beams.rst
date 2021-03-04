@@ -76,10 +76,10 @@ can be used. The model is defined below via |Finesse| kat-file syntax (see :ref:
     cav cavARM ITM.p2
     cav cavSRC SRM.p1 ITM.p1.i
 
-    lambda 1550n
-
     var nsilica 1.44963098985906
     var nsilicon 3.42009
+
+    lambda(1550n)
     """)
 
 We can call :func:`.propagate_beam` using any two optical nodes as the targets, in this case

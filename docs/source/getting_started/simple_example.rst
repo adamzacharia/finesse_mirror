@@ -49,13 +49,13 @@ To represent the above layout with a Finesse model we can write the following Py
     # end mirror of cavity
     m ETM R=0.99 T=0.01
 
-    # scan over the detuning DOF of ITM from -180 deg to +180 deg with 400 points.
-    xaxis ITM.phi lin (-180) (180) 400
-
     # power detectors on reflection, circulation and transmission
     pd refl ITM.p1.o
     pd circ ETM.p1.i
     pd trns ETM.p2.o
+
+    # scan over the detuning DOF of ITM from -180 deg to +180 deg with 400 points.
+    xaxis(ITM.phi, lin, -180, 180, 400)
     """)
 
 This creates a model of a Fabry-Perot cavity with a length of 1 metre and equal reflectivities on
@@ -105,9 +105,11 @@ Any component in the model can be the tree root.
     Models that contain cyclic connections (such as Sagnac interferometers) will not show one of the
     connections that would create the cycle, to prevent infinite recursion.
 
-Lastly, the most verbose option is to :meth:`~.Model.unparse` the model. This returns
-katscript which can be used to recreate the model.
+..
+    (disabled until unparsing works again)
+    Lastly, the most verbose option is to :meth:`~.Model.unparse` the model. This returns
+    katscript which can be used to recreate the model.
 
-.. jupyter-execute::
+    .. jupyter-execute::
 
-    print(kat.unparse())
+        print(kat.unparse())

@@ -64,13 +64,13 @@ and then inject a mode-mismatch at the first surface of the input mirror.
     # create the cavity object
     cav FP ITM.p2.o
 
-    # only care about even modes as we're just looking
-    # at mismatches, so select even modes up to order 4
-    modes even 4
-
     pd trns ETM.p2.o
 
-    xaxis ETM.phi lin -180 180 500
+    # only care about even modes as we're just looking
+    # at mismatches, so select even modes up to order 4
+    modes(even, 4)
+
+    xaxis(ETM.phi, lin, -180, 180, 500)
     """)
 
     out_matched = model.run()

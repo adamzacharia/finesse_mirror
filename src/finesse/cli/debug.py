@@ -8,12 +8,9 @@ from .util import (
     legacy_option,
     verbose_option,
     quiet_option,
+    fancy_error_option,
     debug_option,
     log_exclude_option,
-    graph_layout_argument,
-    graphviz_option,
-    plot_graph,
-    KatState,
 )
 
 
@@ -32,6 +29,7 @@ def debug(ctx):
 @legacy_option
 @verbose_option
 @quiet_option
+@fancy_error_option
 @debug_option
 @log_exclude_option
 @click.pass_context
@@ -55,33 +53,3 @@ def run_debug(
     else:
         # Forward arguments to normal "run" command.
         ctx.forward(run)
-
-
-@debug.command()
-@input_file_argument
-@graph_layout_argument
-@graphviz_option
-@verbose_option
-@quiet_option
-@debug_option
-@log_exclude_option
-@click.pass_context
-def ast(ctx, input_file, layout, graphviz):
-    """Plot parsed syntax tree."""
-    from ..script.builder import KatParser
-
-    # Get state object to set verbosity, etc.
-    state = ctx.ensure_object(KatState)
-
-    script = input_file.read()
-    builder = KatParser()
-
-    try:
-        parser = builder._parse(script)
-    except Exception as e:
-        state.print_error(f"PARSING ERROR:", e)
-
-    try:
-        plot_graph(state, parser.ast, layout, graphviz)
-    except Exception as e:
-        state.print_error(e)

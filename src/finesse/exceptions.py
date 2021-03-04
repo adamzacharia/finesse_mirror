@@ -96,3 +96,42 @@ class TotalReflectionError(FinesseException):
         :getter: Returns the nodes responsible for the exception (read-only).
         """
         return (self.__from_node, self.__to_node)
+
+
+class ModelAttributeError(FinesseException):
+    """Error indicating a model path was not found.
+
+    Model paths can be e.g. `l1.P` or `s1.p1.o`.
+
+    This exists mainly so it can be caught by the parser.
+    """
+
+    def __init__(self, pieces):
+        self.path = ".".join(pieces)
+        super().__init__(f"model has no element or space with path '{self.path}'")
+
+
+class ModelParameterDefaultValueError(FinesseException):
+    """Error indicating a model element has no default model parameter.
+
+    Some model parameters have defaults, such that they can be referenced in kat script using e.g.
+    `&myvar` instead of `&myvar.value`. This error indicates a model element without such a default
+    was referenced directly.
+    """
+
+    def __init__(self, element):
+        super().__init__(
+            f"{element.name} cannot be referenced because type '{element.__class__.__name__}' has "
+            f"no default model parameter"
+        )
+
+
+class ModelParameterSelfReferenceError(FinesseException):
+    """Error indicating a model parameter cannot be set to refer to itself."""
+
+    def __init__(self, value, parameter):
+        super().__init__(
+            f"cannot set {parameter.full_name} to self-referencing value {value}"
+        )
+        self.value = value
+        self.parameter = parameter

@@ -7,6 +7,7 @@ from .util import (
     legacy_option,
     verbose_option,
     quiet_option,
+    fancy_error_option,
     debug_option,
     log_exclude_option,
     network_type_argument,
@@ -24,6 +25,7 @@ from .util import (
 @legacy_option
 @verbose_option
 @quiet_option
+@fancy_error_option
 @debug_option
 @log_exclude_option
 @click.pass_context
@@ -39,13 +41,13 @@ def run(
     try:
         solution = model.run()
     except Exception as error:
-        state.print_error("ANALYSIS ERROR:", error)
+        state.print_error(error, title="ANALYSIS ERROR:")
 
     if trace:
         try:
             trace_solution = model.beam_trace()
         except Exception as error:
-            state.print_error("TRACE ERROR:", error)
+            state.print_error(error, title="TRACE ERROR:")
 
         state.print("Trace:", fg="green", bold=True)
         state.print(trace_solution)
@@ -69,6 +71,7 @@ def run(
 @legacy_option
 @verbose_option
 @quiet_option
+@fancy_error_option
 @debug_option
 @log_exclude_option
 @click.pass_context
@@ -95,6 +98,7 @@ def info(ctx, input_file, summary, legacy):
 @legacy_option
 @verbose_option
 @quiet_option
+@fancy_error_option
 @debug_option
 @log_exclude_option
 @click.pass_context
@@ -116,6 +120,7 @@ def path(ctx, input_file, from_, to, legacy):
 @legacy_option
 @verbose_option
 @quiet_option
+@fancy_error_option
 @debug_option
 @log_exclude_option
 @click.pass_context
@@ -127,7 +132,12 @@ def graph(ctx, input_file, network_type, layout, graphviz, legacy):
     model = parse_path(state, input_file, legacy=legacy)
 
     try:
-        plot_graph(state, model.get_network(network_type), layout, graphviz)
+        plot_graph(
+            state,
+            network=model.get_network(network_type),
+            layout=layout,
+            graphviz=graphviz,
+        )
     except Exception as e:
         state.print_error(e)
 
@@ -142,6 +152,7 @@ def graph(ctx, input_file, network_type, layout, graphviz, legacy):
 @legacy_option
 @verbose_option
 @quiet_option
+@fancy_error_option
 @debug_option
 @log_exclude_option
 @click.pass_context
@@ -155,7 +166,7 @@ def mismatches(ctx, input_file, direction, legacy):
     try:
         model.print_cavity_mismatches(direction=direction)
     except Exception as error:
-        state.print_error("TRACE ERROR:", error)
+        state.print_error(error, title="TRACE ERROR:")
 
 
 @click.command()
@@ -194,6 +205,7 @@ def mismatches(ctx, input_file, direction, legacy):
 @legacy_option
 @verbose_option
 @quiet_option
+@fancy_error_option
 @debug_option
 @log_exclude_option
 @click.pass_context
@@ -209,7 +221,7 @@ def trace(
     try:
         trace_solution = model.propagate_beam(from_, to, symbolic=symbolic)
     except Exception as error:
-        state.print_error("TRACE ERROR:", error)
+        state.print_error(error, title="TRACE ERROR:")
 
     state.print("Trace:", fg="green", bold=True)
     state.print(trace_solution)
@@ -266,6 +278,7 @@ def trace(
 @legacy_option
 @verbose_option
 @quiet_option
+@fancy_error_option
 @debug_option
 @log_exclude_option
 @click.pass_context
@@ -281,7 +294,7 @@ def trace_animation(
     try:
         trace_solution = model.propagate_beam(from_, to, symbolic=True)
     except Exception as error:
-        state.print_error("TRACE ERROR:", error)
+        state.print_error(error, title="TRACE ERROR:")
 
     def parse_param_sweep(param, scale, start, stop, step):
         import numpy as np

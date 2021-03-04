@@ -32,8 +32,9 @@ from finesse.components import (
     Joint,
     Gauss,
 )
-from finesse.components.node import NodeType, OpticalNode
+from finesse.components.dof import DegreeOfFreedom
 from finesse.components.general import CouplingType
+from finesse.components.node import NodeType, OpticalNode
 from finesse.components.trace_dependency import TraceDependency
 import finesse.detectors as detectors
 from finesse.element import ModelElement
@@ -42,11 +43,13 @@ from finesse.exceptions import (
     NodeException,
     ComponentNotConnected,
     BeamTraceException,
+    ModelAttributeError,
 )
 from finesse.freeze import canFreeze, Freezable
 from finesse.gaussian import BeamParam
 from finesse.locks import Lock
 from finesse.paths import OpticalPath
+from finesse.components.readout import Readout
 from finesse.tree import TreeNode
 from finesse.solutions import BaseSolution, BeamTraceSolution
 import finesse.tracing.ctracer as ctracer
@@ -70,13 +73,13 @@ class IOMatrix:
     def __init__(self, model):
         self._model = model
         self._terms = {}
-    
+
     def clear(self):
         self._terms.clear()
 
     def _check_key(a, b):
         raise NotImplementedError()
-    
+
     def __getitem__(self, key):
         if type(key) is tuple:
             if key[0] in self._terms:
@@ -88,11 +91,11 @@ class IOMatrix:
                 return self._terms[key]
             else:
                 raise KeyError(f"{key} not in Matrix")
-            
+
     def __setitem__(self, key, value):
         if len(key) != 2:
             raise Exception("Expected pair of string names as key")
-        
+
         a, b = key
         if key[0] not in self._terms:
             self._terms[key[0]] = {}
@@ -101,17 +104,21 @@ class IOMatrix:
 
 class OutputMatrix(IOMatrix):
     def _check_key(self, a, b):
-        if not isinstance(a, finesse.components.readout.Readout):
+        if not isinstance(a, Readout):
             raise Exception(f"First index should be a Readout element name not `{a}`")
-        if not isinstance(b, finesse.components.dof.DegreeOfFreedom):
-            raise Exception(f"Second index should be a DegreeOfFreedom element name not `{a}`")
-    
+        if not isinstance(b, DegreeOfFreedom):
+            raise Exception(
+                f"Second index should be a DegreeOfFreedom element name not `{a}`"
+            )
+
 
 class InputMatrix(IOMatrix):
     def _check_key(self, a, b):
-        if not isinstance(a, finesse.components.dof.DegreeOfFreedom):
-            raise Exception(f"First index should be a DegreeOfFreedom element name not `{a}`")
-        if not isinstance(b, finesse.components.readout.Readout):
+        if not isinstance(a, DegreeOfFreedom):
+            raise Exception(
+                f"First index should be a DegreeOfFreedom element name not `{a}`"
+            )
+        if not isinstance(b, Readout):
             raise Exception(f"Second index should be a Readout element name not `{a}`")
 
 
@@ -145,6 +152,7 @@ class Event(list):
     -----
     Code from https://stackoverflow.com/questions/1092531/event-system-in-python
     """
+
     def __call__(self, *args, **kwargs):
         for f in self:
             f(*args, **kwargs)
@@ -174,8 +182,8 @@ class Model:
         self.__is_built = False
         # Some simple Events that occur within the model that elements
         # can register themselves with
-        self._on_pre_build = Event() # Called just before a simulation is built
-        self._on_unbuild = Event() # Called after unbuild() has been completed
+        self._on_pre_build = Event()  # Called just before a simulation is built
+        self._on_unbuild = Event()  # Called after unbuild() has been completed
 
         # components and detectors
         self.__cavities = OrderedDict()
@@ -199,7 +207,7 @@ class Model:
         self.alternate_name_map = {}
 
         self.phase_config = PhaseConfig(ZERO_K00=True, ZERO_TEM00_GOUY=True)
-        
+
         # beam tracing attributes
         self._trace_forest = ctracer.TraceForest(self)
         self._rebuild_trace_forest = True
@@ -1200,7 +1208,19 @@ class Model:
     def _do_reduce_attr(self, attrs):
         from functools import reduce
 
-        return reduce(getattr, attrs, self)
+        # First try direct attributes (for components etc.).
+        try:
+            return reduce(getattr, attrs, self)
+        except AttributeError:
+            pass
+
+        # Now try spaces.
+        try:
+            return reduce(getattr, attrs, self.spaces)
+        except AttributeError:
+            pass
+
+        raise ModelAttributeError(attrs)
 
     def add(self, obj):
         """Adds an element (or sequence of elements) to the model - these can be
@@ -1461,7 +1481,7 @@ class Model:
             coupling_type=owner.coupling_type(From, To),
         )
 
-    def parse(self, text):
+    def parse(self, text, spec=None):
         """Parses kat script and adds the resulting objects to the model.
 
         Parameters
@@ -1469,31 +1489,41 @@ class Model:
         text : :py:class:`str`
             The kat script to parse.
 
+        spec : :class:`.spec.BaseSpec`, optional
+            The language specification to use. Defaults to :class:`.script.spec.KatSpec`.
+
         See Also
         --------
-        parse_legacy : Parse Finesse 2 style files.
-        parse_file : Parse a file
-        parse_legacy_file : Parse a Finesse 2 style file
+        parse_file : Parse script file.
+        parse_legacy : Parse Finesse 2 kat script.
+        parse_legacy_file : Parse Finesse 2 kat script file.
         """
         from .script import parse
 
-        parse(text, model=self)
+        parse(text, model=self, spec=spec)
 
-    def parse_file(self, path):
+    def parse_file(self, path, spec=None):
         """Parses kat script from a file and adds the resulting objects to the model.
 
         Parameters
         ----------
-        path : :py:class:`str`
-            The kat file path to parse.
+        path : str or :py:class:`io.FileIO`
+            The path or file object to read kat script from. If an open file object is passed, it
+            will be read from and left open. If a path is passed, it will be opened, read from, then
+            closed.
+
+        spec : :class:`.spec.BaseSpec`, optional
+            The language specification to use. Defaults to :class:`.script.spec.KatSpec`.
 
         See Also
         --------
-        parse : Base parse function.
+        parse : Parse script.
+        parse_legacy : Parse Finesse 2 kat script.
+        parse_legacy_file : Parse Finesse 2 kat script file.
         """
         from .script import parse_file
 
-        parse_file(path, model=self)
+        parse_file(path, model=self, spec=spec)
 
     def parse_legacy(self, text):
         """Parses legacy (Finesse 2) kat script and adds the resulting objects to the model.
@@ -1505,7 +1535,9 @@ class Model:
 
         See Also
         --------
-        parse : Base parse function.
+        parse_legacy_file : Parse Finesse 2 kat script file.
+        parse : Parse Finesse 3 kat script.
+        parse_file : Parse Finesse 3 kat script file.
         """
         from .script import parse_legacy
 
@@ -1517,24 +1549,23 @@ class Model:
 
         Parameters
         ----------
-        path : :py:class:`str`
-            The kat file path to parse.
+        path : str or :py:class:`io.FileIO`
+            The path or file object to read kat script from. If an open file object is passed, it
+            will be read from and left open. If a path is passed, it will be opened, read from, then
+            closed.
 
         See Also
         --------
-        parse : Base parse function.
+        parse_legacy : Parse Finesse 2 kat script.
+        parse : Parse Finesse 3 kat script.
+        parse_file : Parse Finesse 3 kat script file.
         """
         from .script import parse_legacy_file
 
         parse_legacy_file(path, model=self)
 
-    def unparse(self, **kwargs):
+    def unparse(self):
         """Serialise the model to kat script.
-
-        Other Parameters
-        ----------------
-        **kwargs
-            Keyword arguments supported by :meth:`unparse`.
 
         Returns
         -------
@@ -1543,24 +1574,21 @@ class Model:
         """
         from .script import unparse
 
-        return unparse(self, **kwargs)
+        return unparse(self)
 
-    def unparse_file(self, path, **kwargs):
+    def unparse_file(self, path):
         """Serialise the model to kat script in a file.
 
         Parameters
         ----------
-        path : str
-            The kat file path to parse.
-
-        Other Parameters
-        ----------------
-        **kwargs
-            Keyword arguments supported by :meth:`unparse_file`.
+        path : str or :py:class:`io.FileIO`
+            The path or file object to write kat script to. If an open file object is passed, it
+            will be written to and left open. If a path is passed, it will be opened, written to,
+            then closed.
         """
         from .script import unparse_file
 
-        return unparse_file(path, self, **kwargs)
+        return unparse_file(path, self)
 
     def merge(
         self, other, from_comp, from_port, to_comp, to_port, name=None, L=0, nr=1
@@ -2078,7 +2106,7 @@ class Model:
         self.__network = nx.DiGraph(self.__network)
         self.__toggle_param_locks(False)
         self.__is_built = False
-        self._on_unbuild() # fire event
+        self._on_unbuild()  # fire event
 
     def run(self):
         """
@@ -2089,7 +2117,11 @@ class Model:
         sol : Solution Object
             Solution to the analysis being performed
         """
-        s = self.analysis.run(self)
+        from .analysis.actions import Noxaxis
+
+        analysis = self.analysis or Noxaxis()
+
+        s = analysis.run(self)
         # Return first actual solution for something rather than base
         # unless there's multiple children
         while type(s) is BaseSolution and len(s.children) == 1:
@@ -2223,7 +2255,7 @@ class Model:
         if frequencies:
             raise NotImplementedError("Custom frequencies not implemented yet")
 
-        self.__pre_build_checks()        
+        self.__pre_build_checks()
         self._on_pre_build()
 
         nx.freeze(self.network)
@@ -3207,7 +3239,7 @@ class Model:
 
 
 def _invalid_trace_reason(cavities=None):
-    msg = f"""Unable to perform a beam trace!
+    msg = """Unable to perform a beam trace!
 
 - No manually set beam parameters have been specified.
         """

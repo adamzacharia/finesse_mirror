@@ -1,6 +1,5 @@
 from libc.stdlib cimport free, calloc
 from libc.string cimport memcpy
-
 from cpython.ref cimport Py_XINCREF, Py_XDECREF
 
 from collections import defaultdict, ChainMap
@@ -13,6 +12,7 @@ from .parameter cimport (
     ParameterState,
     GeometricParameter,
 )
+from .exceptions import ModelParameterDefaultValueError
 
 
 LOGGER = logging.getLogger(__name__)
@@ -237,11 +237,7 @@ class ModelElement:
             If there is no default model parameter set for this element.
         """
         if self.default_model_parameter is None:
-            # Note: can't be AttributeError because ModelParameterReferenceClosure ignores them.
-            raise ValueError(
-                f"{self.name} cannot be referenced because {self.__class__.__name__} has no "
-                f"default model parameter"
-            )
+            raise ModelParameterDefaultValueError(self)
 
         return getattr(self, self.default_model_parameter).ref
 

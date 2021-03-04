@@ -295,8 +295,7 @@ class Symbol(abc.ABC):
         return sympy2finesse(sympy.simplify(), refs)
 
 class Constant(Symbol):
-    """
-    Defines a constant symbol that can be used in symbolic math.
+    """Defines a constant symbol that can be used in symbolic math.
 
     Parameters
     ----------
@@ -323,6 +322,14 @@ class Constant(Symbol):
         else:
             return False
 
+    def __hash__(self):
+        """Constant hash.
+
+        This is used by the tokenizer. Constants are by definition immutable.
+        """
+        # Add the class to reduce chance of hash collisions.
+        return hash((type(self), self.value))
+
     def eval(self, **kwargs):
         return self.__value
 
@@ -332,6 +339,24 @@ CONSTANTS = {
     "pi": Constant(constants.PI, name="π"),
     "c": Constant(constants.C_LIGHT, name="c"),
 }
+
+
+class Resolving(Symbol):
+    """A special symbol that represents a symbol that is not yet resolved.
+
+    This is used in the parser to support self-referencing parameters.
+
+    An error is thrown if the value is attempted to be read.
+    """
+    def eval(self, **kwargs):
+        raise RuntimeError(
+            "an attempt has been made to read the value of a resolving symbol (hint: symbols "
+            "should not evaluated until parsing has fully finished)"
+        )
+
+    @property
+    def name(self):
+        return "RESOLVING"
 
 
 class Variable(Symbol):

@@ -19,13 +19,13 @@ def model_plane_wave():
         s sCAV ITM.p2 ETM.p1 L=1
         m ETM R=1 T=0 phi=1 Rc=2
 
-        fsig 1
         sgen sig ETM.mech.z 1 0
 
         pd1 REFL_I ITM.p1.o &EOM.f 0
         pd2 REFL_I_fsig ITM.p1.o &EOM.f 0 &fsig.f
 
-        xaxis ETM.phi lin -10 10 10000
+        fsig(1)
+        xaxis(ETM.phi, lin, -10, 10, 10000)
         """
     )
 
@@ -39,17 +39,16 @@ def sol_plane_wave(model_plane_wave):
 
 @pytest.fixture
 def sol_hom(model_plane_wave):
-    kat = model_plane_wave.deepcopy()
-    kat.parse(
+    model_plane_wave.parse(
         """
         cav c1 ITM.p2.o
-        modes maxtem=1
+        modes(maxtem=1)
         """
     )
-    kat.L0.tem(0, 0, 1, 0)
-    kat.L0.tem(0, 1, 0.1, 0)
+    model_plane_wave.L0.tem(0, 0, 1, 0)
+    model_plane_wave.L0.tem(0, 1, 0.1, 0)
 
-    return kat.run()
+    return model_plane_wave.run()
 
 
 def test_plane_wave_equal(sol_plane_wave):

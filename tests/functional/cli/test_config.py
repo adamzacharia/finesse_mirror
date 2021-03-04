@@ -5,6 +5,8 @@ from finesse.__main__ import config, config_reset
 from finesse.config import FinesseConfig
 from .util import sanitized_output
 
+pytestmark = pytest.mark.skip(reason="doesn't reset global state - see #260")
+
 
 @pytest.fixture(scope="module")
 def dumped_config(request, cli):

@@ -13,15 +13,10 @@ def modulator_model_out():
 
         s s0 L0.p1 EOM1.p1
 
-        mod EOM1 (
-            f=9M
-            midx=0.1
-            order=1
-            mod_type=pm
-        )
+        mod EOM1 f=9M midx=0.1 order=1 mod_type=pm
 
         pd2 PD2 EOM1.p2.o 9M 0 10
-        fsig 10
+        fsig(10)
         sgen sig L0.amp.i 1 0
 
         ad icu  EOM1.p1.i &fsig.f

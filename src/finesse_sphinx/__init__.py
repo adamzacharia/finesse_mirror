@@ -15,15 +15,23 @@ from collections.abc import Callable
 from inspect import isclass, getabsfile
 from docutils.statemachine import ViewList
 from sphinx import addnodes
-from sphinx.ext.autodoc import bool_option
 from sphinx.directives import ObjectDescription
 from sphinx.domains import Domain, Index
 from sphinx.roles import XRefRole
 from sphinx.util.nodes import make_refnode
 from numpydoc.docscrape_sphinx import get_doc_object
 from finesse.script.spec import KatSpec
+from finesse.script.generator import KatSyntaxUnparser
 
-__version__ = "0.4.0"
+__version__ = "0.5.0"
+
+_SPEC = KatSpec()
+_SYNTAXGEN = KatSyntaxUnparser()
+
+
+def kat_syntax(adapter):
+    """Build kat syntax string for `adapter`."""
+    return _SYNTAXGEN.syntax(adapter)
 
 
 class InstructionDirective(ObjectDescription, metaclass=abc.ABCMeta):
@@ -33,16 +41,13 @@ class InstructionDirective(ObjectDescription, metaclass=abc.ABCMeta):
 
     has_content = True
     required_arguments = 1
-    option_spec = {"show_short_syntax": bool_option}
-
-    spec = KatSpec()
 
     # Compatibility setting with numpydoc's numpydoc_use_blockquotes.
     USE_BLOCKQUOTES = True
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.adapter = self.spec.directives[self.arguments[0]]
+        self.adapter = _SPEC.directives[self.arguments[0]]
 
     @property
     def doc_obj(self):
@@ -113,8 +118,6 @@ class InstructionDirective(ObjectDescription, metaclass=abc.ABCMeta):
         required_params = []
         optional_params = []
 
-        show_full = "show_short_syntax" not in self.options
-
         ptype = self.adapter.ptype
 
         for param_name, param_type, param_doc in self.doc_obj["Parameters"]:
@@ -142,7 +145,7 @@ class InstructionDirective(ObjectDescription, metaclass=abc.ABCMeta):
         add_text("\n\n")
         add_text("::")
         add_text("\n\n")
-        add_text(indent(f"{self.adapter.syntax(full=show_full)}", "  ",))
+        add_text(indent(f"{kat_syntax(self.adapter)}", "  ",))
         add_text("\n\n")
 
         # Add parameters.

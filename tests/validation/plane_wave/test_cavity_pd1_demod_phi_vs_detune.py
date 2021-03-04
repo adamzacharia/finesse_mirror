@@ -16,12 +16,7 @@ def detuned_model_out():
         l L0 P=1
 
         s s0 L0.p1 EOM1.p1
-        mod EOM1 (
-            f=100M
-            midx=0.1
-            order=1
-            mod_type=pm
-        )
+        mod EOM1 f=100M midx=0.1 order=1 mod_type=pm
 
         s s1 EOM1.p2 ITM.p1 L=1
 

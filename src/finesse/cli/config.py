@@ -99,6 +99,6 @@ def config_reset(ctx):
     try:
         FinesseConfig.write_user_config(force=True)
     except Exception as e:
-        state.print_error("ERROR:", e)
+        state.print_error(e, title="ERROR:")
 
-    state.print(f"Successfully reset user configuration.", fg="green", bold=True)
+    state.print("Successfully reset user configuration.", fg="green", bold=True)

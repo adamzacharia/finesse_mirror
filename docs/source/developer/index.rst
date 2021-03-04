@@ -10,3 +10,4 @@ Developer Guide
     code_style
     testing/index
     testing/analytics/index
+    parser/index
