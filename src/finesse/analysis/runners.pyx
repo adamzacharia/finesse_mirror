@@ -150,7 +150,7 @@ def run_axes_scan(
             # PRE STEP
             # ------------------------------------------------------
             if pre_step is not None:
-                pre_step.do(state)
+                pre_step._do(state)
             # ------------------------------------------------------
             # DO STEP
             # ------------------------------------------------------
@@ -184,7 +184,7 @@ def run_axes_scan(
             solution.update(step, mask_this_point)
 
             if post_step is not None:
-                post_step.do(state)
+                post_step._do(state)
 
             # ------------------------------------------------------
 

@@ -375,7 +375,7 @@ class StepParamND(Action):
             self.axes,
             params,
         )
-        
+        offsets = np.array(params, dtype=np.float64) * self.relative
         # Make new folder structure in solution if we have any actions
         # that branch off.
         pre_step = Folder("pre_step", self.pre_step, sol) if self.pre_step else None
@@ -384,7 +384,7 @@ class StepParamND(Action):
             state,
             self.axes,
             params,
-            np.array(params, dtype=np.float64),
+            offsets,
             self.out_shape,
             sol,
             pre_step,
