@@ -1,1 +1,0 @@
-"""Generator unit tests."""
