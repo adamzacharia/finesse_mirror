@@ -206,11 +206,12 @@ cdef void knm_ws_init(
     kws.is_mm_changing = is_mismatch_changing
     kws.is_alignment_changing = is_alignment_changing
 
-    kws.cpow_cache_size = maxtem + 1
-    kws.F_pow_cache = <complex_t*> calloc(kws.cpow_cache_size, sizeof(complex_t))
-    kws.FS_pow_cache = <complex_t*> calloc(kws.cpow_cache_size, sizeof(complex_t))
-    kws.X_pow_cache = <complex_t*> calloc(kws.cpow_cache_size, sizeof(complex_t))
-    kws.XS_pow_cache = <complex_t*> calloc(kws.cpow_cache_size, sizeof(complex_t))
+    kws.pow_cache_size = maxtem + 1
+    kws.F_pow_cache = <complex_t*> calloc(kws.pow_cache_size, sizeof(complex_t))
+    kws.FS_pow_cache = <complex_t*> calloc(kws.pow_cache_size, sizeof(complex_t))
+    kws.X_pow_cache = <complex_t*> calloc(kws.pow_cache_size, sizeof(complex_t))
+    kws.XS_pow_cache = <complex_t*> calloc(kws.pow_cache_size, sizeof(complex_t))
+    kws.K0_plus1_pow_cache = <double*> calloc(kws.pow_cache_size, sizeof(double))
 
     # Compute all of the workspace parameters - i.e. both mismatch
     # and misalignment terms, as well as other quantities like the
@@ -222,30 +223,34 @@ cdef void knm_ws_free(knm_bh_workspace* kws) nogil:
     if kws.FS_pow_cache != NULL: free(kws.FS_pow_cache)
     if kws.X_pow_cache != NULL: free(kws.X_pow_cache)
     if kws.XS_pow_cache != NULL: free(kws.XS_pow_cache)
+    if kws.K0_plus1_pow_cache != NULL: free(kws.K0_plus1_pow_cache)
 
 cdef void knm_ws_reset_mm_cpow_caches(knm_bh_workspace* kws) nogil:
     cdef Py_ssize_t i
 
-    memset(kws.F_pow_cache, 0, kws.cpow_cache_size * sizeof(complex_t))
-    memset(kws.FS_pow_cache, 0, kws.cpow_cache_size * sizeof(complex_t))
+    memset(kws.F_pow_cache, 0, kws.pow_cache_size * sizeof(complex_t))
+    memset(kws.FS_pow_cache, 0, kws.pow_cache_size * sizeof(complex_t))
+    memset(kws.K0_plus1_pow_cache, 0, kws.pow_cache_size * sizeof(double))
     kws.F_pow_cache[0] = 1.0 + 0.0j
     kws.FS_pow_cache[0] = 1.0 + 0.0j
+    kws.K0_plus1_pow_cache[0] = sqrt(1.0 + kws.K0)
 
     if not kws.matched:
-        for i in range(1, kws.cpow_cache_size):
+        for i in range(1, kws.pow_cache_size):
             kws.F_pow_cache[i] = kws.F * kws.F_pow_cache[i - 1]
             kws.FS_pow_cache[i] = kws.FS * kws.FS_pow_cache[i - 1]
+            kws.K0_plus1_pow_cache[i] = (1.0 + kws.K0) * kws.K0_plus1_pow_cache[i - 1]
 
 cdef void knm_ws_reset_alignment_cpow_caches(knm_bh_workspace* kws) nogil:
     cdef Py_ssize_t i
 
-    memset(kws.X_pow_cache, 0, kws.cpow_cache_size * sizeof(complex_t))
-    memset(kws.XS_pow_cache, 0, kws.cpow_cache_size * sizeof(complex_t))
+    memset(kws.X_pow_cache, 0, kws.pow_cache_size * sizeof(complex_t))
+    memset(kws.XS_pow_cache, 0, kws.pow_cache_size * sizeof(complex_t))
     kws.X_pow_cache[0] = 1.0 + 0.0j
     kws.XS_pow_cache[0] = 1.0 + 0.0j
 
     if not kws.aligned:
-        for i in range(1, kws.cpow_cache_size):
+        for i in range(1, kws.pow_cache_size):
             kws.X_pow_cache[i] = kws.X * kws.X_pow_cache[i - 1]
             kws.XS_pow_cache[i] = kws.XS * kws.XS_pow_cache[i - 1]
 
@@ -293,18 +298,18 @@ cdef void knm_ws_recompute_mismatch(knm_bh_workspace* kws, complex_t q1, complex
 cdef void knm_ws_recompute_misalignment(knm_bh_workspace* kws, double beta) nogil:
     cdef:
         double Theta, gg0, z2z0
-        complex_t x1, x2
+        complex_t x1, x2, exponent
 
     kws.gamma = kws.beta_factor * beta
     kws.aligned = kws.gamma == 0.0
     if kws.aligned:
         kws.X = COMPLEX_0
         kws.XS = COMPLEX_0
-        kws.ex = COMPLEX_0
 
         # These won't be used when system is aligned but here they
         # will be initialised to correct corresponding values in
         # case they get accessed accidentally at some point
+        kws.ex = 1.0
         kws.ex_cos_phase = 1.0
         kws.ex_sin_phase = 0.0
     else:
@@ -328,14 +333,15 @@ cdef void knm_ws_recompute_misalignment(knm_bh_workspace* kws, double beta) nogi
         #          = (z2 - i*zr) * (gamma / w0) / sqrt(1 + K*)
         kws.XS = gg0 * x1 * kws.k1
         # This is the exponent of the E^(x) equation seen in Bayer-Helms...
-        kws.ex = 0.5 * kws.XS * kws.X
+        exponent = 0.5 * kws.XS * kws.X
 
-        # and these correspond to the imag term of E^(x)
+        # ... and these correspond to the terms of E^(x)
         # i.e. exp(-ex) = exp(-Re(ex)) * exp(-i*Im(ex))
         #               = exp(-Re(ex)) * (cos(Im(ex)) - i*sin(Im(ex)))
         # we pre-calculate these for efficiency so that crotate2 can be used in k_mm
-        kws.ex_cos_phase = cos(cimag(kws.ex))
-        kws.ex_sin_phase = -sin(cimag(kws.ex))
+        kws.ex = exp(-creal(exponent))
+        kws.ex_cos_phase = cos(cimag(exponent))
+        kws.ex_sin_phase = -sin(cimag(exponent))
 
     knm_ws_reset_alignment_cpow_caches(kws)
 
@@ -346,8 +352,9 @@ cdef void knm_ws_recompute_misalignment(knm_bh_workspace* kws, double beta) nogi
 
 cdef void fast_compute_refl_knm_matrix_bh(
     knm_bh_workspace* kws_x, knm_bh_workspace* kws_y,
-    const int[:, ::1] homs,
+    const int* homs,
     complex_t* out,
+    Py_ssize_t Nhoms,
 ):
     """Compute a reflection Bayer-Helms scattering matrix in a very highly
     optimised way. Does a single pass over the matrix: computing
@@ -359,56 +366,32 @@ cdef void fast_compute_refl_knm_matrix_bh(
     to do any slow converting to memory-views from matrix pointers.
     """
     cdef:
-        Py_ssize_t N = homs.shape[0]
-        Py_ssize_t i
+        Py_ssize_t i, j
 
-    if N < 50:
-        for i in range(N):
-            _fast_refl_bayer_helms_outer_loop(
-                out, homs, kws_x, kws_y, i, N
-            )
-    else:
-        for i in prange(N, nogil=True, schedule="static"):
-            _fast_refl_bayer_helms_outer_loop(
-                out, homs, kws_x, kws_y, i, N
-            )
+        int n1, m1, n2, m2
+        complex_t coeff, coeff_rg, coeff_y_refl
 
-cdef void _fast_refl_bayer_helms_outer_loop(
-    complex_t* out,
-    const int[:, ::1] homs,
-    knm_bh_workspace* kws_x, knm_bh_workspace* kws_y,
-    Py_ssize_t outer_index,
-    Py_ssize_t N
-) nogil:
-    """Reflection scatter matrix so we apply minus sign flip to
-    odd sagittal modes here."""
-    cdef:
-        Py_ssize_t n1, n2, m1, m2
-        Py_ssize_t i = outer_index
-        Py_ssize_t j
+    for i in prange(Nhoms, nogil=True, schedule="static"):
+        n1 = homs[2 * i]
+        m1 = homs[2 * i + 1]
+        for j in range(Nhoms):
+            n2 = homs[2 * j]
+            m2 = homs[2 * j + 1]
 
-        complex_t coeff
+            # Compute the coefficent per BH
+            coeff = k_nmnm(n1, m1, n2, m2, kws_x, kws_y)
+            # Reverse the Gouy phase in-place
+            coeff_rg = rev_gouy(coeff, n1, m1, n2, m2, kws_x, kws_y)
+            # Flip sign of odd-order sagittal modes
+            coeff_y_refl = msign(n2) * coeff_rg
 
-    n1 = homs[i][0]
-    m1 = homs[i][1]
-    for j in range(N):
-        n2 = homs[j][0]
-        m2 = homs[j][1]
-
-        # Compute the coefficent per BH
-        coeff = k_nmnm(n1, m1, n2, m2, kws_x, kws_y)
-        # Reverse the Gouy phase in-place
-        coeff = rev_gouy(coeff, n1, m1, n2, m2, kws_x, kws_y)
-
-        if msign(n2) == -1:
-            coeff *= -1
-
-        out[j*N + i] = coeff
+            out[j*Nhoms + i] = coeff_y_refl
 
 cdef void fast_compute_trns_knm_matrix_bh(
     knm_bh_workspace* kws_x, knm_bh_workspace* kws_y,
-    const int[:, ::1] homs,
+    const int* homs,
     complex_t* out,
+    Py_ssize_t Nhoms,
 ):
     """Compute a transmission Bayer-Helms scattering matrix in a very highly
     optimised way. Does a single pass over the matrix: computing
@@ -419,53 +402,30 @@ cdef void fast_compute_trns_knm_matrix_bh(
     to do any slow converting to memory-views from matrix pointers.
     """
     cdef:
-        Py_ssize_t N = homs.shape[0]
-        Py_ssize_t i
+        Py_ssize_t i, j
 
-    if N < 50:
-        for i in range(N):
-            _fast_trns_bayer_helms_outer_loop(
-                out, homs, kws_x, kws_y, i, N
-            )
-    else:
-        for i in prange(N, nogil=True, schedule="static"):
-            _fast_trns_bayer_helms_outer_loop(
-                out, homs, kws_x, kws_y, i, N
-            )
+        int n1, m1, n2, m2
+        complex_t coeff, coeff_rg
 
-cdef void _fast_trns_bayer_helms_outer_loop(
-    complex_t* out,
-    const int[:, ::1] homs,
-    knm_bh_workspace* kws_x, knm_bh_workspace* kws_y,
-    Py_ssize_t outer_index,
-    Py_ssize_t N
-) nogil:
-    """Transmission scatter matrix so no minus sign flip for odd
-    sagittal modes."""
-    cdef:
-        Py_ssize_t n1, n2, m1, m2
-        Py_ssize_t i = outer_index
-        Py_ssize_t j
+    for i in prange(Nhoms, nogil=True, schedule="static"):
+        n1 = homs[2 * i]
+        m1 = homs[2 * i + 1]
+        for j in range(Nhoms):
+            n2 = homs[2 * j]
+            m2 = homs[2 * j + 1]
 
-        complex_t coeff
+            # Compute the coefficent per BH
+            coeff = k_nmnm(n1, m1, n2, m2, kws_x, kws_y)
+            # Reverse the Gouy phase in-place
+            coeff_rg = rev_gouy(coeff, n1, m1, n2, m2, kws_x, kws_y)
 
-    n1 = homs[i][0]
-    m1 = homs[i][1]
-    for j in range(N):
-        n2 = homs[j][0]
-        m2 = homs[j][1]
-
-        # Compute the coefficent per BH
-        coeff = k_nmnm(n1, m1, n2, m2, kws_x, kws_y)
-        # Reverse the Gouy phase in-place
-        coeff = rev_gouy(coeff, n1, m1, n2, m2, kws_x, kws_y)
-
-        out[j*N + i] = coeff
+            out[j*Nhoms + i] = coeff_rg
 
 cdef void fast_compute_refl_knm_matrix_bh__k00_zeroed(
     knm_bh_workspace* kws_x, knm_bh_workspace* kws_y,
-    const int[:, ::1] homs,
+    const int* homs,
     complex_t* out,
+    Py_ssize_t Nhoms,
 ):
     """Compute a reflection Bayer-Helms scattering matrix in a very highly
     optimised way. Does a single pass over the matrix: computing
@@ -478,64 +438,39 @@ cdef void fast_compute_refl_knm_matrix_bh__k00_zeroed(
     to do any slow converting to memory-views from matrix pointers.
     """
     cdef:
-        Py_ssize_t N = homs.shape[0]
-        Py_ssize_t i
+        Py_ssize_t i, j
+
+        int n1, m1, n2, m2
+        complex_t coeff, coeff_rg, coeff_rotate, coeff_y_refl
 
         complex_t k00 = k_nmnm(0, 0, 0, 0, kws_x, kws_y)
         double phase_k00 = carg(rev_gouy(k00, 0, 0, 0, 0, kws_x, kws_y))
         double cph = cos(phase_k00)
         double sph = -sin(phase_k00)
 
-    if N < 50:
-        for i in range(N):
-            _fast_refl_bayer_helms_outer_loop__k00_zeroed(
-                out, homs, kws_x, kws_y, cph, sph, i, N
-            )
-    else:
-        for i in prange(N, nogil=True, schedule="static"):
-            _fast_refl_bayer_helms_outer_loop__k00_zeroed(
-                out, homs, kws_x, kws_y, cph, sph, i, N
-            )
+    for i in prange(Nhoms, nogil=True, schedule="static"):
+        n1 = homs[2 * i]
+        m1 = homs[2 * i + 1]
+        for j in range(Nhoms):
+            n2 = homs[2 * j]
+            m2 = homs[2 * j + 1]
 
-cdef void _fast_refl_bayer_helms_outer_loop__k00_zeroed(
-    complex_t* out,
-    const int[:, ::1] homs,
-    knm_bh_workspace* kws_x, knm_bh_workspace* kws_y,
-    double cph, double sph,
-    Py_ssize_t outer_index,
-    Py_ssize_t N
-) nogil:
-    """Reflection scatter matrix so we apply minus sign flip to
-    odd sagittal modes here."""
-    cdef:
-        Py_ssize_t n1, n2, m1, m2
-        Py_ssize_t i = outer_index
-        Py_ssize_t j
+            # Compute the coefficent per BH
+            coeff = k_nmnm(n1, m1, n2, m2, kws_x, kws_y)
+            # Reverse the Gouy phase in-place
+            coeff_rg = rev_gouy(coeff, n1, m1, n2, m2, kws_x, kws_y)
+            # Rotate the coefficient by the negative phase of k0000
+            coeff_rotate = crotate2(coeff_rg, cph, sph)
+            # Flip sign of odd-order sagittal modes
+            coeff_y_refl = msign(n2) * coeff_rotate
 
-        complex_t coeff
-
-    n1 = homs[i][0]
-    m1 = homs[i][1]
-    for j in range(N):
-        n2 = homs[j][0]
-        m2 = homs[j][1]
-
-        # Compute the coefficent per BH
-        coeff = k_nmnm(n1, m1, n2, m2, kws_x, kws_y)
-        # Reverse the Gouy phase in-place
-        coeff = rev_gouy(coeff, n1, m1, n2, m2, kws_x, kws_y)
-        # Rotate the coefficient by the negative phase of k0000
-        coeff = crotate2(coeff, cph, sph)
-
-        if msign(n2) == -1:
-            coeff *= -1
-
-        out[j*N + i] = coeff
+            out[j*Nhoms + i] = coeff_y_refl
 
 cdef void fast_compute_trns_knm_matrix_bh__k00_zeroed(
     knm_bh_workspace* kws_x, knm_bh_workspace* kws_y,
-    const int[:, ::1] homs,
+    const int* homs,
     complex_t* out,
+    Py_ssize_t Nhoms,
 ):
     """Compute a transmission Bayer-Helms scattering matrix in a very highly
     optimised way. Does a single pass over the matrix: computing
@@ -547,56 +482,31 @@ cdef void fast_compute_trns_knm_matrix_bh__k00_zeroed(
     to do any slow converting to memory-views from matrix pointers.
     """
     cdef:
-        Py_ssize_t N = homs.shape[0]
-        Py_ssize_t i
+        Py_ssize_t i, j
+
+        int n1, m1, n2, m2
+        complex_t coeff, coeff_rg, coeff_rotate
 
         complex_t k00 = k_nmnm(0, 0, 0, 0, kws_x, kws_y)
         double phase_k00 = carg(rev_gouy(k00, 0, 0, 0, 0, kws_x, kws_y))
         double cph = cos(phase_k00)
         double sph = -sin(phase_k00)
 
-    if N < 50:
-        for i in range(N):
-            _fast_trns_bayer_helms_outer_loop__k00_zeroed(
-                out, homs, kws_x, kws_y, cph, sph, i, N
-            )
-    else:
-        for i in prange(N, nogil=True, schedule="static"):
-            _fast_trns_bayer_helms_outer_loop__k00_zeroed(
-                out, homs, kws_x, kws_y, cph, sph, i, N
-            )
+    for i in prange(Nhoms, nogil=True, schedule="static"):
+        n1 = homs[2 * i]
+        m1 = homs[2 * i + 1]
+        for j in range(Nhoms):
+            n2 = homs[2 * j]
+            m2 = homs[2 * j + 1]
 
-cdef void _fast_trns_bayer_helms_outer_loop__k00_zeroed(
-    complex_t* out,
-    const int[:, ::1] homs,
-    knm_bh_workspace* kws_x, knm_bh_workspace* kws_y,
-    double cph, double sph,
-    Py_ssize_t outer_index,
-    Py_ssize_t N
-) nogil:
-    """Transmission scatter matrix so no minus sign flip for odd
-    sagittal modes."""
-    cdef:
-        Py_ssize_t n1, n2, m1, m2
-        Py_ssize_t i = outer_index
-        Py_ssize_t j
+            # Compute the coefficent per BH
+            coeff = k_nmnm(n1, m1, n2, m2, kws_x, kws_y)
+            # Reverse the Gouy phase in-place
+            coeff_rg = rev_gouy(coeff, n1, m1, n2, m2, kws_x, kws_y)
+            # Rotate the coefficient by the negative phase of k0000
+            coeff_rotate = crotate2(coeff_rg, cph, sph)
 
-        complex_t coeff
-
-    n1 = homs[i][0]
-    m1 = homs[i][1]
-    for j in range(N):
-        n2 = homs[j][0]
-        m2 = homs[j][1]
-
-        # Compute the coefficent per BH
-        coeff = k_nmnm(n1, m1, n2, m2, kws_x, kws_y)
-        # Reverse the Gouy phase in-place
-        coeff = rev_gouy(coeff, n1, m1, n2, m2, kws_x, kws_y)
-        # Rotate the coefficient by the negative phase of k0000
-        coeff = crotate2(coeff, cph, sph)
-
-        out[j*N + i] = coeff
+            out[j*Nhoms + i] = coeff_rotate
 
 
 ### Function for computing BH matrix with no modifications. ###
@@ -635,7 +545,7 @@ cdef void _bayer_helms_outer_loop(
     Py_ssize_t N
 ) nogil:
     cdef:
-        Py_ssize_t n1, n2, m1, m2
+        int n1, m1, n2, m2
         Py_ssize_t i = outer_index
         Py_ssize_t j
 
@@ -774,7 +684,7 @@ cdef complex_t k_mm(
     else:
         out2 = (
             cpow_re(1.0 + kws.K_conj, 0.5 * (-m1 - m2 -1)) *
-            sqrt(factorial(m1) * factorial(m2) * (1 + kws.K0)**(m1 + 0.5))
+            sqrt(factorial(m1) * factorial(m2) * kws.K0_plus1_pow_cache[m1])
         )
 
     sg = S_g(kws, m1, m2)
@@ -783,8 +693,8 @@ cdef complex_t k_mm(
     if kws.aligned:
         return out1 * out2 * (sg - su)
 
-    # See comments at end of knm_ws_recompute_mismatch for description
-    return out1 * exp(-creal(kws.ex)) * crotate2(
+    # See comments at end of knm_ws_recompute_misalignment for description
+    return out1 * kws.ex * crotate2(
         out2 * (sg - su), kws.ex_cos_phase, kws.ex_sin_phase
     )
 
@@ -795,11 +705,6 @@ cdef complex_t S_g(knm_bh_workspace* kws, int m1, int m2) nogil:
         complex_t nom1, nom2
         double denom1, denom2
         int i, j, k # loop indices
-
-        complex_t X = kws.X
-        complex_t XS = kws.XS
-        complex_t F = kws.F
-        complex_t FS = kws.FS
 
     if m1 == 0 or m1 == 1:
         s1 = 0
@@ -853,11 +758,6 @@ cdef complex_t S_u(knm_bh_workspace* kws, int m1, int m2) nogil:
         complex_t nom1, nom2
         double denom1, denom2
         int i, j, k # loop indices
-
-        complex_t X = kws.X
-        complex_t XS = kws.XS
-        complex_t F = kws.F
-        complex_t FS = kws.FS
 
     if m1 == 0 or m2 == 0:
         return COMPLEX_0

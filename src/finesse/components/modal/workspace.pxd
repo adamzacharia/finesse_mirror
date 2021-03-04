@@ -35,7 +35,7 @@ cdef struct KnmInfo:
     DenseZMatrix *mtx
     # Pointer to bayerhelms scatter matrix function to use
     # -> see end of set_knm_info definition for details
-    void (*bhelms_mtx_func)(knm_bh_workspace*, knm_bh_workspace*, const int[:, ::1], complex_t*)
+    void (*bhelms_mtx_func)(knm_bh_workspace*, knm_bh_workspace*, const int*, complex_t*, Py_ssize_t)
     # Pointer to buffer of knm loss data
     double* loss
 
