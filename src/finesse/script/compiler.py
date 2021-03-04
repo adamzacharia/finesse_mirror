@@ -484,7 +484,7 @@ class KatCompiler:
             value = model.reduce_get_attr(target)
             LOGGER.debug(f"parameter {node} targets {target} by value")
         elif nodetype == KatNodeType.PARAMETER_REFERENCE:
-            source_directive_path = self.graph.path_branch_base(node)
+            source_directive_path = self.graph.branch_base(node)
 
             if self.graph.has_edge(source_directive_path, node):
                 # This is a reference to another parameter in the same element.
@@ -596,17 +596,25 @@ class KatCompiler:
                         e, self.script, argument_node, adapter, self.graph
                     ) from e
 
-                self_references = [
-                    node
-                    for node in self.graph.out_edge_target_nodes_by_edge_type(
-                        argument_node, KatEdgeType.DEPENDENCY
-                    )
-                    if self.graph.path_branch_base(node) == argument_node
-                ]
+                # Get all nodes connected to this argument node by a DEPENDENCY edge, where the
+                # node is a subbranch of the argument node.
+                self_references = self.graph.filter_dependent_nodes(
+                    argument_node,
+                    key=lambda refnode, _: self.graph.branch_base(refnode)
+                    == argument_node,
+                )
 
                 if self_references:
+                    # Convert to a list because we'll iterate multiple times.
+                    self_references = list(self_references)
+
+                    # Delete graph dependencies so that references resolve when we build again.
+                    for target in self_references:
+                        LOGGER.debug(f"breaking dependency {argument_node} -> {target}")
+                        self.graph.remove_edge(argument_node, target)
+
                     for self_ref_path in self_references:
-                        self_ref_param_path = self.graph.path_branch_base(
+                        self_ref_param_path = self.graph.branch_base(
                             self_ref_path, argument_node
                         )
 
@@ -622,21 +630,6 @@ class KatCompiler:
                             for param in item.parameters
                             if param.name == sigparam.name
                         )
-
-                        # Delete dependencies so that references resolve this time. Note that we
-                        # can't just remove the edge (arguemnt_node, self_ref_path) because the
-                        # expression may contain other nested references.
-                        dependencies = self.graph.filter_dependent_nodes(
-                            argument_node,
-                            key=lambda node, _: self.graph.is_subpath(
-                                node, argument_node
-                            ),
-                        )
-                        for target in dependencies:
-                            LOGGER.debug(
-                                f"breaking dependency {argument_node} -> {target}"
-                            )
-                            self.graph.remove_edge(argument_node, target)
 
                         LOGGER.debug(f"resolving self-referencing {param.full_name}")
                         try:

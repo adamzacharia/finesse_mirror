@@ -64,7 +64,7 @@ class KatGraph(nx.DiGraph):
             if data["type"] != KatEdgeType.DEPENDENCY:
                 continue
 
-            source_directive = self.path_branch_base(source_argument)
+            source_directive = self.branch_base(source_argument)
             graph.add_edge(target_directive, source_directive, **data)
 
         return graph
@@ -210,18 +210,17 @@ class KatGraph(nx.DiGraph):
         return f"{parent_path}.{name}"
 
     @classmethod
-    def path_branch_base(cls, path, reference=ROOT_NODE_NAME):
-        """The base node name of `path`'s branch."""
+    def branch_base(cls, path, reference=ROOT_NODE_NAME):
+        """The branch base node name for `path`, relative to `reference`."""
         prefix = f"{reference}."
-
-        assert path.startswith(prefix), f"{path} must start with {prefix}"
+        assert cls.is_subpath(path, prefix), f"{path} must start with {prefix}"
         path = path[len(prefix) :]
         return f"{prefix}{path.split('.')[0]}"
 
     @classmethod
-    def is_subpath(cls, path, parent):
-        """Check if `path` is a subpath of `parent`."""
-        return path.startswith(parent)
+    def is_subpath(cls, path, reference):
+        """Check if `path` is a subpath of `reference`."""
+        return path.startswith(reference)
 
     def param_target_element_path(self, target):
         """The owning element path for `target`.
