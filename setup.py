@@ -339,7 +339,7 @@ setup(
         ]
     },
     # requirements
-    python_requires=">=3.7",
+    python_requires=">=3.8",
     install_requires=REQUIRES,
     setup_requires=["setuptools_scm", "numpy"],
     extras_require=EXTRAS,

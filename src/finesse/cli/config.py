@@ -44,11 +44,7 @@ def config(ctx, paths, dump, table_format):
             bold=True,
         )
 
-        # FIXME: Python 3.7 dicts are guaranteed ordered but don't implement __reversed__ until 3.8.
-        # Remove the use of OrderedDict here once Finesse 3.8 is the minimum requirement (see #197).
-        from collections import OrderedDict
-
-        configs = OrderedDict(FinesseConfig.user_config_paths()).items()
+        configs = FinesseConfig.user_config_paths().items()
 
         for priority, (_, path) in enumerate(reversed(configs), start=1):
             mark = "✓" if path.exists() else "✗"
