@@ -1,20 +1,20 @@
 """Kat script series analysis generator unit tests."""
 
 import pytest
-from finesse.analysis.actions import Serial, Xaxis
+from finesse.analysis.actions import Series, Xaxis
 
 
 @pytest.fixture(scope="module")
 def series_analysis__one_child(analysis_model):
-    """Serial action fixture with one child action."""
-    analysis_model.analysis = Serial(
+    """Series action fixture with one child action."""
+    analysis_model.analysis = Series(
         Xaxis(
             "m1.phi",
             "lin",
             0,
             90,
             100,
-            offset=True,
+            relative=True,
             name="myxaxis",
             pre_step=Xaxis("m1.phi", "lin", 0, 90, 100),
             post_step=Xaxis("m1.phi", "lin", 0, 90, 100),
@@ -27,15 +27,15 @@ def series_analysis__one_child(analysis_model):
 
 @pytest.fixture(scope="module")
 def series_analysis__two_children(analysis_model):
-    """Serial action fixture with two child actions."""
-    analysis_model.analysis = Serial(
+    """Series action fixture with two child actions."""
+    analysis_model.analysis = Series(
         Xaxis(
             "m1.phi",
             "lin",
             0,
             90,
             100,
-            offset=True,
+            relative=True,
             name="myxaxis1",
             pre_step=Xaxis("m1.phi", "lin", 0, 90, 100),
             post_step=Xaxis("m1.phi", "lin", 0, 90, 100),
@@ -47,7 +47,7 @@ def series_analysis__two_children(analysis_model):
             90,
             0,
             100,
-            offset=True,
+            relative=True,
             name="myxaxis2",
             pre_step=Xaxis("m2.phi", "lin", 0, 90, 100),
             post_step=Xaxis("m2.phi", "lin", 0, 90, 100),
@@ -60,28 +60,28 @@ def series_analysis__two_children(analysis_model):
 
 @pytest.fixture(scope="module")
 def series_analysis__nested(analysis_model):
-    """Serial action fixture with nested child actions."""
-    analysis_model.analysis = Serial(
+    """Series action fixture with nested child actions."""
+    analysis_model.analysis = Series(
         Xaxis(
             "m1.phi",
             "lin",
             0,
             90,
             100,
-            offset=True,
+            relative=True,
             name="myxaxis1",
             pre_step=Xaxis("m1.phi", "lin", 0, 90, 100),
             post_step=Xaxis("m1.phi", "lin", 0, 90, 100),
             on_complete=Xaxis("m1.phi", "lin", 0, 90, 100),
         ),
-        Serial(
+        Series(
             Xaxis(
                 "m2.phi",
                 "lin",
                 90,
                 0,
                 200,
-                offset=True,
+                relative=True,
                 name="myxaxis2",
                 pre_step=Xaxis("m2.phi", "lin", 0, 90, 100),
                 post_step=Xaxis("m2.phi", "lin", 0, 90, 100),
@@ -93,7 +93,7 @@ def series_analysis__nested(analysis_model):
                 180,
                 90,
                 300,
-                offset=True,
+                relative=True,
                 name="myxaxis3",
                 pre_step=Xaxis("m2.phi", "lin", 0, 90, 100),
                 post_step=Xaxis("m2.phi", "lin", 0, 90, 100),
@@ -116,7 +116,7 @@ def test_series_analysis__one_child(generator, series_analysis__one_child):
         0
         90
         100
-        offset=true
+        relative=true
         pre_step=xaxis (
             "m1.phi"
             lin
@@ -156,14 +156,14 @@ def test_series_analysis__one_child__full(generator, series_analysis__one_child)
         0
         90
         100
-        offset=true
+        relative=true
         pre_step=xaxis (
             "m1.phi"
             lin
             0
             90
             100
-            offset=false
+            relative=false
             pre_step=none
             post_step=none
             on_complete=none
@@ -175,7 +175,7 @@ def test_series_analysis__one_child__full(generator, series_analysis__one_child)
             0
             90
             100
-            offset=false
+            relative=false
             pre_step=none
             post_step=none
             on_complete=none
@@ -187,7 +187,7 @@ def test_series_analysis__one_child__full(generator, series_analysis__one_child)
             0
             90
             100
-            offset=false
+            relative=false
             pre_step=none
             post_step=none
             on_complete=none
@@ -210,7 +210,7 @@ def test_series_analysis__two_children(generator, series_analysis__two_children)
         0
         90
         100
-        offset=true
+        relative=true
         pre_step=xaxis (
             "m1.phi"
             lin
@@ -240,7 +240,7 @@ def test_series_analysis__two_children(generator, series_analysis__two_children)
         90
         0
         100
-        offset=true
+        relative=true
         pre_step=xaxis (
             "m2.phi"
             lin
@@ -280,14 +280,14 @@ def test_series_analysis__two_children__full(generator, series_analysis__two_chi
         0
         90
         100
-        offset=true
+        relative=true
         pre_step=xaxis (
             "m1.phi"
             lin
             0
             90
             100
-            offset=false
+            relative=false
             pre_step=none
             post_step=none
             on_complete=none
@@ -299,7 +299,7 @@ def test_series_analysis__two_children__full(generator, series_analysis__two_chi
             0
             90
             100
-            offset=false
+            relative=false
             pre_step=none
             post_step=none
             on_complete=none
@@ -311,7 +311,7 @@ def test_series_analysis__two_children__full(generator, series_analysis__two_chi
             0
             90
             100
-            offset=false
+            relative=false
             pre_step=none
             post_step=none
             on_complete=none
@@ -325,14 +325,14 @@ def test_series_analysis__two_children__full(generator, series_analysis__two_chi
         90
         0
         100
-        offset=true
+        relative=true
         pre_step=xaxis (
             "m2.phi"
             lin
             0
             90
             100
-            offset=false
+            relative=false
             pre_step=none
             post_step=none
             on_complete=none
@@ -344,7 +344,7 @@ def test_series_analysis__two_children__full(generator, series_analysis__two_chi
             0
             90
             100
-            offset=false
+            relative=false
             pre_step=none
             post_step=none
             on_complete=none
@@ -356,7 +356,7 @@ def test_series_analysis__two_children__full(generator, series_analysis__two_chi
             0
             90
             100
-            offset=false
+            relative=false
             pre_step=none
             post_step=none
             on_complete=none
@@ -379,7 +379,7 @@ def test_series_analysis__nested(generator, series_analysis__nested):
         0
         90
         100
-        offset=true
+        relative=true
         pre_step=xaxis (
             "m1.phi"
             lin
@@ -410,7 +410,7 @@ def test_series_analysis__nested(generator, series_analysis__nested):
             90
             0
             200
-            offset=true
+            relative=true
             pre_step=xaxis (
                 "m2.phi"
                 lin
@@ -440,7 +440,7 @@ def test_series_analysis__nested(generator, series_analysis__nested):
             180
             90
             300
-            offset=true
+            relative=true
             pre_step=xaxis (
                 "m2.phi"
                 lin
@@ -481,14 +481,14 @@ def test_series_analysis__nested__full(generator, series_analysis__nested):
         0
         90
         100
-        offset=true
+        relative=true
         pre_step=xaxis (
             "m1.phi"
             lin
             0
             90
             100
-            offset=false
+            relative=false
             pre_step=none
             post_step=none
             on_complete=none
@@ -500,7 +500,7 @@ def test_series_analysis__nested__full(generator, series_analysis__nested):
             0
             90
             100
-            offset=false
+            relative=false
             pre_step=none
             post_step=none
             on_complete=none
@@ -512,7 +512,7 @@ def test_series_analysis__nested__full(generator, series_analysis__nested):
             0
             90
             100
-            offset=false
+            relative=false
             pre_step=none
             post_step=none
             on_complete=none
@@ -527,14 +527,14 @@ def test_series_analysis__nested__full(generator, series_analysis__nested):
             90
             0
             200
-            offset=true
+            relative=true
             pre_step=xaxis (
                 "m2.phi"
                 lin
                 0
                 90
                 100
-                offset=false
+                relative=false
                 pre_step=none
                 post_step=none
                 on_complete=none
@@ -546,7 +546,7 @@ def test_series_analysis__nested__full(generator, series_analysis__nested):
                 0
                 90
                 100
-                offset=false
+                relative=false
                 pre_step=none
                 post_step=none
                 on_complete=none
@@ -558,7 +558,7 @@ def test_series_analysis__nested__full(generator, series_analysis__nested):
                 0
                 90
                 100
-                offset=false
+                relative=false
                 pre_step=none
                 post_step=none
                 on_complete=none
@@ -572,14 +572,14 @@ def test_series_analysis__nested__full(generator, series_analysis__nested):
             180
             90
             300
-            offset=true
+            relative=true
             pre_step=xaxis (
                 "m2.phi"
                 lin
                 0
                 90
                 100
-                offset=false
+                relative=false
                 pre_step=none
                 post_step=none
                 on_complete=none
@@ -591,7 +591,7 @@ def test_series_analysis__nested__full(generator, series_analysis__nested):
                 0
                 90
                 100
-                offset=false
+                relative=false
                 pre_step=none
                 post_step=none
                 on_complete=none
@@ -603,7 +603,7 @@ def test_series_analysis__nested__full(generator, series_analysis__nested):
                 0
                 90
                 100
-                offset=false
+                relative=false
                 pre_step=none
                 post_step=none
                 on_complete=none

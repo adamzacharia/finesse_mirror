@@ -26,8 +26,8 @@ def test_xaxis(analysis_model, parser, generator):
         0,
         90,
         1000,
-        offset=True,
-        pre_step=Xaxis("m2.phi", "lin", 45, -45, 2000, offset=False,),
+        relative=True,
+        pre_step=Xaxis("m2.phi", "lin", 45, -45, 2000, relative=False,),
         post_step=PrintModel(),
         on_complete=Plot(),
     )

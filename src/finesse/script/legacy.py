@@ -671,7 +671,7 @@ class KatParser(BaseKatParser):
                             xaxis["min"],
                             xaxis["max"],
                             xaxis["steps"],
-                            offset=xaxis["offset"],
+                            relative=xaxis["offset"],
                         )
                     )
             else:
@@ -766,7 +766,7 @@ class KatParser(BaseKatParser):
                                 x2axis["min"],
                                 x2axis["max"],
                                 x2axis["steps"],
-                                offset=x2axis["offset"],
+                                relative=x2axis["offset"],
                             )
                         )
                 else:
@@ -836,7 +836,7 @@ class KatParser(BaseKatParser):
                                 x3axis["min"],
                                 x3axis["max"],
                                 x3axis["steps"],
-                                offset=x3axis["offset"],
+                                relative=x3axis["offset"],
                             )
                         )
 

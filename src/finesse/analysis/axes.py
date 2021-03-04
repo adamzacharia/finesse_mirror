@@ -1,5 +1,3 @@
-"""AC analyses"""
-
 import logging
 
 from finesse.parameter import Parameter
@@ -9,8 +7,8 @@ LOGGER = logging.getLogger(__name__)
 
 
 def noxaxis(model):
-    analysis = ac.StepParamND("noxaxis")
-    return analysis.run(model).get(analysis.name)
+    analysis = ac.Noxaxis()
+    return analysis.run(model)
 
 
 def xaxis(
@@ -19,7 +17,7 @@ def xaxis(
     start: float,
     stop: float,
     steps: int,
-    offset: bool = False,
+    relative: bool = False,
 ):
     """Runs a model to scan a parameter between two points for a number of steps.
 
@@ -37,13 +35,14 @@ def xaxis(
         Start and end values of the scan.
     steps : int
         Number of steps between start and end.
-    offset : float, optional
-        Offset to scanned values. For a given xaxis point, `param` will be set to `x[i] + offset`.
+    relative : float, optional
+        Changes relative to parameter initial value
     """
     analysis = ac.Xaxis(
-        f"{param.owner.name}.{param.name}", mode, start, stop, steps, offset=offset
+        param.full_name, mode, start, stop, steps, relative=relative
     )
-    return analysis.run(param.owner._model, reset_params=True).get(analysis.name)
+    sol = analysis.run(param.owner._model)
+    return sol
 
 
 def x2axis(
@@ -57,8 +56,8 @@ def x2axis(
     start2,
     stop2,
     steps2,
-    offset1=0,
-    offset2=0,
+    relative1=0,
+    relative2=0,
     **kwargs,
 ):
     """Runs a model to scan a parameter between two points for a number of steps.
@@ -76,8 +75,8 @@ def x2axis(
         Start and end values of the scan.
     steps1, steps2 : int
         Number of steps between start and end.
-    offset1, offset2 : float, optional
-        Offsets to scanned values. For a given xaxis point, `param` will be set to `x[i] + offset`.
+    relative : float, optional
+        Changes relative to parameter initial value
 
     Notes
     -----
@@ -99,11 +98,10 @@ def x2axis(
         start2,
         stop2,
         steps2,
-        offset1=offset1,
-        offset2=offset2,
+        relative=relative
     )
 
-    return analysis.run(param1.owner._model, reset_params=True).get(analysis.name)
+    return analysis.run(param1.owner._model)
 
 
 def x3axis(
@@ -122,9 +120,7 @@ def x3axis(
     start3,
     stop3,
     steps3,
-    offset1=0,
-    offset2=0,
-    offset3=0,
+    relative=False,
     **kwargs,
 ):
     """Runs a model to scan a parameter between two points for a number of steps.
@@ -142,8 +138,8 @@ def x3axis(
         Start and end values of the scan.
     steps1, steps2, steps3 : int
         Number of steps between start and end.
-    offset1, offset2, offset3 : float, optional
-        Offsets to scanned values. For a given xaxis point, `param` will be set to `x[i] + offset`.
+    relative : float, optional
+        Changes relative to parameter initial value
 
     Notes
     -----
@@ -155,24 +151,22 @@ def x3axis(
             f"Parameters {param1}, {param2}, and {param3}, are not from the same models."
         )
     analysis = ac.X3axis(
-        f"{param1.owner.name}.{param1.name}",
+        param1.full_name,
         mode1,
         start1,
         stop1,
         steps1,
-        f"{param2.owner.name}.{param2.name}",
+        param2.full_name,
         mode2,
         start2,
         stop2,
         steps2,
-        f"{param3.owner.name}.{param3.name}",
+        param3.full_name,
         mode3,
         start3,
         stop3,
         steps3,
-        offset1=offset1,
-        offset2=offset2,
-        offset3=offset3,
+        relative=relative
     )
 
-    return analysis.run(param1.owner._model, reset_params=True).get(analysis.name)
+    return analysis.run(param1.owner._model)

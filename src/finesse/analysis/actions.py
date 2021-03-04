@@ -325,7 +325,7 @@ class StepParamND(Action):
     def __init__(self, *args, pre_step=None, post_step=None, name='step'):
         super().__init__(name)
         if len(args) % 3 != 0:
-            raise Exception("StepParamND requires triplet of input arguments parameter, array, relative_change")
+            raise Exception(f"StepParamND requires triplet of input arguments parameter, array, relative_change not {args}")
         self.pre_step = pre_step
         self.post_step = post_step
         
@@ -402,41 +402,97 @@ class Noxaxis(StepParamND):
         super().__init__(name=name, pre_step=None, post_step=None)
         
 
-class Xaxis(StepParamND):
-    def __init__(self, parameter, lin_log, start, stop, steps, relative=False, pre_step=None, post_step=None, name='xaxis'):       
-        array = get_sweep_array(start, stop, steps, mode=lin_log)
-        super().__init__(parameter, array, relative, pre_step=None, post_step=None, name=name)
-        
+class XNaxis(StepParamND):
+    def __init__(
+        self, *args, relative=False, pre_step=None, post_step=None, name='XNaxis'
+    ):
+        if len(args) % 5 != 0:
+            raise Exception(
+                f"XNaxis arguments must come in groups of five: parameter, mode, start, stop, steps not {args}"
+            )
 
-class X2axis(StepParamND):
-    def __init__(self,
-            parameter1, lin_log1, start1, stop1, steps1,
-            parameter2, lin_log2, start2, stop2, steps2,
-            relative=False, pre_step=None, post_step=None, name='x2axis'
-    ):       
-        array1 = get_sweep_array(start1, stop1, steps1, mode=lin_log1)
-        array2 = get_sweep_array(start2, stop2, steps2, mode=lin_log2)
+        self.N = len(args) // 5
+
+        if self.N == 0:
+            raise Exception("XNaxis requires at least one axis to be specified")
+        # Here we map the XNaxis arguments to the StepParamND inputs
+        self.__set_args = args
+        new_args = []
+
+        for i in range(0, len(args), 5):
+            new_args.append(args[i + 0])
+            new_args.append(
+                get_sweep_array(args[i + 2], args[i + 3], args[i + 4], args[i + 1])
+            )
+            new_args.append(relative)
+
         super().__init__(
-            parameter1, array1, relative,
-            parameter2, array2, relative,
-            pre_step=None, post_step=None, name=name
+            *new_args,
+            pre_step=pre_step,
+            post_step=post_step,
+            name=name
         )
 
-class X3axis(StepParamND):
+    def __getattr__(self, key):
+        res = re.match("(parameter|mode|start|stop|steps|offset)([0-9]*)", key)
+        if res is None:
+            super().__getattribute__(key)
+        else:
+            grp = res.groups()
+            N = 1 if grp[1] == "" else int(grp[1])
+            if N == 0:
+                raise Exception("Specify an axes greater than 0")
+            if N > self.N:
+                raise Exception(f"This xaxis does not have {N} axes")
+            idx = 6 * (N - 1)
+            if grp[0] == "parameter":
+                return self.__set_args[idx + 0]
+            elif grp[0] == "mode":
+                return self.__set_args[idx + 1]
+            elif grp[0] == "start":
+                return self.__set_args[idx + 2]
+            elif grp[0] == "stop":
+                return self.__set_args[idx + 3]
+            elif grp[0] == "steps":
+                return self.__set_args[idx + 4]
+            elif grp[0] == "offset":
+                return self.__set_args[idx + 5]
+
+
+
+class Xaxis(XNaxis):
+    def __init__(self, parameter, mode, start, stop, steps, relative=False, pre_step=None, post_step=None, name='xaxis'):       
+        super().__init__(
+            parameter, mode, start, stop, steps,
+            relative=relative, pre_step=pre_step, post_step=post_step, name=name
+        )
+        
+
+class X2axis(XNaxis):
     def __init__(self,
-            parameter1, lin_log1, start1, stop1, steps1,
-            parameter2, lin_log2, start2, stop2, steps2,
-            parameter3, lin_log3, start3, stop3, steps3,
+            parameter1, mode1, start1, stop1, steps1,
+            parameter2, mode2, start2, stop2, steps2,
+            relative=False, pre_step=None, post_step=None, name='x2axis'
+    ):       
+        super().__init__(
+            parameter1, mode1, start1, stop1, steps1,
+            parameter2, mode2, start2, stop2, steps2,
+            relative=relative, pre_step=pre_step, post_step=post_step, name=name
+        )
+
+
+class X3axis(XNaxis):
+    def __init__(self,
+            parameter1, mode1, start1, stop1, steps1,
+            parameter2, mode2, start2, stop2, steps2,
+            parameter3, mode3, start3, stop3, steps3,
             relative=False, pre_step=None, post_step=None, name='x3axis'
     ):       
-        array1 = get_sweep_array(start1, stop1, steps1, mode=lin_log1)
-        array2 = get_sweep_array(start2, stop2, steps2, mode=lin_log2)
-        array3 = get_sweep_array(start3, stop3, steps3, mode=lin_log3)
         super().__init__(
-            parameter1, array1, relative1,
-            parameter2, array2, relative2,
-            parameter3, array3, relative3,
-            pre_step=None, post_step=None, name=name
+            parameter1, mode1, start1, stop1, steps1,
+            parameter2, mode2, start2, stop2, steps2,
+            parameter3, mode3, start3, stop3, steps3,
+            relative=relative, pre_step=pre_step, post_step=post_step, name=name
         )
         
 
@@ -567,13 +623,14 @@ class ABCD(Action):
 
 
 class BeamTrace(Action):
-    def __init__(self, name="abcd"):
+    def __init__(self, name="abcd", **kwargs):
         super().__init__(name)
+        self.kwargs = kwargs
 
     def _requests(self, model, memo, first=True):
         pass
     
-    def do(self, state):
+    def _do(self, state):
         raise NotImplementedError()
 
 
@@ -584,7 +641,7 @@ class Plot(Action):
     def _requests(self, model, memo, first=True):
         pass
     
-    def do(self, state):
+    def _do(self, state):
         raise NotImplementedError()
 
 
@@ -595,8 +652,21 @@ class Printer(Action):
     def _requests(self, model, memo, first=True):
         pass
     
-    def do(self, state):
+    def _do(self, state):
         raise NotImplementedError()
+
+
+class PrintModel(Action):
+    def __init__(self, name="print_model"):
+        super().__init__(name)
+
+    def _requests(self, model, memo, first=True):
+        pass
+    
+    def _do(self, state):
+        print(state.model)
+
+        
 ##########################################################################################
 ##########################################################################################
 ##########################################################################################
