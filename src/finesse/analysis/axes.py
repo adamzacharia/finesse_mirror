@@ -56,8 +56,7 @@ def x2axis(
     start2,
     stop2,
     steps2,
-    relative1=0,
-    relative2=0,
+    relative=0,
     **kwargs,
 ):
     """Runs a model to scan a parameter between two points for a number of steps.
