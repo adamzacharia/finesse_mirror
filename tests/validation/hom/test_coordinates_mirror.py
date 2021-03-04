@@ -231,7 +231,7 @@ def test_tilted_plate_offset_12_yaw(tilted_plate):
 
     out = IFO.run()
     a = out['a'] * np.exp(-1j*np.angle(out['c']))
-    delta = IFO.spaces.s2.L * IFO.m1.xbeta* (1-IFO.spaces.s1.nr/IFO.spaces.s2.nr)
+    delta = IFO.spaces.s2.L * IFO.analysis.stop * (1-IFO.spaces.s1.nr/IFO.spaces.s2.nr)
     assert(all(abs(delta/q.w0*np.array([1, -1]) - a) < 1e-13))
     
 def test_tilted_plate_offset_21_yaw(tilted_plate):
@@ -254,7 +254,7 @@ def test_tilted_plate_offset_21_yaw(tilted_plate):
 
     out = IFO.run()
     a = out['a'] * np.exp(-1j*np.angle(out['c']))
-    delta = IFO.spaces.s2.L * IFO.m1.xbeta* (1-IFO.spaces.s1.nr/IFO.spaces.s2.nr)
+    delta = IFO.spaces.s2.L * IFO.analysis.stop * (1-IFO.spaces.s1.nr/IFO.spaces.s2.nr)
     assert(all(abs(delta/q.w0*np.array([1, -1]) - a) < 1e-13))
     
 def test_tilted_plate_offset_12_pitch(tilted_plate):
@@ -277,7 +277,7 @@ def test_tilted_plate_offset_12_pitch(tilted_plate):
 
     out = IFO.run()
     a = out['a'] * np.exp(-1j*np.angle(out['c']))
-    delta = IFO.spaces.s2.L * IFO.m1.ybeta* (1-IFO.spaces.s1.nr/IFO.spaces.s2.nr)
+    delta = IFO.spaces.s2.L * IFO.analysis.stop * (1-IFO.spaces.s1.nr/IFO.spaces.s2.nr)
     assert(all(abs(delta/q.w0*np.array([-1, 1]) - a) < 1e-13))
     
 def test_tilted_plate_offset_21_pitch(tilted_plate):
@@ -301,7 +301,7 @@ def test_tilted_plate_offset_21_pitch(tilted_plate):
     out = IFO.run()
     a = out['a'] * np.exp(-1j*np.angle(out['c']))
     
-    delta = IFO.spaces.s2.L * IFO.m1.ybeta* (1-IFO.spaces.s1.nr/IFO.spaces.s2.nr)
+    delta = IFO.spaces.s2.L * IFO.analysis.stop * (1-IFO.spaces.s1.nr/IFO.spaces.s2.nr)
     assert(all(abs(delta/q.w0*np.array([1, -1]) - a) < 1e-13))
     
 def test_tilted_beam_incident_on_normal_plate():
