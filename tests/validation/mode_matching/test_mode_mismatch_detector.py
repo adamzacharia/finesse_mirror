@@ -9,7 +9,7 @@ from finesse.gaussian import transform_beam_param, BeamParam
 from numpy.testing import assert_allclose
 
 
-@pytest.fixture(scope="module")
+@pytest.fixture
 def matched_input_to_cavity_model():
     IFO = Model()
     IFO.parse(

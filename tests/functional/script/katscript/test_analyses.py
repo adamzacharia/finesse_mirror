@@ -60,27 +60,27 @@ def test_parallel(compiler):
     )
     # First xaxis.
     assert (
-        model.analysis.args[0].parameter
-        == model.analysis.args[0].parameter1
+        model.analysis.actions[0].parameter
+        == model.analysis.actions[0].parameter1
         == model.m1.R
     )
-    assert model.analysis.args[0].mode == model.analysis.args[0].mode1 == "lin"
-    assert model.analysis.args[0].start == model.analysis.args[0].start1 == 0
-    assert model.analysis.args[0].stop == model.analysis.args[0].stop1 == 1
-    assert model.analysis.args[0].steps == model.analysis.args[0].steps1 == 10
-    assert model.analysis.args[0].name == "xaxis"
+    assert model.analysis.actions[0].mode == model.analysis.actions[0].mode1 == "lin"
+    assert model.analysis.actions[0].start == model.analysis.actions[0].start1 == 0
+    assert model.analysis.actions[0].stop == model.analysis.actions[0].stop1 == 1
+    assert model.analysis.actions[0].steps == model.analysis.actions[0].steps1 == 10
+    assert model.analysis.actions[0].name == "xaxis"
 
     # Second xaxis.
     assert (
-        model.analysis.args[1].parameter
-        == model.analysis.args[1].parameter1
+        model.analysis.actions[1].parameter
+        == model.analysis.actions[1].parameter1
         == model.L0.P
     )
-    assert model.analysis.args[1].mode == model.analysis.args[1].mode1 == "lin"
-    assert model.analysis.args[1].start == model.analysis.args[1].start1 == 10
-    assert model.analysis.args[1].stop == model.analysis.args[1].stop1 == 100
-    assert model.analysis.args[1].steps == model.analysis.args[1].steps1 == 20
-    assert model.analysis.args[1].name == "myxaxis"
+    assert model.analysis.actions[1].mode == model.analysis.actions[1].mode1 == "lin"
+    assert model.analysis.actions[1].start == model.analysis.actions[1].start1 == 10
+    assert model.analysis.actions[1].stop == model.analysis.actions[1].stop1 == 100
+    assert model.analysis.actions[1].steps == model.analysis.actions[1].steps1 == 20
+    assert model.analysis.actions[1].name == "myxaxis"
 
     # FIXME: test pre_step, etc. too - see #93
 

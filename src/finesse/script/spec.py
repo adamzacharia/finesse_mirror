@@ -371,7 +371,7 @@ class KatSpec(BaseSpec):
     _DEFAULT_ANALYSES = [
         # Group actions.
         ("parallel", actions.Parallel),
-        ("serial", actions.Serial),
+        ("series", actions.Series),
         # Axes.
         ("noxaxis", actions.Noxaxis),
         ("xaxis", actions.Xaxis),
@@ -385,11 +385,8 @@ class KatSpec(BaseSpec):
         ("debug", actions.Debug),
         ("plot", actions.Plot),
         ("print", actions.Printer),
-        ("print_model", actions.PrintModel),
-        ("print_solution", actions.PrintSolution),
-        ("print_attr", actions.PrintAttr),
-        ("repr_attr", actions.ReprAttr),
         ("run_locks", actions.RunLocks),
+        ("print_model", actions.PrintModel),
     ]
 
     _SUPPORTED_KEYWORDS = {

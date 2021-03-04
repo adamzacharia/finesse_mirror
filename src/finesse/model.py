@@ -248,15 +248,6 @@ class Model:
 
         self._freeze()
 
-    def __str__(self):
-        pieces = [
-            f"λ={round(self.lambda0 * 1e9)} nm",
-            "traced" if self.is_traced else "untraced",
-            "built" if self.is_built else "unbuilt",
-        ]
-
-        return f"Model({', '.join(pieces)})"
-
     def info(
         self, modes=True, components=True, detectors=True, cavities=True, locks=True,
     ):

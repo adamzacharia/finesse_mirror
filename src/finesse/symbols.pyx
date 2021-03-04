@@ -284,6 +284,9 @@ class Symbol(abc.ABC):
         p = np.array(self.parameters())
         return list(p[list(map(lambda x: x.is_changing, p))])
 
+    def to_sympy(self):
+        return finesse2sympy(self)
+
     def sympy_simplify(self):
         """Converts this expression into a Sympy symbol
         """

@@ -79,27 +79,27 @@ def test_z_pitch_yaw_forces_side1(port):
 
     IFO.parse(
         f"""
-    l l1 P=1
-    s s1 l1.p1 {port} L=0
-    bs m1 R=1 T=0
+        l l1 P=1
+        s s1 l1.p1 {port} L=0
+        bs m1 R=1 T=0
 
-    gauss g1 {port}.i z=0 w0=1e-3
+        gauss g1 {port}.i z=0 w0=1e-3
 
-    free_mass m1_sus m1.mech mass=inf I_yaw=inf I_pitch=inf
+        free_mass m1_sus m1.mech mass=inf I_yaw=inf I_pitch=inf
 
-    ad u100 {port}.i 0 n=0 m=0
-    ad u110 {port}.i 0 n=1 m=0
-    ad u101 {port}.i 0 n=0 m=1
+        ad u100 {port}.i 0 n=0 m=0
+        ad u110 {port}.i 0 n=1 m=0
+        ad u101 {port}.i 0 n=0 m=1
 
-    ad Fz m1.mech.F_z &fsig.f
-    ad Fyaw m1.mech.F_yaw &fsig.f
-    ad Fpitch m1.mech.F_pitch &fsig.f
+        ad Fz m1.mech.F_z &fsig.f
+        ad Fyaw m1.mech.F_yaw &fsig.f
+        ad Fpitch m1.mech.F_pitch &fsig.f
 
-    sgen s l1.amp
+        sgen s l1.amp
 
-    fsig({1/(2*np.pi)})
-    modes(maxtem=1)
-    """
+        fsig({1/(2*np.pi)})
+        modes(maxtem=1)
+        """
     )
     IFO.l1.tem(1, 0, 1e-3, 0)
     IFO.l1.tem(0, 1, 1e-3, 0)
@@ -139,20 +139,20 @@ def test_xybeta_curved():
     IFO = finesse.Model()
     IFO.parse(
         f"""
-    l l1 P=1
-    s s1 l1.p1 m1.p1 L={q.z}
-    bs m1 R=1 T=0 Rc={q.Rc} xbeta=1e-9 ybeta=1e-9
-    s s2 m1.p2 n.p1 L={q.z}
-    nothing n
+        l l1 P=1
+        s s1 l1.p1 m1.p1 L={q.z}
+        bs m1 R=1 T=0 Rc={q.Rc} xbeta=1e-9 ybeta=1e-9
+        s s2 m1.p2 n.p1 L={q.z}
+        nothing n
 
-    gauss g1 n.p1.o z=0 w0=1e-3
+        gauss g1 n.p1.o z=0 w0=1e-3
 
-    ad u100 n.p1.i n=0 m=0 f=0
-    ad u110 n.p1.i n=1 m=0 f=0
-    ad u101 n.p1.i n=0 m=1 f=0
+        ad u100 n.p1.i n=0 m=0 f=0
+        ad u110 n.p1.i n=1 m=0 f=0
+        ad u101 n.p1.i n=0 m=1 f=0
 
-    modes(maxtem=1)
-    """
+        modes(maxtem=1)
+        """
     )
 
     q = finesse.BeamParam(w0=1e-3, z=0)
@@ -196,22 +196,24 @@ def test_tilted_plate_offset_12_yaw(tilted_plate):
     q = finesse.BeamParam(w0=1e-3, z=0)
     IFO.parse_legacy(
         f"""
-    {tilted_plate}
+        {tilted_plate}
 
-    xaxis m1 xbeta lin -1n 1n 1
-    put m2 xbeta $x1
+        xaxis m1 xbeta lin -1n 1n 1
+        put m2 xbeta $x1
 
-    gauss g1 s3 n5 {q.w0} {q.z}
-    ad a 1 0 0 n5
-    ad c 0 0 0 n5
+        gauss g1 s3 n5 {q.w0} {q.z}
+        ad a 1 0 0 n5
+        ad c 0 0 0 n5
 
-    yaxis abs:deg
-    """
+        yaxis abs:deg
+        """
     )
 
     out = IFO.run()
     a = out["a"] * np.exp(-1j * np.angle(out["c"]))
-    delta = IFO.spaces.s2.L * IFO.m1.xbeta * (1 - IFO.spaces.s1.nr / IFO.spaces.s2.nr)
+    delta = (
+        IFO.spaces.s2.L * IFO.analysis.stop * (1 - IFO.spaces.s1.nr / IFO.spaces.s2.nr)
+    )
     assert all(abs(delta / q.w0 * np.array([1, -1]) - a) < 1e-13)
 
 
@@ -237,7 +239,9 @@ def test_tilted_plate_offset_21_yaw(tilted_plate):
 
     out = IFO.run()
     a = out["a"] * np.exp(-1j * np.angle(out["c"]))
-    delta = IFO.spaces.s2.L * IFO.m1.xbeta * (1 - IFO.spaces.s1.nr / IFO.spaces.s2.nr)
+    delta = (
+        IFO.spaces.s2.L * IFO.analysis.stop * (1 - IFO.spaces.s1.nr / IFO.spaces.s2.nr)
+    )
     assert all(abs(delta / q.w0 * np.array([1, -1]) - a) < 1e-13)
 
 
@@ -263,7 +267,9 @@ def test_tilted_plate_offset_12_pitch(tilted_plate):
 
     out = IFO.run()
     a = out["a"] * np.exp(-1j * np.angle(out["c"]))
-    delta = IFO.spaces.s2.L * IFO.m1.ybeta * (1 - IFO.spaces.s1.nr / IFO.spaces.s2.nr)
+    delta = (
+        IFO.spaces.s2.L * IFO.analysis.stop * (1 - IFO.spaces.s1.nr / IFO.spaces.s2.nr)
+    )
     assert all(abs(delta / q.w0 * np.array([-1, 1]) - a) < 1e-13)
 
 
@@ -290,5 +296,7 @@ def test_tilted_plate_offset_21_pitch(tilted_plate):
     out = IFO.run()
     a = out["a"] * np.exp(-1j * np.angle(out["c"]))
 
-    delta = IFO.spaces.s2.L * IFO.m1.ybeta * (1 - IFO.spaces.s1.nr / IFO.spaces.s2.nr)
+    delta = (
+        IFO.spaces.s2.L * IFO.analysis.stop * (1 - IFO.spaces.s1.nr / IFO.spaces.s2.nr)
+    )
     assert all(abs(delta / q.w0 * np.array([1, -1]) - a) < 1e-13)

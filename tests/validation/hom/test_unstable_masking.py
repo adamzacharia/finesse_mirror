@@ -7,7 +7,7 @@ from finesse import Model
 from finesse.analysis import xaxis
 
 
-@pytest.fixture(scope="module")
+@pytest.fixture
 def fp_cavity_model():
     IFO = Model()
     IFO.parse(
@@ -103,7 +103,7 @@ def test_allpoints_masked_unstable_fp(fp_cavity_model: Model):
     assert np.all(gs > 1)
 
 
-@pytest.fixture(scope="module")
+@pytest.fixture
 def fp_cavity_model_with_disabled_gauss():
     IFO = Model()
     IFO.parse(

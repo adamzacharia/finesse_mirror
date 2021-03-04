@@ -226,22 +226,24 @@ def test_tilted_plate_offset_12_yaw(tilted_plate):
     q = finesse.BeamParam(w0=1e-3, z=0)
     IFO.parse_legacy(
         f"""
-    {tilted_plate}
+        {tilted_plate}
 
-    xaxis m1 xbeta lin -1n 1n 1
-    put m2 xbeta $x1
+        xaxis m1 xbeta lin -1n 1n 1
+        put m2 xbeta $x1
 
-    gauss g1 s3 n5 {q.w0} {q.z}
-    ad a 1 0 0 n5
-    ad c 0 0 0 n5
+        gauss g1 s3 n5 {q.w0} {q.z}
+        ad a 1 0 0 n5
+        ad c 0 0 0 n5
 
-    yaxis abs:deg
+        yaxis abs:deg
     """
     )
 
     out = IFO.run()
     a = out["a"] * np.exp(-1j * np.angle(out["c"]))
-    delta = IFO.spaces.s2.L * IFO.m1.xbeta * (1 - IFO.spaces.s1.nr / IFO.spaces.s2.nr)
+    delta = (
+        IFO.spaces.s2.L * IFO.analysis.stop * (1 - IFO.spaces.s1.nr / IFO.spaces.s2.nr)
+    )
     assert all(abs(delta / q.w0 * np.array([1, -1]) - a) < 1e-13)
 
 
@@ -252,22 +254,24 @@ def test_tilted_plate_offset_21_yaw(tilted_plate):
     q = finesse.BeamParam(w0=1e-3, z=0)
     IFO.parse_legacy(
         f"""
-    {tilted_plate}
+        {tilted_plate}
 
-    xaxis m1 xbeta lin -1n 1n 1
-    put m2 xbeta $x1
+        xaxis m1 xbeta lin -1n 1n 1
+        put m2 xbeta $x1
 
-    gauss g1 s1 n0 {q.w0} {q.z}
-    ad a 1 0 0 n0
-    ad c 0 0 0 n0
+        gauss g1 s1 n0 {q.w0} {q.z}
+        ad a 1 0 0 n0
+        ad c 0 0 0 n0
 
-    yaxis abs:deg
+        yaxis abs:deg
     """
     )
 
     out = IFO.run()
     a = out["a"] * np.exp(-1j * np.angle(out["c"]))
-    delta = IFO.spaces.s2.L * IFO.m1.xbeta * (1 - IFO.spaces.s1.nr / IFO.spaces.s2.nr)
+    delta = (
+        IFO.spaces.s2.L * IFO.analysis.stop * (1 - IFO.spaces.s1.nr / IFO.spaces.s2.nr)
+    )
     assert all(abs(delta / q.w0 * np.array([1, -1]) - a) < 1e-13)
 
 
@@ -278,22 +282,24 @@ def test_tilted_plate_offset_12_pitch(tilted_plate):
     q = finesse.BeamParam(w0=1e-3, z=0)
     IFO.parse_legacy(
         f"""
-    {tilted_plate}
+        {tilted_plate}
 
-    xaxis m1 ybeta lin -1n 1n 1
-    put m2 ybeta $x1
+        xaxis m1 ybeta lin -1n 1n 1
+        put m2 ybeta $x1
 
-    gauss g1 s3 n5 {q.w0} {q.z}
-    ad a 0 1 0 n5
-    ad c 0 0 0 n5
+        gauss g1 s3 n5 {q.w0} {q.z}
+        ad a 0 1 0 n5
+        ad c 0 0 0 n5
 
-    yaxis abs:deg
+        yaxis abs:deg
     """
     )
 
     out = IFO.run()
     a = out["a"] * np.exp(-1j * np.angle(out["c"]))
-    delta = IFO.spaces.s2.L * IFO.m1.ybeta * (1 - IFO.spaces.s1.nr / IFO.spaces.s2.nr)
+    delta = (
+        IFO.spaces.s2.L * IFO.analysis.stop * (1 - IFO.spaces.s1.nr / IFO.spaces.s2.nr)
+    )
     assert all(abs(delta / q.w0 * np.array([-1, 1]) - a) < 1e-13)
 
 
@@ -304,23 +310,25 @@ def test_tilted_plate_offset_21_pitch(tilted_plate):
     q = finesse.BeamParam(w0=1e-3, z=0)
     IFO.parse_legacy(
         f"""
-    {tilted_plate}
+        {tilted_plate}
 
-    xaxis m1 ybeta lin -1n 1n 1
-    put m2 ybeta $x1
+        xaxis m1 ybeta lin -1n 1n 1
+        put m2 ybeta $x1
 
-    gauss g1 s1 n0 {q.w0} {q.z}
-    ad a 0 1 0 n0
-    ad c 0 0 0 n0
+        gauss g1 s1 n0 {q.w0} {q.z}
+        ad a 0 1 0 n0
+        ad c 0 0 0 n0
 
-    yaxis abs:deg
+        yaxis abs:deg
     """
     )
 
     out = IFO.run()
     a = out["a"] * np.exp(-1j * np.angle(out["c"]))
 
-    delta = IFO.spaces.s2.L * IFO.m1.ybeta * (1 - IFO.spaces.s1.nr / IFO.spaces.s2.nr)
+    delta = (
+        IFO.spaces.s2.L * IFO.analysis.stop * (1 - IFO.spaces.s1.nr / IFO.spaces.s2.nr)
+    )
     assert all(abs(delta / q.w0 * np.array([1, -1]) - a) < 1e-13)
 
 
@@ -332,28 +340,28 @@ def test_tilted_beam_incident_on_normal_plate():
 
     IFO.parse_legacy(
         f"""
-    l l1 1 0 n0
-    s s1 0 {n1} n0 n1
-    m m1 0 1 0 n1 n2
-    s s2 0.1 {n2} n2 n3
-    m m2 0 1 0 n3 n4
-    s s3 0 {n1} n4 n5
-    l l2 1 0 n5
+        l l1 1 0 n0
+        s s1 0 {n1} n0 n1
+        m m1 0 1 0 n1 n2
+        s s2 0.1 {n2} n2 n3
+        m m2 0 1 0 n3 n4
+        s s3 0 {n1} n4 n5
+        l l2 1 0 n5
 
-    maxtem 1
-    noxaxis
+        maxtem 1
+        noxaxis
 
-    gauss g1 l1 n0 {q.w0} {q.z}
+        gauss g1 l1 n0 {q.w0} {q.z}
 
-    ad a 0 1 0 n1*
-    ad ca 0 0 0 n1*
-    ad b 0 1 0 n2
-    ad cb 0 0 0 n2
-    ad c 0 1 0 n3*
-    ad cc 0 0 0 n3*
-    ad d 0 1 0 n4
-    ad cd 0 0 0 n4
-    """
+        ad a 0 1 0 n1*
+        ad ca 0 0 0 n1*
+        ad b 0 1 0 n2
+        ad cb 0 0 0 n2
+        ad c 0 1 0 n3*
+        ad cc 0 0 0 n3*
+        ad d 0 1 0 n4
+        ad cd 0 0 0 n4
+        """
     )
 
     IFO.l1.tem(0, 1, (4.2222222222e-13 / IFO.l1.p1.o.qx.divergence) ** 2, 90)
