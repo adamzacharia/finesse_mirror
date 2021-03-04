@@ -44,4 +44,3 @@ cdef class GeometricParameter(Parameter):
         bint is_nr
 
     cdef void update_abcd_matrices(self)
-    cdef int set_double_value(self, double value) except -1
