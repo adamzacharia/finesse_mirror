@@ -302,8 +302,9 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
                 info.bhelms_mtx_func(
                     info.K_ws_x,
                     info.K_ws_y,
-                    self.sim.model_data.homs_view,
-                    info.mtx.ptr
+                    self.sim.model_data.homs_ptr,
+                    info.mtx.ptr,
+                    self.sim.model_data.num_HOMs
                 )
 
     @cython.boundscheck(False)
