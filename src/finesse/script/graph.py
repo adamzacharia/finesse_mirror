@@ -157,8 +157,16 @@ class KatGraph(nx.DiGraph):
 
     def filter_argument_nodes(self, node, key):
         for argument_node, data in self.dependent_argument_nodes(node, data=True):
-            if key(data):
+            if key(argument_node, data):
                 yield argument_node
+
+    def filter_dependent_nodes(self, node, key):
+        nodes = self.out_edge_target_nodes_by_edge_type(
+            node, KatEdgeType.DEPENDENCY, data=True
+        )
+        for dependent_node, data in nodes:
+            if key(dependent_node, data):
+                yield dependent_node
 
     def is_independent(self, node):
         """Check if the node has no external dependencies.
@@ -209,6 +217,11 @@ class KatGraph(nx.DiGraph):
         assert path.startswith(prefix), f"{path} must start with {prefix}"
         path = path[len(prefix) :]
         return f"{prefix}{path.split('.')[0]}"
+
+    @classmethod
+    def is_subpath(cls, path, parent):
+        """Check if `path` is a subpath of `parent`."""
+        return path.startswith(parent)
 
     def param_target_element_path(self, target):
         """The owning element path for `target`.

@@ -1,6 +1,7 @@
 import abc
 from dataclasses import dataclass
 from typing import Any
+import pytest
 
 
 @dataclass
@@ -22,4 +23,12 @@ class ElementTest(metaclass=abc.ABCMeta):
         model = compiler.compile(f"{directive} {name} {' '.join(arg for arg in args)}")
 
         for param, value in expected.items():
-            assert model.reduce_get_attr(f"{name}.{param}") == value
+            parsed_value = model.reduce_get_attr(f"{name}.{param}")
+
+            # Evaluate symbols.
+            try:
+                parsed_value = parsed_value.eval()
+            except AttributeError:
+                pass
+
+            pytest.approx(parsed_value, value)

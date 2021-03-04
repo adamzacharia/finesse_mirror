@@ -623,8 +623,20 @@ class KatCompiler:
                             if param.name == sigparam.name
                         )
 
-                        # Delete the dependency so that references resolve this time.
-                        self.graph.remove_edge(argument_node, self_ref_path)
+                        # Delete dependencies so that references resolve this time. Note that we
+                        # can't just remove the edge (arguemnt_node, self_ref_path) because the
+                        # expression may contain other nested references.
+                        dependencies = self.graph.filter_dependent_nodes(
+                            argument_node,
+                            key=lambda node, _: self.graph.is_subpath(
+                                node, argument_node
+                            ),
+                        )
+                        for target in dependencies:
+                            LOGGER.debug(
+                                f"breaking dependency {argument_node} -> {target}"
+                            )
+                            self.graph.remove_edge(argument_node, target)
 
                         LOGGER.debug(f"resolving self-referencing {param.full_name}")
                         try:
@@ -725,7 +737,7 @@ class KatDirectiveCompilationError(KatBuildError):
             # Handle specific error messages.
             if matches := re.search(r"unexpected keyword argument '(\w+)'", msg):
 
-                def keyfunc(data):
+                def keyfunc(_, data):
                     try:
                         return data["key_token"].value == matches.group(1)
                     except KeyError:
@@ -741,7 +753,7 @@ class KatDirectiveCompilationError(KatBuildError):
 
 
 class KatParameterCompilationError(KatBuildError):
-    def __init__(self, msg, script, param_node, graph):
+    def __init__(self, error, script, param_node, graph):
         data = graph.nodes[param_node]
         value_token = data["token"]
         show_items = [value_token]
@@ -752,24 +764,25 @@ class KatParameterCompilationError(KatBuildError):
         except KeyError:
             pass
 
-        if msg:
-            if isinstance(msg, ModelAttributeError):
-                # A reference was made to a model item that doesn't exist.
-                msg = f"'{msg.path}' does not exist"
-                # Mark only the value.
-                show_items = [value_token]
-            elif isinstance(msg, ModelParameterDefaultValueError):
-                # A referenced component doesn't have a default model parameter.
-                target = data["token"].value
-                msg = f"{str(msg).strip()} (hint: try '&{target}.[some parameter]')"
-                # Mark only the value.
-                show_items = [value_token]
-            elif isinstance(msg, ModelParameterSelfReferenceError):
-                msg = str(msg).strip()
-                # Grab the production.
-                item = production(param_node, graph)
-                # Mark the key and the value.
-                show_items = item.sorted_tokens
+        msg = str(error)
+
+        if isinstance(error, ModelAttributeError):
+            # A reference was made to a model item that doesn't exist.
+            msg = f"'{error.path}' does not exist"
+            # Mark only the value.
+            show_items = [value_token]
+        elif isinstance(error, ModelParameterDefaultValueError):
+            # A referenced component doesn't have a default model parameter.
+            target = data["token"].value
+            msg = f"{msg.strip()} (hint: try '&{target}.[some parameter]')"
+            # Mark only the value.
+            show_items = [value_token]
+        elif isinstance(error, ModelParameterSelfReferenceError):
+            msg = msg.strip()
+            # Grab the production.
+            item = production(param_node, graph)
+            # Mark the key and the value.
+            show_items = item.sorted_tokens
 
         super().__init__(msg, script, [show_items])
 
