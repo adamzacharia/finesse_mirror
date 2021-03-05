@@ -64,14 +64,14 @@ def test_unknown_directive_error(compiler, script, error):
     (
         pytest.param(
             "fake_element 1",
-            "\nline 1: missing element name\n"
+            "\nline 1: missing '(' or element name\n"
             "-->1: fake_element 1\n"
             "                  ^",
             id="number instead of name",
         ),
         pytest.param(
             "fake_element a=1",
-            "\nline 1: missing element name\n"
+            "\nline 1: missing '(' or element name\n"
             "-->1: fake_element a=1\n"
             "                  ^",
             id="kwarg instead of name",
