@@ -96,10 +96,10 @@ class AnalysisState(TreeNode):
         if self.model.is_built:
             self._finished()
 
-        # print(
-        #     f"Building simulation for model {repr(self.model)}"
-        #     f"Changing parameters = {changing_params}"
-        # )
+        print(
+            f"Building simulation for model {repr(self.model)}"
+            f"Changing parameters = {changing_params}"
+        )
 
         # If we do not have a simulation we need to build one
         for p in changing_params:
@@ -241,7 +241,7 @@ class Action(metaclass=abc.ABCMeta):
                         found_actions.append(_)
                 
         for action in found_actions:
-            plan(action, me)
+            action.plan(me)
             
         return previous
 
