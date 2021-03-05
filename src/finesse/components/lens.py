@@ -83,11 +83,11 @@ class Lens(Connector):
         # TODO (sjr) Not using direction currently but will split
         #            into fx, fy soon to support astigmatic lenses
         M_sym = np.array([[1.0, 0.0], [-1.0 / self.f.ref, 1.0]])
-        M_num = np.array(M_sym, dtype=np.float64)
-        key = (self.p1.i, self.p2.o, direction)
-        self._abcd_matrices[key] = (M_sym, M_num)
-        key = (self.p2.i, self.p1.o, direction)
-        self._abcd_matrices[key] = (M_sym, M_num)
+
+        # Matrices same for both node couplings
+        self.register_abcd_matrix(
+            M_sym, (self.p1.i, self.p2.o, direction), (self.p2.i, self.p1.o, direction),
+        )
 
     @property
     def abcdx(self):

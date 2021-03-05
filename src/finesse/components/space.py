@@ -10,7 +10,7 @@ from finesse.components.general import (
     Connector,
     InteractionType,
     borrows_nodes,
-    DOFDefinition
+    DOFDefinition,
 )
 from finesse.components.workspace import ConnectionSetting
 from finesse.components.node import NodeDirection, NodeType, Port
@@ -178,7 +178,7 @@ class Space(Connector):
         self._register_node_coupling("H_P2o", self.h.i, self.p2.o)
 
         # Set up symbolic ABCD matrices
-        self.__symbolise_ABCDs()
+        self._resymbolise_ABCDs()
 
     def _get_workspace(self, sim):
         from finesse.components.modal.space import (
@@ -241,20 +241,16 @@ class Space(Connector):
         return value
 
     def _resymbolise_ABCDs(self):
-        self.__symbolise_ABCDs()
-
-    def __symbolise_ABCDs(self):
         L = self.L.ref
         nr = self.nr.ref
 
         M_sym = np.array([[1.0, L / nr], [0.0, 1.0]])
-        M_num = np.array(M_sym, dtype=np.float64)
 
-        for direction in ["x", "y"]:
-            key = (self.p1.i, self.p2.o, direction)
-            self._abcd_matrices[key] = (M_sym, M_num)
-            key = (self.p2.i, self.p1.o, direction)
-            self._abcd_matrices[key] = (M_sym, M_num)
+        # Matrices same in both propagations and both planes so
+        # only need one register call for all couplings here
+        self.register_abcd_matrix(
+            M_sym, (self.p1.i, self.p2.o), (self.p2.i, self.p1.o),
+        )
 
     @property
     def abcd(self):
