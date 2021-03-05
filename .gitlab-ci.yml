@@ -139,6 +139,7 @@ docs/html:
     - make html
     - cd ..
   artifacts:
+    when: always
     paths:
       - docs/build/html/
       - /tmp/sphinx-*.log  # Temporary, see #270
