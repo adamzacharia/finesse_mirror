@@ -220,7 +220,6 @@ class Model:
             "disable": None,
             "enable_only": None,
             "symmetric": True,
-            "store": True,
         }
         self.__sim_trace_config = self.__default_sim_trace_config.copy()
         self.__analysis = None  # the root action
@@ -944,7 +943,30 @@ class Model:
         call when initialising a modal simulation, determining the structure of the
         :class:`.TraceForest` which will be used for tracing the beam during the simulation.
 
+        The keys of this dict are: ``"order"`, `"disable"`, `"enable_only"` and `"symmetric"`;
+        i.e. strings of the first four arguments of :meth:`.Model.beam_trace`.
+
         :getter: Beam trace method arguments for simulations.
+
+        Examples
+        --------
+
+        One can use this property to change the behaviour of beam tracing for a simulation. For
+        example, this::
+
+            model.sim_trace_config["disable"] = "cav1"
+
+        would switch off tracing from the trace-dependency named `"cav1"` during a simulation. It
+        can also be used to temporarily override the trace order used, without modifying
+        :attr:`.TraceDependency.priority` values and, thus, without modifying the actual
+        :attr:`.Model.trace_order`. For example::
+
+            model.sim_trace_config["order"] = ["gL0", "cav2", "cav1"]
+
+        would set the trace ordering for the next simulation using this model to the order given.
+
+        To reset the `sim_trace_config` dict entries to the default values,
+        call :meth:`.Model.reset_sim_trace_config`.
         """
         return self.__sim_trace_config
 
