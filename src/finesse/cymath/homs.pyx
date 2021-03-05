@@ -21,14 +21,14 @@ cdef extern from "constants.h":
     double ROOT2
 
 
-cdef UnmPrecomputedData cache_unm_params(
+cdef unm_workspace cache_unm_params(
     complex_t qx,
     complex_t qy,
     double nr,
     double lambda0
 ) nogil:
     cdef:
-        UnmPrecomputedData upd
+        unm_workspace upd
         double zrx = cimag(qx)
         double zry
 
@@ -61,7 +61,7 @@ cdef UnmPrecomputedData cache_unm_params(
     return upd
 
 
-cdef complex_t u_nm(int n, int m, double x, double y, UnmPrecomputedData* upd) nogil:
+cdef complex_t u_nm(int n, int m, double x, double y, unm_workspace* upd) nogil:
     cdef:
         complex_t zx, zy
 
@@ -71,13 +71,13 @@ cdef complex_t u_nm(int n, int m, double x, double y, UnmPrecomputedData* upd) n
     return zx * zy
 
 
-cdef complex_t u_n(int n, double x, UnmPrecomputedData* upd) nogil:
+cdef complex_t u_n(int n, double x, unm_workspace* upd) nogil:
     return u_single_plane(
         n, x, upd.k, upd.w0x, upd.root2_on_wx, upd.inv_qx, upd.z1x, upd.z2x
     )
 
 
-cdef complex_t u_m(int m, double y, UnmPrecomputedData* upd) nogil:
+cdef complex_t u_m(int m, double y, unm_workspace* upd) nogil:
     return u_single_plane(
         m, y, upd.k, upd.w0y, upd.root2_on_wy, upd.inv_qy, upd.z1y, upd.z2y
     )

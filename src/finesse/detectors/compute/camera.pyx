@@ -49,7 +49,7 @@ from finesse.cymath.complex cimport conj, csqrt, creal, cimag
 from finesse.cymath.complex cimport crotate2
 from finesse.cymath.math cimport sqrt, cos, sin
 from finesse.cymath.math cimport float_eq
-from finesse.cymath.homs cimport UnmPrecomputedData, cache_unm_params, u_nm, in_mask
+from finesse.cymath.homs cimport unm_workspace, cache_unm_params, u_nm, in_mask
 
 from finesse.simulations.base cimport NodeBeamParam
 
