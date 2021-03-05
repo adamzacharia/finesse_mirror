@@ -108,7 +108,13 @@ class ModelAttributeError(FinesseException):
 
     def __init__(self, pieces):
         self.path = ".".join(pieces)
-        super().__init__(f"model has no element or space with path '{self.path}'")
+
+        if self.path.endswith("."):
+            msg = f"'{self.path}' should not end with a '.'"
+        else:
+            msg = f"model has no attribute '{self.path}'"
+
+        super().__init__(msg)
 
 
 class ModelParameterDefaultValueError(FinesseException):
