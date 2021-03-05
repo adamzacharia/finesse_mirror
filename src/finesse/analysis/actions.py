@@ -215,6 +215,35 @@ class Action(metaclass=abc.ABCMeta):
     def _do(self, state: AnalysisState) -> BaseSolution:
         pass
 
+    def plan(self, previous=None):
+        """Returns an expected plan for the actions that will be run in a tree form.
+        This may not be exactly what is ran.
+
+        Returns
+        -------
+        plan : TreeNode
+        """
+        if previous is None:
+            previous = TreeNode('start')
+
+        me = TreeNode(self.name)
+        me.empty = not self.analysis_state_manager
+        previous.add(me)
+        
+        found_actions = []
+        
+        for key, value in self.__dict__.items():
+            if isinstance(value, Action):
+                found_actions.append(value)
+            elif isinstance(value, (tuple, list, set)):
+                for _ in value:
+                    if isinstance(_, Action):
+                        found_actions.append(_)
+                
+        for action in found_actions:
+            plan(action, me)
+            
+        return previous
 
 class Folder(Action):
     """A Folder action collects a new solution every time the action is called.
@@ -732,6 +761,18 @@ class PrintModel(Action):
 
     def _do(self, state):
         print(state.model)
+
+
+class PrintModelAttr(Action):
+    def __init__(self, *args):
+        super().__init__(self.__class__.__name__)
+        self.args = args
+
+    def _requests(self, model, memo, first=True):
+        pass
+
+    def do(self, state):
+        print(*(f"{_}={state.model.reduce_get_attr(_)}" for _ in self.args))
 
 
 ##########################################################################################
