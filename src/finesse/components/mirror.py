@@ -74,15 +74,7 @@ class Mirror(Surface):
     """
 
     def __init__(
-        self,
-        name,
-        R=None,
-        T=None,
-        L=None,
-        phi=0,
-        Rc=np.inf,
-        xbeta=0,
-        ybeta=0
+        self, name, R=None, T=None, L=None, phi=0, Rc=np.inf, xbeta=0, ybeta=0
     ):
         super().__init__(name, R, T, L, phi, Rc, xbeta, ybeta)
 
@@ -96,24 +88,32 @@ class Mirror(Surface):
 
         # Optic to optic couplings
         self._register_node_coupling(
-            "P1i_P1o", self.p1.i, self.p1.o,
+            "P1i_P1o",
+            self.p1.i,
+            self.p1.o,
             interaction_type=InteractionType.REFLECTION,
-            #enabled_check=lambda: self.R > 0 and not self.R.is_changing
+            # enabled_check=lambda: self.R > 0 and not self.R.is_changing
         )
         self._register_node_coupling(
-            "P2i_P2o", self.p2.i, self.p2.o,
+            "P2i_P2o",
+            self.p2.i,
+            self.p2.o,
             interaction_type=InteractionType.REFLECTION,
-            #enabled_check=lambda: self.R > 0 and not self.R.is_changing
+            # enabled_check=lambda: self.R > 0 and not self.R.is_changing
         )
         self._register_node_coupling(
-            "P1i_P2o", self.p1.i, self.p2.o,
+            "P1i_P2o",
+            self.p1.i,
+            self.p2.o,
             interaction_type=InteractionType.TRANSMISSION,
-            #enabled_check=lambda: self.T > 0 and not self.T.is_changing
+            # enabled_check=lambda: self.T > 0 and not self.T.is_changing
         )
         self._register_node_coupling(
-            "P2i_P1o", self.p2.i, self.p1.o,
+            "P2i_P1o",
+            self.p2.i,
+            self.p1.o,
             interaction_type=InteractionType.TRANSMISSION,
-            #enabled_check=lambda: self.T > 0 and not self.T.is_changing
+            # enabled_check=lambda: self.T > 0 and not self.T.is_changing
         )
 
         # Mirror motion couplings
@@ -152,7 +152,7 @@ class Mirror(Surface):
         self._register_noise_output("P2o", self.p2.o, NoiseType.QUANTUM)
 
         self.__changing_check = set((self.R, self.T, self.phi, self.xbeta, self.ybeta))
-        
+
         # Define typical degrees of freedom for this component
         self.dofs = types.SimpleNamespace()
         self.dofs.z = DOFDefinition(self.phi, self.mech.z, 1)
@@ -195,12 +195,7 @@ class Mirror(Surface):
                 C *= -1
 
         M_sym = np.array([[1.0, 0.0], [C, 1.0]])
-        M_num = np.array(M_sym, dtype=np.float64)
-
-        self._abcd_matrices[(from_node, to_node, direction)] = (
-            M_sym,
-            M_num,
-        )
+        self.register_abcd_matrix(M_sym, (from_node, to_node, direction))
 
     @property
     def abcd11x(self):
