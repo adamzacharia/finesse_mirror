@@ -6,6 +6,7 @@ Developer Guide
 
     get_started/index
     codeguide/index
+    packaging
     documenting
     code_style
     testing/index
