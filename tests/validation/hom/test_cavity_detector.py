@@ -1,6 +1,7 @@
 """Tests on modal properties of cavity detector."""
 
 import numpy as np
+from numpy.testing import assert_allclose
 import pytest
 from finesse import Model
 from finesse.analysis import noxaxis
@@ -75,6 +76,50 @@ def test_asymm_fp_cav_stability(model: Model, fp_cavity_script, L, Rc1, Rc2):
 
     assert abs(out["gx"] - out["gy"]) == pytest.approx(0)
     assert out["gx"] == pytest.approx(gcav_analytic(L, Rc1, Rc2))
+
+
+@pytest.mark.parametrize(
+    "L, Rc1, Rc2",
+    (
+        (1, 1, 0.9),
+        (1, 1.9, 2.1),
+        (1, np.inf, 2),
+        (3994, 1934, 2245),
+        (10e3, 5500, 5700),
+        (10, 12, np.inf),
+    ),
+)
+def test_asymm_fp_cav_round_trip_abcd(model: Model, fp_cavity_script, L, Rc1, Rc2):
+    """Test detecting of round-trip ABCD for an asymmetric Fabry-Perot cavity, using
+    analytics to compare results."""
+    model.parse(fp_cavity_script)
+    # Add a mode matched gauss at laser so that unstable cavity
+    # values still run the file
+    model.add_matched_gauss(model.L0.p1.o)
+    model.parse("cp abcdx FP abcd x")
+    model.parse("cp abcdy FP abcd y")
+    model.ITM.Rc = -1 * Rc1
+    model.ETM.Rc = Rc2
+    model.elements["sc"].L = L
+
+    A_analytic = lambda L, Rc2: 1 - 2 * L / Rc2
+    B_analytic = lambda L, Rc2: 2 * L * (1 - L / Rc2)
+    C_analytic = lambda L, Rc1, Rc2: 4 * L / (Rc1 * Rc2) - 2 / Rc1 - 2 / Rc2
+    D_analytic = (
+        lambda L, Rc1, Rc2: 1 + 4 * L * L / (Rc1 * Rc2) - 2 * L / Rc2 - 4 * L / Rc1
+    )
+
+    expected = np.array(
+        [
+            [A_analytic(L, Rc2), B_analytic(L, Rc2)],
+            [C_analytic(L, Rc1, Rc2), D_analytic(L, Rc1, Rc2)],
+        ]
+    )
+
+    out = noxaxis(model)
+
+    assert np.all(np.abs(out["abcdx"] - out["abcdy"]) == pytest.approx(0))
+    assert_allclose(out["abcdx"], expected)
 
 
 @pytest.mark.parametrize(
