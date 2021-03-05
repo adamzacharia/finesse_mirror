@@ -1,10 +1,10 @@
 """Setup file"""
 from setuptools import setup, find_packages
-from Cython.Build import build_ext, cythonize
-from Cython.Distutils import Extension
 import os
 import sys
 import platform
+from Cython.Build import build_ext, cythonize
+from Cython.Distutils import Extension
 
 SYS_NAME = platform.system()
 
@@ -241,7 +241,7 @@ REQUIRES = [
     "scipy",
     "matplotlib",
     "cython",
-    "networkx",
+    "sympy" "networkx",
     "sly",
     "h5py",
     "click",
