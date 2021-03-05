@@ -757,21 +757,18 @@ class KatParameterCompilationError(KatBuildError):
         except KeyError:
             pass
 
-        msg = str(error)
+        msg = str(error).strip()
 
         if isinstance(error, ModelAttributeError):
-            # A reference was made to a model item that doesn't exist.
-            msg = f"'{error.path}' does not exist"
             # Mark only the value.
             show_items = [value_token]
         elif isinstance(error, ModelParameterDefaultValueError):
             # A referenced component doesn't have a default model parameter.
             target = data["token"].value
-            msg = f"{msg.strip()} (hint: try '&{target}.[some parameter]')"
+            msg = f"{msg} (hint: try '&{target}.[some parameter]')"
             # Mark only the value.
             show_items = [value_token]
         elif isinstance(error, ModelParameterSelfReferenceError):
-            msg = msg.strip()
             # Grab the production.
             item = production(param_node, graph)
             # Mark the key and the value.

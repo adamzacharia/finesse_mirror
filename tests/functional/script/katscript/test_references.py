@@ -74,9 +74,18 @@ def test_default_reference(compiler):
         pytest.param(
             "l l1 P=&l2.P",
             (
-                "\nline 1: 'l2.P' does not exist\n"
+                "\nline 1: model has no attribute 'l2.P'\n"
                 "-->1: l l1 P=&l2.P\n"
                 "             ^^^^^"
+            ),
+            id="ref-to-non-existent-element",
+        ),
+        pytest.param(
+            "l l1 P=&l2.P.",
+            (
+                "\nline 1: 'l2.P.' should not end with a '.'\n"
+                "-->1: l l1 P=&l2.P.\n"
+                "             ^^^^^^"
             ),
             id="ref-to-non-existent-element",
         ),
