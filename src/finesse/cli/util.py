@@ -89,30 +89,37 @@ def _fancy_format_kat_error(exception):
     assert isinstance(exception, KatScriptError)
 
     error_msg = exception.rubric()
-    chunks = exception.chunkify()
 
     msg = f"{error_msg}\n"
     errorlines = []
     linenos = []
     errorlinenos = set()
-    for lineno, linechunks in chunks.items():
+    for lineno, linechunks in exception.chunkify().items():
         line = ""
         for bounds, is_error in linechunks:
-            if is_error:
-                chunkfg = "red"
-                errorlinenos.add(lineno)
-            else:
-                chunkfg = None
             chunktxt = exception.container.script(bounds)
 
-            if is_error and len(chunktxt) == chunktxt.count(" "):
-                # Error chunk is just spaces. Replace with interpunct.
-                chunktxt = "·" * len(chunktxt)
+            if is_error:
+                errorlinenos.add(lineno)
 
-            line += click.style(chunktxt, fg=chunkfg)
+                if len(chunktxt) == chunktxt.count(" "):
+                    # Error chunk is just spaces. Replace with interpunct.
+                    chunktxt = click.style("·" * len(chunktxt), fg="red")
+                elif chunktxt == "\n":
+                    # Error is a newline. Replace with carriage return symbol. Also add the newline
+                    # anyway without colouring it red.
+                    chunktxt = click.style("↵", fg="red") + chunktxt
+
+                line += click.style(chunktxt, fg="red")
+            else:
+                line += chunktxt
 
         # Get rid of trailing newline.
-        line = line.splitlines()[0]
+        try:
+            line = line.splitlines()[0]
+        except IndexError:
+            # Line is empty.
+            pass
 
         linenos.append(lineno)
         errorlines.append(line)

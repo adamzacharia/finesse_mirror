@@ -40,7 +40,7 @@ from .containers import (
     KatArray,
 )
 from .parser import KatParser
-from .exceptions import KatScriptError
+from .exceptions import KatScriptError, KatSyntaxError, KatMissingAfterDirective
 from .util import duplicates, merge_attributes
 
 LOGGER = logging.getLogger(__name__)
@@ -109,7 +109,12 @@ class KatCompiler:
         self.build_graph = None
         self._parameter_dependencies = []
 
-        script = self._parser.parse_file(fobj)
+        try:
+            script = self._parser.parse_file(fobj)
+        except KatSyntaxError as e:
+            # There was a syntax error. Try to improve the error message using the spec.
+            self._reraise_parser_error_in_spec_context(e)
+
         self._fill(script, self.graph.ROOT_NODE_NAME)
 
         # At this stage there shouldn't be any dependencies between branches.
@@ -203,7 +208,7 @@ class KatCompiler:
             "extra_tokens": element.extra,
         }
         if directive_token.value not in self.spec.elements:
-            raise KatFillError(
+            raise KatUnrecognisedTypeError(
                 f"unknown element '{directive_token.raw_value}'",
                 self.script,
                 directive_token,
@@ -219,7 +224,7 @@ class KatCompiler:
             "extra_tokens": function.extra,
         }
         if directive_token.value not in self._available_functions:
-            raise KatFillError(
+            raise KatUnrecognisedTypeError(
                 f"unknown function '{directive_token.raw_value}'",
                 self.script,
                 directive_token,
@@ -238,7 +243,7 @@ class KatCompiler:
         operator_token = expression.operator
         attributes = {"type": KatNodeType.EXPRESSION, "token": operator_token}
         if operator_token.value not in self.spec.binary_operators:
-            raise KatFillError(
+            raise KatUnrecognisedTypeError(
                 f"unknown expression operator '{operator_token.raw_value}'",
                 self.script,
                 expression.operator,
@@ -278,17 +283,10 @@ class KatCompiler:
 
             if node_type in KatNodeType.DIRECTIVE_NODES:
                 if node_type in KatNodeType.ELEMENT:
-                    try:
-                        adapter = self._element_adapter(directive)
-                    except ValueError as e:
-                        raise KatFillError(e, self.script, token)
+                    adapter = self._element_adapter(directive)
                     elements[data["name_token"].value].append(node)
                 elif node_type in KatNodeType.FUNCTION:
-                    try:
-                        adapter = self._function_adapter(directive)
-                    except ValueError as e:
-                        raise KatFillError(e, self.script, token)
-
+                    adapter = self._function_adapter(directive)
                     if directive in self.spec.analyses:
                         analyses.append(token)
 
@@ -691,9 +689,44 @@ class KatCompiler:
                     f"could not find directive corresponding to '{directive}'"
                 )
 
+    def _reraise_parser_error_in_spec_context(self, error):
+        """Try to improve parser errors using the :class:`.KatSpec`.
 
-class KatFillError(KatScriptError):
-    """An error with the filling of kat script productions into the graph."""
+        The parser is unaware of the available elements and functions etc. in the kat language spec,
+        because this is only used during compilation. In some cases the error messages can be
+        improved with knowledge of the spec, so this method identifies such cases.
+        """
+        if isinstance(error, KatMissingAfterDirective):
+            # Use the spec to figure out whether the user might have missed a parenthesis or a name.
+            directive = error.directive.value
+            if directive in self.spec.elements:
+                # Syntax error was on an element definition.
+                raise KatSyntaxError(
+                    f"element '{directive}' requires a name here",
+                    error.container,
+                    error.whitespace,
+                ) from error
+            elif directive in self.spec.commands or directive in self.spec.analyses:
+                # Syntax error was on an command or analysis definition.
+                thing = "command" if directive in self.spec.commands else "analysis"
+                raise KatSyntaxError(
+                    f"{thing} '{directive}' requires a '(' here",
+                    error.container,
+                    error.whitespace,
+                ) from error
+            else:
+                # Unrecognised directive type. Since that's the earlier error, throw that.
+                raise KatUnrecognisedTypeError(
+                    f"unknown element or function '{error.directive.raw_value}'",
+                    self.script,
+                    error.directive,
+                )
+
+        raise error
+
+
+class KatUnrecognisedTypeError(KatScriptError):
+    """Error representing an unrecognised element or function."""
 
     def __init__(self, message, script, item):
         super().__init__(message, script, [[item]])

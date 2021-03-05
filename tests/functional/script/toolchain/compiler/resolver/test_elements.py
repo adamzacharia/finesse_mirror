@@ -63,30 +63,6 @@ def test_unknown_directive_error(compiler, script, error):
     "script,error",
     (
         pytest.param(
-            "fake_element 1",
-            "\nline 1: missing '(' or element name\n"
-            "-->1: fake_element 1\n"
-            "                  ^",
-            id="number instead of name",
-        ),
-        pytest.param(
-            "fake_element a=1",
-            "\nline 1: missing '(' or element name\n"
-            "-->1: fake_element a=1\n"
-            "                  ^",
-            id="kwarg instead of name",
-        ),
-    ),
-)
-def test_element_without_name_error(compiler, script, error):
-    with pytest.raises(KatScriptError, match=re.escape(error)):
-        compiler.compile(script)
-
-
-@pytest.mark.parametrize(
-    "script,error",
-    (
-        pytest.param(
             dedent_multiline(
                 """
                 fake_element myelement

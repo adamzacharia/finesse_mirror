@@ -30,19 +30,12 @@ def kat_script(ctx):
 @kat_script.command()
 @input_file_argument
 @click.option("--raw", is_flag=True, default=False, help="Show raw tokens.")
-@click.option(
-    "--errors/--no-errors",
-    "errors",
-    is_flag=True,
-    default=True,
-    help="Show token errors.",
-)
 @verbose_option
 @quiet_option
 @debug_option
 @log_exclude_option
 @click.pass_context
-def tokenize(ctx, input_file, raw, errors):
+def tokenize(ctx, input_file, raw):
     """Tokenize a Finesse script."""
 
     from .tokenizer import KatTokenizer
@@ -55,7 +48,7 @@ def tokenize(ctx, input_file, raw, errors):
     state = ctx.ensure_object(KatState)
     state.print_banner(input_file)
 
-    tokenizer = KatTokenizer(raise_exceptions=errors)
+    tokenizer = KatTokenizer()
 
     try:
         tokens = list(tokenizer.tokenize_file(input_file))
