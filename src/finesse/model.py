@@ -1194,6 +1194,9 @@ class Model:
         >>> kat.reduce_get_attr('l1.P')
         <l1.P=1 @ 0x11aa56588>
         """
+        attr = attr.strip()
+        if attr.endswith("."):
+            raise ValueError(f"`{attr}` ends with a `.`")
         return self._do_reduce_attr(attr.split("."))
 
     def reduce_set_attr(self, attr, value):
