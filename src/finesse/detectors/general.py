@@ -46,7 +46,7 @@ class Detector(ABC, ModelElement):
 
         if node:
             # TODO ddb - need to handle if this is removed set this to false
-            node.used_in_detector_output = True
+            node.used_in_detector_output.append(self)
 
         self._node = node
         self.__dtype = dtype
@@ -55,6 +55,9 @@ class Detector(ABC, ModelElement):
         self.__dtype_shape = shape
         self.__unit = unit
         self.__label = label
+
+    def _on_remove(self):
+        node.used_in_detector_output.remove(self)
 
     def _set_dtype(self, dtype):
         self.__dtype = dtype

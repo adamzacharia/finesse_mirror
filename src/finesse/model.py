@@ -1168,6 +1168,9 @@ class Model:
                     "Element with name {} not in this model".format(obj.name)
                 )
 
+            if hasattr(obj, "_on_remove"):
+                obj._on_remove()
+
             del self.__elements[obj.name]
 
             if hasattr(self, obj.name):
@@ -2180,7 +2183,7 @@ class Model:
             # or it can be some signal gen input
             is_active |= node.has_signal_injection
             # or this node might be used as some output
-            is_active |= node.used_in_detector_output
+            is_active |= len(node.used_in_detector_output) > 0
             # if this node has an optical input and an output edge
             # TODO ddb
             # is_active |= iedges
