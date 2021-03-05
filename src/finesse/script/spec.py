@@ -387,6 +387,7 @@ class KatSpec(BaseSpec):
         ("print", actions.Printer),
         ("run_locks", actions.RunLocks),
         ("print_model", actions.PrintModel),
+        ("print_model_attr", actions.PrintModelAttr),
     ]
 
     _SUPPORTED_KEYWORDS = {

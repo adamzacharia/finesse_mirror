@@ -96,7 +96,7 @@ class AnalysisState(TreeNode):
         if self.model.is_built:
             self._finished()
 
-        print(
+        LOGGER.info(
             f"Building simulation for model {repr(self.model)}"
             f"Changing parameters = {changing_params}"
         )
@@ -638,7 +638,7 @@ class RunLocks(Action):
             for lock in locks
         )
         N = len(locks)
-
+        
         while recompute and iters < self.max_iterations:
             iters += 1
             state.sim.run_carrier()
