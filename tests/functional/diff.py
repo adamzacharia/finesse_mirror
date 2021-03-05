@@ -131,4 +131,4 @@ def assert_actions_equivalent(act_a, act_b):
     This is implemented here and not as `Action.__eq__` because `Action` must be hashable.
     """
     # TODO: compare more things.
-    assert act_a.name == act_b.name
+    assert str(act_a.plan()) == str(act_b.plan())

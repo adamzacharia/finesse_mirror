@@ -229,9 +229,9 @@ class Action(metaclass=abc.ABCMeta):
         me = TreeNode(self.name)
         me.empty = not self.analysis_state_manager
         previous.add(me)
-        
+
         found_actions = []
-        
+
         for key, value in self.__dict__.items():
             if isinstance(value, Action):
                 found_actions.append(value)
@@ -239,10 +239,9 @@ class Action(metaclass=abc.ABCMeta):
                 for _ in value:
                     if isinstance(_, Action):
                         found_actions.append(_)
-                
+
         for action in found_actions:
             action.plan(me)
-            
         return previous
 
 class Folder(Action):
@@ -290,7 +289,7 @@ class Parallel(Action):
             sols.append(
                 newstate.apply(action)
             )
-            
+
         return tuple(sols)
 
     def _requests(self, model, memo, first=True):
