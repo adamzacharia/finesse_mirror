@@ -249,7 +249,7 @@ class KatParser:
 
         self.reset(pos)
 
-        # Invalid element: no name.
+        # Invalid element (no name) or function (no opening parenthesis).
         # This has to be located here because we want the above rules to first check for NEWLINE,
         # to avoid matching valid elements.
         if (
@@ -258,7 +258,9 @@ class KatParser:
             and (WHITESPACE := self.expect_token("WHITESPACE")) is not None
             and self.expect_production("element_params") is not None
         ):
-            raise KatScriptError("missing element name", self.script, [[WHITESPACE]])
+            raise KatScriptError(
+                "missing '(' or element name", self.script, [[WHITESPACE]]
+            )
 
         self.reset(pos)
 
