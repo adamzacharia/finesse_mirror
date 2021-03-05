@@ -84,6 +84,7 @@ class AnalysisState(TreeNode):
         return sol
 
     def _split(self):
+        print("splitting")
         state = AnalysisState(self.model.deepcopy(), parent=self)
         return state
 
@@ -96,8 +97,8 @@ class AnalysisState(TreeNode):
         if self.model.is_built:
             self._finished()
 
-        LOGGER.info(
-            f"Building simulation {repr(self.sim)} for model {repr(self.model)}"
+        print(
+            f"Building simulation for model {repr(self.model)}"
             f"Changing parameters = {changing_params}"
         )
 
@@ -274,7 +275,24 @@ class Parallel(Action):
         self.actions = actions
 
     def _do(self, state):
-        return tuple(state.split().apply(action) for action in self.actions)
+        sols = []
+        for action in self.actions:
+            # Need to loop through all the actions that we want to run
+            # And build new states to feed into them.
+            newstate = state._split()
+            if not action.analysis_state_manager:
+                # If the next action is managing the state then it should either
+                # be building a simulation or passing the state on to something that
+                # does. If the next action isn't, like an Xaxis, we should build it
+                # so that it can work with it.
+                rq = action.get_requests(newstate.model)
+                params = tuple(get_param(newstate.model, _) for _ in rq["changing_parameters"])
+                newstate._build_model(params)
+            sols.append(
+                newstate.apply(action)
+            )
+            
+        return tuple(sols)
 
     def _requests(self, model, memo, first=True):
         # Parallel by it's nature has to deepcopy the model
@@ -771,7 +789,7 @@ class PrintModelAttr(Action):
     def _requests(self, model, memo, first=True):
         pass
 
-    def do(self, state):
+    def _do(self, state):
         print(*(f"{_}={state.model.reduce_get_attr(_)}" for _ in self.args))
 
 
