@@ -1,7 +1,7 @@
 from finesse.cymath.complex cimport complex_t
 
 
-cdef struct UnmPrecomputedData:
+cdef struct unm_workspace:
     double k
     double w0x
     double w0y
@@ -17,16 +17,16 @@ cdef struct UnmPrecomputedData:
     complex_t z2y
 
 
-cdef UnmPrecomputedData cache_unm_params(
+cdef unm_workspace cache_unm_params(
     complex_t qx,
     complex_t qy,
     double nr,
     double lambda0
 ) nogil
 
-cdef complex_t u_nm(int n, int m, double x, double y, UnmPrecomputedData* upd) nogil
-cdef complex_t u_n(int n, double x, UnmPrecomputedData* upd) nogil
-cdef complex_t u_m(int m, double y, UnmPrecomputedData* upd) nogil
+cdef complex_t u_nm(int n, int m, double x, double y, unm_workspace* upd) nogil
+cdef complex_t u_n(int n, double x, unm_workspace* upd) nogil
+cdef complex_t u_m(int m, double y, unm_workspace* upd) nogil
 cdef complex_t u_single_plane(
     int n, double x, double k,
     double w0, double root2_on_w,

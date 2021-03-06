@@ -27,6 +27,7 @@ CP_KEYWORDS = {
     "z": CavityProperty.Z,
     "r": CavityProperty.SOURCEROC,
     "tau": CavityProperty.TAU,
+    "abcd": CavityProperty.ABCD,
 }
 
 
@@ -86,6 +87,11 @@ class CavityPropertyDetector(Detector):
             elif prop in (CavityProperty.LENGTH, CavityProperty.W, CavityProperty.W0,):
                 units = "m"
 
+        if prop == CavityProperty.ABCD:
+            shape = (2, 2)
+        else:
+            shape = None
+
         property_to_label = {
             CavityProperty.LENGTH: "Cavity round-trip length",
             CavityProperty.RTGOUY: "Cavity round-trip Gouy phase",
@@ -103,10 +109,11 @@ class CavityPropertyDetector(Detector):
             CavityProperty.Z: "Distance to waist of cavity eigenmode",
             CavityProperty.SOURCEROC: "Wavefront RoC of cavity eigenmode",
             CavityProperty.TAU: "Cavity storage time",
+            CavityProperty.ABCD: "Round-trip ABCD matrix",
         }
         label = property_to_label[prop]
 
-        Detector.__init__(self, name, dtype=dtype, unit=units, label=label)
+        Detector.__init__(self, name, dtype=dtype, shape=shape, unit=units, label=label)
         self.__cavity = cavity
         self.__prop = prop
         self.direction = direction

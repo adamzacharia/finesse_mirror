@@ -139,8 +139,10 @@ docs/html:
     - make html
     - cd ..
   artifacts:
+    when: always
     paths:
       - docs/build/html/
+      - /tmp/sphinx-*.log  # Temporary, see #270
 
 # This is allowed to fail because we don't want to force people to fix random LaTeX issues that
 # appear from time to time (we can periodically fix them all at once instead, probably before a

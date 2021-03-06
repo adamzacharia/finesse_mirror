@@ -14,16 +14,18 @@ from finesse.components.node import NodeType, Port
 from finesse.components.modal.variable import VariableWorkspace
 from finesse.exceptions import ComponentNotConnected
 from finesse.parameter import model_parameter, Rebuild
-from finesse.utilities import check_name
+from finesse.utilities import check_name, is_iterable
 from finesse.element import ModelElement
 
 from collections import namedtuple
 
-DOFDefinition = namedtuple("DOFDefinition", ('DC', 'AC', 'DC_2_AC_scaling'))
+DOFDefinition = namedtuple("DOFDefinition", ("DC", "AC", "DC_2_AC_scaling"))
+
 
 def borrows_nodes():
     """Flags that a ModelElement will be making references to nodes
     owner by other elements, or borrows a reference."""
+
     def func(cls):
         cls._borrows_nodes = True
         return cls
@@ -252,8 +254,6 @@ class Connector(ModelElement):
         self._abcd_matrices = {}
         self.__abcds_symbolised = False
 
-        self.knm_logging = set()  # set of "Knm" strings representing matrices to log
-
     def __nodes_of(self, node_type):
         return tuple([node for node in self.nodes.values() if node.type == node_type])
 
@@ -326,7 +326,7 @@ class Connector(ModelElement):
     @property
     def _enabled_checks(self):
         return copy(self.__enabled_checks)
-        
+
     @property
     def _registered_connections(self):
         return copy(self.__connections)
@@ -411,7 +411,7 @@ class Connector(ModelElement):
         to_node,
         interaction_type=None,
         forced_name=None,
-        enabled_check=None
+        enabled_check=None,
     ):
         """
         Registers that this element will connect the output of
@@ -439,7 +439,7 @@ class Connector(ModelElement):
         forced_name : str, optional
             Can force the name of a connection. Used by spaces/wires/joints for
             using the correct name as it doesn't own the node
-        
+
         enabled_check : function, optional
             A function that returns a True/False if this connection should be enabled
             when a simulation is built from a model. The default value None means True.
@@ -489,7 +489,7 @@ class Connector(ModelElement):
             raise Exception(
                 f"Connection between {(from_node.full_name, to_node.full_name)} already exists"
             )
-        
+
         self.__connections[connection_id] = (from_node.full_name, to_node.full_name)
         if enabled_check:
             self.__enabled_checks[connection_id] = enabled_check
@@ -522,6 +522,73 @@ class Connector(ModelElement):
     def _resymbolise_ABCDs(self):
         # By default components will not have to resymbolise optical ABCD matrices
         pass
+
+    def register_abcd_matrix(self, M_sym, *couplings):
+        """Register an ABCD matrix of the given symbolic form for a
+        sequence of coupling(s).
+
+        Specifying several couplings for one `M_sym` means that all these
+        node couplings will point to the same reference ABCDs --- i.e. the
+        matrices kept in the underlying ABCD matrix store will be the same
+        blocks of memory.
+
+        .. warning::
+
+            This should only be used in the ``_resymbolise_ABCDs`` method of Connectors,
+            when implementing a new component.
+
+        Parameters
+        ----------
+        M_sym : :class:`numpy.ndarray`
+            A 2x2 matrix of symbolic elements describing the analytic form of
+            the ABCD matrix for the given coupling(s).
+
+        couplings : sequence of tuples
+            Arguments of tuples giving the node couplings which are described by
+            the given symbolic ABCD matrix `M_sym`.
+
+            These tuples can be of size two or three, with the first two elements
+            always as the `from_node` -> `to_node` instances. The former case implies that
+            both the tangential and sagittal plane ABCD matrix couplings are equal
+            and so both directions 'x' and 'y' in the underlying matrices store will
+            be set to the same values. Whilst the latter case, where the third element is
+            either 'x' or 'y', sets just these direction keys to this matrix.
+        """
+        M_num = np.array(M_sym, dtype=np.float64)
+
+        for coupling in couplings:
+            if not is_iterable(coupling) or len(coupling) < 2 or len(coupling) > 3:
+                raise ValueError(
+                    f"Expected coupling {coupling} passed to _register_abcd_matrix "
+                    "to be an iterable of length two (from_node, to_node) or "
+                    "length three (from_node, to_node, direction)."
+                )
+
+            # No plane given, so same matrix will be used for
+            # both planes at this given node coupling
+            if len(coupling) == 2:
+                from_node, to_node = coupling
+                direction = ("x", "y")
+            # Otherwise use the specified plane
+            else:
+                from_node, to_node, direction = coupling
+                if direction != "x" and direction != "y":
+                    raise ValueError(
+                        f"Expected direction argument of coupling {coupling} to "
+                        f"be either 'x' or 'y' but got {direction}."
+                    )
+
+                direction = (direction,)
+
+            # Check that the node coupling actually exists on this connector
+            self.check_coupling(from_node, to_node)
+
+            # TODO (sjr) It would be nice to complain if key already exists but
+            #            updating the entries in Mirror, Beamsplitter is required
+            #            when connecting up things in the model as nr symbols
+            #            change so have to re-symbolise (see line ~1305 in model.py)
+            for d in direction:
+                self._abcd_matrices[(from_node, to_node, d)] = M_sym, M_num
 
     def ABCD(
         self,

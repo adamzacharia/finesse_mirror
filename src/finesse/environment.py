@@ -42,7 +42,7 @@ def show_tracebacks(show_tb=None):
     Returns
     -------
     bool
-        The current setting value (if `show_tb` was set) or the previous setting value (if `show_tb`
+        The current setting value (if `show_tb` was not set) or the previous setting value (if `show_tb`
         was set).
     """
     tb = TracebackHandler()

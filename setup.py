@@ -1,10 +1,10 @@
 """Setup file"""
 from setuptools import setup, find_packages
-from Cython.Build import build_ext, cythonize
-from Cython.Distutils import Extension
 import os
 import sys
 import platform
+from Cython.Build import build_ext, cythonize
+from Cython.Distutils import Extension
 
 SYS_NAME = platform.system()
 
@@ -241,6 +241,7 @@ REQUIRES = [
     "scipy",
     "matplotlib",
     "cython",
+    "sympy",
     "networkx",
     "sly",
     "h5py",
@@ -292,8 +293,8 @@ def read(fname):
 
 
 def make_parallel_build():
-    import multiprocessing
-    import pickle
+    from concurrent.futures import ProcessPoolExecutor
+    from concurrent.futures.process import BrokenProcessPool
 
     def build_extensions(self):
         """
@@ -303,11 +304,19 @@ def make_parallel_build():
         self.check_extensions_list(self.extensions)
         num_jobs = os.cpu_count()
         try:
-            with multiprocessing.Pool(num_jobs) as pool:
-                pool.map(self.build_extension, self.extensions)
-        except pickle.PicklingError:
+            with ProcessPoolExecutor(max_workers=num_jobs) as pool:
+                results = pool.map(self.build_extension, self.extensions)
+        # TODO [adf] check which exception could be used to start sequential build
+        except BrokenProcessPool:
             for ex in self.extensions:
                 self.build_extension(ex)
+        # TODO [adf] this does not raise an error when the build fails, so
+        # it still looks like everything works with pip install
+        # else:
+        #    try:
+        #        print(list(results))
+        #    except (Exception, BrokenProcessPool):
+        #        raise RuntimeError("Could not compile extension, maybe missing a dependency")
 
     build_ext.build_extensions = build_extensions
 
@@ -315,7 +324,8 @@ def make_parallel_build():
 if __name__ == "__main__" and SYS_NAME != "Windows":
     # parallel build behaves strangely on Windows (doesn't seem any faster anyway)
     # so disable for Windows platforms for now
-    make_parallel_build()
+    # make_parallel_build() # [adf] disable for now
+    pass 
 
 setup(
     # package descriptions

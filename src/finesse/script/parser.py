@@ -26,7 +26,7 @@ from .containers import (
 )
 from .tokenizer import KatTokenizer
 from .memoize import memoize, memoize_left_rec
-from .exceptions import KatParsingError, KatScriptError
+from .exceptions import KatSyntaxError, KatMissingAfterDirective
 
 LOGGER = logging.getLogger(__name__)
 
@@ -68,11 +68,16 @@ class KatParser:
         if (script := self.expect_production("start")) is not None:
             return script
 
-        if self._tokenizer.errors:
-            # FIXME: merge all errors
-            raise next(iter(self._tokenizer.errors))
+        # There was an error.
+        self._diagnose_error()
 
-        raise KatParsingError("syntax error")
+    def _diagnose_error(self):
+        if not self.tokens:
+            error_token = self.peek_token()
+        else:
+            error_token = self.tokens[-1]
+
+        raise KatSyntaxError("syntax error", self.script, error_token)
 
     def mark(self):
         return self.pos
@@ -224,10 +229,8 @@ class KatParser:
         ):
             values, _ = element_value_list
 
-            raise KatScriptError(
-                "positional argument follows keyword argument",
-                self.script,
-                [[values[0]]],
+            raise KatSyntaxError(
+                "positional argument follows keyword argument", self.script, values[0],
             )
 
         self.reset(pos)
@@ -245,22 +248,19 @@ class KatParser:
             and (element_params := self.expect_production("element_params")) is not None
         ):
             arguments, _ = element_params
-            raise KatScriptError("invalid syntax", self.script, [[arguments[0]]])
+            raise KatSyntaxError("invalid syntax", self.script, arguments[0])
 
         self.reset(pos)
 
         # Invalid element (no name) or function (no opening parenthesis).
-        # This has to be located here because we want the above rules to first check for NEWLINE,
-        # to avoid matching valid elements.
         if (
             True
-            and self.expect_token("NAME") is not None
+            and (DIRECTIVE := self.expect_token("NAME")) is not None
             and (WHITESPACE := self.expect_token("WHITESPACE")) is not None
             and self.expect_production("element_params") is not None
+            and self.expect_token("NEWLINE") is not None
         ):
-            raise KatScriptError(
-                "missing '(' or element name", self.script, [[WHITESPACE]]
-            )
+            raise KatMissingAfterDirective(self.script, DIRECTIVE, WHITESPACE)
 
         self.reset(pos)
 
@@ -699,7 +699,7 @@ class KatParser:
             and (EQUALS := self.expect_token("EQUALS")) is not None
             and self.expect_production("value", multiline, whitespace) is None  # !
         ):
-            raise KatScriptError("missing value", self.script, [[EQUALS]])
+            raise KatSyntaxError("missing value", self.script, EQUALS)
 
         self.reset(pos)
 
@@ -913,8 +913,8 @@ class KatParser:
             and self.loop("empty", False, False) is not None
             and self.expect_token("RBRACKET") is not None
         ):
-            raise KatScriptError(
-                "a value must follow a comma in an array", self.script, [[COMMA]]
+            raise KatSyntaxError(
+                "a value must follow a comma in an array", self.script, COMMA
             )
 
         self.reset(pos)

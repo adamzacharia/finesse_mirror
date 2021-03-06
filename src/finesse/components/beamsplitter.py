@@ -83,20 +83,9 @@ class Beamsplitter(Surface):
     """
 
     def __init__(
-        self,
-        name,
-        R=None,
-        T=None,
-        L=None,
-        phi=0,
-        alpha=0,
-        Rc=np.inf,
-        xbeta=0,
-        ybeta=0
+        self, name, R=None, T=None, L=None, phi=0, alpha=0, Rc=np.inf, xbeta=0, ybeta=0
     ):
-        super().__init__(
-            name, R, T, L, phi, Rc, xbeta, ybeta
-        )
+        super().__init__(name, R, T, L, phi, Rc, xbeta, ybeta)
         self._add_port("p1", NodeType.OPTICAL)
         self.p1._add_node("i", NodeDirection.INPUT)
         self.p1._add_node("o", NodeDirection.OUTPUT)
@@ -310,12 +299,7 @@ class Beamsplitter(Surface):
                     D = 1 / D
 
         M_sym = np.array([[A, 0.0], [C, D]])
-        M_num = np.array(M_sym, dtype=np.float64)
-
-        self._abcd_matrices[(from_node, to_node, direction)] = (
-            M_sym,
-            M_num,
-        )
+        self.register_abcd_matrix(M_sym, (from_node, to_node, direction))
 
     @property
     def abcd12x(self):

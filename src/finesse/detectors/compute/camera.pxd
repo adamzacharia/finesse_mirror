@@ -1,5 +1,5 @@
 from finesse.cymath cimport complex_t
-from finesse.cymath.homs cimport UnmPrecomputedData
+from finesse.cymath.homs cimport unm_workspace
 
 from finesse.detectors.workspace cimport (
     DetectorWorkspace,
@@ -18,7 +18,7 @@ cdef class CameraWorkspace(MaskedDetectorWorkspace):
     cdef:
         Py_ssize_t node_id
 
-        UnmPrecomputedData upd
+        unm_workspace upd
 
         complex_t[:, :, ::1] unm_cache
         double[:, ::1] phase_cache

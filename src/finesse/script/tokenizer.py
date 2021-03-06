@@ -34,7 +34,7 @@ from .containers import (
     KatStringToken,
     KatFile,
 )
-from .exceptions import KatScriptError
+from .exceptions import KatSyntaxError
 
 
 def as_metatoken(token, toktype):
@@ -55,10 +55,6 @@ class KatTokenizer:
     ----------
     graph : :class:`.KatGraph`, optional
         The parse graph to add parsed tokens to. Defaults to a new :class:`.KatGraph`.
-
-    raise_exceptions : bool, optional
-        Raise tokenization exceptions immediately rather than adding to :attr:`.errors`.
-        Defaults to ``False``.
     """
 
     # All token rules, in order of matching precedence.
@@ -85,17 +81,8 @@ class KatTokenizer:
         "STRING": KatStringToken,
     }
 
-    def __init__(self, raise_exceptions=False):
+    def __init__(self):
         self.done = None
-
-        # Errors during tokenizing. If `raise_exceptions` is False, these are stored in a running
-        # list rather than being thrown immediately because some later errors can offer more
-        # information than earlier errors, such as a missing closing bracket (where the first error
-        # would be the unexpected end of the file). The errors should be added as (error_msg, token)
-        # tuples.
-        self._raise = raise_exceptions
-        self.errors = None
-
         self.script = None
         self._lineno = None
         self._index = None
@@ -110,14 +97,11 @@ class KatTokenizer:
         )
         self._matcher = re.compile(rules)
 
-    def _add_error(self, error_msg, token):
-        raise KatScriptError(error_msg, self.script, [[token]])
-        # if self._raise:
-        #     raise error
-        # self.errors.append(error)
+    def _raise_error(self, error_msg, token):
+        raise KatSyntaxError(error_msg, self.script, token)
 
-    def _add_lexing_error(self, token):
-        self._add_error(f"illegal character {token.value[0]!r}", token)
+    def _raise_lexing_error(self, token):
+        self._raise_error(f"illegal character {token.value[0]!r}", token)
         # Skip over the bad token.
         self._index += len(token.value)
         return token
@@ -197,7 +181,7 @@ class KatTokenizer:
                         )
                     except SyntaxError as e:
                         # There was an error determining the final value of the token.
-                        self._add_error(
+                        self._raise_error(
                             e,
                             KatToken(
                                 self._lineno,
@@ -222,14 +206,14 @@ class KatTokenizer:
                         raw_value=line[self._index :],
                     )
                     # Leave it to the error function to advance the index and/or recover the token.
-                    token = self._add_lexing_error(token)
+                    token = self._raise_lexing_error(token)
 
                 yield token
 
         if self._nesting:
             # Unclosed parenthesis/parentheses.
             for token in self._nesting:
-                self._add_error(f"unclosed '{token.value}'", token)
+                self._raise_error(f"unclosed '{token.value}'", token)
 
         # Add an implicit NEWLINE if the input doesn't end in one (this simplifies the parser
         # rules).
@@ -253,7 +237,7 @@ class KatTokenizer:
         try:
             assert self._nesting.pop().value == "["
         except (IndexError, AssertionError):
-            self._add_error("extraneous ']'", token)
+            self._raise_error("extraneous ']'", token)
 
     def on_LPAREN(self, token):
         self._nesting.append(token)
@@ -262,4 +246,4 @@ class KatTokenizer:
         try:
             assert self._nesting.pop().value == "("
         except (IndexError, AssertionError):
-            self._add_error("extraneous ')'", token)
+            self._raise_error("extraneous ')'", token)

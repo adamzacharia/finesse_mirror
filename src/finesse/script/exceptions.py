@@ -252,3 +252,19 @@ class KatScriptError(KatParsingError):
                 )
 
         return linebounds
+
+
+class KatSyntaxError(KatScriptError):
+    """Error with kat syntax."""
+
+    def __init__(self, message, script, token):
+        super().__init__(message, script, [[token]])
+
+
+class KatMissingAfterDirective(KatSyntaxError):
+    """Error for when an element name or function '(' is missing."""
+
+    def __init__(self, container, directive, whitespace):
+        self.directive = directive
+        self.whitespace = whitespace
+        super().__init__("missing '(' or element name", container, whitespace)
