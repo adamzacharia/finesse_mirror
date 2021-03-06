@@ -17,13 +17,25 @@ class ReadoutWorkspace(ConnectorWorkspace):
     pass
 
 
-class Readout(Connector):    
+class Readout(Connector): 
+    def __init__(self, name, output_detectors=False):
+        super().__init__(name)
+        self.__output_detectors = output_detectors
+
     def _get_output_workspaces(self, model):
         return None
 
     @property
     def has_mask(self):
         return False
+
+    @property
+    def output_detectors(self):
+        return self.__output_detectors
+
+    @output_detectors.setter
+    def output_detectors(self, value):
+        self.__output_detectors = value
 
 
 @borrows_nodes()
@@ -81,12 +93,10 @@ class ReadoutDC(Readout):
 @model_parameter("f", "Frequency", None, 0)
 @model_parameter("phase", "Phase", 0, 0)
 class ReadoutRF(Readout):
-    def __init__(self, name, optical_node, *, f=None, phase=0, I_name=None, Q_name=None):
-        super().__init__(name)
+    def __init__(self, name, optical_node, *, f=None, phase=0, output_detectors=False):
+        super().__init__(name, output_detectors=output_detectors)
         self.f = f
         self.phase = phase
-        self.__I_name = I_name
-        self.__Q_name = Q_name
         port = optical_node.port
         other_node = tuple(o for o in port.nodes if o is not optical_node)[0]
 
@@ -101,14 +111,6 @@ class ReadoutRF(Readout):
 
         self._register_node_coupling("P1i_I", self.p1.i, self.I.o)
         self._register_node_coupling("P1i_Q", self.p1.i, self.Q.o)
-
-    @property
-    def I_name(self):
-        return self.__I_name
-
-    @property
-    def Q_name(self):
-        return self.__Q_name
 
     def _get_workspace(self, sim):
         if sim.signal:

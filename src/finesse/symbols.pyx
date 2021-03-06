@@ -336,6 +336,10 @@ class Constant(Symbol):
 # Constants.
 # NOTE: The keys here are used by the parser to recognise functions in kat script.
 CONSTANTS = {
+    "True" : True,
+    "False" : False,
+    "true" : True,
+    "false" : False,
     "pi": Constant(constants.PI, name="π"),
     "c": Constant(constants.C_LIGHT, name="c"),
 }

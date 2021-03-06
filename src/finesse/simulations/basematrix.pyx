@@ -1384,7 +1384,9 @@ cdef class CarrierSignalMatrixSimulation:
                     if not isinstance(ws, DetectorWorkspace):
                         raise TypeError(f"Readout detector ({rd}) workspace ({ws}) not a DetectorWorkspace type")
                     self.readout_workspaces.append(ws)
-        
+                    if rd.output_detectors:
+                        self.detector_workspaces.append(ws)
+                        
         for det in self.model.detectors:
             ws = det._get_workspace(self)
 
