@@ -16,6 +16,7 @@ cimport cython
 from finesse.cmatrix cimport CCSMatrix, SubCCSView
 from finesse.detectors.general import NoiseDetector
 from finesse.components.general import NoiseType
+from finesse.components.readout import Readout
 from finesse.components.node import NodeType
 from finesse.simulations.base cimport NodeInfoEntry
 from finesse.frequency cimport Frequency, frequency_info_t, FrequencyContainer
@@ -24,7 +25,7 @@ from finesse.cymath cimport complex_t
 from finesse.cymath.math cimport float_eq
 from finesse.cymath.complex cimport conj
 from finesse.cymath.gaussbeam cimport transform_q, inv_transform_q
-
+from finesse.detectors.workspace import DetectorWorkspace
 from finesse.element cimport ElementWorkspace
 from finesse.components.workspace cimport ConnectorWorkspace, FillFuncWrapper, ConnectorMatrixSimulationInfo
 from finesse.components.modal.workspace cimport KnmConnectorWorkspace
@@ -1373,9 +1374,25 @@ cdef class CarrierSignalMatrixSimulation:
         self.detector_workspaces = []
         for det in self.model.detectors:
             ws = det._get_workspace(self)
+
+            if not isinstance(ws, DetectorWorkspace):
+                raise TypeError(f"Detector ({det}) workspace ({ws}) not a DetectorWorkspace type")
+
             self.detector_workspaces.append(ws)
             if self.signal and isinstance(ws.owner, NoiseDetector):
-                    self.signal.workspaces.noise_detectors.append(ws)
+                self.signal.workspaces.noise_detectors.append(ws)
+
+        for rd in self.model.get_elements_of_type(Readout):
+            # Readouts can emulate multiple detectors, so here we
+            # get a collection of them depending on what the readout
+            # is doing and add them to the list
+            ws = rd._get_detector_workspaces(self)
+            if ws is not None:
+                for _ in ws: # check we can iterate over it
+                    if not isinstance(_, DetectorWorkspace):
+                        raise TypeError(f"Readout detector ({rd}) workspace ({_}) not a DetectorWorkspace type")
+                    self.detector_workspaces.extend(_)
+
         if self.signal:
             self.signal.workspaces.detector_list_to_C()
 

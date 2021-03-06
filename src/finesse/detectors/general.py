@@ -11,53 +11,16 @@ from finesse.components import Node
 from finesse.utilities.homs import make_modes, insert_modes, remove_modes
 
 
-class Detector(ABC, ModelElement):
-    """Abstract representation of a component that produces a numerical output.
-
-    User detector classes should subclass this class. The simulation will then generate a dictionary
-    of output values.
-
-    Parameters
-    ----------
-    name : str
-        Name of newly created detector.
-
-    node : :class:`.Node`
-        Node to read output from.
-
-    dtype : type, optional
-        The numpy datatype for which this output result will be stored in.
-
-    unit : str, optional
-        A human readable unit for the output. E.g. W, m, m/rtHz.
-    """
-
-    def __init__(
-        self, name, node=None, dtype=np.complex128, shape=None, unit="arb.", label=None
-    ):
-        ModelElement.__init__(self, name)
-
-        if node is not None and not isinstance(node, Node):
-            msg = (
-                "Expected argument 'node' to be None or of type Node but "
-                f"got argument of type {type(node)}"
-            )
-            raise TypeError(msg)
-
-        if node:
-            # TODO ddb - need to handle if this is removed set this to false
-            node.used_in_detector_output.append(self)
-
-        self._node = node
+class OutputInformation():
+    def __init__(self, name, nodes, dtype, unit, shape, label, needs_fields, needs_trace):
+        assert(shape is not None)
+        self.__nodes = nodes
         self.__dtype = dtype
-        if shape is None:
-            shape = ()
         self.__dtype_shape = shape
         self.__unit = unit
         self.__label = label
-
-    def _on_remove(self):
-        node.used_in_detector_output.remove(self)
+        self.__needs_fields = needs_fields
+        self.__needs_trace = needs_trace
 
     def _set_dtype(self, dtype):
         self.__dtype = dtype
@@ -67,20 +30,20 @@ class Detector(ABC, ModelElement):
         """Flag indicating whether the detector requires light fields (i.e. solving
         of the interferometer matrix).
         """
-        return True
+        return self.__needs_fields
 
     @property
     def needs_trace(self):
         """Flag indicating whether the detector requires beam traces."""
-        return False
+        return self.__needs_trace
 
     @property
-    def node(self):
-        """The node this detector observes.
+    def nodes(self):
+        """The nodes this detector observes.
 
         :getter: Returns the detected node.
         """
-        return self._node
+        return self.__nodes
 
     @property
     def dtype(self):
@@ -113,6 +76,112 @@ class Detector(ABC, ModelElement):
     @property
     def label(self):
         return self.__label
+
+
+class Detector(ABC, ModelElement):
+    """Abstract representation of a component that produces a numerical output.
+
+    User detector classes should subclass this class. The simulation will then generate a dictionary
+    of output values.
+
+    Parameters
+    ----------
+    name : str
+        Name of newly created detector.
+
+    node : :class:`.Node`
+        Node to read output from.
+
+    dtype : type, optional
+        The numpy datatype for which this output result will be stored in.
+
+    unit : str, optional
+        A human readable unit for the output. E.g. W, m, m/rtHz.
+    """
+
+    def __init__(
+        self, name, node=None, dtype=np.complex128, shape=(), unit="arb.", label=None, needs_fields=True, needs_trace=False
+    ):
+        ModelElement.__init__(self, name)
+
+        if node is not None and not isinstance(node, Node):
+            msg = (
+                "Expected argument 'node' to be None or of type Node but "
+                f"got argument of type {type(node)}"
+            )
+            raise TypeError(msg)
+
+        if node:
+            node.used_in_detector_output.append(self)
+
+        self.__output_information = OutputInformation(
+            name,
+            (node, ),
+            dtype,
+            unit,
+            shape,
+            label,
+            needs_fields,
+            needs_trace
+        )
+
+    def _on_remove(self):
+        node.used_in_detector_output.remove(self)
+
+    def _set_dtype(self, dtype):
+        self.__dtype = dtype
+
+    @property
+    def needs_fields(self):
+        """Flag indicating whether the detector requires light fields (i.e. solving
+        of the interferometer matrix).
+        """
+        return self.__output_information.needs_fields
+
+    @property
+    def needs_trace(self):
+        """Flag indicating whether the detector requires beam traces."""
+        return self.__output_information.needs_trace
+
+    @property
+    def node(self):
+        """The nodes this detector observes.
+
+        :getter: Returns the detected node.
+        """
+        return self.__output_information.nodes[0]
+
+    @property
+    def dtype(self):
+        return self.__output_information.dtype
+
+    @property
+    def dtype_shape(self):
+        return self.__output_information.dtype_shape
+
+    def _update_dtype_shape(self, shape):
+        """Only to be used internally by detectors like Cameras
+        for updating the shape if resolution is changed."""
+        self.__output_information._update_dtype_shape(shape)
+
+    @property
+    def dtype_size(self):
+        """Size of the output in terms of number of elements.
+
+        This is typically unity as most detectors return a single
+        value via their output functions.
+
+        Equivalent to the product of :attr:`.Detector.dtype_shape`.
+        """
+        return int(np.prod(self.__output_information.dtype_shape))
+
+    @property
+    def unit(self):
+        return self.__output_information.unit
+
+    @property
+    def label(self):
+        return self.__output_information.label
 
 
 class MaskedDetector(Detector, ABC):

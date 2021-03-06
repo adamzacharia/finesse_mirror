@@ -254,7 +254,6 @@ class KatSpec(BaseSpec):
         ("lens", components.Lens),
         (("mirror", "m"), components.Mirror),
         (("modulator", "mod"), components.Modulator),
-        ("readout", components.Readout),
         (("squeezer", "sq"), components.Squeezer),
         ("readout_dc", components.ReadoutDC),
         ("readout_rf", components.ReadoutRF),

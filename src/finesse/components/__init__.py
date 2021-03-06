@@ -33,7 +33,7 @@ from .electronics import (
     ButterFilter,
     Cheby1Filter,
 )
-from .dof import DegreeOfFreedom, Readout
+from .dof import DegreeOfFreedom
 
 __all__ = (
     "Connector",

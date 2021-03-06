@@ -123,15 +123,3 @@ class DegreeOfFreedom(Connector):
                     mat_views[0][:] = ws.amplitudes[idx]
                 except:
                     breakpoint()
-            
-
-class Readout(ModelElement):
-    def __init__(self, name, node):
-        super().__init__(name)
-        self.__node = node
-        self._add_to_model_namespace = True
-        self._namespace = ".readouts"
-
-    @property
-    def node(self):
-        return self.__node
