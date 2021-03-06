@@ -18,6 +18,7 @@ cdef class PD1Workspace(MaskedDetectorWorkspace):
         complex_t Aij
         PD1Values v
     cdef:
+        double phase_offset
         Py_ssize_t num_pre_set_beats
         Py_ssize_t* pre_set_beats[2] # 2 x num_pre_set_beats
 

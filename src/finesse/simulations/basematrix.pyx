@@ -934,7 +934,7 @@ cdef class CarrierSignalMatrixSimulation:
                 self.signal.construct()
                 self.signal.initial_run()
 
-        self.setup_detector_workspaces()
+        self.setup_output_workspaces()
 
     def unbuild(self):
         pass
@@ -1368,10 +1368,23 @@ cdef class CarrierSignalMatrixSimulation:
 
             self.signal.solve_noises()
 
-    def setup_detector_workspaces(self):
+    def setup_output_workspaces(self):
         # Once the simulations are started we can tell all the detectors to
         # prepare themselves
         self.detector_workspaces = []
+        self.readout_workspaces = []
+
+        for rd in self.model.get_elements_of_type(Readout):
+            # Readouts can emulate multiple detectors, so here we
+            # get a collection of them depending on what the readout
+            # is doing and add them to the list
+            wss = rd._get_output_workspaces(self)
+            if wss is not None:
+                for ws in wss: # check we can iterate over the returned workspaces
+                    if not isinstance(ws, DetectorWorkspace):
+                        raise TypeError(f"Readout detector ({rd}) workspace ({ws}) not a DetectorWorkspace type")
+                    self.readout_workspaces.append(ws)
+        
         for det in self.model.detectors:
             ws = det._get_workspace(self)
 
@@ -1382,16 +1395,6 @@ cdef class CarrierSignalMatrixSimulation:
             if self.signal and isinstance(ws.owner, NoiseDetector):
                 self.signal.workspaces.noise_detectors.append(ws)
 
-        for rd in self.model.get_elements_of_type(Readout):
-            # Readouts can emulate multiple detectors, so here we
-            # get a collection of them depending on what the readout
-            # is doing and add them to the list
-            wss = rd._get_detector_workspaces(self)
-            if wss is not None:
-                for ws in wss: # check we can iterate over the returned workspaces
-                    if not isinstance(ws, DetectorWorkspace):
-                        raise TypeError(f"Readout detector ({rd}) workspace ({ws}) not a DetectorWorkspace type")
-                    self.detector_workspaces.append(ws)
 
         if self.signal:
             self.signal.workspaces.detector_list_to_C()

@@ -12,12 +12,13 @@ from finesse.components.workspace import ConnectorWorkspace
 from finesse.parameter import model_parameter
 from finesse.detectors.compute.power import PD0Workspace, PD1Workspace, PD2Workspace
 
+
 class ReadoutWorkspace(ConnectorWorkspace):
     pass
 
 
 class Readout(Connector):    
-    def _get_detector_workspaces(self, model):
+    def _get_output_workspaces(self, model):
         return None
 
     @property
@@ -119,15 +120,15 @@ class ReadoutRF(Readout):
         else:
             return None
 
-    def _get_detector_workspaces(self, sim):
+    def _get_output_workspaces(self, sim):
         from finesse.detectors.workspace import OutputInformation
         from finesse.detectors.compute.power import pd1_DC_output
         wss = []
-        if self.I_name:
+        for quadrature in ('I', 'Q'):
             # Setup a single demodulation photodiode detector for
             # using for outputs
             oinfo = OutputInformation(
-                self.I_name,
+                self.name + "_" + quadrature,
                 (self.p1.i, ),
                 np.float64,
                 "W",
@@ -136,7 +137,7 @@ class ReadoutRF(Readout):
                 True,
                 False
             )
-            ws = PD1Workspace(self, sim, oinfo=oinfo)
+            ws = PD1Workspace(self, sim, phase_offset=90 if quadrature == 'Q' else 0, oinfo=oinfo)
             ws.is_f_changing = self.f.is_changing
             ws.is_phase_changing = self.phase.is_changing
             ws.output_real = True

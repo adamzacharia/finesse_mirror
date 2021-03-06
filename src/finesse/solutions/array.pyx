@@ -250,7 +250,7 @@ cdef class ArraySolution(BaseSolution):
             # Indices for start and end of blocks for
             # detectors with array-like outputs
             Py_ssize_t block_i, block_f
-
+        
         self.masked |= mask
         for i in range(self.num_workspaces):
             dws = <DetectorWorkspace> self.workspaces[i]

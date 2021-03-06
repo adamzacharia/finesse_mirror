@@ -31,6 +31,7 @@ from finesse.components import (
     Wire,
     Joint,
     Gauss,
+    Readout
 )
 from finesse.components.dof import DegreeOfFreedom
 from finesse.components.general import CouplingType
@@ -2292,7 +2293,9 @@ class Model:
         #   BaseSimulation > TraceSimulation > CarrierSignalMatrixSimulation
 
         needs_matrix = (
-            any(d.needs_fields for d in self.detectors) or self.fsig.f.value is not None
+            any(d.needs_fields for d in self.detectors)
+            or len(tuple(self.get_elements_of_type(Readout))) > 0
+            or self.fsig.f.value is not None
         )
         # so far the only simulation we can build is a carrier+signal matrix type
         # of simulation. Eventually here we need some logic to decide what to run
