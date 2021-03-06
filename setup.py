@@ -260,6 +260,8 @@ EXTRAS = {
         # pinning can be removed once Jupyter Book > 0.8.3 is released.
         "sphinxcontrib-bibtex < 2.0.0",
         "sphinxcontrib-katex",
+        "sphinxcontrib-svg2pdfconverter",
+        "sphinx-click",
         "jupyter-sphinx",
         "numpydoc",
         "pytest",
