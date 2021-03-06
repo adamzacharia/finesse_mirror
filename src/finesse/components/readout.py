@@ -20,13 +20,15 @@ class Readout(Connector):
     def _get_detector_workspaces(self, model):
         return None
 
+    @property
+    def has_mask(self):
+        return False
+
 
 @borrows_nodes()
-@model_parameter("qeff", "Quantum efficiency", 1, 0)
 class ReadoutDC(Readout):
-    def __init__(self, name, optical_node=None, *, qeff=1):
+    def __init__(self, name, optical_node=None):
         super().__init__(name)
-        self.qeff = qeff
         self._add_port("p1", NodeType.OPTICAL)
 
         if optical_node is not None:
@@ -71,19 +73,17 @@ class ReadoutDC(Readout):
                 with ws.sim.signal.component_edge_fill3(
                     ws.owner_id, ws.signal.connections.P1i_DC_idx, freq.index, efreq.index,
                 ) as mat:
-                    mat[:] = E.conjugate() * ws.values.qeff
+                    mat[:] = E.conjugate() 
 
 
 @borrows_nodes()
-@model_parameter("qeff", "Quantum efficiency", 1, 0)
 @model_parameter("f", "Frequency", None, 0)
 @model_parameter("phase", "Phase", 0, 0)
 class ReadoutRF(Readout):
-    def __init__(self, name, optical_node, *, f=None, phase=0, qeff=1, I_name=None, Q_name=None):
+    def __init__(self, name, optical_node, *, f=None, phase=0, I_name=None, Q_name=None):
         super().__init__(name)
         self.f = f
         self.phase = phase
-        self.qeff = qeff
         self.__I_name = I_name
         self.__Q_name = Q_name
         port = optical_node.port
@@ -120,12 +120,27 @@ class ReadoutRF(Readout):
             return None
 
     def _get_detector_workspaces(self, sim):
+        from finesse.detectors.workspace import OutputInformation
+        from finesse.detectors.compute.power import pd1_DC_output
+        wss = []
         if self.I_name:
-            ws = PD1Workspace(self, sim)
+            # Setup a single demodulation photodiode detector for
+            # using for outputs
+            oinfo = OutputInformation(
+                self.I_name,
+                (self.p1.i, ),
+                np.float64,
+                "W",
+                None,
+                "W",
+                True,
+                False
+            )
+            ws = PD1Workspace(self, sim, oinfo=oinfo)
             ws.is_f_changing = self.f.is_changing
             ws.is_phase_changing = self.phase.is_changing
             ws.output_real = True
-            ws.dc_node_id = sim.carrier.node_id(self.node)
+            ws.dc_node_id = sim.carrier.node_id(oinfo.nodes[0])
             ws.homs = ws.sim.model_data.homs_view
             ws.set_output_fn(pd1_DC_output)
 
@@ -134,16 +149,15 @@ class ReadoutRF(Readout):
                 ws.update_parameter_values()
                 ws.update_beats()
 
-            return ws
+            wss.append(ws)
 
-        return None
+        return wss
 
     def _fill_matrix(self, ws):
         # 1/2 from demod gain
         factorI = (
             -1  # ddb - can't see why we need this minus sign.
             # Makes us match up with pd2 in v2 and v3 though
-            * ws.values.qeff
             * ws.sim.model_data.EPSILON0_C
             * 0.5
             * np.exp(-1j * ws.values.phase * finesse.constants.DEG2RAD)

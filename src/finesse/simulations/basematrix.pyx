@@ -1386,12 +1386,12 @@ cdef class CarrierSignalMatrixSimulation:
             # Readouts can emulate multiple detectors, so here we
             # get a collection of them depending on what the readout
             # is doing and add them to the list
-            ws = rd._get_detector_workspaces(self)
-            if ws is not None:
-                for _ in ws: # check we can iterate over it
-                    if not isinstance(_, DetectorWorkspace):
-                        raise TypeError(f"Readout detector ({rd}) workspace ({_}) not a DetectorWorkspace type")
-                    self.detector_workspaces.extend(_)
+            wss = rd._get_detector_workspaces(self)
+            if wss is not None:
+                for ws in wss: # check we can iterate over the returned workspaces
+                    if not isinstance(ws, DetectorWorkspace):
+                        raise TypeError(f"Readout detector ({rd}) workspace ({ws}) not a DetectorWorkspace type")
+                    self.detector_workspaces.append(ws)
 
         if self.signal:
             self.signal.workspaces.detector_list_to_C()

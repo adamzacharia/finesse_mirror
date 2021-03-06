@@ -94,13 +94,13 @@ cdef class PD1Values(BaseCValues):
 
 
 cdef class PD1Workspace(MaskedDetectorWorkspace):
-    def __cinit__(self, *args):
+    def __cinit__(self, *args, **kwargs):
         self.num_pre_set_beats = 0
         self.pre_set_beats[0] = NULL
         self.pre_set_beats[1] = NULL
 
-    def __init__(self, owner, sim):
-        super().__init__(owner, sim, PD1Values())
+    def __init__(self, owner, sim, *, oinfo=None):
+        super().__init__(owner, sim, PD1Values(), oinfo=oinfo)
         self.v = <PD1Values>self.values
 
     cpdef update_beats(self):

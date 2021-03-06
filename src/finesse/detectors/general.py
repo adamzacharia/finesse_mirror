@@ -10,74 +10,6 @@ from finesse.element import ModelElement
 from finesse.components import Node
 from finesse.utilities.homs import make_modes, insert_modes, remove_modes
 
-
-class OutputInformation():
-    def __init__(self, name, nodes, dtype, unit, shape, label, needs_fields, needs_trace):
-        assert(shape is not None)
-        self.__nodes = nodes
-        self.__dtype = dtype
-        self.__dtype_shape = shape
-        self.__unit = unit
-        self.__label = label
-        self.__needs_fields = needs_fields
-        self.__needs_trace = needs_trace
-
-    def _set_dtype(self, dtype):
-        self.__dtype = dtype
-
-    @property
-    def needs_fields(self):
-        """Flag indicating whether the detector requires light fields (i.e. solving
-        of the interferometer matrix).
-        """
-        return self.__needs_fields
-
-    @property
-    def needs_trace(self):
-        """Flag indicating whether the detector requires beam traces."""
-        return self.__needs_trace
-
-    @property
-    def nodes(self):
-        """The nodes this detector observes.
-
-        :getter: Returns the detected node.
-        """
-        return self.__nodes
-
-    @property
-    def dtype(self):
-        return self.__dtype
-
-    @property
-    def dtype_shape(self):
-        return self.__dtype_shape
-
-    def _update_dtype_shape(self, shape):
-        """Only to be used internally by detectors like Cameras
-        for updating the shape if resolution is changed."""
-        self.__dtype_shape = shape
-
-    @property
-    def dtype_size(self):
-        """Size of the output in terms of number of elements.
-
-        This is typically unity as most detectors return a single
-        value via their output functions.
-
-        Equivalent to the product of :attr:`.Detector.dtype_shape`.
-        """
-        return int(np.prod(self.dtype_shape))
-
-    @property
-    def unit(self):
-        return self.__unit
-
-    @property
-    def label(self):
-        return self.__label
-
-
 class Detector(ABC, ModelElement):
     """Abstract representation of a component that produces a numerical output.
 
@@ -102,6 +34,7 @@ class Detector(ABC, ModelElement):
     def __init__(
         self, name, node=None, dtype=np.complex128, shape=(), unit="arb.", label=None, needs_fields=True, needs_trace=False
     ):
+        from finesse.detectors.workspace import OutputInformation
         ModelElement.__init__(self, name)
 
         if node is not None and not isinstance(node, Node):
@@ -113,7 +46,7 @@ class Detector(ABC, ModelElement):
 
         if node:
             node.used_in_detector_output.append(self)
-
+            
         self.__output_information = OutputInformation(
             name,
             (node, ),
@@ -130,6 +63,10 @@ class Detector(ABC, ModelElement):
 
     def _set_dtype(self, dtype):
         self.__dtype = dtype
+
+    @property
+    def output_information(self):
+        return self.__output_information
 
     @property
     def needs_fields(self):
