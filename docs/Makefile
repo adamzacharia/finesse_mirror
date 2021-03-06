@@ -40,15 +40,15 @@ html_build: apipages
 
 html: html_build
 
-latex_build: apipages
-	$(SPHINXBUILD) -M latex $(SOURCEDIR) $(BUILDDIR) $(ALLSPHINXOPTS)
+latex_build: 
+	$(SPHINXBUILD) -M latex $(SOURCEDIR) $(BUILDDIR) $(ALLSPHINXOPTS) -t latex
 	@echo
 	@echo "Build finished. The LaTeX files are in $(BUILDDIR)/latex."
 
 latex: latex_build
 
-latexpdf_build: apipages
-	$(SPHINXBUILD) -M latex $(SOURCEDIR) $(BUILDDIR) $(ALLSPHINXOPTS)
+latexpdf_build: 
+	$(SPHINXBUILD) -M latex $(SOURCEDIR) $(BUILDDIR) $(ALLSPHINXOPTS) -t latex
 	@echo
 	@echo "Build finished. The LaTeX files are in $(BUILDDIR)/latex."
 	@echo "Running make on the LaTeX files in $(BUILDDIR)/latex..."
