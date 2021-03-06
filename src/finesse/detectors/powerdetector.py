@@ -87,9 +87,9 @@ class PowerDetectorDemod1(MaskedDetector):
             ws.output_real = False
             self._set_dtype(np.complex128)
 
-        ws.dc_node_id = sim.carrier.node_id(self._node)
+        ws.dc_node_id = sim.carrier.node_id(self.node)
         if sim.signal:
-            ws.ac_node_id = sim.signal.node_id(self._node)
+            ws.ac_node_id = sim.signal.node_id(self.node)
             ws.is_audio_mixing = check_is_audio(ws, self.f)
 
         # Would there be any weird situation where AC and DC homs are different?
@@ -176,10 +176,10 @@ class PowerDetectorDemod2(MaskedDetector):
             ws.output_real = False
             self._set_dtype(np.complex128)
 
-        ws.dc_node_id = sim.carrier.node_id(self._node)
+        ws.dc_node_id = sim.carrier.node_id(self.node)
 
         if sim.signal:
-            ws.ac_node_id = sim.signal.node_id(self._node)
+            ws.ac_node_id = sim.signal.node_id(self.node)
             if check_is_audio(ws, self.f1):
                 raise Exception(
                     f"pd2 {self.name} f1 cannot be an audio frequency, use f2 for audio demodulation"

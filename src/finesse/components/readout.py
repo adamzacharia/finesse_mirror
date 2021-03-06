@@ -125,7 +125,7 @@ class ReadoutRF(Readout):
             ws.is_f_changing = self.f.is_changing
             ws.is_phase_changing = self.phase.is_changing
             ws.output_real = True
-            ws.dc_node_id = sim.carrier.node_id(self._node)
+            ws.dc_node_id = sim.carrier.node_id(self.node)
             ws.homs = ws.sim.model_data.homs_view
             ws.set_output_fn(pd1_DC_output)
 
