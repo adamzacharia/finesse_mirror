@@ -293,8 +293,8 @@ def read(fname):
 
 
 def make_parallel_build():
-    import multiprocessing
-    import pickle
+    from concurrent.futures import ProcessPoolExecutor
+    from concurrent.futures.process import BrokenProcessPool
 
     def build_extensions(self):
         """
@@ -304,11 +304,19 @@ def make_parallel_build():
         self.check_extensions_list(self.extensions)
         num_jobs = os.cpu_count()
         try:
-            with multiprocessing.Pool(num_jobs) as pool:
-                pool.map(self.build_extension, self.extensions)
-        except pickle.PicklingError:
+            with ProcessPoolExecutor(max_workers=num_jobs) as pool:
+                results = pool.map(self.build_extension, self.extensions)
+        # TODO [adf] check which exception could be used to start sequential build
+        except BrokenProcessPool:
             for ex in self.extensions:
                 self.build_extension(ex)
+        # TODO [adf] this does not raise an error when the build fails, so
+        # it still looks like everything works with pip install
+        # else:
+        #    try:
+        #        print(list(results))
+        #    except (Exception, BrokenProcessPool):
+        #        raise RuntimeError("Could not compile extension, maybe missing a dependency")
 
     build_ext.build_extensions = build_extensions
 
