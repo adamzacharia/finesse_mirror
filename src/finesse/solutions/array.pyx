@@ -250,7 +250,7 @@ cdef class ArraySolution(BaseSolution):
             # Indices for start and end of blocks for
             # detectors with array-like outputs
             Py_ssize_t block_i, block_f
-        
+
         self.masked |= mask
         for i in range(self.num_workspaces):
             dws = <DetectorWorkspace> self.workspaces[i]
@@ -282,12 +282,15 @@ cdef class ArraySolution(BaseSolution):
         degrees=True,
         cmap=None,
         figsize_scale=1,
+        tight_layout=True,
         show=True,
+        _test_fig_handles=None,
     ):
         """
         See :mod:`finesse.plotting.plot`.
         """
         plotter = Plotter(self)
         plotter.scale = figsize_scale
+        plotter.tight_layout = tight_layout
 
-        return plotter.plot(detectors, log, logx, logy, degrees, cmap, show,)
+        return plotter.plot(detectors, log, logx, logy, degrees, cmap, show, _test_fig_handles)
