@@ -152,7 +152,8 @@ class ReadoutRF(Readout):
                 True,
                 False
             )
-            ws = PD1Workspace(self, sim, phase_offset=90 if quadrature == 'Q' else 0, oinfo=oinfo)
+            poff = 90 if quadrature == 'Q' else 0
+            ws = PD1Workspace(self, sim, phase_offset=poff, oinfo=oinfo)
             ws.is_f_changing = self.f.is_changing
             ws.is_phase_changing = self.phase.is_changing
             ws.output_real = True
