@@ -1,5 +1,7 @@
 """Custom exception types raised by different Finesse functions and class methods."""
 
+from .environment import traceback_handler_instance
+
 
 class FinesseException(Exception):
     """The exception type which gets raised upon a Finesse failure.
@@ -10,9 +12,7 @@ class FinesseException(Exception):
     """
 
     def __init__(self, message, **kwargs):
-        from .environment import TracebackHandler
-
-        if not TracebackHandler().show_tb:
+        if not traceback_handler_instance().show_tb:
             head = "\t(use finesse.tb() to see the full traceback)\n"
         else:
             head = "\n"
@@ -21,9 +21,7 @@ class FinesseException(Exception):
 
     def _render_traceback_(self):
         """ use custom traceback in IPython/Jupyter"""
-        from .environment import TracebackHandler
-
-        tb = TracebackHandler()
+        tb = traceback_handler_instance()
         tb.store_tb()
 
         return tb.get_stb()

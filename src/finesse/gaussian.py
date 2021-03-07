@@ -7,7 +7,7 @@ import logging
 import math
 import numpy as np
 
-from finesse.config import FinesseConfig
+from finesse.config import config_instance
 from finesse.cymath.gaussbeam import transform_q
 from finesse.cymath.complex import ceq
 from finesse.symbols import Symbol, FUNCTIONS
@@ -141,7 +141,7 @@ def ws_overlap(W, S, Wp, Sp, wavelength=None):
         The overlap between the mode :math:`(W,S)` and the primary mode :math:`(W_p,S_p)`.
     """
     if wavelength is None:
-        wavelength = FinesseConfig()["constants"].getfloat("lambda0")
+        wavelength = config_instance()["constants"].getfloat("lambda0")
 
     k = 2 * np.pi / wavelength
     A = 4 / (W ** 2 * Wp ** 2)
@@ -313,7 +313,7 @@ class BeamParam:
         if wavelength is not None:
             self.__lambda = wavelength
         else:
-            self.__lambda = FinesseConfig()["constants"].getfloat("lambda0")
+            self.__lambda = config_instance()["constants"].getfloat("lambda0")
         self.__nr = nr
         self.__symbolic = False
 

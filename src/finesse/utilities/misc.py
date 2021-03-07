@@ -1,7 +1,6 @@
 """Miscellaneous utility functions for any part of Finesse."""
 
 import logging
-import abc
 import functools
 import re
 from itertools import tee
@@ -265,7 +264,7 @@ def logs(logger=None, level=None, handler=None, tracebacks=None):
         >>>     model.parse("laser l1 P=1")
     """
     from .. import show_tracebacks, PROGRAM
-    from ..config import FinesseConfig
+    from ..config import config_instance
 
     if logger is None:
         logger = logging.getLogger(PROGRAM)
@@ -288,7 +287,7 @@ def logs(logger=None, level=None, handler=None, tracebacks=None):
     if tracebacks is not None:
         old_tracebacks = show_tracebacks(tracebacks)
 
-    log_format = FinesseConfig()["logging"]["log_format"]
+    log_format = config_instance()["logging"]["log_format"]
 
     if handler is None:
         handler = logging.StreamHandler()
@@ -356,23 +355,3 @@ def graph_layouts():
             )
 
     return layouts
-
-
-class Singleton(abc.ABCMeta):
-    """Metaclass implementing the singleton pattern.
-
-    This ensures that there is only ever one instance of a class that inherits this one.
-
-    This is a subclass of ABCMeta so that it can be used as a metaclass of a subclass of an ABCMeta
-    class.
-    """
-
-    # Mapping of children by class.
-    _instances = {}
-
-    def __call__(cls, *args, **kwargs):
-        if cls not in cls._instances:
-            # No instance yet, so create it.
-            cls._instances[cls] = super().__call__(*args, **kwargs)
-
-        return cls._instances[cls]

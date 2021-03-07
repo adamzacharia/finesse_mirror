@@ -8,7 +8,20 @@ import importlib.resources
 from configparser import RawConfigParser
 import logging
 
-from .utilities import option_list, Singleton
+from .utilities import option_list
+from .datastore import init_singleton
+
+
+def config_instance():
+    """The Finesse configuration object for the current session.
+
+    Returns
+    -------
+    :class:`._FinesseConfig`
+        The Finesse configuration object, with interface identical to that of a
+        :py:class:`configparser.RawConfigParser`.
+    """
+    return init_singleton(_FinesseConfig)
 
 
 def configure(plotting=False, log_level=None, tracebacks=None):
@@ -67,7 +80,7 @@ def configure(plotting=False, log_level=None, tracebacks=None):
 
     from .environment import is_interactive, show_tracebacks
 
-    config = FinesseConfig()
+    config = config_instance()
     # Get the top level package logger.
     package_logger = logging.getLogger(__package__)
 
@@ -151,10 +164,10 @@ class _FinesseStreamHandler(logging.StreamHandler):
     """
 
 
-class FinesseConfig(RawConfigParser, metaclass=Singleton):
+class _FinesseConfig(RawConfigParser):
     """The built-in and user configuration for Finesse.
 
-    This is a singleton.
+    Do not instantiate this class directly; use :func:`config_instance`.
     """
 
     # Order in which user configs are loaded.
