@@ -118,8 +118,8 @@ class ReadoutRF(Readout):
         self._register_node_coupling("P1i_Q", self.p1.i, self.Q.o)
 
         self.outputs = types.SimpleNamespace()
-        self.outputs.I = 'REFL9_I'
-        self.outputs.Q = 'REFL9_Q'
+        self.outputs.I = f'{self.name}_I'
+        self.outputs.Q = f'{self.name}_Q'
 
     def _on_add(self, model):
         model.add(ReadoutOutput(self.name+"_I"))

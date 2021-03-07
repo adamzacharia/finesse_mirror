@@ -315,9 +315,10 @@ class Noxaxis(Action):
 
 
 class Series(Action):
-    def __init__(self, *actions):
+    def __init__(self, *actions, flatten=False):
         super().__init__("series", True)
         self.actions = actions
+        self.flatten = flatten
 
     def _do(self, state):
         LOGGER.info(f"Doing action {self}")
@@ -331,18 +332,24 @@ class Series(Action):
         rq = self.get_requests(state.model)
         params = tuple(get_param(state.model, _) for _ in rq["changing_parameters"])
         state._build_model(params)
+        
+        if self.flatten:
+            first = BaseSolution(self.name)
+        else:
+            first = None
 
-        first = None
         curr_sol = None
         for i, action in enumerate(self.actions):
             next_sol = state.apply(action)
-
-            if next_sol and not curr_sol:
-                first = next_sol  # need to return the first one
-            if next_sol:
-                if curr_sol:
-                    curr_sol.add(next_sol)
-                curr_sol = next_sol
+            if self.flatten:
+                first.add(next_sol)
+            else:
+                if next_sol and not curr_sol:
+                    first = next_sol  # need to return the first one
+                if next_sol:
+                    if curr_sol:
+                        curr_sol.add(next_sol)
+                    curr_sol = next_sol
         return first
 
     def _requests(self, model, memo, first=True):
@@ -606,11 +613,19 @@ class X3axis(XNaxis):
         )
 
 
+class RunLocksSolution(BaseSolution):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.iters = 0
+        self.results = None
+        self.lock_names = ()
+
 class RunLocks(Action):
-    def __init__(self, *locks, max_iterations=10000, name="run locks"):
+    def __init__(self, *locks, exception_on_fail=True, max_iterations=10000, name="run locks"):
         super().__init__(name)
         self.locks = tuple((l if isinstance(l, str) else l.name) for l in locks)
         self.max_iterations = max_iterations
+        self.exception_on_fail = exception_on_fail
 
     def _do(self, state):
         if state.sim is None:
@@ -619,8 +634,7 @@ class RunLocks(Action):
             raise NotImplementedError()
 
         recompute = True
-        iters = 0
-
+        
         if len(self.locks) == 0:
             locks = state.model.locks
         else:
@@ -643,22 +657,34 @@ class RunLocks(Action):
 
         N = len(locks)
         
-        while recompute and iters < self.max_iterations:
-            iters += 1
+        sol = RunLocksSolution(self.name)
+        sol.iters = -1
+        sol.results = np.zeros((len(locks), 2, self.max_iterations))
+        sol.lock_names = tuple(lock.name for lock in locks)
+        
+        while recompute and sol.iters < self.max_iterations:
+            sol.iters += 1
             state.sim.run_carrier()
             recompute = False
             for i in range(N):
                 acc = locks[i].accuracy
                 res = dws[i].get_output()
-
+                sol.results[i, 0, sol.iters-1] = res
                 if not (-acc <= res <= acc):
                     # We'll need to recompute the carrier sim
                     recompute = True
-                    gain = locks[i].gain
-                    locks[i].feedback.value += gain * res
-
+                    feedback = locks[i].gain * res
+                    locks[i].feedback.value += feedback
+                    sol.results[i, 1, sol.iters-1] = feedback
+                  
         if recompute is True:
-            raise Exception("Locks failed")
+            if self.exception_on_fail:
+                raise Exception("Locks failed")
+            else:
+                LOGGER.warn("Locks failed")
+
+            
+        return sol
 
     def _requests(self, model, memo, first=True):
         if len(self.locks) == 0:
