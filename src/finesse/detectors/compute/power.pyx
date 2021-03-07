@@ -205,7 +205,9 @@ cdef object c_pd1_DC_output(DetectorWorkspace dws):
         complex_t tmp
         Py_ssize_t Nf = ws.sim.carrier.optical_frequencies.size
         double demod_phase = ws.v.phase + ws.phase_offset
+    
     ws.Aij = 0
+
     if ws.num_pre_set_beats > 0:
         for n in range(ws.num_pre_set_beats):
             # Get the RHS view indices

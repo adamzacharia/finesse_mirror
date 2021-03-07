@@ -4,16 +4,21 @@ a physical point in a configuration.
 """
 
 import numpy as np
-
+import types
 import finesse
 from finesse.components.general import Connector, borrows_nodes
 from finesse.components.node import NodeDirection, NodeType
 from finesse.components.workspace import ConnectorWorkspace
 from finesse.parameter import model_parameter
 from finesse.detectors.compute.power import PD0Workspace, PD1Workspace, PD2Workspace
+from finesse.element import ModelElement
 
 
 class ReadoutWorkspace(ConnectorWorkspace):
+    pass
+
+
+class ReadoutOutput(ModelElement):
     pass
 
 
@@ -111,6 +116,14 @@ class ReadoutRF(Readout):
 
         self._register_node_coupling("P1i_I", self.p1.i, self.I.o)
         self._register_node_coupling("P1i_Q", self.p1.i, self.Q.o)
+
+        self.outputs = types.SimpleNamespace()
+        self.outputs.I = 'REFL9_I'
+        self.outputs.Q = 'REFL9_Q'
+
+    def _on_add(self, model):
+        model.add(ReadoutOutput(self.name+"_I"))
+        model.add(ReadoutOutput(self.name+"_Q"))
 
     def _get_workspace(self, sim):
         if sim.signal:

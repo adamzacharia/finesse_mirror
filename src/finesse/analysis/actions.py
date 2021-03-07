@@ -626,16 +626,21 @@ class RunLocks(Action):
         else:
             locks = tuple(state.model.elements[name] for name in self.locks)
 
+        out_wss = set( # workspaces can be in both lists
+            (*state.sim.readout_workspaces, *state.sim.detector_workspaces)
+        )
+
         dws = tuple(
             next(
                 filter(
-                    lambda x: x.owner.name == lock.error_signal.name,
-                    state.sim.detector_workspaces,
+                    lambda x: x.oinfo.name == lock.error_signal.name,
+                    out_wss,
                 ),
                 None,
             )
             for lock in locks
         )
+
         N = len(locks)
         
         while recompute and iters < self.max_iterations:
