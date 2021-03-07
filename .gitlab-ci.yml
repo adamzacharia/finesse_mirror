@@ -138,11 +138,15 @@ docs/html:
     - cd docs
     - make html
     - cd ..
+  # Temporary, see #270
+  after_script:
+    - mkdir sphinxlogs
+    - mv /tmp/sphinx-*.log sphinxlogs
   artifacts:
     when: always
     paths:
-      - docs/build/html/
-      - /tmp/sphinx-*.log  # Temporary, see #270
+      - docs/build/html
+      - sphinxlogs  # Temporary, see #270
 
 # This is allowed to fail because we don't want to force people to fix random LaTeX issues that
 # appear from time to time (we can periodically fix them all at once instead, probably before a
