@@ -19,7 +19,13 @@ class ReadoutWorkspace(ConnectorWorkspace):
 
 
 class ReadoutOutput(ModelElement):
-    pass
+    def __init__(self, name, readout):
+        super().__init__(name)
+        self.__readout = readout
+
+    @property
+    def readout(self):
+        return self.__readout
 
 
 class Readout(Connector): 
@@ -122,8 +128,8 @@ class ReadoutRF(Readout):
         self.outputs.Q = f'{self.name}_Q'
 
     def _on_add(self, model):
-        model.add(ReadoutOutput(self.name+"_I"))
-        model.add(ReadoutOutput(self.name+"_Q"))
+        model.add(ReadoutOutput(self.name+"_I", self))
+        model.add(ReadoutOutput(self.name+"_Q", self))
 
     def _get_workspace(self, sim):
         if sim.signal:

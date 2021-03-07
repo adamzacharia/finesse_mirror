@@ -656,10 +656,12 @@ class RunLocks(Action):
         )
 
         N = len(locks)
+        # Store initial parameters incase of failure so we can reset the model
+        initial_parameters = tuple(float(lock.feedback) for lock in locks)
         
         sol = RunLocksSolution(self.name)
         sol.iters = -1
-        sol.results = np.zeros((len(locks), 2, self.max_iterations))
+        sol.results = np.zeros((len(locks), 2, self.max_iterations+1))
         sol.lock_names = tuple(lock.name for lock in locks)
         
         while recompute and sol.iters < self.max_iterations:
@@ -669,21 +671,21 @@ class RunLocks(Action):
             for i in range(N):
                 acc = locks[i].accuracy
                 res = dws[i].get_output()
-                sol.results[i, 0, sol.iters-1] = res
+                sol.results[i, 0, sol.iters] = res
                 if not (-acc <= res <= acc):
                     # We'll need to recompute the carrier sim
                     recompute = True
                     feedback = locks[i].gain * res
                     locks[i].feedback.value += feedback
-                    sol.results[i, 1, sol.iters-1] = feedback
+                    sol.results[i, 1, sol.iters] = feedback
                   
         if recompute is True:
             if self.exception_on_fail:
                 raise Exception("Locks failed")
             else:
                 LOGGER.warn("Locks failed")
-
-            
+                for lock, value in zip(locks, initial_parameters):
+                    lock.feedback.value = value
         return sol
 
     def _requests(self, model, memo, first=True):
