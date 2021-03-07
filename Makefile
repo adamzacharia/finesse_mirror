@@ -1,5 +1,5 @@
 default:
-	python3 setup.py build_ext --inplace
+	python3 setup.py build_ext -j 4 --inplace
 
 debug:
 	python3 setup.py --debug build_ext -j 4 --inplace
