@@ -294,7 +294,8 @@ def read(fname):
     return open(os.path.join(os.path.dirname(__file__), fname)).read()
 
 
-def make_parallel_build():
+def parallelise_build():
+    import warnings
     from concurrent.futures import ProcessPoolExecutor
     from concurrent.futures.process import BrokenProcessPool
 
@@ -320,14 +321,18 @@ def make_parallel_build():
         #    except (Exception, BrokenProcessPool):
         #        raise RuntimeError("Could not compile extension, maybe missing a dependency")
 
+    warnings.warn(
+        "Cython is monkey-patched to parallelise the build. If you encounter any issues, this "
+        "behaviour can be disabled in setup.py."
+    )
     build_ext.build_extensions = build_extensions
 
 
-if __name__ == "__main__" and SYS_NAME != "Windows":
-    # parallel build behaves strangely on Windows (doesn't seem any faster anyway)
-    # so disable for Windows platforms for now
-    # make_parallel_build() # [adf] disable for now
-    pass 
+# Parallel build behaves strangely on Windows and Mac OSX so enable it only for Linux.
+# See #272.
+if __name__ == "__main__" and SYS_NAME == "Linux":
+    parallelise_build()
+
 
 setup(
     # package descriptions
