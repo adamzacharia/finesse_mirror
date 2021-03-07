@@ -115,6 +115,7 @@ cdef class ArraySolution(BaseSolution):
         self.empty = False  # tree drawing fill circle
         self.x = tuple(xs)
         self.params = tuple(params)
+        self.detectors = tuple(ws.owner for ws in detector_workspaces)
 
         if hasattr(shape, "__getitem__"):
             self._axes = len(shape)
