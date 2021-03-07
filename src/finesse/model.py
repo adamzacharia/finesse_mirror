@@ -31,6 +31,7 @@ from finesse.components import (
     Wire,
     Joint,
     Gauss,
+    Readout
 )
 from finesse.components.dof import DegreeOfFreedom
 from finesse.components.general import CouplingType
@@ -1190,6 +1191,9 @@ class Model:
                     "Element with name {} not in this model".format(obj.name)
                 )
 
+            if hasattr(obj, "_on_remove"):
+                obj._on_remove()
+
             del self.__elements[obj.name]
 
             if hasattr(self, obj.name):
@@ -2202,7 +2206,7 @@ class Model:
             # or it can be some signal gen input
             is_active |= node.has_signal_injection
             # or this node might be used as some output
-            is_active |= node.used_in_detector_output
+            is_active |= len(node.used_in_detector_output) > 0
             # if this node has an optical input and an output edge
             # TODO ddb
             # is_active |= iedges
@@ -2289,7 +2293,9 @@ class Model:
         #   BaseSimulation > TraceSimulation > CarrierSignalMatrixSimulation
 
         needs_matrix = (
-            any(d.needs_fields for d in self.detectors) or self.fsig.f.value is not None
+            any(d.needs_fields for d in self.detectors)
+            or len(tuple(self.get_elements_of_type(Readout))) > 0
+            or self.fsig.f.value is not None
         )
         # so far the only simulation we can build is a carrier+signal matrix type
         # of simulation. Eventually here we need some logic to decide what to run

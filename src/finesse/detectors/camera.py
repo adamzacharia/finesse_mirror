@@ -62,7 +62,7 @@ class Camera(MaskedDetector, ABC):
     def __init__(self, name, node, w0_scaled, dtype, shape, **kwargs):
         MaskedDetector.__init__(self, name, node, dtype=dtype, shape=shape, **kwargs)
         self.__waist_scaled = w0_scaled in (True, 1, "True", "true", "Y", "y")
-        self._nr = self._node.space.nr if self._node.space is not None else 1.0
+        self._nr = self.node.space.nr if self.node.space is not None else 1.0
 
         self._changing_check = set()
 
@@ -80,7 +80,7 @@ class Camera(MaskedDetector, ABC):
         return self.__waist_scaled
 
     def _common_workspace_params(self, sim):
-        qx, qy = sim.model.last_trace[self._node]
+        qx, qy = sim.model.last_trace[self.node]
 
         if self.is_waist_scaled:
             x = qx.w0 * self._x

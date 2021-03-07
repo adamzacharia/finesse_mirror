@@ -118,6 +118,7 @@ cdef class CarrierSignalMatrixSimulation:
         readonly MatrixSystemWorkspaces carrier_ws
         readonly MatrixSystemWorkspaces signal_ws
         readonly list detector_workspaces
+        readonly list readout_workspaces
 
         public list workspaces
         public list variable_workspaces

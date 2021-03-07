@@ -35,7 +35,7 @@ class MotionDetector(Detector):
     def _get_workspace(self, sim):
         def output_fn(ws):
             if ws.sim.signal:
-                return ws.sim.signal.get_out(self._node, 0, 0) * ws.sim.model._x_scale
+                return ws.sim.signal.get_out(self.node, 0, 0) * ws.sim.model._x_scale
 
         ws = MotionDetectorWorkspace(self, sim)
         ws.set_output_fn(output_fn)

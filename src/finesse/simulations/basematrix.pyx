@@ -16,6 +16,7 @@ cimport cython
 from finesse.cmatrix cimport CCSMatrix, SubCCSView
 from finesse.detectors.general import NoiseDetector
 from finesse.components.general import NoiseType
+from finesse.components.readout import Readout
 from finesse.components.node import NodeType
 from finesse.simulations.base cimport NodeInfoEntry
 from finesse.frequency cimport Frequency, frequency_info_t, FrequencyContainer
@@ -24,7 +25,7 @@ from finesse.cymath cimport complex_t
 from finesse.cymath.math cimport float_eq
 from finesse.cymath.complex cimport conj
 from finesse.cymath.gaussbeam cimport transform_q, inv_transform_q
-
+from finesse.detectors.workspace import DetectorWorkspace
 from finesse.element cimport ElementWorkspace
 from finesse.components.workspace cimport ConnectorWorkspace, FillFuncWrapper, ConnectorMatrixSimulationInfo
 from finesse.components.modal.workspace cimport KnmConnectorWorkspace
@@ -933,7 +934,7 @@ cdef class CarrierSignalMatrixSimulation:
                 self.signal.construct()
                 self.signal.initial_run()
 
-        self.setup_detector_workspaces()
+        self.setup_output_workspaces()
 
     def unbuild(self):
         pass
@@ -1367,15 +1368,35 @@ cdef class CarrierSignalMatrixSimulation:
 
             self.signal.solve_noises()
 
-    def setup_detector_workspaces(self):
+    def setup_output_workspaces(self):
         # Once the simulations are started we can tell all the detectors to
         # prepare themselves
         self.detector_workspaces = []
+        self.readout_workspaces = []
+
+        for rd in self.model.get_elements_of_type(Readout):
+            # Readouts can emulate multiple detectors, so here we
+            # get a collection of them depending on what the readout
+            # is doing and add them to the list
+            wss = rd._get_output_workspaces(self)
+            if wss is not None:
+                for ws in wss: # check we can iterate over the returned workspaces
+                    if not isinstance(ws, DetectorWorkspace):
+                        raise TypeError(f"Readout detector ({rd}) workspace ({ws}) not a DetectorWorkspace type")
+                    self.readout_workspaces.append(ws)
+                    if rd.output_detectors:
+                        self.detector_workspaces.append(ws)
+                        
         for det in self.model.detectors:
             ws = det._get_workspace(self)
+
+            if not isinstance(ws, DetectorWorkspace):
+                raise TypeError(f"Detector ({det}) workspace ({ws}) not a DetectorWorkspace type")
+
             self.detector_workspaces.append(ws)
             if self.signal and isinstance(ws.owner, NoiseDetector):
-                    self.signal.workspaces.noise_detectors.append(ws)
+                self.signal.workspaces.noise_detectors.append(ws)
+
         if self.signal:
             self.signal.workspaces.detector_list_to_C()
 

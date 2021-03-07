@@ -19,7 +19,7 @@ from .lens import Lens
 from .mirror import Mirror
 from .modulator import Modulator
 from .nothing import Nothing
-from .readout import ReadoutDC, ReadoutRF
+from .readout import Readout, ReadoutDC, ReadoutRF
 from .signal import SignalGenerator
 from .space import Space
 from .squeezer import Squeezer
@@ -33,7 +33,7 @@ from .electronics import (
     ButterFilter,
     Cheby1Filter,
 )
-from .dof import DegreeOfFreedom, Readout
+from .dof import DegreeOfFreedom
 
 __all__ = (
     "Connector",
@@ -54,6 +54,7 @@ __all__ = (
     "Mirror",
     "Modulator",
     "Nothing",
+    "Readout",
     "ReadoutDC",
     "ReadoutRF",
     "SignalGenerator",

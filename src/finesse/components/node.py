@@ -253,7 +253,7 @@ class Node:
         self.__port_name = "{}.{}".format(port.name, name)
         self.__tag_name = None
         self.__connection = None
-        self.used_in_detector_output = False
+        self.used_in_detector_output = []
         self.has_signal_injection = False
 
     def __deepcopy__(self, memo):

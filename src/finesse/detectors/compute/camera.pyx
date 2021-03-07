@@ -71,7 +71,7 @@ cdef class CameraWorkspace(MaskedDetectorWorkspace):
 
         cdef int unm_cache_size
 
-        self.node_id = self.sim.carrier.node_id(owner._node)
+        self.node_id = self.sim.carrier.node_id(owner.node)
         self.nr = owner._nr
 
         if isinstance(x, np.ndarray):

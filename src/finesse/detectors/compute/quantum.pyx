@@ -68,8 +68,8 @@ cdef class QND0Workspace(DetectorWorkspace):
     def __init__(self, owner, sim, nsr):
         super().__init__(owner, sim)
 
-        self.dc_node_id = sim.carrier.node_id(owner._node)
-        self.ac_node_id = sim.carrier.node_id(owner._node)
+        self.dc_node_id = sim.carrier.node_id(owner)
+        self.ac_node_id = sim.carrier.node_id(owner.node)
 
         self.neq = sim.signal.M().num_equations
         self.s = np.zeros(self.neq, dtype=np.complex128)
@@ -169,8 +169,8 @@ cdef class QNDNWorkspace(DetectorWorkspace):
         super().__init__(owner, sims, values)
         self.v = <QNDNValues>self.values
 
-        self.dc_node_id = self.sim.carrier.node_id(owner._node)
-        self.ac_node_id = self.sim.signal.node_id(owner._node)
+        self.dc_node_id = self.sim.carrier.node_id(owner.node)
+        self.ac_node_id = self.sim.signal.node_id(owner.node)
         self.set_output_fn(qndN_output)
 
         self.neq = self.sim.signal.M().num_equations
@@ -378,8 +378,8 @@ cdef class QShot0Workspace(DetectorWorkspace):
     def __init__(self, owner, sims, nsr):
         super().__init__(owner, sims)
 
-        self.dc_node_id = self.sim.carrier.node_id(owner._node)
-        self.ac_node_id = self.sim.signal.node_id(owner._node)
+        self.dc_node_id = self.sim.carrier.node_id(owner.node)
+        self.ac_node_id = self.sim.signal.node_id(owner.node)
         self.set_output_fn(qshot0_output)
 
         # As we're only doing 1 demodulation, we have a maximum of 2 signal frequencies for each
@@ -507,8 +507,8 @@ cdef class QShotNWorkspace(DetectorWorkspace):
         super().__init__(owner, sims, values)
         self.v = <QNDNValues>self.values
 
-        self.dc_node_id = self.sim.carrier.node_id(owner._node)
-        self.ac_node_id = self.sim.signal.node_id(owner._node)
+        self.dc_node_id = self.sim.carrier.node_id(owner.node)
+        self.ac_node_id = self.sim.signal.node_id(owner.node)
         self.set_output_fn(qshotN_output)
 
         # N demodulations, so we have a maximum of 2**N signal frequencies for each carrier
@@ -671,8 +671,8 @@ cdef class QuantumNoiseDetectorWorkspace(DetectorWorkspace):
                 self.sim.carrier = sim.sim.carrier
                 self.sim.signal = sim
 
-        self.dc_node_id = self.sim.carrier.node_id(owner._node)
-        self.ac_node_id = self.sim.signal.node_id(owner._node)
+        self.dc_node_id = self.sim.carrier.node_id(owner.node)
+        self.ac_node_id = self.sim.signal.node_id(owner.node)
 
         self.Nf = len(owner.freqs)
         self.Ndm = 2 ** self.Nf
@@ -848,7 +848,7 @@ cdef class QuantumNoiseDetectorWorkspace(DetectorWorkspace):
             else:
                 val = 0
                 for j in range(max(self.sim.signal.nhoms, 1)):
-                    # val += abs(self.sim.carrier.out[self.sim.carrier.field(self._node, el["c_idx"][0], j)])**2
+                    # val += abs(self.sim.carrier.out[self.sim.carrier.field(self.node, el["c_idx"][0], j)])**2
                     val += abs(self.sim.carrier.get_out_fast(self.dc_node_id, el["c_idx"][0], j)) ** 2
                 rtn += val * (1 + el["f"] / f0)
 

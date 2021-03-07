@@ -31,8 +31,7 @@ class ModelElement:
     """
 
     # A global dictionary to keep a record of all the declared
-    # model parameters, this does not store actual references to
-    #
+    # model parameters, validators, etc.
     _param_dict = defaultdict(list)
     _validators = defaultdict(dict)
     _setters = defaultdict(dict)

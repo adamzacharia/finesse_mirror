@@ -122,11 +122,10 @@ cdef class ArraySolution(BaseSolution):
             self._axes = 1
 
         dtypes = []
-        self.detectors = tuple(ws.owner for ws in detector_workspaces)
 
         for ws in detector_workspaces:
-            det = ws.owner
-            dtypes.append((det.name, det.dtype, det.dtype_shape))
+            oinfo = ws.oinfo
+            dtypes.append((oinfo.name, oinfo.dtype, oinfo.dtype_shape))
 
         LOGGER.info("Outputting shape=%s dtype=%s", shape, dtypes)
 
@@ -142,10 +141,10 @@ cdef class ArraySolution(BaseSolution):
                 raise MemoryError()
 
             for i in range(self.num_workspaces):
-                owner = detector_workspaces[i].owner
+                oinfo = detector_workspaces[i].oinfo
                 self.workspaces[i] = <PyObject*>detector_workspaces[i]
                 Py_XINCREF(self.workspaces[i])
-                (<DetectorWorkspace?>self.workspaces[i]).flatiter = self._outputs[owner.name].flat
+                (<DetectorWorkspace?>self.workspaces[i]).flatiter = self._outputs[oinfo.name].flat
 
     def __getattr__(self, key):
         try:
@@ -251,7 +250,7 @@ cdef class ArraySolution(BaseSolution):
             # Indices for start and end of blocks for
             # detectors with array-like outputs
             Py_ssize_t block_i, block_f
-
+        
         self.masked |= mask
         for i in range(self.num_workspaces):
             dws = <DetectorWorkspace> self.workspaces[i]

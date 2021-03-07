@@ -4,26 +4,55 @@ a physical point in a configuration.
 """
 
 import numpy as np
-
+import types
 import finesse
 from finesse.components.general import Connector, borrows_nodes
 from finesse.components.node import NodeDirection, NodeType
 from finesse.components.workspace import ConnectorWorkspace
 from finesse.parameter import model_parameter
+from finesse.detectors.compute.power import PD0Workspace, PD1Workspace, PD2Workspace
+from finesse.element import ModelElement
 
 
-class PhotodiodeWorkspace(ConnectorWorkspace):
+class ReadoutWorkspace(ConnectorWorkspace):
     pass
 
-class Readout(Connector):
-    pass
+
+class ReadoutOutput(ModelElement):
+    def __init__(self, name, readout):
+        super().__init__(name)
+        self.__readout = readout
+
+    @property
+    def readout(self):
+        return self.__readout
+
+
+class Readout(Connector): 
+    def __init__(self, name, output_detectors=False):
+        super().__init__(name)
+        self.__output_detectors = output_detectors
+
+    def _get_output_workspaces(self, model):
+        return None
+
+    @property
+    def has_mask(self):
+        return False
+
+    @property
+    def output_detectors(self):
+        return self.__output_detectors
+
+    @output_detectors.setter
+    def output_detectors(self, value):
+        self.__output_detectors = value
+
 
 @borrows_nodes()
-@model_parameter("qeff", "Quantum efficiency", 1, 0)
 class ReadoutDC(Readout):
-    def __init__(self, name, optical_node=None, *, qeff=1):
+    def __init__(self, name, optical_node=None):
         super().__init__(name)
-        self.qeff = qeff
         self._add_port("p1", NodeType.OPTICAL)
 
         if optical_node is not None:
@@ -48,7 +77,7 @@ class ReadoutDC(Readout):
 
     def _get_workspace(self, sim):
         if sim.signal:
-            ws = PhotodiodeWorkspace(self, sim, True, True)
+            ws = ReadoutWorkspace(self, sim, True, True)
             ws.I = np.eye(sim.model_data.num_HOMs, dtype=np.complex128)
             ws.signal.set_fill_function(self._fill_matrix)
             ws.frequencies = sim.signal.electrical_frequencies[self.DC.o].frequencies
@@ -68,19 +97,17 @@ class ReadoutDC(Readout):
                 with ws.sim.signal.component_edge_fill3(
                     ws.owner_id, ws.signal.connections.P1i_DC_idx, freq.index, efreq.index,
                 ) as mat:
-                    mat[:] = E.conjugate() * ws.values.qeff
+                    mat[:] = E.conjugate() 
 
 
 @borrows_nodes()
-@model_parameter("qeff", "Quantum efficiency", 1, 0)
 @model_parameter("f", "Frequency", None, 0)
 @model_parameter("phase", "Phase", 0, 0)
 class ReadoutRF(Readout):
-    def __init__(self, name, optical_node, *, f=None, phase=0, qeff=1):
-        super().__init__(name)
+    def __init__(self, name, optical_node, *, f=None, phase=0, output_detectors=False):
+        super().__init__(name, output_detectors=output_detectors)
         self.f = f
         self.phase = phase
-        self.qeff = qeff
         port = optical_node.port
         other_node = tuple(o for o in port.nodes if o is not optical_node)[0]
 
@@ -96,9 +123,17 @@ class ReadoutRF(Readout):
         self._register_node_coupling("P1i_I", self.p1.i, self.I.o)
         self._register_node_coupling("P1i_Q", self.p1.i, self.Q.o)
 
+        self.outputs = types.SimpleNamespace()
+        self.outputs.I = f'{self.name}_I'
+        self.outputs.Q = f'{self.name}_Q'
+
+    def _on_add(self, model):
+        model.add(ReadoutOutput(self.name+"_I", self))
+        model.add(ReadoutOutput(self.name+"_Q", self))
+
     def _get_workspace(self, sim):
         if sim.signal:
-            ws = PhotodiodeWorkspace(self, sim, True)
+            ws = ReadoutWorkspace(self, sim, True)
             ws.signal.set_fill_function(self._fill_matrix)
             ws.frequencies = sim.signal.electrical_frequencies[self.I.o].frequencies
             ws.dc_node_id = sim.carrier.node_id(self.p1.i)
@@ -106,12 +141,46 @@ class ReadoutRF(Readout):
         else:
             return None
 
+    def _get_output_workspaces(self, sim):
+        from finesse.detectors.workspace import OutputInformation
+        from finesse.detectors.compute.power import pd1_DC_output
+        wss = []
+        for quadrature in ('I', 'Q'):
+            # Setup a single demodulation photodiode detector for
+            # using for outputs
+            oinfo = OutputInformation(
+                self.name + "_" + quadrature,
+                (self.p1.i, ),
+                np.float64,
+                "W",
+                None,
+                "W",
+                True,
+                False
+            )
+            poff = 90 if quadrature == 'Q' else 0
+            ws = PD1Workspace(self, sim, phase_offset=poff, oinfo=oinfo)
+            ws.is_f_changing = self.f.is_changing
+            ws.is_phase_changing = self.phase.is_changing
+            ws.output_real = True
+            ws.dc_node_id = sim.carrier.node_id(oinfo.nodes[0])
+            ws.homs = ws.sim.model_data.homs_view
+            ws.set_output_fn(pd1_DC_output)
+
+            if not ws.is_f_changing:
+                # precompute these things if nothing is changing
+                ws.update_parameter_values()
+                ws.update_beats()
+
+            wss.append(ws)
+
+        return wss
+
     def _fill_matrix(self, ws):
         # 1/2 from demod gain
         factorI = (
             -1  # ddb - can't see why we need this minus sign.
             # Makes us match up with pd2 in v2 and v3 though
-            * ws.values.qeff
             * ws.sim.model_data.EPSILON0_C
             * 0.5
             * np.exp(-1j * ws.values.phase * finesse.constants.DEG2RAD)
