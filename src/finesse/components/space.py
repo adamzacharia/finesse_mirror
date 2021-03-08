@@ -177,9 +177,6 @@ class Space(Connector):
         self._register_node_coupling("H_P1o", self.h.i, self.p1.o)
         self._register_node_coupling("H_P2o", self.h.i, self.p2.o)
 
-        # Set up symbolic ABCD matrices
-        self._resymbolise_ABCDs()
-
     def _get_workspace(self, sim):
         from finesse.components.modal.space import (
             space_carrier_fill,
