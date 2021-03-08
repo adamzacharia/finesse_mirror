@@ -27,7 +27,6 @@ from finesse.utilities.misc import (
     opened_file,
     logs,
     graph_layouts,
-    Singleton,
 )
 from finesse.utilities.units import SI, SI_LABEL, SI_VALUE
 
@@ -50,7 +49,6 @@ __all__ = (
     "opened_file",
     "logs",
     "graph_layouts",
-    "Singleton",
     "SI",
     "SI_LABEL",
     "SI_VALUE",

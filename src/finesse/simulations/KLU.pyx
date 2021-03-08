@@ -7,7 +7,7 @@ import logging
 import numpy as np
 import gc
 
-from finesse.config import FinesseConfig
+from finesse.config import config_instance
 from finesse.cmatrix import KLUMatrix
 from finesse.cmatrix cimport KLUMatrix
 from finesse.cymath cimport complex_t
@@ -53,7 +53,7 @@ cdef class KLUMatrixSystemSolver(MatrixSystemSolver):
 
     def __init__(self, *args, **kwargs):
         super().__init__(KLUMatrix, *args, **kwargs)
-        self.rcond_diff_lim = float(FinesseConfig()['klu']['rcond_diff_lim'])
+        self.rcond_diff_lim = float(config_instance()['klu']['rcond_diff_lim'])
 
     cdef refactor(self):
         cdef double rcond = (<KLUMatrix>self._M).rcond()
@@ -180,7 +180,7 @@ cdef class KLUMatrixSystemSolver(MatrixSystemSolver):
     #     self.initial_fill()
     #     self._M.factor()
     #     self.prev_rcond = self._M.rcond()
-    #     self.rcond_diff_lim = float(FinesseConfig()['klu']['rcond_diff_lim'])
+    #     self.rcond_diff_lim = float(config_instance()['klu']['rcond_diff_lim'])
     #     self.fill_rhs()
     #     self.solve()
 

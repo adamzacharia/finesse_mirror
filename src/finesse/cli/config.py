@@ -8,7 +8,7 @@ from .util import (
     log_exclude_option,
     KatState,
 )
-from ..config import FinesseConfig
+from ..config import config_instance
 
 
 @click.command()
@@ -35,7 +35,7 @@ from ..config import FinesseConfig
 def config(ctx, paths, dump, table_format):
     """Configuration information."""
     state = ctx.ensure_object(KatState)
-    config = FinesseConfig()
+    config = config_instance()
 
     if paths:
         state.print(
@@ -44,7 +44,7 @@ def config(ctx, paths, dump, table_format):
             bold=True,
         )
 
-        configs = FinesseConfig.user_config_paths().items()
+        configs = config.user_config_paths().items()
 
         for priority, (_, path) in enumerate(reversed(configs), start=1):
             mark = "✓" if path.exists() else "✗"
@@ -73,14 +73,14 @@ def config_edit(ctx):
     state = ctx.ensure_object(KatState)
 
     state.print("Opening user configuration in system editor...", fg="green", bold=True)
-    click.edit(filename=FinesseConfig.user_config_path(), extension=".ini")
+    click.edit(filename=config_instance().user_config_path(), extension=".ini")
 
 
 @click.command()
 @click.confirmation_option(
     prompt=(
         f"Are you sure you wish to reset the user configuration at "
-        f"{FinesseConfig.user_config_path()}?"
+        f"{config_instance().user_config_path()}?"
     )
 )
 @verbose_option
@@ -93,7 +93,7 @@ def config_reset(ctx):
     state = ctx.ensure_object(KatState)
 
     try:
-        FinesseConfig.write_user_config(force=True)
+        config_instance().write_user_config(force=True)
     except Exception as e:
         state.print_error(e, title="ERROR:")
 

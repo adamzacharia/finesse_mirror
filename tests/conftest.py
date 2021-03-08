@@ -1,5 +1,7 @@
 """Test fixtures shared by all tests."""
 
+import pytest
+
 
 def pytest_addoption(parser):
     # Add an option to change the Hypothesis max_examples setting.
@@ -22,3 +24,19 @@ def pytest_configure(config):
         )
 
         hypothesis.settings.load_profile("hypothesis-overridden")
+
+
+@pytest.fixture(autouse=True)
+def test_setup_and_teardown():
+    """Fixture that runs before and after all tests."""
+    from finesse.config import configure
+    from finesse.datastore import invalidate
+
+    # Reset to default configuration.
+    configure()
+
+    # Run the test.
+    yield
+
+    # Delete the global cache.
+    invalidate()
