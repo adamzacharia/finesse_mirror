@@ -64,7 +64,7 @@ op_repr = {
     operator.mod: "({}%{})",
     operator.matmul: "({}@{})",
     operator.neg: "-{}",
-    operator.pos: "-{}",
+    operator.pos: "+{}",
     operator.abs: "|{}|",
     np.conj: "conj({})",
     np.sqrt: "sqrt({})",
