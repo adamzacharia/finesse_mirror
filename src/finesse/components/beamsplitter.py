@@ -299,7 +299,15 @@ class Beamsplitter(Surface):
                     D = 1 / D
 
         M_sym = np.array([[A, 0.0], [C, D]])
-        self.register_abcd_matrix(M_sym, (from_node, to_node, direction))
+
+        key = (from_node, to_node, direction)
+        # For beamsplitters the symbol nr can change when connected up to spaces
+        # in a model so here we update the ABCD matrix entry
+        if key in self._abcd_matrices:
+            self._abcd_matrices[key] = M_sym, np.array(M_sym, dtype=np.float64)
+        # Otherwise just register the new ABCD matrix as usual
+        else:
+            self.register_abcd_matrix(M_sym, (from_node, to_node, direction))
 
     @property
     def abcd12x(self):

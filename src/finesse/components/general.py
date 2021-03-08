@@ -6,6 +6,7 @@ should inherit from.
 from copy import copy
 from collections import OrderedDict
 import enum
+import logging
 import numbers
 
 import numpy as np
@@ -20,6 +21,8 @@ from finesse.element import ModelElement
 from collections import namedtuple
 
 DOFDefinition = namedtuple("DOFDefinition", ("DC", "AC", "DC_2_AC_scaling"))
+
+LOGGER = logging.getLogger(__name__)
 
 
 def borrows_nodes():
@@ -583,11 +586,24 @@ class Connector(ModelElement):
             # Check that the node coupling actually exists on this connector
             self.check_coupling(from_node, to_node)
 
-            # TODO (sjr) It would be nice to complain if key already exists but
-            #            updating the entries in Mirror, Beamsplitter is required
-            #            when connecting up things in the model as nr symbols
-            #            change so have to re-symbolise (see line ~1305 in model.py)
             for d in direction:
+                key = (from_node, to_node, d)
+                if key in self._abcd_matrices:
+                    raise ValueError(
+                        f"There is already an ABCD matrix defined for the coupling "
+                        f"{from_node.full_name} -> {to_node.full_name} in the "
+                        f"plane '{d}'!"
+                    )
+
+                LOGGER.info(
+                    "For node coupling %s -> %s, in plane %s, registered "
+                    "ABCD matrix:\n Symbolic: %s, Current Numeric: %s",
+                    from_node.full_name,
+                    to_node.full_name,
+                    d,
+                    M_sym.tolist(),
+                    M_num.tolist(),
+                )
                 self._abcd_matrices[(from_node, to_node, d)] = M_sym, M_num
 
     def ABCD(
