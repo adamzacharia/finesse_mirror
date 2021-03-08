@@ -5,7 +5,7 @@
 # depend on it.
 -r requirements.txt
 
-sphinx == 3.5.1
+sphinx == 3.4.3
 sphinx_rtd_theme == 0.5.1
 sphinxcontrib-bibtex < 2.0.0  # Can't use v2 due to bug; see setup.py requirements for more info.
 sphinxcontrib-katex == 0.6.1
@@ -14,4 +14,3 @@ sphinx-click == 2.5.0
 jupyter-sphinx == 0.3.2
 numpydoc == 1.1.0
 reslate >= 0.54.0
-

@@ -1,5 +1,5 @@
 # You can set these variables from the command line.
-SPHINXOPTS    = -n -j auto
+SPHINXOPTS    = -n -j auto -v
 PAPER         =
 SPHINXBUILD   = sphinx-build
 SPHINXPROJ    = Finesse
@@ -40,14 +40,14 @@ html_build: apipages
 
 html: html_build
 
-latex_build: 
+latex_build:
 	$(SPHINXBUILD) -M latex $(SOURCEDIR) $(BUILDDIR) $(ALLSPHINXOPTS) -t latex
 	@echo
 	@echo "Build finished. The LaTeX files are in $(BUILDDIR)/latex."
 
 latex: latex_build
 
-latexpdf_build: 
+latexpdf_build:
 	$(SPHINXBUILD) -M latex $(SOURCEDIR) $(BUILDDIR) $(ALLSPHINXOPTS) -t latex
 	@echo
 	@echo "Build finished. The LaTeX files are in $(BUILDDIR)/latex."
