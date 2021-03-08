@@ -9,8 +9,9 @@ dependencies in addition to those for `pip` found in ``requirements.txt``:
 - Python 3.8 or higher
 - SuiteSparse 4.0 or higher
 
-Python 3.8 is a hard requirement due to the use of positional-only arguments, walrus operators and
-the requirement for ``dict`` to be reversable in the code.
+Python 3.8 is a hard requirement due to the use of positional-only arguments, walrus operators, the
+use of :py:func:`functools.singledispatchmethod` and the requirement for ``dict`` to be reversable
+in the code.
 
 Pip
 ***

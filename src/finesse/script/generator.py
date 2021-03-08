@@ -1,6 +1,7 @@
 import logging
 from io import StringIO
 from inspect import Parameter as SigParameter
+from functools import singledispatchmethod
 
 from ..model import Model
 from ..element import ModelElement
@@ -35,20 +36,6 @@ class KatUnbuilder:
         "Fsig",  # Models always contain an Fsig. The actual value is dumped as a command.
     ]
 
-    _ITEM_FILLERS = {
-        # Root.
-        Model: "_fill_model",
-        # Directives.
-        ModelElement: "_fill_model_element",
-        # Argument values.
-        Parameter: "_fill_parameter",
-        int: "_fill_number_value",
-        float: "_fill_number_value",
-        str: "_fill_string_value",
-        bool: "_fill_boolean_value",
-        type(None): "_fill_none_value",
-    }
-
     def __init__(self, spec=None):
         if spec is None:
             spec = KatSpec()
@@ -75,24 +62,10 @@ class KatUnbuilder:
 
     def _fill(self, value, path, **attributes):
         assert path not in self.graph
-
-        attribute_filler = None
-        for item_type, filler in self._ITEM_FILLERS.items():
-            if isinstance(value, item_type):
-                attribute_filler = filler
-                break
-
-        if not attribute_filler:
-            raise RuntimeError(
-                f"don't know how to handle a '{value.__class__.__name__}' item"
-            )
-
         attributes = merge_attributes(
-            attributes, getattr(self, attribute_filler)(value, path)
+            attributes, self._item_node_attributes(value, path)
         )
         self.graph.add_node(path, **attributes)
-
-        return attributes
 
         # elif isinstance(value, ParameterRef):
         #     value = f"&{value.name}"
@@ -127,7 +100,17 @@ class KatUnbuilder:
         #     )
         #     value = f"[{piecelist}]"
 
-    def _fill_model(self, model, path):
+        return attributes
+
+    @singledispatchmethod
+    def _item_node_attributes(self, item, path):
+        """Get the attributes for `item` to be added to the corresponding node."""
+        raise NotImplementedError(
+            f"don't know how to handle an item with type '{item.__class__.__name__}'"
+        )
+
+    @_item_node_attributes.register(Model)
+    def _(self, model, path):
         extra_tokens = []
         order = 0
 
@@ -147,7 +130,8 @@ class KatUnbuilder:
 
         return {"type": KatNodeType.ROOT, "extra_tokens": extra_tokens}
 
-    def _fill_model_element(self, element, path):
+    @_item_node_attributes.register(ModelElement)
+    def _(self, element, path):
         adapter = self.spec.element_adapter_by_type(type(element))
         signature = adapter.proxy_signature
 
@@ -203,27 +187,33 @@ class KatUnbuilder:
             "extra_tokens": extra_tokens,
         }
 
-    def _fill_parameter(self, parameter, path):
+    @_item_node_attributes.register(Parameter)
+    def _(self, parameter, path):
         return self._fill(parameter.value, path)
 
-    def _fill_value(self, value, path):
-        return {"token": value, "type": KatNodeType.VALUE}
+    @_item_node_attributes.register(int)
+    @_item_node_attributes.register(float)
+    def _(self, value, path):
+        return {"token": self._number_token(value), "type": KatNodeType.VALUE}
 
-    def _fill_number_value(self, value, path):
-        return self._fill_value(self._number_token(value), path)
-
-    def _fill_string_value(self, value, path):
+    @_item_node_attributes.register(str)
+    def _(self, value, path):
         if value in self.keywords:
             value = self._name_token(value)
         else:
             value = self._string_token(value)
-        return self._fill_value(value, path)
+        return {"token": value, "type": KatNodeType.VALUE}
 
-    def _fill_boolean_value(self, value, path):
-        return self._fill_value(self._name_token("true" if value else "false"), path)
+    @_item_node_attributes.register(bool)
+    def _(self, value, path):
+        return {
+            "token": self._name_token("true" if value else "false"),
+            "type": KatNodeType.VALUE,
+        }
 
-    def _fill_none_value(self, value, path):
-        return self._fill_value(self._none_token(), path)
+    @_item_node_attributes.register(type(None))
+    def _(self, value, path):
+        return {"token": self._none_token(), "type": KatNodeType.VALUE}
 
     def _token(self, type, raw_value, tokcls=None):
         if tokcls is None:

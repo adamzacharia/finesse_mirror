@@ -171,8 +171,8 @@ class KatGraph(nx.DiGraph):
     def is_independent(self, node):
         """Check if the node has no external dependencies.
 
-        A node is independent if it is a terminal type or if it or its arguments have no
-        non-argument incoming edges.
+        A node is independent if it is a terminal type or if its arguments have no non-argument
+        incoming edges.
         """
         if dependencies := self.dependent_argument_nodes(node):
             return all(self.is_independent(dep) for dep in dependencies)

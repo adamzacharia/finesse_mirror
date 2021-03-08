@@ -7,6 +7,7 @@ import logging
 from collections import defaultdict, ChainMap
 from io import StringIO
 import re
+from functools import singledispatchmethod
 from networkx import (
     selfloop_edges,
     topological_sort,
@@ -26,10 +27,6 @@ from ..exceptions import (
 from .graph import KatGraph, KatNodeType, KatEdgeType
 from .containers import (
     KatToken,
-    KatBooleanToken,
-    KatNumberToken,
-    KatStringToken,
-    KatNoneToken,
     KatReferenceToken,
     KatScript,
     KatElement,
@@ -64,23 +61,6 @@ def argument_signature_parameter(argument_node, adapter, graph):
 
 class KatCompiler:
     """Kat model compiler."""
-
-    # Map of production types to node filler methods.
-    _ITEM_FILLERS = {
-        KatToken: "_fill_token",
-        KatBooleanToken: "_fill_token",
-        KatNumberToken: "_fill_token",
-        KatStringToken: "_fill_token",
-        KatNoneToken: "_fill_token",
-        KatReferenceToken: "_fill_parameter_reference",
-        KatKwarg: "_fill_kwarg",
-        KatScript: "_fill_script",
-        KatElement: "_fill_element",
-        KatFunction: "_fill_function",
-        KatGroupedExpression: "_fill_grouped_expression",
-        KatExpression: "_fill_expression",
-        KatArray: "_fill_array",
-    }
 
     def __init__(self, spec=None):
         if spec is None:
@@ -140,16 +120,8 @@ class KatCompiler:
 
     def _fill(self, value, path, **attributes):
         assert path not in self.graph
-
-        try:
-            attribute_filler = self._ITEM_FILLERS[type(value)]
-        except KeyError:
-            raise RuntimeError(
-                f"don't know how to handle a '{value.__class__.__name__}' item"
-            )
-
         attributes = merge_attributes(
-            attributes, getattr(self, attribute_filler)(value, path)
+            attributes, self._item_node_attributes(value, path)
         )
         self.graph.add_node(path, **attributes)
 
@@ -164,7 +136,19 @@ class KatCompiler:
 
         return attributes
 
-    def _fill_token(self, token, path):
+    @singledispatchmethod
+    def _item_node_attributes(self, item, path):
+        """Get the attributes for `item` to be added to the corresponding node."""
+        raise NotImplementedError(
+            f"don't know how to handle an item with type '{item.__class__.__name__}'"
+        )
+
+    @_item_node_attributes.register(KatScript)
+    def _(self, script, path):
+        return {"type": KatNodeType.ROOT, "extra_tokens": script.extra}
+
+    @_item_node_attributes.register(KatToken)
+    def _(self, token, path):
         attributes = {"token": token}
         if token.type == "NAME":
             # This could be a keyword, constant or parameter reference.
@@ -186,73 +170,70 @@ class KatCompiler:
 
         return attributes
 
-    def _fill_kwarg(self, kwarg, path):
-        return self._fill(
-            kwarg.value, path, key_token=kwarg.name, extra_tokens=kwarg.extra
-        )
-
-    def _fill_parameter_reference(self, token, path):
+    @_item_node_attributes.register(KatReferenceToken)
+    def _(self, token, path):
         attributes = {"token": token, "type": KatNodeType.PARAMETER_REFERENCE}
         self._parameter_dependencies.append(path)
         return attributes
 
-    def _fill_script(self, script, path):
-        return {"type": KatNodeType.ROOT, "extra_tokens": script.extra}
+    @_item_node_attributes.register(KatKwarg)
+    def _(self, kwarg, path):
+        return self._fill(
+            kwarg.value, path, key_token=kwarg.name, extra_tokens=kwarg.extra
+        )
 
-    def _fill_element(self, element, path):
+    @_item_node_attributes.register(KatElement)
+    def _(self, element, path):
         directive_token = element.directive
-        attributes = {
-            "token": element.directive,
-            "name_token": element.name,
-            "type": KatNodeType.ELEMENT,
-            "extra_tokens": element.extra,
-        }
         if directive_token.value not in self.spec.elements:
             raise KatUnrecognisedTypeError(
                 f"unknown element '{directive_token.raw_value}'",
                 self.script,
                 directive_token,
             )
-
-        return attributes
-
-    def _fill_function(self, function, path):
-        directive_token = function.directive
-        attributes = {
-            "token": directive_token,
-            "type": KatNodeType.FUNCTION,
-            "extra_tokens": function.extra,
+        return {
+            "token": element.directive,
+            "name_token": element.name,
+            "type": KatNodeType.ELEMENT,
+            "extra_tokens": element.extra,
         }
+
+    @_item_node_attributes.register(KatFunction)
+    def _(self, function, path):
+        directive_token = function.directive
         if directive_token.value not in self._available_functions:
             raise KatUnrecognisedTypeError(
                 f"unknown function '{directive_token.raw_value}'",
                 self.script,
                 directive_token,
             )
+        return {
+            "token": directive_token,
+            "type": KatNodeType.FUNCTION,
+            "extra_tokens": function.extra,
+        }
 
-        return attributes
-
-    def _fill_grouped_expression(self, group, path):
-        attributes = {
+    @_item_node_attributes.register(KatGroupedExpression)
+    def _(self, group, path):
+        return {
             "type": KatNodeType.GROUPED_EXPRESSION,
             "extra_tokens": group.extra,
         }
-        return attributes
 
-    def _fill_expression(self, expression, path):
+    @_item_node_attributes.register(KatExpression)
+    def _(self, expression, path):
         operator_token = expression.operator
-        attributes = {"type": KatNodeType.EXPRESSION, "token": operator_token}
         if operator_token.value not in self.spec.binary_operators:
             raise KatUnrecognisedTypeError(
                 f"unknown expression operator '{operator_token.raw_value}'",
                 self.script,
                 expression.operator,
             )
-        return attributes
+        return {"type": KatNodeType.EXPRESSION, "token": operator_token}
 
-    def _fill_array(self, array, path):
-        attributes = {"type": KatNodeType.ARRAY, "extra_tokens": array.extra}
-        return attributes
+    @_item_node_attributes.register(KatArray)
+    def _(self, array, path):
+        return {"type": KatNodeType.ARRAY, "extra_tokens": array.extra}
 
     def _resolve(self):
         """Resolve references and perform sanity checks on the graph.
@@ -433,43 +414,6 @@ class KatCompiler:
         data = self.graph.nodes[node]
         nodetype = data["type"]
 
-        def sorted_arguments():
-            return sorted(
-                self.graph.dependent_argument_nodes(node),
-                key=self.graph.argument_node_order,
-            )
-
-        def compiled_arguments():
-            """Get compiled dependent arguments of the current node."""
-            return [
-                self._build(argument_node, model)
-                for argument_node in sorted_arguments()
-            ]
-
-        def compiled_directive_params():
-            """Get compiled dependent arguments of the current node in Python signature form.
-
-            Self-referencing parameters are caught here too, and set to :class:`.Resolving`; these
-            are fully resolved at the end of compilation.
-            """
-            args = []
-            kwargs = {}
-            for argument_node in sorted_arguments():
-                try:
-                    item = self._build(argument_node, model)
-                except KatParameterSelfReferenceException:
-                    item = Resolving()
-
-                    # Detect kwargs.
-                    if key_token := self.graph.nodes[argument_node].get("key_token"):
-                        item = {key_token.value: item}
-
-                if isinstance(item, dict):
-                    kwargs.update(item)
-                else:
-                    args.append(item)
-            return args, kwargs
-
         if nodetype in KatNodeType.COMPILER_TERMINAL_NODES:
             # Just use the value.
             value = data["token"].value
@@ -504,7 +448,7 @@ class KatCompiler:
             LOGGER.debug(f"parameter {node} targets {target} by reference")
         elif nodetype == KatNodeType.EXPRESSION:
             operator = self.spec.binary_operators[data["token"].value]
-            arguments = compiled_arguments()
+            arguments = self._built_arguments(node, model)
             # Arguments are already in order.
             assert len(arguments) == 2
             lhs, rhs = arguments
@@ -517,13 +461,13 @@ class KatCompiler:
                     f"eagerly evaluated dependencyless expression '{node}' to a {type(value)}"
                 )
         elif nodetype == KatNodeType.GROUPED_EXPRESSION:
-            arguments = compiled_arguments()
+            arguments = self._built_arguments(node, model)
             assert len(arguments) == 1
             value = arguments[0]
         elif nodetype == KatNodeType.ARRAY:
-            value = compiled_arguments()
+            value = self._built_arguments(node, model)
         elif nodetype == KatNodeType.ELEMENT:
-            args, kwargs = compiled_directive_params()
+            args, kwargs = self._built_directive_params(node, model)
             adapter = self._element_adapter(data["token"].value)
 
             # Add name to arguments.
@@ -541,7 +485,7 @@ class KatCompiler:
 
             if function_name in self._expression_functions:
                 operator = self._expression_functions[function_name]
-                args, kwargs = compiled_directive_params()
+                args, kwargs = self._built_directive_params(node, model)
 
                 try:
                     value = operator(*args, **kwargs)
@@ -562,7 +506,7 @@ class KatCompiler:
             else:
                 # A directive function.
                 adapter = self._function_adapter(data["token"].value)
-                args, kwargs = compiled_directive_params()
+                args, kwargs = self._built_directive_params(node, model)
 
                 if hasattr(adapter, "compile"):
                     try:
@@ -581,7 +525,7 @@ class KatCompiler:
             else:
                 LOGGER.debug(f"building into existing model {model!r}")
 
-            for argument_node in sorted_arguments():
+            for argument_node in self._sorted_arguments(node):
                 item = self._build(argument_node, model)
                 directive = self.graph.nodes[argument_node]["token"].value
                 adapter = self._directive_adapter(directive)
@@ -663,6 +607,43 @@ class KatCompiler:
 
         LOGGER.debug(f"compiled {nodetype} {node} to {type(value)}")
         return value
+
+    def _sorted_arguments(self, node):
+        return sorted(
+            self.graph.dependent_argument_nodes(node),
+            key=self.graph.argument_node_order,
+        )
+
+    def _built_arguments(self, node, model):
+        """Get built dependent arguments of the current node."""
+        return [
+            self._build(argument_node, model)
+            for argument_node in self._sorted_arguments(node)
+        ]
+
+    def _built_directive_params(self, node, model):
+        """Get built dependent arguments of the current node in Python signature form.
+
+        Self-referencing parameters are caught here too, and set to :class:`.Resolving`; these
+        are fully resolved at the end of compilation.
+        """
+        args = []
+        kwargs = {}
+        for argument_node in self._sorted_arguments(node):
+            try:
+                item = self._build(argument_node, model)
+            except KatParameterSelfReferenceException:
+                item = Resolving()
+
+                # Detect kwargs.
+                if key_token := self.graph.nodes[argument_node].get("key_token"):
+                    item = {key_token.value: item}
+
+            if isinstance(item, dict):
+                kwargs.update(item)
+            else:
+                args.append(item)
+        return args, kwargs
 
     def _element_adapter(self, element):
         if element := self.spec.elements.get(element):
