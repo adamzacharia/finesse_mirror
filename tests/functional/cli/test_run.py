@@ -1,12 +1,9 @@
 """CLI run command tests."""
 
 from tempfile import NamedTemporaryFile
-import pytest
 from finesse.__main__ import run
 from finesse.script import parse_file
 from .util import sanitized_output
-
-pytestmark = pytest.mark.skip(reason="doesn't reset global state - see #260")
 
 
 def test_run_same_as_python_api(isolated_cli, input_file):

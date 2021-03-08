@@ -19,13 +19,13 @@ pd pdcav itm.p1.o
 """
 
 
-@pytest.fixture(scope="module")
+@pytest.fixture
 def cli():
     """CLI runner for use in tests."""
     return CliRunner()
 
 
-@pytest.fixture(scope="module")
+@pytest.fixture
 def isolated_cli(cli):
     """CLI runner for use in tests, with isolated working directory."""
     with cli.isolated_filesystem():

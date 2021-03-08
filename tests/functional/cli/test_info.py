@@ -1,10 +1,7 @@
 """CLI info command tests."""
 
-import pytest
 from finesse.__main__ import info
 from .util import sanitized_output
-
-pytestmark = pytest.mark.skip(reason="doesn't reset global state - see #260")
 
 
 def test_info(cli, input_file):

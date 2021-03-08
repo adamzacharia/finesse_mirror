@@ -14,7 +14,7 @@ import networkx as nx
 import logging
 from contextlib import contextmanager
 
-from finesse.config import FinesseConfig
+from finesse.config import config_instance
 from finesse.constants import values as constants
 from finesse.cymath.complex import ceq
 from finesse.cymath.gaussbeam import transform_q
@@ -31,7 +31,7 @@ from finesse.components import (
     Wire,
     Joint,
     Gauss,
-    Readout
+    Readout,
 )
 from finesse.components.dof import DegreeOfFreedom
 from finesse.components.general import CouplingType
@@ -50,7 +50,6 @@ from finesse.freeze import canFreeze, Freezable
 from finesse.gaussian import BeamParam
 from finesse.locks import Lock
 from finesse.paths import OpticalPath
-from finesse.components.readout import Readout
 from finesse.tree import TreeNode
 from finesse.solutions import BaseSolution, BeamTraceSolution
 import finesse.tracing.ctracer as ctracer
@@ -228,7 +227,7 @@ class Model:
         self.yaxis = None
 
         # constants
-        config_consts = FinesseConfig()["constants"]
+        config_consts = config_instance()["constants"]
         self.__lambda0 = config_consts.getfloat("lambda0")
         # Arbitrary factor epsilon, for conversion between e.g. mechanical
         # motion and modulation at a mirror's surface.
