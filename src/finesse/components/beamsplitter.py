@@ -615,7 +615,7 @@ class Beamsplitter(Surface):
 
         refill = (
             (sim.signal and sim.model.fsig.f.is_changing)
-            or self in sim.trace_forest.changing_components
+            or sim.is_component_in_mismatch_couplings(self)
             or sim.carrier.any_frequencies_changing
             or (len(is_changing) and is_changing.issubset(self.__changing_check))
         )

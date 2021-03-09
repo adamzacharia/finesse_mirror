@@ -41,8 +41,6 @@ cdef class TraceForest:
     def __init__(self, object model):
         self.forest = []
         self.N_trees = 0
-        self.num_source_trees = 0
-        self.changing_components = set()
 
         self.dependencies = []
 
@@ -126,8 +124,6 @@ cdef class TraceForest:
         """Clears the trace forest, removing all trace trees."""
         self.forest.clear()
         self.N_trees = 0
-        self.num_source_trees = 0
-        self.changing_components.clear()
         self.dependencies.clear()
         self.internal_cavity_nodes.clear()
         self.node_coverage.clear()
@@ -583,12 +579,10 @@ cdef class TraceForest:
         changing_forest.N_trees = len(changing_trees)
         changing_forest.symmetric = self.symmetric
         changing_forest.internal_cavity_nodes = self.internal_cavity_nodes
-        changing_forest._count_source_trees()
-        changing_forest.gather_changing_components()
 
         return changing_forest
 
-    cpdef set gather_changing_components(self):
+    cpdef bint contains_space(self, object space):
         cdef:
             Py_ssize_t tree_idx
             TraceTree tree
@@ -596,23 +590,80 @@ cdef class TraceForest:
         for tree_idx in range(self.N_trees):
             tree = self.forest[tree_idx]
 
-            _gather_changing_comps(tree, self.changing_components)
+            if tree.contains_space(space):
+                return True
 
-        return self.changing_components
+        return False
 
-    cdef void _count_source_trees(self):
+    cpdef tuple find_intersection_couplings(self, TraceForest other=None):
+        """Finds the node couplings at which trees with differing trace dependencies intersect.
+
+        Parameters
+        ----------
+        other : :class:`.TraceForest`
+            Find dependencies from a different trace forest than this one
+            when checking for intersections. Used for finding the intersections
+            after constructing the changing trace forest, where `other` is then
+            the full model trace forest appropriately.
+
+        Returns
+        -------
+        couplings : tuple
+            A tuple of the node couplings where each element is ``(from_node, to_node)``.
+        """
         cdef:
-            Py_ssize_t tree_idx
+            Py_ssize_t otree_idx, itree_idx
             TraceTree tree
 
-            Py_ssize_t source_trees = 0
+            list couplings = []
 
-        for tree_idx in range(self.N_trees):
-            tree = self.forest[tree_idx]
-            if tree.is_source:
-                source_trees += 1
+        for otree_idx in range(self.N_trees):
+            tree = self.forest[otree_idx]
 
-        self.num_source_trees = source_trees
+            # Get the final *input* nodes at the end of the tree, across all branches
+            last_nodes = tree.get_last_input_nodes()
+            # Need to also add the reverse node of the tree if it's a source
+            # tree so that intersections are checked in the other propagation
+            if tree.is_source and tree.node.opposite not in last_nodes:
+                last_nodes.append(tree.node.opposite)
+
+            for node in last_nodes:
+                # Obtain the successor nodes of this (if any) from the network
+                succ_nodes = list(self.model.optical_network.successors(node.full_name))
+
+                for snode_name in succ_nodes:
+                    snode = self.node_from_name(snode_name)
+                    # Then for each successor node find its TraceTree in the forest
+                    # and obtain the dependency that this relies upon
+                    if other is None:
+                        snode_dep = self.find_dependency_from_node(snode)
+                    else:
+                        snode_dep = other.find_dependency_from_node(snode)
+
+                    # If this dependency is not the same object as the original tree's
+                    # dependency then we've found an intersection so add this coupling
+                    if snode_dep is not tree.dependency:
+                        # Here we do some sanity checks on the coupling we've found
+                        comp = node.component
+                        scomp = snode.component
+                        if node.component is not snode.component:
+                            raise RuntimeError(
+                                "Bug encountered! Found an intersection coupling "
+                                f"{node.full_name} -> {snode.full_name} which "
+                                "does not occur across the same connector."
+                            )
+                        node.component.check_coupling(node, snode)
+
+                        couplings.append((node, snode))
+                        # Add the reverse coupling too if it exists
+                        if other is not None:
+                            try:
+                                node.component.check_coupling(snode.opposite, node.opposite)
+                                couplings.append((snode.opposite, node.opposite))
+                            except:
+                                pass
+
+        return tuple(set(couplings))
 
     cdef void trim(self):
         cdef:
@@ -1174,6 +1225,57 @@ cdef class TraceTree:
     cpdef TraceTree find_tree_at_node(self, object node, bint include_opposite=False):
         return self._propagate_find_tree_at_node(self, node, include_opposite)
 
+    cdef _get_last_input_nodes(self, list last_nodes):
+        if self.left is None and self.right is None:
+            if self.node.is_input:
+                last_nodes.append(self.node)
+            else:
+                last_nodes.append(self.parent.node)
+                # If we're at a beamsplitter then get opposite node
+                # of reflection to last node so that both transmission
+                # intersections can be picked up properly
+                # TODO (sjr) Not sure if this is appropriate for asymmetric
+                #            tracing yet, need to think about it
+                if self.node.port is not self.parent.node.port:
+                    last_nodes.append(self.node.opposite)
+
+        if self.left is not None:
+            self.left._get_last_input_nodes(last_nodes)
+
+        if self.right is not None:
+            self.right._get_last_input_nodes(last_nodes)
+
+    cpdef list get_last_input_nodes(self):
+        cdef:
+            list last_nodes = []
+
+        if self.left is None and self.right is None:
+            last_nodes.append(self.node)
+
+        if self.left is not None:
+            self.left._get_last_input_nodes(last_nodes)
+
+        if self.right is not None:
+            self.right._get_last_input_nodes(last_nodes)
+
+        return last_nodes
+
+    cpdef bint contains_space(self, object space):
+        if not self.node.is_input:
+            tspace = self.node.space
+            if tspace is space:
+                return True
+
+        cdef bint left_contains_space = False
+        if self.left is not None:
+            left_contains_space = self.left.contains_space(space)
+
+        cdef bint right_contains_space = False
+        if self.right is not None:
+            right_contains_space = self.right.contains_space(space)
+
+        return left_contains_space or right_contains_space
+
     @staticmethod
     cdef bint subtrees_changing(TraceTree sub_tree):
         cdef TraceTree child
@@ -1287,25 +1389,6 @@ cdef void _gather_changing_sub_trees(TraceTree tree, list changing_trees):
         _gather_changing_sub_trees(ltree, changing_trees)
     if rtree is not None:
         _gather_changing_sub_trees(rtree, changing_trees)
-
-cdef void _gather_changing_comps(TraceTree tree, set changing_comps):
-    cdef:
-        TraceTree ltree = tree.left
-        TraceTree rtree = tree.right
-
-        object space
-
-    if tree.is_changing(recursive=False):
-        changing_comps.add(tree.node.component)
-        if not tree.node.is_input:
-            space = tree.node.space
-            if space is not None:
-                changing_comps.add(space)
-
-    if ltree is not None:
-        _gather_changing_comps(ltree, changing_comps)
-    if rtree is not None:
-        _gather_changing_comps(rtree, changing_comps)
 
 
 cpdef bint any_node_in_subtrees(TraceTree tree, list nodes, bint include_opposite=False):

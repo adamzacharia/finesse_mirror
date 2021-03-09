@@ -194,7 +194,7 @@ class Lens(Connector):
 
         if isinstance(sim, CarrierSignalMatrixSimulation):
             _, is_changing = self._eval_parameters()
-            refill = self in sim.trace_forest.changing_components or len(is_changing)
+            refill = sim.is_component_in_mismatch_couplings(self) or len(is_changing)
 
             ws = LensWorkspace(self, sim, refill)
             # This assumes that nr1/nr2 cannot change during a simulation

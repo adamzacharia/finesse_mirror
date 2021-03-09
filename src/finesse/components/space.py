@@ -188,7 +188,7 @@ class Space(Connector):
         _, is_changing = self._eval_parameters()
 
         refill = (
-            self in sim.trace_forest.changing_components
+            sim.trace_forest.contains_space(self)
             or sim.carrier.any_frequencies_changing
             or (
                 sim.signal.any_frequencies_changing if sim.signal is not None else False

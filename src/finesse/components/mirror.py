@@ -362,7 +362,7 @@ class Mirror(Surface):
             _, is_changing = self._eval_parameters()
 
             refill = (
-                self in sim.trace_forest.changing_components
+                sim.is_component_in_mismatch_couplings(self)
                 or sim.carrier.any_frequencies_changing
                 or (sim.signal.any_frequencies_changing if sim.signal else False)
                 or (len(is_changing) and is_changing.issubset(self.__changing_check))

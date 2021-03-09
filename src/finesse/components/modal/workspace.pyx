@@ -233,7 +233,7 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
             NodeBeamParam *q_from
             NodeBeamParam *q_to
             KnmInfo *info
-            bint is_changing
+            bint is_mm_changing
             Py_ssize_t ni_idx, no_idx
 
         for i in range(self.N_opt_conns):
@@ -242,10 +242,11 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
             no_idx = self.onode_ids[2*info.to_port_idx+1]
             q_from = &self.sim.trace[ni_idx]
             q_to = &self.sim.trace[no_idx]
-            # TODO ddb - more granular changing checks for x and y?
-            is_changing = q_from.is_changing or q_to.is_changing
-            info.K_ws_x.is_mm_changing = is_changing
-            info.K_ws_y.is_mm_changing = is_changing
+            # Mode mismatch is only changing if this node coupling is
+            # in the pre-determined mismatched_node_couplings of the sim
+            is_mm_changing = list(self.o2o.values())[i] in self.sim.mismatched_node_couplings
+            info.K_ws_x.is_mm_changing = is_mm_changing
+            info.K_ws_y.is_mm_changing = is_mm_changing
             info.K_ws_x.is_alignment_changing = info.beta_x_is_changing
             info.K_ws_y.is_alignment_changing = info.beta_y_is_changing
 
