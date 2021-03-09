@@ -516,6 +516,9 @@ class KatUntokenizer:
 class KatSyntaxUnparser:
     """Unparser for kat script meta-language."""
 
+    def __init__(self):
+        self.unbuilder = KatUnbuilder()
+
     def syntax(self, adapter):
         from finesse.script.adapter import (
             ElementAdapter,
@@ -562,15 +565,14 @@ class KatSyntaxUnparser:
                 # This is the **kwargs variable argument.
                 has_var_keyword = True
             else:
-                # FIXME: properly katify the value here.
-                default = parameter.default
-
+                # Generate real kat script for the default value.
                 pos_value = arg
 
                 if parameter.default is parameter.empty:
                     # The parameter does not have a default.
                     key_value = arg
                 else:
+                    default = self.unbuilder.unbuild(parameter.default)
                     key_value = f"{arg}={default}"
 
                 if parameter.kind == SigParameter.POSITIONAL_ONLY:
