@@ -1,7 +1,8 @@
 import re
 import pytest
+from finesse.script import parse
 from finesse.script.exceptions import KatScriptError
-from ..util import dedent_multiline
+from ...util import dedent_multiline
 
 
 @pytest.mark.parametrize(
@@ -28,9 +29,9 @@ from ..util import dedent_multiline
         ),
     ),
 )
-def test_duplicate_singular_functions_invalid(compiler, script, error):
+def test_duplicate_singular_functions_invalid(script, error):
     with pytest.raises(KatScriptError, match=re.escape(error)):
-        compiler.compile(script)
+        parse(script)
 
 
 @pytest.mark.parametrize(
@@ -69,6 +70,6 @@ def test_duplicate_singular_functions_invalid(compiler, script, error):
         ),
     ),
 )
-def test_duplicate_nonsingular_functions_valid(compiler, script):
+def test_duplicate_nonsingular_functions_valid(script):
     """Test that non-singular instructions can be specified multiple times."""
-    compiler.compile(script)
+    parse(script)

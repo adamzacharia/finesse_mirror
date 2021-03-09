@@ -12,7 +12,7 @@ def myfunc(model, *args, **kwargs):
 
 @pytest.fixture
 def compiler(compiler, fake_element_cls):
-    compiler.spec.register_element(("fake_element",), fake_element_cls)
+    compiler.spec.register_element("fake_element", fake_element_cls)
     compiler.spec.register_command(
         "fake_command", myfunc, {"singular": False, "callspec": {"exclude": []}}
     )

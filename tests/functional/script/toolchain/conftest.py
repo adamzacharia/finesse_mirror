@@ -1,6 +1,9 @@
 import pytest
 from finesse.model import Model
-from finesse.element import ModelElement
+from finesse.components.general import Connector
+from finesse.components.node import NodeDirection, NodeType
+from finesse.detectors.general import Detector
+from finesse.analysis.actions import Action
 from finesse.parameter import model_parameter, Rebuild
 from finesse.script.spec import BaseSpec
 
@@ -33,26 +36,44 @@ def model():
 def fake_element_cls():
     @model_parameter("a", "Fake Parameter A", None, Rebuild.PlaneWave)
     @model_parameter("b", "Fake Parameter B", None, Rebuild.PlaneWave)
-    class FakeElement(ModelElement):
-        """A fake element."""
+    class FakeElement(Connector):
+        """A fake 2-port element."""
 
         def __init__(self, name, a=None, b=None):
             super().__init__(name)
             self.a = a
             self.b = b
+
+            # Add some ports.
+            self._add_port("p1", NodeType.OPTICAL)
+            self.p1._add_node("i", NodeDirection.INPUT)
+            self.p1._add_node("o", NodeDirection.OUTPUT)
+
+            self._add_port("p2", NodeType.OPTICAL)
+            self.p2._add_node("i", NodeDirection.INPUT)
+            self.p2._add_node("o", NodeDirection.OUTPUT)
 
     return FakeElement
 
 
 @pytest.fixture
 def fake_element_noparam_cls():
-    class FakeNoParamElement(ModelElement):
+    class FakeNoParamElement(Connector):
         """A fake element with no model parameters."""
 
         def __init__(self, name, a=None, b=None):
             super().__init__(name)
             self.a = a
             self.b = b
+
+            # Add some ports.
+            self._add_port("p1", NodeType.OPTICAL)
+            self.p1._add_node("i", NodeDirection.INPUT)
+            self.p1._add_node("o", NodeDirection.OUTPUT)
+
+            self._add_port("p2", NodeType.OPTICAL)
+            self.p2._add_node("i", NodeDirection.INPUT)
+            self.p2._add_node("o", NodeDirection.OUTPUT)
 
     return FakeNoParamElement
 
@@ -86,3 +107,33 @@ def fake_unop_cls():
             return eval(f"{self.operator}{self.argument}")
 
     return FakeUnaryOperation
+
+
+@pytest.fixture
+def fake_detector_cls():
+    class FakeDetector(Detector):
+        """A fake detector element."""
+
+        def __init__(self, name, target):
+            super().__init__(name)
+            self.target = target
+
+    return FakeDetector
+
+
+@pytest.fixture
+def fake_analysis_cls():
+    class FakeAnalysis(Action):
+        """A fake action."""
+
+        def __init__(self, a=None, b=None):
+            self.a = a
+            self.b = b
+
+        def _do(self, state):
+            raise NotImplementedError
+
+        def _requests(self, model, memo, first=True):
+            raise NotImplementedError
+
+    return FakeAnalysis

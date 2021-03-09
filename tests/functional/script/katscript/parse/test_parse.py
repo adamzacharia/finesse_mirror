@@ -1,8 +1,9 @@
 """Parsing tests."""
 
 import pytest
-from ...diff import assert_models_equivalent
-from ..util import dedent_multiline
+from finesse.script import parse, parse_file
+from ....diff import assert_models_equivalent
+from ...util import dedent_multiline
 
 
 @pytest.fixture
@@ -21,22 +22,22 @@ def model_kat_script():
 
 
 @pytest.fixture
-def model_via_string(compiler, model_kat_script):
-    return compiler.compile(model_kat_script)
+def model_via_string(model_kat_script):
+    return parse(model_kat_script)
 
 
 @pytest.fixture
-def model_via_file(tmp_path, compiler, model_kat_script):
+def model_via_file(tmp_path, model_kat_script):
     """Test that parsing a string with kat script is the same as via a file."""
     tmpfile = tmp_path / "script.kat"
     with tmpfile.open(mode="w") as fp:
         fp.write(model_kat_script)
     with tmpfile.open(mode="r") as fp:
-        return compiler.compile_file(fp)
+        return parse_file(fp)
 
 
 def test_parse_function_is_same_as_model_parse_method(
-    compiler, model_via_string, model, model_kat_script
+    model_via_string, model, model_kat_script
 ):
     """Test that parsing directly with :meth:`.parse` results in the same model as \
     :meth:`.Model.parse`."""

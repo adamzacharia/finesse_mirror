@@ -115,13 +115,13 @@ class BaseSpec(metaclass=abc.ABCMeta):
 
             self.elements[alias] = adapter
 
-    def register_command(self, aliases, ptype, command_kwargs=None, overwrite=False):
+    def register_command(self, name, ptype, command_kwargs=None, overwrite=False):
         """Add parser and generator support for a command.
 
         Parameters
         ----------
-        aliases : str or sequence
-            The command alias(es).
+        name : str
+            The command name.
 
         ptype : type
             The command type. This is instantiated with the parsed parameters when the command is
@@ -136,30 +136,27 @@ class BaseSpec(metaclass=abc.ABCMeta):
         if command_kwargs is None:
             command_kwargs = {}
 
-        adapter = CommandAdapter(aliases, ptype, **command_kwargs)
+        adapter = CommandAdapter(name, ptype, **command_kwargs)
 
-        for alias in adapter.aliases:
-            if alias in self.commands:
-                if overwrite:
-                    LOGGER.info(
-                        f"Overwriting existing command '{alias}' with {adapter}"
-                    )
-                else:
-                    raise KeyError(
-                        f"Function '{alias}' from {adapter} already exists (provided by "
-                        f"{self.commands[alias]}). If you intend to overwrite the existing "
-                        f"definition, set overwrite=True."
-                    )
+        if name in self.commands:
+            if overwrite:
+                LOGGER.info(f"Overwriting existing command '{name}' with {adapter}")
+            else:
+                raise KeyError(
+                    f"Function '{name}' from {adapter} already exists (provided by "
+                    f"{self.commands[name]}). If you intend to overwrite the existing "
+                    f"definition, set overwrite=True."
+                )
 
-            self.commands[alias] = adapter
+        self.commands[name] = adapter
 
-    def register_analysis(self, aliases, ptype, analysis_kwargs=None, overwrite=False):
+    def register_analysis(self, name, ptype, analysis_kwargs=None, overwrite=False):
         """Add parser and generator support for an analysis.
 
         Parameters
         ----------
-        aliases : str or sequence
-            The analysis alias(es).
+        name : str
+            The analysis name.
 
         ptype : type
             The action type. This is instantiated with the parsed parameters when the analysis is
@@ -174,22 +171,19 @@ class BaseSpec(metaclass=abc.ABCMeta):
         if analysis_kwargs is None:
             analysis_kwargs = {}
 
-        adapter = AnalysisAdapter(aliases, ptype, **analysis_kwargs)
+        adapter = AnalysisAdapter(name, ptype, **analysis_kwargs)
 
-        for alias in adapter.aliases:
-            if alias in self.analyses:
-                if overwrite:
-                    LOGGER.info(
-                        f"Overwriting existing analysis '{alias}' with {adapter}"
-                    )
-                else:
-                    raise KeyError(
-                        f"Analysis '{alias}' from {adapter} already exists (provided by "
-                        f"{self.analyses[alias]}). If you intend to overwrite the existing "
-                        f"definition, set overwrite=True."
-                    )
+        if name in self.analyses:
+            if overwrite:
+                LOGGER.info(f"Overwriting existing analysis '{name}' with {adapter}")
+            else:
+                raise KeyError(
+                    f"Analysis '{name}' from {adapter} already exists (provided by "
+                    f"{self.analyses[name]}). If you intend to overwrite the existing "
+                    f"definition, set overwrite=True."
+                )
 
-            self.analyses[alias] = adapter
+        self.analyses[name] = adapter
 
     def element_adapter_by_type(self, ptype):
         """Get element adapter given its Python type."""
@@ -198,6 +192,22 @@ class BaseSpec(metaclass=abc.ABCMeta):
                 return adapter
 
         raise ValueError(f"Could not find adapter for element '{ptype!r}'")
+
+    def command_adapter_by_type(self, ptype):
+        """Get command adapter given its Python type."""
+        for adapter in self.commands.values():
+            if adapter.ptype == ptype:
+                return adapter
+
+        raise ValueError(f"Could not find adapter for command '{ptype!r}'")
+
+    def analysis_adapter_by_type(self, ptype):
+        """Get analysis adapter given its Python type."""
+        for adapter in self.analyses.values():
+            if adapter.ptype == ptype:
+                return adapter
+
+        raise ValueError(f"Could not find adapter for analysis '{ptype!r}'")
 
     def match_fuzzy_directive(self, search, limit=3, cutoff=0.5):
         """Get the directives that most closely match the specified string.
@@ -348,14 +358,26 @@ class KatSpec(BaseSpec):
                 "arg_proxy_map": {
                     "value": (("lambda0", Parameter.POSITIONAL_OR_KEYWORD), {}),
                 },
+                "getter_proxy": lambda model, param: model.lambda0,
             },
         ),
         (
             "modes",
             Model.select_modes,
-            {"singular": True, "callspec": {"exclude": ["self"]},},
+            {
+                "singular": True,
+                "callspec": {"exclude": ["self"]},
+                "arg_proxy_map": {
+                    "value": (("lambda0", Parameter.POSITIONAL_OR_KEYWORD), {}),
+                },
+                "getter_proxy": lambda model, param: model.modes_setting.get(param),
+            },
         ),
-        ("link", Model.link, {"singular": False, "callspec": {"exclude": ["self"]},}),
+        (
+            "link",
+            Model.link,
+            {"singular": False, "callspec": {"exclude": ["self"]}, "can_dump": False,},
+        ),
         (
             "intrix",
             Model.input_matrix_dc,

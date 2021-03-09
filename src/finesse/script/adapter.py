@@ -68,6 +68,9 @@ class BaseAdapter(metaclass=abc.ABCMeta):
         flag because statements for other adapters that depend on statements for adapters with this
         flag will be built first. Defaults to False.
 
+    can_dump : bool, optional
+        Whether the underlying ptype can be dumped when generating kat script. Defaults to True.
+
     Raises
     ------
     ValueError
@@ -75,7 +78,14 @@ class BaseAdapter(metaclass=abc.ABCMeta):
     """
 
     def __init__(
-        self, aliases, ptype, singular, callspec, arg_proxy_map=None, build_last=False,
+        self,
+        aliases,
+        ptype,
+        singular,
+        callspec,
+        arg_proxy_map=None,
+        build_last=False,
+        can_dump=True,
     ):
         if isinstance(aliases, str):
             aliases = [aliases]
@@ -92,6 +102,7 @@ class BaseAdapter(metaclass=abc.ABCMeta):
 
         self._arg_proxy_map = arg_proxy_map
         self.build_last = build_last
+        self.can_dump = can_dump
 
     @property
     def full_name(self):
@@ -105,28 +116,9 @@ class BaseAdapter(metaclass=abc.ABCMeta):
     def apply(self, model, *args, **kwargs):
         raise NotImplementedError
 
+    @abc.abstractmethod
     def get(self, container, parameter):
-        """The "getter" for the equivalent Python type.
-
-        This is called by the generator to get the `parameter` value in the `container`. For
-        instance, this gets the `P` attribute from a :class:`.Laser` instance during the dumping of
-        a `laser` instruction.
-
-        Parameters
-        ----------
-        container
-            The object container from which to get parameters. For commands such as `modes` this
-            is a :class:`.Model`, whereas for elements such as a laser this is some instance of
-            :class:`.ModelElement`.
-
-        parameter : str
-            The parameter to get.
-
-        Returns
-        -------
-        The requested field value.
-        """
-        return getattr(container, parameter)
+        raise NotImplementedError
 
     @property
     def docstring_type(self):
@@ -262,6 +254,9 @@ class Compilable(BaseAdapter, metaclass=abc.ABCMeta):
     def compile(self, args, kwargs):
         return self.ptype(*args, **kwargs)
 
+    def get(self, model, path):
+        return model.reduce_get_attr(path)
+
 
 class ElementAdapter(Compilable, BaseAdapter):
     """Adapter for elements.
@@ -300,7 +295,7 @@ class CommandAdapter(BaseAdapter):
         """
         args, kwargs = allargs
 
-        if self.setter_proxy is not None:
+        if self.setter_proxy:
             return self.setter_proxy(model, args, kwargs)
 
         ptype = self.ptype
@@ -308,6 +303,12 @@ class CommandAdapter(BaseAdapter):
             ptype = ptype.fset
 
         ptype(model, *args, **kwargs)
+
+    def get(self, model, path):
+        if self.getter_proxy:
+            return self.getter_proxy(model, path)
+
+        return model.reduce_get_attr(path)
 
 
 class AnalysisAdapter(Compilable, BaseAdapter):

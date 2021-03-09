@@ -6,7 +6,7 @@ from finesse.symbols import OPERATORS, FUNCTIONS
 
 @pytest.fixture
 def compiler(compiler, fake_element_cls, fake_binop_cls, fake_unop_cls):
-    compiler.spec.register_element(("fake_element",), fake_element_cls)
+    compiler.spec.register_element("fake_element", fake_element_cls)
     # Have to use real Finesse operators here because the builder matches against Finesse
     # operations.
     compiler.spec.binary_operators["+"] = OPERATORS["__add__"]

@@ -10,12 +10,12 @@ from finesse.script.exceptions import KatScriptError
 def compiler(compiler):
     # Register an element, command and analysis.
     compiler.spec.register_element(
-        ("fake_element",), lambda a=None, b=None, c=None, d=None: None
+        "fake_element", lambda a=None, b=None, c=None, d=None: None
     )
     compiler.spec.register_command(
-        ("fake_command",), lambda a, b: None, {"singular": True, "callspec": {}}
+        "fake_command", lambda a, b: None, {"singular": True, "callspec": {}}
     )
-    compiler.spec.register_analysis(("fake_analysis",), lambda a: None)
+    compiler.spec.register_analysis("fake_analysis", lambda a: None)
 
     return compiler
 

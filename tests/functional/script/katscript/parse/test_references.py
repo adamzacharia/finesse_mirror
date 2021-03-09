@@ -2,8 +2,9 @@
 
 import re
 import pytest
+from finesse.script import parse
 from finesse.script.exceptions import KatScriptError
-from ..util import dedent_multiline
+from ...util import dedent_multiline
 
 
 @pytest.fixture
@@ -30,9 +31,9 @@ def model_with_references_second_parse(model_with_references):
     return model_with_references
 
 
-def test_reference(compiler):
+def test_reference():
     """Test parameter reference syntax."""
-    compiler.compile(
+    parse(
         """
         l l1
         l l2 P=&l1.P
@@ -40,9 +41,9 @@ def test_reference(compiler):
     )
 
 
-def test_default_reference(compiler):
+def test_default_reference():
     """Test that references to elements (and not their model parameters) return their default."""
-    model = compiler.compile(
+    model = parse(
         """
         var myvar 180
         l l1
@@ -100,9 +101,9 @@ def test_default_reference(compiler):
         ),
     ),
 )
-def test_invalid_reference(compiler, script, error):
+def test_invalid_reference(script, error):
     with pytest.raises(KatScriptError, match=re.escape(error)):
-        compiler.compile(script)
+        parse(script)
 
 
 def test_references(model_with_references):
@@ -118,12 +119,12 @@ def test_second_parse_run(model_with_references_second_parse):
     model_with_references_second_parse.run()
 
 
-def test_geometric_parameters_as_references(compiler):
+def test_geometric_parameters_as_references():
     """Test a model containing a geometric model parameter referencing another element's value.
 
     See #172.
     """
-    model = compiler.compile(
+    model = parse(
         """
         l L0 P=1
 

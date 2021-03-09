@@ -6,7 +6,7 @@ from ....util import dedent_multiline
 def compiler(compiler):
     # Register a command.
     compiler.spec.register_command(
-        ("fake_command",),
+        "fake_command",
         lambda a=None, b=None, c=None, d=None: None,
         {"singular": True, "callspec": {}},
     )

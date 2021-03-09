@@ -1,12 +1,13 @@
 """Kat file compiler analysis parsing tests."""
 
+from finesse.script import parse
 from finesse.analysis.actions import Xaxis, BeamTrace, ABCD
-from ...diff import assert_actions_equivalent
+from ....diff import assert_actions_equivalent
 
 
-def test_nested_analysis(compiler):
+def test_nested_analysis():
     """Test that a kat script with a two level nested analysis builds correctly."""
-    model = compiler.compile(
+    model = parse(
         """
         mirror m1
         xaxis(
@@ -41,8 +42,8 @@ def test_nested_analysis(compiler):
     )
 
 
-def test_parallel(compiler):
-    model = compiler.compile(
+def test_parallel():
+    model = parse(
         """
         l L0 P=1
         s s0 L0.p1 m1.p1
@@ -82,12 +83,12 @@ def test_parallel(compiler):
     # FIXME: test pre_step, etc. too - see #93
 
 
-def test_expressions_as_action_arguments(compiler):
+def test_expressions_as_action_arguments():
     """Test that action arguments can be expressions.
 
     See #130.
     """
-    model = compiler.compile(
+    model = parse(
         """
         var f_m 1e5
 
