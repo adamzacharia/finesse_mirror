@@ -250,15 +250,15 @@ class BaseAdapter(metaclass=abc.ABCMeta):
         return inspect.Signature(parameters)
 
 
-class Compilable(BaseAdapter, metaclass=abc.ABCMeta):
+class ModelObject(BaseAdapter, metaclass=abc.ABCMeta):
     def compile(self, args, kwargs):
         return self.ptype(*args, **kwargs)
 
-    def get(self, model, path):
-        return model.reduce_get_attr(path)
+    def get(self, container, attribute):
+        return getattr(container, attribute)
 
 
-class ElementAdapter(Compilable, BaseAdapter):
+class ElementAdapter(ModelObject, BaseAdapter):
     """Adapter for elements.
 
     Implements a `compile` method create an element.
@@ -311,7 +311,7 @@ class CommandAdapter(BaseAdapter):
         return model.reduce_get_attr(path)
 
 
-class AnalysisAdapter(Compilable, BaseAdapter):
+class AnalysisAdapter(ModelObject, BaseAdapter):
     """Adapter for analyses."""
 
     def __init__(self, *args, **kwargs):

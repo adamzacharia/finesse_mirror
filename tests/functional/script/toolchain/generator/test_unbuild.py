@@ -31,8 +31,8 @@ def unbuilder(
 )
 def test_terminal_value(unbuilder, fake_element_noparam_cls, model, _, expected, arg):
     """Values like ints, floats, strings; those without additional dependencies."""
-    model.add(fake_element_noparam_cls("myelement", arg))
-    assert unbuilder.unbuild(model) == f"fake_noparam myelement a={expected} b=none"
+    script = unbuilder.unbuild(fake_element_noparam_cls("myelement", arg))
+    assert script == f"fake_noparam myelement a={expected} b=none"
 
 
 def test_reference(unbuilder, fake_element_cls, model):
@@ -54,14 +54,14 @@ def test_reference(unbuilder, fake_element_cls, model):
     ((FUNCTIONS["sin"](1), "sin(1)"), (FUNCTIONS["arctan2"](1, 2), "arctan2(1, 2)"),),
 )
 def test_expression_function(unbuilder, fake_element_cls, model, function, expected):
-    model.add(fake_element_cls("myel1", a=function))
-    assert unbuilder.unbuild(model) == f"fake_element myel1 a={expected} b=none"
+    script = unbuilder.unbuild(fake_element_cls("myel1", a=function))
+    assert script == f"fake_element myel1 a={expected} b=none"
 
 
 @pytest.mark.parametrize("expected,array", ARRAYS)
 def test_array(unbuilder, fake_element_noparam_cls, model, array, expected):
-    model.add(fake_element_noparam_cls("myel1", a=array))
-    assert unbuilder.unbuild(model) == f"fake_noparam myel1 a={expected} b=none"
+    script = unbuilder.unbuild(fake_element_noparam_cls("myel1", a=array))
+    assert script == f"fake_noparam myel1 a={expected} b=none"
 
 
 def test_port(unbuilder, fake_element_cls, fake_detector_cls, model):
@@ -110,8 +110,8 @@ def test_node(unbuilder, fake_element_cls, fake_detector_cls, model):
 def test_element(
     unbuilder, fake_element_noparam_cls, model, name, args, kwargs, expected
 ):
-    model.add(fake_element_noparam_cls(name, *args, **kwargs))
-    assert unbuilder.unbuild(model) == expected
+    script = unbuilder.unbuild(fake_element_noparam_cls(name, *args, **kwargs))
+    assert script == expected
 
 
 @pytest.mark.parametrize(
@@ -131,5 +131,5 @@ def test_element(
     ),
 )
 def test_analysis(unbuilder, fake_analysis_cls, model, args, kwargs, expected):
-    model.analysis = fake_analysis_cls(*args, **kwargs)
-    assert unbuilder.unbuild(model) == expected
+    script = unbuilder.unbuild(fake_analysis_cls(*args, **kwargs))
+    assert script == expected
