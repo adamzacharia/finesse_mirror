@@ -18,16 +18,6 @@ of previous version of |Finesse| will be familiar with this option. By
 setting a value for maxtem, all of the modes up to and including this order
 will be included in the model. See an example below:
 
-.. jupyter-execute::
-
-    import finesse
-
-    model = finesse.Model()
-    # set maximum mode order (n+m) to 3
-    model.select_modes(maxtem=3)
-
-    print(model.homs)
-
 Note that setting ``maxtem`` to zero will also switch the model to a modal
 basis, where the only mode being modelled then is the TEM00 mode.
 
@@ -45,32 +35,6 @@ function explains how to use it, so here are a few examples of it in practice.
 
 Selecting even modes up to order 4:
 
-.. jupyter-execute::
-
-    model.select_modes("even", 4)
-    print(model.homs)
-
-Odd modes up to order 3:
-
-.. jupyter-execute::
-
-    model.select_modes("odd", 3)
-    print(model.homs)
-
-Tangential (x) modes up to order 5:
-
-.. jupyter-execute::
-
-    model.select_modes("x", 5)
-    print(model.homs)
-
-Sagittal (y) modes up to maxtem 6:
-
-.. jupyter-execute::
-
-    model.select_modes("y", 6)
-    print(model.homs)
-
 Assigning to modes property
 ```````````````````````````
 
@@ -84,18 +48,6 @@ shown below.
 
 Add specific modes to the model via a list of strings:
 
-.. jupyter-execute::
-
-    model.homs = ["00", "11", "22"]
-    print(model.homs)
-
-Or a list of tuples (any iterable of length two iterables will work):
-
-.. jupyter-execute::
-
-    model.homs = [(0, 0), (2, 1), (1, 3)]
-    print(model.homs)
-
 Including additional modes
 ``````````````````````````
 
@@ -105,26 +57,6 @@ array) into the existing modes.
 
 For example, one could select even modes up to order 2 but also include the 11
 mode with:
-
-.. jupyter-execute::
-
-    model.select_modes("even", 2)
-    model.include_modes("11")
-    print(model.homs)
-
-.. note::
-
-    Mode index uniqueness is guaranteed in a model. If you accidentally (or on purpose
-    to try to break stuff) pass repeated modes to a model, then these repeats will be
-    ignored. For example:
-
-    .. jupyter-execute::
-
-        # deviously try to repeat first two modes...
-        model.homs = ["00", "11", "22", "11", "00"]
-        # ... but this is taken care of
-        print(model.homs)
-
 
 A note on specifying mode indices explicitly
 ````````````````````````````````````````````

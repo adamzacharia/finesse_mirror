@@ -195,29 +195,6 @@ def ws_overlap_grid(qp, woffset, soffset, wpts=200, spts=200):
     --------
     In the following example, we compute the overlap to a primary mode which
     has a 6 mm beam size and a defocus of 0 m (i.e. at the waist).
-
-    .. jupyter-execute::
-
-        import finesse
-        finesse.configure(plotting=True)
-
-        import finesse.gaussian as gaussian
-        from finesse.plotting.plot import ws_phase_space
-
-        import matplotlib.pyplot as plt
-
-        # Make a beam parameter with w = 6 mm, S = 0 m
-        qp = gaussian.BeamParam(w=6e-3, S=0)
-
-        # Compute the WS phase space overlap with qp, using
-        # maximum offset of 1 mm in beam size and 1 cm in defocus
-        W, S, OL = gaussian.ws_overlap_grid(qp, woffset=1e-3, soffset=1e-2)
-
-        # Now plot this as contours of overlap with custom levels
-        fig, ax = ws_phase_space(
-            W, S, OL,
-            levels=[0.6, 0.8, 0.84, 0.88, 0.92, 0.94, 0.96, 0.98, 0.995, 0.999],
-        )
     """
     if not isinstance(qp, BeamParam):
         raise TypeError("Expected argument qp to be of type BeamParam.")

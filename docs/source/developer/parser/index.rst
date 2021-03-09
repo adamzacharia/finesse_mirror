@@ -168,45 +168,11 @@ or container) and the original script to figure out where to determine where in 
 error(s) ocurred. Depending on how Finesse is being run, these error locations may be shown with
 markers or in a special colour. Here is an example of an error message:
 
-.. jupyter-execute::
-
-    from finesse.script import parse
-
-    # NOTE: we have to catch the error thrown by the parser here so that the documentation
-    # builds. In practice, the try/catch below is not needed.
-    try:
-        parse("laser l1 P=1 freq=1M")  # "freq" is not a valid argument.
-    except Exception as err:
-        print(err)
-
 Compiler
 ********
 
 *This section frequently shows the results of building kat script into graphs, so we'll define a
 convenience function to let us see them:*
-
-.. jupyter-execute::
-
-    import matplotlib.pyplot as plt
-    from finesse.script.compiler import KatCompiler
-    from finesse.plotting import plot_graph
-
-    def plot_and_show(script, **kwargs):
-        """Compile script and show the syntax graph."""
-        compiler = KatCompiler()
-        compiler.compile(script, **kwargs)
-        # Plot the graph, colouring nodes by their type.
-        plot_graph(
-            compiler.graph,
-            layout="planar",
-            node_labels=False,  # Reduce clutter.
-            node_attrs=True,
-            edge_attrs=True,
-            attr_font_size=12,
-            edge_font_size=8,
-            ax=plt.figure(figsize=(12, 16)).gca(),
-            node_color_key=lambda node, data: data["type"]
-        )
 
 The compiler's job is to take the parsed productions and turn them into a :class:`model <.Model>`
 and :class:`elements <.ModelElement>` containing the relevant parameter values and references. There
@@ -232,17 +198,6 @@ After filling, the graph is strictly a `tree <https://en.wikipedia.org/wiki/Tree
 because references between parameters of different elements have not yet been resolved. Everything
 descends from the ``ROOT`` node, which represents the model:
 
-.. jupyter-execute::
-
-    # Filled tree for a model containing a simple reference.
-    plot_and_show(
-        """
-        l l1 P=(1/2)*&l2.P
-        l l2 P=1
-        """,
-        resolve=False,
-        build=False,
-    )
 
 Resolving
 ~~~~~~~~~
@@ -253,18 +208,6 @@ on the graph, such as to check for invalid components, duplicate commands, and c
 references (i.e. that which would be created by e.g. ``m m1 R=&m2.R T=0`` and ``m m2 R=&m1.R T=0``).
 
 After resolving, the graph looks something like this:
-
-.. jupyter-execute::
-
-    # Resolved graph for a model containing a simple reference.
-    plot_and_show(
-        """
-        l l1 P=(1/2)*&l2.P
-        l l2 P=1
-        """,
-        resolve=True,
-        build=False,
-    )
 
 Note that the `&l2.P` node is now connected to ``l2`` by a ``DEPENDENCY`` edge. The ``&l2.P`` node
 is the first statement (``l l1 P=0.5*&l2.P``)'s first argument (``P``)'s second argument. As a
@@ -320,21 +263,5 @@ component.
 Continuing with the example used so far, shown below is the result of the build step. Since this is
 also the last step in the parsing process, this is also what gets returned to the user.
 
-.. jupyter-execute::
-
-    from finesse.script.compiler import KatCompiler
-
-    compiler = KatCompiler()
-    model = compiler.compile(
-        """
-        l l1 P=(1/2)*&l2.P
-        l l2 P=1
-        """
-    )
-    repr(model)
 
 The :class:`.Model` contains the relevant items:
-
-.. jupyter-execute::
-
-    print(model.info())

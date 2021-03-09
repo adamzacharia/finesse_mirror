@@ -44,69 +44,14 @@ path) by AR / HR coating surfaces, you only ever need to specify the `source` no
 cavity path will then be determined automatically from just this node. An example of this
 is shown below, using a simple Fabry-Perot type cavity model:
 
-.. jupyter-execute::
-
-    import finesse
-    import finesse.components as components
-
-    model = finesse.Model()
-    model.parse("""
-    l L0 P=1
-    s s0 L0.p1 ITM.p1
-
-    m ITM R=0.99 T=0.01 Rc=-2.5
-    s sCAV ITM.p2 ETM.p1 L=1
-    m ETM R=0.99 T=0.01 Rc=2.5
-    """)
-
-    # add the Cavity object with source node as second
-    # port output node
-    model.add(components.Cavity("FP", model.ITM.p2.o))
-
-    # showing the cavity path
-    print(model.FP.path)
 
 If you have a model with AR / HR coatings at surfaces then you will need to specify the `via`
 node argument in order for the cavity path to include the surface itself. See the example below:
 
-.. jupyter-execute::
-
-    model = finesse.Model()
-    model.parse("""
-    l L0 P=1
-    s l0 L0.p1 PRM.p1 L=1
-
-    m PRM T=0.046 L=37.5u
-
-    s lpr1 PRM.p2 BS.p1 L=9
-
-    bs BS T=0.5 L=37.5u alpha=60
-
-    s ly BS.p2 ITMAR.p1 L=100
-
-    # Y arm input mirror with AR surface
-    m ITMAR R=0 L=20u
-    s ITMsub ITMAR.p2 ITM.p1 L=0.2 nr=1.44963098985906
-    m ITM T=7000u L=37.5u Rc=-5580
-
-    lambda(1550n)
-    """)
-
-    # INCORRECT -- doesn't include ITM
-    model.add(components.Cavity("PRC_wrong", model.PRM.p2.o))
-
-    print(model.PRC_wrong.path)
 
 You can see from this cavity path that the cavity "end" point is ITMAR, **not** ITM, as
 by default the cavity will find the shortest path back to the source node. To correct this,
 you must use the `via` node:
-
-.. jupyter-execute::
-
-    # CORRECT -- now we specify that the path must traverse via ITM
-    model.add(components.Cavity("PRC", model.PRM.p2.o, model.ITM.p1.i))
-
-    print(model.PRC.path)
 
 .. rubric:: Showing the importance of including Cavity objects
 
@@ -115,61 +60,13 @@ in a model for HOM modelling. In this example, the detuning of the input
 mirror of a Fabry-Perot cavity is scanned whilst the power on transmission
 is detected.
 
-.. jupyter-execute::
-
-    import finesse
-
-    model = finesse.Model()
-    # define a configuration with no Cavity object present
-    model.parse("""
-    l L0 P=1
-    s s0 L0.p1 ITM.p1
-
-    m ITM R=0.99 T=0.01 Rc=-2.5
-    s sCAV ITM.p2 ETM.p1 L=1
-    m ETM R=0.99 T=0.01 Rc=2.5
-
-    # set a beam parameter with w0 = 1 mm, z-z0 = -0.3 m at the laser
-    gauss gL0 L0.p1.o w0=1m z=-0.3
-
-    # detect the transmitted power
-    pd trns ETM.p2.o
-
-    modes(maxtem=4)
-    xaxis(ETM.phi, lin, -180, 180, 500)
-    """)
-
-    out_no_cav = model.run()
-
 Now we add a Cavity object to the model and run it again, we also display
 the mismatches that are now present in the system due to the manually set
 beam parameter at the laser and the beam parameters automatically set in
 the cavity based on its eigenmode. See :ref:`mismatches_usage` for details
 on the :meth:`.Model.print_mismatches` method and more.
 
-.. jupyter-execute::
-
-    # source node is output of second port of ITM
-    # -> cavity path is then determined automatically from this
-    model.add(finesse.components.Cavity("FP", model.ITM.p2.o))
-
-    model.print_mismatches()
-
-    out_cav = model.run()
-
 And then plot the results of each to show the difference:
-
-.. jupyter-execute::
-
-    import matplotlib.pyplot as plt
-    finesse.configure(plotting=True)
-
-    fig = plt.figure()
-    plt.semilogy(out_no_cav.x1, out_no_cav["trns"], label="No cavity tracing")
-    plt.semilogy(out_cav.x1, out_cav["trns"], label="With cavity tracing")
-    plt.xlabel("ETM phi [deg]")
-    plt.ylabel("Transmitted power [W]")
-    plt.legend();
 
 From this plot you can see that with the cavity included we get the expected resonance
 peaks corresponding to the fundamental (TEM00) mode and the 02/20 and 04/40 modes; the

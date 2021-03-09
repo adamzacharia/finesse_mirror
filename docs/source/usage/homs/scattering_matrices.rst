@@ -32,33 +32,6 @@ or a beam wavelength (defaults to :math:`\lambda = 1064\,\mathrm{nm}`) too.
 As an example, below, we compute a scattering matrix with only mismatches present,
 up to a `maxtem` of 5 (see :ref:`selecting_modes`):
 
-.. jupyter-execute::
-
-    import finesse
-    finesse.configure(plotting=True)
-
-    from finesse.knm.tools import make_scatter_matrix
-
-    # Non-astigmatic beam with 20% mismatch in w0
-    # from input to output
-    qx1 = qy1 = finesse.BeamParam(w0=1e-3, z=0)
-    qx2 = qy2 = finesse.BeamParam(w0=1.2e-3, z=0)
-
-    # No angular misalignments
-    xgamma = ygamma = 0
-
-    # Compute the scattering matrix, returning a KnmMatrix object
-    kmat = make_scatter_matrix(
-        "bayerhelms",
-        qx1, qx2, qy1, qy2,
-        xgamma, ygamma,
-        maxtem=5,
-    )
-
-    # Plot the absolute value of the coupling
-    # coefficients as a colormesh
-    kmat.plot(cmap="bone");
-
 As expected, we get a plot showing non-zero couplings for even mode orders. Note
 that the ``kmat`` object here will be a :class:`.KnmMatrix` object, providing
 a convenient interface for accessing specific coupling coefficients, printing the
@@ -71,16 +44,6 @@ mode indices to be used (see :ref:`selecting_modes` and :func:`.make_modes`). Fo
 example, in this case we could select just even modes as we know that no angular
 misalignments are present:
 
-.. jupyter-execute::
-
-    kmat = make_scatter_matrix(
-        "bayerhelms",
-        qx1, qx2, qy1, qy2,
-        xgamma, ygamma,
-        select="even", maxtem=8,
-    )
-    kmat.plot(cmap="bone");
-
 .. rubric:: Accessing specific couplings
 
 As implied previously, the return type of :func:`.make_scatter_matrix` is a
@@ -88,14 +51,3 @@ As implied previously, the return type of :func:`.make_scatter_matrix` is a
 provides a dict-like interface for accessing coupling coefficients in the matrix.
 
 Here are a few convenient ways of accessing these coefficients:
-
-.. jupyter-execute::
-
-    # Using the "nm->n'm'" format
-    print("Coupling coeff. from 00 -> 02 = ", kmat["00->02"])
-
-    # Using the "nmn'm'" format
-    print("Coupling coeff. from 02 -> 40 = ", kmat["0240"])
-
-    # Using the (n, m, n', m') format
-    print("Coupling coeff. from 26 -> 44 = ", kmat[(2, 6, 4, 4)])

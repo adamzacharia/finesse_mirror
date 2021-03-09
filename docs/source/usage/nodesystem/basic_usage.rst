@@ -13,23 +13,6 @@ Accessing ports
 Ports of a component can be accessed via the component through the names that they were assigned during construction.
 For example, a :class:`.Mirror` has two ports (`p1` and `p2`) which can be grabbed directly:
 
-.. jupyter-kernel:: python3
-    :id: ex1
-
-.. jupyter-execute::
-
-    from finesse.components import Mirror
-
-    M1 = Mirror("M1")
-    print(M1.p1)
-    print(M1.p2)
-
-One can also get a *read-only tuple* of all the ports of a component:
-
-.. jupyter-execute::
-
-    print(M1.ports)
-
 What does a port contain?
 `````````````````````````
 
@@ -37,50 +20,12 @@ In the example code below we show the main properties of a :class:`.Port` - name
 nodes that it holds and the component that it is attached to (which is always a :class:`.Space`
 instance for optical connections):
 
-.. jupyter-kernel:: python3
-    :id: ex2
-
-.. jupyter-execute::
-
-    from finesse import Model
-    from finesse.components import Mirror, Space
-
-    M1 = Mirror("M1")
-    M2 = Mirror("M2")
-
-    model = Model()
-    # connect M1 <-> M2 in a model via a Space of length 1m
-    model.chain(M1, Space("M1_M2", L=10), M2)
-
-    print(f"Port M1.p2 name = {M1.p2.name}")
-    print(f"Port M1.p2 type = {M1.p2.type}")
-    print(f"Port M1.p2 owning component = {M1.p2.component}")
-    print(f"Port M1.p2 attached component = {M1.p2.attached_to}")
-    print(f"Port M1.p2 nodes = {M1.p2.nodes}")
-
 Accessing nodes --- via a component
 ```````````````````````````````````
 
 Nodes can be accessed directly through components or via the :class:`.Model` instance that their
 owning component is associated with (see next section for details). To access all the nodes of a
 component:
-
-.. jupyter-execute::
-
-    print(f"All nodes of M1 = {M1.nodes}")
-
-Or all the optical nodes:
-
-.. jupyter-execute::
-
-    print(f"Optical nodes of M1 = {M1.optical_nodes}")
-
-Get a single optical node of a component by its *direction*:
-
-.. jupyter-execute::
-
-    print(f"Input node of port M1.n1 = {M1.p1.i}")
-    print(f"Output node of port M1.n1 = {M1.p1.o}")
 
 Accessing nodes --- via the model
 `````````````````````````````````
@@ -94,15 +39,3 @@ these methods and attributes.
 
 You can also access all the nodes of a given :class:`.NodeType` in a Model instance with (e.g. for
 optical nodes):
-
-.. jupyter-execute::
-
-    print(f"All optical nodes in model: {model.optical_nodes}")
-
-Node names are used as keys in the network of a Model to get data on the node itself and edges
-connected to the node:
-
-.. jupyter-execute::
-
-    print(model.network.nodes[model.M2.p1.i.full_name])
-    print(model.network[model.M2.p1.i.full_name][model.M2.p1.o.full_name])

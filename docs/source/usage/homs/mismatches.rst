@@ -47,45 +47,9 @@ percentage mismatch you want to inject.
 An example of this is shown below where we define an initially mode-matched cavity model
 and then inject a mode-mismatch at the first surface of the input mirror.
 
-.. jupyter-execute::
-
-    import finesse
-    finesse.configure(plotting=True)
-
-    model = finesse.Model()
-    model.parse("""
-    l L0 P=1
-    s s0 L0.p1 ITM.p1
-
-    m ITM R=0.99 T=0.01 Rc=-2.5
-    s sCAV ITM.p2 ETM.p1 L=1
-    m ETM R=0.99 T=0.01 Rc=2.5
-
-    # create the cavity object
-    cav FP ITM.p2.o
-
-    pd trns ETM.p2.o
-
-    # only care about even modes as we're just looking
-    # at mismatches, so select even modes up to order 4
-    modes(even, 4)
-
-    xaxis(ETM.phi, lin, -180, 180, 500)
-    """)
-
-    out_matched = model.run()
-    out_matched.plot(logy=True);
-
 The above plot shows the cavity scan with no mismatches present - as there is just
 a single Cavity object present with no manually set beam parameters anywhere. Now
 we create a mismatch of 10% in :math:`w_0` and -8% in :math:`z` at ITM:
-
-.. jupyter-execute::
-
-    mm_gauss = model.create_mismatch(model.ITM.p1.i, w0_mm=10, z_mm=-8)
-
-    out_mismatched = model.run()
-    out_mismatched.plot(logy=True);
 
 From this plot we can see that we now get scattering into the 02 and 04 modes as we
 would expect from introducing a mode mismatch.
@@ -121,10 +85,6 @@ mismatches if you require them.
 dictionary in a tabulated format for easier viewing of the mismatches. Taking the
 example above where we created mismatches in a cavity model, we can then print
 the mismatches to verify them:
-
-.. jupyter-execute::
-
-    model.print_mismatches();
 
 .. rubric:: Detecting coupling coefficients directly
 
