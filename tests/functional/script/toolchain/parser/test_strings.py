@@ -4,8 +4,8 @@ from ..util import NAME, STRING, SPACE
 from ..data import STRINGS
 
 
-@pytest.mark.parametrize("string,_", STRINGS)
-def test_string(parser, string, _):
+@pytest.mark.parametrize("string,_a,_b", STRINGS)
+def test_string(parser, string, _a, _b):
     assert parser.parse(f"fake_element el1 {string}") == KatScript(
         arguments=[
             KatElement(

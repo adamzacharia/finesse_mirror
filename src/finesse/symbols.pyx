@@ -334,7 +334,7 @@ class Constant(Symbol):
         return self.__value
 
 # Constants.
-# NOTE: The keys here are used by the parser to recognise functions in kat script.
+# NOTE: The keys here are used by the parser to recognise constants in kat script.
 CONSTANTS = {
     "pi": Constant(constants.PI, name="π"),
     "c": Constant(constants.C_LIGHT, name="c"),

@@ -6,6 +6,7 @@ from functools import singledispatchmethod
 from ..model import Model
 from ..element import ModelElement
 from ..parameter import Parameter
+from ..symbols import OPERATORS, Operation, Constant
 from .containers import (
     KatToken,
     KatNumberToken,
@@ -20,6 +21,7 @@ from .containers import (
     KatGroupedExpression,
     KatArray,
 )
+from .tokens import LITERALS
 from .spec import KatSpec
 from .graph import KatNodeType, KatEdgeType, KatGraph
 from .util import scriptsorted, merge_attributes
@@ -35,6 +37,15 @@ class KatUnbuilder:
     IGNORED_ELEMENTS = [
         "Fsig",  # Models always contain an Fsig. The actual value is dumped as a command.
     ]
+
+    # FIXME: move to KatSpec.
+    UNARY_OPERATORS = {
+        "pos": "+",
+        "neg": "-",
+    }
+
+    # Reverse dicts for various types.
+    LITERAL_MAP = dict((value, key) for key, value in LITERALS.items())
 
     def __init__(self, spec=None):
         if spec is None:
@@ -146,19 +157,19 @@ class KatUnbuilder:
                 # Try to get the attribute value.
                 arguments[param.name] = getattr(element, param.name)
             except AttributeError as e:
-                if param.kind in (
+                if param.kind not in (
                     SigParameter.VAR_POSITIONAL,
                     SigParameter.VAR_KEYWORD,
                 ):
-                    raise RuntimeError(
-                        f"Adapter '{adapter}' defines variadic argument '{param.name}' but the "
-                        f"corresponding element {element!r} has no attribute {param.name}. "
-                        f"This attribute is required in order to allow generation of kat script. "
-                        f"Alternatively, an `arg_proxy_map` can be specified in the adapter "
-                        f"constructor to define a proxy attribute to use instead of '{param.name}'."
-                    ) from e
-                else:
                     raise
+
+                raise RuntimeError(
+                    f"Adapter '{adapter}' defines variadic argument '{param.name}' but the "
+                    f"corresponding element {element!r} has no attribute {param.name}. This "
+                    f"attribute is required in order to allow generation of kat script. "
+                    f"Alternatively, an `arg_proxy_map` can be specified in the adapter "
+                    f"constructor to define a proxy attribute to use instead of '{param.name}'."
+                ) from e
 
         if arguments:
             for order, (key, value) in enumerate(arguments.items()):
@@ -166,7 +177,7 @@ class KatUnbuilder:
                 extra_tokens.append(self._space_token())
 
                 key_token = self._name_token(key)
-                equals_token = self._equals_token()
+                equals_token = self._literal_token("=")
                 argument_path = self.graph.item_node_name(order, path)
                 self._fill(
                     value,
@@ -194,11 +205,33 @@ class KatUnbuilder:
     @_item_node_attributes.register(int)
     @_item_node_attributes.register(float)
     def _(self, value, path):
+        if value < 0:
+            return self._fill(OPERATORS["neg"](value), path)
         return {"token": self._number_token(value), "type": KatNodeType.VALUE}
+
+    @_item_node_attributes.register(complex)
+    def _(self, value, path):
+        real = value.real
+        imag = value.imag
+
+        if not real:
+            cplx = complex(f"{abs(imag)}j")
+            if imag < 0:
+                return self._fill(OPERATORS["neg"](cplx), path)
+            return {"token": self._number_token(cplx), "type": KatNodeType.VALUE}
+        elif not imag:
+            if real < 0:
+                return self._fill(OPERATORS["neg"](abs(real)), path)
+            return {"token": self._number_token(real), "type": KatNodeType.VALUE}
+        else:
+            if real < 0:
+                real = OPERATORS["neg"](abs(real))
+            binop = OPERATORS["__add__"] if imag >= 0 else OPERATORS["__sub__"]
+            return self._fill(binop(real, self._number_token(f"{abs(imag)}j")), path)
 
     @_item_node_attributes.register(str)
     def _(self, value, path):
-        if value in self.keywords:
+        if value in self.spec.keywords:
             value = self._name_token(value)
         else:
             value = self._string_token(value)
@@ -214,6 +247,47 @@ class KatUnbuilder:
     @_item_node_attributes.register(type(None))
     def _(self, value, path):
         return {"token": self._none_token(), "type": KatNodeType.VALUE}
+
+    @_item_node_attributes.register(Constant)
+    def _(self, constant, path):
+        return self._fill(constant.eval(), path)
+
+    @_item_node_attributes.register(Operation)
+    def _(self, operation, path):
+        op = operation.name
+        extra_tokens = []
+
+        def make_arg(argument, order):
+            argument_path = self.graph.item_node_name(order, path)
+            self._fill(argument, argument_path)
+            self.graph.add_edge(
+                argument_path, path, type=KatEdgeType.ARGUMENT, order=order
+            )
+
+        if op in self.spec.binary_operators:
+            assert len(operation.args) == 2
+            make_arg(operation.args[0], 0)
+            token = self._literal_token(operation.name)
+            nodetype = KatNodeType.EXPRESSION
+            make_arg(operation.args[1], 1)
+        elif unary_op := self.UNARY_OPERATORS.get(op):
+            token = self._literal_token(unary_op)
+            nodetype = KatNodeType.FUNCTION
+            make_arg(operation.args[0], 0)
+        elif op in self.spec.expression_functions:
+            token = self._literal_token(unary_op)
+            nodetype = KatNodeType.FUNCTION
+            extra_tokens.append(self._literal_token("("))
+            for order, argument in enumerate(op.args):
+                if order > 0:
+                    extra_tokens.append(self._literal_token(","))
+                    extra_tokens.append(self._space_token())
+                make_arg(argument, order)
+            extra_tokens.append(self._literal_token(")"))
+        else:
+            raise NotImplementedError(f"don't know how to handle operation '{op}'")
+
+        return {"token": token, "type": nodetype, "extra_tokens": extra_tokens}
 
     def _token(self, type, raw_value, tokcls=None):
         if tokcls is None:
@@ -235,13 +309,13 @@ class KatUnbuilder:
         return self._token("NUMBER", str(value), tokcls=KatNumberToken)
 
     def _string_token(self, value):
-        return self._token("STRING", f'"{value}"', tokcls=KatStringToken)
+        return self._token("STRING", repr(value), tokcls=KatStringToken)
 
     def _none_token(self):
         return self._token("NONE", "none", tokcls=KatNoneToken)
 
-    def _equals_token(self):
-        return self._token("EQUALS", "=")
+    def _literal_token(self, literal):
+        return self._token(self.LITERAL_MAP[literal], literal)
 
 
 class KatUnfiller:
@@ -273,12 +347,6 @@ class KatUnfiller:
 
         if nodetype in KatNodeType.GENERATOR_TERMINAL_NODES:
             value = data["token"]
-
-            # Detect kwargs.
-            if "key_token" in data:
-                value = KatKwarg(
-                    name=data["key_token"], value=value, extra=data["extra_tokens"]
-                )
         elif nodetype == KatNodeType.ROOT:
             value = KatScript(arguments=arguments, extra=extra)
         elif nodetype == KatNodeType.ELEMENT:
@@ -302,6 +370,12 @@ class KatUnfiller:
             value = KatArray(arguments=arguments, extra=extra)
         else:
             raise RuntimeError(f"don't know how to generate '{nodetype}'")
+
+        # Detect kwargs.
+        if "key_token" in data:
+            value = KatKwarg(
+                key=data["key_token"], value=value, extra=data["extra_tokens"]
+            )
 
         return value
 

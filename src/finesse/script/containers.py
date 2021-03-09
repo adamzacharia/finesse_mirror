@@ -496,28 +496,28 @@ class KatFunction(ArgumentContainer, ExtraTokenContainer, KatScriptItem):
 
 @dataclass(eq=True)
 class KatKwarg(ExtraTokenContainer, TokenContainer):
-    name: KatToken
+    key: KatToken
     value: Union[KatToken, KatFunction, KatExpression, KatGroupedExpression, KatArray]
 
     @property
     def tokens(self):
         tokens = super().tokens
-        if self.name:
-            tokens.append(self.name)
+        if self.key:
+            tokens.append(self.key)
         tokens.extend(self.value.tokens)
         return tokens
 
     @property
     def is_positional(self):
-        return self.name is None
+        return self.key is None
 
     @property
     def is_keyword(self):
-        return self.name is not None
+        return self.key is not None
 
     def __str__(self):
         if self.is_keyword:
-            return f"{self.name}={self.value}"
+            return f"{self.key}={self.value}"
         return f"{self.value}"
 
 

@@ -3,18 +3,15 @@ from ....util import dedent_multiline
 
 
 @pytest.fixture
-def compiler(compiler):
+def compiler(compiler, fake_binop_cls, fake_unop_cls):
     compiler.spec.register_element(("fake_element",), lambda a, b: None)
-
     compiler.spec.register_element(
         ("fake_build_last",), lambda a, b: None, {"build_last": True},
     )
-
     compiler.spec.register_analysis(("fake_analysis",), lambda a: None)
-
-    compiler.spec.binary_operators["-"] = lambda: None
-    compiler.spec.binary_operators["+"] = lambda: None
-    compiler.spec.unary_operators["-"] = lambda: None
+    compiler.spec.binary_operators["+"] = lambda a, b: fake_binop_cls("+", a, b)
+    compiler.spec.binary_operators["-"] = lambda a, b: fake_binop_cls("-", a, b)
+    compiler.spec.unary_operators["-"] = lambda a: fake_unop_cls("-", a)
 
     return compiler
 
