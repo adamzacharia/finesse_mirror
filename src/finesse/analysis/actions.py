@@ -681,7 +681,7 @@ class RunLocks(Action):
                   
         if recompute is True:
             if self.exception_on_fail:
-                raise Exception("Locks failed")
+                raise Exception("Locks failed: max iterations reached")
             else:
                 LOGGER.warn("Locks failed")
                 for lock, value in zip(locks, initial_parameters):
