@@ -60,6 +60,7 @@ def test_cvalues_update_abcd(model_cavity):
     
     
 # See issue 273
+@pytest.mark.xfail(reason="issue 273")
 def test_cvalues_update_abcd_dummy_var(model_cavity):
     IFO = model_cavity
     IFO.ETM.Rcx = IFO.dummy.value.ref
