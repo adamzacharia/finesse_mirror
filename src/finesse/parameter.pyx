@@ -132,6 +132,7 @@ cdef class Parameter:
         self.__rebuild_flag = flag
         self.__is_tunable = False
         self.__update_state()
+        self.is_geometric = False
         self.__validator = fn = ModelElement._validators[self.__component_type][self.name]
         self.__post_setter = ModelElement._post_setters[self.__component_type][self.name]
         self.__resolving = False
@@ -220,6 +221,10 @@ cdef class Parameter:
     @property
     def is_tunable(self):
         return self.__is_tunable
+
+    @property
+    def is_symbolic(self):
+        return self.state == ParameterState.Symbolic
 
     @is_tunable.setter
     def is_tunable(self, bint value):
@@ -347,7 +352,10 @@ cdef class Parameter:
                 )
 
         if self.locked:
-            raise ParameterLocked()
+            if self.state == ParameterState.Symbolic:
+                raise ParameterLocked(f"Parameter {repr(self)} is symbolic so value cannot be directly set")
+            else:
+                raise ParameterLocked(f"Parameter {repr(self)} is locked")
 
         if is_symbol:
             for p in value.parameters():
@@ -565,6 +573,7 @@ cdef class GeometricParameter(Parameter):
     """
     def __init__(self, name, description, value, units, flag, component):
         super().__init__(name, description, value, units, flag, component)
+        self.is_geometric = True
 
         self.is_nr = name == "nr"
 

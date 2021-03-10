@@ -2498,6 +2498,26 @@ class Model:
                 raise ValueError("Specified root is not a component.")
         return TreeNode.from_network(self.to_component_network(), root.name)
 
+    # Method name is a little mis-leading here but anyway...
+    def _update_symbolic_abcds(self):
+        """Updates the *numeric* ABCD matrices of all components
+        which have geometric parameters which contain symbolic
+        references to other parameters."""
+        # TODO (sjr) Probably need to call this in some of the tracing.tools functions
+        #            when the specified q_in is not None, as beam_trace is not called
+        #            in those cases
+        # TODO (sjr) Replace with a loop over just pre-determined geometric parameters
+        #            for efficiency, probably not a big deal currently though (I hope)
+        done = set()
+        for el in self.__elements.values():
+            if el in done:
+                continue
+
+            for p in el.parameters:
+                if p.is_geometric and p.is_symbolic:
+                    el._re_eval_abcds()
+                    done.add(el)
+
     def detect_mismatches(self, **kwargs):
         """Detect mismatches at each surface of the model.
 
@@ -3121,6 +3141,8 @@ class Model:
                 f"Bug encountered! Length of trace order dependency list ({Norder}) "
                 f"not equal to number of tracing dependencies ({Ndeps})."
             )
+
+        self._update_symbolic_abcds()
 
         # Remove specific dependencies from order
         if disable is not None and enable_only is None:

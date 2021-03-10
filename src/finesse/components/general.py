@@ -606,6 +606,10 @@ class Connector(ModelElement):
                 )
                 self._abcd_matrices[(from_node, to_node, d)] = M_sym, M_num
 
+    def _re_eval_abcds(self):
+        for M_sym, M_num in self._abcd_matrices.values():
+            M_num[:] = np.array(M_sym, dtype=np.float64)
+
     def ABCD(
         self,
         from_node,
@@ -673,12 +677,15 @@ class Connector(ModelElement):
             M_num = np.eye(2)
         else:
             M_sym, M_num = self._abcd_matrices[key]
-
             if M_sym is None:
                 # Symbolic M is None if an error occurred during the tracing
                 # In such a case M_num is a TotalReflectionError or
                 # some other exception instance
                 raise M_num
+
+            # Evaluate M_sym and assign to memory of M_num so that
+            # M_num always corresponds to current parameter state
+            M_num[:] = np.array(M_sym, dtype=np.float64)
 
         return _conn_abcd_return(M_sym, M_num, symbolic, copy, retboth)
 
