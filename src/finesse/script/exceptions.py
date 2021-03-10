@@ -264,7 +264,6 @@ class KatSyntaxError(KatScriptError):
 class KatMissingAfterDirective(KatSyntaxError):
     """Error for when an element name or function '(' is missing."""
 
-    def __init__(self, container, directive, whitespace):
+    def __init__(self, container, directive):
         self.directive = directive
-        self.whitespace = whitespace
-        super().__init__("missing '(' or element name", container, whitespace)
+        super().__init__("missing '(' or element name", container, directive)

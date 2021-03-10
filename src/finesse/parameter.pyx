@@ -333,6 +333,10 @@ cdef class Parameter:
         # Use sympy to simplify the expression to remove the symbol
         self._set_value((self.value - symbol).sympy_simplify())
 
+    def _reset_cvalue(self):
+        """Resets the C-level value. To be used in clean-up stage of an action."""
+        self.__cvalue = self.eval()
+
     cdef _set_value(self, value):
         from finesse.element import ModelElement
         setting_fn = ModelElement._setters[type(self.owner)].get(self.name)

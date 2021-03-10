@@ -202,6 +202,94 @@ def compile(
 
 
 @kat_script.command()
+@input_file_argument
+@click.option("--graph", is_flag=True, default=False, help="Show graph.")
+@click.option(
+    "--dump-graph", is_flag=True, default=False, help="Dump the graph to GML markup."
+)
+@click.option("--node-labels", is_flag=True, default=True, help="Show node labels.")
+@click.option(
+    "--node-attr",
+    multiple=True,
+    help=(
+        "Show node attribute. Can be specified multiple times. If not specified, all attributes "
+        "are shown."
+    ),
+)
+@click.option(
+    "--edge-attr",
+    multiple=True,
+    help=(
+        "Show edge attribute. Can be specified multiple times. If not specified, all attributes "
+        "are shown."
+    ),
+)
+@graph_layout_argument
+@graphviz_option
+@verbose_option
+@quiet_option
+@debug_option
+@log_exclude_option
+@click.pass_context
+def normalise(
+    ctx,
+    input_file,
+    graph,
+    dump_graph,
+    node_labels,
+    node_attr,
+    edge_attr,
+    layout,
+    graphviz,
+):
+    """Compile a Finesse script and print normalised kat script."""
+    from .compiler import KatCompiler
+    from .generator import KatUnbuilder
+
+    state = ctx.ensure_object(KatState)
+    state.print_banner(input_file)
+
+    compiler = KatCompiler()
+
+    model = compiler.compile_file(input_file)
+    unbuilder = KatUnbuilder()
+    script = unbuilder.unbuild(model)
+
+    state.print(script)
+
+    if graph:
+        view_graph = unbuilder.graph
+
+        if dump_graph:
+            from finesse.utilities import stringify_graph_gml
+
+            state.print(stringify_graph_gml(view_graph))
+
+        if not node_attr:
+            node_attr = True
+
+        if not edge_attr:
+            edge_attr = True
+
+        kwargs = {}
+
+        if not graphviz:
+            # Apply colours to the nodes.
+            kwargs["node_color_key"] = lambda node, data: data["type"]
+
+        plot_graph(
+            state,
+            view_graph,
+            layout,
+            node_labels=node_labels,
+            node_attrs=node_attr,
+            edge_attrs=edge_attr,
+            graphviz=graphviz,
+            **kwargs,
+        )
+
+
+@kat_script.command()
 @verbose_option
 @quiet_option
 @debug_option

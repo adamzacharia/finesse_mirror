@@ -10,7 +10,7 @@ def compiler(monkeypatch, compiler, model):
 
 @pytest.fixture
 def model_matcher(compiler, model):
-    def matcher(script, elements, semaphores):
+    def matcher(script, elements):
         compiler.compile(script)
         # Just check names for simplicity.
         assert set(
@@ -18,6 +18,5 @@ def model_matcher(compiler, model):
             for element in model.elements.values()
             if element.name != "fsig"
         ) == set(element.name for element in elements)
-        assert frozenset(model.semaphores) == frozenset(semaphores)
 
     return matcher

@@ -8,7 +8,14 @@ from ....util import dedent_multiline
 def compiler(compiler):
     # Register a command.
     compiler.spec.register_command(
-        "fake_command", lambda a, b: None, {"singular": True, "callspec": {}}
+        "fake_command",
+        lambda a, b: None,
+        {
+            "singular": True,
+            "callspec": {},
+            "setter_proxy": lambda: None,
+            "getter_proxy": lambda: None,
+        },
     )
 
     # Register an element.

@@ -8,7 +8,12 @@ def compiler(compiler):
     compiler.spec.register_command(
         "fake_command",
         lambda a=None, b=None, c=None, d=None: None,
-        {"singular": True, "callspec": {}},
+        {
+            "singular": True,
+            "callspec": {},
+            "setter_proxy": lambda: None,
+            "getter_proxy": lambda: None,
+        },
     )
 
     return compiler

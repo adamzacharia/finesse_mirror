@@ -185,12 +185,13 @@ class KatCompiler:
     @_item_node_attributes.register(KatElement)
     def _(self, element, path):
         directive_token = element.directive
-        if directive_token.value not in self.spec.elements:
-            raise KatUnrecognisedTypeError(
-                f"unknown element '{directive_token.raw_value}'",
-                self.script,
-                directive_token,
-            )
+        element_type = directive_token.value
+        if element_type not in self.spec.elements:
+            if element_type in self.spec.commands or element_type in self.spec.analyses:
+                # Syntax error was on an command or analysis definition.
+                raise KatWrongSyntaxError(directive_token, self.script, self.spec)
+            else:
+                raise KatUnrecognisedElementError(element, self.script)
         return {
             "token": element.directive,
             "name_token": element.name,
@@ -202,11 +203,7 @@ class KatCompiler:
     def _(self, function, path):
         directive_token = function.directive
         if directive_token.value not in self._available_functions:
-            raise KatUnrecognisedTypeError(
-                f"unknown function '{directive_token.raw_value}'",
-                self.script,
-                directive_token,
-            )
+            raise KatUnrecognisedFunctionError(function, self.script)
         return {
             "token": directive_token,
             "type": KatNodeType.FUNCTION,
@@ -679,38 +676,58 @@ class KatCompiler:
         """
         if isinstance(error, KatMissingAfterDirective):
             # Use the spec to figure out whether the user might have missed a parenthesis or a name.
-            directive = error.directive.value
-            if directive in self.spec.elements:
-                # Syntax error was on an element definition.
-                raise KatSyntaxError(
-                    f"element '{directive}' requires a name here",
-                    error.container,
-                    error.whitespace,
-                ) from error
-            elif directive in self.spec.commands or directive in self.spec.analyses:
-                # Syntax error was on an command or analysis definition.
-                thing = "command" if directive in self.spec.commands else "analysis"
-                raise KatSyntaxError(
-                    f"{thing} '{directive}' requires a '(' here",
-                    error.container,
-                    error.whitespace,
-                ) from error
+            if error.directive.value in self.spec.directives:
+                raise KatWrongSyntaxError(error.directive, self.script, self.spec)
             else:
                 # Unrecognised directive type. Since that's the earlier error, throw that.
-                raise KatUnrecognisedTypeError(
+                raise KatScriptError(
                     f"unknown element or function '{error.directive.raw_value}'",
                     self.script,
-                    error.directive,
+                    [[error.directive]],
                 )
 
         raise error
 
 
 class KatUnrecognisedTypeError(KatScriptError):
-    """Error representing an unrecognised element or function."""
+    """Error representing an unrecognised type."""
 
     def __init__(self, message, script, item):
         super().__init__(message, script, [[item]])
+
+
+class KatUnrecognisedElementError(KatUnrecognisedTypeError):
+    """Error representing an unrecognised element."""
+
+    def __init__(self, element, script):
+        directive = element.directive
+        self.element_type = directive.raw_value
+        super().__init__(f"unknown element '{self.element_type}'", script, directive)
+
+
+class KatUnrecognisedFunctionError(KatUnrecognisedTypeError):
+    """Error representing an unrecognised function."""
+
+    def __init__(self, function, script):
+        directive = function.directive
+        self.function_type = directive.raw_value
+        super().__init__(f"unknown function '{self.function_type}'", script, directive)
+
+
+class KatWrongSyntaxError(KatSyntaxError):
+    """Error representing an element, command or analysis that uses the wrong syntax."""
+
+    def __init__(self, directive, script, spec):
+        from finesse.script.generator import KatSyntaxUnparser
+
+        unparser = KatSyntaxUnparser()
+        adapter = spec.directives[directive.raw_value]
+        syntax = unparser.syntax(adapter, optional_as_positional=True)
+        super().__init__(
+            f"'{directive.raw_value}' should be written in the form '{syntax}'",
+            script,
+            directive,
+        )
 
 
 class KatBuildError(KatScriptError):

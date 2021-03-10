@@ -105,11 +105,9 @@ Any component in the model can be the tree root.
     Models that contain cyclic connections (such as Sagnac interferometers) will not show one of the
     connections that would create the cycle, to prevent infinite recursion.
 
-..
-    (disabled until unparsing works again)
-    Lastly, the most verbose option is to :meth:`~.Model.unparse` the model. This returns
-    katscript which can be used to recreate the model.
+Lastly, the most verbose option is to :meth:`~.Model.unparse` the model. This returns
+katscript which can be used to recreate the model.
 
-    .. jupyter-execute::
+.. jupyter-execute::
 
-        print(kat.unparse())
+    print(kat.unparse())
