@@ -1,5 +1,6 @@
 import finesse
 import pytest
+from finesse.detectors import KnmDetector
 
 
 # See issue 273
@@ -41,3 +42,34 @@ def test_ABCDs_xaxis_reset(model_cavity, mirror, direction, node1, node2, dummy)
     m2 = model_cavity.elements[mirror].ABCD(node1, node2, direction=direction).copy()
     assert((m1==m2).all())
     
+    
+# See issue 273
+# related to cvalues not getting updated in parameter
+def test_cvalues_update_abcd(model_cavity):
+    IFO = model_cavity
+    IFO.ETM.Rcy = IFO.ETM.Rcx.ref
+    IFO.ITM.Rcx = -1 * IFO.ETM.Rcx.ref
+    IFO.ITM.Rcy = -1 * IFO.ETM.Rcx.ref
+    IFO.parse("xaxis(ETM.Rcx, lin, 5580, 9000, 1)")
+    IFO.add_matched_gauss(IFO.L0.p1.o, "gL0")
+    IFO.add(KnmDetector("k00", IFO.ITM, "11", 0, 0, 0, 0))
+
+    out1 = IFO.run()
+    out2 = IFO.run()
+    assert((out1['k00'] == out2['k00']).all())
+    
+    
+# See issue 273
+def test_cvalues_update_abcd_dummy_var(model_cavity):
+    IFO = model_cavity
+    IFO.ETM.Rcx = IFO.dummy.value.ref
+    IFO.ETM.Rcy = IFO.dummy.value.ref
+    IFO.ITM.Rcx = -1 * IFO.dummy.value.ref
+    IFO.ITM.Rcy = -1 * IFO.dummy.value.ref
+    IFO.parse("xaxis(dummy.value, lin, 5580, 9000, 1)")
+    IFO.add_matched_gauss(IFO.L0.p1.o, "gL0")
+    IFO.add(KnmDetector("k00", IFO.ITM, "11", 0, 0, 0, 0))
+
+    out1 = IFO.run()
+    out2 = IFO.run()
+    assert((out1['k00'] == out2['k00']).all())
