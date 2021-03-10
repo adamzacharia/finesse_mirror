@@ -22,6 +22,7 @@ from finesse.analysis.runners import run_axes_scan
 from finesse.tree import TreeNode
 from finesse.solutions import BaseSolution
 from finesse.model import Model
+from finesse.parameter import GeometricParameter
 
 LOGGER = logging.getLogger(__name__)
 
@@ -376,7 +377,7 @@ class StepParamND(Action):
     """An action that a parameter through the values in an array. Any number of parameters/array pairs can be specfied.
     """
 
-    def __init__(self, *args, pre_step=None, post_step=None, name="step"):
+    def __init__(self, *args, pre_step=None, post_step=None, reset_parameter=True, name="step"):
         super().__init__(name)
         if len(args) % 3 != 0:
             raise Exception(
@@ -384,6 +385,7 @@ class StepParamND(Action):
             )
         self.pre_step = pre_step
         self.post_step = post_step
+        self.reset_parameter = reset_parameter
 
         self.parameters = tuple(
             p.full_name if isinstance(p, Parameter) else p for p in args[::3]
@@ -423,8 +425,9 @@ class StepParamND(Action):
     def _run(self, state, *params):
         # Record intial values of parameters before we go changing
         # anything so we can reset them later
-        initial = tuple(float(param.value) for param in params)
-
+        if self.reset_parameter:
+            initial = tuple(float(param.value) for param in params)
+        
         sol = ArraySolution(
             self.name,
             None,
@@ -441,10 +444,18 @@ class StepParamND(Action):
         run_axes_scan(
             state, self.axes, params, offsets, self.out_shape, sol, pre_step, post_step,
         )
+        if self.reset_parameter:
+            # Reset all parameters and if we were changing a geometric parameter
+            # reset the beamtrace data to initial state
+            redo_trace = False
+            for i, param in zip(initial, params):
+                param.value = i
+                if type(param) is GeometricParameter:
+                    redo_trace = True
 
-        for i, param in zip(initial, params):
-            param.value = i
-
+            if redo_trace:
+                state.model.beam_trace()
+                
         return sol
 
 
@@ -670,7 +681,7 @@ class RunLocks(Action):
             recompute = False
             for i in range(N):
                 acc = locks[i].accuracy
-                res = dws[i].get_output()
+                res = dws[i].get_output() - locks[i].offset
                 sol.results[i, 0, sol.iters] = res
                 if not (-acc <= res <= acc):
                     # We'll need to recompute the carrier sim

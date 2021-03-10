@@ -31,13 +31,14 @@ class Lock(ModelElement):
         Threshold to decide whether the loop is locked.
     """
 
-    def __init__(self, name, errsig, feedback_to, gain, accuracy):
+    def __init__(self, name, errsig, feedback_to, gain, accuracy, *, offset=0):
         super().__init__(name)
 
         self.__errsig = errsig
         self.__feedback_to = feedback_to
         self.__gain = gain
         self.__accuracy = accuracy
+        self.offset = offset
 
     def _on_add(self, model):
         if isinstance(self.__errsig, str):
