@@ -111,6 +111,8 @@ cdef class CarrierSignalMatrixSimulation:
         readonly bint compute_signals
 
         readonly unicode name
+        readonly set changing_parameters
+        readonly set tunable_parameters
         readonly object model
         readonly bint is_modal
         readonly bint do_matrix_solving

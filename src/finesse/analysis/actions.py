@@ -426,8 +426,8 @@ class StepParamND(Action):
         # Record intial values of parameters before we go changing
         # anything so we can reset them later
         if self.reset_parameter:
-            initial = tuple(float(param.value) for param in params)
-        
+            initial = tuple(float(param.value) for param in state.sim.tunable_parameters)
+            
         sol = ArraySolution(
             self.name,
             None,
@@ -447,13 +447,11 @@ class StepParamND(Action):
         if self.reset_parameter:
             # Reset all parameters and if we were changing a geometric parameter
             # reset the beamtrace data to initial state
-            redo_trace = False
-            for i, param in zip(initial, params):
+            for i, param in zip(initial, state.sim.tunable_parameters):
                 param.value = i
-                if type(param) is GeometricParameter:
-                    redo_trace = True
-
-            if redo_trace:
+                
+            # Need to check all changing parameters incase of symbols
+            if any(type(p) is GeometricParameter for p in state.sim.changing_parameters):
                 state.model.beam_trace()
                 
         return sol

@@ -347,7 +347,10 @@ cdef class Parameter:
                 )
 
         if self.locked:
-            raise ParameterLocked()
+            if self.state == ParameterState.Symbolic:
+                raise ParameterLocked(f"Parameter {repr(self)} is symbolic so value cannot be directly set")
+            else:
+                raise ParameterLocked(f"Parameter {repr(self)} is locked")
 
         if is_symbol:
             for p in value.parameters():
