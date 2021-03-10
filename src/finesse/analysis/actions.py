@@ -225,7 +225,7 @@ class Action(metaclass=abc.ABCMeta):
         plan : TreeNode
         """
         if previous is None:
-            previous = TreeNode('start')
+            previous = TreeNode("start")
 
         me = TreeNode(self.name)
         me.empty = not self.analysis_state_manager
@@ -244,6 +244,7 @@ class Action(metaclass=abc.ABCMeta):
         for action in found_actions:
             action.plan(me)
         return previous
+
 
 class Folder(Action):
     """A Folder action collects a new solution every time the action is called.
@@ -285,11 +286,11 @@ class Parallel(Action):
                 # does. If the next action isn't, like an Xaxis, we should build it
                 # so that it can work with it.
                 rq = action.get_requests(newstate.model)
-                params = tuple(get_param(newstate.model, _) for _ in rq["changing_parameters"])
+                params = tuple(
+                    get_param(newstate.model, _) for _ in rq["changing_parameters"]
+                )
                 newstate._build_model(params)
-            sols.append(
-                newstate.apply(action)
-            )
+            sols.append(newstate.apply(action))
 
         return tuple(sols)
 
@@ -333,7 +334,7 @@ class Series(Action):
         rq = self.get_requests(state.model)
         params = tuple(get_param(state.model, _) for _ in rq["changing_parameters"])
         state._build_model(params)
-        
+
         if self.flatten:
             first = BaseSolution(self.name)
         else:
@@ -377,7 +378,9 @@ class StepParamND(Action):
     """An action that a parameter through the values in an array. Any number of parameters/array pairs can be specfied.
     """
 
-    def __init__(self, *args, pre_step=None, post_step=None, reset_parameter=True, name="step"):
+    def __init__(
+        self, *args, pre_step=None, post_step=None, reset_parameter=True, name="step"
+    ):
         super().__init__(name)
         if len(args) % 3 != 0:
             raise Exception(
@@ -426,8 +429,10 @@ class StepParamND(Action):
         # Record intial values of parameters before we go changing
         # anything so we can reset them later
         if self.reset_parameter:
-            initial = tuple(float(param.value) for param in state.sim.tunable_parameters)
-            
+            initial = tuple(
+                float(param.value) for param in state.sim.tunable_parameters
+            )
+
         sol = ArraySolution(
             self.name,
             None,
@@ -449,11 +454,17 @@ class StepParamND(Action):
             # reset the beamtrace data to initial state
             for i, param in zip(initial, state.sim.tunable_parameters):
                 param.value = i
-                
+
+            # TODO (sjr) Still needs some careful testing...
+            if any(
+                type(p) is GeometricParameter and p.is_symbolic
+                for p in state.sim.changing_parameters
+            ):
+                state.model._update_symbolic_abcds()
             # Need to check all changing parameters incase of symbols
-            if any(type(p) is GeometricParameter for p in state.sim.changing_parameters):
-                state.model.beam_trace()
-                
+            # if any(type(p) is GeometricParameter for p in state.sim.changing_parameters):
+            #    state.model.beam_trace()
+
         return sol
 
 
@@ -629,8 +640,11 @@ class RunLocksSolution(BaseSolution):
         self.results = None
         self.lock_names = ()
 
+
 class RunLocks(Action):
-    def __init__(self, *locks, exception_on_fail=True, max_iterations=10000, name="run locks"):
+    def __init__(
+        self, *locks, exception_on_fail=True, max_iterations=10000, name="run locks"
+    ):
         super().__init__(name)
         self.locks = tuple((l if isinstance(l, str) else l.name) for l in locks)
         self.max_iterations = max_iterations
@@ -643,22 +657,19 @@ class RunLocks(Action):
             raise NotImplementedError()
 
         recompute = True
-        
+
         if len(self.locks) == 0:
             locks = state.model.locks
         else:
             locks = tuple(state.model.elements[name] for name in self.locks)
 
-        out_wss = set( # workspaces can be in both lists
+        out_wss = set(  # workspaces can be in both lists
             (*state.sim.readout_workspaces, *state.sim.detector_workspaces)
         )
 
         dws = tuple(
             next(
-                filter(
-                    lambda x: x.oinfo.name == lock.error_signal.name,
-                    out_wss,
-                ),
+                filter(lambda x: x.oinfo.name == lock.error_signal.name, out_wss,),
                 None,
             )
             for lock in locks
@@ -667,12 +678,12 @@ class RunLocks(Action):
         N = len(locks)
         # Store initial parameters incase of failure so we can reset the model
         initial_parameters = tuple(float(lock.feedback) for lock in locks)
-        
+
         sol = RunLocksSolution(self.name)
         sol.iters = -1
-        sol.results = np.zeros((len(locks), 2, self.max_iterations+1))
+        sol.results = np.zeros((len(locks), 2, self.max_iterations + 1))
         sol.lock_names = tuple(lock.name for lock in locks)
-        
+
         while recompute and sol.iters < self.max_iterations:
             sol.iters += 1
             state.sim.run_carrier()
@@ -687,7 +698,7 @@ class RunLocks(Action):
                     feedback = locks[i].gain * res
                     locks[i].feedback.value += feedback
                     sol.results[i, 1, sol.iters] = feedback
-                  
+
         if recompute is True:
             if self.exception_on_fail:
                 raise Exception("Locks failed: max iterations reached")
