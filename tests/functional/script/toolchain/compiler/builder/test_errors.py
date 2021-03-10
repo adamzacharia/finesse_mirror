@@ -6,7 +6,22 @@ from finesse.symbols import OPERATORS, FUNCTIONS
 
 @pytest.fixture
 def compiler(compiler, fake_element_cls, fake_binop_cls, fake_unop_cls):
+    command = lambda a, b, c, d: None
+
+    def set_command(model, args, kwargs):
+        command(*args, **kwargs)
+
     compiler.spec.register_element("fake_element", fake_element_cls)
+    compiler.spec.register_command(
+        "fake_command",
+        set_command,
+        {
+            "singular": True,
+            "callspec": {},
+            "setter_proxy": set_command,
+            "getter_proxy": lambda: None,
+        },
+    )
     # Have to use real Finesse operators here because the builder matches against Finesse
     # operations.
     compiler.spec.binary_operators["+"] = OPERATORS["__add__"]
@@ -30,3 +45,75 @@ def test_invalid_keyword_argument(compiler, value):
     )
     with pytest.raises(KatScriptError, match=re.escape(error)):
         compiler.compile(f"fake_element myelement c={value}")
+
+
+@pytest.mark.parametrize(
+    "script,error",
+    (
+        (
+            "fake_command()",
+            "\nline 1: 'fake_command' missing 4 required positional arguments: 'a', 'b', 'c', and 'd'\n"
+            "-->1: fake_command()\n"
+            "      ^^^^^^^^^^^^",
+        ),
+        (
+            "fake_command(1)",
+            "\nline 1: 'fake_command' missing 3 required positional arguments: 'b', 'c', and 'd'\n"
+            "-->1: fake_command(1)\n"
+            "      ^^^^^^^^^^^^",
+        ),
+        (
+            "fake_command(1, 2)",
+            "\nline 1: 'fake_command' missing 2 required positional arguments: 'c' and 'd'\n"
+            "-->1: fake_command(1, 2)\n"
+            "      ^^^^^^^^^^^^",
+        ),
+        (
+            "fake_command(1, 2, 3)",
+            "\nline 1: 'fake_command' missing 1 required positional argument: 'd'\n"
+            "-->1: fake_command(1, 2, 3)\n"
+            "      ^^^^^^^^^^^^",
+        ),
+    ),
+)
+def test_not_enough_positional_arguments(compiler, script, error):
+    with pytest.raises(KatScriptError, match=re.escape(error)):
+        compiler.compile(script)
+
+
+@pytest.mark.parametrize(
+    "script,error",
+    (
+        (
+            "fake_command(1, 2, 3, 4, 5)",
+            "\nline 1: 'fake_command' takes 4 positional arguments but 5 were given\n"
+            "-->1: fake_command(1, 2, 3, 4, 5)\n"
+            "      ^^^^^^^^^^^^",
+        ),
+        (
+            "fake_command(1, 2, 3, 4, 5, 6)",
+            "\nline 1: 'fake_command' takes 4 positional arguments but 6 were given\n"
+            "-->1: fake_command(1, 2, 3, 4, 5, 6)\n"
+            "      ^^^^^^^^^^^^",
+        ),
+    ),
+)
+def test_too_many_positional_arguments(compiler, script, error):
+    with pytest.raises(KatScriptError, match=re.escape(error)):
+        compiler.compile(script)
+
+
+@pytest.mark.parametrize(
+    "script,error",
+    (
+        (
+            "fake_command(1, 2, 3, 4, 5, 6, a=1)",
+            "\nline 1: 'fake_command' got multiple values for argument 'a'\n"
+            "-->1: fake_command(1, 2, 3, 4, 5, 6, a=1)\n"
+            "      ^^^^^^^^^^^^",
+        ),
+    ),
+)
+def test_duplicate_keyword_arguments(compiler, script, error):
+    with pytest.raises(KatScriptError, match=re.escape(error)):
+        compiler.compile(script)
