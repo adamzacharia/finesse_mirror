@@ -12,8 +12,16 @@ def compiler(compiler):
     compiler.spec.register_element(
         "fake_element", lambda a=None, b=None, c=None, d=None: None
     )
+    cmd = lambda a, b: None
     compiler.spec.register_command(
-        "fake_command", lambda a, b: None, {"singular": True, "callspec": {}}
+        "fake_command",
+        cmd,
+        {
+            "singular": True,
+            "callspec": {},
+            "setter_proxy": cmd,
+            "getter_proxy": lambda: None,
+        },
     )
     compiler.spec.register_analysis("fake_analysis", lambda a: None)
 

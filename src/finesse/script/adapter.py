@@ -117,7 +117,7 @@ class BaseAdapter(metaclass=abc.ABCMeta):
         raise NotImplementedError
 
     @abc.abstractmethod
-    def get(self, container, parameter):
+    def get(self, item):
         raise NotImplementedError
 
     @property
@@ -249,13 +249,43 @@ class BaseAdapter(metaclass=abc.ABCMeta):
 
         return inspect.Signature(parameters)
 
+    def __repr__(self):
+        return f"<{self.__class__.__name__}.{self.full_name} @ {hex(id(self))}>"
+
 
 class ModelObject(BaseAdapter, metaclass=abc.ABCMeta):
+    """Mixin for adapters that control Python objects directly (e.g. elements)."""
+
     def compile(self, args, kwargs):
         return self.ptype(*args, **kwargs)
 
-    def get(self, container, attribute):
-        return getattr(container, attribute)
+    def get(self, item):
+        if not self.can_dump:
+            LOGGER.debug(f"{self!r} has no kat script representation")
+            return
+
+        kwargs = {}
+        for arg, param in self.proxy_signature.parameters.items():
+            name = param.name
+            try:
+                # Try to get the attribute value.
+                kwargs[name] = getattr(item, name)
+            except AttributeError as e:
+                if param.kind not in (
+                    inspect.Parameter.VAR_POSITIONAL,
+                    inspect.Parameter.VAR_KEYWORD,
+                ):
+                    raise
+
+                raise RuntimeError(
+                    f"Adapter '{self}' defines variadic argument '{name}' but the corresponding "
+                    f"item '{item!r}' has no attribute {name}. This attribute is required in "
+                    f"order to allow generation of kat script. Alternatively, an `arg_proxy_map` "
+                    f"can be specified in the adapter constructor to define a proxy attribute to "
+                    f"use instead of '{name}'."
+                ) from e
+
+        return [], kwargs
 
 
 class ElementAdapter(ModelObject, BaseAdapter):
@@ -279,8 +309,12 @@ class CommandAdapter(BaseAdapter):
     Commands set properties of a :class:`.Model`.
     """
 
-    def __init__(self, *args, getter_proxy=None, setter_proxy=None, **kwargs):
-        super().__init__(*args, **kwargs)
+    def __init__(self, *args, setter_proxy, getter_proxy=None, can_dump=True, **kwargs):
+        super().__init__(*args, can_dump=can_dump, **kwargs)
+
+        if can_dump:
+            if getter_proxy is None:
+                raise ValueError(f"{self!r} requires `getter_proxy` if can_dump=True")
 
         self.getter_proxy = getter_proxy
         self.setter_proxy = setter_proxy
@@ -293,22 +327,20 @@ class CommandAdapter(BaseAdapter):
         model : :class:`.Model`
             The model to use to execute this instruction.
         """
-        args, kwargs = allargs
+        return self.setter_proxy(model, *allargs)
 
-        if self.setter_proxy:
-            return self.setter_proxy(model, args, kwargs)
+    def get(self, model):
+        if not self.can_dump:
+            LOGGER.debug(f"{self!r} has no kat script representation")
+            return []
 
-        ptype = self.ptype
-        if isinstance(ptype, property):
-            ptype = ptype.fset
+        proxies = self.getter_proxy(model)
 
-        ptype(model, *args, **kwargs)
+        if proxies is None:
+            LOGGER.debug(f"skipping serialisation of empty {self!r} value")
+            return []
 
-    def get(self, model, path):
-        if self.getter_proxy:
-            return self.getter_proxy(model, path)
-
-        return model.reduce_get_attr(path)
+        return [CommandProxy(self, *args, **kwargs) for args, kwargs in proxies]
 
 
 class AnalysisAdapter(ModelObject, BaseAdapter):
@@ -328,3 +360,12 @@ class AnalysisAdapter(ModelObject, BaseAdapter):
             The model to use to execute this instruction.
         """
         model.analysis = item
+
+
+class CommandProxy:
+    """Handles getting parameters out of the model that represent commands in kat script."""
+
+    def __init__(self, adapter, *args, **kwargs):
+        self.adapter = adapter
+        self.args = args
+        self.kwargs = kwargs

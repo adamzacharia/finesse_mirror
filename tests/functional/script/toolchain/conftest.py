@@ -23,11 +23,8 @@ def spec():
 
 @pytest.fixture
 def model():
-    # Create a special semaphores attribute that functions can store data in; useful for tests.
     class FakeModel(Model):
-        def __init__(self, *args, **kwargs):
-            self.semaphores = []
-            super().__init__(*args, **kwargs)
+        """A fake model."""
 
     return FakeModel()
 

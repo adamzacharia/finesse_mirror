@@ -101,6 +101,9 @@ class IOMatrix:
             self._terms[key[0]] = {}
         self._terms[key[0]][key[1]] = value
 
+    def __bool__(self):
+        return bool(self._terms)
+
 
 class OutputMatrix(IOMatrix):
     def _check_key(self, a, b):

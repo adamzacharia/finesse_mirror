@@ -15,10 +15,55 @@ from .adapter import ElementAdapter, CommandAdapter, AnalysisAdapter
 LOGGER = logging.getLogger(__name__)
 
 
+def get_fsig(model):
+    if model.fsig.f.value is None:
+        return
+
+    return [([model.fsig.f], {})]
+
+
 def set_fsig(model, args, kwargs):
     if len(args) + len(kwargs) != 1:
         raise ValueError("Exactly 1 argument must be specified for 'fsig'")
     model.fsig.f = args[0] if args else kwargs.popitem()[1]
+
+
+def get_lambda0(model):
+    return [([model.lambda0], {})]
+
+
+def set_lambda0(model, args, kwargs):
+    assert not kwargs
+    assert len(args) == 1
+    model.lambda0 = args[0]
+
+
+def get_modes(model):
+    modes = model.modes_setting
+
+    # Filter out empty values.
+    modes = {key: value for key, value in modes.items() if value is not None}
+
+    if not modes:
+        return
+
+    return [([], modes)]
+
+
+def set_modes(model, args, kwargs):
+    model.select_modes(*args, **kwargs)
+
+
+def set_link(model, args, kwargs):
+    model.link(*args, **kwargs)
+
+
+def get_intrix(model):
+    if not model.input_matrix_dc:
+        return
+
+    # FIXME: implement proper getter
+    raise NotImplementedError("intrix dumping not yet implemented")
 
 
 def set_intrix(model, args, kwargs):
@@ -346,6 +391,7 @@ class KatSpec(BaseSpec):
                 "arg_proxy_map": {
                     "value": (("f", Parameter.POSITIONAL_OR_KEYWORD), {}),
                 },
+                "getter_proxy": get_fsig,
                 "setter_proxy": set_fsig,
             },
         ),
@@ -358,7 +404,8 @@ class KatSpec(BaseSpec):
                 "arg_proxy_map": {
                     "value": (("lambda0", Parameter.POSITIONAL_OR_KEYWORD), {}),
                 },
-                "getter_proxy": lambda model, param: model.lambda0,
+                "getter_proxy": get_lambda0,
+                "setter_proxy": set_lambda0,
             },
         ),
         (
@@ -370,13 +417,19 @@ class KatSpec(BaseSpec):
                 "arg_proxy_map": {
                     "value": (("lambda0", Parameter.POSITIONAL_OR_KEYWORD), {}),
                 },
-                "getter_proxy": lambda model, param: model.modes_setting.get(param),
+                "getter_proxy": get_modes,
+                "setter_proxy": set_modes,
             },
         ),
         (
             "link",
             Model.link,
-            {"singular": False, "callspec": {"exclude": ["self"]}, "can_dump": False,},
+            {
+                "singular": False,
+                "callspec": {"exclude": ["self"]},
+                "setter_proxy": set_link,
+                "can_dump": False,
+            },
         ),
         (
             "intrix",
@@ -384,6 +437,7 @@ class KatSpec(BaseSpec):
             {
                 "singular": False,
                 "callspec": {"exclude": ["self"]},
+                "getter_proxy": get_intrix,
                 "setter_proxy": set_intrix,
             },
         ),
