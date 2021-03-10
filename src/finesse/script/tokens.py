@@ -44,16 +44,16 @@ STRING = group(SINGLE_QUOTED_STRING, DOUBLE_QUOTED_STRING)
 
 # Types that only take one form. The order here is important (highest priority first).
 LITERALS = {
-    "EQUALS": r"=",
-    "PLUS": r"\+",
-    "MINUS": r"-",
-    "POWER": r"\*\*",  # Has to be above TIMES.
-    "TIMES": r"\*",
-    "FLOORDIVIDE": r"\/\/",  # Has to be above DIVIDE.
-    "DIVIDE": r"/",
-    "COMMA": r"\,",
-    "LBRACKET": r"\[",
-    "RBRACKET": r"\]",
-    "LPAREN": r"\(",
-    "RPAREN": r"\)",
+    "EQUALS": "=",
+    "PLUS": "+",
+    "MINUS": "-",
+    "POWER": "**",  # Has to be above TIMES.
+    "TIMES": "*",
+    "FLOORDIVIDE": "//",  # Has to be above DIVIDE.
+    "DIVIDE": "/",
+    "COMMA": ",",
+    "LBRACKET": "[",
+    "RBRACKET": "]",
+    "LPAREN": "(",
+    "RPAREN": ")",
 }

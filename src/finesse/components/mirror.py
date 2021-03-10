@@ -213,8 +213,7 @@ class Mirror(Surface):
 
         :getter: Returns a copy of the (numeric) ABCD matrix for this coupling (read-only).
         """
-        _, M = self._abcd_matrices[(self.p1.i, self.p1.o, "x")]
-        return M.copy()
+        return self.ABCD(1, 1, "x")
 
     @property
     def abcd11y(self):
@@ -224,8 +223,7 @@ class Mirror(Surface):
 
         :getter: Returns a copy of the (numeric) ABCD matrix for this coupling (read-only).
         """
-        _, M = self._abcd_matrices[(self.p1.i, self.p1.o, "y")]
-        return M.copy()
+        return self.ABCD(1, 1, "y")
 
     @property
     def abcd22x(self):
@@ -235,8 +233,7 @@ class Mirror(Surface):
 
         :getter: Returns a copy of the (numeric) ABCD matrix for this coupling (read-only).
         """
-        _, M = self._abcd_matrices[(self.p2.i, self.p2.o, "x")]
-        return M.copy()
+        return self.ABCD(2, 2, "x")
 
     @property
     def abcd22y(self):
@@ -246,8 +243,7 @@ class Mirror(Surface):
 
         :getter: Returns a copy of the (numeric) ABCD matrix for this coupling (read-only).
         """
-        _, M = self._abcd_matrices[(self.p2.i, self.p2.o, "y")]
-        return M.copy()
+        return self.ABCD(2, 2, "y")
 
     @property
     def abcd12x(self):
@@ -257,8 +253,7 @@ class Mirror(Surface):
 
         :getter: Returns a copy of the (numeric) ABCD matrix for this coupling (read-only).
         """
-        _, M = self._abcd_matrices[(self.p1.i, self.p2.o, "x")]
-        return M.copy()
+        return self.ABCD(1, 2, "x")
 
     @property
     def abcd12y(self):
@@ -268,8 +263,7 @@ class Mirror(Surface):
 
         :getter: Returns a copy of the (numeric) ABCD matrix for this coupling (read-only).
         """
-        _, M = self._abcd_matrices[(self.p1.i, self.p2.o, "y")]
-        return M.copy()
+        return self.ABCD(1, 2, "y")
 
     @property
     def abcd21x(self):
@@ -279,8 +273,7 @@ class Mirror(Surface):
 
         :getter: Returns a copy of the (numeric) ABCD matrix for this coupling (read-only).
         """
-        _, M = self._abcd_matrices[(self.p2.i, self.p1.o, "x")]
-        return M.copy()
+        return self.ABCD(2, 1, "x")
 
     @property
     def abcd21y(self):
@@ -290,8 +283,7 @@ class Mirror(Surface):
 
         :getter: Returns a copy of the (numeric) ABCD matrix for this coupling (read-only).
         """
-        _, M = self._abcd_matrices[(self.p2.i, self.p1.o, "y")]
-        return M.copy()
+        return self.ABCD(2, 1, "y")
 
     def ABCD(
         self,

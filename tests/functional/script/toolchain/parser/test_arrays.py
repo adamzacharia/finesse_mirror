@@ -203,8 +203,8 @@ def test_array_single_line(parser, string, array):
     )
 
 
-@pytest.mark.parametrize("number,_", INTEGERS + FLOATS + IMAGINARIES)
-def test_array_numbers(parser, number, _):
+@pytest.mark.parametrize("number,_a,_b", INTEGERS + FLOATS + IMAGINARIES)
+def test_array_numbers(parser, number, _a, _b):
     """Test that numbers as array values parse correctly."""
     assert parser.parse(f"fake_element el1 [{number}]") == KatScript(
         arguments=[
@@ -246,8 +246,8 @@ def test_array_si_prefix_values(parser, prefix, _):
     )
 
 
-@pytest.mark.parametrize("string,_", STRINGS)
-def test_array_string_values(parser, string, _):
+@pytest.mark.parametrize("string,_a,_b", STRINGS)
+def test_array_string_values(parser, string, _a, _b):
     assert parser.parse(f"fake_element el1 [{string}]") == KatScript(
         arguments=[
             KatElement(
@@ -285,8 +285,8 @@ def test_array_empty_value(parser):
     )
 
 
-@pytest.mark.parametrize("value,_", BOOLEANS)
-def test_array_boolean_values(parser, value, _):
+@pytest.mark.parametrize("value,_a,_b", BOOLEANS)
+def test_array_boolean_values(parser, value, _a, _b):
     assert parser.parse(f"fake_element el1 [{value}]") == KatScript(
         arguments=[
             KatElement(

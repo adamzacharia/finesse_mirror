@@ -3,6 +3,7 @@
 import re
 import pytest
 import numpy as np
+from finesse.script import parse
 from finesse.script.exceptions import KatScriptError
 
 
@@ -18,8 +19,8 @@ from finesse.script.exceptions import KatScriptError
         ("[[0, 0], [1, 1], [2, 2], [1, 1], [0, 0]]", [[0, 0], [1, 1], [2, 2]]),
     ),
 )
-def test_modes(compiler, modes, expected):
-    model = compiler.compile(f"modes({modes})")
+def test_modes(modes, expected):
+    model = parse(f"modes({modes})")
     assert np.all(model.homs == expected)
 
 
@@ -57,6 +58,6 @@ def test_modes(compiler, modes, expected):
         ),
     ),
 )
-def test_invalid_modes(compiler, modes, error):
+def test_invalid_modes(modes, error):
     with pytest.raises(KatScriptError, match=re.escape(error)):
-        compiler.compile(f"modes({modes})")
+        parse(f"modes({modes})")

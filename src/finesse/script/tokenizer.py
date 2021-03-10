@@ -68,7 +68,7 @@ class KatTokenizer:
         "NUMBER": NUMBER,  # Has to be above NAME (since it can match "inf")
         "STRING": STRING,
         "NAME": NAME,
-        **LITERALS,
+        **{key: re.escape(value) for key, value in LITERALS.items()},
     }
 
     # Token constructors.

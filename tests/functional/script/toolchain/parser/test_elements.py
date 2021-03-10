@@ -47,12 +47,12 @@ from ..util import SPACE, NAME, NUMBER, EQUALS
                     NUMBER(1, 18, "1"),
                     NUMBER(1, 20, "2"),
                     KatKwarg(
-                        name=NAME(1, 22, "c"),
+                        key=NAME(1, 22, "c"),
                         value=NUMBER(1, 24, "3"),
                         extra=[EQUALS(1, 23)],
                     ),
                     KatKwarg(
-                        name=NAME(1, 26, "d"),
+                        key=NAME(1, 26, "d"),
                         value=NUMBER(1, 28, "4"),
                         extra=[EQUALS(1, 27)],
                     ),
@@ -74,22 +74,22 @@ from ..util import SPACE, NAME, NUMBER, EQUALS
                 name=NAME(1, 14, "el1"),
                 arguments=[
                     KatKwarg(
-                        name=NAME(1, 18, "a"),
+                        key=NAME(1, 18, "a"),
                         value=NUMBER(1, 20, "1"),
                         extra=[EQUALS(1, 19)],
                     ),
                     KatKwarg(
-                        name=NAME(1, 22, "b"),
+                        key=NAME(1, 22, "b"),
                         value=NUMBER(1, 24, "2"),
                         extra=[EQUALS(1, 23)],
                     ),
                     KatKwarg(
-                        name=NAME(1, 26, "c"),
+                        key=NAME(1, 26, "c"),
                         value=NUMBER(1, 28, "3"),
                         extra=[EQUALS(1, 27)],
                     ),
                     KatKwarg(
-                        name=NAME(1, 30, "d"),
+                        key=NAME(1, 30, "d"),
                         value=NUMBER(1, 32, "4"),
                         extra=[EQUALS(1, 31)],
                     ),

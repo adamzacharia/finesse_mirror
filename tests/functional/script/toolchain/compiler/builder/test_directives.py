@@ -1,6 +1,7 @@
 import re
 import pytest
 from finesse.script.exceptions import KatParsingError
+from finesse.symbols import OPERATORS
 from ....util import dedent_multiline
 
 
@@ -11,13 +12,12 @@ def myfunc(model, *args, **kwargs):
 
 @pytest.fixture
 def compiler(compiler, fake_element_cls):
-    compiler.spec.register_element(("fake_element",), fake_element_cls)
-
+    compiler.spec.register_element("fake_element", fake_element_cls)
     compiler.spec.register_command(
         "fake_command", myfunc, {"singular": False, "callspec": {"exclude": []}}
     )
-
-    compiler.spec.binary_operators["-"] = lambda a, b: a - b
+    # Have to use real Finesse operator here because the builder matches against Finesse operations.
+    compiler.spec.binary_operators["-"] = OPERATORS["__sub__"]
 
     return compiler
 

@@ -1,8 +1,9 @@
 """Kat compiler expression unit tests."""
 
 import pytest
-from ..util import dedent_multiline
-from .data import (
+from finesse.script import parse
+from ...util import dedent_multiline
+from ..data import (
     EAGER_EXPRESSIONS,
     EAGER_EXPRESSIONS_COMPLEX as _EAGER_EXPRESSIONS_COMPLEX,
     LAZY_EXPRESSIONS,
@@ -19,16 +20,16 @@ EAGER_EXPRESSIONS_COMPLEX = (
 
 
 @pytest.mark.parametrize("expression,expected", EAGER_EXPRESSIONS)
-def test_expressions_eager(compiler, expression, expected):
+def test_expressions_eager(expression, expected):
     """Expressions that should be eagerly evaluated."""
-    model = compiler.compile(f"var myvar {expression}")
+    model = parse(f"var myvar {expression}")
     assert model.myvar.value.value == expected
 
 
 @pytest.mark.parametrize("expression,expected", EAGER_EXPRESSIONS_COMPLEX)
-def test_expressions_eager_complex(compiler, expression, expected):
+def test_expressions_eager_complex(expression, expected):
     """Complex expressions that should be eagerly evaluated."""
-    model = compiler.compile(
+    model = parse(
         f"""
         laser l1
         gauss mygauss l1.p1.o q={expression}
@@ -38,9 +39,9 @@ def test_expressions_eager_complex(compiler, expression, expected):
 
 
 @pytest.mark.parametrize("expression,expected", LAZY_EXPRESSIONS)
-def test_expressions_lazy(compiler, expression, expected):
+def test_expressions_lazy(expression, expected):
     """Expressions that should be lazily evaluated."""
-    model = compiler.compile(f"var myvar {expression}")
+    model = parse(f"var myvar {expression}")
     assert model.myvar.value.value == expected
 
 
@@ -59,10 +60,10 @@ def test_expressions_lazy(compiler, expression, expected):
         ),
     ),
 )
-def test_expressions_with_info_parameter_arguments(compiler, script, attr, expected):
+def test_expressions_with_info_parameter_arguments(script, attr, expected):
     """Test that info parameter arguments can be referenced in expressions.
 
     See #130 and !57.
     """
-    model = compiler.compile(script)
+    model = parse(script)
     assert model.reduce_get_attr(attr) == expected

@@ -3,7 +3,8 @@
 import pytest
 from hypothesis import given
 from hypothesis.strategies import permutations
-from ...diff import assert_models_equivalent
+from finesse.script import parse
+from ....diff import assert_models_equivalent
 
 
 SCRIPT = """
@@ -20,17 +21,17 @@ cav FP ITM.p2.o
 
 
 @pytest.fixture(scope="package")
-def reference_model(compiler):
+def reference_model():
     """The parsed model without any re-ordering."""
-    return compiler.compile(SCRIPT)
+    return parse(SCRIPT)
 
 
 @given(scriptlines=permutations(SCRIPT.splitlines()))
-def test_script_order_doesnt_matter(compiler, scriptlines, reference_model):
+def test_script_order_doesnt_matter(scriptlines, reference_model):
     """Test that script order does not matter.
 
     This test works by randomly reordering the lines of the reference script, then parsing and
     comparing the model to the reference model.
     """
-    model = compiler.compile("\n".join(scriptlines))
+    model = parse("\n".join(scriptlines))
     assert_models_equivalent(reference_model, model)

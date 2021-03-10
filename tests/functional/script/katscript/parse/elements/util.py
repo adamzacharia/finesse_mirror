@@ -2,6 +2,7 @@ import abc
 from dataclasses import dataclass
 from typing import Any
 import pytest
+from finesse.script import parse
 
 
 @dataclass
@@ -19,8 +20,8 @@ class ElementTest(metaclass=abc.ABCMeta):
     name = None
     params = {}
 
-    def test_element(self, compiler, directive, name, args, kwargs, expected):
-        model = compiler.compile(f"{directive} {name} {' '.join(arg for arg in args)}")
+    def test_element(self, directive, name, args, kwargs, expected):
+        model = parse(f"{directive} {name} {' '.join(arg for arg in args)}")
 
         for param, value in expected.items():
             parsed_value = model.reduce_get_attr(f"{name}.{param}")

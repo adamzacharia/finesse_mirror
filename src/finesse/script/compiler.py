@@ -179,7 +179,7 @@ class KatCompiler:
     @_item_node_attributes.register(KatKwarg)
     def _(self, kwarg, path):
         return self._fill(
-            kwarg.value, path, key_token=kwarg.name, extra_tokens=kwarg.extra
+            kwarg.value, path, key_token=kwarg.key, extra_tokens=kwarg.extra
         )
 
     @_item_node_attributes.register(KatElement)
@@ -753,8 +753,8 @@ class KatDirectiveCompilationError(KatBuildError):
                 kwarg_node = next(graph.filter_argument_nodes(statement_node, keyfunc))
                 # Mark the matching kwarg.
                 item = production(kwarg_node, graph)
-                # Mark the key and the value.
-                error_items = [item.name]
+                # Mark the key.
+                error_items = [item.key]
 
         super().__init__(msg, script, [error_items])
 

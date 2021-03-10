@@ -7,7 +7,7 @@ from finesse.script.exceptions import KatScriptError
 def compiler(compiler):
     # Register an element.
     compiler.spec.register_element(
-        ("fake_element",), lambda a=None, b=None, c=None, d=None: None
+        "fake_element", lambda a=None, b=None, c=None, d=None: None
     )
 
     return compiler

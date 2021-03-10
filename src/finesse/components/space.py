@@ -220,8 +220,7 @@ class Space(Connector):
 
         # Initialise the ABCD matrix memory-views
         if sim.is_modal:
-            key = (self.p1.i, self.p2.o, "x")  # x and y are the same so doesn't matter
-            _, ws.abcd = self._abcd_matrices[key]
+            ws.abcd = self.ABCD(self.p1.i, self.p2.o, "x", copy=False)
 
         return ws
 
@@ -258,9 +257,7 @@ class Space(Connector):
 
         :getter: Returns a copy of the (numeric) ABCD matrix (read-only).
         """
-        key = (self.p1.i, self.p2.o, "x")
-        _, M = self._abcd_matrices[key]
-        return M.copy()
+        return self.ABCD(1, 2, "x")
 
     def ABCD(
         self,

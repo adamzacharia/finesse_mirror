@@ -97,8 +97,7 @@ class Lens(Connector):
 
         :getter: Returns a copy of the (numeric) ABCD matrix for this coupling (read-only).
         """
-        _, M = self._abcd_matrices[(self.p1.i, self.p2.o, "x")]
-        return M.copy()
+        return self.ABCD(1, 2, "x")
 
     @property
     def abcdy(self):
@@ -108,8 +107,7 @@ class Lens(Connector):
 
         :getter: Returns a copy of the (numeric) ABCD matrix for this coupling (read-only).
         """
-        _, M = self._abcd_matrices[(self.p1.i, self.p2.o, "y")]
-        return M.copy()
+        return self.ABCD(1, 2, "y")
 
     def ABCD(
         self,
@@ -209,10 +207,9 @@ class Lens(Connector):
             ws.signal.set_fill_function(self._fill_signal)
 
             if sim.is_modal:
-                key = (self.p1.i, self.p2.o, "x")
-                _, ws.abcd_x = self._abcd_matrices[key]
-                key = (self.p1.i, self.p2.o, "y")
-                _, ws.abcd_y = self._abcd_matrices[key]
+                ws.abcd_x = self.ABCD(self.p1.i, self.p1.o, "x", copy=False)
+                ws.abcd_y = self.ABCD(self.p1.i, self.p1.o, "y", copy=False)
+
                 # Set the coupling matrix information
                 # ABCDs are same in each direction
                 ws.set_knm_info(

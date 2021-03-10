@@ -887,6 +887,13 @@ cdef class CarrierSignalMatrixSimulation:
         if self.model.fsig.f.is_changing and self.model.fsig.f.value is None:
             raise Exception(f"Signal frequency is being changed but an initial value has not been set. Set initial value for `fsig` before running.")
 
+        # Keep a list of all the things changing in the simulation
+        self.changing_parameters = set(
+            p for el in self.model.elements.values() for p in el.parameters if p.is_changing
+        )
+        self.tunable_parameters = set(
+            p for p in self.changing_parameters if p.is_tunable
+        )
         self.compute_signals = self.model.fsig.f.value is not None
         self.is_modal = self.model.is_modal
         self.initialise_model_data()

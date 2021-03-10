@@ -2,21 +2,22 @@
 
 from hypothesis import given, assume
 from hypothesis.strategies import from_regex
-from ..util import RESERVED_NAMES, dedent_multiline
+from finesse.script import parse
+from ...util import RESERVED_NAMES, dedent_multiline
 
 
 @given(name=from_regex("^[a-zA-Z_][a-zA-Z0-9_]*$", fullmatch=True))
-def test_component_name_fuzzing(compiler, name):
+def test_component_name_fuzzing(name):
     """Test that valid component names parse properly."""
     assume(name not in RESERVED_NAMES)
-    compiler.compile(f"mirror {name}")
+    parse(f"mirror {name}")
 
 
 @given(name=from_regex("^[a-zA-Z_][a-zA-Z0-9_]*$", fullmatch=True))
-def test_analysis_name_fuzzing(compiler, name):
+def test_analysis_name_fuzzing(name):
     """Test that valid analysis names parse properly."""
     assume(name != "m1" and name not in RESERVED_NAMES)
-    compiler.compile(
+    parse(
         dedent_multiline(
             f"""
             mirror m1

@@ -1,10 +1,12 @@
 """Tests for making sure that order in katscript doesn't matter."""
 
+from finesse.script import parse
 
-def test_space_instruction_order_doesnt_matter(compiler):
+
+def test_space_instruction_order_doesnt_matter():
     """Test that the order in which a space is defined in kat script does not matter."""
     # Shouldn't throw an error.
-    compiler.compile(
+    parse(
         """
         l L0 P=1
 
@@ -20,7 +22,7 @@ def test_space_instruction_order_doesnt_matter(compiler):
     )
 
 
-def test_cavity_property_detector(compiler):
+def test_cavity_property_detector():
     """Cavity property detector should parse after cavity.
 
     The cavity property detector takes a cavity as a parameter, but cavities are `build_last`
@@ -28,7 +30,7 @@ def test_cavity_property_detector(compiler):
     to be built after cavities.
     """
     # Shouldn't throw an error.
-    compiler.compile(
+    parse(
         """
         l L0 P=1
         s s0 L0.p1 ITM.p1

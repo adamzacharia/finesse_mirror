@@ -6,10 +6,10 @@ from ....util import dedent_multiline
 def compiler(compiler):
     # Register some elements.
     compiler.spec.register_element(
-        ("fake_element1",), lambda a=None, b=None, c=None, d=None: None
+        "fake_element1", lambda a=None, b=None, c=None, d=None: None
     )
     compiler.spec.register_element(
-        ("fake_element2",), lambda a=None, b=None, c=None, d=None: None
+        "fake_element2", lambda a=None, b=None, c=None, d=None: None
     )
 
     # Register some constants.

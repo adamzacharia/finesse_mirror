@@ -48,12 +48,12 @@ from ..util import (
                     NUMBER(1, 15, "1"),
                     NUMBER(1, 18, "2"),
                     KatKwarg(
-                        name=NAME(1, 21, "c"),
+                        key=NAME(1, 21, "c"),
                         value=NUMBER(1, 23, "3"),
                         extra=[EQUALS(1, 22)],
                     ),
                     KatKwarg(
-                        name=NAME(1, 26, "d"),
+                        key=NAME(1, 26, "d"),
                         value=NUMBER(1, 28, "4"),
                         extra=[EQUALS(1, 27)],
                     ),
@@ -77,22 +77,22 @@ from ..util import (
                 directive=NAME(1, 1, "fake_function"),
                 arguments=[
                     KatKwarg(
-                        name=NAME(1, 15, "a"),
+                        key=NAME(1, 15, "a"),
                         value=NUMBER(1, 17, "1"),
                         extra=[EQUALS(1, 16)],
                     ),
                     KatKwarg(
-                        name=NAME(1, 20, "b"),
+                        key=NAME(1, 20, "b"),
                         value=NUMBER(1, 22, "2"),
                         extra=[EQUALS(1, 21)],
                     ),
                     KatKwarg(
-                        name=NAME(1, 25, "c"),
+                        key=NAME(1, 25, "c"),
                         value=NUMBER(1, 27, "3"),
                         extra=[EQUALS(1, 26)],
                     ),
                     KatKwarg(
-                        name=NAME(1, 30, "d"),
+                        key=NAME(1, 30, "d"),
                         value=NUMBER(1, 32, "4"),
                         extra=[EQUALS(1, 31)],
                     ),
@@ -167,12 +167,12 @@ def test_single_line(parser, script, function):
                     NUMBER(2, 5, "1"),
                     NUMBER(3, 5, "2"),
                     KatKwarg(
-                        name=NAME(4, 5, "a"),
+                        key=NAME(4, 5, "a"),
                         value=NUMBER(4, 7, "3"),
                         extra=[EQUALS(4, 6)],
                     ),
                     KatKwarg(
-                        name=NAME(5, 5, "b"),
+                        key=NAME(5, 5, "b"),
                         value=NUMBER(5, 7, "4"),
                         extra=[EQUALS(5, 6)],
                     ),
@@ -285,7 +285,7 @@ def test_empty_arguments(parser, script, function):
                         ],
                     ),
                     KatKwarg(
-                        name=NAME(8, 5, "on_complete"),
+                        key=NAME(8, 5, "on_complete"),
                         value=KatFunction(
                             directive=NAME(8, 17, "subanalysis"),
                             arguments=[],

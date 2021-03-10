@@ -5,8 +5,8 @@ from ..util import NAME, NUMBER, SPACE
 from ..data import SI_PREFICES, INTEGERS, FLOATS, IMAGINARIES
 
 
-@pytest.mark.parametrize("number,_", INTEGERS + FLOATS + IMAGINARIES)
-def test_number(parser, number, _):
+@pytest.mark.parametrize("number,_a,_b", INTEGERS + FLOATS + IMAGINARIES)
+def test_number(parser, number, _a, _b):
     assert parser.parse(f"fake_element el1 {number}") == KatScript(
         arguments=[
             KatElement(
