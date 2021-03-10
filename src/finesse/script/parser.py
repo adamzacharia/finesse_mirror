@@ -256,11 +256,11 @@ class KatParser:
         if (
             True
             and (DIRECTIVE := self.expect_token("NAME")) is not None
-            and (WHITESPACE := self.expect_token("WHITESPACE")) is not None
+            and self.expect_token("WHITESPACE") is not None
             and self.expect_production("element_params") is not None
             and self.expect_token("NEWLINE") is not None
         ):
-            raise KatMissingAfterDirective(self.script, DIRECTIVE, WHITESPACE)
+            raise KatMissingAfterDirective(self.script, DIRECTIVE)
 
         self.reset(pos)
 

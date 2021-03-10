@@ -491,7 +491,7 @@ class KatSyntaxUnparser:
     def __init__(self):
         self.unbuilder = KatUnbuilder()
 
-    def syntax(self, adapter):
+    def syntax(self, adapter, optional_as_positional=False):
         from finesse.script.adapter import (
             ElementAdapter,
             CommandAdapter,
@@ -499,7 +499,9 @@ class KatSyntaxUnparser:
         )
 
         name = adapter.full_name
-        args, has_var_positional, has_var_keyword = self._arguments(adapter)
+        args, has_var_positional, has_var_keyword = self._arguments(
+            adapter, optional_as_positional
+        )
 
         if isinstance(adapter, ElementAdapter):
             argsyntax = " ".join(arg for arg in args)
@@ -522,7 +524,7 @@ class KatSyntaxUnparser:
         else:
             raise ValueError(f"unrecognised adapter type '{type(adapter)}'")
 
-    def _arguments(self, adapter, optional_as_positional=False):
+    def _arguments(self, adapter, optional_as_positional):
         from inspect import Parameter as SigParameter
 
         args = []
