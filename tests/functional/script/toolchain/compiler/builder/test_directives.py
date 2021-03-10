@@ -5,17 +5,9 @@ from finesse.symbols import OPERATORS
 from ....util import dedent_multiline
 
 
-def myfunc(model, *args, **kwargs):
-    # Convert kwarg dict into items tuple so it's hashable.
-    model.semaphores.append((args, tuple(kwargs.items())))
-
-
 @pytest.fixture
 def compiler(compiler, fake_element_cls):
     compiler.spec.register_element("fake_element", fake_element_cls)
-    compiler.spec.register_command(
-        "fake_command", myfunc, {"singular": False, "callspec": {"exclude": []}}
-    )
     # Have to use real Finesse operator here because the builder matches against Finesse operations.
     compiler.spec.binary_operators["-"] = OPERATORS["__sub__"]
 
@@ -34,7 +26,7 @@ def compiler(compiler, fake_element_cls):
     ),
 )
 def test_element(model_matcher, fake_element_cls, script, element_def):
-    model_matcher(script, [fake_element_cls(*element_def)], [])
+    model_matcher(script, [fake_element_cls(*element_def)])
 
 
 @pytest.mark.parametrize(
@@ -52,7 +44,7 @@ def test_element(model_matcher, fake_element_cls, script, element_def):
     ),
 )
 def test_argument_reference(model_matcher, fake_element_cls, script, element_defs):
-    model_matcher(script, [fake_element_cls(*defs) for defs in element_defs], [])
+    model_matcher(script, [fake_element_cls(*defs) for defs in element_defs])
 
 
 @pytest.mark.parametrize(
@@ -138,33 +130,20 @@ def test_same_element_referencing_element(compiler, script, element_values):
 
 
 @pytest.mark.parametrize(
-    "script,semaphore",
-    (pytest.param("fake_command(1, 2, c=3)", ((1, 2), (("c", 3),)), id="command"),),
-)
-def test_function(model_matcher, script, semaphore):
-    model_matcher(script, [], [semaphore])
-
-
-@pytest.mark.parametrize(
-    "script,element_defs,semaphores",
+    "script,element_defs",
     (
         pytest.param(
             dedent_multiline(
                 """
                 fake_element myelement1 1
                 fake_element myelement2 2
-                fake_command(1, 2, c=3)
                 fake_element myelement3 3
-                fake_command(4, 5, d=6)
                 """
             ),
             [("myelement1", 1), ("myelement2", 2), ("myelement3", 3),],
-            [((1, 2), (("c", 3),)), ((4, 5), (("d", 6),))],
-            id="elements-and-functions",
+            id="elements",
         ),
     ),
 )
-def test_script(model_matcher, fake_element_cls, script, element_defs, semaphores):
-    model_matcher(
-        script, [fake_element_cls(*defs) for defs in element_defs], semaphores
-    )
+def test_script(model_matcher, fake_element_cls, script, element_defs):
+    model_matcher(script, [fake_element_cls(*defs) for defs in element_defs])

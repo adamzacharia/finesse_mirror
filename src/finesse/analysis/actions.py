@@ -455,7 +455,10 @@ class StepParamND(Action):
             for i, param in zip(initial, state.sim.tunable_parameters):
                 param.value = i
 
-            # TODO (sjr) Still needs some careful testing...
+            # Ensure the __cvalue of each symbolic parameter gets reset accordingly
+            for param in state.sim.changing_parameters:
+                param._reset_cvalue()
+
             if any(
                 type(p) is GeometricParameter and p.is_symbolic
                 for p in state.sim.changing_parameters

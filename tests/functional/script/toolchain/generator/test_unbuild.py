@@ -43,7 +43,7 @@ def test_reference(unbuilder, fake_element_cls, model):
     model.myel2.b = model.myel1.b.ref
     assert unbuilder.unbuild(model) == dedent_multiline(
         """
-        fake_element myel1 a=1-&myel1.b b=none
+        fake_element myel1 a=(1-&myel1.b) b=none
         fake_element myel2 a=&myel1.a b=&myel1.b
         """
     )
@@ -51,7 +51,11 @@ def test_reference(unbuilder, fake_element_cls, model):
 
 @pytest.mark.parametrize(
     "function,expected",
-    ((FUNCTIONS["sin"](1), "sin(1)"), (FUNCTIONS["arctan2"](1, 2), "arctan2(1, 2)"),),
+    (
+        (FUNCTIONS["neg"](1), "-1"),
+        (FUNCTIONS["sin"](1), "sin(1)"),
+        (FUNCTIONS["arctan2"](1, 2), "arctan2(1, 2)"),
+    ),
 )
 def test_expression_function(unbuilder, fake_element_cls, model, function, expected):
     script = unbuilder.unbuild(fake_element_cls("myel1", a=function))

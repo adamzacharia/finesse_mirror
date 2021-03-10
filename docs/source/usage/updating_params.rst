@@ -48,14 +48,13 @@ Spaces are not available on the :class:`.Model` name-space by default, to preven
     kat.elements['s0'].L = 5
     print(f"Input space is currently: {kat.elements['s0'].L.value:.1f} m")
 
-..
-    (disabled until unparsing works again)
-    Outputting Updated katscipt
-    ----------------------------
-    The updated katscript can be easily output by calling :meth:`.Model.unparse`
 
-    .. jupyter-execute::
+Outputting Updated katscipt
+----------------------------
+The updated katscript can be easily output by calling :meth:`.Model.unparse`
 
-        print(kat.unparse())
+.. jupyter-execute::
 
-    This is a useful textual way of storing the model, for use in version controlled environments.
+    print(kat.unparse())
+
+This is a useful textual way of storing the model, for use in version controlled environments.

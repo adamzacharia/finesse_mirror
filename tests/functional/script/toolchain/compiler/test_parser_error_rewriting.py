@@ -12,8 +12,16 @@ def compiler(compiler):
     compiler.spec.register_element(
         "fake_element", lambda a=None, b=None, c=None, d=None: None
     )
+    cmd = lambda a, b: None
     compiler.spec.register_command(
-        "fake_command", lambda a, b: None, {"singular": True, "callspec": {}}
+        "fake_command",
+        cmd,
+        {
+            "singular": True,
+            "callspec": {},
+            "setter_proxy": cmd,
+            "getter_proxy": lambda: None,
+        },
     )
     compiler.spec.register_analysis("fake_analysis", lambda a: None)
 
@@ -25,23 +33,37 @@ def compiler(compiler):
     (
         pytest.param(
             "fake_element myparam=1",
-            "\nline 1: element 'fake_element' requires a name here\n"
+            "\nline 1: 'fake_element' should be written in the form 'fake_element a b c d'\n"
             "-->1: fake_element myparam=1\n"
-            "                  ^",
+            "      ^^^^^^^^^^^^",
             id="element-without-name",
         ),
         pytest.param(
+            "fake_command 1",
+            "\nline 1: 'fake_command' should be written in the form 'fake_command(a, b)'\n"
+            "-->1: fake_command 1\n"
+            "      ^^^^^^^^^^^^",
+            id="command-without-opening-parenthesis-arg",
+        ),
+        pytest.param(
+            "fake_command even 4",
+            "\nline 1: 'fake_command' should be written in the form 'fake_command(a, b)'\n"
+            "-->1: fake_command even 4\n"
+            "      ^^^^^^^^^^^^",
+            id="command-without-opening-parenthesis-args",
+        ),
+        pytest.param(
             "fake_command myparam=1",
-            "\nline 1: command 'fake_command' requires a '(' here\n"
+            "\nline 1: 'fake_command' should be written in the form 'fake_command(a, b)'\n"
             "-->1: fake_command myparam=1\n"
-            "                  ^",
-            id="command-without-opening-parenthesis",
+            "      ^^^^^^^^^^^^",
+            id="command-without-opening-parenthesis-kwarg",
         ),
         pytest.param(
             "fake_analysis myparam=1",
-            "\nline 1: analysis 'fake_analysis' requires a '(' here\n"
+            "\nline 1: 'fake_analysis' should be written in the form 'fake_analysis(a)'\n"
             "-->1: fake_analysis myparam=1\n"
-            "                   ^",
+            "      ^^^^^^^^^^^^",
             id="analysis-without-opening-parenthesis",
         ),
         # Even though a name or '(' is missing, the earlier error is thrown.
