@@ -663,6 +663,40 @@ cdef class TraceForest:
                             except:
                                 pass
 
+        # If we're doing a symmetric trace then self-reflections from mirror-type components
+        # can be potential mode mismatch couplings so need to add these too
+        if self.symmetric:
+             couplings.extend(self.get_mirror_reflection_couplings())
+
+        return tuple(set(couplings))
+
+    cpdef tuple get_mirror_reflection_couplings(self, bint ignore_internal_cavities=True):
+        cdef:
+            Py_ssize_t tree_idx
+            TraceTree tree
+
+            list couplings = []
+
+        from finesse.components import Cavity
+
+        for tree_idx in range(self.N_trees):
+            tree = self.forest[tree_idx]
+
+            if ignore_internal_cavities:
+                # The tree is an internal cavity tree itself so skip the whole thing
+                if tree.is_source and isinstance(tree.dependency, Cavity):
+                    continue
+
+                # If it's a tree coming directly from an internal cavity tree then
+                # get the reflection couplings only from the second node onwards
+                if tree.node in self.internal_cavity_nodes:
+                    if tree.left is not None:
+                        couplings.extend(tree.left.get_mirror_reflection_couplings())
+                else:
+                    couplings.extend(tree.get_mirror_reflection_couplings())
+            else:
+                couplings.extend(tree.get_mirror_reflection_couplings())
+
         return tuple(set(couplings))
 
     cdef void trim(self):
@@ -1275,6 +1309,51 @@ cdef class TraceTree:
             right_contains_space = self.right.contains_space(space)
 
         return left_contains_space or right_contains_space
+
+    cdef _get_mirror_refl_couplings(self, list couplings):
+        from finesse.components.surface import Surface
+
+        cdef object opp_node
+        cdef object comp
+
+        if self.node.is_input:
+            opp_node = self.node.opposite
+            comp = self.node.component
+            if opp_node.port is self.node.port and isinstance(comp, Surface):
+                # Check that the reflection coupling makes sense
+                if comp.is_valid_coupling(self.node, opp_node):
+                    couplings.append((self.node, opp_node))
+
+        if self.left is not None:
+            self.left._get_mirror_refl_couplings(couplings)
+
+        if self.right is not None:
+            self.right._get_mirror_refl_couplings(couplings)
+
+    cpdef list get_mirror_reflection_couplings(self):
+        cdef:
+            list couplings = []
+
+        from finesse.components.surface import Surface
+
+        cdef object opp_node
+        cdef object comp
+
+        if self.node.is_input:
+            opp_node = self.node.opposite
+            comp = self.node.component
+            if opp_node.port is self.node.port and isinstance(comp, Surface):
+                # Check that the reflection coupling makes sense
+                if comp.is_valid_coupling(self.node, opp_node):
+                    couplings.append((self.node, opp_node))
+
+        if self.left is not None:
+            self.left._get_mirror_refl_couplings(couplings)
+
+        if self.right is not None:
+            self.right._get_mirror_refl_couplings(couplings)
+
+        return couplings
 
     @staticmethod
     cdef bint subtrees_changing(TraceTree sub_tree):

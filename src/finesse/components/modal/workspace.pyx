@@ -231,7 +231,7 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
     cdef void flag_changing_knm_workspaces(KnmConnectorWorkspace self):
         cdef:
             KnmInfo *info
-            bint is_mmx_changing, is_mmy_changing
+            bint is_mm_changing
             Py_ssize_t ni_idx, no_idx
 
         for i in range(self.N_opt_conns):
@@ -240,16 +240,10 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
             no_idx = self.onode_ids[2*info.to_port_idx+1]
 
             # Mode mismatch is only changing if this node coupling is
-            # in the pre-determined mismatched_node_couplings of the sim...
-            is_mmx_changing = is_mmy_changing = list(self.o2o.values())[i] in self.sim.mismatched_node_couplings
-            # ... Or, plane-wise, if the relevant ABCD matrix is changing
-            # TODO (sjr) IMPLEMENT THIS --- IMPORTANT! Quite annoying to do right now though,
-            #            will be easier if / when automated changing ABCD code is implemented.
-            # is_mmx_changing |= is_abcd_x_changing
-            # is_mmy_changing |= is_abcd_y_changing
-
-            info.K_ws_x.is_mm_changing = is_mmx_changing
-            info.K_ws_y.is_mm_changing = is_mmy_changing
+            # in the pre-determined mismatched_node_couplings of the sim
+            is_mm_changing = list(self.o2o.values())[i] in self.sim.mismatched_node_couplings
+            info.K_ws_x.is_mm_changing = is_mm_changing
+            info.K_ws_y.is_mm_changing = is_mm_changing
             info.K_ws_x.is_alignment_changing = info.beta_x_is_changing
             info.K_ws_y.is_alignment_changing = info.beta_y_is_changing
 

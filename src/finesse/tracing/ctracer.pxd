@@ -37,6 +37,7 @@ cdef class TraceForest:
     cpdef bint contains_space(self, object space)
 
     cpdef tuple find_intersection_couplings(self, TraceForest other=?)
+    cpdef tuple get_mirror_reflection_couplings(self, bint ignore_internal_cavities=?)
 
     cdef void trim(self)
 
@@ -131,6 +132,9 @@ cdef class TraceTree:
     cpdef list get_last_input_nodes(self)
 
     cpdef bint contains_space(self, object space)
+
+    cdef _get_mirror_refl_couplings(self, list couplings)
+    cpdef list get_mirror_reflection_couplings(self)
 
     @staticmethod
     cdef bint subtrees_changing(TraceTree sub_tree)

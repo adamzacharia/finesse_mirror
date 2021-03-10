@@ -346,9 +346,11 @@ def test_changing_bs_roc_with_gauss_priority_forest(cavity_model: Model):
     ]
 
     # Mismatch node couplings should occur on transmission through ITM in this case
+    # and also for front surface reflection due to symmetric tracing behaviour
     expect_mm_couplings = (
         (IFO.ITM.p1.i, IFO.ITM.p2.o),
         (IFO.ITM.p2.i, IFO.ITM.p1.o),
+        (IFO.ITM.p1.i, IFO.ITM.p1.o),
     )
 
     pchange = IFO.elements["BS1"].Rcx
@@ -498,9 +500,11 @@ def test_changing_cavity_geometry_and_laser_gauss_reversed_priorities_forest(
     ]
 
     # Mismatch node couplings should occur on transmission through ITM in this case
+    # and also for front surface reflection due to symmetric tracing behaviour
     expect_mm_couplings = (
         (IFO.ITM.p1.i, IFO.ITM.p2.o),
         (IFO.ITM.p2.i, IFO.ITM.p1.o),
+        (IFO.ITM.p1.i, IFO.ITM.p1.o),
     )
 
     comp, param = change.split(".")
