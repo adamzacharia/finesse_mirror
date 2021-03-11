@@ -29,6 +29,13 @@ class Lock(ModelElement):
 
     accuracy : float
         Threshold to decide whether the loop is locked.
+
+    disabled : boolean
+        If true this lock will not run when the `RunLocks()` action is used. Explicitly specifying 
+        the name of the lock will override this setting, e.g. `RunLocks(name)`.
+
+    offset : float
+        An offset that is applied to the error signal before it is used.
     """
 
     def __init__(self, name, errsig, feedback_to, gain, accuracy, *, disabled=False, offset=0):
