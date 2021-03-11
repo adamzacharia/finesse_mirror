@@ -207,8 +207,8 @@ class Lens(Connector):
             ws.signal.set_fill_function(self._fill_signal)
 
             if sim.is_modal:
-                ws.abcd_x = self.ABCD(self.p1.i, self.p1.o, "x", copy=False)
-                ws.abcd_y = self.ABCD(self.p1.i, self.p1.o, "y", copy=False)
+                ws.abcd_x = self.ABCD(self.p1.i, self.p2.o, "x", copy=False)
+                ws.abcd_y = self.ABCD(self.p1.i, self.p2.o, "y", copy=False)
 
                 # Set the coupling matrix information
                 # ABCDs are same in each direction
