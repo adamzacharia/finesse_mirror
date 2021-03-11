@@ -32,6 +32,29 @@ from ...util import dedent_multiline
             ),
             id="incomplete-expression",
         ),
+        pytest.param(
+            "modes ()",
+            ("\nline 1: space not allowed here\n" "-->1: modes ()\n" "           ^"),
+            id="invalid-space-function-0-params",
+        ),
+        pytest.param(
+            "modes (maxtem=1)",
+            (
+                "\nline 1: space not allowed here\n"
+                "-->1: modes (maxtem=1)\n"
+                "           ^"
+            ),
+            id="invalid-space-function-1-param",
+        ),
+        pytest.param(
+            "modes (odd, maxtem=1)",
+            (
+                "\nline 1: space not allowed here\n"
+                "-->1: modes (odd, maxtem=1)\n"
+                "           ^"
+            ),
+            id="invalid-space-function-2-params",
+        ),
     ),
 )
 def test_syntax_error(parser, script, error):

@@ -216,53 +216,8 @@ class KatParser:
 
         self.reset(pos)
 
-        # Check for positional arguments specified after keyword arguments in inline statements.
-        # Multiline statements are checked elsewhere.
-        if (
-            True
-            and (script_line_empty1 := self.loop("script_line_empty", False))
-            is not None
-            and (statement := self.expect_production("statement")) is not None
-            and (script_line_empty2 := self.loop("script_line_empty", True)) is not None
-            and (element_value_list := self.expect_production("element_value_list"))
-            is not None
-        ):
-            values, _ = element_value_list
-
-            raise KatSyntaxError(
-                "positional argument follows keyword argument", self.script, values[0],
-            )
-
-        self.reset(pos)
-
-        # Invalid parameter.
-        # This has to be located here because we want the above rules to first check for NEWLINE,
-        # to avoid matching valid elements.
-        if (
-            True
-            and self.expect_token("NAME") is not None
-            and self.expect_token("WHITESPACE") is not None
-            and self.expect_token("NAME") is not None
-            and self.expect_token("WHITESPACE") is not None
-            and self.expect_production("element_params") is not None
-            and (element_params := self.expect_production("element_params")) is not None
-        ):
-            arguments, _ = element_params
-            raise KatSyntaxError("invalid syntax", self.script, arguments[0])
-
-        self.reset(pos)
-
-        # Invalid element (no name) or function (no opening parenthesis).
-        if (
-            True
-            and (DIRECTIVE := self.expect_token("NAME")) is not None
-            and self.expect_token("WHITESPACE") is not None
-            and self.expect_production("element_params") is not None
-            and self.expect_token("NEWLINE") is not None
-        ):
-            raise KatMissingAfterDirective(self.script, DIRECTIVE)
-
-        self.reset(pos)
+        if (error := self.expect_production("invalid_script_line")) is not None:
+            raise error
 
     @memoize
     def script_line_empty(self):
@@ -969,3 +924,82 @@ class KatParser:
                 return TOKEN
 
             self.reset(pos)
+
+    @memoize
+    def invalid_script_line(self):
+        pos = self.mark()
+
+        # Check for positional arguments specified after keyword arguments in inline statements.
+        # Multiline statements are checked elsewhere.
+        if (
+            True
+            and self.loop("script_line_empty", False) is not None
+            and self.expect_production("statement") is not None
+            and self.loop("script_line_empty", True) is not None
+            and (element_value_list := self.expect_production("element_value_list"))
+            is not None
+        ):
+            values, _ = element_value_list
+
+            return KatSyntaxError(
+                "positional argument follows keyword argument", self.script, values[0],
+            )
+
+        self.reset(pos)
+
+        # Invalid parameter.
+        # This has to be located here because we want the above rules to first check for NEWLINE,
+        # to avoid matching valid elements.
+        if (
+            True
+            and self.expect_token("NAME") is not None
+            and self.expect_token("WHITESPACE") is not None
+            and self.expect_token("NAME") is not None
+            and self.expect_token("WHITESPACE") is not None
+            and self.expect_production("element_params") is not None
+            and (element_params := self.expect_production("element_params")) is not None
+        ):
+            arguments, _ = element_params
+            return KatSyntaxError("syntax error", self.script, arguments[0])
+
+        self.reset(pos)
+
+        # Invalid element (no name) or function (no opening parenthesis).
+        if (
+            True
+            and (DIRECTIVE := self.expect_token("NAME")) is not None
+            and self.expect_token("WHITESPACE") is not None
+            and self.expect_production("element_params") is not None
+            and self.expect_token("NEWLINE") is not None
+        ):
+            return KatMissingAfterDirective(self.script, DIRECTIVE)
+
+        self.reset(pos)
+
+        # Invalid function: space before parentheses (non-empty parameters).
+        if (
+            True
+            and self.expect_token("NAME") is not None
+            and (WHITESPACE := self.expect_token("WHITESPACE")) is not None
+            and self.expect_token("LPAREN") is not None
+            and self.loop("empty", False, True) is not None
+            and self.expect_production("function_params", True) is not None
+            and self.loop("empty", False, True) is not None
+            and self.expect_token("RPAREN") is not None
+        ):
+            return KatSyntaxError("space not allowed here", self.script, WHITESPACE)
+
+        self.reset(pos)
+
+        # Invalid function: space before parentheses (empty parameters).
+        if (
+            True
+            and self.expect_token("NAME") is not None
+            and (WHITESPACE := self.expect_token("WHITESPACE")) is not None
+            and self.expect_token("LPAREN") is not None
+            and self.loop("empty", False, True) is not None
+            and self.expect_token("RPAREN") is not None
+        ):
+            return KatSyntaxError("space not allowed here", self.script, WHITESPACE)
+
+        self.reset(pos)

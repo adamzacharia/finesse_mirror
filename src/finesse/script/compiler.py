@@ -689,6 +689,7 @@ class KatCompiler:
                     [[error.directive]],
                 )
 
+        # Nothing matched, so just reraise.
         raise error
 
 
