@@ -59,7 +59,7 @@ def test_cvalues_update_abcd(model_cavity):
     assert((out1['k00'] == out2['k00']).all())
     
     
-# See issue 273
+# See issue 275
 @pytest.mark.xfail(reason="issue 273")
 def test_cvalues_update_abcd_dummy_var(model_cavity):
     IFO = model_cavity
