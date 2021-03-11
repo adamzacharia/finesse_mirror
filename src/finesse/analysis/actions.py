@@ -23,6 +23,7 @@ from finesse.tree import TreeNode
 from finesse.solutions import BaseSolution
 from finesse.model import Model
 from finesse.parameter import GeometricParameter
+from finesse.element import ModelElement
 
 LOGGER = logging.getLogger(__name__)
 
@@ -390,10 +391,18 @@ class StepParamND(Action):
         self.post_step = post_step
         self.reset_parameter = reset_parameter
 
-        self.parameters = tuple(
-            p.full_name if isinstance(p, Parameter) else p for p in args[::3]
-        )
+        def process_input_parameter(p):
+            if isinstance(p, Parameter):
+                return p.full_name
+            elif isinstance(p, ModelElement):
+                return getattr(p, p.default_model_parameter).full_name
+            else:
+                return p
 
+        self.parameters = tuple(
+            process_input_parameter(p) for p in args[::3]
+        )
+        
         self.axes = tuple(np.atleast_1d(_).astype(np.float64) for _ in args[1::3])
         self.relative = np.array(args[2::3], dtype=np.float64)
         self.out_shape = tuple(np.size(_) for _ in self.axes)
