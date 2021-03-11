@@ -1080,11 +1080,6 @@ cdef class CarrierSignalMatrixSimulation:
             tree = forest.forest[tree_idx]
             self._setup_single_trace_tree(tree, set_tree_node_ids)
 
-        if self.trace_forest.N_trees:
-            LOGGER.info(
-                "Determined changing trace trees:%s", self.trace_forest
-            )
-
     cdef void _setup_single_trace_tree(self, TraceTree tree, bint set_tree_node_ids=True):
         cdef:
             TraceTree ltree = tree.left
@@ -1481,6 +1476,11 @@ cdef class CarrierSignalMatrixSimulation:
                 # they need the changing forest to be present for refill flag
                 self.trace_forest = model_trace_forest.make_changing_forest()
 
+                if self.trace_forest.N_trees:
+                    LOGGER.info(
+                        "Determined changing trace trees:%s", self.trace_forest
+                    )
+
                 # Get the nodes at which trees of the changing forest intersect
                 # with trees of the full forest which have different trace
                 # dependencies. These couplings will be potentially mismatched
@@ -1488,6 +1488,13 @@ cdef class CarrierSignalMatrixSimulation:
                 self.mismatched_node_couplings = self.trace_forest.find_intersection_couplings(
                     model_trace_forest
                 )
+
+                if self.mismatched_node_couplings:
+                    LOGGER.info(
+                        "Found changing mismatched node couplings: %s",
+                        [(n1.full_name, n2.full_name)
+                         for n1, n2 in self.mismatched_node_couplings]
+                    )
             else:
                 self.trace_forest = TraceForest(self.model)
         else:
