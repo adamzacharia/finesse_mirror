@@ -858,19 +858,8 @@ class KatParser:
 
         self.reset(pos)
 
-        # INVALID -> '[' array_values empty* ',' empty* ']'
-        if (
-            True
-            and self.expect_token("LBRACKET") is not None
-            and self.expect_production("array_values", multiline) is not None
-            and self.loop("empty", False, False) is not None
-            and (COMMA := self.expect_token("COMMA")) is not None
-            and self.loop("empty", False, False) is not None
-            and self.expect_token("RBRACKET") is not None
-        ):
-            raise KatSyntaxError(
-                "a value must follow a comma in an array", self.script, COMMA
-            )
+        if (error := self.expect_production("invalid_array", multiline)) is not None:
+            raise error
 
         self.reset(pos)
 
@@ -1001,5 +990,39 @@ class KatParser:
             and self.expect_token("RPAREN") is not None
         ):
             return KatSyntaxError("space not allowed here", self.script, WHITESPACE)
+
+        self.reset(pos)
+
+    @memoize
+    def invalid_array(self, multiline):
+        pos = self.mark()
+
+        # Invalid: trailing comma.
+        if (
+            True
+            and self.expect_token("LBRACKET") is not None
+            and self.expect_production("array_values", multiline) is not None
+            and self.loop("empty", False, False) is not None
+            and (COMMA := self.expect_token("COMMA")) is not None
+            and self.loop("empty", False, False) is not None
+            and self.expect_token("RBRACKET") is not None
+        ):
+            return KatSyntaxError(
+                "a value must follow a comma in an array", self.script, COMMA
+            )
+
+        self.reset(pos)
+
+        # Invalid: no comma as a delimiter.
+        if (
+            True
+            and self.expect_token("LBRACKET") is not None
+            and self.expect_production("array_values", multiline) is not None
+            and (empty := self.loop("empty", False, False)) is not None
+            and self.expect_production("array_values", multiline) is not None
+        ):
+            return KatSyntaxError(
+                "array values should be delimited by ','", self.script, empty[0]
+            )
 
         self.reset(pos)
