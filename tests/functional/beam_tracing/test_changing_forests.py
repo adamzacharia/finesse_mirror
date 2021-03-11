@@ -410,6 +410,44 @@ def test_changing_cavity_geometry_with_laser_gauss_disabled_forest(
         assert len(sim.mismatched_node_couplings) == 0
 
 
+def test_changing_itm_roc_with_laser_gauss_forest(cavity_model: Model):
+    """Check that the changing forest is the cavity forwards with laser gauss
+    set as highest priority. Also checks that ITM.p1.i -> ITM.p1.o is in the
+    mismatched node couplings as a special case (as these nodes aren't in
+    changing forest but coupling can still change when symmetrically tracing)."""
+    IFO = cavity_model
+    IFO.parse("gauss gL0 L0.p1.o q=-1+1j priority=1")
+
+    internal_cav_tree = ctracer.TraceTree.from_cavity(IFO.FP)
+    external_tree_out = ctracer.TraceTree.from_node(
+        IFO.ETM.p2.o, IFO.FP, symmetric=True, pre_node=IFO.ETM.p1.i,
+    )
+
+    expect_forest = [
+        internal_cav_tree,
+        external_tree_out,
+    ]
+
+    # Mismatch node couplings should occur on transmission through ITM in this case
+    # and also for front surface reflection due to symmetric tracing behaviour
+    expect_mm_couplings = (
+        (IFO.ITM.p1.i, IFO.ITM.p2.o),
+        (IFO.ITM.p2.i, IFO.ITM.p1.o),
+        (IFO.ITM.p1.i, IFO.ITM.p1.o),
+    )
+
+    IFO.ITM.Rcx.is_tunable = True
+    with IFO.built() as sim:
+        chng_forest = sim.trace_forest.forest
+
+        assert len(expect_forest) == len(chng_forest)
+        for tree1, tree2 in zip(expect_forest, chng_forest):
+            assert_trace_trees_equal(tree1, tree2)
+
+        assert len(sim.mismatched_node_couplings) == len(expect_mm_couplings)
+        assert set(sim.mismatched_node_couplings) == set(expect_mm_couplings)
+
+
 @pytest.mark.parametrize(
     "change_cav", ("gL0.w0x", "gL0.w0y", "gL0.zx", "gL0.zy"),
 )

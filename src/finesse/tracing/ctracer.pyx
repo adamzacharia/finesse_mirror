@@ -598,6 +598,9 @@ cdef class TraceForest:
     cpdef tuple find_intersection_couplings(self, TraceForest other=None):
         """Finds the node couplings at which trees with differing trace dependencies intersect.
 
+        This is used for getting all the possible mode mismatch couplings between a
+        changing (simulation) forest and the main model trace forest.
+
         Parameters
         ----------
         other : :class:`.TraceForest`
@@ -616,6 +619,9 @@ cdef class TraceForest:
             TraceTree tree
 
             list couplings = []
+
+        if not self.N_trees:
+            return ()
 
         for otree_idx in range(self.N_trees):
             tree = self.forest[otree_idx]
@@ -663,14 +669,62 @@ cdef class TraceForest:
                             except:
                                 pass
 
+        cdef tuple other_mrefls
+        cdef object[:, ::1] refl_abcd_sym_x
+        cdef object[:, ::1] refl_abcd_sym_y
         # If we're doing a symmetric trace then self-reflections from mirror-type components
         # can be potential mode mismatch couplings so need to add these too
         if self.symmetric:
-             couplings.extend(self.get_mirror_reflection_couplings())
+            couplings.extend(self.get_mirror_reflection_couplings())
+
+            # In addition, if the model trace forest is specified via other
+            # then we need to check for reflection couplings here which
+            # impinge against connectors with changing ABCDs as these will
+            # also be potential mode mismatch couplings
+            if other is not None:
+                other_mrefls = other.get_mirror_reflection_couplings(
+                    skip_dependencies=self.dependencies,
+                )
+
+                for node1, node2 in other_mrefls:
+                    comp = node1.component
+                    # Get the symbolic ABCDs upon reflection from the surface...
+                    refl_abcd_sym_x = comp.ABCD(
+                        node1, node2, "x", copy=False, symbolic=True
+                    )
+                    refl_abcd_sym_y = comp.ABCD(
+                        node1, node2, "y", copy=False, symbolic=True
+                    )
+
+                    # ... and check if they're changing, if so we have another
+                    # possible mode mismatch coupling which needs to be added
+                    if is_abcd_changing(refl_abcd_sym_x) or is_abcd_changing(refl_abcd_sym_y):
+                        couplings.append((node1, node2))
 
         return tuple(set(couplings))
 
-    cpdef tuple get_mirror_reflection_couplings(self, bint ignore_internal_cavities=True):
+    cpdef tuple get_mirror_reflection_couplings(
+        self,
+        bint ignore_internal_cavities=True,
+        list skip_dependencies=None,
+    ):
+        """Get the node couplings in the forest which correspond to self-reflections
+        from mirror-like components.
+
+        Parameters
+        ----------
+        ignore_internal_cavities : bool, default: True
+            Ignore the node couplings inside cavities.
+
+        skip_dependencies : list
+            Optional list of trees to skip based on their dependencies.
+
+        Returns
+        -------
+        couplings : tuple
+            A sequence of tuples consisting of the node1 -> node2 self
+            reflection couplings.
+        """
         cdef:
             Py_ssize_t tree_idx
             TraceTree tree
@@ -679,8 +733,14 @@ cdef class TraceForest:
 
         from finesse.components import Cavity
 
+        if skip_dependencies is None:
+            skip_dependencies = []
+
         for tree_idx in range(self.N_trees):
             tree = self.forest[tree_idx]
+
+            if tree.dependency in skip_dependencies:
+                continue
 
             if ignore_internal_cavities:
                 # The tree is an internal cavity tree itself so skip the whole thing

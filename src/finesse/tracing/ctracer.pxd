@@ -37,7 +37,11 @@ cdef class TraceForest:
     cpdef bint contains_space(self, object space)
 
     cpdef tuple find_intersection_couplings(self, TraceForest other=?)
-    cpdef tuple get_mirror_reflection_couplings(self, bint ignore_internal_cavities=?)
+    cpdef tuple get_mirror_reflection_couplings(
+        self,
+        bint ignore_internal_cavities=?,
+        list skip_dependencies=?,
+    )
 
     cdef void trim(self)
 
