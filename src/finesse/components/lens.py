@@ -192,7 +192,7 @@ class Lens(Connector):
 
         if isinstance(sim, CarrierSignalMatrixSimulation):
             _, is_changing = self._eval_parameters()
-            refill = self in sim.trace_forest.changing_components or len(is_changing)
+            refill = sim.is_component_in_mismatch_couplings(self) or len(is_changing)
 
             ws = LensWorkspace(self, sim, refill)
             # This assumes that nr1/nr2 cannot change during a simulation
@@ -207,8 +207,8 @@ class Lens(Connector):
             ws.signal.set_fill_function(self._fill_signal)
 
             if sim.is_modal:
-                ws.abcd_x = self.ABCD(self.p1.i, self.p1.o, "x", copy=False)
-                ws.abcd_y = self.ABCD(self.p1.i, self.p1.o, "y", copy=False)
+                ws.abcd_x = self.ABCD(self.p1.i, self.p2.o, "x", copy=False)
+                ws.abcd_y = self.ABCD(self.p1.i, self.p2.o, "y", copy=False)
 
                 # Set the coupling matrix information
                 # ABCDs are same in each direction

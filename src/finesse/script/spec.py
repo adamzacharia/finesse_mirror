@@ -296,6 +296,13 @@ class KatSpec(BaseSpec):
             {"setter": components.Modulator, "getter": components.Modulator},
         ),
         (
+            ("optical_bandpass", "obp"),
+            {
+                "setter": components.optical_bandpass.OpticalBandpassFilter,
+                "getter": components.optical_bandpass.OpticalBandpassFilter,
+            },
+        ),
+        (
             ("squeezer", "sq"),
             {"setter": components.Squeezer, "getter": components.Squeezer},
         ),
@@ -471,6 +478,7 @@ class KatSpec(BaseSpec):
         ("xaxis", {"setter": actions.Xaxis, "getter": actions.Xaxis}),
         ("x2axis", {"setter": actions.X2axis, "getter": actions.X2axis}),
         ("x3axis", {"setter": actions.X3axis, "getter": actions.X3axis}),
+        ("step", {"setter": actions.StepParamND, "getter": actions.StepParamND}),
         # Model physics.
         (
             "noise_analysis",

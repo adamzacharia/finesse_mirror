@@ -23,6 +23,7 @@ from finesse.tree import TreeNode
 from finesse.solutions import BaseSolution
 from finesse.model import Model
 from finesse.parameter import GeometricParameter
+from finesse.element import ModelElement
 
 LOGGER = logging.getLogger(__name__)
 
@@ -375,7 +376,29 @@ class LogModelAttribute(Action):
 
 
 class StepParamND(Action):
-    """An action that a parameter through the values in an array. Any number of parameters/array pairs can be specfied.
+    """An action that a parameter through the values in an array. Any number of
+    parameters/array pairs can be specfied.
+
+    Parameters
+    ----------
+    args : [Parameter, str], array, boolean
+        Expects 3 arguments per axis. The first is a full name of a Parameter or
+        a Parameter object. The second is an array of values to step this
+        parameter over, and lastly a boolean value to say whether this is a
+        relative step from the parameters initial value.
+
+    pre_step : Action, optional
+        An action to perform before the step is computed
+
+    post_step : Action, optional
+        An action to perform after the step is computed
+
+    reset_parameter : boolean, optional
+        When true this action will reset the all the parameters it changed to
+        the values before it ran.
+    
+    name : str
+        Name of the action, used to find the solution in the final output. 
     """
 
     def __init__(
@@ -386,14 +409,23 @@ class StepParamND(Action):
             raise Exception(
                 f"StepParamND requires triplet of input arguments parameter, array, relative_change not {args}"
             )
+        self.args = args
         self.pre_step = pre_step
         self.post_step = post_step
         self.reset_parameter = reset_parameter
 
-        self.parameters = tuple(
-            p.full_name if isinstance(p, Parameter) else p for p in args[::3]
-        )
+        def process_input_parameter(p):
+            if isinstance(p, Parameter):
+                return p.full_name
+            elif isinstance(p, ModelElement):
+                return getattr(p, p.default_model_parameter).full_name
+            else:
+                return p
 
+        self.parameters = tuple(
+            process_input_parameter(p) for p in args[::3]
+        )
+        
         self.axes = tuple(np.atleast_1d(_).astype(np.float64) for _ in args[1::3])
         self.relative = np.array(args[2::3], dtype=np.float64)
         self.out_shape = tuple(np.size(_) for _ in self.axes)
@@ -455,7 +487,10 @@ class StepParamND(Action):
             for i, param in zip(initial, state.sim.tunable_parameters):
                 param.value = i
 
-            # TODO (sjr) Still needs some careful testing...
+            # Ensure the __cvalue of each symbolic parameter gets reset accordingly
+            for param in state.sim.changing_parameters:
+                param._reset_cvalue()
+
             if any(
                 type(p) is GeometricParameter and p.is_symbolic
                 for p in state.sim.changing_parameters
@@ -689,15 +724,16 @@ class RunLocks(Action):
             state.sim.run_carrier()
             recompute = False
             for i in range(N):
-                acc = locks[i].accuracy
-                res = dws[i].get_output() - locks[i].offset
-                sol.results[i, 0, sol.iters] = res
-                if not (-acc <= res <= acc):
-                    # We'll need to recompute the carrier sim
-                    recompute = True
-                    feedback = locks[i].gain * res
-                    locks[i].feedback.value += feedback
-                    sol.results[i, 1, sol.iters] = feedback
+                if not locks[i].disabled:
+                    acc = locks[i].accuracy
+                    res = dws[i].get_output() - locks[i].offset
+                    sol.results[i, 0, sol.iters] = res
+                    if not (-acc <= res <= acc):
+                        # We'll need to recompute the carrier sim
+                        recompute = True
+                        feedback = locks[i].gain * res
+                        locks[i].feedback.value += feedback
+                        sol.results[i, 1, sol.iters] = feedback
 
         if recompute is True:
             if self.exception_on_fail:

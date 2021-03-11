@@ -52,6 +52,9 @@ FUNCTIONS = {
     "sqrt": lambda x: Operation("sqrt", np.sqrt, x),
     "radians": lambda x: Operation("radians", np.radians, x),
     "degrees": lambda x: Operation("degrees", np.degrees, x),
+    "linspace": lambda a, b, c: Operation("linspace", np.linspace, a, b, c),
+    "logspace": lambda a, b, c: Operation("logspace", np.logspace, a, b, c),
+    "geomspace": lambda a, b, c: Operation("geomspace", np.geomspace, a, b, c),
 }
 
 op_repr = {

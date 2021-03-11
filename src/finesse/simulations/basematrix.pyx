@@ -872,6 +872,7 @@ cdef class CarrierSignalMatrixSimulation:
         self.model = model
         self.name = name
         self.trace = NULL
+        self.mismatched_node_couplings = ()
         self.contingent_trace_forests = {}
         self.needs_reflag_changing_q = False
         self.do_matrix_solving = needs_matrix
@@ -1054,6 +1055,19 @@ cdef class CarrierSignalMatrixSimulation:
         for kws in self.to_scatter_matrix_compute:
             kws.flag_changing_knm_workspaces()
 
+    def is_component_in_mismatch_couplings(self, comp):
+        """Determines whether the connector `comp` is associated with any
+        of the node couplings in the stored potential mismatch couplings.
+
+        .. note::
+
+            This method can be replaced if connectors eventually use more
+            granular refill flags --- i.e. per coupling refill flags. Then
+            the check for refilling that coupling can simply include the
+            condition ``(from_node, to_node) in sim.mismatched_node_couplings``.
+        """
+        return any(node.component is comp for node, _ in self.mismatched_node_couplings)
+
     cdef void _setup_trace_forest(self, TraceForest forest=None, bint set_tree_node_ids=True):
         cdef:
             Py_ssize_t tree_idx
@@ -1065,11 +1079,6 @@ cdef class CarrierSignalMatrixSimulation:
         for tree_idx in range(forest.N_trees):
             tree = forest.forest[tree_idx]
             self._setup_single_trace_tree(tree, set_tree_node_ids)
-
-        if self.trace_forest.N_trees:
-            LOGGER.info(
-                "Determined changing trace trees:%s", self.trace_forest
-            )
 
     cdef void _setup_single_trace_tree(self, TraceTree tree, bint set_tree_node_ids=True):
         cdef:
@@ -1393,7 +1402,7 @@ cdef class CarrierSignalMatrixSimulation:
                     self.readout_workspaces.append(ws)
                     if rd.output_detectors:
                         self.detector_workspaces.append(ws)
-                        
+
         for det in self.model.detectors:
             ws = det._get_workspace(self)
 
@@ -1436,7 +1445,7 @@ cdef class CarrierSignalMatrixSimulation:
             ws.update_parameter_values()
 
     cdef initialise_trace_forest(self, optical_nodes):
-        cdef TraceForest model_trace_forest = self.model._trace_forest
+        cdef TraceForest model_trace_forest
         # Before we setup the workspaces some initial beam trace must be done
         # so that workspaces can initialise themselves
         if self.is_modal:
@@ -1448,6 +1457,7 @@ cdef class CarrierSignalMatrixSimulation:
                 self.model.sim_trace_config,
             )
             self.model.beam_trace(**self.model.sim_trace_config)
+            model_trace_forest = self.model._trace_forest
             self.retrace = self.model.retrace
             self.trace = <NodeBeamParam*> calloc(len(optical_nodes), sizeof(NodeBeamParam))
             if not self.trace:
@@ -1465,6 +1475,26 @@ cdef class CarrierSignalMatrixSimulation:
                 # that this is done before initialising connector workspaces as
                 # they need the changing forest to be present for refill flag
                 self.trace_forest = model_trace_forest.make_changing_forest()
+
+                if self.trace_forest.N_trees:
+                    LOGGER.info(
+                        "Determined changing trace trees:%s", self.trace_forest
+                    )
+
+                # Get the nodes at which trees of the changing forest intersect
+                # with trees of the full forest which have different trace
+                # dependencies. These couplings will be potentially mismatched
+                # during the simulation.
+                self.mismatched_node_couplings = self.trace_forest.find_intersection_couplings(
+                    model_trace_forest
+                )
+
+                if self.mismatched_node_couplings:
+                    LOGGER.info(
+                        "Found changing mismatched node couplings: %s",
+                        [(n1.full_name, n2.full_name)
+                         for n1, n2 in self.mismatched_node_couplings]
+                    )
             else:
                 self.trace_forest = TraceForest(self.model)
         else:

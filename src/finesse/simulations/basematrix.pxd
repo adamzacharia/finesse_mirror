@@ -133,6 +133,9 @@ cdef class CarrierSignalMatrixSimulation:
         # empty forest for any simulation in which geometric parameters
         # are not changing.
         readonly TraceForest trace_forest
+        # Node couplings which will have potential mode mismatches,
+        # determined from trace_forest via tree intersection searching
+        readonly tuple mismatched_node_couplings
         # A dict of {<tuple of newly unstable cavities> : <contingent TraceForest>}
         # required for when a scan results in a geometrically changing cavity becoming
         # unstable -> invalidating self.trace_forest temporarily for that data point

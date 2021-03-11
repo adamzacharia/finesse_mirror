@@ -21,6 +21,7 @@ from finesse.cymath.gaussbeam import transform_q
 from finesse.components import (
     Port,
     Node,
+    NodeDirection,
     Connector,
     Space,
     Surface,
@@ -1866,54 +1867,28 @@ class Model:
             Yields a pair of objects with any objects matching the
             predicate in between
             """
-            ports = []
+            items = []
             between = []
+            first_port_type = None
+            
             for i, x in enumerate(args):
+                if type(x) is str:
+                    x = model.elements[x]
+                    
                 if predicate(x):
+                    items.append(x)
+                else:
                     between.append(x)
-                else:
-                    ports.append(x)
-
-                if len(ports) == 2:
-                    yield tuple(ports), tuple(between)
-                    ports.pop(0)
+                    
+                if len(items) == 2:
+                    yield tuple(items), tuple(between)
+                    items.pop(0)
                     between.clear()
-
-        ports_used = []
-
-        for i, (pair, details) in enumerate(
-            grab_between(lambda x: isinstance(x, Number), args)
-        ):
-            ptype = None
-            port_pair = []
-            for i, item in enumerate(pair):
-                if isinstance(item, str):
-                    item = self.elements[item]
-
-                if isinstance(item, Port):
-                    port_pair.append(item)
-                elif isinstance(item, Node):
-                    port_pair.append(item.port)
-                elif isinstance(item, Connector):
-                    for p in item.ports:
-                        grab = (
-                            p not in ports_used
-                            and not p.is_connected
-                            and (ptype is None or ptype == p.type)
-                        )
-                        if grab:
-                            port_pair.append(p)
-                            ptype = p.type
-                            break
-
-                    if len(port_pair) != i + 1:
-                        raise Exception(
-                            f"Could not find an empty port to connect to at {item}"
-                        )
-                else:
-                    raise Exception(f"Could not handle {item} in linking")
-            self.connect(*port_pair, *details)
-            ports_used.extend(port_pair)
+                    
+        for i, (ports, details) in enumerate(
+                grab_between(lambda x: isinstance(x, (ModelElement, Port)), args)
+            ):
+            self.connect(*ports, *details)
 
     def connect(self, A, B, L=0, nr=1, *, delay=None, name=None, connector=None):
         """
@@ -1979,6 +1954,18 @@ class Model:
                 else:
                     self.add(item)
 
+        get_input_port = lambda ports: ports[0] if ports[0].nodes[0].direction == NodeDirection.INPUT else ports[1]
+        get_output_port = lambda ports: ports[1] if ports[0].nodes[0].direction == NodeDirection.INPUT else ports[0]
+        is_electronic_component = lambda obj: all(p.type == NodeType.ELECTRICAL for p in obj.ports)
+
+        def get_next_optical_port(obj):
+            for p in obj.ports:
+                if not p.is_connected:
+                    return p
+            raise Exception(
+                "No unconnected ports left at {}".format(obj.name)
+            )
+
         # Aim here is to try and be smart and accept some more user friendly
         # inputs rather than always specifying the port name.
         for i, obj in enumerate([A, B]):
@@ -1989,15 +1976,26 @@ class Model:
                 if Np == 1:
                     ports[i] = obj.ports[0]
                 elif Np > 1:
-                    for p in obj.ports:
-                        if not p.is_connected:
-                            ports[i] = p
-                            break
+                    if i == 0:
+                        if is_electronic_component(obj):
+                            if Np == 2:
+                                # if the first component is a two port electronics
+                                # grab the output port
+                                ports[i] = get_output_port(obj.ports)
+                            else:
+                                raise Exception(f"Must specify a port when connecting {A} as it has more than 1 port.")
+                        else:
+                            ports[i] = get_next_optical_port(obj)
+                    else:
+                        ptype = ports[0].type
 
-                    if ports[i] is None:
-                        raise Exception(
-                            "No unconnected ports left at {}".format(obj.name)
-                        )
+                        if ptype == NodeType.OPTICAL:
+                            # connecting from an optical port, so find the frst optical
+                            # port that isn't connected to anything else
+                            ports[i] = get_next_optical_port(obj)
+                        elif ptype == NodeType.ELECTRICAL:
+                            # connecting from an elec port, now find an input port
+                            ports[i] = get_input_port(obj.ports)
                 else:
                     raise Exception("Model element {} has no ports".format(obj.name))
             else:
