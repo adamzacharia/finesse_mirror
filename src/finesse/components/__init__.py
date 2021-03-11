@@ -13,6 +13,7 @@ from .beamsplitter import Beamsplitter
 from .cavity import Cavity
 from .gauss import Gauss
 from .directional_beamsplitter import DirectionalBeamsplitter
+from .optical_bandpass import OpticalBandpassFilter
 from .isolator import Isolator
 from .laser import Laser
 from .lens import Lens
@@ -48,6 +49,7 @@ __all__ = (
     "Cavity",
     "Gauss",
     "DirectionalBeamsplitter",
+    "OpticalBandpassFilter",
     "Isolator",
     "Laser",
     "Lens",

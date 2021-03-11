@@ -313,6 +313,7 @@ class KatSpec(BaseSpec):
         ("readout_dc", components.ReadoutDC),
         ("readout_rf", components.ReadoutRF),
         (("variable", "var"), components.Variable),
+        (("optical_bandpass", "obp"), components.optical_bandpass.OpticalBandpassFilter),
         # Detectors.
         (("amplitude_detector", "ad"), detectors.AmplitudeDetector),
         (("beam_property_detector", "bp"), detectors.BeamPropertyDetector),
