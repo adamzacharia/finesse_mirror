@@ -3,28 +3,28 @@ import pytest
 from finesse.detectors import KnmDetector
 
 
-# See issue 273
-# related to multiple runs of simulations and resetting of the parameters and ABCD state
-
 @pytest.fixture()
 def model_cavity():
     IFO = finesse.Model()
-    IFO.parse("""
-    l L0 P=3
-    s s0 L0.p1 ITM.p1
-    m ITM T=7m L=37.5u Rc=-5580
-    s LY ITM.p2 ETM.p1 L=10k
-    m ETM T=6u L=37.5u Rc=5580
-    var dummy 6000
-    cav ARM ITM.p2
-    """)
+    IFO.parse(
+        """
+        l L0 P=3
+        s s0 L0.p1 ITM.p1
+        m ITM T=7m L=37.5u Rc=-5580
+        s LY ITM.p2 ETM.p1 L=10k
+        m ETM T=6u L=37.5u Rc=5580
+        var dummy 6000
+        cav ARM ITM.p2
+        """
+    )
     return IFO.deepcopy()
 
-@pytest.mark.parametrize('mirror', ('ETM', 'ITM'))
-@pytest.mark.parametrize('direction', ('x', 'y'))
-@pytest.mark.parametrize('node1', (1, 2))
-@pytest.mark.parametrize('node2', (1, 2))
-@pytest.mark.parametrize('dummy', (True, False))
+
+@pytest.mark.parametrize("mirror", ("ETM", "ITM"))
+@pytest.mark.parametrize("direction", ("x", "y"))
+@pytest.mark.parametrize("node1", (1, 2))
+@pytest.mark.parametrize("node2", (1, 2))
+@pytest.mark.parametrize("dummy", (True, False))
 def test_ABCDs_xaxis_reset(model_cavity, mirror, direction, node1, node2, dummy):
     if dummy:
         # use dummy variable to scan RoCs instead
@@ -36,15 +36,13 @@ def test_ABCDs_xaxis_reset(model_cavity, mirror, direction, node1, node2, dummy)
     model_cavity.ETM.Rcy = model_cavity.ETM.Rcx.ref
     model_cavity.ITM.Rcx = -1 * model_cavity.ETM.Rcx.ref
     model_cavity.ITM.Rcy = -1 * model_cavity.ETM.Rcx.ref
-    
+
     m1 = model_cavity.elements[mirror].ABCD(node1, node2, direction=direction).copy()
-    model_cavity.run()         
+    model_cavity.run()
     m2 = model_cavity.elements[mirror].ABCD(node1, node2, direction=direction).copy()
-    assert((m1==m2).all())
-    
-    
-# See issue 273
-# related to cvalues not getting updated in parameter
+    assert (m1 == m2).all()
+
+
 def test_cvalues_update_abcd(model_cavity):
     IFO = model_cavity
     IFO.ETM.Rcy = IFO.ETM.Rcx.ref
@@ -56,11 +54,9 @@ def test_cvalues_update_abcd(model_cavity):
 
     out1 = IFO.run()
     out2 = IFO.run()
-    assert((out1['k00'] == out2['k00']).all())
-    
-    
-# See issue 275
-@pytest.mark.xfail(reason="issue 273")
+    assert (out1["k00"] == out2["k00"]).all()
+
+
 def test_cvalues_update_abcd_dummy_var(model_cavity):
     IFO = model_cavity
     IFO.ETM.Rcx = IFO.dummy.value.ref
@@ -73,4 +69,4 @@ def test_cvalues_update_abcd_dummy_var(model_cavity):
 
     out1 = IFO.run()
     out2 = IFO.run()
-    assert((out1['k00'] == out2['k00']).all())
+    assert (out1["k00"] == out2["k00"]).all()
