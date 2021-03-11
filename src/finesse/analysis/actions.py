@@ -701,15 +701,16 @@ class RunLocks(Action):
             state.sim.run_carrier()
             recompute = False
             for i in range(N):
-                acc = locks[i].accuracy
-                res = dws[i].get_output() - locks[i].offset
-                sol.results[i, 0, sol.iters] = res
-                if not (-acc <= res <= acc):
-                    # We'll need to recompute the carrier sim
-                    recompute = True
-                    feedback = locks[i].gain * res
-                    locks[i].feedback.value += feedback
-                    sol.results[i, 1, sol.iters] = feedback
+                if not locks[i].disabled:
+                    acc = locks[i].accuracy
+                    res = dws[i].get_output() - locks[i].offset
+                    sol.results[i, 0, sol.iters] = res
+                    if not (-acc <= res <= acc):
+                        # We'll need to recompute the carrier sim
+                        recompute = True
+                        feedback = locks[i].gain * res
+                        locks[i].feedback.value += feedback
+                        sol.results[i, 1, sol.iters] = feedback
 
         if recompute is True:
             if self.exception_on_fail:

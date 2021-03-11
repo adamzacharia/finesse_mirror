@@ -12,6 +12,7 @@ from finesse.analysis.beamtrace import (
     abcd,
 )
 
+from .actions import Action
 
 __all__ = (
     "noxaxis",
@@ -20,4 +21,5 @@ __all__ = (
     "x3axis",
     "beam_trace",
     "abcd",
+    "Action"
 )
