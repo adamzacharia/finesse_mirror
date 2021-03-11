@@ -4,18 +4,10 @@ from ....util import dedent_multiline
 
 @pytest.fixture
 def compiler(compiler):
-    # Register a command.
+    cmd = lambda a=None, b=None, c=None, d=None: None
     compiler.spec.register_command(
-        "fake_command",
-        lambda a=None, b=None, c=None, d=None: None,
-        {
-            "singular": True,
-            "callspec": {},
-            "setter_proxy": lambda: None,
-            "getter_proxy": lambda: None,
-        },
+        "fake_command", {"setter": cmd, "getter": cmd, "singular": True},
     )
-
     return compiler
 
 

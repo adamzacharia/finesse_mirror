@@ -4,18 +4,14 @@ from ....util import dedent_multiline
 
 @pytest.fixture
 def compiler(compiler):
-    # Register some elements.
+    element = lambda a=None, b=None, c=None, d=None: None
     compiler.spec.register_element(
-        "fake_element1", lambda a=None, b=None, c=None, d=None: None
+        "fake_element1", {"setter": element, "getter": element}
     )
     compiler.spec.register_element(
-        "fake_element2", lambda a=None, b=None, c=None, d=None: None
+        "fake_element2", {"setter": element, "getter": element}
     )
-
-    # Register some constants.
     compiler.spec.constants = {"A": 1, "B": "2", "C": object, "D": lambda: "hi"}
-
-    # Register some keywords.
     compiler.spec.keywords = {"E", "F", "G", "H"}
 
     return compiler

@@ -11,16 +11,12 @@ def compiler(compiler, fake_element_cls, fake_binop_cls, fake_unop_cls):
     def set_command(model, args, kwargs):
         command(*args, **kwargs)
 
-    compiler.spec.register_element("fake_element", fake_element_cls)
+    compiler.spec.register_element(
+        "fake_element", {"setter": fake_element_cls, "getter": fake_element_cls}
+    )
     compiler.spec.register_command(
         "fake_command",
-        set_command,
-        {
-            "singular": True,
-            "callspec": {},
-            "setter_proxy": set_command,
-            "getter_proxy": lambda: None,
-        },
+        {"setter": set_command, "getter": lambda: None, "singular": True,},
     )
     # Have to use real Finesse operators here because the builder matches against Finesse
     # operations.

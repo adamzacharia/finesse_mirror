@@ -1,4 +1,5 @@
 from .model import run, info, path, graph, mismatches, trace, trace_animation
+from .docs import syntax
 from .config import config, config_edit, config_reset
 from .script import convert
 from .debug import debug
@@ -23,6 +24,7 @@ __all__ = (
     "mismatches",
     "trace",
     "trace_animation",
+    "syntax",
     "config",
     "config_edit",
     "config_reset",

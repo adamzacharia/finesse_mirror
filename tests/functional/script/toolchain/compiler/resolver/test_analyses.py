@@ -6,8 +6,10 @@ from ....util import dedent_multiline
 
 @pytest.fixture
 def compiler(compiler):
-    compiler.spec.register_analysis("fake_analysis", lambda a: None)
-
+    analysis = lambda a: None
+    compiler.spec.register_analysis(
+        "fake_analysis", {"setter": analysis, "getter": analysis}
+    )
     return compiler
 
 

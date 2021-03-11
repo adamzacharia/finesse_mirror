@@ -12,10 +12,19 @@ def unbuilder(
     fake_detector_cls,
     fake_analysis_cls,
 ):
-    unbuilder.spec.register_element(("fake_element",), fake_element_cls)
-    unbuilder.spec.register_element(("fake_noparam",), fake_element_noparam_cls)
-    unbuilder.spec.register_element(("fake_detector",), fake_detector_cls)
-    unbuilder.spec.register_analysis(("fake_analysis",), fake_analysis_cls)
+    unbuilder.spec.register_element(
+        ("fake_element",), {"setter": fake_element_cls, "getter": fake_element_cls}
+    )
+    unbuilder.spec.register_element(
+        ("fake_noparam",),
+        {"setter": fake_element_noparam_cls, "getter": fake_element_noparam_cls},
+    )
+    unbuilder.spec.register_element(
+        ("fake_detector",), {"setter": fake_detector_cls, "getter": fake_detector_cls}
+    )
+    unbuilder.spec.register_analysis(
+        ("fake_analysis",), {"setter": fake_analysis_cls, "getter": fake_analysis_cls}
+    )
     unbuilder.spec.binary_operators["+"] = OPERATORS["__add__"]
     unbuilder.spec.binary_operators["-"] = OPERATORS["__sub__"]
     unbuilder.spec.unary_operators["+"] = FUNCTIONS["pos"]

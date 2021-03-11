@@ -23,44 +23,16 @@ class BaseAdapter(metaclass=abc.ABCMeta):
         archival mode. The last is considered the short form name and used in default dump mode. Any
         other specified aliases are only supported for parsing.
 
-    ptype : type
-        The Python type this instruction interacts with. This is used to build Python objects for
-        elements, analyses, etc., and to set values in the model for commands. It is also used as
-        the source for the supported parameters and documentation for kat script dumping and syntax
-        documentation.
+    setter : type
+        The Python setter type for this instruction. This is used to build Python objects for
+        elements, analyses, etc., and to set values in the model for commands.
+
+    getter : type, optional
+        The Python getter type for this instruction. This is used to retrieve the object's current
+        parameter values to generate its kat script representation.
 
     singular : bool
         Whether the instruction can only be specified once per script.
-
-    callspec : mapping
-        Specification to define how parameters are dumped. This should be a mapping containing:
-
-            exclude
-                A list of parameter names to exclude from those found in the signature of `ptype`.
-                Note that `self` is by default excluded from the list of parameter values.
-
-    arg_proxy_map : ordered mapping, optional
-        An ordered mapping of constructor argument names to a tuple containing the positional and
-        keyword arguments to create a corresponding :py:class:`inspect.Parameter` object.
-
-        This map is used when dumping an object to kat script as an alternative to the default
-        mechanism of inspecting the Python object's signature to determine which of its attributes
-        to dump. When specified, only the attributes corresponding to entries in this map are
-        dumped. This mapping lets the kat script generator behave as if that argument really were
-        part of the constructor's signature.
-
-        For example, it may be useful to dump the attribute `w0` from an object but represent it as
-        proxy argument `winit` in the corresponding kat script command. In this case, a fake
-        :py:class:`inspect.Parameter` is created using the definition in this map to represent the
-        parameter `winit`. The entry in the mapping would then be
-        ``"winit": (("w0", inspect.Parameter.POSITIONAL_OR_KEYWORD), {})``.
-
-        It is also possible to proxy variadic arguments to different fields. For example, the
-        following entry would remap `kwargs` to the attribute `_specified_params`:
-        ``"kwargs": (("_specified_params", inspect.Parameter.VAR_KEYWORD), {})``.
-
-        Note: when a parameter has no explicit default value, the keyword-only argument `default`
-        should be left out or set to :py:attr:`inspect.Parameter.empty`.
 
     build_last : bool, optional
         Whether to build the Python object last, regardless of dependencies. This is useful for
@@ -69,7 +41,8 @@ class BaseAdapter(metaclass=abc.ABCMeta):
         flag will be built first. Defaults to False.
 
     can_dump : bool, optional
-        Whether the underlying ptype can be dumped when generating kat script. Defaults to True.
+        Whether the underlying object/field can be dumped when generating kat script. Defaults to
+        True.
 
     Raises
     ------
@@ -80,10 +53,9 @@ class BaseAdapter(metaclass=abc.ABCMeta):
     def __init__(
         self,
         aliases,
-        ptype,
-        singular,
-        callspec,
-        arg_proxy_map=None,
+        setter,
+        getter=None,
+        singular=False,
         build_last=False,
         can_dump=True,
     ):
@@ -93,14 +65,16 @@ class BaseAdapter(metaclass=abc.ABCMeta):
         if len(aliases) < 1:
             raise ValueError("At least one alias must be specified in 'aliases'")
 
+        if can_dump:
+            if getter is None:
+                raise ValueError(
+                    f"{self!r} requires getter to be set if can_dump is True"
+                )
+
         self.aliases = aliases
-        self.ptype = ptype
+        self.setter = setter
+        self.getter = getter
         self.singular = singular
-
-        # Ensure default keys are present.
-        self.callspec = {**{"exclude": []}, **callspec}
-
-        self._arg_proxy_map = arg_proxy_map
         self.build_last = build_last
         self.can_dump = can_dump
 
@@ -129,7 +103,7 @@ class BaseAdapter(metaclass=abc.ABCMeta):
         This assumes that classes contain the documentation for the `__init__` method, in line with
         the Numpydoc convention.
         """
-        docstring_type = self.ptype
+        docstring_type = self.setter
 
         if isinstance(docstring_type, property):
             # By convention, properties are documented in the getter.
@@ -138,9 +112,9 @@ class BaseAdapter(metaclass=abc.ABCMeta):
         return docstring_type
 
     @property
-    def signature_type(self):
+    def call_signature_type(self):
         """Type to use to get the Python object's call signature."""
-        signature_type = self.ptype
+        signature_type = self.setter
 
         if inspect.isclass(signature_type):
             # Use the init method.
@@ -151,103 +125,80 @@ class BaseAdapter(metaclass=abc.ABCMeta):
 
         return signature_type
 
-    @property
-    def signature_type_excluded_args(self):
-        """Arguments to exclude from those found in the Python object's signature.
-
-        Returns
-        -------
-        sequence
-            Sequence of strings representing the names of parameters to exclude.
-        """
-        return self.callspec["exclude"]
-
-    @property
-    def signature(self):
+    def call_signature(self, exclude_name=False):
         """The call signature of the corresponding Python object constructor.
 
         This is an ordered mapping of the Python object's supported parameters to
-        :py:class:`inspect.Parameter` objects, with any excluded arguments defined in
-        :attr:`.callspec` removed.
+        :py:class:`inspect.Parameter` objects.
+
+        Parameters
+        ----------
+        exclude_name : bool, optional
+            Exclude the `name` parameter. This is useful for code that already handles the name
+            separately. Defaults to `False`.
 
         Returns
         -------
         :py:class:`inspect.Signature`
             The Python object constructor's pseudo-signature.
         """
-        sig = inspect.signature(self.signature_type)
+        sig = inspect.signature(self.call_signature_type)
+
+        exclude = ["self"]
+        if exclude_name:
+            exclude.append("name")
 
         parameters = []
         for name, parameter in sig.parameters.items():
-            if name in self.signature_type_excluded_args:
+            if name in exclude:
                 continue
             parameters.append(parameter)
 
         return sig.replace(parameters=parameters)
 
     @property
-    def signature_positional_args(self):
-        """Ordered mapping of the Python object's supported positional parameters."""
-        return {
-            name: param
-            for name, param in self.signature.parameters.items()
-            if param.kind
-            in (
-                inspect.Parameter.POSITIONAL_ONLY,
-                inspect.Parameter.POSITIONAL_OR_KEYWORD,
-            )
-        }
+    def dump_signature_type(self):
+        signature_type = self.getter
 
-    @property
-    def signature_keyword_args(self):
-        """Ordered mapping of the Python object's supported keyword parameters."""
-        return {
-            name: param
-            for name, param in self.signature.parameters.items()
-            if param.kind
-            in (inspect.Parameter.POSITIONAL_OR_KEYWORD, inspect.Parameter.KEYWORD_ONLY)
-        }
+        if inspect.isclass(signature_type):
+            # Use the init method.
+            signature_type = signature_type.__init__
+        elif isinstance(signature_type, property):
+            # Use the getter's signature.
+            signature_type = signature_type.fget
 
-    @property
-    def signature_variadic_params(self):
-        """Ordered mapping of the Python object's supported variadic parameters."""
-        return {
-            name: param
-            for name, param in self.signature.parameters.items()
-            if param.kind
-            in (inspect.Parameter.VAR_POSITIONAL, inspect.Parameter.VAR_KEYWORD)
-        }
+        return signature_type
 
-    @property
-    def proxy_signature(self):
+    def dump_signature(self, exclude_name=False):
         """The Python object constructor call signature as available to the generator.
-
-        Usually, this just returns the same value as :meth:`.signature`; however, if an argument
-        proxy map has been specified in this adapter, it will instead build and return a signature
-        object using only what is defined there.
 
         This is used when generating kat script for the corresponding Python object and may exclude
         or include parameters found or not found in the real Python object constructor, e.g. to
         allow a kat script command to use different arguments to that of the Python API.
 
+        Parameters
+        ----------
+        exclude_name : bool, optional
+            Exclude the `name` parameter. This is useful for code that already handles the name
+            separately. Defaults to `False`.
+
         Returns
         -------
-        :py:class:`inspect.Signature`
-            The Python object constructor's pseudo-signature.
+        :py:class:`inspect.Signature` The Python object constructor's pseudo-signature.
         """
-        if self._arg_proxy_map is None:
-            return self.signature
+        sig = inspect.signature(self.dump_signature_type)
 
-        LOGGER.debug(
-            f"{self!r} defines an argument proxy map which overrides the default signature"
-        )
+        exclude = ["self"]
+        if exclude_name:
+            exclude.append("name")
 
-        parameters = [
-            inspect.Parameter(*args, **kwargs)
-            for args, kwargs in self._arg_proxy_map.values()
-        ]
+        parameters = []
+        for name, parameter in sig.parameters.items():
+            if name in exclude:
+                continue
+            parameters.append(parameter)
 
-        return inspect.Signature(parameters)
+        return sig.replace(parameters=parameters)
 
     def __repr__(self):
         return f"<{self.__class__.__name__}.{self.full_name} @ {hex(id(self))}>"
@@ -257,19 +208,30 @@ class ModelObject(BaseAdapter, metaclass=abc.ABCMeta):
     """Mixin for adapters that control Python objects directly (e.g. elements)."""
 
     def compile(self, args, kwargs):
-        return self.ptype(*args, **kwargs)
+        return self.setter(*args, **kwargs)
+
+
+class ElementAdapter(ModelObject, BaseAdapter):
+    """Adapter for elements.
+
+    Implements a `compile` method create an element.
+    """
+
+    def apply(self, model, item):
+        model.add(item)
 
     def get(self, item):
         if not self.can_dump:
             LOGGER.debug(f"{self!r} has no kat script representation")
             return
 
+        element_name = None
         kwargs = {}
-        for arg, param in self.proxy_signature.parameters.items():
+        for arg, param in self.dump_signature().parameters.items():
             name = param.name
             try:
                 # Try to get the attribute value.
-                kwargs[name] = getattr(item, name)
+                value = getattr(item, name)
             except AttributeError as e:
                 if param.kind not in (
                     inspect.Parameter.VAR_POSITIONAL,
@@ -285,22 +247,12 @@ class ModelObject(BaseAdapter, metaclass=abc.ABCMeta):
                     f"use instead of '{name}'."
                 ) from e
 
-        return [], kwargs
+            if name == "name":
+                element_name = value
+            else:
+                kwargs[name] = value
 
-
-class ElementAdapter(ModelObject, BaseAdapter):
-    """Adapter for elements.
-
-    Implements a `compile` method create an element.
-    """
-
-    def __init__(self, *args, **kwargs):
-        super().__init__(
-            *args, singular=False, callspec={"exclude": ["self", "name"]}, **kwargs,
-        )
-
-    def apply(self, model, item):
-        model.add(item)
+        return element_name, [], kwargs
 
 
 class CommandAdapter(BaseAdapter):
@@ -309,32 +261,15 @@ class CommandAdapter(BaseAdapter):
     Commands set properties of a :class:`.Model`.
     """
 
-    def __init__(self, *args, setter_proxy, getter_proxy=None, can_dump=True, **kwargs):
-        super().__init__(*args, can_dump=can_dump, **kwargs)
-
-        if can_dump:
-            if getter_proxy is None:
-                raise ValueError(f"{self!r} requires `getter_proxy` if can_dump=True")
-
-        self.getter_proxy = getter_proxy
-        self.setter_proxy = setter_proxy
-
     def apply(self, model, allargs):
-        """The "setter" for the equivalent Python type.
-
-        Parameters
-        ----------
-        model : :class:`.Model`
-            The model to use to execute this instruction.
-        """
-        return self.setter_proxy(model, *allargs)
+        return self.setter(model, *allargs)
 
     def get(self, model):
         if not self.can_dump:
             LOGGER.debug(f"{self!r} has no kat script representation")
             return []
 
-        proxies = self.getter_proxy(model)
+        proxies = self.getter(model)
 
         if proxies is None:
             LOGGER.debug(f"skipping serialisation of empty {self!r} value")
@@ -346,20 +281,38 @@ class CommandAdapter(BaseAdapter):
 class AnalysisAdapter(ModelObject, BaseAdapter):
     """Adapter for analyses."""
 
-    def __init__(self, *args, **kwargs):
-        super().__init__(
-            *args, singular=False, callspec={"exclude": ["self"]}, **kwargs,
-        )
-
     def apply(self, model, item):
-        """The "setter" for the equivalent Python type.
-
-        Parameters
-        ----------
-        model : :class:`.Model`
-            The model to use to execute this instruction.
-        """
         model.analysis = item
+
+    def get(self, item):
+        if not self.can_dump:
+            LOGGER.debug(f"{self!r} has no kat script representation")
+            return
+
+        kwargs = {}
+        for arg, param in self.dump_signature().parameters.items():
+            name = param.name
+            try:
+                # Try to get the attribute value.
+                value = getattr(item, name)
+            except AttributeError as e:
+                if param.kind not in (
+                    inspect.Parameter.VAR_POSITIONAL,
+                    inspect.Parameter.VAR_KEYWORD,
+                ):
+                    raise
+
+                raise RuntimeError(
+                    f"Adapter '{self}' defines variadic argument '{name}' but the corresponding "
+                    f"item '{item!r}' has no attribute {name}. This attribute is required in "
+                    f"order to allow generation of kat script. Alternatively, an `arg_proxy_map` "
+                    f"can be specified in the adapter constructor to define a proxy attribute to "
+                    f"use instead of '{name}'."
+                ) from e
+
+            kwargs[name] = value
+
+        return [], kwargs
 
 
 class CommandProxy:
