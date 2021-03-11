@@ -453,6 +453,7 @@ class KatSpec(BaseSpec):
         ("xaxis", actions.Xaxis),
         ("x2axis", actions.X2axis),
         ("x3axis", actions.X3axis),
+        ("step", actions.StepParamND),
         # Model physics.
         ("noise_analysis", noise.NoiseAnalysis),
         ("abcd", actions.ABCD),

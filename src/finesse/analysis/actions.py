@@ -376,7 +376,29 @@ class LogModelAttribute(Action):
 
 
 class StepParamND(Action):
-    """An action that a parameter through the values in an array. Any number of parameters/array pairs can be specfied.
+    """An action that a parameter through the values in an array. Any number of
+    parameters/array pairs can be specfied.
+
+    Parameters
+    ----------
+    args : [Parameter, str], array, boolean
+        Expects 3 arguments per axis. The first is a full name of a Parameter or
+        a Parameter object. The second is an array of values to step this
+        parameter over, and lastly a boolean value to say whether this is a
+        relative step from the parameters initial value.
+
+    pre_step : Action, optional
+        An action to perform before the step is computed
+
+    post_step : Action, optional
+        An action to perform after the step is computed
+
+    reset_parameter : boolean, optional
+        When true this action will reset the all the parameters it changed to
+        the values before it ran.
+    
+    name : str
+        Name of the action, used to find the solution in the final output. 
     """
 
     def __init__(
@@ -387,6 +409,7 @@ class StepParamND(Action):
             raise Exception(
                 f"StepParamND requires triplet of input arguments parameter, array, relative_change not {args}"
             )
+        self.args = args
         self.pre_step = pre_step
         self.post_step = post_step
         self.reset_parameter = reset_parameter
