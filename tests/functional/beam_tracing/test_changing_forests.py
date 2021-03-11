@@ -71,6 +71,10 @@ def test_changing_cavity_geometry_forest(cavity_model: Model, change):
         for tree1, tree2 in zip(expect_forest, chng_forest):
             assert_trace_trees_equal(tree1, tree2)
 
+        # Only a single Cavity dependency so shouldn't be any
+        # mismatch node couplings present
+        assert len(sim.mismatched_node_couplings) == 0
+
 
 @pytest.mark.parametrize(
     "change", ("ITM.phi", "ETM.phi", "ITM.R", "ETM.T", "ITM.xbeta", "ETM.ybeta"),
@@ -87,6 +91,7 @@ def test_changing_non_geometric_cavity_parameter_forest(cavity_model: Model, cha
         chng_forest = sim.trace_forest.forest
 
         assert len(chng_forest) == 0
+        assert len(sim.mismatched_node_couplings) == 0
 
 
 def test_changing_post_cavity_space_length_forest(cavity_model: Model):
@@ -108,6 +113,8 @@ def test_changing_post_cavity_space_length_forest(cavity_model: Model):
         assert len(expect_forest) == len(chng_forest)
         for tree1, tree2 in zip(expect_forest, chng_forest):
             assert_trace_trees_equal(tree1, tree2)
+
+        assert len(sim.mismatched_node_couplings) == 0
 
 
 def test_changing_pre_cavity_space_length_forest(cavity_model: Model):
@@ -136,6 +143,8 @@ def test_changing_pre_cavity_space_length_forest(cavity_model: Model):
         for tree1, tree2 in zip(expect_forest, chng_forest):
             assert_trace_trees_equal(tree1, tree2)
 
+        assert len(sim.mismatched_node_couplings) == 0
+
 
 def test_changing_pre_bs_space_length_forest(cavity_model: Model):
     """Check that the changing forest is just the tree from the BS
@@ -156,6 +165,8 @@ def test_changing_pre_bs_space_length_forest(cavity_model: Model):
         assert len(expect_forest) == len(chng_forest)
         for tree1, tree2 in zip(expect_forest, chng_forest):
             assert_trace_trees_equal(tree1, tree2)
+
+        assert len(sim.mismatched_node_couplings) == 0
 
 
 ##### Adding a Gauss at the laser for extra complexity #####
@@ -188,6 +199,14 @@ def test_changing_cavity_geometry_with_laser_gauss_forest(cavity_model: Model, c
         external_tree_back,
     ]
 
+    # Mismatch node couplings should occur on transmission through BS1 in this case
+    expect_mm_couplings = (
+        (IFO.BS1.p1.i, IFO.BS1.p3.o),
+        (IFO.BS1.p3.i, IFO.BS1.p1.o),
+        (IFO.BS1.p2.i, IFO.BS1.p4.o),
+        (IFO.BS1.p4.i, IFO.BS1.p2.o),
+    )
+
     comp, param = change.split(".")
     pchange = getattr(IFO.elements[comp], param)
     pchange.is_tunable = True
@@ -197,6 +216,9 @@ def test_changing_cavity_geometry_with_laser_gauss_forest(cavity_model: Model, c
         assert len(expect_forest) == len(chng_forest)
         for tree1, tree2 in zip(expect_forest, chng_forest):
             assert_trace_trees_equal(tree1, tree2)
+
+        assert len(sim.mismatched_node_couplings) == len(expect_mm_couplings)
+        assert set(sim.mismatched_node_couplings) == set(expect_mm_couplings)
 
 
 def test_changing_pre_bs_space_length_with_laser_gauss_forest(cavity_model: Model):
@@ -211,6 +233,14 @@ def test_changing_pre_bs_space_length_with_laser_gauss_forest(cavity_model: Mode
 
     expect_forest = [gauss_tree_forward]
 
+    # Mismatch node couplings should occur on transmission through BS1 in this case
+    expect_mm_couplings = (
+        (IFO.BS1.p1.i, IFO.BS1.p3.o),
+        (IFO.BS1.p3.i, IFO.BS1.p1.o),
+        (IFO.BS1.p2.i, IFO.BS1.p4.o),
+        (IFO.BS1.p4.i, IFO.BS1.p2.o),
+    )
+
     pchange = IFO.elements["s_in"].L
     pchange.is_tunable = True
     with IFO.built() as sim:
@@ -219,6 +249,9 @@ def test_changing_pre_bs_space_length_with_laser_gauss_forest(cavity_model: Mode
         assert len(expect_forest) == len(chng_forest)
         for tree1, tree2 in zip(expect_forest, chng_forest):
             assert_trace_trees_equal(tree1, tree2)
+
+        assert len(sim.mismatched_node_couplings) == len(expect_mm_couplings)
+        assert set(sim.mismatched_node_couplings) == set(expect_mm_couplings)
 
 
 @pytest.mark.parametrize(
@@ -236,6 +269,14 @@ def test_changing_laser_gauss_forest(cavity_model: Model, change):
 
     expect_forest = [gauss_tree_forward]
 
+    # Mismatch node couplings should occur on transmission through BS1 in this case
+    expect_mm_couplings = (
+        (IFO.BS1.p1.i, IFO.BS1.p3.o),
+        (IFO.BS1.p3.i, IFO.BS1.p1.o),
+        (IFO.BS1.p2.i, IFO.BS1.p4.o),
+        (IFO.BS1.p4.i, IFO.BS1.p2.o),
+    )
+
     comp, param = change.split(".")
     pchange = getattr(IFO.elements[comp], param)
     pchange.is_tunable = True
@@ -245,6 +286,9 @@ def test_changing_laser_gauss_forest(cavity_model: Model, change):
         assert len(expect_forest) == len(chng_forest)
         for tree1, tree2 in zip(expect_forest, chng_forest):
             assert_trace_trees_equal(tree1, tree2)
+
+        assert len(sim.mismatched_node_couplings) == len(expect_mm_couplings)
+        assert set(sim.mismatched_node_couplings) == set(expect_mm_couplings)
 
 
 def test_changing_bs_roc_with_cavity_priority_forest(cavity_model: Model):
@@ -262,6 +306,14 @@ def test_changing_bs_roc_with_cavity_priority_forest(cavity_model: Model):
 
     expect_forest = [to_as_port_tree, to_y_port_tree]
 
+    # Mismatch node couplings should occur on transmission through BS1 in this case
+    expect_mm_couplings = (
+        (IFO.BS1.p1.i, IFO.BS1.p3.o),
+        (IFO.BS1.p3.i, IFO.BS1.p1.o),
+        (IFO.BS1.p2.i, IFO.BS1.p4.o),
+        (IFO.BS1.p4.i, IFO.BS1.p2.o),
+    )
+
     pchange = IFO.elements["BS1"].Rcx
     pchange.is_tunable = True
     with IFO.built() as sim:
@@ -270,6 +322,9 @@ def test_changing_bs_roc_with_cavity_priority_forest(cavity_model: Model):
         assert len(expect_forest) == len(chng_forest)
         for tree1, tree2 in zip(expect_forest, chng_forest):
             assert_trace_trees_equal(tree1, tree2)
+
+        assert len(sim.mismatched_node_couplings) == len(expect_mm_couplings)
+        assert set(sim.mismatched_node_couplings) == set(expect_mm_couplings)
 
 
 def test_changing_bs_roc_with_gauss_priority_forest(cavity_model: Model):
@@ -290,6 +345,14 @@ def test_changing_bs_roc_with_gauss_priority_forest(cavity_model: Model):
         branch_tree,
     ]
 
+    # Mismatch node couplings should occur on transmission through ITM in this case
+    # and also for front surface reflection due to symmetric tracing behaviour
+    expect_mm_couplings = (
+        (IFO.ITM.p1.i, IFO.ITM.p2.o),
+        (IFO.ITM.p2.i, IFO.ITM.p1.o),
+        (IFO.ITM.p1.i, IFO.ITM.p1.o),
+    )
+
     pchange = IFO.elements["BS1"].Rcx
     pchange.is_tunable = True
     with IFO.built() as sim:
@@ -298,6 +361,9 @@ def test_changing_bs_roc_with_gauss_priority_forest(cavity_model: Model):
         assert len(expect_forest) == len(chng_forest)
         for tree1, tree2 in zip(expect_forest, chng_forest):
             assert_trace_trees_equal(tree1, tree2)
+
+        assert len(sim.mismatched_node_couplings) == len(expect_mm_couplings)
+        assert set(sim.mismatched_node_couplings) == set(expect_mm_couplings)
 
 
 @pytest.mark.parametrize(
@@ -341,6 +407,8 @@ def test_changing_cavity_geometry_with_laser_gauss_disabled_forest(
         for tree1, tree2 in zip(expect_forest, chng_forest):
             assert_trace_trees_equal(tree1, tree2)
 
+        assert len(sim.mismatched_node_couplings) == 0
+
 
 @pytest.mark.parametrize(
     "change_cav", ("gL0.w0x", "gL0.w0y", "gL0.zx", "gL0.zy"),
@@ -378,6 +446,14 @@ def test_changing_cavity_geometry_and_laser_gauss_forest(
         gauss_tree_forward,
     ]
 
+    # Mismatch node couplings should occur on transmission through BS1 in this case
+    expect_mm_couplings = (
+        (IFO.BS1.p1.i, IFO.BS1.p3.o),
+        (IFO.BS1.p3.i, IFO.BS1.p1.o),
+        (IFO.BS1.p2.i, IFO.BS1.p4.o),
+        (IFO.BS1.p4.i, IFO.BS1.p2.o),
+    )
+
     for change in change_cav, change_gauss:
         comp, param = change.split(".")
         pchange = getattr(IFO.elements[comp], param)
@@ -389,6 +465,9 @@ def test_changing_cavity_geometry_and_laser_gauss_forest(
         assert len(expect_forest) == len(chng_forest)
         for tree1, tree2 in zip(expect_forest, chng_forest):
             assert_trace_trees_equal(tree1, tree2)
+
+        assert len(sim.mismatched_node_couplings) == len(expect_mm_couplings)
+        assert set(sim.mismatched_node_couplings) == set(expect_mm_couplings)
 
 
 @pytest.mark.parametrize(
@@ -420,6 +499,14 @@ def test_changing_cavity_geometry_and_laser_gauss_reversed_priorities_forest(
         branch_tree,
     ]
 
+    # Mismatch node couplings should occur on transmission through ITM in this case
+    # and also for front surface reflection due to symmetric tracing behaviour
+    expect_mm_couplings = (
+        (IFO.ITM.p1.i, IFO.ITM.p2.o),
+        (IFO.ITM.p2.i, IFO.ITM.p1.o),
+        (IFO.ITM.p1.i, IFO.ITM.p1.o),
+    )
+
     comp, param = change.split(".")
     pchange_cav = getattr(IFO.elements[comp], param)
     pchange_cav.is_tunable = True
@@ -431,3 +518,6 @@ def test_changing_cavity_geometry_and_laser_gauss_reversed_priorities_forest(
         assert len(expect_forest) == len(chng_forest)
         for tree1, tree2 in zip(expect_forest, chng_forest):
             assert_trace_trees_equal(tree1, tree2)
+
+        assert len(sim.mismatched_node_couplings) == len(expect_mm_couplings)
+        assert set(sim.mismatched_node_couplings) == set(expect_mm_couplings)

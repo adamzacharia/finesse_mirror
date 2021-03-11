@@ -6,9 +6,6 @@ cdef class TraceForest:
     cdef readonly:
         list forest
         Py_ssize_t N_trees
-        Py_ssize_t num_source_trees # trees from a source (cavity source node or gauss)
-        # determined in make_changing_forest, used for component matrix re-fill flag setting
-        set changing_components
 
         list dependencies # the Cavities and Gausses in order of tracing priority
 
@@ -36,8 +33,11 @@ cdef class TraceForest:
     cdef object node_from_name(self, name)
 
     cdef TraceForest make_changing_forest(self)
-    cpdef set gather_changing_components(self)
-    cdef void _count_source_trees(self)
+
+    cpdef bint contains_space(self, object space)
+
+    cpdef tuple find_intersection_couplings(self, TraceForest other=?)
+    cpdef tuple get_mirror_reflection_couplings(self, bint ignore_internal_cavities=?)
 
     cdef void trim(self)
 
@@ -127,6 +127,14 @@ cdef class TraceTree:
         bint include_opposite,
     )
     cpdef TraceTree find_tree_at_node(self, object node, bint include_opposite=?)
+
+    cdef _get_last_input_nodes(self, list last_nodes)
+    cpdef list get_last_input_nodes(self)
+
+    cpdef bint contains_space(self, object space)
+
+    cdef _get_mirror_refl_couplings(self, list couplings)
+    cpdef list get_mirror_reflection_couplings(self)
 
     @staticmethod
     cdef bint subtrees_changing(TraceTree sub_tree)
