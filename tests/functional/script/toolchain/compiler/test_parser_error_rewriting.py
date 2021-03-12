@@ -8,15 +8,15 @@ from finesse.script.exceptions import KatScriptError
 
 @pytest.fixture
 def compiler(compiler):
-    element = lambda a=None, b=None, c=None, d=None: None
+    element = lambda instance, a=None, b=None, c=None, d=None: None
     compiler.spec.register_element(
         "fake_element", {"setter": element, "getter": element}
     )
-    cmd = lambda a, b: None
+    cmd = lambda model, a, b: None
     compiler.spec.register_command(
         "fake_command", {"setter": cmd, "getter": cmd, "singular": True},
     )
-    analysis = lambda a: None
+    analysis = lambda instance, a: None
     compiler.spec.register_analysis(
         "fake_analysis", {"setter": analysis, "getter": analysis}
     )

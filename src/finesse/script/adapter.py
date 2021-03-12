@@ -7,6 +7,25 @@ import logging
 LOGGER = logging.getLogger(__name__)
 
 
+def remove_signature_parameters(signature, remove_first=True, remove_extra=None):
+    """Remove any parameter whose name appears in `remove` from `signature`.
+
+    There is also the option to remove the first parameter, which is usually "self" (in the case of
+    methods) or some parameter that receives the container (e.g. a :class:`.Model` in the case of
+    commands).
+    """
+    if not remove_extra:
+        remove_extra = []
+    parameters = []
+    for i, (name, parameter) in enumerate(signature.parameters.items()):
+        if i == 0 and remove_first:
+            continue
+        if name in remove_extra:
+            continue
+        parameters.append(parameter)
+    return signature.replace(parameters=parameters)
+
+
 class BaseAdapter(metaclass=abc.ABCMeta):
     """Adapter defining a kat script instruction and how it maps to/from a type.
 
@@ -95,7 +114,7 @@ class BaseAdapter(metaclass=abc.ABCMeta):
         raise NotImplementedError
 
     @property
-    def docstring_type(self):
+    def docobj_type(self):
         """Type to use to get the Python object's docstring.
 
         Notes
@@ -103,13 +122,36 @@ class BaseAdapter(metaclass=abc.ABCMeta):
         This assumes that classes contain the documentation for the `__init__` method, in line with
         the Numpydoc convention.
         """
-        docstring_type = self.setter
+        docobj_type = self.setter
 
-        if isinstance(docstring_type, property):
+        if isinstance(docobj_type, property):
             # By convention, properties are documented in the getter.
-            docstring_type = docstring_type.fget
+            docobj_type = docobj_type.fget
 
-        return docstring_type
+        return docobj_type
+
+    def doc_signature(self, exclude_name=False):
+        """The signature of the documentation object.
+
+        This is an ordered mapping of the Python object's supported parameters to
+        :py:class:`inspect.Parameter` objects.
+
+        Parameters
+        ----------
+        exclude_name : bool, optional
+            Exclude the `name` parameter. This is useful for code that already handles the name
+            separately. Defaults to `False`.
+
+        Returns
+        -------
+        :py:class:`inspect.Signature`
+            The documentation object's pseudo-signature.
+        """
+        return remove_signature_parameters(
+            inspect.signature(self.docobj_type),
+            remove_first=True,
+            remove_extra=["name"] if exclude_name else [],
+        )
 
     @property
     def call_signature_type(self):
@@ -140,21 +182,13 @@ class BaseAdapter(metaclass=abc.ABCMeta):
         Returns
         -------
         :py:class:`inspect.Signature`
-            The Python object constructor's pseudo-signature.
+            The call object's pseudo-signature.
         """
-        sig = inspect.signature(self.call_signature_type)
-
-        exclude = ["self"]
-        if exclude_name:
-            exclude.append("name")
-
-        parameters = []
-        for name, parameter in sig.parameters.items():
-            if name in exclude:
-                continue
-            parameters.append(parameter)
-
-        return sig.replace(parameters=parameters)
+        return remove_signature_parameters(
+            inspect.signature(self.call_signature_type),
+            remove_first=True,
+            remove_extra=["name"] if exclude_name else [],
+        )
 
     @property
     def dump_signature_type(self):
@@ -184,21 +218,14 @@ class BaseAdapter(metaclass=abc.ABCMeta):
 
         Returns
         -------
-        :py:class:`inspect.Signature` The Python object constructor's pseudo-signature.
+        :py:class:`inspect.Signature`
+            The dump object's pseudo-signature.
         """
-        sig = inspect.signature(self.dump_signature_type)
-
-        exclude = ["self"]
-        if exclude_name:
-            exclude.append("name")
-
-        parameters = []
-        for name, parameter in sig.parameters.items():
-            if name in exclude:
-                continue
-            parameters.append(parameter)
-
-        return sig.replace(parameters=parameters)
+        return remove_signature_parameters(
+            inspect.signature(self.dump_signature_type),
+            remove_first=True,
+            remove_extra=["name"] if exclude_name else [],
+        )
 
     def __repr__(self):
         return f"<{self.__class__.__name__}.{self.full_name} @ {hex(id(self))}>"
@@ -262,7 +289,9 @@ class CommandAdapter(BaseAdapter):
     """
 
     def apply(self, model, allargs):
-        return self.setter(model, *allargs)
+        # Compiler passes this method (args, kwargs) when building commands.
+        args, kwargs = allargs
+        return self.setter(model, *args, **kwargs)
 
     def get(self, model):
         if not self.can_dump:

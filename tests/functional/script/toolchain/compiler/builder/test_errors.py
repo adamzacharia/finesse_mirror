@@ -6,9 +6,11 @@ from finesse.symbols import OPERATORS, FUNCTIONS
 
 @pytest.fixture
 def compiler(compiler, fake_element_cls, fake_binop_cls, fake_unop_cls):
+    # Define a command setter with fixed positional arg requirements so we can test incorrect
+    # arguments.
     command = lambda a, b, c, d: None
 
-    def set_command(model, args, kwargs):
+    def set_command(model, *args, **kwargs):
         command(*args, **kwargs)
 
     compiler.spec.register_element(

@@ -1,3 +1,4 @@
+import inspect
 import fnmatch
 import click
 from .util import KatState
@@ -59,6 +60,20 @@ def syntax(ctx, query, elements, commands, analyses):
         state.print_error("No directives found.")
 
     for directive in sorted(syntaxes):
-        print(directive)
-        syntax = syntax_unparser.syntax(directives[directive])
-        state.print(f"{directive}: {syntax}")
+        adapter = directives[directive]
+        syntax = syntax_unparser.syntax(adapter)
+
+        if docstring := inspect.getdoc(adapter.docobj_type):
+            # Grab only the first line of the docstring.
+            doc = docstring.splitlines()[0]
+        else:
+            doc = "(no documentation)"
+
+        state.print(directive, fg="blue")
+        state.print("=" * len(directive), fg="blue")
+        state.print(doc)
+        state.print()
+        state.print("Syntax")
+        state.print("-" * len("Syntax"))
+        state.print(syntax, bg="white", fg="black")
+        state.print()

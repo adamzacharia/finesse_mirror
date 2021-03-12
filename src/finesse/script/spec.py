@@ -3,6 +3,7 @@ from difflib import get_close_matches
 import logging
 from collections import ChainMap
 from .. import components, detectors, locks, symbols
+from ..model import Model
 from ..components import mechanical, electronics
 from ..components.ligo import suspensions as ligo
 from ..analysis import actions
@@ -13,35 +14,45 @@ from .adapter import ElementAdapter, CommandAdapter, AnalysisAdapter
 LOGGER = logging.getLogger(__name__)
 
 
-def get_gauss(gauss):
+def _get_gauss(gauss):
     # Use the :attr:`.Gauss._specified_params` attribute to dump the `kwargs` signature argument.
     return {"node": gauss.node, **gauss._specified_params}
 
 
-def get_fsig(model):
+def _get_fsig(model):
     if model.fsig.f.value is None:
         return
 
     return [([model.fsig.f], {})]
 
 
-def set_fsig(model, args, kwargs):
-    if len(args) + len(kwargs) != 1:
-        raise ValueError("Exactly 1 argument must be specified for 'fsig'")
-    model.fsig.f = args[0] if args else kwargs.popitem()[1]
+def _set_fsig(model, f):
+    """Signal input frequency.
+
+    Parameters
+    ----------
+    f : float or :class:`.Symbol`
+        The frequency.
+    """
+    model.fsig.f = f
 
 
-def get_lambda0(model):
+def _get_lambda0(model):
     return [([model.lambda0], {})]
 
 
-def set_lambda0(model, args, kwargs):
-    assert not kwargs
-    assert len(args) == 1
-    model.lambda0 = args[0]
+def _set_lambda0(model, lambda0):
+    """Reference wavelength.
+
+    Parameters
+    ----------
+    lambda0 : float
+        The reference wavelength.
+    """
+    model.lambda0 = lambda0
 
 
-def get_modes(model):
+def _get_modes(model):
     modes = model.modes_setting
 
     # Filter out empty values.
@@ -53,15 +64,11 @@ def get_modes(model):
     return [([], modes)]
 
 
-def set_modes(model, args, kwargs):
-    model.select_modes(*args, **kwargs)
-
-
-def set_link(model, args, kwargs):
+def _set_link(model, *args, **kwargs):
     model.link(*args, **kwargs)
 
 
-def get_intrix(model):
+def _get_intrix(model):
     if not model.input_matrix_dc:
         return
 
@@ -69,7 +76,8 @@ def get_intrix(model):
     raise NotImplementedError("intrix dumping not yet implemented")
 
 
-def set_intrix(model, args, kwargs):
+def _set_intrix(model, *args, **kwargs):
+    """Set input matrix."""
     assert not kwargs
 
     DOF = args[0]
@@ -451,7 +459,7 @@ class KatSpec(BaseSpec):
         # Noises.
         ("noise", {"setter": noise.ClassicalNoise, "getter": noise.ClassicalNoise}),
         # Gauss.
-        ("gauss", {"setter": components.Gauss, "getter": get_gauss},),
+        ("gauss", {"setter": components.Gauss, "getter": _get_gauss},),
     ]
 
     # List of default function adapters.
@@ -461,12 +469,15 @@ class KatSpec(BaseSpec):
             # This technically sets a component (:class:`.finesse.frequency.Fsig`), but it's always
             # present in models so this is instead implemented as a command.
             "fsig",
-            {"setter": set_fsig, "getter": get_fsig, "singular": True},
+            {"setter": _set_fsig, "getter": _get_fsig, "singular": True},
         ),
-        ("lambda", {"setter": set_lambda0, "getter": get_lambda0, "singular": True},),
-        ("modes", {"setter": set_modes, "getter": get_modes, "singular": True},),
-        ("link", {"setter": set_link, "singular": False, "can_dump": False},),
-        ("intrix", {"setter": set_intrix, "getter": get_intrix, "singular": False},),
+        ("lambda", {"setter": _set_lambda0, "getter": _get_lambda0, "singular": True},),
+        (
+            "modes",
+            {"setter": Model.select_modes, "getter": _get_modes, "singular": True},
+        ),
+        ("link", {"setter": _set_link, "singular": False, "can_dump": False},),
+        ("intrix", {"setter": _set_intrix, "getter": _get_intrix, "singular": False},),
     ]
 
     _DEFAULT_ANALYSES = [

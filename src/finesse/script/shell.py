@@ -87,7 +87,7 @@ class KatShell(cmd.Cmd):
         def wrapper(*args):
             shell = args[0]
             print(
-                adapter.docstring_type.__doc__, file=shell.stdout,
+                adapter.docobj_type.__doc__, file=shell.stdout,
             )
 
         return wrapper

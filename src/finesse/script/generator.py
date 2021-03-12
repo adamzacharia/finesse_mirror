@@ -507,23 +507,19 @@ class KatSyntaxUnparser:
         )
 
         if isinstance(adapter, ElementAdapter):
-            argsyntax = " ".join(arg for arg in args)
-
             if has_var_positional:
-                argsyntax += " {arg1{ arg2{ ...}}}"
+                args.append("{arg1{ arg2{ ...}}}")
             if has_var_keyword:
-                argsyntax += " {kwarg1=value{ kwarg2=value{ ...}}}"
+                args.append("{kwarg1=value{ kwarg2=value{ ...}}}")
 
-            return f"{name} {argsyntax}"
+            return f"{name} {' '.join(arg for arg in args)}"
         elif isinstance(adapter, (CommandAdapter, AnalysisAdapter)):
-            argsyntax = ", ".join(arg for arg in args)
-
             if has_var_positional:
-                argsyntax += " {arg1{, arg2{, ...}}}"
+                args.append("{arg1{, arg2{, ...}}}")
             if has_var_keyword:
-                argsyntax += " {kwarg1=value{, kwarg2=value{, ...}}}"
+                args.append("{kwarg1=value{, kwarg2=value{, ...}}}")
 
-            return f"{name}({argsyntax})"
+            return f"{name}({', '.join(arg for arg in args)})"
         else:
             raise ValueError(f"unrecognised adapter type '{type(adapter)}'")
 
@@ -534,7 +530,7 @@ class KatSyntaxUnparser:
         has_var_positional = False
         has_var_keyword = False
 
-        for arg, parameter in adapter.call_signature().parameters.items():
+        for arg, parameter in adapter.doc_signature().parameters.items():
             if parameter.kind == SigParameter.VAR_POSITIONAL:
                 # This is the *args variable argument.
                 has_var_positional = True
