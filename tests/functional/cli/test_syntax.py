@@ -6,15 +6,11 @@ from finesse.script.spec import KatSpec
 from .util import sanitized_output
 
 
-@pytest.fixture(scope="module")
-def spec():
-    return KatSpec()
-
-
-def test_syntax(cli, spec):
+@pytest.mark.parametrize("directive", KatSpec().directives)
+def test_syntax(cli, directive):
     """Test syntax output."""
-    cli_result = cli.invoke(syntax)
+    # Search for the specified directive.
+    cli_result = cli.invoke(syntax, [directive])
     output = sanitized_output(cli_result)
     assert cli_result.exit_code == 0
-    for directive in spec.directives:
-        assert directive in output
+    assert directive in output

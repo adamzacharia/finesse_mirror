@@ -50,7 +50,7 @@ class InstructionDirective(ObjectDescription, metaclass=abc.ABCMeta):
 
     @property
     def doc_obj(self):
-        return get_doc_object(self.adapter.docobj_type)
+        return get_doc_object(self.adapter.call_signature_type)
 
     @property
     def other_aliases(self):
@@ -77,7 +77,7 @@ class InstructionDirective(ObjectDescription, metaclass=abc.ABCMeta):
         documentation tooling.
         """
         # The source file and line mapping (used to report errors with the source text).
-        source = getabsfile(self.adapter.docobj_type)
+        source = getabsfile(self.adapter.call_signature_type)
         lines = []
         items = []
 

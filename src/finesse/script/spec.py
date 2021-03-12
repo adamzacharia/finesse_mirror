@@ -124,7 +124,9 @@ class BaseSpec(metaclass=abc.ABCMeta):
     @property
     def directives(self):
         """All top level parser directives."""
-        return ChainMap(self.elements, self.commands, self.analyses)
+        # ChainMap yields in LIFO order so key order becomes elements, then commands, then analyses.
+        # This order is relied upon by :func:`.syntax`.
+        return ChainMap(self.analyses, self.commands, self.elements)
 
     @property
     def reserved_names(self):

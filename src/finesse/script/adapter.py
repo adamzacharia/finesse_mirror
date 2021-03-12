@@ -122,13 +122,13 @@ class BaseAdapter(metaclass=abc.ABCMeta):
         This assumes that classes contain the documentation for the `__init__` method, in line with
         the Numpydoc convention.
         """
-        docobj_type = self.setter
+        signature_type = self.setter
 
-        if isinstance(docobj_type, property):
-            # By convention, properties are documented in the getter.
-            docobj_type = docobj_type.fget
+        if isinstance(signature_type, property):
+            # Use the setter's signature.
+            signature_type = signature_type.fset
 
-        return docobj_type
+        return signature_type
 
     def doc_signature(self, exclude_name=False):
         """The signature of the documentation object.

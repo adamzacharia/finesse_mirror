@@ -27,10 +27,26 @@ from .util import KatState
     show_default=True,
     help="Show only analyses.",
 )
+@click.option(
+    "--oneline",
+    is_flag=True,
+    default=False,
+    show_default=True,
+    help="Show only the directive and its syntax, on one line.",
+)
 @click.pass_context
-def syntax(ctx, query, elements, commands, analyses):
-    """Kat script syntax documentation."""
+def syntax(ctx, query, elements, commands, analyses, oneline):
+    """Query the kat script syntax documentation.
+
+    \b
+    Simple wildcards are supported:
+        * matches 0 or more characters
+        ? matches 0 or 1 of the previous character
+        [abc] matches any characters in abc
+        [!abc] matches any characters not in abc
+    """
     from ..script.spec import KatSpec
+    from ..script.adapter import ElementAdapter, CommandAdapter, AnalysisAdapter
     from ..script.generator import KatSyntaxUnparser
 
     state = ctx.ensure_object(KatState)
@@ -49,31 +65,43 @@ def syntax(ctx, query, elements, commands, analyses):
         if analyses:
             directives.update(spec.analyses)
 
-    syntaxes = []
-    for directive in directives:
+    adapters = set()
+    for directive, adapter in directives.items():
         if query and not any(fnmatch.fnmatch(directive, q) for q in query):
             continue
 
-        syntaxes.append(directive)
+        adapters.add(adapter)
 
-    if not syntaxes:
+    if not adapters:
         state.print_error("No directives found.")
 
-    for directive in sorted(syntaxes):
-        adapter = directives[directive]
-        syntax = syntax_unparser.syntax(adapter)
+    # Default colours for each directive type.
+    colors = {ElementAdapter: "green", CommandAdapter: "yellow", AnalysisAdapter: "red"}
 
-        if docstring := inspect.getdoc(adapter.docobj_type):
-            # Grab only the first line of the docstring.
-            doc = docstring.splitlines()[0]
+    # Sort the directives in order they appear in the spec. This is better than alphabetic sort,
+    # which puts `x2axis` ahead of `xaxis`.
+    order = list(directives)
+    for adapter in sorted(
+        adapters, key=lambda adapter: order.index(adapter.short_name)
+    ):
+        syntax = syntax_unparser.syntax(adapter, name_field="short_name")
+        syntax = click.style(syntax)
+
+        directive = " / ".join(sorted(adapter.aliases, key=lambda alias: len(alias)))
+        fg = colors[type(adapter)]
+
+        if oneline:
+            state.print(f"{click.style(directive, fg=fg)}: {syntax}")
         else:
-            doc = "(no documentation)"
+            if docstring := inspect.getdoc(adapter.docobj_type):
+                # Grab only the first line of the docstring.
+                doc = docstring.splitlines()[0]
+            else:
+                doc = "(no documentation)"
 
-        state.print(directive, fg="blue")
-        state.print("=" * len(directive), fg="blue")
-        state.print(doc)
-        state.print()
-        state.print("Syntax")
-        state.print("-" * len("Syntax"))
-        state.print(syntax, bg="white", fg="black")
-        state.print()
+            state.print(directive, fg=fg)
+            state.print("=" * len(directive), fg=fg)
+            state.print(doc)
+            state.print()
+            state.print(syntax)
+            state.print()

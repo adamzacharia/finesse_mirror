@@ -494,14 +494,14 @@ class KatSyntaxUnparser:
     def __init__(self):
         self.unbuilder = KatUnbuilder()
 
-    def syntax(self, adapter, optional_as_positional=False):
+    def syntax(self, adapter, name_field="full_name", optional_as_positional=False):
         from finesse.script.adapter import (
             ElementAdapter,
             CommandAdapter,
             AnalysisAdapter,
         )
 
-        name = adapter.full_name
+        name = getattr(adapter, name_field)
         args, has_var_positional, has_var_keyword = self._arguments(
             adapter, optional_as_positional
         )
@@ -530,7 +530,7 @@ class KatSyntaxUnparser:
         has_var_positional = False
         has_var_keyword = False
 
-        for arg, parameter in adapter.doc_signature().parameters.items():
+        for arg, parameter in adapter.call_signature().parameters.items():
             if parameter.kind == SigParameter.VAR_POSITIONAL:
                 # This is the *args variable argument.
                 has_var_positional = True
