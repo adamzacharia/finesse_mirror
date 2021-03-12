@@ -24,6 +24,7 @@ from finesse.solutions import BaseSolution
 from finesse.model import Model
 from finesse.parameter import GeometricParameter
 from finesse.element import ModelElement
+from finesse.components import Port, Node, NodeType
 
 LOGGER = logging.getLogger(__name__)
 
@@ -89,7 +90,7 @@ class AnalysisState(TreeNode):
         state = AnalysisState(self.model.deepcopy(), parent=self)
         return state
 
-    def _build_model(self, changing_params):
+    def _build_model(self, changing_params, keep_nodes):
         if not self.model_finished_with:
             raise Exception(
                 "Trying to build new model whilst current one is in use. Make sure to call `finished()` on this state if the simulation has been completed."
@@ -107,6 +108,24 @@ class AnalysisState(TreeNode):
         for p in changing_params:
             p.is_tunable = True
 
+        self._keep_nodes = []
+        for name in keep_nodes:
+            obj = self.model.reduce_get_attr(name)
+            is_port = isinstance(obj, Port)
+            is_node = isinstance(obj, Node)
+
+            if is_port and len(obj.nodes) != 1:
+                raise ValueError(f"Port {obj} does not have a single node ({obj.nodes}) so you must specify which to use.")
+            elif not (is_node or is_port):
+                raise ValueError(f"Value {obj} was neither a Port nor a Node")
+            elif obj.type == NodeType.OPTICAL:
+                raise ValueError(f"Optical nodes/ports {obj} cannot be used for excitations or outputs")
+
+            if is_port: # select only single node from port
+                obj = obj.nodes[0]
+            obj.used_in_detector_output.append(self)
+            self._keep_nodes.append(obj)
+
         self.__changing_params = changing_params
         self.__sim = self.model._build()
         self.__sim.__enter__()
@@ -122,6 +141,8 @@ class AnalysisState(TreeNode):
             self.model.unbuild()
             for p in self.__changing_params:
                 p.is_tunable = False
+            for obj in self._keep_nodes:
+                obj.used_in_detector_output.remove(self)
             self.__sim = None
 
     def __copy__(self):
@@ -196,6 +217,12 @@ class Action(metaclass=abc.ABCMeta):
 
         memo['changing_parameters'] - append to this list the full name string
                                       of parameters that this action needs
+        memo['keep_nodes'] - append to this list the full name string
+                                    of nodes that this action needs to keep.
+                                    This should be used where actions are
+                                    accessing node outputs without using a 
+                                    detector element (which registers that
+                                    nodes should be kept already).
 
         Parameters
         ----------
@@ -290,7 +317,7 @@ class Parallel(Action):
                 params = tuple(
                     get_param(newstate.model, _) for _ in rq["changing_parameters"]
                 )
-                newstate._build_model(params)
+                newstate._build_model(params, rq['keep_nodes'])
             sols.append(newstate.apply(action))
 
         return tuple(sols)
@@ -334,7 +361,7 @@ class Series(Action):
 
         rq = self.get_requests(state.model)
         params = tuple(get_param(state.model, _) for _ in rq["changing_parameters"])
-        state._build_model(params)
+        state._build_model(params, rq['keep_nodes'])
 
         if self.flatten:
             first = BaseSolution(self.name)

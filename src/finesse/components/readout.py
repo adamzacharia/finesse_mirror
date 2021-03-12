@@ -166,9 +166,15 @@ class ReadoutRF(Readout):
 
     def _get_workspace(self, sim):
         if sim.signal:
+            has_I_node = self.I.o in sim.signal.nodes
+            has_Q_node = self.Q.o in sim.signal.nodes
+
+            if not (has_I_node or has_Q_node):
+                return None # Don't do anything if no nodes included
+
             ws = ReadoutWorkspace(self, sim, True, True)
             ws.signal.set_fill_function(self._fill_matrix)
-            ws.frequencies = sim.signal.electrical_frequencies[self.I.o].frequencies
+            ws.frequencies = sim.signal.electrical_frequencies[self.I.o if has_I_node else self.Q.o].frequencies
             ws.dc_node_id = sim.carrier.node_id(self.p1.i)
             return ws
         else:

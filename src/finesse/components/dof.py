@@ -119,7 +119,4 @@ class DegreeOfFreedom(Connector):
                 # All connections are just their amplitude value
                 # assumes no HOM couplings or anything between elec
                 # and mechanical nodes
-                try:
-                    mat_views[0][:] = ws.amplitudes[idx]
-                except:
-                    breakpoint()
+                mat_views[0][:] = ws.amplitudes[idx]
