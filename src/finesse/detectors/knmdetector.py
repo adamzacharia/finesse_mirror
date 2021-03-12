@@ -50,6 +50,11 @@ class KnmDetector(Detector):
         return True
 
     def _get_workspace(self, sim):
+        for n, m in [(self.n1, self.m1), (self.n2, self.m2)]:
+            index = self._model.mode_index_map.get((n, m))
+            if index is None:
+                raise ValueError(f"The mode ({n},{m}) is not in the model!")
+
         ws = KnmDetectorWorkspace(self, sim)
         ws.n1 = self.n1
         ws.m1 = self.m1
