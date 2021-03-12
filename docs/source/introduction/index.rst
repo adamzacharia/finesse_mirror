@@ -1,8 +1,8 @@
 .. _intro:
 .. include:: /defs.hrst
 
-Introduction to Finesse
-=======================
+Introduction to |Finesse|
+=========================
 
 |Finesse| is a simulation program for interferometers.  The user can build
 any kind of virtual interferometer using the following components:
