@@ -10,23 +10,22 @@ from finesse.detectors.compute.amplitude import (
 
 
 class KnmDetector(Detector):
-    """Direct probe of coupling coefficients at a node for a given coupling direction and mode \
-    indices.
+    """Direct probe of coupling coefficients at a component.
 
     Parameters
     ----------
     name : str
-        Name of newly created KNM detector.
+        Name of newly created KnmDetector.
 
-    node : :class:`.Node`
-        Node to read output from.
+    comp : :class:`.Connector`
+        A component which can scatter modes.
 
     coupling : str
         Coupling direction string, e.g. "11" for coupling coefficients on reflection from the front
         surface of a mirror.
 
     n1, m1, n2, m2: int
-        Mode indices of the coupling coefficient to retrieve.
+        From (n1, m1) and To (n2, m2) mode indices of the coupling coefficient to retrieve.
     """
 
     def __init__(self, name, comp, coupling, n1, m1, n2, m2):
