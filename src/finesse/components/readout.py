@@ -166,7 +166,7 @@ class ReadoutRF(Readout):
 
     def _get_workspace(self, sim):
         if sim.signal:
-            ws = ReadoutWorkspace(self, sim, True)
+            ws = ReadoutWorkspace(self, sim, True, True)
             ws.signal.set_fill_function(self._fill_matrix)
             ws.frequencies = sim.signal.electrical_frequencies[self.I.o].frequencies
             ws.dc_node_id = sim.carrier.node_id(self.p1.i)
