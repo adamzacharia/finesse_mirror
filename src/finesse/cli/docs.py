@@ -38,10 +38,12 @@ from .util import KatState
 def syntax(ctx, query, elements, commands, analyses, oneline):
     """Query the kat script syntax documentation.
 
+    Specify zero or more QUERY terms. By default, all syntax is shown.
+
     \b
     Simple wildcards are supported:
         * matches 0 or more characters
-        ? matches 0 or 1 of the previous character
+        ? matches any single character
         [abc] matches any characters in abc
         [!abc] matches any characters not in abc
     """
