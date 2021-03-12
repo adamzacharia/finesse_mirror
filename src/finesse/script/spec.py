@@ -259,7 +259,8 @@ class KatSpec(BaseSpec):
         ),
         # Cavity's `build_last` flag is set because it implicitly depends on any nodes that appear
         # in the path from its start port back to itself, so its dependencies cannot be determined
-        # within the topological order of the AST.
+        # by the time the first set of elements are built into the model. It is therefore moved to
+        # the second build pass by this flag.
         (
             ("cavity", "cav"),
             {
@@ -366,7 +367,14 @@ class KatSpec(BaseSpec):
             {"setter": detectors.FieldScanLine, "getter": detectors.FieldScanLine},
         ),
         ("fpx", {"setter": detectors.FieldPixel, "getter": detectors.FieldPixel}),
-        ("gouy", {"setter": detectors.Gouy, "getter": detectors.Gouy}),
+        # Gouy's `build_last` flag is set because it implicitly depends on any nodes that appear
+        # in the path from its start port back to itself, so its dependencies cannot be determined
+        # by the time the first set of elements are built into the model. It is therefore moved to
+        # the second build pass by this flag.
+        (
+            "gouy",
+            {"setter": detectors.Gouy, "getter": detectors.Gouy, "build_last": True},
+        ),
         ("knmd", {"setter": detectors.KnmDetector, "getter": detectors.KnmDetector}),
         (
             "mmd",
