@@ -337,6 +337,13 @@ class KatSpec(BaseSpec):
             },
         ),
         (
+            "astigd",
+            {
+                "setter": detectors.AstigmatismDetector,
+                "getter": detectors.AstigmatismDetector,
+            },
+        ),
+        (
             ("beam_property_detector", "bp"),
             {
                 "setter": detectors.BeamPropertyDetector,
@@ -360,6 +367,7 @@ class KatSpec(BaseSpec):
         ),
         ("fpx", {"setter": detectors.FieldPixel, "getter": detectors.FieldPixel}),
         ("gouy", {"setter": detectors.Gouy, "getter": detectors.Gouy}),
+        ("knmd", {"setter": detectors.KnmDetector, "getter": detectors.KnmDetector}),
         (
             "mmd",
             {
