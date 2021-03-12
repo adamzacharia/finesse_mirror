@@ -478,7 +478,7 @@ cdef class ElementWorkspace:
             if (<Parameter>self.chprm[i]).state == ParameterState.Symbolic:
                 if cy_expr_init(
                     self.chprm_expr[i],
-                    (<Parameter>self.chprm[i]).value
+                    (<Parameter>self.chprm[i]).value.expand_symbols().eval(keep_changing_symbols=True)
                 ) == -1:
                     return -1
 

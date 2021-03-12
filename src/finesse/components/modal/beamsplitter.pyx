@@ -289,7 +289,7 @@ cdef class BeamsplitterWorkspace(KnmConnectorWorkspace):
             for i in range(2):
                 for j in range(2):
                     if isinstance(M_sym[i][j], Symbol):
-                        ch_sym = M_sym[i][j].eval(keep_changing_symbols=True)
+                        ch_sym = M_sym[i][j].expand_symbols().eval(keep_changing_symbols=True)
                         if isinstance(ch_sym, Symbol):
                             self.sym_abcd_elements[k][2 * i + j] = cy_expr_new()
                             cy_expr_init(
