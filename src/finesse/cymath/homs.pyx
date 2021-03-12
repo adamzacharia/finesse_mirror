@@ -21,65 +21,63 @@ cdef extern from "constants.h":
     double ROOT2
 
 
-cdef unm_workspace cache_unm_params(
+cdef void unm_ws_init(
+    unm_workspace* uws,
     complex_t qx,
     complex_t qy,
     double nr,
     double lambda0
 ) nogil:
     cdef:
-        unm_workspace upd
         double zrx = cimag(qx)
         double zry
 
-    upd.k = 2.0 * PI / lambda0 * nr
-    upd.w0x = waist_size(qx, nr, lambda0)
-    upd.gouyx = gouy(qx)
-    upd.root2_on_wx = ROOT2 / beam_size(qx, nr, lambda0)
-    upd.inv_qx = inverse_unsafe(qx)
-    upd.z1x = csqrt((0.0 + zrx * 1j) / qx)
-    upd.z2x = csqrt((0.0 + zrx * 1j) * conj(qx) / ((0.0 - zrx * 1j) * qx))
+    uws.k = 2.0 * PI / lambda0 * nr
+    uws.w0x = waist_size(qx, nr, lambda0)
+    uws.gouyx = gouy(qx)
+    uws.root2_on_wx = ROOT2 / beam_size(qx, nr, lambda0)
+    uws.inv_qx = inverse_unsafe(qx)
+    uws.z1x = csqrt((0.0 + zrx * 1j) / qx)
+    uws.z2x = csqrt((0.0 + zrx * 1j) * conj(qx) / ((0.0 - zrx * 1j) * qx))
 
     # equality quicker than square-roots and inverses so
     # do check for astigmatism first
     if ceq(qx, qy):
-        upd.w0y = upd.w0x
-        upd.gouyy = upd.gouyx
-        upd.root2_on_wy = upd.root2_on_wx
-        upd.inv_qy = upd.inv_qx
-        upd.z1y = upd.z1x
-        upd.z2y = upd.z2x
+        uws.w0y = uws.w0x
+        uws.gouyy = uws.gouyx
+        uws.root2_on_wy = uws.root2_on_wx
+        uws.inv_qy = uws.inv_qx
+        uws.z1y = uws.z1x
+        uws.z2y = uws.z2x
     else:
         zry = cimag(qy)
-        upd.w0y = waist_size(qy, nr, lambda0)
-        upd.gouyy = gouy(qy)
-        upd.root2_on_wy = ROOT2 / beam_size(qy, nr, lambda0)
-        upd.inv_qy = inverse_unsafe(qy)
-        upd.z1y = csqrt((0.0 + zry * 1j) / qy)
-        upd.z2y = csqrt((0.0 + zry * 1j) * conj(qy) / ((0.0 - zry * 1j) * qy))
-
-    return upd
+        uws.w0y = waist_size(qy, nr, lambda0)
+        uws.gouyy = gouy(qy)
+        uws.root2_on_wy = ROOT2 / beam_size(qy, nr, lambda0)
+        uws.inv_qy = inverse_unsafe(qy)
+        uws.z1y = csqrt((0.0 + zry * 1j) / qy)
+        uws.z2y = csqrt((0.0 + zry * 1j) * conj(qy) / ((0.0 - zry * 1j) * qy))
 
 
-cdef complex_t u_nm(int n, int m, double x, double y, unm_workspace* upd) nogil:
+cdef complex_t u_nm(int n, int m, double x, double y, unm_workspace* uws) nogil:
     cdef:
         complex_t zx, zy
 
-    zx = u_n(n, x, upd)
-    zy = u_m(m, y, upd)
+    zx = u_n(n, x, uws)
+    zy = u_m(m, y, uws)
 
     return zx * zy
 
 
-cdef complex_t u_n(int n, double x, unm_workspace* upd) nogil:
+cdef complex_t u_n(int n, double x, unm_workspace* uws) nogil:
     return u_single_plane(
-        n, x, upd.k, upd.w0x, upd.root2_on_wx, upd.inv_qx, upd.z1x, upd.z2x
+        n, x, uws.k, uws.w0x, uws.root2_on_wx, uws.inv_qx, uws.z1x, uws.z2x
     )
 
 
-cdef complex_t u_m(int m, double y, unm_workspace* upd) nogil:
+cdef complex_t u_m(int m, double y, unm_workspace* uws) nogil:
     return u_single_plane(
-        m, y, upd.k, upd.w0y, upd.root2_on_wy, upd.inv_qy, upd.z1y, upd.z2y
+        m, y, uws.k, uws.w0y, uws.root2_on_wy, uws.inv_qy, uws.z1y, uws.z2y
     )
 
 

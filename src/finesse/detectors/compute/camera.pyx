@@ -49,7 +49,7 @@ from finesse.cymath.complex cimport conj, csqrt, creal, cimag
 from finesse.cymath.complex cimport crotate2
 from finesse.cymath.math cimport sqrt, cos, sin
 from finesse.cymath.math cimport float_eq
-from finesse.cymath.homs cimport unm_workspace, cache_unm_params, u_nm, in_mask
+from finesse.cymath.homs cimport unm_ws_init, u_nm
 
 from finesse.simulations.base cimport NodeBeamParam
 
@@ -127,9 +127,7 @@ cdef class CameraWorkspace(MaskedDetectorWorkspace):
             double m0 = 0.0
             double phase
 
-        self.upd = cache_unm_params(
-            qx, qy, self.nr, self.sim.model_data.lambda0
-        )
+        unm_ws_init(&self.upd, qx, qy, self.nr, self.sim.model_data.lambda0)
 
         if not self.sim.model_data.zero_tem00_gouy:
             n0 = 0.5

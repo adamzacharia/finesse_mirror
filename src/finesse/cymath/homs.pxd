@@ -17,7 +17,8 @@ cdef struct unm_workspace:
     complex_t z2y
 
 
-cdef unm_workspace cache_unm_params(
+cdef void unm_ws_init(
+    unm_workspace* uws,
     complex_t qx,
     complex_t qy,
     double nr,
