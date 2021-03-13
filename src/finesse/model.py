@@ -633,6 +633,7 @@ class Model:
             self.__spatial_type = SpatialType.MODAL
             LOGGER.info(f"Turning on HOMs --> switching model: {self!r} to modal.")
 
+        self.__update_homs_map()
         self.__mode_setting["include"] = modes
 
     def remove_modes(self, modes):
@@ -645,6 +646,7 @@ class Model:
             element must unpack to two integer convertible values.
         """
         self.__homs = remove_modes(self.__homs, modes)
+        self.__update_homs_map()
         self.__mode_setting["remove"] = modes
 
     def switch_off_homs(self):
@@ -1870,24 +1872,24 @@ class Model:
             items = []
             between = []
             first_port_type = None
-            
+
             for i, x in enumerate(args):
                 if type(x) is str:
                     x = model.elements[x]
-                    
+
                 if predicate(x):
                     items.append(x)
                 else:
                     between.append(x)
-                    
+
                 if len(items) == 2:
                     yield tuple(items), tuple(between)
                     items.pop(0)
                     between.clear()
-                    
+
         for i, (ports, details) in enumerate(
-                grab_between(lambda x: isinstance(x, (ModelElement, Port)), args)
-            ):
+            grab_between(lambda x: isinstance(x, (ModelElement, Port)), args)
+        ):
             self.connect(*ports, *details)
 
     def connect(self, A, B, L=0, nr=1, *, delay=None, name=None, connector=None):
@@ -1954,17 +1956,25 @@ class Model:
                 else:
                     self.add(item)
 
-        get_input_port = lambda ports: ports[0] if ports[0].nodes[0].direction == NodeDirection.INPUT else ports[1]
-        get_output_port = lambda ports: ports[1] if ports[0].nodes[0].direction == NodeDirection.INPUT else ports[0]
-        is_electronic_component = lambda obj: all(p.type == NodeType.ELECTRICAL for p in obj.ports)
+        get_input_port = (
+            lambda ports: ports[0]
+            if ports[0].nodes[0].direction == NodeDirection.INPUT
+            else ports[1]
+        )
+        get_output_port = (
+            lambda ports: ports[1]
+            if ports[0].nodes[0].direction == NodeDirection.INPUT
+            else ports[0]
+        )
+        is_electronic_component = lambda obj: all(
+            p.type == NodeType.ELECTRICAL for p in obj.ports
+        )
 
         def get_next_optical_port(obj):
             for p in obj.ports:
                 if not p.is_connected:
                     return p
-            raise Exception(
-                "No unconnected ports left at {}".format(obj.name)
-            )
+            raise Exception("No unconnected ports left at {}".format(obj.name))
 
         # Aim here is to try and be smart and accept some more user friendly
         # inputs rather than always specifying the port name.
@@ -1983,7 +1993,9 @@ class Model:
                                 # grab the output port
                                 ports[i] = get_output_port(obj.ports)
                             else:
-                                raise Exception(f"Must specify a port when connecting {A} as it has more than 1 port.")
+                                raise Exception(
+                                    f"Must specify a port when connecting {A} as it has more than 1 port."
+                                )
                         else:
                             ports[i] = get_next_optical_port(obj)
                     else:

@@ -28,20 +28,23 @@ from .util import KatState
     help="Show only analyses.",
 )
 @click.option(
-    "--oneline",
+    "-v",
+    "--verbose",
     is_flag=True,
     default=False,
     show_default=True,
-    help="Show only the directive and its syntax, on one line.",
+    help="Show extended documentation for each directive.",
 )
 @click.pass_context
-def syntax(ctx, query, elements, commands, analyses, oneline):
+def syntax(ctx, query, elements, commands, analyses, verbose):
     """Query the kat script syntax documentation.
+
+    Specify zero or more QUERY terms. By default, all syntax is shown.
 
     \b
     Simple wildcards are supported:
         * matches 0 or more characters
-        ? matches 0 or 1 of the previous character
+        ? matches any single character
         [abc] matches any characters in abc
         [!abc] matches any characters not in abc
     """
@@ -90,9 +93,7 @@ def syntax(ctx, query, elements, commands, analyses, oneline):
         directive = " / ".join(sorted(adapter.aliases, key=lambda alias: len(alias)))
         fg = colors[type(adapter)]
 
-        if oneline:
-            state.print(f"{click.style(directive, fg=fg)}: {syntax}")
-        else:
+        if verbose:
             if docstring := inspect.getdoc(adapter.docobj_type):
                 # Grab only the first line of the docstring.
                 doc = docstring.splitlines()[0]
@@ -105,3 +106,5 @@ def syntax(ctx, query, elements, commands, analyses, oneline):
             state.print()
             state.print(syntax)
             state.print()
+        else:
+            state.print(f"{click.style(directive, fg=fg)}: {syntax}")

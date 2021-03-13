@@ -47,3 +47,30 @@ def test_cavity_property_detector():
         xaxis(ITM.phi, lin, 0, 180, 100)
         """
     )
+
+
+def test_gouy_detector():
+    """Gouy detector should parse in the second build step.
+
+    The gouy detector has implicit dependencies like `cavity`, in that it requires for there to
+    exist a path between its start and end nodes by the time it itself gets built. It therefore is
+    set to `build_last` in the :class:`.KatSpec`. This test checks that the gouy detector still
+    parses correctly.
+    """
+    # Shouldn't throw an error.
+    parse(
+        """
+        l L0 P=1
+        s s0 L0.p1 ITM.p1
+
+        m ITM Rc=-2
+        s sc ITM.p2 ETM.p1 L=1
+        m ETM Rc=2
+
+        cav FP ITM.p2
+        gouy gFP from_node=ITM.p2 to_node=ETM.p1
+
+        modes(maxtem=2)
+        xaxis(ITM.phi, lin, 0, 180, 100)
+        """
+    )

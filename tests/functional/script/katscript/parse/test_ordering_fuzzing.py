@@ -7,6 +7,7 @@ from finesse.script import parse
 from ....diff import assert_models_equivalent
 
 
+# A script with a `cav` command which normally has to be built last.
 SCRIPT = """
 l L0 P=1
 s s0 L0.p1 EOM1.p1
