@@ -41,7 +41,7 @@ cpdef run_fsig_sweep(
         Parameter f = sim.model.fsig.f
 
     if out is None:
-        out = np.zeros((Na, Ni, No), dtype=np.complex_128)
+        out = np.zeros((Ni, Na, No), dtype=np.complex_128)
     else:
         assert(out.shape[0] == Ni)
         assert(out.shape[1] == Na)
