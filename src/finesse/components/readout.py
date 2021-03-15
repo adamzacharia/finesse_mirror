@@ -230,135 +230,140 @@ class ReadoutRF(Readout):
             * np.exp(-1j * ws.values.phase * finesse.constants.DEG2RAD)
         )
         # cfactorI = factorI.conjugate()
-
-        # factorQ = 1j * factorI
+        factorQ = 1j * factorI
         # cfactorQ = factorQ.conjugate()
 
+        # Need to zero everything first
         for f1 in ws.sim.carrier.optical_frequencies.frequencies:
             for f2 in ws.sim.carrier.optical_frequencies.frequencies:
                 df = f1.f - f2.f
                 if df == ws.values.f or df == -ws.values.f:
-                    with ws.sim.signal.component_edge_fill3(
-                        ws.owner_id,
-                        ws.signal.connections.P1i_I_idx,
-                        ws.sim.carrier.optical_frequency.frequency_info[f2.index]["audio_lower_index"],
-                        0,
-                    ) as mat:
-                        mat[:] = 0
+                    if ws.signal.connections.P1i_I_idx >= 0:
+                        with ws.sim.signal.component_edge_fill3(
+                            ws.owner_id,
+                            ws.signal.connections.P1i_I_idx,
+                            ws.sim.carrier.optical_frequencies.get_info(f2.index)["audio_lower_index"],
+                            0,
+                        ) as mat:
+                            mat[:] = 0
+                        with ws.sim.signal.component_edge_fill3(
+                            ws.owner_id,
+                            ws.signal.connections.P1i_I_idx,
+                            ws.sim.carrier.optical_frequencies.get_info(f1.index)["audio_upper_index"],
+                            0,
+                        ) as mat:
+                            mat[:] = 0
 
-                    with ws.sim.signal.component_edge_fill3(
-                        ws.owner_id,
-                        ws.signal.connections.P1i_I_idx,
-                        ws.sim.carrier.optical_frequency.frequency_info[f1.index]["audio_upper_index"],
-                        0,
-                    ) as mat:
-                        mat[:] = 0
+                    if ws.signal.connections.P1i_Q_idx >= 0:
+                        with ws.sim.signal.component_edge_fill3(
+                            ws.owner_id,
+                            ws.signal.connections.P1i_Q_idx,
+                            ws.sim.carrier.optical_frequencies.get_info(f2.index)["audio_lower_index"],
+                            0,
+                        ) as mat:
+                            mat[:] = 0
 
-                    with ws.sim.signal.component_edge_fill3(
-                        ws.owner_id,
-                        ws.signal.connections.P1i_Q_idx,
-                        ws.sim.carrier.optical_frequency.frequency_info[f2.index]["audio_lower_index"],
-                        0,
-                    ) as mat:
-                        mat[:] = 0
-
-                    with ws.sim.signal.component_edge_fill3(
-                        ws.owner_id,
-                        ws.signal.connections.P1i_Q_idx,
-                        ws.sim.carrier.optical_frequency.frequency_info[f1.index]["audio_upper_index"],
-                        0,
-                    ) as mat:
-                        mat[:] = 0
+                        with ws.sim.signal.component_edge_fill3(
+                            ws.owner_id,
+                            ws.signal.connections.P1i_Q_idx,
+                            ws.sim.carrier.optical_frequencies.get_info(f1.index)["audio_upper_index"],
+                            0,
+                        ) as mat:
+                            mat[:] = 0
 
         for f1 in ws.sim.carrier.optical_frequencies.frequencies:
             for f2 in ws.sim.carrier.optical_frequencies.frequencies:
                 df = f1.f - f2.f
                 if df == -ws.values.f:
-                    with ws.sim.signal.component_edge_fill3(
-                        ws.owner_id,
-                        ws.signal.connections.P1i_I_idx,
-                        ws.sim.carrier.optical_frequency.frequency_info[f2.index]["audio_lower_index"],
-                        0,
-                    ) as mat:
-                        for k in range(ws.sim.model_data.num_HOMs):
-                            car = ws.sim.carrier.get_out(self.p1.i, f1.index, k)
-                            # This will apply a conjugation internally as it's
-                            # a lower SB connection
-                            mat[:][k] += factorI.conjugate() * car
+                    if ws.signal.connections.P1i_I_idx >= 0:
+                        with ws.sim.signal.component_edge_fill3(
+                            ws.owner_id,
+                            ws.signal.connections.P1i_I_idx,
+                            ws.sim.carrier.optical_frequencies.get_info(f2.index)["audio_lower_index"],
+                            0,
+                        ) as mat:
+                            for k in range(ws.sim.model_data.num_HOMs):
+                                car = ws.sim.carrier.get_out(self.p1.i, f1.index, k)
+                                # This will apply a conjugation internally as it's
+                                # a lower SB connection
+                                mat[:][k] += factorI.conjugate() * car
 
-                    with ws.sim.signal.component_edge_fill3(
-                        ws.owner_id,
-                        ws.signal.connections.P1i_I_idx,
-                        ws.sim.carrier.optical_frequency.frequency_info[f1.index]["audio_upper_index"],
-                        0,
-                    ) as mat:
-                        for k in range(ws.sim.model_data.num_HOMs):
-                            car = ws.sim.carrier.get_out(self.p1.i, f2.index, k)
-                            mat[:][k] += factorI.conjugate() * car.conjugate()
+                        with ws.sim.signal.component_edge_fill3(
+                            ws.owner_id,
+                            ws.signal.connections.P1i_I_idx,
+                            ws.sim.carrier.optical_frequencies.get_info(f1.index)["audio_upper_index"],
+                            0,
+                        ) as mat:
+                            for k in range(ws.sim.model_data.num_HOMs):
+                                car = ws.sim.carrier.get_out(self.p1.i, f2.index, k)
+                                mat[:][k] += factorI.conjugate() * car.conjugate()
 
-                    with ws.sim.signal.component_edge_fill3(
-                        ws.owner_id,
-                        ws.signal.connections.P1i_Q_idx,
-                        ws.sim.carrier.optical_frequency.frequency_info[f2.index]["audio_lower_index"],
-                        0,
-                    ) as mat:
-                        for k in range(ws.sim.model_data.num_HOMs):
-                            car = ws.sim.carrier.get_out(self.p1.i, f1.index, k)
-                            # This will apply a conjugation internally as it's 
-                            # a lower SB connection
-                            mat[:][k] += (factorQ.conjugate() * car)
+                    if ws.signal.connections.P1i_Q_idx >= 0:
+                        with ws.sim.signal.component_edge_fill3(
+                            ws.owner_id,
+                            ws.signal.connections.P1i_Q_idx,
+                            ws.sim.carrier.optical_frequencies.get_info(f2.index)["audio_lower_index"],
+                            0,
+                        ) as mat:
+                            for k in range(ws.sim.model_data.num_HOMs):
+                                car = ws.sim.carrier.get_out(self.p1.i, f1.index, k)
+                                # This will apply a conjugation internally as it's 
+                                # a lower SB connection
+                                mat[:][k] += (factorQ.conjugate() * car)
 
-                    with ws.sim.signal.component_edge_fill3(
-                        ws.owner_id,
-                        ws.signal.connections.P1i_Q_idx,
-                        ws.sim.carrier.optical_frequency.frequency_info[f1.index]["audio_upper_index"],
-                        0,
-                    ) as mat:
-                        for k in range(ws.sim.model_data.num_HOMs):
-                            car = ws.sim.carrier.get_out(self.p1.i, f2.index, k)
-                            mat[:][k] += factorQ.conjugate() * car.conjugate()
+                        with ws.sim.signal.component_edge_fill3(
+                            ws.owner_id,
+                            ws.signal.connections.P1i_Q_idx,
+                            ws.sim.carrier.optical_frequencies.get_info(f1.index)["audio_upper_index"],
+                            0,
+                        ) as mat:
+                            for k in range(ws.sim.model_data.num_HOMs):
+                                car = ws.sim.carrier.get_out(self.p1.i, f2.index, k)
+                                mat[:][k] += factorQ.conjugate() * car.conjugate()
 
                 if df == ws.values.f:
-                    with ws.sim.signal.component_edge_fill3(
-                        ws.owner_id,
-                        ws.signal.connections.P1i_I_idx,
-                        ws.sim.carrier.optical_frequency.frequency_info[f2.index]["audio_lower_index"],
-                        0,
-                    ) as mat:
-                        for k in range(ws.sim.model_data.num_HOMs):
-                            car = ws.sim.carrier.get_out(self.p1.i, f1.index, k)
-                            # This will apply a conjugation internally as it's
-                            # a lower SB connection
-                            mat[:][k] += factorI * car
+                    if ws.signal.connections.P1i_I_idx >= 0:
+                        with ws.sim.signal.component_edge_fill3(
+                            ws.owner_id,
+                            ws.signal.connections.P1i_I_idx,
+                            ws.sim.carrier.optical_frequencies.get_info(f2.index)["audio_lower_index"],
+                            0,
+                        ) as mat:
+                            for k in range(ws.sim.model_data.num_HOMs):
+                                car = ws.sim.carrier.get_out(self.p1.i, f1.index, k)
+                                # This will apply a conjugation internally as it's
+                                # a lower SB connection
+                                mat[:][k] += factorI * car
 
-                    with ws.sim.signal.component_edge_fill3(
-                        ws.owner_id,
-                        ws.signal.connections.P1i_I_idx,
-                        ws.sim.carrier.optical_frequency.frequency_info[f1.index]["audio_upper_index"],
-                        0,
-                    ) as mat:
-                        for k in range(ws.sim.model_data.num_HOMs):
-                            car = ws.sim.carrier.get_out(self.p1.i, f2.index, k)
-                            mat[:][k] += factorI * car.conjugate()
+                        with ws.sim.signal.component_edge_fill3(
+                            ws.owner_id,
+                            ws.signal.connections.P1i_I_idx,
+                            ws.sim.carrier.optical_frequencies.get_info(f1.index)["audio_upper_index"],
+                            0,
+                        ) as mat:
+                            for k in range(ws.sim.model_data.num_HOMs):
+                                car = ws.sim.carrier.get_out(self.p1.i, f2.index, k)
+                                mat[:][k] += factorI * car.conjugate()
 
-                    with ws.sim.signal.component_edge_fill3(
-                        ws.owner_id,
-                        ws.signal.connections.P1i_Q_idx,
-                        ws.sim.carrier.optical_frequency.frequency_info[f2.index]["audio_lower_index"],
-                        0,
-                    ) as mat:
-                        for k in range(ws.sim.model_data.num_HOMs):
-                            car = ws.sim.carrier.get_out(self.p1.i, f1.index, k)
-                            # This will apply a conjugation internally as it's 
-                            # a lower SB connection
-                            mat[:][k] += (factorQ * car)
+                    if ws.signal.connections.P1i_Q_idx >= 0:
+                        with ws.sim.signal.component_edge_fill3(
+                            ws.owner_id,
+                            ws.signal.connections.P1i_Q_idx,
+                            ws.sim.carrier.optical_frequencies.get_info(f2.index)["audio_lower_index"],
+                            0,
+                        ) as mat:
+                            for k in range(ws.sim.model_data.num_HOMs):
+                                car = ws.sim.carrier.get_out(self.p1.i, f1.index, k)
+                                # This will apply a conjugation internally as it's 
+                                # a lower SB connection
+                                mat[:][k] += (factorQ * car)
 
-                    with ws.sim.signal.component_edge_fill3(
-                        ws.owner_id,
-                        ws.signal.connections.P1i_Q_idx,
-                        ws.sim.carrier.optical_frequency.frequency_info[f1.index]["audio_upper_index"],
-                        0,
-                    ) as mat:
-                        for k in range(ws.sim.model_data.num_HOMs):
-                            car = ws.sim.carrier.get_out(self.p1.i, f2.index, k)
-                            mat[:][k] += factorQ * car.conjugate()
+                        with ws.sim.signal.component_edge_fill3(
+                            ws.owner_id,
+                            ws.signal.connections.P1i_Q_idx,
+                            ws.sim.carrier.optical_frequencies.get_info(f1.index)["audio_upper_index"],
+                            0,
+                        ) as mat:
+                            for k in range(ws.sim.model_data.num_HOMs):
+                                car = ws.sim.carrier.get_out(self.p1.i, f2.index, k)
+                                mat[:][k] += factorQ * car.conjugate()
