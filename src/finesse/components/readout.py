@@ -83,6 +83,11 @@ class ReadoutDC(Readout):
 
     def _get_workspace(self, sim):
         if sim.signal:
+            has_DC_node = self.DC.o.full_name in sim.signal.nodes
+            
+            if not has_DC_node:
+                return None # Don't do anything if no nodes included
+
             ws = ReadoutWorkspace(self, sim, True, True)
             ws.I = np.eye(sim.model_data.num_HOMs, dtype=np.complex128)
             ws.signal.set_fill_function(self._fill_matrix)
@@ -166,8 +171,8 @@ class ReadoutRF(Readout):
 
     def _get_workspace(self, sim):
         if sim.signal:
-            has_I_node = self.I.o in sim.signal.nodes
-            has_Q_node = self.Q.o in sim.signal.nodes
+            has_I_node = self.I.o.full_name in sim.signal.nodes
+            has_Q_node = self.Q.o.full_name in sim.signal.nodes
 
             if not (has_I_node or has_Q_node):
                 return None # Don't do anything if no nodes included
