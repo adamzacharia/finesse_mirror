@@ -704,14 +704,18 @@ cdef object c_mirror_fill_qnoise(ConnectorWorkspace cws):
 
         Py_ssize_t i, j
 
+        double qn
+
     for i in range(ws.sim.signal.optical_frequencies.size):
+
         freq = &(ws.sim.signal.optical_frequencies.frequency_info[i])
+        qn = ws.mv.L / 2 * (1 + freq.f_car[0] / ws.sim.model_data.f0)
         #for j in range(ws.sim.signal.nhoms):
         #    L1 = ws.mv.R * ws.K11_loss[j] + ws.mv.T * ws.K21_loss[j]
         #    L2 = ws.mv.R * ws.K22_loss[j] + ws.mv.T * ws.K12_loss[j]
 
-        (<SubCCSView>noises.P1o[freq.index][freq.index]).fill_za(ws.mv.L / 2)
-        (<SubCCSView>noises.P2o[freq.index][freq.index]).fill_za(ws.mv.L / 2)
+        (<SubCCSView>noises.P1o[freq.index][freq.index]).fill_za(qn)
+        (<SubCCSView>noises.P2o[freq.index][freq.index]).fill_za(qn)
         # TODO: Correct HOM handling
         #(<SubCCSView>noises.P1o[freq.index]).fill_negative_za_zm_2(
         #    _r * _tuning, ws.K11.ptr, ws.K11.stride1, ws.K11.stride2
