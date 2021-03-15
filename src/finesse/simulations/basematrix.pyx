@@ -339,13 +339,19 @@ cdef class MatrixSystemSolver:
                     does_f_couple = None
 
                 couples_f = (
-                    is_freq_gen
-                    or (nio[0].type != nio[1].type)
-                    or does_f_couple is not None
+                    (
+                        is_freq_gen
+                        or (nio[0].type != nio[1].type)
+                        or does_f_couple is not None
+                    )
+                    # Only if one of the nodes is optical do we have multiple
+                    # frequencies to couple into
+                    and (nio[0].type == NodeType.OPTICAL or nio[1].type == NodeType.OPTICAL)
                 )
                 #print(f"   is_freq_gen={is_freq_gen} couples_f={couples_f}")
 
                 if not hasattr(ws_conn, name):
+                    #print("NOT DEFINED", )
                     if couples_f:
                         # We will need a 2D array of submatrices to describe how multiple
                         # elements will couple together
@@ -415,6 +421,7 @@ cdef class MatrixSystemSolver:
                             smname = "{}__{}__{}".format(name, *tags)
 
                             #print("Requesting:", key)
+                            
                             # Then we get a view of the underlying matrix which we set the values
                             # with. Store one for each frequency. By requesting this view we are
                             # telling the matrix that these elements should be non-zero in the
@@ -435,7 +442,7 @@ cdef class MatrixSystemSolver:
                                 SM = None
                             else:
                                 raise Exception(f"Unhandled setting {setting}")
-
+                            #print("!@#", owner, name, self.is_signal_matrix, dim)
                             try:
                                 if dim == 1:
                                     getattr(ws_conn, name)[ifreq.index] = SM
@@ -704,7 +711,7 @@ cdef class MatrixSystemSolver:
     def print_matrix(self):
         self._M.print_matrix()
 
-    cdef clear_rhs(self):
+    cpdef clear_rhs(self):
         self._M.clear_rhs()
 
     def set_source(self, object node, int freq_idx, int hom_idx, complex value):
@@ -713,7 +720,10 @@ cdef class MatrixSystemSolver:
     cdef void set_source_fast(self, Py_ssize_t node_id, Py_ssize_t freq_idx, Py_ssize_t hom_idx, complex_t value, unsigned rhs_index=0):
         self._M.set_rhs(self.field_fast(node_id, freq_idx, hom_idx), value, rhs_index)
 
-    cdef void set_source_fast_2(self, Py_ssize_t rhs_idx, complex_t value, unsigned rhs_index=0):
+    cdef void set_source_fast_2(self, Py_ssize_t rhs_idx, complex_t value):
+        self._M.set_rhs(rhs_idx, value, 0)
+
+    cdef void set_source_fast_3(self, Py_ssize_t rhs_idx, complex_t value, unsigned rhs_index):
         self._M.set_rhs(rhs_idx, value, rhs_index)
 
     cpdef Py_ssize_t findex(self, object node, Py_ssize_t freq):
