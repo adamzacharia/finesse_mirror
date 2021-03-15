@@ -21,17 +21,17 @@ cdef struct NodeBeamParam:
 
 
 cdef class ModelData:
+    cdef public:
+        double fsig
     cdef readonly:
         double EPSILON0_C, UNIT_VACUUM, lambda0
         double f0, k0
         int num_HOMs
         int[:, ::1] homs_view
         int maxtem
-        double fsig
         double x_scale
         bint zero_K00 # should phase of k0000 coefficients be zeroed
         bint zero_tem00_gouy # should Gouy phase of TEM00 be zeroed
-
     cdef:
         # Flat contiguous ptr to homs_view
         int* homs_ptr
