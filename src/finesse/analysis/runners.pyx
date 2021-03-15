@@ -42,7 +42,7 @@ cpdef run_fsig_sweep(
         bint cast_out = False
 
     if out is None:
-        out = np.zeros((Ni, Na, No), dtype=np.complex128)
+        out = np.zeros((Na, Ni, No), dtype=np.complex128)
         cast_out = True
     else:
         assert(out.shape[0] == Ni)
@@ -53,27 +53,29 @@ cpdef run_fsig_sweep(
     sim.signal.manual_rhs = True
     cdef double ifsig = sim.model_data.fsig
 
-    for i in range(Ni):
-        for j in range(Na):
-            f.set_double_value(axis[j])
-            sim.model_data.fsig = axis[j]
+    for j in range(Na):
+        f.set_double_value(axis[j])
+        sim.model_data.fsig = axis[j]
+        sim.signal.refill()
+
+        for i in range(Ni):
             sim.signal.clear_rhs()
             sim.signal.set_source_fast_2(
                 input_rhs_indices[i], 1
             )
-            sim.signal.run()
+            sim.signal.solve()
             if not compute_open_loop:
                 for o in range(No):
-                    out[i][j][o] = sim.signal.out_view[output_rhs_indices[o]]
+                    out[j][i][o] = sim.signal.out_view[output_rhs_indices[o]]
             else:
                 for o in range(No):
                     # We can divide out the 1/(1-H) closed loop behaviours by
                     # using the coupling computed back into the same input node
                     denom = sim.signal.out_view[input_rhs_indices[i]]
                     if denom.real == denom.imag == 0:
-                        out[i][j][o] = 0
+                        out[j][i][o] = 0
                     else:
-                        out[i][j][o] = sim.signal.out_view[output_rhs_indices[o]] / denom
+                        out[j][i][o] = sim.signal.out_view[output_rhs_indices[o]] / denom
 
     sim.signal.manual_rhs = False
     sim.model_data.fsig = ifsig

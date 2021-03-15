@@ -933,7 +933,7 @@ class InjectSignalSolution(BaseSolution):
                     out_key = tuple(self.outputs.index(_) for _ in _k)
 
             slices = (slice(None, None, None), inp_key, out_key)
-            return np.swapaxes(self.out, 0, 1)[slices].squeeze()
+            return self.out[slices].squeeze()
         except (ValueError, IndexError, TypeError):
             return super().__getitem__(key)
 
