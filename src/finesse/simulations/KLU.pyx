@@ -74,20 +74,23 @@ cdef class KLUMatrixSystemSolver(MatrixSystemSolver):
     cdef solve_noises(self):
         cdef:
             unsigned idx
-            Py_ssize_t i
             bint factor = False
             KLUMatrix noise_M
             complex_t[::1] rhs
 
         # Modulators couple things differently for the purposes of quantum noise, so we need to
         # refill them here
-        #if NoiseType.QUANTUM in self._noise_matrices:
-        #    for ws in self.workspaces.to_initial_fill:
-        #        if isinstance(ws.owner, Modulator):
-        #            ws.owner._fill_quantum_matrix(ws)
-        #            factor = True
-        #    if factor:
-        #        self.refactor()
+        # TODO: Really this shouldn't be needed, and the modulator should just behave as normal.
+        # However, we don't currently model the extra sidebands required, and so would lose some
+        # quantum noise if we were to do so. Instead, we just treat it as if the modulator were not
+        # there - this is correct as long as squeezing is not involved.
+        if NoiseType.QUANTUM in self._noise_matrices:
+            for ws in self.workspaces.to_initial_fill:
+                if isinstance(ws.owner, Modulator):
+                    ws.fill_quantum_matrix()
+                    factor = True
+            if factor:
+                self.refactor()
 
         # First ask all of the noise detectors to fill their selection vectors
         for ws in self.workspaces.noise_detectors:
@@ -123,12 +126,12 @@ cdef class KLUMatrixSystemSolver(MatrixSystemSolver):
 
         # Restore the original signal matrix if it's not going to be refilled on the next step
         # TODO: is this needed? Probably
-        #if NoiseType.QUANTUM in self._noise_matrices:
-        #    for ws in self.workspaces.to_initial_fill:
-        #        if isinstance(ws.owner, Modulator) and ws not in self.workspaces.to_refill:
-        #            ws.owner._fill_signal_matrix(ws)
-        #    if factor:
-        #        self.refactor()
+        if NoiseType.QUANTUM in self._noise_matrices:
+            for ws in self.workspaces.to_initial_fill:
+                if isinstance(ws.owner, Modulator) and ws not in self.workspaces.to_refill:
+                    ws.signal.fn_c.func(ws)
+            if factor:
+                self.refactor()
 
     cpdef double rcond(self):
         return (<KLUMatrix>self._M).rcond()
