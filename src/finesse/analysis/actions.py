@@ -380,7 +380,7 @@ class Series(Action):
         curr_sol = None
         for i, action in enumerate(self.actions):
             next_sol = state.apply(action)
-            if self.flatten:
+            if self.flatten and next_sol is not None:
                 first.add(next_sol)
             else:
                 if next_sol and not curr_sol:
