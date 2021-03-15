@@ -65,6 +65,13 @@ def get_const(consts, value):
     return ret
 
 
+def get_model_element(model, element):
+    try:
+        return model.elements[element]
+    except KeyError:
+        raise KeyError(f"Element '{element}' not in model.")
+
+
 class KatParser(BaseKatParser):
     """Kat file lexer, parser and builder."""
 
@@ -249,7 +256,10 @@ class KatParser(BaseKatParser):
                             # get the output node object corresponding to
                             # this node and tag it
                             _ni = getattr(
-                                getattr(model.elements[comp["name"]], f"p{i + 1}"), "o"
+                                getattr(
+                                    get_model_element(model, comp["name"]), f"p{i + 1}"
+                                ),
+                                "o",
                             )
                             try:
                                 model.tag_node(_ni, n)
@@ -261,7 +271,7 @@ class KatParser(BaseKatParser):
             for space in d["spaces"]:
                 try:
                     comp1 = nodes[space["node1"]]
-                    node1 = getattr(model.elements[comp1[0]], f"p{comp1[1]}")
+                    node1 = getattr(get_model_element(model, comp1[0]), f"p{comp1[1]}")
                 except KeyError:
                     name = space["name"] + "_" + space["node1"]
                     comp1 = components.Nothing(name)
@@ -270,7 +280,7 @@ class KatParser(BaseKatParser):
                     nodes[space["node1"]] = (name, 1)
                 try:
                     comp2 = nodes[space["node2"]]
-                    node2 = getattr(model.elements[comp2[0]], f"p{comp2[1]}")
+                    node2 = getattr(get_model_element(model, comp2[0]), f"p{comp2[1]}")
                 except KeyError:
                     name = space["name"] + "_" + space["node2"]
                     comp2 = components.Nothing(name)
@@ -302,7 +312,7 @@ class KatParser(BaseKatParser):
                     model.fsig.f = fsig["f"]
                     model.alternate_name_map[fsig["name"]] = model.fsig
                 else:
-                    comp = model.elements[fsig["component"]]
+                    comp = get_model_element(model, fsig["component"])
                     mod_type = fsig["mod_type"]
                     scaling = 1
                     if isinstance(comp, components.Mirror) or isinstance(
@@ -356,7 +366,7 @@ class KatParser(BaseKatParser):
                             if v.endswith("*"):
                                 v = v.strip("*")
                                 direction = "i"
-                            comp = model.elements[nodes[v][0]]
+                            comp = get_model_element(model, nodes[v][0])
                             if isinstance(comp, components.Nothing) or isinstance(
                                 comp, components.Laser
                             ):
@@ -387,20 +397,22 @@ class KatParser(BaseKatParser):
             for det in d["gouy"]:
                 args = [det["name"]]
                 for space in det["space_list"]:
-                    args.append(model.elements[space])
+                    args.append(get_model_element(model, space))
                 model.add(detectors.Gouy(*args, direction=det["direction"]))
 
         # Motion detector
         for block, d in blocks.items():
             for det in d["motion_detectors"]:
                 name = det["name"]
-                node = getattr(model.elements[det["component"]].mech, det["motion"])
+                node = getattr(
+                    get_model_element(model, det["component"]).mech, det["motion"]
+                )
                 model.add(detectors.MotionDetector(name, node))
 
         # Apply attributes
         for block, d in blocks.items():
             for k, v in d["attributes"].items():
-                component = model.elements[k]
+                component = get_model_element(model, k)
                 for attr, val in v:
                     if attr == "mass":
                         name = component.name + "_free_mass"
@@ -422,8 +434,8 @@ class KatParser(BaseKatParser):
                     comp2 = nodes[cav["node2"]]
                 except KeyError:
                     raise KeyError(f"Node '{cav['node2']}' not in model.")
-                node1 = getattr(model.elements[comp1[0]], f"p{comp1[1]}")
-                node2 = getattr(model.elements[comp2[0]], f"p{comp2[1]}")
+                node1 = getattr(get_model_element(model, comp1[0]), f"p{comp1[1]}")
+                node2 = getattr(get_model_element(model, comp2[0]), f"p{comp2[1]}")
 
                 if comp1[0] != comp2[0]:
                     cav = components.Cavity(cav["name"], node1.o, node2.i)
@@ -441,14 +453,10 @@ class KatParser(BaseKatParser):
                     comp = nodes[gauss["node"]]
                 except KeyError:
                     raise KeyError(f"Node '{gauss['node']}' not in model.")
-                node = getattr(model.elements[comp[0]], f"p{comp[1]}").o
+                node = getattr(get_model_element(model, comp[0]), f"p{comp[1]}").o
                 if gauss["component"] != comp[0]:
-                    if gauss["component"] not in model.elements:
-                        raise KeyError(
-                            f"Component '{gauss['component']}' not in model."
-                        )
-                    if isinstance(model.elements[gauss["component"]], components.Space):
-                        el = model.elements[gauss["component"]]
+                    el = get_model_element(model, gauss["component"])
+                    if isinstance(el, components.Space):
                         if node.port.space != el:
                             raise KeyError(
                                 f"Invalid node '{gauss['node']}' for component '{gauss['component']}'."
@@ -516,7 +524,7 @@ class KatParser(BaseKatParser):
         for block, d in blocks.items():
             if d["startnode"] is not None:
                 comp = nodes[d["startnode"]]
-                node = getattr(model.elements[comp[0]], f"p{comp[1]}").o
+                node = getattr(get_model_element(model, comp[0]), f"p{comp[1]}").o
                 associated_gauss = model.gauss_commands.get(node)
                 if associated_gauss is None:
                     LOGGER.error(
@@ -533,14 +541,14 @@ class KatParser(BaseKatParser):
         for block, d in blocks.items():
             for tem in d["tems"]:
                 args = dict(tem)
-                component = model.elements[args.pop("component")]
+                component = get_model_element(model, args.pop("component"))
                 component.tem(**args)
 
         # Photo-detector types
         for block, d in blocks.items():
             for pdtype in d["pdtypes"]:
                 args = dict(pdtype)
-                detector = model.elements[args.pop("detector")]
+                detector = get_model_element(model, args.pop("detector"))
 
                 if not isinstance(detector, detectors.PowerDetector):
                     raise ValueError("Cannot apply pdtype to a non pd detector.")
@@ -573,7 +581,7 @@ class KatParser(BaseKatParser):
         for block, d in blocks.items():
             for mask in d["masks"]:
                 args = dict(mask)
-                detector = model.elements[args.pop("detector")]
+                detector = get_model_element(model, args.pop("detector"))
                 detector.add_to_mask(**args)
 
         analyses = []
@@ -592,7 +600,7 @@ class KatParser(BaseKatParser):
             if xaxis["component"] in model.alternate_name_map:
                 comp = model.alternate_name_map[xaxis["component"]]
             else:
-                comp = model.elements[f"{xaxis['component']}"]
+                comp = get_model_element(model, f"{xaxis['component']}")
 
             # store this before converting with attribute getter below
             # as we want to use this for camera axis sweep checking
@@ -680,7 +688,7 @@ class KatParser(BaseKatParser):
                 if x2axis["component"] in model.alternate_name_map:
                     comp = model.alternate_name_map[x2axis["component"]]
                 else:
-                    comp = model.elements[f"{x2axis['component']}"]
+                    comp = get_model_element(model, f"{x2axis['component']}")
 
                 if isinstance(comp, detectors.camera.ScanLine):
                     if xax_param in ("x", "y") and x2axis["parameter"] in ("x", "y"):
@@ -775,7 +783,7 @@ class KatParser(BaseKatParser):
                     if x3axis["component"] in model.alternate_name_map:
                         comp = model.alternate_name_map[x3axis["component"]]
                     else:
-                        comp = model.elements[f"{x3axis['component']}"]
+                        comp = get_model_element(model, f"{x3axis['component']}")
 
                     x3axis["parameter"] = getattr(comp, f"{x3axis['parameter']}")
                     model.alternate_name_map["x3"] = x3axis["parameter"].ref
@@ -850,7 +858,7 @@ class KatParser(BaseKatParser):
         # Sets
         for block, d in blocks.items():
             for name, cmd in d["sets"].items():
-                comp = model.elements[cmd["component"]]
+                comp = get_model_element(model, cmd["component"])
                 if isinstance(comp, detectors.Detector):
                     raise ValueError(
                         "Finesse 3 does not support using 'set' with the output of a detector. If "
@@ -858,7 +866,7 @@ class KatParser(BaseKatParser):
                         "to the new syntax and use the 'lock' command as defined there."
                     )
                 model.alternate_name_map[name] = getattr(
-                    model.elements[cmd["component"]], cmd["parameter"]
+                    get_model_element(model, cmd["component"]), cmd["parameter"]
                 )
 
         # Funcs
@@ -872,11 +880,11 @@ class KatParser(BaseKatParser):
             for put in d["puts"]:
                 value = parse_parameter(put["variable"])
                 if put["add"]:
-                    component = model.elements[put["component"]]
+                    component = get_model_element(model, put["component"])
                     param = getattr(component, put["parameter"])
                     setattr(component, put["parameter"], param + value)
                 else:
-                    component = model.elements[put["component"]]
+                    component = get_model_element(model, put["component"])
 
                     if isinstance(component, components.SignalGenerator):
                         setattr(model.fsig, put["parameter"], value)
