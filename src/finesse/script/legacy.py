@@ -1863,7 +1863,7 @@ class _KatYACC(Parser):
                 for n in range(len(values[1])):
                     params.insert(n + 1, ps[n % 2].format(n // 2 + 1))
                 values = [values[0], *values[1], values[2]]
-            except KeyError:
+            except AttributeError:
                 if p.optstr is None:
                     # We've grabbed the node as part of the frequency list, so put it back in the
                     # right place
