@@ -937,6 +937,26 @@ class InjectSignalSolution(BaseSolution):
         except (ValueError, IndexError, TypeError):
             return super().__getitem__(key)
 
+    def plot(self, *dofs, max_width=12):
+        import matplotlib.pyplot as plt
+
+        if len(dofs) == 0:
+            dofs = self.inputs
+
+        dofs = np.atleast_1d(dofs)
+        N = len(dofs)
+        W = min(4, max_width/N)
+        fig, axs = plt.subplots(1, N, figsize=(W*N, 3.5), squeeze=False, sharey=True)
+        for i, dof in enumerate(dofs):
+            axs[0, i].loglog(self.f, abs(self[dof]))
+            axs[0, i].legend(self.outputs)
+            axs[0, i].set_xlabel("Frequency [Hz]")
+            axs[0, i].set_title(dof)
+
+        axs[0, 0].set_ylabel("W/DOF")
+        plt.tight_layout()
+
+        return fig, axs
 
 class InjectSignal(Action):
     """Injects a signal at various nodes and computes transfer functions to multiple output nodes.
