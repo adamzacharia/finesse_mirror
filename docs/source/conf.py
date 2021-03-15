@@ -104,6 +104,8 @@ language = None
 exclude_patterns = []
 if tags.has('latex'):
     exclude_patterns = ['api/*']
+if tags.has('htmlfast'):
+    exclude_patterns = ['api/*']
 
 # The name of the Pygments (syntax highlighting) style to use.
 pygments_style = "friendly"
@@ -236,7 +238,7 @@ latex_elements = {
     \newdateformat{MY}{\monthname[\THEMONTH], \THEYEAR}
     \usepackage{bigints}
     \PassOptionsToPackage{hyphens}{url}
-    \PassOptionsToPackage{pdftex,a4paper,pagebackref=true,pdfpagelabels=true,breaklinks=true}{hyperref}
+    \PassOptionsToPackage{pdftex,a4paper,pagebackref=true,pdfpagelabels=true,breaklinks=true,linktoc=all}{hyperref}
     \definecolor{linkcolor}{rgb}{.8,0,0}
     \definecolor{urlcolor}{rgb}{0,0,.7}
     \definecolor{citecolor}{rgb}{0,.5,0}
@@ -526,6 +528,9 @@ numpydoc_use_blockquotes = True
 # Don't show line numbers by default.
 jupyter_sphinx_linenos = False
 jupyter_sphinx_continue_linenos = False
+
+jupyter_execute_notebooks = "cache"
+
 jupyter_execute_data_priority = [
     "text/html",
     "image/svg+xml",
