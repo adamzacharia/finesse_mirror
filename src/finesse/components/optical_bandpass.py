@@ -47,6 +47,7 @@ class OpticalBandpassFilter(Connector):
         super().__init__(name)
 
         self.fc = fc
+        self.bandwidth = bandwidth
 
         self._add_port("p1", NodeType.OPTICAL)
         self.p1._add_node("i", NodeDirection.INPUT)
@@ -74,15 +75,17 @@ class OpticalBandpassFilter(Connector):
         B = 2*np.pi*ws.values.bandwidth
         for freq in matrix.optical_frequencies.frequencies:
             H = 1/ (1 + 1j*(2*np.pi*abs(freq.f-ws.values.fc))/B)
-            with matrix.component_edge_fill3(
-                ws.owner_id, connections.P1i_P2o_idx, freq.index, freq.index,
-            ) as mat:
-                mat[:] = H * ws.K12.data
-
-            with matrix.component_edge_fill3(
-                ws.owner_id, connections.P2i_P1o_idx, freq.index, freq.index,
-            ) as mat:
-                mat[:] = H * ws.K21.data
+            if connections.P1i_P2o_idx >= 0:
+                with matrix.component_edge_fill3(
+                    ws.owner_id, connections.P1i_P2o_idx, freq.index, freq.index,
+                ) as mat:
+                    mat[:] = H * ws.K12.data
+                    
+            if connections.P2i_P1o_idx >= 0:
+                with matrix.component_edge_fill3(
+                    ws.owner_id, connections.P2i_P1o_idx, freq.index, freq.index,
+                ) as mat:
+                    mat[:] = H * ws.K21.data
 
     def _fill_carrier(self, ws):
         self._fill_optical_matrix(ws, ws.sim.carrier, ws.carrier.connections)
@@ -95,7 +98,12 @@ class OpticalBandpassFilter(Connector):
 
         if isinstance(sim, CarrierSignalMatrixSimulation):
             _, is_changing = self._eval_parameters()
-            refill = sim.is_component_in_mismatch_couplings(self) or len(is_changing)
+            refill = (
+                sim.is_component_in_mismatch_couplings(self)
+                or len(is_changing)
+                or sim.carrier.any_frequencies_changing
+                or (sim.signal.any_frequencies_changing if sim.signal else False)
+        )
 
             ws = OBPFWorkspace(self, sim, refill)
             # This assumes that nr1/nr2 cannot change during a simulation
