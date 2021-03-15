@@ -918,7 +918,7 @@ class PrintModelAttr(Action):
         print(*(f"{_}={state.model.reduce_get_attr(_)}" for _ in self.args))
 
 
-class InjectSignalSolution(BaseSolution):
+class FrequencyResponseSolution(BaseSolution):
     def __getitem__(self, key):
         try:
             key = np.atleast_1d(key).tolist()
@@ -958,8 +958,9 @@ class InjectSignalSolution(BaseSolution):
 
         return fig, axs
 
-class InjectSignal(Action):
-    """Injects a signal at various nodes and computes transfer functions to multiple output nodes.
+class FrequencyResponse(Action):
+    """Computes the frequency response of a signal injceted at various nodes 
+    to compute transfer functions to multiple output nodes.
     Inputs and outputs should be electrical or mechanical nodes. It does this in an 
     efficient way by using the same model and solving for multiple RHS input vectors.
     
@@ -983,14 +984,14 @@ class InjectSignal(Action):
     Here we measure a set of transfer functions from DARM and CARM
     to four readouts for a particular `model`,
     
-    >>> sol = InjectSignal(np.geomspace(0.1, 50000, 100),
+    >>> sol = FrequencyResponse(np.geomspace(0.1, 50000, 100),
     ...         ('DARM', 'CARM'),
     ...         ('AS.DC', 'AS45.I', 'AS45.Q', 'REFL9.I'),
     ... ).run(model)
     
     Single inputs and outputs can also be specified
     
-    >>> InjectSignal(np.geomspace(0.1, 50000, 100), 'DARM', AS.DC').run(model)
+    >>> FrequencyResponse(np.geomspace(0.1, 50000, 100), 'DARM', AS.DC').run(model)
 
     The transfer functions can then be accessed like a 2D array by name,
     the ordering of inputs to outputs does not matter.
@@ -1024,7 +1025,7 @@ class InjectSignal(Action):
         for i, node in enumerate(state.name_to_elec_mech_nodes(self.outputs)):
             output_rhs_indices[i] = state.sim.signal.field(node, 0, 0)
             
-        sol = InjectSignalSolution(self.name)
+        sol = FrequencyResponseSolution(self.name)
         sol.f = self.f
         sol.inputs = self.inputs
         sol.outputs = self.outputs

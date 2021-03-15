@@ -508,7 +508,7 @@ class KatSpec(BaseSpec):
         ("x2axis", {"setter": actions.X2axis, "getter": actions.X2axis}),
         ("x3axis", {"setter": actions.X3axis, "getter": actions.X3axis}),
         ("step", {"setter": actions.StepParamND, "getter": actions.StepParamND}),
-        ("inject", {"setter": actions.InjectSignal, "getter": actions.InjectSignal}),
+        ("freqresp", {"setter": actions.FrequencyResponse, "getter": actions.FrequencyResponse}),
         # Model physics.
         (
             "noise_analysis",
