@@ -39,9 +39,11 @@ cpdef run_fsig_sweep(
         int i, o, j
         complex_t denom
         Parameter f = sim.model.fsig.f
+        bint cast_out = False
 
     if out is None:
-        out = np.zeros((Ni, Na, No), dtype=np.complex_128)
+        out = np.zeros((Ni, Na, No), dtype=np.complex128)
+        cast_out = True
     else:
         assert(out.shape[0] == Ni)
         assert(out.shape[1] == Na)
@@ -53,7 +55,7 @@ cpdef run_fsig_sweep(
     for i in range(Ni):
         for j in range(Na):
             f.set_double_value(axis[j])
-            sim.signal.model_data.fsig = axis[j]
+            sim.model_data.fsig = axis[j]
             sim.signal.clear_rhs()
             sim.signal.set_source_fast_2(
                 input_rhs_indices[i], 1
@@ -73,7 +75,10 @@ cpdef run_fsig_sweep(
                         out[i][j][o] = sim.signal.out_view[output_rhs_indices[o]] / denom
 
     sim.signal.manual_rhs = False
-    return out
+    if cast_out:
+        return np.array(out)
+    else:
+        return out
 
 @cython.boundscheck(False)
 @cython.wraparound(False)
