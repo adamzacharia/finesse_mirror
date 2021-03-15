@@ -74,19 +74,20 @@ cdef class KLUMatrixSystemSolver(MatrixSystemSolver):
     cdef solve_noises(self):
         cdef:
             unsigned idx
+            Py_ssize_t i
             bint factor = False
             KLUMatrix noise_M
             complex_t[::1] rhs
 
         # Modulators couple things differently for the purposes of quantum noise, so we need to
         # refill them here
-        if NoiseType.QUANTUM in self._noise_matrices:
-            for ws in self.workspaces.to_initial_fill:
-                if isinstance(ws.owner, Modulator):
-                    ws.owner._fill_quantum_matrix(ws)
-                    factor = True
-            if factor:
-                self.refactor()
+        #if NoiseType.QUANTUM in self._noise_matrices:
+        #    for ws in self.workspaces.to_initial_fill:
+        #        if isinstance(ws.owner, Modulator):
+        #            ws.owner._fill_quantum_matrix(ws)
+        #            factor = True
+        #    if factor:
+        #        self.refactor()
 
         # First ask all of the noise detectors to fill their selection vectors
         for ws in self.workspaces.noise_detectors:
@@ -100,9 +101,15 @@ cdef class KLUMatrixSystemSolver(MatrixSystemSolver):
         # vectors of the same noise type are contiguous
         for ws in self.workspaces.noise_detectors:
             noise_M = self._noise_matrices[ws.owner.noise_type]
+            rhs_view = noise_M.get_rhs_view(0)
+            rhs_array = np.asarray(rhs_view)
             for idx in ws.owner._requested_selection_vectors.values():
                 rhs = self._M.get_rhs_view(idx)
-                noise_M.get_rhs_view(0)[:] = rhs[:]
+                if ws.owner._has_sources():
+                    source_s = ws.get_source_selection_vector()
+                    np.multiply(rhs, source_s, out=rhs_array)
+                else:
+                    rhs_view[:] = rhs[:]
                 noise_M.zgemv(rhs)
 
         # Solve all of the rhs vectors at once again
@@ -114,14 +121,14 @@ cdef class KLUMatrixSystemSolver(MatrixSystemSolver):
                 rhs = self._M.get_rhs_view(idx)
                 ws.set_covariance_matrix(rhs, name)
 
-        # Restore the original signal matrix
+        # Restore the original signal matrix if it's not going to be refilled on the next step
         # TODO: is this needed? Probably
-        if NoiseType.QUANTUM in self._noise_matrices:
-            for ws in self.workspaces.to_initial_fill:
-                if isinstance(ws.owner, Modulator):
-                    ws.owner._fill_signal_matrix(ws)
-            if factor:
-                self.refactor()
+        #if NoiseType.QUANTUM in self._noise_matrices:
+        #    for ws in self.workspaces.to_initial_fill:
+        #        if isinstance(ws.owner, Modulator) and ws not in self.workspaces.to_refill:
+        #            ws.owner._fill_signal_matrix(ws)
+        #    if factor:
+        #        self.refactor()
 
     cpdef double rcond(self):
         return (<KLUMatrix>self._M).rcond()
