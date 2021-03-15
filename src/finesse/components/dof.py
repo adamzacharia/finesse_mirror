@@ -107,7 +107,10 @@ class DegreeOfFreedom(Connector):
             ws = DOFWorkspace(self, sim, False)
             ws.signal.set_fill_function(self.__fill)
             ws.drives = self.drives
-            ws.amplitudes = self.amplitudes
+            ws.amplitudes = np.array(self.amplitudes)
+            for i, drive in enumerate(self.drives):
+                if drive.AC.type == NodeType.MECHANICAL:
+                    ws.amplitudes[i] /= sim.model_data.x_scale
             return ws
         else:
             return None
