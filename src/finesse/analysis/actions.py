@@ -205,6 +205,9 @@ class Action(metaclass=abc.ABCMeta):
                     sol.add(_)
             else:
                 sol = result
+
+            if type(sol) is BaseSolution and len(sol.children) == 1:
+                sol = sol[0]
         finally:
             state._finished()
 
