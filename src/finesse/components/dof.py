@@ -60,6 +60,8 @@ class DegreeOfFreedom(Connector):
                 self._register_node_coupling(f"AC_out{i}", self.AC.i, self.drives[i].AC)
 
     def _on_add(self, model):
+        # Setup this DOf to set itself as an external
+        # setter for the DC parameters it injects into
         model._on_pre_build.append(self._pre_build)
         model._on_unbuild.append(self._on_unbuild)
 
