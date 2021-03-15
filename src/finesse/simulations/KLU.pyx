@@ -80,10 +80,14 @@ cdef class KLUMatrixSystemSolver(MatrixSystemSolver):
 
         # Modulators couple things differently for the purposes of quantum noise, so we need to
         # refill them here
+        # TODO: Really this shouldn't be needed, and the modulator should just behave as normal.
+        # However, we don't currently model the extra sidebands required, and so would lose some
+        # quantum noise if we were to do so. Instead, we just treat it as if the modulator were not
+        # there - this is correct as long as squeezing is not involved.
         if NoiseType.QUANTUM in self._noise_matrices:
             for ws in self.workspaces.to_initial_fill:
                 if isinstance(ws.owner, Modulator):
-                    ws.owner._fill_quantum_matrix(ws)
+                    ws.fill_quantum_matrix()
                     factor = True
             if factor:
                 self.refactor()
@@ -100,9 +104,15 @@ cdef class KLUMatrixSystemSolver(MatrixSystemSolver):
         # vectors of the same noise type are contiguous
         for ws in self.workspaces.noise_detectors:
             noise_M = self._noise_matrices[ws.owner.noise_type]
+            rhs_view = noise_M.get_rhs_view(0)
+            rhs_array = np.asarray(rhs_view)
             for idx in ws.owner._requested_selection_vectors.values():
                 rhs = self._M.get_rhs_view(idx)
-                noise_M.get_rhs_view(0)[:] = rhs[:]
+                if ws.owner._has_sources():
+                    source_s = ws.get_source_selection_vector()
+                    np.multiply(rhs, source_s, out=rhs_array)
+                else:
+                    rhs_view[:] = rhs[:]
                 noise_M.zgemv(rhs)
 
         # Solve all of the rhs vectors at once again
@@ -114,12 +124,12 @@ cdef class KLUMatrixSystemSolver(MatrixSystemSolver):
                 rhs = self._M.get_rhs_view(idx)
                 ws.set_covariance_matrix(rhs, name)
 
-        # Restore the original signal matrix
+        # Restore the original signal matrix if it's not going to be refilled on the next step
         # TODO: is this needed? Probably
         if NoiseType.QUANTUM in self._noise_matrices:
             for ws in self.workspaces.to_initial_fill:
-                if isinstance(ws.owner, Modulator):
-                    ws.owner._fill_signal_matrix(ws)
+                if isinstance(ws.owner, Modulator) and ws not in self.workspaces.to_refill:
+                    ws.signal.fn_c.func(ws)
             if factor:
                 self.refactor()
 

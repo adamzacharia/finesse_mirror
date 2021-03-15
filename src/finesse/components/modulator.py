@@ -8,7 +8,6 @@ import numpy as np
 from finesse.components.general import InteractionType, Connector, FrequencyGenerator
 from finesse.components.node import NodeType, NodeDirection
 from finesse.parameter import model_parameter, info_parameter, Rebuild
-from finesse.utilities import refractive_index
 
 
 LOGGER = logging.getLogger(__name__)
@@ -123,7 +122,7 @@ class Modulator(Connector, FrequencyGenerator):
                 return True
             else:
                 return False
-        else: # any other signal connection
+        else:  # any other signal connection
             return True
 
     @property
@@ -166,6 +165,7 @@ class Modulator(Connector, FrequencyGenerator):
             or any(_.is_changing for _ in self.parameters)
         )
         from finesse.components.modal.modulator import ModulatorWorkspace
+
         return ModulatorWorkspace(self, sim, refill)
 
     # TODO ddb this doesn't get called by anything, probably should
@@ -184,18 +184,3 @@ class Modulator(Connector, FrequencyGenerator):
     #         if abs(order) <= self.order:
     #             ws.coupling_orders[freq, f2] = order
     #             ws.coupling_orders[f2, freq] = -order
-
-    def _fill_quantum_matrix(self, ws):
-        # TODO ddb - needs changing to a C function
-        pass
-        # values, is_changing = self._eval_parameters()
-        # modulator_fill(
-        #     self,
-        #     ws,
-        #     ws.sim.signal,
-        #     ws.signal.connections,
-        #     values,
-        #     ws.sig_coupling_orders,
-        #     self.mod_type,
-        #     True,
-        # )

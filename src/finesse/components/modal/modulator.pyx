@@ -61,7 +61,7 @@ cdef class ModulatorSignalConnections:
         self.amp_P1o = SubCCSView2DArray(1, Nf)
         self.phs_P2o = SubCCSView2DArray(1, Nf)
         self.phs_P1o = SubCCSView2DArray(1, Nf)
-        
+
         self.sig_conn_ptrs.amp_P2o = <PyObject***>self.amp_P2o.views
         self.sig_conn_ptrs.amp_P1o = <PyObject***>self.amp_P1o.views
         self.sig_conn_ptrs.phs_P2o = <PyObject***>self.phs_P2o.views
@@ -103,7 +103,6 @@ cdef void set_coupling_orders(ndarray orders, int set_order, double f, mtx, modu
 cdef class ModulatorWorkspace(KnmConnectorWorkspace):
     def __init__(self, object owner, CarrierSignalMatrixSimulation sim, bint refill):
         cdef Py_ssize_t i
-        from finesse.components.workspace import Connections
         super().__init__(owner,
             sim, refill, refill,
             ModulatorOpticalConnections(sim.carrier),
@@ -116,7 +115,7 @@ cdef class ModulatorWorkspace(KnmConnectorWorkspace):
 
         self.carrier.set_fill_function(modulator_carrier_fill)
         self.signal.set_fill_function(modulator_signal_fill)
-        
+
         self.mv = self.values
         self.mcc = self.carrier.connections
         if sim.signal:
@@ -125,7 +124,7 @@ cdef class ModulatorWorkspace(KnmConnectorWorkspace):
             self.phs_signal_enabled = owner.phs.i.full_name in sim.signal.nodes
         else:
             self.mcs = None
-        
+
         if sim.is_modal:
             self.set_knm_info(
                 "P1i_P2o", abcd_x=abcd_unity, abcd_y=abcd_unity, nr_from=self.nr1, nr_to=self.nr2, is_transmission=True
@@ -147,7 +146,7 @@ cdef class ModulatorWorkspace(KnmConnectorWorkspace):
                 self.orders[self.N_orders + i] = i
             else:
                 self.orders[i] = i
-        
+
         if owner.mod_type == "am":
             assert(self.order == 1)
             if self.amp_signal_enabled:
@@ -162,7 +161,7 @@ cdef class ModulatorWorkspace(KnmConnectorWorkspace):
 
         self.factors_12 = np.zeros((self.N_orders, sim.model_data.num_HOMs, sim.model_data.num_HOMs), dtype=np.complex128)
         self.factors_21 = np.zeros((self.N_orders, sim.model_data.num_HOMs, sim.model_data.num_HOMs), dtype=np.complex128)
-        
+
         self.carrier_frequency_couplings = {}
         self.signal_frequency_couplings = {}
 
@@ -182,7 +181,7 @@ cdef class ModulatorWorkspace(KnmConnectorWorkspace):
                 self.signal_frequency_couplings
             )
             self.increment_sig = <bint*>calloc(self.sim.signal.optical_frequencies.size, sizeof(bint))
-    
+
     def __dealloc__(self):
         if self.sig_coupling_orders:
             free(self.sig_coupling_orders)
@@ -190,6 +189,25 @@ cdef class ModulatorWorkspace(KnmConnectorWorkspace):
             free(self.car_coupling_orders)
         if self.increment_sig:
             free(self.increment_sig)
+
+    cpdef fill_quantum_matrix(self):
+        cdef:
+            modulator_coupling_order* mco = NULL
+            modulator_optical_connections *conn = &self.mcs.opt_conn_ptrs
+            Py_ssize_t i
+
+        for i in range(self.N_sig_coupling_orders):
+            mco = (self.sig_coupling_orders + i)
+            if mco.f1_index != mco.f2_index:
+                if conn.P1i_P2o[mco.f1_index][mco.f2_index]:
+                    (<SubCCSView>conn.P1i_P2o[mco.f1_index][mco.f2_index]).fill_negative_za(0)
+                if conn.P2i_P1o[mco.f1_index][mco.f2_index]:
+                    (<SubCCSView>conn.P2i_P1o[mco.f1_index][mco.f2_index]).fill_negative_za(0)
+            else:
+                if conn.P1i_P2o[mco.f1_index][mco.f2_index]:
+                    (<SubCCSView>conn.P1i_P2o[mco.f1_index][mco.f2_index]).fill_negative_za(1)
+                if conn.P2i_P1o[mco.f1_index][mco.f2_index]:
+                    (<SubCCSView>conn.P2i_P1o[mco.f1_index][mco.f2_index]).fill_negative_za(1)
 
 cdef object compute_factors(ModulatorWorkspace ws):
     """
@@ -208,7 +226,7 @@ cdef object compute_factors(ModulatorWorkspace ws):
     elif ws.mod_type == ModulatorType.PHASE:
         ws.amps[:] = jn(ws.orders, midx)
         phi += 0.5 * PI
-        
+
     np.exp(1j * phi * ws.orders, out=ws.phases)
 
     if ws.positive_only:
@@ -303,7 +321,7 @@ cdef object fill_phase_mod_phs_2_optical_signals(
         fs[0] = &ws.sim.signal.optical_frequencies.frequency_info[f.audio_upper_index]
         fs[1] = &ws.sim.signal.optical_frequencies.frequency_info[f.audio_lower_index]
         factor = 1j * k * midx * 0.5 # two half factor from two cosine gains
-        
+
         for f in fs:
             if signal_conn.phs_P2o[0][f.index]:
                 (<SubCCSView>signal_conn.phs_P2o[0][f.index]).fill_prop_za (
@@ -352,7 +370,7 @@ cdef object fill_phase_mod_amp_2_optical_signals(
         mco = (ws.car_coupling_orders + i)
         # need to divide by J(order, midx) because this is included in the carrier coupling
         # and not in the signal sideband terms
-        J = jn(mco.order, midx) 
+        J = jn(mco.order, midx)
         J_m1 = jn(mco.order-1, midx)
         J_p1 = jn(mco.order+1, midx)
         # get audio sidebands
@@ -360,7 +378,7 @@ cdef object fill_phase_mod_amp_2_optical_signals(
         fs[0] = &ws.sim.signal.optical_frequencies.frequency_info[f.audio_upper_index]
         fs[1] = &ws.sim.signal.optical_frequencies.frequency_info[f.audio_lower_index]
         factor = midx * 0.5 * 0.5 * (J_m1 - J_p1)/J # two half factor from two cosine gains
-        
+
         for f in fs:
             if signal_conn.amp_P2o[0][f.index]:
                 (<SubCCSView>signal_conn.amp_P2o[0][f.index]).fill_prop_za (
@@ -377,7 +395,7 @@ cdef object fill_phase_mod_amp_2_optical_signals(
 
 # def modulator_fill(object modulator, ModulatorWorkspace ws, MatrixSystemSolver mtx, connections, dict values, dict cporders, unicode
 #         mod_type, bint quantum_fill=False):
-    
+
 
 #     for (f1, f2), _order in cporders.items():
 #         if quantum_fill:

@@ -175,7 +175,12 @@ cdef class MaskedDetectorWorkspace(DetectorWorkspace):
 
             int n, m
 
-        self.has_mask = self.owner.has_mask
+        # Check if owner has the right attribute, as some non-masked detectors also own masked
+        # detector workspaces, and will otherwise throw an error here
+        if hasattr(self.owner, "has_mask"):
+            self.has_mask = self.owner.has_mask
+        else:
+            self.has_mask = False
         if not self.has_mask: # no mask so just copy across all mode indices
             self.num_unmasked_HOMs = self.sim.model_data.num_HOMs
             self.unmasked_mode_indices = <Py_ssize_t*> calloc(self.num_unmasked_HOMs, sizeof(Py_ssize_t))
