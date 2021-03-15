@@ -8,7 +8,6 @@ import logging
 import textwrap
 from functools import reduce
 from collections import defaultdict
-
 import numpy as np
 
 import finesse
@@ -18,7 +17,7 @@ from finesse.analysis.runners import run_axes_scan
 from finesse.solutions import ArraySolution
 from finesse.parameter import Parameter
 from finesse.solutions.base import ParameterChangingTreeNode
-from finesse.analysis.runners import run_axes_scan
+from finesse.analysis.runners import run_axes_scan, run_fsig_sweep
 from finesse.tree import TreeNode
 from finesse.solutions import BaseSolution
 from finesse.model import Model
@@ -354,7 +353,7 @@ class Noxaxis(Action):
 
 
 class Series(Action):
-    def __init__(self, *actions, flatten=False):
+    def __init__(self, *actions, flatten=True):
         super().__init__("series", True)
         self.actions = actions
         self.flatten = flatten
@@ -915,6 +914,111 @@ class PrintModelAttr(Action):
     def _do(self, state):
         print(*(f"{_}={state.model.reduce_get_attr(_)}" for _ in self.args))
 
+
+class InjectSignalSolution(BaseSolution):
+    def __getitem__(self, key):
+        try:
+            key = np.atleast_1d(key).tolist()
+            inp_key = slice(None, None, None)
+            out_key = slice(None, None, None)
+
+            for k in key:
+                _k = np.atleast_1d(k)
+                if all(_ in self.inputs for _ in _k):
+                    inp_key = tuple(self.inputs.index(_) for _ in _k)
+                if all(_ in self.outputs for _ in _k):
+                    out_key = tuple(self.outputs.index(_) for _ in _k)
+
+            slices = (slice(None, None, None), inp_key, out_key)
+            return np.swapaxes(self.out, 0, 1)[slices].squeeze()
+        except (ValueError, IndexError, TypeError):
+            return super().__getitem__(key)
+
+
+class InjectSignal(Action):
+    """Injects a signal at various nodes and computes transfer functions to multiple output nodes.
+    Inputs and outputs should be electrical or mechanical nodes. It does this in an 
+    efficient way by using the same model and solving for multiple RHS input vectors.
+    
+    This action does not alter the model state.
+    
+    Parameters
+    ----------
+    f : array, double
+        Frequencies to compute the transfer functions over
+    inputs : iterable[str or Element]
+        Mechanical or electrical node to inject signal at
+    outputs : iterable[str or Element]
+        Mechanical or electrical nodes to measure output at
+    open_loop : bool, optional
+        Computes open loop transfer functions if the system has closed
+    name : str, optional
+        Solution name
+        
+    Example
+    -------
+    Here we measure a set of transfer functions from DARM and CARM
+    to four readouts for a particular `model`,
+    
+    >>> sol = InjectSignal(np.geomspace(0.1, 50000, 100),
+    ...         ('DARM', 'CARM'),
+    ...         ('AS.DC', 'AS45.I', 'AS45.Q', 'REFL9.I'),
+    ... ).run(model)
+    
+    Single inputs and outputs can also be specified
+    
+    >>> InjectSignal(np.geomspace(0.1, 50000, 100), 'DARM', AS.DC').run(model)
+
+    The transfer functions can then be accessed like a 2D array by name,
+    the ordering of inputs to outputs does not matter.
+    
+    >>> sol['DARM'] # DARM to all outputs
+    >>> sol['DARM', 'AS.DC'] # DARM to AS.DC
+    >>> sol['DARM', ('AS.DC', 'AS45.I')]
+    >>> sol['AS.DC'] # All inputs to AS.DC readout
+    """
+    def __init__(self, f, inputs, outputs, *, open_loop=False, name="inject"):
+        super().__init__(name)
+        if isinstance(inputs, str):
+            inputs = (inputs,)
+        if isinstance(outputs, str):
+            outputs = (outputs,)
+        self.f = np.array(f, dtype=np.float64)
+        def process(x):
+            if type(x) is not str:
+                return x.full_name
+            return x
+        self.inputs = list(process(i) for i in inputs)
+        self.outputs = list(process(o) for o in outputs)
+        self.open_loop = open_loop
+        
+    def _do(self, state):
+        input_rhs_indices = np.zeros(len(self.inputs), dtype=int)
+        output_rhs_indices = np.zeros(len(self.outputs), dtype=int)
+        
+        for i, node in enumerate(state.name_to_elec_mech_nodes(self.inputs)):
+            input_rhs_indices[i] = state.sim.signal.field(node, 0, 0)
+        for i, node in enumerate(state.name_to_elec_mech_nodes(self.outputs)):
+            output_rhs_indices[i] = state.sim.signal.field(node, 0, 0)
+            
+        sol = InjectSignalSolution(self.name)
+        sol.f = self.f
+        sol.inputs = self.inputs
+        sol.outputs = self.outputs
+        sol.out = run_fsig_sweep(
+            state.sim,
+            self.f,
+            input_rhs_indices,
+            output_rhs_indices,
+            None,
+            self.open_loop,
+        )
+        return sol
+        
+    def _requests(self, model, memo, first=True):
+        memo['changing_parameters'].append('fsig.f')
+        memo['keep_nodes'].extend(self.inputs)
+        memo['keep_nodes'].extend(self.outputs)
 
 ##########################################################################################
 ##########################################################################################

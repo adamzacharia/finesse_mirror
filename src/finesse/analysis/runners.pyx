@@ -51,6 +51,7 @@ cpdef run_fsig_sweep(
 
     # We'll be making our own RHS inputs for this simulation
     sim.signal.manual_rhs = True
+    cdef double ifsig = sim.model_data.fsig
 
     for i in range(Ni):
         for j in range(Na):
@@ -75,6 +76,9 @@ cpdef run_fsig_sweep(
                         out[i][j][o] = sim.signal.out_view[output_rhs_indices[o]] / denom
 
     sim.signal.manual_rhs = False
+    sim.model_data.fsig = ifsig
+    f.set_double_value(ifsig)
+    
     if cast_out:
         return np.array(out)
     else:
