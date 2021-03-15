@@ -15,7 +15,9 @@ class FakeElement(ModelElement):
 
 @pytest.fixture
 def compiler(compiler, fake_binop_cls):
-    compiler.spec.register_element("fake_element", FakeElement)
+    compiler.spec.register_element(
+        "fake_element", {"setter": FakeElement, "getter": FakeElement}
+    )
     compiler.spec.binary_operators["-"] = lambda a, b: fake_binop_cls("-", a, b)
 
     return compiler

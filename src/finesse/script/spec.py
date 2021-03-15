@@ -1,44 +1,58 @@
 import abc
-from inspect import Parameter
 from difflib import get_close_matches
 import logging
 from collections import ChainMap
-from .. import Model, components, detectors, locks, symbols
+from .. import components, detectors, locks, symbols
+from ..model import Model
 from ..components import mechanical, electronics
 from ..components.ligo import suspensions as ligo
 from ..analysis import actions
 from ..analysis import noise
-from ..frequency import Fsig
 from .adapter import ElementAdapter, CommandAdapter, AnalysisAdapter
 
 
 LOGGER = logging.getLogger(__name__)
 
 
-def get_fsig(model):
+def _get_gauss(gauss):
+    # Use the :attr:`.Gauss._specified_params` attribute to dump the `kwargs` signature argument.
+    return {"node": gauss.node, **gauss._specified_params}
+
+
+def _get_fsig(model):
     if model.fsig.f.value is None:
         return
 
     return [([model.fsig.f], {})]
 
 
-def set_fsig(model, args, kwargs):
-    if len(args) + len(kwargs) != 1:
-        raise ValueError("Exactly 1 argument must be specified for 'fsig'")
-    model.fsig.f = args[0] if args else kwargs.popitem()[1]
+def _set_fsig(model, f):
+    """Signal input frequency.
+
+    Parameters
+    ----------
+    f : float or :class:`.Symbol`
+        The frequency.
+    """
+    model.fsig.f = f
 
 
-def get_lambda0(model):
+def _get_lambda0(model):
     return [([model.lambda0], {})]
 
 
-def set_lambda0(model, args, kwargs):
-    assert not kwargs
-    assert len(args) == 1
-    model.lambda0 = args[0]
+def _set_lambda0(model, lambda0):
+    """Reference wavelength.
+
+    Parameters
+    ----------
+    lambda0 : float
+        The reference wavelength.
+    """
+    model.lambda0 = lambda0
 
 
-def get_modes(model):
+def _get_modes(model):
     modes = model.modes_setting
 
     # Filter out empty values.
@@ -50,15 +64,11 @@ def get_modes(model):
     return [([], modes)]
 
 
-def set_modes(model, args, kwargs):
-    model.select_modes(*args, **kwargs)
-
-
-def set_link(model, args, kwargs):
+def _set_link(model, *args, **kwargs):
     model.link(*args, **kwargs)
 
 
-def get_intrix(model):
+def _get_intrix(model):
     if not model.input_matrix_dc:
         return
 
@@ -66,7 +76,8 @@ def get_intrix(model):
     raise NotImplementedError("intrix dumping not yet implemented")
 
 
-def set_intrix(model, args, kwargs):
+def _set_intrix(model, *args, **kwargs):
+    """Set input matrix."""
     assert not kwargs
 
     DOF = args[0]
@@ -113,7 +124,9 @@ class BaseSpec(metaclass=abc.ABCMeta):
     @property
     def directives(self):
         """All top level parser directives."""
-        return ChainMap(self.elements, self.commands, self.analyses)
+        # ChainMap yields in LIFO order so key order becomes elements, then commands, then analyses.
+        # This order is relied upon by :func:`.syntax`.
+        return ChainMap(self.analyses, self.commands, self.elements)
 
     @property
     def reserved_names(self):
@@ -123,136 +136,79 @@ class BaseSpec(metaclass=abc.ABCMeta):
         """
         return list(self.keywords) + list(self.constants)
 
-    def register_element(self, aliases, ptype, element_kwargs=None, overwrite=False):
-        """Add support for a model element such as a component or detector.
+    def _register_adapter(self, ptype, mapping, aliases, kwargs=None, overwrite=False):
+        if kwargs is None:
+            kwargs = {}
 
-        Parameters
-        ----------
+        adapter = ptype(aliases, **kwargs)
+
+        for alias in adapter.aliases:
+            if alias in mapping:
+                if overwrite:
+                    LOGGER.info(f"Overwriting existing '{alias}' with {adapter}")
+                else:
+                    raise KeyError(
+                        f"'{alias}' from {adapter} already exists (provided by {mapping[alias]}). "
+                        f"If you intend to overwrite the existing definition, set overwrite=True."
+                    )
+
+            mapping[alias] = adapter
+
+    def register_element(self, *args, **kwargs):
+        """Add parser and generator support for a model element such as a component or detector.
+
+        Other Parameters
+        ----------------
         aliases : str or sequence
             The element alias(es).
 
-        ptype : :class:`.ModelElement`
-            The element class.
-
-        element_kwargs : mapping, optional
+        kwargs : mapping, optional
             Keyword arguments to pass to the adapter constructor; defaults to None.
 
         overwrite : bool, optional
-            Overwrite elements with the same alises, if present. Defaults to False.
+            Overwrite elements with the same aliases, if present. Defaults to False.
         """
-        if element_kwargs is None:
-            element_kwargs = {}
+        self._register_adapter(ElementAdapter, self.elements, *args, **kwargs)
 
-        adapter = ElementAdapter(aliases, ptype=ptype, **element_kwargs)
-
-        for alias in adapter.aliases:
-            if alias in self.elements:
-                if overwrite:
-                    LOGGER.info(
-                        f"Overwriting existing element '{alias}' with {adapter}"
-                    )
-                else:
-                    raise KeyError(
-                        f"Element '{alias}' from {adapter} already exists (provided by "
-                        f"{self.elements[alias]}). If you intend to overwrite the existing "
-                        f"definition, set overwrite=True."
-                    )
-
-            self.elements[alias] = adapter
-
-    def register_command(self, name, ptype, command_kwargs=None, overwrite=False):
+    def register_command(self, *args, **kwargs):
         """Add parser and generator support for a command.
 
-        Parameters
-        ----------
-        name : str
-            The command name.
+        Other Parameters
+        ----------------
+        aliases : str or sequence
+            The command alias(es).
 
-        ptype : type
-            The command type. This is instantiated with the parsed parameters when the command is
-            specified in kat script.
-
-        command_kwargs : mapping, optional
+        kwargs : mapping, optional
             Keyword arguments to pass to the adapter constructor; defaults to None.
 
         overwrite : bool, optional
             Overwrite commands with the same aliases, if present. Defaults to False.
         """
-        if command_kwargs is None:
-            command_kwargs = {}
+        self._register_adapter(CommandAdapter, self.commands, *args, **kwargs)
 
-        adapter = CommandAdapter(name, ptype, **command_kwargs)
-
-        if name in self.commands:
-            if overwrite:
-                LOGGER.info(f"Overwriting existing command '{name}' with {adapter}")
-            else:
-                raise KeyError(
-                    f"Function '{name}' from {adapter} already exists (provided by "
-                    f"{self.commands[name]}). If you intend to overwrite the existing "
-                    f"definition, set overwrite=True."
-                )
-
-        self.commands[name] = adapter
-
-    def register_analysis(self, name, ptype, analysis_kwargs=None, overwrite=False):
+    def register_analysis(self, *args, **kwargs):
         """Add parser and generator support for an analysis.
 
-        Parameters
-        ----------
-        name : str
-            The analysis name.
+        Other Parameters
+        ----------------
+        aliases : str or sequence
+            The analysis alias(es).
 
-        ptype : type
-            The action type. This is instantiated with the parsed parameters when the analysis is
-            specified in kat script.
-
-        analysis_kwargs : mapping, optional
+        kwargs : mapping, optional
             Keyword arguments to pass to the adapter constructor; defaults to None.
 
         overwrite : bool, optional
             Overwrite analyses with the same aliases, if present. Defaults to False.
         """
-        if analysis_kwargs is None:
-            analysis_kwargs = {}
+        self._register_adapter(AnalysisAdapter, self.analyses, *args, **kwargs)
 
-        adapter = AnalysisAdapter(name, ptype, **analysis_kwargs)
-
-        if name in self.analyses:
-            if overwrite:
-                LOGGER.info(f"Overwriting existing analysis '{name}' with {adapter}")
-            else:
-                raise KeyError(
-                    f"Analysis '{name}' from {adapter} already exists (provided by "
-                    f"{self.analyses[name]}). If you intend to overwrite the existing "
-                    f"definition, set overwrite=True."
-                )
-
-        self.analyses[name] = adapter
-
-    def element_adapter_by_type(self, ptype):
-        """Get element adapter given its Python type."""
-        for adapter in self.elements.values():
-            if adapter.ptype == ptype:
+    def adapter_by_setter(self, setter):
+        """Get adapter given its Python setter."""
+        for adapter in self.directives.values():
+            if adapter.setter == setter:
                 return adapter
 
-        raise ValueError(f"Could not find adapter for element '{ptype!r}'")
-
-    def command_adapter_by_type(self, ptype):
-        """Get command adapter given its Python type."""
-        for adapter in self.commands.values():
-            if adapter.ptype == ptype:
-                return adapter
-
-        raise ValueError(f"Could not find adapter for command '{ptype!r}'")
-
-    def analysis_adapter_by_type(self, ptype):
-        """Get analysis adapter given its Python type."""
-        for adapter in self.analyses.values():
-            if adapter.ptype == ptype:
-                return adapter
-
-        raise ValueError(f"Could not find adapter for analysis '{ptype!r}'")
+        raise ValueError(f"Could not find adapter for '{setter!r}'")
 
     def match_fuzzy_directive(self, search, limit=3, cutoff=0.5):
         """Get the directives that most closely match the specified string.
@@ -293,89 +249,235 @@ class KatSpec(BaseSpec):
     # Order here does not matter.
     _DEFAULT_ELEMENTS = [
         # Components.
-        (("amplifier", "amp"), electronics.Amplifier),
-        (("beam_splitter", "bs"), components.Beamsplitter),
+        (
+            ("amplifier", "amp"),
+            {"setter": electronics.Amplifier, "getter": electronics.Amplifier},
+        ),
+        (
+            ("beam_splitter", "bs"),
+            {"setter": components.Beamsplitter, "getter": components.Beamsplitter},
+        ),
         # Cavity's `build_last` flag is set because it implicitly depends on any nodes that appear
         # in the path from its start port back to itself, so its dependencies cannot be determined
-        # within the topological order of the AST.
-        (("cavity", "cav"), components.Cavity, {"build_last": True}),
-        (("degree_of_freedom", "dof"), components.DegreeOfFreedom),
-        (("directional_beam_splitter", "dbs"), components.DirectionalBeamsplitter),
-        (("filter_zpk", "zpk"), electronics.ZPKFilter),
-        (("filter_butter", "butter"), electronics.ButterFilter),
-        (("filter_cheby1", "cheby1"), electronics.Cheby1Filter),
-        (("isolator", "isol"), components.Isolator),
-        (("laser", "l"), components.Laser),
-        ("lens", components.Lens),
-        (("mirror", "m"), components.Mirror),
-        (("modulator", "mod"), components.Modulator),
-        (("squeezer", "sq"), components.Squeezer),
-        ("readout_dc", components.ReadoutDC),
-        ("readout_rf", components.ReadoutRF),
-        (("variable", "var"), components.Variable),
-        (("optical_bandpass", "obp"), components.optical_bandpass.OpticalBandpassFilter),
+        # by the time the first set of elements are built into the model. It is therefore moved to
+        # the second build pass by this flag.
+        (
+            ("cavity", "cav"),
+            {
+                "setter": components.Cavity,
+                "getter": components.Cavity,
+                "build_last": True,
+            },
+        ),
+        (
+            ("degree_of_freedom", "dof"),
+            {
+                "setter": components.DegreeOfFreedom,
+                "getter": components.DegreeOfFreedom,
+            },
+        ),
+        (
+            ("directional_beam_splitter", "dbs"),
+            {
+                "setter": components.DirectionalBeamsplitter,
+                "getter": components.DirectionalBeamsplitter,
+            },
+        ),
+        (
+            ("filter_zpk", "zpk"),
+            {"setter": electronics.ZPKFilter, "getter": electronics.ZPKFilter},
+        ),
+        (
+            ("filter_butter", "butter"),
+            {"setter": electronics.ButterFilter, "getter": electronics.ButterFilter},
+        ),
+        (
+            ("filter_cheby1", "cheby1"),
+            {"setter": electronics.Cheby1Filter, "getter": electronics.Cheby1Filter},
+        ),
+        (
+            ("isolator", "isol"),
+            {"setter": components.Isolator, "getter": components.Isolator},
+        ),
+        (("laser", "l"), {"setter": components.Laser, "getter": components.Laser}),
+        ("lens", {"setter": components.Lens, "getter": components.Lens}),
+        (("mirror", "m"), {"setter": components.Mirror, "getter": components.Mirror}),
+        (
+            ("modulator", "mod"),
+            {"setter": components.Modulator, "getter": components.Modulator},
+        ),
+        (
+            ("optical_bandpass", "obp"),
+            {
+                "setter": components.optical_bandpass.OpticalBandpassFilter,
+                "getter": components.optical_bandpass.OpticalBandpassFilter,
+            },
+        ),
+        (
+            ("squeezer", "sq"),
+            {"setter": components.Squeezer, "getter": components.Squeezer},
+        ),
+        (
+            "readout_dc",
+            {"setter": components.ReadoutDC, "getter": components.ReadoutDC},
+        ),
+        (
+            "readout_rf",
+            {"setter": components.ReadoutRF, "getter": components.ReadoutRF},
+        ),
+        (
+            ("variable", "var"),
+            {"setter": components.Variable, "getter": components.Variable},
+        ),
         # Detectors.
-        (("amplitude_detector", "ad"), detectors.AmplitudeDetector),
-        (("beam_property_detector", "bp"), detectors.BeamPropertyDetector),
-        ("ccd", detectors.CCD),
-        ("ccdline", detectors.CCDScanLine),
-        ("ccdpx", detectors.CCDPixel),
-        ("cp", detectors.CavityPropertyDetector),
-        ("fcam", detectors.FieldCamera),
-        ("fline", detectors.FieldScanLine),
-        ("fpx", detectors.FieldPixel),
-        ("gouy", detectors.Gouy),
-        ("mmd", detectors.ModeMismatchDetector),
-        (("motion_detector", "xd"), detectors.MotionDetector),
-        (("power_detector_dc", "pd"), detectors.PowerDetector),
-        (("power_detector_demod_1", "pd1"), detectors.PowerDetectorDemod1),
-        (("power_detector_demod_2", "pd2"), detectors.PowerDetectorDemod2),
-        (("quantum_noise_detector", "qnoised"), detectors.QuantumNoiseDetector),
+        (
+            ("amplitude_detector", "ad"),
+            {
+                "setter": detectors.AmplitudeDetector,
+                "getter": detectors.AmplitudeDetector,
+            },
+        ),
+        (
+            "astigd",
+            {
+                "setter": detectors.AstigmatismDetector,
+                "getter": detectors.AstigmatismDetector,
+            },
+        ),
+        (
+            ("beam_property_detector", "bp"),
+            {
+                "setter": detectors.BeamPropertyDetector,
+                "getter": detectors.BeamPropertyDetector,
+            },
+        ),
+        ("ccd", {"setter": detectors.CCD, "getter": detectors.CCD}),
+        ("ccdline", {"setter": detectors.CCDScanLine, "getter": detectors.CCDScanLine}),
+        ("ccdpx", {"setter": detectors.CCDPixel, "getter": detectors.CCDPixel}),
+        (
+            "cp",
+            {
+                "setter": detectors.CavityPropertyDetector,
+                "getter": detectors.CavityPropertyDetector,
+            },
+        ),
+        ("fcam", {"setter": detectors.FieldCamera, "getter": detectors.FieldCamera}),
+        (
+            "fline",
+            {"setter": detectors.FieldScanLine, "getter": detectors.FieldScanLine},
+        ),
+        ("fpx", {"setter": detectors.FieldPixel, "getter": detectors.FieldPixel}),
+        # Gouy's `build_last` flag is set because it implicitly depends on any nodes that appear
+        # in the path from its start port back to itself, so its dependencies cannot be determined
+        # by the time the first set of elements are built into the model. It is therefore moved to
+        # the second build pass by this flag.
+        (
+            "gouy",
+            {"setter": detectors.Gouy, "getter": detectors.Gouy, "build_last": True},
+        ),
+        ("knmd", {"setter": detectors.KnmDetector, "getter": detectors.KnmDetector}),
+        (
+            "mmd",
+            {
+                "setter": detectors.ModeMismatchDetector,
+                "getter": detectors.ModeMismatchDetector,
+            },
+        ),
+        (
+            ("motion_detector", "xd"),
+            {"setter": detectors.MotionDetector, "getter": detectors.MotionDetector},
+        ),
+        (
+            ("power_detector_dc", "pd"),
+            {"setter": detectors.PowerDetector, "getter": detectors.PowerDetector},
+        ),
+        (
+            ("power_detector_demod_1", "pd1"),
+            {
+                "setter": detectors.PowerDetectorDemod1,
+                "getter": detectors.PowerDetectorDemod1,
+            },
+        ),
+        (
+            ("power_detector_demod_2", "pd2"),
+            {
+                "setter": detectors.PowerDetectorDemod2,
+                "getter": detectors.PowerDetectorDemod2,
+            },
+        ),
+        (
+            ("quantum_noise_detector", "qnoised"),
+            {
+                "setter": detectors.QuantumNoiseDetector,
+                "getter": detectors.QuantumNoiseDetector,
+            },
+        ),
         (
             ("quantum_noise_detector_demod_1", "qnoised1"),
-            detectors.QuantumNoiseDetectorDemod1,
+            {
+                "setter": detectors.QuantumNoiseDetectorDemod1,
+                "getter": detectors.QuantumNoiseDetectorDemod1,
+            },
         ),
         (
             ("quantum_noise_detector_demod_2", "qnoised2"),
-            detectors.QuantumNoiseDetectorDemod2,
+            {
+                "setter": detectors.QuantumNoiseDetectorDemod2,
+                "getter": detectors.QuantumNoiseDetectorDemod2,
+            },
         ),
-        (("quantum_shot_noise_detector", "qshot"), detectors.QuantumShotNoiseDetector),
+        (
+            ("quantum_shot_noise_detector", "qshot"),
+            {
+                "setter": detectors.QuantumShotNoiseDetector,
+                "getter": detectors.QuantumShotNoiseDetector,
+            },
+        ),
         (
             ("quantum_shot_noise_detector_demod_1", "qshot1"),
-            detectors.QuantumShotNoiseDetectorDemod1,
+            {
+                "setter": detectors.QuantumShotNoiseDetectorDemod1,
+                "getter": detectors.QuantumShotNoiseDetectorDemod1,
+            },
         ),
         (
             ("quantum_shot_noise_detector_demod_2", "qshot2"),
-            detectors.QuantumShotNoiseDetectorDemod2,
-        ),
-        (("signal_generator", "sgen"), components.SignalGenerator),
-        ("splitpd", detectors.SplitPD),
-        (("zpk_actuator", "actuator"), electronics.ZPKNodeActuator),
-        # Connectors.
-        (("space", "s"), components.Space),
-        ("nothing", components.Nothing),
-        # Mechanics.
-        ("free_mass", mechanical.FreeMass),
-        ("pendulum", mechanical.Pendulum),
-        ("ligo_triple", ligo.LIGOTripleSuspension),
-        # Lock.
-        ("lock", locks.Lock),
-        # Noises.
-        ("noise", noise.ClassicalNoise),
-        # Gauss.
-        (
-            "gauss",
-            components.Gauss,
-            # Use the :attr:`.Gauss._specified_params` attribute to dump the `kwargs` argument.
             {
-                "arg_proxy_map": {
-                    # Same as default signature.
-                    "node": (("node", Parameter.POSITIONAL_OR_KEYWORD), {}),
-                    # Map kwargs argument to Gauss._specified_params.
-                    "kwargs": (("_specified_params", Parameter.VAR_KEYWORD), {}),
-                },
+                "setter": detectors.QuantumShotNoiseDetectorDemod2,
+                "getter": detectors.QuantumShotNoiseDetectorDemod2,
             },
         ),
+        (
+            ("signal_generator", "sgen"),
+            {
+                "setter": components.SignalGenerator,
+                "getter": components.SignalGenerator,
+            },
+        ),
+        ("splitpd", {"setter": detectors.SplitPD, "getter": detectors.SplitPD}),
+        (
+            ("zpk_actuator", "actuator"),
+            {
+                "setter": electronics.ZPKNodeActuator,
+                "getter": electronics.ZPKNodeActuator,
+            },
+        ),
+        # Connectors.
+        (("space", "s"), {"setter": components.Space, "getter": components.Space}),
+        ("nothing", {"setter": components.Nothing, "getter": components.Nothing}),
+        # Mechanics.
+        ("free_mass", {"setter": mechanical.FreeMass, "getter": mechanical.FreeMass}),
+        ("pendulum", {"setter": mechanical.Pendulum, "getter": mechanical.Pendulum}),
+        (
+            "ligo_triple",
+            {"setter": ligo.LIGOTripleSuspension, "getter": ligo.LIGOTripleSuspension},
+        ),
+        # Lock.
+        ("lock", {"setter": locks.Lock, "getter": locks.Lock}),
+        # Noises.
+        ("noise", {"setter": noise.ClassicalNoise, "getter": noise.ClassicalNoise}),
+        # Gauss.
+        ("gauss", {"setter": components.Gauss, "getter": _get_gauss},),
     ]
 
     # List of default function adapters.
@@ -385,85 +487,45 @@ class KatSpec(BaseSpec):
             # This technically sets a component (:class:`.finesse.frequency.Fsig`), but it's always
             # present in models so this is instead implemented as a command.
             "fsig",
-            Fsig,
-            {
-                "singular": True,
-                "callspec": {"exclude": ["self", "name"]},
-                "arg_proxy_map": {
-                    "value": (("f", Parameter.POSITIONAL_OR_KEYWORD), {}),
-                },
-                "getter_proxy": get_fsig,
-                "setter_proxy": set_fsig,
-            },
+            {"setter": _set_fsig, "getter": _get_fsig, "singular": True},
         ),
-        (
-            "lambda",
-            Model.lambda0,
-            {
-                "singular": True,
-                "callspec": {"exclude": ["self"]},
-                "arg_proxy_map": {
-                    "value": (("lambda0", Parameter.POSITIONAL_OR_KEYWORD), {}),
-                },
-                "getter_proxy": get_lambda0,
-                "setter_proxy": set_lambda0,
-            },
-        ),
+        ("lambda", {"setter": _set_lambda0, "getter": _get_lambda0, "singular": True},),
         (
             "modes",
-            Model.select_modes,
-            {
-                "singular": True,
-                "callspec": {"exclude": ["self"]},
-                "arg_proxy_map": {
-                    "value": (("lambda0", Parameter.POSITIONAL_OR_KEYWORD), {}),
-                },
-                "getter_proxy": get_modes,
-                "setter_proxy": set_modes,
-            },
+            {"setter": Model.select_modes, "getter": _get_modes, "singular": True},
         ),
-        (
-            "link",
-            Model.link,
-            {
-                "singular": False,
-                "callspec": {"exclude": ["self"]},
-                "setter_proxy": set_link,
-                "can_dump": False,
-            },
-        ),
-        (
-            "intrix",
-            Model.input_matrix_dc,
-            {
-                "singular": False,
-                "callspec": {"exclude": ["self"]},
-                "getter_proxy": get_intrix,
-                "setter_proxy": set_intrix,
-            },
-        ),
+        ("link", {"setter": _set_link, "singular": False, "can_dump": False},),
+        ("intrix", {"setter": _set_intrix, "getter": _get_intrix, "singular": False},),
     ]
 
     _DEFAULT_ANALYSES = [
         # Group actions.
-        ("parallel", actions.Parallel),
-        ("series", actions.Series),
+        ("parallel", {"setter": actions.Parallel, "getter": actions.Parallel}),
+        ("series", {"setter": actions.Series, "getter": actions.Series}),
         # Axes.
-        ("noxaxis", actions.Noxaxis),
-        ("xaxis", actions.Xaxis),
-        ("x2axis", actions.X2axis),
-        ("x3axis", actions.X3axis),
+        ("noxaxis", {"setter": actions.Noxaxis, "getter": actions.Noxaxis}),
+        ("xaxis", {"setter": actions.Xaxis, "getter": actions.Xaxis}),
+        ("x2axis", {"setter": actions.X2axis, "getter": actions.X2axis}),
+        ("x3axis", {"setter": actions.X3axis, "getter": actions.X3axis}),
+        ("step", {"setter": actions.StepParamND, "getter": actions.StepParamND}),
+        ("inject", {"setter": actions.InjectSignal, "getter": actions.InjectSignal}),
         # Model physics.
-        ("noise_analysis", noise.NoiseAnalysis),
-        ("abcd", actions.ABCD),
-        ("beam_trace", actions.BeamTrace),
+        (
+            "noise_analysis",
+            {"setter": noise.NoiseAnalysis, "getter": noise.NoiseAnalysis},
+        ),
+        ("abcd", {"setter": actions.ABCD, "getter": actions.ABCD}),
+        ("beam_trace", {"setter": actions.BeamTrace, "getter": actions.BeamTrace}),
         # Utilities.
-        ("debug", actions.Debug),
-        ("plot", actions.Plot),
-        ("print", actions.Printer),
-        ("run_locks", actions.RunLocks),
-        ("print_model", actions.PrintModel),
-        ("print_model_attr", actions.PrintModelAttr),
+        ("debug", {"setter": actions.Debug, "getter": actions.Debug}),
+        ("plot", {"setter": actions.Plot, "getter": actions.Plot}),
+        ("print", {"setter": actions.Printer, "getter": actions.Printer}),
+        ("run_locks", {"setter": actions.RunLocks, "getter": actions.RunLocks}),
+        ("print_model", {"setter": actions.PrintModel, "getter": actions.PrintModel}),
+        (
+            "print_model_attr",
+            {"setter": actions.PrintModelAttr, "getter": actions.PrintModelAttr},
+        ),
     ]
 
     _SUPPORTED_KEYWORDS = {

@@ -14,6 +14,7 @@ from .cli import (
     mismatches,
     trace,
     trace_animation,
+    syntax,
     config,
     config_edit,
     config_reset,
@@ -47,6 +48,8 @@ cli.add_command(graph)
 cli.add_command(mismatches)
 cli.add_command(trace)
 cli.add_command(trace_animation)
+# Docs commands.
+cli.add_command(syntax)
 # Config commands.
 cli.add_command(config)
 cli.add_command(config_edit)

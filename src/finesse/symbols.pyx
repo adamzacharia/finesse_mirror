@@ -52,6 +52,9 @@ FUNCTIONS = {
     "sqrt": lambda x: Operation("sqrt", np.sqrt, x),
     "radians": lambda x: Operation("radians", np.radians, x),
     "degrees": lambda x: Operation("degrees", np.degrees, x),
+    "linspace": lambda a, b, c: Operation("linspace", np.linspace, a, b, c),
+    "logspace": lambda a, b, c: Operation("logspace", np.logspace, a, b, c),
+    "geomspace": lambda a, b, c: Operation("geomspace", np.geomspace, a, b, c),
 }
 
 op_repr = {
@@ -293,6 +296,49 @@ class Symbol(abc.ABC):
         refs = {_.name: _ for _ in self.parameters()} # get a list of symbols we're using
         sympy = finesse2sympy(self)
         return sympy2finesse(sympy.simplify(), refs)
+
+    def expand_symbols(self):
+        """A method that expands any symbolic parameter references that are themselves
+        symbolic. This can be used to get an expression that only depends on references
+        that are numeric.
+
+        Example
+        -------
+        import finesse
+        model = finesse.Model()
+        model.parse('''
+        var d 300
+        var c 6000
+        var b &c+&d
+        var a &b+1
+        ''')
+        model.a.value.value.expand_symbols()
+        >>> <Symbolic='((c.value+d.value)+1)' @ 0x7faa4d351c10>
+
+        Parameters
+        ----------
+        sym : Symbolic
+            Symbolic equation to expand
+        """
+        def process(p):
+            if p.parameter.is_symbolic:
+                return p.parameter.value
+            else:
+                return p
+            
+        def _expand(sym):
+            if not all(p.parameter.is_symbolic for p in  sym.parameters()):
+                return None
+            else:
+                return sym.eval(subs={p: process(p) for p in sym.parameters()})
+
+        sym = self
+        while True:
+            res = _expand(sym)
+            if res is None:
+                return sym
+            else:
+                sym = res
 
 class Constant(Symbol):
     """Defines a constant symbol that can be used in symbolic math.

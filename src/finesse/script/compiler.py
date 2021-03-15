@@ -52,10 +52,13 @@ def production(node, graph):
 
 def argument_signature_parameter(argument_node, adapter, graph):
     data = graph.nodes[argument_node]
-    parameters = adapter.signature.parameters
+    parameters = adapter.call_signature(exclude_name=True).parameters
 
     if key_token := data.get("key_token"):
+        # It's a keyword argument: just look up the key.
         return parameters[key_token.value]
+
+    # It's a positional argument: look up the correct index.
     return list(parameters.values())[graph.argument_node_order(argument_node)]
 
 
@@ -686,6 +689,7 @@ class KatCompiler:
                     [[error.directive]],
                 )
 
+        # Nothing matched, so just reraise.
         raise error
 
 

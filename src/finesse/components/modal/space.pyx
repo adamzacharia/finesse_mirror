@@ -112,7 +112,7 @@ cdef class SpaceWorkspace(ConnectorWorkspace):
 
         # NOTE (sjr) Only element B of a Space ABCD matrix can possibly change
         if isinstance(M_sym[0][1], Symbol):
-            ch_sym = M_sym[0][1].eval(keep_changing_symbols=True)
+            ch_sym = M_sym[0][1].expand_symbols().eval(keep_changing_symbols=True)
             if isinstance(ch_sym, Symbol):
                 self.sym_abcd_B = cy_expr_new()
                 cy_expr_init(self.sym_abcd_B, ch_sym)

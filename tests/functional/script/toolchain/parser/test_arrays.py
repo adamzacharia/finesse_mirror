@@ -308,41 +308,71 @@ def test_array_boolean_values(parser, value, _a, _b):
 @pytest.mark.parametrize(
     "expression,error",
     (
-        (
+        pytest.param(
             "[1,]",
             (
                 "\nline 1: a value must follow a comma in an array\n"
                 "-->1: fake_element el1 [1,]\n"
                 "                         ^"
             ),
+            id="trailing-comma",
         ),
-        (
+        pytest.param(
             "[1, ]",
             (
                 "\nline 1: a value must follow a comma in an array\n"
                 "-->1: fake_element el1 [1, ]\n"
                 "                         ^"
             ),
+            id="trailing-comma-space",
         ),
-        (
+        pytest.param(
             "[1, 1,]",
             (
                 "\nline 1: a value must follow a comma in an array\n"
                 "-->1: fake_element el1 [1, 1,]\n"
                 "                            ^"
             ),
+            id="trailing-comma-twovalue",
         ),
-        (
+        pytest.param(
             "[1, 1, ]",
             (
                 "\nline 1: a value must follow a comma in an array\n"
                 "-->1: fake_element el1 [1, 1, ]\n"
                 "                            ^"
             ),
+            id="trailing-comma-twovalue-space",
+        ),
+        pytest.param(
+            "[1 1]",
+            (
+                "\nline 1: array values should be delimited by ','\n"
+                "-->1: fake_element el1 [1 1]\n"
+                "                         ^"
+            ),
+            id="no-comma",
+        ),
+        pytest.param(
+            "[1, 1 1]",
+            (
+                "\nline 1: array values should be delimited by ','\n"
+                "-->1: fake_element el1 [1, 1 1]\n"
+                "                            ^"
+            ),
+            id="no-second-comma",
+        ),
+        pytest.param(
+            "[1, (1) 1]",
+            (
+                "\nline 1: array values should be delimited by ','\n"
+                "-->1: fake_element el1 [1, (1) 1]\n"
+                "                              ^"
+            ),
+            id="no-second-comma-expr",
         ),
     ),
 )
-def test_empty_after_comma_invalid(parser, expression, error):
-    """Test that commas without following values are invalid."""
+def test_invalid_syntax(parser, expression, error):
     with pytest.raises(KatScriptError, match=re.escape(error)):
         parser.parse(f"fake_element el1 {expression}")

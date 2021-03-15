@@ -502,6 +502,10 @@ class Connector(ModelElement):
                 (from_node.full_name, to_node.full_name)
             ] = interaction_type
 
+    def is_valid_coupling(self, from_node, to_node):
+        """Flags whether the provided node coupling exists at this connector."""
+        return (from_node.full_name, to_node.full_name) in self.__connections.values()
+
     def check_coupling(self, from_node, to_node):
         """Checks that a coupling exists between `from_node` -> `to_node` and raises
         a ``ValueError`` if not."""

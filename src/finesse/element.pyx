@@ -440,20 +440,6 @@ cdef class ElementWorkspace:
                     else:
                         numeric_params.append(p)
 
-            # Here we ensure that any symbolic parameters with self-references
-            # to symbolic parameters also within this object get ordered
-            # correctly so that those depending on others get placed after their
-            # dependencies
-            swaps = []
-            for i, p in enumerate(symbolic_params):
-                for dependent_p in p.value.parameters():
-                    if dependent_p.parameter in symbolic_params:
-                        j = symbolic_params.index(dependent_p.parameter)
-                        if j > i:
-                            swaps.append((i, j))
-            for i, j in swaps:
-                symbolic_params[j], symbolic_params[i] = symbolic_params[i], symbolic_params[j]
-
             params = numeric_params + symbolic_params
             if self.num_changing_parameters > 0:
                 self.chprm = <PyObject**> calloc(self.num_changing_parameters, sizeof(PyObject*))
@@ -478,7 +464,7 @@ cdef class ElementWorkspace:
             if (<Parameter>self.chprm[i]).state == ParameterState.Symbolic:
                 if cy_expr_init(
                     self.chprm_expr[i],
-                    (<Parameter>self.chprm[i]).value
+                    (<Parameter>self.chprm[i]).value.expand_symbols().eval(keep_changing_symbols=True)
                 ) == -1:
                     return -1
 

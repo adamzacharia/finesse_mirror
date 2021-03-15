@@ -339,13 +339,19 @@ cdef class MatrixSystemSolver:
                     does_f_couple = None
 
                 couples_f = (
-                    is_freq_gen
-                    or (nio[0].type != nio[1].type)
-                    or does_f_couple is not None
+                    (
+                        is_freq_gen
+                        or (nio[0].type != nio[1].type)
+                        or does_f_couple is not None
+                    )
+                    # Only if one of the nodes is optical do we have multiple
+                    # frequencies to couple into
+                    and (nio[0].type == NodeType.OPTICAL or nio[1].type == NodeType.OPTICAL)
                 )
                 #print(f"   is_freq_gen={is_freq_gen} couples_f={couples_f}")
 
                 if not hasattr(ws_conn, name):
+                    #print("NOT DEFINED", )
                     if couples_f:
                         # We will need a 2D array of submatrices to describe how multiple
                         # elements will couple together
@@ -415,6 +421,7 @@ cdef class MatrixSystemSolver:
                             smname = "{}__{}__{}".format(name, *tags)
 
                             #print("Requesting:", key)
+                            
                             # Then we get a view of the underlying matrix which we set the values
                             # with. Store one for each frequency. By requesting this view we are
                             # telling the matrix that these elements should be non-zero in the
@@ -435,7 +442,7 @@ cdef class MatrixSystemSolver:
                                 SM = None
                             else:
                                 raise Exception(f"Unhandled setting {setting}")
-
+                            #print("!@#", owner, name, self.is_signal_matrix, dim)
                             try:
                                 if dim == 1:
                                     getattr(ws_conn, name)[ifreq.index] = SM
@@ -704,7 +711,7 @@ cdef class MatrixSystemSolver:
     def print_matrix(self):
         self._M.print_matrix()
 
-    cdef clear_rhs(self):
+    cpdef clear_rhs(self):
         self._M.clear_rhs()
 
     def set_source(self, object node, int freq_idx, int hom_idx, complex value):
@@ -713,7 +720,10 @@ cdef class MatrixSystemSolver:
     cdef void set_source_fast(self, Py_ssize_t node_id, Py_ssize_t freq_idx, Py_ssize_t hom_idx, complex_t value, unsigned rhs_index=0):
         self._M.set_rhs(self.field_fast(node_id, freq_idx, hom_idx), value, rhs_index)
 
-    cdef void set_source_fast_2(self, Py_ssize_t rhs_idx, complex_t value, unsigned rhs_index=0):
+    cdef void set_source_fast_2(self, Py_ssize_t rhs_idx, complex_t value):
+        self._M.set_rhs(rhs_idx, value, 0)
+
+    cdef void set_source_fast_3(self, Py_ssize_t rhs_idx, complex_t value, unsigned rhs_index):
         self._M.set_rhs(rhs_idx, value, rhs_index)
 
     cpdef Py_ssize_t findex(self, object node, Py_ssize_t freq):
@@ -872,6 +882,7 @@ cdef class CarrierSignalMatrixSimulation:
         self.model = model
         self.name = name
         self.trace = NULL
+        self.mismatched_node_couplings = ()
         self.contingent_trace_forests = {}
         self.needs_reflag_changing_q = False
         self.do_matrix_solving = needs_matrix
@@ -884,7 +895,8 @@ cdef class CarrierSignalMatrixSimulation:
         from finesse.simulations.KLU import KLUMatrixSystemSolver
 
         if self.model.fsig.f.is_changing and self.model.fsig.f.value is None:
-            raise Exception(f"Signal frequency is being changed but an initial value has not been set. Set initial value for `fsig` before running.")
+            #raise Exception(f"Signal frequency is being changed but an initial value has not been set. Set initial value for `fsig` before running.")
+            self.model.fsig.f.value = 1
 
         # Keep a list of all the things changing in the simulation
         self.changing_parameters = set(
@@ -1054,6 +1066,19 @@ cdef class CarrierSignalMatrixSimulation:
         for kws in self.to_scatter_matrix_compute:
             kws.flag_changing_knm_workspaces()
 
+    def is_component_in_mismatch_couplings(self, comp):
+        """Determines whether the connector `comp` is associated with any
+        of the node couplings in the stored potential mismatch couplings.
+
+        .. note::
+
+            This method can be replaced if connectors eventually use more
+            granular refill flags --- i.e. per coupling refill flags. Then
+            the check for refilling that coupling can simply include the
+            condition ``(from_node, to_node) in sim.mismatched_node_couplings``.
+        """
+        return any(node.component is comp for node, _ in self.mismatched_node_couplings)
+
     cdef void _setup_trace_forest(self, TraceForest forest=None, bint set_tree_node_ids=True):
         cdef:
             Py_ssize_t tree_idx
@@ -1065,11 +1090,6 @@ cdef class CarrierSignalMatrixSimulation:
         for tree_idx in range(forest.N_trees):
             tree = forest.forest[tree_idx]
             self._setup_single_trace_tree(tree, set_tree_node_ids)
-
-        if self.trace_forest.N_trees:
-            LOGGER.info(
-                "Determined changing trace trees:%s", self.trace_forest
-            )
 
     cdef void _setup_single_trace_tree(self, TraceTree tree, bint set_tree_node_ids=True):
         cdef:
@@ -1436,7 +1456,7 @@ cdef class CarrierSignalMatrixSimulation:
             ws.update_parameter_values()
 
     cdef initialise_trace_forest(self, optical_nodes):
-        cdef TraceForest model_trace_forest = self.model._trace_forest
+        cdef TraceForest model_trace_forest
         # Before we setup the workspaces some initial beam trace must be done
         # so that workspaces can initialise themselves
         if self.is_modal:
@@ -1448,6 +1468,7 @@ cdef class CarrierSignalMatrixSimulation:
                 self.model.sim_trace_config,
             )
             self.model.beam_trace(**self.model.sim_trace_config)
+            model_trace_forest = self.model._trace_forest
             self.retrace = self.model.retrace
             self.trace = <NodeBeamParam*> calloc(len(optical_nodes), sizeof(NodeBeamParam))
             if not self.trace:
@@ -1465,6 +1486,26 @@ cdef class CarrierSignalMatrixSimulation:
                 # that this is done before initialising connector workspaces as
                 # they need the changing forest to be present for refill flag
                 self.trace_forest = model_trace_forest.make_changing_forest()
+
+                if self.trace_forest.N_trees:
+                    LOGGER.info(
+                        "Determined changing trace trees:%s", self.trace_forest
+                    )
+
+                # Get the nodes at which trees of the changing forest intersect
+                # with trees of the full forest which have different trace
+                # dependencies. These couplings will be potentially mismatched
+                # during the simulation.
+                self.mismatched_node_couplings = self.trace_forest.find_intersection_couplings(
+                    model_trace_forest
+                )
+
+                if self.mismatched_node_couplings:
+                    LOGGER.info(
+                        "Found changing mismatched node couplings: %s",
+                        [(n1.full_name, n2.full_name)
+                         for n1, n2 in self.mismatched_node_couplings]
+                    )
             else:
                 self.trace_forest = TraceForest(self.model)
         else:

@@ -355,15 +355,14 @@ class KatState:
         self.handler.exclude(pattern)
 
     def print(
-        self, text=None, indent=0, error=False, exit_=False, exit_code=False, **kwargs
+        self, text="", indent=0, error=False, exit_=False, exit_code=False, **kwargs
     ):
-        if text:
-            text = str(text)
+        text = str(text)
 
-            if indent > 0:
-                text = textwrap.indent(text, " " * 4)
+        if indent > 0:
+            text = textwrap.indent(text, " " * 4)
 
-            click.secho(text, err=error, **kwargs)
+        click.secho(text, err=error, **kwargs)
 
         if exit_:
             sys.exit(exit_code)

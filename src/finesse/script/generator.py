@@ -150,16 +150,19 @@ class KatUnbuilder:
 
     @_item_node_attributes.register(ModelElement)
     def _(self, element, path):
-        adapter = self.spec.element_adapter_by_type(type(element))
+        adapter = self.spec.adapter_by_setter(type(element))
         params = adapter.get(element)
         if not params:
             return
+
+        name, args, kwargs = params
+
         extra_tokens = []
         token = self._name_token(adapter.full_name)
         extra_tokens.append(self._space_token())
-        name_token = self._name_token(element.name)
+        name_token = self._name_token(name)
         extra_tokens.append(self._space_token())
-        extra_tokens.extend(self._fill_element_args(*params, path))
+        extra_tokens.extend(self._fill_element_args(args, kwargs, path))
 
         return {
             "token": token,
@@ -174,7 +177,7 @@ class KatUnbuilder:
 
     @_item_node_attributes.register(Action)
     def _(self, action, path):
-        adapter = self.spec.analysis_adapter_by_type(type(action))
+        adapter = self.spec.adapter_by_setter(type(action))
         params = adapter.get(action)
         if not params:
             return
@@ -491,36 +494,32 @@ class KatSyntaxUnparser:
     def __init__(self):
         self.unbuilder = KatUnbuilder()
 
-    def syntax(self, adapter, optional_as_positional=False):
+    def syntax(self, adapter, name_field="full_name", optional_as_positional=False):
         from finesse.script.adapter import (
             ElementAdapter,
             CommandAdapter,
             AnalysisAdapter,
         )
 
-        name = adapter.full_name
+        name = getattr(adapter, name_field)
         args, has_var_positional, has_var_keyword = self._arguments(
             adapter, optional_as_positional
         )
 
         if isinstance(adapter, ElementAdapter):
-            argsyntax = " ".join(arg for arg in args)
-
             if has_var_positional:
-                argsyntax += " {arg1{ arg2{ ...}}}"
+                args.append("{arg1{ arg2{ ...}}}")
             if has_var_keyword:
-                argsyntax += " {kwarg1=value{ kwarg2=value{ ...}}}"
+                args.append("{kwarg1=value{ kwarg2=value{ ...}}}")
 
-            return f"{name} {argsyntax}"
+            return f"{name} {' '.join(arg for arg in args)}"
         elif isinstance(adapter, (CommandAdapter, AnalysisAdapter)):
-            argsyntax = ", ".join(arg for arg in args)
-
             if has_var_positional:
-                argsyntax += " {arg1{, arg2{, ...}}}"
+                args.append("{arg1{, arg2{, ...}}}")
             if has_var_keyword:
-                argsyntax += " {kwarg1=value{, kwarg2=value{, ...}}}"
+                args.append("{kwarg1=value{, kwarg2=value{, ...}}}")
 
-            return f"{name}({argsyntax})"
+            return f"{name}({', '.join(arg for arg in args)})"
         else:
             raise ValueError(f"unrecognised adapter type '{type(adapter)}'")
 
@@ -531,7 +530,7 @@ class KatSyntaxUnparser:
         has_var_positional = False
         has_var_keyword = False
 
-        for arg, parameter in adapter.proxy_signature.parameters.items():
+        for arg, parameter in adapter.call_signature().parameters.items():
             if parameter.kind == SigParameter.VAR_POSITIONAL:
                 # This is the *args variable argument.
                 has_var_positional = True

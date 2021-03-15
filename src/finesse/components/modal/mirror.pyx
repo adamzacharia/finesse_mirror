@@ -210,7 +210,7 @@ cdef class MirrorWorkspace(KnmConnectorWorkspace):
 
             # NOTE (sjr) Only element C of a Mirror ABCD matrix can possibly change
             if isinstance(M_sym[1][0], Symbol):
-                ch_sym = M_sym[1][0].eval(keep_changing_symbols=True)
+                ch_sym = M_sym[1][0].expand_symbols().eval(keep_changing_symbols=True)
                 if isinstance(ch_sym, Symbol):
                     self.sym_abcd_Cs[i] = cy_expr_new()
                     cy_expr_init(self.sym_abcd_Cs[i], ch_sym)

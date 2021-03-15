@@ -11,8 +11,7 @@ Author: Sean Leavey
 import abc
 from textwrap import indent
 from collections import defaultdict
-from collections.abc import Callable
-from inspect import isclass, getabsfile
+from inspect import getabsfile
 from docutils.statemachine import ViewList
 from sphinx import addnodes
 from sphinx.directives import ObjectDescription
@@ -51,7 +50,7 @@ class InstructionDirective(ObjectDescription, metaclass=abc.ABCMeta):
 
     @property
     def doc_obj(self):
-        return get_doc_object(self.adapter.docstring_type)
+        return get_doc_object(self.adapter.call_signature_type)
 
     @property
     def other_aliases(self):
@@ -78,7 +77,7 @@ class InstructionDirective(ObjectDescription, metaclass=abc.ABCMeta):
         documentation tooling.
         """
         # The source file and line mapping (used to report errors with the source text).
-        source = getabsfile(self.adapter.docstring_type)
+        source = getabsfile(self.adapter.call_signature_type)
         lines = []
         items = []
 
@@ -117,8 +116,6 @@ class InstructionDirective(ObjectDescription, metaclass=abc.ABCMeta):
 
         required_params = []
         optional_params = []
-
-        ptype = self.adapter.ptype
 
         for param_name, param_type, param_doc in self.doc_obj["Parameters"]:
             # Join together lines of pdoc.
@@ -160,30 +157,6 @@ class InstructionDirective(ObjectDescription, metaclass=abc.ABCMeta):
             add_text("\n")
             alias_list = ", ".join([f"``{alias}``" for alias in other_aliases])
             add_text(indent(alias_list, "  "))
-            add_text("\n\n")
-
-        # Add Python class.
-        if isclass(ptype):
-            add_text(":Corresponding Python Class:")
-            add_text("\n\n")
-            add_text(indent(f":py:class:`~{ptype.__module__}.{ptype.__name__}`", "  "))
-            add_text("\n\n")
-        elif isinstance(ptype, Callable):  # For functions.
-            add_text(":Corresponding Python Function:")
-            add_text("\n\n")
-            add_text(
-                indent(f":py:meth:`~{ptype.__module__}.{ptype.__qualname__}`", "  ")
-            )
-            add_text("\n\n")
-        elif isinstance(ptype, property):
-            add_text(":Corresponding Python Property:")
-            add_text("\n\n")
-            add_text(
-                indent(
-                    f":py:attr:`~{ptype.fget.__module__}.{ptype.fget.__qualname__}`",
-                    "  ",
-                )
-            )
             add_text("\n\n")
 
         return lines, items

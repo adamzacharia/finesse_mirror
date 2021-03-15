@@ -4,11 +4,10 @@ from ....util import dedent_multiline
 
 @pytest.fixture
 def compiler(compiler):
-    # Register an element.
+    element = lambda a=None, b=None, c=None, d=None: None
     compiler.spec.register_element(
-        "fake_element", lambda a=None, b=None, c=None, d=None: None
+        "fake_element", {"setter": element, "getter": element}
     )
-
     return compiler
 
 

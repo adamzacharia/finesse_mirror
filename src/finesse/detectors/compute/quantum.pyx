@@ -109,7 +109,7 @@ cdef class QND0Workspace(DetectorWorkspace):
                     self.s[s_idx] = conj(tmp)
 
         for i in range(self.neq):
-            self.sim.signal.set_source_fast_2(i, self.s[i], self.rhs_index)
+            self.sim.signal.set_source_fast_3(i, self.s[i], self.rhs_index)
 
     cdef fill_source_selection_vector(self, sources):
         cdef:
@@ -347,7 +347,7 @@ cdef class QNDNWorkspace(DetectorWorkspace):
                             self.s[s_idx] += conj(tmp)
 
         for i in range(self.neq):
-            self.sim.signal.set_source_fast_2(i, self.s[i], self.rhs_index)
+            self.sim.signal.set_source_fast_3(i, self.s[i], self.rhs_index)
 
     cdef fill_source_selection_vector(self, sources):
         cdef:
@@ -773,7 +773,7 @@ cdef class QuantumNoiseDetectorWorkspace(DetectorWorkspace):
         self.fill_qnoised_selection_vector()
 
         for i in range(self.neq):
-            self.sim.signal.set_source_fast_2(i, self.s[i], self.owner.name)
+            self.sim.signal.set_source_fast_3(i, self.s[i], self.owner.name)
 
     cpdef set_covariance_matrix(self, complex_t[::1] v, unicode name):
         # TODO: Should this be a copy?

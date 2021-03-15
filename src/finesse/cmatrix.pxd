@@ -111,8 +111,8 @@ cdef class CCSMatrix:
 
 cdef class SubCCSView:
     cdef:
-        object M
-        Py_ssize_t _from, _to
+        readonly object M
+        readonly Py_ssize_t _from, _to
         readonly bint conjugate_fill
         readonly int stride1 # in units of 16 bytes
         readonly int stride2 # in units of 16 bytes

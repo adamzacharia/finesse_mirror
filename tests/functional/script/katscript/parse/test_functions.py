@@ -52,7 +52,7 @@ def test_duplicate_singular_functions_invalid(script, error):
             dedent_multiline(
                 """
                 l l1
-                signaldiode pd1
+                readout_dc pd1
                 butter F 4 lowpass 100
                 amplifier G 1
                 amplifier K 2
@@ -63,10 +63,7 @@ def test_duplicate_singular_functions_invalid(script, error):
                 link(G.p2, l1.frq)
                 link(K.p2, L, l1.frq)
                 """
-            ),
-            marks=pytest.mark.xfail(
-                reason="Model.link() has a bug, making it depend on parsing order - see #199"
-            ),
+            )
         ),
     ),
 )

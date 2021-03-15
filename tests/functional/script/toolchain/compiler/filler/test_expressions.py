@@ -4,14 +4,11 @@ from ....util import dedent_multiline
 
 @pytest.fixture
 def compiler(compiler, fake_binop_cls):
-    # Register an element.
+    element = lambda a=None, b=None, c=None, d=None: None
     compiler.spec.register_element(
-        "fake_element", lambda a=None, b=None, c=None, d=None: None
+        "fake_element", {"setter": element, "getter": element}
     )
-
-    # Register an operator.
     compiler.spec.binary_operators["+"] = lambda a, b: fake_binop_cls("+", a, b)
-
     return compiler
 
 
