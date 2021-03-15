@@ -1391,9 +1391,9 @@ cdef class CarrierSignalMatrixSimulation:
             self.signal.run()
 
             # Then ask components for their noise contributions
-            self.signal.fill_noise_inputs()
-
-            self.signal.solve_noises()
+            if self.signal.noise_sources:
+                self.signal.fill_noise_inputs()
+                self.signal.solve_noises()
 
     def setup_output_workspaces(self):
         # Once the simulations are started we can tell all the detectors to

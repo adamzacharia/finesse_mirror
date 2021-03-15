@@ -8,6 +8,7 @@ from libc.stdlib cimport calloc, free
 from finesse.cymath cimport complex_t
 from finesse.cymath.complex cimport cabs, cexp, conj, creal, crotate, csqrt
 from finesse.cymath.math cimport isfinite, float_eq, nmax, radians, sqrt, NAN
+from finesse.components.node import NodeType
 from finesse.detectors.workspace cimport (
     DetectorWorkspace,
     OutputFuncWrapper,
@@ -19,7 +20,7 @@ from finesse.detectors.compute.power cimport (
     c_pd2_AC_output,
 )
 from finesse.simulations.basematrix cimport CarrierSignalMatrixSimulation
-from finesse.frequency cimport frequency_info_t
+from finesse.frequency cimport frequency_info_t, FrequencyContainer
 from finesse.element cimport BaseCValues
 
 cdef extern from "constants.h":
@@ -57,6 +58,7 @@ cdef class QNDNValues(BaseCValues):
 cdef class QND0Workspace(DetectorWorkspace):
     cdef:
         complex_t[::1] s
+        complex_t[::1] source_s
         complex_t[::1] cov
         PD1Workspace pd_ws
         int dc_node_id
@@ -65,14 +67,15 @@ cdef class QND0Workspace(DetectorWorkspace):
         int neq
         bint nsr
 
-    def __init__(self, owner, sim, nsr):
+    def __init__(self, owner, sim, nsr, sources):
         super().__init__(owner, sim)
 
-        self.dc_node_id = sim.carrier.node_id(owner)
-        self.ac_node_id = sim.carrier.node_id(owner.node)
+        self.dc_node_id = sim.carrier.node_id(owner.node)
+        self.ac_node_id = sim.signal.node_id(owner.node)
 
         self.neq = sim.signal.M().num_equations
         self.s = np.zeros(self.neq, dtype=np.complex128)
+        self.source_s = np.zeros(self.neq, dtype=np.complex128)
         self.set_output_fn(qnd0_output)
 
         self.rhs_index = self.owner._requested_selection_vectors[self.owner.name]
@@ -82,6 +85,9 @@ cdef class QND0Workspace(DetectorWorkspace):
             self.pd_ws = PD1Workspace(owner, sim)
             self.pd_ws.dc_node_id = self.dc_node_id
             self.pd_ws.ac_node_id = self.ac_node_id
+
+        if sources:
+            self.fill_source_selection_vector(sources)
 
     cpdef fill_selection_vector(self):
         cdef:
@@ -104,6 +110,39 @@ cdef class QND0Workspace(DetectorWorkspace):
 
         for i in range(self.neq):
             self.sim.signal.set_source_fast_3(i, self.s[i], self.rhs_index)
+
+    cdef fill_source_selection_vector(self, sources):
+        cdef:
+            Py_ssize_t i, j
+            Py_ssize_t node_id
+            Py_ssize_t idx
+            FrequencyContainer frequencies
+        for comp in sources:
+            for node_name in comp.nodes:
+                if node_name not in self.sim.signal.nodes:
+                    continue
+                node = self.sim.signal.nodes[node_name]
+                node_id = self.sim.signal.node_id(node)
+                if node.type == NodeType.OPTICAL:
+                    for i in range(self.sim.signal.optical_frequencies.size):
+                        fs = self.sim.signal.optical_frequencies.frequency_info[i]
+                        for j in range(nmax(self.sim.signal.nhoms, 1)):
+                            idx = self.sim.signal.field_fast(node_id, fs.index, j)
+                            self.source_s[idx] = 1
+                else:
+                    if node.type == NodeType.MECHANICAL:
+                        frequencies = self.sim.signal.mechanical_frequencies[node]
+                    elif node.type == NodeType.ELECTRICAL:
+                        frequencies = self.sim.signal.electrical_frequencies[node]
+                    else:
+                        continue
+                    for i in range(frequencies.size):
+                        fs = frequencies.frequency_info[i]
+                        idx = self.sim.signal.field_fast(node_id, fs.index, 0)
+                        self.source_s[idx] = 1
+
+    cpdef get_source_selection_vector(self):
+        return self.source_s
 
     cpdef set_covariance_matrix(self, complex_t[::1] v, unicode name):
         # TODO: Should this be a copy?
@@ -141,6 +180,7 @@ cdef object c_qnd0_output(DetectorWorkspace self):
 cdef class QNDNWorkspace(DetectorWorkspace):
     cdef:
         complex_t[::1] s
+        complex_t[::1] source_s
         complex_t[::1] cov
         DetectorWorkspace pd_ws
         int num_demod
@@ -161,7 +201,7 @@ cdef class QNDNWorkspace(DetectorWorkspace):
         double[::1] phases
         int neq
 
-    def __init__(self, owner, sims, num_demod, nsr):
+    def __init__(self, owner, sims, num_demod, nsr, sources):
         if num_demod == 1:
             values = QND1Values()
         else:
@@ -180,12 +220,13 @@ cdef class QNDNWorkspace(DetectorWorkspace):
         self.num_demod = num_demod + 1
         self.Ndm = 2**self.num_demod
         self.Nf = self.Ndm * self.sim.carrier.optical_frequencies.size
-        self.demod_vac_contri = np.empty((self.Nf, self.Ndm), dtype=np.int)
-        self.demod_vac_contri_phi = np.empty((self.Nf, self.Ndm), dtype=np.int)
+        self.demod_vac_contri = np.empty((self.Nf, self.Ndm), dtype=int)
+        self.demod_vac_contri_phi = np.empty((self.Nf, self.Ndm), dtype=int)
         self.demod_f = np.full(self.Nf, np.nan, dtype=np.float64)
         self.demod_f_sig = np.zeros(self.Nf, dtype=int)
         self.demod_phi = np.full(self.Ndm, np.nan, dtype=np.float64)
         self.s = np.zeros(self.neq, dtype=np.complex128)
+        self.source_s = np.zeros(self.neq, dtype=np.complex128)
 
         self.rhs_index = self.owner._requested_selection_vectors[self.owner.name]
 
@@ -202,6 +243,9 @@ cdef class QNDNWorkspace(DetectorWorkspace):
                 (<PD2Workspace>self.pd_ws).ac_node_id = self.ac_node_id
             else:
                 raise ValueError(f"Can't calculate NSR for {self.num_demod-1} RF demodulations")
+
+        if sources:
+            self.fill_source_selection_vector(sources)
 
     cdef fill_carrier_qnoise_contributions(self):
         cdef:
@@ -304,6 +348,39 @@ cdef class QNDNWorkspace(DetectorWorkspace):
 
         for i in range(self.neq):
             self.sim.signal.set_source_fast_3(i, self.s[i], self.rhs_index)
+
+    cdef fill_source_selection_vector(self, sources):
+        cdef:
+            Py_ssize_t i, j
+            Py_ssize_t node_id
+            Py_ssize_t idx
+            FrequencyContainer frequencies
+        for comp in sources:
+            for node_name in comp.nodes:
+                if node_name not in self.sim.signal.nodes:
+                    continue
+                node = self.sim.signal.nodes[node_name]
+                node_id = self.sim.signal.node_id(node)
+                if node.type == NodeType.OPTICAL:
+                    for i in range(self.sim.signal.optical_frequencies.size):
+                        fs = self.sim.signal.optical_frequencies.frequency_info[i]
+                        for j in range(nmax(self.sim.signal.nhoms, 1)):
+                            idx = self.sim.signal.field_fast(node_id, fs.index, j)
+                            self.source_s[idx] = 1
+                else:
+                    if node.type == NodeType.MECHANICAL:
+                        frequencies = self.sim.signal.mechanical_frequencies[node]
+                    elif node.type == NodeType.ELECTRICAL:
+                        frequencies = self.sim.signal.electrical_frequencies[node]
+                    else:
+                        continue
+                    for i in range(frequencies.size):
+                        fs = frequencies.frequency_info[i]
+                        idx = self.sim.signal.field_fast(node_id, fs.index, 0)
+                        self.source_s[idx] = 1
+
+    cpdef get_source_selection_vector(self):
+        return self.source_s
 
     cpdef set_covariance_matrix(self, complex_t[::1] v, unicode name):
         # TODO: Should this be a copy?
