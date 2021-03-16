@@ -223,7 +223,7 @@ class PowerDetector(MaskedDetector):
         MaskedDetector.__init__(
             self, name, node, dtype=np.float64, unit="W", label="Power"
         )
-        self.pdtype = getattr(pdtypes, pdtype.upper())
+        self.pdtype = getattr(pdtypes, pdtype.upper()) if isinstance(pdtype, str) else pdtype
 
     def _get_workspace(self, sim):
         ws = PD0Workspace(self, sim)
