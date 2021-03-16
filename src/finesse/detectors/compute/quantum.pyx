@@ -67,7 +67,7 @@ cdef class QND0Workspace(DetectorWorkspace):
         int neq
         bint nsr
 
-    def __init__(self, owner, sim, nsr, sources):
+    def __init__(self, owner, sim, nsr, sources, exclude_sources):
         super().__init__(owner, sim)
 
         self.dc_node_id = sim.carrier.node_id(owner.node)
@@ -75,7 +75,7 @@ cdef class QND0Workspace(DetectorWorkspace):
 
         self.neq = sim.signal.M().num_equations
         self.s = np.zeros(self.neq, dtype=np.complex128)
-        self.source_s = np.zeros(self.neq, dtype=np.complex128)
+        self.source_s = np.empty(self.neq, dtype=np.complex128)
         self.set_output_fn(qnd0_output)
 
         self.rhs_index = self.owner._requested_selection_vectors[self.owner.name]
@@ -87,7 +87,13 @@ cdef class QND0Workspace(DetectorWorkspace):
             self.pd_ws.ac_node_id = self.ac_node_id
 
         if sources:
-            self.fill_source_selection_vector(sources)
+            self.source_s[:] = 0
+        elif exclude_sources:
+            self.source_s[:] = 1
+        if sources:
+            self.fill_source_selection_vector(sources, 1)
+        if exclude_sources:
+            self.fill_source_selection_vector(exclude_sources, 0)
 
     cpdef fill_selection_vector(self):
         cdef:
@@ -111,7 +117,7 @@ cdef class QND0Workspace(DetectorWorkspace):
         for i in range(self.neq):
             self.sim.signal.set_source_fast_3(i, self.s[i], self.rhs_index)
 
-    cdef fill_source_selection_vector(self, sources):
+    cdef fill_source_selection_vector(self, sources, complex_t fill_value):
         cdef:
             Py_ssize_t i, j
             Py_ssize_t node_id
@@ -128,7 +134,7 @@ cdef class QND0Workspace(DetectorWorkspace):
                         fs = self.sim.signal.optical_frequencies.frequency_info[i]
                         for j in range(nmax(self.sim.signal.nhoms, 1)):
                             idx = self.sim.signal.field_fast(node_id, fs.index, j)
-                            self.source_s[idx] = 1
+                            self.source_s[idx] = fill_value
                 else:
                     if node.type == NodeType.MECHANICAL:
                         frequencies = self.sim.signal.mechanical_frequencies[node]
@@ -139,7 +145,7 @@ cdef class QND0Workspace(DetectorWorkspace):
                     for i in range(frequencies.size):
                         fs = frequencies.frequency_info[i]
                         idx = self.sim.signal.field_fast(node_id, fs.index, 0)
-                        self.source_s[idx] = 1
+                        self.source_s[idx] = fill_value
 
     cpdef get_source_selection_vector(self):
         return self.source_s
@@ -201,7 +207,7 @@ cdef class QNDNWorkspace(DetectorWorkspace):
         double[::1] phases
         int neq
 
-    def __init__(self, owner, sims, num_demod, nsr, sources):
+    def __init__(self, owner, sims, num_demod, nsr, sources, exclude_sources):
         if num_demod == 1:
             values = QND1Values()
         else:
@@ -226,7 +232,7 @@ cdef class QNDNWorkspace(DetectorWorkspace):
         self.demod_f_sig = np.zeros(self.Nf, dtype=int)
         self.demod_phi = np.full(self.Ndm, np.nan, dtype=np.float64)
         self.s = np.zeros(self.neq, dtype=np.complex128)
-        self.source_s = np.zeros(self.neq, dtype=np.complex128)
+        self.source_s = np.empty(self.neq, dtype=np.complex128)
 
         self.rhs_index = self.owner._requested_selection_vectors[self.owner.name]
 
@@ -245,7 +251,13 @@ cdef class QNDNWorkspace(DetectorWorkspace):
                 raise ValueError(f"Can't calculate NSR for {self.num_demod-1} RF demodulations")
 
         if sources:
-            self.fill_source_selection_vector(sources)
+            self.source_s[:] = 0
+        elif exclude_sources:
+            self.source_s[:] = 1
+        if sources:
+            self.fill_source_selection_vector(sources, 1)
+        if exclude_sources:
+            self.fill_source_selection_vector(exclude_sources, 0)
 
     cdef fill_carrier_qnoise_contributions(self):
         cdef:
@@ -349,7 +361,7 @@ cdef class QNDNWorkspace(DetectorWorkspace):
         for i in range(self.neq):
             self.sim.signal.set_source_fast_3(i, self.s[i], self.rhs_index)
 
-    cdef fill_source_selection_vector(self, sources):
+    cdef fill_source_selection_vector(self, sources, complex_t fill_value):
         cdef:
             Py_ssize_t i, j
             Py_ssize_t node_id
@@ -366,7 +378,7 @@ cdef class QNDNWorkspace(DetectorWorkspace):
                         fs = self.sim.signal.optical_frequencies.frequency_info[i]
                         for j in range(nmax(self.sim.signal.nhoms, 1)):
                             idx = self.sim.signal.field_fast(node_id, fs.index, j)
-                            self.source_s[idx] = 1
+                            self.source_s[idx] = fill_value
                 else:
                     if node.type == NodeType.MECHANICAL:
                         frequencies = self.sim.signal.mechanical_frequencies[node]
@@ -377,7 +389,7 @@ cdef class QNDNWorkspace(DetectorWorkspace):
                     for i in range(frequencies.size):
                         fs = frequencies.frequency_info[i]
                         idx = self.sim.signal.field_fast(node_id, fs.index, 0)
-                        self.source_s[idx] = 1
+                        self.source_s[idx] = fill_value
 
     cpdef get_source_selection_vector(self):
         return self.source_s
