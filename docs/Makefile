@@ -47,7 +47,7 @@ htmlfast_build:
 
 htmlfast: htmlfast_build
 
-htmlsingleproc_build:
+htmlsingleproc_build: apipages
 	$(SPHINXBUILD) -M html $(SOURCEDIR) $(BUILDDIR) $(sed "s/-j auto//g" <<< $(ALLSPHINXOPTS)) -t htmlsingleproc
 	@echo
 	@echo "Build finished. The HTML pages are in $(BUILDDIR)/html."
