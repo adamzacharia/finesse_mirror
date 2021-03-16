@@ -6,6 +6,7 @@ a physical point in a configuration.
 import numpy as np
 import types
 import finesse
+import finesse.detectors._pdtypes as pdtypes
 from finesse.components.general import Connector, borrows_nodes
 from finesse.components.node import NodeDirection, NodeType
 from finesse.components.workspace import ConnectorWorkspace
@@ -136,6 +137,118 @@ class ReadoutDC(Readout):
                     ws.owner_id, ws.signal.connections.P1i_DC_idx, freq.index, efreq.index,
                 ) as mat:
                     mat[:] = E.conjugate() 
+
+
+@borrows_nodes()
+class ReadoutDCQPD(Readout):
+    def __init__(self, name, optical_node=None, output_detectors=False):
+        super().__init__(name, output_detectors=output_detectors)
+        self._add_port("p1", NodeType.OPTICAL)
+
+        if optical_node is not None:
+            port = optical_node.port
+            other_node = tuple(o for o in port.nodes if o is not optical_node)[0]
+
+            self.p1._add_node("i", None, optical_node)
+            self.p1._add_node("o", None, other_node)
+        else:
+            self.p1._add_node("i", NodeDirection.INPUT)
+            self.p1._add_node("o", NodeDirection.OUTPUT)
+
+        self._add_port("x", NodeType.ELECTRICAL)
+        self.x._add_node("o", NodeDirection.OUTPUT)
+
+        self._add_port("y", NodeType.ELECTRICAL)
+        self.y._add_node("o", NodeDirection.OUTPUT)
+
+        self._register_node_coupling("P1i_x", self.p1.i, self.x.o)
+        self._register_node_coupling("P1i_y", self.p1.i, self.y.o)
+
+        self.outputs = types.SimpleNamespace()
+        self.outputs.x = f'{self.name}_X'
+        self.outputs.y = f'{self.name}_Y'
+
+    def _on_add(self, model):
+        model.add(ReadoutOutput(self.name + "_X", self))
+        model.add(ReadoutOutput(self.name + "_Y", self))
+
+    @property
+    def optical_node(self):
+        if self.p1.i.component != self:
+            return self.p1.i
+
+    def _get_workspace(self, sim):
+        if sim.signal:
+            has_x_node = self.x.o.full_name in sim.signal.nodes
+            has_y_node = self.y.o.full_name in sim.signal.nodes
+            
+            if not (has_x_node or has_y_node):
+                return None # Don't do anything if no nodes included
+
+            ws = ReadoutWorkspace(self, sim, True, True)
+            ws.signal.set_fill_function(self._fill_matrix)
+            ws.frequencies = sim.signal.electrical_frequencies[self.x.o].frequencies
+            ws.Kx = pdtypes.construct_segment_beat_matrix(
+                sim.model.mode_index_map,
+                pdtypes.XSPLIT
+            )
+            ws.Ky = pdtypes.construct_segment_beat_matrix(
+                sim.model.mode_index_map,
+                pdtypes.YSPLIT
+            )
+            return ws
+        else:
+            return None
+
+    def _get_output_workspaces(self, sim):
+        from finesse.detectors.workspace import OutputInformation
+        from finesse.detectors.compute.power import pd0_DC_output_segmented, PD0Workspace
+        wss = []
+        for dof in ('X', 'Y'):
+            # Setup a single demodulation photodiode detector for
+            # using for outputs
+            oinfo = OutputInformation(
+                self.name + "_" + dof,
+                (self.p1.i, ),
+                np.float64,
+                "W",
+                None,
+                "W",
+                True,
+                False
+            )
+            ws = PD0Workspace(self, sim, oinfo=oinfo)
+            ni = sim.carrier.get_node_info(oinfo.nodes[0])
+            ws.rhs_index = ni["rhs_index"]
+            ws.size = ni["nfreqs"] * ni["nhoms"]
+            ws.dc_node_id = sim.carrier.node_id(oinfo.nodes[0])
+            ws.tmp = np.zeros(ws.size, dtype=complex)
+            ws.K = pdtypes.construct_segment_beat_matrix(
+                sim.model.mode_index_map,
+                getattr(pdtypes, f"{dof}split".upper())
+            )
+            ws.set_output_fn(pd0_DC_output_segmented)
+            wss.append(ws)
+
+        return wss
+
+    def _fill_matrix(self, ws):
+        for freq in ws.sim.signal.optical_frequencies.frequencies:
+            # Get the carrier HOMs for this frequency
+            E = ws.sim.carrier.get_out(self.p1.i, freq.audio_carrier_index)
+            # is_lower_sb = freq.audio_order < 0
+            for efreq in ws.frequencies:
+                if ws.signal.connections.P1i_x_idx > -1:
+                    with ws.sim.signal.component_edge_fill3(
+                        ws.owner_id, ws.signal.connections.P1i_x_idx, freq.index, efreq.index,
+                    ) as mat:
+                        mat[:] = ws.Kx @ E.conjugate() 
+
+                if ws.signal.connections.P1i_y_idx > -1:
+                    with ws.sim.signal.component_edge_fill3(
+                        ws.owner_id, ws.signal.connections.P1i_y_idx, freq.index, efreq.index,
+                    ) as mat:
+                        mat[:] = ws.Ky @ E.conjugate() 
 
 
 @borrows_nodes()
