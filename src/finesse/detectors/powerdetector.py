@@ -9,6 +9,7 @@ import numpy as np
 import finesse.detectors._pdtypes as pdtypes
 from finesse.detectors.compute import (
     pd0_DC_output,
+    pd0_DC_output_segmented,
     pd0_DC_output_masked,
     pd1_DC_output,
     pd1_AC_output,
@@ -221,6 +222,7 @@ class PowerDetector(MaskedDetector):
         MaskedDetector.__init__(
             self, name, node, dtype=np.float64, unit="W", label="Power"
         )
+        self.pdtype = None
 
     def _get_workspace(self, sim):
         ws = PD0Workspace(self, sim)
@@ -228,11 +230,18 @@ class PowerDetector(MaskedDetector):
         ni = sim.carrier.get_node_info(self.node)
         ws.rhs_index = ni["rhs_index"]
         ws.size = ni["nfreqs"] * ni["nhoms"]
-
+        
         if ws.has_mask:
+            if self.pdtype: # not supported yet
+                raise NotImplementedError()
             ws.set_output_fn(pd0_DC_output_masked)
         else:
-            ws.set_output_fn(pd0_DC_output)
+            if self.pdtype:
+                ws.tmp = np.zeros(ws.size, dtype=complex)
+                ws.K = np.eye(ws.size, dtype=complex)
+                ws.set_output_fn(pd0_DC_output_segmented)
+            else:
+                ws.set_output_fn(pd0_DC_output)
         return ws
 
 

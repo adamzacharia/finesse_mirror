@@ -1,6 +1,66 @@
 """Dictionaries storing the generic beat-coefficients for
 custom power detectors."""
 
+def construct_segment_beat_matrix(mode_index_map, beats_dict):
+    """Takes a pdtype definition and converts it into a matrix suitable
+    to use with a KnmMatrix.
+    
+    Parameters
+    ----------
+    mode_index_map : dict[(n,m), index]
+        Dictionary of mode indices and index
+        
+    beats_dict : pdtype style dict
+        A dictionary in the pdtype style describing a particular segmentation
+        type for a sensor
+    
+    Returns
+    -------
+    2D Complex matrix of size (N, N) with N=len(mode_index_map)
+    
+    Example
+    -------
+    >>> pdtype.construct_segment_beat_matrix(model.mode_index_map, pdtype.YSPLIT)
+    array([[0.        +0.j, 0.79788456+0.j, 0.        +0.j],
+           [0.79788456+0.j, 0.        +0.j, 0.        +0.j],
+           [0.        +0.j, 0.        +0.j, 0.        +0.j]])
+    """
+    import numbers
+    N = len(mode_index_map)
+    _beats = np.zeros((N, N), dtype=complex)
+    maxtem = max(max(model.mode_index_map, key=lambda x: max(x)))
+    
+    for (n1, m1, n2, m2), factor in beats_dict.items():
+        if all(isinstance(k, numbers.Number) for k in (n1, m1, n2, m2)):
+            idx = model.mode_index_map.get((n1, m1), -1)
+            jdx = model.mode_index_map.get((n2, m2), -1)
+            if idx >= 0 and jdx >= 0:
+                _beats[idx, jdx] = factor
+                _beats[jdx, idx] = factor
+        elif all(k == "x" for k in (m1, m2)) and all(
+            isinstance(k, numbers.Number) for k in (n1, n2)
+        ):
+            for m in range(maxtem):
+                idx = model.mode_index_map.get((n1, m), -1)
+                jdx = model.mode_index_map.get((n2, m), -1)
+                if idx >= 0 and jdx >= 0:
+                    _beats[idx, jdx] = factor
+                    _beats[jdx, idx] = factor
+        elif all(k == "x" for k in (n1, n2)) and all(
+            isinstance(k, numbers.Number) for k in (m1, m2)
+        ):  
+            for n in range(maxtem):
+                idx = model.mode_index_map.get((n, m1), -1)
+                jdx = model.mode_index_map.get((n, m2), -1)
+                if idx >= 0 and jdx >= 0:
+                    _beats[idx, jdx] = factor
+                    _beats[jdx, idx] = factor
+        else:
+            raise NotImplementedError()
+            
+    return _beats
+
+
 # split detector in x-direction, for up to TEM-order 40
 XSPLIT = {
     (0, "x", 1, "x"): 0.797884560802865,

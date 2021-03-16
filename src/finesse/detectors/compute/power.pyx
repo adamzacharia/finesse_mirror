@@ -10,6 +10,7 @@ from finesse.cymath.complex cimport crotate, cnorm
 from finesse.cymath.math cimport sqrt, sin, cos, float_eq
 from finesse.cymath.homs cimport in_mask, field_index
 
+from finesse.knm cimport KnmMatrix
 from finesse.simulations.basematrix cimport CarrierSignalMatrixSimulation
 from finesse.frequency cimport frequency_info_t
 from finesse.detectors.workspace cimport (
@@ -50,6 +51,8 @@ cdef class PD0Workspace(MaskedDetectorWorkspace):
         int dc_node_id
         Py_ssize_t rhs_index
         Py_ssize_t size
+        const complex_t[:,::1] K
+        np.ndarray tmp
 
 
 pd0_DC_output = OutputFuncWrapper.make_from_ptr(c_pd0_DC_output)
@@ -64,6 +67,29 @@ cdef c_pd0_DC_output(DetectorWorkspace dws):
         tmp += cnorm(ws.sim.carrier.out_view[i])
 
     return tmp * ws.sim.model_data.EPSILON0_C * 0.5
+
+
+pd0_DC_output_segmented = OutputFuncWrapper.make_from_ptr(c_pd0_DC_output_segmented)
+cdef c_pd0_DC_output_segmented(DetectorWorkspace dws):
+    """This expects a `PD0Workspace` input. Fast computation of DC power at a node
+    with segmentation assumed in the photodiode. Where :math:`E` is the vector of
+    complex fields, and :math:`K` is a Knm matrix describing the segementation of
+    a detector, the output is:
+    .. math::
+        E^{\ast} \cdot (K \cdot E)
+    """
+    cdef:
+        PD0Workspace ws = <PD0Workspace> dws
+        Py_ssize_t i
+        complex_t res = 0
+        const complex_t[::1] E = ws.sim.carrier.out_view[ws.rhs_index:(ws.rhs_index + ws.size)]
+    # segmented Knm multiply by the array of fields
+    np.dot(ws.K, E, out=ws.tmp)
+    # inner product with conjugate
+    res = np.vdot(ws.tmp, E)
+    # Only select the real part of this 
+    return res.real * ws.sim.model_data.EPSILON0_C * 0.5
+
 
 pd0_DC_output_masked = OutputFuncWrapper.make_from_ptr(c_pd0_DC_output_masked)
 cdef c_pd0_DC_output_masked(DetectorWorkspace dws):

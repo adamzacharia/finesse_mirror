@@ -8,6 +8,7 @@ from finesse.detectors.compute.camera import (
 )
 from finesse.detectors.compute.power import (
     pd0_DC_output,
+    pd0_DC_output_segmented,
     pd0_DC_output_masked,
     pd1_DC_output,
     pd1_AC_output,
