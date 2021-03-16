@@ -185,7 +185,7 @@ def ext_modules():
         ("detectors/compute/quantum.pyx", default_ext_args),
         ("detectors/compute/gaussian.pyx", default_ext_args),
         ("tracing/ctracer.pyx", default_ext_args),
-        ("tracing/tools.pyx", default_ext_args),
+        ("tracing/cytools.pyx", default_ext_args),
         ("analysis/runners.pyx", default_ext_args),
         ("solutions/base.pyx", default_ext_args),
         ("solutions/array.pyx", default_ext_args),

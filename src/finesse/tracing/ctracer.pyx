@@ -1010,7 +1010,7 @@ cdef class TraceTree:
         return root
 
     @staticmethod
-    cdef TraceTree from_path(list path):
+    def from_path(list path):
         """Construct a TraceTree from a list of optical nodes.
 
         The resulting tree decays to a linked list as the path

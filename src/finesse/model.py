@@ -2513,9 +2513,6 @@ class Model:
         """Updates the *numeric* ABCD matrices of all components
         which have geometric parameters which contain symbolic
         references to other parameters."""
-        # TODO (sjr) Probably need to call this in some of the tracing.tools functions
-        #            when the specified q_in is not None, as beam_trace is not called
-        #            in those cases
         # TODO (sjr) Replace with a loop over just pre-determined geometric parameters
         #            for efficiency, probably not a big deal currently though (I hope)
         done = set()

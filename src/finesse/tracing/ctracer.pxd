@@ -111,9 +111,6 @@ cdef class TraceTree:
         object node, object dependency, bint* is_dependency_changing=?
     )
 
-    @staticmethod
-    cdef TraceTree from_path(list path)
-
     cpdef TraceTree add_left(self, TraceTree sub_tree)
     cpdef TraceTree add_right(self, TraceTree sub_tree)
 

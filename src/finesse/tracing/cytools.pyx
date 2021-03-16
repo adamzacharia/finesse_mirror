@@ -1,0 +1,300 @@
+#cython: boundscheck=False, wraparound=False, initializedcheck=False
+
+cimport numpy as np
+import numpy as np
+
+from finesse.cymath cimport complex_t
+from finesse.cymath.math cimport degrees
+from finesse.cymath.gaussbeam cimport (
+    transform_q,
+    abcd_multiply,
+    sym_abcd_multiply,
+    gouy,
+)
+from finesse.tracing.ctracer cimport TraceTree
+
+from finesse.gaussian import transform_beam_param
+
+
+### Composite ABCD matrices ###
+
+
+cpdef np.ndarray[double, ndim=2] compute_numeric_abcd(TraceTree last_branch, unicode direction):
+    cdef:
+        np.ndarray[double, ndim=2] M = np.eye(2)
+        double[:, ::1] M_view = M
+
+        bint is_x_plane = direction == "x"
+
+        TraceTree t = last_branch.parent
+
+    while t is not None:
+        if is_x_plane:
+            abcd_multiply(
+                M_view, t.left_abcd_x, out=M_view,
+                m2_refl_transform=t.is_left_surf_refl,
+            )
+        else:
+            abcd_multiply(
+                M_view, t.left_abcd_y, out=M_view,
+            )
+
+        t = t.parent
+
+    return M
+
+cpdef np.ndarray[object, ndim=2] compute_symbolic_abcd(TraceTree last_branch, unicode direction):
+    cdef:
+        np.ndarray[object, ndim=2] M = np.eye(2, dtype=object)
+        object[:, ::1] M_view = M
+
+        bint is_x_plane = direction == "x"
+
+        TraceTree t = last_branch.parent
+
+    while t is not None:
+        if is_x_plane:
+            sym_abcd_multiply(
+                M_view, t.sym_left_abcd_x, out=M_view,
+                m2_refl_transform=t.is_left_surf_refl,
+            )
+        else:
+            sym_abcd_multiply(
+                M_view, t.sym_left_abcd_y, out=M_view,
+            )
+
+        t = t.parent
+
+    return M
+
+
+### Accumulated Gouy phases ###
+
+
+cpdef double compute_numeric_acc_gouy(
+    TraceTree t,
+    complex_t q_in,
+    unicode direction,
+    bint deg=True,
+):
+    cdef:
+        # Total accumulated Gouy phase
+        double agouy = 0.0
+        # Gouy phase at start, end of a space
+        double gouy_start = 0.0
+        double gouy_end = 0.0
+        # Beam parameter at current node
+        complex_t q = q_in
+
+        bint is_x_plane = direction == "x"
+
+    if t is None:
+        return agouy
+
+    if t.node.is_input:
+        if t.left is None:
+            return agouy
+
+        if is_x_plane:
+            q = transform_q(t.left_abcd_x, q, t.nr, t.left.nr)
+        else:
+            q = transform_q(t.left_abcd_y, q, t.nr, t.left.nr)
+
+        t = t.left
+
+    while t is not None:
+        if t.node.is_input:
+            gouy_end = gouy(q)
+
+            agouy += gouy_end - gouy_start
+        else:
+            gouy_start = gouy(q)
+
+        if t.left is not None:
+            if is_x_plane:
+                q = transform_q(t.left_abcd_x, q, t.nr, t.left.nr)
+            else:
+                q = transform_q(t.left_abcd_y, q, t.nr, t.left.nr)
+
+        t = t.left
+
+    if deg:
+        return degrees(agouy)
+
+    return agouy
+
+cpdef object compute_symbolic_acc_gouy(
+    TraceTree t,
+    object q_in,
+    unicode direction,
+    bint deg=True,
+):
+    cdef:
+        # Total accumulated Gouy phase
+        object agouy = 0.0
+        # Gouy phase at start, end of a space
+        object gouy_start = 0.0
+        object gouy_end = 0.0
+        # Beam parameter at current node
+        object q = q_in
+
+        bint is_x_plane = direction == "x"
+
+    if t is None:
+        return agouy
+
+    if t.node.is_input:
+        if t.left is None:
+            return agouy
+
+        if is_x_plane:
+            q = transform_beam_param(t.sym_left_abcd_x.base, q, t.nr, t.left.nr)
+        else:
+            q = transform_beam_param(t.sym_left_abcd_y.base, q, t.nr, t.left.nr)
+
+        t = t.left
+
+    while t is not None:
+        if t.node.is_input:
+            gouy_end = q.gouy()
+
+            agouy += gouy_end - gouy_start
+        else:
+            gouy_start = q.gouy()
+
+        if t.left is not None:
+            if is_x_plane:
+                q = transform_beam_param(t.sym_left_abcd_x.base, q, t.nr, t.left.nr)
+            else:
+                q = transform_beam_param(t.sym_left_abcd_y.base, q, t.nr, t.left.nr)
+
+        t = t.left
+
+    if deg:
+        return np.degrees(agouy)
+
+    return agouy
+
+
+### Arbitrary beam propagations ###
+
+
+cpdef tuple propagate_beam_numeric(
+    TraceTree t,
+    q_in,
+    unicode direction,
+):
+    cdef:
+        bint is_x_plane = direction == "x"
+        object q = q_in
+        # Beam parameters for computing Gouy phases over spaces
+        complex_t q1, q2
+
+        # Propagated distance
+        double distance = 0.0
+
+        dict node_info = {}
+        dict comp_info = {}
+
+        dict info_at_node, info_at_space, info_at_comp
+
+    while t is not None:
+        space = t.node.space
+        info_at_space = comp_info.get(space, {})
+        comp = t.node.component
+        info_at_comp = comp_info.get(comp, {})
+
+        if t.node.is_input:
+            # Space was traversed so compute the accumulated Gouy over it
+            if info_at_space:
+                q1 = complex(info_at_space["q_in"])
+                q2 = complex(q)
+
+                info_at_space["acc_gouy"] = degrees(gouy(q2) - gouy(q1))
+
+                distance += space.L.value
+
+            info_at_space["q_out"] = q
+        else:
+            info_at_space["q_in"] = q
+
+        info_at_comp[t.node] = q
+        comp_info[space] = info_at_space
+        comp_info[comp] = info_at_comp
+
+        info_at_node = {
+            "q": q,
+            "z": distance,
+            "ABCD": compute_numeric_abcd(t, direction)
+        }
+        node_info[t.node] = info_at_node
+
+        if t.left is not None:
+            if is_x_plane:
+                q = transform_beam_param(t.left_abcd_x.base, q, t.nr, t.left.nr)
+            else:
+                q = transform_beam_param(t.left_abcd_y.base, q, t.nr, t.left.nr)
+
+        t = t.left
+
+    return node_info, comp_info
+
+cpdef tuple propagate_beam_symbolic(
+    TraceTree t,
+    q_in,
+    unicode direction,
+):
+    cdef:
+        bint is_x_plane = direction == "x"
+        object q = q_in
+        # Beam parameters for computing Gouy phases over spaces
+        object q1, q2
+
+        # Propagated distance
+        object distance = 0.0
+
+        dict node_info = {}
+        dict comp_info = {}
+
+        dict info_at_node, info_at_space, info_at_comp
+
+    while t is not None:
+        space = t.node.space
+        info_at_space = comp_info.get(space, {})
+        comp = t.node.component
+        info_at_comp = comp_info.get(comp, {})
+
+        if t.node.is_input:
+            # Space was traversed so compute the accumulated Gouy over it
+            if info_at_space:
+                q1 = info_at_space["q_in"]
+                q2 = q
+
+                info_at_space["acc_gouy"] = np.degrees(q2.gouy() - q1.gouy())
+
+                distance += space.L.ref
+
+            info_at_space["q_out"] = q
+        else:
+            info_at_space["q_in"] = q
+
+        info_at_comp[t.node] = q
+        comp_info[space] = info_at_space
+        comp_info[comp] = info_at_comp
+
+        info_at_node = {
+            "q": q,
+            "z": distance,
+            "ABCD": compute_symbolic_abcd(t, direction)
+        }
+        node_info[t.node] = info_at_node
+
+        if t.left is not None:
+            if is_x_plane:
+                q = transform_beam_param(t.sym_left_abcd_x.base, q, t.nr, t.left.nr)
+            else:
+                q = transform_beam_param(t.sym_left_abcd_y.base, q, t.nr, t.left.nr)
+
+        t = t.left
+
+    return node_info, comp_info
