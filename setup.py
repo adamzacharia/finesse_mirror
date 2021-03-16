@@ -150,7 +150,7 @@ def ext_modules():
         ("cymath/complex.pyx", default_ext_args),
         ("cymath/math.pyx", default_ext_args),
         ("cymath/gaussbeam.pyx", default_ext_args),
-        ("cymath/homs.pyx", default_ext_args),
+        ("cymath/homs.pyx", {**default_ext_args, **open_mp_args}),
         ("tree.pyx", default_ext_args),
         ("constants.pyx", default_ext_args),
         ("frequency.pyx", default_ext_args),
