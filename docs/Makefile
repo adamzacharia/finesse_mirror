@@ -19,7 +19,7 @@ ALLSPHINXOPTS   = -d $(BUILDDIR)/doctrees $(PAPEROPT_$(PAPER)) $(SPHINXOPTS)
 help:
 	@$(SPHINXBUILD) -M help "$(SOURCEDIR)" "$(BUILDDIR)" $(SPHINXOPTS) $(O)
 
-.PHONY: help clean apipages html latex latexpdf man epub text htmlfast
+.PHONY: help clean apipages html latex latexpdf man epub text htmlfast htmlsingleproc
 
 clean:
 	-rm -f .apipages
@@ -47,14 +47,21 @@ htmlfast_build:
 
 htmlfast: htmlfast_build
 
-latex_build: 
+htmlsingleproc_build:
+	$(SPHINXBUILD) -M html $(SOURCEDIR) $(BUILDDIR) $(sed "s/-j auto//g" <<< $(ALLSPHINXOPTS)) -t htmlsingleproc
+	@echo
+	@echo "Build finished. The HTML pages are in $(BUILDDIR)/html."
+
+htmlsingleproc: htmlsingleproc_build
+
+latex_build:
 	$(SPHINXBUILD) -M latex $(SOURCEDIR) $(BUILDDIR) $(ALLSPHINXOPTS) -t latex
 	@echo
 	@echo "Build finished. The LaTeX files are in $(BUILDDIR)/latex."
 
 latex: latex_build
 
-latexpdf_build: 
+latexpdf_build:
 	$(SPHINXBUILD) -M latex $(SOURCEDIR) $(BUILDDIR) $(ALLSPHINXOPTS) -t latex
 	@echo
 	@echo "Build finished. The LaTeX files are in $(BUILDDIR)/latex."
