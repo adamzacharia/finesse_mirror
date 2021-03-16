@@ -10,6 +10,7 @@ from finesse.element import ModelElement
 from finesse.components import Node
 from finesse.utilities.homs import make_modes, insert_modes, remove_modes
 
+
 class Detector(ABC, ModelElement):
     """Abstract representation of a component that produces a numerical output.
 
@@ -32,9 +33,18 @@ class Detector(ABC, ModelElement):
     """
 
     def __init__(
-        self, name, node=None, dtype=np.complex128, shape=(), unit="arb.", label=None, needs_fields=True, needs_trace=False
+        self,
+        name,
+        node=None,
+        dtype=np.complex128,
+        shape=(),
+        unit="arb.",
+        label=None,
+        needs_fields=True,
+        needs_trace=False,
     ):
         from finesse.detectors.workspace import OutputInformation
+
         ModelElement.__init__(self, name)
 
         if node is not None and not isinstance(node, Node):
@@ -46,16 +56,9 @@ class Detector(ABC, ModelElement):
 
         if node:
             node.used_in_detector_output.append(self)
-            
+
         self.__output_information = OutputInformation(
-            name,
-            (node, ),
-            dtype,
-            unit,
-            shape,
-            label,
-            needs_fields,
-            needs_trace
+            name, (node,), dtype, unit, shape, label, needs_fields, needs_trace
         )
 
     def _on_remove(self):

@@ -8,7 +8,6 @@ import logging
 import textwrap
 from functools import reduce
 from collections import defaultdict
-
 import numpy as np
 
 import finesse
@@ -18,12 +17,13 @@ from finesse.analysis.runners import run_axes_scan
 from finesse.solutions import ArraySolution
 from finesse.parameter import Parameter
 from finesse.solutions.base import ParameterChangingTreeNode
-from finesse.analysis.runners import run_axes_scan
+from finesse.analysis.runners import run_axes_scan, run_fsig_sweep
 from finesse.tree import TreeNode
 from finesse.solutions import BaseSolution
 from finesse.model import Model
 from finesse.parameter import GeometricParameter
 from finesse.element import ModelElement
+from finesse.components import Port, Node, NodeType, DegreeOfFreedom
 
 LOGGER = logging.getLogger(__name__)
 
@@ -89,7 +89,32 @@ class AnalysisState(TreeNode):
         state = AnalysisState(self.model.deepcopy(), parent=self)
         return state
 
-    def _build_model(self, changing_params):
+    def name_to_elec_mech_nodes(self, nodes):
+        rtn = []
+        for name in nodes:
+            obj = self.model.reduce_get_attr(name)
+            is_port = isinstance(obj, Port)
+            is_node = isinstance(obj, Node)
+            is_dof = isinstance(obj, DegreeOfFreedom)
+
+            if is_dof:
+                obj = obj.AC
+                is_port = True
+            elif is_port and len(obj.nodes) != 1:
+                raise ValueError(f"Port {repr(obj)} does not have a single node ({obj.nodes}) so you must specify which to use.")
+            elif not (is_node or is_port):
+                raise ValueError(f"Value {repr(obj)} was neither a Port nor a Node")
+            elif obj.type == NodeType.OPTICAL:
+                raise ValueError(f"Optical nodes/ports {obj} cannot be used for excitations or outputs")
+            
+
+            if is_port: # select only single node from port
+                obj = obj.nodes[0]
+            obj.used_in_detector_output.append(self)
+            rtn.append(obj)
+        return rtn
+
+    def _build_model(self, changing_params, keep_nodes):
         if not self.model_finished_with:
             raise Exception(
                 "Trying to build new model whilst current one is in use. Make sure to call `finished()` on this state if the simulation has been completed."
@@ -107,6 +132,8 @@ class AnalysisState(TreeNode):
         for p in changing_params:
             p.is_tunable = True
 
+        self.keep_nodes = tuple(self.name_to_elec_mech_nodes(keep_nodes))
+
         self.__changing_params = changing_params
         self.__sim = self.model._build()
         self.__sim.__enter__()
@@ -122,6 +149,8 @@ class AnalysisState(TreeNode):
             self.model.unbuild()
             for p in self.__changing_params:
                 p.is_tunable = False
+            for obj in self.keep_nodes:
+                obj.used_in_detector_output.remove(self)
             self.__sim = None
 
     def __copy__(self):
@@ -176,6 +205,9 @@ class Action(metaclass=abc.ABCMeta):
                     sol.add(_)
             else:
                 sol = result
+
+            if type(sol) is BaseSolution and len(sol.children) == 1:
+                sol = sol[0]
         finally:
             state._finished()
 
@@ -196,6 +228,12 @@ class Action(metaclass=abc.ABCMeta):
 
         memo['changing_parameters'] - append to this list the full name string
                                       of parameters that this action needs
+        memo['keep_nodes'] - append to this list the full name string
+                                    of nodes that this action needs to keep.
+                                    This should be used where actions are
+                                    accessing node outputs without using a 
+                                    detector element (which registers that
+                                    nodes should be kept already).
 
         Parameters
         ----------
@@ -290,7 +328,7 @@ class Parallel(Action):
                 params = tuple(
                     get_param(newstate.model, _) for _ in rq["changing_parameters"]
                 )
-                newstate._build_model(params)
+                newstate._build_model(params, rq['keep_nodes'])
             sols.append(newstate.apply(action))
 
         return tuple(sols)
@@ -318,7 +356,7 @@ class Noxaxis(Action):
 
 
 class Series(Action):
-    def __init__(self, *actions, flatten=False):
+    def __init__(self, *actions, flatten=True):
         super().__init__("series", True)
         self.actions = actions
         self.flatten = flatten
@@ -334,7 +372,7 @@ class Series(Action):
 
         rq = self.get_requests(state.model)
         params = tuple(get_param(state.model, _) for _ in rq["changing_parameters"])
-        state._build_model(params)
+        state._build_model(params, rq['keep_nodes'])
 
         if self.flatten:
             first = BaseSolution(self.name)
@@ -344,7 +382,7 @@ class Series(Action):
         curr_sol = None
         for i, action in enumerate(self.actions):
             next_sol = state.apply(action)
-            if self.flatten:
+            if self.flatten and next_sol is not None:
                 first.add(next_sol)
             else:
                 if next_sol and not curr_sol:
@@ -879,6 +917,131 @@ class PrintModelAttr(Action):
     def _do(self, state):
         print(*(f"{_}={state.model.reduce_get_attr(_)}" for _ in self.args))
 
+
+class InjectSignalSolution(BaseSolution):
+    def __getitem__(self, key):
+        try:
+            key = np.atleast_1d(key).tolist()
+            inp_key = slice(None, None, None)
+            out_key = slice(None, None, None)
+
+            for k in key:
+                _k = np.atleast_1d(k)
+                if all(_ in self.inputs for _ in _k):
+                    inp_key = tuple(self.inputs.index(_) for _ in _k)
+                if all(_ in self.outputs for _ in _k):
+                    out_key = tuple(self.outputs.index(_) for _ in _k)
+
+            slices = (slice(None, None, None), inp_key, out_key)
+            return self.out[slices].squeeze()
+        except (ValueError, IndexError, TypeError):
+            return super().__getitem__(key)
+
+    def plot(self, *dofs, max_width=12):
+        import matplotlib.pyplot as plt
+
+        if len(dofs) == 0:
+            dofs = self.inputs
+
+        dofs = np.atleast_1d(dofs)
+        N = len(dofs)
+        W = min(4, max_width/N)
+        fig, axs = plt.subplots(1, N, figsize=(W*N, 3.5), squeeze=False, sharey=True)
+        for i, dof in enumerate(dofs):
+            axs[0, i].loglog(self.f, abs(self[dof]))
+            axs[0, i].legend(self.outputs)
+            axs[0, i].set_xlabel("Frequency [Hz]")
+            axs[0, i].set_title(dof)
+
+        axs[0, 0].set_ylabel("W/DOF")
+        plt.tight_layout()
+
+        return fig, axs
+
+class InjectSignal(Action):
+    """Injects a signal at various nodes and computes transfer functions to multiple output nodes.
+    Inputs and outputs should be electrical or mechanical nodes. It does this in an 
+    efficient way by using the same model and solving for multiple RHS input vectors.
+    
+    This action does not alter the model state.
+    
+    Parameters
+    ----------
+    f : array, double
+        Frequencies to compute the transfer functions over
+    inputs : iterable[str or Element]
+        Mechanical or electrical node to inject signal at
+    outputs : iterable[str or Element]
+        Mechanical or electrical nodes to measure output at
+    open_loop : bool, optional
+        Computes open loop transfer functions if the system has closed
+    name : str, optional
+        Solution name
+        
+    Example
+    -------
+    Here we measure a set of transfer functions from DARM and CARM
+    to four readouts for a particular `model`,
+    
+    >>> sol = InjectSignal(np.geomspace(0.1, 50000, 100),
+    ...         ('DARM', 'CARM'),
+    ...         ('AS.DC', 'AS45.I', 'AS45.Q', 'REFL9.I'),
+    ... ).run(model)
+    
+    Single inputs and outputs can also be specified
+    
+    >>> InjectSignal(np.geomspace(0.1, 50000, 100), 'DARM', AS.DC').run(model)
+
+    The transfer functions can then be accessed like a 2D array by name,
+    the ordering of inputs to outputs does not matter.
+    
+    >>> sol['DARM'] # DARM to all outputs
+    >>> sol['DARM', 'AS.DC'] # DARM to AS.DC
+    >>> sol['DARM', ('AS.DC', 'AS45.I')]
+    >>> sol['AS.DC'] # All inputs to AS.DC readout
+    """
+    def __init__(self, f, inputs, outputs, *, open_loop=False, name="inject"):
+        super().__init__(name)
+        if isinstance(inputs, str):
+            inputs = (inputs,)
+        if isinstance(outputs, str):
+            outputs = (outputs,)
+        self.f = np.array(f, dtype=np.float64)
+        def process(x):
+            if type(x) is not str:
+                return x.full_name
+            return x
+        self.inputs = list(process(i) for i in inputs)
+        self.outputs = list(process(o) for o in outputs)
+        self.open_loop = open_loop
+        
+    def _do(self, state):
+        input_rhs_indices = np.zeros(len(self.inputs), dtype=int)
+        output_rhs_indices = np.zeros(len(self.outputs), dtype=int)
+        
+        for i, node in enumerate(state.name_to_elec_mech_nodes(self.inputs)):
+            input_rhs_indices[i] = state.sim.signal.field(node, 0, 0)
+        for i, node in enumerate(state.name_to_elec_mech_nodes(self.outputs)):
+            output_rhs_indices[i] = state.sim.signal.field(node, 0, 0)
+            
+        sol = InjectSignalSolution(self.name)
+        sol.f = self.f
+        sol.inputs = self.inputs
+        sol.outputs = self.outputs
+        sol.out = run_fsig_sweep(
+            state.sim,
+            self.f,
+            input_rhs_indices,
+            output_rhs_indices,
+            None,
+            self.open_loop,
+        )
+        return sol
+        
+    def _requests(self, model, memo, first=True):
+        memo['changing_parameters'].append('fsig.f')
+        memo['keep_nodes'].extend(self.inputs)
+        memo['keep_nodes'].extend(self.outputs)
 
 ##########################################################################################
 ##########################################################################################

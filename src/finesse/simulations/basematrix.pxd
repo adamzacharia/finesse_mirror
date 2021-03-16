@@ -51,14 +51,14 @@ cdef class MatrixSystemSolver:
         readonly tuple unique_elec_mech_fcnts # Unique frequency containers for mech/elec
         readonly dict noise_sources
         readonly int nhoms
-        const complex_t[::1] out_view
+        readonly const complex_t[::1] out_view
         readonly bint any_frequencies_changing
         bint is_signal_matrix
         public bint manual_rhs
         readonly MatrixSystemWorkspaces workspaces
 
     cpdef setup_nodes(self, list nodes)
-    cdef clear_rhs(self)
+    cpdef clear_rhs(self)
     cdef initial_fill(self)
     cdef refill(self)
     cdef fill_rhs(self)
@@ -96,8 +96,8 @@ cdef class MatrixSystemSolver:
     cdef complex_t get_out_fast(self, Py_ssize_t node_id, Py_ssize_t freq=?, Py_ssize_t hom=?) nogil
 
     cdef void set_source_fast(self, Py_ssize_t node_id, Py_ssize_t freq_idx, Py_ssize_t hom_idx, complex_t value, unsigned rhs_index=?)
-
-    cdef void set_source_fast_2(self, Py_ssize_t rhs_idx, complex_t value, unsigned rhs_index=?)
+    cdef void set_source_fast_2(self, Py_ssize_t rhs_idx, complex_t value)
+    cdef void set_source_fast_3(self, Py_ssize_t rhs_idx, complex_t value, unsigned rhs_index)
 
     cpdef Py_ssize_t node_id(self, object node)
     cpdef get_node_info(self, name)

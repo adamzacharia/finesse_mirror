@@ -60,6 +60,8 @@ class DegreeOfFreedom(Connector):
                 self._register_node_coupling(f"AC_out{i}", self.AC.i, self.drives[i].AC)
 
     def _on_add(self, model):
+        # Setup this DOf to set itself as an external
+        # setter for the DC parameters it injects into
         model._on_pre_build.append(self._pre_build)
         model._on_unbuild.append(self._on_unbuild)
 
@@ -105,7 +107,10 @@ class DegreeOfFreedom(Connector):
             ws = DOFWorkspace(self, sim, False)
             ws.signal.set_fill_function(self.__fill)
             ws.drives = self.drives
-            ws.amplitudes = self.amplitudes
+            ws.amplitudes = np.array(self.amplitudes)
+            for i, drive in enumerate(self.drives):
+                if drive.AC.type == NodeType.MECHANICAL:
+                    ws.amplitudes[i] /= sim.model_data.x_scale
             return ws
         else:
             return None
@@ -119,7 +124,4 @@ class DegreeOfFreedom(Connector):
                 # All connections are just their amplitude value
                 # assumes no HOM couplings or anything between elec
                 # and mechanical nodes
-                try:
-                    mat_views[0][:] = ws.amplitudes[idx]
-                except:
-                    breakpoint()
+                mat_views[0][:] = ws.amplitudes[idx]
