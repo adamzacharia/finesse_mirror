@@ -20,6 +20,7 @@ from finesse.detectors.compute.power import PD0Workspace, PD1Workspace, PD2Works
 from finesse.detectors.general import MaskedDetector
 from finesse.parameter import model_parameter, Rebuild, ParameterState, Parameter
 
+
 LOGGER = logging.getLogger(__name__)
 
 
@@ -218,11 +219,11 @@ class PowerDetector(MaskedDetector):
         Node to read output from.
     """
 
-    def __init__(self, name, node):
+    def __init__(self, name, node, *, pdtype=None):
         MaskedDetector.__init__(
             self, name, node, dtype=np.float64, unit="W", label="Power"
         )
-        self.pdtype = None
+        self.pdtype = getattr(pdtypes, pdtype.upper())
 
     def _get_workspace(self, sim):
         ws = PD0Workspace(self, sim)
@@ -230,15 +231,16 @@ class PowerDetector(MaskedDetector):
         ni = sim.carrier.get_node_info(self.node)
         ws.rhs_index = ni["rhs_index"]
         ws.size = ni["nfreqs"] * ni["nhoms"]
-        
+
         if ws.has_mask:
             if self.pdtype: # not supported yet
                 raise NotImplementedError()
             ws.set_output_fn(pd0_DC_output_masked)
         else:
             if self.pdtype:
+                import finesse.detectors._pdtypes as pdtype
                 ws.tmp = np.zeros(ws.size, dtype=complex)
-                ws.K = np.eye(ws.size, dtype=complex)
+                ws.K = pdtype.construct_segment_beat_matrix(sim.model.mode_index_map, self.pdtype)
                 ws.set_output_fn(pd0_DC_output_segmented)
             else:
                 ws.set_output_fn(pd0_DC_output)
