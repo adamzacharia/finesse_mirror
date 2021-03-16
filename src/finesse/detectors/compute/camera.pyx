@@ -78,13 +78,13 @@ cdef class CameraWorkspace(MaskedDetectorWorkspace):
             self.x_view = x
             self.scan_ax = XAXIS
         else:
-            self.x_view = np.array([x])
+            self.x_view = np.array([x], dtype=np.float64)
 
         if isinstance(y, np.ndarray):
             self.y_view = y
             self.scan_ax = YAXIS
         else:
-            self.y_view = np.array([y])
+            self.y_view = np.array([y], dtype=np.float64)
 
         self.xpts = self.x_view.shape[0]
         self.ypts = self.y_view.shape[0]
