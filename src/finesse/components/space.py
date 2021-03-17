@@ -58,7 +58,7 @@ class Space(Connector):
         Index of refraction of newly created :class:`.Space` instance; defaults to 1.0.
     """
 
-    def __init__(self, name=None, portA=None, portB=None, L=0, nr=1.0):
+    def __init__(self, name=None, portA=None, portB=None, L=0, nr=1.0, gouy_x=0, gouy_y=0):
         if (portA is None) != (portB is None):
             LOGGER.warn(
                 "Can't construct a space with only one port connected; ignoring ports."
@@ -102,7 +102,9 @@ class Space(Connector):
         # When we can tell if the q along the space is changing or not
         self.gouy_x.is_tunable = True
         self.gouy_y.is_tunable = True
-
+        self.gouy_x = gouy_x
+        self.gouy_y = gouy_y
+        
         self._add_port("p1", NodeType.OPTICAL)
         self._add_port("p2", NodeType.OPTICAL)
 

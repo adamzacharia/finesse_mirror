@@ -255,16 +255,21 @@ class ReadoutDCQPD(Readout):
 @model_parameter("f", "Frequency", None, 0)
 @model_parameter("phase", "Phase", 0, 0)
 class ReadoutRF(Readout):
-    def __init__(self, name, optical_node, *, f=None, phase=0, output_detectors=False):
+    def __init__(self, name, optical_node=None, *, f=None, phase=0, output_detectors=False):
         super().__init__(name, output_detectors=output_detectors)
+
         self.f = f
         self.phase = phase
-        port = optical_node.port
-        other_node = tuple(o for o in port.nodes if o is not optical_node)[0]
+        
+        if optical_node is not None:
+            port = optical_node.port
+            other_node = tuple(o for o in port.nodes if o is not optical_node)[0]
 
-        self._add_port("p1", NodeType.OPTICAL)
-        self.p1._add_node("i", None, optical_node)
-        self.p1._add_node("o", None, other_node)
+            self.p1._add_node("i", None, optical_node)
+            self.p1._add_node("o", None, other_node)
+        else:
+            self.p1._add_node("i", NodeDirection.INPUT)
+            self.p1._add_node("o", NodeDirection.OUTPUT)
 
         self._add_port("I", NodeType.ELECTRICAL)
         self.I._add_node("o", NodeDirection.OUTPUT)
