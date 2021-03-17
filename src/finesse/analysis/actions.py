@@ -106,7 +106,7 @@ class AnalysisState(TreeNode):
                 raise ValueError(f"Value {repr(obj)} was neither a Port nor a Node")
             elif obj.type == NodeType.OPTICAL:
                 raise ValueError(f"Optical nodes/ports {obj} cannot be used for excitations or outputs")
-            
+
 
             if is_port: # select only single node from port
                 obj = obj.nodes[0]
@@ -231,7 +231,7 @@ class Action(metaclass=abc.ABCMeta):
         memo['keep_nodes'] - append to this list the full name string
                                     of nodes that this action needs to keep.
                                     This should be used where actions are
-                                    accessing node outputs without using a 
+                                    accessing node outputs without using a
                                     detector element (which registers that
                                     nodes should be kept already).
 
@@ -434,9 +434,9 @@ class StepParamND(Action):
     reset_parameter : boolean, optional
         When true this action will reset the all the parameters it changed to
         the values before it ran.
-    
+
     name : str
-        Name of the action, used to find the solution in the final output. 
+        Name of the action, used to find the solution in the final output.
     """
 
     def __init__(
@@ -463,7 +463,7 @@ class StepParamND(Action):
         self.parameters = tuple(
             process_input_parameter(p) for p in args[::3]
         )
-        
+
         self.axes = tuple(np.atleast_1d(_).astype(np.float64) for _ in args[1::3])
         self.relative = np.array(args[2::3], dtype=np.float64)
         self.out_shape = tuple(np.size(_) for _ in self.axes)
@@ -959,13 +959,13 @@ class FrequencyResponseSolution(BaseSolution):
         return fig, axs
 
 class FrequencyResponse(Action):
-    """Computes the frequency response of a signal injceted at various nodes 
+    """Computes the frequency response of a signal injceted at various nodes
     to compute transfer functions to multiple output nodes.
-    Inputs and outputs should be electrical or mechanical nodes. It does this in an 
+    Inputs and outputs should be electrical or mechanical nodes. It does this in an
     efficient way by using the same model and solving for multiple RHS input vectors.
-    
+
     This action does not alter the model state.
-    
+
     Parameters
     ----------
     f : array, double
@@ -978,24 +978,24 @@ class FrequencyResponse(Action):
         Computes open loop transfer functions if the system has closed
     name : str, optional
         Solution name
-        
-    Example
-    -------
+
+    Examples
+    --------
     Here we measure a set of transfer functions from DARM and CARM
     to four readouts for a particular `model`,
-    
+
     >>> sol = FrequencyResponse(np.geomspace(0.1, 50000, 100),
     ...         ('DARM', 'CARM'),
     ...         ('AS.DC', 'AS45.I', 'AS45.Q', 'REFL9.I'),
     ... ).run(model)
-    
+
     Single inputs and outputs can also be specified
-    
+
     >>> FrequencyResponse(np.geomspace(0.1, 50000, 100), 'DARM', AS.DC').run(model)
 
     The transfer functions can then be accessed like a 2D array by name,
     the ordering of inputs to outputs does not matter.
-    
+
     >>> sol['DARM'] # DARM to all outputs
     >>> sol['DARM', 'AS.DC'] # DARM to AS.DC
     >>> sol['DARM', ('AS.DC', 'AS45.I')]
@@ -1015,16 +1015,16 @@ class FrequencyResponse(Action):
         self.inputs = list(process(i) for i in inputs)
         self.outputs = list(process(o) for o in outputs)
         self.open_loop = open_loop
-        
+
     def _do(self, state):
         input_rhs_indices = np.zeros(len(self.inputs), dtype=int)
         output_rhs_indices = np.zeros(len(self.outputs), dtype=int)
-        
+
         for i, node in enumerate(state.name_to_elec_mech_nodes(self.inputs)):
             input_rhs_indices[i] = state.sim.signal.field(node, 0, 0)
         for i, node in enumerate(state.name_to_elec_mech_nodes(self.outputs)):
             output_rhs_indices[i] = state.sim.signal.field(node, 0, 0)
-            
+
         sol = FrequencyResponseSolution(self.name)
         sol.f = self.f
         sol.inputs = self.inputs
@@ -1038,7 +1038,7 @@ class FrequencyResponse(Action):
             self.open_loop,
         )
         return sol
-        
+
     def _requests(self, model, memo, first=True):
         memo['changing_parameters'].append('fsig.f')
         memo['keep_nodes'].extend(self.inputs)
