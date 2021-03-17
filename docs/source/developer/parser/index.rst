@@ -65,7 +65,7 @@ approximated by the following::
     expr1                   ← (expr1 empty* ('*' / '/' / '//') empty* expr2) / expr2
     expr2                   ← (('+' / '-') expr2) / expr3
     expr3                   ← (expr4 empty* '**' empty* expr2) / expr4
-    expr4                   ← ('(' expr ')') / function / NUMBER / NAME / REFERENCE
+    expr4                   ← ('(' expr ')') / function / array / NUMBER / NAME / REFERENCE
     array                   ← '[' empty* array_values? empty* ']'
     array_values            ← (array_value (empty* ',' empty* array_values)*)
     array_value             ← expr / array / NONE / NUMBER / NAME / BOOLEAN / REFERENCE / STRING
@@ -151,6 +151,22 @@ There are also :class:`.ArgumentContainer` and :class:`.ExtraTokenContainer` mix
 can inherit to conveniently add support for additional types of data. The attributes these mixins
 define are also recognised and supported by the compiler, so container-specific rules in the
 compiler are mostly not needed.
+
+Arrays
+~~~~~~
+
+Arrays are sequences of numbers, expressions, strings, or other arrays. This data structure is
+provided to allow such sequences to be passed to elements and commands. There can be some special
+behaviour depending on the location in which the array appears. Stand-alone array arguments are
+passed as :py:class:`lists <list>`, but arrays embedded inside expressions are converted to
+:class:`ndarrays <~np.ndarray>` so as to support element-wise operations such as ``2 * [1, 2]``.
+This context-specific behaviour is employed so that lists of strings can be passed to e.g. plot
+commands in kat script without having these converted to ``ndarray``, which are most suited to
+containing numbers.
+
+Note that in order to support the default ``list`` type behaviour for arrays not used in
+expressions, the ``array`` rule has to come before ``expr`` in rules that can match both
+productions (otherwise all arrays regardless of contents will be converted to :class:`~np.ndarray`).
 
 Error handling
 ~~~~~~~~~~~~~~

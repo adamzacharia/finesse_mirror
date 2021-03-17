@@ -15,6 +15,7 @@ from networkx import (
     descendants,
     NetworkXUnfeasible,
 )
+import numpy as np
 from .. import Model
 from ..symbols import Resolving
 from ..utilities import option_list, ngettext
@@ -35,6 +36,7 @@ from .containers import (
     KatGroupedExpression,
     KatExpression,
     KatArray,
+    KatNumericalArray,
 )
 from .parser import KatParser
 from .exceptions import KatScriptError, KatSyntaxError, KatMissingAfterDirective
@@ -234,6 +236,10 @@ class KatCompiler:
     @_item_node_attributes.register(KatArray)
     def _(self, array, path):
         return {"type": KatNodeType.ARRAY, "extra_tokens": array.extra}
+
+    @_item_node_attributes.register(KatNumericalArray)
+    def _(self, array, path):
+        return {"type": KatNodeType.NUMERICAL_ARRAY, "extra_tokens": array.extra}
 
     def _resolve(self):
         """Resolve references and perform sanity checks on the graph.
@@ -466,6 +472,8 @@ class KatCompiler:
             value = arguments[0]
         elif nodetype == KatNodeType.ARRAY:
             value = self._built_arguments(node, model)
+        elif nodetype == KatNodeType.NUMERICAL_ARRAY:
+            value = np.array(self._built_arguments(node, model))
         elif nodetype == KatNodeType.ELEMENT:
             args, kwargs = self._built_directive_params(node, model)
             adapter = self._element_adapter(data["token"].value)

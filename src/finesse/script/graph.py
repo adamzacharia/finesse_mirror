@@ -14,6 +14,7 @@ class KatNodeType(Flag):
     EXPRESSION = auto()
     GROUPED_EXPRESSION = auto()
     ARRAY = auto()
+    NUMERICAL_ARRAY = auto()
 
     # Terminals.
     VALUE = auto()
