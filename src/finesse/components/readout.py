@@ -319,15 +319,14 @@ class ReadoutRF(Readout):
     def _fill_matrix(self, ws):
         # 1/2 from demod gain
         factorI = (
-            -1  # ddb - can't see why we need this minus sign.
+            -1 # ddb - can't see why we need this minus sign.
             # Makes us match up with pd2 in v2 and v3 though
             * ws.sim.model_data.EPSILON0_C
-            * 0.5
             * np.exp(-1j * ws.values.phase * finesse.constants.DEG2RAD)
         )
-        # cfactorI = factorI.conjugate()
+        cfactorI = factorI.conjugate()
         factorQ = 1j * factorI
-        # cfactorQ = factorQ.conjugate()
+        cfactorQ = factorQ.conjugate()
 
         # Need to zero everything first
         for f1 in ws.sim.carrier.optical_frequencies.frequencies:
@@ -394,7 +393,7 @@ class ReadoutRF(Readout):
                             ws.sim.carrier.optical_frequencies.get_info(f1.index)["audio_upper_index"],
                             0,
                         ) as mat:
-                            mat[:] += factorI.conjugate() * E2c
+                            mat[:] += factorI * E2c
 
                     if ws.signal.connections.P1i_Q_idx >= 0:
                         with ws.sim.signal.component_edge_fill3(
@@ -405,7 +404,7 @@ class ReadoutRF(Readout):
                         ) as mat:
                             # This will apply a conjugation internally as it's 
                             # a lower SB connection
-                            mat[:] += (factorQ.conjugate() * E1)
+                            mat[:] += factorQ.conjugate() * E1
 
                         with ws.sim.signal.component_edge_fill3(
                             ws.owner_id,
@@ -413,7 +412,7 @@ class ReadoutRF(Readout):
                             ws.sim.carrier.optical_frequencies.get_info(f1.index)["audio_upper_index"],
                             0,
                         ) as mat:
-                            mat[:] += factorQ.conjugate() * E2c
+                            mat[:] += factorQ * E2c
 
                 if df == ws.values.f:
                     if ws.signal.connections.P1i_I_idx >= 0:
@@ -423,7 +422,7 @@ class ReadoutRF(Readout):
                             ws.sim.carrier.optical_frequencies.get_info(f2.index)["audio_lower_index"],
                             0,
                         ) as mat:
-                            mat[:] += factorI * E1
+                            mat[:] += factorI.conjugate() * E1
 
                         with ws.sim.signal.component_edge_fill3(
                             ws.owner_id,
@@ -440,7 +439,7 @@ class ReadoutRF(Readout):
                             ws.sim.carrier.optical_frequencies.get_info(f2.index)["audio_lower_index"],
                             0,
                         ) as mat:
-                            mat[:] += (factorQ * E1)
+                            mat[:] += factorQ.conjugate() * E1
 
                         with ws.sim.signal.component_edge_fill3(
                             ws.owner_id,
