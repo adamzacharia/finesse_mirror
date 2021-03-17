@@ -359,19 +359,19 @@ cdef class ArraySolution(BaseSolution):
         def add_yaxis(el, d):
 
             def check_real(el):
-                real = (
-                    isinstance(el, finesse.detectors.FieldPixel)
-                    or isinstance(el, finesse.detectors.FieldScanLine)
-                    or isinstance(el, finesse.detectors.FieldCamera)
-                    or isinstance(el, finesse.detectors.Gouy)
-                    or isinstance(el, finesse.detectors.BeamPropertyDetector)
-                    or isinstance(el, finesse.detectors.PowerDetector)
-                )
-                if isinstance(el, finesse.detectors.PowerDetectorDemod1):
-                    real = (el.phase.value is not None)
-                if isinstance(el, finesse.detectors.PowerDetectorDemod2):
-                    real = (el.phase2.value is not None)
-                return real
+                #real = (
+                #    isinstance(el, finesse.detectors.FieldPixel)
+                #    or isinstance(el, finesse.detectors.FieldScanLine)
+                #    or isinstance(el, finesse.detectors.FieldCamera)
+                #    or isinstance(el, finesse.detectors.Gouy)
+                #    or isinstance(el, finesse.detectors.BeamPropertyDetector)
+                #    or isinstance(el, finesse.detectors.PowerDetector)
+                #)
+                #if isinstance(el, finesse.detectors.PowerDetectorDemod1):
+                #    real = (el.phase.value is not None)
+                #if isinstance(el, finesse.detectors.PowerDetectorDemod2):
+                #    real = (el.phase2.value is not None)
+                return el.dtype != np.complex128
 
             real = check_real(el)
             axis = model.yaxis or {"axes": ["abs"]}
