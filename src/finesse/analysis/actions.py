@@ -101,14 +101,17 @@ class AnalysisState(TreeNode):
                 obj = obj.AC
                 is_port = True
             elif is_port and len(obj.nodes) != 1:
-                raise ValueError(f"Port {repr(obj)} does not have a single node ({obj.nodes}) so you must specify which to use.")
+                raise ValueError(
+                    f"Port {repr(obj)} does not have a single node ({obj.nodes}) so you must specify which to use."
+                )
             elif not (is_node or is_port):
                 raise ValueError(f"Value {repr(obj)} was neither a Port nor a Node")
             elif obj.type == NodeType.OPTICAL:
-                raise ValueError(f"Optical nodes/ports {obj} cannot be used for excitations or outputs")
+                raise ValueError(
+                    f"Optical nodes/ports {obj} cannot be used for excitations or outputs"
+                )
 
-
-            if is_port: # select only single node from port
+            if is_port:  # select only single node from port
                 obj = obj.nodes[0]
             obj.used_in_detector_output.append(self)
             rtn.append(obj)
@@ -328,7 +331,7 @@ class Parallel(Action):
                 params = tuple(
                     get_param(newstate.model, _) for _ in rq["changing_parameters"]
                 )
-                newstate._build_model(params, rq['keep_nodes'])
+                newstate._build_model(params, rq["keep_nodes"])
             sols.append(newstate.apply(action))
 
         return tuple(sols)
@@ -372,7 +375,7 @@ class Series(Action):
 
         rq = self.get_requests(state.model)
         params = tuple(get_param(state.model, _) for _ in rq["changing_parameters"])
-        state._build_model(params, rq['keep_nodes'])
+        state._build_model(params, rq["keep_nodes"])
 
         if self.flatten:
             first = BaseSolution(self.name)
@@ -460,9 +463,7 @@ class StepParamND(Action):
             else:
                 return p
 
-        self.parameters = tuple(
-            process_input_parameter(p) for p in args[::3]
-        )
+        self.parameters = tuple(process_input_parameter(p) for p in args[::3])
 
         self.axes = tuple(np.atleast_1d(_).astype(np.float64) for _ in args[1::3])
         self.relative = np.array(args[2::3], dtype=np.float64)
@@ -945,8 +946,8 @@ class FrequencyResponseSolution(BaseSolution):
 
         dofs = np.atleast_1d(dofs)
         N = len(dofs)
-        W = min(4, max_width/N)
-        fig, axs = plt.subplots(1, N, figsize=(W*N, 3.5), squeeze=False, sharey=True)
+        W = min(4, max_width / N)
+        fig, axs = plt.subplots(1, N, figsize=(W * N, 3.5), squeeze=False, sharey=True)
         for i, dof in enumerate(dofs):
             axs[0, i].loglog(self.f, abs(self[dof]))
             axs[0, i].legend(self.outputs)
@@ -957,6 +958,7 @@ class FrequencyResponseSolution(BaseSolution):
         plt.tight_layout()
 
         return fig, axs
+
 
 class FrequencyResponse(Action):
     """Computes the frequency response of a signal injceted at various nodes
@@ -1001,6 +1003,7 @@ class FrequencyResponse(Action):
     >>> sol['DARM', ('AS.DC', 'AS45.I')]
     >>> sol['AS.DC'] # All inputs to AS.DC readout
     """
+
     def __init__(self, f, inputs, outputs, *, open_loop=False, name="inject"):
         super().__init__(name)
         if isinstance(inputs, str):
@@ -1008,10 +1011,12 @@ class FrequencyResponse(Action):
         if isinstance(outputs, str):
             outputs = (outputs,)
         self.f = np.array(f, dtype=np.float64)
+
         def process(x):
             if type(x) is not str:
                 return x.full_name
             return x
+
         self.inputs = list(process(i) for i in inputs)
         self.outputs = list(process(o) for o in outputs)
         self.open_loop = open_loop
@@ -1040,9 +1045,10 @@ class FrequencyResponse(Action):
         return sol
 
     def _requests(self, model, memo, first=True):
-        memo['changing_parameters'].append('fsig.f')
-        memo['keep_nodes'].extend(self.inputs)
-        memo['keep_nodes'].extend(self.outputs)
+        memo["changing_parameters"].append("fsig.f")
+        memo["keep_nodes"].extend(self.inputs)
+        memo["keep_nodes"].extend(self.outputs)
+
 
 ##########################################################################################
 ##########################################################################################
