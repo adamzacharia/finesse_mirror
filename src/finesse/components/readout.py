@@ -393,7 +393,7 @@ class ReadoutRF(Readout):
                             ws.sim.carrier.optical_frequencies.get_info(f1.index)["audio_upper_index"],
                             0,
                         ) as mat:
-                            mat[:] += factorI * E2c
+                            mat[:] += factorI.conjugate() * E2c
 
                     if ws.signal.connections.P1i_Q_idx >= 0:
                         with ws.sim.signal.component_edge_fill3(
@@ -412,7 +412,7 @@ class ReadoutRF(Readout):
                             ws.sim.carrier.optical_frequencies.get_info(f1.index)["audio_upper_index"],
                             0,
                         ) as mat:
-                            mat[:] += factorQ * E2c
+                            mat[:] += factorQ.conjugate() * E2c
 
                 if df == ws.values.f:
                     if ws.signal.connections.P1i_I_idx >= 0:
@@ -422,7 +422,7 @@ class ReadoutRF(Readout):
                             ws.sim.carrier.optical_frequencies.get_info(f2.index)["audio_lower_index"],
                             0,
                         ) as mat:
-                            mat[:] += factorI.conjugate() * E1
+                            mat[:] += factorI * E1
 
                         with ws.sim.signal.component_edge_fill3(
                             ws.owner_id,
@@ -439,7 +439,7 @@ class ReadoutRF(Readout):
                             ws.sim.carrier.optical_frequencies.get_info(f2.index)["audio_lower_index"],
                             0,
                         ) as mat:
-                            mat[:] += factorQ.conjugate() * E1
+                            mat[:] += factorQ * E1
 
                         with ws.sim.signal.component_edge_fill3(
                             ws.owner_id,
