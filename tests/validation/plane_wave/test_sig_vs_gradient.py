@@ -4,6 +4,7 @@ Comparing error signal gradient vs signal TF - should be "identical"
 import pytest
 import finesse
 import numpy as np
+from finesse.analysis.actions import FrequencyResponse, Xaxis, Series, Noxaxis
 
 
 @pytest.fixture
@@ -77,3 +78,90 @@ def test_hom_equal(sol_hom):
     sig_res = abs(sol["REFL_I_fsig"]) * np.sign(sol["REFL_I_fsig"]).real
 
     assert all(abs(grad_res - sig_res) < 30e3)
+
+
+
+############################################################################################
+############################################################################################
+# Cavity test
+############################################################################################
+############################################################################################
+
+# reference is the error signal slope, matches with v2
+# could probably derive the analytic solution here
+reference = -16148063397.725525
+
+@pytest.fixture
+def compute_fp_cavity_readout_pd1_slope():
+    base = finesse.Model()
+    base.parse("""
+    variable f1 9099471
+    variable nsilica 1.45
+    variable Mloss 30u
+    variable Larm 3994
+    ###########################################################################
+    ###   laser
+    ###########################################################################
+    laser L0 P=125
+    mod mod1 f=&f1 midx=0.18 order=1 mod_type=pm
+    link(L0, mod1)
+    ###########################################################################
+    ###   Xarm
+    ###########################################################################
+    # Distance from beam splitter to X arm input mirror
+    s lx1 mod1.p2 ITMXAR.p1
+    m ITMXAR R=0 L=20u xbeta=&ITMX.xbeta ybeta=&ITMX.ybeta phi=&ITMX.phi
+    s ITMXsub ITMXAR.p2 ITMX.p1 L=0.2 nr=&nsilica
+    m ITMX T=0.014 L=&Mloss Rc=-1934
+    s LX ITMX.p2 ETMX.p1 L=&Larm
+    m ETMX T=5u L=&Mloss Rc=2245 phi=0
+    s ETMXsub ETMX.p2 ETMXAR.p1 L=0.2 nr=&nsilica
+    m ETMXAR 0 500u xbeta=&ETMX.xbeta ybeta=&ETMX.ybeta phi=&ETMX.phi
+    ###########################################################################
+    dof DARM ITMX.dofs.z +1 ETMX.dofs.z -1 
+    dof HARDP ITMX.dofs.pitch +1 ETMX.dofs.pitch +1 
+    dof SOFTP ITMX.dofs.pitch +1 ETMX.dofs.pitch -1
+    dof HARDY ITMX.dofs.yaw +1 ETMX.dofs.yaw +1 
+    dof SOFTY ITMX.dofs.yaw +1 ETMX.dofs.yaw -1
+
+    readout_rf REFL9 ITMXAR.p1.o f=&f1 phase=90 output_detectors=true
+
+    sgen sig DARM.AC
+    pd2 TF REFL9.p1.i f1=&REFL9.f phase1=&REFL9.phase f2=&fsig.f
+    """)
+
+    base.fsig.f = 1e-3
+
+    sol = Series(
+        FrequencyResponse((base.fsig.f,), "DARM", "REFL9.I", name='tf'),
+        Xaxis("DARM.DC", 'lin', -1e-8, 1e-8, 1, relative=True),
+        Noxaxis()
+    ).run(base)
+
+    k = 2*np.pi/base.lambda0
+    TF_gain1 = sol['noxaxis']['TF']
+    TF_gain = sol['tf'].out.squeeze()
+    error = sol['xaxis']['REFL9_I']
+    x = sol['xaxis'].x1
+    # convert degree sweep into meters
+    slope = np.gradient(error, x[1]-x[0]).mean() *(k*np.rad2deg(1))# W/m
+
+    print("pd1:       ", TF_gain1.real) # units W/m
+    print("readout:   ", TF_gain.real) # units W/m
+    print("dif errsig:", slope.real)
+
+    return TF_gain1.real, TF_gain.real, slope.real
+    
+def test_error_signal_slope(compute_fp_cavity_readout_pd1_slope):
+    pd1, readout, slope = compute_fp_cavity_readout_pd1_slope
+    assert(abs(slope - reference)/abs(reference) < 1e-6)
+    
+def test_error_pd1(compute_fp_cavity_readout_pd1_slope):
+    pd1, readout, slope = compute_fp_cavity_readout_pd1_slope
+    assert(abs(pd1 - reference)/abs(reference) < 1e-6)
+
+@pytest.mark.xfail(reason='Weird 0.1\% error in readout method, unsure why')
+def test_error_readout(compute_fp_cavity_readout_pd1_slope):
+    pd1, readout, slope = compute_fp_cavity_readout_pd1_slope
+    assert(abs(readout - reference)/abs(reference) < 1e-6)
+    
