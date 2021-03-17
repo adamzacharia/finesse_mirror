@@ -10,7 +10,7 @@ import weakref
 from finesse.exceptions import (
     ComponentNotConnected, ParameterLocked, ModelParameterSelfReferenceError
 )
-from finesse.symbols import FUNCTIONS, Symbol
+from finesse.symbols import FUNCTIONS, Symbol, Resolving
 
 
 LOGGER = logging.getLogger(__name__)
@@ -378,8 +378,16 @@ cdef class Parameter:
         else:
             self.__value = self.__validator(self.owner, value)
 
-        if isinstance(value, numbers.Number):
-            self.__cvalue = value
+        # Correspondingly set the low-level __cvalue as long as value
+        # is valid and not in an unresolved state
+        if value is not None and not isinstance(value, Resolving):
+            try:
+                self.__cvalue = float(value)
+            # Return of self.eval is allowed to be None, unfortunately, so
+            # take care of that here (any other type error would invariably
+            # show up earlier than this anyway)
+            except TypeError:
+                pass
 
         self.__update_state()
 

@@ -5,6 +5,7 @@ from finesse.script.containers import (
     KatFunction,
     KatExpression,
     KatGroupedExpression,
+    KatNumericalArray,
 )
 from ..util import (
     NAME,
@@ -19,6 +20,8 @@ from ..util import (
     POWER,
     LPAREN,
     RPAREN,
+    LBRACKET,
+    RBRACKET,
 )
 
 
@@ -557,6 +560,76 @@ def test_unary_number(parser, sign, expression):
     ),
 )
 def test_function(parser, expression, expected):
+    assert parser.parse(f"fake_element el1 {expression}") == KatScript(
+        arguments=[
+            KatElement(
+                directive=NAME(1, 1, "fake_element"),
+                name=NAME(1, 14, "el1"),
+                arguments=[expected],
+                extra=[SPACE(1, 13), SPACE(1, 17)],
+            )
+        ],
+        extra=[],
+    )
+
+
+@pytest.mark.parametrize(
+    "expression,expected",
+    (
+        (
+            "2*[1, 2]",
+            KatExpression(
+                operator=TIMES(1, 19),
+                arguments=[
+                    NUMBER(1, 18, "2"),
+                    KatNumericalArray(
+                        arguments=[NUMBER(1, 21, "1"), NUMBER(1, 24, "2")],
+                        extra=[
+                            LBRACKET(1, 20),
+                            COMMA(1, 22),
+                            SPACE(1, 23),
+                            RBRACKET(1, 25),
+                        ],
+                    ),
+                ],
+                extra=[],
+            ),
+        ),
+        (
+            "2*[1, 2/[3]]",
+            KatExpression(
+                operator=TIMES(1, 19),
+                arguments=[
+                    NUMBER(1, 18, "2"),
+                    KatNumericalArray(
+                        arguments=[
+                            NUMBER(1, 21, "1"),
+                            KatExpression(
+                                operator=DIVIDE(1, 25),
+                                arguments=[
+                                    NUMBER(1, 24, "2"),
+                                    KatNumericalArray(
+                                        arguments=[NUMBER(1, 27, "3")],
+                                        extra=[LBRACKET(1, 26), RBRACKET(1, 28)],
+                                    ),
+                                ],
+                                extra=[],
+                            ),
+                        ],
+                        extra=[
+                            LBRACKET(1, 20),
+                            COMMA(1, 22),
+                            SPACE(1, 23),
+                            RBRACKET(1, 29),
+                        ],
+                    ),
+                ],
+                extra=[],
+            ),
+        ),
+    ),
+)
+def test_numerical_array(parser, expression, expected):
     assert parser.parse(f"fake_element el1 {expression}") == KatScript(
         arguments=[
             KatElement(
