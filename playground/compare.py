@@ -9,6 +9,12 @@ import tabulate as tb
 import finesse
 import pykat
 
+from warnings import warning
+
+warning(
+    "compare.py is deprecated. See the compare.ipynb for some more recent example code"
+)
+
 
 def load_file(path):
     with open(os.path.abspath(os.path.normpath(path))) as f:
