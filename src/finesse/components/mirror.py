@@ -74,15 +74,7 @@ class Mirror(Surface):
     """
 
     def __init__(
-        self,
-        name,
-        R=None,
-        T=None,
-        L=None,
-        phi=0,
-        Rc=np.inf,
-        xbeta=0,
-        ybeta=0
+        self, name, R=None, T=None, L=None, phi=0, Rc=np.inf, xbeta=0, ybeta=0
     ):
         super().__init__(name, R, T, L, phi, Rc, xbeta, ybeta)
 
@@ -96,24 +88,32 @@ class Mirror(Surface):
 
         # Optic to optic couplings
         self._register_node_coupling(
-            "P1i_P1o", self.p1.i, self.p1.o,
+            "P1i_P1o",
+            self.p1.i,
+            self.p1.o,
             interaction_type=InteractionType.REFLECTION,
-            #enabled_check=lambda: self.R > 0 and not self.R.is_changing
+            # enabled_check=lambda: self.R > 0 and not self.R.is_changing
         )
         self._register_node_coupling(
-            "P2i_P2o", self.p2.i, self.p2.o,
+            "P2i_P2o",
+            self.p2.i,
+            self.p2.o,
             interaction_type=InteractionType.REFLECTION,
-            #enabled_check=lambda: self.R > 0 and not self.R.is_changing
+            # enabled_check=lambda: self.R > 0 and not self.R.is_changing
         )
         self._register_node_coupling(
-            "P1i_P2o", self.p1.i, self.p2.o,
+            "P1i_P2o",
+            self.p1.i,
+            self.p2.o,
             interaction_type=InteractionType.TRANSMISSION,
-            #enabled_check=lambda: self.T > 0 and not self.T.is_changing
+            # enabled_check=lambda: self.T > 0 and not self.T.is_changing
         )
         self._register_node_coupling(
-            "P2i_P1o", self.p2.i, self.p1.o,
+            "P2i_P1o",
+            self.p2.i,
+            self.p1.o,
             interaction_type=InteractionType.TRANSMISSION,
-            #enabled_check=lambda: self.T > 0 and not self.T.is_changing
+            # enabled_check=lambda: self.T > 0 and not self.T.is_changing
         )
 
         # Mirror motion couplings
@@ -152,7 +152,7 @@ class Mirror(Surface):
         self._register_noise_output("P2o", self.p2.o, NoiseType.QUANTUM)
 
         self.__changing_check = set((self.R, self.T, self.phi, self.xbeta, self.ybeta))
-        
+
         # Define typical degrees of freedom for this component
         self.dofs = types.SimpleNamespace()
         self.dofs.z = DOFDefinition(self.phi, self.mech.z, 1)
@@ -195,12 +195,15 @@ class Mirror(Surface):
                 C *= -1
 
         M_sym = np.array([[1.0, 0.0], [C, 1.0]])
-        M_num = np.array(M_sym, dtype=np.float64)
 
-        self._abcd_matrices[(from_node, to_node, direction)] = (
-            M_sym,
-            M_num,
-        )
+        key = (from_node, to_node, direction)
+        # For mirrors the symbol nr can change when connected up to spaces
+        # in a model so here we update the ABCD matrix entry
+        if key in self._abcd_matrices:
+            self._abcd_matrices[key] = M_sym, np.array(M_sym, dtype=np.float64)
+        # Otherwise just register the new ABCD matrix as usual
+        else:
+            self.register_abcd_matrix(M_sym, (from_node, to_node, direction))
 
     @property
     def abcd11x(self):
@@ -210,8 +213,7 @@ class Mirror(Surface):
 
         :getter: Returns a copy of the (numeric) ABCD matrix for this coupling (read-only).
         """
-        _, M = self._abcd_matrices[(self.p1.i, self.p1.o, "x")]
-        return M.copy()
+        return self.ABCD(1, 1, "x")
 
     @property
     def abcd11y(self):
@@ -221,8 +223,7 @@ class Mirror(Surface):
 
         :getter: Returns a copy of the (numeric) ABCD matrix for this coupling (read-only).
         """
-        _, M = self._abcd_matrices[(self.p1.i, self.p1.o, "y")]
-        return M.copy()
+        return self.ABCD(1, 1, "y")
 
     @property
     def abcd22x(self):
@@ -232,8 +233,7 @@ class Mirror(Surface):
 
         :getter: Returns a copy of the (numeric) ABCD matrix for this coupling (read-only).
         """
-        _, M = self._abcd_matrices[(self.p2.i, self.p2.o, "x")]
-        return M.copy()
+        return self.ABCD(2, 2, "x")
 
     @property
     def abcd22y(self):
@@ -243,8 +243,7 @@ class Mirror(Surface):
 
         :getter: Returns a copy of the (numeric) ABCD matrix for this coupling (read-only).
         """
-        _, M = self._abcd_matrices[(self.p2.i, self.p2.o, "y")]
-        return M.copy()
+        return self.ABCD(2, 2, "y")
 
     @property
     def abcd12x(self):
@@ -254,8 +253,7 @@ class Mirror(Surface):
 
         :getter: Returns a copy of the (numeric) ABCD matrix for this coupling (read-only).
         """
-        _, M = self._abcd_matrices[(self.p1.i, self.p2.o, "x")]
-        return M.copy()
+        return self.ABCD(1, 2, "x")
 
     @property
     def abcd12y(self):
@@ -265,8 +263,7 @@ class Mirror(Surface):
 
         :getter: Returns a copy of the (numeric) ABCD matrix for this coupling (read-only).
         """
-        _, M = self._abcd_matrices[(self.p1.i, self.p2.o, "y")]
-        return M.copy()
+        return self.ABCD(1, 2, "y")
 
     @property
     def abcd21x(self):
@@ -276,8 +273,7 @@ class Mirror(Surface):
 
         :getter: Returns a copy of the (numeric) ABCD matrix for this coupling (read-only).
         """
-        _, M = self._abcd_matrices[(self.p2.i, self.p1.o, "x")]
-        return M.copy()
+        return self.ABCD(2, 1, "x")
 
     @property
     def abcd21y(self):
@@ -287,8 +283,7 @@ class Mirror(Surface):
 
         :getter: Returns a copy of the (numeric) ABCD matrix for this coupling (read-only).
         """
-        _, M = self._abcd_matrices[(self.p2.i, self.p1.o, "y")]
-        return M.copy()
+        return self.ABCD(2, 1, "y")
 
     def ABCD(
         self,
@@ -359,7 +354,7 @@ class Mirror(Surface):
             _, is_changing = self._eval_parameters()
 
             refill = (
-                self in sim.trace_forest.changing_components
+                sim.is_component_in_mismatch_couplings(self)
                 or sim.carrier.any_frequencies_changing
                 or (sim.signal.any_frequencies_changing if sim.signal else False)
                 or (len(is_changing) and is_changing.issubset(self.__changing_check))

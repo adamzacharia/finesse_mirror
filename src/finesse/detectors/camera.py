@@ -62,7 +62,7 @@ class Camera(MaskedDetector, ABC):
     def __init__(self, name, node, w0_scaled, dtype, shape, **kwargs):
         MaskedDetector.__init__(self, name, node, dtype=dtype, shape=shape, **kwargs)
         self.__waist_scaled = w0_scaled in (True, 1, "True", "true", "Y", "y")
-        self._nr = self._node.space.nr if self._node.space is not None else 1.0
+        self._nr = self.node.space.nr if self.node.space is not None else 1.0
 
         self._changing_check = set()
 
@@ -80,7 +80,7 @@ class Camera(MaskedDetector, ABC):
         return self.__waist_scaled
 
     def _common_workspace_params(self, sim):
-        qx, qy = sim.model.last_trace[self._node]
+        qx, qy = sim.model.last_trace[self.node]
 
         if self.is_waist_scaled:
             x = qx.w0 * self._x
@@ -131,7 +131,7 @@ class Image:
         if upper is None:
             upper = self._x[-1]
 
-        self._x = np.linspace(lower, upper, npts)
+        self._x = np.linspace(lower, upper, npts, dtype=np.float64)
 
     def __set_y_space(self, npts, lower=None, upper=None):
         npts = int(npts)
@@ -143,7 +143,7 @@ class Image:
         if upper is None:
             upper = self._y[-1]
 
-        self._y = np.linspace(lower, upper, npts)
+        self._y = np.linspace(lower, upper, npts, dtype=np.float64)
 
     def __set_out_grid(self, dtype=None):
         if dtype is None:
@@ -287,7 +287,7 @@ class ScanLine:
 
         if self.__direction == "x":
             xl, xu = _check_limits(x)
-            self._x = np.linspace(xl, xu, npts)
+            self._x = np.linspace(xl, xu, npts, dtype=np.float64)
 
             if y is None:
                 self._y = 0
@@ -295,7 +295,7 @@ class ScanLine:
                 self._y = y
         else:
             yl, yu = _check_limits(y)
-            self._y = np.linspace(yl, yu, npts)
+            self._y = np.linspace(yl, yu, npts, dtype=np.float64)
 
             if x is None:
                 self._x = 0
@@ -319,7 +319,7 @@ class ScanLine:
         if upper is None:
             upper = ax[-1]
 
-        ax = np.linspace(lower, upper, npts)
+        ax = np.linspace(lower, upper, npts, dtype=np.float64)
         if self.direction == "x":
             self._x = ax
         else:

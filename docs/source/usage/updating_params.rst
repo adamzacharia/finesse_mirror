@@ -36,7 +36,7 @@ The optics are available by their name on the :class:`.Model` object. Parameters
     kat.ITM.Rcy = 25
     print(f'The ITM RoC is currently {kat.ITM.Rcx.value:.1f} m in x and {kat.ITM.Rcy.value:.1f} m in y')
 
-See the :class:`.components.mirror.Mirror` documentation for a full list of methods. 
+See the :class:`.components.mirror.Mirror` documentation for a full list of methods.
 
 Spaces
 -------
@@ -48,12 +48,13 @@ Spaces are not available on the :class:`.Model` name-space by default, to preven
     kat.elements['s0'].L = 5
     print(f"Input space is currently: {kat.elements['s0'].L.value:.1f} m")
 
+
 Outputting Updated katscipt
 ----------------------------
-The updated katscript can be easily output by calling :meth:`.Model.unparse` 
+The updated katscript can be easily output by calling :meth:`.Model.unparse`
 
 .. jupyter-execute::
 
     print(kat.unparse())
 
-This is a useful textual way of storing the model, for use in version controlled environments. 
+This is a useful textual way of storing the model, for use in version controlled environments.

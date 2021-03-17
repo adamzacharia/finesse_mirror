@@ -72,13 +72,13 @@ cdef class LensWorkspace(KnmConnectorWorkspace):
         # NOTE (sjr) Only element C of a Lens ABCD matrix can possibly change
 
         if isinstance(Mx_sym[1][0], Symbol):
-            ch_sym = Mx_sym[1][0].eval(keep_changing_symbols=True)
+            ch_sym = Mx_sym[1][0].expand_symbols().eval(keep_changing_symbols=True)
             if isinstance(ch_sym, Symbol):
                 self.sym_abcd_Cx = cy_expr_new()
                 cy_expr_init(self.sym_abcd_Cx, ch_sym)
 
         if isinstance(My_sym[1][0], Symbol):
-            ch_sym = My_sym[1][0].eval(keep_changing_symbols=True)
+            ch_sym = My_sym[1][0].expand_symbols().eval(keep_changing_symbols=True)
             if isinstance(ch_sym, Symbol):
                 self.sym_abcd_Cy = cy_expr_new()
                 cy_expr_init(self.sym_abcd_Cy, ch_sym)

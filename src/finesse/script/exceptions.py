@@ -1,243 +1,269 @@
-"""Special exceptions for handling kat script.
-
-For general exceptions, see :mod:`.finesse.exceptions`.
-"""
-
+from itertools import chain
+from collections import defaultdict
 from ..exceptions import FinesseException
-from ..utilities import option_list
+from ..utilities import ngettext, option_list, add_linenos
+from .containers import KatCoordinate, KatBounds
+from .util import index_ranges, scriptsorted
 
 
-class KatReferenceError(FinesseException):
-    """Reference to a non-existent kat script element."""
+class KatParsingError(FinesseException):
+    """An error during the parsing process.
 
-    def __init__(self, element, model, kat_field=None):
-        msg = f"'{element}' does not exist in the model"
-
-        if kat_field is not None:
-            msg += f" (trying to access '{kat_field}' in {model!r})"
-
-        super().__init__(msg)
-
-        self.element = element
-        self.kat_field = kat_field
+    This handles errors raised by the tokenizer, parser and builder. These are, confusingly,
+    collectively referred to as the "parser".
+    """
 
 
-class KatParserError(FinesseException):
-    """Kat file parser error."""
+class KatScriptError(KatParsingError):
+    """Detailed kat script error.
 
-    @classmethod
-    def with_syntax_errors(cls, errors, script, **kwargs):
-        """Create kat parser error with a message containing markers at the error positions.
+    Parameters
+    ----------
+    error : str or :py:class:`Exception`
+        The error or error message.
 
-        This should be used to indicate token errors, e.g. syntax errors, not model build errors.
-        For model build errors, use :meth:`KatParserError.with_parsed_statement`.
+    container : :class:`.KatAddressable`
+        The kat script container, used to show lines before/after error lines if requested.
 
-        Parameters
-        ----------
-        errors : sequence
-            A sequence containing tuples with each error message, its line, and the column where the
-            invalid syntax begins. If the line is None, it is assumed to be at the end of the
-            script. If the column is None, it is assumed to be unknown an a marker is not printed on
-            the line below.
+    error_items : sequence of sequences of :class:`.ScriptLocation`
+        The error(s) to show. Each item of the topmost sequence should itself be an ordered sequence
+        of :class:`.ScriptLocation` objects in increasing order of depth. The last item is
+        considered to be where the error occurred, but the start and end lines (plus optional
+        buffer) of each of the other items are also shown.
+    """
 
-        script : str
-            The kat script containing the invalid instructions.
+    # Maximum number of unrelated lines to show before and after show items.
+    MAX_BUFFER_LINES = 1
 
-        Returns
-        -------
-        :class:`KatParserError`
-            The parser error.
+    def __init__(self, error, container, error_items):
+        # Store the passed data as attributes in case another exception wants to grab it.
+        self.error_msg = error
+        self.container = container
+        self.error_items = error_items
+        super().__init__(self.message())
+
+    def _dedup_bounds(self, bounds):
+        """Sequence of bounds without overlapping intervals.
+
+        Assumes `bounds` are sorted.
         """
-        message_lines = []
+        dedup_bounds = [bounds[0]]
 
-        for error_msg, lineno, index in errors:
-            if lineno is None:
-                # There is no lineno, as this was an end-of-file error, so assume error was on last
-                # non-empty line.
-                lines = script.splitlines()
-                lineno = len(lines)
-                line = lines[-1]
-                column = len(script) - 1
+        for current in bounds[1:]:
+            previous = dedup_bounds[-1]
+            if current.start <= previous.stop:
+                dedup_bounds[-1] = previous.rexpand(current.stop)
             else:
-                line = script.splitlines()[lineno - 1]
-                column = cls.find_column(script, index) if index is not None else None
+                dedup_bounds.append(current)
 
-            error_pos = f"{lineno}:{column}" if column is not None else f"{lineno}"
+        return dedup_bounds
 
-            message_lines.append(f"line {error_pos}: {error_msg}")
-            message_lines.append(line)
+    @property
+    def _marker_items(self):
+        return [items[-1] for items in self.error_items]
 
-            if column is not None:
-                # Add marker at token syntax error position.
-                message_lines.append(" " * (column - 1) + "^")
+    def _marker_bounds(self):
+        """Sequence of sorted marker coordinates without overlapping intervals.
 
-        message = "\n".join(message_lines)
-        return cls(message, **kwargs)
-
-    @classmethod
-    def with_syntax_error(cls, error_msg, lineno, column, **kwargs):
-        """Convenience wrapper for :meth:`.with_syntax_errors` when there is only one error."""
-        return cls.with_syntax_errors(((error_msg, lineno, column),), **kwargs)
-
-    @classmethod
-    def with_parsed_statement(cls, exception_or_message, statement, script, **kwargs):
-        """Create kat parser error with an existing exception or message, when handling a parsed \
-        statement.
-
-        This should be used to indicate parser errors, e.g. model build errors, not syntax errors.
-        For syntax errors, use :meth:`KatParserError.with_syntax_errors`.
-
-        Parameters
-        ----------
-        exception_or_message : Exception or str
-            The original exception from which to make the message, or the message.
-
-        statement : :class:`~finesse.script.parser.ParsedStatement`
-            The offending statement.
-
-        script : str
-            The original script.
-
-        Returns
-        -------
-        :class:`KatParserError`
-            The parser error.
+        The marker bounds are those of the final item in each item of :attr:`.error_items`.
         """
-        from finesse.script.parser import FunctionClosure
+        return self._dedup_bounds(
+            scriptsorted(set(item.bounds for item in self._marker_items))
+        )
 
-        message_lines = []
+    @property
+    def _flattened_error_items(self):
+        return chain.from_iterable(self.error_items)
 
-        # Detect inappropriate use of functions.
-        func_substr = f"'{FunctionClosure.__name__}'"
-        if isinstance(exception_or_message, TypeError) and func_substr in str(
-            exception_or_message
-        ):
-            exception_or_message = str(exception_or_message).replace(
-                func_substr, "expression"
+    def _flattened_error_bounds(self):
+        return self._dedup_bounds(
+            scriptsorted(set([item.bounds for item in self._flattened_error_items]))
+        )
+
+    @property
+    def error_lines(self):
+        lines = set()
+        for bounds in self._flattened_error_bounds():
+            lines.add(bounds.start.lineno)
+            lines.add(bounds.stop.lineno)
+        return list(lines)
+
+    def _show_error_bounds(self):
+        """Error items with extra lines before and after."""
+        show_bounds = []
+
+        for bounds in self._flattened_error_bounds():
+            # Some buffer before and after the error, if available in the container.
+            start = max(
+                KatCoordinate(bounds.start.lineno - self.MAX_BUFFER_LINES, 1),
+                self.container.start,
+            )
+            stop = min(
+                KatCoordinate(bounds.stop.lineno + self.MAX_BUFFER_LINES + 1, 0),
+                self.container.stop,
             )
 
-        error_msg = str(exception_or_message)
-        lineno = statement.lineno
+            show_bounds.append(bounds.lexpand(start).rexpand(stop))
 
-        if lineno is None:
-            # There is no lineno, as this was an end-of-file error, so assume error was on last
-            # non-empty line.
-            lines = script.splitlines()
-            lineno = len(lines)
-            line = lines[-1]
+        return self._dedup_bounds(show_bounds)
+
+    def items_to_linemarkers(self, items):
+        linemarkers = defaultdict(lambda: defaultdict(lambda: False))
+
+        for item in items:
+            if item.start.lineno != item.stop.lineno:
+                raise NotImplementedError(
+                    "cannot draw markers on error items spanning multiple lines"
+                )
+
+            for index in range(item.start.index, item.stop.index):
+                linemarkers[item.start.lineno][index] = True
+
+        return linemarkers
+
+    def rubric(self):
+        if not (error_msg := self.error_msg):
+            error_msg = ""
+        error_msg = str(error_msg)
+
+        lines = self.error_lines
+
+        if len(lines) == 1:
+            rubric = f"line {lines[0]}: {error_msg}"
         else:
-            line = script.splitlines()[lineno - 1]
+            rubric = f"lines {option_list(index_ranges(lines), 'and')}: {error_msg}"
 
-        message_lines.append(f"line {lineno}: {error_msg}")
-        message_lines.append(line)
+        return rubric.strip()
 
-        message = "\n".join(message_lines)
-        return cls(message, **kwargs)
+    def message(self):
+        msglines = defaultdict(str)
+        markers = defaultdict(lambda: defaultdict(lambda: False))
 
-    @classmethod
-    def with_duplicate_statement(cls, statement, other_statement, script, **kwargs):
-        """Create kat parser error for when a singular statement is defined more than once.
+        for lineno, linechunks in self.chunkify().items():
+            for bounds, is_error in linechunks:
+                if bounds.isempty():
+                    # Skip empty bounds, which might otherwise cause an empty extra line to appear
+                    # at the end of the error.
+                    continue
 
-        Parameters
-        ----------
-        statement : :class:`~finesse.script.parser.ParsedStatement`
-            The offending statement.
+                # Grab the first line (excluding newline character) since the bounds don't cross
+                # lines.
+                script = self.container.script_lines(bounds)
+                assert len(script) < 2
+                if script:
+                    msglines[lineno] += script[0]
 
-        other_statement : :class:`~finesse.script.parser.ParsedStatement`
-            The other statement.
+                if is_error:
+                    for index in range(bounds.start.index, bounds.stop.index):
+                        markers[lineno][index] = True
 
-        script : str
-            The original script.
+        msgwithlines = add_linenos(msglines.keys(), msglines.values())
+        lines = []
+        if msgwithlines:
+            # Work out how wide the line column is. There is +3 for the prefix.
+            lcolbuf = len(msgwithlines[0]) - len(next(iter(msglines.values()))) + 3
 
-        Returns
-        -------
-        :class:`KatParserError`
-            The parser error.
+            # Add arrows on the error lines and markers under the errors.
+            lastlineno = None
+            for lineno, line in zip(msglines, msgwithlines):
+                if lastlineno:
+                    diff = lineno - lastlineno
+                    if diff > 1:
+                        missingmsg = ngettext(
+                            diff - 1, "%d skipped line", "%d skipped lines"
+                        )
+                        lines.append(f"{' ' * lcolbuf}*** {missingmsg} ***")
+
+                prefix = "-->" if markers[lineno] else "   "
+                lines.append(prefix + line)
+                linemarks = ""
+                if markers[lineno]:
+                    for index in range(1, len(line) + 1):
+                        if markers[lineno][index]:
+                            linemarks += "^"
+                        else:
+                            linemarks += " "
+                    linemarks = linemarks.rstrip()
+                    if linemarks:
+                        lines.append(f"{' ' * lcolbuf}{linemarks}")
+
+                lastlineno = lineno
+
+        lines.insert(0, self.rubric())
+
+        return "\n".join(lines)
+
+    def chunkify(self):
+        """Convert the error script into a dict of line numbers to (str, is_error) sequences.
+
+        Each (str, is_error) chunk contains a piece of the script specified in `error_items`, with
+        the `is_error` flag set depending on whether each error item appeared last in a
+        `error_items` sequence, which specifies that it is an error as opposed to just useful
+        related code.
         """
-        if statement.lineno < other_statement.lineno:
-            # Ensure the line shown is the latter statement.
-            statement, other_statement = other_statement, statement
-
-        return cls.with_parsed_statement(
-            f"The instruction '{statement.user_instruction}' can only be specified once "
-            f"(also specified on line {other_statement.lineno})",
-            statement,
-            script,
-            **kwargs,
+        # Merge the error and marker bounds by starting coordinate, adding an extra flag to remember
+        # the type.
+        bounds = sorted(
+            [(bound, False) for bound in self._show_error_bounds()]
+            + [(bound, True) for bound in self._marker_bounds()],
+            key=lambda chunk: chunk[0].start,
         )
 
-    @classmethod
-    def with_cyclic_statements(cls, cycles, **kwargs):
-        """Create kat parser error for when statements contain references to each other.
+        merged = [bounds[0]]
 
-        Parameters
-        ----------
-        cycles : list of lists containing :class:`~finesse.script.parser.ParsedStatement`
-            The offending statements, organised into lists of cycles, with each cycle being a list
-            of the nodes in that cycle.
+        for current_bound, current_flag in bounds[1:]:
+            previous_bound, previous_flag = merged[-1]
 
-        Returns
-        -------
-        :class:`KatParserError`
-            The parser error.
-        """
-        statements_info = []
+            # Merge bounds if necessary, with marker intervals taking priority.
+            if current_bound == previous_bound:
+                # Bounds entirely overlap.
+                merged[-1] = (previous_bound, previous_flag or current_flag)
+            elif current_bound.start < previous_bound.stop:
+                # Bounds overlap.
+                inner1 = current_bound.start
+                merged[-1] = (previous_bound.rcontract(inner1), previous_flag)
 
-        for cycle_statements in cycles:
-            if len(cycle_statements) == 1:
-                # This is a self-reference.
-                statements_info.append(
-                    f"'{cycle_statements[0].user_instruction}' "
-                    f"(self-reference; line {cycle_statements[0].lineno})"
-                )
+                if current_bound.stop <= previous_bound.stop:
+                    inner2 = current_bound.stop
+                    merged.append((KatBounds(inner1, inner2), current_flag))
+                    merged.append((previous_bound.lcontract(inner2), previous_flag))
+                else:
+                    merged.append((previous_bound.lcontract(inner1), current_flag))
             else:
-                stmts = option_list(
-                    [f"'{stmt.user_instruction}'" for stmt in cycle_statements], "and"
+                merged.append((current_bound, current_flag))
+
+        linebounds = defaultdict(list)
+
+        # Split any chunks spanning multiple lines.
+        for bound, flag in merged:
+            if bound.start.lineno == bound.stop.lineno:
+                linebounds[bound.start.lineno].append((bound, flag))
+            else:
+                laststart = bound.start
+                for lineno in range(bound.start.lineno, bound.stop.lineno):
+                    newstop = KatCoordinate(laststart.lineno + 1, 0)
+                    linebounds[laststart.lineno].append(
+                        (KatBounds(laststart, newstop), flag)
+                    )
+                    laststart = newstop
+                # Last line.
+                linebounds[bound.stop.lineno].append(
+                    (KatBounds(KatCoordinate(bound.stop.lineno, 0), bound.stop), flag)
                 )
-                lines = option_list([stmt.lineno for stmt in cycle_statements], "and")
 
-                statements_info.append(f"{stmts} (lines {lines})")
-
-        return cls(
-            f"There are statements containing references to each other, which are not allowed: "
-            f"{'; '.join(statements_info)}",
-            **kwargs,
-        )
-
-    @staticmethod
-    def find_column(text, index):
-        last_cr = text.rfind("\n", 0, index)
-        if last_cr < 0:
-            last_cr = 0
-        column = index - last_cr
-        return column
+        return linebounds
 
 
-class DirectiveNotFoundError(ValueError):
-    """Indicates that a directive has not been found in those registered in :class:`.KatSpec`.
+class KatSyntaxError(KatScriptError):
+    """Error with kat syntax."""
 
-    This is intended to be caught by code somewhere, so doesn't inherit from
-    :class:`.FinesseException`.
-    """
+    def __init__(self, message, script, token):
+        super().__init__(message, script, [[token]])
 
-    def __init__(self, directive, lineno, index, **kwargs):
-        super().__init__(f"Directive '{directive}' not recognised.", **kwargs)
+
+class KatMissingAfterDirective(KatSyntaxError):
+    """Error for when an element name or function '(' is missing."""
+
+    def __init__(self, container, directive):
         self.directive = directive
-        self.lineno = lineno
-        self.index = index
-
-
-class InconsistentDirectiveNamingError(ValueError):
-    """Indicates that the specified statement name is inconsistent with the specified directive.
-
-    This is the case when a named directive adapter such as "laser" has no name specified, or an
-    unnamed directive adapter such as "lambda" has a name specified.
-    """
-
-    def __init__(self, directive, required, **kwargs):
-        if required:
-            msg = f"Directive '{directive}' requires a name"
-        else:
-            msg = f"Directive '{directive}' cannot have a name"
-
-        super().__init__(msg, **kwargs)
+        super().__init__("missing '(' or element name", container, directive)

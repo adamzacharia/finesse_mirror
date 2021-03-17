@@ -41,8 +41,6 @@ cdef class TraceForest:
     def __init__(self, object model):
         self.forest = []
         self.N_trees = 0
-        self.num_source_trees = 0
-        self.changing_components = set()
 
         self.dependencies = []
 
@@ -126,8 +124,6 @@ cdef class TraceForest:
         """Clears the trace forest, removing all trace trees."""
         self.forest.clear()
         self.N_trees = 0
-        self.num_source_trees = 0
-        self.changing_components.clear()
         self.dependencies.clear()
         self.internal_cavity_nodes.clear()
         self.node_coverage.clear()
@@ -583,12 +579,10 @@ cdef class TraceForest:
         changing_forest.N_trees = len(changing_trees)
         changing_forest.symmetric = self.symmetric
         changing_forest.internal_cavity_nodes = self.internal_cavity_nodes
-        changing_forest._count_source_trees()
-        changing_forest.gather_changing_components()
 
         return changing_forest
 
-    cpdef set gather_changing_components(self):
+    cpdef bint contains_space(self, object space):
         cdef:
             Py_ssize_t tree_idx
             TraceTree tree
@@ -596,23 +590,174 @@ cdef class TraceForest:
         for tree_idx in range(self.N_trees):
             tree = self.forest[tree_idx]
 
-            _gather_changing_comps(tree, self.changing_components)
+            if tree.contains_space(space):
+                return True
 
-        return self.changing_components
+        return False
 
-    cdef void _count_source_trees(self):
+    cpdef tuple find_intersection_couplings(self, TraceForest other=None):
+        """Finds the node couplings at which trees with differing trace dependencies intersect.
+
+        This is used for getting all the possible mode mismatch couplings between a
+        changing (simulation) forest and the main model trace forest.
+
+        Parameters
+        ----------
+        other : :class:`.TraceForest`
+            Find dependencies from a different trace forest than this one
+            when checking for intersections. Used for finding the intersections
+            after constructing the changing trace forest, where `other` is then
+            the full model trace forest appropriately.
+
+        Returns
+        -------
+        couplings : tuple
+            A tuple of the node couplings where each element is ``(from_node, to_node)``.
+        """
+        cdef:
+            Py_ssize_t otree_idx, itree_idx
+            TraceTree tree
+
+            list couplings = []
+
+        if not self.N_trees:
+            return ()
+
+        for otree_idx in range(self.N_trees):
+            tree = self.forest[otree_idx]
+
+            # Get the final *input* nodes at the end of the tree, across all branches
+            last_nodes = tree.get_last_input_nodes()
+            # Need to also add the reverse node of the tree if it's a source
+            # tree so that intersections are checked in the other propagation
+            if tree.is_source and tree.node.opposite not in last_nodes:
+                last_nodes.append(tree.node.opposite)
+
+            for node in last_nodes:
+                # Obtain the successor nodes of this (if any) from the network
+                succ_nodes = list(self.model.optical_network.successors(node.full_name))
+
+                for snode_name in succ_nodes:
+                    snode = self.node_from_name(snode_name)
+                    # Then for each successor node find its TraceTree in the forest
+                    # and obtain the dependency that this relies upon
+                    if other is None:
+                        snode_dep = self.find_dependency_from_node(snode)
+                    else:
+                        snode_dep = other.find_dependency_from_node(snode)
+
+                    # If this dependency is not the same object as the original tree's
+                    # dependency then we've found an intersection so add this coupling
+                    if snode_dep is not tree.dependency:
+                        # Here we do some sanity checks on the coupling we've found
+                        comp = node.component
+                        scomp = snode.component
+                        if node.component is not snode.component:
+                            raise RuntimeError(
+                                "Bug encountered! Found an intersection coupling "
+                                f"{node.full_name} -> {snode.full_name} which "
+                                "does not occur across the same connector."
+                            )
+                        node.component.check_coupling(node, snode)
+
+                        couplings.append((node, snode))
+                        # Add the reverse coupling too if it exists
+                        if other is not None:
+                            try:
+                                node.component.check_coupling(snode.opposite, node.opposite)
+                                couplings.append((snode.opposite, node.opposite))
+                            except:
+                                pass
+
+        cdef tuple other_mrefls
+        cdef object[:, ::1] refl_abcd_sym_x
+        cdef object[:, ::1] refl_abcd_sym_y
+        # If we're doing a symmetric trace then self-reflections from mirror-type components
+        # can be potential mode mismatch couplings so need to add these too
+        if self.symmetric:
+            couplings.extend(self.get_mirror_reflection_couplings())
+
+            # In addition, if the model trace forest is specified via other
+            # then we need to check for reflection couplings here which
+            # impinge against connectors with changing ABCDs as these will
+            # also be potential mode mismatch couplings
+            if other is not None:
+                other_mrefls = other.get_mirror_reflection_couplings(
+                    skip_dependencies=self.dependencies,
+                )
+
+                for node1, node2 in other_mrefls:
+                    comp = node1.component
+                    # Get the symbolic ABCDs upon reflection from the surface...
+                    refl_abcd_sym_x = comp.ABCD(
+                        node1, node2, "x", copy=False, symbolic=True
+                    )
+                    refl_abcd_sym_y = comp.ABCD(
+                        node1, node2, "y", copy=False, symbolic=True
+                    )
+
+                    # ... and check if they're changing, if so we have another
+                    # possible mode mismatch coupling which needs to be added
+                    if is_abcd_changing(refl_abcd_sym_x) or is_abcd_changing(refl_abcd_sym_y):
+                        couplings.append((node1, node2))
+
+        return tuple(set(couplings))
+
+    cpdef tuple get_mirror_reflection_couplings(
+        self,
+        bint ignore_internal_cavities=True,
+        list skip_dependencies=None,
+    ):
+        """Get the node couplings in the forest which correspond to self-reflections
+        from mirror-like components.
+
+        Parameters
+        ----------
+        ignore_internal_cavities : bool, default: True
+            Ignore the node couplings inside cavities.
+
+        skip_dependencies : list
+            Optional list of trees to skip based on their dependencies.
+
+        Returns
+        -------
+        couplings : tuple
+            A sequence of tuples consisting of the node1 -> node2 self
+            reflection couplings.
+        """
         cdef:
             Py_ssize_t tree_idx
             TraceTree tree
 
-            Py_ssize_t source_trees = 0
+            list couplings = []
+
+        from finesse.components import Cavity
+
+        if skip_dependencies is None:
+            skip_dependencies = []
 
         for tree_idx in range(self.N_trees):
             tree = self.forest[tree_idx]
-            if tree.is_source:
-                source_trees += 1
 
-        self.num_source_trees = source_trees
+            if tree.dependency in skip_dependencies:
+                continue
+
+            if ignore_internal_cavities:
+                # The tree is an internal cavity tree itself so skip the whole thing
+                if tree.is_source and isinstance(tree.dependency, Cavity):
+                    continue
+
+                # If it's a tree coming directly from an internal cavity tree then
+                # get the reflection couplings only from the second node onwards
+                if tree.node in self.internal_cavity_nodes:
+                    if tree.left is not None:
+                        couplings.extend(tree.left.get_mirror_reflection_couplings())
+                else:
+                    couplings.extend(tree.get_mirror_reflection_couplings())
+            else:
+                couplings.extend(tree.get_mirror_reflection_couplings())
+
+        return tuple(set(couplings))
 
     cdef void trim(self):
         cdef:
@@ -865,7 +1010,7 @@ cdef class TraceTree:
         return root
 
     @staticmethod
-    cdef TraceTree from_path(list path):
+    def from_path(list path):
         """Construct a TraceTree from a list of optical nodes.
 
         The resulting tree decays to a linked list as the path
@@ -1174,6 +1319,102 @@ cdef class TraceTree:
     cpdef TraceTree find_tree_at_node(self, object node, bint include_opposite=False):
         return self._propagate_find_tree_at_node(self, node, include_opposite)
 
+    cdef _get_last_input_nodes(self, list last_nodes):
+        if self.left is None and self.right is None:
+            if self.node.is_input:
+                last_nodes.append(self.node)
+            else:
+                last_nodes.append(self.parent.node)
+                # If we're at a beamsplitter then get opposite node
+                # of reflection to last node so that both transmission
+                # intersections can be picked up properly
+                # TODO (sjr) Not sure if this is appropriate for asymmetric
+                #            tracing yet, need to think about it
+                if self.node.port is not self.parent.node.port:
+                    last_nodes.append(self.node.opposite)
+
+        if self.left is not None:
+            self.left._get_last_input_nodes(last_nodes)
+
+        if self.right is not None:
+            self.right._get_last_input_nodes(last_nodes)
+
+    cpdef list get_last_input_nodes(self):
+        cdef:
+            list last_nodes = []
+
+        if self.left is None and self.right is None:
+            last_nodes.append(self.node)
+
+        if self.left is not None:
+            self.left._get_last_input_nodes(last_nodes)
+
+        if self.right is not None:
+            self.right._get_last_input_nodes(last_nodes)
+
+        return last_nodes
+
+    cpdef bint contains_space(self, object space):
+        if not self.node.is_input:
+            tspace = self.node.space
+            if tspace is space:
+                return True
+
+        cdef bint left_contains_space = False
+        if self.left is not None:
+            left_contains_space = self.left.contains_space(space)
+
+        cdef bint right_contains_space = False
+        if self.right is not None:
+            right_contains_space = self.right.contains_space(space)
+
+        return left_contains_space or right_contains_space
+
+    cdef _get_mirror_refl_couplings(self, list couplings):
+        from finesse.components.surface import Surface
+
+        cdef object opp_node
+        cdef object comp
+
+        if self.node.is_input:
+            opp_node = self.node.opposite
+            comp = self.node.component
+            if opp_node.port is self.node.port and isinstance(comp, Surface):
+                # Check that the reflection coupling makes sense
+                if comp.is_valid_coupling(self.node, opp_node):
+                    couplings.append((self.node, opp_node))
+
+        if self.left is not None:
+            self.left._get_mirror_refl_couplings(couplings)
+
+        if self.right is not None:
+            self.right._get_mirror_refl_couplings(couplings)
+
+    cpdef list get_mirror_reflection_couplings(self):
+        cdef:
+            list couplings = []
+
+        from finesse.components.surface import Surface
+
+        cdef object opp_node
+        cdef object comp
+
+        if self.node.is_input:
+            opp_node = self.node.opposite
+            comp = self.node.component
+            if opp_node.port is self.node.port and isinstance(comp, Surface):
+                # Check that the reflection coupling makes sense
+                if comp.is_valid_coupling(self.node, opp_node):
+                    couplings.append((self.node, opp_node))
+
+        if self.left is not None:
+            self.left._get_mirror_refl_couplings(couplings)
+
+        if self.right is not None:
+            self.right._get_mirror_refl_couplings(couplings)
+
+        return couplings
+
     @staticmethod
     cdef bint subtrees_changing(TraceTree sub_tree):
         cdef TraceTree child
@@ -1287,25 +1528,6 @@ cdef void _gather_changing_sub_trees(TraceTree tree, list changing_trees):
         _gather_changing_sub_trees(ltree, changing_trees)
     if rtree is not None:
         _gather_changing_sub_trees(rtree, changing_trees)
-
-cdef void _gather_changing_comps(TraceTree tree, set changing_comps):
-    cdef:
-        TraceTree ltree = tree.left
-        TraceTree rtree = tree.right
-
-        object space
-
-    if tree.is_changing(recursive=False):
-        changing_comps.add(tree.node.component)
-        if not tree.node.is_input:
-            space = tree.node.space
-            if space is not None:
-                changing_comps.add(space)
-
-    if ltree is not None:
-        _gather_changing_comps(ltree, changing_comps)
-    if rtree is not None:
-        _gather_changing_comps(rtree, changing_comps)
 
 
 cpdef bint any_node_in_subtrees(TraceTree tree, list nodes, bint include_opposite=False):

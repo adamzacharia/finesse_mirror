@@ -31,16 +31,16 @@ def reformat_authors(names):
 
 
 project = "Finesse 3.0"
-authors = ["Andreas Freise", "Daniel Brown", "the Finesse team"]
+authors = ["The Finesse team"]
 authors_str = reformat_authors(authors)
 copyright = u"1999 to {} by {}".format(
     datetime.datetime.now().year, " {}".format(authors_str)
 )
-# TODO replace this with more doc numbers or remove
-ligo_dcc_no = "LIGO-T1300431"
-ligo_dcc = "This document has been assigned the LIGO DCC number: {}.".format(
-    ligo_dcc_no
-)
+# [adf] removed for now
+#ligo_dcc_no = ""
+#ligo_dcc = "This document has been assigned the LIGO DCC number: {}.".format(
+#    ligo_dcc_no
+#)
 
 # The short X.Y version
 version = "3.0"
@@ -102,6 +102,10 @@ language = None
 # directories to ignore when looking for source files.
 # This pattern also affects html_static_path and html_extra_path .
 exclude_patterns = []
+if tags.has('latex'):
+    exclude_patterns = ['api/*']
+if tags.has('htmlfast'):
+    exclude_patterns = ['api/*']
 
 # The name of the Pygments (syntax highlighting) style to use.
 pygments_style = "friendly"
@@ -191,16 +195,6 @@ html_show_sourcelink = False
 
 # -- Options for LaTeX output ------------------------------------------------
 
-# TODO currently not used, check if something like this exists for xelatex
-pdf_info = """
-    \\pdfinfo{{/Title (FINESSE 3.0, Frequency domain INterferomEter Simulation SoftwarE)
-            /Subject (FINESSE manual)
-            /Author ({authors})
-            /Keywords (interferometer;simulation;gravitational wave; optics)}}
-""".format(
-    authors=authors_str
-)
-
 # Using xelatex for full Unicode support
 latex_engine = "xelatex"
 
@@ -215,9 +209,22 @@ latex_elements = {
     # "utf8extra": "",
     #
     # Fancy chapter titles
-    "fncychap": "\\usepackage[Bjornstrup]{fncychap}",
+    "fncychap": r"\usepackage[Lenny]{fncychap}",
     #  remove extra empty pages for 'manual'
     "extraclassoptions": "openany,oneside",
+    #
+    'sphinxsetup': r"""
+        %verbatimwithframe=false,
+        %verbatimwrapslines=false,
+        %verbatimhintsturnover=false,
+        VerbatimColor={HTML}{F5F5F5},
+        VerbatimBorderColor={HTML}{E0E0E0},
+        noteBorderColor={HTML}{E0E0E0},
+        noteborder=1.5pt,
+        warningBorderColor={HTML}{E0E0E0},
+        warningborder=1.5pt,
+        warningBgColor={HTML}{FBFBFB},
+    """,
     # Additional stuff for the LaTeX preamble.
     #
     "preamble": r"""
@@ -231,7 +238,7 @@ latex_elements = {
     \newdateformat{MY}{\monthname[\THEMONTH], \THEYEAR}
     \usepackage{bigints}
     \PassOptionsToPackage{hyphens}{url}
-    \PassOptionsToPackage{pdftex,a4paper,pagebackref=true,pdfpagelabels=true,breaklinks=true}{hyperref}
+    \PassOptionsToPackage{pdftex,a4paper,pagebackref=true,pdfpagelabels=true,breaklinks=true,linktoc=all}{hyperref}
     \definecolor{linkcolor}{rgb}{.8,0,0}
     \definecolor{urlcolor}{rgb}{0,0,.7}
     \definecolor{citecolor}{rgb}{0,.5,0}
@@ -241,6 +248,12 @@ latex_elements = {
     \hypersetup{linktocpage=true,bookmarksnumbered=true}
     \hypersetup{plainpages=false,breaklinks=true}
     \hypersetup{linkcolor=linkcolor,citecolor=citecolor,urlcolor=urlcolor}
+    \hypersetup{
+        pdftitle={FINESSE 3.0, Frequency domain INterferomEter Simulation SoftwarE},
+        pdfsubject={FINESSE manual},
+        pdfauthor={The FINESSE team},
+        pdfkeywords={interferometer;simulation;gravitational wave; optics}
+    }
     \usepackage{float}
     \usepackage{tabularx}
     \usepackage{mdframed}
@@ -270,50 +283,49 @@ latex_elements = {
     \end{katbox}
     }
 
-    \newcommand{\iprod}[1]{\left\langle #1 \\right\\rangle}
+    \newcommand{\iprod}[1]{\left\langle #1 \right\rangle}
 
     % dummy counter, needed for correct page references inside the text
     \newcounter{dummy}
     \setcounter{tocdepth}{1}
 
-    % TODO: check and remove
-    % switch on new stuff by using
-    %\usepackage[new]{optional}
-
     """,
     # + pdf_info,
-    "maketitle": """
-    \\pagenumbering{Roman}
-    \\begin{titlepage}
-    \\pdfbookmark[1]{Title}{title}
+    "maketitle": r"""
+    \pagenumbering{Roman}
+    \begin{titlepage}
+    \pdfbookmark[1]{Title}{title}
 
-    \\begin{center}
-    \\includegraphics [angle=0,scale=1] {ascii_rider_finesse_3}\\hspace{2mm}~
+    \begin{center}
+    \includegraphics [angle=0,scale=1] {ascii_rider_finesse_3}\hspace{2mm}~
 
-    {\\LARGE %{\\bf FINESSE 3.0} \\\\ \\vspace{1cm}Frequency domain INterferomEter Simulation SoftwarE}
-    \\vspace{1.2cm}Frequency domain INterferomEter Simulation SoftwarE}
-    \\vspace{.2cm}
+    {\LARGE %{\bf FINESSE 3.0} \ \vspace{1cm}Frequency domain INterferomEter Simulation SoftwarE}
+    \vspace{1.2cm}Frequency domain INterferomEter Simulation SoftwarE}
+    \vspace{.2cm}
 
-    {\\Large \\href{http://www.gwoptics.org/finesse}{www.gwoptics.org/finesse}}
+    {\Large \href{http://www.gwoptics.org/finesse}{www.gwoptics.org/finesse}}
 
-    \\end{center}
-    \\vspace{3cm}
-    {\\textbf{Note:} This is the documentation for \\Finesse 3, which is in a
+    \end{center}
+    \vspace{3cm}
+    {\textbf{Note:} This is the documentation for \Finesse 3, which is in a
     pre-alpha stage of development. You can find the documentaton, executables and code
-    for the stable \\Finesse 2 at \\url{http://www.gwoptics.org/finesse.}
+    for the stable \Finesse 2 at \url{http://www.gwoptics.org/finesse.}
 }
-    \\vfill
+    \vfill
 
-    \\begin{center}
-    %\\thedate
-    \\newcommand{\mydate}{\MY\formatdate{1}{5}{2018}}
-    \\mydate
-    \\end{center}
-    \\end{titlepage}
-    \\thispagestyle{empty}
+    \begin{center}
+
+    \renewcommand{\today}{\ifcase \month \or January\or February\or March\or %
+    April\or May \or June\or July\or August\or September\or October\or November\or %
+    December\fi, \number \year} 
+    %\year=2020 #for setting custom dates
+    \today
+    \end{center}
+    \end{titlepage}
+    \thispagestyle{empty}
 
 
-    \\Finesse is a fast and easy to use Python-based interferometer simulation program.
+    \Finesse is a fast and easy to use Python-based interferometer simulation program.
     It uses frequency-domain optical modelling to build accurate
     quasi-static simulations of arbitrary interferometer configurations.
 
@@ -325,41 +337,39 @@ latex_elements = {
     optical systems like telescopes or the effects of mode matching
     and mirror angular positions.
 
-    \\Finesse is based on an object-oriented design and provides a large set of utility
+    \Finesse is based on an object-oriented design and provides a large set of utility
     function for ease of use when handling complex simulation tasks, for example:
     chained simulations, advanced plotting of outputs, automation of simulations,
     the use of Jupyter notebooks to document simulation tasks, and much more!
 
-    \\vspace*{\\fill}
-    \\Finesse, the accompanying documentation, and the example files
+    \vspace*{\fill}
+    \Finesse, the accompanying documentation, and the example files
     have been written by:
     """
     + authors_str
-    + """.
-    %\\href{mailto:andreas.freise@googlemail.com}{andreas.freise@googlemail.com}
-
-    \\textsc{The software and documentation is provided as is without any warranty
+    + r""".
+    \textsc{The software and documentation is provided as is without any warranty
     of any kind.}
-    \\textsc{Copyright \\copyright\\ """
+    \textsc{Copyright \copyright\ """
     + copyright
-    + """}.
+    + r"""}.
 
-    The source code for \\Finesse is available as open source under the
+    The source code for \Finesse is available as open source under the
     GNU General Public License version 3 as published by the Free Software Foundation.
 
     This manual and all \Finesse documentation and examples available from
-    \\href{http://www.gwoptics.org/finesse}{\\nolinkurl{www.gwoptics.org/finesse}}
+    \href{http://www.gwoptics.org/finesse}{\nolinkurl{www.gwoptics.org/finesse}}
     and related pages are distributed under
-    a Creative Commons Attribution-Non\\-com\\-mercial-Share Alike License,
-    see \\href{http://creativecommons.org/licenses/by-nc-sa/2.0/uk/}{\\nolinkurl{http://creativecommons.org/licenses/by-nc-sa/2.0/uk/}}.
+    a Creative Commons Attribution-Non\-com\-mercial-Share Alike License,
+    see \href{http://creativecommons.org/licenses/by-nc-sa/2.0/uk/}{\nolinkurl{http://creativecommons.org/licenses/by-nc-sa/2.0/uk/}}.
 
     """
-    + ligo_dcc
-    + """
+    #    + ligo_dcc
+    + r"""
 
-    \\thispagestyle{empty}
-    \\clearpage
-    \\pagenumbering{arabic}
+    \thispagestyle{empty}
+    \clearpage
+    \pagenumbering{arabic}
     """,
     # Latex figure (float) alignment
     #
@@ -379,11 +389,13 @@ latex_documents = [
         master_doc,
         "Finesse3.tex",
         "Finesse 3 Documentation",
-        "Andreas Freise, Daniel Brown, Philip Jones, Samuel Rowlinson",
+        authors,
         "manual",
         True,
     ),
 ]
+
+latex_show_pagerefs = True
 
 # -- add KaTeX math macros ----------------------
 
@@ -415,11 +427,10 @@ texinfo_documents = [
         "Finesse 3 Documentation",
         authors,
         "Finesse 3",
-        "New Python based development of Finesse interferometer simulation.",
+        "Python-based interferometer simulation program.",
         "Miscellaneous",
     ),
 ]
-
 
 # -- Options for Epub output -------------------------------------------------
 
@@ -517,6 +528,9 @@ numpydoc_use_blockquotes = True
 # Don't show line numbers by default.
 jupyter_sphinx_linenos = False
 jupyter_sphinx_continue_linenos = False
+
+jupyter_execute_notebooks = "cache"
+
 jupyter_execute_data_priority = [
     "text/html",
     "image/svg+xml",

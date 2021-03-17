@@ -10,23 +10,22 @@ from finesse.detectors.compute.amplitude import (
 
 
 class KnmDetector(Detector):
-    """Direct probe of coupling coefficients at a node for a given coupling direction and mode \
-    indices.
+    """Direct probe of coupling coefficients at a component.
 
     Parameters
     ----------
     name : str
-        Name of newly created KNM detector.
+        Name of newly created KnmDetector.
 
-    node : :class:`.Node`
-        Node to read output from.
+    comp : :class:`.Connector`
+        A component which can scatter modes.
 
     coupling : str
         Coupling direction string, e.g. "11" for coupling coefficients on reflection from the front
         surface of a mirror.
 
     n1, m1, n2, m2: int
-        Mode indices of the coupling coefficient to retrieve.
+        From (n1, m1) and To (n2, m2) mode indices of the coupling coefficient to retrieve.
     """
 
     def __init__(self, name, comp, coupling, n1, m1, n2, m2):
@@ -50,6 +49,11 @@ class KnmDetector(Detector):
         return True
 
     def _get_workspace(self, sim):
+        for n, m in [(self.n1, self.m1), (self.n2, self.m2)]:
+            index = self._model.mode_index_map.get((n, m))
+            if index is None:
+                raise ValueError(f"The mode ({n},{m}) is not in the model!")
+
         ws = KnmDetectorWorkspace(self, sim)
         ws.n1 = self.n1
         ws.m1 = self.m1

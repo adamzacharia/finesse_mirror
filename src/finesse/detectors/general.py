@@ -33,8 +33,18 @@ class Detector(ABC, ModelElement):
     """
 
     def __init__(
-        self, name, node=None, dtype=np.complex128, shape=None, unit="arb.", label=None
+        self,
+        name,
+        node=None,
+        dtype=np.complex128,
+        shape=(),
+        unit="arb.",
+        label=None,
+        needs_fields=True,
+        needs_trace=False,
     ):
+        from finesse.detectors.workspace import OutputInformation
+
         ModelElement.__init__(self, name)
 
         if node is not None and not isinstance(node, Node):
@@ -45,52 +55,54 @@ class Detector(ABC, ModelElement):
             raise TypeError(msg)
 
         if node:
-            # TODO ddb - need to handle if this is removed set this to false
-            node.used_in_detector_output = True
+            node.used_in_detector_output.append(self)
 
-        self._node = node
-        self.__dtype = dtype
-        if shape is None:
-            shape = ()
-        self.__dtype_shape = shape
-        self.__unit = unit
-        self.__label = label
+        self.__output_information = OutputInformation(
+            name, (node,), dtype, unit, shape, label, needs_fields, needs_trace
+        )
+
+    def _on_remove(self):
+        self.node.used_in_detector_output.remove(self)
 
     def _set_dtype(self, dtype):
         self.__dtype = dtype
+
+    @property
+    def output_information(self):
+        return self.__output_information
 
     @property
     def needs_fields(self):
         """Flag indicating whether the detector requires light fields (i.e. solving
         of the interferometer matrix).
         """
-        return True
+        return self.__output_information.needs_fields
 
     @property
     def needs_trace(self):
         """Flag indicating whether the detector requires beam traces."""
-        return False
+        return self.__output_information.needs_trace
 
     @property
     def node(self):
-        """The node this detector observes.
+        """The nodes this detector observes.
 
         :getter: Returns the detected node.
         """
-        return self._node
+        return self.__output_information.nodes[0]
 
     @property
     def dtype(self):
-        return self.__dtype
+        return self.__output_information.dtype
 
     @property
     def dtype_shape(self):
-        return self.__dtype_shape
+        return self.__output_information.dtype_shape
 
     def _update_dtype_shape(self, shape):
         """Only to be used internally by detectors like Cameras
         for updating the shape if resolution is changed."""
-        self.__dtype_shape = shape
+        self.__output_information._update_dtype_shape(shape)
 
     @property
     def dtype_size(self):
@@ -101,15 +113,15 @@ class Detector(ABC, ModelElement):
 
         Equivalent to the product of :attr:`.Detector.dtype_shape`.
         """
-        return int(np.prod(self.dtype_shape))
+        return int(np.prod(self.__output_information.dtype_shape))
 
     @property
     def unit(self):
-        return self.__unit
+        return self.__output_information.unit
 
     @property
     def label(self):
-        return self.__label
+        return self.__output_information.label
 
 
 class MaskedDetector(Detector, ABC):

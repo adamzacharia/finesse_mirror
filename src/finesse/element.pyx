@@ -1,6 +1,5 @@
 from libc.stdlib cimport free, calloc
 from libc.string cimport memcpy
-
 from cpython.ref cimport Py_XINCREF, Py_XDECREF
 
 from collections import defaultdict, ChainMap
@@ -13,6 +12,7 @@ from .parameter cimport (
     ParameterState,
     GeometricParameter,
 )
+from .exceptions import ModelParameterDefaultValueError
 
 
 LOGGER = logging.getLogger(__name__)
@@ -31,8 +31,7 @@ class ModelElement:
     """
 
     # A global dictionary to keep a record of all the declared
-    # model parameters, this does not store actual references to
-    #
+    # model parameters, validators, etc.
     _param_dict = defaultdict(list)
     _validators = defaultdict(dict)
     _setters = defaultdict(dict)
@@ -237,11 +236,7 @@ class ModelElement:
             If there is no default model parameter set for this element.
         """
         if self.default_model_parameter is None:
-            # Note: can't be AttributeError because ModelParameterReferenceClosure ignores them.
-            raise ValueError(
-                f"{self.name} cannot be referenced because {self.__class__.__name__} has no "
-                f"default model parameter"
-            )
+            raise ModelParameterDefaultValueError(self)
 
         return getattr(self, self.default_model_parameter).ref
 
@@ -445,20 +440,6 @@ cdef class ElementWorkspace:
                     else:
                         numeric_params.append(p)
 
-            # Here we ensure that any symbolic parameters with self-references
-            # to symbolic parameters also within this object get ordered
-            # correctly so that those depending on others get placed after their
-            # dependencies
-            swaps = []
-            for i, p in enumerate(symbolic_params):
-                for dependent_p in p.value.parameters():
-                    if dependent_p.parameter in symbolic_params:
-                        j = symbolic_params.index(dependent_p.parameter)
-                        if j > i:
-                            swaps.append((i, j))
-            for i, j in swaps:
-                symbolic_params[j], symbolic_params[i] = symbolic_params[i], symbolic_params[j]
-
             params = numeric_params + symbolic_params
             if self.num_changing_parameters > 0:
                 self.chprm = <PyObject**> calloc(self.num_changing_parameters, sizeof(PyObject*))
@@ -483,7 +464,7 @@ cdef class ElementWorkspace:
             if (<Parameter>self.chprm[i]).state == ParameterState.Symbolic:
                 if cy_expr_init(
                     self.chprm_expr[i],
-                    (<Parameter>self.chprm[i]).value
+                    (<Parameter>self.chprm[i]).value.expand_symbols().eval(keep_changing_symbols=True)
                 ) == -1:
                     return -1
 

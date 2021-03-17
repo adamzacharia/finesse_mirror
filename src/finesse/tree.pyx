@@ -68,6 +68,9 @@ cdef class TreeNode:
         return head_node
 
     def add(self, child):
+        if child is self:
+            raise Exception("Can't add self as a node")
+            
         if child in self.children:
             raise Exception(
                 f"Child {repr(child)} has already been added to {repr(self)}"

@@ -1,10 +1,10 @@
 """Setup file"""
 from setuptools import setup, find_packages
-from Cython.Build import build_ext, cythonize
-from Cython.Distutils import Extension
 import os
 import sys
 import platform
+from Cython.Build import build_ext, cythonize
+from Cython.Distutils import Extension
 
 SYS_NAME = platform.system()
 
@@ -150,7 +150,7 @@ def ext_modules():
         ("cymath/complex.pyx", default_ext_args),
         ("cymath/math.pyx", default_ext_args),
         ("cymath/gaussbeam.pyx", default_ext_args),
-        ("cymath/homs.pyx", default_ext_args),
+        ("cymath/homs.pyx", {**default_ext_args, **open_mp_args}),
         ("tree.pyx", default_ext_args),
         ("constants.pyx", default_ext_args),
         ("frequency.pyx", default_ext_args),
@@ -185,7 +185,7 @@ def ext_modules():
         ("detectors/compute/quantum.pyx", default_ext_args),
         ("detectors/compute/gaussian.pyx", default_ext_args),
         ("tracing/ctracer.pyx", default_ext_args),
-        ("tracing/tools.pyx", default_ext_args),
+        ("tracing/cytools.pyx", default_ext_args),
         ("analysis/runners.pyx", default_ext_args),
         ("solutions/base.pyx", default_ext_args),
         ("solutions/array.pyx", default_ext_args),
@@ -241,6 +241,7 @@ REQUIRES = [
     "scipy",
     "matplotlib",
     "cython",
+    "sympy",
     "networkx",
     "sly",
     "h5py",
@@ -259,6 +260,8 @@ EXTRAS = {
         # pinning can be removed once Jupyter Book > 0.8.3 is released.
         "sphinxcontrib-bibtex < 2.0.0",
         "sphinxcontrib-katex",
+        "sphinxcontrib-svg2pdfconverter",
+        "sphinx-click",
         "jupyter-sphinx",
         "numpydoc",
         "pytest",
@@ -291,9 +294,10 @@ def read(fname):
     return open(os.path.join(os.path.dirname(__file__), fname)).read()
 
 
-def make_parallel_build():
-    import multiprocessing
-    import pickle
+def parallelise_build():
+    import warnings
+    from concurrent.futures import ProcessPoolExecutor
+    from concurrent.futures.process import BrokenProcessPool
 
     def build_extensions(self):
         """
@@ -303,19 +307,32 @@ def make_parallel_build():
         self.check_extensions_list(self.extensions)
         num_jobs = os.cpu_count()
         try:
-            with multiprocessing.Pool(num_jobs) as pool:
-                pool.map(self.build_extension, self.extensions)
-        except pickle.PicklingError:
+            with ProcessPoolExecutor(max_workers=num_jobs) as pool:
+                results = pool.map(self.build_extension, self.extensions)
+        # TODO [adf] check which exception could be used to start sequential build
+        except BrokenProcessPool:
             for ex in self.extensions:
                 self.build_extension(ex)
+        # TODO [adf] this does not raise an error when the build fails, so
+        # it still looks like everything works with pip install
+        # else:
+        #    try:
+        #        print(list(results))
+        #    except (Exception, BrokenProcessPool):
+        #        raise RuntimeError("Could not compile extension, maybe missing a dependency")
 
+    warnings.warn(
+        "Cython is monkey-patched to parallelise the build. If you encounter any issues, this "
+        "behaviour can be disabled in setup.py."
+    )
     build_ext.build_extensions = build_extensions
 
 
-if __name__ == "__main__" and SYS_NAME != "Windows":
-    # parallel build behaves strangely on Windows (doesn't seem any faster anyway)
-    # so disable for Windows platforms for now
-    make_parallel_build()
+# Parallel build behaves strangely on Windows and Mac OSX so enable it only for Linux.
+# See #272.
+if __name__ == "__main__" and SYS_NAME == "Linux":
+    parallelise_build()
+
 
 setup(
     # package descriptions
@@ -339,7 +356,7 @@ setup(
         ]
     },
     # requirements
-    python_requires=">=3.7",
+    python_requires=">=3.8",
     install_requires=REQUIRES,
     setup_requires=["setuptools_scm", "numpy"],
     extras_require=EXTRAS,

@@ -37,9 +37,8 @@ def check_module(path):
         return 0
 
     module_name = "." + str(module_path.stem)
-    package = str(
-        finesse.__name__ + "." + str(module_path.parent).replace("/", ".")
-    ).rstrip(".")
+    package = str(finesse.__name__ + "." + str(module_path.parent).replace("/", "."))
+    package = package.rstrip(".")
 
     try:
         module = import_module(module_name, package)
@@ -57,12 +56,29 @@ def check_module(path):
             continue
 
         clsobj = f"{module_path}::{obj.__name__}"
+        initmeth = None
+
+        try:
+            if obj.__init__.__module__ == obj.__module__:
+                # There is an init method.
+                initmeth = obj.__init__
+        except AttributeError:
+            # Probably a C parent.
+            pass
 
         # Parse docstring.
+        initdoc = None
         with warnings.catch_warnings(record=True) as warnlist:
             # Import classdoc so that it triggers warnings caught by the context manager.
-            ClassDoc(obj)
-            initdoc = FunctionDoc(obj.__init__)
+            try:
+                ClassDoc(obj)
+
+                if initmeth:
+                    initdoc = FunctionDoc(initmeth)
+            except Exception as e:
+                print(f"error while processing docstring for {obj}: {e}")
+
+                has_issue = True
 
             if warnlist:
                 for wrng in warnlist:
@@ -70,7 +86,7 @@ def check_module(path):
 
                 has_issue = True
 
-        if "Parameters" in initdoc and initdoc["Parameters"]:
+        if initdoc and initdoc.get("Parameters"):
             print(
                 f"{clsobj}: constructor parameters should be documented in the class "
                 "docstring, not __init__ (see https://finesse.readthedocs.io/en/latest/developer/documenting.html#writing-sphinx-compatible-docstrings)."

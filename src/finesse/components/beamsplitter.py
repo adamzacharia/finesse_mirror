@@ -83,20 +83,9 @@ class Beamsplitter(Surface):
     """
 
     def __init__(
-        self,
-        name,
-        R=None,
-        T=None,
-        L=None,
-        phi=0,
-        alpha=0,
-        Rc=np.inf,
-        xbeta=0,
-        ybeta=0
+        self, name, R=None, T=None, L=None, phi=0, alpha=0, Rc=np.inf, xbeta=0, ybeta=0
     ):
-        super().__init__(
-            name, R, T, L, phi, Rc, xbeta, ybeta
-        )
+        super().__init__(name, R, T, L, phi, Rc, xbeta, ybeta)
         self._add_port("p1", NodeType.OPTICAL)
         self.p1._add_node("i", NodeDirection.INPUT)
         self.p1._add_node("o", NodeDirection.OUTPUT)
@@ -310,12 +299,15 @@ class Beamsplitter(Surface):
                     D = 1 / D
 
         M_sym = np.array([[A, 0.0], [C, D]])
-        M_num = np.array(M_sym, dtype=np.float64)
 
-        self._abcd_matrices[(from_node, to_node, direction)] = (
-            M_sym,
-            M_num,
-        )
+        key = (from_node, to_node, direction)
+        # For beamsplitters the symbol nr can change when connected up to spaces
+        # in a model so here we update the ABCD matrix entry
+        if key in self._abcd_matrices:
+            self._abcd_matrices[key] = M_sym, np.array(M_sym, dtype=np.float64)
+        # Otherwise just register the new ABCD matrix as usual
+        else:
+            self.register_abcd_matrix(M_sym, (from_node, to_node, direction))
 
     @property
     def abcd12x(self):
@@ -325,11 +317,7 @@ class Beamsplitter(Surface):
 
         :getter: Returns a copy of the (numeric) ABCD matrix for this coupling (read-only).
         """
-        M_sym, M = self._abcd_matrices[(self.p1.i, self.p2.o, "x")]
-        if M_sym is None:
-            raise M
-
-        return M.copy()
+        return self.ABCD(1, 2, "x")
 
     @property
     def abcd12y(self):
@@ -339,11 +327,7 @@ class Beamsplitter(Surface):
 
         :getter: Returns a copy of the (numeric) ABCD matrix for this coupling (read-only).
         """
-        M_sym, M = self._abcd_matrices[(self.p1.i, self.p2.o, "y")]
-        if M_sym is None:
-            raise M
-
-        return M.copy()
+        return self.ABCD(1, 2, "y")
 
     @property
     def abcd21x(self):
@@ -353,11 +337,7 @@ class Beamsplitter(Surface):
 
         :getter: Returns a copy of the (numeric) ABCD matrix for this coupling (read-only).
         """
-        M_sym, M = self._abcd_matrices[(self.p2.i, self.p1.o, "x")]
-        if M_sym is None:
-            raise M
-
-        return M.copy()
+        return self.ABCD(2, 1, "x")
 
     @property
     def abcd21y(self):
@@ -367,11 +347,7 @@ class Beamsplitter(Surface):
 
         :getter: Returns a copy of the (numeric) ABCD matrix for this coupling (read-only).
         """
-        M_sym, M = self._abcd_matrices[(self.p2.i, self.p1.o, "y")]
-        if M_sym is None:
-            raise M
-
-        return M.copy()
+        return self.ABCD(2, 1, "y")
 
     @property
     def abcd34x(self):
@@ -381,11 +357,7 @@ class Beamsplitter(Surface):
 
         :getter: Returns a copy of the (numeric) ABCD matrix for this coupling (read-only).
         """
-        M_sym, M = self._abcd_matrices[(self.p3.i, self.p4.o, "x")]
-        if M_sym is None:
-            raise M
-
-        return M.copy()
+        return self.ABCD(3, 4, "x")
 
     @property
     def abcd34y(self):
@@ -395,11 +367,7 @@ class Beamsplitter(Surface):
 
         :getter: Returns a copy of the (numeric) ABCD matrix for this coupling (read-only).
         """
-        M_sym, M = self._abcd_matrices[(self.p3.i, self.p4.o, "y")]
-        if M_sym is None:
-            raise M
-
-        return M.copy()
+        return self.ABCD(3, 4, "y")
 
     @property
     def abcd43x(self):
@@ -409,11 +377,7 @@ class Beamsplitter(Surface):
 
         :getter: Returns a copy of the (numeric) ABCD matrix for this coupling (read-only).
         """
-        M_sym, M = self._abcd_matrices[(self.p4.i, self.p3.o, "x")]
-        if M_sym is None:
-            raise M
-
-        return M.copy()
+        return self.ABCD(4, 3, "x")
 
     @property
     def abcd43y(self):
@@ -423,11 +387,7 @@ class Beamsplitter(Surface):
 
         :getter: Returns a copy of the (numeric) ABCD matrix for this coupling (read-only).
         """
-        M_sym, M = self._abcd_matrices[(self.p4.i, self.p3.o, "y")]
-        if M_sym is None:
-            raise M
-
-        return M.copy()
+        return self.ABCD(4, 3, "y")
 
     @property
     def abcd13x(self):
@@ -437,9 +397,7 @@ class Beamsplitter(Surface):
 
         :getter: Returns a copy of the (numeric) ABCD matrix for this coupling (read-only).
         """
-        _, M = self._abcd_matrices[(self.p1.i, self.p3.o, "x")]
-
-        return M.copy()
+        return self.ABCD(1, 3, "x")
 
     @property
     def abcd13y(self):
@@ -449,9 +407,7 @@ class Beamsplitter(Surface):
 
         :getter: Returns a copy of the (numeric) ABCD matrix for this coupling (read-only).
         """
-        _, M = self._abcd_matrices[(self.p1.i, self.p3.o, "y")]
-
-        return M.copy()
+        return self.ABCD(1, 3, "y")
 
     @property
     def abcd31x(self):
@@ -461,9 +417,7 @@ class Beamsplitter(Surface):
 
         :getter: Returns a copy of the (numeric) ABCD matrix for this coupling (read-only).
         """
-        _, M = self._abcd_matrices[(self.p3.i, self.p1.o, "x")]
-
-        return M.copy()
+        return self.ABCD(3, 1, "x")
 
     @property
     def abcd31y(self):
@@ -473,9 +427,7 @@ class Beamsplitter(Surface):
 
         :getter: Returns a copy of the (numeric) ABCD matrix for this coupling (read-only).
         """
-        _, M = self._abcd_matrices[(self.p3.i, self.p1.o, "y")]
-
-        return M.copy()
+        return self.ABCD(3, 1, "y")
 
     @property
     def abcd24x(self):
@@ -485,9 +437,7 @@ class Beamsplitter(Surface):
 
         :getter: Returns a copy of the (numeric) ABCD matrix for this coupling (read-only).
         """
-        _, M = self._abcd_matrices[(self.p2.i, self.p4.o, "x")]
-
-        return M.copy()
+        return self.ABCD(2, 4, "x")
 
     @property
     def abcd24y(self):
@@ -497,9 +447,7 @@ class Beamsplitter(Surface):
 
         :getter: Returns a copy of the (numeric) ABCD matrix for this coupling (read-only).
         """
-        _, M = self._abcd_matrices[(self.p2.i, self.p4.o, "y")]
-
-        return M.copy()
+        return self.ABCD(2, 4, "y")
 
     @property
     def abcd42x(self):
@@ -509,9 +457,7 @@ class Beamsplitter(Surface):
 
         :getter: Returns a copy of the (numeric) ABCD matrix for this coupling (read-only).
         """
-        _, M = self._abcd_matrices[(self.p4.i, self.p2.o, "x")]
-
-        return M.copy()
+        return self.ABCD(4, 2, "x")
 
     @property
     def abcd42y(self):
@@ -521,9 +467,7 @@ class Beamsplitter(Surface):
 
         :getter: Returns a copy of the (numeric) ABCD matrix for this coupling (read-only).
         """
-        _, M = self._abcd_matrices[(self.p4.i, self.p2.o, "y")]
-
-        return M.copy()
+        return self.ABCD(4, 2, "y")
 
     def ABCD(
         self,
@@ -623,7 +567,7 @@ class Beamsplitter(Surface):
 
         refill = (
             (sim.signal and sim.model.fsig.f.is_changing)
-            or self in sim.trace_forest.changing_components
+            or sim.is_component_in_mismatch_couplings(self)
             or sim.carrier.any_frequencies_changing
             or (len(is_changing) and is_changing.issubset(self.__changing_check))
         )

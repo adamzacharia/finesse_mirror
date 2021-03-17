@@ -7,8 +7,10 @@ import re
 import weakref
 
 #from finesse.element import ModelElement
-from finesse.exceptions import ComponentNotConnected, ParameterLocked
-from finesse.symbols import Symbol, FUNCTIONS
+from finesse.exceptions import (
+    ComponentNotConnected, ParameterLocked, ModelParameterSelfReferenceError
+)
+from finesse.symbols import FUNCTIONS, Symbol, Resolving
 
 
 LOGGER = logging.getLogger(__name__)
@@ -130,6 +132,7 @@ cdef class Parameter:
         self.__rebuild_flag = flag
         self.__is_tunable = False
         self.__update_state()
+        self.is_geometric = False
         self.__validator = fn = ModelElement._validators[self.__component_type][self.name]
         self.__post_setter = ModelElement._post_setters[self.__component_type][self.name]
         self.__resolving = False
@@ -218,6 +221,10 @@ cdef class Parameter:
     @property
     def is_tunable(self):
         return self.__is_tunable
+
+    @property
+    def is_symbolic(self):
+        return self.state == ParameterState.Symbolic
 
     @is_tunable.setter
     def is_tunable(self, bint value):
@@ -326,6 +333,10 @@ cdef class Parameter:
         # Use sympy to simplify the expression to remove the symbol
         self._set_value((self.value - symbol).sympy_simplify())
 
+    def _reset_cvalue(self):
+        """Resets the C-level value. To be used in clean-up stage of an action."""
+        self.__cvalue = self.eval()
+
     cdef _set_value(self, value):
         from finesse.element import ModelElement
         setting_fn = ModelElement._setters[type(self.owner)].get(self.name)
@@ -345,12 +356,15 @@ cdef class Parameter:
                 )
 
         if self.locked:
-            raise ParameterLocked()
+            if self.state == ParameterState.Symbolic:
+                raise ParameterLocked(f"Parameter {repr(self)} is symbolic so value cannot be directly set")
+            else:
+                raise ParameterLocked(f"Parameter {repr(self)} is locked")
 
         if is_symbol:
             for p in value.parameters():
                 if p == self.ref:
-                    raise ValueError(f"Cannot set value of {self.component.name}.{self.name} to refer to itself")
+                    raise ModelParameterSelfReferenceError(value, self)
 
         if self.__is_tunable and self.state == ParameterState.Symbolic:
             LOGGER.warn(
@@ -364,8 +378,16 @@ cdef class Parameter:
         else:
             self.__value = self.__validator(self.owner, value)
 
-        if isinstance(value, numbers.Number):
-            self.__cvalue = value
+        # Correspondingly set the low-level __cvalue as long as value
+        # is valid and not in an unresolved state
+        if value is not None and not isinstance(value, Resolving):
+            try:
+                self.__cvalue = float(value)
+            # Return of self.eval is allowed to be None, unfortunately, so
+            # take care of that here (any other type error would invariably
+            # show up earlier than this anyway)
+            except TypeError:
+                pass
 
         self.__update_state()
 
@@ -563,6 +585,7 @@ cdef class GeometricParameter(Parameter):
     """
     def __init__(self, name, description, value, units, flag, component):
         super().__init__(name, description, value, units, flag, component)
+        self.is_geometric = True
 
         self.is_nr = name == "nr"
 
@@ -642,21 +665,12 @@ cdef class GeometricParameter(Parameter):
                 for k in range(2):
                     M_num[j][k] = float(M_sym[j][k])
 
-    cdef int set_double_value(self, double value) except -1:
-        cdef int code = Parameter.set_double_value(self, value)
-        # If the parameter is changing that means we're in a simulation so
-        # don't call update_abcd_matrices as ABCD matrix elements are updated
-        # in an optimised way with cy_expr pointers during a simulation. Note
-        # we also use _is_changing (C call) for speed here instead of is_changing
-        # property.
-        if not self._is_changing():
-            self.update_abcd_matrices()
+    # NOTE (sjr) ABCD matrices are updated using cyexpr's in the relevant
+    #            workspace during a simulation, so we don't override
+    #            set_double_value here. The update_abcd_matrices method
+    #            is only called when using the value setter, which will be
+    #            used outside of a simulation context.
 
-        return code
-
-    # NOTE (sjr) Seems that Cython doesn't currently support overriding
-    #            of properties for cdef classes, so need to do the below
-    #            to get around this
     @property
     def value(self):
         return Parameter._get_value(self)
@@ -664,9 +678,7 @@ cdef class GeometricParameter(Parameter):
     @value.setter
     def value(self, value):
         Parameter._set_value(self, value)
-        # NOTE (sjr) See above comment in set_double_value for logic behind condition here
-        if not self._is_changing():
-            self.update_abcd_matrices()
+        self.update_abcd_matrices()
 
 
 class _parameter:

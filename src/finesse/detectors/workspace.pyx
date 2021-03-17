@@ -5,6 +5,76 @@ cimport cython
 from libc.stdlib cimport free, calloc
 
 from finesse.cymath.homs cimport in_mask
+from finesse.detectors.general import Detector
+
+
+cdef class OutputInformation:
+    def __init__(self, name, nodes, dtype, unit, shape, label, needs_fields, needs_trace):
+        if shape is None:
+            shape = ()
+        self.name = name
+        self.__nodes = nodes
+        self.__dtype = dtype
+        self.__dtype_shape = shape
+        self.__unit = unit
+        self.__label = label
+        self.__needs_fields = needs_fields
+        self.__needs_trace = needs_trace
+
+    def _set_dtype(self, dtype):
+        self.__dtype = dtype
+
+    @property
+    def needs_fields(self):
+        """Flag indicating whether the detector requires light fields (i.e. solving
+        of the interferometer matrix).
+        """
+        return self.__needs_fields
+
+    @property
+    def needs_trace(self):
+        """Flag indicating whether the detector requires beam traces."""
+        return self.__needs_trace
+
+    @property
+    def nodes(self):
+        """The nodes this detector observes.
+
+        :getter: Returns the detected node.
+        """
+        return self.__nodes
+
+    @property
+    def dtype(self):
+        return self.__dtype
+
+    @property
+    def dtype_shape(self):
+        return self.__dtype_shape
+
+    def _update_dtype_shape(self, shape):
+        """Only to be used internally by detectors like Cameras
+        for updating the shape if resolution is changed."""
+        self.__dtype_shape = shape
+
+    @property
+    def dtype_size(self):
+        """Size of the output in terms of number of elements.
+
+        This is typically unity as most detectors return a single
+        value via their output functions.
+
+        Equivalent to the product of :attr:`.Detector.dtype_shape`.
+        """
+        return int(np.prod(self.dtype_shape))
+
+    @property
+    def unit(self):
+        return self.__unit
+
+    @property
+    def label(self):
+        return self.__label
 
 
 cdef class OutputFuncWrapper:
@@ -38,10 +108,17 @@ cdef class OutputFuncWrapper:
 
 
 cdef class DetectorWorkspace(ElementWorkspace):
-    def __init__(self, object owner, object sim, object values=None):
+    def __init__(self, object owner, object sim, object values=None, *, OutputInformation oinfo=None):
         super().__init__(owner, values)
         self.sim = sim
-        self.block_size = owner.dtype_size
+
+        if oinfo is None and isinstance(owner, Detector):
+            oinfo = owner.output_information
+        elif oinfo is None:
+            raise ValueError("output information object must be provided if owner is not a detector")
+
+        self.oinfo = oinfo
+        self.block_size = oinfo.dtype_size
         self.ignore_sim_mask = False
 
     cpdef get_output(self):
@@ -73,8 +150,8 @@ cdef class MaskedDetectorWorkspace(DetectorWorkspace):
     `unmasked_mode_indices` will simply be an array from ``[0, Nhoms]`` where
     ``Nhoms`` is the total number of modes in the simulation.
     """
-    def __init__(self, owner, CarrierSignalMatrixSimulation sim, values=None):
-        super().__init__(owner, sim, values)
+    def __init__(self, owner, CarrierSignalMatrixSimulation sim, values=None, *, oinfo=None):
+        super().__init__(owner, sim, values, oinfo=oinfo)
 
         self.unmasked_mode_indices = NULL
         self.has_mask = False
@@ -98,7 +175,12 @@ cdef class MaskedDetectorWorkspace(DetectorWorkspace):
 
             int n, m
 
-        self.has_mask = self.owner.has_mask
+        # Check if owner has the right attribute, as some non-masked detectors also own masked
+        # detector workspaces, and will otherwise throw an error here
+        if hasattr(self.owner, "has_mask"):
+            self.has_mask = self.owner.has_mask
+        else:
+            self.has_mask = False
         if not self.has_mask: # no mask so just copy across all mode indices
             self.num_unmasked_HOMs = self.sim.model_data.num_HOMs
             self.unmasked_mode_indices = <Py_ssize_t*> calloc(self.num_unmasked_HOMs, sizeof(Py_ssize_t))
@@ -109,7 +191,7 @@ cdef class MaskedDetectorWorkspace(DetectorWorkspace):
             N_mask = mask.shape[0]
             if N_mask >= self.sim.model_data.num_HOMs:
                 raise RuntimeError(
-                    f"Error in detector {self.owner.name}:\n"
+                    f"Error in detector {self.owner} (Output `{self.oinfo.name}`):\n"
                     f"    Length of mask array ({N_mask}) greater than or equal to "
                     f"number of modes ({self.sim.model_data.num_HOMs})"
                 )

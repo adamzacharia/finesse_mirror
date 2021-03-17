@@ -13,13 +13,14 @@ from .beamsplitter import Beamsplitter
 from .cavity import Cavity
 from .gauss import Gauss
 from .directional_beamsplitter import DirectionalBeamsplitter
+from .optical_bandpass import OpticalBandpassFilter
 from .isolator import Isolator
 from .laser import Laser
 from .lens import Lens
 from .mirror import Mirror
 from .modulator import Modulator
 from .nothing import Nothing
-from .readout import ReadoutDC, ReadoutRF
+from .readout import Readout, ReadoutDC, ReadoutRF, ReadoutDCQPD
 from .signal import SignalGenerator
 from .space import Space
 from .squeezer import Squeezer
@@ -33,7 +34,7 @@ from .electronics import (
     ButterFilter,
     Cheby1Filter,
 )
-from .dof import DegreeOfFreedom, Readout
+from .dof import DegreeOfFreedom
 
 __all__ = (
     "Connector",
@@ -48,13 +49,16 @@ __all__ = (
     "Cavity",
     "Gauss",
     "DirectionalBeamsplitter",
+    "OpticalBandpassFilter",
     "Isolator",
     "Laser",
     "Lens",
     "Mirror",
     "Modulator",
     "Nothing",
+    "Readout",
     "ReadoutDC",
+    "ReadoutDCQPD",
     "ReadoutRF",
     "SignalGenerator",
     "Space",

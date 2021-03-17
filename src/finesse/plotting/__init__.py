@@ -8,7 +8,7 @@ import logging
 
 from .style import list_styles, use, context
 from .plot import Plotter, bode
-from .graph import plot_nx_graph
+from .graph import plot_graph, plot_nx_graph, plot_graphviz
 
 LOGGER = logging.getLogger(__name__)
 
@@ -88,4 +88,14 @@ def init(mode="display", dpi=None, fmts=None):
         mpl.rcParams.update({"savefig.dpi": dpi})
 
 
-__all__ = ("Plotter", "init", "list_styles", "use", "context", "bode", "plot_nx_graph")
+__all__ = (
+    "Plotter",
+    "init",
+    "list_styles",
+    "use",
+    "context",
+    "bode",
+    "plot_graph",
+    "plot_nx_graph",
+    "plot_graphviz",
+)

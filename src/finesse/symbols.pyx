@@ -52,6 +52,9 @@ FUNCTIONS = {
     "sqrt": lambda x: Operation("sqrt", np.sqrt, x),
     "radians": lambda x: Operation("radians", np.radians, x),
     "degrees": lambda x: Operation("degrees", np.degrees, x),
+    "linspace": lambda a, b, c: Operation("linspace", np.linspace, a, b, c),
+    "logspace": lambda a, b, c: Operation("logspace", np.logspace, a, b, c),
+    "geomspace": lambda a, b, c: Operation("geomspace", np.geomspace, a, b, c),
 }
 
 op_repr = {
@@ -64,7 +67,7 @@ op_repr = {
     operator.mod: "({}%{})",
     operator.matmul: "({}@{})",
     operator.neg: "-{}",
-    operator.pos: "-{}",
+    operator.pos: "+{}",
     operator.abs: "|{}|",
     np.conj: "conj({})",
     np.sqrt: "sqrt({})",
@@ -284,6 +287,9 @@ class Symbol(abc.ABC):
         p = np.array(self.parameters())
         return list(p[list(map(lambda x: x.is_changing, p))])
 
+    def to_sympy(self):
+        return finesse2sympy(self)
+
     def sympy_simplify(self):
         """Converts this expression into a Sympy symbol
         """
@@ -291,9 +297,53 @@ class Symbol(abc.ABC):
         sympy = finesse2sympy(self)
         return sympy2finesse(sympy.simplify(), refs)
 
+    def expand_symbols(self):
+        """A method that expands any symbolic parameter references that are themselves
+        symbolic. This can be used to get an expression that only depends on references
+        that are numeric.
+
+        Examples
+        --------
+        >>> import finesse
+        >>> model = finesse.Model()
+        >>> model.parse(
+        ...     '''
+        ...     var d 300
+        ...     var c 6000
+        ...     var b &c+&d
+        ...     var a &b+1
+        ...     '''
+        ... )
+        >>> model.a.value.value.expand_symbols()
+        <Symbolic='((c.value+d.value)+1)' @ 0x7faa4d351c10>
+
+        Parameters
+        ----------
+        sym : Symbolic
+            Symbolic equation to expand
+        """
+        def process(p):
+            if p.parameter.is_symbolic:
+                return p.parameter.value
+            else:
+                return p
+
+        def _expand(sym):
+            if not all(p.parameter.is_symbolic for p in  sym.parameters()):
+                return None
+            else:
+                return sym.eval(subs={p: process(p) for p in sym.parameters()})
+
+        sym = self
+        while True:
+            res = _expand(sym)
+            if res is None:
+                return sym
+            else:
+                sym = res
+
 class Constant(Symbol):
-    """
-    Defines a constant symbol that can be used in symbolic math.
+    """Defines a constant symbol that can be used in symbolic math.
 
     Parameters
     ----------
@@ -320,15 +370,41 @@ class Constant(Symbol):
         else:
             return False
 
+    def __hash__(self):
+        """Constant hash.
+
+        This is used by the tokenizer. Constants are by definition immutable.
+        """
+        # Add the class to reduce chance of hash collisions.
+        return hash((type(self), self.value))
+
     def eval(self, **kwargs):
         return self.__value
 
 # Constants.
-# NOTE: The keys here are used by the parser to recognise functions in kat script.
+# NOTE: The keys here are used by the parser to recognise constants in kat script.
 CONSTANTS = {
     "pi": Constant(constants.PI, name="π"),
     "c": Constant(constants.C_LIGHT, name="c"),
 }
+
+
+class Resolving(Symbol):
+    """A special symbol that represents a symbol that is not yet resolved.
+
+    This is used in the parser to support self-referencing parameters.
+
+    An error is thrown if the value is attempted to be read.
+    """
+    def eval(self, **kwargs):
+        raise RuntimeError(
+            "an attempt has been made to read the value of a resolving symbol (hint: symbols "
+            "should not evaluated until parsing has fully finished)"
+        )
+
+    @property
+    def name(self):
+        return "RESOLVING"
 
 
 class Variable(Symbol):
@@ -336,17 +412,16 @@ class Variable(Symbol):
     Makes a variable symbol that can be used in symbolic math. Values must be substituted
     in when evaluating an expression.
 
-    Example
-    -------
+    Examples
+    --------
     Using some variables to make an expression and evaluating it:
 
-    import numpy as np
-    x = Variable('x')
-    y = Variable('y')
-    z = 4*x**2 - np.cos(y)
-    print(f"{z} = {z.eval(subs={x:2, y:3})} : x={2}, y={3}")
-
-    >>>> (4*x**2-y) = 13 : x=2, y=3
+    >>> import numpy as np
+    >>> x = Variable('x')
+    >>> y = Variable('y')
+    >>> z = 4*x**2 - np.cos(y)
+    >>> print(f"{z} = {z.eval(subs={x:2, y:3})} : x={2}, y={3}")
+    (4*x**2-y) = 13 : x=2, y=3
 
     Parameters
     ----------

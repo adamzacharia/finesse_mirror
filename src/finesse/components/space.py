@@ -10,7 +10,7 @@ from finesse.components.general import (
     Connector,
     InteractionType,
     borrows_nodes,
-    DOFDefinition
+    DOFDefinition,
 )
 from finesse.components.workspace import ConnectionSetting
 from finesse.components.node import NodeDirection, NodeType, Port
@@ -58,7 +58,7 @@ class Space(Connector):
         Index of refraction of newly created :class:`.Space` instance; defaults to 1.0.
     """
 
-    def __init__(self, name=None, portA=None, portB=None, L=0, nr=1.0):
+    def __init__(self, name=None, portA=None, portB=None, L=0, nr=1.0, gouy_x=0, gouy_y=0):
         if (portA is None) != (portB is None):
             LOGGER.warn(
                 "Can't construct a space with only one port connected; ignoring ports."
@@ -102,7 +102,9 @@ class Space(Connector):
         # When we can tell if the q along the space is changing or not
         self.gouy_x.is_tunable = True
         self.gouy_y.is_tunable = True
-
+        self.gouy_x = gouy_x
+        self.gouy_y = gouy_y
+        
         self._add_port("p1", NodeType.OPTICAL)
         self._add_port("p2", NodeType.OPTICAL)
 
@@ -177,9 +179,6 @@ class Space(Connector):
         self._register_node_coupling("H_P1o", self.h.i, self.p1.o)
         self._register_node_coupling("H_P2o", self.h.i, self.p2.o)
 
-        # Set up symbolic ABCD matrices
-        self.__symbolise_ABCDs()
-
     def _get_workspace(self, sim):
         from finesse.components.modal.space import (
             space_carrier_fill,
@@ -191,7 +190,7 @@ class Space(Connector):
         _, is_changing = self._eval_parameters()
 
         refill = (
-            self in sim.trace_forest.changing_components
+            sim.trace_forest.contains_space(self)
             or sim.carrier.any_frequencies_changing
             or (
                 sim.signal.any_frequencies_changing if sim.signal is not None else False
@@ -223,8 +222,7 @@ class Space(Connector):
 
         # Initialise the ABCD matrix memory-views
         if sim.is_modal:
-            key = (self.p1.i, self.p2.o, "x")  # x and y are the same so doesn't matter
-            _, ws.abcd = self._abcd_matrices[key]
+            ws.abcd = self.ABCD(self.p1.i, self.p2.o, "x", copy=False)
 
         return ws
 
@@ -241,20 +239,16 @@ class Space(Connector):
         return value
 
     def _resymbolise_ABCDs(self):
-        self.__symbolise_ABCDs()
-
-    def __symbolise_ABCDs(self):
         L = self.L.ref
         nr = self.nr.ref
 
         M_sym = np.array([[1.0, L / nr], [0.0, 1.0]])
-        M_num = np.array(M_sym, dtype=np.float64)
 
-        for direction in ["x", "y"]:
-            key = (self.p1.i, self.p2.o, direction)
-            self._abcd_matrices[key] = (M_sym, M_num)
-            key = (self.p2.i, self.p1.o, direction)
-            self._abcd_matrices[key] = (M_sym, M_num)
+        # Matrices same in both propagations and both planes so
+        # only need one register call for all couplings here
+        self.register_abcd_matrix(
+            M_sym, (self.p1.i, self.p2.o), (self.p2.i, self.p1.o),
+        )
 
     @property
     def abcd(self):
@@ -265,9 +259,7 @@ class Space(Connector):
 
         :getter: Returns a copy of the (numeric) ABCD matrix (read-only).
         """
-        key = (self.p1.i, self.p2.o, "x")
-        _, M = self._abcd_matrices[key]
-        return M.copy()
+        return self.ABCD(1, 2, "x")
 
     def ABCD(
         self,

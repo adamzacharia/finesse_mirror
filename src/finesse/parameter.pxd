@@ -27,6 +27,7 @@ cdef class Parameter:
         public bint _locked
         readonly list external_setters # If set the value of this parameter is being set by some other external element and should not be user settable
         readonly ParameterState state
+        readonly bint is_geometric
         object __validator
         object __post_setter
         bint __resolving
@@ -44,4 +45,3 @@ cdef class GeometricParameter(Parameter):
         bint is_nr
 
     cdef void update_abcd_matrices(self)
-    cdef int set_double_value(self, double value) except -1

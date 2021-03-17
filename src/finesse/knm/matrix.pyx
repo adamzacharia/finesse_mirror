@@ -3,6 +3,7 @@
 cimport numpy as np
 import numpy as np
 
+from finesse.cymath.math cimport sqrt
 from finesse.cymath.complex cimport cnorm
 from finesse.cymath.homs cimport field_index
 
@@ -51,10 +52,10 @@ cdef class KnmMatrix:
         self.data = matrix
         self.data_view = self.data
         self.mtx.ptr = <complex_t*>&self.data_view[0,0]
-        self.mtx.size1 = matrix.shape[0]
-        self.mtx.size2 = matrix.shape[1]
-        self.mtx.stride1 = matrix.strides[0]//sizeof(complex_t)
-        self.mtx.stride2 = matrix.strides[1]//sizeof(complex_t)
+        self.mtx.size1 = self.data_view.shape[0]
+        self.mtx.size2 = self.data_view.shape[1]
+        self.mtx.stride1 = self.data_view.strides[0]//sizeof(complex_t)
+        self.mtx.stride2 = self.data_view.strides[1]//sizeof(complex_t)
 
     @staticmethod
     def from_buffer(
@@ -366,8 +367,8 @@ cpdef make_unscaled_X_scatter_knm_matrix(int[:, ::1] modes):
     -------
     KnmMatrix
     """
-    cdef i, j, n_, m_, n, m
-    k_yaw = KnmMatrix.from_buffer(
+    cdef int i, j, n_, m_, n, m
+    cdef KnmMatrix k_yaw = KnmMatrix.from_buffer(
         np.zeros((modes.shape[0],modes.shape[0]), dtype=np.complex128),
         modes
     )
@@ -380,8 +381,8 @@ cpdef make_unscaled_X_scatter_knm_matrix(int[:, ::1] modes):
             if m == m_:
                 if n + 1 == n_:
                     # matrix is hermitian
-                    k_yaw.data[j, i] = np.sqrt(n+1)/2
-                    k_yaw.data[i, j] = np.sqrt(n+1)/2
+                    k_yaw.data_view[j, i] = sqrt(n+1)/2
+                    k_yaw.data_view[i, j] = sqrt(n+1)/2
 
     return k_yaw
 
@@ -400,7 +401,7 @@ cpdef make_unscaled_Y_scatter_knm_matrix(int[:, ::1] modes):
     -------
     KnmMatrix
     """
-    cdef i, j, n_, m_, n, m
+    cdef int i, j, n_, m_, n, m
     cdef KnmMatrix k = KnmMatrix.from_buffer(
         np.zeros((modes.shape[0],modes.shape[0]), dtype=np.complex128),
         modes
@@ -414,8 +415,8 @@ cpdef make_unscaled_Y_scatter_knm_matrix(int[:, ::1] modes):
             if n == n_:
                 if m + 1 == m_:
                     # matrix is hermitian
-                    k.data[j, i] = np.sqrt(m+1)/2
-                    k.data[i, j] = np.sqrt(m+1)/2
+                    k.data_view[j, i] = sqrt(m+1)/2
+                    k.data_view[i, j] = sqrt(m+1)/2
 
     return k
 

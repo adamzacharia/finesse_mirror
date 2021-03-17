@@ -1,4 +1,4 @@
-from ..config import FinesseConfig
+from ..config import config_instance
 from ..parameter import Rebuild, model_parameter
 from ..gaussian import BeamParam
 from .trace_dependency import TraceDependency
@@ -144,7 +144,7 @@ class Gauss(TraceDependency):
             else:
                 nr = 1.0
         else:
-            wl = FinesseConfig()["constants"].getfloat("lambda0")
+            wl = config_instance()["constants"].getfloat("lambda0")
             nr = 1.0
 
         return wl, nr

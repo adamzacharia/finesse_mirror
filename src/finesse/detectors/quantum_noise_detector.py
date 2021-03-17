@@ -33,20 +33,32 @@ class QuantumNoiseDetector(Detector, NoiseDetector):
     nsr : bool, optional
         If true, calculate the noise-to-signal ratio rather than the absolute
         noise value.
+
+    sources : list of :class:`.Connector`, optional
+        If given, only detect quantum noise contributions from these components.
+
+    exclude_sources : list of :class:`.Connector`, optional
+        If given, don't detect quantum noise contributions from any of
+        these components, even if given in `sources`.
     """
 
-    def __init__(self, name, node, nsr=False):
+    def __init__(self, name, node, nsr=False, sources=None, exclude_sources=None):
         Detector.__init__(
             self, name, node, dtype=np.float64, unit="1/sqrt(Hz)", label="ASD"
         )
         NoiseDetector.__init__(self, NoiseType.QUANTUM)
 
-        self.__nsr = nsr
+        self.nsr = nsr
+        self.sources = sources
+        self.exclude_sources = exclude_sources
 
         self._request_selection_vector(name)
 
+    def _has_sources(self):
+        return self.sources is not None or self.exclude_sources is not None
+
     def _get_workspace(self, sims):
-        ws = QND0Workspace(self, sims, self.__nsr)
+        ws = QND0Workspace(self, sims, self.nsr, self.sources, self.exclude_sources)
         return ws
 
 
@@ -76,9 +88,14 @@ class QuantumNoiseDetectorDemod1(Detector, NoiseDetector):
     nsr : bool, optional
         If true, calculate the noise-to-signal ratio rather than the absolute
         noise value.
+
+    sources : list of :class:`.Connector`, optional
+        If given, only detect quantum noise contributions from these components.
     """
 
-    def __init__(self, name, node, f, phase, nsr=False):
+    def __init__(
+        self, name, node, f, phase, nsr=False, sources=None, exclude_sources=None
+    ):
         Detector.__init__(
             self, name, node, dtype=np.float64, unit="1/sqrt(Hz)", label="ASD"
         )
@@ -86,12 +103,17 @@ class QuantumNoiseDetectorDemod1(Detector, NoiseDetector):
 
         self.f = f
         self.phase = phase
-        self.__nsr = nsr
+        self.nsr = nsr
+        self.sources = sources
+        self.exclude_sources = exclude_sources
 
         self._request_selection_vector(name)
 
+    def _has_sources(self):
+        return self.sources is not None or self.exclude_sources is not None
+
     def _get_workspace(self, sims):
-        ws = QNDNWorkspace(self, sims, 1, self.__nsr)
+        ws = QNDNWorkspace(self, sims, 1, self.nsr, self.sources, self.exclude_sources)
         return ws
 
 
@@ -129,9 +151,23 @@ class QuantumNoiseDetectorDemod2(Detector, NoiseDetector):
     nsr : bool, optional
         If true, calculate the noise-to-signal ratio rather than the absolute
         noise value.
+
+    sources : list of :class:`.Connector`, optional
+        If given, only detect quantum noise contributions from these components.
     """
 
-    def __init__(self, name, node, f1, phase1, f2, phase2, nsr=False):
+    def __init__(
+        self,
+        name,
+        node,
+        f1,
+        phase1,
+        f2,
+        phase2,
+        nsr=False,
+        sources=None,
+        exclude_sources=None,
+    ):
         Detector.__init__(
             self, name, node, dtype=np.float64, unit="1/sqrt(Hz)", label="ASD"
         )
@@ -141,12 +177,17 @@ class QuantumNoiseDetectorDemod2(Detector, NoiseDetector):
         self.f2 = f2
         self.phase1 = phase1
         self.phase2 = phase2
-        self.__nsr = nsr
+        self.nsr = nsr
+        self.sources = sources
+        self.exclude_sources = exclude_sources
 
         self._request_selection_vector(name)
 
+    def _has_sources(self):
+        return self.sources is not None or self.exclude_sources is not None
+
     def _get_workspace(self, sims):
-        ws = QNDNWorkspace(self, sims, 2, self.__nsr)
+        ws = QNDNWorkspace(self, sims, 2, self.nsr, self.sources, self.exclude_sources)
         return ws
 
 
@@ -173,14 +214,14 @@ class QuantumShotNoiseDetector(Detector):
     """
 
     def __init__(self, name, node, nsr=False):
-        self.__nsr = nsr
+        self.nsr = nsr
 
         Detector.__init__(
             self, name, node, dtype=np.float64, unit="1/sqrt(Hz)", label="ASD"
         )
 
     def _get_workspace(self, sims):
-        ws = QShot0Workspace(self, sims, self.__nsr)
+        ws = QShot0Workspace(self, sims, self.nsr)
         return ws
 
 
@@ -221,10 +262,10 @@ class QuantumShotNoiseDetectorDemod1(Detector):
 
         self.f = f
         self.phase = phase
-        self.__nsr = nsr
+        self.nsr = nsr
 
     def _get_workspace(self, sims):
-        ws = QShotNWorkspace(self, sims, 1, self.__nsr)
+        ws = QShotNWorkspace(self, sims, 1, self.nsr)
         return ws
 
 
@@ -275,10 +316,10 @@ class QuantumShotNoiseDetectorDemod2(Detector):
         self.f2 = f2
         self.phase1 = phase1
         self.phase2 = phase2
-        self.__nsr = nsr
+        self.nsr = nsr
 
     def _get_workspace(self, sims):
-        ws = QShotNWorkspace(self, sims, 2, self.__nsr)
+        ws = QShotNWorkspace(self, sims, 2, self.nsr)
         return ws
 
 

@@ -39,7 +39,7 @@ cdef class CavityWorkspace(ElementWorkspace):
         self.abcd_x = owner.ABCDx
         self.abcd_y = owner.ABCDy
 
-        ch_sym_length = owner._length.eval(keep_changing_symbols=True)
+        ch_sym_length = owner._length.expand_symbols().eval(keep_changing_symbols=True)
         self.length = float(ch_sym_length)
         if isinstance(ch_sym_length, Symbol):
             self.sym_length = cy_expr_new()
@@ -47,7 +47,7 @@ cdef class CavityWorkspace(ElementWorkspace):
         else:
             self.sym_length = NULL
 
-        ch_sym_loss = owner._loss.eval(keep_changing_symbols=True)
+        ch_sym_loss = owner._loss.expand_symbols().eval(keep_changing_symbols=True)
         self.loss = float(ch_sym_loss)
         if isinstance(ch_sym_loss, Symbol):
             self.sym_loss = cy_expr_new()
@@ -55,7 +55,7 @@ cdef class CavityWorkspace(ElementWorkspace):
         else:
             self.sym_loss = NULL
 
-        ch_sym_finesse = owner._finesse.eval(keep_changing_symbols=True)
+        ch_sym_finesse = owner._finesse.expand_symbols().eval(keep_changing_symbols=True)
         self.finesse = float(ch_sym_finesse)
         if isinstance(ch_sym_finesse, Symbol):
             self.sym_finesse = cy_expr_new()
@@ -63,7 +63,7 @@ cdef class CavityWorkspace(ElementWorkspace):
         else:
             self.sym_finesse = NULL
 
-        ch_sym_fsr = owner._FSR.eval(keep_changing_symbols=True)
+        ch_sym_fsr = owner._FSR.expand_symbols().eval(keep_changing_symbols=True)
         self.fsr = float(ch_sym_fsr)
         if isinstance(ch_sym_fsr, Symbol):
             self.sym_fsr = cy_expr_new()
@@ -71,7 +71,7 @@ cdef class CavityWorkspace(ElementWorkspace):
         else:
             self.sym_fsr = NULL
 
-        ch_sym_fwhm = owner._FWHM.eval(keep_changing_symbols=True)
+        ch_sym_fwhm = owner._FWHM.expand_symbols().eval(keep_changing_symbols=True)
         self.fwhm = float(ch_sym_fwhm)
         if isinstance(ch_sym_fwhm, Symbol):
             self.sym_fwhm = cy_expr_new()
@@ -79,7 +79,7 @@ cdef class CavityWorkspace(ElementWorkspace):
         else:
             self.sym_fwhm = NULL
 
-        ch_sym_tau = owner._tau.eval(keep_changing_symbols=True)
+        ch_sym_tau = owner._tau.expand_symbols().eval(keep_changing_symbols=True)
         self.tau = float(ch_sym_tau)
         if isinstance(ch_sym_tau, Symbol):
             self.sym_tau = cy_expr_new()
@@ -87,7 +87,7 @@ cdef class CavityWorkspace(ElementWorkspace):
         else:
             self.sym_tau = NULL
 
-        ch_sym_pole = owner._pole.eval(keep_changing_symbols=True)
+        ch_sym_pole = owner._pole.expand_symbols().eval(keep_changing_symbols=True)
         self.pole = float(ch_sym_tau)
         if isinstance(ch_sym_pole, Symbol):
             self.sym_pole = cy_expr_new()

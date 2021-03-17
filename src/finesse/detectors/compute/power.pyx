@@ -10,6 +10,7 @@ from finesse.cymath.complex cimport crotate, cnorm
 from finesse.cymath.math cimport sqrt, sin, cos, float_eq
 from finesse.cymath.homs cimport in_mask, field_index
 
+from finesse.knm cimport KnmMatrix
 from finesse.simulations.basematrix cimport CarrierSignalMatrixSimulation
 from finesse.frequency cimport frequency_info_t
 from finesse.detectors.workspace cimport (
@@ -50,6 +51,8 @@ cdef class PD0Workspace(MaskedDetectorWorkspace):
         int dc_node_id
         Py_ssize_t rhs_index
         Py_ssize_t size
+        const complex_t[:,::1] K
+        np.ndarray tmp
 
 
 pd0_DC_output = OutputFuncWrapper.make_from_ptr(c_pd0_DC_output)
@@ -64,6 +67,29 @@ cdef c_pd0_DC_output(DetectorWorkspace dws):
         tmp += cnorm(ws.sim.carrier.out_view[i])
 
     return tmp * ws.sim.model_data.EPSILON0_C * 0.5
+
+
+pd0_DC_output_segmented = OutputFuncWrapper.make_from_ptr(c_pd0_DC_output_segmented)
+cdef c_pd0_DC_output_segmented(DetectorWorkspace dws):
+    """This expects a `PD0Workspace` input. Fast computation of DC power at a node
+    with segmentation assumed in the photodiode. Where :math:`E` is the vector of
+    complex fields, and :math:`K` is a Knm matrix describing the segementation of
+    a detector, the output is:
+    .. math::
+        E^{\ast} \cdot (K \cdot E)
+    """
+    cdef:
+        PD0Workspace ws = <PD0Workspace> dws
+        Py_ssize_t i
+        complex_t res = 0
+        const complex_t[::1] E = ws.sim.carrier.out_view[ws.rhs_index:(ws.rhs_index + ws.size)]
+    # segmented Knm multiply by the array of fields
+    np.dot(ws.K, E, out=ws.tmp)
+    # inner product with conjugate
+    res = np.vdot(ws.tmp, E)
+    # Only select the real part of this 
+    return res.real * ws.sim.model_data.EPSILON0_C * 0.5
+
 
 pd0_DC_output_masked = OutputFuncWrapper.make_from_ptr(c_pd0_DC_output_masked)
 cdef c_pd0_DC_output_masked(DetectorWorkspace dws):
@@ -94,14 +120,15 @@ cdef class PD1Values(BaseCValues):
 
 
 cdef class PD1Workspace(MaskedDetectorWorkspace):
-    def __cinit__(self, *args):
+    def __cinit__(self, *args, **kwargs):
         self.num_pre_set_beats = 0
         self.pre_set_beats[0] = NULL
         self.pre_set_beats[1] = NULL
 
-    def __init__(self, owner, sim):
-        super().__init__(owner, sim, PD1Values())
+    def __init__(self, owner, sim, *, phase_offset=0, oinfo=None):
+        super().__init__(owner, sim, PD1Values(), oinfo=oinfo)
         self.v = <PD1Values>self.values
+        self.phase_offset = phase_offset
 
     cpdef update_beats(self):
         """
@@ -173,7 +200,7 @@ cdef object c_pd1_AC_output(DetectorWorkspace dws):
         Py_ssize_t i, j, n
         complex_t tmp
         Py_ssize_t Nf = ws.sim.carrier.optical_frequencies.size
-
+        double demod_phase = (ws.phase_offset + ws.v.phase) * finesse.constants._DEG2RAD
     ws.Aij = 0
 
     for i in range(Nf):
@@ -186,7 +213,7 @@ cdef object c_pd1_AC_output(DetectorWorkspace dws):
 
     # Factor of two because of signal scaling
     if ws.output_real:
-        tmp = ws.Aij*cexp(-1j * ws.v.phase * finesse.constants._DEG2RAD)
+        tmp = ws.Aij*cexp(-1j * demod_phase)
         return 2 * tmp.real * ws.sim.model_data.EPSILON0_C * 0.5
     else:
         return 2 * ws.Aij * ws.sim.model_data.EPSILON0_C * 0.5
@@ -203,7 +230,8 @@ cdef object c_pd1_DC_output(DetectorWorkspace dws):
         Py_ssize_t m # mode index
         complex_t tmp
         Py_ssize_t Nf = ws.sim.carrier.optical_frequencies.size
-
+        double demod_phase = (ws.phase_offset + ws.v.phase) * finesse.constants._DEG2RAD
+    
     ws.Aij = 0
 
     if ws.num_pre_set_beats > 0:
@@ -226,8 +254,8 @@ cdef object c_pd1_DC_output(DetectorWorkspace dws):
                         ws.Aij += (ws.sim.carrier.get_out_fast(ws.dc_node_id, f1.index, m) *
                             conj(ws.sim.carrier.get_out_fast(ws.dc_node_id, f2.index, m)))
 
-    if ws.v.phase:
-        tmp = ws.Aij*cexp(-1j * ws.v.phase * finesse.constants._DEG2RAD)
+    if demod_phase:
+        tmp = ws.Aij*cexp(-1j * demod_phase)
     else:
         tmp = ws.Aij
 

@@ -37,6 +37,19 @@ cdef class FrequencyContainer:
         if self.size:
             free(self.frequency_info)
 
+    def get_info(self, Py_ssize_t index):
+        if not (0 <= index <= self.size):
+            raise IndexError()
+        rtn = {
+            "f" : self.frequency_info[index].f,
+            "index" : self.frequency_info[index].index,
+            "audio_lower_index" : self.frequency_info[index].audio_lower_index,
+            "audio_upper_index" : self.frequency_info[index].audio_upper_index,
+            "audio_order" : self.frequency_info[index].audio_order,
+            "audio_carrier_index" : self.frequency_info[index].audio_carrier_index,
+        }
+        return rtn
+
     cdef initialise_frequency_info(self):
         cdef Py_ssize_t i, j, cidx
         cdef FrequencyContainer fcnt

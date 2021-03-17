@@ -7,9 +7,10 @@ import logging
 import math
 import numpy as np
 
-from finesse.config import FinesseConfig
+from finesse.config import config_instance
 from finesse.cymath.gaussbeam import transform_q
 from finesse.cymath.complex import ceq
+from finesse.cymath.homs import HGModeWorkspace
 from finesse.symbols import Symbol, FUNCTIONS
 from .utilities.misc import is_iterable
 
@@ -141,7 +142,7 @@ def ws_overlap(W, S, Wp, Sp, wavelength=None):
         The overlap between the mode :math:`(W,S)` and the primary mode :math:`(W_p,S_p)`.
     """
     if wavelength is None:
-        wavelength = FinesseConfig()["constants"].getfloat("lambda0")
+        wavelength = config_instance()["constants"].getfloat("lambda0")
 
     k = 2 * np.pi / wavelength
     A = 4 / (W ** 2 * Wp ** 2)
@@ -313,7 +314,7 @@ class BeamParam:
         if wavelength is not None:
             self.__lambda = wavelength
         else:
-            self.__lambda = FinesseConfig()["constants"].getfloat("lambda0")
+            self.__lambda = config_instance()["constants"].getfloat("lambda0")
         self.__nr = nr
         self.__symbolic = False
 
@@ -1047,3 +1048,127 @@ class BeamParam:
             The reverse of this beam parameter.
         """
         return BeamParam(self.wavelength, self.nr, -1.0 * self.q.conjugate())
+
+
+class HGMode:
+    """An object representation of a Hermite-Gauss mode.
+
+    Parameters
+    ----------
+    q : :class:`.BeamParam` or complex, or length two sequence of
+        The beam parameter. Specify a tuple of (qx, qy) as this argument
+        for an astigmatic beam.
+
+    n : int, optional; default: 0
+        Tangential mode index.
+
+    m : int, optional; default: 0
+        Sagittal mode index.
+    """
+
+    def __init__(self, q, n=0, m=0):
+        if is_iterable(q):
+            qx, qy = q
+        else:
+            qx = qy = q
+
+        if not isinstance(qx, BeamParam):
+            qx = BeamParam(q=qx)
+        if not isinstance(qy, BeamParam):
+            qy = BeamParam(q=qy)
+
+        self.__qx = qx
+        self.__qy = qy
+
+        if self.qx.nr != self.qy.nr:
+            raise ValueError("Refractive indices associated with qs must be equal.")
+        if self.qx.wavelength != self.qy.wavelength:
+            raise ValueError("Wavelengths associated with qs must be equal.")
+
+        nr = self.qx.nr
+        lambda0 = self.qx.wavelength
+        self._workspace = HGModeWorkspace(
+            int(n), int(m), self.qx.q, self.qy.q, nr, lambda0
+        )
+
+    @property
+    def n(self):
+        return self._workspace.n
+
+    @property
+    def m(self):
+        return self._workspace.m
+
+    @property
+    def qx(self):
+        return self.__qx
+
+    @qx.setter
+    def qx(self, value):
+        if not isinstance(value, BeamParam):
+            value = BeamParam(q=value)
+
+        self.__qx = value
+        self._workspace.set_values(
+            qx=self.qx, nr=self.qx.nr, lambda0=self.qx.wavelength
+        )
+
+    @property
+    def qy(self):
+        return self.__qy
+
+    @qy.setter
+    def qy(self, value):
+        if not isinstance(value, BeamParam):
+            value = BeamParam(q=value)
+
+        self.__qy = value
+        self._workspace.set_values(
+            qy=self.qy, nr=self.qy.nr, lambda0=self.qy.wavelength
+        )
+
+    def set_q(self, q):
+        """Sets the beam parameter in both planes to the same value `q`.
+
+        Parameters
+        ----------
+        q : :class:`.BeamParam` or complex
+            The beam parameter.
+        """
+        if not isinstance(q, BeamParam):
+            q = BeamParam(q=q)
+
+        self.__qx = q
+        self.__qy = q
+
+        nr = q.nr
+        lambda0 = q.wavelength
+        self._workspace.set_values(qx=self.qx, qy=self.qy, nr=nr, lambda0=lambda0)
+
+    def __check_shapes(self, a, out, direction):
+        if out.shape != a.shape:
+            raise ValueError(
+                f"Shape of output array ({out.shape}) not equal to "
+                f"shape of {direction} array ({a.shape})"
+            )
+
+    def un(self, x, out=None):
+        """Compute the beam profile in the tangential plane."""
+
+        if out is not None:
+            self.__check_shapes(x, out, "x")
+
+        return self._workspace.u_n(x, out=out)
+
+    def um(self, y, out=None):
+        """Compute the beam profile in the tangential plane."""
+
+        if out is not None:
+            self.__check_shapes(y, out, "y")
+
+        return self._workspace.u_m(y, out=out)
+
+    def unm(self, x, y, out=None):
+        """Compute the full transverse beam profile."""
+
+        return self._workspace.u_nm(x, y, out=out)

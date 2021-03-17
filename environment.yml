@@ -2,7 +2,7 @@ channels:
 - default
 - conda
 dependencies:
-  - python >= 3.7
+  - python >= 3.8
   - make
   - suitesparse
   - numpy >= 1.11.0

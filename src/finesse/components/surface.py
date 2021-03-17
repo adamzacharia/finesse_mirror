@@ -2,9 +2,10 @@ from abc import ABC
 
 import numpy as np
 
-from finesse.components.general import Connector, NoiseGenerator
-from finesse.parameter import model_parameter, Rebuild
-from finesse.utilities.misc import calltracker
+from ..parameter import model_parameter, Rebuild
+from ..symbols import Resolving
+from ..utilities.misc import calltracker
+from .general import Connector, NoiseGenerator
 
 
 @model_parameter(
@@ -142,7 +143,7 @@ class Surface(ABC, Connector, NoiseGenerator):
         # if any of R, T, L set with parameter refs in kat file
         # syntax then just set each attribute directly here and
         # skip completion of third argument / checking of RTL sum
-        if any(callable(x) for x in (R, T, L)):
+        if any(isinstance(x, Resolving) for x in (R, T, L)):
             if R is not None:
                 self.R = R
             if T is not None:

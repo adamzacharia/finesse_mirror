@@ -39,18 +39,22 @@ cdef struct knm_bh_workspace:
     # These contain the misaligment parameters
     complex_t X
     complex_t XS
-    complex_t ex
+    double ex # equal to exp(-Re{0.5 * X * XS})
     # pre-calculated cos and sin phases for application
     # of imag part of E^(x) equation
     double ex_cos_phase
     double ex_sin_phase
 
-    int cpow_cache_size
+    # Size of the below caches, equal to 1 + maxtem where
+    # maxtem is highest order mode included
+    int pow_cache_size
     # Integer power caches for each of {F, FS, X, XS}
     complex_t* F_pow_cache
     complex_t* FS_pow_cache
     complex_t* X_pow_cache
     complex_t* XS_pow_cache
+    # And cache for (1 + K0)^(m1 + 0.5)
+    double* K0_plus1_pow_cache
 
 cdef void knm_ws_init(
     knm_bh_workspace* kws,
@@ -77,26 +81,30 @@ cdef void knm_ws_recompute_misalignment(knm_bh_workspace* kws, double beta) nogi
 
 cdef void fast_compute_refl_knm_matrix_bh__k00_zeroed(
     knm_bh_workspace* kws_x, knm_bh_workspace* kws_y,
-    const int[:, ::1] homs,
+    const int* homs,
     complex_t* out,
+    Py_ssize_t Nhoms,
 )
 
 cdef void fast_compute_trns_knm_matrix_bh__k00_zeroed(
     knm_bh_workspace* kws_x, knm_bh_workspace* kws_y,
-    const int[:, ::1] homs,
+    const int* homs,
     complex_t* out,
+    Py_ssize_t Nhoms,
 )
 
 cdef void fast_compute_refl_knm_matrix_bh(
     knm_bh_workspace* kws_x, knm_bh_workspace* kws_y,
-    const int[:, ::1] homs,
+    const int* homs,
     complex_t* out,
+    Py_ssize_t Nhoms,
 )
 
 cdef void fast_compute_trns_knm_matrix_bh(
     knm_bh_workspace* kws_x, knm_bh_workspace* kws_y,
-    const int[:, ::1] homs,
+    const int* homs,
     complex_t* out,
+    Py_ssize_t Nhoms,
 )
 
 ### Function for computing BH matrix with no modifications. ###

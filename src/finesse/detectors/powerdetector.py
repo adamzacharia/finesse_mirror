@@ -9,6 +9,7 @@ import numpy as np
 import finesse.detectors._pdtypes as pdtypes
 from finesse.detectors.compute import (
     pd0_DC_output,
+    pd0_DC_output_segmented,
     pd0_DC_output_masked,
     pd1_DC_output,
     pd1_AC_output,
@@ -18,6 +19,7 @@ from finesse.detectors.compute import (
 from finesse.detectors.compute.power import PD0Workspace, PD1Workspace, PD2Workspace
 from finesse.detectors.general import MaskedDetector
 from finesse.parameter import model_parameter, Rebuild, ParameterState, Parameter
+
 
 LOGGER = logging.getLogger(__name__)
 
@@ -87,9 +89,9 @@ class PowerDetectorDemod1(MaskedDetector):
             ws.output_real = False
             self._set_dtype(np.complex128)
 
-        ws.dc_node_id = sim.carrier.node_id(self._node)
+        ws.dc_node_id = sim.carrier.node_id(self.node)
         if sim.signal:
-            ws.ac_node_id = sim.signal.node_id(self._node)
+            ws.ac_node_id = sim.signal.node_id(self.node)
             ws.is_audio_mixing = check_is_audio(ws, self.f)
 
         # Would there be any weird situation where AC and DC homs are different?
@@ -176,10 +178,10 @@ class PowerDetectorDemod2(MaskedDetector):
             ws.output_real = False
             self._set_dtype(np.complex128)
 
-        ws.dc_node_id = sim.carrier.node_id(self._node)
+        ws.dc_node_id = sim.carrier.node_id(self.node)
 
         if sim.signal:
-            ws.ac_node_id = sim.signal.node_id(self._node)
+            ws.ac_node_id = sim.signal.node_id(self.node)
             if check_is_audio(ws, self.f1):
                 raise Exception(
                     f"pd2 {self.name} f1 cannot be an audio frequency, use f2 for audio demodulation"
@@ -217,10 +219,11 @@ class PowerDetector(MaskedDetector):
         Node to read output from.
     """
 
-    def __init__(self, name, node):
+    def __init__(self, name, node, *, pdtype=None):
         MaskedDetector.__init__(
             self, name, node, dtype=np.float64, unit="W", label="Power"
         )
+        self.pdtype = getattr(pdtypes, pdtype.upper()) if isinstance(pdtype, str) else pdtype
 
     def _get_workspace(self, sim):
         ws = PD0Workspace(self, sim)
@@ -230,9 +233,17 @@ class PowerDetector(MaskedDetector):
         ws.size = ni["nfreqs"] * ni["nhoms"]
 
         if ws.has_mask:
+            if self.pdtype: # not supported yet
+                raise NotImplementedError()
             ws.set_output_fn(pd0_DC_output_masked)
         else:
-            ws.set_output_fn(pd0_DC_output)
+            if self.pdtype:
+                import finesse.detectors._pdtypes as pdtype
+                ws.tmp = np.zeros(ws.size, dtype=complex)
+                ws.K = pdtype.construct_segment_beat_matrix(sim.model.mode_index_map, self.pdtype)
+                ws.set_output_fn(pd0_DC_output_segmented)
+            else:
+                ws.set_output_fn(pd0_DC_output)
         return ws
 
 

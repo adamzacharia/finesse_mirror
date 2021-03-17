@@ -7,29 +7,29 @@ from finesse import Model
 from finesse.analysis import xaxis
 
 
-@pytest.fixture(scope="module")
+@pytest.fixture
 def fp_cavity_model():
     IFO = Model()
     IFO.parse(
         """
-    l L0 P=1
-    s s0 L0.p1 ITM.p1
+        l L0 P=1
+        s s0 L0.p1 ITM.p1
 
-    m ITM Rc=-2
-    s sc ITM.p2 ETM.p1 L=1
-    m ETM Rc=2
+        m ITM Rc=-2
+        s sc ITM.p2 ETM.p1 L=1
+        m ETM Rc=2
 
-    # Add a detector relying on internal FP trace tree
-    cp fp_q FP q
-    # and another relying on an external FP trace tree
-    bp in_w w L0.p1.o
+        # Add a detector relying on internal FP trace tree
+        cp fp_q FP q
+        # and another relying on an external FP trace tree
+        bp in_w w L0.p1.o
 
-    # Add a detector for the g-factor, the outputs of
-    # this should never be masked
-    cp fp_g FP g
+        # Add a detector for the g-factor, the outputs of
+        # this should never be masked
+        cp fp_g FP g
 
-    cav FP ITM.p2
-    """
+        cav FP ITM.p2
+        """
     )
     IFO.ITM.Rcy = IFO.ITM.Rcx.ref
     IFO.ETM.Rcy = IFO.ETM.Rcx.ref
@@ -103,7 +103,7 @@ def test_allpoints_masked_unstable_fp(fp_cavity_model: Model):
     assert np.all(gs > 1)
 
 
-@pytest.fixture(scope="module")
+@pytest.fixture
 def fp_cavity_model_with_disabled_gauss():
     IFO = Model()
     IFO.parse(

@@ -3,4 +3,4 @@
 # Core
 -r requirements.txt
 
-cython >= 0.29.16
+cython == 0.29.22

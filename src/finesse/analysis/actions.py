@@ -1,25 +1,37 @@
 """Actions"""
-
+import sys
+import abc
 import weakref
 from copy import deepcopy
 import re
 import logging
 import textwrap
-
+from functools import reduce
+from collections import defaultdict
 import numpy as np
 
+import finesse
 from finesse.exceptions import ParameterLocked
 from finesse.solutions import BaseSolution
 from finesse.analysis.runners import run_axes_scan
 from finesse.solutions import ArraySolution
 from finesse.parameter import Parameter
 from finesse.solutions.base import ParameterChangingTreeNode
+from finesse.analysis.runners import run_axes_scan, run_fsig_sweep
+from finesse.tree import TreeNode
+from finesse.solutions import BaseSolution
+from finesse.model import Model
+from finesse.parameter import GeometricParameter
+from finesse.element import ModelElement
+from finesse.components import Port, Node, NodeType, DegreeOfFreedom
 
 LOGGER = logging.getLogger(__name__)
 
 
 def get_param(model, attr):
     el, p = attr.split(".")
+    if el not in model.elements:
+        raise KeyError(f"Model {model} has no element called `{el}`")
     return getattr(model.elements[el], p)
 
 
@@ -38,261 +50,513 @@ def get_sweep_array(start: float, stop: float, steps: int, mode="lin"):
     return arr
 
 
-class ActionWorkspace:
-    def __init__(self, s_prev, sim):
-        self.s_prev = s_prev
-        self.sim = sim
-        self.model = sim.model
-        self.fn_do = None
+def request_dict_reduction(A, B):
+    dd = defaultdict(list)
+    for d in (A, B):
+        for key, value in d.items():
+            dd[key].extend(value)
+    return dd
 
 
-class AnalysisStepInfo(ParameterChangingTreeNode):
-    def __init__(self, action, makes_solution=False, parameters_changing=tuple()):
-        if action.name is None and makes_solution is True:
-            raise Exception("A name must be supplied if an action produces a solution")
-        super().__init__(action.name)
-        self.action = weakref.ref(action)
-        self.makes_a_solution = makes_solution
-        self.empty = makes_solution
-        self.parameters_changing = parameters_changing
+class AnalysisState(TreeNode):
+    def __init__(self, model, name="AnalysisState", parent=None):
+        super().__init__(name, parent=parent)
+        assert isinstance(model, finesse.model.Model)
+        self.__model = model
+        self.__sim = None
+        self.__previous_solution = None
+        self.model_finished_with = True
 
-    def __str__(self):
-        def fn_name(child):
-            act = child.action()
-            if (
-                act is not None
-                and act.__class__.__name__ != child.name
-                and (act.__class__.__name__ is not Action.__name__)
-            ):
-                return f"{child.name} - {act.__class__.__name__}"
-            else:
-                return child.name
+    @property
+    def model(self):
+        return self.__model
 
-        return self.draw_tree(fn_name, title="Analysis Info Tree")
+    @property
+    def sim(self):
+        return self.__sim
 
-    def __repr__(self):
-        return f"<{self.__class__.__name__} of {self.get_path()} @ {hex(id(self))} children={len(self.children)}>"
+    @property
+    def previous_solution(self):
+        return self.__previous_solution
+
+    def apply(self, action):
+        sol = action._do(self)
+        if sol:
+            self.__previous_solution = sol
+        return sol
+
+    def _split(self):
+        state = AnalysisState(self.model.deepcopy(), parent=self)
+        return state
+
+    def name_to_elec_mech_nodes(self, nodes):
+        rtn = []
+        for name in nodes:
+            obj = self.model.reduce_get_attr(name)
+            is_port = isinstance(obj, Port)
+            is_node = isinstance(obj, Node)
+            is_dof = isinstance(obj, DegreeOfFreedom)
+
+            if is_dof:
+                obj = obj.AC
+                is_port = True
+            elif is_port and len(obj.nodes) != 1:
+                raise ValueError(
+                    f"Port {repr(obj)} does not have a single node ({obj.nodes}) so you must specify which to use."
+                )
+            elif not (is_node or is_port):
+                raise ValueError(f"Value {repr(obj)} was neither a Port nor a Node")
+            elif obj.type == NodeType.OPTICAL:
+                raise ValueError(
+                    f"Optical nodes/ports {obj} cannot be used for excitations or outputs"
+                )
+
+            if is_port:  # select only single node from port
+                obj = obj.nodes[0]
+            obj.used_in_detector_output.append(self)
+            rtn.append(obj)
+        return rtn
+
+    def _build_model(self, changing_params, keep_nodes):
+        if not self.model_finished_with:
+            raise Exception(
+                "Trying to build new model whilst current one is in use. Make sure to call `finished()` on this state if the simulation has been completed."
+            )
+
+        if self.model.is_built:
+            self._finished()
+
+        LOGGER.info(
+            f"Building simulation for model {repr(self.model)}"
+            f"Changing parameters = {changing_params}"
+        )
+
+        # If we do not have a simulation we need to build one
+        for p in changing_params:
+            p.is_tunable = True
+
+        self.keep_nodes = tuple(self.name_to_elec_mech_nodes(keep_nodes))
+
+        self.__changing_params = changing_params
+        self.__sim = self.model._build()
+        self.__sim.__enter__()
+        self.model_finished_with = False
+
+    def _finished(self):
+        if self.__sim:
+            LOGGER.info(
+                f"Finishing simulation {repr(self.sim)} for model {repr(self.model)}"
+            )
+            self.model_finished_with = True
+            self.__sim.__exit__(None, None, None)
+            self.model.unbuild()
+            for p in self.__changing_params:
+                p.is_tunable = False
+            for obj in self.keep_nodes:
+                obj.used_in_detector_output.remove(self)
+            self.__sim = None
+
+    def __copy__(self):
+        raise Exception("Cannot copy state objects")
+
+    def __deepcopy__(self):
+        raise Exception("Cannot copy state objects")
 
 
-class Action:
-    def __init__(self, name=None):
+class Action(metaclass=abc.ABCMeta):
+    def __init__(self, name, analysis_state_manager=False):
         self.__name = name
-        self._info = AnalysisStepInfo(self)
-
-    def copy_info(self):
-        return deepcopy(self._info)
+        self.__analysis_state_manager = analysis_state_manager
 
     @property
     def name(self):
         return self.__name
 
-    def fill_info(self, p_info):
-        p_info.add(self.copy_info())
+    @property
+    def analysis_state_manager(self):
+        return self.__analysis_state_manager
 
-    def setup(self, s_prev, sim):
-        # By default simple actions should just run their 'do' method
-        ws = ActionWorkspace(s_prev, sim)
-        ws.fn_do = self.do
-        return ws
+    def run(self, model, return_state=False):
+        """
+        Parameters
+        ----------
+        model : Model
+            Model to run this action on
+        return_state : boolean
+            If True the AnalysisState object is returned along with the solution
 
-    def run(self, model, reset_params=False):
-        if model.is_built:
-            raise Exception("Model is currently built")
+        Returns
+        -------
+        solution : BaseSolution
+            Solution object generated by this action
+        state : AnalysisState, when return_state = True
+            The final state object after pasing through the action. This can be used
+            to extract the models generated and tuned at later actions.
+        """
+        state = AnalysisState(model)
+        try:
+            if not self.analysis_state_manager:
+                action = Series(self)
+            else:
+                action = self
 
-        # Create a top level information object and pass that
-        # along to all the actions so we can find out what's
-        # happening
-        info = AnalysisStepInfo(Action("Start"))
-        self.fill_info(info)
+            result = state.apply(action)
 
-        params = [get_param(model, pstr) for pstr in info.get_all_parameters_changing()]
+            if type(result) is tuple:
+                sol = BaseSolution("root")
+                for _ in result:
+                    sol.add(_)
+            else:
+                sol = result
 
-        initial_param_values = {}
-        for p in params:
-            p.is_tunable = True
-            initial_param_values[p] = p.value
+            if type(sol) is BaseSolution and len(sol.children) == 1:
+                sol = sol[0]
+        finally:
+            state._finished()
 
-        with model.built() as sim:
-            try:
-                s = BaseSolution(None, None)
-                ws = self.setup(s, sim)
-                ws.fn_do(ws)
-            except StopIteration:
-                raise Exception("Should we reach this point? Probably unexpected")
-            finally:
-                for p in params:
-                    p.is_tunable = False
-                    if reset_params:  # Reset scanned parameters to initial values
-                        # NOTE (sjr) Important to do this after switching off tunable flag
-                        #            so that p.is_changing is now False -> means set_value
-                        #            of GeometricParameter then updates the associated ABCD
-                        #            matrices (back to initial state)
-                        p.value = initial_param_values[p]
+        if return_state:
+            return sol, state
+        else:
+            return sol
 
-        return s
+    @abc.abstractmethod
+    def _requests(self, model, memo, first=True):
+        """Updates the memo dictionary with details about what this action
+        needs from a simulation to run. Parent actions will get requests
+        from all its child actions so that it can build a model that suits
+        all of them, to minimise the amount of building.
 
-    def __str__(self):
-        info = AnalysisStepInfo(Action("Start"))
-        self.fill_info(info)
-        return str(info)
+        This method can do initial checks to make sure the model has the
+        required features to perform the action too.
+
+        memo['changing_parameters'] - append to this list the full name string
+                                      of parameters that this action needs
+        memo['keep_nodes'] - append to this list the full name string
+                                    of nodes that this action needs to keep.
+                                    This should be used where actions are
+                                    accessing node outputs without using a
+                                    detector element (which registers that
+                                    nodes should be kept already).
+
+        Parameters
+        ----------
+        model : Model
+            The Model that the action will be operating on
+        memo : defaultdict(list)
+            A dictionary that should be filled with requests
+        first : boolean
+            True if this is the first request being made
+        """
+        raise NotImplementedError()
+
+    def get_requests(self, model):
+        memo = defaultdict(list)
+        self._requests(model, memo)
+        return memo
+
+    @abc.abstractmethod
+    def _do(self, state: AnalysisState) -> BaseSolution:
+        pass
+
+    def plan(self, previous=None):
+        """Returns an expected plan for the actions that will be run in a tree form.
+        This may not be exactly what is ran.
+
+        Returns
+        -------
+        plan : TreeNode
+        """
+        if previous is None:
+            previous = TreeNode("start")
+
+        me = TreeNode(self.name)
+        me.empty = not self.analysis_state_manager
+        previous.add(me)
+
+        found_actions = []
+
+        for key, value in self.__dict__.items():
+            if isinstance(value, Action):
+                found_actions.append(value)
+            elif isinstance(value, (tuple, list, set)):
+                for _ in value:
+                    if isinstance(_, Action):
+                        found_actions.append(_)
+
+        for action in found_actions:
+            action.plan(me)
+        return previous
 
 
-class BeamTrace(Action):
-    """Action for tracing the beam throughout an entire model."""
-
-    def __init__(self, name, **kwargs):
-        super().__init__(name)
-        self.kwargs = kwargs
-        self._info.makes_solution = True
-
-    def do(self, ws):
-        ws.s_prev.add(ws.model.beam_trace(solution_name=self.name, **self.kwargs))
-
-
-class Scale(Action):
-    """Action for scaling simulation outputs by some fixed amount.
-    Included for compatibility with legacy Finesse code. New users
-    should apply any desired scalings manually from Python.
-
-    Parameters
-    ----------
-    detectors : dict
-        A dictionary of `detector name: scaling factor` mappings.
+class Folder(Action):
+    """A Folder action collects a new solution every time the action is called.
+    An example of this is the 'post step' for the `xaxis`. A folder action is
+    made called `post_step` and is passed to a function which will `do` it
+    multiple times. After each step the specificed action is called and its
+    solution will be added to the folder.
     """
 
-    def __init__(self, name, scales, **kwargs):
+    def __init__(self, name, action, solution):
         super().__init__(name)
-        self.kwargs = kwargs
-        self._info.makes_solution = False
-        self.scales = scales
+        self.action = action
+        self.folder_solution = BaseSolution(name)
+        solution.add(self.folder_solution)
 
-    def do(self, ws):
-        sol = ws.s_prev[-1]
-        for det, fac in self.scales.items():
-            sol._outputs[det][()] *= fac
+    def _do(self, state):
+        sol = state.apply(self.action)
+        if sol:
+            self.folder_solution.add(sol)
+
+    def _requests(self, model, memo, first=True):
+        return self.action._requests(model, memo)
 
 
-class ABCD(Action):
-    """Action to compute a composite ABCD matrix over a given path of a model."""
+class Parallel(Action):
+    def __init__(self, *actions):
+        super().__init__("parallel", True)
+        self.actions = actions
 
-    def __init__(self, name, **kwargs):
+    def _do(self, state):
+        sols = []
+        for action in self.actions:
+            # Need to loop through all the actions that we want to run
+            # And build new states to feed into them.
+            newstate = state._split()
+            if not action.analysis_state_manager:
+                # If the next action is managing the state then it should either
+                # be building a simulation or passing the state on to something that
+                # does. If the next action isn't, like an Xaxis, we should build it
+                # so that it can work with it.
+                rq = action.get_requests(newstate.model)
+                params = tuple(
+                    get_param(newstate.model, _) for _ in rq["changing_parameters"]
+                )
+                newstate._build_model(params, rq["keep_nodes"])
+            sols.append(newstate.apply(action))
+
+        return tuple(sols)
+
+    def _requests(self, model, memo, first=True):
+        # Parallel by it's nature has to deepcopy the model
+        # that has been passed into it, otherwise there will
+        # be all sort of clashes that will be hard to resolve.
+        pass
+
+
+class Noxaxis(Action):
+    """Runs the given model or simulation for a single data point."""
+
+    def __init__(self, name="noxaxis"):
         super().__init__(name)
-        self.kwargs = kwargs
-        self._info.makes_solution = True
 
-    def do(self, ws):
-        ws.s_prev.add(ws.model.ABCD(solution_name=self.name, **self.kwargs))
+    def _do(self, state):
+        sol = BaseSolution(self.name)
+        return sol
+
+    def _requests(self, model, memo, first=True):
+        # Just runs the model in the state that it's in
+        return None
 
 
-class StepParamNDWorkspace(ActionWorkspace):
-    pass
+class Series(Action):
+    def __init__(self, *actions, flatten=True):
+        super().__init__("series", True)
+        self.actions = actions
+        self.flatten = flatten
+
+    def _do(self, state):
+        LOGGER.info(f"Doing action {self}")
+        if state.sim is not None:
+            # Split the state and work on a new model
+            # which will involve rebuilding the current model
+            # state and optimising it for whatever this series
+            # will be performing
+            state = state._split()
+
+        rq = self.get_requests(state.model)
+        params = tuple(get_param(state.model, _) for _ in rq["changing_parameters"])
+        state._build_model(params, rq["keep_nodes"])
+
+        if self.flatten:
+            first = BaseSolution(self.name)
+        else:
+            first = None
+
+        curr_sol = None
+        for i, action in enumerate(self.actions):
+            next_sol = state.apply(action)
+            if self.flatten and next_sol is not None:
+                first.add(next_sol)
+            else:
+                if next_sol and not curr_sol:
+                    first = next_sol  # need to return the first one
+                if next_sol:
+                    if curr_sol:
+                        curr_sol.add(next_sol)
+                    curr_sol = next_sol
+        return first
+
+    def _requests(self, model, memo, first=True):
+        if not first:
+            return
+
+        for action in self.actions:
+            action._requests(model, memo, False)
+
+
+class LogModelAttribute(Action):
+    def __init__(self, *attrs):
+        super().__init__("print_parmeter")
+        self.attrs = attrs
+
+    def _requests(self, model, memo, first=True):
+        pass
+
+    def _do(self, state):
+        LOGGER.info(*(f"{_}={state.model.reduce_get_attr(str(_))}" for _ in self.attrs))
 
 
 class StepParamND(Action):
-    def __init__(self, name, *args, pre_step=None, post_step=None, on_complete=None):
-        super().__init__(name)
+    """An action that a parameter through the values in an array. Any number of
+    parameters/array pairs can be specfied.
 
+    Parameters
+    ----------
+    args : [Parameter, str], array, boolean
+        Expects 3 arguments per axis. The first is a full name of a Parameter or
+        a Parameter object. The second is an array of values to step this
+        parameter over, and lastly a boolean value to say whether this is a
+        relative step from the parameters initial value.
+
+    pre_step : Action, optional
+        An action to perform before the step is computed
+
+    post_step : Action, optional
+        An action to perform after the step is computed
+
+    reset_parameter : boolean, optional
+        When true this action will reset the all the parameters it changed to
+        the values before it ran.
+
+    name : str
+        Name of the action, used to find the solution in the final output.
+    """
+
+    def __init__(
+        self, *args, pre_step=None, post_step=None, reset_parameter=True, name="step"
+    ):
+        super().__init__(name)
         if len(args) % 3 != 0:
             raise Exception(
-                "Arguments must be triplets of parameter, array of "
-                "values to scan over, and offset to array values."
+                f"StepParamND requires triplet of input arguments parameter, array, relative_change not {args}"
             )
-
         self.args = args
-        self._info.parameters_changing = tuple(
-            f"{p.component.name}.{p.name}" if isinstance(p, Parameter) else p
-            for p in args[::3]
-        )
-
-        self.axes = tuple(np.atleast_1d(_) for _ in args[1::3])
-        self.offsets = np.array(args[2::3], dtype=np.float64)
-        self.out_shape = tuple(np.size(_) for _ in self.axes)
-        self._info.makes_solution = True
-
-        LOGGER.info("Scanning parameters %s", list(self._info.parameters_changing))
-
         self.pre_step = pre_step
         self.post_step = post_step
-        self.on_complete = on_complete
+        self.reset_parameter = reset_parameter
 
-    def fill_info(self, p_info):
-        info = self.copy_info()
-        p_info.add(info)
+        def process_input_parameter(p):
+            if isinstance(p, Parameter):
+                return p.full_name
+            elif isinstance(p, ModelElement):
+                return getattr(p, p.default_model_parameter).full_name
+            else:
+                return p
 
+        self.parameters = tuple(process_input_parameter(p) for p in args[::3])
+
+        self.axes = tuple(np.atleast_1d(_).astype(np.float64) for _ in args[1::3])
+        self.relative = np.array(args[2::3], dtype=np.float64)
+        self.out_shape = tuple(np.size(_) for _ in self.axes)
+
+    def _requests(self, model, memo, first=True):
+        memo["changing_parameters"].extend(self.parameters)
         if self.pre_step:
-            Folder("pre_step", self.pre_step).fill_info(info)
+            rq = self.pre_step._requests(model, memo)
         if self.post_step:
-            Folder("post_step", self.post_step).fill_info(info)
-        if self.on_complete:
-            Folder("on_complete", self.on_complete).fill_info(info)
+            rq = self.post_step._requests(model, memo)
 
-    def setup(self, s_prev, sim):
-        ws = StepParamNDWorkspace(s_prev, sim)
-        ws.info = self.copy_info()
-        ws.fn_do = self.do
+    def _do(self, state):
+        if state.model is None:
+            raise Exception("No model was provided")
+        if state.sim is None:
+            raise Exception("No simulation was provided")
 
-        ws.params = tuple(
-            get_param(ws.model, p) for p in self._info.parameters_changing
-        )
-        for p in ws.params:
-            if not p.is_tunable:
-                raise ParameterLocked(
-                    f"{repr(p)} must set as tunable " "before building the simulation"
-                )
-        return ws
+        # Get all the parameters that need to be tuned in this action and
+        # any of its pre/post steps
+        rq = self.get_requests(state.model)
+        all_params = tuple(get_param(state.model, _) for _ in rq["changing_parameters"])
+        # Get the actual parameter for this xaxis
+        params = tuple(get_param(state.model, _) for _ in self.parameters)
 
-    def do(self, ws: StepParamNDWorkspace):
-        ws.sol = ArraySolution(
+        if not all((p.is_tunable for p in all_params)):
+            raise Exception(
+                f"Not all parameters {params} are tunable in this simulation {state.sim}"
+            )
+
+        return self._run(state, *params)
+
+    def _run(self, state, *params):
+        # Record intial values of parameters before we go changing
+        # anything so we can reset them later
+        if self.reset_parameter:
+            initial = tuple(
+                float(param.value) for param in state.sim.tunable_parameters
+            )
+
+        sol = ArraySolution(
             self.name,
-            ws.s_prev,
-            ws.sim.detector_workspaces,
+            None,
+            state.sim.detector_workspaces,
             self.out_shape,
             self.axes,
-            ws.params,
+            params,
         )
-
-        if self.pre_step:
-            ws.pre_step = Folder("pre_step", self.pre_step).setup(ws.sol, ws.sim)
-        else:
-            ws.pre_step = None
-
-        if self.post_step:
-            ws.post_step = Folder("post_step", self.post_step).setup(ws.sol, ws.sim)
-        else:
-            ws.post_step = None
-
-        # Now we loop over the actual simulation and run each point
+        offsets = np.array(params, dtype=np.float64) * self.relative
+        # Make new folder structure in solution if we have any actions
+        # that branch off.
+        pre_step = Folder("pre_step", self.pre_step, sol) if self.pre_step else None
+        post_step = Folder("post_step", self.post_step, sol) if self.post_step else None
         run_axes_scan(
-            ws.sim,
-            self.axes,
-            ws.params,
-            self.offsets,
-            self.out_shape,
-            ws.sol,
-            ws.pre_step,
-            ws.post_step,
+            state, self.axes, params, offsets, self.out_shape, sol, pre_step, post_step,
         )
+        if self.reset_parameter:
+            # Reset all parameters and if we were changing a geometric parameter
+            # reset the beamtrace data to initial state
+            for i, param in zip(initial, state.sim.tunable_parameters):
+                param.value = i
 
-        if self.on_complete:
-            ws = Folder("on_complete", self.on_complete).setup(ws.sol, ws.sim)
-            ws.fn_do(ws)
+            # Ensure the __cvalue of each symbolic parameter gets reset accordingly
+            for param in state.sim.changing_parameters:
+                param._reset_cvalue()
+
+            if any(
+                type(p) is GeometricParameter and p.is_symbolic
+                for p in state.sim.changing_parameters
+            ):
+                state.model._update_symbolic_abcds()
+            # Need to check all changing parameters incase of symbols
+            # if any(type(p) is GeometricParameter for p in state.sim.changing_parameters):
+            #    state.model.beam_trace()
+
+        return sol
 
 
 class Noxaxis(StepParamND):
-    def __init__(self, *, name="noxaxis", **kwargs):
-        super().__init__(name, **kwargs)
+    def __init__(self, pre_step=None, post_step=None, name="noxaxis"):
+        super().__init__(name=name, pre_step=None, post_step=None)
 
 
 class XNaxis(StepParamND):
     def __init__(
-        self, name, *args, pre_step=None, post_step=None, on_complete=None,
+        self, *args, relative=False, pre_step=None, post_step=None, name="XNaxis"
     ):
-        if len(args) % 6 != 0:
+        if len(args) % 5 != 0:
             raise Exception(
-                "XNaxis arguments must come in groups of six: parameter, mode, start, stop, steps, offset"
+                f"XNaxis arguments must come in groups of five: parameter, mode, start, stop, steps not {args}"
             )
 
-        self.N = len(args) // 6
+        self.N = len(args) // 5
 
         if self.N == 0:
             raise Exception("XNaxis requires at least one axis to be specified")
@@ -300,46 +564,14 @@ class XNaxis(StepParamND):
         self.__set_args = args
         new_args = []
 
-        for i in range(0, len(args), 6):
+        for i in range(0, len(args), 5):
             new_args.append(args[i + 0])
             new_args.append(
                 get_sweep_array(args[i + 2], args[i + 3], args[i + 4], args[i + 1])
             )
-            new_args.append(args[i + 5])
+            new_args.append(relative)
 
-        super().__init__(
-            name,
-            *new_args,
-            pre_step=pre_step,
-            post_step=post_step,
-            on_complete=on_complete,
-        )
-
-    # def setup(self, s_prev, sim):
-    #     # If the model has locks, set them up to happen on the
-    #     # pre-step of StepParamND action
-    #     if len(sim.model.locks) > 0:
-    #         self.pre_step = RunLocks(*sim.model.locks)
-
-    #     return super().setup(s_prev, sim)
-
-    def do(self, ws: StepParamNDWorkspace):
-        model = ws.sim.model.deepcopy()
-
-        params = (
-            get_param(model, pstr) for pstr in ws.info.get_all_parameters_changing()
-        )
-
-        try:
-            for p in params:
-                p.is_tunable = True
-
-            with model.built():
-                super().do(ws)
-
-        finally:
-            for p in params:
-                p.is_tunable = False
+        super().__init__(*new_args, pre_step=pre_step, post_step=post_step, name=name)
 
     def __getattr__(self, key):
         res = re.match("(parameter|mode|start|stop|steps|offset)([0-9]*)", key)
@@ -368,24 +600,6 @@ class XNaxis(StepParamND):
 
 
 class Xaxis(XNaxis):
-    """Scans a parameter between two points for a number of steps.
-
-    Parameters
-    ----------
-    param : :class:`.Parameter`
-        Parameter of component to scan.
-    mode : str
-        'lin' or 'log' for linear or logarithmic step sizes.
-    start, stop : float
-        Start and end values of the scan.
-    steps : int
-        Number of steps between start and end.
-    offset : float, optional
-        Offset to scanned values. For a given xaxis point, `param` will be set to `x[i] + offset`.
-    name : str, optional
-        Name used for storage of the results; defaults to "xaxis".
-    """
-
     def __init__(
         self,
         parameter,
@@ -393,24 +607,21 @@ class Xaxis(XNaxis):
         start,
         stop,
         steps,
-        *,
-        offset=False,
+        relative=False,
         pre_step=None,
         post_step=None,
-        on_complete=None,
         name="xaxis",
     ):
         super().__init__(
-            name,
             parameter,
             mode,
             start,
             stop,
             steps,
-            offset,
+            relative=relative,
             pre_step=pre_step,
             post_step=post_step,
-            on_complete=on_complete,
+            name=name,
         )
 
 
@@ -427,31 +638,26 @@ class X2axis(XNaxis):
         start2,
         stop2,
         steps2,
-        *,
-        offset1=False,
-        offset2=False,
+        relative=False,
         pre_step=None,
         post_step=None,
-        on_complete=None,
         name="x2axis",
     ):
         super().__init__(
-            name,
             parameter1,
             mode1,
             start1,
             stop1,
             steps1,
-            offset1,
             parameter2,
             mode2,
             start2,
             stop2,
             steps2,
-            offset2,
+            relative=relative,
             pre_step=pre_step,
             post_step=post_step,
-            on_complete=on_complete,
+            name=name,
         )
 
 
@@ -473,189 +679,147 @@ class X3axis(XNaxis):
         start3,
         stop3,
         steps3,
-        *,
-        offset1=False,
-        offset2=False,
-        offset3=False,
+        relative=False,
         pre_step=None,
         post_step=None,
-        on_complete=None,
         name="x3axis",
     ):
         super().__init__(
-            name,
             parameter1,
             mode1,
             start1,
             stop1,
             steps1,
-            offset1,
             parameter2,
             mode2,
             start2,
             stop2,
             steps2,
-            offset2,
             parameter3,
             mode3,
             start3,
             stop3,
             steps3,
-            offset3,
+            relative=relative,
             pre_step=pre_step,
             post_step=post_step,
-            on_complete=on_complete,
+            name=name,
         )
 
 
-class Serial(Action):
-    def __init__(self, *args):
-        super().__init__(self.__class__.__name__)
-        self.args = args
-
-    def fill_info(self, p_info):
-        info = self.copy_info()
-        p_info.add(info)
-        p_info = info
-        for arg in self.args:
-            arg.fill_info(p_info)
-            if len(p_info.children) == 0:
-                raise Exception("Analysis information object should have been made")
-
-    def setup(self, s_prev, sim):
-        ws = ActionWorkspace(s_prev, sim)
-        ws.wss = []
-        ws.fn_do = self.do
-        curr_children = len(ws.s_prev.children)
-        # Here we get workspaces for each of the
-        # actions we need to run
-        for arg in self.args:
-            ws.wss.append(arg.setup(s_prev, sim))
-            if len(ws.s_prev.children) > curr_children:
-                # If a solution was made and added as a child in the previous coroutine
-                # then that becomes the next solution in the serial chain
-                s_prev = ws.s_prev.children[-1]
-        return ws
-
-    def do(self, ws):
-        for _ in ws.wss:
-            _.fn_do(_)
-
-
-class Folder(Action):
-    def __init__(self, name, action):
-        super().__init__(name)
-        self.action = action
-        self.folder = None
-
-    def fill_info(self, p_info):
-        info = self.copy_info()
-        p_info.add(info)
-        self.action.fill_info(info)
-        self.folder = None
-
-    def setup(self, s_prev, sim):
-        ws = ActionWorkspace(s_prev, sim)
-        ws.folder = BaseSolution(self.name, ws.s_prev)
-        ws.action_ws = self.action.setup(ws.folder, sim)
-        ws.fn_do = self.do
-        return ws
-
-    def do(self, ws):
-        ws.action_ws.fn_do(ws.action_ws)
-
-
-class Plot(Action):
+class RunLocksSolution(BaseSolution):
     def __init__(self, *args, **kwargs):
-        super().__init__(self.__class__.__name__)
-        self.args = args
-        self.kwargs = kwargs
+        super().__init__(*args, **kwargs)
+        self.iters = 0
+        self.results = None
+        self.lock_names = ()
 
-    def do(self, s_prev, model):
-        while type(s_prev) is BaseSolution:
-            s_prev = s_prev.parent
 
-        if s_prev is not None and hasattr(s_prev, "plot"):
-            s_prev.plot()
+class RunLocks(Action):
+    def __init__(
+        self, *locks, exception_on_fail=True, max_iterations=10000, name="run locks"
+    ):
+        super().__init__(name)
+        self.locks = tuple((l if isinstance(l, str) else l.name) for l in locks)
+        self.max_iterations = max_iterations
+        self.exception_on_fail = exception_on_fail
+
+    def _do(self, state):
+        if state.sim is None:
+            raise Exception("Simulation has not been built")
+        if not isinstance(state.sim, finesse.simulations.CarrierSignalMatrixSimulation):
+            raise NotImplementedError()
+
+        recompute = True
+
+        if len(self.locks) == 0:
+            locks = state.model.locks
         else:
-            print(f"No plot method found in {s_prev}")
+            locks = tuple(state.model.elements[name] for name in self.locks)
 
-
-class Printer(Action):
-    def __init__(self):
-        super().__init__(self.__class__.__name__,)
-
-    def do(self, ws):
-        s_prev, model = ws.s_prev, ws.model
-        print(s_prev, model)
-
-
-class PrintModel(Action):
-    def __init__(self):
-        super().__init__(self.__class__.__name__)
-
-    def do(self, ws):
-        print(ws.model)
-
-
-class PrintSolution(Action):
-    def __init__(self):
-        super().__init__(self.__class__.__name__)
-
-    def do(self, ws):
-        print(ws.s_prev)
-
-
-class PrintAttr(Action):
-    def __init__(self, *args):
-        super().__init__(self.__class__.__name__)
-        self.args = args
-
-    def do(self, ws):
-        print(*(f"{_}={ws.model.reduce_get_attr(_)}" for _ in self.args))
-
-
-class ReprAttr(Action):
-    def __init__(self, *args):
-        super().__init__(self.__class__.__name__)
-        self.args = args
-
-    def do(self, ws):
-        print(*(f"{_}={repr(ws.model.reduce_get_attr(_))}" for _ in self.args))
-
-
-class Parallel(Action):
-    def __init__(self, *args):
-        super().__init__(self.__class__.__name__)
-        self.args = args
-
-    def fill_info(self, p_info):
-        info = self.copy_info()
-        p_info.add(info)
-
-        for arg in self.args:
-            arg.fill_info(info)
-
-        # probe each parallel path and get what parameters will
-        # be changing
-        self.params_changing = (
-            child.get_all_parameters_changing() for child in info.children
+        out_wss = set(  # workspaces can be in both lists
+            (*state.sim.readout_workspaces, *state.sim.detector_workspaces)
         )
 
-    def do(self, s_prev, MODEL):
-        for arg, pc in zip(self.args, self.params_changing):
-            model = deepcopy(MODEL)
+        dws = tuple(
+            next(
+                filter(lambda x: x.oinfo.name == lock.error_signal.name, out_wss,),
+                None,
+            )
+            for lock in locks
+        )
 
-            params = (get_param(model, pstr) for pstr in pc)
+        N = len(locks)
+        # Store initial parameters incase of failure so we can reset the model
+        initial_parameters = tuple(float(lock.feedback) for lock in locks)
 
-            for p in params:
-                p.is_tunable = True
+        sol = RunLocksSolution(self.name)
+        sol.iters = -1
+        sol.results = np.zeros((len(locks), 2, self.max_iterations + 1))
+        sol.lock_names = tuple(lock.name for lock in locks)
 
-            with model.built():
-                arg.do(s_prev, model)
+        while recompute and sol.iters < self.max_iterations:
+            sol.iters += 1
+            state.sim.run_carrier()
+            recompute = False
+            for i in range(N):
+                if not locks[i].disabled:
+                    acc = locks[i].accuracy
+                    res = dws[i].get_output() - locks[i].offset
+                    sol.results[i, 0, sol.iters] = res
+                    if not (-acc <= res <= acc):
+                        # We'll need to recompute the carrier sim
+                        recompute = True
+                        feedback = locks[i].gain * res
+                        locks[i].feedback.value += feedback
+                        sol.results[i, 1, sol.iters] = feedback
 
-            for p in params:
-                p.is_tunable = False
+        if recompute is True:
+            if self.exception_on_fail:
+                raise Exception("Locks failed: max iterations reached")
+            else:
+                LOGGER.warn("Locks failed")
+                for lock, value in zip(locks, initial_parameters):
+                    lock.feedback.value = value
+        return sol
+
+    def _requests(self, model, memo, first=True):
+        if len(self.locks) == 0:
+            # If none given lock everything
+            for lock in model.locks:
+                memo["changing_parameters"].append(lock.feedback.full_name)
+        else:
+            for name in self.locks:
+                if name not in model.elements:
+                    raise Exception(f"Model {model} does not have a lock called {name}")
+                memo["changing_parameters"].append(
+                    model.elements[name].feedback.full_name
+                )
+
+
+class Scale(Action):
+    """Action for scaling simulation outputs by some fixed amount.
+    Included for compatibility with legacy Finesse code. New users
+    should apply any desired scalings manually from Python.
+
+    Parameters
+    ----------
+    detectors : dict
+        A dictionary of `detector name: scaling factor` mappings.
+    """
+
+    def __init__(self, scales: dict, **kwargs):
+        super().__init__(None)
+        self.kwargs = kwargs
+        self.scales = scales
+
+    def _requests(self, model, memo, first=True):
+        pass
+
+    def _do(self, state):
+        sol = state.previous_solution
+        for det, fac in self.scales.items():
+            sol._outputs[det][()] *= fac
 
 
 class Debug(Action):
@@ -663,7 +827,10 @@ class Debug(Action):
         super().__init__(name)
         self.cancel = False
 
-    def do(self, s_prev, model):
+    def _requests(self, model, memo, first=True):
+        pass
+
+    def do(self, state):
         if not self.cancel:
             from IPython.terminal.embed import InteractiveShellEmbed
 
@@ -684,69 +851,288 @@ class Debug(Action):
             self.shell()
 
 
-class RunLocksWorkspace(ActionWorkspace):
-    pass
-
-
-class RunLocks(Action):
-    def __init__(self, *locks, name="run_locks", max_iterations=10000):
+class ABCD(Action):
+    def __init__(self, name="abcd"):
         super().__init__(name)
-        # Here we setup what this type of action will do
-        self.locks = tuple(l.name for l in locks)
-        self.num_locks = len(self.locks)
-        self.max_iterations = max_iterations
-        self._info.makes_a_solution = False
-        self._info.empty = True
-        self._info.parameters_changing = tuple(l.feedback.full_name for l in locks)
 
-    def fill_info(self, p_info):
-        p_info.add(self.copy_info())
+    def _requests(self, model, memo, first=True):
+        pass
 
-    def setup(self, s_prev, sim):
-        ws = RunLocksWorkspace(s_prev, sim)
-        ws.locks = tuple(sim.model.elements[l] for l in self.locks)
-        ws.det_ws = [None,] * self.num_locks
+    def _do(self, state):
+        raise NotImplementedError()
 
-        for i, l in enumerate(ws.locks):
-            for j, d in enumerate(sim.model.detectors):
-                if l.error_signal.name == d.name:
-                    ws.det_ws[i] = sim.detector_workspaces[j]
 
-        if any(_ is None for _ in ws.det_ws):
-            raise Exception("Could not find detector workspaces for all locks")
+class BeamTrace(Action):
+    def __init__(self, name="abcd", **kwargs):
+        super().__init__(name)
+        self.kwargs = kwargs
 
-        ws.info = self.copy_info()
-        ws.s_prev = s_prev
-        ws.fn_do = do_lock
-        ws.params = tuple(
-            get_param(sim.model, p) for p in self._info.parameters_changing
+    def _requests(self, model, memo, first=True):
+        pass
+
+    def _do(self, state):
+        raise NotImplementedError()
+
+
+class Plot(Action):
+    def __init__(self, name="abcd"):
+        super().__init__(name)
+
+    def _requests(self, model, memo, first=True):
+        pass
+
+    def _do(self, state):
+        raise NotImplementedError()
+
+
+class Printer(Action):
+    def __init__(self, name="printer"):
+        super().__init__(name)
+
+    def _requests(self, model, memo, first=True):
+        pass
+
+    def _do(self, state):
+        raise NotImplementedError()
+
+
+class PrintModel(Action):
+    def __init__(self, name="print_model"):
+        super().__init__(name)
+
+    def _requests(self, model, memo, first=True):
+        pass
+
+    def _do(self, state):
+        print(state.model)
+
+
+class PrintModelAttr(Action):
+    def __init__(self, *args):
+        super().__init__(self.__class__.__name__)
+        self.args = args
+
+    def _requests(self, model, memo, first=True):
+        pass
+
+    def _do(self, state):
+        print(*(f"{_}={state.model.reduce_get_attr(_)}" for _ in self.args))
+
+
+class FrequencyResponseSolution(BaseSolution):
+    def __getitem__(self, key):
+        try:
+            key = np.atleast_1d(key).tolist()
+            inp_key = slice(None, None, None)
+            out_key = slice(None, None, None)
+
+            for k in key:
+                _k = np.atleast_1d(k)
+                if all(_ in self.inputs for _ in _k):
+                    inp_key = tuple(self.inputs.index(_) for _ in _k)
+                if all(_ in self.outputs for _ in _k):
+                    out_key = tuple(self.outputs.index(_) for _ in _k)
+
+            slices = (slice(None, None, None), inp_key, out_key)
+            return self.out[slices].squeeze()
+        except (ValueError, IndexError, TypeError):
+            return super().__getitem__(key)
+
+    def plot(self, *dofs, max_width=12):
+        import matplotlib.pyplot as plt
+
+        if len(dofs) == 0:
+            dofs = self.inputs
+
+        dofs = np.atleast_1d(dofs)
+        N = len(dofs)
+        W = min(4, max_width / N)
+        fig, axs = plt.subplots(1, N, figsize=(W * N, 3.5), squeeze=False, sharey=True)
+        for i, dof in enumerate(dofs):
+            axs[0, i].loglog(self.f, abs(self[dof]))
+            axs[0, i].legend(self.outputs)
+            axs[0, i].set_xlabel("Frequency [Hz]")
+            axs[0, i].set_title(dof)
+
+        axs[0, 0].set_ylabel("W/DOF")
+        plt.tight_layout()
+
+        return fig, axs
+
+
+class FrequencyResponse(Action):
+    """Computes the frequency response of a signal injceted at various nodes
+    to compute transfer functions to multiple output nodes.
+    Inputs and outputs should be electrical or mechanical nodes. It does this in an
+    efficient way by using the same model and solving for multiple RHS input vectors.
+
+    This action does not alter the model state.
+
+    Parameters
+    ----------
+    f : array, double
+        Frequencies to compute the transfer functions over
+    inputs : iterable[str or Element]
+        Mechanical or electrical node to inject signal at
+    outputs : iterable[str or Element]
+        Mechanical or electrical nodes to measure output at
+    open_loop : bool, optional
+        Computes open loop transfer functions if the system has closed
+    name : str, optional
+        Solution name
+
+    Examples
+    --------
+    Here we measure a set of transfer functions from DARM and CARM
+    to four readouts for a particular `model`,
+
+    >>> sol = FrequencyResponse(np.geomspace(0.1, 50000, 100),
+    ...         ('DARM', 'CARM'),
+    ...         ('AS.DC', 'AS45.I', 'AS45.Q', 'REFL9.I'),
+    ... ).run(model)
+
+    Single inputs and outputs can also be specified
+
+    >>> FrequencyResponse(np.geomspace(0.1, 50000, 100), 'DARM', AS.DC').run(model)
+
+    The transfer functions can then be accessed like a 2D array by name,
+    the ordering of inputs to outputs does not matter.
+
+    >>> sol['DARM'] # DARM to all outputs
+    >>> sol['DARM', 'AS.DC'] # DARM to AS.DC
+    >>> sol['DARM', ('AS.DC', 'AS45.I')]
+    >>> sol['AS.DC'] # All inputs to AS.DC readout
+    """
+
+    def __init__(self, f, inputs, outputs, *, open_loop=False, name="inject"):
+        super().__init__(name)
+        if isinstance(inputs, str):
+            inputs = (inputs,)
+        if isinstance(outputs, str):
+            outputs = (outputs,)
+        self.f = np.array(f, dtype=np.float64)
+
+        def process(x):
+            if type(x) is not str:
+                return x.full_name
+            return x
+
+        self.inputs = list(process(i) for i in inputs)
+        self.outputs = list(process(o) for o in outputs)
+        self.open_loop = open_loop
+
+    def _do(self, state):
+        input_rhs_indices = np.zeros(len(self.inputs), dtype=int)
+        output_rhs_indices = np.zeros(len(self.outputs), dtype=int)
+
+        for i, node in enumerate(state.name_to_elec_mech_nodes(self.inputs)):
+            input_rhs_indices[i] = state.sim.signal.field(node, 0, 0)
+        for i, node in enumerate(state.name_to_elec_mech_nodes(self.outputs)):
+            output_rhs_indices[i] = state.sim.signal.field(node, 0, 0)
+
+        sol = FrequencyResponseSolution(self.name)
+        sol.f = self.f
+        sol.inputs = self.inputs
+        sol.outputs = self.outputs
+        sol.out = run_fsig_sweep(
+            state.sim,
+            self.f,
+            input_rhs_indices,
+            output_rhs_indices,
+            None,
+            self.open_loop,
         )
-        ws.max_iterations = self.max_iterations
+        return sol
 
-        for p in ws.params:
-            if not p.is_tunable:
-                raise ParameterLocked(
-                    f"{repr(p)} must set as tunable " "before building the simulation"
-                )
-        return ws
+    def _requests(self, model, memo, first=True):
+        memo["changing_parameters"].append("fsig.f")
+        memo["keep_nodes"].extend(self.inputs)
+        memo["keep_nodes"].extend(self.outputs)
 
 
-def do_lock(ws: RunLocksWorkspace):
-    recompute = True
-    iters = 0
-    while recompute and iters < ws.max_iterations:
-        iters += 1
-        ws.sim.run_carrier()
-        recompute = False
-        for i, dws in enumerate(ws.det_ws):
-            acc = ws.locks[i].accuracy
-            res = dws.get_output()
+##########################################################################################
+##########################################################################################
+##########################################################################################
+##########################################################################################
 
-            if not (-acc <= res <= acc):
-                # We'll need to recompute the carrier sim
-                recompute = True
-                gain = ws.locks[i].gain
-                ws.locks[i].feedback.value += gain * res
+# class BeamTrace(Action):
+#     """Action for tracing the beam throughout an entire model."""
 
-    if recompute is True:
-        raise Exception("Locks failed")
+#     def __init__(self, name, **kwargs):
+#         super().__init__(name)
+#         self.kwargs = kwargs
+#         self._info.makes_solution = True
+
+#     def do(self, ws):
+#         ws.s_prev.add(ws.model.beam_trace(solution_name=self.name, **self.kwargs))
+
+
+# class ABCD(Action):
+#     """Action to compute a composite ABCD matrix over a given path of a model."""
+
+#     def __init__(self, name, **kwargs):
+#         super().__init__(name)
+#         self.kwargs = kwargs
+#         self._info.makes_solution = True
+
+#     def do(self, ws):
+#         ws.s_prev.add(ws.model.ABCD(solution_name=self.name, **self.kwargs))
+
+
+# class Plot(Action):
+#     def __init__(self, *args, **kwargs):
+#         super().__init__(self.__class__.__name__)
+#         self.args = args
+#         self.kwargs = kwargs
+
+#     def do(self, s_prev, model):
+#         while type(s_prev) is BaseSolution:
+#             s_prev = s_prev.parent
+
+#         if s_prev is not None and hasattr(s_prev, "plot"):
+#             s_prev.plot()
+#         else:
+#             print(f"No plot method found in {s_prev}")
+
+
+# class Printer(Action):
+#     def __init__(self):
+#         super().__init__(self.__class__.__name__,)
+
+#     def do(self, ws):
+#         s_prev, model = ws.s_prev, ws.model
+#         print(s_prev, model)
+
+
+# class PrintModel(Action):
+#     def __init__(self):
+#         super().__init__(self.__class__.__name__)
+
+#     def do(self, ws):
+#         print(ws.model)
+
+
+# class PrintSolution(Action):
+#     def __init__(self):
+#         super().__init__(self.__class__.__name__)
+
+#     def do(self, ws):
+#         print(ws.s_prev)
+
+
+# class PrintAttr(Action):
+#     def __init__(self, *args):
+#         super().__init__(self.__class__.__name__)
+#         self.args = args
+
+#     def do(self, ws):
+#         print(*(f"{_}={ws.model.reduce_get_attr(_)}" for _ in self.args))
+
+
+# class ReprAttr(Action):
+#     def __init__(self, *args):
+#         super().__init__(self.__class__.__name__)
+#         self.args = args
+
+#     def do(self, ws):
+#         print(*(f"{_}={repr(ws.model.reduce_get_attr(_))}" for _ in self.args))

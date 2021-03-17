@@ -19,7 +19,7 @@ ALLSPHINXOPTS   = -d $(BUILDDIR)/doctrees $(PAPEROPT_$(PAPER)) $(SPHINXOPTS)
 help:
 	@$(SPHINXBUILD) -M help "$(SOURCEDIR)" "$(BUILDDIR)" $(SPHINXOPTS) $(O)
 
-.PHONY: help clean apipages html latex latexpdf man epub text
+.PHONY: help clean apipages html latex latexpdf man epub text htmlfast htmlsingleproc
 
 clean:
 	-rm -f .apipages
@@ -34,21 +34,35 @@ clean:
 apipages: .apipages
 
 html_build: apipages
-	$(SPHINXBUILD) -M html $(SOURCEDIR) $(BUILDDIR) $(ALLSPHINXOPTS)
+	$(SPHINXBUILD) -M html $(SOURCEDIR) $(BUILDDIR) $(ALLSPHINXOPTS) -t html
 	@echo
 	@echo "Build finished. The HTML pages are in $(BUILDDIR)/html."
 
 html: html_build
 
-latex_build: apipages
-	$(SPHINXBUILD) -M latex $(SOURCEDIR) $(BUILDDIR) $(ALLSPHINXOPTS)
+htmlfast_build:
+	$(SPHINXBUILD) -M html $(SOURCEDIR) $(BUILDDIR) $(ALLSPHINXOPTS) -t htmlfast
+	@echo
+	@echo "Build finished. The HTML pages are in $(BUILDDIR)/html."
+
+htmlfast: htmlfast_build
+
+htmlsingleproc_build: apipages
+	$(SPHINXBUILD) -M html $(SOURCEDIR) $(BUILDDIR) $(sed "s/-j auto//g" <<< $(ALLSPHINXOPTS)) -t htmlsingleproc
+	@echo
+	@echo "Build finished. The HTML pages are in $(BUILDDIR)/html."
+
+htmlsingleproc: htmlsingleproc_build
+
+latex_build:
+	$(SPHINXBUILD) -M latex $(SOURCEDIR) $(BUILDDIR) $(ALLSPHINXOPTS) -t latex
 	@echo
 	@echo "Build finished. The LaTeX files are in $(BUILDDIR)/latex."
 
 latex: latex_build
 
-latexpdf_build: apipages
-	$(SPHINXBUILD) -M latex $(SOURCEDIR) $(BUILDDIR) $(ALLSPHINXOPTS)
+latexpdf_build:
+	$(SPHINXBUILD) -M latex $(SOURCEDIR) $(BUILDDIR) $(ALLSPHINXOPTS) -t latex
 	@echo
 	@echo "Build finished. The LaTeX files are in $(BUILDDIR)/latex."
 	@echo "Running make on the LaTeX files in $(BUILDDIR)/latex..."

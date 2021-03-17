@@ -19,10 +19,10 @@ def mirror_radiation_pressure_single_side_model(model):
         ad upper s1.p1.o &fsig.f
         ad lower s1.p1.o -&fsig.f
 
-        fsig 0.1
         sgen sig l1.amp.i 0.1
 
-        xaxis sig.f log 0.1 1e7 400
+        fsig(0.1)
+        xaxis(sig.f, log, 0.1, 1e7, 400)
     """
     )
 
@@ -44,10 +44,10 @@ def mirror_radiation_pressure_two_sides_one_modulation_model(model):
         ad upper s2.p2.o &fsig.f
         ad lower s2.p2.o -&fsig.f
 
-        fsig 0.1
         sgen sig l1.amp.i 0.1
 
-        xaxis sig.f log 0.1 1e7 400
+        fsig(0.1)
+        xaxis(sig.f, log, 0.1, 1e7, 400)
     """
     )
 
@@ -72,11 +72,11 @@ def mirror_radiation_pressure_two_sides_two_modulations_model(model):
         ad upper_right s2.p2.o &fsig.f
         ad lower_right s2.p2.o -&fsig.f
 
-        fsig 0.1
         sgen sig1 l1.amp.i 0.1
         sgen sig2 l2.amp.i 0.1 phase=29
 
-        xaxis fsig.f log 0.1 1e7 400
+        fsig(0.1)
+        xaxis(fsig.f, log, 0.1, 1e7, 400)
     """
     )
 
@@ -277,11 +277,11 @@ def beamsplitter_radiation_pressure_single_side_model(model):
         ad upper s2.p2.o &fsig.f
         ad lower s2.p2.o -&fsig.f
 
-        fsig 0.1
         sgen sig l1.amp.i 0.1
 
-        xaxis fsig.f log 0.1 1e7 400
-    """
+        fsig(0.1)
+        xaxis(fsig.f, log, 0.1, 1e7, 400)
+        """
     )
 
     return model
@@ -306,10 +306,10 @@ def beamsplitter_radiation_pressure_two_sides_one_modulation_model(model):
         ad upper sout.p2.o &fsig.f
         ad lower sout.p2.o -&fsig.f
 
-        fsig 0.1
         sgen sig l1.amp.i 0.1
 
-        xaxis fsig.f log 0.1 1e7 400
+        fsig(0.1)
+        xaxis(fsig.f, log, 0.1, 1e7, 400)
     """
     )
 
@@ -342,11 +342,11 @@ def beamsplitter_radiation_pressure_two_sides_two_modulations_model(model):
         ad upper_right sout_right.p2.o &fsig.f
         ad lower_right sout_right.p2.o -&fsig.f
 
-        fsig 0.1
         sgen sig1 l1.amp.i 0.1
         sgen sig2 l2.amp.i 0.1 phase=29
 
-        xaxis fsig.f log 0.1 1e7 400
+        fsig(0.1)
+        xaxis(fsig.f, log, 0.1, 1e7, 400)
     """
     )
 

@@ -11,19 +11,26 @@ Author: Sean Leavey
 import abc
 from textwrap import indent
 from collections import defaultdict
-from collections.abc import Callable
-from inspect import isclass, getabsfile
+from inspect import getabsfile
 from docutils.statemachine import ViewList
 from sphinx import addnodes
-from sphinx.ext.autodoc import bool_option
 from sphinx.directives import ObjectDescription
 from sphinx.domains import Domain, Index
 from sphinx.roles import XRefRole
 from sphinx.util.nodes import make_refnode
 from numpydoc.docscrape_sphinx import get_doc_object
 from finesse.script.spec import KatSpec
+from finesse.script.generator import KatSyntaxUnparser
 
-__version__ = "0.4.0"
+__version__ = "0.5.0"
+
+_SPEC = KatSpec()
+_SYNTAXGEN = KatSyntaxUnparser()
+
+
+def kat_syntax(adapter):
+    """Build kat syntax string for `adapter`."""
+    return _SYNTAXGEN.syntax(adapter)
 
 
 class InstructionDirective(ObjectDescription, metaclass=abc.ABCMeta):
@@ -33,20 +40,17 @@ class InstructionDirective(ObjectDescription, metaclass=abc.ABCMeta):
 
     has_content = True
     required_arguments = 1
-    option_spec = {"show_short_syntax": bool_option}
-
-    spec = KatSpec()
 
     # Compatibility setting with numpydoc's numpydoc_use_blockquotes.
     USE_BLOCKQUOTES = True
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.adapter = self.spec.directives[self.arguments[0]]
+        self.adapter = _SPEC.directives[self.arguments[0]]
 
     @property
     def doc_obj(self):
-        return get_doc_object(self.adapter.docstring_type)
+        return get_doc_object(self.adapter.call_signature_type)
 
     @property
     def other_aliases(self):
@@ -73,7 +77,7 @@ class InstructionDirective(ObjectDescription, metaclass=abc.ABCMeta):
         documentation tooling.
         """
         # The source file and line mapping (used to report errors with the source text).
-        source = getabsfile(self.adapter.docstring_type)
+        source = getabsfile(self.adapter.call_signature_type)
         lines = []
         items = []
 
@@ -113,10 +117,6 @@ class InstructionDirective(ObjectDescription, metaclass=abc.ABCMeta):
         required_params = []
         optional_params = []
 
-        show_full = "show_short_syntax" not in self.options
-
-        ptype = self.adapter.ptype
-
         for param_name, param_type, param_doc in self.doc_obj["Parameters"]:
             # Join together lines of pdoc.
             if param_doc:
@@ -142,7 +142,7 @@ class InstructionDirective(ObjectDescription, metaclass=abc.ABCMeta):
         add_text("\n\n")
         add_text("::")
         add_text("\n\n")
-        add_text(indent(f"{self.adapter.syntax(full=show_full)}", "  ",))
+        add_text(indent(f"{kat_syntax(self.adapter)}", "  ",))
         add_text("\n\n")
 
         # Add parameters.
@@ -157,30 +157,6 @@ class InstructionDirective(ObjectDescription, metaclass=abc.ABCMeta):
             add_text("\n")
             alias_list = ", ".join([f"``{alias}``" for alias in other_aliases])
             add_text(indent(alias_list, "  "))
-            add_text("\n\n")
-
-        # Add Python class.
-        if isclass(ptype):
-            add_text(":Corresponding Python Class:")
-            add_text("\n\n")
-            add_text(indent(f":py:class:`~{ptype.__module__}.{ptype.__name__}`", "  "))
-            add_text("\n\n")
-        elif isinstance(ptype, Callable):  # For functions.
-            add_text(":Corresponding Python Function:")
-            add_text("\n\n")
-            add_text(
-                indent(f":py:meth:`~{ptype.__module__}.{ptype.__qualname__}`", "  ")
-            )
-            add_text("\n\n")
-        elif isinstance(ptype, property):
-            add_text(":Corresponding Python Property:")
-            add_text("\n\n")
-            add_text(
-                indent(
-                    f":py:attr:`~{ptype.fget.__module__}.{ptype.fget.__qualname__}`",
-                    "  ",
-                )
-            )
             add_text("\n\n")
 
         return lines, items

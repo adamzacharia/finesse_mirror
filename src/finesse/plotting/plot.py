@@ -596,7 +596,11 @@ class Plotter:
                     )
 
     def __plot_1D(self, det_type, dets, logx, logy, degrees, figures, allfigs=None):
-        fig = Plotter.plt.figure()
+        fig = figures.get(det_type)
+        if fig is None:
+            fig = Plotter.plt.figure()
+        else:
+            Plotter.plt.figure(fig.number)
 
         mag_and_phase = (
             allfigs is None
@@ -1098,6 +1102,7 @@ class Plotter:
         degrees=True,
         cmap=None,
         show=True,
+        _test_fig_handles=None,
     ):
         r"""Plots the outputs from the specified `detectors` of a given solution `out`, or all
         detectors in the executed model if `detectors` is `None`.
@@ -1184,7 +1189,9 @@ class Plotter:
         Returns
         -------
         figures : dict
-            A dictionary of `type(detector) : figures` mappings.
+            A dictionary mapping `type(detector)` and detector names to corresponding
+            :class:`~matplotlib.Figure` objects. Note that some keys, i.e. those of each
+            `type(detector)` and the names of the detectors of that type, share the same values.
 
         animations : dict
             A dictionary of `detector.name : animation` mappings.
@@ -1215,7 +1222,7 @@ class Plotter:
         if cmap is None:
             cmap = Plotter.plt.get_cmap()
 
-        figures = {}
+        figures = _test_fig_handles or {}
         animations = {}
 
         self.__handle_beam_property_plotting(

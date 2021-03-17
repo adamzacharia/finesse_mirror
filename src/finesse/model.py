@@ -14,13 +14,14 @@ import networkx as nx
 import logging
 from contextlib import contextmanager
 
-from finesse.config import FinesseConfig
+from finesse.config import config_instance
 from finesse.constants import values as constants
 from finesse.cymath.complex import ceq
 from finesse.cymath.gaussbeam import transform_q
 from finesse.components import (
     Port,
     Node,
+    NodeDirection,
     Connector,
     Space,
     Surface,
@@ -31,9 +32,11 @@ from finesse.components import (
     Wire,
     Joint,
     Gauss,
+    Readout,
 )
-from finesse.components.node import NodeType, OpticalNode
+from finesse.components.dof import DegreeOfFreedom
 from finesse.components.general import CouplingType
+from finesse.components.node import NodeType, OpticalNode
 from finesse.components.trace_dependency import TraceDependency
 import finesse.detectors as detectors
 from finesse.element import ModelElement
@@ -42,6 +45,7 @@ from finesse.exceptions import (
     NodeException,
     ComponentNotConnected,
     BeamTraceException,
+    ModelAttributeError,
 )
 from finesse.freeze import canFreeze, Freezable
 from finesse.gaussian import BeamParam
@@ -70,13 +74,13 @@ class IOMatrix:
     def __init__(self, model):
         self._model = model
         self._terms = {}
-    
+
     def clear(self):
         self._terms.clear()
 
     def _check_key(a, b):
         raise NotImplementedError()
-    
+
     def __getitem__(self, key):
         if type(key) is tuple:
             if key[0] in self._terms:
@@ -88,30 +92,37 @@ class IOMatrix:
                 return self._terms[key]
             else:
                 raise KeyError(f"{key} not in Matrix")
-            
+
     def __setitem__(self, key, value):
         if len(key) != 2:
             raise Exception("Expected pair of string names as key")
-        
+
         a, b = key
         if key[0] not in self._terms:
             self._terms[key[0]] = {}
         self._terms[key[0]][key[1]] = value
 
+    def __bool__(self):
+        return bool(self._terms)
+
 
 class OutputMatrix(IOMatrix):
     def _check_key(self, a, b):
-        if not isinstance(a, finesse.components.readout.Readout):
+        if not isinstance(a, Readout):
             raise Exception(f"First index should be a Readout element name not `{a}`")
-        if not isinstance(b, finesse.components.dof.DegreeOfFreedom):
-            raise Exception(f"Second index should be a DegreeOfFreedom element name not `{a}`")
-    
+        if not isinstance(b, DegreeOfFreedom):
+            raise Exception(
+                f"Second index should be a DegreeOfFreedom element name not `{a}`"
+            )
+
 
 class InputMatrix(IOMatrix):
     def _check_key(self, a, b):
-        if not isinstance(a, finesse.components.dof.DegreeOfFreedom):
-            raise Exception(f"First index should be a DegreeOfFreedom element name not `{a}`")
-        if not isinstance(b, finesse.components.readout.Readout):
+        if not isinstance(a, DegreeOfFreedom):
+            raise Exception(
+                f"First index should be a DegreeOfFreedom element name not `{a}`"
+            )
+        if not isinstance(b, Readout):
             raise Exception(f"Second index should be a Readout element name not `{a}`")
 
 
@@ -145,6 +156,7 @@ class Event(list):
     -----
     Code from https://stackoverflow.com/questions/1092531/event-system-in-python
     """
+
     def __call__(self, *args, **kwargs):
         for f in self:
             f(*args, **kwargs)
@@ -174,8 +186,8 @@ class Model:
         self.__is_built = False
         # Some simple Events that occur within the model that elements
         # can register themselves with
-        self._on_pre_build = Event() # Called just before a simulation is built
-        self._on_unbuild = Event() # Called after unbuild() has been completed
+        self._on_pre_build = Event()  # Called just before a simulation is built
+        self._on_unbuild = Event()  # Called after unbuild() has been completed
 
         # components and detectors
         self.__cavities = OrderedDict()
@@ -199,7 +211,7 @@ class Model:
         self.alternate_name_map = {}
 
         self.phase_config = PhaseConfig(ZERO_K00=True, ZERO_TEM00_GOUY=True)
-        
+
         # beam tracing attributes
         self._trace_forest = ctracer.TraceForest(self)
         self._rebuild_trace_forest = True
@@ -212,7 +224,6 @@ class Model:
             "disable": None,
             "enable_only": None,
             "symmetric": True,
-            "store": True,
         }
         self.__sim_trace_config = self.__default_sim_trace_config.copy()
         self.__analysis = None  # the root action
@@ -220,7 +231,7 @@ class Model:
         self.yaxis = None
 
         # constants
-        config_consts = FinesseConfig()["constants"]
+        config_consts = config_instance()["constants"]
         self.__lambda0 = config_consts.getfloat("lambda0")
         # Arbitrary factor epsilon, for conversion between e.g. mechanical
         # motion and modulation at a mirror's surface.
@@ -239,15 +250,6 @@ class Model:
         self.add(Fsig("fsig", None))
 
         self._freeze()
-
-    def __str__(self):
-        pieces = [
-            f"λ={round(self.lambda0 * 1e9)} nm",
-            "traced" if self.is_traced else "untraced",
-            "built" if self.is_built else "unbuilt",
-        ]
-
-        return f"Model({', '.join(pieces)})"
 
     def info(
         self, modes=True, components=True, detectors=True, cavities=True, locks=True,
@@ -631,6 +633,7 @@ class Model:
             self.__spatial_type = SpatialType.MODAL
             LOGGER.info(f"Turning on HOMs --> switching model: {self!r} to modal.")
 
+        self.__update_homs_map()
         self.__mode_setting["include"] = modes
 
     def remove_modes(self, modes):
@@ -643,6 +646,7 @@ class Model:
             element must unpack to two integer convertible values.
         """
         self.__homs = remove_modes(self.__homs, modes)
+        self.__update_homs_map()
         self.__mode_setting["remove"] = modes
 
     def switch_off_homs(self):
@@ -945,7 +949,30 @@ class Model:
         call when initialising a modal simulation, determining the structure of the
         :class:`.TraceForest` which will be used for tracing the beam during the simulation.
 
+        The keys of this dict are: ``"order"`, `"disable"`, `"enable_only"` and `"symmetric"`;
+        i.e. strings of the first four arguments of :meth:`.Model.beam_trace`.
+
         :getter: Beam trace method arguments for simulations.
+
+        Examples
+        --------
+
+        One can use this property to change the behaviour of beam tracing for a simulation. For
+        example, this::
+
+            model.sim_trace_config["disable"] = "cav1"
+
+        would switch off tracing from the trace-dependency named `"cav1"` during a simulation. It
+        can also be used to temporarily override the trace order used, without modifying
+        :attr:`.TraceDependency.priority` values and, thus, without modifying the actual
+        :attr:`.Model.trace_order`. For example::
+
+            model.sim_trace_config["order"] = ["gL0", "cav2", "cav1"]
+
+        would set the trace ordering for the next simulation using this model to the order given.
+
+        To reset the `sim_trace_config` dict entries to the default values,
+        call :meth:`.Model.reset_sim_trace_config`.
         """
         return self.__sim_trace_config
 
@@ -1169,6 +1196,9 @@ class Model:
                     "Element with name {} not in this model".format(obj.name)
                 )
 
+            if hasattr(obj, "_on_remove"):
+                obj._on_remove()
+
             del self.__elements[obj.name]
 
             if hasattr(self, obj.name):
@@ -1195,7 +1225,7 @@ class Model:
         >>> kat.reduce_get_attr('l1.P')
         <l1.P=1 @ 0x11aa56588>
         """
-        return self._do_reduce_attr(attr.split("."))
+        return self._do_reduce_attr(attr.strip().split("."))
 
     def reduce_set_attr(self, attr, value):
         """Set an attribute of the model using a string path representation like `l1.p1.o.q`."""
@@ -1209,7 +1239,19 @@ class Model:
     def _do_reduce_attr(self, attrs):
         from functools import reduce
 
-        return reduce(getattr, attrs, self)
+        # First try direct attributes (for components etc.).
+        try:
+            return reduce(getattr, attrs, self)
+        except AttributeError:
+            pass
+
+        # Now try spaces.
+        try:
+            return reduce(getattr, attrs, self.spaces)
+        except AttributeError:
+            pass
+
+        raise ModelAttributeError(attrs)
 
     def add(self, obj):
         """Adds an element (or sequence of elements) to the model - these can be
@@ -1470,7 +1512,7 @@ class Model:
             coupling_type=owner.coupling_type(From, To),
         )
 
-    def parse(self, text):
+    def parse(self, text, spec=None):
         """Parses kat script and adds the resulting objects to the model.
 
         Parameters
@@ -1478,31 +1520,41 @@ class Model:
         text : :py:class:`str`
             The kat script to parse.
 
+        spec : :class:`.spec.BaseSpec`, optional
+            The language specification to use. Defaults to :class:`.script.spec.KatSpec`.
+
         See Also
         --------
-        parse_legacy : Parse Finesse 2 style files.
-        parse_file : Parse a file
-        parse_legacy_file : Parse a Finesse 2 style file
+        parse_file : Parse script file.
+        parse_legacy : Parse Finesse 2 kat script.
+        parse_legacy_file : Parse Finesse 2 kat script file.
         """
         from .script import parse
 
-        parse(text, model=self)
+        parse(text, model=self, spec=spec)
 
-    def parse_file(self, path):
+    def parse_file(self, path, spec=None):
         """Parses kat script from a file and adds the resulting objects to the model.
 
         Parameters
         ----------
-        path : :py:class:`str`
-            The kat file path to parse.
+        path : str or :py:class:`io.FileIO`
+            The path or file object to read kat script from. If an open file object is passed, it
+            will be read from and left open. If a path is passed, it will be opened, read from, then
+            closed.
+
+        spec : :class:`.spec.BaseSpec`, optional
+            The language specification to use. Defaults to :class:`.script.spec.KatSpec`.
 
         See Also
         --------
-        parse : Base parse function.
+        parse : Parse script.
+        parse_legacy : Parse Finesse 2 kat script.
+        parse_legacy_file : Parse Finesse 2 kat script file.
         """
         from .script import parse_file
 
-        parse_file(path, model=self)
+        parse_file(path, model=self, spec=spec)
 
     def parse_legacy(self, text):
         """Parses legacy (Finesse 2) kat script and adds the resulting objects to the model.
@@ -1514,7 +1566,9 @@ class Model:
 
         See Also
         --------
-        parse : Base parse function.
+        parse_legacy_file : Parse Finesse 2 kat script file.
+        parse : Parse Finesse 3 kat script.
+        parse_file : Parse Finesse 3 kat script file.
         """
         from .script import parse_legacy
 
@@ -1526,24 +1580,23 @@ class Model:
 
         Parameters
         ----------
-        path : :py:class:`str`
-            The kat file path to parse.
+        path : str or :py:class:`io.FileIO`
+            The path or file object to read kat script from. If an open file object is passed, it
+            will be read from and left open. If a path is passed, it will be opened, read from, then
+            closed.
 
         See Also
         --------
-        parse : Base parse function.
+        parse_legacy : Parse Finesse 2 kat script.
+        parse : Parse Finesse 3 kat script.
+        parse_file : Parse Finesse 3 kat script file.
         """
         from .script import parse_legacy_file
 
         parse_legacy_file(path, model=self)
 
-    def unparse(self, **kwargs):
+    def unparse(self):
         """Serialise the model to kat script.
-
-        Other Parameters
-        ----------------
-        **kwargs
-            Keyword arguments supported by :meth:`unparse`.
 
         Returns
         -------
@@ -1552,24 +1605,21 @@ class Model:
         """
         from .script import unparse
 
-        return unparse(self, **kwargs)
+        return unparse(self)
 
-    def unparse_file(self, path, **kwargs):
+    def unparse_file(self, path):
         """Serialise the model to kat script in a file.
 
         Parameters
         ----------
-        path : str
-            The kat file path to parse.
-
-        Other Parameters
-        ----------------
-        **kwargs
-            Keyword arguments supported by :meth:`unparse_file`.
+        path : str or :py:class:`io.FileIO`
+            The path or file object to write kat script to. If an open file object is passed, it
+            will be written to and left open. If a path is passed, it will be opened, written to,
+            then closed.
         """
         from .script import unparse_file
 
-        return unparse_file(path, self, **kwargs)
+        return unparse_file(path, self)
 
     def merge(
         self, other, from_comp, from_port, to_comp, to_port, name=None, L=0, nr=1
@@ -1819,54 +1869,28 @@ class Model:
             Yields a pair of objects with any objects matching the
             predicate in between
             """
-            ports = []
+            items = []
             between = []
-            for i, x in enumerate(args):
-                if predicate(x):
-                    between.append(x)
-                else:
-                    ports.append(x)
+            first_port_type = None
 
-                if len(ports) == 2:
-                    yield tuple(ports), tuple(between)
-                    ports.pop(0)
+            for i, x in enumerate(args):
+                if type(x) is str:
+                    x = model.elements[x]
+
+                if predicate(x):
+                    items.append(x)
+                else:
+                    between.append(x)
+
+                if len(items) == 2:
+                    yield tuple(items), tuple(between)
+                    items.pop(0)
                     between.clear()
 
-        ports_used = []
-
-        for i, (pair, details) in enumerate(
-            grab_between(lambda x: isinstance(x, Number), args)
+        for i, (ports, details) in enumerate(
+            grab_between(lambda x: isinstance(x, (ModelElement, Port)), args)
         ):
-            ptype = None
-            port_pair = []
-            for i, item in enumerate(pair):
-                if isinstance(item, str):
-                    item = self.elements[item]
-
-                if isinstance(item, Port):
-                    port_pair.append(item)
-                elif isinstance(item, Node):
-                    port_pair.append(item.port)
-                elif isinstance(item, Connector):
-                    for p in item.ports:
-                        grab = (
-                            p not in ports_used
-                            and not p.is_connected
-                            and (ptype is None or ptype == p.type)
-                        )
-                        if grab:
-                            port_pair.append(p)
-                            ptype = p.type
-                            break
-
-                    if len(port_pair) != i + 1:
-                        raise Exception(
-                            f"Could not find an empty port to connect to at {item}"
-                        )
-                else:
-                    raise Exception(f"Could not handle {item} in linking")
-            self.connect(*port_pair, *details)
-            ports_used.extend(port_pair)
+            self.connect(*ports, *details)
 
     def connect(self, A, B, L=0, nr=1, *, delay=None, name=None, connector=None):
         """
@@ -1932,6 +1956,26 @@ class Model:
                 else:
                     self.add(item)
 
+        get_input_port = (
+            lambda ports: ports[0]
+            if ports[0].nodes[0].direction == NodeDirection.INPUT
+            else ports[1]
+        )
+        get_output_port = (
+            lambda ports: ports[1]
+            if ports[0].nodes[0].direction == NodeDirection.INPUT
+            else ports[0]
+        )
+        is_electronic_component = lambda obj: all(
+            p.type == NodeType.ELECTRICAL for p in obj.ports
+        )
+
+        def get_next_optical_port(obj):
+            for p in obj.ports:
+                if not p.is_connected:
+                    return p
+            raise Exception("No unconnected ports left at {}".format(obj.name))
+
         # Aim here is to try and be smart and accept some more user friendly
         # inputs rather than always specifying the port name.
         for i, obj in enumerate([A, B]):
@@ -1942,15 +1986,28 @@ class Model:
                 if Np == 1:
                     ports[i] = obj.ports[0]
                 elif Np > 1:
-                    for p in obj.ports:
-                        if not p.is_connected:
-                            ports[i] = p
-                            break
+                    if i == 0:
+                        if is_electronic_component(obj):
+                            if Np == 2:
+                                # if the first component is a two port electronics
+                                # grab the output port
+                                ports[i] = get_output_port(obj.ports)
+                            else:
+                                raise Exception(
+                                    f"Must specify a port when connecting {A} as it has more than 1 port."
+                                )
+                        else:
+                            ports[i] = get_next_optical_port(obj)
+                    else:
+                        ptype = ports[0].type
 
-                    if ports[i] is None:
-                        raise Exception(
-                            "No unconnected ports left at {}".format(obj.name)
-                        )
+                        if ptype == NodeType.OPTICAL:
+                            # connecting from an optical port, so find the frst optical
+                            # port that isn't connected to anything else
+                            ports[i] = get_next_optical_port(obj)
+                        elif ptype == NodeType.ELECTRICAL:
+                            # connecting from an elec port, now find an input port
+                            ports[i] = get_input_port(obj.ports)
                 else:
                     raise Exception("Model element {} has no ports".format(obj.name))
             else:
@@ -2087,7 +2144,7 @@ class Model:
         self.__network = nx.DiGraph(self.__network)
         self.__toggle_param_locks(False)
         self.__is_built = False
-        self._on_unbuild() # fire event
+        self._on_unbuild()  # fire event
 
     def run(self):
         """
@@ -2098,7 +2155,11 @@ class Model:
         sol : Solution Object
             Solution to the analysis being performed
         """
-        s = self.analysis.run(self)
+        from .analysis.actions import Noxaxis
+
+        analysis = self.analysis or Noxaxis()
+
+        s = analysis.run(self)
         # Return first actual solution for something rather than base
         # unless there's multiple children
         while type(s) is BaseSolution and len(s.children) == 1:
@@ -2116,8 +2177,8 @@ class Model:
         -------
         Filtered results : generator
 
-        Example
-        -------
+        Examples
+        --------
         >>> IFO.get_elements_of_type(finesse.components.Mirror)
         <filter object at 0x7fa34da6a080>
         >>> tuple(IFO.get_elements_of_type(finesse.components.Mirror))
@@ -2157,7 +2218,7 @@ class Model:
             # or it can be some signal gen input
             is_active |= node.has_signal_injection
             # or this node might be used as some output
-            is_active |= node.used_in_detector_output
+            is_active |= len(node.used_in_detector_output) > 0
             # if this node has an optical input and an output edge
             # TODO ddb
             # is_active |= iedges
@@ -2232,7 +2293,7 @@ class Model:
         if frequencies:
             raise NotImplementedError("Custom frequencies not implemented yet")
 
-        self.__pre_build_checks()        
+        self.__pre_build_checks()
         self._on_pre_build()
 
         nx.freeze(self.network)
@@ -2244,7 +2305,9 @@ class Model:
         #   BaseSimulation > TraceSimulation > CarrierSignalMatrixSimulation
 
         needs_matrix = (
-            any(d.needs_fields for d in self.detectors) or self.fsig.f.value is not None
+            any(d.needs_fields for d in self.detectors)
+            or len(tuple(self.get_elements_of_type(Readout))) > 0
+            or self.fsig.f.value is not None
         )
         # so far the only simulation we can build is a carrier+signal matrix type
         # of simulation. Eventually here we need some logic to decide what to run
@@ -2444,6 +2507,23 @@ class Model:
             if root not in self.components:
                 raise ValueError("Specified root is not a component.")
         return TreeNode.from_network(self.to_component_network(), root.name)
+
+    # Method name is a little mis-leading here but anyway...
+    def _update_symbolic_abcds(self):
+        """Updates the *numeric* ABCD matrices of all components
+        which have geometric parameters which contain symbolic
+        references to other parameters."""
+        # TODO (sjr) Replace with a loop over just pre-determined geometric parameters
+        #            for efficiency, probably not a big deal currently though (I hope)
+        done = set()
+        for el in self.__elements.values():
+            if el in done:
+                continue
+
+            for p in el.parameters:
+                if p.is_geometric and p.is_symbolic:
+                    el._re_eval_abcds()
+                    done.add(el)
 
     def detect_mismatches(self, **kwargs):
         """Detect mismatches at each surface of the model.
@@ -3069,6 +3149,8 @@ class Model:
                 f"not equal to number of tracing dependencies ({Ndeps})."
             )
 
+        self._update_symbolic_abcds()
+
         # Remove specific dependencies from order
         if disable is not None and enable_only is None:
             if not is_iterable(disable):
@@ -3216,7 +3298,7 @@ class Model:
 
 
 def _invalid_trace_reason(cavities=None):
-    msg = f"""Unable to perform a beam trace!
+    msg = """Unable to perform a beam trace!
 
 - No manually set beam parameters have been specified.
         """

@@ -1,4 +1,5 @@
 .. _simple_example:
+.. include:: ../defs.hrst
 
 Example 1 - Simple Cavity
 --------------------------
@@ -15,22 +16,24 @@ laser incident upon a two-mirror optical cavity. Measuring the reflected, transm
 and circulating power requires the use of three photodiodes - PD\ :sub:`refl`, PD\ :sub:`trans`
 and PD\ :sub:`circ`, respectively.
 
-.. figure:: images/fabry_perot.png
+.. figure:: images/fabry_perot.*
     :align: center
+    :width: 80%
 
 To find the resonances of this cavity we can either change the tuning(s) of the mirrors
 or scan over the frequency of the input laser. In this case we will alter the tuning of
 the input test mass (ITM) in the range :math:`\phi_{\mathrm{ITM}} \in [-180^{\circ}, 180^{\circ}]` to
 show multiple (repeated) resonances.
 
-The Finesse Model
-*****************
+The |Finesse| Model
+*******************
 
-To represent the above layout with a Finesse model we can write the following Python code:
+To represent the above layout with a |Finesse| model we can write the following Python code:
 
 .. jupyter-execute::
 
     import finesse
+    finesse.configure(plotting=True)
 
     kat = finesse.Model()
     kat.parse("""
@@ -49,13 +52,13 @@ To represent the above layout with a Finesse model we can write the following Py
     # end mirror of cavity
     m ETM R=0.99 T=0.01
 
-    # scan over the detuning DOF of ITM from -180 deg to +180 deg with 400 points.
-    xaxis ITM.phi lin (-180) (180) 400
-
     # power detectors on reflection, circulation and transmission
     pd refl ITM.p1.o
     pd circ ETM.p1.i
     pd trns ETM.p2.o
+
+    # scan over the detuning DOF of ITM from -180 deg to +180 deg with 400 points.
+    xaxis(ITM.phi, lin, -180, 180, 400)
     """)
 
 This creates a model of a Fabry-Perot cavity with a length of 1 metre and equal reflectivities on

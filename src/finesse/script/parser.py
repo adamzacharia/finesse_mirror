@@ -1,509 +1,1040 @@
-# flake8: noqa
+"""Kat parser to convert tokens to productions.
 
-"""Finesse kat-script parser definition."""
+This is a recursive descent parser, providing unlimited lookahead capabilities to allow arbitrary
+context-free grammars to be parsed. The implementation of memoization makes it a *packrat* parser
+which runs in linear time at the expense of potentially unlimited memory use. In practice memory use
+is limited by the simplicity of typical kat scripts (e.g. expressions don't tend to have many
+subexpressions).
 
-import abc
-import operator
+This is inspired by Python's PEG parser, used as of 3.9. Some introductory information can be found
+in `this series of blog posts
+<https://medium.com/@gvanrossum_83706/peg-parsing-series-de5d41b2ed60>`__.
+
+Sean Leavey <sean.leavey@ligo.org>
+"""
+
 import logging
-
-from sly import Parser
-from networkx import DiGraph
-
-from .spec import KatSpec, ParsedStatement
-from .lexer import KatLexer, KatParameterLexer
-from .exceptions import KatParserError, KatReferenceError
-from ..utilities import option_list
+from io import StringIO
+from .containers import (
+    KatScript,
+    KatElement,
+    KatFunction,
+    KatKwarg,
+    KatExpression,
+    KatGroupedExpression,
+    KatArray,
+    KatNumericalArray,
+)
+from .tokenizer import KatTokenizer
+from .memoize import memoize, memoize_left_rec
+from .exceptions import KatSyntaxError, KatMissingAfterDirective
 
 LOGGER = logging.getLogger(__name__)
 
 
-# TODO: use special log formatter here?
-def _do_log(name, p, ret=None):
-    if not LOGGER.isEnabledFor(logging.DEBUG):
-        return
+class KatParser:
+    """Kat script parser.
 
-    prods = []
-
-    for prod, value in zip(p._namemap, p):
-        value = str(value)
-        value = value.replace("\n", r"\n")
-        prods.append(f"{prod}={value}")
-
-    funcstr = f"{name}({', '.join(prods)})"
-    ws = " " * (60 - len(funcstr))
-    retstr = f"-> {ret}" if ret is not None else ""
-
-    LOGGER.debug(f"parser: {funcstr}{ws}{retstr}")
-
-
-class BaseClosure(metaclass=abc.ABCMeta):
-    """Abstract base closure for containing an intermediate representation of a Finesse object \
-    for later resolving.
-
-    Concrete classes should implement `_to_model_obj`, accepting a :class:`.Model` as the only
-    argument, and returning a relevant Finesse object.
+    This uses so-called *packrat* parsing to reduce, via productions, tokens yielded from a token
+    stream generated from an input file or string to :class:`.KatStatement` objects containing the
+    associated :class:`tokens <.Token>`.
     """
 
-    def __call__(self, model):
-        return self._to_model_obj(model)
-
-    @abc.abstractmethod
-    def _to_model_obj(self, model):
-        raise NotImplementedError
-
-    @property
-    @abc.abstractmethod
-    def targets(self):
-        """The names of the elements that this closure contains."""
-        raise NotImplementedError
-
-
-class StringClosure(BaseClosure, metaclass=abc.ABCMeta):
-    """Abstract closure for strings defined in kat-script to model objects.
-
-    Instances of this class can be called with a model to return the model object reference.
-
-    Parameters
-    ----------
-    string : str
-        A string taken from kat-script that should be used to find the Finesse object, such as
-        m1.p2.o in the case of a :class:`.ModelParameterClosure`.
-    """
-
-    def __init__(self, string):
-        # Copy the string explicitly to avoid reference issues.
-        self.string = str(string)
+    def __init__(self):
+        self.tokens = None
+        self.pos = None
+        self.memos = None
+        self._tokenizer = None
+        self._token_stream = None
 
     @property
-    def targets(self):
-        """The names of the elements that this closure contains."""
-        return [self.element]
+    def script(self):
+        return self._tokenizer.script
 
-    @property
-    def pieces(self):
-        return self.string.split(".")
+    def parse(self, string):
+        return self.parse_file(StringIO(string))
 
-    @property
+    def parse_file(self, fobj):
+        """Parse the contents of the specified file."""
+        # Reset parser state.
+        self.tokens = []
+        self.pos = 0
+        self.memos = {}
+        self._log_stack = []
+
+        # Perform parse.
+        self._tokenizer = KatTokenizer()
+        self._token_stream = self._tokenizer.tokenize_file(fobj)
+
+        if (script := self.expect_production("start")) is not None:
+            return script
+
+        # There was an error.
+        self._diagnose_error()
+
+    def _diagnose_error(self):
+        if not self.tokens:
+            error_token = self.peek_token()
+        else:
+            error_token = self.tokens[-1]
+
+        raise KatSyntaxError("syntax error", self.script, error_token)
+
+    def mark(self):
+        return self.pos
+
+    def reset(self, pos):
+        if pos == self.pos:
+            return
+        self.pos = pos
+
+    def get_token(self):
+        token = self.peek_token()
+        self.pos += 1
+        return token
+
+    def peek_token(self):
+        if self.pos == len(self.tokens):
+            self.tokens.append(next(self._token_stream))
+        return self.tokens[self.pos]
+
+    def positive_lookahead(self, token_type):
+        pos = self.mark()
+        token = self.peek_token()
+        self.reset(pos)
+        return token.type == token_type
+
+    def negative_lookahead(self, token_type):
+        return not self.positive_lookahead(token_type)
+
+    def maybe_whitespace(self, multiline, whitespace):
+        """Expect zero or more whitespace if enabled, else return []."""
+        if not whitespace:
+            return []
+        return self.loop("empty", False, multiline)
+
+    @memoize
+    def expect_token(self, arg):
+        self._log_stack.append(arg)
+        path = "->".join(self._log_stack)
+        # path = arg
+        LOGGER.debug(f"{path}?")
+        token = self.peek_token()
+
+        if token.type == arg:
+            LOGGER.debug(f"{path} = {token!r}!")
+            result = self.get_token()
+            self._log_stack.pop()
+            return result
+
+        LOGGER.debug(f"{arg} not found")
+        self._log_stack.pop()
+
+    def expect_production(self, production, *args, **kwargs):
+        self._log_stack.append(production)
+        path = "->".join(self._log_stack)
+        # path = production
+        LOGGER.debug(f"{path}?")
+
+        result = getattr(self, production)(*args, **kwargs)
+
+        if result is not None:
+            LOGGER.debug(f"{path} = {result!r}!")
+            self._log_stack.pop()
+            return result
+
+        LOGGER.debug(f"{production} not found")
+
+        self._log_stack.pop()
+
+    def loop(self, production, nonempty, *args, **kwargs):
+        mark = self.mark()
+        nodes = []
+        while (node := self.expect_production(production, *args, **kwargs)) is not None:
+            nodes.append(node)
+        if len(nodes) >= nonempty:
+            return nodes
+        self.reset(mark)
+
+    def start(self):
+        pos = self.mark()
+
+        if (
+            True
+            and (script_lines := self.loop("script_line", True)) is not None
+            and self.expect_token("ENDMARKER") is not None
+        ):
+            statements = []
+            extra = []
+            for statement, line_extra in script_lines:
+                if statement:
+                    statements.append(statement)
+                extra.extend(line_extra)
+
+            return KatScript(arguments=statements, extra=extra)
+
+        self.reset(pos)
+
+        # Empty file.
+        if self.expect_token("ENDMARKER") is not None:
+            return KatScript(arguments=[], extra=[])
+
+        self.reset(pos)
+
+    @memoize
+    def script_line(self):
+        pos = self.mark()
+
+        # script_line -> script_line_empty* statement script_line_empty* NEWLINE
+        if (
+            True
+            and (script_line_empty1 := self.loop("script_line_empty", False))
+            is not None
+            and (statement := self.expect_production("statement")) is not None
+            and (script_line_empty2 := self.loop("script_line_empty", False))
+            is not None
+            and (NEWLINE := self.expect_token("NEWLINE")) is not None
+        ):
+            extra = [*script_line_empty1, *script_line_empty2]
+            # Ignore implicit newlines, which are metatokens.
+            if hasattr(NEWLINE, "value"):
+                extra.append(NEWLINE)
+            return statement, extra
+
+        self.reset(pos)
+
+        # script_line -> script_line_empty* NEWLINE
+        if (
+            True
+            and (script_line_empty := self.loop("script_line_empty", False)) is not None
+            and (NEWLINE := self.expect_token("NEWLINE")) is not None
+        ):
+            extra = [*script_line_empty]
+            if hasattr(NEWLINE, "value"):
+                # Newline is a real token.
+                extra.append(NEWLINE)
+            return None, [*script_line_empty, NEWLINE]
+
+        self.reset(pos)
+
+        if (error := self.expect_production("invalid_script_line")) is not None:
+            raise error
+
+    @memoize
+    def script_line_empty(self):
+        pos = self.mark()
+
+        # script_line_empty -> WHITESPACE
+        if (WHITESPACE := self.expect_token("WHITESPACE")) is not None:
+            return WHITESPACE
+
+        self.reset(pos)
+
+        # script_line_empty -> COMMENT
+        if (COMMENT := self.expect_token("COMMENT")) is not None:
+            return COMMENT
+
+        self.reset(pos)
+
+    @memoize
+    def empty(self, multiline):
+        pos = self.mark()
+
+        # empty -> WHITESPACE
+        if (WHITESPACE := self.expect_token("WHITESPACE")) is not None:
+            return WHITESPACE
+
+        self.reset(pos)
+
+        if multiline:
+            # empty -> COMMENT
+            if (COMMENT := self.expect_token("COMMENT")) is not None:
+                return COMMENT
+
+            self.reset(pos)
+
+            # empty -> NEWLINE
+            if (NEWLINE := self.expect_token("NEWLINE")) is not None:
+                return NEWLINE
+
+            self.reset(pos)
+
+    @memoize
+    def statement(self):
+        pos = self.mark()
+
+        # statement -> element
+        if (element := self.expect_production("element")) is not None:
+            return element
+
+        self.reset(pos)
+
+        # statement -> function
+        if (function := self.expect_production("function", True)) is not None:
+            return function
+
+        self.reset(pos)
+
+    @memoize
     def element(self):
-        return self.pieces[0]
+        pos = self.mark()
 
-    def _param(self, model):
-        """Convert the string representation of this parameter or element to the model object."""
-        try:
-            param = model.elements[self.element]
-        except KeyError as e:
-            # A non-existent parameter has been referenced.
-            raise KatReferenceError(self.element, model, self.string) from e
-
-        if len(self.pieces) > 1:
-            # Drill down to the referenced field.
-            for attr in self.pieces[1:]:
-                param = getattr(param, attr)
-
-        return param
-
-    def __repr__(self):
-        # Used for tests, such as `tests/unit/script/parser/syntax/conftest.py`.
-        return ".".join(self.pieces)
-
-
-class ModelParameterClosure(StringClosure):
-    """Closure for strings that should resolve to Finesse model parameters."""
-
-    def _to_model_obj(self, model):
-        return self._param(model)
-
-
-class ModelParameterReferenceClosure(StringClosure):
-    """Closure for strings that should resolve to Finesse model parameter references."""
-
-    def __init__(self, string):
-        super().__init__(string.lstrip("&"))
-
-    def _to_model_obj(self, model):
-        # Return the parameter's :class:`.ParameterRef`.
-        return self._param(model).ref
-
-    def __repr__(self):
-        # Used for tests, such as `tests/unit/script/parser/syntax/conftest.py`.
-        return f"&{super().__repr__()}"
-
-
-class FunctionClosure(BaseClosure):
-    """Closure for kat-script expressions that should resolve to Finesse symbolic functions.
-
-    Parameters
-    ----------
-    function : callable
-        A function that accepts a :class:`.Model` as its only argument and returns an
-        :class:`.element.Operation`.
-    """
-
-    def __init__(self, function, targets):
-        self.function = function
-        self._targets = targets
-
-    def _to_model_obj(self, model):
-        return self.function(model)
-
-    @property
-    def targets(self):
-        return self._targets
-
-
-class KatYACC(Parser):
-    # Silence shift/reduce conflict warning.
-    log = logging.getLogger()
-    log.setLevel(logging.ERROR)
-
-    # Grab the tokens this parser uses from the various tokenisers.
-    tokens = set.union(
-        KatLexer.tokens, KatParameterLexer.tokens, ("MULTILINESTART", "MULTILINEEND")
-    )
-
-    literals = {"="}
-
-    # Precedence order, lowest to highest, with associativity direction.
-    precedence = (
-        ("left", "PLUS", "MINUS"),
-        ("left", "TIMES", "DIVIDE", "FLOORDIVIDE"),
-        # We choose the convention that serial exponentiation goes right to left:
-        # https://en.wikipedia.org/wiki/Order_of_operations#Serial_exponentiation.
-        ("right", "POWER"),
-        ("right", "UMINUS"),
-        ("left", "RPAREN", "RBRACKET"),
-    )
-
-    def __init__(self, original_text):
-        # The original text, used to help write useful error messages.
-        self.original_text = original_text
-
-        # Errors during parsing. These are stored in a running list rather than being thrown
-        # immediately because some later errors can offer more information than earlier errors, such
-        # as a missing closing bracket (where the first error would be the unexpected end of the
-        # file). The errors should be added as (error, line, column) tuples.
-        self.errors = []
-
-        # The kat script abstract syntax tree.
-        self.ast = DiGraph()
-
-        self._kat_spec = KatSpec()
-
-    @_(
-        "statement NEWLINE", "input statement NEWLINE",
-    )
-    def input(self, p):
-        _do_log("input", p)
-
-    @_("name_and_params", "PREAMBLE WHITESPACE name_and_params")
-    def statement(self, p):
-        _do_log("statement", p)
-
-        directive_or_name, (args, kwargs), lineno = p.name_and_params
-
-        if len(p) == 1:
-            # This is a nameless instruction.
-            directive = directive_or_name
-            name = None
-        else:
-            directive = p.PREAMBLE
-            name = directive_or_name
-
-        try:
-            statement = ParsedStatement(directive, args, kwargs, lineno, name=name)
-        except Exception as e:
-            # Anything, such as InconsistentDirectiveNamingError.
-            raise KatParserError.with_syntax_error(
-                e, lineno, None, script=self.original_text
+        # element -> NAME WHITESPACE NAME WHITESPACE element_params
+        if (
+            True
+            and (DIRECTIVE := self.expect_token("NAME")) is not None
+            and (WHITESPACE1 := self.expect_token("WHITESPACE")) is not None
+            and (NAME := self.expect_token("NAME")) is not None
+            and (WHITESPACE2 := self.expect_token("WHITESPACE")) is not None
+            and (element_params := self.expect_production("element_params")) is not None
+        ):
+            arguments, params_extra = element_params
+            return KatElement(
+                directive=DIRECTIVE,
+                name=NAME,
+                arguments=arguments,
+                extra=[WHITESPACE1, WHITESPACE2, *params_extra],
             )
 
-        try:
-            # Check if there is already a statement.
-            # NOTE: the node might already exist in the AST if it is a dependency of another, but in
-            # that case it won't have a statement attached to it yet.
-            original_statement = self.ast.nodes[statement.node_name]["statement"]
-        except KeyError:
-            # This is a unique statement.
-            pass
-        else:
-            # This is a duplicate statement.
-            raise KatParserError.with_duplicate_statement(
-                statement, original_statement, self.original_text,
+        self.reset(pos)
+
+        # element -> NAME WHITESPACE NAME
+        if (
+            True
+            and (DIRECTIVE := self.expect_token("NAME")) is not None
+            and (WHITESPACE := self.expect_token("WHITESPACE")) is not None
+            and (NAME := self.expect_token("NAME")) is not None
+        ):
+            return KatElement(
+                directive=DIRECTIVE, name=NAME, arguments=[], extra=[WHITESPACE],
             )
 
-        # Add the statement as an AST node.
-        self.ast.add_node(statement.node_name, statement=statement)
+        self.reset(pos)
 
-        # Add references as edges. Note: only named adapters can be referenced.
-        for arg in statement.flattened_params():
-            if isinstance(arg, BaseClosure):
-                for target in arg.targets:
-                    # Direction is important for later topological sorting.
-                    self.ast.add_edge(target, statement.node_name, closure=arg)
+    @memoize
+    def element_params(self):
+        pos = self.mark()
 
-        return statement
+        # element_params -> element_value_list empty+ element_key_value_list
+        if (
+            True
+            and (element_value_list := self.expect_production("element_value_list"))
+            is not None
+            and (empty := self.loop("empty", True, False)) is not None
+            and (
+                element_key_value_list := self.expect_production(
+                    "element_key_value_list"
+                )
+            )
+            is not None
+        ):
+            values, value_extra = element_value_list
+            key_values, key_value_extra = element_key_value_list
+            return ([*values, *key_values], [*value_extra, *empty, *key_value_extra])
 
-    @_(
-        "PREAMBLE empty",
-        "PREAMBLE WHITESPACE params",
-        "PREAMBLE MULTILINESTART params MULTILINEEND",
-        "PREAMBLE WHITESPACE MULTILINESTART params MULTILINEEND",
-        # Allow thing() and thing ().
-        "PREAMBLE LPAREN empty RPAREN",
-        "PREAMBLE WHITESPACE LPAREN empty RPAREN",
-    )
-    def name_and_params(self, p):
-        # We provide the lineno explicitly here because `statement` doesn't necessarily have a
-        # terminal, and SLY doesn't track the lineno of non-terminals.
-        try:
-            params = p.params
-        # Different error depending on SLY version...
-        except (KeyError, AttributeError):
-            params = [], {}
+        self.reset(pos)
 
-        ret = p.PREAMBLE, params, p.lineno
+        # element_params -> element_value_list
+        if (
+            element_value_list := self.expect_production("element_value_list")
+        ) is not None:
+            return element_value_list
 
-        _do_log("name_and_params", p, ret)
-        return ret
+        self.reset(pos)
 
-    @_("empty")
-    def params(self, p):
-        _do_log("params", p)
-        return [], {}
+        # element_params -> element_key_value_list
+        if (
+            element_key_value_list := self.expect_production("element_key_value_list")
+        ) is not None:
+            return element_key_value_list
 
-    @_("value_list", "key_value_dict", "value_list WHITESPACE key_value_dict")
-    def params(self, p):
-        if len(p) == 1:
-            if isinstance(p[0], dict):
-                ret = [], p[0]
-            else:
-                ret = p[0], {}
-        else:
-            ret = p[0], p[2]
+        self.reset(pos)
 
-        _do_log("params", p, ret)
-        return ret
+    @memoize
+    def element_value_list(self):
+        pos = self.mark()
 
-    @_("NUMBER", "CONSTANT")
-    def expr(self, p):
-        ret = p[0]
-        _do_log("expr", p, ret)
-        return ret
+        # element_value_list -> positional_value empty+ element_value_list
+        if (
+            True
+            and (
+                positional_value := self.expect_production(
+                    "positional_value", False, False
+                )
+            )
+            is not None
+            and (empty := self.loop("empty", True, False)) is not None
+            and (element_value_list := self.expect_production("element_value_list"))
+            is not None
+        ):
+            values, value_extra = element_value_list
+            return ([positional_value, *values], [*empty, *value_extra])
 
-    @_("value", "value_list WHITESPACE value")
-    def value_list(self, p):
-        if len(p) == 1:
-            ret = [p[0]]
-        else:
-            ret = list(p[0])  # Copy.
-            ret.append(p[2])
+        self.reset(pos)
 
-        _do_log("value_list", p, ret)
-        return ret
+        # element_value_list -> positional_value
+        if (
+            positional_value := self.expect_production("positional_value", False, False)
+        ) is not None:
+            return [positional_value], []
 
-    @_(
-        "KEYWORD",
-        "NONE",
-        "BOOLEAN",
-        "SINGLE_QUOTED_STRING",
-        "DOUBLE_QUOTED_STRING",
-        "action",
-        "expr",
-        "array",
-    )
-    def value(self, p):
-        ret = p[0]
-        _do_log("value", p, ret)
-        return ret
+        self.reset(pos)
 
-    @_("PARAMETER", "ID")
-    def value(self, p):
-        """Convert a parameter or ID to a closure that resolves to that model object.
+    @memoize_left_rec
+    def element_key_value_list(self):
+        pos = self.mark()
 
-        e.g. m1.p2.o (PARAMETER), REFL_Q (ID).
+        # element_key_value_list -> element_key_value_list empty+ element_key_value_list
+        if (
+            True
+            and (
+                element_key_value_list1 := self.expect_production(
+                    "element_key_value_list"
+                )
+            )
+            is not None
+            and (empty := self.loop("empty", True, False)) is not None
+            and (
+                element_key_value_list2 := self.expect_production(
+                    "element_key_value_list"
+                )
+            )
+            is not None
+        ):
+            key_values1, key_value_extra1 = element_key_value_list1
+            key_values2, key_value_extra2 = element_key_value_list2
+            return (
+                [*key_values1, *key_values2],
+                [*key_value_extra1, *empty, *key_value_extra2],
+            )
+
+        self.reset(pos)
+
+        # element_key_value_list -> key_value
+        if (key_value := self.expect_production("key_value", False, False)) is not None:
+            return [key_value], []
+
+        self.reset(pos)
+
+    @memoize
+    def function(self, multiline):
+        pos = self.mark()
+
+        # function -> NAME '(' empty* function_params empty* ')'
+        if (
+            True
+            and (FUNCTION := self.expect_token("NAME")) is not None
+            and (LPAREN := self.expect_token("LPAREN")) is not None
+            and (empty1 := self.loop("empty", False, multiline)) is not None
+            and (
+                function_params := self.expect_production("function_params", multiline)
+            )
+            is not None
+            and (empty2 := self.loop("empty", False, multiline)) is not None
+            and (RPAREN := self.expect_token("RPAREN")) is not None
+        ):
+            args, extra = function_params
+            return KatFunction(
+                directive=FUNCTION,
+                arguments=args,
+                extra=[LPAREN, *empty1, *extra, *empty2, RPAREN],
+            )
+
+        self.reset(pos)
+
+        # function -> NAME '(' empty* ')'
+        if (
+            True
+            and (FUNCTION := self.expect_token("NAME")) is not None
+            and (LPAREN := self.expect_token("LPAREN")) is not None
+            and (empty := self.loop("empty", False, multiline)) is not None
+            and (RPAREN := self.expect_token("RPAREN")) is not None
+        ):
+            return KatFunction(
+                directive=FUNCTION, arguments=[], extra=[LPAREN, *empty, RPAREN]
+            )
+
+        self.reset(pos)
+
+    @memoize
+    def function_params(self, multiline):
+        pos = self.mark()
+
+        # function_params -> function_value_list empty* ',' empty* function_key_value_list
+        if (
+            True
+            and (
+                function_value_list := self.expect_production(
+                    "function_value_list", multiline
+                )
+            )
+            is not None
+            and (empty1 := self.loop("empty", False, multiline)) is not None
+            and (COMMA := self.expect_token("COMMA")) is not None
+            and (empty2 := self.loop("empty", False, multiline)) is not None
+            and (
+                function_key_value_list := self.expect_production(
+                    "function_key_value_list", multiline
+                )
+            )
+            is not None
+        ):
+            values, value_extra = function_value_list
+            key_values, key_value_extra = function_key_value_list
+            return (
+                [*values, *key_values],
+                [*value_extra, *empty1, COMMA, *empty2, *key_value_extra],
+            )
+
+        self.reset(pos)
+
+        # function_params -> function_value_list
+        if (
+            function_value_list := self.expect_production(
+                "function_value_list", multiline
+            )
+        ) is not None:
+            return function_value_list
+
+        self.reset(pos)
+
+        # function_params -> function_key_value_list
+        if (
+            function_key_value_list := self.expect_production(
+                "function_key_value_list", multiline
+            )
+        ) is not None:
+            return function_key_value_list
+
+        self.reset(pos)
+
+    @memoize
+    def function_value_list(self, multiline):
+        pos = self.mark()
+
+        # function_value_list -> positional_value empty* ',' empty* function_value_list
+        if (
+            True
+            and (
+                positional_value := self.expect_production(
+                    "positional_value", multiline, True
+                )
+            )
+            is not None
+            and (empty1 := self.loop("empty", False, multiline)) is not None
+            and (COMMA := self.expect_token("COMMA")) is not None
+            and (empty2 := self.loop("empty", False, multiline)) is not None
+            and (
+                function_value_list := self.expect_production(
+                    "function_value_list", multiline
+                )
+            )
+            is not None
+        ):
+            values, value_extra = function_value_list
+            return (
+                [positional_value, *values],
+                [*empty1, COMMA, *empty2, *value_extra],
+            )
+
+        self.reset(pos)
+
+        # function_value_list -> positional_value
+        if (
+            positional_value := self.expect_production(
+                "positional_value", multiline, True
+            )
+        ) is not None:
+            return [positional_value], []
+
+        self.reset(pos)
+
+    @memoize_left_rec
+    def function_key_value_list(self, multiline):
+        pos = self.mark()
+
+        # function_key_value_list -> function_key_value_list empty* ',' empty* function_key_value_list
+        if (
+            True
+            and (
+                function_key_value_list1 := self.expect_production(
+                    "function_key_value_list", multiline
+                )
+            )
+            is not None
+            and (empty1 := self.loop("empty", False, multiline)) is not None
+            and (COMMA := self.expect_token("COMMA")) is not None
+            and (empty2 := self.loop("empty", False, multiline)) is not None
+            and (
+                function_key_value_list2 := self.expect_production(
+                    "function_key_value_list", multiline
+                )
+            )
+            is not None
+        ):
+            key_values1, key_value_extra1 = function_key_value_list1
+            key_values2, key_value_extra2 = function_key_value_list2
+            return (
+                [*key_values1, *key_values2],
+                [*key_value_extra1, *empty1, COMMA, *empty2, *key_value_extra2],
+            )
+
+        self.reset(pos)
+
+        # function_key_value_list -> key_value
+        if (
+            key_value := self.expect_production("key_value", multiline, True)
+        ) is not None:
+            return [key_value], []
+
+        self.reset(pos)
+
+    @memoize
+    def positional_value(self, multiline, whitespace):
+        pos = self.mark()
+
+        # Don't match values followed by '=', which are kwarg keys.
+        if (
+            True
+            and (value := self.expect_production("value", multiline, whitespace))
+            is not None
+            and self.negative_lookahead("EQUALS")
+        ):
+            return value
+
+        self.reset(pos)
+
+    @memoize
+    def value(self, multiline, whitespace):
+        pos = self.mark()
+
+        # value -> array
+        # Should be above `expr` so arrays that aren't part of expressions stay as lists instead of
+        # get converted into ndarrays.
+        if (array := self.expect_production("array", multiline)) is not None:
+            return array
+
+        self.reset(pos)
+
+        # value -> expr
+        if (expr := self.expect_production("expr", multiline, whitespace)) is not None:
+            return expr
+
+        self.reset(pos)
+
+        # value -> function
+        if (function := self.expect_production("function", multiline)) is not None:
+            return function
+
+        self.reset(pos)
+
+        # value -> NONE / BOOLEAN / STRING
+        for token_type in ("NONE", "BOOLEAN", "STRING"):
+            if (TOKEN := self.expect_token(token_type)) is not None:
+                return TOKEN
+
+            self.reset(pos)
+
+    @memoize
+    def key_value(self, multiline, whitespace):
+        pos = self.mark()
+
+        # key_value -> NAME '=' value
+        if (
+            True
+            and (NAME := self.expect_token("NAME")) is not None
+            and (EQUALS := self.expect_token("EQUALS")) is not None
+            and (value := self.expect_production("value", multiline, whitespace))
+            is not None
+        ):
+            return KatKwarg(key=NAME, value=value, extra=[EQUALS])
+
+        self.reset(pos)
+
+        if (
+            True
+            and (NAME := self.expect_token("NAME")) is not None
+            and (EQUALS := self.expect_token("EQUALS")) is not None
+            and self.expect_production("value", multiline, whitespace) is None  # !
+        ):
+            raise KatSyntaxError("missing value", self.script, EQUALS)
+
+        self.reset(pos)
+
+    @memoize_left_rec
+    def expr(self, multiline, whitespace):
+        pos = self.mark()
+
+        # NOTE: operator precedence is set by defining productions within productions.
+        # expr -> expr ( '+' / '-' ) expr1
+        for operator in ("PLUS", "MINUS"):
+            if (
+                True
+                and (lhs := self.expect_production("expr", multiline, whitespace))
+                is not None
+                and (whitespace1 := self.maybe_whitespace(multiline, whitespace))
+                is not None
+                and (operator := self.expect_token(operator)) is not None
+                and (whitespace2 := self.maybe_whitespace(multiline, whitespace))
+                is not None
+                and (rhs := self.expect_production("expr1", multiline, whitespace))
+                is not None
+            ):
+                return KatExpression(
+                    operator=operator,
+                    arguments=[lhs, rhs],
+                    extra=[*whitespace1, *whitespace2],
+                )
+
+            self.reset(pos)
+
+        # expr -> expr1
+        if (
+            expr1 := self.expect_production("expr1", multiline, whitespace)
+        ) is not None:
+            return expr1
+
+        self.reset(pos)
+
+    @memoize_left_rec
+    def expr1(self, multiline, whitespace):
+        """Times, divide and floordivide operators."""
+        pos = self.mark()
+
+        # expr1 -> expr1 ( '*' / '/' / '//' ) expr2
+        for operator in ("TIMES", "DIVIDE", "FLOORDIVIDE"):
+            if (
+                True
+                and (lhs := self.expect_production("expr1", multiline, whitespace))
+                is not None
+                and (whitespace1 := self.maybe_whitespace(multiline, whitespace))
+                is not None
+                and (operator := self.expect_token(operator)) is not None
+                and (whitespace2 := self.maybe_whitespace(multiline, whitespace))
+                is not None
+                and (rhs := self.expect_production("expr2", multiline, whitespace))
+                is not None
+            ):
+                return KatExpression(
+                    operator=operator,
+                    arguments=[lhs, rhs],
+                    extra=[*whitespace1, *whitespace2],
+                )
+
+            self.reset(pos)
+
+        # expr1 -> expr2
+        if (
+            expr2 := self.expect_production("expr2", multiline, whitespace)
+        ) is not None:
+            return expr2
+
+        self.reset(pos)
+
+    @memoize
+    def expr2(self, multiline, whitespace):
+        """Unary operators."""
+        pos = self.mark()
+
+        # expr2 -> ( '+' / '-' ) expr2
+        for unary_operator in ("PLUS", "MINUS"):
+            if (
+                True
+                and (unary_operator := self.expect_token(unary_operator)) is not None
+                and (expr2 := self.expect_production("expr2", multiline, whitespace))
+                is not None
+            ):
+                return KatFunction(
+                    directive=unary_operator, arguments=[expr2], extra=[],
+                )
+
+            self.reset(pos)
+
+        # expr2 -> expr3
+        if (
+            expr3 := self.expect_production("expr3", multiline, whitespace)
+        ) is not None:
+            return expr3
+
+        self.reset(pos)
+
+    @memoize
+    def expr3(self, multiline, whitespace):
+        """Power operator."""
+        pos = self.mark()
+
+        # expr3 -> expr4 '**' expr2
+        if (
+            True
+            and (expr4 := self.expect_production("expr4", multiline, whitespace))
+            is not None
+            and (whitespace1 := self.maybe_whitespace(multiline, whitespace))
+            is not None
+            and (power := self.expect_token("POWER")) is not None
+            and (whitespace2 := self.maybe_whitespace(multiline, whitespace))
+            is not None
+            and (expr2 := self.expect_production("expr2", multiline, whitespace))
+            is not None
+        ):
+            return KatExpression(
+                operator=power,
+                arguments=[expr4, expr2],
+                extra=[*whitespace1, *whitespace2],
+            )
+
+        self.reset(pos)
+
+        # expr3 -> expr4
+        if (
+            expr4 := self.expect_production("expr4", multiline, whitespace)
+        ) is not None:
+            return expr4
+
+        self.reset(pos)
+
+    @memoize
+    def expr4(self, multiline, whitespace):
+        """Parentheses, functions, references, names and numbers.
+
+        Names are allowed here to support keywords and copy-/read-by-value parameters like l1.P.
         """
-        ret = ModelParameterClosure(p[0])
-        _do_log("value", p, ret)
-        return ret
+        pos = self.mark()
 
-    @_("key_value_dict WHITESPACE key_value_dict")
-    def key_value_dict(self, p):
-        ret = p[0]
-        ret.update(p[2])
-        _do_log("key_value_dict", p, ret)
-        return ret
-
-    @_(
-        "ID '=' value",
-        "KEYWORD '=' value",  # Allow keywords to be kwarg keys. https://chat.ligo.org/ligo/pl/u4bwwuxknfra8rnjuwrrxzz5do.
-    )
-    def key_value_dict(self, p):
-        ret = {p[0]: p.value}
-        _do_log("key_value_dict", p, ret)
-        return ret
-
-    @_(
-        "ACTION WHITESPACE params",
-        "ACTION MULTILINESTART params MULTILINEEND",
-        "ACTION WHITESPACE MULTILINESTART params MULTILINEEND",
-        # Allow action() and action ().
-        "ACTION LPAREN empty RPAREN",
-        "ACTION WHITESPACE LPAREN empty RPAREN",
-    )
-    def action(self, p):
-        try:
-            params = p.params
-        # Different error depending on SLY version...
-        except (KeyError, AttributeError):
-            params = [], {}
-
-        ret = p.ACTION, params
-        _do_log("action", p, ret)
-        return ret
-
-    @_(
-        "expr PLUS expr",
-        "expr MINUS expr",
-        "expr TIMES expr",
-        "expr DIVIDE expr",
-        "expr FLOORDIVIDE expr",
-        "expr POWER expr",
-    )
-    def expr(self, p):
-        lhs = p.expr0
-        rhs = p.expr1
-        operation = self._kat_spec.operators[p[1]]
-
-        lhs_is_closure = isinstance(lhs, BaseClosure)
-        rhs_is_closure = isinstance(rhs, BaseClosure)
-
-        if not lhs_is_closure and not rhs_is_closure:
-            # This expression has no references to other objects - eagerly evaluate.
-            ret = operation(lhs, rhs)
-        elif not lhs_is_closure:
-            ret = FunctionClosure(
-                lambda model: operation(lhs, rhs(model)), targets=rhs.targets
-            )
-        elif not rhs_is_closure:
-            ret = FunctionClosure(
-                lambda model: operation(lhs(model), rhs), targets=lhs.targets
-            )
-        else:
-            ret = FunctionClosure(
-                lambda model: operation(lhs(model), rhs(model)),
-                targets=lhs.targets + rhs.targets,
+        # expr4 -> '(' inline_empty* expr inline_empty* ')'
+        if (
+            True
+            and (LPAREN := self.expect_token("LPAREN")) is not None
+            and (whitespace1 := self.maybe_whitespace(multiline, True)) is not None
+            and (expr := self.expect_production("expr", multiline, True)) is not None
+            and (whitespace2 := self.maybe_whitespace(multiline, True)) is not None
+            and (RPAREN := self.expect_token("RPAREN")) is not None
+        ):
+            return KatGroupedExpression(
+                arguments=[expr], extra=[LPAREN, *whitespace1, *whitespace2, RPAREN]
             )
 
-        _do_log("expr", p, ret)
-        return ret
+        self.reset(pos)
 
-    @_("MINUS expr %prec UMINUS")
-    def expr(self, p):
-        rhs = p[1]
+        # expr4 -> function
+        if (function := self.expect_production("function", multiline)) is not None:
+            return function
 
-        if not isinstance(rhs, BaseClosure):
-            ret = -rhs
-        else:
-            operation = self._kat_spec.functions["neg"]
-            ret = FunctionClosure(
-                lambda model: operation(rhs(model)), targets=rhs.targets
+        self.reset(pos)
+
+        # expr4 -> array
+        if (array := self.expect_production("array", multiline)) is not None:
+            LOGGER.debug("converting array expression operand to numerical array")
+            return KatNumericalArray.from_array(array)
+
+        self.reset(pos)
+
+        # expr4 -> NUMBER / NAME / REFERENCE
+        for token_type in ("NUMBER", "NAME", "REFERENCE"):
+            if (TOKEN := self.expect_token(token_type)) is not None:
+                return TOKEN
+
+            self.reset(pos)
+
+    @memoize
+    def array(self, multiline):
+        pos = self.mark()
+
+        # array -> '[' empty* array_values empty* ']'
+        if (
+            True
+            and (LBRACKET := self.expect_token("LBRACKET")) is not None
+            and (empty1 := self.loop("empty", False, False)) is not None
+            and (array_values := self.expect_production("array_values", multiline))
+            is not None
+            and (empty2 := self.loop("empty", False, False)) is not None
+            and (RBRACKET := self.expect_token("RBRACKET")) is not None
+        ):
+            values, value_extra = array_values
+            return KatArray(
+                arguments=values,
+                extra=[LBRACKET, *empty1, *value_extra, *empty1, *empty2, RBRACKET],
             )
 
-        _do_log("expr", p, ret)
-        return ret
+        self.reset(pos)
 
-    @_("PLUS expr")
-    def expr(self, p):
-        ret = p.expr
-        _do_log("expr", p, ret)
-        return ret
+        # array -> '[' empty* ']'
+        if (
+            True
+            and (LBRACKET := self.expect_token("LBRACKET")) is not None
+            and (empty := self.loop("empty", False, False)) is not None
+            and (RBRACKET := self.expect_token("RBRACKET")) is not None
+        ):
+            return KatArray(arguments=[], extra=[LBRACKET, *empty, RBRACKET])
 
-    @_("LPAREN expr RPAREN")
-    def expr(self, p):
-        ret = p[1]
-        _do_log("expr", p, ret)
-        return ret
+        self.reset(pos)
 
-    @_("FUNCTION LPAREN expr_list RPAREN")
-    def expr(self, p):
-        expr_list = p.expr_list
-        fn = p[0]
+        if (error := self.expect_production("invalid_array", multiline)) is not None:
+            raise error
 
-        if all([not callable(expr) for expr in expr_list]):
-            ret = fn(*expr_list)
-        else:
-            ret = lambda model: fn(*[expr(model) for expr in expr_list])
+        self.reset(pos)
 
-        _do_log("expr", p, ret)
-        return ret
+    @memoize
+    def array_values(self, multiline):
+        pos = self.mark()
 
-    @_("REFERENCE")
-    def expr(self, p):
-        """Convert a reference like &l1.P to a lambda function that resolves to model.l1.P."""
-        ret = ModelParameterReferenceClosure(p[0])
-        _do_log("expr", p, ret)
-        return ret
+        # array_values -> array_value inline_empty* ',' inline_empty* array_values
+        if (
+            True
+            and (array_value := self.expect_production("array_value", multiline))
+            is not None
+            and (empty1 := self.loop("empty", False, False)) is not None
+            and (COMMA := self.expect_token("COMMA")) is not None
+            and (empty2 := self.loop("empty", False, False)) is not None
+            and (array_values := self.expect_production("array_values", multiline))
+            is not None
+        ):
+            values, value_extra = array_values
+            return [array_value, *values], [*empty1, COMMA, *empty2, *value_extra]
 
-    @_("expr", "expr_list COMMA expr")
-    def expr_list(self, p):
-        if len(p) == 1:
-            ret = [p[0]]
-        else:
-            ret = list(p[0])  # Copy.
-            ret.append(p[2])
+        self.reset(pos)
 
-        _do_log("expr_list", p, ret)
-        return ret
+        # array_values -> array_value
+        if (
+            array_value := self.expect_production("array_value", multiline)
+        ) is not None:
+            return [array_value], []
 
-    @_("LBRACKET RBRACKET", "LBRACKET array_values RBRACKET")
-    def array(self, p):
-        if len(p) == 2:
-            # Empty array.
-            ret = []
-        else:
-            # Already a list.
-            ret = p[1]
+        self.reset(pos)
 
-        _do_log("array", p, ret)
-        return ret
+    @memoize
+    def array_value(self, multiline):
+        pos = self.mark()
 
-    @_("expr", "array", "array_values COMMA expr", "array_values COMMA array")
-    def array_values(self, p):
-        if len(p) == 1:
-            ret = [p[0]]
-        else:
-            ret = list(p[0])  # Copy.
-            ret.append(p[2])
+        # array_value -> array
+        # Should be above `expr` so arrays that aren't part of expressions stay as lists instead of
+        # get converted into ndarrays.
+        if (array := self.expect_production("array", multiline)) is not None:
+            return array
 
-        _do_log("array_values", p, ret)
-        return ret
+        self.reset(pos)
 
-    @_("")
-    def empty(self, p):
-        _do_log("empty", p)
-        pass
+        # array_value -> expr
+        if (expr := self.expect_production("expr", multiline, True)) is not None:
+            return expr
 
-    def error(self, t):
-        if t is None:
-            # Unexpected end of file. This is probably a lack of closing delimiter, but we want to
-            # try to recover by allowing the tokeniser to identify that so we don't throw it
-            # immediately.
-            self.errors.append(("Unexpected end of file", None, None))
-            return
-        elif t.type == "ERROR":
-            return
+        self.reset(pos)
 
-        value = t.value
-        index = t.index
+        # array_value -> NONE / NUMBER / NAME / BOOLEAN / REFERENCE / STRING
+        for token_type in ("NONE", "NUMBER", "NAME", "BOOLEAN", "REFERENCE", "STRING"):
+            if (TOKEN := self.expect_token(token_type)) is not None:
+                return TOKEN
 
-        if isinstance(value, str) and value[0] == "\n":
-            # This is a newline.
-            msg = f"Got unexpected newline"
-        else:
-            if t.type == "MULTILINESTART":
-                index += 1
-                msg = f"Expressions cannot span multiple lines"
-            else:
-                msg = f"Got unexpected token '{value}' of type {t.type}"
+            self.reset(pos)
 
-        self.errors.append((msg, t.lineno, index))
+    @memoize
+    def invalid_script_line(self):
+        pos = self.mark()
+
+        # Check for positional arguments specified after keyword arguments in inline statements.
+        # Multiline statements are checked elsewhere.
+        if (
+            True
+            and self.loop("script_line_empty", False) is not None
+            and self.expect_production("statement") is not None
+            and self.loop("script_line_empty", True) is not None
+            and (element_value_list := self.expect_production("element_value_list"))
+            is not None
+        ):
+            values, _ = element_value_list
+
+            return KatSyntaxError(
+                "positional argument follows keyword argument", self.script, values[0],
+            )
+
+        self.reset(pos)
+
+        # Invalid parameter.
+        # This has to be located here because we want the above rules to first check for NEWLINE,
+        # to avoid matching valid elements.
+        if (
+            True
+            and self.expect_token("NAME") is not None
+            and self.expect_token("WHITESPACE") is not None
+            and self.expect_token("NAME") is not None
+            and self.expect_token("WHITESPACE") is not None
+            and self.expect_production("element_params") is not None
+            and (element_params := self.expect_production("element_params")) is not None
+        ):
+            arguments, _ = element_params
+            return KatSyntaxError("syntax error", self.script, arguments[0])
+
+        self.reset(pos)
+
+        # Invalid element (no name) or function (no opening parenthesis).
+        if (
+            True
+            and (DIRECTIVE := self.expect_token("NAME")) is not None
+            and self.expect_token("WHITESPACE") is not None
+            and self.expect_production("element_params") is not None
+            and self.expect_token("NEWLINE") is not None
+        ):
+            return KatMissingAfterDirective(self.script, DIRECTIVE)
+
+        self.reset(pos)
+
+        # Invalid function: space before parentheses (non-empty parameters).
+        if (
+            True
+            and self.expect_token("NAME") is not None
+            and (WHITESPACE := self.expect_token("WHITESPACE")) is not None
+            and self.expect_token("LPAREN") is not None
+            and self.loop("empty", False, True) is not None
+            and self.expect_production("function_params", True) is not None
+            and self.loop("empty", False, True) is not None
+            and self.expect_token("RPAREN") is not None
+        ):
+            return KatSyntaxError("space not allowed here", self.script, WHITESPACE)
+
+        self.reset(pos)
+
+        # Invalid function: space before parentheses (empty parameters).
+        if (
+            True
+            and self.expect_token("NAME") is not None
+            and (WHITESPACE := self.expect_token("WHITESPACE")) is not None
+            and self.expect_token("LPAREN") is not None
+            and self.loop("empty", False, True) is not None
+            and self.expect_token("RPAREN") is not None
+        ):
+            return KatSyntaxError("space not allowed here", self.script, WHITESPACE)
+
+        self.reset(pos)
+
+    @memoize
+    def invalid_array(self, multiline):
+        pos = self.mark()
+
+        # Invalid: trailing comma.
+        if (
+            True
+            and self.expect_token("LBRACKET") is not None
+            and self.expect_production("array_values", multiline) is not None
+            and self.loop("empty", False, False) is not None
+            and (COMMA := self.expect_token("COMMA")) is not None
+            and self.loop("empty", False, False) is not None
+            and self.expect_token("RBRACKET") is not None
+        ):
+            return KatSyntaxError(
+                "a value must follow a comma in an array", self.script, COMMA
+            )
+
+        self.reset(pos)
+
+        # Invalid: no comma as a delimiter.
+        if (
+            True
+            and self.expect_token("LBRACKET") is not None
+            and self.expect_production("array_values", multiline) is not None
+            and (empty := self.loop("empty", False, False)) is not None
+            and self.expect_production("array_values", multiline) is not None
+        ):
+            return KatSyntaxError(
+                "array values should be delimited by ','", self.script, empty[0]
+            )
+
+        self.reset(pos)

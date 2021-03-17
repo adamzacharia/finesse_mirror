@@ -1,8 +1,8 @@
 import matplotlib.pyplot as plt
 import finesse
-from finesse.config import FinesseConfig
+from finesse.config import config_instance
 
-CONFIG = FinesseConfig()
+CONFIG = config_instance()
 
 finesse.configure(plotting=True)
 

@@ -10,7 +10,7 @@ import math
 import networkx as nx
 import numpy as np
 
-from finesse.config import FinesseConfig
+from finesse.config import config_instance
 import finesse.components as components
 import finesse.tracing.ctracer as ctracer
 from finesse.components.node import OpticalNode, Port
@@ -361,7 +361,7 @@ class Cavity(TraceDependency):
         if self.has_model:
             lambda0 = self._model.lambda0
         else:
-            lambda0 = FinesseConfig()["constants"].getfloat("lambda0")
+            lambda0 = config_instance()["constants"].getfloat("lambda0")
 
         return lambda0
 

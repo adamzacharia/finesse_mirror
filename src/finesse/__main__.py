@@ -6,11 +6,22 @@ import click
 from click_default_group import DefaultGroup
 
 from . import __version__, PROGRAM, DESCRIPTION
-from .cli.model import run, info, path, graph, mismatches, trace, trace_animation
-from .cli.config import config, config_edit, config_reset
-from .cli.script import convert
-from .cli.debug import debug
-from .cli.util import print_banner
+from .cli import (
+    run,
+    info,
+    path,
+    graph,
+    mismatches,
+    trace,
+    trace_animation,
+    syntax,
+    config,
+    config_edit,
+    config_reset,
+    convert,
+    debug,
+    print_banner,
+)
 
 
 @click.group(cls=DefaultGroup, default="run", help=DESCRIPTION)
@@ -37,6 +48,8 @@ cli.add_command(graph)
 cli.add_command(mismatches)
 cli.add_command(trace)
 cli.add_command(trace_animation)
+# Docs commands.
+cli.add_command(syntax)
 # Config commands.
 cli.add_command(config)
 cli.add_command(config_edit)

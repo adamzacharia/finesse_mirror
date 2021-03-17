@@ -5,7 +5,7 @@ from finesse.exceptions import ParameterLocked
 from finesse.element import ModelElement
 from finesse.parameter import model_parameter
 from finesse.solutions.base import BaseSolution
-from finesse.analysis.actions import Action, ActionWorkspace
+from finesse.analysis.actions import Action
 from finesse.analysis.runners import run_fsig_sweep
 
 
@@ -159,9 +159,6 @@ def nx_to_coo_sparse(G, nodelist=None):
     return row, col, data
 
 
-class NoiseAnalysisWorkspace(ActionWorkspace):
-    pass
-
 
 class NoiseAnalysis(Action):
     def __init__(
@@ -302,7 +299,7 @@ class NoiseAnalysis(Action):
                 i, o = ws.optical_couplings[sym]
                 ws.values[sym] = ws.out_fsig_sweep[i, :, o]
 
-    def do(self, ws: NoiseAnalysisWorkspace):
+    def do(self, ws):
         ws.sol = NoiseSolution(
             self.name, self.f, self.output_nodes, ws.noises, ws.s_prev
         )

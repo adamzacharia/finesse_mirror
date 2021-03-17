@@ -5,6 +5,7 @@ from .util import (
     legacy_option,
     verbose_option,
     quiet_option,
+    fancy_error_option,
     debug_option,
     log_exclude_option,
     parse_path,
@@ -18,6 +19,7 @@ from .util import (
 @legacy_option
 @verbose_option
 @quiet_option
+@fancy_error_option
 @debug_option
 @log_exclude_option
 @click.pass_context

@@ -123,6 +123,7 @@ cpdef enum CavityProperty:
     Z = 13
     SOURCEROC = 14
     TAU = 15
+    ABCD = 16
 
 cdef class CPDetectorWorkspace(DetectorWorkspace):
     cdef readonly:
@@ -148,20 +149,7 @@ cdef class CPDetectorWorkspace(DetectorWorkspace):
         # If a property which doesn't depend on valid beam parameters is being
         # detected then set self.ignore_sim_mask to True so that it still
         # gets computed when an invalid trace point is encountered
-        no_q_dependency = (
-            CavityProperty.LENGTH,
-            CavityProperty.LOSS,
-            CavityProperty.FINESSE,
-            CavityProperty.FSR,
-            CavityProperty.FWHM,
-            CavityProperty.POLE,
-            CavityProperty.TAU,
-            CavityProperty.RTGOUY,
-            CavityProperty.MODESEP,
-            CavityProperty.STABILITY,
-            CavityProperty.RESOLUTION,
-        )
-        self.ignore_sim_mask = self.detecting in no_q_dependency
+        self.ignore_sim_mask = not self.owner.needs_trace
 
         self.set_output_fn(cp_detector_output)
 
@@ -188,6 +176,10 @@ cdef c_cp_detector_output(DetectorWorkspace dws):
         return ws.cav_ws.pole
     if ws.detecting == CavityProperty.TAU:
         return ws.cav_ws.tau
+    if ws.detecting == CavityProperty.ABCD:
+        if ws.plane == X:
+            return ws.cav_ws.abcd_x.base.copy()
+        return ws.cav_ws.abcd_y.base.copy()
     if ws.detecting == CavityProperty.RTGOUY:
         if ws.plane == X:
             return degrees(ws.cav_ws.rt_gouy_x)

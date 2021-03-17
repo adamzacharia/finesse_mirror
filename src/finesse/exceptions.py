@@ -1,5 +1,7 @@
 """Custom exception types raised by different Finesse functions and class methods."""
 
+from .environment import traceback_handler_instance
+
 
 class FinesseException(Exception):
     """The exception type which gets raised upon a Finesse failure.
@@ -10,9 +12,7 @@ class FinesseException(Exception):
     """
 
     def __init__(self, message, **kwargs):
-        from .environment import TracebackHandler
-
-        if not TracebackHandler().show_tb:
+        if not traceback_handler_instance().show_tb:
             head = "\t(use finesse.tb() to see the full traceback)\n"
         else:
             head = "\n"
@@ -21,9 +21,7 @@ class FinesseException(Exception):
 
     def _render_traceback_(self):
         """ use custom traceback in IPython/Jupyter"""
-        from .environment import TracebackHandler
-
-        tb = TracebackHandler()
+        tb = traceback_handler_instance()
         tb.store_tb()
 
         return tb.get_stb()
@@ -96,3 +94,48 @@ class TotalReflectionError(FinesseException):
         :getter: Returns the nodes responsible for the exception (read-only).
         """
         return (self.__from_node, self.__to_node)
+
+
+class ModelAttributeError(FinesseException):
+    """Error indicating a model path was not found.
+
+    Model paths can be e.g. `l1.P` or `s1.p1.o`.
+
+    This exists mainly so it can be caught by the parser.
+    """
+
+    def __init__(self, pieces):
+        self.path = ".".join(pieces)
+
+        if self.path.endswith("."):
+            msg = f"'{self.path}' should not end with a '.'"
+        else:
+            msg = f"model has no attribute '{self.path}'"
+
+        super().__init__(msg)
+
+
+class ModelParameterDefaultValueError(FinesseException):
+    """Error indicating a model element has no default model parameter.
+
+    Some model parameters have defaults, such that they can be referenced in kat script using e.g.
+    `&myvar` instead of `&myvar.value`. This error indicates a model element without such a default
+    was referenced directly.
+    """
+
+    def __init__(self, element):
+        super().__init__(
+            f"{element.name} cannot be referenced because type '{element.__class__.__name__}' has "
+            f"no default model parameter"
+        )
+
+
+class ModelParameterSelfReferenceError(FinesseException):
+    """Error indicating a model parameter cannot be set to refer to itself."""
+
+    def __init__(self, value, parameter):
+        super().__init__(
+            f"cannot set {parameter.full_name} to self-referencing value {value}"
+        )
+        self.value = value
+        self.parameter = parameter

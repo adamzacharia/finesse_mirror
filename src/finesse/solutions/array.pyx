@@ -115,6 +115,7 @@ cdef class ArraySolution(BaseSolution):
         self.empty = False  # tree drawing fill circle
         self.x = tuple(xs)
         self.params = tuple(params)
+        self.detectors = tuple(ws.owner for ws in detector_workspaces)
 
         if hasattr(shape, "__getitem__"):
             self._axes = len(shape)
@@ -122,11 +123,10 @@ cdef class ArraySolution(BaseSolution):
             self._axes = 1
 
         dtypes = []
-        self.detectors = tuple(ws.owner for ws in detector_workspaces)
 
         for ws in detector_workspaces:
-            det = ws.owner
-            dtypes.append((det.name, det.dtype, det.dtype_shape))
+            oinfo = ws.oinfo
+            dtypes.append((oinfo.name, oinfo.dtype, oinfo.dtype_shape))
 
         LOGGER.info("Outputting shape=%s dtype=%s", shape, dtypes)
 
@@ -142,10 +142,10 @@ cdef class ArraySolution(BaseSolution):
                 raise MemoryError()
 
             for i in range(self.num_workspaces):
-                owner = detector_workspaces[i].owner
+                oinfo = detector_workspaces[i].oinfo
                 self.workspaces[i] = <PyObject*>detector_workspaces[i]
                 Py_XINCREF(self.workspaces[i])
-                (<DetectorWorkspace?>self.workspaces[i]).flatiter = self._outputs[owner.name].flat
+                (<DetectorWorkspace?>self.workspaces[i]).flatiter = self._outputs[oinfo.name].flat
 
     def __getattr__(self, key):
         try:
@@ -283,16 +283,18 @@ cdef class ArraySolution(BaseSolution):
         degrees=True,
         cmap=None,
         figsize_scale=1,
+        tight_layout=True,
         show=True,
+        _test_fig_handles=None,
     ):
         """
         See :mod:`finesse.plotting.plot`.
         """
         plotter = Plotter(self)
         plotter.scale = figsize_scale
+        plotter.tight_layout = tight_layout
 
-        return plotter.plot(detectors, log, logx, logy, degrees, cmap, show,)
-
+        return plotter.plot(detectors, log, logx, logy, degrees, cmap, show, _test_fig_handles)
 
     def get_legacy_data(self,model):
         """ Get legacy style data

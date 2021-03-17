@@ -546,7 +546,7 @@ class KatParser(BaseKatParser):
                     raise ValueError("Cannot apply pdtype to a non pd detector.")
 
                 name = detector.name
-                node = detector._node
+                node = detector.node
                 # just getting the first letter of type now (either 'x' or 'y')
                 # to create a SplitPD with x-split or y-split beats
                 direction = args["type"][0]
@@ -627,7 +627,7 @@ class KatParser(BaseKatParser):
                     comp.name,
                 )
 
-                node = comp._node
+                node = comp.node
                 lim = [xaxis["min"], xaxis["max"]]
                 npts = xaxis["steps"] + 1
                 direction = xax_param
@@ -671,7 +671,7 @@ class KatParser(BaseKatParser):
                             xaxis["min"],
                             xaxis["max"],
                             xaxis["steps"],
-                            offset=xaxis["offset"],
+                            relative=xaxis["offset"],
                         )
                     )
             else:
@@ -692,7 +692,7 @@ class KatParser(BaseKatParser):
                             comp.name,
                         )
 
-                        node = comp._node
+                        node = comp.node
                         x1ax_dir = xax_param
                         x2ax_dir = x2axis["parameter"]
 
@@ -766,7 +766,7 @@ class KatParser(BaseKatParser):
                                 x2axis["min"],
                                 x2axis["max"],
                                 x2axis["steps"],
-                                offset=x2axis["offset"],
+                                relative=x2axis["offset"],
                             )
                         )
                 else:
@@ -836,7 +836,7 @@ class KatParser(BaseKatParser):
                                 x3axis["min"],
                                 x3axis["max"],
                                 x3axis["steps"],
-                                offset=x3axis["offset"],
+                                relative=x3axis["offset"],
                             )
                         )
 
@@ -895,7 +895,7 @@ class KatParser(BaseKatParser):
                                 model.add(
                                     detectors.FieldScanLine(
                                         component.name,
-                                        component._node,
+                                        component.node,
                                         npts,
                                         camera_replacement.direction,
                                         camera_replacement.x,
@@ -907,7 +907,7 @@ class KatParser(BaseKatParser):
                                 model.add(
                                     detectors.CCDScanLine(
                                         component.name,
-                                        component._node,
+                                        component.node,
                                         npts,
                                         camera_replacement.direction,
                                         camera_replacement.x,
@@ -931,7 +931,7 @@ class KatParser(BaseKatParser):
                                     model.add(
                                         detectors.FieldCamera(
                                             component.name,
-                                            component._node,
+                                            component.node,
                                             camera_replacement.x,
                                             camera_replacement.y,
                                             camera_replacement.x.shape[0],
@@ -942,7 +942,7 @@ class KatParser(BaseKatParser):
                                     model.add(
                                         detectors.CCD(
                                             component.name,
-                                            component._node,
+                                            component.node,
                                             camera_replacement.x,
                                             camera_replacement.y,
                                             camera_replacement.x.shape[0],

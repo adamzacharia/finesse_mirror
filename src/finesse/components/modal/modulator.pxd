@@ -109,3 +109,4 @@ cdef class ModulatorWorkspace(KnmConnectorWorkspace):
         ModulatorSignalConnections mcs
 
     cdef initialise_knm_workspaces(self)
+    cpdef fill_quantum_matrix(self)

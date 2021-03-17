@@ -26,8 +26,13 @@
     manual/index
     usage/index
     syntax/index
-    api/index
     developer/index
+
+.. toctree::
+    :maxdepth: 1
+    :name: api
+
+    api/index
 
 .. toctree::
     :maxdepth: 1

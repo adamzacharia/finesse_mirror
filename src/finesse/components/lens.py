@@ -83,11 +83,11 @@ class Lens(Connector):
         # TODO (sjr) Not using direction currently but will split
         #            into fx, fy soon to support astigmatic lenses
         M_sym = np.array([[1.0, 0.0], [-1.0 / self.f.ref, 1.0]])
-        M_num = np.array(M_sym, dtype=np.float64)
-        key = (self.p1.i, self.p2.o, direction)
-        self._abcd_matrices[key] = (M_sym, M_num)
-        key = (self.p2.i, self.p1.o, direction)
-        self._abcd_matrices[key] = (M_sym, M_num)
+
+        # Matrices same for both node couplings
+        self.register_abcd_matrix(
+            M_sym, (self.p1.i, self.p2.o, direction), (self.p2.i, self.p1.o, direction),
+        )
 
     @property
     def abcdx(self):
@@ -97,8 +97,7 @@ class Lens(Connector):
 
         :getter: Returns a copy of the (numeric) ABCD matrix for this coupling (read-only).
         """
-        _, M = self._abcd_matrices[(self.p1.i, self.p2.o, "x")]
-        return M.copy()
+        return self.ABCD(1, 2, "x")
 
     @property
     def abcdy(self):
@@ -108,8 +107,7 @@ class Lens(Connector):
 
         :getter: Returns a copy of the (numeric) ABCD matrix for this coupling (read-only).
         """
-        _, M = self._abcd_matrices[(self.p1.i, self.p2.o, "y")]
-        return M.copy()
+        return self.ABCD(1, 2, "y")
 
     def ABCD(
         self,
@@ -194,7 +192,7 @@ class Lens(Connector):
 
         if isinstance(sim, CarrierSignalMatrixSimulation):
             _, is_changing = self._eval_parameters()
-            refill = self in sim.trace_forest.changing_components or len(is_changing)
+            refill = sim.is_component_in_mismatch_couplings(self) or len(is_changing)
 
             ws = LensWorkspace(self, sim, refill)
             # This assumes that nr1/nr2 cannot change during a simulation
@@ -209,10 +207,9 @@ class Lens(Connector):
             ws.signal.set_fill_function(self._fill_signal)
 
             if sim.is_modal:
-                key = (self.p1.i, self.p2.o, "x")
-                _, ws.abcd_x = self._abcd_matrices[key]
-                key = (self.p1.i, self.p2.o, "y")
-                _, ws.abcd_y = self._abcd_matrices[key]
+                ws.abcd_x = self.ABCD(self.p1.i, self.p2.o, "x", copy=False)
+                ws.abcd_y = self.ABCD(self.p1.i, self.p2.o, "y", copy=False)
+
                 # Set the coupling matrix information
                 # ABCDs are same in each direction
                 ws.set_knm_info(

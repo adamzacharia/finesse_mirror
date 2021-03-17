@@ -6,6 +6,19 @@ cimport numpy as np
 
 ctypedef object (*fptr_c_output)(DetectorWorkspace)
 
+
+cdef class OutputInformation:
+    cdef:
+        readonly unicode name
+        object __nodes 
+        object __dtype 
+        object __dtype_shape 
+        object __unit
+        object __label 
+        object __needs_fields
+        object __needs_trace
+
+
 cdef class OutputFuncWrapper:
     cdef fptr_c_output func
     @staticmethod
@@ -17,6 +30,7 @@ cdef class DetectorWorkspace(ElementWorkspace):
         OutputFuncWrapper fn_c  # C output function
         object fn_py  # Python output function
         readonly CarrierSignalMatrixSimulation sim
+        readonly OutputInformation oinfo
         np.flatiter flatiter
 
         Py_ssize_t block_size # Size of output (typically unity)

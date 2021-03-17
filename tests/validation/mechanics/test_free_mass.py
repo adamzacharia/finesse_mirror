@@ -12,12 +12,12 @@ def kat():
         m m1 R=1 T=0
         free_mass m1_sus m1.mech mass=1
 
-        fsig 1
-
         sgen sig l1.amp.i 1 0
 
         ad z m1.mech.z &fsig.f
         ad F_z m1.mech.F_z &fsig.f
+
+        fsig(1)
         """
     )
     return kat
