@@ -50,7 +50,7 @@ class InstructionDirective(ObjectDescription, metaclass=abc.ABCMeta):
 
     @property
     def doc_obj(self):
-        return get_doc_object(self.adapter.call_signature_type)
+        return get_doc_object(self.adapter.docobj_type)
 
     @property
     def other_aliases(self):
@@ -162,7 +162,8 @@ class InstructionDirective(ObjectDescription, metaclass=abc.ABCMeta):
         return lines, items
 
     def handle_signature(self, sig, signode):
-        """Use the instruction name as the signature instead of what was written in directive."""
+        """Use the instruction name as the signature instead of what was written in
+        directive."""
         sig = self.adapter.full_name
         signode += addnodes.desc_name(text=sig)
         return sig
@@ -175,7 +176,8 @@ class InstructionDirective(ObjectDescription, metaclass=abc.ABCMeta):
             kat.add_instruction(self, sig)
 
     def run(self):
-        """Main content population method, called by docutils upon encountering the directive.
+        """Main content population method, called by docutils upon encountering the
+        directive.
 
         Based on `ObjectDescription.run`.
         """
