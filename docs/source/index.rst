@@ -39,6 +39,7 @@
     :name: sec-back
 
     backmatter/contributors
+    backmatter/impact
     backmatter/todo
     zglossary/index
     zbiblio/index
