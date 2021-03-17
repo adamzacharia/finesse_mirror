@@ -45,9 +45,9 @@ As an example, the following shows the switch from ``uint64`` to ``object`` in N
     print(repr(np.array(18446744073709551616)))
 
 **Only** numbers that can be represented by Numpy data types (either as scalars or arrays) are fully
-supported in Finesse. Finesse needs access to certain Numpy functions (e.g. ``cos``) and these are
-only implemented for Numpy data types. *This effectively places a limit on the minimum and maximum
-sizes of numbers in Finesse to those of Numpy.*
+supported in Finesse. Finesse needs access to certain Numpy functions (e.g. :class:`~np.cos`) and
+these are only implemented for Numpy data types. *This effectively places a limit on the minimum and
+maximum numbers in Finesse to those of Numpy.*
 
 In simulations
 --------------
