@@ -43,3 +43,4 @@
     backmatter/todo
     zglossary/index
     zbiblio/index
+    indices.rst

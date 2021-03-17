@@ -9,8 +9,6 @@ The syntax reference provides a comprehensive list of the available instructions
 built-in scripting language, `katscript`. Documentation for :ref:`commands`, :ref:`elements` and
 :ref:`analyses` can be found in their corresponding sections.
 
-Supported |Finesse| 2 syntax can be found in the :ref:`command <sytax/Legacy>`, section.
-
 .. toctree::
    :maxdepth: 1
 

@@ -1,6 +1,5 @@
-.. _impact:
-
 .. include:: /defs.hrst
+.. _impact:
 
 Impact of |Finesse|
 ===================
