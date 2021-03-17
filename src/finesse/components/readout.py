@@ -8,7 +8,7 @@ import types
 import finesse
 import finesse.detectors._pdtypes as pdtypes
 from finesse.components.general import Connector, borrows_nodes
-from finesse.components.node import NodeDirection, NodeType
+from finesse.components.node import NodeDirection, NodeType, Port
 from finesse.components.workspace import ConnectorWorkspace
 from finesse.parameter import model_parameter
 from finesse.detectors.compute.power import PD0Workspace, PD1Workspace, PD2Workspace
@@ -30,12 +30,28 @@ class ReadoutOutput(ModelElement):
 
 
 class Readout(Connector): 
-    def __init__(self, name, output_detectors=False):
+    def __init__(self, name, optical_node, output_detectors=False):
         super().__init__(name)
         self.__output_detectors = output_detectors
+        self._add_port("p1", NodeType.OPTICAL)
+
+        if optical_node is not None:
+            port = optical_node if isinstance(optical_node, Port) else optical_node.port
+            other_node = tuple(o for o in port.nodes if o is not optical_node)[0]
+
+            self.p1._add_node("i", None, optical_node)
+            self.p1._add_node("o", None, other_node)
+        else:
+            self.p1._add_node("i", NodeDirection.INPUT)
+            self.p1._add_node("o", NodeDirection.OUTPUT)
 
     def _get_output_workspaces(self, model):
         return None
+
+    @property
+    def optical_node(self):
+        if self.p1.i.component != self:
+            return self.p1.i
 
     @property
     def has_mask(self):
@@ -53,19 +69,8 @@ class Readout(Connector):
 @borrows_nodes()
 class ReadoutDC(Readout):
     def __init__(self, name, optical_node=None, output_detectors=False):
-        super().__init__(name, output_detectors=output_detectors)
-        self._add_port("p1", NodeType.OPTICAL)
-
-        if optical_node is not None:
-            port = optical_node.port
-            other_node = tuple(o for o in port.nodes if o is not optical_node)[0]
-
-            self.p1._add_node("i", None, optical_node)
-            self.p1._add_node("o", None, other_node)
-        else:
-            self.p1._add_node("i", NodeDirection.INPUT)
-            self.p1._add_node("o", NodeDirection.OUTPUT)
-
+        super().__init__(name, optical_node, output_detectors=output_detectors)
+        
         self._add_port("DC", NodeType.ELECTRICAL)
         self.DC._add_node("o", NodeDirection.OUTPUT)
 
@@ -76,11 +81,6 @@ class ReadoutDC(Readout):
 
     def _on_add(self, model):
         model.add(ReadoutOutput(self.name+"_DC", self))
-
-    @property
-    def optical_node(self):
-        if self.p1.i.component != self:
-            return self.p1.i
 
     def _get_workspace(self, sim):
         if sim.signal:
@@ -142,18 +142,7 @@ class ReadoutDC(Readout):
 @borrows_nodes()
 class ReadoutDCQPD(Readout):
     def __init__(self, name, optical_node=None, output_detectors=False):
-        super().__init__(name, output_detectors=output_detectors)
-        self._add_port("p1", NodeType.OPTICAL)
-
-        if optical_node is not None:
-            port = optical_node.port
-            other_node = tuple(o for o in port.nodes if o is not optical_node)[0]
-
-            self.p1._add_node("i", None, optical_node)
-            self.p1._add_node("o", None, other_node)
-        else:
-            self.p1._add_node("i", NodeDirection.INPUT)
-            self.p1._add_node("o", NodeDirection.OUTPUT)
+        super().__init__(name, optical_node, output_detectors=output_detectors)
 
         self._add_port("x", NodeType.ELECTRICAL)
         self.x._add_node("o", NodeDirection.OUTPUT)
@@ -256,20 +245,10 @@ class ReadoutDCQPD(Readout):
 @model_parameter("phase", "Phase", 0, 0)
 class ReadoutRF(Readout):
     def __init__(self, name, optical_node=None, *, f=None, phase=0, output_detectors=False):
-        super().__init__(name, output_detectors=output_detectors)
+        super().__init__(name, optical_node, output_detectors=output_detectors)
 
         self.f = f
         self.phase = phase
-
-        if optical_node is not None:
-            port = optical_node.port
-            other_node = tuple(o for o in port.nodes if o is not optical_node)[0]
-
-            self.p1._add_node("i", None, optical_node)
-            self.p1._add_node("o", None, other_node)
-        else:
-            self.p1._add_node("i", NodeDirection.INPUT)
-            self.p1._add_node("o", NodeDirection.OUTPUT)
 
         self._add_port("I", NodeType.ELECTRICAL)
         self.I._add_node("o", NodeDirection.OUTPUT)
@@ -287,7 +266,7 @@ class ReadoutRF(Readout):
     def optical_node(self):
         if self.p1.i.component != self:
             return self.p1.i
-            
+
     def _on_add(self, model):
         model.add(ReadoutOutput(self.name+"_I", self))
         model.add(ReadoutOutput(self.name+"_Q", self))
