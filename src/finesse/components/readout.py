@@ -180,11 +180,7 @@ class ReadoutDCQPD(Readout):
                 sim.model.mode_index_map,
                 pdtypes.YSPLIT
             )
-            # RHS slice for grabbing hom vector
-            ni = sim.carrier.get_node_info(self.p1.i)
-            ws.rhs_index = ni["rhs_index"]
-            ws.nhoms = ni["nhoms"]
-            ws.nfreqs = ni["nfreqs"]
+            ws.node_car_id = sim.carrier.node_id(self.p1.i)
             return ws
         else:
             return None
@@ -220,20 +216,22 @@ class ReadoutDCQPD(Readout):
     def _fill_matrix(self, ws):
         for freq in ws.sim.signal.optical_frequencies.frequencies:
             # Get the carrier HOMs for this frequency
-            E = ws.sim.carrier.out_view[0]
+            cidx = freq.audio_carrier_index
+            rhs_idx = ws.sim.carrier.field(self.p1.i, cidx, 0)
+            Ec = np.conjugate(ws.sim.carrier.out_view[rhs_idx:(rhs_idx + ws.sim.model_data.num_HOMs)])
             # is_lower_sb = freq.audio_order < 0
             for efreq in ws.frequencies:
                 if ws.signal.connections.P1i_x_idx > -1:
                     with ws.sim.signal.component_edge_fill3(
                         ws.owner_id, ws.signal.connections.P1i_x_idx, freq.index, efreq.index,
                     ) as mat:
-                        mat[:] = np.dot(ws.Kx, np.conjugate(mat.from_rhs_view).T).T
+                        mat[:] = np.dot(ws.Kx, Ec)
 
                 if ws.signal.connections.P1i_y_idx > -1:
                     with ws.sim.signal.component_edge_fill3(
                         ws.owner_id, ws.signal.connections.P1i_y_idx, freq.index, efreq.index,
                     ) as mat:
-                        mat[:] = np.dot(ws.Ky, np.conjugate(mat.from_rhs_view).T).T
+                        mat[:] = np.dot(ws.Ky, Ec)
 
 
 @borrows_nodes()
