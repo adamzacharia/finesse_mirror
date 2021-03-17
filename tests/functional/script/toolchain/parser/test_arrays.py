@@ -1,3 +1,8 @@
+"""Array parser tests.
+
+Note that expression arrays are tested in `test_expressions.py`.
+"""
+
 import re
 import pytest
 from finesse.script.containers import KatScript, KatElement, KatArray

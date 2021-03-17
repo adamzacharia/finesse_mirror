@@ -23,6 +23,7 @@ from .containers import (
     KatExpression,
     KatGroupedExpression,
     KatArray,
+    KatNumericalArray,
 )
 from .tokenizer import KatTokenizer
 from .memoize import memoize, memoize_left_rec
@@ -607,6 +608,14 @@ class KatParser:
     def value(self, multiline, whitespace):
         pos = self.mark()
 
+        # value -> array
+        # Should be above `expr` so arrays that aren't part of expressions stay as lists instead of
+        # get converted into ndarrays.
+        if (array := self.expect_production("array", multiline)) is not None:
+            return array
+
+        self.reset(pos)
+
         # value -> expr
         if (expr := self.expect_production("expr", multiline, whitespace)) is not None:
             return expr
@@ -616,12 +625,6 @@ class KatParser:
         # value -> function
         if (function := self.expect_production("function", multiline)) is not None:
             return function
-
-        self.reset(pos)
-
-        # value -> array
-        if (array := self.expect_production("array", multiline)) is not None:
-            return array
 
         self.reset(pos)
 
@@ -818,6 +821,13 @@ class KatParser:
 
         self.reset(pos)
 
+        # expr4 -> array
+        if (array := self.expect_production("array", multiline)) is not None:
+            LOGGER.debug("converting array expression operand to numerical array")
+            return KatNumericalArray.from_array(array)
+
+        self.reset(pos)
+
         # expr4 -> NUMBER / NAME / REFERENCE
         for token_type in ("NUMBER", "NAME", "REFERENCE"):
             if (TOKEN := self.expect_token(token_type)) is not None:
@@ -895,15 +905,17 @@ class KatParser:
     def array_value(self, multiline):
         pos = self.mark()
 
-        # array_value -> expr
-        if (expr := self.expect_production("expr", multiline, True)) is not None:
-            return expr
+        # array_value -> array
+        # Should be above `expr` so arrays that aren't part of expressions stay as lists instead of
+        # get converted into ndarrays.
+        if (array := self.expect_production("array", multiline)) is not None:
+            return array
 
         self.reset(pos)
 
-        # array_value -> array
-        if (array := self.expect_production("array", multiline)) is not None:
-            return array
+        # array_value -> expr
+        if (expr := self.expect_production("expr", multiline, True)) is not None:
+            return expr
 
         self.reset(pos)
 

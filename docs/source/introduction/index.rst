@@ -5,7 +5,7 @@ Introduction to |Finesse|
 =========================
 
 |Finesse| is a simulation program for interferometers.  The user can build
-any kind of virtual interferometer using the following components:
+any kind of virtual laser interferometer using the following components:
 
 - lasers, with user-defined power, wavelength and shape of the output beam;
 - free spaces with arbitrary index of refraction;
@@ -34,7 +34,7 @@ error signals for automatic alignment systems can be simulated.
 
 Literally every parameter of the interferometer description can be tuned
 during the simulation. The typical output is a plot of a photodetector
-signal as a function of one or two  parameters of the interferometer
+signal as a function of one or two parameters of the interferometer
 (e.g. arm length, mirror reflectivity, modulation frequency, mirror
 alignment).  Optional text output provides information about the optical setup
 including, but not limited to, mode mismatch coefficients, eigenmodes of cavities
@@ -52,12 +52,20 @@ Motivation and History
 ----------------------
 
 The search for gravitational waves with interferometric detectors has led
-to a new type of
-laser interferometer: new topologies are formed combining known
-interferometer types.  In addition, the search for gravitational waves requires optical
+to a new type of laser interferometer: new topologies are formed combining known
+interferometer types. In addition, the search for gravitational waves requires optical
 systems with a very long baseline, large circulating power and an enormous
-stability.  The properties of this new class of laser interferometers have
-been the subject of extensive research.
+stability. The properties of this new class of laser interferometers have
+been the subject of extensive research for several decades.
+
+|Finesse| has been used to support the research on laser interferometers for 
+gravitational wave detection since 1999 :cite:`Finesse04`, and since 2013 |Finesse| is continuously  
+developed as an open source project :cite:`phdBrown`. |Finesse| version 3 is a complete re-development, 
+started in 2017, of both the original software, and its eventual wrapper and utility code 
+Pykat :cite:`Pykat,Brown2020`. The main aim of the redevelopment is to transform our well 
+tested and established tool with a large active user base into a modern software package 
+and to  make |Finesse| ready for the next 20 years of active research in laser 
+interferometry. 
 
 
 .. figure:: /images/geo600_birds_eye.jpg
@@ -67,27 +75,34 @@ been the subject of extensive research.
     near Hannover, Germany. Image courtesy of Harald Lück, Albert
     Einstein Institute Hannover.
 
-Several prototype interferometers have been built during the last few
-decades to investigate their performance in detecting gravitational waves.
-The optical systems, Fabry-Perot cavities, a Michelson interferometer and combinations thereof are in
-principle simple and have been used in many fields of science for many
-decades.  The sensitivity required for the detection of the expected small
+Several prototype interferometers had been developed to investigate 
+laser-interferometer technologies for detecting gravitational waves.
+This was followed by the work on the large-scale laser interferometric 
+gravitational wave detectors that led to the first direct 
+detection of a gravitational wave by the LIGO interferometers in 2015
+:cite:`gw150914`.
+Gravitational-wave astronomy is now an established field in science
+in which instrument science remains a major challenge. 
+
+The optical systems involved, Fabry-Perot cavities, a Michelson interferometer and 
+combinations thereof are in principle simple and have been used in many fields of science for many
+decades. The sensitivity required for the detection of the expected small
 signal amplitudes of gravitational waves, however, has put new constraints on the design of
-laser interferometers.  The work of the gravitational wave research groups has led to a new
+laser interferometers. The work of the gravitational wave research groups has led to a new
 exploration of the theoretical analysis of laser interferometers.
 Especially, the clever combination of known interferometers has produced new
 types of interferometric detectors that offer an optimised sensitivity for
-detecting gravitational waves.  Work on prototype interferometers has shown that the models describing the
+detecting gravitational waves. We have shown that the models describing the
 optical system become very complex even though they are based on simple
-principles.  Consequently, computer programs have been developed to automate
-the computational part of the analysis.  To date, several programs for
-analysing optical systems are available to the gravitational wave community :cite:`gwic`.
+principles. Consequently, computer programs have been developed to automate
+the computational part of the analysis. To date, several custom-made programs for
+analysing optical systems are available to the gravitational wave community.
 
-The idea for |Finesse| was first raised in 1997, when (Andreas) was visiting
+The idea for |Finesse| was first raised in 1997, when I (Andreas) was visiting
 the Max-Planck-Institute for Quantum Optics
 in Garching, to assist Gerhard Heinzel with his work on Dual Recycling at
-the 30 m prototype interferometer.  We were using optical simulations which
-were rather slow and not very flexible.  At the same time Gerhard Heinzel
+the 30 m prototype interferometer :cite:`Freise00`.  We were using optical simulations which
+were rather slow and not very flexible. At the same time Gerhard Heinzel
 had developed a linear circuit simulation Liso that used a numerical
 algorithm to solve the set of linear equations representing an electronic
 circuit. The similarities of the two computational tasks and the outstanding
@@ -95,15 +110,12 @@ performance of Liso lead to the idea to use the same methods for an optical
 simulation. Gerhard Heinzel kindly allowed me to copy the Liso source code
 which saved me much time and trouble in the beginning.
 
-In the following years |Finesse| was continually developed during my work at
-the university in Hannover within the GEO project :cite:`geo2010,geo_proposal`.
+In the following years |Finesse| was continually developed at
+the University in Hannover within the GEO project :cite:`geo2010,geo_proposal`.
+|Finesse| has been frequently utilised during the commissioning of
+|GEO600| :cite:`amaldi03_lueck,amaldi03_grote,phdFreise`.
+More recently |Finesse| has been used during the commissioning of Advanced LIGO :cite:`AdvancedLIGO`,
+Advanced Virgo :cite:`AdvancedVirgo` and KAGRA :cite:`KAGRA` and is used for the design of future detectors
+such as the Einstein Telescope :cite:`ET2010`. The |Finesse| home page lists more than 100 
+documents citing it :cite:`finesse_impact`.
 
-|Finesse| has been most frequently utilised during the commissioning of
-|GEO600|, some of these simulation results have been published in
-:cite:`amaldi03_lueck,amaldi03_malec,amaldi03_grote,amaldi03_freise`
-and in :cite:`phd.Freise`.
-
-More recently |Finesse| has been used during the commissioning of Advanced LIGO.
-|Finesse| is now actively developed as an open source project and it is
-now widely used in many other projects; the |Finesse|
-home page lists more than 100 documents citing it :cite:`finesse_impact`.

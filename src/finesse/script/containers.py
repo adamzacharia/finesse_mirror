@@ -555,3 +555,14 @@ class KatGroupedExpression(ArgumentContainer, ExtraTokenContainer, TokenContaine
 class KatArray(ArgumentContainer, ExtraTokenContainer, TokenContainer):
     def __str__(self):
         return f"[{', '.join([str(argument) for argument in self.arguments])}]"
+
+
+@dataclass(eq=True)
+class KatNumericalArray(KatArray):
+    def __str__(self):
+        return f"ndarray([{', '.join([str(argument) for argument in self.arguments])}])"
+
+    @classmethod
+    def from_array(cls, array):
+        """Convert array to numerical array."""
+        return cls(arguments=array.arguments, extra=array.extra)
