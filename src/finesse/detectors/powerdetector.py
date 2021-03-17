@@ -231,6 +231,7 @@ class PowerDetector(MaskedDetector):
         ni = sim.carrier.get_node_info(self.node)
         ws.rhs_index = ni["rhs_index"]
         ws.size = ni["nfreqs"] * ni["nhoms"]
+        ws.dc_node_id = sim.carrier.node_id(self.node)
 
         if ws.has_mask:
             if self.pdtype: # not supported yet

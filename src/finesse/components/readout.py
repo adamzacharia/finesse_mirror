@@ -193,7 +193,7 @@ class ReadoutDCQPD(Readout):
         from finesse.detectors.workspace import OutputInformation
         from finesse.detectors.compute.power import pd0_DC_output_segmented, PD0Workspace
         wss = []
-        for dof in ('X', 'Y'):
+        for dof, split in (('X', pdtypes.XSPLIT), ('Y', pdtypes.YSPLIT)):
             # Setup a single demodulation photodiode detector for
             # using for outputs
             oinfo = OutputInformation(
@@ -207,14 +207,10 @@ class ReadoutDCQPD(Readout):
                 False
             )
             ws = PD0Workspace(self, sim, oinfo=oinfo)
-            ni = sim.carrier.get_node_info(oinfo.nodes[0])
-            ws.rhs_index = ni["rhs_index"]
-            ws.size = ni["nfreqs"] * ni["nhoms"]
             ws.dc_node_id = sim.carrier.node_id(oinfo.nodes[0])
             ws.tmp = np.zeros(ws.size, dtype=complex)
             ws.K = pdtypes.construct_segment_beat_matrix(
-                sim.model.mode_index_map,
-                getattr(pdtypes, f"{dof}split".upper())
+                sim.model.mode_index_map, split
             )
             ws.set_output_fn(pd0_DC_output_segmented)
             wss.append(ws)

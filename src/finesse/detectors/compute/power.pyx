@@ -82,11 +82,17 @@ cdef c_pd0_DC_output_segmented(DetectorWorkspace dws):
         PD0Workspace ws = <PD0Workspace> dws
         Py_ssize_t i
         complex_t res = 0
-        const complex_t[::1] E = ws.sim.carrier.out_view[ws.rhs_index:(ws.rhs_index + ws.size)]
-    # segmented Knm multiply by the array of fields
-    np.dot(ws.K, E, out=ws.tmp)
-    # inner product with conjugate
-    res = np.vdot(ws.tmp, E)
+        const complex_t[::1] E
+        frequency_info_t *f1
+        Py_ssize_t Nf = ws.sim.carrier.optical_frequencies.size
+    for i in range(Nf):
+        f1 = &ws.sim.carrier.optical_frequencies.frequency_info[i]
+        rhs_idx = ws.sim.carrier.field_fast(ws.dc_node_id, f1.index, 0)
+        E = ws.sim.carrier.out_view[rhs_idx:(rhs_idx + ws.sim.model_data.num_HOMs)]
+        # segmented Knm multiply by the array of fields
+        tmp = np.dot(ws.K, E)
+        # inner product with conjugate
+        res += np.vdot(tmp, E)
     # Only select the real part of this 
     return res.real * ws.sim.model_data.EPSILON0_C * 0.5
 
