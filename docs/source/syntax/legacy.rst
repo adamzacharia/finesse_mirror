@@ -1,5 +1,6 @@
-.. _legacy_syntax:
 .. include:: /defs.hrst
+
+.. _legacy_syntax:
 
 ============================
 Supported |Finesse| 2 syntax

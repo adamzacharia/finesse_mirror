@@ -2177,8 +2177,8 @@ class Model:
         -------
         Filtered results : generator
 
-        Example
-        -------
+        Examples
+        --------
         >>> IFO.get_elements_of_type(finesse.components.Mirror)
         <filter object at 0x7fa34da6a080>
         >>> tuple(IFO.get_elements_of_type(finesse.components.Mirror))

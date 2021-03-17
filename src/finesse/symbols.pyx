@@ -302,18 +302,20 @@ class Symbol(abc.ABC):
         symbolic. This can be used to get an expression that only depends on references
         that are numeric.
 
-        Example
-        -------
-        import finesse
-        model = finesse.Model()
-        model.parse('''
-        var d 300
-        var c 6000
-        var b &c+&d
-        var a &b+1
-        ''')
-        model.a.value.value.expand_symbols()
-        >>> <Symbolic='((c.value+d.value)+1)' @ 0x7faa4d351c10>
+        Examples
+        --------
+        >>> import finesse
+        >>> model = finesse.Model()
+        >>> model.parse(
+        ...     '''
+        ...     var d 300
+        ...     var c 6000
+        ...     var b &c+&d
+        ...     var a &b+1
+        ...     '''
+        ... )
+        >>> model.a.value.value.expand_symbols()
+        <Symbolic='((c.value+d.value)+1)' @ 0x7faa4d351c10>
 
         Parameters
         ----------
@@ -325,7 +327,7 @@ class Symbol(abc.ABC):
                 return p.parameter.value
             else:
                 return p
-            
+
         def _expand(sym):
             if not all(p.parameter.is_symbolic for p in  sym.parameters()):
                 return None
@@ -410,17 +412,16 @@ class Variable(Symbol):
     Makes a variable symbol that can be used in symbolic math. Values must be substituted
     in when evaluating an expression.
 
-    Example
-    -------
+    Examples
+    --------
     Using some variables to make an expression and evaluating it:
 
-    import numpy as np
-    x = Variable('x')
-    y = Variable('y')
-    z = 4*x**2 - np.cos(y)
-    print(f"{z} = {z.eval(subs={x:2, y:3})} : x={2}, y={3}")
-
-    >>>> (4*x**2-y) = 13 : x=2, y=3
+    >>> import numpy as np
+    >>> x = Variable('x')
+    >>> y = Variable('y')
+    >>> z = 4*x**2 - np.cos(y)
+    >>> print(f"{z} = {z.eval(subs={x:2, y:3})} : x={2}, y={3}")
+    (4*x**2-y) = 13 : x=2, y=3
 
     Parameters
     ----------

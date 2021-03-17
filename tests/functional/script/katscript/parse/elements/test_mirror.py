@@ -1,4 +1,4 @@
-from .util import Arg, ElementTest
+from .util import powerset_permutations, Arg, ElementTest
 
 
 class TestMirror(ElementTest):
@@ -20,4 +20,16 @@ class TestMirror(ElementTest):
             Arg("T", "0.1", 0.1),
             Arg("L", None, 0.35969769413186026),
         ],
+        ## Extra arguments.
+        *(
+            [Arg("R", "0.5", 0.5), Arg("T", "0.5", 0.5), Arg("L", "0", 0)] + list(extra)
+            for extra in powerset_permutations(
+                (
+                    Arg("phi", "45", 45),
+                    Arg("Rc", "1k", 1000),
+                    Arg("xbeta", "45", 45),
+                    Arg("ybeta", "90", 90),
+                )
+            )
+        ),
     ]

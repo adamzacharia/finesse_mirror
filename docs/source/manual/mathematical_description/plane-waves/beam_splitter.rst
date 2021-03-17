@@ -1,4 +1,7 @@
-==================================
+.. include:: /defs.hrst
+.. _beamsplitter:
+
+
 Coupling of light field amplitudes
 ==================================
 
@@ -73,7 +76,7 @@ The tuning of the surface represents a change in the optical path for a beam tra
 
 We assume that the phase jumps in transmission :math:`\tau` does not depend on the direction of propagation.
 
-To summurise, the coupling coefficents are given as:
+To summarise, the coupling coefficients are given as:
 
 .. math::
     M_{11} = re^{i(\rho_{1}+2n_{1}\phi)}\\
@@ -125,7 +128,7 @@ Thus, the total phase jump in transmission is:
 Flat surface under a tilt angle
 -------------------------------
 
-A beam splitter is similar to a mirror except for the extra parameter :math:`\alpha` which indicates the tilt angle relative to the incoming beams and that it can be connected to four nodes. To model a beam splitter, we first derive the coupling coefficents of light field amplitudes at a flat surface under an angle of inclination :math:`\alpha`.
+A beam splitter is similar to a mirror except for the extra parameter :math:`\alpha` which indicates the tilt angle relative to the incoming beams and that it can be connected to four nodes. To model a beam splitter, we first derive the coupling coefficients of light field amplitudes at a flat surface under an angle of inclination :math:`\alpha`.
 To account for the inclination, we further generalise :math:`\phi` as:
 
 .. math::

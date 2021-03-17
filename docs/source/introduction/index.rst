@@ -1,5 +1,6 @@
-.. _intro:
 .. include:: /defs.hrst
+
+.. _intro:
 
 Introduction to |Finesse|
 =========================
@@ -116,6 +117,6 @@ the University in Hannover within the GEO project :cite:`geo2010,geo_proposal`.
 |GEO600| :cite:`amaldi03_lueck,amaldi03_grote,phdFreise`.
 More recently |Finesse| has been used during the commissioning of Advanced LIGO :cite:`AdvancedLIGO`,
 Advanced Virgo :cite:`AdvancedVirgo` and KAGRA :cite:`KAGRA` and is used for the design of future detectors
-such as the Einstein Telescope :cite:`ET2010`. The |Finesse| home page lists more than 100 
-documents citing it :cite:`finesse_impact`.
+such as the Einstein Telescope :cite:`ET2010`. The :ref:`impact <impact>` section lists more than 100 
+documents citing |Finesse|.
 

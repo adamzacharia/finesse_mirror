@@ -1,8 +1,20 @@
 import abc
+from itertools import combinations, permutations
 from dataclasses import dataclass
 from typing import Any
 import pytest
 from finesse.script import parse
+
+
+def powerset_permutations(iterable):
+    """([1,2]) --> (1,) (2,) (1,2) (2,1)
+
+    https://stackoverflow.com/a/65303380/2251982
+    """
+    s = list(iterable)
+    for r in range(1, len(s)):
+        yield from combinations(s, r)
+    yield from permutations(s)
 
 
 @dataclass

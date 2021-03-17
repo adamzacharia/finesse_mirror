@@ -162,6 +162,15 @@ def setup(app):
 # so a file named "default.css" will overwrite the builtin "default.css".
 html_static_path = ["_static"]
 
+# controlling indices, not sure these commands work at the moment, see also the
+# 'printindex' in latex_elements.
+html_use_index = True
+html_domain_indices = True
+
+latex_use_index = False
+latex_domain_indices = False
+latex_use_modindex = False
+
 # Custom sidebar templates, must be a dictionary that maps document names
 # to template names.
 #
@@ -208,6 +217,8 @@ latex_elements = {
     # "inputenc": "",
     # "utf8extra": "",
     #
+    # switch of index for now
+    "printindex": "",
     # Fancy chapter titles
     "fncychap": r"\usepackage[Lenny]{fncychap}",
     #  remove extra empty pages for 'manual'
@@ -224,6 +235,8 @@ latex_elements = {
         warningBorderColor={HTML}{E0E0E0},
         warningborder=1.5pt,
         warningBgColor={HTML}{FBFBFB},
+        InnerLinkColor={rgb}{0.8,0,0},
+        OuterLinkColor={rgb}{0,0,0.7},
     """,
     # Additional stuff for the LaTeX preamble.
     #
@@ -238,7 +251,7 @@ latex_elements = {
     \newdateformat{MY}{\monthname[\THEMONTH], \THEYEAR}
     \usepackage{bigints}
     \PassOptionsToPackage{hyphens}{url}
-    \PassOptionsToPackage{pdftex,a4paper,pagebackref=true,pdfpagelabels=true,breaklinks=true,linktoc=all}{hyperref}
+    \PassOptionsToPackage{pdftex,a4paper,pagebackref=true,pdfpagelabels=true,breaklinks=true}{hyperref}
     \definecolor{linkcolor}{rgb}{.8,0,0}
     \definecolor{urlcolor}{rgb}{0,0,.7}
     \definecolor{citecolor}{rgb}{0,.5,0}
@@ -254,6 +267,7 @@ latex_elements = {
         pdfauthor={The FINESSE team},
         pdfkeywords={interferometer;simulation;gravitational wave; optics}
     }
+    \hypersetup{linktoc=all}
     \usepackage{float}
     \usepackage{tabularx}
     \usepackage{mdframed}
@@ -268,7 +282,15 @@ latex_elements = {
     \newcommand{\tcb}{\textcolor{blue}}
     \newcommand{\tcm}{\textcolor{magenta}}
     \newcommand{\tcg}{\textcolor{green}}
+
     %\renewcommand{\tcr}{}\renewcommand{\tcb}{}\renewcommand{\tcm}{}\renewcommand{\tcg}{}
+
+    % keeping the links in the TOC, otherwise the whole page looks red
+    \renewcommand{\sphinxtableofcontents}{\begingroup\hypersetup{hidelinks}\tableofcontents\endgroup}
+
+    % remove italics from internal links
+    \renewcommand{\sphinxcrossref}[1]{#1}
+
 
     \DefineVerbatimEnvironment{finesse}{Verbatim}{formatcom=\small}
     \definecolor{katbg}{rgb}{0.99,0.99,0.99}
