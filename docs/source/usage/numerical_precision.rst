@@ -13,23 +13,36 @@ have arbitrary precision and are only limited by system memory, while floats are
 
 Numerical arrays in Finesse elements, e.g. for the computation of ABCD matrices, are represented
 internally using Numpy data structures. Most integers are stored using ``int64`` representation.
-Larger numbers use ``uint64`` then default back to Python ``int`` objects:
+Larger numbers use ``uint64`` then default back to Python ``int`` objects.
+
+The precision limits for integers and floats for your machine can be found in the following way
+using Numpy:
 
 .. jupyter-execute::
 
     import numpy as np
 
-    # Get the machine precision limits for integers.
+For integers:
+
+.. jupyter-execute::
+
     print(np.iinfo(np.uint64))
+
+For floats:
+
+.. jupyter-execute::
+
+    print(np.finfo(np.float64))
+
+As an example, the following shows the switch from ``uint64`` to ``object`` in Numpy:
+
+.. jupyter-execute::
 
     # Using the maximimum value, we get a uint64.
     print(repr(np.array(18446744073709551615)))
 
     # Using one more than the maximum value, we get an object.
     print(repr(np.array(18446744073709551616)))
-
-    # Get the machine precision limits for floats.
-    print(np.finfo(np.float64))
 
 **Only** numbers that can be represented by Numpy data types (either as scalars or arrays) are fully
 supported in Finesse. Finesse needs access to certain Numpy functions (e.g. ``cos``) and these are
