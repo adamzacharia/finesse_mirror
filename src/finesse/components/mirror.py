@@ -1,6 +1,4 @@
-"""
-Dielectric interface type components representing physical mirrors.
-"""
+"""Dielectric interface type components representing physical mirrors."""
 
 import logging
 import types
@@ -48,8 +46,8 @@ LOGGER = logging.getLogger(__name__)
 @model_parameter("xbeta", "Misalignment (x)", 0.0, Rebuild.HOM, units="radians")
 @model_parameter("ybeta", "Misalignment (y)", 0.0, Rebuild.HOM, units="radians")
 class Mirror(Surface):
-    """Represents a mirror optical component with associated properties such as reflectivity, \
-    tuning and radius of curvature.
+    """Represents a mirror optical component with associated properties such as
+    reflectivity, tuning and radius of curvature.
 
     Parameters
     ----------
@@ -151,7 +149,9 @@ class Mirror(Surface):
         self._register_noise_output("P1o", self.p1.o, NoiseType.QUANTUM)
         self._register_noise_output("P2o", self.p2.o, NoiseType.QUANTUM)
 
-        self.__changing_check = set((self.R, self.T, self.phi, self.xbeta, self.ybeta))
+        self.__changing_check = set(
+            (self.R, self.T, self.L, self.phi, self.xbeta, self.ybeta)
+        )
 
         # Define typical degrees of freedom for this component
         self.dofs = types.SimpleNamespace()

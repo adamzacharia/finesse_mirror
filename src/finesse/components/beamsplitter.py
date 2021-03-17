@@ -1,6 +1,4 @@
-"""
-Optical components representing physical beamsplitters.
-"""
+"""Optical components representing physical beamsplitters."""
 
 import logging
 import types
@@ -51,8 +49,8 @@ LOGGER = logging.getLogger(__name__)
 @model_parameter("xbeta", "Misalignment (x)", 0.0, Rebuild.HOM, units="radians")
 @model_parameter("ybeta", "Misalignment (y)", 0.0, Rebuild.HOM, units="radians")
 class Beamsplitter(Surface):
-    """Represents a beamsplitter optical component with associated properties such as reflectivity,
-    tuning and angle of incidence.
+    """Represents a beamsplitter optical component with associated properties such as
+    reflectivity, tuning and angle of incidence.
 
     Parameters
     ----------
@@ -195,7 +193,7 @@ class Beamsplitter(Surface):
         self.alpha = alpha
 
         self.__changing_check = set(
-            (self.R, self.T, self.phi, self.alpha, self.xbeta, self.ybeta)
+            (self.R, self.T, self.L, self.phi, self.alpha, self.xbeta, self.ybeta)
         )
 
         # Define typical degrees of freedom for this component
