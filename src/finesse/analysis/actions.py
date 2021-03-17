@@ -937,16 +937,20 @@ class FrequencyResponseSolution(BaseSolution):
         except (ValueError, IndexError, TypeError):
             return super().__getitem__(key)
 
-    def plot(self, *dofs, max_width=12):
+    def plot(self, *dofs, axs=None, max_width=12):
         import matplotlib.pyplot as plt
 
         if len(dofs) == 0:
             dofs = self.inputs
 
         dofs = np.atleast_1d(dofs)
-        N = len(dofs)
-        W = min(4, max_width/N)
-        fig, axs = plt.subplots(1, N, figsize=(W*N, 3.5), squeeze=False, sharey=True)
+        if axs is None:
+            N = len(dofs)
+            W = min(4, max_width/N)
+            fig, axs = plt.subplots(1, N, figsize=(W*N, 3.5), squeeze=False, sharey=True)
+        else:
+            fig = plt.gcf()
+
         for i, dof in enumerate(dofs):
             axs[0, i].loglog(self.f, abs(self[dof]))
             axs[0, i].legend(self.outputs)

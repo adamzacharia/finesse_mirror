@@ -161,11 +161,6 @@ class ReadoutDCQPD(Readout):
         model.add(ReadoutOutput(self.name + "_X", self))
         model.add(ReadoutOutput(self.name + "_Y", self))
 
-    @property
-    def optical_node(self):
-        if self.p1.i.component != self:
-            return self.p1.i
-
     def _get_workspace(self, sim):
         if sim.signal:
             has_x_node = self.x.o.full_name in sim.signal.nodes
@@ -176,7 +171,7 @@ class ReadoutDCQPD(Readout):
 
             ws = ReadoutWorkspace(self, sim, True, True)
             ws.signal.set_fill_function(self._fill_matrix)
-            ws.frequencies = sim.signal.electrical_frequencies[self.x.o].frequencies
+            ws.frequencies = sim.signal.electrical_frequencies[self.y.o].frequencies
             ws.Kx = pdtypes.construct_segment_beat_matrix(
                 sim.model.mode_index_map,
                 pdtypes.XSPLIT
@@ -185,6 +180,11 @@ class ReadoutDCQPD(Readout):
                 sim.model.mode_index_map,
                 pdtypes.YSPLIT
             )
+            # RHS slice for grabbing hom vector
+            ni = sim.carrier.get_node_info(self.p1.i)
+            ws.rhs_index = ni["rhs_index"]
+            ws.nhoms = ni["nhoms"]
+            ws.nfreqs = ni["nfreqs"]
             return ws
         else:
             return None
@@ -224,20 +224,20 @@ class ReadoutDCQPD(Readout):
     def _fill_matrix(self, ws):
         for freq in ws.sim.signal.optical_frequencies.frequencies:
             # Get the carrier HOMs for this frequency
-            E = ws.sim.carrier.get_out(self.p1.i, freq.audio_carrier_index)
+            E = ws.sim.carrier.out_view[0]
             # is_lower_sb = freq.audio_order < 0
             for efreq in ws.frequencies:
                 if ws.signal.connections.P1i_x_idx > -1:
                     with ws.sim.signal.component_edge_fill3(
                         ws.owner_id, ws.signal.connections.P1i_x_idx, freq.index, efreq.index,
                     ) as mat:
-                        mat[:] = ws.Kx @ E.conjugate() 
+                        mat[:] = np.dot(ws.Kx, np.conjugate(mat.from_rhs_view).T).T
 
                 if ws.signal.connections.P1i_y_idx > -1:
                     with ws.sim.signal.component_edge_fill3(
                         ws.owner_id, ws.signal.connections.P1i_y_idx, freq.index, efreq.index,
                     ) as mat:
-                        mat[:] = ws.Ky @ E.conjugate() 
+                        mat[:] = np.dot(ws.Ky, np.conjugate(mat.from_rhs_view).T).T
 
 
 @borrows_nodes()
