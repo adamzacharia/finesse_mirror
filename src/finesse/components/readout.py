@@ -260,7 +260,7 @@ class ReadoutRF(Readout):
 
         self.f = f
         self.phase = phase
-        
+
         if optical_node is not None:
             port = optical_node.port
             other_node = tuple(o for o in port.nodes if o is not optical_node)[0]
@@ -283,6 +283,11 @@ class ReadoutRF(Readout):
         self.outputs.I = f'{self.name}_I'
         self.outputs.Q = f'{self.name}_Q'
 
+    @property
+    def optical_node(self):
+        if self.p1.i.component != self:
+            return self.p1.i
+            
     def _on_add(self, model):
         model.add(ReadoutOutput(self.name+"_I", self))
         model.add(ReadoutOutput(self.name+"_Q", self))
