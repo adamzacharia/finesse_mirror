@@ -10,9 +10,9 @@ LOGGER = logging.getLogger(__name__)
 def remove_signature_parameters(signature, remove_first=True, remove_extra=None):
     """Remove any parameter whose name appears in `remove` from `signature`.
 
-    There is also the option to remove the first parameter, which is usually "self" (in the case of
-    methods) or some parameter that receives the container (e.g. a :class:`.Model` in the case of
-    commands).
+    There is also the option to remove the first parameter, which is usually "self" (in
+    the case of methods) or some parameter that receives the container (e.g. a
+    :class:`.Model` in the case of commands).
     """
     if not remove_extra:
         remove_extra = []
@@ -344,8 +344,15 @@ class AnalysisAdapter(ModelObject, BaseAdapter):
         return [], kwargs
 
 
+class ElementProxy:
+    """Container for top level model elements, used by the generator."""
+
+    def __init__(self, element):
+        self.element = element
+
+
 class CommandProxy:
-    """Handles getting parameters out of the model that represent commands in kat script."""
+    """Container for top level commands, used by the generator."""
 
     def __init__(self, adapter, *args, **kwargs):
         self.adapter = adapter

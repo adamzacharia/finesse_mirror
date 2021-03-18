@@ -14,7 +14,7 @@ from finesse.script import unparse
 def test_modes(model, args, kwargs, expected):
     model.select_modes(*args, **kwargs)
     script = unparse(model)
-    modelines = filter(lambda line: line.startswith("modes"), script.splitlines())
+    modelines = filter(lambda line: line.startswith("modes("), script.splitlines())
 
     if expected is not None:
         modeline = next(modelines)

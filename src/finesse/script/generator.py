@@ -27,7 +27,7 @@ from .containers import (
 )
 from .tokens import LITERALS
 from .spec import KatSpec
-from .adapter import CommandProxy
+from .adapter import ElementProxy, CommandProxy
 from .graph import KatNodeType, KatEdgeType, KatGraph
 from .util import scriptsorted, merge_attributes
 
@@ -110,8 +110,11 @@ class KatUnbuilder:
             if order > 0:
                 extra_tokens.append(self._newline_token())
 
+            # Define a proxy so we can differentiate model element definitions from references to
+            # model elements.
+            proxy = ElementProxy(element)
             element_path = self.graph.item_node_name(order, path)
-            if self._fill(element, element_path):
+            if self._fill(proxy, element_path):
                 self.graph.add_edge(
                     element_path, path, type=KatEdgeType.ARGUMENT, order=order
                 )
@@ -148,8 +151,10 @@ class KatUnbuilder:
 
         return {"type": KatNodeType.ROOT, "extra_tokens": extra_tokens}
 
-    @_item_node_attributes.register(ModelElement)
-    def _(self, element, path):
+    @_item_node_attributes.register(ElementProxy)
+    def _(self, proxy, path):
+        """Model element definitions."""
+        element = proxy.element
         adapter = self.spec.adapter_by_setter(type(element))
         params = adapter.get(element)
         if not params:
@@ -173,6 +178,7 @@ class KatUnbuilder:
 
     @_item_node_attributes.register(CommandProxy)
     def _(self, proxy, path):
+        """Command definitions."""
         return self._fill_function(proxy.adapter, proxy.args, proxy.kwargs, path)
 
     @_item_node_attributes.register(Action)
@@ -191,6 +197,14 @@ class KatUnbuilder:
     def _(self, reference, path):
         value = self._name_token(f"&{reference.name}")
         return {"token": value, "type": KatNodeType.PARAMETER_REFERENCE}
+
+    @_item_node_attributes.register(ModelElement)
+    def _(self, value, path):
+        """Reference to a model element.
+
+        Model element definitions are matched as :class:`.ElementProxy`.
+        """
+        return {"token": self._name_token(value.name), "type": KatNodeType.VALUE}
 
     @_item_node_attributes.register(Port)
     @_item_node_attributes.register(Node)

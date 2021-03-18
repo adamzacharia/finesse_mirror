@@ -88,6 +88,25 @@ def _set_intrix(model, *args, **kwargs):
         model.input_matrix_dc[DOF, readout] = factor
 
 
+def _get_tem(model):
+    tems = []
+
+    for laser in model.get_elements_of_type(components.Laser):
+        for (n, m), (factor, phase) in laser.non_default_power_coeffs.items():
+            tems.append(([laser], {"n": n, "m": m, "factor": factor, "phase": phase}))
+
+    if not tems:
+        # Don't generate anything.
+        return
+
+    return tems
+
+
+def _set_tem(model, laser, *args, **kwargs):
+    """Set laser TEM."""
+    laser.tem(*args, **kwargs)
+
+
 class BaseSpec(metaclass=abc.ABCMeta):
     """Empty language specification."""
 
@@ -155,7 +174,8 @@ class BaseSpec(metaclass=abc.ABCMeta):
             mapping[alias] = adapter
 
     def register_element(self, *args, **kwargs):
-        """Add parser and generator support for a model element such as a component or detector.
+        """Add parser and generator support for a model element such as a component or
+        detector.
 
         Other Parameters
         ----------------
@@ -237,11 +257,11 @@ class BaseSpec(metaclass=abc.ABCMeta):
 class KatSpec(BaseSpec):
     """Kat language specification.
 
-    This defines the available instructions for the parser and the adapters that convert them to and
-    from Python models. The default instructions, actions and keywords are built into public
-    properties which may be modified by users (e.g. to add support for custom commands). As such,
-    the internal defaults (fields with names beginning `_DEFAULT_`) should not be modified after
-    import.
+    This defines the available instructions for the parser and the adapters that convert
+    them to and from Python models. The default instructions, actions and keywords are
+    built into public properties which may be modified by users (e.g. to add support for
+    custom commands). As such, the internal defaults (fields with names beginning
+    `_DEFAULT_`) should not be modified after import.
     """
 
     # List of default elements in (aliases, type, kwargs) form. :class:`.InstructionAdapter` objects
@@ -500,6 +520,7 @@ class KatSpec(BaseSpec):
         ),
         ("link", {"setter": _set_link, "singular": False, "can_dump": False},),
         ("intrix", {"setter": _set_intrix, "getter": _get_intrix, "singular": False},),
+        ("tem", {"setter": _set_tem, "getter": _get_tem, "singular": False},),
     ]
 
     _DEFAULT_ANALYSES = [
@@ -512,7 +533,10 @@ class KatSpec(BaseSpec):
         ("x2axis", {"setter": actions.X2axis, "getter": actions.X2axis}),
         ("x3axis", {"setter": actions.X3axis, "getter": actions.X3axis}),
         ("step", {"setter": actions.StepParamND, "getter": actions.StepParamND}),
-        ("freqresp", {"setter": actions.FrequencyResponse, "getter": actions.FrequencyResponse}),
+        (
+            "freqresp",
+            {"setter": actions.FrequencyResponse, "getter": actions.FrequencyResponse},
+        ),
         # Model physics.
         (
             "noise_analysis",
