@@ -595,19 +595,76 @@ cdef class TraceForest:
 
         return False
 
-    cpdef tuple find_intersection_couplings(self, TraceForest other=None):
-        """Finds the node couplings at which trees with differing trace dependencies intersect.
+    cpdef tuple find_potential_mismatch_couplings(self, TraceForest other=None):
+        """Retrieves the node couplings which are potentially mode mismatched. If
+        `other` is not given then the couplings which are local to this forest only
+        will be found, otherwise couplings between this forest and `other` will
+        be retrieved.
 
-        This is used for getting all the possible mode mismatch couplings between a
-        changing (simulation) forest and the main model trace forest.
+        If this forest is asymmetric, then calling this method is equivalent to
+        calling :meth:`.TraceForest.find_intersection_couplings`.
+
+        This method is used internally for obtaining all the possible mode mismatch
+        couplings between a changing trace forest (held by a modal simulation) and
+        the main model trace forest.
 
         Parameters
         ----------
         other : :class:`.TraceForest`
             Find dependencies from a different trace forest than this one
-            when checking for intersections. Used for finding the intersections
-            after constructing the changing trace forest, where `other` is then
-            the full model trace forest appropriately.
+            when checking for mode mismatch couplings.
+
+        Returns
+        -------
+        couplings : tuple
+            A tuple of the node couplings where each element is ``(from_node, to_node)``.
+        """
+        intersect_couplings = self.find_intersection_couplings(other)
+
+        cdef list couplings = []
+        cdef tuple other_mrefls
+        cdef object[:, ::1] refl_abcd_sym_x
+        cdef object[:, ::1] refl_abcd_sym_y
+        # If we're doing a symmetric trace then self-reflections from mirror-type components
+        # can be potential mode mismatch couplings so need to add these too
+        if self.symmetric:
+            couplings.extend(self.get_mirror_reflection_couplings())
+
+            # In addition, if the model trace forest is specified via other
+            # then we need to check for reflection couplings here which
+            # impinge against connectors with changing ABCDs as these will
+            # also be potential mode mismatch couplings
+            if other is not None:
+                other_mrefls = other.get_mirror_reflection_couplings(
+                    skip_dependencies=self.dependencies,
+                )
+
+                for node1, node2 in other_mrefls:
+                    comp = node1.component
+                    # Get the symbolic ABCDs upon reflection from the surface...
+                    refl_abcd_sym_x = comp.ABCD(
+                        node1, node2, "x", copy=False, symbolic=True
+                    )
+                    refl_abcd_sym_y = comp.ABCD(
+                        node1, node2, "y", copy=False, symbolic=True
+                    )
+
+                    # ... and check if they're changing, if so we have another
+                    # possible mode mismatch coupling which needs to be added
+                    if is_abcd_changing(refl_abcd_sym_x) or is_abcd_changing(refl_abcd_sym_y):
+                        couplings.append((node1, node2))
+
+        return intersect_couplings + tuple(set(couplings))
+
+
+    cpdef tuple find_intersection_couplings(self, TraceForest other=None):
+        """Finds the node couplings at which trees with differing trace dependencies intersect.
+
+        Parameters
+        ----------
+        other : :class:`.TraceForest`
+            Find dependencies from a different trace forest than this one
+            when checking for intersections.
 
         Returns
         -------
@@ -668,38 +725,6 @@ cdef class TraceForest:
                                 couplings.append((snode.opposite, node.opposite))
                             except:
                                 pass
-
-        cdef tuple other_mrefls
-        cdef object[:, ::1] refl_abcd_sym_x
-        cdef object[:, ::1] refl_abcd_sym_y
-        # If we're doing a symmetric trace then self-reflections from mirror-type components
-        # can be potential mode mismatch couplings so need to add these too
-        if self.symmetric:
-            couplings.extend(self.get_mirror_reflection_couplings())
-
-            # In addition, if the model trace forest is specified via other
-            # then we need to check for reflection couplings here which
-            # impinge against connectors with changing ABCDs as these will
-            # also be potential mode mismatch couplings
-            if other is not None:
-                other_mrefls = other.get_mirror_reflection_couplings(
-                    skip_dependencies=self.dependencies,
-                )
-
-                for node1, node2 in other_mrefls:
-                    comp = node1.component
-                    # Get the symbolic ABCDs upon reflection from the surface...
-                    refl_abcd_sym_x = comp.ABCD(
-                        node1, node2, "x", copy=False, symbolic=True
-                    )
-                    refl_abcd_sym_y = comp.ABCD(
-                        node1, node2, "y", copy=False, symbolic=True
-                    )
-
-                    # ... and check if they're changing, if so we have another
-                    # possible mode mismatch coupling which needs to be added
-                    if is_abcd_changing(refl_abcd_sym_x) or is_abcd_changing(refl_abcd_sym_y):
-                        couplings.append((node1, node2))
 
         return tuple(set(couplings))
 

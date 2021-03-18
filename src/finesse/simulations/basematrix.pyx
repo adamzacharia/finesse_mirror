@@ -1499,7 +1499,7 @@ cdef class CarrierSignalMatrixSimulation:
                 # with trees of the full forest which have different trace
                 # dependencies. These couplings will be potentially mismatched
                 # during the simulation.
-                self.mismatched_node_couplings = self.trace_forest.find_intersection_couplings(
+                self.mismatched_node_couplings = self.trace_forest.find_potential_mismatch_couplings(
                     model_trace_forest
                 )
 
