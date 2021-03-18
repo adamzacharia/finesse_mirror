@@ -177,24 +177,21 @@ cdef class ConnectorWorkspace(ElementWorkspace):
             int num_nodes
         from finesse.components.space import Space
 
-        input_nodes = []
-        # Spaces don't own any nodes, and can't be unconnected
+        nodes = []
+        # Spaces don't own any nodes, can't be unconnected, and can't have mismatches across them
         if not isinstance(self.owner, Space):
             for node in self.owner.optical_nodes:
-                if node.is_input:
-                    input_nodes.append(node)
+                # Only add input nodes if they are unconnected
+                if node.is_input and not node.port.is_connected:
+                    nodes.append(node)
+        num_nodes = len(nodes)
 
-        num_nodes = len(input_nodes)
-
-        self.input_noise = InputNoise(len(input_nodes), self.sim.signal.optical_frequencies.size)
+        self.input_noise = InputNoise(num_nodes, self.sim.signal.optical_frequencies.size)
 
         for i in range(num_nodes):
-            node = input_nodes[i]
+            node = nodes[i]
             self.input_noise.node_info[i].idx = self.sim.signal.node_id(node)
-            self.input_noise.node_info[i].is_open = not node.port.is_connected
-            self.input_noise.node_info[i].is_lossy = False
 
-        # TODO: HOM version filling with knm losses
         self.signal.set_fill_quantum_noise_input_function(optical_quantum_noise_plane_wave)
 
     def set_gouy_function(self, callback):
@@ -234,5 +231,4 @@ cdef c_optical_quantum_noise_plane_wave(ConnectorWorkspace ws):
         freq = &(ws.sim.signal.optical_frequencies.frequency_info[i])
         qn  = ws.sim.model_data.UNIT_VACUUM / 2 * (1 + freq.f_car[0] / ws.sim.model_data.f0)
         for j in range(ws.input_noise.num_nodes):
-            if ws.input_noise.node_info[j].is_open:
-                (<SubCCSView>ws.input_noise.ptrs[j][i]).fill_za(qn)
+            (<SubCCSView>ws.input_noise.ptrs[j][i]).fill_za(qn)

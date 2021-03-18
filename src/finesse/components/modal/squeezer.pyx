@@ -46,6 +46,8 @@ cdef class SqueezerWorkspace(ConnectorWorkspace):
         )
         self.v = self.values
         self.ns = self.signal.noise_sources if sim.signal else None
+        self.qn_coeffs = np.zeros((sim.model_data.num_HOMs, sim.model_data.num_HOMs), dtype=np.complex128)
+        self.qn_coeffs_diag = np.zeros(sim.model_data.num_HOMs, dtype=np.complex128)
 
 
 squeezer_fill_qnoise = FillFuncWrapper.make_from_ptr(c_squeezer_fill_qnoise)
@@ -67,6 +69,9 @@ cdef object c_squeezer_fill_qnoise(ConnectorWorkspace cws):
         frequency_info_t *ofreq
 
         Py_ssize_t i
+
+    # TODO: Shouldn't this quantum noise be frequency-dependent, as for other noise sources?
+    ws.qn_coeffs_diag[:] = n
 
     for i in range(ws.sim.signal.optical_frequencies.size):
         ifreq = &(ws.sim.signal.optical_frequencies.frequency_info[i])
@@ -90,7 +95,14 @@ cdef object c_squeezer_fill_qnoise(ConnectorWorkspace cws):
                 else:
                     qn = conj(n * sinh(2 * r) * phs)
 
-            (<SubCCSView>noises.P1o[ifreq.index][ofreq.index]).fill_za(qn)
+            # We only want to squeeze the main mode of the interferometer, so just set the first
+            # element of the relevant matrix/diagonal
+            if i == j:
+                ws.qn_coeffs_diag[0] = qn
+                (<SubCCSView>noises.P1o[ifreq.index][ofreq.index]).fill_zd(ws.qn_coeffs_diag)
+            else:
+                ws.qn_coeffs[0][0] = qn
+                (<SubCCSView>noises.P1o[ifreq.index][ofreq.index]).fill_zm(ws.qn_coeffs)
 
 
 squeezer_fill_rhs = FillFuncWrapper.make_from_ptr(c_squeezer_fill_rhs)

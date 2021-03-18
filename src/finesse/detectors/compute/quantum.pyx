@@ -144,7 +144,7 @@ cdef class QND0Workspace(DetectorWorkspace):
                         continue
                     for i in range(frequencies.size):
                         fs = frequencies.frequency_info[i]
-                        idx = self.sim.signal.field_fast(node_id, fs.index, 0)
+                        idx = self.sim.signal.field_fast(node_id, fs.index)
                         self.source_s[idx] = fill_value
 
     cpdef get_source_selection_vector(self):
@@ -286,6 +286,7 @@ cdef class QNDNWorkspace(DetectorWorkspace):
                     self.demod_phi[i] -= self.phases[j]
             self.demod_phi[i] = radians(self.demod_phi[i])
 
+        self.demod_f[:] = 0
         for i in range(self.sim.carrier.optical_frequencies.size):
             f = self.sim.carrier.optical_frequencies.frequency_info[i]
             base_idx = i * self.Ndm

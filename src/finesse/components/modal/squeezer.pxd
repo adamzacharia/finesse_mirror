@@ -1,4 +1,5 @@
 from finesse.cmatrix cimport SubCCSView, SubCCSView2DArray
+from finesse.cymath.complex cimport complex_t
 from finesse.components.workspace cimport ConnectorWorkspace, FillFuncWrapper
 from finesse.element cimport BaseCValues
 
@@ -35,6 +36,8 @@ cdef class SqueezerWorkspace(ConnectorWorkspace):
         Py_ssize_t node_id
         SqueezerValues v
         SqueezerNoiseSources ns
+        complex_t[:, ::1] qn_coeffs
+        complex_t[::1] qn_coeffs_diag
 
 
 cdef object c_squeezer_fill_rhs(ConnectorWorkspace cws)
