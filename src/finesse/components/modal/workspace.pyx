@@ -23,9 +23,11 @@ from finesse.knm.bayerhelms cimport (
     fast_compute_trns_knm_matrix_bh,
 )
 from finesse.knm.matrix cimport knm_loss
-from finesse.cymath.gaussbeam cimport c_transform_q
-from finesse.components.workspace cimport ConnectorWorkspace
+from finesse.cmatrix cimport SubCCSView
+from finesse.components.workspace cimport ConnectorWorkspace, FillFuncWrapper
 from finesse.components.general import NodeType
+from finesse.cymath.gaussbeam cimport c_transform_q
+from finesse.frequency cimport frequency_info_t
 from finesse.simulations.base cimport NodeBeamParam
 
 import finesse.components as components
@@ -98,6 +100,8 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
             setattr(self, f"K{coupling}_loss", scatter_loss)
             # Keep ptr to the buffer for use in compute_knm_losses
             self.oconn_info[i].loss = &scatter_loss[0]
+
+        self.total_losses = np.zeros(self.sim.model_data.num_HOMs)
 
     def __dealloc__(self):
         if self.onode_ids:

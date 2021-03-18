@@ -102,10 +102,6 @@ def test_vacuum_quantum_noise(lossy_mirror_model):
     qn_asd_trans = qn_asd * np.sqrt(lossy_mirror_model.m1.T.value)
     qn_asd_refl = qn_asd * np.sqrt(lossy_mirror_model.m1.R.value)
 
-    import pprint
-
-    pprint.pprint(qn_asd_trans / out["qd_trans"])
-
     assert_allclose(out["qd_laser"], qn_asd, rtol=1e-14, atol=0)
     assert_allclose(out["qd_trans"], qn_asd_trans, rtol=1e-14, atol=0)
     assert_allclose(out["qd_refl"], qn_asd_refl, rtol=1e-14, atol=0)

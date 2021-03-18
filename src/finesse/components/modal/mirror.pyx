@@ -6,6 +6,7 @@ cimport numpy as np
 import numpy as np
 
 from finesse.knm.matrix cimport make_unscaled_X_scatter_knm_matrix, make_unscaled_Y_scatter_knm_matrix
+from finesse.components.modal.workspace cimport KnmInfo
 from finesse.cymath cimport complex_t
 from finesse.cymath.complex cimport conj, cexp
 from finesse.cymath.gaussbeam cimport transform_q, beam_size
@@ -697,28 +698,29 @@ cdef object c_mirror_fill_qnoise(ConnectorWorkspace cws):
     """
     cdef:
         MirrorWorkspace ws = cws
-        #double L1
-        #double L2
         mirror_noise_sources noises = ws.ns.ptrs
         frequency_info_t *freq
 
         Py_ssize_t i, j
 
-        double qn
+        double qn_internal_loss
 
     for i in range(ws.sim.signal.optical_frequencies.size):
-
         freq = &(ws.sim.signal.optical_frequencies.frequency_info[i])
-        qn = ws.mv.L / 2 * (1 + freq.f_car[0] / ws.sim.model_data.f0)
-        #for j in range(ws.sim.signal.nhoms):
-        #    L1 = ws.mv.R * ws.K11_loss[j] + ws.mv.T * ws.K21_loss[j]
-        #    L2 = ws.mv.R * ws.K22_loss[j] + ws.mv.T * ws.K12_loss[j]
-
-        (<SubCCSView>noises.P1o[freq.index][freq.index]).fill_za(qn)
-        (<SubCCSView>noises.P2o[freq.index][freq.index]).fill_za(qn)
-        # TODO: Correct HOM handling
-        #(<SubCCSView>noises.P1o[freq.index]).fill_negative_za_zm_2(
-        #    _r * _tuning, ws.K11.ptr, ws.K11.stride1, ws.K11.stride2
-        #)
-            #(<SubCCSView>noises.P1o[freq.index]).ptr[j] = (L1 + ws.mv.L) / 2
-            #(<SubCCSView>noises.P2o[freq.index]).ptr[j] = (L2 + ws.mv.L) / 2
+        qn_internal_loss = ws.mv.L / 2 * (1 + freq.f_car[0] / ws.sim.model_data.f0)
+        if ws.sim.signal.nhoms == 0:
+            (<SubCCSView>noises.P1o[freq.index][freq.index]).fill_za(qn_internal_loss)
+            (<SubCCSView>noises.P2o[freq.index][freq.index]).fill_za(qn_internal_loss)
+        else:
+            ws.total_losses[:] = 0
+            for j in range(ws.sim.signal.nhoms):
+                ws.total_losses[j] += qn_internal_loss
+                ws.total_losses[j] += ws.mv.R * ws.oconn_info[0].loss[j] / 2
+                ws.total_losses[j] += ws.mv.T * ws.oconn_info[3].loss[j] / 2
+            (<SubCCSView>noises.P1o[freq.index][freq.index]).fill_dd(ws.total_losses)
+            ws.total_losses[:] = 0
+            for j in range(ws.sim.signal.nhoms):
+                ws.total_losses[j] += qn_internal_loss
+                ws.total_losses[j] += ws.mv.R * ws.oconn_info[1].loss[j] / 2
+                ws.total_losses[j] += ws.mv.T * ws.oconn_info[2].loss[j] / 2
+            (<SubCCSView>noises.P2o[freq.index][freq.index]).fill_dd(ws.total_losses)
