@@ -719,12 +719,11 @@ cdef class TraceForest:
 
                         couplings.append((node, snode))
                         # Add the reverse coupling too if it exists
-                        if other is not None:
-                            try:
-                                node.component.check_coupling(snode.opposite, node.opposite)
-                                couplings.append((snode.opposite, node.opposite))
-                            except:
-                                pass
+                        try:
+                            node.component.check_coupling(snode.opposite, node.opposite)
+                            couplings.append((snode.opposite, node.opposite))
+                        except:
+                            pass
 
         return tuple(set(couplings))
 

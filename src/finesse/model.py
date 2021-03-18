@@ -1,8 +1,5 @@
-"""
-A sub-module containing the configuration container
-class :class:`.Model` which is used for building
-and manipulating interferometer systems.
-"""
+"""A sub-module containing the configuration container class :class:`.Model` which is
+used for building and manipulating interferometer systems."""
 
 from collections import OrderedDict, defaultdict
 from copy import deepcopy
@@ -16,8 +13,6 @@ from contextlib import contextmanager
 
 from finesse.config import config_instance
 from finesse.constants import values as constants
-from finesse.cymath.complex import ceq
-from finesse.cymath.gaussbeam import transform_q
 from finesse.components import (
     Port,
     Node,
@@ -48,7 +43,7 @@ from finesse.exceptions import (
     ModelAttributeError,
 )
 from finesse.freeze import canFreeze, Freezable
-from finesse.gaussian import BeamParam
+from finesse.gaussian import BeamParam, transform_beam_param
 from finesse.locks import Lock
 from finesse.paths import OpticalPath
 from finesse.tree import TreeNode
@@ -169,8 +164,8 @@ class Event(list):
 class Model:
     """Optical configuration class for handling models of interferometers.
 
-    This class stores the interferometer configuration as a directed graph and contains methods to
-    interface with this data structure.
+    This class stores the interferometer configuration as a directed graph and contains
+    methods to interface with this data structure.
     """
 
     def __init__(self):
@@ -388,10 +383,9 @@ class Model:
 
     @property
     def input_matrix_dc(self):
-        """The DC input matrix is used to relate degrees of freedoms
-        and readouts within a model. This information is used to generate
-        DC locks to put the model at an operating point defined by the error
-        signals used.
+        """The DC input matrix is used to relate degrees of freedoms and readouts within
+        a model. This information is used to generate DC locks to put the model at an
+        operating point defined by the error signals used.
 
         :getter: Returns an InputMatrix object.
         """
@@ -412,15 +406,13 @@ class Model:
 
     @property
     def elements(self):
-        """
-        Dictionary of all the model elements with the keys as their names
-        """
+        """Dictionary of all the model elements with the keys as their names."""
         return self.__elements.copy()
 
     @property
     def network(self):
-        """The directed graph object containing the optical
-        configuration as a :class:`networkx.DiGraph` instance.
+        """The directed graph object containing the optical configuration as a
+        :class:`networkx.DiGraph` instance.
 
         The `network` stores :class:`.Node` instances as nodes and
         :class:`.Space` instances as edges, where the former has
@@ -438,16 +430,17 @@ class Model:
     @property
     def optical_network(self):
         """A read-only view of the directed graph object stored by :attr:`Model.network`
-        but only containing nodes of type :class:`.OpticalNode` and only with edges
-        that have couplings to optical nodes.
+        but only containing nodes of type :class:`.OpticalNode` and only with edges that
+        have couplings to optical nodes.
 
         :getter: Returns the optical-only directed graph-view (read-only).
         """
         return self.__opt_net_view
 
     def to_component_network(self):
-        """Generate an undirected graph containing components as the nodes of the graph and \
-        connections (spaces, wires, joints) between component nodes as the edges of the graph.
+        """Generate an undirected graph containing components as the nodes of the graph
+        and \ connections (spaces, wires, joints) between component nodes as the edges
+        of the graph.
 
         Returns
         -------
@@ -599,8 +592,8 @@ class Model:
 
     @property
     def mode_index_map(self):
-        """An ordered dictionary where the key type is the modes in the model
-        and the mapped type is the index of the mode.
+        """An ordered dictionary where the key type is the modes in the model and the
+        mapped type is the index of the mode.
 
         :getter: Returns the map of modes to indices (read-only).
         """
@@ -618,8 +611,8 @@ class Model:
                 det.construct_beats()
 
     def include_modes(self, modes):
-        """Inserts the mode indices in `modes` into the :attr:`.Model.homs` array
-        at the correct (sorted) position(s).
+        """Inserts the mode indices in `modes` into the :attr:`.Model.homs` array at the
+        correct (sorted) position(s).
 
         Parameters
         ----------
@@ -751,8 +744,8 @@ class Model:
             self.__mode_setting["remove"] = remove
 
     def add_all_ad(self, node, f=0):
-        """Adds amplitude detectors at the specified `node` and frequency `f`
-        for all Higher Order Modes in the model.
+        """Adds amplitude detectors at the specified `node` and frequency `f` for all
+        Higher Order Modes in the model.
 
         Parameters
         ----------
@@ -781,8 +774,8 @@ class Model:
 
     @property
     def phase_level(self):
-        """An integer corresponding to the phase level given
-        to the phase command of a Finesse 2 kat script.
+        """An integer corresponding to the phase level given to the phase command of a
+        Finesse 2 kat script.
 
         :getter: Returns the phase level.
         :setter: Sets the phase level - turns on/off specific flags
@@ -1026,9 +1019,9 @@ class Model:
 
     @property
     def last_trace(self):
-        """An instance of :class:`.BeamTraceSolution` containing the output of the
-        most recently stored beam trace performed on the model. Stores nodes as keys and tuples
-        of (qx, qy) as values.
+        """An instance of :class:`.BeamTraceSolution` containing the output of the most
+        recently stored beam trace performed on the model. Stores nodes as keys and
+        tuples of (qx, qy) as values.
 
         :getter: Returns the most recently stored beam trace output (read-only).
         """
@@ -1209,7 +1202,8 @@ class Model:
             )
 
     def reduce_get_attr(self, attr):
-        """Get an attribute of the model using a string path representation like `l1.p1.o.q`.
+        """Get an attribute of the model using a string path representation like
+        `l1.p1.o.q`.
 
         Examples
         --------
@@ -1228,7 +1222,8 @@ class Model:
         return self._do_reduce_attr(attr.strip().split("."))
 
     def reduce_set_attr(self, attr, value):
-        """Set an attribute of the model using a string path representation like `l1.p1.o.q`."""
+        """Set an attribute of the model using a string path representation like
+        `l1.p1.o.q`."""
         attrs = attr.split(".")
 
         # Set the final attribute.
@@ -1557,7 +1552,8 @@ class Model:
         parse_file(path, model=self, spec=spec)
 
     def parse_legacy(self, text):
-        """Parses legacy (Finesse 2) kat script and adds the resulting objects to the model.
+        """Parses legacy (Finesse 2) kat script and adds the resulting objects to the
+        model.
 
         Parameters
         ----------
@@ -1575,8 +1571,8 @@ class Model:
         parse_legacy(text, model=self)
 
     def parse_legacy_file(self, path):
-        """Parses legacy (Finesse 2) kat script from a file and adds the resulting objects to the \
-        model.
+        """Parses legacy (Finesse 2) kat script from a file and adds the resulting
+        objects to the \ model.
 
         Parameters
         ----------
@@ -1624,8 +1620,8 @@ class Model:
     def merge(
         self, other, from_comp, from_port, to_comp, to_port, name=None, L=0, nr=1
     ):
-        """Merges the model `other` with this model using a connection
-        at the specified ports.
+        """Merges the model `other` with this model using a connection at the specified
+        ports.
 
         .. note::
 
@@ -1705,12 +1701,10 @@ class Model:
             return None
 
     def chain(self, *args, start=None, port=None):
-        """
-        Utility function for connecting multiple connectable objects in
-        a sequential list together. Between each item the connection
-        details can be specified, such as length or refractive index.
-        This function also adds the elements to the model and returns
-        those as a tuple to for the user to store if required.
+        """Utility function for connecting multiple connectable objects in a sequential
+        list together. Between each item the connection details can be specified, such
+        as length or refractive index. This function also adds the elements to the model
+        and returns those as a tuple to for the user to store if required.
 
         Examples
         --------
@@ -1865,10 +1859,8 @@ class Model:
 
     def link(self, *args):
         def grab_between(predicate, args):
-            """
-            Yields a pair of objects with any objects matching the
-            predicate in between
-            """
+            """Yields a pair of objects with any objects matching the predicate in
+            between."""
             items = []
             between = []
             first_port_type = None
@@ -1893,9 +1885,8 @@ class Model:
             self.connect(*ports, *details)
 
     def connect(self, A, B, L=0, nr=1, *, delay=None, name=None, connector=None):
-        """
-        Connects two ports in a model together. The ports should be of the same
-        type, e.g. both optical ports.
+        """Connects two ports in a model together. The ports should be of the same type,
+        e.g. both optical ports.
 
         This method will also accept components from the user, in such cases it
         will loop through the ports and use the first one in `.ports` that is
@@ -2097,9 +2088,7 @@ class Model:
         plot_nx_graph(self.get_network(network_type), **kwargs)
 
     def __toggle_param_locks(self, state):
-        """
-        Togglin
-        """
+        """Togglin."""
         LOGGER.info(f"Toggle parameter lock to {state}")
         for k in self.__elements:
             el = self.__elements[k]
@@ -2133,10 +2122,8 @@ class Model:
         return changing_edges, changing_elements
 
     def unbuild(self):
-        """
-        If a model has been built then this function undoes the process so
-        the model can be changed and rebuilt if required.
-        """
+        """If a model has been built then this function undoes the process so the model
+        can be changed and rebuilt if required."""
         if not self.is_built:
             raise Exception("Model has not been built")
 
@@ -2147,8 +2134,7 @@ class Model:
         self._on_unbuild()  # fire event
 
     def run(self):
-        """
-        Runs the current analysis set for this model.
+        """Runs the current analysis set for this model.
 
         Returns
         -------
@@ -2187,9 +2173,9 @@ class Model:
         return filter(lambda x: isinstance(x, element_type), self.elements.values())
 
     def get_active_elec_mech_nodes(self):
-        """Returns the electrical and mechanical nodes that are
-        active in a model, i.e. ones that need to be solved
-        for because:
+        """Returns the electrical and mechanical nodes that are active in a model, i.e.
+        ones that need to be solved for because:
+
             * they have both input and output edges
             * have output edges and is a signal input
             * is used by a detector
@@ -2337,8 +2323,7 @@ class Model:
             raise NodeException("Node {} is not in the model".format(node), node)
 
     def path(self, from_node, to_node, via_node=None):
-        """Retrieves an ordered container of the path trace between the
-        specified nodes.
+        """Retrieves an ordered container of the path trace between the specified nodes.
 
         The return type is an :class:`.OpticalPath` instance which stores an underlying
         list of the path data (see the documentation for :class:`.OpticalPath` for details).
@@ -2447,8 +2432,8 @@ class Model:
         return OpticalPath(fullpath)
 
     def sub_model(self, from_node, to_node):
-        """Obtains a subgraph of the complete configuration
-        graph between the two specified nodes.
+        """Obtains a subgraph of the complete configuration graph between the two
+        specified nodes.
 
         Parameters
         ----------
@@ -2479,8 +2464,8 @@ class Model:
         return self.__network.subgraph(nodes_between_set)
 
     def component_tree(self, root=None):
-        """Retrieves a tree containing the network representing the components connected to the
-        specified root.
+        """Retrieves a tree containing the network representing the components connected
+        to the specified root.
 
         Parameters
         ----------
@@ -2510,9 +2495,8 @@ class Model:
 
     # Method name is a little mis-leading here but anyway...
     def _update_symbolic_abcds(self):
-        """Updates the *numeric* ABCD matrices of all components
-        which have geometric parameters which contain symbolic
-        references to other parameters."""
+        """Updates the *numeric* ABCD matrices of all components which have geometric
+        parameters which contain symbolic references to other parameters."""
         # TODO (sjr) Replace with a loop over just pre-determined geometric parameters
         #            for efficiency, probably not a big deal currently though (I hope)
         done = set()
@@ -2526,7 +2510,7 @@ class Model:
                     done.add(el)
 
     def detect_mismatches(self, **kwargs):
-        """Detect mismatches at each surface of the model.
+        """Detect the mode mismatches in the model.
 
         If you want to display these mismatches in a nicely formatted
         table then use :meth:`Model.print_mismatches`.
@@ -2539,129 +2523,51 @@ class Model:
         Returns
         -------
         mismatches : dict
-            A dictionary of `surface : mm_couplings` where `surface`
-            is a component of type :class:`.Surface` and `mm_couplings`
-            is a dictionary of `(n1, n2) : mm` where `n1, n2` are optical
-            nodes and `mm` is the dictionary of mismatch values in the x
-            and y directions.
-
-            If a surface has no mismatches then it will not appear in the
-            resultant dictionary.
+            A dictionary of `(n1, n2): mms` where `n1` is the From node
+            and `n2` is the To node. The value `mms` is another dict
+            consisting of ``"x"`` and ``"y"`` keys mapping to the mismatch
+            values for the tangential and sagittal planes, respectively.
         """
-
-        def _iter_couplings(surface, couplings, mismatches):
-            for (n1, n2), (qxi, qyi, qxo, qyo, nr1, nr2) in couplings.items():
-                qx = transform_q(surface.ABCD(n1, n2, "x"), qxi, nr1, nr2)
-                qy = transform_q(surface.ABCD(n1, n2, "y"), qyi, nr1, nr2)
-
-                mismatches[surface][(n1, n2)] = {}
-
-                if not ceq(qx, qxo):
-                    mismatches[surface][(n1, n2)]["x"] = BeamParam.mismatch(qx, qxo)
-                if not ceq(qy, qyo):
-                    mismatches[surface][(n1, n2)]["y"] = BeamParam.mismatch(qy, qyo)
-
-                if not mismatches[surface][(n1, n2)]:
-                    del mismatches[surface][(n1, n2)]
-
-        mirrors = []
-        beamsplitters = []
-
-        for comp in self.__components:
-            if isinstance(comp, Mirror):
-                mirrors.append(comp)
-            elif isinstance(comp, Beamsplitter):
-                beamsplitters.append(comp)
-
+        # Perform the beam trace first so that trace_forest
+        # gets updated if needs be
         trace = self.beam_trace(store=False, **kwargs)
 
         mismatches = {}
+        couplings = self._trace_forest.find_potential_mismatch_couplings()
 
-        for mirror in mirrors:
-            qx_p1o, qy_p1o = trace[mirror.p1.o]
-            qx_p1i, qy_p1i = trace[mirror.p1.i]
-            qx_p2o, qy_p2o = trace[mirror.p2.o]
-            qx_p2i, qy_p2i = trace[mirror.p2.i]
+        # No mode mismatch couplings present
+        if not couplings:
+            return mismatches
 
-            nr1 = refractive_index(mirror.p1)
-            nr2 = refractive_index(mirror.p2)
+        for node1, node2 in sorted(couplings, key=lambda npair: npair[0].full_name):
+            qx1, qy1 = trace[node1]
+            qx2, qy2 = trace[node2]
 
-            couplings = {
-                (mirror.p1.i, mirror.p1.o): (
-                    qx_p1i.q,
-                    qy_p1i.q,
-                    qx_p1o.q,
-                    qy_p1o.q,
-                    nr1,
-                    nr1,
-                ),
-                (mirror.p2.i, mirror.p2.o): (
-                    qx_p2i.q,
-                    qy_p2i.q,
-                    qx_p2o.q,
-                    qy_p2o.q,
-                    nr2,
-                    nr2,
-                ),
-                (mirror.p1.i, mirror.p2.o): (
-                    qx_p1i.q,
-                    qy_p1i.q,
-                    qx_p2o.q,
-                    qy_p2o.q,
-                    nr1,
-                    nr2,
-                ),
-                (mirror.p2.i, mirror.p1.o): (
-                    qx_p2i.q,
-                    qy_p2i.q,
-                    qx_p1o.q,
-                    qy_p1o.q,
-                    nr2,
-                    nr1,
-                ),
-            }
+            nr1 = refractive_index(node1)
+            nr2 = refractive_index(node2)
+            # Both nodes attached to same component by definition
+            comp = node1.component
+            Mx = comp.ABCD(node1, node2, direction="x")
+            My = comp.ABCD(node1, node2, direction="y")
 
-            mismatches[mirror] = {}
-            _iter_couplings(mirror, couplings, mismatches)
+            qx1_matched = transform_beam_param(Mx, qx1, nr1, nr2)
+            qy1_matched = transform_beam_param(My, qy1, nr1, nr2)
 
-            if not mismatches[mirror]:
-                del mismatches[mirror]
+            mismatches[(node1, node2)] = {}
+            if qx1_matched != qx2:
+                mismatches[(node1, node2)]["x"] = BeamParam.mismatch(qx1_matched, qx2)
+            if qy1_matched != qy2:
+                mismatches[(node1, node2)]["y"] = BeamParam.mismatch(qy1_matched, qy2)
 
-        for bs in beamsplitters:
-            qx_p1i, qy_p1i = trace[bs.p1.i]
-            qx_p1o, qy_p1o = trace[bs.p1.o]
-            qx_p2i, qy_p2i = trace[bs.p2.i]
-            qx_p2o, qy_p2o = trace[bs.p2.o]
-            qx_p3i, qy_p3i = trace[bs.p3.i]
-            qx_p3o, qy_p3o = trace[bs.p3.o]
-            qx_p4i, qy_p4i = trace[bs.p4.i]
-            qx_p4o, qy_p4o = trace[bs.p4.o]
-
-            nr1 = refractive_index(bs.p1)
-            nr2 = refractive_index(bs.p3)
-
-            couplings = {
-                (bs.p1.i, bs.p2.o): (qx_p1i.q, qy_p1i.q, qx_p2o.q, qy_p2o.q, nr1, nr1),
-                (bs.p2.i, bs.p1.o): (qx_p2i.q, qy_p2i.q, qx_p1o.q, qy_p1o.q, nr1, nr1),
-                (bs.p3.i, bs.p4.o): (qx_p3i.q, qy_p3i.q, qx_p4o.q, qy_p4o.q, nr2, nr2),
-                (bs.p4.i, bs.p3.o): (qx_p4i.q, qy_p4i.q, qx_p3o.q, qy_p3o.q, nr2, nr2),
-                (bs.p1.i, bs.p3.o): (qx_p1i.q, qy_p1i.q, qx_p3o.q, qy_p3o.q, nr1, nr2),
-                (bs.p3.i, bs.p1.o): (qx_p3i.q, qy_p3i.q, qx_p1o.q, qy_p1o.q, nr2, nr1),
-                (bs.p2.i, bs.p4.o): (qx_p2i.q, qy_p2i.q, qx_p4o.q, qy_p4o.q, nr1, nr2),
-                (bs.p4.i, bs.p2.o): (qx_p4i.q, qy_p4i.q, qx_p2o.q, qy_p2o.q, nr2, nr1),
-            }
-
-            mismatches[bs] = {}
-            _iter_couplings(bs, couplings, mismatches)
-
-            if not mismatches[bs]:
-                del mismatches[bs]
+            # Remove the entry if the mismatch values in both planes were zero
+            if not mismatches[(node1, node2)]:
+                del mismatches[(node1, node2)]
 
         return mismatches
 
     def print_mismatches(self, table_fmt="fancy_grid", **kwargs):
-        """Prints the mismatches computed by :meth:`Model.detect_mismatches`
-        to an easily readable table.
+        """Prints the mismatches computed by :meth:`Model.detect_mismatches` to an
+        easily readable table.
 
         Parameters
         ----------
@@ -2674,20 +2580,18 @@ class Model:
         table = []
 
         mismatches = self.detect_mismatches(**kwargs)
-        for _, couplings in mismatches.items():
-            for (n1, n2), mm_values in couplings.items():
-                mmx = mm_values.get("x", 0)
-                mmy = mm_values.get("y", 0)
+        for (n1, n2), mm_values in mismatches.items():
+            mmx = mm_values.get("x", 0)
+            mmy = mm_values.get("y", 0)
 
-                table.append([f"{n1.full_name} -> {n2.full_name}", mmx, mmy])
+            table.append([f"{n1.full_name} -> {n2.full_name}", mmx, mmy])
 
         tb = tabulate(table, headers, tablefmt=table_fmt)
         print(tb)
 
     def create_mismatch(self, node, w0_mm=0, z_mm=0):
-        """Sets the beam parameters such that a mismatch of the
-        specified percentage magnitude (in terms of :math:`w_0` and :math:`z`)
-        exists at the given `node`.
+        """Sets the beam parameters such that a mismatch of the specified percentage
+        magnitude (in terms of :math:`w_0` and :math:`z`) exists at the given `node`.
 
         Parameters
         ----------
@@ -2744,9 +2648,10 @@ class Model:
         return self.__gauss_commands.get(node)
 
     def add_matched_gauss(self, node, name=None, priority=0, matched_to=None):
-        """Adds a :class:`.Gauss` object mode matched to the model at the specified `node`.
-        If `matched_to` is given then the Gauss object will be matched to this, otherwise
-        it will be mode matched to whichever dependency the `node` relies upon currently.
+        """Adds a :class:`.Gauss` object mode matched to the model at the specified
+        `node`. If `matched_to` is given then the Gauss object will be matched to this,
+        otherwise it will be mode matched to whichever dependency the `node` relies upon
+        currently.
 
         Parameters
         ----------
@@ -2786,8 +2691,8 @@ class Model:
         return self.__gauss_commands.get(node)
 
     def update_gauss(self, node, qx=None, qy=None):
-        """Update the value of a manual beam parameter (i.e. :class:`.Gauss` object)
-        at the specified `node`.
+        """Update the value of a manual beam parameter (i.e. :class:`.Gauss` object) at
+        the specified `node`.
 
         Parameters
         ----------
@@ -3030,8 +2935,8 @@ class Model:
         store=True,
         solution_name="beam_trace",
     ):
-        """Performs a full beam trace on the model, setting the beam parameters
-        at each optical node.
+        """Performs a full beam trace on the model, setting the beam parameters at each
+        optical node.
 
         Beam tracing requires at least one stable :class:`.TraceDependency` object -
         defined as a :class:`.Gauss` or :class:`.Cavity` object - in the model. Note
