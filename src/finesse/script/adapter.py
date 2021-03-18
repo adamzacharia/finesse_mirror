@@ -29,39 +29,38 @@ def remove_signature_parameters(signature, remove_first=True, remove_extra=None)
 class BaseAdapter(metaclass=abc.ABCMeta):
     """Adapter defining a kat script instruction and how it maps to/from a type.
 
-    This encapsulates the required information to take a kat script instruction and generate a
-    corresponding Python object (e.g. a :class:`.Laser` from a `laser l1 ...` instruction) and to
-    dump that Python object back to kat script.
+    This encapsulates the required information to take a kat script instruction and
+    generate a corresponding Python object (e.g. a :class:`.Laser` from a `laser l1 ...`
+    instruction) and to dump that Python object back to kat script.
 
     This is an abstract class that should be subclassed.
 
     Parameters
     ----------
     aliases : str or sequence
-        The instruction alias(es). The first is considered the full name and is dumped in full
-        archival mode. The last is considered the short form name and used in default dump mode. Any
-        other specified aliases are only supported for parsing.
+        The instruction alias(es). The first is considered the full name and is dumped
+        in full archival mode. The last is considered the short form name and used in
+        default dump mode. Any other specified aliases are only supported for parsing.
 
     setter : type
-        The Python setter type for this instruction. This is used to build Python objects for
-        elements, analyses, etc., and to set values in the model for commands.
+        The Python setter type for this instruction. This is used to build Python
+        objects for elements, analyses, etc., and to set values in the model for
+        commands.
 
     getter : type, optional
-        The Python getter type for this instruction. This is used to retrieve the object's current
-        parameter values to generate its kat script representation.
+        The Python getter type for this instruction. This is used to retrieve the
+        object's current parameter values to generate its kat script representation. If
+        `getter` is not specified, it is assumed that this instruction should not be
+        regenerated in kat script.
 
     singular : bool
         Whether the instruction can only be specified once per script.
 
     build_last : bool, optional
-        Whether to build the Python object last, regardless of dependencies. This is useful for
-        elements with implicit dependencies (see e.g. the cavity adapter). Be careful using this
-        flag because statements for other adapters that depend on statements for adapters with this
-        flag will be built first. Defaults to False.
-
-    can_dump : bool, optional
-        Whether the underlying object/field can be dumped when generating kat script. Defaults to
-        True.
+        Whether to build the Python object last, regardless of dependencies. This is
+        useful for elements with implicit dependencies (see e.g. the cavity adapter). Be
+        careful using this flag because statements for other adapters that depend on
+        statements for adapters with this flag will be built first. Defaults to False.
 
     Raises
     ------
@@ -70,13 +69,7 @@ class BaseAdapter(metaclass=abc.ABCMeta):
     """
 
     def __init__(
-        self,
-        aliases,
-        setter,
-        getter=None,
-        singular=False,
-        build_last=False,
-        can_dump=True,
+        self, aliases, setter, getter=None, singular=False, build_last=False,
     ):
         if isinstance(aliases, str):
             aliases = [aliases]
@@ -84,18 +77,11 @@ class BaseAdapter(metaclass=abc.ABCMeta):
         if len(aliases) < 1:
             raise ValueError("At least one alias must be specified in 'aliases'")
 
-        if can_dump:
-            if getter is None:
-                raise ValueError(
-                    f"{self!r} requires getter to be set if can_dump is True"
-                )
-
         self.aliases = aliases
         self.setter = setter
         self.getter = getter
         self.singular = singular
         self.build_last = build_last
-        self.can_dump = can_dump
 
     @property
     def full_name(self):
@@ -119,8 +105,8 @@ class BaseAdapter(metaclass=abc.ABCMeta):
 
         Notes
         -----
-        This assumes that classes contain the documentation for the `__init__` method, in line with
-        the Numpydoc convention.
+        This assumes that classes contain the documentation for the `__init__` method,
+        in line with the Numpydoc convention.
         """
         signature_type = self.setter
 
@@ -139,8 +125,8 @@ class BaseAdapter(metaclass=abc.ABCMeta):
         Parameters
         ----------
         exclude_name : bool, optional
-            Exclude the `name` parameter. This is useful for code that already handles the name
-            separately. Defaults to `False`.
+            Exclude the `name` parameter. This is useful for code that already handles
+            the name separately. Defaults to `False`.
 
         Returns
         -------
@@ -176,8 +162,8 @@ class BaseAdapter(metaclass=abc.ABCMeta):
         Parameters
         ----------
         exclude_name : bool, optional
-            Exclude the `name` parameter. This is useful for code that already handles the name
-            separately. Defaults to `False`.
+            Exclude the `name` parameter. This is useful for code that already handles
+            the name separately. Defaults to `False`.
 
         Returns
         -------
@@ -206,15 +192,16 @@ class BaseAdapter(metaclass=abc.ABCMeta):
     def dump_signature(self, exclude_name=False):
         """The Python object constructor call signature as available to the generator.
 
-        This is used when generating kat script for the corresponding Python object and may exclude
-        or include parameters found or not found in the real Python object constructor, e.g. to
-        allow a kat script command to use different arguments to that of the Python API.
+        This is used when generating kat script for the corresponding Python object and
+        may exclude or include parameters found or not found in the real Python object
+        constructor, e.g. to allow a kat script command to use different arguments to
+        that of the Python API.
 
         Parameters
         ----------
         exclude_name : bool, optional
-            Exclude the `name` parameter. This is useful for code that already handles the name
-            separately. Defaults to `False`.
+            Exclude the `name` parameter. This is useful for code that already handles
+            the name separately. Defaults to `False`.
 
         Returns
         -------
@@ -248,7 +235,7 @@ class ElementAdapter(ModelObject, BaseAdapter):
         model.add(item)
 
     def get(self, item):
-        if not self.can_dump:
+        if not self.getter:
             LOGGER.debug(f"{self!r} has no kat script representation")
             return
 
@@ -267,11 +254,12 @@ class ElementAdapter(ModelObject, BaseAdapter):
                     raise
 
                 raise RuntimeError(
-                    f"Adapter '{self}' defines variadic argument '{name}' but the corresponding "
-                    f"item '{item!r}' has no attribute {name}. This attribute is required in "
-                    f"order to allow generation of kat script. Alternatively, an `arg_proxy_map` "
-                    f"can be specified in the adapter constructor to define a proxy attribute to "
-                    f"use instead of '{name}'."
+                    f"Adapter '{self}' defines variadic argument '{name}' but the "
+                    f"corresponding item '{item!r}' has no attribute {name}. This "
+                    f"attribute is required in order to allow generation of kat "
+                    f"script. Alternatively, an `arg_proxy_map` can be specified in "
+                    f"the adapter constructor to define a proxy attribute to use "
+                    f"instead of '{name}'."
                 ) from e
 
             if name == "name":
@@ -294,7 +282,7 @@ class CommandAdapter(BaseAdapter):
         return self.setter(model, *args, **kwargs)
 
     def get(self, model):
-        if not self.can_dump:
+        if not self.getter:
             LOGGER.debug(f"{self!r} has no kat script representation")
             return []
 
@@ -314,7 +302,7 @@ class AnalysisAdapter(ModelObject, BaseAdapter):
         model.analysis = item
 
     def get(self, item):
-        if not self.can_dump:
+        if not self.getter:
             LOGGER.debug(f"{self!r} has no kat script representation")
             return
 
@@ -332,11 +320,12 @@ class AnalysisAdapter(ModelObject, BaseAdapter):
                     raise
 
                 raise RuntimeError(
-                    f"Adapter '{self}' defines variadic argument '{name}' but the corresponding "
-                    f"item '{item!r}' has no attribute {name}. This attribute is required in "
-                    f"order to allow generation of kat script. Alternatively, an `arg_proxy_map` "
-                    f"can be specified in the adapter constructor to define a proxy attribute to "
-                    f"use instead of '{name}'."
+                    f"Adapter '{self}' defines variadic argument '{name}' but the "
+                    f"corresponding item '{item!r}' has no attribute {name}. This "
+                    f"attribute is required in order to allow generation of kat "
+                    f"script. Alternatively, an `arg_proxy_map` can be specified in "
+                    f"the adapter constructor to define a proxy attribute to use "
+                    f"instead of '{name}'."
                 ) from e
 
             kwargs[name] = value

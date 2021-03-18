@@ -518,7 +518,7 @@ class KatSpec(BaseSpec):
             "modes",
             {"setter": Model.select_modes, "getter": _get_modes, "singular": True},
         ),
-        ("link", {"setter": _set_link, "singular": False, "can_dump": False},),
+        ("link", {"setter": _set_link, "singular": False},),
         ("intrix", {"setter": _set_intrix, "getter": _get_intrix, "singular": False},),
         ("tem", {"setter": _set_tem, "getter": _get_tem, "singular": False},),
     ]
