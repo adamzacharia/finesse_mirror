@@ -1,6 +1,6 @@
 import pytest
 from finesse.symbols import OPERATORS, FUNCTIONS
-from finesse.script.adapter import ElementProxy
+from finesse.script.generator import ElementContainer
 from ...util import dedent_multiline
 from ..data import NONE, BOOLEANS, STRINGS, INTEGERS, FLOATS, IMAGINARIES, ARRAYS
 
@@ -41,7 +41,9 @@ def unbuilder(
 )
 def test_terminal_value(unbuilder, fake_element_noparam_cls, model, _, expected, arg):
     """Values like ints, floats, strings; those without additional dependencies."""
-    script = unbuilder.unbuild(ElementProxy(fake_element_noparam_cls("myelement", arg)))
+    script = unbuilder.unbuild(
+        ElementContainer(fake_element_noparam_cls("myelement", arg))
+    )
     assert script == f"fake_noparam myelement a={expected} b=none"
 
 
@@ -68,13 +70,15 @@ def test_reference(unbuilder, fake_element_cls, model):
     ),
 )
 def test_expression_function(unbuilder, fake_element_cls, model, function, expected):
-    script = unbuilder.unbuild(ElementProxy(fake_element_cls("myel1", a=function)))
+    script = unbuilder.unbuild(ElementContainer(fake_element_cls("myel1", a=function)))
     assert script == f"fake_element myel1 a={expected} b=none"
 
 
 @pytest.mark.parametrize("expected,array", ARRAYS)
 def test_array(unbuilder, fake_element_noparam_cls, model, array, expected):
-    script = unbuilder.unbuild(ElementProxy(fake_element_noparam_cls("myel1", a=array)))
+    script = unbuilder.unbuild(
+        ElementContainer(fake_element_noparam_cls("myel1", a=array))
+    )
     assert script == f"fake_noparam myel1 a={expected} b=none"
 
 
@@ -125,7 +129,7 @@ def test_element(
     unbuilder, fake_element_noparam_cls, model, name, args, kwargs, expected
 ):
     script = unbuilder.unbuild(
-        ElementProxy(fake_element_noparam_cls(name, *args, **kwargs))
+        ElementContainer(fake_element_noparam_cls(name, *args, **kwargs))
     )
     assert script == expected
 

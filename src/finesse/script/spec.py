@@ -8,22 +8,25 @@ from ..components import mechanical, electronics
 from ..components.ligo import suspensions as ligo
 from ..analysis import actions
 from ..analysis import noise
-from .adapter import ElementAdapter, CommandAdapter, AnalysisAdapter
+from .adapter import ElementAdapter, CommandAdapter, AnalysisAdapter, GetterProxy
 
 
 LOGGER = logging.getLogger(__name__)
 
 
-def _get_gauss(gauss):
-    # Use the :attr:`.Gauss._specified_params` attribute to dump the `kwargs` signature argument.
-    return {"node": gauss.node, **gauss._specified_params}
+class _GuassGetterProxy(GetterProxy):
+    def __call__(self, gauss):
+        # Use the :attr:`.Gauss._specified_params` attribute to dump the `kwargs`
+        # signature argument.
+        return {"node": gauss.node, **gauss._specified_params}
 
 
-def _get_fsig(model):
-    if model.fsig.f.value is None:
-        return
+class _FsigGetterProxy(GetterProxy):
+    def __call__(self, model):
+        if model.fsig.f.value is None:
+            return
 
-    return [([model.fsig.f], {})]
+        return [model.fsig.f], {}
 
 
 def _set_fsig(model, f):
@@ -37,8 +40,9 @@ def _set_fsig(model, f):
     model.fsig.f = f
 
 
-def _get_lambda0(model):
-    return [([model.lambda0], {})]
+class _LambdaGetterProxy(GetterProxy):
+    def __call__(self, model):
+        return [model.lambda0], {}
 
 
 def _set_lambda0(model, lambda0):
@@ -52,28 +56,30 @@ def _set_lambda0(model, lambda0):
     model.lambda0 = lambda0
 
 
-def _get_modes(model):
-    modes = model.modes_setting
+class _ModesGetterProxy(GetterProxy):
+    def __call__(self, model):
+        modes = model.modes_setting
 
-    # Filter out empty values.
-    modes = {key: value for key, value in modes.items() if value is not None}
+        # Filter out empty values.
+        modes = {key: value for key, value in modes.items() if value is not None}
 
-    if not modes:
-        return
+        if not modes:
+            return
 
-    return [([], modes)]
+        return [], modes
 
 
 def _set_link(model, *args, **kwargs):
     model.link(*args, **kwargs)
 
 
-def _get_intrix(model):
-    if not model.input_matrix_dc:
-        return
+class _IntrixGetterProxy(GetterProxy):
+    def __call__(self, model):
+        if not model.input_matrix_dc:
+            return
 
-    # FIXME: implement proper getter
-    raise NotImplementedError("intrix dumping not yet implemented")
+        # FIXME: implement proper getter
+        raise NotImplementedError("intrix dumping not yet implemented")
 
 
 def _set_intrix(model, *args, **kwargs):
@@ -88,18 +94,22 @@ def _set_intrix(model, *args, **kwargs):
         model.input_matrix_dc[DOF, readout] = factor
 
 
-def _get_tem(model):
-    tems = []
+class _TEMGetterProxy(GetterProxy):
+    def __call__(self, model):
+        """(args, kwargs) tuples for each defined TEM mode."""
+        tems = []
 
-    for laser in model.get_elements_of_type(components.Laser):
-        for (n, m), (factor, phase) in laser.non_default_power_coeffs.items():
-            tems.append(([laser], {"n": n, "m": m, "factor": factor, "phase": phase}))
+        for laser in model.get_elements_of_type(components.Laser):
+            for (n, m), (factor, phase) in laser.non_default_power_coeffs.items():
+                tems.append(
+                    ([laser], {"n": n, "m": m, "factor": factor, "phase": phase})
+                )
 
-    if not tems:
-        # Don't generate anything.
-        return
+        if not tems:
+            # Don't generate anything.
+            return
 
-    return tems
+        return tems
 
 
 def _set_tem(model, laser, *args, **kwargs):
@@ -501,7 +511,7 @@ class KatSpec(BaseSpec):
         # Noises.
         ("noise", {"setter": noise.ClassicalNoise, "getter": noise.ClassicalNoise}),
         # Gauss.
-        ("gauss", {"setter": components.Gauss, "getter": _get_gauss},),
+        ("gauss", {"setter": components.Gauss, "getter": _GuassGetterProxy()},),
     ]
 
     # List of default function adapters.
@@ -511,16 +521,26 @@ class KatSpec(BaseSpec):
             # This technically sets a component (:class:`.finesse.frequency.Fsig`), but it's always
             # present in models so this is instead implemented as a command.
             "fsig",
-            {"setter": _set_fsig, "getter": _get_fsig, "singular": True},
+            {"setter": _set_fsig, "getter": _FsigGetterProxy(), "singular": True},
         ),
-        ("lambda", {"setter": _set_lambda0, "getter": _get_lambda0, "singular": True},),
+        (
+            "lambda",
+            {"setter": _set_lambda0, "getter": _LambdaGetterProxy(), "singular": True},
+        ),
         (
             "modes",
-            {"setter": Model.select_modes, "getter": _get_modes, "singular": True},
+            {
+                "setter": Model.select_modes,
+                "getter": _ModesGetterProxy(),
+                "singular": True,
+            },
         ),
         ("link", {"setter": _set_link, "singular": False},),
-        ("intrix", {"setter": _set_intrix, "getter": _get_intrix, "singular": False},),
-        ("tem", {"setter": _set_tem, "getter": _get_tem, "singular": False},),
+        (
+            "intrix",
+            {"setter": _set_intrix, "getter": _IntrixGetterProxy(), "singular": False},
+        ),
+        ("tem", {"setter": _set_tem, "getter": _TEMGetterProxy(), "singular": False},),
     ]
 
     _DEFAULT_ANALYSES = [

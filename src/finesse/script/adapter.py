@@ -47,14 +47,20 @@ class BaseAdapter(metaclass=abc.ABCMeta):
         objects for elements, analyses, etc., and to set values in the model for
         commands.
 
-    getter : type, optional
+    getter : type or callable, optional
         The Python getter type for this instruction. This is used to retrieve the
         object's current parameter values to generate its kat script representation. If
         `getter` is not specified, it is assumed that this instruction should not be
-        regenerated in kat script.
+        regenerated in kat script. This may be the same as `setter` or alternatively a
+        class that inherts :class:`.GetterProxy`. In the latter case the object should
+        implement a `__call__` method that accepts the containing object and returns
+        either a single (args, kwargs) tuple or a sequence thereof, depending on
+        `singular`.
 
     singular : bool
-        Whether the instruction can only be specified once per script.
+        Whether the instruction can only be specified once per script. In such a case,
+        if `getter` is a `GetterProxy`, it should only define a single `(args, kwargs)`
+        tuple instead of a sequence thereof.
 
     build_last : bool, optional
         Whether to build the Python object last, regardless of dependencies. This is
@@ -95,9 +101,44 @@ class BaseAdapter(metaclass=abc.ABCMeta):
     def apply(self, model, *args, **kwargs):
         raise NotImplementedError
 
-    @abc.abstractmethod
-    def get(self, item):
-        raise NotImplementedError
+    def get(self, container):
+        """Get ordered mapping of argument names to values for `container`."""
+        if not self.getter:
+            LOGGER.debug(f"{self!r} has no kat script representation")
+            return
+
+        if isinstance(self.getter, GetterProxy):
+            params = self.getter(container)
+
+            if params is None:
+                LOGGER.debug(
+                    f"skipping serialisation of empty {self!r} parameters (returned "
+                    f"from a GetterProxy)"
+                )
+                return
+
+            return params
+        else:
+            kwargs = {}
+            for arg, param in self.dump_signature().parameters.items():
+                name = param.name
+                try:
+                    # Try to get the attribute value.
+                    value = getattr(container, name)
+                except AttributeError as e:
+                    raise RuntimeError(
+                        f"The dump signature (getter) for '{self!r}' defines parameter "
+                        f"'{name}' that is not a property or attribute of container "
+                        f"'{container!r}'. Either define "
+                        f"'{container.__class__.__name__}.{name}' or set `getter` to a "
+                        f"`GetterProxy`."
+                    ) from e
+
+                kwargs[name] = value
+
+        # FIXME: in the future, this should support being able to return parameters in
+        # different modes, like positional or keyword-only.
+        return [], kwargs
 
     @property
     def docobj_type(self):
@@ -180,6 +221,13 @@ class BaseAdapter(metaclass=abc.ABCMeta):
     def dump_signature_type(self):
         signature_type = self.getter
 
+        if isinstance(signature_type, GetterProxy):
+            # You're doing it wrong.
+            raise TypeError(
+                "Adapter has a getter proxy set, so no dump signature type exists. "
+                "Change the code calling this method to first check the getter type."
+            )
+
         if inspect.isclass(signature_type):
             # Use the init method.
             signature_type = signature_type.__init__
@@ -219,80 +267,40 @@ class BaseAdapter(metaclass=abc.ABCMeta):
 
 
 class ModelObject(BaseAdapter, metaclass=abc.ABCMeta):
-    """Mixin for adapters that control Python objects directly (e.g. elements)."""
+    """Mixin for adapters that control Python objects directly (e.g. elements) as
+    opposed to attributes (e.g. commands)."""
 
     def compile(self, args, kwargs):
         return self.setter(*args, **kwargs)
 
 
 class ElementAdapter(ModelObject, BaseAdapter):
-    """Adapter for elements.
-
-    Implements a `compile` method create an element.
-    """
+    """Adapter for elements."""
 
     def apply(self, model, item):
         model.add(item)
 
     def get(self, item):
-        if not self.getter:
-            LOGGER.debug(f"{self!r} has no kat script representation")
-            return
-
-        element_name = None
-        kwargs = {}
-        for arg, param in self.dump_signature().parameters.items():
-            name = param.name
-            try:
-                # Try to get the attribute value.
-                value = getattr(item, name)
-            except AttributeError as e:
-                if param.kind not in (
-                    inspect.Parameter.VAR_POSITIONAL,
-                    inspect.Parameter.VAR_KEYWORD,
-                ):
-                    raise
-
-                raise RuntimeError(
-                    f"Adapter '{self}' defines variadic argument '{name}' but the "
-                    f"corresponding item '{item!r}' has no attribute {name}. This "
-                    f"attribute is required in order to allow generation of kat "
-                    f"script. Alternatively, an `arg_proxy_map` can be specified in "
-                    f"the adapter constructor to define a proxy attribute to use "
-                    f"instead of '{name}'."
-                ) from e
-
-            if name == "name":
-                element_name = value
-            else:
-                kwargs[name] = value
-
-        return element_name, [], kwargs
+        # Split the name argument onto its own.
+        args, kwargs = super().get(item)
+        element_name = kwargs.pop("name")
+        return element_name, args, kwargs
 
 
 class CommandAdapter(BaseAdapter):
     """Adapter for commands.
 
     Commands set properties of a :class:`.Model`.
+
+    Command getters should return a *sequence* of args and kwargs representing
+    potentially multiple commands to dump.
     """
 
     def apply(self, model, allargs):
-        # Compiler passes this method (args, kwargs) when building commands.
+        # The compiler passes this method an (args, kwargs) tuple when building
+        # commands.
         args, kwargs = allargs
         return self.setter(model, *args, **kwargs)
-
-    def get(self, model):
-        if not self.getter:
-            LOGGER.debug(f"{self!r} has no kat script representation")
-            return []
-
-        proxies = self.getter(model)
-
-        if proxies is None:
-            LOGGER.debug(f"skipping serialisation of empty {self!r} value")
-            return []
-
-        return [CommandProxy(self, *args, **kwargs) for args, kwargs in proxies]
 
 
 class AnalysisAdapter(ModelObject, BaseAdapter):
@@ -301,49 +309,15 @@ class AnalysisAdapter(ModelObject, BaseAdapter):
     def apply(self, model, item):
         model.analysis = item
 
-    def get(self, item):
-        if not self.getter:
-            LOGGER.debug(f"{self!r} has no kat script representation")
-            return
 
-        kwargs = {}
-        for arg, param in self.dump_signature().parameters.items():
-            name = param.name
-            try:
-                # Try to get the attribute value.
-                value = getattr(item, name)
-            except AttributeError as e:
-                if param.kind not in (
-                    inspect.Parameter.VAR_POSITIONAL,
-                    inspect.Parameter.VAR_KEYWORD,
-                ):
-                    raise
+class GetterProxy(metaclass=abc.ABCMeta):
+    """An object that when called returns the parameters and values that should be
+    dumped to represent an object in kat script.
 
-                raise RuntimeError(
-                    f"Adapter '{self}' defines variadic argument '{name}' but the "
-                    f"corresponding item '{item!r}' has no attribute {name}. This "
-                    f"attribute is required in order to allow generation of kat "
-                    f"script. Alternatively, an `arg_proxy_map` can be specified in "
-                    f"the adapter constructor to define a proxy attribute to use "
-                    f"instead of '{name}'."
-                ) from e
+    Inheriting classes should define `__call__`, returning an ordered mapping of
+    parameters to values.
+    """
 
-            kwargs[name] = value
-
-        return [], kwargs
-
-
-class ElementProxy:
-    """Container for top level model elements, used by the generator."""
-
-    def __init__(self, element):
-        self.element = element
-
-
-class CommandProxy:
-    """Container for top level commands, used by the generator."""
-
-    def __init__(self, adapter, *args, **kwargs):
-        self.adapter = adapter
-        self.args = args
-        self.kwargs = kwargs
+    @abc.abstractmethod
+    def __call__(self, item):
+        raise NotImplementedError
