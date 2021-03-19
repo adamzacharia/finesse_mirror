@@ -1,9 +1,7 @@
-"""
-Output data structure for non-utility beam trace executions.
-"""
+"""Output data structure for non-utility beam trace executions."""
 
-from collections import namedtuple
 import logging
+import typing
 
 import numpy as np
 
@@ -1441,12 +1439,14 @@ class PropagationSolution(BaseSolution):
 
 
 class AstigmaticPropagationSolution(BaseSolution):
-    """Solution representation of a call to :func:`finesse.tracing.tools.propagate_beam_astig`.
+    """Solution representation of a call to
+    :func:`finesse.tracing.tools.propagate_beam_astig`.
 
-    Internally this stores two :class:`.PropagationSolution` instances which are used
-    to access the per-plane beam parameters. These propagation solutions can be accessed
-    via :class:`.AstigmaticPropagationSolution.ps_x` and :class:`.AstigmaticPropagationSolution.ps_y` for
-    the tangential and sagittal planes, respectively.
+    Internally this stores two :class:`.PropagationSolution` instances which are used to
+    access the per-plane beam parameters. These propagation solutions can be accessed
+    via :class:`.AstigmaticPropagationSolution.ps_x` and
+    :class:`.AstigmaticPropagationSolution.ps_y` for the tangential and sagittal planes,
+    respectively.
     """
 
     def __init__(self, name, ps_x: PropagationSolution, ps_y: PropagationSolution):
@@ -1510,22 +1510,22 @@ class AstigmaticPropagationSolution(BaseSolution):
     def qx(self, at, which=None):
         """Tangential beam parameter at a given location of the path.
 
-        See :meth:`.PropagationSolution.q` for parameters and return
-        object descriptions.
+        See :meth:`.PropagationSolution.q` for parameters and return object
+        descriptions.
         """
         return self.ps_x.q(at, which)
 
     def qy(self, at, which=None):
         """Sagittal beam parameter at a given location of the path.
 
-        See :meth:`.PropagationSolution.q` for parameters and return
-        object descriptions.
+        See :meth:`.PropagationSolution.q` for parameters and return object
+        descriptions.
         """
         return self.ps_y.q(at, which)
 
     def overlap(self, at, which=None):
-        """Overlap between tangential and sagittal beam parameters
-        at a given location of the path.
+        """Overlap between tangential and sagittal beam parameters at a given location
+        of the path.
 
         See :meth:`.PropagationSolution.q` for parameters description.
 
@@ -1818,7 +1818,7 @@ class BeamTraceSolution(BaseSolution):
     calls, they should never need to be created manually.
     """
 
-    NodeData = namedtuple("NodeData", ["qx", "qy"])
+    NodeData = typing.NamedTuple("NodeData", [("qx", BeamParam), ("qy", BeamParam)])
 
     def __init__(self, name, data, forest=None):
         super().__init__(name)
@@ -1849,8 +1849,8 @@ class BeamTraceSolution(BaseSolution):
 
     @property
     def data_qx(self):
-        """A copy of the underlying `data` dictionary but with only
-        the tangential plane beam parameters selected.
+        """A copy of the underlying `data` dictionary but with only the tangential plane
+        beam parameters selected.
 
         :getter: Returns a dictionary of traced nodes with corresponding
                  tangential plane beam parameters (read-only).
@@ -1859,8 +1859,8 @@ class BeamTraceSolution(BaseSolution):
 
     @property
     def data_qy(self):
-        """A copy of the underlying `data` dictionary but with only
-        the sagittal plane beam parameters selected.
+        """A copy of the underlying `data` dictionary but with only the sagittal plane
+        beam parameters selected.
 
         :getter: Returns a dictionary of traced nodes with corresponding
                  sagittal plane beam parameters (read-only).
