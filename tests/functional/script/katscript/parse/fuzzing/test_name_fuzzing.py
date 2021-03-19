@@ -3,7 +3,7 @@
 from hypothesis import given, assume
 from hypothesis.strategies import from_regex
 from finesse.script import parse
-from ...util import RESERVED_NAMES, dedent_multiline
+from ....util import RESERVED_NAMES, dedent_multiline
 
 
 @given(name=from_regex("^[a-zA-Z_][a-zA-Z0-9_]*$", fullmatch=True))

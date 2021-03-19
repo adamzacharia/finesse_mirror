@@ -35,7 +35,7 @@ def test_expressions_eager_complex(expression, expected):
         gauss mygauss l1.p1.o q={expression}
         """
     )
-    pytest.approx(model.mygauss.qx.q, expected)
+    model.mygauss.qx.q == pytest.approx(expected)
 
 
 @pytest.mark.parametrize("expression,expected", LAZY_EXPRESSIONS)

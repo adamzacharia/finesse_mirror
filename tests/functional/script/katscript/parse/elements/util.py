@@ -44,4 +44,4 @@ class ElementTest(metaclass=abc.ABCMeta):
             except AttributeError:
                 pass
 
-            pytest.approx(parsed_value, value)
+            assert parsed_value == pytest.approx(value), f"{param} doesn't match"

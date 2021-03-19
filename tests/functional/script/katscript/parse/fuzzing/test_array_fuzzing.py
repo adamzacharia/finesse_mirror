@@ -1,0 +1,16 @@
+from hypothesis import given, note
+from ......util import recursive_arrays
+
+
+def stringify(array):
+    if isinstance(array, list):
+        return f"[{', '.join(stringify(item) for item in array)}]"
+    return str(array)
+
+
+@given(expected=recursive_arrays(operations=True))
+def test_array_fuzzing(fuzz_value_parse, expected):
+    """Test that arrays parse properly."""
+    array = stringify(expected)
+    note(f"Array: {array}")
+    fuzz_value_parse(array, expected)

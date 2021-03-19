@@ -1,4 +1,7 @@
-"""Test utilities. Put any misc functionality shared by multiple tests here."""
+"""Test utilities.
+
+Put any misc functionality shared by multiple tests here.
+"""
 
 import numpy as np
 import networkx as nx
@@ -16,6 +19,17 @@ from hypothesis.strategies import (
 from finesse.components import Cavity, Gauss
 from finesse.detectors.general import Detector
 from finesse.symbols import OPERATORS
+
+
+# FIXME: don't hard-code these.
+BINARY_OPERATIONS = (
+    "__add__",
+    "__sub__",
+    "__mul__",
+    "__truediv__",
+    "__floordiv__",
+    "__pow__",
+)
 
 
 @composite
@@ -50,16 +64,16 @@ def complex_number_operations(draw, **kwargs):
 @composite
 def open_expressions(draw, rhs):
     lval = draw(numbers())
-    operation = draw(sampled_from(OPERATORS.values()))
+    operation = draw(sampled_from(BINARY_OPERATIONS))
     rval = draw(rhs)
 
     try:
-        assume(operation.name not in ("/", "//") and rhs != 0)
+        assume(operation not in ("/", "//") and rhs != 0)
     except TypeError:
         # Input type cannot be compared to zero.
         pass
 
-    return operation(lval, rval)
+    return OPERATORS[operation](lval, rval)
 
 
 # TODO: make an Operation for parenthesised expressions
@@ -116,8 +130,8 @@ def assert_networks_equivalent(network_a, network_b):
 def assert_model_elements_equivalent(comp_a, comp_b):
     """Check :class:`.ModelElement` equality.
 
-    This is implemented here and not as `ModelElement.__eq__` because `ModelElement` must be
-    hashable.
+    This is implemented here and not as `ModelElement.__eq__` because `ModelElement`
+    must be hashable.
     """
 
     if not isinstance(comp_a, comp_b.__class__):
@@ -135,8 +149,8 @@ def assert_model_elements_equivalent(comp_a, comp_b):
 def assert_parameters_equivalent(param_a, param_b, expected=None):
     """Check model parameter equality.
 
-    This is implemented here and not as `ModelParameter.__eq__` because `ModelParameter` must be
-    hashable.
+    This is implemented here and not as `ModelParameter.__eq__` because `ModelParameter`
+    must be hashable.
     """
     if not isinstance(param_a, param_b.__class__):
         # Don't attempt to compare against unrelated types.
@@ -160,7 +174,8 @@ def assert_parameters_equivalent(param_a, param_b, expected=None):
 def assert_cavities_equivalent(cav_a, cav_b):
     """Check cavity equality.
 
-    This is implemented here and not as `Cavity.__eq__` because `Cavity` must be hashable.
+    This is implemented here and not as `Cavity.__eq__` because `Cavity` must be
+    hashable.
     """
     if not isinstance(cav_b, cav_a.__class__):
         # Don't attempt to compare against unrelated types.
@@ -208,7 +223,8 @@ def assert_gauss_commands_equivalent(gauss_a, gauss_b):
 def assert_detectors_equivalent(det_a, det_b):
     """Check detector equality.
 
-    This is implemented here and not as `Detector.__eq__` because `Detector` must be hashable.
+    This is implemented here and not as `Detector.__eq__` because `Detector` must be
+    hashable.
     """
     if not isinstance(det_b, det_a.__class__):
         # Don't attempt to compare against unrelated types.
@@ -223,12 +239,13 @@ def assert_detectors_equivalent(det_a, det_b):
 def assert_actions_equivalent(act_a, act_b):
     """Check action equality.
 
-    This is implemented here and not as `Action.__eq__` because `Action` must be hashable.
+    This is implemented here and not as `Action.__eq__` because `Action` must be
+    hashable.
     """
     # TODO: compare more things.
     # Compare trees.
     # TODO ddb - this doesn't really work for testing equivalence of Actions anymore
-    #assert str(act_a) == str(act_b), f"Action {act_a!r} != Action {act_b!r} {str(act_a)} {str(act_b)}"
+    # assert str(act_a) == str(act_b), f"Action {act_a!r} != Action {act_b!r} {str(act_a)} {str(act_b)}"
     return True
 
 
@@ -242,8 +259,8 @@ def assert_nodes_equivalent(node_a, node_b):
 
 
 def assert_generate_reparse_equivalent(parser, generator, model, **kwargs):
-    """Helper function for checking that generated kat script for a model reparses into an \
-    equivalent model."""
+    """Helper function for checking that generated kat script for a model reparses into
+    an equivalent model."""
     assert (
         model.analysis is not None
     ), "For comparison, model must have an explicit analysis defined."
