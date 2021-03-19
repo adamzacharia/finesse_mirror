@@ -202,6 +202,19 @@ class PropagationSolution(BaseSolution):
         return list(filter(lambda x: not isinstance(x, Space), self.comp_info.keys()))
 
     @property
+    def positions(self):
+        """A dictionary of the :class:`.Connector` instances to their positions
+        (relative to the start node)."""
+        pos = {}
+        for node, info in self.node_info.items():
+            if node.component in pos:
+                continue
+
+            pos[node.component] = info["z"]
+
+        return pos
+
+    @property
     def path_length(self):
         """The optical path length of the traversed path."""
         nodes = list(self.node_info.keys())
@@ -657,6 +670,81 @@ class PropagationSolution(BaseSolution):
             table.append(entry)
 
         print(tabulate(table, headers, tablefmt=tablefmt))
+
+    def position(self, point, ptype="geometric"):
+        """Gets the position of the specified `point` relative to the start node.
+
+        Parameters
+        ----------
+        point : :class:`.OpticalNode` or :class:`.Port` or :class:`.Connector` or str
+            The location in the path from which to obtain the relative position. This can
+            be an optical node, a port, a connector or the name of a connector.
+
+        ptype : str
+            Type of distance, can be either 'geometric' or 'optical'. In the former case
+            the value returned is the distance from the start node to `point` as a sum
+            of each space length. In the latter case the value returned will be the optical
+            path length from the start node to `point`, i.e. a sum of each space length
+            multiplied by its refractive index.
+
+        Returns
+        -------
+        z : float or symbol
+            The relative distance from the start node to the measured `point`.
+        """
+        if ptype.casefold() == "geometric":
+            zentry = "z"
+        elif ptype.casefold() == "optical":
+            zentry = "z_optical"
+            raise NotImplementedError(
+                "Optical propagation distance not yet implemented."
+            )
+        else:
+            raise ValueError(
+                f"Unrecognised value for ptype: {ptype}. This must be either "
+                "'geometric' or 'optical'."
+            )
+
+        if isinstance(point, OpticalNode):
+            if point not in self.node_info:
+                raise KeyError(
+                    f"No optical node of name {point.full_name} in the solution."
+                )
+            else:
+                z = self.node_info[point][zentry]
+        elif isinstance(point, Port):
+            ientry = self.node_info.get(point.i, {})
+            oentry = self.node_info.get(point.o, {})
+
+            if not ientry and not oentry:
+                raise KeyError(f"No port of name {point.full_name} in the solution.")
+
+            z1 = ientry.get(zentry, None)
+            z2 = oentry.get(zentry, None)
+
+            if z1 is not None and z2 is not None:
+                if z1 != z2:
+                    raise RuntimeError(
+                        f"Bug encountered! Positions of nodes {point.i.full_name} "
+                        f"and {point.o.full_name} not equal ({z1} != {z2})"
+                    )
+                z = z1
+            else:
+                z = z1 or z2
+        elif isinstance(point, Connector) or isinstance(point, str):
+            point = self.__get_component(point)
+            z = None
+            for node in point.optical_nodes:
+                if node in self.node_info:
+                    z = self.node_info[node][zentry]
+                    break
+
+            if z is None:
+                raise KeyError(f"No component of name {point.name} in the solution.")
+        else:
+            raise TypeError("Unrecognised type for argument point.")
+
+        return z
 
     def make_table(self, tablefmt="fancy_grid", subs=None):
         """Construct a table showing the beam properties at each node.
