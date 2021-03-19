@@ -216,12 +216,28 @@ class PropagationSolution(BaseSolution):
 
     @property
     def path_length(self):
-        """The optical path length of the traversed path."""
+        """The geometric path length of the traversed path.
+
+        Equal to the sum of each space length in the path.
+        """
         nodes = list(self.node_info.keys())
         if not nodes:
             return 0
 
         return self.node_info[nodes[-1]]["z"]
+
+    @property
+    def optical_path_length(self):
+        """The optical path length of the traversed path.
+
+        Equal to the sum of the product of each space length and refractive index in the
+        path.
+        """
+        nodes = self.nodes
+        if not nodes:
+            return 0
+
+        return self.node_info[nodes[-1]]["z_optical"]
 
     @property
     def beamsizes(self):
@@ -696,9 +712,6 @@ class PropagationSolution(BaseSolution):
             zentry = "z"
         elif ptype.casefold() == "optical":
             zentry = "z_optical"
-            raise NotImplementedError(
-                "Optical propagation distance not yet implemented."
-            )
         else:
             raise ValueError(
                 f"Unrecognised value for ptype: {ptype}. This must be either "
