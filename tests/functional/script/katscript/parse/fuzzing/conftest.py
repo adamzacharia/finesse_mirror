@@ -18,7 +18,7 @@ def resolve(value):
 
 
 @pytest.fixture(scope="package")
-def fuzz_value_parse():
+def fuzz_value_parse_compare():
     """Special package-scoped parser for fuzzing values."""
 
     class FakeNoParamElement(Connector):

@@ -10,14 +10,16 @@ ALLOWED_ERRORS = ["can't take floor of complex number.", "complex exponentiation
 
 
 @given(value=recursive_expressions())
-def test_expression_fuzzing(fuzz_value_parse, value):
-    """Test that expressions parse properly."""
+def test_expression_fuzzing(fuzz_value_parse_compare, value):
     note(f"Expression: {value}")
 
     try:
-        fuzz_value_parse(value, value, exact=False)
+        # The str() method of Operation should be Python syntax compatible.
+        expected = eval(str(value))
+        fuzz_value_parse_compare(value, expected, exact=False)
     except ZeroDivisionError:
-        # Nothing we can do.
+        # There are infinitely many zero division errors so we catch them before the
+        # general catch-all exception below.
         assume(False)
     except Exception as e:
         if str(e) in ALLOWED_ERRORS:

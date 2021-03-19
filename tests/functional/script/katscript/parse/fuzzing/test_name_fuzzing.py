@@ -1,22 +1,19 @@
 """Kat file parser analysis (action tree) parsing fuzzing tests."""
 
 from hypothesis import given, assume
-from hypothesis.strategies import from_regex
 from finesse.script import parse
-from ....util import RESERVED_NAMES, dedent_multiline
+from ......util import kat_name
+from ....util import dedent_multiline
 
 
-@given(name=from_regex("^[a-zA-Z_][a-zA-Z0-9_]*$", fullmatch=True))
+@given(name=kat_name())
 def test_component_name_fuzzing(name):
-    """Test that valid component names parse properly."""
-    assume(name not in RESERVED_NAMES)
     parse(f"mirror {name}")
 
 
-@given(name=from_regex("^[a-zA-Z_][a-zA-Z0-9_]*$", fullmatch=True))
+@given(name=kat_name())
 def test_analysis_name_fuzzing(name):
-    """Test that valid analysis names parse properly."""
-    assume(name != "m1" and name not in RESERVED_NAMES)
+    assume(name != "m1")
     parse(
         dedent_multiline(
             f"""

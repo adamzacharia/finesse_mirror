@@ -9,8 +9,8 @@ def stringify(array):
 
 
 @given(expected=recursive_arrays(operations=True))
-def test_array_fuzzing(fuzz_value_parse, expected):
+def test_array_fuzzing(fuzz_value_parse_compare, expected):
     """Test that arrays parse properly."""
     array = stringify(expected)
     note(f"Array: {array}")
-    fuzz_value_parse(array, expected)
+    fuzz_value_parse_compare(array, expected)
