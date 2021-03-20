@@ -421,7 +421,7 @@ cdef class MatrixSystemSolver:
                             smname = "{}__{}__{}".format(name, *tags)
 
                             #print("Requesting:", key)
-                            
+
                             # Then we get a view of the underlying matrix which we set the values
                             # with. Store one for each frequency. By requesting this view we are
                             # telling the matrix that these elements should be non-zero in the
@@ -593,6 +593,9 @@ cdef class MatrixSystemSolver:
     cdef initial_fill(self):
         cdef ConnectorWorkspace ws
         self.optical_frequencies.initialise_frequency_info()
+        if self.is_signal_matrix:
+            for i in range(len(self.unique_elec_mech_fcnts)):
+                (<FrequencyContainer>self.unique_elec_mech_fcnts[i]).initialise_frequency_info()
 
         for ws in self.workspaces.to_initial_fill:
             ws.update_parameter_values()
@@ -1496,7 +1499,7 @@ cdef class CarrierSignalMatrixSimulation:
                 # with trees of the full forest which have different trace
                 # dependencies. These couplings will be potentially mismatched
                 # during the simulation.
-                self.mismatched_node_couplings = self.trace_forest.find_intersection_couplings(
+                self.mismatched_node_couplings = self.trace_forest.find_potential_mismatch_couplings(
                     model_trace_forest
                 )
 

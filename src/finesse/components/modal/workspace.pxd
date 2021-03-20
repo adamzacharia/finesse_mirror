@@ -45,6 +45,7 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
         readonly dict o2o # dict[str, (node, node)] for optical connections
         Py_ssize_t* onode_ids # An array of input, output ordered node ids for each port in index order
         knm_bh_workspace* Kws # Array of workspaces for calculating Knm matricies
+        double[::1] total_losses  # Temporary array used during loss-induced quantum noise calculations
         int N_opt_ports
         int N_opt_conns
         KnmInfo *oconn_info

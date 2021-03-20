@@ -10,7 +10,7 @@ cdef class Frequency:
         double __start_value
 
 
-"""This struct is used to contain various properties of a frequency bin in 
+"""This struct is used to contain various properties of a frequency bin in
 a simulation in a fast C struct. The python side should update this struct
 and pass it to C functions, allowing GIL to be released, etc.
 """

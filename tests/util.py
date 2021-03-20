@@ -1,4 +1,7 @@
-"""Test utilities. Put any misc functionality shared by multiple tests here."""
+"""Test utilities.
+
+Put any misc functionality shared by multiple tests here.
+"""
 
 import numpy as np
 import networkx as nx
@@ -10,12 +13,36 @@ from hypothesis.strategies import (
     integers,
     floats,
     complex_numbers,
+    characters,
+    text,
     lists,
     sampled_from,
+    from_regex,
+    dictionaries,
 )
+from finesse import Model
+from finesse.symbols import OPERATORS
 from finesse.components import Cavity, Gauss
 from finesse.detectors.general import Detector
-from finesse.symbols import OPERATORS
+from finesse.script.spec import KatSpec
+
+
+_SPEC = KatSpec()
+_MODEL = Model()
+
+# Names that cannot be used for elements.
+RESERVED_NAMES = {*dir(_MODEL), *_SPEC.reserved_names}
+
+
+# FIXME: don't hard-code these.
+BINARY_OPERATIONS = (
+    "__add__",
+    "__sub__",
+    "__mul__",
+    "__truediv__",
+    "__floordiv__",
+    "__pow__",
+)
 
 
 @composite
@@ -50,16 +77,16 @@ def complex_number_operations(draw, **kwargs):
 @composite
 def open_expressions(draw, rhs):
     lval = draw(numbers())
-    operation = draw(sampled_from(OPERATORS.values()))
+    operation = draw(sampled_from(BINARY_OPERATIONS))
     rval = draw(rhs)
 
     try:
-        assume(operation.name not in ("/", "//") and rhs != 0)
+        assume(operation not in ("/", "//") and rhs != 0)
     except TypeError:
         # Input type cannot be compared to zero.
         pass
 
-    return operation(lval, rval)
+    return OPERATORS[operation](lval, rval)
 
 
 # TODO: make an Operation for parenthesised expressions
@@ -90,6 +117,122 @@ def recursive_arrays(draw, operations=False):
     return [draw(recursive(numbers(operations=operations), lists))]
 
 
+@composite
+def line(draw, nonempty=False):
+    """A single line of text."""
+    # Blacklist control characters.
+    return draw(
+        text(
+            min_size=1 if nonempty else 0,
+            alphabet=characters(blacklist_categories=("Cs", "Cc")),
+        )
+    )
+
+
+@composite
+def kat_name(draw):
+    """Valid kat script name."""
+    name = draw(from_regex("^[a-zA-Z_][a-zA-Z0-9_]*$", fullmatch=True))
+    assume(name not in RESERVED_NAMES)
+    return name
+
+
+@composite
+def kat_empty(draw, multiline=False):
+    if multiline:
+        pattern = "^[ \t]*$"
+    else:
+        pattern = "^[ \t\n]*$"
+    return draw(from_regex(pattern, fullmatch=True))
+
+
+@composite
+def kat_comment(draw):
+    # Blacklist control characters.
+    comment = draw(line())
+    return f"#{comment}"
+
+
+# Valid normal fraction for reflectivity etc.
+KAT_NORMAL_FLOAT = floats(min_value=0, max_value=1, allow_nan=False)
+
+
+@composite
+def kat_scalar(draw, nonnegative=False):
+    """Kat script scalar value, including SI suffices."""
+    min_value = 0 if nonnegative else None
+    value = draw(floats(min_value=min_value, allow_nan=False, allow_infinity=False))
+    items = [value]
+
+    # Can't add a suffix for scientific notation.
+    if "e" not in str(value):
+        suffix = draw(sampled_from("pnumkMGT"))
+        items.append(f"{value}{suffix}")
+
+    return draw(sampled_from(items))
+
+
+@composite
+def kat_rtl(draw):
+    """R, T, L adding up to 1."""
+    R = draw(KAT_NORMAL_FLOAT, label="R")
+    T = draw(KAT_NORMAL_FLOAT, label="T")
+    L = draw(KAT_NORMAL_FLOAT, label="L")
+
+    # Don't allow R, T and L to be too small.
+    if R != 0:
+        assume(R > 1e-3)
+    if T != 0:
+        assume(T > 1e-3)
+    if L != 0:
+        assume(L > 1e-3)
+
+    total = R + T + L
+    assume(total > 0)
+    R /= total
+    T /= total
+    L /= total
+    return R, T, L
+
+
+@composite
+def kat_laser(draw):
+    directive = draw(sampled_from(_SPEC.elements["laser"].aliases))
+    name = draw(kat_name())
+    params = draw(
+        dictionaries(keys=sampled_from(("P", "f", "phase")), values=kat_scalar())
+    )
+    paramstr = " ".join([f"{k}={v}" for k, v in params.items()])
+    return f"{directive} {name} {paramstr}"
+
+
+@composite
+def kat_mirror(draw):
+    directive = draw(sampled_from(_SPEC.elements["mirror"].aliases))
+    name = draw(kat_name())
+    R, T, L = draw(kat_rtl())
+    return f"{directive} {name} R={R} T={T} L={L}"
+
+
+@composite
+def kat_beam_splitter(draw):
+    directive = draw(sampled_from(_SPEC.elements["beam_splitter"].aliases))
+    name = draw(kat_name())
+    R, T, L = draw(kat_rtl())
+    return f"{directive} {name} R={R} T={T} L={L}"
+
+
+@composite
+def kat_element(draw):
+    return draw(one_of(kat_laser(), kat_mirror(), kat_beam_splitter()))
+
+
+@composite
+def kat_script_line(draw):
+    """Generate kat script line."""
+    return draw(one_of(kat_empty(), kat_comment(), kat_element()))
+
+
 def assert_models_equivalent(model_a, model_b):
     """Check :class:`.Model` equality.
 
@@ -116,8 +259,8 @@ def assert_networks_equivalent(network_a, network_b):
 def assert_model_elements_equivalent(comp_a, comp_b):
     """Check :class:`.ModelElement` equality.
 
-    This is implemented here and not as `ModelElement.__eq__` because `ModelElement` must be
-    hashable.
+    This is implemented here and not as `ModelElement.__eq__` because `ModelElement`
+    must be hashable.
     """
 
     if not isinstance(comp_a, comp_b.__class__):
@@ -135,8 +278,8 @@ def assert_model_elements_equivalent(comp_a, comp_b):
 def assert_parameters_equivalent(param_a, param_b, expected=None):
     """Check model parameter equality.
 
-    This is implemented here and not as `ModelParameter.__eq__` because `ModelParameter` must be
-    hashable.
+    This is implemented here and not as `ModelParameter.__eq__` because `ModelParameter`
+    must be hashable.
     """
     if not isinstance(param_a, param_b.__class__):
         # Don't attempt to compare against unrelated types.
@@ -160,7 +303,8 @@ def assert_parameters_equivalent(param_a, param_b, expected=None):
 def assert_cavities_equivalent(cav_a, cav_b):
     """Check cavity equality.
 
-    This is implemented here and not as `Cavity.__eq__` because `Cavity` must be hashable.
+    This is implemented here and not as `Cavity.__eq__` because `Cavity` must be
+    hashable.
     """
     if not isinstance(cav_b, cav_a.__class__):
         # Don't attempt to compare against unrelated types.
@@ -208,7 +352,8 @@ def assert_gauss_commands_equivalent(gauss_a, gauss_b):
 def assert_detectors_equivalent(det_a, det_b):
     """Check detector equality.
 
-    This is implemented here and not as `Detector.__eq__` because `Detector` must be hashable.
+    This is implemented here and not as `Detector.__eq__` because `Detector` must be
+    hashable.
     """
     if not isinstance(det_b, det_a.__class__):
         # Don't attempt to compare against unrelated types.
@@ -223,12 +368,13 @@ def assert_detectors_equivalent(det_a, det_b):
 def assert_actions_equivalent(act_a, act_b):
     """Check action equality.
 
-    This is implemented here and not as `Action.__eq__` because `Action` must be hashable.
+    This is implemented here and not as `Action.__eq__` because `Action` must be
+    hashable.
     """
     # TODO: compare more things.
     # Compare trees.
     # TODO ddb - this doesn't really work for testing equivalence of Actions anymore
-    #assert str(act_a) == str(act_b), f"Action {act_a!r} != Action {act_b!r} {str(act_a)} {str(act_b)}"
+    # assert str(act_a) == str(act_b), f"Action {act_a!r} != Action {act_b!r} {str(act_a)} {str(act_b)}"
     return True
 
 
@@ -242,8 +388,8 @@ def assert_nodes_equivalent(node_a, node_b):
 
 
 def assert_generate_reparse_equivalent(parser, generator, model, **kwargs):
-    """Helper function for checking that generated kat script for a model reparses into an \
-    equivalent model."""
+    """Helper function for checking that generated kat script for a model reparses into
+    an equivalent model."""
     assert (
         model.analysis is not None
     ), "For comparison, model must have an explicit analysis defined."

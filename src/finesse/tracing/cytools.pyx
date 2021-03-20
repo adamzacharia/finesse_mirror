@@ -14,7 +14,7 @@ from finesse.cymath.gaussbeam cimport (
 from finesse.tracing.ctracer cimport TraceTree
 
 from finesse.gaussian import transform_beam_param
-
+from finesse.utilities import refractive_index # For getting symbolic nr at a node
 
 ### Composite ABCD matrices ###
 
@@ -190,8 +190,10 @@ cpdef tuple propagate_beam_numeric(
         # Beam parameters for computing Gouy phases over spaces
         complex_t q1, q2
 
-        # Propagated distance
+        # Propagated distance (geometric)
         double distance = 0.0
+        # Propagated distance (optical)
+        double opt_distance = 0.0
 
         dict node_info = {}
         dict comp_info = {}
@@ -213,6 +215,7 @@ cpdef tuple propagate_beam_numeric(
                 info_at_space["acc_gouy"] = degrees(gouy(q2) - gouy(q1))
 
                 distance += space.L.value
+                opt_distance += space.L.value * t.nr
 
             info_at_space["q_out"] = q
         else:
@@ -225,6 +228,7 @@ cpdef tuple propagate_beam_numeric(
         info_at_node = {
             "q": q,
             "z": distance,
+            "z_optical": opt_distance,
             "ABCD": compute_numeric_abcd(t, direction)
         }
         node_info[t.node] = info_at_node
@@ -250,8 +254,10 @@ cpdef tuple propagate_beam_symbolic(
         # Beam parameters for computing Gouy phases over spaces
         object q1, q2
 
-        # Propagated distance
+        # Propagated distance (geometric)
         object distance = 0.0
+        # Propagated distance (optical)
+        object opt_distance = 0.0
 
         dict node_info = {}
         dict comp_info = {}
@@ -273,6 +279,7 @@ cpdef tuple propagate_beam_symbolic(
                 info_at_space["acc_gouy"] = np.degrees(q2.gouy() - q1.gouy())
 
                 distance += space.L.ref
+                opt_distance += space.L.ref * refractive_index(t.node, symbolic=True)
 
             info_at_space["q_out"] = q
         else:
@@ -285,6 +292,7 @@ cpdef tuple propagate_beam_symbolic(
         info_at_node = {
             "q": q,
             "z": distance,
+            "z_optical": opt_distance,
             "ABCD": compute_symbolic_abcd(t, direction)
         }
         node_info[t.node] = info_at_node

@@ -8,7 +8,7 @@ from finesse.exceptions import TotalReflectionError
 from finesse.parameter import model_parameter, Rebuild
 from finesse.utilities import refractive_index
 
-from finesse.components.general import InteractionType, DOFDefinition
+from finesse.components.general import InteractionType, DOFDefinition, NoiseType
 from finesse.components.surface import Surface
 from finesse.components.node import NodeDirection, NodeType, Node
 
@@ -99,6 +99,12 @@ class Beamsplitter(Surface):
         self._add_port("p4", NodeType.OPTICAL)
         self.p4._add_node("i", NodeDirection.INPUT)
         self.p4._add_node("o", NodeDirection.OUTPUT)
+
+        # Quantum noise injection from losses
+        self._register_noise_output("P1o", self.p1.o, NoiseType.QUANTUM)
+        self._register_noise_output("P2o", self.p2.o, NoiseType.QUANTUM)
+        self._register_noise_output("P3o", self.p3.o, NoiseType.QUANTUM)
+        self._register_noise_output("P4o", self.p4.o, NoiseType.QUANTUM)
 
         # optic to optic couplings => reflections
         self._register_node_coupling(
@@ -558,6 +564,7 @@ class Beamsplitter(Surface):
         from finesse.components.modal.beamsplitter import (
             beamsplitter_carrier_fill,
             beamsplitter_signal_fill,
+            beamsplitter_fill_qnoise,
             BeamsplitterWorkspace,
         )
 
@@ -722,4 +729,8 @@ class Beamsplitter(Surface):
                 abcd_y=ws.abcd_p4p2_y,
             )
 
+        if sim.signal:
+            ws.signal.set_fill_noise_function(
+                NoiseType.QUANTUM, beamsplitter_fill_qnoise
+            )
         return ws

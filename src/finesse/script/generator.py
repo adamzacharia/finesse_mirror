@@ -27,12 +27,29 @@ from .containers import (
 )
 from .tokens import LITERALS
 from .spec import KatSpec
-from .adapter import CommandProxy
 from .graph import KatNodeType, KatEdgeType, KatGraph
 from .util import scriptsorted, merge_attributes
 
 
 LOGGER = logging.getLogger(__name__)
+
+
+class ElementContainer:
+    """Container for top level model elements, used by the generator."""
+
+    def __init__(self, element):
+        super().__init__()
+        self.element = element
+
+
+class CommandContainer:
+    """Container for top level commands, used by the generator."""
+
+    def __init__(self, adapter, *args, **kwargs):
+        super().__init__()
+        self.adapter = adapter
+        self.args = args
+        self.kwargs = kwargs
 
 
 class KatUnbuilder:
@@ -110,8 +127,11 @@ class KatUnbuilder:
             if order > 0:
                 extra_tokens.append(self._newline_token())
 
+            # Define a proxy so we can differentiate model element definitions from references to
+            # model elements.
+            proxy = ElementContainer(element)
             element_path = self.graph.item_node_name(order, path)
-            if self._fill(element, element_path):
+            if self._fill(proxy, element_path):
                 self.graph.add_edge(
                     element_path, path, type=KatEdgeType.ARGUMENT, order=order
                 )
@@ -120,11 +140,22 @@ class KatUnbuilder:
 
         # Commands.
         for adapter in self.spec.commands.values():
+            command_params = adapter.get(model)
+
+            if command_params is None:
+                # Nothing to dump.
+                continue
+
+            if adapter.singular:
+                # The getter should return a single args, kwargs tuple.
+                command_params = [command_params]
+
             # There are command(s) to dump for this adapter.
-            for proxy in adapter.get(model):
+            for args, kwargs in command_params:
                 if order > 0:
                     extra_tokens.append(self._newline_token())
 
+                proxy = CommandContainer(adapter, *args, **kwargs)
                 command_path = self.graph.item_node_name(order, path)
                 if self._fill(proxy, command_path):
                     self.graph.add_edge(
@@ -148,8 +179,10 @@ class KatUnbuilder:
 
         return {"type": KatNodeType.ROOT, "extra_tokens": extra_tokens}
 
-    @_item_node_attributes.register(ModelElement)
-    def _(self, element, path):
+    @_item_node_attributes.register(ElementContainer)
+    def _(self, proxy, path):
+        """Model element definitions."""
+        element = proxy.element
         adapter = self.spec.adapter_by_setter(type(element))
         params = adapter.get(element)
         if not params:
@@ -171,8 +204,9 @@ class KatUnbuilder:
             "extra_tokens": extra_tokens,
         }
 
-    @_item_node_attributes.register(CommandProxy)
+    @_item_node_attributes.register(CommandContainer)
     def _(self, proxy, path):
+        """Command definitions."""
         return self._fill_function(proxy.adapter, proxy.args, proxy.kwargs, path)
 
     @_item_node_attributes.register(Action)
@@ -191,6 +225,14 @@ class KatUnbuilder:
     def _(self, reference, path):
         value = self._name_token(f"&{reference.name}")
         return {"token": value, "type": KatNodeType.PARAMETER_REFERENCE}
+
+    @_item_node_attributes.register(ModelElement)
+    def _(self, value, path):
+        """Reference to a model element.
+
+        Model element definitions are matched as :class:`.ElementContainer`.
+        """
+        return {"token": self._name_token(value.name), "type": KatNodeType.VALUE}
 
     @_item_node_attributes.register(Port)
     @_item_node_attributes.register(Node)

@@ -1,4 +1,5 @@
 from abc import ABC
+from math import isclose
 
 import numpy as np
 
@@ -39,7 +40,7 @@ from .general import Connector, NoiseGenerator
 @model_parameter("xbeta", "Misalignment (x)", 0.0, Rebuild.HOM, units="radians")
 @model_parameter("ybeta", "Misalignment (y)", 0.0, Rebuild.HOM, units="radians")
 class Surface(ABC, Connector, NoiseGenerator):
-    """Abstract optical surface interface providing an object with common properties for \
+    """Abstract optical surface interface providing an object with common properties for
     :class:`.Mirror` and :class:`.Beamsplitter` to inherit from.
 
     Parameters
@@ -60,8 +61,8 @@ class Surface(ABC, Connector, NoiseGenerator):
         Microscopic tuning of the surface (in degrees).
 
     Rc : float, optional
-        Radius of curvature (in metres); defaults to ``numpy.inf`` to indicate a planar surface. An
-        astigmatic surface can be set with `Rc = (Rcx, Rcy)`.
+        Radius of curvature (in metres); defaults to ``numpy.inf`` to indicate a planar
+        surface. An astigmatic surface can be set with `Rc = (Rcx, Rcy)`.
     """
 
     def __init__(self, name, R, T, L, phi, Rc, xbeta, ybeta):
@@ -202,7 +203,8 @@ following must be specified:
             except AttributeError:
                 pass
 
-            if not RTL_sum == 1:
+            # FIXME: decide what the necessary tolerance is here.
+            if not isclose(RTL_sum, 1):
                 msg = (
                     f"Expected R + T + L = 1 in {self.name}.set_RTL but "
                     f"got R + T + L = {RTL_sum}"
@@ -215,12 +217,12 @@ following must be specified:
 
     @property
     def Rc(self):
-        """The radius of curvature of the mirror in metres, for
-        both the tangential and sagittal planes.
+        """The radius of curvature of the mirror in metres, for both the tangential and
+        sagittal planes.
 
-        :getter: Returns values of both planes' radii of curvature as a :class:`numpy.ndarray`
-                 where the first element is the tangential plane RoC and the second
-                 element is the sagittal plane RoC.
+        :getter: Returns values of both planes' radii of curvature as a
+                 :class:`numpy.ndarray` where the first element is the tangential plane
+                 RoC and the second element is the sagittal plane RoC.
 
         :setter: Sets the radius of curvature.
 

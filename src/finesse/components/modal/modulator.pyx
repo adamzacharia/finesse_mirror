@@ -181,6 +181,7 @@ cdef class ModulatorWorkspace(KnmConnectorWorkspace):
                 self.signal_frequency_couplings
             )
             self.increment_sig = <bint*>calloc(self.sim.signal.optical_frequencies.size, sizeof(bint))
+            self.eye = np.eye(sim.model_data.num_HOMs, dtype=np.complex128)
 
     def __dealloc__(self):
         if self.sig_coupling_orders:
@@ -205,9 +206,9 @@ cdef class ModulatorWorkspace(KnmConnectorWorkspace):
                     (<SubCCSView>conn.P2i_P1o[mco.f1_index][mco.f2_index]).fill_negative_za(0)
             else:
                 if conn.P1i_P2o[mco.f1_index][mco.f2_index]:
-                    (<SubCCSView>conn.P1i_P2o[mco.f1_index][mco.f2_index]).fill_negative_za(1)
+                    (<SubCCSView>conn.P1i_P2o[mco.f1_index][mco.f2_index]).fill_negative_zm(self.eye)
                 if conn.P2i_P1o[mco.f1_index][mco.f2_index]:
-                    (<SubCCSView>conn.P2i_P1o[mco.f1_index][mco.f2_index]).fill_negative_za(1)
+                    (<SubCCSView>conn.P2i_P1o[mco.f1_index][mco.f2_index]).fill_negative_zm(self.eye)
 
 cdef object compute_factors(ModulatorWorkspace ws):
     """

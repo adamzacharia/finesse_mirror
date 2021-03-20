@@ -31,8 +31,6 @@ cdef class GouyFuncWrapper:
 
 cdef struct node_noise_info:
     Py_ssize_t idx
-    bint is_open
-    bint is_lossy
 
 cdef class InputNoise:
     cdef:

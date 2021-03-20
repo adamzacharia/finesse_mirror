@@ -1,9 +1,7 @@
-"""
-Output data structure for non-utility beam trace executions.
-"""
+"""Output data structure for non-utility beam trace executions."""
 
-from collections import namedtuple
 import logging
+import typing
 
 import numpy as np
 
@@ -204,13 +202,42 @@ class PropagationSolution(BaseSolution):
         return list(filter(lambda x: not isinstance(x, Space), self.comp_info.keys()))
 
     @property
+    def positions(self):
+        """A dictionary of the :class:`.Connector` instances to their positions
+        (relative to the start node)."""
+        pos = {}
+        for node, info in self.node_info.items():
+            if node.component in pos:
+                continue
+
+            pos[node.component] = info["z"]
+
+        return pos
+
+    @property
     def path_length(self):
-        """The optical path length of the traversed path."""
+        """The geometric path length of the traversed path.
+
+        Equal to the sum of each space length in the path.
+        """
         nodes = list(self.node_info.keys())
         if not nodes:
             return 0
 
         return self.node_info[nodes[-1]]["z"]
+
+    @property
+    def optical_path_length(self):
+        """The optical path length of the traversed path.
+
+        Equal to the sum of the product of each space length and refractive index in the
+        path.
+        """
+        nodes = self.nodes
+        if not nodes:
+            return 0
+
+        return self.node_info[nodes[-1]]["z_optical"]
 
     @property
     def beamsizes(self):
@@ -659,6 +686,78 @@ class PropagationSolution(BaseSolution):
             table.append(entry)
 
         print(tabulate(table, headers, tablefmt=tablefmt))
+
+    def position(self, point, ptype="geometric"):
+        """Gets the position of the specified `point` relative to the start node.
+
+        Parameters
+        ----------
+        point : :class:`.OpticalNode` or :class:`.Port` or :class:`.Connector` or str
+            The location in the path from which to obtain the relative position. This can
+            be an optical node, a port, a connector or the name of a connector.
+
+        ptype : str
+            Type of distance, can be either 'geometric' or 'optical'. In the former case
+            the value returned is the distance from the start node to `point` as a sum
+            of each space length. In the latter case the value returned will be the optical
+            path length from the start node to `point`, i.e. a sum of each space length
+            multiplied by its refractive index.
+
+        Returns
+        -------
+        z : float or symbol
+            The relative distance from the start node to the measured `point`.
+        """
+        if ptype.casefold() == "geometric":
+            zentry = "z"
+        elif ptype.casefold() == "optical":
+            zentry = "z_optical"
+        else:
+            raise ValueError(
+                f"Unrecognised value for ptype: {ptype}. This must be either "
+                "'geometric' or 'optical'."
+            )
+
+        if isinstance(point, OpticalNode):
+            if point not in self.node_info:
+                raise KeyError(
+                    f"No optical node of name {point.full_name} in the solution."
+                )
+            else:
+                z = self.node_info[point][zentry]
+        elif isinstance(point, Port):
+            ientry = self.node_info.get(point.i, {})
+            oentry = self.node_info.get(point.o, {})
+
+            if not ientry and not oentry:
+                raise KeyError(f"No port of name {point.full_name} in the solution.")
+
+            z1 = ientry.get(zentry, None)
+            z2 = oentry.get(zentry, None)
+
+            if z1 is not None and z2 is not None:
+                if z1 != z2:
+                    raise RuntimeError(
+                        f"Bug encountered! Positions of nodes {point.i.full_name} "
+                        f"and {point.o.full_name} not equal ({z1} != {z2})"
+                    )
+                z = z1
+            else:
+                z = z1 or z2
+        elif isinstance(point, Connector) or isinstance(point, str):
+            point = self.__get_component(point)
+            z = None
+            for node in point.optical_nodes:
+                if node in self.node_info:
+                    z = self.node_info[node][zentry]
+                    break
+
+            if z is None:
+                raise KeyError(f"No component of name {point.name} in the solution.")
+        else:
+            raise TypeError("Unrecognised type for argument point.")
+
+        return z
 
     def make_table(self, tablefmt="fancy_grid", subs=None):
         """Construct a table showing the beam properties at each node.
@@ -1441,12 +1540,14 @@ class PropagationSolution(BaseSolution):
 
 
 class AstigmaticPropagationSolution(BaseSolution):
-    """Solution representation of a call to :func:`finesse.tracing.tools.propagate_beam_astig`.
+    """Solution representation of a call to
+    :func:`finesse.tracing.tools.propagate_beam_astig`.
 
-    Internally this stores two :class:`.PropagationSolution` instances which are used
-    to access the per-plane beam parameters. These propagation solutions can be accessed
-    via :class:`.AstigmaticPropagationSolution.ps_x` and :class:`.AstigmaticPropagationSolution.ps_y` for
-    the tangential and sagittal planes, respectively.
+    Internally this stores two :class:`.PropagationSolution` instances which are used to
+    access the per-plane beam parameters. These propagation solutions can be accessed
+    via :class:`.AstigmaticPropagationSolution.ps_x` and
+    :class:`.AstigmaticPropagationSolution.ps_y` for the tangential and sagittal planes,
+    respectively.
     """
 
     def __init__(self, name, ps_x: PropagationSolution, ps_y: PropagationSolution):
@@ -1510,22 +1611,22 @@ class AstigmaticPropagationSolution(BaseSolution):
     def qx(self, at, which=None):
         """Tangential beam parameter at a given location of the path.
 
-        See :meth:`.PropagationSolution.q` for parameters and return
-        object descriptions.
+        See :meth:`.PropagationSolution.q` for parameters and return object
+        descriptions.
         """
         return self.ps_x.q(at, which)
 
     def qy(self, at, which=None):
         """Sagittal beam parameter at a given location of the path.
 
-        See :meth:`.PropagationSolution.q` for parameters and return
-        object descriptions.
+        See :meth:`.PropagationSolution.q` for parameters and return object
+        descriptions.
         """
         return self.ps_y.q(at, which)
 
     def overlap(self, at, which=None):
-        """Overlap between tangential and sagittal beam parameters
-        at a given location of the path.
+        """Overlap between tangential and sagittal beam parameters at a given location
+        of the path.
 
         See :meth:`.PropagationSolution.q` for parameters description.
 
@@ -1818,7 +1919,7 @@ class BeamTraceSolution(BaseSolution):
     calls, they should never need to be created manually.
     """
 
-    NodeData = namedtuple("NodeData", ["qx", "qy"])
+    NodeData = typing.NamedTuple("NodeData", [("qx", BeamParam), ("qy", BeamParam)])
 
     def __init__(self, name, data, forest=None):
         super().__init__(name)
@@ -1849,8 +1950,8 @@ class BeamTraceSolution(BaseSolution):
 
     @property
     def data_qx(self):
-        """A copy of the underlying `data` dictionary but with only
-        the tangential plane beam parameters selected.
+        """A copy of the underlying `data` dictionary but with only the tangential plane
+        beam parameters selected.
 
         :getter: Returns a dictionary of traced nodes with corresponding
                  tangential plane beam parameters (read-only).
@@ -1859,8 +1960,8 @@ class BeamTraceSolution(BaseSolution):
 
     @property
     def data_qy(self):
-        """A copy of the underlying `data` dictionary but with only
-        the sagittal plane beam parameters selected.
+        """A copy of the underlying `data` dictionary but with only the sagittal plane
+        beam parameters selected.
 
         :getter: Returns a dictionary of traced nodes with corresponding
                  sagittal plane beam parameters (read-only).

@@ -1,6 +1,5 @@
-"""
-Laser-type optical components for producing beams.
-"""
+"""Laser-type optical components for producing beams."""
+import logging
 import math
 import types
 import numpy as np
@@ -13,9 +12,11 @@ from finesse.components.general import (
     FrequencyGenerator,
     NoiseGenerator,
     NoiseType,
-    DOFDefinition
+    DOFDefinition,
 )
 from finesse.components.node import NodeType, NodeDirection
+
+LOGGER = logging.getLogger(__name__)
 
 
 @model_parameter("P", "Power", 1, Rebuild.PlaneWave, units="W")
@@ -24,7 +25,8 @@ from finesse.components.node import NodeType, NodeDirection
     "f", "Frequency", 0, Rebuild.Frequencies & Rebuild.PlaneWave, units="Hz"
 )
 class Laser(Connector, FrequencyGenerator, NoiseGenerator):
-    """Represents a laser producing a beam with associated properties such as power and frequency.
+    """Represents a laser producing a beam with associated properties such as power and
+    frequency.
 
     Parameters
     ----------
@@ -41,6 +43,8 @@ class Laser(Connector, FrequencyGenerator, NoiseGenerator):
     phase : float, optional
         Phase-offset of the laser from the default, defaults to zero.
     """
+
+    _DEFAULT_POWER_COEFFS = {(0, 0): (1.0, 0.0)}
 
     def __init__(self, name, P=1, f=0, phase=0):
         Connector.__init__(self, name)
@@ -68,7 +72,7 @@ class Laser(Connector, FrequencyGenerator, NoiseGenerator):
         self.f = f
         self.P = P
         self.phase = phase
-        self.__power_coeffs = {(0, 0): 1.0 + 0j}
+        self.__power_coeffs = self._DEFAULT_POWER_COEFFS.copy()
 
         # Define typical degrees of freedom for this component
         self.dofs = types.SimpleNamespace()
@@ -81,15 +85,48 @@ class Laser(Connector, FrequencyGenerator, NoiseGenerator):
 
     @property
     def power_coeffs(self):
-        return self.__power_coeffs
+        """The relative power factors and phase offsets for each HGnm mode.
+
+        :getter: Returns the mode factors and phase offsets as a dict with
+                 the mode indices as keys. Read-only.
+        """
+        return self.__power_coeffs.copy()
+
+    @property
+    def non_default_power_coeffs(self):
+        """The power factors and phase offsets excluding the default.
+
+        :getter: Returns the non-default mode factors and phase offsets as a
+                 dict with the mode indices as keys. Read-only.
+        """
+        coeffs = self.power_coeffs
+        default_coeffs = self._DEFAULT_POWER_COEFFS
+        if default_coeffs.items() <= coeffs.items():
+            # The current coefficients contain the defaults, so remove them.
+            for key in default_coeffs:
+                coeffs.pop(key)
+        return coeffs
 
     def tem(self, n, m, factor, phase=0.0):
-        if not self._model.is_modal:
-            raise ValueError(f"model is not modal, cannot set TEMs for laser: {self!r}")
+        """Distributes power into the mode HGnm.
 
-        self.__power_coeffs[(n, m)] = crotate(
-            complex(math.sqrt(factor), 0), math.radians(phase)
-        )
+        .. note::
+            This does not change the total power of the laser, rather, it
+            re-distributes this power into / out of the specified mode.
+
+        Parameters
+        ----------
+        n, m : int
+            Mode indices.
+
+        factor : number
+            Relative power factor, modes with equal `factor` will
+            have equivalent power distributed to them.
+
+        phase : number, optional; default = 0
+            Phase offset for the field, in degrees.
+        """
+        self.__power_coeffs[(n, m)] = factor, phase
 
     def __find_src_freq(self, sim):
         # if it's tunable we want to look for the symbol that is just this
@@ -136,15 +173,37 @@ class Laser(Connector, FrequencyGenerator, NoiseGenerator):
         if sim.is_modal:
             scaling = 0
             ws.power_coeffs = np.zeros(sim.model_data.num_HOMs, dtype=np.complex128)
+            coeffs = self.power_coeffs
             for i in range(sim.model_data.num_HOMs):
                 n = sim.model_data.homs_view[i][0]
                 m = sim.model_data.homs_view[i][1]
 
-                ws.power_coeffs[i] = self.power_coeffs.get((n, m), 0j)
+                try:
+                    factor, phase = coeffs.pop((n, m))
+                except KeyError:
+                    factor = phase = 0
+
+                ws.power_coeffs[i] = crotate(
+                    complex(math.sqrt(factor), 0), math.radians(phase)
+                )
                 scaling += abs(ws.power_coeffs[i]) ** 2
+
+            if not scaling:
+                raise RuntimeError(
+                    f"No power in any modes of {self.name}! At least one mode "
+                    "must have a non-zero power factor applied to it."
+                )
 
             for i in range(sim.model_data.num_HOMs):
                 ws.power_coeffs[i] /= np.sqrt(scaling)
+
+            if coeffs:
+                LOGGER.warning(
+                    "The following modes, included in the coeffs of %s, are not being "
+                    "modelled and will be ignored: %s",
+                    self.name,
+                    list(coeffs.keys()),
+                )
 
         if sim.signal:
             ws.node_sig_id = sim.signal.node_id(self.p1.o)
