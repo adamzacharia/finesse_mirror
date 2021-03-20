@@ -12,7 +12,6 @@ import numpy as np
 
 import finesse
 from finesse.exceptions import ParameterLocked
-from finesse.solutions import BaseSolution
 from finesse.analysis.runners import run_axes_scan
 from finesse.solutions import ArraySolution
 from finesse.parameter import Parameter
@@ -1053,6 +1052,95 @@ class FrequencyResponse(Action):
         memo["keep_nodes"].extend(self.inputs)
         memo["keep_nodes"].extend(self.outputs)
 
+
+class OptimiseRFReadoutPhaseDCSolution(BaseSolution):
+    pass
+
+
+class OptimiseRFReadoutPhaseDC(Action):
+    """This optimises the demodulation phase of ReadoutRF elements relative to some 
+    DegreeOfFreedom. This optimises the phases so that the ReadoutRF in-phase signal
+    will optimally sense the provided DegreeOfFreedom. 
+    
+    The phases are optimised by calculating the DC response of the readouts.
+    
+    This Action changes the state of the model.
+    
+    Parameters
+    ----------
+    args
+        Pairs of DegreesOfFreedom and ReadoutRF elements, or pairs of their names.
+    d_dof : float, optional
+        The small offset applied to the DOFs to compute the gradients of the error
+        signals.
+    
+    Example
+    -------
+    Here we optimise REFL9 I and AS45 I to sense CARM and DARM optimially:
+    >>> sol = OptimiseRFReadoutPhaseDC("CARM", "REFL9", "DARM", "AS45").run(aligo)
+    """
+    def __init__(self, *args, d_dof=1e-9, name="optimise_demod_phases_dc"):
+        super().__init__(name)
+        self.args = args
+        self.dofs = args[::2]
+        self.readouts = args[1::2]
+        self.d_dof = d_dof
+        
+        if len(self.dofs) != len(self.readouts):
+            raise ValueError("Pairs of Degrees of freedoms and readouts must be provided")
+        
+    def _do(self, state):
+        Idws = tuple(
+            next(
+                filter(lambda x: x.oinfo.name == rd+"_I", state.sim.readout_workspaces),
+                None,
+            )
+            for rd in self.readouts
+        )
+        Qdws = tuple(
+            next(
+                filter(lambda x: x.oinfo.name == rd+"_Q", state.sim.readout_workspaces),
+                None,
+            )
+            for rd in self.readouts
+        )
+        dcs = tuple(
+            state.model.reduce_get_attr(f"{dof}.DC") for dof in self.dofs
+        )
+        
+        N = len(self.dofs)
+        sol = OptimiseRFReadoutPhaseDCSolution(self.name)
+        sol.Ivals = np.zeros((N, 2), dtype=complex)
+        sol.Qvals = np.zeros((N, 2), dtype=complex)
+        # Here we compute the gradient of the error signals
+        # with respect to some DOF change
+        for i in range(N):
+            dcs[i].value -= self.d_dof
+            state.sim.run_carrier()
+            sol.Ivals[i, 0] = Idws[i].get_output()
+            sol.Qvals[i, 0] = Qdws[i].get_output()
+            dcs[i].value += 2*self.d_dof
+            state.sim.run_carrier()
+            sol.Ivals[i, 1] = Idws[i].get_output()
+            sol.Qvals[i, 1] = Qdws[i].get_output()
+            # reset value
+            dcs[i].value -= self.d_dof
+        # Compute the gradients in both I and Q
+        sol.Igradients = (sol.Ivals[:,1]- sol.Ivals[:,0])/2e-6
+        sol.Qgradients = (sol.Qvals[:,1]- sol.Qvals[:,0])/2e-6
+        # We can use the complex angle to compute how much to change the
+        # demod phase by to optimise it
+        sol.add_degrees = np.angle(sol.Igradients + 1j*sol.Qgradients, deg=True)
+        for i in range(N):
+            param = state.model.reduce_get_attr(f"{self.readouts[i]}.phase")
+            param.value += sol.add_degrees[i]
+            
+        return sol
+        
+    def _requests(self, model, memo, first=True):
+        memo['changing_parameters'].extend((f"{_}.DC" for _ in self.dofs))
+        memo['changing_parameters'].extend((f"{_}.phase" for _ in self.readouts))
+        return memo
 
 ##########################################################################################
 ##########################################################################################
