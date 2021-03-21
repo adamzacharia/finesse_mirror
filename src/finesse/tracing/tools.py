@@ -1,6 +1,7 @@
 import numpy as np
 
 from finesse.components import Cavity
+from finesse.components.general import InteractionType
 from finesse.gaussian import BeamParam
 from finesse.paths import OpticalPath
 from finesse.tracing.ctracer import TraceTree, get_last_left_branch
@@ -76,10 +77,20 @@ def compute_abcd(
     else:
         M = cytools.compute_numeric_abcd(t, direction)
 
-    if solution_name is None:
-        fn = path.nodes_only[0]
-        tn = path.nodes_only[-1]
+    fn = path.nodes_only[0]
+    tn = path.nodes_only[-1]
+    comp1 = fn.component
+    comp2 = tn.component
+    # Workaround for ABCD at single connector, reverting minus sign applied
+    # due to co-ordinate system transformation on reflection
+    if (
+        comp1 is comp2
+        and comp1.is_valid_coupling(fn, tn)
+        and comp1.interaction_type(fn, tn) == InteractionType.REFLECTION
+    ):
+        M *= -1
 
+    if solution_name is None:
         solution_name = f"ABCD_{fn.full_name}_{tn.full_name}_{direction}"
         if symbolic:
             solution_name += "_sym"
@@ -178,8 +189,8 @@ def propagate_beam(
     solution_name=None,
     **kwargs,
 ):
-    """Propagates a beam through a specified path, returning dictionaries
-    of the beam parameter at each node and component.
+    """Propagates a beam through a specified path, returning dictionaries of the beam
+    parameter at each node and component.
 
     This method returns a :class:`.PropagationSolution` instance.
 
@@ -333,8 +344,8 @@ def propagate_beam_astig(
 
 
 def compute_cavity_mismatches(model, cav1=None, cav2=None):
-    """Computes the mismatch parameter (see :meth:`.BeamParam.mismatch` for the equation)
-    between cavities of the model.
+    """Computes the mismatch parameter (see :meth:`.BeamParam.mismatch` for the
+    equation) between cavities of the model.
 
     If either / both of `cav1`, `cav2` are not specified then these will be set to
     all the cavities of the model. This means that the default behaviour of this method

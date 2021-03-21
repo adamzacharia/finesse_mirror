@@ -3083,6 +3083,8 @@ class Model:
         if enable_only is not None:
             if not is_iterable(enable_only):
                 enable_only = [enable_only]
+            else:
+                enable_only = list(enable_only)
 
             for i, item in enumerate(enable_only):
                 if isinstance(item, str):

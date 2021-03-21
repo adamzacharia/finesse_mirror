@@ -202,6 +202,9 @@ def evaluate(x):
     if isinstance(x, Symbol):
         return x.eval()
 
+    # If not a symbol then just return x directly
+    return x
+
 
 class Symbol(abc.ABC):
     __add__ = OPERATORS["__add__"]
