@@ -571,6 +571,13 @@ cdef class MatrixSystemSolver:
                     for freq in range(Nsm):
                         fidx = self.findex_fast(n, freq)  # Get index for this submatrix
                         ws.input_noise.nodes[i, freq] = self._noise_submatrices[NoiseType.QUANTUM][fidx]
+                for i in range(ws.output_noise.num_nodes):
+                    n = ws.output_noise.node_info[i].idx
+                    node_inf = self._c_node_info[n]
+                    Nsm = node_inf.nfreqs
+                    for freq in range(Nsm):
+                        fidx = self.findex_fast(n, freq)  # Get index for this submatrix
+                        ws.output_noise.nodes[i, freq] = self._noise_submatrices[NoiseType.QUANTUM][fidx]
 
     cdef add_noise_matrix(self, object key):
         raise NotImplementedError
@@ -1676,8 +1683,14 @@ cdef class CarrierSignalMatrixSimulation:
                             ws_store.to_rhs_refill.append(ws)
 
                         if info.callback_flag & ConnectorCallbacks.FILL_NOISE:
-                            if any([x in self.signal.noise_sources for x in ws.owner.noises]):
-                                ws_store.to_noise_refill.append(ws)
+                            try:
+                                if any([x in self.signal.noise_sources for x in ws.owner.noises]):
+                                    ws_store.to_noise_refill.append(ws)
+                            except AttributeError:
+                                # Component isn't a NoiseGenerator, but can still generate quantum
+                                # noise
+                                if NoiseType.QUANTUM in self.signal.noise_sources:
+                                    ws_store.to_noise_refill.append(ws)
 
                         # Quantum noise is special, as all connectors can be a source if they have
                         # open inputs

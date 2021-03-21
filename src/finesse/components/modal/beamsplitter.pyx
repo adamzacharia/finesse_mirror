@@ -144,21 +144,6 @@ cdef class BeamsplitterSignalConnections(BeamsplitterOpticalConnections):
         self.sig_conn_ptrs.pitch_P4o = <PyObject***>self.pitch_P4o.views
 
 
-cdef class BeamsplitterNoiseSources:
-    def __cinit__(self, MatrixSystemSolver mtx):
-        cdef:
-            int Nfo =  mtx.optical_frequencies.size
-
-        self.P1o = SubCCSView2DArray(Nfo, Nfo)
-        self.P2o = SubCCSView2DArray(Nfo, Nfo)
-        self.P3o = SubCCSView2DArray(Nfo, Nfo)
-        self.P4o = SubCCSView2DArray(Nfo, Nfo)
-        self.ptrs.P1o = <PyObject***>self.P1o.views
-        self.ptrs.P2o = <PyObject***>self.P2o.views
-        self.ptrs.P3o = <PyObject***>self.P3o.views
-        self.ptrs.P4o = <PyObject***>self.P4o.views
-
-
 cdef class BeamsplitterValues(BaseCValues):
     def __init__(self):
         cdef ptr_tuple_9 ptr = (&self.R, &self.T, &self.L, &self.phi, &self.Rcx, &self.Rcy, &self.xbeta, &self.ybeta, &self.alpha)
@@ -176,17 +161,14 @@ cdef class BeamsplitterWorkspace(KnmConnectorWorkspace):
             refill,
             BeamsplitterOpticalConnections(owner, sim.carrier),
             BeamsplitterSignalConnections(owner, sim.signal) if sim.signal else None,
-            BeamsplitterValues(),
-            BeamsplitterNoiseSources(sim.signal) if sim.signal else None
+            BeamsplitterValues()
         )
         # Store direct type cast for C access
         self.boc = self.carrier.connections
         if sim.signal:
             self.bsc = self.signal.connections
-            self.ns = self.signal.noise_sources
         else:
             self.bsc = None
-            self.ns = None
         self.bv = self.values
 
         # tracing node information
@@ -1024,8 +1006,8 @@ cdef object c_beamsplitter_fill_qnoise(ConnectorWorkspace cws):
     Fills the quantum noise input matrix elements corresponding to this `beamsplitter`.
     """
     cdef:
-        BeamsplitterWorkspace ws = cws
-        beamsplitter_noise_sources noises = ws.ns.ptrs
+        BeamsplitterWorkspace ws = <BeamsplitterWorkspace> cws
+        PyObject ***noises = ws.output_noise.ptrs
         frequency_info_t *freq
 
         Py_ssize_t i, j
@@ -1036,32 +1018,32 @@ cdef object c_beamsplitter_fill_qnoise(ConnectorWorkspace cws):
         freq = &(ws.sim.signal.optical_frequencies.frequency_info[i])
         qn_internal_loss = ws.bv.L / 2 * (1 + freq.f_car[0] / ws.sim.model_data.f0)
         if ws.sim.signal.nhoms == 0:
-            (<SubCCSView>noises.P1o[freq.index][freq.index]).fill_za(qn_internal_loss)
-            (<SubCCSView>noises.P2o[freq.index][freq.index]).fill_za(qn_internal_loss)
-            (<SubCCSView>noises.P3o[freq.index][freq.index]).fill_za(qn_internal_loss)
-            (<SubCCSView>noises.P4o[freq.index][freq.index]).fill_za(qn_internal_loss)
+            (<SubCCSView>noises[0][freq.index]).fill_za(qn_internal_loss)
+            (<SubCCSView>noises[1][freq.index]).fill_za(qn_internal_loss)
+            (<SubCCSView>noises[2][freq.index]).fill_za(qn_internal_loss)
+            (<SubCCSView>noises[3][freq.index]).fill_za(qn_internal_loss)
         else:
             ws.total_losses[:] = 0
             for j in range(ws.sim.signal.nhoms):
                 ws.total_losses[j] += qn_internal_loss
                 ws.total_losses[j] += ws.bv.R * ws.oconn_info[1].loss[j] / 2
                 ws.total_losses[j] += ws.bv.T * ws.oconn_info[6].loss[j] / 2
-            (<SubCCSView>noises.P1o[freq.index][freq.index]).fill_dd(ws.total_losses)
+            (<SubCCSView>noises[0][freq.index]).fill_dd(ws.total_losses)
             ws.total_losses[:] = 0
             for j in range(ws.sim.signal.nhoms):
                 ws.total_losses[j] += qn_internal_loss
                 ws.total_losses[j] += ws.bv.R * ws.oconn_info[0].loss[j] / 2
                 ws.total_losses[j] += ws.bv.T * ws.oconn_info[7].loss[j] / 2
-            (<SubCCSView>noises.P2o[freq.index][freq.index]).fill_dd(ws.total_losses)
+            (<SubCCSView>noises[1][freq.index]).fill_dd(ws.total_losses)
             ws.total_losses[:] = 0
             for j in range(ws.sim.signal.nhoms):
                 ws.total_losses[j] += qn_internal_loss
                 ws.total_losses[j] += ws.bv.R * ws.oconn_info[3].loss[j] / 2
                 ws.total_losses[j] += ws.bv.T * ws.oconn_info[4].loss[j] / 2
-            (<SubCCSView>noises.P3o[freq.index][freq.index]).fill_dd(ws.total_losses)
+            (<SubCCSView>noises[2][freq.index]).fill_dd(ws.total_losses)
             ws.total_losses[:] = 0
             for j in range(ws.sim.signal.nhoms):
                 ws.total_losses[j] += qn_internal_loss
                 ws.total_losses[j] += ws.bv.R * ws.oconn_info[2].loss[j] / 2
                 ws.total_losses[j] += ws.bv.T * ws.oconn_info[5].loss[j] / 2
-            (<SubCCSView>noises.P4o[freq.index][freq.index]).fill_dd(ws.total_losses)
+            (<SubCCSView>noises[3][freq.index]).fill_dd(ws.total_losses)
