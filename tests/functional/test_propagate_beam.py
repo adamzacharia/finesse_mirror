@@ -6,6 +6,8 @@ import numpy as np
 from numpy.testing import assert_allclose
 import pytest
 from finesse import Model
+from finesse.components import Gauss
+from finesse.gaussian import BeamParam
 from finesse.symbols import evaluate
 from finesse.utilities import pairwise
 
@@ -109,6 +111,19 @@ def test_start_end_nodes(aligo_prx_model: Model, start_end, use_path):
     assert beam.end_node is end
 
 
+@pytest.mark.parametrize("use_path", (True, False))
+def test_same_start_end_node_raises_exception(aligo_prx_model: Model, use_path):
+    """Test that attempting to use same start and end node for propagate_beam call
+    raises an exception."""
+    IFO = aligo_prx_model
+
+    with pytest.raises(ValueError):
+        if use_path:
+            IFO.propagate_beam(path=IFO.path(IFO.PRM.p2.o, IFO.PRM.p2.o))
+        else:
+            IFO.propagate_beam(IFO.PRM.p2.o, IFO.PRM.p2.o)
+
+
 @pytest.mark.parametrize(
     "start_end",
     [("PRM.p2.o", "ITMX.p1.i"), ("ITMX.p2.i", "PRM.p2"), ("L0.p1", "ITMXlens.p2.o"),],
@@ -196,3 +211,132 @@ def test_accumulated_gouy_phases(
     assert evaluate(beam.total_acc_gouy) == pytest.approx(
         out[f"acc_gouy_{startn}_{endn}"]
     )
+
+
+@pytest.mark.parametrize(
+    "cutoff", ["PRM", "PR2", "PR3", "BS", "BSAR1", "ITMXlens", "ITMX"]
+)
+@pytest.mark.parametrize("direction", ("x", "y"))
+def test_accumulated_gouy_phases__cut_off(
+    aligo_prx_model: Model, cutoff, direction,
+):
+    """Test Gouy phases accumulated over specified paths computed via propagate_beam, up
+    to a specific cut-off component, against result from simulation using Gouy
+    detector."""
+    IFO = aligo_prx_model
+
+    beam = IFO.propagate_beam("PRM.p2", "ITMX.p1", direction=direction)
+
+    cutoff_node = {
+        "PRM": "PRM.p2.o",
+        "PR2": "PR2.p1.i",
+        "PR3": "PR3.p1.i",
+        "BS": "BS.p1.i",
+        "BSAR1": "BSAR1.p1.i",
+        "ITMXlens": "ITMXlens.p1.i",
+        "ITMX": "ITMX.p1.i",
+    }
+    IFO.parse(
+        f"gouy acc_gouy_{cutoff} from_node=PRM.p2 to_node={cutoff_node[cutoff]} direction={direction}"
+    )
+    out = IFO.run()
+
+    assert beam.acc_gouy_up_to(cutoff) == pytest.approx(out[f"acc_gouy_{cutoff}"])
+
+
+@pytest.mark.parametrize(
+    "start_end",
+    [
+        ("PRM.p2.o", "ITMX.p1.i"),
+        ("ITMX.p1", "PRM.p2"),
+        ("L0.p1", "ITMXlens.p2.o"),
+        ("PR3.p2.o", "BS.p1.i"),
+    ],
+)
+@pytest.mark.parametrize("direction", ("x", "y"))
+def test_all_node_qs__same_cav(aligo_prx_model: Model, start_end, direction):
+    """Test the beam parameters at all nodes of the propagation solution are correct,
+    where the start and end nodes of the propagate_beam call are in the same cavity
+    path."""
+    IFO = aligo_prx_model
+
+    start, end = start_end
+    beam = IFO.propagate_beam(start, end, direction=direction)
+    qs = beam.qs
+
+    trace = IFO.beam_trace()
+
+    for node, q in qs.items():
+        assert q == getattr(trace[node], f"q{direction}")
+
+
+@pytest.mark.parametrize(
+    "start_end", [("PRM.p2.o", "ETMX.p1.i"), ("ITMX.p2.i", "PRM.p2"),],
+)
+@pytest.mark.parametrize("direction", ("x", "y"))
+def test_all_node_qs__diff_cav(aligo_prx_model: Model, start_end, direction):
+    """Test the beam parameters at all nodes of the propagation solution are correct,
+    where the start and end nodes of the propagate_beam call are in different cavity
+    paths --- only the cavity associated with start node should then be enabled."""
+    IFO = aligo_prx_model
+
+    start, end = start_end
+    beam = IFO.propagate_beam(start, end, direction=direction)
+    qs = beam.qs
+
+    start_node = IFO.reduce_get_attr(start)
+    # Get the cavity associated with the start node and only
+    # enable this for the beam trace
+    cav = None
+    for cav in IFO.cavities:
+        if start_node in cav.path.nodes_only:
+            cav = cav
+            break
+
+    assert cav is not None
+
+    trace = IFO.beam_trace(enable_only=cav)
+
+    for node, q in qs.items():
+        assert q == getattr(trace[node], f"q{direction}")
+
+
+@pytest.mark.parametrize("qin", [7 + 5j, 6.52 + 7.1j, 5.31j])
+@pytest.mark.parametrize("direction", ("x", "y"))
+def test_all_node_qs__custom_qin(aligo_prx_model: Model, qin, direction):
+    """Test the beam parameters at all nodes of the propagation solution are correct,
+    where a custom input beam parameter is set."""
+    IFO = aligo_prx_model
+
+    beam = IFO.propagate_beam("PRM.p2", "ETMX.p1", q_in=qin, direction=direction)
+    qs = beam.qs
+
+    # Set a Gauss at PRM.p2.o using custom qin
+    IFO.add(Gauss("gPRM2o", IFO.PRM.p2.o, q=qin))
+    trace = IFO.beam_trace(enable_only="gPRM2o")
+
+    for node, q in qs.items():
+        assert q == getattr(trace[node], f"q{direction}")
+
+
+@pytest.mark.parametrize(
+    "start_end",
+    [
+        ("PRM.p2.o", "ITMX.p1.i"),
+        ("ITMX.p1", "PRM.p2"),
+        ("L0.p1", "ITMXlens.p2.o"),
+        ("PR3.p2.o", "BS.p1.i"),
+    ],
+)
+@pytest.mark.parametrize("symbolic", (True, False))
+def test_astigmatic_propagation_overlaps(aligo_prx_model: Model, start_end, symbolic):
+    IFO = aligo_prx_model
+
+    start, end = start_end
+    beam = IFO.propagate_beam_astig(start, end, symbolic=symbolic)
+    overlaps = beam.overlaps
+
+    trace = IFO.beam_trace()
+
+    for node, Ov in overlaps.items():
+        assert evaluate(Ov) == pytest.approx(BeamParam.overlap(*trace[node]))

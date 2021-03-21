@@ -222,8 +222,8 @@ cpdef tuple propagate_beam_numeric(
             info_at_space["q_in"] = q
 
         info_at_comp[t.node] = q
-        comp_info[space] = info_at_space
         comp_info[comp] = info_at_comp
+        comp_info[space] = info_at_space
 
         info_at_node = {
             "q": q,
@@ -286,8 +286,8 @@ cpdef tuple propagate_beam_symbolic(
             info_at_space["q_in"] = q
 
         info_at_comp[t.node] = q
-        comp_info[space] = info_at_space
         comp_info[comp] = info_at_comp
+        comp_info[space] = info_at_space
 
         info_at_node = {
             "q": q,

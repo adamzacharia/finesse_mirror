@@ -65,6 +65,8 @@ def compute_abcd(
     path = _make_path(from_node, to_node, via_node, path)
     # Make a tree from the forward path...
     t_initial = TraceTree.from_path(path.nodes_only)
+    if t_initial is None:
+        raise ValueError("Cannot compute ABCD matrix from a node to itself!")
     # ... then get the last branch as full ABCD is
     #     computed from multiplying each ABCD upwards
     #     through the full tree (i.e. correct multiplication order)
@@ -151,6 +153,10 @@ def acc_gouy(
     """
     path = _make_path(from_node, to_node, via_node, path)
     t = TraceTree.from_path(path.nodes_only)
+    if t is None:
+        raise ValueError(
+            "Cannot calculate accumulated Gouy phase from a node to itself!"
+        )
 
     q_in = _make_input_q(q_in, t.node, direction, **kwargs)
     if q_in.wavelength != t.node._model.lambda0:
@@ -236,6 +242,8 @@ def propagate_beam(
     """
     path = _make_path(from_node, to_node, via_node, path)
     t = TraceTree.from_path(path.nodes_only)
+    if t is None:
+        raise ValueError("Cannot propagate beam from a node to itself!")
 
     q_in = _make_input_q(q_in, t.node, direction, **kwargs)
     if q_in.wavelength != t.node._model.lambda0:

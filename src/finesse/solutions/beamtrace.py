@@ -1608,8 +1608,13 @@ class AstigmaticPropagationSolution(BaseSolution):
 
     @property
     def path_length(self):
-        """The optical path length of the traversed path."""
+        """The geometric path length of the traversed path."""
         return self.ps_x.path_length
+
+    @property
+    def overlaps(self):
+        """A dict of nodes to the qx, qy overlaps at these nodes."""
+        return {node: self.overlap(node) for node in self.nodes}
 
     def qx(self, at, which=None):
         """Tangential beam parameter at a given location of the path.
