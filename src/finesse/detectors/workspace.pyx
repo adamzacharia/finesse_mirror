@@ -166,7 +166,7 @@ cdef class MaskedDetectorWorkspace(DetectorWorkspace):
 
     One may then write an optimised loop from ``[0, num_unmasked_homs)``, e.g::
 
-        cdef Py_ssize_t i
+        cdef Py_ssize_t i, k
         cdef complex_t a_0k
         for i in range(ws.num_unmasked_homs):
             k = ws.unmasked_mode_indices[i]
@@ -181,7 +181,7 @@ cdef class MaskedDetectorWorkspace(DetectorWorkspace):
     .. note::
 
         If the detector mask is empty (i.e. no modes are being masked) then
-        ``unmasked_indices_arr`` (and, correspodingly, ``unmasked_mode_indices``)
+        ``unmasked_indices_arr`` (and, correspondingly, ``unmasked_mode_indices``)
         will simply be an array from ``[0, Nhoms)`` where ``Nhoms`` is the total
         number of modes in the simulation.
     """
