@@ -2,7 +2,6 @@ import sys
 import logging
 import datetime
 import textwrap
-from fnmatch import fnmatch
 import click
 import tabulate
 from .. import __version__, PROGRAM
@@ -271,62 +270,36 @@ class ClickLogColorFormatter(logging.Formatter):
         return msg
 
 
-class ClickLogHandler(logging.Handler):
-    """Log handler that prints logs in a color-supporting platform-independent way."""
-
-    # Use stderr instead of stdout.
-    _USE_STDERR = True
-
-    def __init__(self):
-        super().__init__()
-        self.__excluded_channels = []
-
-    def exclude(self, pattern):
-        self.__excluded_channels.append(pattern)
-
-    def emit(self, record):
-        try:
-            msg = self.format(record)
-            click.echo(msg, err=self._USE_STDERR)
-        except Exception:
-            self.handleError(record)
-
-    def filter(self, record):
-        for pattern in self.__excluded_channels:
-            if fnmatch(record.name, pattern):
-                # Skip the record.
-                return
-        return record
-
-
 class KatState:
     """Shared state for all CLI subcommands.
 
-    This object gets built by Click when the CLI is called and encapsulates global settings for
-    use by individual commands/groups.
+    This object gets built by Click when the CLI is called and encapsulates global
+    settings for use by individual commands/groups.
     """
 
     VERBOSITY_DEFAULT = logging.WARNING
 
     def __init__(self):
-        # Fancy error flag. This is NOT the default value for the CLI - it is set on by default via
-        # the @fancy_error_option decorators.
+        from ..config import log_handler_instance
+
+        # Fancy error flag. This is NOT the default value for the CLI - it is set on by
+        # default via the @fancy_error_option decorators.
         self.fancy_errors = False
 
         # Set up the Finesse logger.
         self.logger = logging.getLogger(PROGRAM)
-        self.handler = ClickLogHandler()
+        self.handler = log_handler_instance()
         self.handler.setFormatter(ClickLogColorFormatter())
+        self.handler.setStream(click.get_text_stream("stderr"))
         self.logger.addHandler(self.handler)
 
+        # Set *default* verbosity.
+        # NOTE: the user's requested verbosity is set by :func:`set_verbosity`.
         self.verbosity = self.VERBOSITY_DEFAULT
-
-        # Log the version now that we've set everything up.
-        self.logger.debug(f"{PROGRAM} {__version__}")
 
     @property
     def verbosity(self):
-        """Log verbosity on stdout"""
+        """Log verbosity on stdout."""
         return self.logger.getEffectiveLevel()
 
     @verbosity.setter
@@ -336,9 +309,10 @@ class KatState:
 
     @property
     def verbose(self):
-        """Verbose output enabled
+        """Verbose output enabled.
 
-        Returns True if the verbosity is enough for INFO or DEBUG messages to be displayed.
+        Returns True if the verbosity is enough for INFO or DEBUG messages to be
+        displayed.
         """
         return self.verbosity <= self.VERBOSITY_DEFAULT
 
@@ -397,23 +371,24 @@ class KatState:
         )
 
     def print_banner(self, kat_file=None, **kwargs):
-        """Print Finesse banner."""
+        """Print the Finesse banner."""
         if not self.verbose:
             return
 
         input_file = f"Input file: {kat_file.name}" if kat_file else ""
-        timenow = datetime.datetime.now().strftime("%d %B %Y, %H:%M:%S")
+        timenow = datetime.datetime.now().strftime("%c").strip()
+        timestr = f"{timenow:>60}"
+        banner = rf"""
+            ------------------------------------------------------------------------
+                                 FINESSE {__version__}
+                    o_.-=.       Frequency domain INterferomEter Simulation SoftwarE
+                    (\'".\|                         http://www.gwoptics.org/finesse/
+                    .>' (_--.
+                _=/d   ,^\       {input_file}
+                ~~ \)-'   '
+                / |
+                '  '    {timestr}
+            ------------------------------------------------------------------------
+            """
 
-        self.print(
-            f"""------------------------------------------------------------------------
-                     FINESSE {__version__}
-        o_.-=.       Frequency domain INterferomEter Simulation SoftwarE
-        (\\'\".\\|                         http://www.gwoptics.org/finesse/
-        .>' (_--.
-    _=/d   ,^\\       {input_file}
-    ~~ \\)-'   '
-    / |
-    '  '                                       {timenow}
-------------------------------------------------------------------------""",
-            **kwargs,
-        )
+        self.print(textwrap.dedent(banner).strip(), **kwargs)
