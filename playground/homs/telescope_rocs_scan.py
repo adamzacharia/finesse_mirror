@@ -1,7 +1,7 @@
 import finesse
 import finesse.analysis as analysis
 
-finesse.configure(plotting=True)
+finesse.init_plotting()
 
 IFO = finesse.Model()
 IFO.parse(
