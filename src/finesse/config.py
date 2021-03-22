@@ -1,7 +1,7 @@
 """Configuration tools."""
 
-# NOTE: this module gets imported by `finesse` directly, so cannot itself import from `finesse`
-# and cannot import packages that themselves import from `finesse`.
+# NOTE: this module gets imported by `finesse` directly, so cannot itself import from
+# `finesse` and cannot import packages that themselves import from `finesse`.
 import os
 from pathlib import Path
 import importlib.resources
@@ -33,24 +33,25 @@ def configure(plotting=False, log_level=None, tracebacks=None):
         Initialize Finesse plot theme for display.
 
     log_level : str, optional
-        Print log messages to :py:attr:`sys.stderr` with the specified level. The standard log
-        levels "debug", "info", "warning", "error" and "critical" are supported, as are their
-        corresponding level numbers (see :py:mod:`logging`). If not specified, the logging system
-        may still be set up depending on the the environment in which you are running Finesse (see
-        notes).
+        Print log messages to :py:class:`sys.stderr` with the specified level. The
+        standard log levels "debug", "info", "warning", "error" and "critical" are
+        supported, as are their corresponding level numbers (see :py:mod:`logging`). If
+        not specified, the logging system may still be set up depending on the the
+        environment in which you are running Finesse (see notes).
 
     tracebacks : bool, optional
-        Show full tracebacks for parser errors. If not specified, the traceback setting will be
-        determined depending on the environment in which you run Finesse.
+        Show full tracebacks for parser errors. If not specified, the traceback setting
+        will be determined depending on the environment in which you run Finesse.
 
     Notes
     -----
-    Even if `log_level` is not specified, if Finesse is being run from an interactive environment
-    (determined via :func:`is_interactive`), logging may still be configured to send log messages
-    with level `warning` or higher to :py:attr:`sys.stderr`. In contrast, if Finesse is not being
-    run in an interactive environment and no handler is configured, a
-    :py:class:`logging.NullHandler` is added to avoid warnings being issued of uncaught log
-    messages (see https://docs.python.org/3.9/howto/logging.html#configuring-logging-for-a-library).
+    Even if `log_level` is not specified, if Finesse is being run from an interactive
+    environment (determined via :func:`is_interactive`), logging may still be configured
+    to send log messages with level `warning` or higher to :py:class:`sys.stderr`. In
+    contrast, if Finesse is not being run in an interactive environment and no handler
+    is configured, a :py:class:`logging.NullHandler` is added to avoid warnings being
+    issued of uncaught log messages (see
+    https://docs.python.org/3.9/howto/logging.html#configuring-logging-for-a-library).
 
     The following table shows the log handler configured in various circumstances:
 
@@ -75,8 +76,8 @@ def configure(plotting=False, log_level=None, tracebacks=None):
     | yes          | yes        | yes      | :class:`._FinesseStreamHandler`, user defined level |
     +--------------+------------+----------+-----------------------------------------------------+
     """
-    # NOTE: Before modifying this function, note that this function may be called multiple times and
-    # should therefore remain idempotent.
+    # NOTE: Before modifying this function, note that this function may be called
+    # multiple times and should therefore remain idempotent.
 
     from .environment import is_interactive, show_tracebacks
 
@@ -110,7 +111,8 @@ def configure(plotting=False, log_level=None, tracebacks=None):
             cfg_level = log_level
     else:
         if is_interactive():
-            # Configure with the user's specified level if specified, otherwise default to warning.
+            # Configure with the user's specified level if specified, otherwise default
+            # to warning.
             cfg_level = log_level if log_level is not None else "warning"
         else:
             if log_level is not None:
@@ -138,9 +140,10 @@ def configure(plotting=False, log_level=None, tracebacks=None):
         package_logger.setLevel(cfg_level)
 
     if add_null:
-        # If we got here, the user is not running interactively and has not specified a log level.
-        # We still add a catch-all log handler to the Finesse package logger to prevent warnings
-        # being issued in the event that the user has not configured any other root logger. See
+        # If we got here, the user is not running interactively and has not specified a
+        # log level. We still add a catch-all log handler to the Finesse package logger
+        # to prevent warnings being issued in the event that the user has not configured
+        # any other root logger. See
         # https://docs.python.org/3.9/howto/logging.html#configuring-logging-for-a-library.
         package_logger.addHandler(logging.NullHandler())
 
@@ -158,9 +161,9 @@ def configure(plotting=False, log_level=None, tracebacks=None):
 class _FinesseStreamHandler(logging.StreamHandler):
     """Finesse stream handler.
 
-    This class is identical to the Python :py:class:`~logging.StreamHandler`. It is used as a way
-    to distinguish between user logging handlers and the one automatically configured by
-    :func:`.configure`.
+    This class is identical to the Python :py:class:`~logging.StreamHandler`. It is used
+    as a way to distinguish between user logging handlers and the one automatically
+    configured by :func:`.configure`.
     """
 
 
@@ -196,8 +199,8 @@ class _FinesseConfig(RawConfigParser):
     def user_config_dir(cls):
         r"""The path to the user's config directory for Finesse.
 
-        The exact path is determined by the current platform and the presence of certain environment
-        variables:
+        The exact path is determined by the current platform and the presence of certain
+        environment variables:
 
         .. rubric:: Windows
 
@@ -206,8 +209,9 @@ class _FinesseConfig(RawConfigParser):
 
         .. rubric:: POSIX (including Mac OS X and WSL)
 
-        A directory called ``finesse`` inside either the path pointed to by the environment variable
-        ``XDG_CONFIG_HOME`` or, if that value cannot be found or is empty, ``~/.config``.
+        A directory called ``finesse`` inside either the path pointed to by the
+        environment variable ``XDG_CONFIG_HOME`` or, if that value cannot be found or is
+        empty, ``~/.config``.
 
         Returns
         -------
@@ -225,13 +229,14 @@ class _FinesseConfig(RawConfigParser):
             try:
                 config_dir = Path(os.environ["APPDATA"])
             except KeyError:
-                # NOTE: we assume %APPDATA% always exists on any normal Windows machine, which
-                # should be the case. If it's not, we might need to change Finesse to handle having
-                # no user config path.
+                # NOTE: we assume %APPDATA% always exists on any normal Windows machine,
+                # which should be the case. If it's not, we might need to change Finesse
+                # to handle having no user config path.
                 raise RuntimeError(
-                    r"The %APPDATA% environment variable is required for Finesse to store user "
-                    r"configuration, but it was not found. Please ensure this environment variable "
-                    r"exists in the environment in which Finesse is being run."
+                    r"The %APPDATA% environment variable is required for Finesse to "
+                    r"store user configuration, but it was not found. Please ensure "
+                    r"this environment variable exists in the environment in which "
+                    r"Finesse is being run."
                 )
         else:
             # Path.home() raises RuntimeError if no home is found.
@@ -248,7 +253,7 @@ class _FinesseConfig(RawConfigParser):
         user_config_path = cls.user_config_path()
 
         if force or not user_config_path.is_file():
-            # Copy the barebone user config file contents into the user's user config path.
+            # Copy barebone user config file contents into user's user config path.
             logger.info(f"Writing user config file to {user_config_path}.")
 
             user_config_path.parent.mkdir(parents=True, exist_ok=True)
@@ -258,10 +263,10 @@ class _FinesseConfig(RawConfigParser):
     def _load_finesse_configs(self):
         """Read the built-in and any user configuration files.
 
-        The built-in configuration is loaded first, then the user configuration files are loaded in
-        the order specified in :attr:`.USER_PATHS`. This means user configuration options can
-        overwrite built-in options, and options from later paths in :attr:`.USER_PATHS` can
-        overwrite options from earlier paths.
+        The built-in configuration is loaded first, then the user configuration files
+        are loaded in the order specified in :attr:`.USER_PATHS`. This means user
+        configuration options can overwrite built-in options, and options from later
+        paths in :attr:`.USER_PATHS` can overwrite options from earlier paths.
         """
         user_config_paths = self.user_config_paths().values()
 
