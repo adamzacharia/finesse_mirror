@@ -93,7 +93,7 @@ cdef c_pd0_DC_output_segmented(DetectorWorkspace dws):
         tmp = np.dot(ws.K, E)
         # inner product with conjugate
         res += np.vdot(tmp, E)
-    # Only select the real part of this 
+    # Only select the real part of this
     return res.real * ws.sim.model_data.EPSILON0_C * 0.5
 
 
@@ -203,7 +203,8 @@ cdef object c_pd1_AC_output(DetectorWorkspace dws):
         PD1Workspace ws = <PD1Workspace> dws
         frequency_info_t *f1,
         frequency_info_t *f2
-        Py_ssize_t i, j, n
+        Py_ssize_t i, j, k
+        Py_ssize_t m # mode index
         complex_t tmp
         Py_ssize_t Nf = ws.sim.carrier.optical_frequencies.size
         double demod_phase = (ws.phase_offset + ws.v.phase) * finesse.constants._DEG2RAD
@@ -211,11 +212,12 @@ cdef object c_pd1_AC_output(DetectorWorkspace dws):
 
     for i in range(Nf):
         f1 = &ws.sim.carrier.optical_frequencies.frequency_info[i]
-        tmp = ws.sim.carrier.get_out_fast(ws.dc_node_id, f1.index)
-        ws.Aij += conj(tmp) * ws.sim.signal.get_out_fast(ws.ac_node_id, f1.audio_upper_index)
-        # lower sideband conjugate is modelled
-        ws.Aij += tmp * ws.sim.signal.get_out_fast(ws.ac_node_id, f1.audio_lower_index)
-        # TODO (sjr) Loop over HOMs needed here surely?
+        for k in range(ws.num_unmasked_HOMs):
+            m = ws.unmasked_mode_indices[k]
+            tmp = ws.sim.carrier.get_out_fast(ws.dc_node_id, f1.index, m)
+            ws.Aij += conj(tmp) * ws.sim.signal.get_out_fast(ws.ac_node_id, f1.audio_upper_index, m)
+            # lower sideband conjugate is modelled
+            ws.Aij += tmp * ws.sim.signal.get_out_fast(ws.ac_node_id, f1.audio_lower_index, m)
 
     # Factor of two because of signal scaling
     if ws.output_real:
@@ -237,7 +239,7 @@ cdef object c_pd1_DC_output(DetectorWorkspace dws):
         complex_t tmp
         Py_ssize_t Nf = ws.sim.carrier.optical_frequencies.size
         double demod_phase = (ws.phase_offset + ws.v.phase) * finesse.constants._DEG2RAD
-    
+
     ws.Aij = 0
 
     if ws.num_pre_set_beats > 0:
