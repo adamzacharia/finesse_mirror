@@ -330,6 +330,8 @@ def test_all_node_qs__custom_qin(aligo_prx_model: Model, qin, direction):
 )
 @pytest.mark.parametrize("symbolic", (True, False))
 def test_astigmatic_propagation_overlaps(aligo_prx_model: Model, start_end, symbolic):
+    """Test that overlaps between tangential and sagittal plane beam parameters are
+    correct when using propagate_beam_astig function."""
     IFO = aligo_prx_model
 
     start, end = start_end
