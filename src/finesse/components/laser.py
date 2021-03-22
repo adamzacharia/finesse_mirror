@@ -10,7 +10,6 @@ from finesse.parameter import model_parameter, Rebuild
 from finesse.components.general import (
     Connector,
     FrequencyGenerator,
-    NoiseGenerator,
     NoiseType,
     DOFDefinition,
 )
@@ -24,7 +23,7 @@ LOGGER = logging.getLogger(__name__)
 @model_parameter(
     "f", "Frequency", 0, Rebuild.Frequencies & Rebuild.PlaneWave, units="Hz"
 )
-class Laser(Connector, FrequencyGenerator, NoiseGenerator):
+class Laser(Connector, FrequencyGenerator):
     """Represents a laser producing a beam with associated properties such as power and
     frequency.
 
@@ -49,7 +48,6 @@ class Laser(Connector, FrequencyGenerator, NoiseGenerator):
     def __init__(self, name, P=1, f=0, phase=0):
         Connector.__init__(self, name)
         FrequencyGenerator.__init__(self)
-        NoiseGenerator.__init__(self)
 
         self._add_port("p1", NodeType.OPTICAL)
         self.p1._add_node("i", NodeDirection.INPUT)
@@ -66,8 +64,6 @@ class Laser(Connector, FrequencyGenerator, NoiseGenerator):
         self._register_node_coupling("SIGAMP_P1o", self.amp.i, self.p1.o)
         self._register_node_coupling("SIGPHS_P1o", self.phs.i, self.p1.o)
         self._register_node_coupling("SIGFRQ_P1o", self.frq.i, self.p1.o)
-
-        self._register_noise_output("P1o", self.p1.o, NoiseType.QUANTUM)
 
         self.f = f
         self.P = P

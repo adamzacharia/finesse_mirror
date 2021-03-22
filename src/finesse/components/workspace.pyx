@@ -169,28 +169,39 @@ cdef class ConnectorWorkspace(ElementWorkspace):
         self.signal = ConnectorMatrixSimulationInfo(signal_refill, signal_connections, noise_sources)
 
         if sim.signal:
-            self.setup_quantum_noise_inputs()
+            self.setup_quantum_noise()
 
-    cdef setup_quantum_noise_inputs(self):
+    cdef setup_quantum_noise(self):
         cdef:
             int i
-            int num_nodes
+            int num_input_nodes
+            int num_output_nodes
         from finesse.components.space import Space
 
-        nodes = []
+        input_nodes = []
+        output_nodes = []
         # Spaces don't own any nodes, can't be unconnected, and can't have mismatches across them
         if not isinstance(self.owner, Space):
             for node in self.owner.optical_nodes:
-                # Only add input nodes if they are unconnected
-                if node.is_input and not node.port.is_connected:
-                    nodes.append(node)
-        num_nodes = len(nodes)
+                if node.is_input:
+                    # Only add input nodes if they are unconnected
+                    if not node.port.is_connected:
+                        input_nodes.append(node)
+                else:
+                    output_nodes.append(node)
+        num_input_nodes = len(input_nodes)
+        num_output_nodes = len(output_nodes)
 
-        self.input_noise = InputNoise(num_nodes, self.sim.signal.optical_frequencies.size)
+        self.input_noise = NoiseInfo(num_input_nodes, self.sim.signal.optical_frequencies.size)
+        self.output_noise = NoiseInfo(num_output_nodes, self.sim.signal.optical_frequencies.size)
 
-        for i in range(num_nodes):
-            node = nodes[i]
+        for i in range(num_input_nodes):
+            node = input_nodes[i]
             self.input_noise.node_info[i].idx = self.sim.signal.node_id(node)
+
+        for i in range(num_output_nodes):
+            node = output_nodes[i]
+            self.output_noise.node_info[i].idx = self.sim.signal.node_id(node)
 
         self.signal.set_fill_quantum_noise_input_function(optical_quantum_noise_plane_wave)
 
@@ -209,7 +220,7 @@ cdef class ConnectorWorkspace(ElementWorkspace):
     # TODO ddb shouldn't this raise a not implemented error?
         pass
 
-cdef class InputNoise:
+cdef class NoiseInfo:
     def __init__(self, int num_nodes, int num_frequencies):
         self.num_nodes = num_nodes
         self.nodes = SubCCSView2DArray(num_nodes, num_frequencies)

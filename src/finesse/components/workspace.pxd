@@ -32,7 +32,7 @@ cdef class GouyFuncWrapper:
 cdef struct node_noise_info:
     Py_ssize_t idx
 
-cdef class InputNoise:
+cdef class NoiseInfo:
     cdef:
         int num_nodes
         SubCCSView2DArray nodes
@@ -60,9 +60,10 @@ cdef class ConnectorWorkspace(ElementWorkspace):
         ConnectorMatrixSimulationInfo carrier
         ConnectorMatrixSimulationInfo signal
         CarrierSignalMatrixSimulation sim
-        InputNoise input_noise
+        NoiseInfo input_noise
+        NoiseInfo output_noise
         GouyFuncWrapper fn_gouy_c  # C set Gouy phase function
         object fn_gouy_py  # Python set gouy function
 
-    cdef setup_quantum_noise_inputs(self)
+    cdef setup_quantum_noise(self)
     cpdef compile_abcd_cy_exprs(self)

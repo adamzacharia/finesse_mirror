@@ -145,10 +145,6 @@ class Mirror(Surface):
         self._register_node_coupling("pitch_P1o", self.mech.pitch, self.p1.o)
         self._register_node_coupling("pitch_P2o", self.mech.pitch, self.p2.o)
 
-        # Quantum noise injection from losses
-        self._register_noise_output("P1o", self.p1.o, NoiseType.QUANTUM)
-        self._register_noise_output("P2o", self.p2.o, NoiseType.QUANTUM)
-
         self.__changing_check = set(
             (self.R, self.T, self.L, self.phi, self.xbeta, self.ybeta)
         )

@@ -1,4 +1,4 @@
-"""Output data structure for non-utility beam trace executions."""
+"""Solution objects for beam propagations."""
 
 import logging
 import typing
@@ -46,6 +46,9 @@ class ABCDSolution(BaseSolution):
         self.__direction = direction
         self.__symbolic = symbolic
 
+    def __str__(self):
+        return str(self._M)
+
     @property
     def direction(self):
         """The plane in which this ABCD matrix was computed - 'x'
@@ -65,11 +68,11 @@ class ABCDSolution(BaseSolution):
 
     @property
     def M(self):
-        """The underlying ABCD matrix as a :class:`numpy.ndarray`.
+        """A copy of the underlying ABCD matrix as a :class:`numpy.ndarray`.
 
-        :getter: Returns the underlying ABCD matrix.
+        :getter: Returns a copy of underlying ABCD matrix.
         """
-        return self._M
+        return self._M.copy()
 
     def eval(self):
         """Evaluate the symbolic ABCD matrix.
@@ -202,13 +205,42 @@ class PropagationSolution(BaseSolution):
         return list(filter(lambda x: not isinstance(x, Space), self.comp_info.keys()))
 
     @property
+    def positions(self):
+        """A dictionary of the :class:`.Connector` instances to their positions
+        (relative to the start node)."""
+        pos = {}
+        for node, info in self.node_info.items():
+            if node.component in pos:
+                continue
+
+            pos[node.component] = info["z"]
+
+        return pos
+
+    @property
     def path_length(self):
-        """The optical path length of the traversed path."""
+        """The geometric path length of the traversed path.
+
+        Equal to the sum of each space length in the path.
+        """
         nodes = list(self.node_info.keys())
         if not nodes:
             return 0
 
         return self.node_info[nodes[-1]]["z"]
+
+    @property
+    def optical_path_length(self):
+        """The optical path length of the traversed path.
+
+        Equal to the sum of the product of each space length and refractive index in the
+        path.
+        """
+        nodes = self.nodes
+        if not nodes:
+            return 0
+
+        return self.node_info[nodes[-1]]["z_optical"]
 
     @property
     def beamsizes(self):
@@ -657,6 +689,78 @@ class PropagationSolution(BaseSolution):
             table.append(entry)
 
         print(tabulate(table, headers, tablefmt=tablefmt))
+
+    def position(self, point, ptype="geometric"):
+        """Gets the position of the specified `point` relative to the start node.
+
+        Parameters
+        ----------
+        point : :class:`.OpticalNode` or :class:`.Port` or :class:`.Connector` or str
+            The location in the path from which to obtain the relative position. This can
+            be an optical node, a port, a connector or the name of a connector.
+
+        ptype : str
+            Type of distance, can be either 'geometric' or 'optical'. In the former case
+            the value returned is the distance from the start node to `point` as a sum
+            of each space length. In the latter case the value returned will be the optical
+            path length from the start node to `point`, i.e. a sum of each space length
+            multiplied by its refractive index.
+
+        Returns
+        -------
+        z : float or symbol
+            The relative distance from the start node to the measured `point`.
+        """
+        if ptype.casefold() == "geometric":
+            zentry = "z"
+        elif ptype.casefold() == "optical":
+            zentry = "z_optical"
+        else:
+            raise ValueError(
+                f"Unrecognised value for ptype: {ptype}. This must be either "
+                "'geometric' or 'optical'."
+            )
+
+        if isinstance(point, OpticalNode):
+            if point not in self.node_info:
+                raise KeyError(
+                    f"No optical node of name {point.full_name} in the solution."
+                )
+            else:
+                z = self.node_info[point][zentry]
+        elif isinstance(point, Port):
+            ientry = self.node_info.get(point.i, {})
+            oentry = self.node_info.get(point.o, {})
+
+            if not ientry and not oentry:
+                raise KeyError(f"No port of name {point.full_name} in the solution.")
+
+            z1 = ientry.get(zentry, None)
+            z2 = oentry.get(zentry, None)
+
+            if z1 is not None and z2 is not None:
+                if z1 != z2:
+                    raise RuntimeError(
+                        f"Bug encountered! Positions of nodes {point.i.full_name} "
+                        f"and {point.o.full_name} not equal ({z1} != {z2})"
+                    )
+                z = z1
+            else:
+                z = z1 or z2
+        elif isinstance(point, Connector) or isinstance(point, str):
+            point = self.__get_component(point)
+            z = None
+            for node in point.optical_nodes:
+                if node in self.node_info:
+                    z = self.node_info[node][zentry]
+                    break
+
+            if z is None:
+                raise KeyError(f"No component of name {point.name} in the solution.")
+        else:
+            raise TypeError("Unrecognised type for argument point.")
+
+        return z
 
     def make_table(self, tablefmt="fancy_grid", subs=None):
         """Construct a table showing the beam properties at each node.
@@ -1504,8 +1608,13 @@ class AstigmaticPropagationSolution(BaseSolution):
 
     @property
     def path_length(self):
-        """The optical path length of the traversed path."""
+        """The geometric path length of the traversed path."""
         return self.ps_x.path_length
+
+    @property
+    def overlaps(self):
+        """A dict of nodes to the qx, qy overlaps at these nodes."""
+        return {node: self.overlap(node) for node in self.nodes}
 
     def qx(self, at, which=None):
         """Tangential beam parameter at a given location of the path.
@@ -1841,11 +1950,11 @@ class BeamTraceSolution(BaseSolution):
 
     @property
     def data(self):
-        """The underlying dictionary of beam trace solution data.
+        """A copy of the underlying dictionary of beam trace solution data.
 
-        :getter: Returns the beam trace solution data; (read-only).
+        :getter: Returns the beam trace solution data. Read-only.
         """
-        return self._data
+        return self._data.copy()
 
     @property
     def data_qx(self):
@@ -1880,8 +1989,11 @@ class BeamTraceSolution(BaseSolution):
 
             return {node.i: in_q, node.o: out_q}
 
+        if isinstance(node, Connector):
+            return {n: self._data[n] for n in node.optical_nodes}
+
         raise TypeError(
-            "Expected key to be of type OpticalNode or Port "
+            "Expected key to be of type OpticalNode, Port or Connector "
             f"but got object of type: {type(node)}"
         )
 

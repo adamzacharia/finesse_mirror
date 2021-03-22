@@ -1059,6 +1059,9 @@ cdef class TraceTree:
 
             object node
 
+        if not num_nodes:
+            return None
+
         root = TraceTree.initialise(path[0], None)
         parent = root
 

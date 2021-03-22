@@ -100,12 +100,6 @@ class Beamsplitter(Surface):
         self.p4._add_node("i", NodeDirection.INPUT)
         self.p4._add_node("o", NodeDirection.OUTPUT)
 
-        # Quantum noise injection from losses
-        self._register_noise_output("P1o", self.p1.o, NoiseType.QUANTUM)
-        self._register_noise_output("P2o", self.p2.o, NoiseType.QUANTUM)
-        self._register_noise_output("P3o", self.p3.o, NoiseType.QUANTUM)
-        self._register_noise_output("P4o", self.p4.o, NoiseType.QUANTUM)
-
         # optic to optic couplings => reflections
         self._register_node_coupling(
             "P1i_P2o", self.p1.i, self.p2.o, interaction_type=InteractionType.REFLECTION

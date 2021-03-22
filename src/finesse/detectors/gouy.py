@@ -1,9 +1,12 @@
 """Accumulated Gouy phase detector."""
 
+import logging
 import numpy as np
 
 from finesse.detectors.general import Detector
 from finesse.detectors.compute.gaussian import GouyDetectorWorkspace
+
+LOGGER = logging.getLogger(__name__)
 
 
 class Gouy(Detector):
@@ -75,7 +78,9 @@ class Gouy(Detector):
 
     @property
     def spaces(self):
-        return self.__spaces
+        """The spaces that this detector will calculated the accumulated Gouy phase
+        over."""
+        return self.__spaces.copy()
 
     def _lookup_spaces(self):
         from finesse.components import Space
@@ -114,6 +119,17 @@ class Gouy(Detector):
         if self.__from_node is not None and self.__to_node is not None:
             path = self._model.path(self.__from_node, self.__to_node, self.__via_node)
             self.__spaces = list(path.spaces)
+
+        if self.__spaces:
+            LOGGER.info(
+                "Gouy detector %s using spaces: %s", self.name, self.__spaces,
+            )
+        else:
+            LOGGER.warning(
+                "Gouy detector %s not using any spaces! This will always return "
+                "values of zero in a simulation.",
+                self.name,
+            )
 
     def _get_workspace(self, sim):
         ws = GouyDetectorWorkspace(self, sim)

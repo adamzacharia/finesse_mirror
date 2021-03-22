@@ -1,6 +1,4 @@
-"""
-Gaussian beam related tools and utilities.
-"""
+"""Gaussian beam related tools and utilities."""
 
 import logging
 
@@ -396,8 +394,8 @@ class BeamParam:
         return self.q.parameters()
 
     def eval(self, as_bp=True, subs=None):
-        """Evaluate the symbolic beam parameter. Parameter substitutions
-        can be performed via the substitution dict `subs`.
+        """Evaluate the symbolic beam parameter. Parameter substitutions can be
+        performed via the substitution dict `subs`.
 
         Note that this simply returns :attr:`BeamParam.q` if this is not symbolic.
 
@@ -435,8 +433,7 @@ class BeamParam:
 
     @property
     def nr(self):
-        """The refractive index associated with
-        the `BeamParam`.
+        """The refractive index associated with the `BeamParam`.
 
         :getter: Returns the index of refraction.
         :setter: Sets the index of refraction.
@@ -457,8 +454,7 @@ class BeamParam:
 
     @property
     def z(self):
-        """The relative distance to the waist of
-        the beam (in metres).
+        """The relative distance to the waist of the beam (in metres).
 
         :getter: Returns the relative distance to the waist.
         :setter: Sets the relative distance to the waist.
@@ -477,8 +473,7 @@ class BeamParam:
 
     @property
     def zr(self):
-        """The Rayleigh range (:math:`z_R`) of the
-        beam (in metres).
+        """The Rayleigh range (:math:`z_R`) of the beam (in metres).
 
         :getter: Returns the Rayleigh range.
         :setter: Sets the Rayleigh range.
@@ -636,8 +631,8 @@ class BeamParam:
         return q, z, wavelength, nr, w0
 
     def beamsize(self, z=None, wavelength=None, nr=None, w0=None):
-        """Computes the radius of the beam as a function of any of the
-        dependent arguments.
+        """Computes the radius of the beam as a function of any of the dependent
+        arguments.
 
         Calling this method with no arguments is equivalent to
         accessing :attr:`BeamParam.w`.
@@ -676,8 +671,7 @@ class BeamParam:
         return np.abs(q) * np.sqrt(wavelength / (nr * math.pi * zr_))
 
     def gouy(self, z=None, wavelength=None, nr=None, w0=None):
-        """Computes the Gouy-phase as a function of any of the
-        dependent arguments.
+        """Computes the Gouy-phase as a function of any of the dependent arguments.
 
         Parameters
         ----------
@@ -715,8 +709,8 @@ class BeamParam:
         return atan2(z_, zr_)
 
     def roc(self, z=None, wavelength=None, nr=None, w0=None):
-        """Radius of curvature of the beam as a function of any of the
-        dependent arguments.
+        """Radius of curvature of the beam as a function of any of the dependent
+        arguments.
 
         Calling this method with no arguments is equivalent to
         accessing :attr:`BeamParam.Rc`.
@@ -755,8 +749,8 @@ class BeamParam:
         return z_ * (1 + (zr_ / z_) ** 2)
 
     def curvature(self, z=None, wavelength=None, nr=None, w0=None):
-        """Curvature of the beam wavefront as a function of any of the
-        dependent arguments.
+        """Curvature of the beam wavefront as a function of any of the dependent
+        arguments.
 
         Calling this method with no arguments is equivalent to
         accessing :attr:`BeamParam.S`.
@@ -834,7 +828,16 @@ class BeamParam:
         else:
             q2_q = q2
 
-        return np.abs(4 * q1_q.imag * q2_q.imag) / np.abs(q1_q.conjugate() - q2_q) ** 2
+        if isinstance(q1_q, Symbol):
+            zr1 = q1_q.imag()
+        else:
+            zr1 = q1_q.imag
+        if isinstance(q2_q, Symbol):
+            zr2 = q2_q.imag()
+        else:
+            zr2 = q2_q.imag
+
+        return np.abs(4 * zr1 * zr2) / np.abs(q1_q.conjugate() - q2_q) ** 2
 
     @staticmethod
     def mismatch(q1, q2):
@@ -880,11 +883,10 @@ class BeamParam:
 
     @staticmethod
     def overlap_contour(q1, M, t):
-        """
-        This function returns a set of beam parameters that are mismatched to q1 by
-        an overlap M. There are multiple beam parameters that can be X% overlapped
-        with one particular q value. This function is parameterised with t from 0
-        to 2pi, which can provide all the possible beam parameters that are M% mismatched.
+        """This function returns a set of beam parameters that are mismatched to q1 by
+        an overlap M. There are multiple beam parameters that can be X% overlapped with
+        one particular q value. This function is parameterised with t from 0 to 2pi,
+        which can provide all the possible beam parameters that are M% mismatched.
 
         q1 - reference beam parameter
         M  - Mismatch factor (1-overlap) [0 -> 1]
@@ -912,7 +914,6 @@ class BeamParam:
                 l, = plt.plot(vx(mmc),     vy(mmc),     ls='--', alpha=0.2, zorder=-10, c='k')
 
             plt.show()
-
         """
         from numpy import vectorize
 
@@ -1010,8 +1011,8 @@ class BeamParam:
 
     @property
     def real(self):
-        """The real part of the complex beam parameter, equal to
-        the relative distance to the beam waist (in metres).
+        """The real part of the complex beam parameter, equal to the relative distance
+        to the beam waist (in metres).
 
         :getter: Returns the real part of the beam parameter.
         :setter: Sets the real part of the beam parameter.
@@ -1024,8 +1025,8 @@ class BeamParam:
 
     @property
     def imag(self):
-        """The imaginary part of the complex beam parameter, equal
-        to the Rayleigh range :math:`z_R` of the beam (in metres).
+        """The imaginary part of the complex beam parameter, equal to the Rayleigh range
+        :math:`z_R` of the beam (in metres).
 
         :getter: Returns the imaginary part of the beam parameter.
         :setter: Sets the imaginary part of the beam parameter.
