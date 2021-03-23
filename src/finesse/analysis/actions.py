@@ -1195,7 +1195,9 @@ class SensingMatrixDCSolution(BaseSolution):
             
         Returns
         -------
-        
+        matrix : 2D numpy array, complex
+        dofs : list[str]
+        readouts: list[str]
         """
         from tabulate import tabulate
         dofs = dofs or self.dofs
