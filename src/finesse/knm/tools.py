@@ -1,3 +1,6 @@
+"""Tools for calculating coupling coefficients and modal scattering matrices of
+different types."""
+
 from .bayerhelms import make_bayerhelms_matrix
 
 
@@ -5,8 +8,8 @@ from .bayerhelms import make_bayerhelms_matrix
 #            matrix types as they are implemented in the code (i.e.
 #            things like aperture and map knm matrix computations)
 def make_scatter_matrix(mtype, *args, **kwargs):
-    """Constructs and computes a coupling coefficient scattering
-    matrix of the specified type (via `mtype`).
+    """Constructs and computes a coupling coefficient scattering matrix of the specified
+    type (via `mtype`).
 
     Parameters
     ----------
