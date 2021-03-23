@@ -1,5 +1,6 @@
 """Tests for mode masks on detectors."""
 
+import logging
 import numpy as np
 import pytest
 from finesse import Model
@@ -32,8 +33,8 @@ def fp_cavity_model():
 
 
 def test_masked_tem00_gives_null(fp_cavity_model: Model):
-    """Test that masking the 00 mode for a model with no mismatches
-    nor misalignments gives zero response in the masked power detector."""
+    """Test that masking the 00 mode for a model with no mismatches nor misalignments
+    gives zero response in the masked power detector."""
     IFO = fp_cavity_model
 
     IFO.select_modes("even", maxtem=4)
@@ -55,8 +56,8 @@ def test_masked_tem00_gives_null(fp_cavity_model: Model):
 
 
 def test_masked_tem00_gives_null_ccd_image(fp_cavity_model: Model):
-    """Test that masking the 00 mode for a model with no mismatches
-    nor misalignments gives zero response in the masked CCD."""
+    """Test that masking the 00 mode for a model with no mismatches nor misalignments
+    gives zero response in the masked CCD."""
     IFO = fp_cavity_model
 
     Npts = 100
@@ -77,8 +78,8 @@ def test_masked_tem00_gives_null_ccd_image(fp_cavity_model: Model):
 
 
 def test_masked_tem00_gives_null_field_image(fp_cavity_model: Model):
-    """Test that masking the 00 mode for a model with no mismatches
-    nor misalignments gives zero response in the masked FieldCamera."""
+    """Test that masking the 00 mode for a model with no mismatches nor misalignments
+    gives zero response in the masked FieldCamera."""
     IFO = fp_cavity_model
 
     Npts = 100
@@ -99,8 +100,8 @@ def test_masked_tem00_gives_null_field_image(fp_cavity_model: Model):
 
 
 def test_masked_even_order_tem_mismatched_file_gives_null(fp_cavity_model: Model):
-    """Test that masking all even-order modes for a mismatched model
-    gives zero response in the masked power detector."""
+    """Test that masking all even-order modes for a mismatched model gives zero response
+    in the masked power detector."""
     IFO = fp_cavity_model
 
     IFO.select_modes("even", maxtem=4)
@@ -124,8 +125,8 @@ def test_masked_even_order_tem_mismatched_file_gives_null(fp_cavity_model: Model
 
 
 def test_masked_x_modes_itmyaw_file_gives_null(fp_cavity_model: Model):
-    """Test that masking all x modes for a model with yawed mirror
-    gives zero response in the masked power detector."""
+    """Test that masking all x modes for a model with yawed mirror gives zero response
+    in the masked power detector."""
     IFO = fp_cavity_model
 
     # Apply a yaw misalignment to ITM of 1% of the cavity divergence angle
@@ -149,8 +150,8 @@ def test_masked_x_modes_itmyaw_file_gives_null(fp_cavity_model: Model):
 
 
 def test_masked_y_modes_itmpitch_file_gives_null(fp_cavity_model: Model):
-    """Test that masking all x modes for a model with yawed mirror
-    gives zero response in the masked power detector."""
+    """Test that masking all x modes for a model with yawed mirror gives zero response
+    in the masked power detector."""
     IFO = fp_cavity_model
 
     # Apply a pitch misalignment to ITM of 1% of the cavity divergence angle
@@ -174,8 +175,8 @@ def test_masked_y_modes_itmpitch_file_gives_null(fp_cavity_model: Model):
 
 
 def test_masked_tem00_mismatched_file(fp_cavity_model: Model):
-    """Test that masking the 00 mode for a mismatched model
-    gives response equal to abs sum sqd of HOM field amplitudes."""
+    """Test that masking the 00 mode for a mismatched model gives response equal to abs
+    sum sqd of HOM field amplitudes."""
     IFO = fp_cavity_model
 
     IFO.select_modes("even", maxtem=4)
@@ -209,12 +210,12 @@ def test_masked_tem00_mismatched_file(fp_cavity_model: Model):
 
 
 def test_masked_even_modes_mismatched_file_detect_tem00(fp_cavity_model: Model):
-    """Test that masking all modes but 00 for a mismatched model
-    gives response equal to abs sqd of a00 field."""
+    """Test that masking all modes but 00 for a mismatched model gives response equal to
+    abs sqd of a00 field."""
     IFO = fp_cavity_model
 
     IFO.select_modes("even", maxtem=4)
-    IFO.parse(f"ad ad00 ETM.p2.o 0 n=0 m=0")
+    IFO.parse("ad ad00 ETM.p2.o 0 n=0 m=0")
 
     # Create mismatch originating at L0 of 5% in w0, 5% in z
     IFO.create_mismatch(IFO.L0.p1.o, w0_mm=5, z_mm=5)
@@ -248,8 +249,8 @@ def test_masking_all_modes_raises_exception(fp_cavity_model: Model):
 
 
 def test_masking_non_existent_mode_raises_exception(fp_cavity_model: Model):
-    """Test that masking modes which are not present in
-    the model raises a RuntimeError."""
+    """Test that masking modes which are not present in the model raises a
+    RuntimeError."""
     IFO = fp_cavity_model
 
     IFO.select_modes("even", maxtem=4)
@@ -260,6 +261,42 @@ def test_masking_non_existent_mode_raises_exception(fp_cavity_model: Model):
     # ... and check that this raises an error
     with pytest.raises(RuntimeError):
         noxaxis(IFO)
+
+
+def test_masking_ad_single_field_mode_logs_warning(fp_cavity_model: Model, caplog):
+    """Test that applying mask to the mode that an amplitude detector is detecting logs
+    a warning and outputs complex zero."""
+    IFO = fp_cavity_model
+
+    IFO.select_modes(maxtem=2)
+    IFO.parse("ad ad00 ETM.p2.o f=0 n=0 m=0")
+
+    IFO.ad00.mask = ["00"]
+
+    with caplog.at_level(logging.WARNING):
+        out = noxaxis(IFO)
+
+        assert "This will always return values of complex zero" in caplog.text
+
+    assert out["ad00"] == complex(0, 0)
+
+
+def test_masking_ad_single_field_mode_not_detected_logs_warning(
+    fp_cavity_model: Model, caplog
+):
+    """Test that applying mask to the mode that an amplitude detector is not detecting
+    logs a warning."""
+    IFO = fp_cavity_model
+
+    IFO.select_modes(maxtem=2)
+    IFO.parse("ad ad00 ETM.p2.o f=0 n=0 m=0")
+
+    IFO.ad00.mask = ["01"]
+
+    with caplog.at_level(logging.WARNING):
+        noxaxis(IFO)
+
+        assert "Mask applied to ad00 has no effect" in caplog.text
 
 
 # TODO (sjr) Above covers masks on pd0, CCD, ad single field. Need to

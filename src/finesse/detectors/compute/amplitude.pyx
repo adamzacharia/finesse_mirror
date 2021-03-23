@@ -80,6 +80,11 @@ cdef class ADWorkspace(MaskedDetectorWorkspace):
         if not multi_field_mode:
             if self.has_mask and not self.hom_in_modes(hom_idx):
                 self.set_output_fn(ad_single_field_output_masked)
+                LOGGER.warning(
+                    "Masking %s which is in single-frequency mode. This will always "
+                    "return values of complex zero in a simulation.",
+                    owner.name,
+                )
             else:
                 if self.has_mask:
                     LOGGER.warning("Mask applied to %s has no effect!", owner.name)
