@@ -108,17 +108,6 @@ cdef class MirrorSignalConnections(MirrorOpticalConnections):
         self.sig_conn_ptrs.pitch_P2o = <PyObject***>self.pitch_P2o.views
 
 
-cdef class MirrorNoiseSources:
-    def __cinit__(self, MatrixSystemSolver mtx):
-        cdef:
-            int Nfo =  mtx.optical_frequencies.size
-
-        self.P1o = SubCCSView2DArray(Nfo, Nfo)
-        self.P2o = SubCCSView2DArray(Nfo, Nfo)
-        self.ptrs.P1o = <PyObject***>self.P1o.views
-        self.ptrs.P2o = <PyObject***>self.P2o.views
-
-
 cdef class MirrorWorkspace(KnmConnectorWorkspace):
     def __init__(self, owner, CarrierSignalMatrixSimulation sim, refill):
         cdef FrequencyContainer fcnt
@@ -129,18 +118,15 @@ cdef class MirrorWorkspace(KnmConnectorWorkspace):
             refill,
             MirrorOpticalConnections(owner, sim.carrier),
             MirrorSignalConnections(owner, sim.signal) if sim.signal else None,
-            MirrorValues(),
-            MirrorNoiseSources(sim.signal) if sim.signal else None
+            MirrorValues()
         )
         # Casting python objects to known types for faster access
         self.mv = self.values
         self.mcc = self.carrier.connections
         if sim.signal:
             self.mcs = self.signal.connections
-            self.ns = self.signal.noise_sources
         else:
             self.mcs = None
-            self.ns = None
 
         # These are only use for beam tracing as far as I can tell
         # for the beam tracing, which only has optical nodes.
@@ -697,8 +683,8 @@ cdef object c_mirror_fill_qnoise(ConnectorWorkspace cws):
     Fills the quantum noise input matrix elements corresponding to this `mirror`.
     """
     cdef:
-        MirrorWorkspace ws = cws
-        mirror_noise_sources noises = ws.ns.ptrs
+        MirrorWorkspace ws = <MirrorWorkspace> cws
+        PyObject ***noises = ws.output_noise.ptrs
         frequency_info_t *freq
 
         Py_ssize_t i, j
@@ -709,18 +695,18 @@ cdef object c_mirror_fill_qnoise(ConnectorWorkspace cws):
         freq = &(ws.sim.signal.optical_frequencies.frequency_info[i])
         qn_internal_loss = ws.mv.L / 2 * (1 + freq.f_car[0] / ws.sim.model_data.f0)
         if ws.sim.signal.nhoms == 0:
-            (<SubCCSView>noises.P1o[freq.index][freq.index]).fill_za(qn_internal_loss)
-            (<SubCCSView>noises.P2o[freq.index][freq.index]).fill_za(qn_internal_loss)
+            (<SubCCSView>noises[0][freq.index]).fill_za(qn_internal_loss)
+            (<SubCCSView>noises[1][freq.index]).fill_za(qn_internal_loss)
         else:
             ws.total_losses[:] = 0
             for j in range(ws.sim.signal.nhoms):
                 ws.total_losses[j] += qn_internal_loss
                 ws.total_losses[j] += ws.mv.R * ws.oconn_info[0].loss[j] / 2
                 ws.total_losses[j] += ws.mv.T * ws.oconn_info[3].loss[j] / 2
-            (<SubCCSView>noises.P1o[freq.index][freq.index]).fill_dd(ws.total_losses)
+            (<SubCCSView>noises[0][freq.index]).fill_dd(ws.total_losses)
             ws.total_losses[:] = 0
             for j in range(ws.sim.signal.nhoms):
                 ws.total_losses[j] += qn_internal_loss
                 ws.total_losses[j] += ws.mv.R * ws.oconn_info[1].loss[j] / 2
                 ws.total_losses[j] += ws.mv.T * ws.oconn_info[2].loss[j] / 2
-            (<SubCCSView>noises.P2o[freq.index][freq.index]).fill_dd(ws.total_losses)
+            (<SubCCSView>noises[1][freq.index]).fill_dd(ws.total_losses)

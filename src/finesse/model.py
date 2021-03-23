@@ -2363,6 +2363,9 @@ class Model:
         except NodeException:
             raise
 
+        if from_node is to_node:
+            return OpticalPath([])
+
         from_node = from_node.full_name
         to_node = to_node.full_name
 
@@ -3083,6 +3086,8 @@ class Model:
         if enable_only is not None:
             if not is_iterable(enable_only):
                 enable_only = [enable_only]
+            else:
+                enable_only = list(enable_only)
 
             for i, item in enumerate(enable_only):
                 if isinstance(item, str):

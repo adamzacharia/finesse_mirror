@@ -66,10 +66,6 @@ cdef struct mirror_signal_connections:
     PyObject*** pitch_P1o
     PyObject*** pitch_P2o
 
-cdef struct mirror_noise_sources:
-    PyObject*** P1o
-    PyObject*** P2o
-
 cdef class MirrorOpticalConnections:
     cdef public:
         int P1i_P1o_idx
@@ -113,13 +109,6 @@ cdef class MirrorSignalConnections(MirrorOpticalConnections):
         SubCCSView2DArray pitch_P2o
     cdef:
         mirror_signal_connections sig_conn_ptrs
-
-cdef class MirrorNoiseSources:
-    cdef readonly:
-        SubCCSView2DArray P1o
-        SubCCSView2DArray P2o
-    cdef:
-        mirror_noise_sources ptrs
 
 cdef class MirrorWorkspace(KnmConnectorWorkspace):
     cdef public:
@@ -168,7 +157,6 @@ cdef class MirrorWorkspace(KnmConnectorWorkspace):
         MirrorValues mv
         MirrorOpticalConnections mcc
         MirrorSignalConnections mcs
-        MirrorNoiseSources ns
         bint z_signal_enabled, yaw_signal_enabled, pitch_signal_enabled
 
         # Indices (in sim._c_node_info and sim.trace) of nodes

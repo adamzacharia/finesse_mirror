@@ -24,8 +24,8 @@ from finesse.knm.bayerhelms cimport (
 )
 from finesse.knm.matrix cimport knm_loss
 from finesse.cmatrix cimport SubCCSView
-from finesse.components.workspace cimport ConnectorWorkspace, FillFuncWrapper
-from finesse.components.general import NodeType
+from finesse.components.workspace cimport ConnectorWorkspace, FillFuncWrapper, NoiseInfo
+from finesse.components.general import NodeType, NoiseType
 from finesse.cymath.gaussbeam cimport c_transform_q
 from finesse.frequency cimport frequency_info_t
 from finesse.simulations.base cimport NodeBeamParam
@@ -102,6 +102,8 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
             self.oconn_info[i].loss = &scatter_loss[0]
 
         self.total_losses = np.zeros(self.sim.model_data.num_HOMs)
+        if sim.signal:
+            self.signal.set_fill_noise_function(NoiseType.QUANTUM, optical_quantum_noise_knm)
 
     def __dealloc__(self):
         if self.onode_ids:
@@ -321,3 +323,40 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
             info = &self.oconn_info[i]
             if knm_ws_is_changing(info.K_ws_x) or knm_ws_is_changing(info.K_ws_y):
                 knm_loss(info.mtx.ptr, info.loss, self.sim.model_data.num_HOMs)
+
+
+# N.B. This function depends on the order of ports / nodes being consistent between
+# ws.onode_ids and ws.oconn_info, and may break if this order is changed.
+# TODO: This doesn't consider the couplings in the signal matrix, effectively assuming they're 1,
+# which isn't always correct.
+optical_quantum_noise_knm = FillFuncWrapper.make_from_ptr(c_optical_quantum_noise_knm)
+@cython.boundscheck(False)
+@cython.wraparound(False)
+@cython.initializedcheck(False)
+cdef object c_optical_quantum_noise_knm(ConnectorWorkspace cws):
+    cdef:
+        KnmConnectorWorkspace ws = <KnmConnectorWorkspace> cws
+        NoiseInfo noises = ws.output_noise
+        frequency_info_t *freq
+
+        Py_ssize_t i, j, k, h
+        Py_ssize_t port_idx
+
+    if ws.sim.signal.nhoms == 0:
+        return
+    for i in range(ws.sim.signal.optical_frequencies.size):
+        freq = &(ws.sim.signal.optical_frequencies.frequency_info[i])
+        for j in range(noises.num_nodes):
+            port_idx = -1
+            for k in range(ws.N_opt_ports):
+                if ws.onode_ids[2 * k + 1] == noises.node_info[j].idx:
+                    port_idx = k
+                    break
+            if port_idx == -1:
+                continue
+            ws.total_losses[:] = 0
+            for k in range(ws.N_opt_conns):
+                if ws.oconn_info[k].to_port_idx == port_idx:
+                    for h in range(ws.sim.signal.nhoms):
+                        ws.total_losses[h] += ws.oconn_info[k].loss[h] / 2
+            (<SubCCSView>noises.ptrs[j][freq.index]).fill_dd(ws.total_losses)

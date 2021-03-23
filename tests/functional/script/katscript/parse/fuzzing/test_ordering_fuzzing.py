@@ -1,7 +1,7 @@
 """Tests for making sure that order in katscript doesn't matter."""
 
 import pytest
-from hypothesis import given
+from hypothesis import given, settings
 from hypothesis.strategies import permutations
 from finesse.script import parse
 from .....diff import assert_models_equivalent
@@ -28,6 +28,7 @@ def reference_model():
 
 
 @given(scriptlines=permutations(SCRIPT.splitlines()))
+@settings(deadline=1000)  # See #292.
 def test_script_order_doesnt_matter(scriptlines, reference_model):
     """Test that script order does not matter.
 

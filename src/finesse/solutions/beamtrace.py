@@ -1,4 +1,4 @@
-"""Output data structure for non-utility beam trace executions."""
+"""Solution objects for beam propagations."""
 
 import logging
 import typing
@@ -46,6 +46,9 @@ class ABCDSolution(BaseSolution):
         self.__direction = direction
         self.__symbolic = symbolic
 
+    def __str__(self):
+        return str(self._M)
+
     @property
     def direction(self):
         """The plane in which this ABCD matrix was computed - 'x'
@@ -65,11 +68,11 @@ class ABCDSolution(BaseSolution):
 
     @property
     def M(self):
-        """The underlying ABCD matrix as a :class:`numpy.ndarray`.
+        """A copy of the underlying ABCD matrix as a :class:`numpy.ndarray`.
 
-        :getter: Returns the underlying ABCD matrix.
+        :getter: Returns a copy of underlying ABCD matrix.
         """
-        return self._M
+        return self._M.copy()
 
     def eval(self):
         """Evaluate the symbolic ABCD matrix.
@@ -1605,8 +1608,13 @@ class AstigmaticPropagationSolution(BaseSolution):
 
     @property
     def path_length(self):
-        """The optical path length of the traversed path."""
+        """The geometric path length of the traversed path."""
         return self.ps_x.path_length
+
+    @property
+    def overlaps(self):
+        """A dict of nodes to the qx, qy overlaps at these nodes."""
+        return {node: self.overlap(node) for node in self.nodes}
 
     def qx(self, at, which=None):
         """Tangential beam parameter at a given location of the path.
@@ -1942,11 +1950,11 @@ class BeamTraceSolution(BaseSolution):
 
     @property
     def data(self):
-        """The underlying dictionary of beam trace solution data.
+        """A copy of the underlying dictionary of beam trace solution data.
 
-        :getter: Returns the beam trace solution data; (read-only).
+        :getter: Returns the beam trace solution data. Read-only.
         """
-        return self._data
+        return self._data.copy()
 
     @property
     def data_qx(self):
@@ -1981,8 +1989,11 @@ class BeamTraceSolution(BaseSolution):
 
             return {node.i: in_q, node.o: out_q}
 
+        if isinstance(node, Connector):
+            return {n: self._data[n] for n in node.optical_nodes}
+
         raise TypeError(
-            "Expected key to be of type OpticalNode or Port "
+            "Expected key to be of type OpticalNode, Port or Connector "
             f"but got object of type: {type(node)}"
         )
 

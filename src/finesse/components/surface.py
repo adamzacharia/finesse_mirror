@@ -6,7 +6,7 @@ import numpy as np
 from ..parameter import model_parameter, Rebuild
 from ..symbols import Resolving
 from ..utilities.misc import calltracker
-from .general import Connector, NoiseGenerator
+from .general import Connector
 
 
 @model_parameter(
@@ -39,7 +39,7 @@ from .general import Connector, NoiseGenerator
 )
 @model_parameter("xbeta", "Misalignment (x)", 0.0, Rebuild.HOM, units="radians")
 @model_parameter("ybeta", "Misalignment (y)", 0.0, Rebuild.HOM, units="radians")
-class Surface(ABC, Connector, NoiseGenerator):
+class Surface(ABC, Connector):
     """Abstract optical surface interface providing an object with common properties for
     :class:`.Mirror` and :class:`.Beamsplitter` to inherit from.
 
@@ -67,7 +67,6 @@ class Surface(ABC, Connector, NoiseGenerator):
 
     def __init__(self, name, R, T, L, phi, Rc, xbeta, ybeta):
         Connector.__init__(self, name)
-        NoiseGenerator.__init__(self)
 
         # only in constructor allow setting of none of R, T, L
         # -> default to equally reflective and tranmissive with no loss

@@ -38,14 +38,6 @@ cdef class LaserConnections:
         self.ptrs.SIGFRQ_P1o = <PyObject***>self.SIGFRQ_P1o.views
         self.ptrs.SIGPHS_P1o = <PyObject***>self.SIGPHS_P1o.views
 
-cdef class LaserNoiseSources:
-    def __cinit__(self, MatrixSystemSolver mtx):
-        cdef:
-            int Nfo =  mtx.optical_frequencies.size
-
-        self.P1o = SubCCSView2DArray(Nfo, Nfo)
-        self.ptrs.P1o = <PyObject***>self.P1o.views
-
 cdef class LaserValues(BaseCValues):
     def __init__(self):
         cdef ptr_tuple_3 ptr = (&self.P, &self.phase, &self.f)
@@ -62,11 +54,10 @@ cdef class LaserWorkspace(ConnectorWorkspace):
                 refill,
                 None,
                 LaserConnections(sim.signal) if sim.signal else None,
-                LaserValues(),
-                LaserNoiseSources(sim.signal) if sim.signal else None)
+                LaserValues()
+                )
         self.v = self.values
         self.lc = self.signal.connections if sim.signal else None
-        self.ns = self.signal.noise_sources if sim.signal else None
         self.PIj_2 = PI*0.5j
 
         # indexes for beam tracing
@@ -103,7 +94,6 @@ cdef object c_laser_carrier_fill_rhs(ConnectorWorkspace cws):
     """
     cdef:
         LaserWorkspace ws = <LaserWorkspace>cws
-        double epsilon0_c = ws.sim.model_data.EPSILON0_C
 
         # Carrier laser injection
         complex_t Ein = sqrt(2 * ws.v.P / ws.sim.model_data.EPSILON0_C) * cexp(1.0j * radians(ws.v.phase))
@@ -128,7 +118,7 @@ cdef object c_laser_fill_qnoise(ConnectorWorkspace cws):
     """
     cdef:
         LaserWorkspace ws = <LaserWorkspace>cws
-        laser_noise_sources noises = <laser_noise_sources> ws.ns.ptrs
+        PyObject ***noises = ws.output_noise.ptrs
         frequency_info_t *freq
 
         # Laser quantum noise injection
@@ -137,7 +127,7 @@ cdef object c_laser_fill_qnoise(ConnectorWorkspace cws):
     for i in range(ws.sim.signal.optical_frequencies.size):
         freq = &(ws.sim.signal.optical_frequencies.frequency_info[i])
         qn = ws.sim.model_data.UNIT_VACUUM / 2 * (1 + freq.f_car[0] / ws.sim.model_data.f0)
-        (<SubCCSView>noises.P1o[freq.index][freq.index]).fill_za(qn)
+        (<SubCCSView>noises[0][freq.index]).fill_za(qn)
 
 
 laser_fill_signal = FillFuncWrapper.make_from_ptr(c_laser_fill_signal)

@@ -2,8 +2,6 @@ cimport numpy as np
 import numpy as np
 cimport cython
 
-from libc.stdlib cimport free, calloc
-
 from finesse.cymath.homs cimport in_mask
 from finesse.detectors.general import Detector
 
@@ -142,13 +140,50 @@ cdef class DetectorWorkspace(ElementWorkspace):
 cdef class MaskedDetectorWorkspace(DetectorWorkspace):
     """Specialised workspace for detectors which support masking of modes.
 
-    This workspace provides a `unmasked_mode_indices` array (only accessible from
-    other Cython code) which stores the non-masked HOM indices. The size of this
-    array is given by the attribute `num_unmasked_homs`.
+    This workspace provides attributes that are exposed to both C and Python. The
+    sections below detail how to use these for some workspace instance ``ws`` which
+    inherits from ``MaskedDetectorWorkspace``.
 
-    If the detector mask is empty (i.e. no modes are being masked) then the
-    `unmasked_mode_indices` will simply be an array from ``[0, Nhoms]`` where
-    ``Nhoms`` is the total number of modes in the simulation.
+    .. rubric:: Using via Python
+
+    The ``unmasked_indices_arr`` attribute is a :class:`numpy.ndarray`, of dtype
+    ``np.intp``, which contains the indices of modes which are not masked. One
+    may then simply loop over this array of indices to access the corresponding field
+    indices, e.g::
+
+        for k in ws.unmasked_indices_arr:
+            # Do something with k, e.g. get field at 0 Hz freq. offset
+            # at the given node for the mode index k:
+            a_0k = ws.sim.carrier.get_out_fast(ws.dc_node_id, 0, k)
+            # use a_0k for some calculation ...
+
+    .. rubric:: Using via Cython
+
+    This workspace also provides a ``unmasked_mode_indices`` pointer (only accessible
+    from other Cython code) which corresponds to the data of the ``unmasked_indices_arr``
+    NumPy array described above. The attribute ``num_unmasked_homs`` is the size of
+    this array; i.e. the number of modes which are not masked.
+
+    One may then write an optimised loop from ``[0, num_unmasked_homs)``, e.g::
+
+        cdef Py_ssize_t i, k
+        cdef complex_t a_0k
+        for i in range(ws.num_unmasked_homs):
+            k = ws.unmasked_mode_indices[i]
+            # Do something with k, e.g. get field at 0 Hz freq. offset
+            # at the given node for the mode index k:
+            a_0k = ws.sim.carrier.get_out_fast(ws.dc_node_id, 0, k)
+            # use a_0k for some calculation ...
+
+    where each ``k`` is then the index of the mode at position ``i`` in the unmasked
+    indices array.
+
+    .. note::
+
+        If the detector mask is empty (i.e. no modes are being masked) then
+        ``unmasked_indices_arr`` (and, correspondingly, ``unmasked_mode_indices``)
+        will simply be an array from ``[0, Nhoms)`` where ``Nhoms`` is the total
+        number of modes in the simulation.
     """
     def __init__(self, owner, CarrierSignalMatrixSimulation sim, values=None, *, oinfo=None):
         super().__init__(owner, sim, values, oinfo=oinfo)
@@ -157,11 +192,6 @@ cdef class MaskedDetectorWorkspace(DetectorWorkspace):
         self.has_mask = False
 
         self.setup_mask()
-
-    def __dealloc__(self):
-        if self.unmasked_mode_indices != NULL:
-            free(self.unmasked_mode_indices)
-            self.unmasked_mode_indices = NULL
 
     @cython.boundscheck(False)
     @cython.wraparound(False)
@@ -177,15 +207,14 @@ cdef class MaskedDetectorWorkspace(DetectorWorkspace):
 
         # Check if owner has the right attribute, as some non-masked detectors also own masked
         # detector workspaces, and will otherwise throw an error here
-        if hasattr(self.owner, "has_mask"):
-            self.has_mask = self.owner.has_mask
-        else:
-            self.has_mask = False
+        self.has_mask = getattr(self.owner, "has_mask", False)
+
+        cdef np.ndarray[Py_ssize_t, ndim=1, mode="c"] unmasked
         if not self.has_mask: # no mask so just copy across all mode indices
             self.num_unmasked_HOMs = self.sim.model_data.num_HOMs
-            self.unmasked_mode_indices = <Py_ssize_t*> calloc(self.num_unmasked_HOMs, sizeof(Py_ssize_t))
-            for i in range(self.num_unmasked_HOMs):
-                self.unmasked_mode_indices[i] = i
+            unmasked = np.arange(self.num_unmasked_HOMs, dtype=np.intp)
+            self.unmasked_indices_arr = unmasked
+            self.unmasked_mode_indices = &unmasked[0]
         else:
             mask = self.owner.mask
             N_mask = mask.shape[0]
@@ -197,7 +226,9 @@ cdef class MaskedDetectorWorkspace(DetectorWorkspace):
                 )
 
             self.num_unmasked_HOMs = self.sim.model_data.num_HOMs - N_mask
-            self.unmasked_mode_indices = <Py_ssize_t*> calloc(self.num_unmasked_HOMs, sizeof(Py_ssize_t))
+            unmasked = np.arange(self.num_unmasked_HOMs, dtype=np.intp)
+            self.unmasked_indices_arr = unmasked
+            self.unmasked_mode_indices = &unmasked[0]
 
             for i in range(self.sim.model_data.num_HOMs):
                 n = self.sim.model_data.homs_view[i][0]
