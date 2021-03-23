@@ -15,6 +15,7 @@ from finesse.cymath.gaussbeam cimport (
     z_q,
     z_R,
     radius_curvature,
+    defocus,
     overlap,
     transform_q,
 )
@@ -23,47 +24,26 @@ from finesse.detectors.workspace cimport (
     OutputFuncWrapper,
 )
 from finesse.components.workspace cimport ConnectorWorkspace
-from finesse.components.modal.cavity cimport CavityWorkspace
 from finesse.components.modal.space cimport SpaceWorkspace
-from finesse.simulations.base cimport NodeBeamParam
 
 from finesse.gaussian import BeamParam
 from finesse.utilities import refractive_index
 
 
-cdef enum Plane:
-    X = 0
-    Y = 1
-
-
 ### Beam Property Detector ###
 
-cpdef enum BeamProperty:
-    SIZE = 0
-    WAISTSIZE = 1
-    DISTANCE = 2
-    RAYLEIGH = 3
-    GOUY = 4
-    DIVERGENCE = 5
-    ROC = 6
-    Q = 7
 
 cdef class BPDetectorWorkspace(DetectorWorkspace):
-    cdef readonly:
-        Py_ssize_t node_index
-
-        Plane plane
-        BeamProperty detecting
-
-    cdef public:
-        double nr
-        bint q_as_bp
-
+    """Workspace for beam property calculations used by :class:`.BeamPropertyDetector`."""
     def __init__(self, owner, sim):
         super().__init__(owner, sim)
 
-        self.node_index = self.sim.carrier.node_id(owner.node)
-        self.plane = X if owner.direction == "x" else Y
+        cdef Py_ssize_t n_id = self.sim.carrier.node_id(owner.node)
+        if owner.direction == "x":
+            self.q = &self.sim.trace[n_id].qx
+        else:
+            self.q = &self.sim.trace[n_id].qy
+
         self.detecting = owner.detecting
 
         self.set_output_fn(bp_detector_output)
@@ -73,15 +53,9 @@ bp_detector_output = OutputFuncWrapper.make_from_ptr(c_bp_detector_output)
 cdef c_bp_detector_output(DetectorWorkspace dws):
     cdef:
         BPDetectorWorkspace ws = <BPDetectorWorkspace> dws
-        NodeBeamParam trace_entry = ws.sim.trace[ws.node_index]
-        complex_t q
+        complex_t q = ws.q[0]
 
         double lambda0 = ws.sim.model_data.lambda0
-
-    if ws.plane == X:
-        q = trace_entry.qx
-    else:
-        q = trace_entry.qy
 
     if ws.detecting == BeamProperty.SIZE:
         return beam_size(q, ws.nr, lambda0)
@@ -97,6 +71,8 @@ cdef c_bp_detector_output(DetectorWorkspace dws):
         return gouy(q)
     if ws.detecting == BeamProperty.ROC:
         return radius_curvature(q)
+    if ws.detecting == BeamProperty.DEFOCUS:
+        return defocus(q)
     if ws.detecting == BeamProperty.Q:
         if not ws.q_as_bp:
             return q
@@ -106,107 +82,107 @@ cdef c_bp_detector_output(DetectorWorkspace dws):
 
 ### Cavity Detector ###
 
-cpdef enum CavityProperty:
-    LENGTH = 0
-    RTGOUY = 1
-    LOSS = 2
-    FINESSE = 3
-    FSR = 4
-    FWHM = 5
-    POLE = 6
-    MODESEP = 7
-    EIGENMODE = 8
-    STABILITY = 9
-    RESOLUTION = 10
-    W = 11
-    W0 = 12
-    Z = 13
-    SOURCEROC = 14
-    TAU = 15
-    ABCD = 16
 
 cdef class CPDetectorWorkspace(DetectorWorkspace):
-    cdef readonly:
-        Py_ssize_t node_index
-
-        Plane plane
-        CavityProperty detecting
-
-        CavityWorkspace cav_ws
-
-    cdef public:
-        double nr
-        bint q_as_bp
-
+    """Workspace for cavity property calculations, used by :class:`.CavityPropertyDetector`,
+    for properties which do not rely on the cavity eigenmode."""
     def __init__(self, owner, sim):
         super().__init__(owner, sim)
 
         self.cav_ws = self.sim.cavity_workspaces[owner.cavity]
-        self.node_index = self.sim.carrier.node_id(owner.cavity.source)
-        self.plane = X if owner.direction == "x" else Y
         self.detecting = owner.detecting
 
-        # If a property which doesn't depend on valid beam parameters is being
-        # detected then set self.ignore_sim_mask to True so that it still
-        # gets computed when an invalid trace point is encountered
-        self.ignore_sim_mask = not self.owner.needs_trace
+        # Set the target ptr
+        if self.detecting == CavityProperty.LENGTH:
+            self.target = &self.cav_ws.length
+        if self.detecting == CavityProperty.LOSS:
+            self.target = &self.cav_ws.loss
+        if self.detecting == CavityProperty.FINESSE:
+            self.target = &self.cav_ws.finesse
+        if self.detecting == CavityProperty.FSR:
+            self.target = &self.cav_ws.fsr
+        if self.detecting == CavityProperty.FWHM:
+            self.target = &self.cav_ws.fwhm
+        if self.detecting == CavityProperty.POLE:
+            self.target = &self.cav_ws.pole
+        if self.detecting == CavityProperty.TAU:
+            self.target = &self.cav_ws.tau
+        if self.detecting == CavityProperty.RTGOUY:
+            if owner.direction == "x":
+                self.target = &self.cav_ws.rt_gouy_x
+            else:
+                self.target = &self.cav_ws.rt_gouy_y
+        if self.detecting == CavityProperty.MODESEP:
+            if owner.direction == "x":
+                self.target = &self.cav_ws.Df_x
+            else:
+                self.target = &self.cav_ws.Df_y
+        if self.detecting == CavityProperty.STABILITY:
+            if owner.direction == "x":
+                self.target = &self.cav_ws.gx
+            else:
+                self.target = &self.cav_ws.gy
+        if self.detecting == CavityProperty.RESOLUTION:
+            if owner.direction == "x":
+                self.target = &self.cav_ws.Sx
+            else:
+                self.target = &self.cav_ws.Sy
+
+        # None of the properties detectable by this workspace require
+        # valid beam traces so mark it as ok to compute outputs for
+        # invalid trace data points
+        self.ignore_sim_mask = True
 
         self.set_output_fn(cp_detector_output)
 
-
 cp_detector_output = OutputFuncWrapper.make_from_ptr(c_cp_detector_output)
 cdef c_cp_detector_output(DetectorWorkspace dws):
-    cdef:
-        CPDetectorWorkspace ws = <CPDetectorWorkspace> dws
-        complex_t q
+    cdef CPDetectorWorkspace ws = <CPDetectorWorkspace> dws
 
+    # Need to handle round-trip ABCD differently for the moment
+    # as this should return the NumPy array of the matrix
+    if ws.detecting == CavityProperty.ABCD:
+        if ws.owner.direction == "x":
+            return ws.cav_ws.abcd_x.base.copy()
+
+        return ws.cav_ws.abcd_y.base.copy()
+
+    # Convert to degrees first if detecting round-trip Gouy phase
+    if ws.detecting == CavityProperty.RTGOUY:
+        return degrees(ws.target[0])
+
+    return ws.target[0]
+
+
+cdef class CPDetectorModeWorkspace(DetectorWorkspace):
+    """Workspace for cavity property calculations, used by :class:`.CavityPropertyDetector`,
+    for properties which rely on the cavity eigenmode."""
+    def __init__(self, owner, sim):
+        super().__init__(owner, sim)
+
+        self.detecting = owner.detecting
+
+        cdef CavityWorkspace cav_ws = self.sim.cavity_workspaces[owner.cavity]
+        # Set the q ptr to cav_ws eigenmode of relevant plane
+        if owner.direction == "x":
+            self.q = &cav_ws.qx
+            self.is_stable = &cav_ws.is_stable_x
+        else:
+            self.q = &cav_ws.qy
+            self.is_stable = &cav_ws.is_stable_y
+
+        self.set_output_fn(cp_detector_mode_output)
+
+cp_detector_mode_output = OutputFuncWrapper.make_from_ptr(c_cp_detector_mode_output)
+cdef c_cp_detector_mode_output(DetectorWorkspace dws):
+    cdef:
+        CPDetectorModeWorkspace ws = <CPDetectorModeWorkspace> dws
+
+        complex_t q = ws.q[0]
         double lambda0 = ws.sim.model_data.lambda0
 
-    if ws.detecting == CavityProperty.LENGTH:
-        return ws.cav_ws.length
-    if ws.detecting == CavityProperty.LOSS:
-        return ws.cav_ws.loss
-    if ws.detecting == CavityProperty.FINESSE:
-        return ws.cav_ws.finesse
-    if ws.detecting == CavityProperty.FSR:
-        return ws.cav_ws.fsr
-    if ws.detecting == CavityProperty.FWHM:
-        return ws.cav_ws.fwhm
-    if ws.detecting == CavityProperty.POLE:
-        return ws.cav_ws.pole
-    if ws.detecting == CavityProperty.TAU:
-        return ws.cav_ws.tau
-    if ws.detecting == CavityProperty.ABCD:
-        if ws.plane == X:
-            return ws.cav_ws.abcd_x.base.copy()
-        return ws.cav_ws.abcd_y.base.copy()
-    if ws.detecting == CavityProperty.RTGOUY:
-        if ws.plane == X:
-            return degrees(ws.cav_ws.rt_gouy_x)
-        return degrees(ws.cav_ws.rt_gouy_y)
-    if ws.detecting == CavityProperty.MODESEP:
-        if ws.plane == X:
-            return ws.cav_ws.Df_x
-        return ws.cav_ws.Df_y
-    if ws.detecting == CavityProperty.STABILITY:
-        if ws.plane == X:
-            return ws.cav_ws.gx
-        return ws.cav_ws.gy
-    if ws.detecting == CavityProperty.RESOLUTION:
-        if ws.plane == X:
-            return ws.cav_ws.Sx
-        return ws.cav_ws.Sy
-
-    if (
-        (ws.plane == X and not ws.cav_ws.is_stable_x) or
-        (ws.plane == Y and not ws.cav_ws.is_stable_y)
-    ):
+    if not ws.is_stable[0]:
         return np.nan
-
-    if ws.plane == X:
-        q = ws.cav_ws.qx
-    else:
-        q = ws.cav_ws.qy
 
     if ws.detecting == CavityProperty.EIGENMODE:
         if not ws.q_as_bp:
@@ -225,43 +201,31 @@ cdef c_cp_detector_output(DetectorWorkspace dws):
 
 ### Astigmatism Detector ###
 
-cdef class AstigmatismDetectorWorkspace(DetectorWorkspace):
-    cdef readonly:
-        Py_ssize_t node_index
 
+cdef class AstigmatismDetectorWorkspace(DetectorWorkspace):
+    """Workspace for node astigmatism calculations used by :class:`.AstigmatismDetector`."""
     def __init__(self, owner, sim):
         super().__init__(owner, sim)
-        self.node_index = self.sim.carrier.node_id(owner.node)
+
+        cdef Py_ssize_t n_id = self.sim.carrier.node_id(owner.node)
+        self.qx = &self.sim.trace[n_id].qx
+        self.qy = &self.sim.trace[n_id].qy
 
         self.set_output_fn(astig_detector_output)
 
 astig_detector_output = OutputFuncWrapper.make_from_ptr(c_astig_detector_output)
 cdef c_astig_detector_output(DetectorWorkspace dws):
-    cdef:
-        AstigmatismDetectorWorkspace ws = <AstigmatismDetectorWorkspace> dws
-        NodeBeamParam trace_entry = ws.sim.trace[ws.node_index]
-        complex_t qx, qy
+    cdef AstigmatismDetectorWorkspace ws = <AstigmatismDetectorWorkspace> dws
 
-    qx = trace_entry.qx
-    qy = trace_entry.qy
-
-    return 1.0 - overlap(qx, qy)
+    return 1.0 - overlap(ws.qx[0], ws.qy[0])
 
 
 ### Mode Mismatch Detector ###
 
+
 cdef class ModeMismatchDetectorWorkspace(DetectorWorkspace):
-    cdef readonly:
-        Py_ssize_t node1_index
-        Py_ssize_t node2_index
-        double nr1
-        double nr2
-
-        int pscale
-        Plane plane
-    cdef:
-        const double[:, ::1] abcd
-
+    """Workspace for mode mismatch (at a node coupling) calculations
+    used by :class:`.ModeMismatchDetector`."""
     def __init__(self, owner, sim):
         super().__init__(owner, sim)
 
@@ -281,13 +245,19 @@ cdef class ModeMismatchDetectorWorkspace(DetectorWorkspace):
                 f"with the component of name {comp.name}"
             )
 
-        self.node1_index = self.sim.carrier.node_id(node1)
-        self.node2_index = self.sim.carrier.node_id(node2)
         self.nr1 = refractive_index(node1)
         self.nr2 = refractive_index(node2)
 
+        cdef Py_ssize_t n1_id = self.sim.carrier.node_id(node1)
+        cdef Py_ssize_t n2_id = self.sim.carrier.node_id(node2)
+        if owner.direction == "x":
+            self.q1 = &self.sim.trace[n1_id].qx
+            self.q2 = &self.sim.trace[n2_id].qx
+        else:
+            self.q1 = &self.sim.trace[n1_id].qy
+            self.q2 = &self.sim.trace[n2_id].qy
+
         self.pscale = 100 if owner.in_percent else 1
-        self.plane = X if owner.direction == "x" else Y
 
         p1name, p2name = node1.port.name, node2.port.name
         # First case is if connector ws has single abcd
@@ -311,57 +281,40 @@ cdef class ModeMismatchDetectorWorkspace(DetectorWorkspace):
 
         self.set_output_fn(mode_mismatch_detector_output)
 
-
 mode_mismatch_detector_output = OutputFuncWrapper.make_from_ptr(c_mode_mismatch_detector_output)
 @cython.boundscheck(False)
 @cython.wraparound(False)
 @cython.initializedcheck(False)
 cdef c_mode_mismatch_detector_output(DetectorWorkspace dws):
-    cdef:
-        ModeMismatchDetectorWorkspace ws = <ModeMismatchDetectorWorkspace> dws
-        NodeBeamParam bp1 = ws.sim.trace[ws.node1_index]
-        NodeBeamParam bp2 = ws.sim.trace[ws.node2_index]
-        complex_t q1, q2
-        complex_t q1p
+    cdef ModeMismatchDetectorWorkspace ws = <ModeMismatchDetectorWorkspace> dws
 
-    if ws.plane == Plane.X:
-        q1 = bp1.qx
-        q2 = bp2.qx
-    else:
-        q1 = bp1.qy
-        q2 = bp2.qy
-
-    q1p = transform_q(ws.abcd, q1, ws.nr1, ws.nr2)
-
-    return ws.pscale * (1.0 - overlap(q1p, q2))
+    cdef complex_t q1_matched = transform_q(ws.abcd, ws.q1[0], ws.nr1, ws.nr2)
+    return ws.pscale * (1.0 - overlap(q1_matched, ws.q2[0]))
 
 
 ### Accumulated Gouy Phase Detector ###
 
-cdef class GouyDetectorWorkspace(DetectorWorkspace):
-    cdef double** gouy_targets
-    cdef Py_ssize_t N
 
+cdef class GouyDetectorWorkspace(DetectorWorkspace):
+    """Workspace for accumulated Gouy phase calculations used by :class:`.Gouy`."""
     def __init__(self, owner, sim):
         super().__init__(owner, sim)
 
         cdef list spaces = owner.spaces
-        self.N = len(spaces)
+        self.Nspaces = len(spaces)
 
-        self.gouy_targets = <double**> calloc(self.N, sizeof(double*))
+        self.gouy_targets = <double**> calloc(self.Nspaces, sizeof(double*))
         if self.gouy_targets == NULL:
             raise MemoryError()
 
-        cdef Plane plane = X if owner.direction == "x" else Y
-
         cdef SpaceWorkspace sws
         cdef Py_ssize_t i, j
-        for i in range(self.N):
+        for i in range(self.Nspaces):
             space = spaces[i]
             for ws in sim.workspaces:
                 if ws.owner is space:
                     sws = <SpaceWorkspace> ws
-                    if plane == X:
+                    if owner.direction == "x":
                         self.gouy_targets[i] = &(sws.sv.gouy_x)
                     else:
                         self.gouy_targets[i] = &(sws.sv.gouy_y)
@@ -381,7 +334,6 @@ cdef class GouyDetectorWorkspace(DetectorWorkspace):
             free(self.gouy_targets)
             self.gouy_targets = NULL
 
-
 acc_gouy_detector_output = OutputFuncWrapper.make_from_ptr(c_acc_gouy_detector_output)
 cdef c_acc_gouy_detector_output(DetectorWorkspace dws):
     cdef:
@@ -390,7 +342,7 @@ cdef c_acc_gouy_detector_output(DetectorWorkspace dws):
         Py_ssize_t i
         double acc = 0.0
 
-    for i in range(ws.N):
+    for i in range(ws.Nspaces):
         acc += ws.gouy_targets[i][0]
 
     return acc

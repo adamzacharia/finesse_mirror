@@ -2,7 +2,11 @@ import numpy as np
 
 from finesse.components import Cavity
 from finesse.detectors.general import Detector
-from finesse.detectors.compute.gaussian import CPDetectorWorkspace, CavityProperty
+from finesse.detectors.compute.gaussian import (
+    CPDetectorWorkspace,
+    CPDetectorModeWorkspace,
+    CavityProperty,
+)
 from finesse.utilities import refractive_index
 
 
@@ -163,7 +167,11 @@ class CavityPropertyDetector(Detector):
             self.__cavity = cavity
 
     def _get_workspace(self, sim):
-        ws = CPDetectorWorkspace(self, sim)
-        ws.nr = refractive_index(self.cavity.source)
-        ws.q_as_bp = self.q_as_bp
+        if self.needs_trace:
+            ws = CPDetectorModeWorkspace(self, sim)
+            ws.nr = refractive_index(self.cavity.source)
+            ws.q_as_bp = self.q_as_bp
+        else:
+            ws = CPDetectorWorkspace(self, sim)
+
         return ws
