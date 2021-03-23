@@ -1,6 +1,6 @@
 """Kat file parser expression parsing fuzzing tests."""
 
-from hypothesis import given, note, assume
+from hypothesis import given, settings, note, assume
 from ......util import recursive_expressions
 
 
@@ -10,6 +10,7 @@ ALLOWED_ERRORS = ["can't take floor of complex number.", "complex exponentiation
 
 
 @given(value=recursive_expressions())
+@settings(deadline=1000)  # See #292.
 def test_expression_fuzzing(fuzz_value_parse_compare, value):
     note(f"Expression: {value}")
 
