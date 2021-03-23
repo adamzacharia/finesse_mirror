@@ -21,7 +21,7 @@ def simple_laser_model():
     return IFO
 
 
-@pytest.mark.parametrize("target", ("w", "rc",))
+@pytest.mark.parametrize("target", ("w", "rc", "s"))
 @pytest.mark.parametrize("lambda0", (1064e-9, 1550e-9))
 @pytest.mark.parametrize("direction", ("x", "y", "xy"))
 def test_beamsizes_rocs_defocuses(
@@ -62,6 +62,9 @@ def test_beamsizes_rocs_defocuses(
     # Rc(z) = z * (1 + (zr / z)**2)
     elif target == "rc":
         expect = ZS * (1 + (ZRS / ZS) ** 2)
+    # S(z) = z / (z**2 + zr**2)
+    elif target == "s":
+        expect = ZS / (ZS ** 2 + ZRS ** 2)
 
     out = x2axis(
         IFO.reduce_get_attr(f"gL0.w0{d}"),

@@ -15,6 +15,7 @@ from finesse.cymath.gaussbeam cimport (
     z_q,
     z_R,
     radius_curvature,
+    defocus,
     overlap,
     transform_q,
 )
@@ -73,6 +74,8 @@ cdef c_bp_detector_output(DetectorWorkspace dws):
         return gouy(q)
     if ws.detecting == BeamProperty.ROC:
         return radius_curvature(q)
+    if ws.detecting == BeamProperty.DEFOCUS:
+        return defocus(q)
     if ws.detecting == BeamProperty.Q:
         if not ws.q_as_bp:
             return q

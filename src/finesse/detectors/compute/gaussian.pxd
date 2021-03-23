@@ -15,6 +15,7 @@ cpdef enum BeamProperty:
     DIVERGENCE = 5
     ROC = 6
     Q = 7
+    DEFOCUS = 8
 
 cdef class BPDetectorWorkspace(DetectorWorkspace):
     cdef readonly:
