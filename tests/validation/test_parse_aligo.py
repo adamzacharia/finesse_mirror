@@ -147,3 +147,21 @@ def test_run_aligo_noxaxis(aligo_katcode):
     model = finesse.Model()
     model.parse(aligo_katcode)
     model.run()
+
+
+def test_SRC_PRC_length_symbols(aligo_katcode):
+    model = finesse.Model()
+    model.parse(aligo_katcode)
+    path = model.path('PRM.p2.o', 'ITMX.p1.i')
+    LPRCX = sum(s.L*s.nr for s in path.spaces).eval()
+    path = model.path('PRM.p2.o', 'ITMY.p1.i')
+    LPRCY = sum(s.L*s.nr for s in path.spaces).eval()
+    assert((LPRCX+LPRCY)/2 == model.lPRC.value.eval())
+
+    path = model.path('SRM.p1.o', 'ITMX.p1.i')
+    LSRCX = sum(s.L*s.nr for s in path.spaces).eval()
+    path = model.path('SRM.p1.o', 'ITMY.p1.i')
+    LSRCY = sum(s.L*s.nr for s in path.spaces).eval()
+    assert((LSRCX+LSRCY)/2 == model.lSRC.value.eval())
+
+    
