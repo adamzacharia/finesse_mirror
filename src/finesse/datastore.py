@@ -1,7 +1,8 @@
 """Finesse datastore tools.
 
-The datastore is intended for objects that should be cached during the execution of the current
-Python kernel. Code typically uses this instead of the more bug-prone singleton pattern (see #260).
+The datastore is intended for objects that should be cached during the execution of the
+current Python kernel. Code typically uses this instead of the more bug-prone singleton
+pattern (see #260).
 """
 
 _DATASTORE = {}
@@ -20,3 +21,11 @@ def init_singleton(cls, *args, **kwargs):
     if cls not in _DATASTORE:
         _DATASTORE[cls] = cls(*args, **kwargs)
     return _DATASTORE[cls]
+
+
+def has_singleton(cls):
+    return cls in _DATASTORE
+
+
+def invalidate_singleton(cls):
+    invalidate(cls)

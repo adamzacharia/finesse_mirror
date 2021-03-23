@@ -11,14 +11,13 @@ import numpy as np
 
 
 def calltracker(func):
-    """Decorator used for keeping track of whether the
-    current state is inside the decorated function or not.
+    """Decorator used for keeping track of whether the current state is inside the
+    decorated function or not.
 
-    Sets an attribute `has_been_called` on the function which
-    gets switched on when the function is being executed and
-    switched off after the function has returned. This allows
-    you to query ``func.has_been_called`` for determining whether
-    the code being executed has been called from within `func`.
+    Sets an attribute `has_been_called` on the function which gets switched on when the
+    function is being executed and switched off after the function has returned. This
+    allows you to query ``func.has_been_called`` for determining whether the code being
+    executed has been called from within `func`.
     """
 
     @functools.wraps(func)
@@ -86,8 +85,8 @@ def pairwise(iterable):
 
 
 def find(x, value):
-    """Finds `value` in the list `x` and returns its index, returning
-    `None` if `value` is not in the list."""
+    """Finds `value` in the list `x` and returns its index, returning `None` if `value`
+    is not in the list."""
     try:
         return x.index(value)
     except ValueError:
@@ -186,7 +185,8 @@ def changed_params(subs: dict):
 
 @contextmanager
 def opened_file(fobj, mode):
-    """Get an open file regardless of whether a string or an already open file is passed.
+    """Get an open file regardless of whether a string or an already open file is
+    passed.
 
     Parameters
     ----------
@@ -232,7 +232,7 @@ def opened_file(fobj, mode):
 
 
 @contextmanager
-def logs(logger=None, level=None, handler=None, tracebacks=None):
+def logs(logger=None, level=None, handler=None, jupyter_tracebacks=None):
     """Print log messages issued in the encapsulated context.
 
     Parameters
@@ -241,18 +241,19 @@ def logs(logger=None, level=None, handler=None, tracebacks=None):
         The logger to print log messages for; defaults to the root Finesse logger.
 
     level : str or int, optional
-        The minimum log levels to print. The standard log levels "debug", "info", "warning", "error"
-        and "critical" are supported, as are their corresponding level numbers (see
-        :py:mod:`logging`).
+        The minimum log levels to print. The standard log levels "debug", "info",
+        "warning", "error" and "critical" are supported, as are their corresponding
+        level numbers (see :py:mod:`logging`).
 
     handler : :py:class:`logging.Handler`, optional
-        The log handler to use. If not specified, defaults to a :py:class:`logging.StreamHandler`
-        printing to `stderr`.
+        The log handler to use. If not specified, defaults to a
+        :py:class:`logging.StreamHandler` printing to `stderr`.
 
-    tracebacks : bool, optional
-        Whether to show full tracebacks for :class:`parsing errors <.KatParserError>` raised within
-        the encapsulated context. Defaults to `None`, which leaves the current value (which is by
-        default determined by the environment in which Finesse is running) unchanged.
+    jupyter_tracebacks : bool, optional
+        Whether to show full Jupyter tracebacks for :class:`parsing errors
+        <.KatParserError>` raised within the encapsulated context. Defaults to `None`,
+        which leaves the current value (which is by default determined by the
+        environment in which Finesse is running) unchanged.
 
     Examples
     --------
@@ -284,8 +285,8 @@ def logs(logger=None, level=None, handler=None, tracebacks=None):
 
         logger.setLevel(level)
 
-    if tracebacks is not None:
-        old_tracebacks = show_tracebacks(tracebacks)
+    if jupyter_tracebacks is not None:
+        old_tracebacks = show_tracebacks(jupyter_tracebacks)
 
     log_format = config_instance()["logging"]["log_format"]
 

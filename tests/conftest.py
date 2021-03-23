@@ -29,11 +29,11 @@ def pytest_configure(config):
 @pytest.fixture(autouse=True)
 def test_setup_and_teardown():
     """Fixture that runs before and after all tests."""
-    from finesse.config import configure
+    from finesse.config import autoconfigure
     from finesse.datastore import invalidate
 
     # Reset to default configuration.
-    configure()
+    autoconfigure()
 
     # Run the test.
     yield

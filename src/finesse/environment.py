@@ -42,18 +42,18 @@ def is_interactive():
 
 
 def show_tracebacks(show_tb=None):
-    """Get or set whether to show tracebacks in full form or just as a single error message.
+    """Get or set whether to show tracebacks in Jupyter/IPython in full form or just as
+    a single error message.
 
     Parameters
     ----------
-    show_tb : bool, optional
-        Set whether to show tracebacks; defaults to None, which doesn't change the current setting.
+    show_tb : bool, optional Set whether to show tracebacks; defaults to None, which
+        doesn't change the current setting.
 
     Returns
     -------
-    bool
-        The current setting value (if `show_tb` was not set) or the previous setting value (if
-        `show_tb` was set).
+    bool The current setting value (if `show_tb` was not set) or the previous setting
+        value (if `show_tb` was set).
     """
     tb = traceback_handler_instance()
     previous = tb.show_tb
@@ -71,11 +71,12 @@ def tb():
 class _TracebackHandler:
     """Handler for user errors during parse and build.
 
-    This detects the environment within which the user is running Finesse - either a normal Python
-    terminal or script or within IPython or JupyterLab. Depending on the environment, either
-    complete tracebacks are shown or else only the error message.
+    This detects the environment within which the user is running Finesse - either a
+    normal Python terminal or script or within IPython or JupyterLab. Depending on the
+    environment, either complete tracebacks are shown or else only the error message.
 
-    The behaviour of this handler can be configured globally using :func:`.show_tracebacks`.
+    The behaviour of this handler can be configured globally using
+    :func:`.show_tracebacks`.
 
     Do not instantiate this class directly; use :func:`traceback_handler_instance`.
     """
