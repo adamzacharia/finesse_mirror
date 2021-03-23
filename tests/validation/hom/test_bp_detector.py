@@ -1,3 +1,5 @@
+"""Tests of beam property detection against analytics."""
+
 import numpy as np
 from numpy.testing import assert_allclose
 import pytest
@@ -21,14 +23,16 @@ def simple_laser_model():
     return IFO
 
 
-@pytest.mark.parametrize("target", ("w", "rc", "s"))
+@pytest.mark.parametrize(
+    "target", ("w0", "z", "q", "w", "rc", "s", "zr", "gouy", "div")
+)
 @pytest.mark.parametrize("lambda0", (1064e-9, 1550e-9))
 @pytest.mark.parametrize("direction", ("x", "y", "xy"))
-def test_beamsizes_rocs_defocuses(
+def test_beam_properties_with_gauss_scan(
     simple_laser_model: Model, target, lambda0, direction
 ):
-    """Test detection of beam size, RoC and defocus as function of w0 and z of the input
-    beam parameter, against analytics."""
+    """Test detection of each beam property against analytics by scanning over w0[x|y],
+    z[x|y] of an input beam parameter."""
     IFO = simple_laser_model
     IFO.lambda0 = lambda0
     if direction == "xy":
@@ -56,15 +60,25 @@ def test_beamsizes_rocs_defocuses(
     W0S, ZS = np.meshgrid(w0s, zs)
     ZRS = np.pi * W0S ** 2 / IFO.lambda0
 
-    # w(z) = w0 * sqrt(1 + (z / zr)**2)
-    if target == "w":
-        expect = W0S * np.sqrt(1 + (ZS / ZRS) ** 2)
-    # Rc(z) = z * (1 + (zr / z)**2)
-    elif target == "rc":
-        expect = ZS * (1 + (ZRS / ZS) ** 2)
-    # S(z) = z / (z**2 + zr**2)
-    elif target == "s":
-        expect = ZS / (ZS ** 2 + ZRS ** 2)
+    analytics = {
+        "w0": lambda _W0S, _ZS, _ZRS: _W0S,
+        "z": lambda _W0S, _ZS, _ZRS: _ZS,
+        # q(z) = z + 1j * zr
+        "q": lambda _W0S, _ZS, _ZRS: _ZS + 1j * _ZRS,
+        # w(z) = w0 * sqrt(1 + (z / zr)**2)
+        "w": lambda _W0S, _ZS, _ZRS: _W0S * np.sqrt(1 + (_ZS / _ZRS) ** 2),
+        # Rc(z) = z * (1 + (zr / z)**2)
+        "rc": lambda _W0S, _ZS, _ZRS: _ZS * (1 + (_ZRS / _ZS) ** 2),
+        # S(z) = z / (z**2 + zr**2)
+        "s": lambda _W0S, _ZS, _ZRS: _ZS / (_ZS ** 2 + _ZRS ** 2),
+        # zr = pi * w0**2 / lambda
+        "zr": lambda _W0S, _ZS, _ZRS: _ZRS,
+        # psi(z) = atan(z / zr),
+        "gouy": lambda _W0s, _ZS, _ZRS: np.arctan2(_ZS, _ZRS),
+        # Theta \approx lambda / (pi * w0)
+        "div": lambda _W0S, _ZS, _ZRS: IFO.lambda0 / (np.pi * _W0S),
+    }
+    expect = analytics[target](W0S, ZS, ZRS)
 
     out = x2axis(
         IFO.reduce_get_attr(f"gL0.w0{d}"),

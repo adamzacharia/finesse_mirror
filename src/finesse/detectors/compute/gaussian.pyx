@@ -29,9 +29,6 @@ from finesse.components.modal.space cimport SpaceWorkspace
 from finesse.gaussian import BeamParam
 from finesse.utilities import refractive_index
 
-cdef extern from "constants.h":
-    double complex COMPLEX_0
-
 
 ### Beam Property Detector ###
 
