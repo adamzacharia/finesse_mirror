@@ -9,10 +9,10 @@ import textwrap
 from functools import reduce
 from collections import defaultdict
 import numpy as np
+from tabulate import tabulate
 
 import finesse
 from finesse.exceptions import ParameterLocked
-from finesse.solutions import BaseSolution
 from finesse.analysis.runners import run_axes_scan
 from finesse.solutions import ArraySolution
 from finesse.parameter import Parameter
@@ -1052,6 +1052,274 @@ class FrequencyResponse(Action):
         memo["changing_parameters"].append("fsig.f")
         memo["keep_nodes"].extend(self.inputs)
         memo["keep_nodes"].extend(self.outputs)
+
+
+class OptimiseRFReadoutPhaseDCSolution(BaseSolution):
+    pass
+
+
+class OptimiseRFReadoutPhaseDC(Action):
+    """This optimises the demodulation phase of ReadoutRF elements relative to some 
+    DegreeOfFreedom. This optimises the phases so that the ReadoutRF in-phase signal
+    will optimally sense the provided DegreeOfFreedom. 
+    
+    The phases are optimised by calculating the DC response of the readouts.
+    
+    This Action changes the state of the model.
+    
+    Parameters
+    ----------
+    args
+        Pairs of DegreesOfFreedom and ReadoutRF elements, or pairs of their names.
+    d_dof : float, optional
+        The small offset applied to the DOFs to compute the gradients of the error
+        signals.
+    
+    Example
+    -------
+    Here we optimise REFL9 I and AS45 I to sense CARM and DARM optimially:
+    >>> sol = OptimiseRFReadoutPhaseDC("CARM", "REFL9", "DARM", "AS45").run(aligo)
+    """
+    def __init__(self, *args, d_dof=1e-9, name="optimise_demod_phases_dc"):
+        super().__init__(name)
+        self.args = args
+        self.dofs = args[::2]
+        self.readouts = args[1::2]
+        self.d_dof = d_dof
+        
+        if len(self.dofs) != len(self.readouts):
+            raise ValueError("Pairs of Degrees of freedoms and readouts must be provided")
+        
+    def _do(self, state):
+        Idws = tuple(
+            next(
+                filter(lambda x: x.oinfo.name == rd+"_I", state.sim.readout_workspaces),
+                None,
+            )
+            for rd in self.readouts
+        )
+        Qdws = tuple(
+            next(
+                filter(lambda x: x.oinfo.name == rd+"_Q", state.sim.readout_workspaces),
+                None,
+            )
+            for rd in self.readouts
+        )
+        dcs = tuple(
+            state.model.reduce_get_attr(f"{dof}.DC") for dof in self.dofs
+        )
+        
+        N = len(self.dofs)
+        sol = OptimiseRFReadoutPhaseDCSolution(self.name)
+        sol.Ivals = np.zeros((N, 2), dtype=complex)
+        sol.Qvals = np.zeros((N, 2), dtype=complex)
+        # Here we compute the gradient of the error signals
+        # with respect to some DOF change
+        for i in range(N):
+            dcs[i].value -= self.d_dof
+            state.sim.run_carrier()
+            sol.Ivals[i, 0] = Idws[i].get_output()
+            sol.Qvals[i, 0] = Qdws[i].get_output()
+            dcs[i].value += 2*self.d_dof
+            state.sim.run_carrier()
+            sol.Ivals[i, 1] = Idws[i].get_output()
+            sol.Qvals[i, 1] = Qdws[i].get_output()
+            # reset value
+            dcs[i].value -= self.d_dof
+        # Compute the gradients in both I and Q
+        sol.Igradients = (sol.Ivals[:,1]- sol.Ivals[:,0])/2e-6
+        sol.Qgradients = (sol.Qvals[:,1]- sol.Qvals[:,0])/2e-6
+        # We can use the complex angle to compute how much to change the
+        # demod phase by to optimise it
+        sol.add_degrees = np.angle(sol.Igradients + 1j*sol.Qgradients, deg=True)
+        for i in range(N):
+            param = state.model.reduce_get_attr(f"{self.readouts[i]}.phase")
+            param.value += sol.add_degrees[i]
+            
+        return sol
+        
+    def _requests(self, model, memo, first=True):
+        memo['changing_parameters'].extend((f"{_}.DC" for _ in self.dofs))
+        memo['changing_parameters'].extend((f"{_}.phase" for _ in self.readouts))
+        return memo
+
+
+class SensingMatrixDCSolution(BaseSolution):
+    """The raw sensing matrix information can be accessed using the
+    `SensingMatrixDCSolution.out` member. This is a complex-valued array with
+    dimensions (DOFs, Readouts), which are accessible via `SensingMatrixDCSolution.dofs`
+    and `SensingMatrixDCSolution.readouts`.
+    
+    A table can be printed using `SensingMatrixDCSolution.display`.
+    
+    Polar plot can be generated usin `SensingMatrixDCSolution.plot`
+    
+    Printing `SensingMatrixDCSolution` will show an ASCII table of the data.
+    """
+    
+    def display(self, dofs=None, readouts=None, tablefmt='html', floatfmt=".2G"):
+        """Displays a HTML table of the sensing matrix.
+        
+        Note
+        ----
+        Only works when called from an IPython environmeny with the `display`
+        method available.
+        
+        Parameters
+        ----------
+        dofs : iterable[str], optional
+            Names of degrees of freedom to show, defaults to all if None
+        readouts : iterable[str], optional
+            Names of readouts to show, defaults to all if None
+        """
+        from tabulate import tabulate
+        B, dofs, readouts = self.matrix_data(dofs, readouts)
+        if tablefmt == 'html':
+            display(tabulate(B, headers=readouts, showindex=dofs, tablefmt=tablefmt, floatfmt=floatfmt))
+        else:
+            print(tabulate(B, headers=readouts, showindex=dofs, tablefmt=tablefmt, floatfmt=floatfmt))
+            
+    def __str__(self):
+        B, dofs, readouts = self.matrix_data()
+        return tabulate(B, headers=readouts, showindex=dofs, tablefmt='fancy_grid', floatfmt=".2G")
+    
+    def matrix_data(self, dofs=None, readouts=None):
+        """Generates a sensing matrix table.
+        
+        Parameters
+        ----------
+        dofs : iterable[str], optional
+            Names of degrees of freedom to show, defaults to all if None
+        readouts : iterable[str], optional
+            Names of readouts to show, defaults to all if None
+            
+        Returns
+        -------
+        matrix : 2D numpy array, complex
+        dofs : list[str]
+        readouts: list[str]
+        """
+        from tabulate import tabulate
+        dofs = dofs or self.dofs
+        readouts = readouts or self.readouts
+        dofs = np.atleast_1d(dofs)
+        readouts = np.atleast_1d(readouts)
+        hdrs = tuple(rd+iq for rd in readouts for iq in ('_I', '_Q'))
+        sl1 = tuple(sol.dofs.index(_) for _ in dofs)
+        sl2 = tuple(sol.readouts.index(_) for _ in readouts)
+        # Reshaping so that we have extra columns with I and Q signals
+        A = sol.out[sl1, :][:, sl2]
+        Nr, Nc = A.shape
+        B = np.zeros(2 * Nr * Nc)
+        B[0::2] = A.real.flat
+        B[1::2] = A.imag.flat
+        B = B.reshape(Nr, 2 * Nc)
+        return B, dofs.tolist(), hdrs
+    
+    def plot(self, Nrows, Ncols, figsize=(6, 5), *, dofs=None, readouts=None):
+        dofs = np.atleast_1d(dofs or self.dofs)
+        readouts = np.atleast_1d(readouts or self.readouts)
+
+        fig, axs = plt.subplots(Nrows, Ncols, figsize=figsize, subplot_kw={'projection': 'polar'}, squeeze=False)
+        axs = axs.flatten()
+        for idx in range(len(readouts)):
+            dof_idxs = tuple(sol.dofs.index(_) for _ in dofs)
+            _ax = axs[idx]
+            A = self.out[dof_idxs, idx]
+
+            _ax.set_theta_zero_location('E')
+            r_lim = (np.log10(np.abs(A)).min()-1, np.log10(np.abs(A)).max())
+            _ax.set_ylim(r_lim[0], r_lim[1]+1)
+            _ax.set_yticklabels([])
+
+            theta = np.angle(A)
+            r = np.log10(np.abs(A))
+            _ax.plot((theta,theta), (r_lim[0]*np.ones_like(r), r), marker='D', markersize=5)
+            _ax.set_title(self.readouts[idx]);
+        _ax.legend(self.dofs, loc='best', bbox_to_anchor=(0.5, -0.3), fontsize=8);
+        plt.tight_layout(pad=1.2)
+        return fig, axs
+        
+    
+class SensingMatrixDC(Action):
+    """Computes the sensing matrix elements for various degrees of freedom and
+    readouts that should be present in the model. The solution object for this
+    action then contains all the information on the sensing matrix. This can
+    be plotted in polar coordinates, displayed in a table, or directly accessed.
+    
+    The sensing gain is computed by calculating the gradient of each readout
+    signal, which means it is a DC measurement. This will not include any
+    suspension or radiation pressure effects.
+    
+    This action does not modify the states model.
+    
+    Parameters
+    ----------
+    dofs : iterable[str]
+        String names of degrees of freedom
+    readouts : iterable[str]
+        String names of readouts
+    d_dof : float, optional
+        Small step used to compute derivative
+    """
+    
+    def __init__(self, dofs, readouts, d_dof=1e-9, name="sensing_matrix_dc"):
+        super().__init__(name)
+        self.dofs = dofs
+        self.readouts = readouts
+        self.d_dof = d_dof
+        
+    def _do(self, state):
+        Idws = tuple(
+            next(
+                filter(lambda x: x.oinfo.name == rd+"_I", state.sim.readout_workspaces),
+                None,
+            )
+            for rd in self.readouts
+        )
+        Qdws = tuple(
+            next(
+                filter(lambda x: x.oinfo.name == rd+"_Q", state.sim.readout_workspaces),
+                None,
+            )
+            for rd in self.readouts
+        )
+        dcs = tuple(
+            state.model.reduce_get_attr(f"{dof}.DC") for dof in self.dofs
+        )
+        
+        Nd = len(self.dofs)
+        Nr = len(self.readouts)
+        
+        sol = SensingMatrixDCSolution(self.name)
+        sol.dofs = self.dofs
+        sol.readouts = self.readouts
+        sol.Ivals = np.zeros((Nd, Nr, 2), dtype=float)
+        sol.Qvals = np.zeros((Nd, Nr, 2), dtype=float)
+        # Here we compute the gradient of the error signals
+        # with respect to some DOF change
+        for i in range(Nd):
+            dcs[i].value -= self.d_dof
+            state.sim.run_carrier()
+            for j in range(Nr):
+                sol.Ivals[i, j, 0] = Idws[j].get_output()
+                sol.Qvals[i, j, 0] = Qdws[j].get_output()
+            dcs[i].value += 2*self.d_dof
+            state.sim.run_carrier()
+            for j in range(Nr):
+                sol.Ivals[i, j, 1] = Idws[j].get_output()
+                sol.Qvals[i, j, 1] = Qdws[j].get_output()
+            # reset value
+            dcs[i].value -= self.d_dof
+        # Compute the gradients in both I and Q
+        sol.Igradients = (sol.Ivals[:,:,1]- sol.Ivals[:,:,0])/2e-6
+        sol.Qgradients = (sol.Qvals[:,:,1]- sol.Qvals[:,:,0])/2e-6
+        sol.out = sol.Igradients + 1j*sol.Qgradients
+        return sol
+        
+    def _requests(self, model, memo, first=True):
+        memo['changing_parameters'].extend((f"{_}.DC" for _ in self.dofs))
+        return memo
 
 
 ##########################################################################################

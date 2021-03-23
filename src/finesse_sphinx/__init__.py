@@ -9,7 +9,6 @@ Author: Sean Leavey
 """
 
 import abc
-from textwrap import indent
 from collections import defaultdict
 from inspect import getabsfile
 from docutils.statemachine import ViewList
@@ -137,12 +136,8 @@ class InstructionDirective(ObjectDescription, metaclass=abc.ABCMeta):
         add_text(" ".join(self.doc_obj["Summary"]))
         add_text("\n\n")
 
-        # Add available productions.
-        add_text(":Syntax:")
-        add_text("\n\n")
-        add_text("::")
-        add_text("\n\n")
-        add_text(indent(f"{kat_syntax(self.adapter)}", "  ",))
+        # Add syntax.
+        add_text(f":Syntax: `{kat_syntax(self.adapter)}`")
         add_text("\n\n")
 
         # Add parameters.
@@ -153,10 +148,8 @@ class InstructionDirective(ObjectDescription, metaclass=abc.ABCMeta):
 
         # Add aliases.
         if other_aliases:
-            add_text(":Aliases:")
-            add_text("\n")
-            alias_list = ", ".join([f"``{alias}``" for alias in other_aliases])
-            add_text(indent(alias_list, "  "))
+            alias_list = ", ".join([f"`{alias}`" for alias in other_aliases])
+            add_text(f":Aliases: {alias_list}")
             add_text("\n\n")
 
         return lines, items

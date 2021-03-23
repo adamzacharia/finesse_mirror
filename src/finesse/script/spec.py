@@ -557,6 +557,14 @@ class KatSpec(BaseSpec):
             "freqresp",
             {"setter": actions.FrequencyResponse, "getter": actions.FrequencyResponse},
         ),
+        (
+            "opt_rf_readout_phase",
+            {"setter": actions.OptimiseRFReadoutPhaseDC, "getter": actions.OptimiseRFReadoutPhaseDC},
+        ),
+        (
+            "sensing_matrix_dc",
+            {"setter": actions.SensingMatrixDC, "getter": actions.SensingMatrixDC},
+        ),
         # Model physics.
         (
             "noise_analysis",
