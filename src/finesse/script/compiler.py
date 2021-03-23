@@ -1,5 +1,8 @@
 """Kat model compiler.
 
+This takes parsed productions, figures out the dependencies and builds the model in the
+correct order.
+
 Sean Leavey <sean.leavey@ligo.org>
 """
 
@@ -10,7 +13,7 @@ import re
 from functools import singledispatchmethod
 from networkx import (
     selfloop_edges,
-    topological_sort,
+    lexicographical_topological_sort,
     simple_cycles,
     descendants,
     NetworkXUnfeasible,
@@ -244,19 +247,20 @@ class KatCompiler:
     def _resolve(self):
         """Resolve references and perform sanity checks on the graph.
 
-        Dependencies due to parameters (e.g. `m1.p1.o`) and parameter references (e.g. `&l1.P`)
-        are created by drawing edges to the relevant nodes, transforming the parse tree into a
-        graph.
+        Dependencies due to parameters (e.g. `m1.p1.o`) and parameter references (e.g.
+        `&l1.P`) are created by drawing edges to the relevant nodes, transforming the
+        parse tree into a graph.
 
         This additionally checks that:
 
         - element names are unique,
         - keyword arguments aren't defined in duplicate, and
-        - no cycles exist due to dependencies (i.e. if a reference depends on the referencing
-          component or its ancestors in any way).
+        - no cycles exist due to dependencies (i.e. if a reference depends on the
+          referencing component or its ancestors in any way).
 
-        The `order` attributes of the root edges are overwritten using a topological sort to ensure
-        the resulting graph is built in a way that most types of dependency can be resolved.
+        The `order` attributes of the root edges are overwritten using a topological
+        sort to ensure the resulting graph is built in a way that most types of
+        dependency can be resolved.
         """
         # Various types of node that we need to validate.
         elements = defaultdict(list)
@@ -331,16 +335,16 @@ class KatCompiler:
         for source_param_path in self._parameter_dependencies:
             source_token = self.graph.nodes[source_param_path]["token"]
 
-            # Targets may not exist in the current script; they may already be in the model prior to
-            # parsing.
+            # Targets may not exist in the current script; they may already be in the
+            # model prior to parsing.
             try:
                 target_directive_path = self.graph.param_target_element_path(
                     source_token.value
                 )
             except ValueError:
                 LOGGER.debug(
-                    f"parameter '{source_token.raw_value}' targetted by '{source_param_path}' "
-                    f"does not exist in the script - ignoring"
+                    f"parameter '{source_token.raw_value}' targetted by "
+                    f"'{source_param_path}' does not exist in the script - ignoring"
                 )
                 continue
 
@@ -349,8 +353,8 @@ class KatCompiler:
                 target_directive_path, source_param_path, type=KatEdgeType.DEPENDENCY,
             )
 
-        # Create graph with just the root directives (use a copy because it may be modified during
-        # compilation).
+        # Create graph with just the root directives (use a copy because it may be
+        # modified during compilation).
         self.build_graph = self.graph.root_directive_graph()
 
         def node_build_order(source_graph):
@@ -361,18 +365,24 @@ class KatCompiler:
                 graph.remove_edge(*edge)
 
             try:
+                # Compute topological order, resolving ambiguities in favour of lower
+                # line numbers.
                 # Convert to list so we know immediately if there are cycles.
-                return list(topological_sort(graph))
+                return list(
+                    lexicographical_topological_sort(
+                        graph, key=lambda node: graph.nodes[node]["token"].lineno
+                    )
+                )
             except NetworkXUnfeasible:
-                # The graph contains at least one cyclic dependency. Work out the cause(s) by finding
-                # cycles using the full graph.
+                # The graph contains at least one cyclic dependency. Work out the
+                # cause(s) by finding cycles using the full graph.
                 cyclic_param_nodes = set()
                 for cycle_nodes in simple_cycles(self.graph):
                     for cycle_node in cycle_nodes:
                         data = self.graph.nodes[cycle_node]
                         if data["type"] not in KatNodeType.DEPENDENT_NODES:
-                            # Ignore anything in the cycle that isn't a reference node (e.g.
-                            # directives).
+                            # Ignore anything in the cycle that isn't a reference node
+                            # (e.g. directives).
                             continue
 
                         cyclic_param_nodes.add(cycle_node)
@@ -385,8 +395,8 @@ class KatCompiler:
 
                 raise KatCycleError(self.script, cyclic_parameter_tokens)
 
-        # Split the nodes into groups depending on whether they descend from a node with the
-        # "build_last" flag.
+        # Split the nodes into groups depending on whether they descend from a node with
+        # the "build_last" flag.
         first_build_nodes = set(self.build_graph.nodes)
         second_build_nodes = set()
         for node in self.build_graph.nodes():
@@ -435,8 +445,8 @@ class KatCompiler:
             source_directive_path = self.graph.branch_base(node)
 
             if self.graph.has_edge(source_directive_path, node):
-                # This is a reference to another parameter in the same element.
-                # Throw an exception that can get caught by the argument compiler. Doing it this
+                # This is a reference to another parameter in the same element. Throw an
+                # exception that can get caught by the argument compiler. Doing it this
                 # way ensures expressions with nested self-references (like `1-&m1.T` in
                 # `m m1 1-&m1.T 0`) get set as resolving.
                 LOGGER.debug(f"{node} is a self-reference")
@@ -460,11 +470,13 @@ class KatCompiler:
             lhs, rhs = arguments
             value = operator(lhs, rhs)
 
-            # Eagerly evaluate the expression if its arguments don't depend on anything else.
+            # Eagerly evaluate the expression if its arguments don't depend on anything
+            # else.
             if self.graph.is_independent(node):
                 value = value.eval()
                 LOGGER.debug(
-                    f"eagerly evaluated dependencyless expression '{node}' to a {type(value)}"
+                    f"eagerly evaluated dependencyless expression '{node}' to a "
+                    f"{type(value)}"
                 )
         elif nodetype == KatNodeType.GROUPED_EXPRESSION:
             arguments = self._built_arguments(node, model)
@@ -498,18 +510,21 @@ class KatCompiler:
                 try:
                     value = operator(*args, **kwargs)
                 except TypeError as e:
-                    # Replace 'lambda' in the function init error with the function name.
+                    # Replace 'lambda' in the function init error with the function
+                    # name.
                     args = list(e.args)
                     args[0] = re.sub(
                         r"(\<lambda\>(\d+)?|\w+)\(\)", f"'{function_name}'", args[0],
                     )
                     raise TypeError(*args)
 
-                # Eagerly evaluate the function if its arguments don't depend on anything else.
+                # Eagerly evaluate the function if its arguments don't depend on
+                # anything else.
                 if self.graph.is_independent(node):
                     value = value.eval()
                     LOGGER.debug(
-                        f"eagerly evaluated dependencyless function '{node}' to a {type(value)}"
+                        f"eagerly evaluated dependencyless function '{node}' to a "
+                        f"{type(value)}"
                     )
             else:
                 # A directive function.
@@ -546,8 +561,8 @@ class KatCompiler:
                         e, self.script, argument_node, adapter, self.graph
                     ) from e
 
-                # Get all nodes connected to this argument node by a DEPENDENCY edge, where the
-                # node is a subbranch of the argument node.
+                # Get all nodes connected to this argument node by a DEPENDENCY edge,
+                # where the node is a subbranch of the argument node.
                 self_references = self.graph.filter_dependent_nodes(
                     argument_node,
                     key=lambda refnode, _: self.graph.branch_base(refnode)
@@ -558,7 +573,8 @@ class KatCompiler:
                     # Convert to a list because we'll iterate multiple times.
                     self_references = list(self_references)
 
-                    # Delete graph dependencies so that references resolve when we build again.
+                    # Delete graph dependencies so that references resolve when we build
+                    # again.
                     for target in self_references:
                         LOGGER.debug(f"breaking dependency {argument_node} -> {target}")
                         self.graph.remove_edge(argument_node, target)
@@ -568,10 +584,10 @@ class KatCompiler:
                             self_ref_path, argument_node
                         )
 
-                        # Figure out the signature parameter's name and use it to grab the
-                        # corresponding element's parameter. We have to do it this way because
-                        # element parameters are unordered, and we might be dealing with positional
-                        # arguments.
+                        # Figure out the signature parameter's name and use it to grab
+                        # the corresponding element's parameter. We have to do it this
+                        # way because element parameters are unordered, and we might be
+                        # dealing with positional arguments.
                         sigparam = argument_signature_parameter(
                             self_ref_param_path, adapter, self.graph
                         )
@@ -632,8 +648,8 @@ class KatCompiler:
     def _built_directive_params(self, node, model):
         """Get built dependent arguments of the current node in Python signature form.
 
-        Self-referencing parameters are caught here too, and set to :class:`.Resolving`; these
-        are fully resolved at the end of compilation.
+        Self-referencing parameters are caught here too, and set to :class:`.Resolving`;
+        these are fully resolved at the end of compilation.
         """
         args = []
         kwargs = {}
@@ -681,16 +697,19 @@ class KatCompiler:
     def _reraise_parser_error_in_spec_context(self, error):
         """Try to improve parser errors using the :class:`.KatSpec`.
 
-        The parser is unaware of the available elements and functions etc. in the kat language spec,
-        because this is only used during compilation. In some cases the error messages can be
-        improved with knowledge of the spec, so this method identifies such cases.
+        The parser is unaware of the available elements and functions etc. in the kat
+        language spec, because this is only used during compilation. In some cases the
+        error messages can be improved with knowledge of the spec, so this method
+        identifies such cases.
         """
         if isinstance(error, KatMissingAfterDirective):
-            # Use the spec to figure out whether the user might have missed a parenthesis or a name.
+            # Use the spec to figure out whether the user might have missed a
+            # parenthesis or a name.
             if error.directive.value in self.spec.directives:
                 raise KatWrongSyntaxError(error.directive, self.script, self.spec)
             else:
-                # Unrecognised directive type. Since that's the earlier error, throw that.
+                # Unrecognised directive type. Since that's the earlier error, throw
+                # that.
                 raise KatScriptError(
                     f"unknown element or function '{error.directive.raw_value}'",
                     self.script,
@@ -766,8 +785,8 @@ class KatDirectiveCompilationError(KatBuildError):
             # Convert exceptions.
             msg = str(msg)
 
-            # Replace the called Finesse Python API function name, if present, with the directive
-            # name.
+            # Replace the called Finesse Python API function name, if present, with the
+            # directive name.
             msg = re.sub(r"(\<lambda\>|\w+)\(\)", f"'{directive}'", msg,)
 
             # Handle specific error messages.
@@ -821,4 +840,5 @@ class KatParameterCompilationError(KatBuildError):
 
 
 class KatParameterSelfReferenceException(Exception):
-    """Indication that a parameter contains a self-reference that must be resolved later."""
+    """Indication that a parameter contains a self-reference that must be resolved
+    later."""
