@@ -148,6 +148,7 @@ def ext_modules():
     klu_include, klu_lib = find_suitesparse()
     klu_args["include_dirs"] = [klu_include]
     klu_args["library_dirs"] = [klu_lib]
+    klu_args["libraries"] = ["klu", "suitesparseconfig"]
 
     # The argument patterns that get passed to all extensions
     default_ext_args = {}
