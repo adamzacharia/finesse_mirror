@@ -310,6 +310,11 @@ def logs(logger=None, level=None, handler=None, jupyter_tracebacks=None):
 
 
 def graph_layouts():
+    """Available NetworkX and graphviz (if installed) graph plotting layouts."""
+    return {**networkx_layouts(), **graphviz_layouts()}
+
+
+def networkx_layouts():
     """Available NetworkX graph plotting layouts."""
     import inspect
     import networkx
@@ -339,16 +344,19 @@ def graph_layouts():
 
             layouts[name] = func
 
-    # NetworkX's built-in layouts.
     find_layouts(inspect.getmembers(networkx.drawing.layout, inspect.isfunction))
 
-    # pygraphviz layouts, if it's installed.
-    try:
-        import pygraphviz  # noqa: F401
-    except ImportError:
-        # Not installed.
-        pass
-    else:
+    return layouts
+
+
+def graphviz_layouts():
+    """Available graphviz graph plotting layouts."""
+    import networkx
+    from ..environment import has_pygraphviz
+
+    layouts = {}
+
+    if has_pygraphviz():
         for layout in ["neato", "dot", "fdp", "sfdp", "circo"]:
             # Returns callable that can be called like `networkx.drawing.layout` members.
             layouts[layout] = partial(

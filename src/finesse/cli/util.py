@@ -2,11 +2,12 @@ import sys
 import logging
 import datetime
 import textwrap
+from itertools import chain
 import click
 import tabulate
 from .. import __version__, PROGRAM
 from ..environment import show_tracebacks
-from ..utilities import graph_layouts, add_linenos, ngettext
+from ..utilities import networkx_layouts, graphviz_layouts, add_linenos, ngettext
 from ..script.exceptions import KatScriptError
 from ..config import log_handler_instance
 
@@ -80,10 +81,40 @@ def parse_path(state, path, legacy=False, **error_kwargs):
 def plot_graph(state, *args, **kwargs):
     from finesse.plotting.graph import plot_graph as finesse_plot_graph
 
-    try:
-        finesse_plot_graph(*args, **kwargs)
-    except ImportError as e:
-        state.print_error("Graphviz is not installed", e)
+    finesse_plot_graph(*args, **kwargs)
+
+
+def list_graph_layouts(ctx, option, value):
+    """Callback to list available graph layouts."""
+    from ..environment import has_pygraphviz
+
+    if not value:
+        return
+
+    state = ctx.ensure_object(KatState)
+
+    state.print("Available layouts:", fg="green")
+
+    nx_layouts = networkx_layouts()
+    gv_layouts = graphviz_layouts()
+    layouts = sorted(chain(nx_layouts, gv_layouts))
+    gv_suffix = click.style("*", fg="yellow")
+
+    for layout in layouts:
+        suffix = gv_suffix if layout in gv_layouts else ""
+        state.print(f"- {layout}{suffix}")
+
+    state.print()
+    if has_pygraphviz():
+        state.print(
+            "*This layout can also be plotted directly in graphviz using the "
+            "--graphviz flag",
+            fg="yellow",
+        )
+    else:
+        state.print("Install pygraphviz/graphviz for more layouts", fg="yellow")
+
+    sys.exit()
 
 
 def _fancy_format_kat_error(exception):
@@ -166,11 +197,17 @@ graphviz_option = click.option(
     show_default=True,
     help="Generate layout and display using Graphviz.",
 )
+list_graph_layouts_option = click.option(
+    "--list-graph-layouts",
+    callback=list_graph_layouts,
+    is_flag=True,
+    default=False,
+    expose_value=False,
+    is_eager=True,
+    help="Show available graph layouts and exit.",
+)
 graph_layout_argument = click.option(
-    "--layout",
-    type=click.Choice(graph_layouts().keys()),
-    default="spring",
-    help="Graph layout algorithm to use.",
+    "--layout", type=str, default="spring", help="Graph layout algorithm to use.",
 )
 network_type_argument = click.option(
     "-t",

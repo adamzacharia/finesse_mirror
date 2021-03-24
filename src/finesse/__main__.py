@@ -1,4 +1,4 @@
-"""Finesse command line interface"""
+"""Finesse command line interface."""
 
 import click
 
@@ -10,7 +10,6 @@ from .cli import (
     run,
     info,
     path,
-    graph,
     mismatches,
     trace,
     trace_animation,
@@ -44,7 +43,6 @@ def cli(ctx):
 cli.add_command(run)
 cli.add_command(info)
 cli.add_command(path)
-cli.add_command(graph)
 cli.add_command(mismatches)
 cli.add_command(trace)
 cli.add_command(trace_animation)

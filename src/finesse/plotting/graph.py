@@ -9,6 +9,13 @@ from ..utilities import graph_layouts, option_list
 def plot_graph(
     network, layout, graphviz=False, **kwargs,
 ):
+    from ..environment import has_pygraphviz
+
+    if graphviz and not has_pygraphviz():
+        raise ModuleNotFoundError(
+            "The graphviz option requires pygraphviz and graphviz to be installed"
+        )
+
     plotter = plot_graphviz if graphviz else plot_nx_graph
     plotter(network, layout, **kwargs)
 
@@ -176,8 +183,8 @@ def plot_nx_graph(
 def plot_graphviz(network, layout):
     """Plot graph with graphviz.
 
-    The `pygraphviz` Python package must be installed and available on the current Python path, and
-    `graphviz` must be available on the system path.
+    The `pygraphviz` Python package must be installed and available on the current
+    Python path, and `graphviz` must be available on the system path.
 
     Parameters
     ----------

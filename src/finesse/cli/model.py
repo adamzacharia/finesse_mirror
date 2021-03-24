@@ -13,6 +13,7 @@ from .util import (
     network_type_argument,
     graph_layout_argument,
     graphviz_option,
+    list_graph_layouts_option,
     plot_graph,
     KatState,
 )
@@ -68,6 +69,11 @@ def run(
 @click.option(
     "--summary/--no-summary", is_flag=True, default=True, help="Show summary."
 )
+@click.option("--graph/--no-graph", is_flag=True, default=False, help="Show graph.")
+@network_type_argument
+@graph_layout_argument
+@graphviz_option
+@list_graph_layouts_option
 @legacy_option
 @verbose_option
 @quiet_option
@@ -75,7 +81,7 @@ def run(
 @debug_option
 @log_exclude_option
 @click.pass_context
-def info(ctx, input_file, summary, legacy):
+def info(ctx, input_file, summary, graph, network_type, layout, graphviz, legacy):
     """Print information about a model parsed from a script."""
     state = ctx.ensure_object(KatState)
     state.print_banner(input_file)
@@ -85,6 +91,17 @@ def info(ctx, input_file, summary, legacy):
     if summary:
         state.print("Summary:", fg="green", bold=True)
         state.print(model.info())
+
+    if graph:
+        try:
+            plot_graph(
+                state,
+                network=model.get_network(network_type),
+                layout=layout,
+                graphviz=graphviz,
+            )
+        except Exception as e:
+            state.print_error(e)
 
 
 @click.command()
@@ -110,36 +127,6 @@ def path(ctx, input_file, from_, to, legacy):
     model = parse_path(state, input_file, legacy=legacy)
 
     state.print(model.path(from_, to))
-
-
-@click.command()
-@input_file_argument
-@network_type_argument
-@graph_layout_argument
-@graphviz_option
-@legacy_option
-@verbose_option
-@quiet_option
-@fancy_error_option
-@debug_option
-@log_exclude_option
-@click.pass_context
-def graph(ctx, input_file, network_type, layout, graphviz, legacy):
-    """Show the parsed model graph."""
-    state = ctx.ensure_object(KatState)
-    state.print_banner(input_file)
-
-    model = parse_path(state, input_file, legacy=legacy)
-
-    try:
-        plot_graph(
-            state,
-            network=model.get_network(network_type),
-            layout=layout,
-            graphviz=graphviz,
-        )
-    except Exception as e:
-        state.print_error(e)
 
 
 @click.command()

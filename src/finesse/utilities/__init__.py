@@ -1,9 +1,7 @@
-"""
-Useful common utility functions and classes used throughout the
-Finesse package.
+"""Useful common utility functions and classes used throughout the Finesse package.
 
-Listed below are all the sub-modules of the ``utilities`` module with
-a brief description of the contents of each.
+Listed below are all the sub-modules of the ``utilities`` module with a brief
+description of the contents of each.
 """
 
 # TODO: sort out which things get imported at the module level here
@@ -27,6 +25,8 @@ from finesse.utilities.misc import (
     opened_file,
     logs,
     graph_layouts,
+    networkx_layouts,
+    graphviz_layouts,
 )
 from finesse.utilities.units import SI, SI_LABEL, SI_VALUE
 
@@ -49,6 +49,8 @@ __all__ = (
     "opened_file",
     "logs",
     "graph_layouts",
+    "networkx_layouts",
+    "graphviz_layouts",
     "SI",
     "SI_LABEL",
     "SI_VALUE",

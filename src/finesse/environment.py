@@ -68,6 +68,24 @@ def tb():
     tb.show_last()
 
 
+def has_pygraphviz():
+    """Determine if pygraphviz and graphviz are available on the current path.
+
+    Notes
+    -----
+    This returns `False` if either pygraphviz or graphviz is not installed or correctly
+    configured. If pygraphviz is installed but graphviz is not installed or could not be
+    found, an import error complaining about something like "libagraph.so.1" is emitted
+    (see the `pygraphviz FAQ
+    <https://pygraphviz.github.io/documentation/stable/reference/faq.html`_).
+    """
+    try:
+        import pygraphviz  # noqa: F401
+    except ImportError:
+        return False
+    return True
+
+
 class _TracebackHandler:
     """Handler for user errors during parse and build.
 
