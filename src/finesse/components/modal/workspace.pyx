@@ -342,10 +342,13 @@ cdef object c_optical_quantum_noise_knm(ConnectorWorkspace cws):
         Py_ssize_t i, j, k, h
         Py_ssize_t port_idx
 
+        complex_t factor
+
     if ws.sim.signal.nhoms == 0:
         return
     for i in range(ws.sim.signal.optical_frequencies.size):
         freq = &(ws.sim.signal.optical_frequencies.frequency_info[i])
+        factor = 0.5 * (1 + freq.f_car[0] / ws.sim.model_data.f0)
         for j in range(noises.num_nodes):
             port_idx = -1
             for k in range(ws.N_opt_ports):
@@ -358,5 +361,5 @@ cdef object c_optical_quantum_noise_knm(ConnectorWorkspace cws):
             for k in range(ws.N_opt_conns):
                 if ws.oconn_info[k].to_port_idx == port_idx:
                     for h in range(ws.sim.signal.nhoms):
-                        ws.total_losses[h] += ws.oconn_info[k].loss[h] / 2
-            (<SubCCSView>noises.ptrs[j][freq.index]).fill_dd(ws.total_losses)
+                        ws.total_losses[h] += ws.oconn_info[k].loss[h]
+            (<SubCCSView>noises.ptrs[j][freq.index]).fill_za_dd(factor, ws.total_losses)

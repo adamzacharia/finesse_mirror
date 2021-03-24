@@ -1013,37 +1013,39 @@ cdef object c_beamsplitter_fill_qnoise(ConnectorWorkspace cws):
         Py_ssize_t i, j
 
         double qn_internal_loss
+        complex_t factor
 
     for i in range(ws.sim.signal.optical_frequencies.size):
         freq = &(ws.sim.signal.optical_frequencies.frequency_info[i])
-        qn_internal_loss = ws.bv.L / 2 * (1 + freq.f_car[0] / ws.sim.model_data.f0)
-        if ws.sim.signal.nhoms == 0:
-            (<SubCCSView>noises[0][freq.index]).fill_za(qn_internal_loss)
-            (<SubCCSView>noises[1][freq.index]).fill_za(qn_internal_loss)
-            (<SubCCSView>noises[2][freq.index]).fill_za(qn_internal_loss)
-            (<SubCCSView>noises[3][freq.index]).fill_za(qn_internal_loss)
+        factor = 0.5 * (1 + freq.f_car[0] / ws.sim.model_data.f0)
+        qn_internal_loss = ws.bv.L
+        if not ws.sim.is_modal:
+            (<SubCCSView>noises[0][freq.index]).fill_za(factor * qn_internal_loss)
+            (<SubCCSView>noises[1][freq.index]).fill_za(factor * qn_internal_loss)
+            (<SubCCSView>noises[2][freq.index]).fill_za(factor * qn_internal_loss)
+            (<SubCCSView>noises[3][freq.index]).fill_za(factor * qn_internal_loss)
         else:
             ws.total_losses[:] = 0
             for j in range(ws.sim.signal.nhoms):
                 ws.total_losses[j] += qn_internal_loss
-                ws.total_losses[j] += ws.bv.R * ws.oconn_info[1].loss[j] / 2
-                ws.total_losses[j] += ws.bv.T * ws.oconn_info[6].loss[j] / 2
-            (<SubCCSView>noises[0][freq.index]).fill_dd(ws.total_losses)
+                ws.total_losses[j] += ws.bv.R * ws.oconn_info[1].loss[j]
+                ws.total_losses[j] += ws.bv.T * ws.oconn_info[6].loss[j]
+            (<SubCCSView>noises[0][freq.index]).fill_za_dd(factor, ws.total_losses)
             ws.total_losses[:] = 0
             for j in range(ws.sim.signal.nhoms):
                 ws.total_losses[j] += qn_internal_loss
-                ws.total_losses[j] += ws.bv.R * ws.oconn_info[0].loss[j] / 2
-                ws.total_losses[j] += ws.bv.T * ws.oconn_info[7].loss[j] / 2
-            (<SubCCSView>noises[1][freq.index]).fill_dd(ws.total_losses)
+                ws.total_losses[j] += ws.bv.R * ws.oconn_info[0].loss[j]
+                ws.total_losses[j] += ws.bv.T * ws.oconn_info[7].loss[j]
+            (<SubCCSView>noises[1][freq.index]).fill_za_dd(factor, ws.total_losses)
             ws.total_losses[:] = 0
             for j in range(ws.sim.signal.nhoms):
                 ws.total_losses[j] += qn_internal_loss
-                ws.total_losses[j] += ws.bv.R * ws.oconn_info[3].loss[j] / 2
-                ws.total_losses[j] += ws.bv.T * ws.oconn_info[4].loss[j] / 2
-            (<SubCCSView>noises[2][freq.index]).fill_dd(ws.total_losses)
+                ws.total_losses[j] += ws.bv.R * ws.oconn_info[3].loss[j]
+                ws.total_losses[j] += ws.bv.T * ws.oconn_info[4].loss[j]
+            (<SubCCSView>noises[2][freq.index]).fill_za_dd(factor, ws.total_losses)
             ws.total_losses[:] = 0
             for j in range(ws.sim.signal.nhoms):
                 ws.total_losses[j] += qn_internal_loss
-                ws.total_losses[j] += ws.bv.R * ws.oconn_info[2].loss[j] / 2
-                ws.total_losses[j] += ws.bv.T * ws.oconn_info[5].loss[j] / 2
-            (<SubCCSView>noises[3][freq.index]).fill_dd(ws.total_losses)
+                ws.total_losses[j] += ws.bv.R * ws.oconn_info[2].loss[j]
+                ws.total_losses[j] += ws.bv.T * ws.oconn_info[5].loss[j]
+            (<SubCCSView>noises[3][freq.index]).fill_za_dd(factor, ws.total_losses)
