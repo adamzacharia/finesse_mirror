@@ -79,3 +79,16 @@ Configuring logging via this method is the most powerful, and allows you to send
 messages to files or over the web and to apply custom formatting to messages. For more
 information, see for instance this `Python logging guide
 <https://docs.python.org/3/howto/logging.html>`__.
+
+Filtering log channels
+----------------------
+
+.. seealso:: :ref:`cli/Filtering log channels`
+
+You may wish to exclude a particular channel from being displayed by the logging system.
+You can do this by passing a list of channels to be excluded to the `log_exclude`
+parameter of :func:`~finesse.config.configure`. Simple wildcards are supported: use
+``*`` for zero or more characters, ``?`` to match zero or one of the previous character,
+``[seq]`` to match any character in `seq`, and ``[!seq]`` to match any character *not*
+in `seq`. For example, to exclude all `script` logs you could write
+``configure(log_exclude=["*script*])``.

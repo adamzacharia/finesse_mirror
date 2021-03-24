@@ -154,20 +154,8 @@ class ModeMatchController:
     def surfaces(self):
         return self.component_tree_model.ordered_items
 
-    @property
-    def component_positions(self):
-        # Only draw the position of the first node.
-        # FIXME: add a method to PropagationSolution to get component positions and use it here.
-        pos = {}
-        for node, data in self.beam.node_info.items():
-            if node.component in pos:
-                continue
-            pos[node.component] = float(data["z"])
-
-        return pos
-
     def _draw_components(self):
-        for component, position in self.component_positions.items():
+        for component, position in self.beam.positions.items():
             self._draw_component(component, position)
 
     def _draw_component(self, component, position):

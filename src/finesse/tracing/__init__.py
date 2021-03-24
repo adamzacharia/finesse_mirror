@@ -1,7 +1,7 @@
-"""
-Tools for tracing Gaussian beams through a Finesse :class:`.Model`
-instance.
+"""The beam tracing library of Finesse.
 
-Listed below are all the sub-modules of the ``tracing`` module with
-a brief description of the contents of each.
+This sub-package includes the core data structures and algorithms used for structuring
+and performing beam traces (:mod:`.ctracer`, for developer reference mostly), tools for
+executing propagations of beams outside of the context of a simulation (:mod:`.tools`)
+and an optimiser which uses these tools (:mod:`.optimise`).
 """
