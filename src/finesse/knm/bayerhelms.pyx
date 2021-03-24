@@ -1,5 +1,8 @@
 #cython: boundscheck=False, wraparound=False, initializedcheck=False
 
+"""Computation of modal coupling coefficients via the Bayer-Helms
+analytic formalism."""
+
 from libc.stdlib cimport calloc, free
 from libc.string cimport memset
 

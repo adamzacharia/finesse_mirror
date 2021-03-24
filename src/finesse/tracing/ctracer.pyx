@@ -1,4 +1,15 @@
 #cython: boundscheck=False, wraparound=False, initializedcheck=False
+
+"""The data structures, and related algorithms, which form the basis of the beam tracing
+library.
+
+Details on each class, method and function in this sub-module are provided mostly for
+developers. Users should refer to :ref:`tracing_manual` for details on beam tracing,
+:meth:`.Model.beam_trace` for the main method through which beam traces can be performed
+on a model and :mod:`.tracing.tools` for the various beam propagation tools which the
+beam tracing library provides.
+"""
+
 from finesse.cymath cimport complex_t
 from finesse.cymath.complex cimport conj
 from finesse.cymath.gaussbeam cimport (
@@ -26,17 +37,34 @@ LOGGER = logging.getLogger(__name__)
 
 
 cdef class TraceForest:
-    """Container class for all the invididual :class:`.TraceTree` instances of a model / simulation.
+    """A container structure which stores multiple :class:`.TraceTree` instances.
 
-    An instance of this class is stored in a :class:`.Model`. Determination
-    of all the trace trees is performed on a call to :meth:`.Model.beam_trace`
-    if a component has been added / removed since the last call; otherwise
-    the cached forest stored in the class is used.
+    The :class:`.Model` stores a TraceForest object which then represents the current
+    tracing state of the configuration. Each time a :meth:`.Model.beam_trace` is called,
+    either directly or indirectly, the TraceForest of the Model will be used to perform
+    the tracing via propagation of the beam parameters through each tree. This is also
+    detailed in :ref:`tracing_manual`.
 
-    The :class:`.BaseSimulation` also stores an instance of this class, constructed
-    from the :class:`.Model` via calling `TraceForest.make_changing_forest`
-    on the models' trace forest. The simulation trace forest is then a forest of
-    *only* the trace trees that will have changing beam parameters during the simulation.
+    Determination of the ordering and overall structure of the TraceForest happens through
+    the "planting" of the forest. By calling :meth:`.TraceForest.plant`, the forest is cleared
+    and re-planted according to the ordered list of trace dependencies passed to this method.
+    This is a step which is performed automatically in :meth:`.Model.beam_trace`, where this
+    re-planting process only occurs under the following condition:
+
+     * a connector has been added or removed since the last call,
+     * the type of beam tracing has been switched from symmetric to
+       asymmetric or vice-verase,
+     * or the tracing priority (i.e. ordered list of trace dependencies)
+       has changed in any way.
+
+    In the initialisation process of building a simulation, a specialised version of a TraceForest
+    is constructed from the model TraceForest using the ``TraceForest.make_changing_forest`` method.
+    This inspects the model forest and selects only those trees, and branches of trees, which will
+    have changing beam parameters during the simulation; i.e. due to some :class:`.GeometricParameter`
+    being scanned. This new, "changing TraceForest" is then the optimised structure via which
+    simulation-time beam traces (on changing beam parameter paths) are performed. More details on
+    this, including additional powerful features that this changing forest provides, can be found
+    in :ref:`tracing_manual`.
     """
     def __init__(self, object model):
         self.forest = []
@@ -129,11 +157,19 @@ cdef class TraceForest:
         self.node_coverage.clear()
 
     def full_beam_trace(self):
-        """Performs a beam trace on all trace trees.
+        """Performs a "model-time" beam trace on all trace trees.
 
-        This method will only be called from a :class:`.Model`. Retracing during
-        a simulation is performed via the optimised :class:`.BaseSimulation`
-        tracing routines.
+        This method is called internally by :meth:`.Model.beam_trace`. One should
+        use that method to get a more complete representation of the tracing of
+        the beam through a model.
+
+        Returns
+        -------
+        trace : dict
+            Dictionary of `node: (qx, qy)` mappings where `node` is each
+            :class:`.OpticalNode` instance and `qx, qy` are the beam
+            parameters in the tangential and sagittal planes, respectively,
+            at these nodes.
         """
         cdef:
             Py_ssize_t tree_idx
@@ -463,6 +499,19 @@ cdef class TraceForest:
         return real_diff
 
     cpdef TraceTree find_tree_from_node(self, object node):
+        """Given an optical node, this finds the :class:`.TraceTree` instance
+        corresponding to this node (if one exists).
+
+        Parameters
+        ----------
+        node : :class:`.OpticalNode`
+            An optical node.
+
+        Returns
+        -------
+        tree : :class:`.TraceTree`
+            The tree corresponding to `node`, or ``None`` if none found.
+        """
         cdef:
             Py_ssize_t tree_idx
             TraceTree tree, found
@@ -479,13 +528,13 @@ cdef class TraceForest:
     cpdef object find_dependency_from_node(self, object node):
         """Finds the dependency object associated with the optical `node`.
 
-        If no tree is found associated with this node then a `RuntimeError`
+        If no tree is found associated with this node then a ``RuntimeError``
         is raised.
 
         Parameters
         ----------
         node : :class:`.OpticalNode`
-            The node to find the dependency for.
+            An optical node.
         """
         cdef:
             Py_ssize_t tree_idx
@@ -583,6 +632,18 @@ cdef class TraceForest:
         return changing_forest
 
     cpdef bint contains_space(self, object space):
+        """Whether this trace forest contains the specified space.
+
+        Parameters
+        ----------
+        space : :class:`.Space`
+            A space instance.
+
+        Returns
+        -------
+        flag : bool
+            True if the forest contains `space`, False otherwise.
+        """
         cdef:
             Py_ssize_t tree_idx
             TraceTree tree

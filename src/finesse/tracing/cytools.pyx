@@ -1,5 +1,14 @@
 #cython: boundscheck=False, wraparound=False, initializedcheck=False
 
+"""Internal Cythonised tools for performing the calculations required by each
+function in :mod:`.tracing.tools`.
+
+Note that the functions documented here are typically only to be used as
+a developer reference. Users should instead refer to :mod:`.tracing.tools`
+for the Python functions which provide beam propagation tools which return
+useful solution objects.
+"""
+
 cimport numpy as np
 import numpy as np
 
