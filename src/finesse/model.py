@@ -534,6 +534,11 @@ class Model:
     def lambda0(self, value):
         self.__lambda0 = float(value)
 
+        # Update the wavelengths of Gauss object beam parameters
+        for gauss in self.__gauss_commands.values():
+            gauss.qx.wavelength = self.__lambda0
+            gauss.qy.wavelength = self.__lambda0
+
     @property
     def f0(self):
         """The default frequency to use for the model.

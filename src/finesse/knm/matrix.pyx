@@ -1,5 +1,8 @@
 #cython: boundscheck=False, wraparound=False, initializedcheck=False
 
+"""Scattering matrix data structure and associated functions
+for constructing different formats of this object."""
+
 cimport numpy as np
 import numpy as np
 

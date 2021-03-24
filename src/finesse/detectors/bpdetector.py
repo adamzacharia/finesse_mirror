@@ -14,6 +14,7 @@ BP_KEYWORDS = {
     "gouy": BeamProperty.GOUY,
     "div": BeamProperty.DIVERGENCE,
     "rc": BeamProperty.ROC,
+    "s": BeamProperty.DEFOCUS,
     "q": BeamProperty.Q,
 }
 
@@ -59,6 +60,8 @@ class BeamPropertyDetector(Detector):
             dtype = np.float64
             if prop == BeamProperty.GOUY or prop == BeamProperty.DIVERGENCE:
                 units = "radians"
+            elif prop == BeamProperty.DEFOCUS:
+                units = "1/m"
             else:
                 units = "m"
 
@@ -70,6 +73,7 @@ class BeamPropertyDetector(Detector):
             BeamProperty.GOUY: "Gouy phase",
             BeamProperty.DIVERGENCE: "Divergence angle",
             BeamProperty.ROC: "Beam radius of curvature",
+            BeamProperty.DEFOCUS: "Beam defocus",
             BeamProperty.Q: "Beam parameter",
         }
         label = property_to_label[prop]

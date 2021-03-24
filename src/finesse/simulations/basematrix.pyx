@@ -1338,8 +1338,11 @@ cdef class CarrierSignalMatrixSimulation:
                 source_is_cav = cav_ws is not None
 
                 if not source_is_cav: # Source tree is from a Gauss
-                    qx_src = tree.dependency.qx
-                    qy_src = tree.dependency.qy
+                    # TODO (sjr) Should probably make some workspace for Gauss objects
+                    #            which then uses cy_expr's for evaluating these things
+                    #            if they're symbolic. But for now this will do.
+                    qx_src = complex(tree.dependency.qx.q)
+                    qy_src = complex(tree.dependency.qy.q)
                 else: # Source tree is from a Cavity
                     qx_src = cav_ws.qx
                     qy_src = cav_ws.qy

@@ -7,9 +7,13 @@ from pathlib import Path
 import importlib.resources
 from configparser import RawConfigParser
 import logging
+from fnmatch import fnmatch
 
+from . import datastore
 from .utilities import option_list
-from .datastore import init_singleton
+
+
+_PACKAGE_LOGGER = logging.getLogger(__package__)
 
 
 def config_instance():
@@ -21,150 +25,176 @@ def config_instance():
         The Finesse configuration object, with interface identical to that of a
         :py:class:`configparser.RawConfigParser`.
     """
-    return init_singleton(_FinesseConfig)
+    return datastore.init_singleton(_FinesseConfig)
 
 
-def configure(plotting=False, log_level=None, tracebacks=None):
-    """Configure common Finesse runtime options.
+def configure(
+    plotting=False, log_level=None, log_exclude=None, jupyter_tracebacks=None
+):
+    """Configure Finesse runtime options.
 
     Parameters
     ----------
     plotting : bool, optional
-        Initialize Finesse plot theme for display.
+        Initialise Finesse plot theme for display.
 
     log_level : str, optional
-        Print log messages to :py:class:`sys.stderr` with the specified level. The
-        standard log levels "debug", "info", "warning", "error" and "critical" are
-        supported, as are their corresponding level numbers (see :py:mod:`logging`). If
-        not specified, the logging system may still be set up depending on the the
-        environment in which you are running Finesse (see notes).
+        Configure a special :mod:`finesse` :class:`log handler <_FinesseStreamHandler>`
+        to print log messages emitted at this level or higher to the error stream. The
+        Python log levels "debug", "info", "warning", "error" and "critical" are
+        supported, as are their corresponding level numbers (see :py:mod:`logging`). The
+        logger is only created once, but subsequent calls to this function will update
+        the log level.
 
-    tracebacks : bool, optional
-        Show full tracebacks for parser errors. If not specified, the traceback setting
-        will be determined depending on the environment in which you run Finesse.
+    log_exclude : list[str], optional
+        Names of log channels to suppress, if a Finesse :class:`log handler
+        <FinesseStreamHandler>` can be configured (see notes).
+
+    jupyter_tracebacks : bool, optional
+        Show full tracebacks in Finesse errors when using Finesse in IPython. This
+        setting does not work reliably in other environments.
 
     Notes
     -----
-    Even if `log_level` is not specified, if Finesse is being run from an interactive
-    environment (determined via :func:`is_interactive`), logging may still be configured
-    to send log messages with level `warning` or higher to :py:class:`sys.stderr`. In
-    contrast, if Finesse is not being run in an interactive environment and no handler
-    is configured, a :py:class:`logging.NullHandler` is added to avoid warnings being
-    issued of uncaught log messages (see
-    https://docs.python.org/3.9/howto/logging.html#configuring-logging-for-a-library).
+    The `log_level` and `log_exclude` parameters are only set if the root `finesse` log
+    handler is a :class:`.FinesseStreamHandler`. This is the case when the user has not
+    configured any other `finesse` log handler prior to running this function for the
+    first time in the current session, which allows this function to safely create one.
+    If another log handler does exist and `log_level` and/or `log_exclude` are set, they
+    are ignored and a warning is emitted.
 
-    The following table shows the log handler configured in various circumstances:
-
-    +--------------+------------+----------+-----------------------------------------------------+
-    | Interactive? | Log level  | Existing | Added handler and level                             |
-    |              | specified? | handler? |                                                     |
-    +==============+============+==========+=====================================================+
-    | no           | no         | no       | :py:class:`~logging.NullHandler`                    |
-    +--------------+------------+----------+-----------------------------------------------------+
-    | no           | no         | yes      | `-`                                                 |
-    +--------------+------------+----------+-----------------------------------------------------+
-    | no           | yes        | no       | :class:`._FinesseStreamHandler`, user defined level |
-    +--------------+------------+----------+-----------------------------------------------------+
-    | no           | yes        | yes      | :class:`._FinesseStreamHandler`, user defined level |
-    +--------------+------------+----------+-----------------------------------------------------+
-    | yes          | no         | no       | :class:`._FinesseStreamHandler`, default level      |
-    +--------------+------------+----------+-----------------------------------------------------+
-    | yes          | no         | yes      | `-`                                                 |
-    +--------------+------------+----------+-----------------------------------------------------+
-    | yes          | yes        | no       | :class:`._FinesseStreamHandler`, user defined level |
-    +--------------+------------+----------+-----------------------------------------------------+
-    | yes          | yes        | yes      | :class:`._FinesseStreamHandler`, user defined level |
-    +--------------+------------+----------+-----------------------------------------------------+
+    See Also
+    --------
+    :func:`finesse.plotting.init`
     """
-    # NOTE: Before modifying this function, note that this function may be called
-    # multiple times and should therefore remain idempotent.
-
-    from .environment import is_interactive, show_tracebacks
-
-    config = config_instance()
-    # Get the top level package logger.
-    package_logger = logging.getLogger(__package__)
-
-    has_other_handler = False
-    default_handler = None
-    for hdlr in package_logger.handlers:
-        if type(hdlr) is _FinesseStreamHandler:
-            # A handler has already been configured by this function.
-            if default_handler:
-                # We've already seen this handler type!
-                raise Exception(
-                    f"Cannot have multiple instances of {_FinesseStreamHandler}"
-                )
-
-            default_handler = hdlr
-        else:
-            # There is already some other handler configured.
-            has_other_handler = True
-
-    cfg_level = None
-    add_null = False
-
-    if has_other_handler:
-        # There is another handler configured, not by Finesse.
-        if log_level is not None:
-            # Configure the Finesse package logger with the specified level.
-            cfg_level = log_level
-    else:
-        if is_interactive():
-            # Configure with the user's specified level if specified, otherwise default
-            # to warning.
-            cfg_level = log_level if log_level is not None else "warning"
-        else:
-            if log_level is not None:
-                cfg_level = log_level
-            else:
-                add_null = True
-
-    if cfg_level is not None:
-        # Configure the Finesse stream handler.
-        if default_handler is None:
-            # Create and add the handler to the logging system
-            default_handler = _FinesseStreamHandler()
-            default_handler.setFormatter(
-                logging.Formatter(config["logging"]["log_format"])
-            )
-            package_logger.addHandler(default_handler)
-
-        try:
-            # Convert level name to uppercase.
-            cfg_level = cfg_level.upper()
-        except AttributeError:
-            # Probably a number.
-            pass
-
-        package_logger.setLevel(cfg_level)
-
-    if add_null:
-        # If we got here, the user is not running interactively and has not specified a
-        # log level. We still add a catch-all log handler to the Finesse package logger
-        # to prevent warnings being issued in the event that the user has not configured
-        # any other root logger. See
-        # https://docs.python.org/3.9/howto/logging.html#configuring-logging-for-a-library.
-        package_logger.addHandler(logging.NullHandler())
+    # NOTE: Before modifying this function, note that it may be called multiple times
+    # during the execution of Finesse and should therefore remain idempotent.
 
     if plotting:
-        from finesse.plotting import init as init_plotting
+        from .plotting import init as init_plotting
 
         init_plotting(mode="display")
 
-    if tracebacks is None:
-        tracebacks = not is_interactive()
+    # Remove any existing handlers configured by this function.
+    _clear_log_handler_instance()
 
-    show_tracebacks(tracebacks)
+    if log_level is not None or log_exclude is not None:
+        try:
+            handler = log_handler_instance()
+        except ExistingLogHandlerError:
+            import warnings
+
+            warnings.warn(
+                f"an existing log handler was configured for '{__package__}' prior to "
+                f"the first call to this function; refusing to set log level or "
+                f"excludes"
+            )
+        else:
+            try:
+                log_level = log_level.upper()
+            except AttributeError:
+                # Probably a number.
+                pass
+
+            if log_level:
+                # Set the root logger's level, not the handler.
+                _PACKAGE_LOGGER.setLevel(log_level)
+
+            if log_exclude:
+                for exclude in log_exclude:
+                    handler.exclude(exclude)
+
+    if jupyter_tracebacks is not None:
+        from .environment import show_tracebacks
+
+        show_tracebacks(jupyter_tracebacks)
+
+
+def autoconfigure():
+    """Automatically configure runtime options based on the environment."""
+    from .environment import is_interactive
+
+    if is_interactive():
+        # The user has imported Finesse inside a notebook or similar interactive
+        # session. Configure some aspects of Finesse automatically: pretty plots,
+        # suppress tracebacks and set logging to emit warnings and above to stderr if
+        # the user hasn't already configured a logger prior to importing.
+        log_level = "warning" if not _PACKAGE_LOGGER.handlers else None
+        configure(plotting=False, log_level=log_level, jupyter_tracebacks=False)
+    else:
+        # Use the defaults.
+        configure()
+
+
+def log_handler_instance():
+    """Get the Finesse stream handler instance, creating and adding it to the root
+    logger if necessary.
+
+    Raises
+    ------
+    :class:`.ExistingLogHandlerError`
+        If an existing log handler is set for the `finesse` logger by the time this
+        function is first called in the current session.
+    """
+
+    def instance():
+        """The root Finesse log handler for the current session."""
+        return datastore.init_singleton(_FinesseStreamHandler)
+
+    # Get the Finesse stream handler, if necessary.
+    if not datastore.has_singleton(_FinesseStreamHandler):
+        if _PACKAGE_LOGGER.handlers:
+            raise ExistingLogHandlerError()
+        else:
+            # Configure the Finesse stream handler.
+            handler = instance()
+            handler.setFormatter(
+                logging.Formatter(config_instance()["logging"]["log_format"])
+            )
+            _PACKAGE_LOGGER.addHandler(handler)
+
+    return instance()
+
+
+def _clear_log_handler_instance():
+    """Remove existing :class:`._FinesseStreamHandler` from the root Finesse logger if
+    present."""
+
+    for handler in list(_PACKAGE_LOGGER.handlers):
+        if type(handler) is _FinesseStreamHandler:
+            # Remove.
+            _PACKAGE_LOGGER.removeHandler(handler)
+
+    try:
+        datastore.invalidate_singleton(_FinesseStreamHandler)
+    except KeyError:
+        # No existing instance.
+        pass
 
 
 class _FinesseStreamHandler(logging.StreamHandler):
     """Finesse stream handler.
 
-    This class is identical to the Python :py:class:`~logging.StreamHandler`. It is used
-    as a way to distinguish between user logging handlers and the one automatically
-    configured by :func:`.configure`.
+    This class provides a mechanism to exclude displayed log channels by wildcard. It is
+    otherwise identical to :py:class:`logging.StreamHandler`.
+
+    Do not use this class directly. It is an internal class handled by :func:`configure`
+    and instances may be managed and deleted at its whim.
     """
+
+    def __init__(self):
+        super().__init__()
+        self.__excluded_channels = set()
+
+    def exclude(self, pattern):
+        self.__excluded_channels.add(pattern)
+
+    def filter(self, record):
+        for pattern in self.__excluded_channels:
+            if fnmatch(record.name, pattern):
+                # Skip the record.
+                return
+        return record
 
 
 class _FinesseConfig(RawConfigParser):
@@ -287,3 +317,8 @@ class _FinesseConfig(RawConfigParser):
 
 class ConfigNotFoundError(Exception):
     """Indicates a Finesse configuration could not be loaded."""
+
+
+class ExistingLogHandlerError(Exception):
+    """Indicates an existing non-Finesse log handler was found registered for the
+    Finesse package."""

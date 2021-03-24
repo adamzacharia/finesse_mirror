@@ -22,6 +22,11 @@ def finesse_exception():
     ),
 )
 def test_show_traceback(finesse_exception, tracebacks, error):
+    # NOTE: there is still a traceback shown in addition to the "use finesse.tb()"
+    # message when Finesse is run from a non-Jupyter terminal and tracebacks are
+    # switched off, because in such an environment the _render_traceback_ method of the
+    # exception where the traceback is suppressed is ignored. This test is therefore not
+    # technically testing the intended behaviour, but only a proxy.
     show_tracebacks(tracebacks)
     with pytest.raises(FinesseException, match=re.escape(error)):
         finesse_exception()

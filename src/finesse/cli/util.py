@@ -2,13 +2,16 @@ import sys
 import logging
 import datetime
 import textwrap
-from fnmatch import fnmatch
+from itertools import chain
 import click
 import tabulate
 from .. import __version__, PROGRAM
 from ..environment import show_tracebacks
-from ..utilities import graph_layouts, add_linenos, ngettext
+from ..utilities import networkx_layouts, graphviz_layouts, add_linenos, ngettext
 from ..script.exceptions import KatScriptError
+from ..config import log_handler_instance
+
+LOGGER = logging.getLogger(PROGRAM)
 
 
 def set_verbosity(ctx, option, value):
@@ -78,10 +81,40 @@ def parse_path(state, path, legacy=False, **error_kwargs):
 def plot_graph(state, *args, **kwargs):
     from finesse.plotting.graph import plot_graph as finesse_plot_graph
 
-    try:
-        finesse_plot_graph(*args, **kwargs)
-    except ImportError as e:
-        state.print_error("Graphviz is not installed", e)
+    finesse_plot_graph(*args, **kwargs)
+
+
+def list_graph_layouts(ctx, option, value):
+    """Callback to list available graph layouts."""
+    from ..environment import has_pygraphviz
+
+    if not value:
+        return
+
+    state = ctx.ensure_object(KatState)
+
+    state.print("Available layouts:", fg="green")
+
+    nx_layouts = networkx_layouts()
+    gv_layouts = graphviz_layouts()
+    layouts = sorted(chain(nx_layouts, gv_layouts))
+    gv_suffix = click.style("*", fg="yellow")
+
+    for layout in layouts:
+        suffix = gv_suffix if layout in gv_layouts else ""
+        state.print(f"- {layout}{suffix}")
+
+    state.print()
+    if has_pygraphviz():
+        state.print(
+            "*This layout can also be plotted directly in graphviz using the "
+            "--graphviz flag",
+            fg="yellow",
+        )
+    else:
+        state.print("Install pygraphviz/graphviz for more layouts", fg="yellow")
+
+    sys.exit()
 
 
 def _fancy_format_kat_error(exception):
@@ -164,11 +197,17 @@ graphviz_option = click.option(
     show_default=True,
     help="Generate layout and display using Graphviz.",
 )
+list_graph_layouts_option = click.option(
+    "--list-graph-layouts",
+    callback=list_graph_layouts,
+    is_flag=True,
+    default=False,
+    expose_value=False,
+    is_eager=True,
+    help="Show available graph layouts and exit.",
+)
 graph_layout_argument = click.option(
-    "--layout",
-    type=click.Choice(graph_layouts().keys()),
-    default="spring",
-    help="Graph layout algorithm to use.",
+    "--layout", type=str, default="spring", help="Graph layout algorithm to use.",
 )
 network_type_argument = click.option(
     "-t",
@@ -271,74 +310,46 @@ class ClickLogColorFormatter(logging.Formatter):
         return msg
 
 
-class ClickLogHandler(logging.Handler):
-    """Log handler that prints logs in a color-supporting platform-independent way."""
-
-    # Use stderr instead of stdout.
-    _USE_STDERR = True
-
-    def __init__(self):
-        super().__init__()
-        self.__excluded_channels = []
-
-    def exclude(self, pattern):
-        self.__excluded_channels.append(pattern)
-
-    def emit(self, record):
-        try:
-            msg = self.format(record)
-            click.echo(msg, err=self._USE_STDERR)
-        except Exception:
-            self.handleError(record)
-
-    def filter(self, record):
-        for pattern in self.__excluded_channels:
-            if fnmatch(record.name, pattern):
-                # Skip the record.
-                return
-        return record
-
-
 class KatState:
     """Shared state for all CLI subcommands.
 
-    This object gets built by Click when the CLI is called and encapsulates global settings for
-    use by individual commands/groups.
+    This object gets built by Click when the CLI is called and encapsulates global
+    settings for use by individual commands/groups.
     """
 
     VERBOSITY_DEFAULT = logging.WARNING
 
     def __init__(self):
-        # Fancy error flag. This is NOT the default value for the CLI - it is set on by default via
-        # the @fancy_error_option decorators.
+        # Fancy error flag. This is NOT the default value for the CLI - it is set on by
+        # default via the @fancy_error_option decorators.
         self.fancy_errors = False
 
         # Set up the Finesse logger.
-        self.logger = logging.getLogger(PROGRAM)
-        self.handler = ClickLogHandler()
-        self.handler.setFormatter(ClickLogColorFormatter())
-        self.logger.addHandler(self.handler)
+        handler = log_handler_instance()
+        handler.setFormatter(ClickLogColorFormatter())
+        handler.setStream(click.get_text_stream("stderr"))
+        LOGGER.addHandler(handler)
 
+        # Set *default* verbosity.
+        # NOTE: the user's requested verbosity is set by :func:`set_verbosity`.
         self.verbosity = self.VERBOSITY_DEFAULT
-
-        # Log the version now that we've set everything up.
-        self.logger.debug(f"{PROGRAM} {__version__}")
 
     @property
     def verbosity(self):
-        """Log verbosity on stdout"""
-        return self.logger.getEffectiveLevel()
+        """Log verbosity on stdout."""
+        return LOGGER.getEffectiveLevel()
 
     @verbosity.setter
     def verbosity(self, verbosity):
         verbosity = min(logging.CRITICAL, max(logging.DEBUG, verbosity))
-        self.logger.setLevel(verbosity)
+        LOGGER.setLevel(verbosity)
 
     @property
     def verbose(self):
-        """Verbose output enabled
+        """Verbose output enabled.
 
-        Returns True if the verbosity is enough for INFO or DEBUG messages to be displayed.
+        Returns True if the verbosity is enough for INFO or DEBUG messages to be
+        displayed.
         """
         return self.verbosity <= self.VERBOSITY_DEFAULT
 
@@ -352,7 +363,7 @@ class KatState:
 
     def exclude(self, pattern):
         """Exclude records from loggers with names matching the specified pattern."""
-        self.handler.exclude(pattern)
+        log_handler_instance().exclude(pattern)
 
     def print(
         self, text="", indent=0, error=False, exit_=False, exit_code=False, **kwargs
@@ -397,23 +408,24 @@ class KatState:
         )
 
     def print_banner(self, kat_file=None, **kwargs):
-        """Print Finesse banner."""
+        """Print the Finesse banner."""
         if not self.verbose:
             return
 
         input_file = f"Input file: {kat_file.name}" if kat_file else ""
-        timenow = datetime.datetime.now().strftime("%d %B %Y, %H:%M:%S")
+        timenow = datetime.datetime.now().strftime("%c").strip()
+        timestr = f"{timenow:>60}"
+        banner = rf"""
+            ------------------------------------------------------------------------
+                                 FINESSE {__version__}
+                    o_.-=.       Frequency domain INterferomEter Simulation SoftwarE
+                    (\'".\|                         http://www.gwoptics.org/finesse/
+                    .>' (_--.
+                _=/d   ,^\       {input_file}
+                ~~ \)-'   '
+                / |
+                '  '    {timestr}
+            ------------------------------------------------------------------------
+            """
 
-        self.print(
-            f"""------------------------------------------------------------------------
-                     FINESSE {__version__}
-        o_.-=.       Frequency domain INterferomEter Simulation SoftwarE
-        (\\'\".\\|                         http://www.gwoptics.org/finesse/
-        .>' (_--.
-    _=/d   ,^\\       {input_file}
-    ~~ \\)-'   '
-    / |
-    '  '                                       {timenow}
-------------------------------------------------------------------------""",
-            **kwargs,
-        )
+        self.print(textwrap.dedent(banner).strip(), **kwargs)

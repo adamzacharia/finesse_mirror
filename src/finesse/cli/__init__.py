@@ -1,4 +1,4 @@
-from .model import run, info, path, graph, mismatches, trace, trace_animation
+from .model import run, info, path, mismatches, trace, trace_animation
 from .docs import syntax
 from .config import config, config_edit, config_reset
 from .script import convert
@@ -20,7 +20,6 @@ __all__ = (
     "run",
     "info",
     "path",
-    "graph",
     "mismatches",
     "trace",
     "trace_animation",

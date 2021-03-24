@@ -48,6 +48,14 @@ cpdef inline double radius_curvature(complex_t q) nogil:
     return z * (1 + zr_on_z * zr_on_z)
 
 
+cpdef inline double defocus(complex_t q) nogil:
+    cdef:
+        double z = creal(q)
+        double zr = cimag(q)
+
+    return z / (z * z + zr * zr)
+
+
 cpdef complex_t transform_q(
     const double[:, ::1] M,
     complex_t q1,

@@ -1,6 +1,7 @@
 # flake8: noqa
 
-"""Finesse is a Python package for simulating interferometers in the frequency domain."""
+"""Finesse is a Python package for simulating interferometers in the frequency
+domain."""
 
 import sys
 import locale
@@ -19,9 +20,9 @@ except ImportError:
     raise Exception("Could not find version.py. Ensure you have run setup.")
 
 # Set up some sensible default runtime options.
-from .config import configure
+from .config import configure, autoconfigure
 
-configure()
+autoconfigure()
 
 # Import a bunch of useful functions and classes into the top-level package.
 from .environment import is_interactive, show_tracebacks, tb
