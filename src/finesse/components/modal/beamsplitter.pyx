@@ -702,7 +702,6 @@ cdef void single_yaw_mechanical_frequency_signal_calc (
         double wx3o = 0.0
         double wx4o = 0.0
         NodeBeamParam *q_P1o
-        NodeBeamParam *q_P1o
         NodeBeamParam *q_P1i
         NodeBeamParam *q_P2o
         NodeBeamParam *q_P2i
