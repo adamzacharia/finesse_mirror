@@ -1,4 +1,4 @@
-"""Setup file"""
+"""Setup file."""
 from setuptools import setup, find_packages
 import os
 import sys
@@ -20,29 +20,31 @@ def get_conda_paths():
     except KeyError:
         return (None, None)
 
+
 def find_suitesparse():
     # Grab the paths to suitesparse from conda if using this
     conda_include, conda_lib = get_conda_paths()
     if conda_include is not None:
+        include_dirs = [conda_include]
         CONDA_SUITESPARSE_PATH = os.path.join(conda_include, "suitesparse")
         if os.path.exists(CONDA_SUITESPARSE_PATH):
             include_dirs.append(CONDA_SUITESPARSE_PATH)
 
-        return conda_lib, conda_include
+        return include_dirs, conda_lib
 
-    CC = os.getenv('CC') or 'cc'
-    compile_args = ['src/test_klu.c', '-lklu', '-lsuitesparseconfig', '-obuild/a.out']
+    CC = os.getenv("CC") or "cc"
+    compile_args = ["src/test_klu.c", "-lklu", "-lsuitesparseconfig", "-obuild/a.out"]
 
     try:
         compile_test = [CC] + compile_args
         subprocess.check_call(compile_test, stderr=subprocess.DEVNULL)
-#        subprocess.check_call(compile_test)
+        #        subprocess.check_call(compile_test)
         return (None, None)
     except Exception as e:
         try:
-            klu_include  = '/usr/include/suitesparse'
-            klu_lib      = ''
-            compile_test = [CC] + ['-I' + klu_include] + compile_args
+            klu_include = "/usr/include/suitesparse"
+            klu_lib = ""
+            compile_test = [CC] + ["-I" + klu_include] + compile_args
             subprocess.check_call(compile_test, stderr=subprocess.DEVNULL)
             return (klu_include, None)
         except Exception as e:
@@ -50,14 +52,15 @@ def find_suitesparse():
                 klu_include, klu_lib = get_conda_paths()
                 compile_test = [CC]
                 if klu_include is not None:
-                    compile_test = compile_test + ['-I' + klu_include]
+                    compile_test = compile_test + ["-I" + klu_include]
                 if klu_lib is not None:
-                    compile_test = compile_test + ['-L' + klu_lib]
+                    compile_test = compile_test + ["-L" + klu_lib]
                 compile_test = compile_test + compile_args
                 subprocess.check_call(compile_test, stderr=subprocess.DEVNULL)
                 return (klu_include, klu_lib)
             except Exception as e:
-                raise RuntimeError( 'Cannot find suitesparse/klu library.' )
+                raise RuntimeError("Cannot find suitesparse/klu library.")
+
 
 def make_extension(relpath, **kwargs):
     import numpy as np
@@ -155,13 +158,13 @@ def ext_modules():
     # Find a suitable version of suitesparse/klu
     klu_args = {}
     klu_include, klu_lib = find_suitesparse()
-    klu_args["include_dirs"] = [klu_include]
+    if isinstance(klu_include, list):
+        klu_args["include_dirs"] = [*klu_include]
+    else:
+        klu_args["include_dirs"] = [klu_include]
+
     klu_args["library_dirs"] = [klu_lib]
     klu_args["libraries"] = ["klu", "suitesparseconfig"]
-
-    # Argument pattern for extensions using KLU
-    cmatrix_args = {"libraries": "klu"}
-
 
     # The argument patterns that get passed to all extensions
     default_ext_args = {}
@@ -213,8 +216,14 @@ def ext_modules():
         ("components/modal/squeezer.pyx", {**default_ext_args, **klu_args}),
         ("detectors/workspace.pyx", {**default_ext_args, **klu_args}),
         ("detectors/compute/amplitude.pyx", {**default_ext_args, **klu_args}),
-        ("detectors/compute/camera.pyx", {**default_ext_args, **klu_args, **open_mp_args}),
-        ("detectors/compute/power.pyx", {**default_ext_args, **klu_args, **open_mp_args}),
+        (
+            "detectors/compute/camera.pyx",
+            {**default_ext_args, **klu_args, **open_mp_args},
+        ),
+        (
+            "detectors/compute/power.pyx",
+            {**default_ext_args, **klu_args, **open_mp_args},
+        ),
         ("detectors/compute/quantum.pyx", {**default_ext_args, **klu_args}),
         ("detectors/compute/gaussian.pyx", {**default_ext_args, **klu_args}),
         ("tracing/ctracer.pyx", default_ext_args),
@@ -333,10 +342,8 @@ def parallelise_build():
     from concurrent.futures.process import BrokenProcessPool
 
     def build_extensions(self):
-        """
-        Function to monkey-patch Cython.Build.build_ext.build_extensions to
-        build extensions in parallel.
-        """
+        """Function to monkey-patch Cython.Build.build_ext.build_extensions to build
+        extensions in parallel."""
         self.check_extensions_list(self.extensions)
         num_jobs = os.cpu_count()
         try:
