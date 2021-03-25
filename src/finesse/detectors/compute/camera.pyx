@@ -313,7 +313,7 @@ cdef complex_t get_unm(
 
 cdef void check_changing_q(CameraWorkspace ws):
     cdef:
-        NodeBeamParam q = ws.sim.trace[ws.node_id]
+        const NodeBeamParam* q = &ws.sim.trace[ws.node_id]
 
     if q.is_changing:
         ws.cache(q.qx, q.qy)

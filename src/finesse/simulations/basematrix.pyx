@@ -1194,7 +1194,7 @@ cdef class CarrierSignalMatrixSimulation:
             TraceTree ltree = tree.left
             TraceTree rtree = tree.right
 
-            NodeBeamParam q1 = self.trace[tree.node_id]
+            const NodeBeamParam* q1 = &self.trace[tree.node_id]
             complex_t qx1 = q1.qx
             complex_t qy1 = q1.qy
             complex_t qx2, qy2
