@@ -1,7 +1,7 @@
 from finesse.cymath cimport complex_t
 from finesse.components.modal.cavity cimport CavityWorkspace
 from finesse.detectors.workspace cimport DetectorWorkspace
-
+from finesse.simulations.base cimport NodeBeamParam
 
 ### Beam Property Detector ###
 
@@ -80,9 +80,10 @@ cdef class CPDetectorModeWorkspace(DetectorWorkspace):
 
 
 cdef class AstigmatismDetectorWorkspace(DetectorWorkspace):
-    # Pointers to beam parameter entry in sim.trace
-    cdef complex_t* qx
-    cdef complex_t* qy
+    # Pointer to beam parameter entry in sim.trace
+    cdef NodeBeamParam* q
+
+    cdef readonly double initial
 
 
 ### Mode Mismatch Detector ###
@@ -94,6 +95,9 @@ cdef class ModeMismatchDetectorWorkspace(DetectorWorkspace):
         double nr2
 
         int pscale
+
+        bint is_changing
+        cdef double initial
     cdef:
         # Pointers to beam parameter entries in sim.trace
         complex_t* q1

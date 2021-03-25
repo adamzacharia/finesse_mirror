@@ -208,8 +208,9 @@ cdef class AstigmatismDetectorWorkspace(DetectorWorkspace):
         super().__init__(owner, sim)
 
         cdef Py_ssize_t n_id = self.sim.carrier.node_id(owner.node)
-        self.qx = &self.sim.trace[n_id].qx
-        self.qy = &self.sim.trace[n_id].qy
+        self.q = &self.sim.trace[n_id]
+
+        self.initial = 1.0 - overlap(self.q.qx, self.q.qy)
 
         self.set_output_fn(astig_detector_output)
 
@@ -217,7 +218,10 @@ astig_detector_output = OutputFuncWrapper.make_from_ptr(c_astig_detector_output)
 cdef c_astig_detector_output(DetectorWorkspace dws):
     cdef AstigmatismDetectorWorkspace ws = <AstigmatismDetectorWorkspace> dws
 
-    return 1.0 - overlap(ws.qx[0], ws.qy[0])
+    if not ws.q.is_changing:
+        return ws.initial
+
+    return 1.0 - overlap(ws.q.qx, ws.q.qy)
 
 
 ### Mode Mismatch Detector ###
@@ -279,6 +283,11 @@ cdef class ModeMismatchDetectorWorkspace(DetectorWorkspace):
         else:
             self.abcd = np.eye(2)
 
+        # Determine whether the node coupling is one with changing mismatch
+        self.is_changing = (node1, node2) in self.sim.mismatched_node_couplings
+        cdef complex_t q1_matched = transform_q(self.abcd, self.q1[0], self.nr1, self.nr2)
+        self.initial = self.pscale * (1.0 - overlap(q1_matched, self.q2[0]))
+
         self.set_output_fn(mode_mismatch_detector_output)
 
 mode_mismatch_detector_output = OutputFuncWrapper.make_from_ptr(c_mode_mismatch_detector_output)
@@ -287,6 +296,9 @@ mode_mismatch_detector_output = OutputFuncWrapper.make_from_ptr(c_mode_mismatch_
 @cython.initializedcheck(False)
 cdef c_mode_mismatch_detector_output(DetectorWorkspace dws):
     cdef ModeMismatchDetectorWorkspace ws = <ModeMismatchDetectorWorkspace> dws
+
+    if not ws.is_changing:
+        return ws.initial
 
     cdef complex_t q1_matched = transform_q(ws.abcd, ws.q1[0], ws.nr1, ws.nr2)
     return ws.pscale * (1.0 - overlap(q1_matched, ws.q2[0]))
