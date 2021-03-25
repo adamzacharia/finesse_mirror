@@ -980,6 +980,8 @@ class PropagationSolution(BaseSolution):
 
         return zs, data
 
+    # TODO (sjr) Change npts arg to be smarter --- i.e. increase resolution
+    #            in the near-field, decrease in the far-field
     def all_segments(self, *args, add_gouy=True, w_scale=1, npts=1000, subs=None):
         """Construct a dictionary containing beam data for all segments of the solution.
 
