@@ -21,6 +21,15 @@ def get_conda_paths():
         return (None, None)
 
 def find_suitesparse():
+    # Grab the paths to suitesparse from conda if using this
+    conda_include, conda_lib = get_conda_paths()
+    if conda_include is not None:
+        CONDA_SUITESPARSE_PATH = os.path.join(conda_include, "suitesparse")
+        if os.path.exists(CONDA_SUITESPARSE_PATH):
+            include_dirs.append(CONDA_SUITESPARSE_PATH)
+
+        return conda_lib, conda_include
+
     CC = os.getenv('CC') or 'cc'
     compile_args = ['src/test_klu.c', '-lklu', '-lsuitesparseconfig', '-obuild/a.out']
 
@@ -149,6 +158,10 @@ def ext_modules():
     klu_args["include_dirs"] = [klu_include]
     klu_args["library_dirs"] = [klu_lib]
     klu_args["libraries"] = ["klu", "suitesparseconfig"]
+
+    # Argument pattern for extensions using KLU
+    cmatrix_args = {"libraries": "klu"}
+
 
     # The argument patterns that get passed to all extensions
     default_ext_args = {}

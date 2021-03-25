@@ -195,9 +195,8 @@ class Space(Connector):
             or (
                 sim.signal.any_frequencies_changing if sim.signal is not None else False
             )
-            or (len(is_changing) and is_changing.issubset(self.__changing_check))
+            or len(is_changing)
         )
-
         ws = SpaceWorkspace(self, sim, refill)
 
         ws.set_gouy_function(space_set_gouy)

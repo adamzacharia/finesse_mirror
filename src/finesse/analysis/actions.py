@@ -1217,13 +1217,15 @@ class SensingMatrixDCSolution(BaseSolution):
         return B, dofs.tolist(), hdrs
     
     def plot(self, Nrows, Ncols, figsize=(6, 5), *, dofs=None, readouts=None):
+        import matplotlib.pyplot as plt
+
         dofs = np.atleast_1d(dofs or self.dofs)
         readouts = np.atleast_1d(readouts or self.readouts)
 
         fig, axs = plt.subplots(Nrows, Ncols, figsize=figsize, subplot_kw={'projection': 'polar'}, squeeze=False)
         axs = axs.flatten()
         for idx in range(len(readouts)):
-            dof_idxs = tuple(sol.dofs.index(_) for _ in dofs)
+            dof_idxs = tuple(self.dofs.index(_) for _ in dofs)
             _ax = axs[idx]
             A = self.out[dof_idxs, idx]
 
