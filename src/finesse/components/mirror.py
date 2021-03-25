@@ -45,6 +45,7 @@ LOGGER = logging.getLogger(__name__)
 )
 @model_parameter("xbeta", "Misalignment (x)", 0.0, Rebuild.HOM, units="radians")
 @model_parameter("ybeta", "Misalignment (y)", 0.0, Rebuild.HOM, units="radians")
+@model_parameter("misaligned", "Misaligned: 1 = True, 0 = False", 0.0, Rebuild.PlaneWave, units="bool")
 class Mirror(Surface):
     """Represents a mirror optical component with associated properties such as
     reflectivity, tuning and radius of curvature.
