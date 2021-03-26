@@ -16,12 +16,12 @@ def test_symbols_with_numbers():
 def test_symbols_with_constants():
     """Test that symbol expressions with constants evaluate to the correct values."""
     assert CONSTANTS["pi"].eval() == constants.PI
-    assert CONSTANTS["c"].eval() == constants.C_LIGHT
+    assert CONSTANTS["c0"].eval() == constants.C_LIGHT
 
 
 def test_symbols_with_functions__single():
-    """Test that symbol expressions with single parameter functions evaluate to the correct \
-    values."""
+    """Test that symbol expressions with single parameter functions evaluate to the
+    correct values."""
     assert FUNCTIONS["cos"](0).eval() == 1
     assert FUNCTIONS["cos"](CONSTANTS["pi"]).eval() == -1
 
@@ -34,8 +34,8 @@ def test_symbols_with_functions__single():
 
 
 def test_symbols_with_functions__multiple():
-    """Test that symbol expressions with multiple parameter functions evaluate to the correct \
-    values."""
+    """Test that symbol expressions with multiple parameter functions evaluate to the
+    correct values."""
     assert FUNCTIONS["arctan2"](Constant(0), Constant(0)).eval() == 0
     assert FUNCTIONS["arctan2"](Constant(1), Constant(1)).eval() == constants.PI / 4
     assert (
@@ -49,7 +49,8 @@ def test_symbols_with_functions__multiple():
 
 
 def test_symbols_with_nested_functions():
-    """Test that symbol expressions with nested functions evaluate to the correct values."""
+    """Test that symbol expressions with nested functions evaluate to the correct
+    values."""
     assert FUNCTIONS["arccos"](FUNCTIONS["cos"](CONSTANTS["pi"])).eval() == constants.PI
     assert (
         FUNCTIONS["arcsin"](FUNCTIONS["sin"](CONSTANTS["pi"] / 2)).eval()

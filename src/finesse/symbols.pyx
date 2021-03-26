@@ -392,7 +392,7 @@ class Constant(Symbol):
 # NOTE: The keys here are used by the parser to recognise constants in kat script.
 CONSTANTS = {
     "pi": Constant(constants.PI, name="π"),
-    "c": Constant(constants.C_LIGHT, name="c"),
+    "c0": Constant(constants.C_LIGHT, name="c"),
 }
 
 
