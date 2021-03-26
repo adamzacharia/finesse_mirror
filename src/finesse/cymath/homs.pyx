@@ -1,5 +1,17 @@
 #cython: boundscheck=False, wraparound=False, initializedcheck=False
 
+"""Fast computations of Higher-Order Mode related properties.
+
+This module provides functions for computing properties of HOMs, such as
+the spatial distribution :math:`u_{nm}(x,y,z;q_x,q_y)` of Hermite-Gauss
+modes.
+
+.. note::
+    These are low-level functions intended for use, by developers, in Cython
+    extensions. To calculate HG mode profiles, for example, users should
+    instead use the Python class :class:`.HGMode` defined in :mod:`finesse.gaussian`.
+"""
+
 cimport numpy as np
 import numpy as np
 
@@ -27,8 +39,10 @@ cdef extern from "constants.h":
 
 
 cdef class HGModeWorkspace:
-    """Fast computation of Hermite-Gauss spatial distributions. Used
-    internally by :class:`.HGMode`."""
+    """Fast computation of Hermite-Gauss spatial distributions.
+
+    This workspace class is used internally by :class:`.HGMode`. Users should
+    only ever interact with the :class:`.HGMode` object rather than this class."""
     def __init__(
         self, int n, int m, complex_t qx, complex_t qy, double nr, double lambda0
     ):
