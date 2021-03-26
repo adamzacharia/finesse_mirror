@@ -52,6 +52,8 @@ FUNCTIONS = {
     "sqrt": lambda x: Operation("sqrt", np.sqrt, x),
     "radians": lambda x: Operation("radians", np.radians, x),
     "degrees": lambda x: Operation("degrees", np.degrees, x),
+    "deg2rad": lambda x: Operation("deg2rad", np.deg2rad, x),
+    "rad2deg": lambda x: Operation("rad2deg", np.rad2deg, x),
     "linspace": lambda a, b, c: Operation("linspace", np.linspace, a, b, c),
     "logspace": lambda a, b, c: Operation("logspace", np.logspace, a, b, c),
     "geomspace": lambda a, b, c: Operation("geomspace", np.geomspace, a, b, c),
@@ -236,6 +238,8 @@ class Symbol(abc.ABC):
     sqrt = FUNCTIONS["sqrt"]
     radians = FUNCTIONS["radians"]
     degrees = FUNCTIONS["degrees"]
+    deg2rad = FUNCTIONS["deg2rad"]
+    rad2deg = FUNCTIONS["rad2deg"]
 
     def __float__(self):
         return float(self.eval())
