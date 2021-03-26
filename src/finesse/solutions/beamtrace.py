@@ -123,7 +123,7 @@ class PropagationSolution(BaseSolution):
         #            space length is changed in the model afterwards
         if not self.symbolic:
             self.__frozen_space_lengths = {
-                space: space.L.value for space in self.spaces
+                space: evaluate(space.L.value) for space in self.spaces
             }
         else:
             self.__frozen_space_lengths = {}
