@@ -41,6 +41,7 @@ build/macosx/3.8:
   stage: build
   tags:
     - macos_sierra
+  allow_failure: true  # Only while Mac builds are being tested...
   script:
     - curl https://repo.anaconda.com/miniconda/Miniconda3-latest-MacOSX-x86_64.sh -o miniconda.sh
     - bash miniconda.sh -b -p .miniconda
@@ -64,6 +65,7 @@ build/macosx/3.9:
   stage: build
   tags:
     - macos_sierra
+  allow_failure: true  # Only while Mac builds are being tested...
   script:
     - curl https://repo.anaconda.com/miniconda/Miniconda3-latest-MacOSX-x86_64.sh -o miniconda.sh
     - bash miniconda.sh -b -p .miniconda
@@ -147,11 +149,12 @@ test/macosx/3.8:
     - macos_sierra
   needs:
     - build/macosx/3.8
+  allow_failure: true  # Only while Mac builds are being tested...
   script:
     - curl https://repo.anaconda.com/miniconda/Miniconda3-latest-MacOSX-x86_64.sh -o miniconda.sh
     - bash miniconda.sh -b -p .miniconda
     - source .miniconda/bin/activate
-    - conda env create -p .finesse-env python=3.8
+    - conda create -p .finesse-env python=3.8
     - conda activate ./.finesse-env
     - python --version
     - pip install -r requirements-test.txt
@@ -164,11 +167,12 @@ test/macosx/3.9:
     - macos_sierra
   needs:
     - build/macosx/3.9
+  allow_failure: true  # Only while Mac builds are being tested...
   script:
     - curl https://repo.anaconda.com/miniconda/Miniconda3-latest-MacOSX-x86_64.sh -o miniconda.sh
     - bash miniconda.sh -b -p .miniconda
     - source .miniconda/bin/activate
-    - conda env create -p .finesse-env python=3.9
+    - conda create -p .finesse-env python=3.9
     - conda activate ./.finesse-env
     - python --version
     - pip install -r requirements-test.txt

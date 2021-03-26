@@ -1,6 +1,7 @@
 import finesse
 import pytest
 
+
 @pytest.fixture
 def aligo_katcode():
     return """
@@ -21,8 +22,8 @@ variable LPR3BS 19.538 # distance between PR3 and BS
 variable LSR3BS 19.366 # distance between SR3 and BS
 variable lmich 5.342   # average length of MICH
 variable lschnupp 0.08
-variable lPRC (3+0.5)*c/(2*&f1) # T1000298 Eq2.1, N=3
-variable lSRC (17)*c/(2*&f2) # T1000298 Eq2.2, M=3
+variable lPRC (3+0.5)*c0/(2*&f1) # T1000298 Eq2.1, N=3
+variable lSRC (17)*c0/(2*&f2) # T1000298 Eq2.2, M=3
 ###############################################################################
 ###   laser
 ###############################################################################
@@ -85,7 +86,7 @@ s ls3 BSAR2.p4 SR3.p1 L=&LSR3BS
 bs SR3 T=0 L=&Mloss alpha=0.785 Rc=35.972841
 s ls2 SR3.p2 SR2.p1 L=&LSR23
 bs SR2 T=0 L=&Mloss alpha=-0.87 Rc=-6.406
-s ls1 SR2.p2 SRM.p1 L=&lSRC-&LSR3BS-&LSR23-&BSsub2.L*&BSsub2.nr-&lmich  
+s ls1 SR2.p2 SRM.p1 L=&lSRC-&LSR3BS-&LSR23-&BSsub2.L*&BSsub2.nr-&lmich
 m SRM T=0.20 L=8.7u Rc=-5.6938
 s SRMsub SRM.p2 SRMAR.p1 L=0.0749 nr=&nsilica
 m SRMAR R=0 L=50n
@@ -101,7 +102,7 @@ link(SRMAR.p2, OMC)
 ###############################################################################
 dof CARM ETMX.dofs.z +1 ETMY.dofs.z +1
 dof DARM ETMX.dofs.z +1 ETMY.dofs.z -1
-dof PRCL PRM.dofs.z +1 
+dof PRCL PRM.dofs.z +1
 dof SRCL SRM.dofs.z +1 DC=90
 dof MICH BS.dofs.z +1
 dof MICH2 ITMY.dofs.z +1 ETMY.dofs.z +1 ITMX.dofs.z -1 ETMX.dofs.z -1
@@ -116,20 +117,20 @@ readout_rf POP45 PR2.p3.o   f=&f2
 readout_rf AS45  SRMAR.p2.o f=&f2
 readout_dc AS    OMC.p2.o
 
-lock CARM_lock REFL9.outputs.I CARM.DC -0.1 1e-6 
+lock CARM_lock REFL9.outputs.I CARM.DC -0.1 1e-6
 lock MICH_lock POP45.outputs.Q MICH.DC -15 1e-6
 lock MICH2_lock POP45.outputs.Q MICH2.DC -15 1e-6
-lock PRCL_lock POP9.outputs.I PRCL.DC 2.8 1e-6   
-lock SRCL_lock POP45.outputs.I SRCL.DC 42 1e-6 
+lock PRCL_lock POP9.outputs.I PRCL.DC 2.8 1e-6
+lock SRCL_lock POP45.outputs.I SRCL.DC 42 1e-6
 lock DARM_rf_lock AS45.outputs.I DARM.DC -0.003 1e-6
 lock DARM_dc_lock AS.outputs.DC DARM.DC -0.003 1e-6 offset=20m disabled=true
 ###############################################################################
 ### DC power measurements
 ###############################################################################
-pd Px ETMX.p1.i   
-pd Py ETMX.p1.i   
-pd Pprc PRM.p2.o  
-pd Psrc SRM.p1.i  
+pd Px ETMX.p1.i
+pd Py ETMX.p1.i
+pd Pprc PRM.p2.o
+pd Psrc SRM.p1.i
 pd Prefl ETMX.p1.i
 pd Pas OMC.p2.o
 ###########################################################################
@@ -138,11 +139,12 @@ cav cav_yarm ETMY.p1.o
 modes(maxtem=2)
 """
 
+
 def test_parse(aligo_katcode):
     model = finesse.Model()
     model.parse(aligo_katcode)
-    
-    
+
+
 def test_run_aligo_noxaxis(aligo_katcode):
     model = finesse.Model()
     model.parse(aligo_katcode)
@@ -152,16 +154,14 @@ def test_run_aligo_noxaxis(aligo_katcode):
 def test_SRC_PRC_length_symbols(aligo_katcode):
     model = finesse.Model()
     model.parse(aligo_katcode)
-    path = model.path('PRM.p2.o', 'ITMX.p1.i')
-    LPRCX = sum(s.L*s.nr for s in path.spaces).eval()
-    path = model.path('PRM.p2.o', 'ITMY.p1.i')
-    LPRCY = sum(s.L*s.nr for s in path.spaces).eval()
-    assert((LPRCX+LPRCY)/2 == model.lPRC.value.eval())
+    path = model.path("PRM.p2.o", "ITMX.p1.i")
+    LPRCX = sum(s.L * s.nr for s in path.spaces).eval()
+    path = model.path("PRM.p2.o", "ITMY.p1.i")
+    LPRCY = sum(s.L * s.nr for s in path.spaces).eval()
+    assert (LPRCX + LPRCY) / 2 == model.lPRC.value.eval()
 
-    path = model.path('SRM.p1.o', 'ITMX.p1.i')
-    LSRCX = sum(s.L*s.nr for s in path.spaces).eval()
-    path = model.path('SRM.p1.o', 'ITMY.p1.i')
-    LSRCY = sum(s.L*s.nr for s in path.spaces).eval()
-    assert((LSRCX+LSRCY)/2 == model.lSRC.value.eval())
-
-    
+    path = model.path("SRM.p1.o", "ITMX.p1.i")
+    LSRCX = sum(s.L * s.nr for s in path.spaces).eval()
+    path = model.path("SRM.p1.o", "ITMY.p1.i")
+    LSRCY = sum(s.L * s.nr for s in path.spaces).eval()
+    assert (LSRCX + LSRCY) / 2 == model.lSRC.value.eval()
