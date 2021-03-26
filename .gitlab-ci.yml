@@ -55,7 +55,9 @@ build/macosx/3.8:
     - pip install delocate
     - pip install -r requirements-build.txt
     - pip wheel . --no-deps -w wheelhouse
+    - delocate-listdeps --all wheelhouse/*.whl
     - delocate-wheel -v wheelhouse/*.whl
+    - delocate-listdeps --all wheelhouse/*.whl
   artifacts:
     paths:
       - wheelhouse
@@ -79,7 +81,9 @@ build/macosx/3.9:
     - pip install delocate
     - pip install -r requirements-build.txt
     - pip wheel . --no-deps -w wheelhouse
+    - delocate-listdeps --all wheelhouse/*.whl
     - delocate-wheel -v wheelhouse/*.whl
+    - delocate-listdeps --all wheelhouse/*.whl
   artifacts:
     paths:
       - wheelhouse
