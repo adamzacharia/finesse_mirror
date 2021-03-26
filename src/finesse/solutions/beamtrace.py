@@ -604,7 +604,7 @@ class PropagationSolution(BaseSolution):
 
         raise TypeError(f"Invalid type for key: {key}")
 
-    def compute_distances_matrix(self, subs=None):
+    def compute_distances_matrix(self, ztype="geometric", subs=None):
         """Compute the distances between each optic, relative to each other.
 
         Returns a dict of dicts for each "delta z". Note that each distance value is
@@ -613,6 +613,13 @@ class PropagationSolution(BaseSolution):
 
         Parameters
         ----------
+        ztype : str, optional; default: "geometric"
+            Type of distance, can be either 'geometric' or 'optical'. In the former case
+            the values are the distances between each optic in terms of sums of space lengths
+            of each space between them. In the latter case, each value is instead the optical
+            path length between each component, i.e. the sum of the product of the space
+            length and refractive index of each space between them.
+
         subs : dict, optional
             A dictionary of model parameter to value substitutions
             to pass to the ``eval`` methods of symbolic expressions.
@@ -644,8 +651,8 @@ class PropagationSolution(BaseSolution):
                 if comp2 in inner_done:
                     continue
 
-                z2 = self._eval_z_for_display(info2, subs=subs)
-                z1 = self._eval_z_for_display(info1, subs=subs)
+                z2 = self._eval_z_for_display(info2, ztype=ztype, subs=subs)
+                z1 = self._eval_z_for_display(info1, ztype=ztype, subs=subs)
                 deltas[comp1][comp2] = z2 - z1
                 inner_done.add(comp2)
 
@@ -653,7 +660,9 @@ class PropagationSolution(BaseSolution):
 
         return deltas
 
-    def print_distances_matrix(self, scale=1, tablefmt="fancy_grid", subs=None):
+    def print_distances_matrix(
+        self, scale=1, ztype="geometric", tablefmt="fancy_grid", subs=None
+    ):
         """Print the distances between each optic, relative to each other, in a table.
 
         Note that all distances are in metres by default. You can apply a scaling factor,
@@ -661,6 +670,9 @@ class PropagationSolution(BaseSolution):
 
         Parameters
         ----------
+        ztype : str, optional; default: "geometric:
+            See :meth:`.PropagationSolution.compute_distances_matrix`.
+
         scale : float, optional
             Scaling factor to apply to distances. Defaults to unity such
             that all distances are in metres.
@@ -677,7 +689,7 @@ class PropagationSolution(BaseSolution):
         """
         from tabulate import tabulate
 
-        deltas = self.compute_distances_matrix(subs=subs)
+        deltas = self.compute_distances_matrix(ztype=ztype, subs=subs)
 
         table = []
         headers = [comp.name for comp in self.components]
@@ -830,8 +842,14 @@ class PropagationSolution(BaseSolution):
         """Print the propagated beam properties at each node in a table format."""
         print(str(self))
 
-    def _eval_z_for_display(self, info, subs=None):
-        z = info["z"]
+    def _eval_z_for_display(self, info, ztype="geometric", subs=None):
+        if ztype.casefold() == "geometric":
+            z = info["z"]
+        elif ztype.casefold() == "optical":
+            z = info["z_optical"]
+        else:
+            raise ValueError(f"Unrecognised ztype: {ztype}")
+
         if self.symbolic and isinstance(z, Symbol):
             if subs is not None:
                 if not isinstance(subs, dict):
