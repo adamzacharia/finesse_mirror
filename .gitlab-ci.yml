@@ -151,7 +151,7 @@ test/macosx/3.8:
     - curl https://repo.anaconda.com/miniconda/Miniconda3-latest-MacOSX-x86_64.sh -o miniconda.sh
     - bash miniconda.sh -b -p .miniconda
     - source .miniconda/bin/activate
-    - conda env create -p .finesse-env python=3.8
+    - conda create -p .finesse-env python=3.8
     - conda activate ./.finesse-env
     - python --version
     - pip install -r requirements-test.txt
@@ -168,7 +168,7 @@ test/macosx/3.9:
     - curl https://repo.anaconda.com/miniconda/Miniconda3-latest-MacOSX-x86_64.sh -o miniconda.sh
     - bash miniconda.sh -b -p .miniconda
     - source .miniconda/bin/activate
-    - conda env create -p .finesse-env python=3.9
+    - conda create -p .finesse-env python=3.9
     - conda activate ./.finesse-env
     - python --version
     - pip install -r requirements-test.txt
