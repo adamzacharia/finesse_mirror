@@ -155,7 +155,7 @@ As in the previous section, we consider two coherent beams impinging on either s
         \textnormal{a}_{2}
     \end{pmatrix}
 
-where :math:`B_{ij}` a coupling coefficent, :math:`b_{1}` and :math:`b_{2}` the outcoming fields leaving the beam splitter. Simple geometric considerations lead to the following definitions:
+where :math:`B_{ij}` is a coupling coefficent, :math:`b_{1}` and :math:`b_{2}` the outcoming fields leaving the beam splitter. Simple geometric considerations lead to the following definitions:
 
 .. math::
     \varphi = \frac{\phi}{\textnormal{cos}(\alpha-\beta)}\\
@@ -221,10 +221,10 @@ We arbitrarily set :math:`\rho_{1}=\rho_{2}=0` and :math:`N=0` so that:
 .. math::
     \tau = \frac{1}{2}[\pi + (n_{1}-n_{2})\phi - n_{1}\varphi' + n_{2}\varphi]
 
-By substituting :math:`\tau` into the equation for :math:`B_{21}` and :math:`B_{12}`, we obtain:
+By substituting :math:`\tau` into the equation for :math:`B_{21}` and :math:`B_{12}`, we obtain the total phase jump in transmission as:
 
 .. math::
         
-    \textnormal{arg}(B_{21}) = \frac{1}{2}(\pi+(3-\frac{1}{\textnormal{cos}(\alpha-\beta')})n_{1}\phi-(1+\frac{1}{\textnormal{cos}(\alpha-\beta)})n_{2}\phi)\\
+    \textnormal{arg}(B_{21}) = \frac{1}{2}\left[\pi+\left(3-\frac{1}{\textnormal{cos}(\alpha-\beta')}\right)n_{1}\phi-\left(1+\frac{1}{\textnormal{cos}(\alpha-\beta)}\right)n_{2}\phi\right]\\
 
-    \textnormal{arg}(B_{12}) = \frac{1}{2}(\pi+(1+\frac{1}{\textnormal{cos}(\alpha-\beta')})n_{1}\phi-(3-\frac{1}{\textnormal{cos}(\alpha-\beta)})n_{2}\phi)
+    \textnormal{arg}(B_{12}) = \frac{1}{2}\left[\pi+\left(1+\frac{1}{\textnormal{cos}(\alpha-\beta')}\right)n_{1}\phi-\left(3-\frac{1}{\textnormal{cos}(\alpha-\beta)}\right)n_{2}\phi\right]
