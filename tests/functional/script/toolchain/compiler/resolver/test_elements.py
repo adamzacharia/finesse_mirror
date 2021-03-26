@@ -14,6 +14,7 @@ def compiler(compiler):
     compiler.spec.register_command(
         "fake_command", {"setter": cmd, "getter": cmd, "singular": True},
     )
+    compiler.spec.constants = {"fake_constant": None}
 
     return compiler
 
@@ -80,5 +81,24 @@ def test_unknown_directive_error(compiler, script, error):
     ),
 )
 def test_duplicate_name_error(compiler, script, error):
+    with pytest.raises(KatScriptError, match=re.escape(error)):
+        compiler.compile(script)
+
+
+@pytest.mark.parametrize(
+    "script,error",
+    (
+        pytest.param(
+            "fake_element fake_constant",
+            (
+                "\nline 1: constant 'fake_constant' cannot be used as an element name\n"
+                "-->1: fake_element fake_constant\n"
+                "                   ^^^^^^^^^^^^^"
+            ),
+            id="constant-as-a-name",
+        ),
+    ),
+)
+def test_invalid_name_error(compiler, script, error):
     with pytest.raises(KatScriptError, match=re.escape(error)):
         compiler.compile(script)
