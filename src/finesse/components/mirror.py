@@ -354,7 +354,7 @@ class Mirror(Surface):
                 sim.is_component_in_mismatch_couplings(self)
                 or sim.carrier.any_frequencies_changing
                 or (sim.signal.any_frequencies_changing if sim.signal else False)
-                or (len(is_changing) and is_changing.issubset(self.__changing_check))
+                or len(is_changing)
             )
 
             ws = MirrorWorkspace(self, sim, refill)

@@ -46,12 +46,13 @@ class ZPKNodeActuator(Connector):
             return None
 
     def fill(self, ws):
-        for _ in ws.frequencies:
-            # Assumes only couples to first mech frequency
-            with ws.sim.signal.component_edge_fill3(
-                ws.owner_id, ws.connections.P1_ACT_idx, _.index, 0,
-            ) as mat:
-                mat[:] = ws.values.gain
+        if ws.signal.connections.P1_ACT_idx > -1:
+            for _ in ws.frequencies:
+                # Assumes only couples to first mech frequency
+                with ws.sim.signal.component_edge_fill3(
+                    ws.owner_id, ws.signal.connections.P1_ACT_idx, _.index, 0,
+                ) as mat:
+                    mat[:] = ws.values.gain
 
 
 @model_parameter("gain", "Gain", 1, 0)
@@ -81,11 +82,12 @@ class Amplifier(Connector):
             return None
 
     def fill(self, ws):
-        for _ in ws.frequencies:
-            with ws.sim.signal.component_edge_fill3(
-                ws.owner_id, ws.connections.P1_P2_idx, 0, 0,
-            ) as mat:
-                mat[:] = ws.values.gain
+        if ws.signal.connections.P1_P2_idx > -1:
+            for _ in ws.frequencies:
+                with ws.sim.signal.component_edge_fill3(
+                    ws.owner_id, ws.signal.connections.P1_P2_idx, 0, 0,
+                ) as mat:
+                    mat[:] = ws.values.gain
 
     def eval(self, f):
         return float(self.gain)
@@ -119,12 +121,12 @@ class Filter(Connector):
 
     def fill(self, ws):
         Hz = self.eval(ws.sim.model_data.fsig)
-
-        for _ in ws.frequencies:
-            with ws.sim.signal.component_edge_fill3(
-                ws.owner_id, ws.connections.P1_P2_idx, 0, 0,
-            ) as mat:
-                mat[:] = Hz
+        if ws.signal.connections.P1_P2_idx > -1:
+            for _ in ws.frequencies:
+                with ws.sim.signal.component_edge_fill3(
+                    ws.owner_id, ws.signal.connections.P1_P2_idx, 0, 0,
+                ) as mat:
+                    mat[:] = Hz
 
     def bode_plot(self, f=None, return_axes=False):
         """
