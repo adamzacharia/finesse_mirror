@@ -123,7 +123,7 @@ class PropagationSolution(BaseSolution):
         #            space length is changed in the model afterwards
         if not self.symbolic:
             self.__frozen_space_lengths = {
-                space: space.L.value for space in self.spaces
+                space: evaluate(space.L.value) for space in self.spaces
             }
         else:
             self.__frozen_space_lengths = {}
@@ -604,7 +604,7 @@ class PropagationSolution(BaseSolution):
 
         raise TypeError(f"Invalid type for key: {key}")
 
-    def compute_distances_matrix(self, subs=None):
+    def compute_distances_matrix(self, ztype="geometric", subs=None):
         """Compute the distances between each optic, relative to each other.
 
         Returns a dict of dicts for each "delta z". Note that each distance value is
@@ -613,6 +613,13 @@ class PropagationSolution(BaseSolution):
 
         Parameters
         ----------
+        ztype : str, optional; default: "geometric"
+            Type of distance, can be either 'geometric' or 'optical'. In the former case
+            the values are the distances between each optic in terms of sums of space lengths
+            of each space between them. In the latter case, each value is instead the optical
+            path length between each component, i.e. the sum of the product of the space
+            length and refractive index of each space between them.
+
         subs : dict, optional
             A dictionary of model parameter to value substitutions
             to pass to the ``eval`` methods of symbolic expressions.
@@ -644,8 +651,8 @@ class PropagationSolution(BaseSolution):
                 if comp2 in inner_done:
                     continue
 
-                z2 = self._eval_z_for_display(info2, subs=subs)
-                z1 = self._eval_z_for_display(info1, subs=subs)
+                z2 = self._eval_z_for_display(info2, ztype=ztype, subs=subs)
+                z1 = self._eval_z_for_display(info1, ztype=ztype, subs=subs)
                 deltas[comp1][comp2] = z2 - z1
                 inner_done.add(comp2)
 
@@ -653,7 +660,9 @@ class PropagationSolution(BaseSolution):
 
         return deltas
 
-    def print_distances_matrix(self, scale=1, tablefmt="fancy_grid", subs=None):
+    def print_distances_matrix(
+        self, scale=1, ztype="geometric", tablefmt="fancy_grid", subs=None
+    ):
         """Print the distances between each optic, relative to each other, in a table.
 
         Note that all distances are in metres by default. You can apply a scaling factor,
@@ -661,6 +670,9 @@ class PropagationSolution(BaseSolution):
 
         Parameters
         ----------
+        ztype : str, optional; default: "geometric:
+            See :meth:`.PropagationSolution.compute_distances_matrix`.
+
         scale : float, optional
             Scaling factor to apply to distances. Defaults to unity such
             that all distances are in metres.
@@ -677,7 +689,7 @@ class PropagationSolution(BaseSolution):
         """
         from tabulate import tabulate
 
-        deltas = self.compute_distances_matrix(subs=subs)
+        deltas = self.compute_distances_matrix(ztype=ztype, subs=subs)
 
         table = []
         headers = [comp.name for comp in self.components]
@@ -830,8 +842,14 @@ class PropagationSolution(BaseSolution):
         """Print the propagated beam properties at each node in a table format."""
         print(str(self))
 
-    def _eval_z_for_display(self, info, subs=None):
-        z = info["z"]
+    def _eval_z_for_display(self, info, ztype="geometric", subs=None):
+        if ztype.casefold() == "geometric":
+            z = info["z"]
+        elif ztype.casefold() == "optical":
+            z = info["z_optical"]
+        else:
+            raise ValueError(f"Unrecognised ztype: {ztype}")
+
         if self.symbolic and isinstance(z, Symbol):
             if subs is not None:
                 if not isinstance(subs, dict):
@@ -878,6 +896,188 @@ class PropagationSolution(BaseSolution):
             L = self.__frozen_space_lengths[space]
 
         return L
+
+    def segment(self, node, *args, normalise_z=True, w_scale=1, npts=1000, subs=None):
+        """Obtain data for a segment of the beam over the space attached to the
+        specified `node`.
+
+        The expected, valid positional `args` are any combination of:
+          * "beamsize",
+          * "gouy",
+          * "curvature",
+
+        where all three will be used by default if none of these are given.
+
+        Use :meth:`.PropagationSolution.all_segments` to obtain the beam data
+        over all spaces of the solution.
+
+        Parameters
+        ----------
+        node : :class:`.OpticalNode`
+            The starting node of the segment.
+
+        normalise_z : bool, optional; default: True
+            Whether to normalise returned ``data["z"]`` array such that
+            first value of this is zero.
+
+        w_scale : scalar, optional; default: 1
+            Quantity to scale beam size values by if calculating these. For
+            example, specify `w_scale = 1e3` to get beam sizes in mm. By
+            default the units of the beam size will be in metres.
+
+        npts : int, optional; default: 1000
+            Number of points to use for computing data values.
+
+        subs : dict, optional
+            A dictionary of model parameter to value substitutions
+            to pass to the ``eval`` methods of symbolic expressions.
+
+            If this solution object is not symbolic then this argument
+            is ignored.
+
+        Returns
+        -------
+        zs : :class:`numpy.ndarray`
+            Array of z-axis values corresponding to the position of the node
+            up to the length of the attached space. If `normalise_z` is True
+            then the position of `node` will be subtracted from all values, such
+            that the first value in this array will be zero.
+
+        data : dict
+            Dictionary of data mapping ``args : values``, where `args` are those
+            specified (see above) and `values` are the arrays of values corresponding
+            to each of these args as a function of the z-axis values.
+        """
+        if not args:
+            args = ("beamsize", "gouy", "curvature")
+
+        if not isinstance(node, OpticalNode):
+            raise NotImplementedError(
+                "Obtaining beam segments from locations other than OpticalNodes "
+                "is not yet supported."
+            )
+
+        if node.is_input or node is self.end_node:
+            raise ValueError(
+                "Cannot obtain a beam segment corresponding to "
+                f"the node {node.full_name}. This node must be an "
+                "output node and cannot be the end node of the solution."
+            )
+
+        info = self.node_info.get(node)
+        if info is None:
+            raise ValueError(f"Node {node.full_name} not present in the solution!")
+
+        # Store the z data and each arg data array here
+        data = {}
+
+        z = self._eval_z_for_display(info, subs=subs)
+        q = self._eval_q_for_display(info, subs=subs)
+        # Make array of values from [0, space_length]
+        L = self._eval_L_for_display(node.space, subs=subs)
+        intra_zs = np.linspace(0, L, npts)
+
+        zs = z + intra_zs
+        if normalise_z:
+            zs -= zs[0]
+
+        for arg in args:
+            values = getattr(q, arg)(q.z + intra_zs)
+
+            if arg == "beamsize":
+                values *= w_scale
+
+            # Computing Gouy phase so convert to degrees and
+            # subtract first value to get Gouy phase accumulated
+            # over the segment rather than absolute phases
+            if arg == "gouy":
+                values = np.degrees(values)
+                values -= values[0]
+
+            data[arg] = values
+
+        return zs, data
+
+    # TODO (sjr) Change npts arg to be smarter --- i.e. increase resolution
+    #            in the near-field, decrease in the far-field
+    def all_segments(self, *args, add_gouy=True, w_scale=1, npts=1000, subs=None):
+        """Construct a dictionary containing beam data for all segments of the solution.
+
+        The expected, valid positional arguments are any combination of:
+          * "beamsize",
+          * "gouy",
+          * "curvature",
+
+        where all three will be used by default if no args are given.
+
+        Use :meth:`.PropagationSolution.segment` to obtain the beam data
+        over a single space of the solution.
+
+        Parameters
+        ----------
+        add_gouy : bool, optional; default: True
+            Whether to add the last Gouy phase from previous segment
+            to all values of current segment, thereby constructing each
+            "gouy" array entry as accumulated Gouy phases over all
+            segments.
+
+        w_scale : scalar, optional; default: 1
+            Quantity to scale beam size values by if calculating these. For
+            example, specify `w_scale = 1e3` to get beam sizes in mm. By
+            default the units of the beam size will be in metres.
+
+        npts : int, optional; default: 1000
+            Number of points to use for computing data values.
+
+        subs : dict, optional
+            A dictionary of model parameter to value substitutions
+            to pass to the ``eval`` methods of symbolic expressions.
+
+            If this solution object is not symbolic then this argument
+            is ignored.
+
+        Returns
+        -------
+        data : dict
+            Dictionary of data mapping ``space : zs, segdata``, where `space` is
+            each space (i.e. segment) in the solution path, `zs` are the z-axis
+            values and `segdata` is the dict of data values for the targeted beam
+            properties over the space.
+        """
+        data = {}
+
+        if not args:
+            args = ("beamsize", "gouy", "curvature")
+
+        prev_gouy = 0
+
+        end_node = self.end_node
+        for node in self.nodes:
+            if node.is_input or node is end_node:
+                continue
+
+            zs, segdata = self.segment(
+                node,
+                *args,
+                # Don't want to normalise each start z to zero now as
+                # we want each to start from actual node position
+                normalise_z=False,
+                w_scale=w_scale,
+                npts=npts,
+                subs=subs,
+            )
+
+            # Accumulating Gouy over all segments so make adjustments
+            if "gouy" in args and add_gouy:
+                gouys = segdata["gouy"]
+                # Add on the last value of Gouy from prev segment so
+                # that phase is accumulated over full path
+                gouys += prev_gouy
+                prev_gouy = gouys[-1]
+
+            data[node.space] = zs, segdata
+
+        return data
 
     def plot_beamsizes(self, **kwargs):
         """Plot the beam sizes over the propagated path.
@@ -1024,39 +1224,17 @@ class PropagationSolution(BaseSolution):
         if N == 1:
             axs = [axs]
 
-        prev_acc_gouy = 0
         maximums = {k: 0 for k in args}
-        end_node = self.end_node
-        for node, info in self.node_info.items():
-            if not node.is_input and node != end_node:
-                z = self._eval_z_for_display(info, subs=subs)
-                q = self._eval_q_for_display(info, subs=subs)
-                # Make array of values from [0, space_length]
-                L = self._eval_L_for_display(node.space, subs=subs)
-                intra_zs = np.linspace(0, L, npts)
+        data = self.all_segments(*args, w_scale=1e3, npts=npts, subs=subs)
+        for zs, segd in data.values():
+            for i, arg in enumerate(args):
+                y = segd[arg]
+                if arg == "beamsize":
+                    axs[i].fill_between(zs, y, -y, color="r")
+                else:
+                    axs[i].plot(zs, y)
 
-                for i, arg in enumerate(args):
-                    # Compute the arbitrary BeamParam quantity over the space
-                    data = getattr(q, arg)(q.z + intra_zs)
-                    if arg == "beamsize":
-                        data /= 1e-3  # scale to mm
-
-                        axs[i].fill_between(z + intra_zs, data, -data, color="r")
-                    else:
-                        # Plotting accumulated Gouy so need to modify data as follows:
-                        #  - convert to degrees
-                        #  - subtract the Gouy phase directly at the output node to get
-                        #    Gouy phase accumulated over this space
-                        #  - then add previous accumulated Gouy to keep cumulative over full path
-                        if arg == "gouy":
-                            data = np.degrees(data)
-                            data -= data[0]
-                            data += prev_acc_gouy
-                            prev_acc_gouy = data[-1]
-
-                        axs[i].plot(z + intra_zs, data)
-
-                    maximums[arg] = max(maximums[arg], data.max())
+                maximums[arg] = max(maximums[arg], y.max())
 
         if ignore is None:
             ignore = []
@@ -1342,6 +1520,9 @@ class PropagationSolution(BaseSolution):
             for param, array in anim_params.items():
                 isubs[param] = array[i]
 
+            # TODO (sjr) Replace this loop with an all_segments call, will require
+            #            some careful rejigging of code in this method so I'll leave
+            #            this for a later date
             prev_acc_gouy = 0
             for node, info in self.node_info.items():
                 if not node.is_input and node != end_node:
@@ -1769,63 +1950,27 @@ class AstigmaticPropagationSolution(BaseSolution):
         if N == 1:
             axs = np.array([axs])
 
-        prev_acc_gouy_x = 0
-        prev_acc_gouy_y = 0
         maximums = {k: 0 for k in args}
         diff_mins = {k: 0 for k in args}
 
-        end_node = self.end_node
-        for node, info_x, info_y in zip(
-            self.nodes, self.ps_x.node_info.values(), self.ps_y.node_info.values()
-        ):
-            if not node.is_input and node != end_node:
-                qx = self.ps_x._eval_q_for_display(info_x, subs=subs)
-                qy = self.ps_y._eval_q_for_display(info_y, subs=subs)
+        data_x = self.ps_x.all_segments(w_scale=1e3, npts=npts, subs=subs)
+        data_y = self.ps_y.all_segments(w_scale=1e3, npts=npts, subs=subs)
 
-                z = self.ps_x._eval_z_for_display(info_x, subs=subs)
-                # Make array of values from [0, space_length]
-                L = self.ps_x._eval_L_for_display(node.space, subs=subs)
-                intra_zs = np.linspace(0, L, npts)
+        for (zs, segd_x), (_, segd_y) in zip(data_x.values(), data_y.values()):
+            for i, arg in enumerate(args):
+                vx = segd_x[arg]
+                vy = segd_y[arg]
+                if arg == "beamsize":
+                    axs[i][0].fill_between(zs, vx, -vx, color="r", alpha=0.5)
+                    axs[i][0].fill_between(zs, vy, -vy, color="b", alpha=0.5)
+                else:
+                    axs[i][0].plot(zs, vx)
+                    axs[i][0].plot(zs, vy, linestyle="--")
 
-                for i, arg in enumerate(args):
-                    # Compute the arbitrary BeamParam quantity over the space
-                    data_x = getattr(qx, arg)(qx.z + intra_zs)
-                    data_y = getattr(qy, arg)(qy.z + intra_zs)
-                    if arg == "beamsize":
-                        data_x /= 1e-3  # scale to mm
-                        data_y /= 1e-3  # scale to mm
+                axs[i][1].plot(zs, vx - vy, color="k")
 
-                        axs[i][0].fill_between(
-                            z + intra_zs, data_x, -data_x, color="r", alpha=0.5
-                        )
-                        axs[i][0].fill_between(
-                            z + intra_zs, data_y, -data_y, color="b", alpha=0.5
-                        )
-                    else:
-                        # Plotting accumulated Gouy so need to modify data as follows:
-                        #  - convert to degrees
-                        #  - subtract the Gouy phase directly at the output node to get
-                        #    Gouy phase accumulated over this space
-                        #  - then add previous accumulated Gouy to keep cumulative over full path
-                        if arg == "gouy":
-                            data_x = np.degrees(data_x)
-                            data_x -= data_x[0]
-                            data_x += prev_acc_gouy_x
-                            prev_acc_gouy_x = data_x[-1]
-
-                            data_y = np.degrees(data_y)
-                            data_y -= data_y[0]
-                            data_y += prev_acc_gouy_y
-                            prev_acc_gouy_y = data_y[-1]
-
-                        axs[i][0].plot(z + intra_zs, data_x)
-                        axs[i][0].plot(z + intra_zs, data_y, linestyle="--")
-
-                    # Plot the quantity difference (x-plane - y-plane) in 2nd column
-                    axs[i][1].plot(z + intra_zs, data_x - data_y, color="k")
-
-                    maximums[arg] = max(maximums[arg], data_x.max(), data_y.max())
-                    diff_mins[arg] = min(diff_mins[arg], (data_x - data_y).min())
+                maximums[arg] = max(maximums[arg], vx.max(), vy.max())
+                diff_mins[arg] = min(diff_mins[arg], (vx - vy).min())
 
         if ignore is None:
             ignore = []

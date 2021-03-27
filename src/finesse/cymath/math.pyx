@@ -1,5 +1,19 @@
 #cython: boundscheck=False, wraparound=False, initializedcheck=False
 
+"""Standard mathematical functions for non-complex calculations.
+
+Most of the standard functions of the C ``"math.h"`` header are exposed
+at a C level via this module. Refer to the `Common Mathematical Functions C reference
+<https://en.cppreference.com/w/c/numeric/math>`_ for the names, arguments
+and further details on these functions. One can ``cimport`` such functions
+in the same way as cimporting any other C exposed Cython function. For example::
+
+    from finesse.cymath.math cimport sin
+
+will ``cimport`` the `sin <https://en.cppreference.com/w/c/numeric/math/sin>`_ function
+for use on ``double`` data types in another Cython extension.
+"""
+
 cdef double NATLOGS_N[101]
 cdef int NATLOG_MAX = 0
 

@@ -1,5 +1,16 @@
 #cython: boundscheck=False, wraparound=False, initializedcheck=False
 
+"""Low-level calculations for Gaussian beam properties.
+
+This module provides functions for computing properties of Gaussian beams
+and transforming Gaussian beam parameters via the ABCD ray-matrix framework.
+
+.. note::
+    These are low-level functions intended for use in Cython extensions. Users
+    should use the functions and classes given in :mod:`finesse.gaussian` instead
+    of those defined here.
+"""
+
 cpdef complex_t transform_q(
     const double[:, ::1] M,
     complex_t q1,

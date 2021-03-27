@@ -426,8 +426,8 @@ space_set_gouy = GouyFuncWrapper.make_from_ptr(c_set_gouy_phase)
 cdef int c_set_gouy_phase(ConnectorWorkspace cws) except -1:
     cdef:
         SpaceWorkspace ws = <SpaceWorkspace>cws
-        NodeBeamParam q_p1o = ws.sim.trace[ws.P1i_id]
-        NodeBeamParam q_p2i = ws.sim.trace[ws.P2o_id]
+        const NodeBeamParam* q_p1o = &ws.sim.trace[ws.P1i_id]
+        const NodeBeamParam* q_p2i = &ws.sim.trace[ws.P2o_id]
 
         double nr = ws.sv.nr
 

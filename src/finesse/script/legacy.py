@@ -112,7 +112,8 @@ class KatParser(BaseKatParser):
         return parser
 
     def _build(self, parser, model=None, ignored_blocks=None):
-        """Constructs a new model or appends to an existing model using the parsed kat code.
+        """Constructs a new model or appends to an existing model using the parsed kat
+        code.
 
         Parameters
         ----------
@@ -1157,7 +1158,6 @@ class _KatLEX(Lexer):
 
     # Ignored patterns.
     ignore = "[ \t]"
-    ignore_ftblock = "%%%"
     ignore_comment = "#.*"
     ignore_comment2 = "%((?!FT).)*"
 
@@ -1530,10 +1530,7 @@ class _KatYACC(Parser):
         self.reset()
 
     def reset(self):
-        """
-        Delete all parsed code, resetting the parser to a newly constructed
-        state.
-        """
+        """Delete all parsed code, resetting the parser to a newly constructed state."""
         self.noxaxis = False
         self.block = None
         self.blocks = OrderedDict()
@@ -2183,7 +2180,7 @@ class _KatYACC(Parser):
 
 
 class KatParserError(ValueError):  # __NODOC__
-    """Kat file parser error"""
+    """Kat file parser error."""
 
     def __init__(self, errors, text, **kwargs):
         message = "\n"

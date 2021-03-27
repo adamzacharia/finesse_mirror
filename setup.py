@@ -3,7 +3,6 @@ from setuptools import setup, find_packages
 import os
 import sys
 import platform
-import subprocess
 from Cython.Build import build_ext, cythonize
 from Cython.Distutils import Extension
 
@@ -20,44 +19,6 @@ def get_conda_paths():
     except KeyError:
         return (None, None)
 
-def find_suitesparse():
-    # Grab the paths to suitesparse from conda if using this
-    conda_include, conda_lib = get_conda_paths()
-    if conda_include is not None:
-        CONDA_SUITESPARSE_PATH = os.path.join(conda_include, "suitesparse")
-        if os.path.exists(CONDA_SUITESPARSE_PATH):
-            include_dirs.append(CONDA_SUITESPARSE_PATH)
-
-        return conda_lib, conda_include
-
-    CC = os.getenv('CC') or 'cc'
-    compile_args = ['src/test_klu.c', '-lklu', '-lsuitesparseconfig', '-obuild/a.out']
-
-    try:
-        compile_test = [CC] + compile_args
-        subprocess.check_call(compile_test, stderr=subprocess.DEVNULL)
-#        subprocess.check_call(compile_test)
-        return (None, None)
-    except Exception as e:
-        try:
-            klu_include  = '/usr/include/suitesparse'
-            klu_lib      = ''
-            compile_test = [CC] + ['-I' + klu_include] + compile_args
-            subprocess.check_call(compile_test, stderr=subprocess.DEVNULL)
-            return (klu_include, None)
-        except Exception as e:
-            try:
-                klu_include, klu_lib = get_conda_paths()
-                compile_test = [CC]
-                if klu_include is not None:
-                    compile_test = compile_test + ['-I' + klu_include]
-                if klu_lib is not None:
-                    compile_test = compile_test + ['-L' + klu_lib]
-                compile_test = compile_test + compile_args
-                subprocess.check_call(compile_test, stderr=subprocess.DEVNULL)
-                return (klu_include, klu_lib)
-            except Exception as e:
-                raise RuntimeError( 'Cannot find suitesparse/klu library.' )
 
 def make_extension(relpath, **kwargs):
     import numpy as np
@@ -103,6 +64,21 @@ def make_extension(relpath, **kwargs):
     include_dirs = ext_args.get("include_dirs")
     # Include the src/finesse and NumPy header file directories
     include_dirs.extend([finesse_dir, np.get_include()])
+
+    # Now ensure suitesparse headers get included
+    USR_SUITESPARSE_PATH = "/usr/include/suitesparse"
+    if os.path.exists(USR_SUITESPARSE_PATH):
+        include_dirs.append(USR_SUITESPARSE_PATH)
+
+    # Grab the paths to suitesparse from conda if using this
+    conda_include, conda_lib = get_conda_paths()
+    if conda_include is not None:
+        CONDA_SUITESPARSE_PATH = os.path.join(conda_include, "suitesparse")
+        if os.path.exists(CONDA_SUITESPARSE_PATH):
+            include_dirs.append(CONDA_SUITESPARSE_PATH)
+
+        include_dirs.append(conda_include)
+        ext_args.get("library_dirs").append(conda_lib)
 
     define_macros = ext_args.get("define_macros")
     define_macros.extend(
@@ -152,16 +128,7 @@ def ext_modules():
         open_mp_args = {"extra_compile_args": "-fopenmp", "extra_link_args": "-fopenmp"}
 
     # Argument pattern for extensions using KLU
-    # Find a suitable version of suitesparse/klu
-    klu_args = {}
-    klu_include, klu_lib = find_suitesparse()
-    klu_args["include_dirs"] = [klu_include]
-    klu_args["library_dirs"] = [klu_lib]
-    klu_args["libraries"] = ["klu", "suitesparseconfig"]
-
-    # Argument pattern for extensions using KLU
     cmatrix_args = {"libraries": "klu"}
-
 
     # The argument patterns that get passed to all extensions
     default_ext_args = {}
@@ -191,37 +158,37 @@ def ext_modules():
         ("parameter.pyx", default_ext_args),
         ("cyexpr.pyx", default_ext_args),
         ("element.pyx", default_ext_args),
-        ("cmatrix.pyx", {**default_ext_args, **klu_args}),
+        ("cmatrix.pyx", {**default_ext_args, **cmatrix_args}),
         ("knm/matrix.pyx", default_ext_args),
         ("knm/bayerhelms.pyx", {**default_ext_args, **open_mp_args}),
-        ("simulations/base.pyx", {**default_ext_args, **klu_args}),
-        ("simulations/basematrix.pyx", {**default_ext_args, **klu_args}),
-        ("simulations/KLU.pyx", {**default_ext_args, **klu_args}),
-        ("components/workspace.pyx", {**default_ext_args, **klu_args}),
-        ("components/mechanical.pyx", {**default_ext_args, **klu_args}),
-        ("components/modal/workspace.pyx", {**default_ext_args, **klu_args}),
-        ("components/modal/mirror.pyx", {**default_ext_args, **klu_args}),
-        ("components/modal/beamsplitter.pyx", {**default_ext_args, **klu_args}),
-        ("components/modal/signal.pyx", {**default_ext_args, **klu_args}),
-        ("components/modal/space.pyx", {**default_ext_args, **klu_args}),
-        ("components/modal/laser.pyx", {**default_ext_args, **klu_args}),
-        ("components/modal/lens.pyx", {**default_ext_args, **klu_args}),
-        ("components/modal/modulator.pyx", {**default_ext_args, **klu_args}),
-        ("components/modal/isolator.pyx", {**default_ext_args, **klu_args}),
-        ("components/modal/cavity.pyx", {**default_ext_args, **klu_args}),
+        ("simulations/base.pyx", default_ext_args),
+        ("simulations/basematrix.pyx", default_ext_args),
+        ("simulations/KLU.pyx", default_ext_args),
+        ("components/workspace.pyx", default_ext_args),
+        ("components/mechanical.pyx", default_ext_args),
+        ("components/modal/workspace.pyx", default_ext_args),
+        ("components/modal/mirror.pyx", default_ext_args),
+        ("components/modal/beamsplitter.pyx", default_ext_args),
+        ("components/modal/signal.pyx", default_ext_args),
+        ("components/modal/space.pyx", default_ext_args),
+        ("components/modal/laser.pyx", default_ext_args),
+        ("components/modal/lens.pyx", default_ext_args),
+        ("components/modal/modulator.pyx", default_ext_args),
+        ("components/modal/isolator.pyx", default_ext_args),
+        ("components/modal/cavity.pyx", default_ext_args),
         ("components/modal/variable.pyx", default_ext_args),
-        ("components/modal/squeezer.pyx", {**default_ext_args, **klu_args}),
-        ("detectors/workspace.pyx", {**default_ext_args, **klu_args}),
-        ("detectors/compute/amplitude.pyx", {**default_ext_args, **klu_args}),
-        ("detectors/compute/camera.pyx", {**default_ext_args, **klu_args, **open_mp_args}),
-        ("detectors/compute/power.pyx", {**default_ext_args, **klu_args, **open_mp_args}),
-        ("detectors/compute/quantum.pyx", {**default_ext_args, **klu_args}),
-        ("detectors/compute/gaussian.pyx", {**default_ext_args, **klu_args}),
+        ("components/modal/squeezer.pyx", default_ext_args),
+        ("detectors/workspace.pyx", default_ext_args),
+        ("detectors/compute/amplitude.pyx", default_ext_args),
+        ("detectors/compute/camera.pyx", {**default_ext_args, **open_mp_args}),
+        ("detectors/compute/power.pyx", {**default_ext_args, **open_mp_args}),
+        ("detectors/compute/quantum.pyx", default_ext_args),
+        ("detectors/compute/gaussian.pyx", default_ext_args),
         ("tracing/ctracer.pyx", default_ext_args),
         ("tracing/cytools.pyx", default_ext_args),
-        ("analysis/runners.pyx", {**default_ext_args, **klu_args}),
+        ("analysis/runners.pyx", default_ext_args),
         ("solutions/base.pyx", default_ext_args),
-        ("solutions/array.pyx", {**default_ext_args, **klu_args}),
+        ("solutions/array.pyx", default_ext_args),
     ]
 
     exts = []

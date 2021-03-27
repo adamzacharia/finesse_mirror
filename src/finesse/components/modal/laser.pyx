@@ -170,7 +170,7 @@ laser_set_gouy = GouyFuncWrapper.make_from_ptr(set_tem_gouy_phases)
 @cython.initializedcheck(False)
 cdef int set_tem_gouy_phases(ConnectorWorkspace ws) except -1:
     cdef:
-        NodeBeamParam q_p1o = ws.sim.trace[ws.P1o_id]
+        const NodeBeamParam* q_p1o = &ws.sim.trace[ws.P1o_id]
 
         double gouy_x
         double gouy_y

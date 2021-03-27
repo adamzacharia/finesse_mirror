@@ -697,7 +697,10 @@ cdef void single_yaw_mechanical_frequency_signal_calc (
     cdef:
         complex_t tuning, ctuning
         double wx1i, wx2i, wx3i, wx4i
-        double wx1o, wx2o, wx3o, wx4o
+        double wx1o = 0.0
+        double wx2o = 0.0
+        double wx3o = 0.0
+        double wx4o = 0.0
         NodeBeamParam *q_P1o
         NodeBeamParam *q_P1i
         NodeBeamParam *q_P2o
@@ -857,7 +860,10 @@ cdef void single_pitch_mechanical_frequency_signal_calc (
     cdef:
         complex_t tuning, ctuning
         double wy1i, wy2i, wy3i, wy4i
-        double wy1o, wy2o, wy3o, wy4o
+        double wy1o = 0.0
+        double wy2o = 0.0
+        double wy3o = 0.0
+        double wy4o = 0.0
         NodeBeamParam *q_P1o
         NodeBeamParam *q_P1i
         NodeBeamParam *q_P2o

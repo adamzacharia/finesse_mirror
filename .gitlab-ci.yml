@@ -22,27 +22,77 @@ stages:
     paths:
       - wheelhouse
 
+# Various Linux flavours on Python 3.8.
 build/manylinux/3.8:
   <<: *template-build-manylinux
   needs: []
   variables:
     PYBIN: /opt/python/cp38-cp38/bin
 
+# Various Linux flavours on Python 3.9.
 build/manylinux/3.9:
   <<: *template-build-manylinux
   needs: []
   variables:
     PYBIN: /opt/python/cp39-cp39/bin
 
-# Check conda environment builds successfully.
-build/conda:
+# Mac OSX Sierra on Python 3.8 (shell executor).
+build/macosx/3.8:
+  stage: build
+  tags:
+    - macos_sierra
+  allow_failure: true  # Only while Mac builds are being tested...
+  script:
+    - curl https://repo.anaconda.com/miniconda/Miniconda3-latest-MacOSX-x86_64.sh -o miniconda.sh
+    - bash miniconda.sh -b -p .miniconda
+    - source .miniconda/bin/activate
+    # Replace Python requirement in conda environment file.
+    # OSX weirdness with sed: https://stackoverflow.com/a/19457213/2251982
+    - sed -i '' -e 's/python >= 3.8/python == 3.8/g' environment.yml
+    - conda env create -f environment.yml -p .finesse-env
+    - conda activate ./.finesse-env
+    - python --version
+    - pip install delocate
+    - pip install -r requirements-build.txt
+    - pip wheel . --no-deps -w wheelhouse
+    - delocate-wheel -v wheelhouse/*.whl
+  artifacts:
+    paths:
+      - wheelhouse
+
+# Mac OSX Sierra on Python 3.9 (shell executor).
+build/macosx/3.9:
+  stage: build
+  tags:
+    - macos_sierra
+  allow_failure: true  # Only while Mac builds are being tested...
+  script:
+    - curl https://repo.anaconda.com/miniconda/Miniconda3-latest-MacOSX-x86_64.sh -o miniconda.sh
+    - bash miniconda.sh -b -p .miniconda
+    - source .miniconda/bin/activate
+    # Replace Python requirement in conda environment file.
+    # OSX weirdness with sed: https://stackoverflow.com/a/19457213/2251982
+    - sed -i '' -e 's/python >= 3.8/python == 3.9/g' environment.yml
+    - conda env create -f environment.yml -p .finesse-env
+    - conda activate ./.finesse-env
+    - python --version
+    - pip install delocate
+    - pip install -r requirements-build.txt
+    - pip wheel . --no-deps -w wheelhouse
+    - delocate-wheel -v wheelhouse/*.whl
+  artifacts:
+    paths:
+      - wheelhouse
+
+# Check the project builds with conda on Linux (currently no tests get run).
+build/linux/conda:
   stage: build
   image: igwn/base:conda
   script:
     - apt update
     - apt install -y build-essential
-    # Create the environment using the definition file and store it locally so we can pass it to
-    # other jobs.
+    # Create the environment using the definition file and store it locally so we can
+    # pass it to other jobs.
     - conda env create -f environment.yml -p .finesse-env
     - source activate ./.finesse-env  # Needs to be "source", not "conda".
     - python --version
@@ -73,49 +123,65 @@ build/debug:
 # Test stage #
 ##############
 
-.template/test/ubuntu: &template-test-ubuntu
+test/debian/3.8:
   stage: test
-  before_script:
+  needs:
+    - build/manylinux/3.8
+  image: python:3.8
+  script:
     - pip3 install -r requirements-test.txt
-
-test/3.8/functional:
-  <<: *template-test-ubuntu
-  needs:
-    - build/manylinux/3.8
-  image: python:3.8
-  script:
     - pip3 install wheelhouse/finesse-*-cp38-cp38-manylinux2014_x86_64.whl
-    - pytest tests/functional
+    - pytest tests
 
-test/3.9/functional:
-  <<: *template-test-ubuntu
+test/debian/3.9:
+  stage: test
   needs:
     - build/manylinux/3.9
   image: python:3.9
   script:
+    - pip3 install -r requirements-test.txt
     - pip3 install wheelhouse/finesse-*-cp39-cp39-manylinux2014_x86_64.whl
-    - pytest tests/functional
+    - pytest tests
 
-test/3.8/validation:
-  <<: *template-test-ubuntu
+test/macosx/3.8:
+  stage: test
+  tags:
+    - macos_sierra
   needs:
-    - build/manylinux/3.8
-  image: python:3.8
+    - build/macosx/3.8
+  allow_failure: true  # Only while Mac builds are being tested...
   script:
-    - pip3 install wheelhouse/finesse-*-cp38-cp38-manylinux2014_x86_64.whl
-    - pytest tests/validation
+    - curl https://repo.anaconda.com/miniconda/Miniconda3-latest-MacOSX-x86_64.sh -o miniconda.sh
+    - bash miniconda.sh -b -p .miniconda
+    - source .miniconda/bin/activate
+    - conda create -p .finesse-env python=3.8
+    - conda activate ./.finesse-env
+    - python --version
+    - pip install -r requirements-test.txt
+    - pip install wheelhouse/finesse-*-cp38-cp38-macosx_10_9_x86_64.whl
+    - pytest tests
 
-test/3.9/validation:
-  <<: *template-test-ubuntu
+test/macosx/3.9:
+  stage: test
+  tags:
+    - macos_sierra
   needs:
-    - build/manylinux/3.9
-  image: python:3.9
+    - build/macosx/3.9
+  allow_failure: true  # Only while Mac builds are being tested...
   script:
-    - pip3 install wheelhouse/finesse-*-cp39-cp39-manylinux2014_x86_64.whl
-    - pytest tests/validation
+    - curl https://repo.anaconda.com/miniconda/Miniconda3-latest-MacOSX-x86_64.sh -o miniconda.sh
+    - bash miniconda.sh -b -p .miniconda
+    - source .miniconda/bin/activate
+    - conda create -p .finesse-env python=3.9
+    - conda activate ./.finesse-env
+    - python --version
+    - pip install -r requirements-test.txt
+    - pip install wheelhouse/finesse-*-cp39-cp39-macosx_10_9_x86_64.whl
+    - pytest tests
 
-# Test coverage report generation. The report is used to show coverage details in merge request diff
-# views. See https://docs.gitlab.com/ee/user/project/merge_requests/test_coverage_visualization.html.
+# Test coverage report generation. The report is used to show coverage details in merge
+# request diff views. See
+# https://docs.gitlab.com/ee/user/project/merge_requests/test_coverage_visualization.html.
 test/coverage:
   stage: test
   needs:
@@ -152,8 +218,8 @@ docs/html:
     # Sphinx autodoc needs to be able to import finesse and finesse_sphinx.
     - pip install wheelhouse/finesse-*-cp39-cp39-manylinux2014_x86_64.whl
     - cd docs
-    # Build HTML docs in single process mode. Can go back to "make html" when the EOFError is fixed
-    # in Sphinx. See #270.
+    # Build HTML docs in single process mode. Can go back to "make html" when the
+    # EOFError is fixed in Sphinx. See #270.
     - make htmlsingleproc
     - cd ..
   # Temporary, see #270
@@ -166,9 +232,9 @@ docs/html:
       - docs/build/html
       - sphinxlogs  # Temporary, see #270
 
-# This is allowed to fail because we don't want to force people to fix random LaTeX issues that
-# appear from time to time (we can periodically fix them all at once instead, probably before a
-# release).
+# This is allowed to fail because we don't want to force people to fix random LaTeX
+# issues that appear from time to time (we can periodically fix them all at once
+# instead, probably before a release).
 # Also see: #234.
 docs/pdf:
   stage: docs

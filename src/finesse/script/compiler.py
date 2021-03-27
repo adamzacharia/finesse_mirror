@@ -253,7 +253,7 @@ class KatCompiler:
 
         This additionally checks that:
 
-        - element names are unique,
+        - element names are valid and unique,
         - keyword arguments aren't defined in duplicate, and
         - no cycles exist due to dependencies (i.e. if a reference depends on the
           referencing component or its ancestors in any way).
@@ -274,8 +274,24 @@ class KatCompiler:
 
             if node_type in KatNodeType.DIRECTIVE_NODES:
                 if node_type in KatNodeType.ELEMENT:
+                    name_token = data["name_token"]
+                    name = name_token.value
+
+                    if name in self.spec.constants:
+                        # Disallow.
+                        raise KatScriptError(
+                            f"constant '{name}' cannot be used as an element name",
+                            self.script,
+                            [[name_token]],
+                        )
+                    elif name in self.spec.keywords:
+                        LOGGER.warning(
+                            f"element name '{name}' (line {name_token.lineno}) is also "
+                            f"the name of a keyword, which may lead to confusion"
+                        )
+
                     adapter = self._element_adapter(directive)
-                    elements[data["name_token"].value].append(node)
+                    elements[name].append(node)
                 elif node_type in KatNodeType.FUNCTION:
                     adapter = self._function_adapter(directive)
                     if directive in self.spec.analyses:

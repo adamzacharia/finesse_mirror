@@ -413,8 +413,7 @@ cdef void single_yaw_mechanical_frequency_signal_calc (
         Py_ssize_t carrier_index
     ):
     cdef:
-        complex_t tuning, ctuning
-        double wx
+        double wx = 0.0
         NodeBeamParam *q_P1o
         NodeBeamParam *q_P2o
         complex_t a_2_o_factor
@@ -498,8 +497,9 @@ cdef void single_pitch_mechanical_frequency_signal_calc (
         Py_ssize_t carrier_index
     ):
     cdef:
-        complex_t _tuning, _ctuning
-        double wy
+        complex_t _tuning  = 0.0
+        complex_t _ctuning = 0.0
+        double wy          = 0.0
         NodeBeamParam *q_P1o
         NodeBeamParam *q_P2o
         complex_t phase_shift = cexp(1j*phi * freq.f / ws.sim.model_data.f0)
@@ -609,7 +609,8 @@ cdef void single_z_mechanical_frequency_signal_calc (
         Py_ssize_t carrier_index
     ):
     cdef:
-        complex_t _tuning, _ctuning
+        complex_t _tuning   = 0.0
+        complex_t _ctuning  = 0.0
         DenseZVector c_p1_i, c_p2_i, c_p1_o, c_p2_o
 
     get_carrier_vectors(ws, carrier_index, &c_p1_i, &c_p2_i, &c_p1_o, &c_p2_o)

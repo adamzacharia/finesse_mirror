@@ -33,7 +33,6 @@ from PySide2.QtWidgets import (
     QTreeView,
     QGraphicsPolygonItem,
 )
-import numpy as np
 from finesse import BeamParam
 
 
@@ -401,28 +400,17 @@ class BeamPath(QGraphicsPolygonItem):
         self.setPen(pen)
 
     def recompute(self):
-        # To create a closed polygon, render top beam edge forwards, then bottom backwards.
+        beam = self.controller.beam
+        segments = beam.all_segments("beamsize")
+
+        # To create a closed polygon, render top beam edge forwards, then bottom
+        # backwards.
         forward = []
         backward = []
-
-        npts = 1000
-        beam = self.controller.beam
-        end_node = beam.end_node
-
-        for node, info in beam.node_info.items():
-            if node.is_input or node == end_node:
-                continue
-
-            z0 = beam._eval_z_for_display(info)
-            q = beam._eval_q_for_display(info)
-            # Make array of values from [0, space_length]
-            L = beam._eval_L_for_display(node.space)
-            intra_zs = np.linspace(0, L, npts)
-
-            # Compute the beam size over the space
-            for z, w in zip(intra_zs, q.beamsize(q.z + intra_zs)):
-                z = (z0 + z) * self.controller.zscale
-                w = w * self.controller.yscale
+        for zs, data in segments.values():
+            for z, w in zip(zs, data["beamsize"]):
+                z *= self.controller.zscale
+                w *= self.controller.yscale
                 forward.append(QPointF(z, w))
                 backward.append(QPointF(z, -w))
 
