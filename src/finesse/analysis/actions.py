@@ -205,7 +205,8 @@ class Action(metaclass=abc.ABCMeta):
             if type(result) is tuple:
                 sol = BaseSolution("root")
                 for _ in result:
-                    sol.add(_)
+                    if _ is not None:
+                        sol.add(_)
             else:
                 sol = result
 
@@ -1127,14 +1128,16 @@ class OptimiseRFReadoutPhaseDC(Action):
             # reset value
             dcs[i].value -= self.d_dof
         # Compute the gradients in both I and Q
-        sol.Igradients = (sol.Ivals[:,1]- sol.Ivals[:,0])/2e-6
-        sol.Qgradients = (sol.Qvals[:,1]- sol.Qvals[:,0])/2e-6
+        sol.Igradients = (sol.Ivals[:,1] - sol.Ivals[:,0])/2e-6
+        sol.Qgradients = (sol.Qvals[:,1] - sol.Qvals[:,0])/2e-6
         # We can use the complex angle to compute how much to change the
         # demod phase by to optimise it
         sol.add_degrees = np.angle(sol.Igradients + 1j*sol.Qgradients, deg=True)
+        sol.phases = {}
         for i in range(N):
             param = state.model.reduce_get_attr(f"{self.readouts[i]}.phase")
             param.value += sol.add_degrees[i]
+            sol.phases[self.readouts[i]] = float(param.value)
             
         return sol
         
@@ -1323,6 +1326,101 @@ class SensingMatrixDC(Action):
         memo['changing_parameters'].extend((f"{_}.DC" for _ in self.dofs))
         return memo
 
+
+class DRFPMI_state(Action):
+    """Assumes a mode has a PRM, SRM, ITMX, ETMX, ITMY, and ETMY mirror elements
+    in. This action will change the alignment state of these. The options are:
+    
+    'PRMI', 'SRMI', 'MI', 'FPMI', 'PRFPMI', 'SRFPMI', 'DRFPMI', 'XARM', 'YARM'
+    
+    This action will change the state of the model.
+    """
+    def __init__(self, state : str, name="drfpmi_state"):
+        super().__init__(name)
+        states = ('PRMI', 'SRMI', 'MI', 'FPMI', 'PRFPMI', 'SRFPMI', 'DRFPMI', 'XARM', 'YARM')
+        if state not in states:
+            raise ValueError(f"State '{state}' is not a valid option: {states}")
+        self.state = state
+        
+    def _do(self, state):
+        if self.state == 'PRMI':
+            state.model.PRM.misaligned = 0
+            state.model.SRM.misaligned = 1
+            state.model.ETMX.misaligned = 1
+            state.model.ITMX.misaligned = 0
+            state.model.ETMY.misaligned = 1
+            state.model.ITMY.misaligned = 0
+        elif self.state == 'SRMI':
+            state.model.PRM.misaligned = 1
+            state.model.SRM.misaligned = 0
+            state.model.ETMX.misaligned = 1
+            state.model.ITMX.misaligned = 0
+            state.model.ETMY.misaligned = 1
+            state.model.ITMY.misaligned = 0
+        elif self.state == 'MI':
+            state.model.PRM.misaligned = 1
+            state.model.SRM.misaligned = 1
+            state.model.ETMX.misaligned = 1
+            state.model.ITMX.misaligned = 0
+            state.model.ETMY.misaligned = 1
+            state.model.ITMY.misaligned = 0
+        elif self.state == 'FPMI':
+            state.model.PRM.misaligned = 1
+            state.model.SRM.misaligned = 1
+            state.model.ETMX.misaligned = 0
+            state.model.ITMX.misaligned = 0
+            state.model.ETMY.misaligned = 0
+            state.model.ITMY.misaligned = 0
+        elif self.state == 'PRFPMI':
+            state.model.PRM.misaligned = 0
+            state.model.SRM.misaligned = 1
+            state.model.ETMX.misaligned = 0
+            state.model.ITMX.misaligned = 0
+            state.model.ETMY.misaligned = 0
+            state.model.ITMY.misaligned = 0
+        elif self.state == 'SRFPMI':
+            state.model.PRM.misaligned = 1
+            state.model.SRM.misaligned = 0
+            state.model.ETMX.misaligned = 0
+            state.model.ITMX.misaligned = 0
+            state.model.ETMY.misaligned = 0
+            state.model.ITMY.misaligned = 0
+        elif self.state == 'DRFPMI':
+            state.model.PRM.misaligned = 0
+            state.model.SRM.misaligned = 0
+            state.model.ETMX.misaligned = 0
+            state.model.ITMX.misaligned = 0
+            state.model.ETMY.misaligned = 0
+            state.model.ITMY.misaligned = 0
+        elif self.state == 'YARM':
+            state.model.PRM.misaligned = 1
+            state.model.SRM.misaligned = 1
+            state.model.ETMX.misaligned = 1
+            state.model.ITMX.misaligned = 1
+            state.model.ETMY.misaligned = 0
+            state.model.ITMY.misaligned = 0
+        elif self.state == 'XARM':
+            state.model.PRM.misaligned = 1
+            state.model.SRM.misaligned = 1
+            state.model.ETMX.misaligned = 0
+            state.model.ITMX.misaligned = 0
+            state.model.ETMY.misaligned = 1
+            state.model.ITMY.misaligned = 1
+        else:
+            raise Exception(f"{self.state} not implemented")
+        
+    def _requests(self, model, memo, first=True):
+        # changing the mirror misaligned parameter is essentially
+        # changing the mirror reflectivity model parameter
+        memo['changing_parameters'].extend((
+            "PRM.misaligned",
+            "SRM.misaligned",
+            "ETMX.misaligned",
+            "ITMX.misaligned",
+            "ETMY.misaligned",
+            "ITMY.misaligned")
+        )
+        return memo
 
 ##########################################################################################
 ##########################################################################################
