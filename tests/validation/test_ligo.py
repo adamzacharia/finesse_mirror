@@ -33,6 +33,12 @@ def test_make_model():
     finesse.ligo.make_model()
 
 
+def test_locks():
+    base = finesse.ligo.make_model()
+    base.parse("run_locks()")
+    base.run()
+
+
 def test_schnupp_length_experiment():
     """RF locks each arm and measures the optimal AS45 demodulation phase. From this
     back out the schnupp asymetry."""
