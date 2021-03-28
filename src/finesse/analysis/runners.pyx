@@ -69,13 +69,21 @@ cpdef run_fsig_sweep(
                     out[j][i][o] = sim.signal.out_view[output_rhs_indices[o]]
             else:
                 for o in range(No):
-                    # We can divide out the 1/(1-H) closed loop behaviours by
-                    # using the coupling computed back into the same input node
-                    denom = sim.signal.out_view[input_rhs_indices[i]]
                     if denom.real == denom.imag == 0:
                         out[j][i][o] = 0
                     else:
-                        out[j][i][o] = sim.signal.out_view[output_rhs_indices[o]] / denom
+                        out[j][i][o] = sim.signal.out_view[output_rhs_indices[o]]
+                        if input_rhs_indices[i] == output_rhs_indices[o]:
+                            out[j][i][o] -= 1 # remove injected signal
+                            out[j][i][o] = out[j][i][o]/(1+out[j][i][o])
+                        else:
+                            # We can divide out the 1/(1-H) closed loop behaviours by
+                            # using the coupling computed back into the same input node
+                            denom = sim.signal.out_view[input_rhs_indices[i]]
+                            if denom.real == denom.imag == 0:
+                                out[j][i][o] = 0
+                            else:
+                                out[j][i][o] /= denom
 
     sim.signal.manual_rhs = False
     sim.model_data.fsig = ifsig
