@@ -943,7 +943,7 @@ class FrequencyResponseSolution(BaseSolution):
         except (ValueError, IndexError, TypeError):
             return super().__getitem__(key)
 
-    def plot(self, *dofs, axs=None, max_width=12):
+    def plot_dofs(self, *dofs, axs=None, ls=None, max_width=12, show_unity=False):
         import matplotlib.pyplot as plt
 
         if len(dofs) == 0:
@@ -952,7 +952,7 @@ class FrequencyResponseSolution(BaseSolution):
         dofs = np.atleast_1d(dofs)
         if axs is None:
             N = len(dofs)
-            W = min(4, max_width / N)
+            W = min(5, max_width / N)
             fig, axs = plt.subplots(
                 1, N, figsize=(W * N, 3.5), squeeze=False, sharey=True
             )
@@ -960,12 +960,41 @@ class FrequencyResponseSolution(BaseSolution):
             fig = plt.gcf()
 
         for i, dof in enumerate(dofs):
-            axs[0, i].loglog(self.f, abs(self[dof]))
+            axs[0, i].loglog(self.f, abs(self[dof]), ls=ls)
             axs[0, i].legend(self.outputs)
             axs[0, i].set_xlabel("Frequency [Hz]")
             axs[0, i].set_title(dof)
+            if show_unity:
+                axs[0, i].hlines(1, min(self.f), max(self.f), color='k', ls=":", zorder=-10)
 
-        axs[0, 0].set_ylabel("W/DOF")
+        axs[0, 0].set_ylabel("OUTPUT/DOF")
+        plt.tight_layout()
+
+        return fig, axs
+
+    def plot_readouts(self, *readouts, axs=None, ls=None, max_width=12):
+        import matplotlib.pyplot as plt
+
+        if len(readouts) == 0:
+            readouts = self.outputs
+
+        readouts = np.atleast_1d(readouts)
+        if axs is None:
+            N = len(readouts)
+            W = min(5, max_width / N)
+            fig, axs = plt.subplots(
+                1, N, figsize=(W * N, 3.5), squeeze=False, sharey=True
+            )
+        else:
+            fig = plt.gcf()
+
+        for i, rd in enumerate(readouts):
+            axs[0, i].loglog(self.f, abs(self[rd]), ls=ls)
+            axs[0, i].legend(self.inputs)
+            axs[0, i].set_xlabel("Frequency [Hz]")
+            axs[0, i].set_title(rd)
+
+        axs[0, 0].set_ylabel("OUTPUT/DOF")
         plt.tight_layout()
 
         return fig, axs
@@ -1370,101 +1399,6 @@ class SensingMatrixDC(Action):
         memo["changing_parameters"].extend((f"{_}.DC" for _ in self.dofs))
         return memo
 
-
-class DRFPMI_state(Action):
-    """Assumes a mode has a PRM, SRM, ITMX, ETMX, ITMY, and ETMY mirror elements
-    in. This action will change the alignment state of these. The options are:
-    
-    'PRMI', 'SRMI', 'MI', 'FPMI', 'PRFPMI', 'SRFPMI', 'DRFPMI', 'XARM', 'YARM'
-    
-    This action will change the state of the model.
-    """
-    def __init__(self, state : str, name="drfpmi_state"):
-        super().__init__(name)
-        states = ('PRMI', 'SRMI', 'MI', 'FPMI', 'PRFPMI', 'SRFPMI', 'DRFPMI', 'XARM', 'YARM')
-        if state not in states:
-            raise ValueError(f"State '{state}' is not a valid option: {states}")
-        self.state = state
-        
-    def _do(self, state):
-        if self.state == 'PRMI':
-            state.model.PRM.misaligned = 0
-            state.model.SRM.misaligned = 1
-            state.model.ETMX.misaligned = 1
-            state.model.ITMX.misaligned = 0
-            state.model.ETMY.misaligned = 1
-            state.model.ITMY.misaligned = 0
-        elif self.state == 'SRMI':
-            state.model.PRM.misaligned = 1
-            state.model.SRM.misaligned = 0
-            state.model.ETMX.misaligned = 1
-            state.model.ITMX.misaligned = 0
-            state.model.ETMY.misaligned = 1
-            state.model.ITMY.misaligned = 0
-        elif self.state == 'MI':
-            state.model.PRM.misaligned = 1
-            state.model.SRM.misaligned = 1
-            state.model.ETMX.misaligned = 1
-            state.model.ITMX.misaligned = 0
-            state.model.ETMY.misaligned = 1
-            state.model.ITMY.misaligned = 0
-        elif self.state == 'FPMI':
-            state.model.PRM.misaligned = 1
-            state.model.SRM.misaligned = 1
-            state.model.ETMX.misaligned = 0
-            state.model.ITMX.misaligned = 0
-            state.model.ETMY.misaligned = 0
-            state.model.ITMY.misaligned = 0
-        elif self.state == 'PRFPMI':
-            state.model.PRM.misaligned = 0
-            state.model.SRM.misaligned = 1
-            state.model.ETMX.misaligned = 0
-            state.model.ITMX.misaligned = 0
-            state.model.ETMY.misaligned = 0
-            state.model.ITMY.misaligned = 0
-        elif self.state == 'SRFPMI':
-            state.model.PRM.misaligned = 1
-            state.model.SRM.misaligned = 0
-            state.model.ETMX.misaligned = 0
-            state.model.ITMX.misaligned = 0
-            state.model.ETMY.misaligned = 0
-            state.model.ITMY.misaligned = 0
-        elif self.state == 'DRFPMI':
-            state.model.PRM.misaligned = 0
-            state.model.SRM.misaligned = 0
-            state.model.ETMX.misaligned = 0
-            state.model.ITMX.misaligned = 0
-            state.model.ETMY.misaligned = 0
-            state.model.ITMY.misaligned = 0
-        elif self.state == 'YARM':
-            state.model.PRM.misaligned = 1
-            state.model.SRM.misaligned = 1
-            state.model.ETMX.misaligned = 1
-            state.model.ITMX.misaligned = 1
-            state.model.ETMY.misaligned = 0
-            state.model.ITMY.misaligned = 0
-        elif self.state == 'XARM':
-            state.model.PRM.misaligned = 1
-            state.model.SRM.misaligned = 1
-            state.model.ETMX.misaligned = 0
-            state.model.ITMX.misaligned = 0
-            state.model.ETMY.misaligned = 1
-            state.model.ITMY.misaligned = 1
-        else:
-            raise Exception(f"{self.state} not implemented")
-        
-    def _requests(self, model, memo, first=True):
-        # changing the mirror misaligned parameter is essentially
-        # changing the mirror reflectivity model parameter
-        memo['changing_parameters'].extend((
-            "PRM.misaligned",
-            "SRM.misaligned",
-            "ETMX.misaligned",
-            "ITMX.misaligned",
-            "ETMY.misaligned",
-            "ITMY.misaligned")
-        )
-        return memo
 
 ##########################################################################################
 ##########################################################################################
