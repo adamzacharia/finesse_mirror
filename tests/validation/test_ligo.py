@@ -1,4 +1,4 @@
-import finesse
+import finesse.ligo
 import pytest
 
 
@@ -39,14 +39,15 @@ def test_locks():
     base.run()
 
 
-def test_schnupp_length_experiment():
+@pytest.mark.parametrize('L', (0.01, 0.05, 0.1))
+def test_schnupp_length_experiment(L):
     """RF locks each arm and measures the optimal AS45 demodulation phase. From this
     back out the schnupp asymetry."""
     import numpy as np
     from finesse.ligo import make_model, DRFPMI_state
     from finesse.analysis.actions import Series, OptimiseRFReadoutPhaseDC
     base = finesse.ligo.make_model()
-    
+    base.lschnupp.value = L
     a = Series(
         DRFPMI_state('XARM'),
         OptimiseRFReadoutPhaseDC("XARM", "AS45", name='xarm'),
