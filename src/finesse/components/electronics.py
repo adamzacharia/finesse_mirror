@@ -71,12 +71,14 @@ class Amplifier(Connector):
 
     def _get_workspace(self, sim):
         if sim.signal:
+            if self.p1.i.full_name not in sim.signal.nodes:
+                return
             refill = sim.model.fsig.f.is_changing or any(
                 p.is_changing for p in self.parameters
             )
             ws = FilterWorkspace(self, sim, refill, refill)
             ws.signal.set_fill_function(self.fill)
-            ws.frequencies = sim.electrical_frequencies[self.p1.i].frequencies
+            ws.frequencies = sim.signal.electrical_frequencies[self.p1.i].frequencies
             return ws
         else:
             return None
@@ -192,16 +194,62 @@ class ZPKFilter(Filter):
 @model_parameter("gain", "Gain", 1, 0)
 class ButterFilter(ZPKFilter):
     def __init__(self, name, order, btype, frequency, *, gain=1, analog=True):
-        import scipy.signal as signal
+        super().__init__(name, [],[],[], gain=gain)
+        self.__order = order
+        self.__btype = btype
+        self.__analog = analog
+        self.__frequency = frequency
+        self.set_zpk()
 
-        zpk = signal.butter(
-            order,
-            2 * np.pi * np.array(frequency),
-            btype=btype,
-            analog=analog,
+    def set_zpk(self):
+        import scipy.signal as signal
+        z,p,k = signal.butter(
+            self.order,
+            2 * np.pi * np.array(self.frequency),
+            btype=self.btype,
+            analog=self.analog,
             output="zpk",
         )
-        super().__init__(name, *zpk, gain=gain)
+        self.z = z
+        self.p = p
+        self.k = k
+
+    @property
+    def frequency(self):
+        return self.__frequency
+
+    @frequency.setter
+    def frequency(self, value):
+        self.__frequency = value
+        self.set_zpk()
+
+    @property
+    def order(self):
+        return self.__order
+
+    @order.setter
+    def order(self, value):
+        self.__order = value
+        self.set_zpk()
+
+    @property
+    def btype(self):
+        return self.__btype
+
+    @btype.setter
+    def btype(self, value):
+        self.__btype = value
+        self.set_zpk()
+
+    @property
+    def analog(self):
+        return self.__analog
+
+    @analog.setter
+    def analog(self, value):
+        self.__analog = value
+        self.set_zpk()
+
 
 
 @model_parameter("gain", "Gain", 1, 0)
