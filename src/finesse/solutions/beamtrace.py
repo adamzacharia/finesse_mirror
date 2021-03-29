@@ -831,16 +831,37 @@ class PropagationSolution(BaseSolution):
                 if space_info:
                     agouy += space_info.get("acc_gouy", 0)
 
-            table.append([name, z, w0, zr, w, Rc, agouy, format_q(q)])
+            if isinstance(agouy, Symbol):
+                agouy_val = agouy.eval(subs=subs)
+            else:
+                agouy_val = agouy
+
+            table.append([name, z, w0, zr, w, Rc, agouy_val, format_q(q)])
 
         return tabulate(table, headers, tablefmt=tablefmt)
 
     def __str__(self):
         return self.make_table()
 
-    def print(self):
-        """Print the propagated beam properties at each node in a table format."""
-        print(str(self))
+    def print(self, tablefmt="fancy_grid", subs=None):
+        """Print the propagated beam properties at each node in a table format.
+
+        This internally calls :meth:`.PropagationSolution.make_table` and
+        prints its return string.
+
+        Parameters
+        ----------
+        tablefmt : str, optional; default: "fancy_grid"
+            The plain-text table format to pass to tabulate.
+
+        subs : dict, optional
+            A dictionary of model parameter to value substitutions
+            to pass to the ``eval`` methods of symbolic expressions.
+
+            If this solution object is not symbolic then this argument
+            is ignored.
+        """
+        print(self.make_table(tablefmt=tablefmt, subs=subs))
 
     def _eval_z_for_display(self, info, ztype="geometric", subs=None):
         if ztype.casefold() == "geometric":
