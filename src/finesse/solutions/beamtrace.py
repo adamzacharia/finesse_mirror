@@ -1246,6 +1246,7 @@ class PropagationSolution(BaseSolution):
             axs = [axs]
 
         maximums = {k: 0 for k in args}
+        minimums = {k: 1e12 for k in args}
         data = self.all_segments(*args, w_scale=1e3, npts=npts, subs=subs)
         for zs, segd in data.values():
             for i, arg in enumerate(args):
@@ -1256,6 +1257,7 @@ class PropagationSolution(BaseSolution):
                     axs[i].plot(zs, y)
 
                 maximums[arg] = max(maximums[arg], y.max())
+                minimums[arg] = min(minimums[arg], y.min())
 
         if ignore is None:
             ignore = []
@@ -1289,7 +1291,7 @@ class PropagationSolution(BaseSolution):
                             if arg == "beamsize":
                                 ytext_pos = -1 * maximums[arg]
                             else:
-                                ytext_pos = 0
+                                ytext_pos = minimums[arg]
 
                             ytext_pos += y_offset
                             axs[i].text(
@@ -1535,6 +1537,7 @@ class PropagationSolution(BaseSolution):
                     comp_positions[node] = np.ma.zeros(N)
 
         maximums = {k: 0 for k in args}
+        minimums = {k: 1e12 for k in args}
         end_node = self.end_node
         for i in range(N):
             # Update animation parameters
@@ -1570,6 +1573,7 @@ class PropagationSolution(BaseSolution):
                             prev_acc_gouy = data[-1]
 
                         maximums[arg] = max(maximums[arg], data.max())
+                        minimums[arg] = min(minimums[arg], data.min())
                         node_ydata[arg][node][i][:] = data
                 else:
                     if node in comp_positions:
@@ -1620,7 +1624,7 @@ class PropagationSolution(BaseSolution):
                     if arg == "beamsize":
                         ytext_pos = -1 * maximums[arg]
                     else:
-                        ytext_pos = 0
+                        ytext_pos = minimums[arg]
 
                     ytext_pos += y_offset
                     ct = axs[i].text(
