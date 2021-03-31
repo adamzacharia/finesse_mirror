@@ -948,7 +948,11 @@ class BeamParam:
         return self.q
 
     def __str__(self):
-        return str(self.q)
+        return (
+            f"BeamParam: q = {self.q}\n"
+            f"    w0 = {self.w0} m, z = {self.z} m\n"
+            f"     w = {self.w} m, Rc = {self.Rc} m"
+        )
 
     def __mul__(self, a):
         return BeamParam(self.wavelength, self.nr, q=self.__q * a)
