@@ -1246,7 +1246,7 @@ class PropagationSolution(BaseSolution):
             axs = [axs]
 
         maximums = {k: 0 for k in args}
-        minimums = {k: 1e12 for k in args}
+        minimums = {k: float("inf") for k in args}
         data = self.all_segments(*args, w_scale=1e3, npts=npts, subs=subs)
         for zs, segd in data.values():
             for i, arg in enumerate(args):
@@ -1537,7 +1537,7 @@ class PropagationSolution(BaseSolution):
                     comp_positions[node] = np.ma.zeros(N)
 
         maximums = {k: 0 for k in args}
-        minimums = {k: 1e12 for k in args}
+        minimums = {k: float("inf") for k in args}
         end_node = self.end_node
         for i in range(N):
             # Update animation parameters
@@ -2189,6 +2189,48 @@ class BeamTraceSolution(BaseSolution):
             return default
         except TypeError:
             raise
+
+    def q(self, node):
+        """A convenience method for getting the non-astigmatic beam parameter at a node.
+
+        .. warning::
+            This is only intended to be used on nodes which do not exhibit astigmatism. If
+            qx != qy at the node then this method will raise a ValueError.
+
+            To get both qx and qy at a node use either::
+
+                trace[node]
+
+            or::
+
+                trace.get(node)
+
+            where ``trace`` is an instance of this class.
+
+        Parameters
+        ----------
+        node : :class:`.OpticalNode`
+            The node at which to obtain q.
+
+        Returns
+        -------
+        q : :class:`.BeamParam`
+            The beam parameter (which is the same in both planes) at the node.
+
+        Raises
+        ------
+        ex : ValueError
+            If the beam parameters qx != qy at the node.
+        """
+        qx, qy = self._data[node]
+        if qx != qy:
+            raise ValueError(
+                f"Beam parameters qx != qy at node {node.full_name}. Use "
+                "sub-script operator or BeamTraceSolution.get to obtain both "
+                "qx and qy in general."
+            )
+
+        return qx
 
     def __str_q(self, q=None, node=None):
         if node is not None:
