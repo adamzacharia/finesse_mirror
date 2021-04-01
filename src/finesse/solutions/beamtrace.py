@@ -831,16 +831,37 @@ class PropagationSolution(BaseSolution):
                 if space_info:
                     agouy += space_info.get("acc_gouy", 0)
 
-            table.append([name, z, w0, zr, w, Rc, agouy, format_q(q)])
+            if isinstance(agouy, Symbol):
+                agouy_val = agouy.eval(subs=subs)
+            else:
+                agouy_val = agouy
+
+            table.append([name, z, w0, zr, w, Rc, agouy_val, format_q(q)])
 
         return tabulate(table, headers, tablefmt=tablefmt)
 
     def __str__(self):
         return self.make_table()
 
-    def print(self):
-        """Print the propagated beam properties at each node in a table format."""
-        print(str(self))
+    def print(self, tablefmt="fancy_grid", subs=None):
+        """Print the propagated beam properties at each node in a table format.
+
+        This internally calls :meth:`.PropagationSolution.make_table` and
+        prints its return string.
+
+        Parameters
+        ----------
+        tablefmt : str, optional; default: "fancy_grid"
+            The plain-text table format to pass to tabulate.
+
+        subs : dict, optional
+            A dictionary of model parameter to value substitutions
+            to pass to the ``eval`` methods of symbolic expressions.
+
+            If this solution object is not symbolic then this argument
+            is ignored.
+        """
+        print(self.make_table(tablefmt=tablefmt, subs=subs))
 
     def _eval_z_for_display(self, info, ztype="geometric", subs=None):
         if ztype.casefold() == "geometric":
@@ -1225,6 +1246,7 @@ class PropagationSolution(BaseSolution):
             axs = [axs]
 
         maximums = {k: 0 for k in args}
+        minimums = {k: 1e12 for k in args}
         data = self.all_segments(*args, w_scale=1e3, npts=npts, subs=subs)
         for zs, segd in data.values():
             for i, arg in enumerate(args):
@@ -1235,6 +1257,7 @@ class PropagationSolution(BaseSolution):
                     axs[i].plot(zs, y)
 
                 maximums[arg] = max(maximums[arg], y.max())
+                minimums[arg] = min(minimums[arg], y.min())
 
         if ignore is None:
             ignore = []
@@ -1268,7 +1291,7 @@ class PropagationSolution(BaseSolution):
                             if arg == "beamsize":
                                 ytext_pos = -1 * maximums[arg]
                             else:
-                                ytext_pos = 0
+                                ytext_pos = minimums[arg]
 
                             ytext_pos += y_offset
                             axs[i].text(
@@ -1514,6 +1537,7 @@ class PropagationSolution(BaseSolution):
                     comp_positions[node] = np.ma.zeros(N)
 
         maximums = {k: 0 for k in args}
+        minimums = {k: 1e12 for k in args}
         end_node = self.end_node
         for i in range(N):
             # Update animation parameters
@@ -1549,6 +1573,7 @@ class PropagationSolution(BaseSolution):
                             prev_acc_gouy = data[-1]
 
                         maximums[arg] = max(maximums[arg], data.max())
+                        minimums[arg] = min(minimums[arg], data.min())
                         node_ydata[arg][node][i][:] = data
                 else:
                     if node in comp_positions:
@@ -1599,7 +1624,7 @@ class PropagationSolution(BaseSolution):
                     if arg == "beamsize":
                         ytext_pos = -1 * maximums[arg]
                     else:
-                        ytext_pos = 0
+                        ytext_pos = minimums[arg]
 
                     ytext_pos += y_offset
                     ct = axs[i].text(

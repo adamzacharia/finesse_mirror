@@ -2,18 +2,24 @@
 
 .. _legacy_syntax:
 
-============================
-Supported |Finesse| 2 syntax
-============================
+===================
+|Finesse| 2 support
+===================
 
-|Finesse| 3 supports most common |Finesse| 2 syntax via its :ref:`legacy parsing mode
-<legacy_mode>`. This page lists the supported syntax. Assume that any command not listed on this
-page is not currently supported.
+.. todo:: Guides on using Finesse 3 with legacy kat syntax via CLI and Python API
+
+Supported legacy syntax
+=======================
+
+|Finesse| 3 supports most common |Finesse| 2 syntax via its legacy parsing mode. This
+page lists the supported syntax. Assume that any command not listed on this page is not
+currently supported.
 
 .. note::
 
-    Support for |Finesse| 2 script support is only provided as a convenience to assist in
-    transitioning to |Finesse| 3. New scripts should always be written in |Finesse| 3 script.
+    Support for |Finesse| 2 script support is only provided as a convenience to assist
+    in transitioning to |Finesse| 3. New scripts should always be written in |Finesse| 3
+    script.
 
 .. todo::
 
