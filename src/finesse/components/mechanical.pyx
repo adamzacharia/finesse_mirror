@@ -56,6 +56,7 @@ cdef class MIMOTFWorkspace(ConnectorWorkspace):
             Connections(),
             Connections()
         )
+        self.signal.set_fill_function(mimo_fill)
 
     def __dealloc__(self):
         if self.numerators:

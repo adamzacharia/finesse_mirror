@@ -506,6 +506,10 @@ class KatSpec(BaseSpec):
             "ligo_triple",
             {"setter": ligo.LIGOTripleSuspension, "getter": ligo.LIGOTripleSuspension},
         ),
+        (
+            "ligo_quad",
+            {"setter": ligo.LIGOQuadSuspension, "getter": ligo.LIGOQuadSuspension},
+        ),
         # Lock.
         ("lock", {"setter": locks.Lock, "getter": locks.Lock}),
         # Noises.
