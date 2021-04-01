@@ -13,8 +13,8 @@ Creating a model
 ****************
 
 The `pykat.finesse.Kat` class has been replaced with the `finesse.Model`. Since Finesse 2 style kat
-script is not the primary way to build new models now, you also have to call `parse_legacy` instead
-of just `parse`:
+script is not the primary way to build new models now, you also have to call `parse_legacy`  to
+parse Finesse 2 style scripts. For example:
 
 .. jupyter-execute::
 
@@ -35,8 +35,9 @@ of just `parse`:
         """
     )
 
-There are 4 available functions for parsing: `parse`, `parse_legacy`, `parse_file` and
-`parse_legacy_file`. The legacy options are for parsing Finesse 2 files.
+There are 2 available functions for parsing Finesse 2 style kat script: :meth:`.Model.parse_legacy`
+and :meth:`.Model.parse_legacy_file`. There are also two similar functions for parsing the newer
+Finesse 3 style script :meth:`.Model.parse` and :meth:`.Model.parse_file`.
 
 Syntax changes
 **************
