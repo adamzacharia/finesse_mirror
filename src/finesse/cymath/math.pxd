@@ -60,5 +60,6 @@ cpdef inline bint float_eq(double x, double y) nogil:
 
 
 cpdef double factorial(int n) nogil
+cpdef double sqrt_factorial(int n) nogil
 
 cpdef double hermite(int n, double x) nogil

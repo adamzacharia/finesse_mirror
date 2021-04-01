@@ -53,7 +53,7 @@ cdef struct knm_bh_workspace:
     complex_t* FS_pow_cache
     complex_t* X_pow_cache
     complex_t* XS_pow_cache
-    # And cache for (1 + K0)^(m1 + 0.5)
+    # And cache for (1 + K0)^{n/2 + 1/4}
     double* K0_plus1_pow_cache
 
 cdef void knm_ws_init(

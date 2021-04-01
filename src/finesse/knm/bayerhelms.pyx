@@ -14,7 +14,7 @@ import numpy as np
 from finesse.cymath.complex cimport carg, conj, creal, cimag, csqrt # Standard complex.h functions
 from finesse.cymath.complex cimport ceq, inverse_unsafe, crotate, crotate2, cpow_re, cnorm
 from finesse.cymath.math cimport exp, sqrt, cos, sin # Standard math.h functions
-from finesse.cymath.math cimport factorial, msign, nmin, nmax
+from finesse.cymath.math cimport factorial, sqrt_factorial, msign, nmin, nmax
 from finesse.cymath.gaussbeam cimport gouy, waist_size, z_q, z_R
 
 from finesse.knm.matrix cimport KnmMatrix
@@ -236,13 +236,15 @@ cdef void knm_ws_reset_mm_cpow_caches(knm_bh_workspace* kws) nogil:
     memset(kws.K0_plus1_pow_cache, 0, kws.pow_cache_size * sizeof(double))
     kws.F_pow_cache[0] = 1.0 + 0.0j
     kws.FS_pow_cache[0] = 1.0 + 0.0j
-    kws.K0_plus1_pow_cache[0] = sqrt(1.0 + kws.K0)
+
+    cdef double root_K0_plus1 = sqrt(1.0 + kws.K0)
+    kws.K0_plus1_pow_cache[0] = sqrt(root_K0_plus1)
 
     if not kws.matched:
         for i in range(1, kws.pow_cache_size):
             kws.F_pow_cache[i] = kws.F * kws.F_pow_cache[i - 1]
             kws.FS_pow_cache[i] = kws.FS * kws.FS_pow_cache[i - 1]
-            kws.K0_plus1_pow_cache[i] = (1.0 + kws.K0) * kws.K0_plus1_pow_cache[i - 1]
+            kws.K0_plus1_pow_cache[i] = root_K0_plus1 * kws.K0_plus1_pow_cache[i - 1]
 
 cdef void knm_ws_reset_alignment_cpow_caches(knm_bh_workspace* kws) nogil:
     cdef Py_ssize_t i
@@ -681,13 +683,18 @@ cdef complex_t k_mm(
         complex_t out2
         complex_t sg, su
 
+        double root_m1f_m2f = sqrt_factorial(m1) * sqrt_factorial(m2)
+
+    # (-1)^{n'}
     out1 = msign(m2)
-    if kws.matched:
-        out2 = sqrt(factorial(m1) * factorial(m2))
-    else:
-        out2 = (
-            cpow_re(1.0 + kws.K_conj, 0.5 * (-m1 - m2 -1)) *
-            sqrt(factorial(m1) * factorial(m2) * kws.K0_plus1_pow_cache[m1])
+    # sqrt{n! n'!}
+    out2 = root_m1f_m2f
+    if not kws.matched:
+        out2 *= (
+            # (1 + K*)^{-(n + n' + 1) / 2}
+            cpow_re(1.0 + kws.K_conj, -0.5 * (m1 + m2 + 1)) *
+            # (1 + K0)^{n/2 + 1/4}
+            kws.K0_plus1_pow_cache[m1]
         )
 
     sg = S_g(kws, m1, m2)
