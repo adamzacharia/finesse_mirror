@@ -85,13 +85,13 @@ def compute_bayerhelms_coeff(
         knm_bh_workspace kws_y
         int maxtem = nmax(n1 + m1, n2 + m2)
 
-    knm_ws_init(&kws_x, qx1, qx2, xgamma, 1.0, nr, wavelength, maxtem)
-    knm_ws_init(&kws_y, qy1, qy2, ygamma, 1.0, nr, wavelength, maxtem)
+    knm_bh_ws_init(&kws_x, qx1, qx2, xgamma, 1.0, nr, wavelength, maxtem)
+    knm_bh_ws_init(&kws_y, qy1, qy2, ygamma, 1.0, nr, wavelength, maxtem)
 
     cdef complex_t coeff = k_nmnm(n1, m1, n2, m2, &kws_x, &kws_y)
 
-    knm_ws_free(&kws_x)
-    knm_ws_free(&kws_y)
+    knm_bh_ws_free(&kws_x)
+    knm_bh_ws_free(&kws_y)
 
     return coeff
 
@@ -170,8 +170,8 @@ def make_bayerhelms_matrix(
 
     cdef KnmMatrix kmat = KnmMatrix(modes_view)
 
-    knm_ws_init(&kws_x, qx1, qx2, xgamma, 1.0, nr, wavelength, maxtem)
-    knm_ws_init(&kws_y, qy1, qy2, ygamma, 1.0, nr, wavelength, maxtem)
+    knm_bh_ws_init(&kws_x, qx1, qx2, xgamma, 1.0, nr, wavelength, maxtem)
+    knm_bh_ws_init(&kws_y, qy1, qy2, ygamma, 1.0, nr, wavelength, maxtem)
 
     cdef int parallel_opt
     if parallel == "on":
@@ -183,15 +183,15 @@ def make_bayerhelms_matrix(
 
     compute_knm_matrix_bh(&kws_x, &kws_y, modes_view, kmat.data_view, parallel_opt)
 
-    knm_ws_free(&kws_x)
-    knm_ws_free(&kws_y)
+    knm_bh_ws_free(&kws_x)
+    knm_bh_ws_free(&kws_y)
 
     return kmat
 
 
 ### Workspace for Bayer-Helms calculations ###
 
-cdef void knm_ws_init(
+cdef void knm_bh_ws_init(
     knm_bh_workspace* kws,
     complex_t q1,
     complex_t q2,
@@ -219,9 +219,9 @@ cdef void knm_ws_init(
     # Compute all of the workspace parameters - i.e. both mismatch
     # and misalignment terms, as well as other quantities like the
     # Gouy phases of q1, q2 required for reverse Gouy operations
-    knm_ws_recompute(kws, q1, q2, beta)
+    knm_bh_ws_recompute(kws, q1, q2, beta)
 
-cdef void knm_ws_free(knm_bh_workspace* kws) nogil:
+cdef void knm_bh_ws_free(knm_bh_workspace* kws) nogil:
     if kws.F_pow_cache != NULL: free(kws.F_pow_cache)
     if kws.FS_pow_cache != NULL: free(kws.FS_pow_cache)
     if kws.X_pow_cache != NULL: free(kws.X_pow_cache)
@@ -259,14 +259,14 @@ cdef void knm_ws_reset_alignment_cpow_caches(knm_bh_workspace* kws) nogil:
             kws.X_pow_cache[i] = kws.X * kws.X_pow_cache[i - 1]
             kws.XS_pow_cache[i] = kws.XS * kws.XS_pow_cache[i - 1]
 
-cdef inline bint knm_ws_is_changing(knm_bh_workspace* kws) nogil:
+cdef inline bint knm_bh_ws_is_changing(knm_bh_workspace* kws) nogil:
     return kws.is_mm_changing or kws.is_alignment_changing
 
-cdef void knm_ws_recompute(knm_bh_workspace* kws, complex_t q1, complex_t q2, double beta) nogil:
-    knm_ws_recompute_mismatch(kws, q1, q2)
-    knm_ws_recompute_misalignment(kws, beta)
+cdef void knm_bh_ws_recompute(knm_bh_workspace* kws, complex_t q1, complex_t q2, double beta) nogil:
+    knm_bh_ws_recompute_mismatch(kws, q1, q2)
+    knm_bh_ws_recompute_misalignment(kws, beta)
 
-cdef void knm_ws_recompute_mismatch(knm_bh_workspace* kws, complex_t q1, complex_t q2) nogil:
+cdef void knm_bh_ws_recompute_mismatch(knm_bh_workspace* kws, complex_t q1, complex_t q2) nogil:
     cdef:
         double zr
         complex_t K
@@ -300,7 +300,7 @@ cdef void knm_ws_recompute_mismatch(knm_bh_workspace* kws, complex_t q1, complex
 
     knm_ws_reset_mm_cpow_caches(kws)
 
-cdef void knm_ws_recompute_misalignment(knm_bh_workspace* kws, double beta) nogil:
+cdef void knm_bh_ws_recompute_misalignment(knm_bh_workspace* kws, double beta) nogil:
     cdef:
         double Theta, gg0, z2z0
         complex_t x1, x2, exponent
@@ -703,7 +703,7 @@ cdef complex_t k_mm(
     if kws.aligned:
         return out1 * out2 * (sg - su)
 
-    # See comments at end of knm_ws_recompute_misalignment for description
+    # See comments at end of knm_bh_ws_recompute_misalignment for description
     return out1 * kws.ex * crotate2(
         out2 * (sg - su), kws.ex_cos_phase, kws.ex_sin_phase
     )
