@@ -130,7 +130,7 @@ class Filter(Connector):
                 ) as mat:
                     mat[:] = Hz
 
-    def bode_plot(self, f=None, return_axes=False):
+    def bode_plot(self, f=None, n=None, return_axes=False):
         """
         Plots Bode for this filter.
 
@@ -138,7 +138,8 @@ class Filter(Connector):
         ----------
         f : optional
             Frequencies to plot for in Hz (Not radians)
-
+        n : int, optional
+            number of points to plot
         Returns
         -------
         axis : Matplotlib axis for plot if return_axes=True
@@ -151,9 +152,7 @@ class Filter(Connector):
         else:
             w = None
 
-        w, mag, phase = scipy.signal.bode(
-            tuple(np.array(_, dtype=float) for _ in self.sys)
-        )
+        w, mag, phase = scipy.signal.bode(self.sys, n=n)
 
         fig, axs = plt.subplots(2, 1, sharex=True)
         axs[0].semilogx(w / 2 / np.pi, mag)
