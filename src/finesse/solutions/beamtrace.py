@@ -1052,11 +1052,11 @@ class PropagationSolution(BaseSolution):
             # Now determine the number of points to use for this segment
             # by the size of the defocus change
             n = int(N * dS / dS_sum)
-            # If the defocus change was zero let's just set the
-            # number of points for this segment to two, this means
-            # that total number of points can be a few larger than N
-            # but that's not really a problem
-            if not n:
+            # If the defocus change was zero, or small enough such that n is
+            # less than two, let's just set the number of points for this
+            # segment to two, this means that total number of points can
+            # be a few larger than N but that's not really a problem
+            if n < 2:
                 n = 2
 
             npts_per_space[space] = n
