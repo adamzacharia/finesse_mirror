@@ -242,13 +242,25 @@ class Symbol(abc.ABC):
     rad2deg = FUNCTIONS["rad2deg"]
 
     def __float__(self):
-        return float(self.eval())
+        v = self.eval()
+        if np.isscalar(v):
+            return float(v)
+        else:
+            raise TypeError(f"Can't cast {type(v)} into a single float value")
 
     def __complex__(self):
-        return complex(self.eval())
+        v = self.eval()
+        if np.isscalar(v):
+            return complex(v)
+        else:
+            raise TypeError(f"Can't cast {type(v)} into a single complex value")
 
     def __int__(self):
-        return int(self.eval())
+        v = self.eval()
+        if np.isscalar(v):
+            return int(v)
+        else:
+            raise TypeError(f"Can't cast {type(v)} into a single int value")
 
     @property
     def value(self):
