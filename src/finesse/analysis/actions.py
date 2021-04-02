@@ -1050,7 +1050,12 @@ class FrequencyResponse(Action):
             inputs = (inputs,)
         if isinstance(outputs, str):
             outputs = (outputs,)
-        self.f = np.array(f, dtype=np.float64)
+        
+        try:
+            self.f = np.array(f, dtype=np.float64, copy=True)
+        except:
+            # If the f is a symbol...
+            self.f = np.array(f.eval(), dtype=np.float64, copy=True)
 
         def process(x):
             if type(x) is not str:
