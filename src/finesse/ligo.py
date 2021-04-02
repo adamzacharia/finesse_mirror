@@ -2,7 +2,7 @@ import finesse
 import numpy as np
 from finesse.analysis.actions import Action, Series, RunLocks, OptimiseRFReadoutPhaseDC
 
-def make_model(RF_AS_readout=False, verbose=False):
+def make_aligo(RF_AS_readout=False, verbose=False):
     base = finesse.Model()
     base.parse(aligo_katscript)
 
@@ -15,7 +15,7 @@ def make_model(RF_AS_readout=False, verbose=False):
 
     set_lock_gains(base, verbose=verbose)
 
-    if RF_AS_readout:
+    if not RF_AS_readout:
         DARM_RF_to_DC().run(base)
 
     return base

@@ -30,11 +30,11 @@ def test_SRC_PRC_length_symbols():
 
 
 def test_make_model():
-    finesse.ligo.make_model()
+    finesse.ligo.make_aligo()
 
 
 def test_locks():
-    base = finesse.ligo.make_model()
+    base = finesse.ligo.make_aligo()
     base.parse("run_locks()")
     base.run()
 
@@ -44,9 +44,9 @@ def test_schnupp_length_experiment(L):
     """RF locks each arm and measures the optimal AS45 demodulation phase. From this
     back out the schnupp asymetry."""
     import numpy as np
-    from finesse.ligo import make_model, DRFPMI_state
+    from finesse.ligo import make_aligo, DRFPMI_state
     from finesse.analysis.actions import Series, OptimiseRFReadoutPhaseDC
-    base = finesse.ligo.make_model()
+    base = finesse.ligo.make_aligo()
     base.lschnupp.value = L
     a = Series(
         DRFPMI_state('XARM'),
