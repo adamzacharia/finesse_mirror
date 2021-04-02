@@ -855,18 +855,15 @@ class Debug(Action):
             self.shell()
 
 
+### Beam tracing related actions ###
+
+
 class ABCD(Action):
-    def __init__(self, name="abcd"):
-        super().__init__(name)
+    """Computation of an ABCD matrix over a path.
 
-    def _requests(self, model, memo, first=True):
-        pass
+    See :func:`.compute_abcd` for details.
+    """
 
-    def _do(self, state):
-        raise NotImplementedError()
-
-
-class BeamTrace(Action):
     def __init__(self, name="abcd", **kwargs):
         super().__init__(name)
         self.kwargs = kwargs
@@ -875,7 +872,58 @@ class BeamTrace(Action):
         pass
 
     def _do(self, state):
-        raise NotImplementedError()
+        return state.model.ABCD(solution_name=self.name, **self.kwargs)
+
+
+class BeamTrace(Action):
+    """Full beam tracing on a complete model.
+
+    See :meth:`.Model.beam_trace` for details.
+    """
+
+    def __init__(self, name="beam_trace", **kwargs):
+        super().__init__(name)
+        self.kwargs = kwargs
+
+    def _requests(self, model, memo, first=True):
+        pass
+
+    def _do(self, state):
+        return state.model.beam_trace(solution_name=self.name, **self.kwargs)
+
+
+class PropagateBeam(Action):
+    """Propagation of a beam, in a single plane, through a given path.
+
+    See :func:`.propagate_beam` for details.
+    """
+
+    def __init__(self, name="propagation", **kwargs):
+        super().__init__(name)
+        self.kwargs = kwargs
+
+    def _requests(self, model, memo, first=True):
+        pass
+
+    def _do(self, state):
+        return state.model.propagate_beam(solution_name=self.name, **self.kwargs)
+
+
+class PropagateAstigmaticBeam(Action):
+    """Propagation of a beam, in both planes, through a given path.
+
+    See :func:`.propagate_beam_astic` for details.
+    """
+
+    def __init__(self, name="astig_propagation", **kwargs):
+        super().__init__(name)
+        self.kwargs = kwargs
+
+    def _requests(self, model, memo, first=True):
+        pass
+
+    def _do(self, state):
+        return state.model.propagate_beam_astig(solution_name=self.name, **self.kwargs)
 
 
 class Plot(Action):
@@ -1081,8 +1129,8 @@ class OptimiseRFReadoutPhaseDC(Action):
         The small offset applied to the DOFs to compute the gradients of the error
         signals.
 
-    Example
-    -------
+    Examples
+    --------
     Here we optimise REFL9 I and AS45 I to sense CARM and DARM optimially:
     >>> sol = OptimiseRFReadoutPhaseDC("CARM", "REFL9", "DARM", "AS45").run(aligo)
     """

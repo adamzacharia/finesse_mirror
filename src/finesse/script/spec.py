@@ -559,7 +559,10 @@ class KatSpec(BaseSpec):
         ),
         (
             "opt_rf_readout_phase",
-            {"setter": actions.OptimiseRFReadoutPhaseDC, "getter": actions.OptimiseRFReadoutPhaseDC},
+            {
+                "setter": actions.OptimiseRFReadoutPhaseDC,
+                "getter": actions.OptimiseRFReadoutPhaseDC,
+            },
         ),
         (
             "sensing_matrix_dc",
@@ -572,6 +575,17 @@ class KatSpec(BaseSpec):
         ),
         ("abcd", {"setter": actions.ABCD, "getter": actions.ABCD}),
         ("beam_trace", {"setter": actions.BeamTrace, "getter": actions.BeamTrace}),
+        (
+            "propagate_beam",
+            {"setter": actions.PropagateBeam, "getter": actions.PropagateBeam},
+        ),
+        (
+            "propagate_beam_astig",
+            {
+                "setter": actions.PropagateAstigmaticBeam,
+                "getter": actions.PropagateAstigmaticBeam,
+            },
+        ),
         # Utilities.
         ("debug", {"setter": actions.Debug, "getter": actions.Debug}),
         ("plot", {"setter": actions.Plot, "getter": actions.Plot}),
