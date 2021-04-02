@@ -923,6 +923,7 @@ class PropagationSolution(BaseSolution):
         specified `node`.
 
         The expected, valid positional `args` are any combination of:
+
           * "beamsize",
           * "gouy",
           * "curvature",
@@ -1019,7 +1020,7 @@ class PropagationSolution(BaseSolution):
 
         return zs, data
 
-    def __adaptive_npts_per_segment(self, N):
+    def __adaptive_npts_per_segment(self, N, subs=None):
         dS_per_space = {}
         via_waists = {}
         end_node = self.end_node
@@ -1028,8 +1029,8 @@ class PropagationSolution(BaseSolution):
                 continue
 
             space = node1.space
-            q1 = self._eval_q_for_display(self.node_info[node1])
-            q2 = self._eval_q_for_display(self.node_info[node2])
+            q1 = self._eval_q_for_display(self.node_info[node1], subs=subs)
+            q2 = self._eval_q_for_display(self.node_info[node2], subs=subs)
 
             # Compute change in defocus over the space
             dS_per_space[space] = abs(q2.S - q1.S)
@@ -1062,7 +1063,7 @@ class PropagationSolution(BaseSolution):
 
         return npts_per_space
 
-    def __equal_npts_per_segment(self, N):
+    def __equal_npts_per_segment(self, N, **_):
         nspaces = len(self.spaces)
         npts_per_space = {}
         for space in self.spaces:
@@ -1070,7 +1071,7 @@ class PropagationSolution(BaseSolution):
 
         return npts_per_space
 
-    def __all_npts_per_segment(self, N):
+    def __all_npts_per_segment(self, N, **_):
         npts_per_space = {}
         for space in self.spaces:
             npts_per_space[space] = N
@@ -1089,6 +1090,7 @@ class PropagationSolution(BaseSolution):
         """Construct a dictionary containing beam data for all segments of the solution.
 
         The expected, valid positional arguments are any combination of:
+
           * "beamsize",
           * "gouy",
           * "curvature",
@@ -1120,14 +1122,14 @@ class PropagationSolution(BaseSolution):
             of three arguments:
 
               * "adaptive": Sets the number of points per segment in such a way as
-                            to attempt to increase the resolution near the waist. Each
-                            segment will have a number of points allocated to it
-                            accordingly, with the total number of points across all
-                            segments then approximately equal to `npts`.
+                to attempt to increase the resolution near the waist. Each segment
+                will have a number of points allocated to it accordingly, with the
+                total number of points across all segments then approximately equal
+                to `npts`.
               * "equal": Allocates an equal number of points to each segment, i.e.
-                         each segment has ``int(npts / len(self.spaces))`` points.
+                each segment has ``int(npts / len(self.spaces))`` points.
               * "all": Gives ``npts`` to all segments, such that the total number of
-                       data points across all segments is ``len(self.spaces) * npts``.
+                data points across all segments is ``len(self.spaces) * npts``.
 
         subs : dict, optional
             A dictionary of model parameter to value substitutions
@@ -1161,7 +1163,7 @@ class PropagationSolution(BaseSolution):
                 "one of: 'adaptive', 'equal' or 'all'."
             )
 
-        npts_per_space = resolution_method(npts)
+        npts_per_space = resolution_method(npts, subs=subs)
 
         prev_gouy = 0
         end_node = self.end_node
@@ -2080,8 +2082,8 @@ class AstigmaticPropagationSolution(BaseSolution):
 
         if resolution.casefold() == "adaptive":
             raise NotImplementedError(
-                "Adaptive resolution method for astigmatic propagation solution has "
-                "an outstanding issue and so is not yet supported."
+                "Adaptive resolution method for astigmatic propagation solution "
+                "plotting has an outstanding issue and so is not yet supported."
             )
 
         data_x = self.ps_x.all_segments(
@@ -2210,6 +2212,38 @@ class BeamTraceSolution(BaseSolution):
 
     Note that BeamTraceSolution objects are returned via :meth:`.Model.beam_trace`
     calls, they should never need to be created manually.
+
+    This class provides a dict-like interface to beam trace solution data. If
+    ``trace`` is an instance of this class then one can access the beam parameters
+    at both planes of a node via::
+
+        # Using the look-up key notation
+        qx, qy = trace[node]
+
+        # Or the get method
+        qx, qy = trace.get(node)
+
+    One can also access individual plane beam parameters with::
+
+        # Tangential plane
+        qx = trace[node].qx
+
+        # Sagittal plane
+        qy = trace[node].qy
+
+    A copy of the Python dictionary which stores all the underlying ``node : (qx, qy)``
+    mappings can be obtained with the :attr:`.BeamTraceSolution.data` property.
+
+    To draw a forest representation of the trace solution data, one can simply do::
+
+        # Prints the forest of beam parameters
+        print(trace)
+
+        # Stores the forest as a string
+        trace_str = str(trace)
+
+    This forest will be ordered by the trace order used for the associated :meth:`.Model.beam_trace`
+    call which constructed this solution.
     """
 
     NodeData = typing.NamedTuple("NodeData", [("qx", BeamParam), ("qy", BeamParam)])
@@ -2314,11 +2348,11 @@ class BeamTraceSolution(BaseSolution):
 
             To get both qx and qy at a node use either::
 
-                trace[node]
+                qx, qy = trace[node]
 
             or::
 
-                trace.get(node)
+                qx, qy = trace.get(node)
 
             where ``trace`` is an instance of this class.
 
@@ -2449,4 +2483,10 @@ class BeamTraceSolution(BaseSolution):
         return all_trees
 
     def print(self):
+        """Draws the trace solution as a forest of beam parameters.
+
+        This uses the :class:`.TraceForest` structure associated with the model that
+        constructed this solution, where each tree is ordered by the trace order of the
+        relevant call to the beam tracing method.
+        """
         print(str(self))
