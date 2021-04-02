@@ -181,7 +181,12 @@ def set_lock_gains(model, d_dof=1e-6, gain_scale=1, verbose=False):
         lock_sol = sol[lock.name]
         x = lock_sol.x1
         error = lock_sol[lock.error_signal.name] + lock.offset
-        lock.gain = -1/np.gradient(error, x[1]-x[0]).mean() * gain_scale
+        grad = np.gradient(error, x[1]-x[0]).mean()
+        if grad == 0:
+            lock.gain = np.NaN
+        else:
+            lock.gain = -1/grad * gain_scale
+    
         if verbose:
             print(lock, lock.error_signal.name, lock.gain)
 
