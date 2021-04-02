@@ -175,6 +175,7 @@ class LIGOQuadSuspension(Connector):
 
     def _get_workspace(self, sim):
         if sim.signal:
+            import control
             refill = sim.model.fsig.f.is_changing  # Need to recompute H(f)
             idxs = []
             odxs = []
@@ -189,7 +190,6 @@ class LIGOQuadSuspension(Connector):
                     N += 1
 
             if N > 0:
-                import control
                 ws = MIMOSSWorkspace(self, sim, refill, refill)
                 ws.signal.set_fill_function(self._signal_fill)
                 ws.N = N
@@ -201,7 +201,12 @@ class LIGOQuadSuspension(Connector):
                 D = self.ss.D[np.ix_(ws.oselect, ws.iselect)]
                 ws.idxs = tuple((ws.iselect.index(_) for _ in idxs))
                 ws.odxs = tuple((ws.oselect.index(_) for _ in odxs))
-                ws.ss = control.ss(A,B,C,D)
+                ws.ss = control.ss(
+                    self.ss.A,
+                    self.ss.B[:, ws.iselect],
+                    self.ss.C[ws.oselect, :],
+                    self.ss.D[np.ix_(ws.oselect, ws.iselect)]
+                )
                 return ws
             else:
                 return None
@@ -209,6 +214,17 @@ class LIGOQuadSuspension(Connector):
             return None
 
     def _signal_fill(self, ws):
+        """
+        There might be smarter more efficient ways to calcuate this:
+            A note on shifted Hessenberg systems and frequency response computation
+                https://dl.acm.org/doi/10.1145/2049673.2049676
+                In this article, we propose a numerical algorithm for efficient
+                and robust solution of a sequence of shifted Hessenberg linear systems.
+                In particular, we show how the frequency response 𝒢(σ) = d-C(A-σ I)-1b in
+                the single input case can be computed more efficiently than with other
+                state-of-the-art methods. We also provide a backward stability analysis
+                of the proposed algorithm. 
+        """
         s = 2j * np.pi * ws.sim.model_data.fsig
         H = ws.ss(s)
         for i in range(ws.N):
