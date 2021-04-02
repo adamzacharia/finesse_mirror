@@ -1,6 +1,10 @@
-========
+.. include:: /defs.hrst
+
 Commands
 ========
+
+Commands set some properties of the model or its elements. Some commands may only be
+specified once per model, others multiple times.
 
 .. kat:command:: fsig
 

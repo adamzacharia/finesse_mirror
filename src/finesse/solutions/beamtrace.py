@@ -11,7 +11,7 @@ from finesse.components.node import Port, OpticalNode
 from finesse.gaussian import BeamParam
 from finesse.symbols import evaluate, Symbol
 from finesse.solutions.base import BaseSolution
-from finesse.utilities.misc import is_iterable
+from finesse.utilities.misc import is_iterable, pairwise
 
 LOGGER = logging.getLogger(__name__)
 
@@ -918,7 +918,7 @@ class PropagationSolution(BaseSolution):
 
         return L
 
-    def segment(self, node, *args, normalise_z=True, w_scale=1, npts=1000, subs=None):
+    def segment(self, node, *args, normalise_z=True, w_scale=1, npts=400, subs=None):
         """Obtain data for a segment of the beam over the space attached to the
         specified `node`.
 
@@ -946,7 +946,7 @@ class PropagationSolution(BaseSolution):
             example, specify `w_scale = 1e3` to get beam sizes in mm. By
             default the units of the beam size will be in metres.
 
-        npts : int, optional; default: 1000
+        npts : int, optional; default: 400
             Number of points to use for computing data values.
 
         subs : dict, optional
@@ -1019,9 +1019,73 @@ class PropagationSolution(BaseSolution):
 
         return zs, data
 
-    # TODO (sjr) Change npts arg to be smarter --- i.e. increase resolution
-    #            in the near-field, decrease in the far-field
-    def all_segments(self, *args, add_gouy=True, w_scale=1, npts=1000, subs=None):
+    def __adaptive_npts_per_segment(self, N):
+        dS_per_space = {}
+        via_waists = {}
+        end_node = self.end_node
+        for (node1, node2) in pairwise(self.nodes):
+            if node1.is_input or node1 is end_node:
+                continue
+
+            space = node1.space
+            q1 = self._eval_q_for_display(self.node_info[node1])
+            q2 = self._eval_q_for_display(self.node_info[node2])
+
+            # Compute change in defocus over the space
+            dS_per_space[space] = abs(q2.S - q1.S)
+            # And determine whether we go through a waist
+            via_waists[space] = np.sign(q1.S) != np.sign(q2.S)
+
+        # Get the maximum defocus change
+        max_dS = max(dS_per_space.values())
+        for (space, dS), via_waist in zip(dS_per_space.items(), via_waists.values()):
+            # If a waist exists in this space then want to automatically
+            # increase the weighting by resetting dS to twice the maximum
+            # so that resolution increases around the waist
+            if via_waist:
+                dS_per_space[space] = max_dS * 2
+
+        dS_sum = sum(dS_per_space.values())
+        npts_per_space = {}
+        for space, dS in dS_per_space.items():
+            # Now determine the number of points to use for this segment
+            # by the size of the defocus change
+            n = int(N * dS / dS_sum)
+            # If the defocus change was zero let's just set the
+            # number of points for this segment to two, this means
+            # that total number of points can be a few larger than N
+            # but that's not really a problem
+            if not n:
+                n = 2
+
+            npts_per_space[space] = n
+
+        return npts_per_space
+
+    def __equal_npts_per_segment(self, N):
+        nspaces = len(self.spaces)
+        npts_per_space = {}
+        for space in self.spaces:
+            npts_per_space[space] = int(N / nspaces)
+
+        return npts_per_space
+
+    def __all_npts_per_segment(self, N):
+        npts_per_space = {}
+        for space in self.spaces:
+            npts_per_space[space] = N
+
+        return npts_per_space
+
+    def all_segments(
+        self,
+        *args,
+        add_gouy=True,
+        w_scale=1,
+        npts=1000,
+        resolution="adaptive",
+        subs=None,
+    ):
         """Construct a dictionary containing beam data for all segments of the solution.
 
         The expected, valid positional arguments are any combination of:
@@ -1048,7 +1112,22 @@ class PropagationSolution(BaseSolution):
             default the units of the beam size will be in metres.
 
         npts : int, optional; default: 1000
-            Number of points to use for computing data values.
+            Number of points to use for computing data values. The actual number
+            of data points used per segment depends upon the `resolution` argument.
+
+        resolution : str, optional; default: "adaptive"
+            The method of segment resolution setting to use. This can be one
+            of three arguments:
+
+              * "adaptive": Sets the number of points per segment in such a way as
+                            to attempt to increase the resolution near the waist. Each
+                            segment will have a number of points allocated to it
+                            accordingly, with the total number of points across all
+                            segments then approximately equal to `npts`.
+              * "equal": Allocates an equal number of points to each segment, i.e.
+                         each segment has ``int(npts / len(self.spaces))`` points.
+              * "all": Gives ``npts`` to all segments, such that the total number of
+                       data points across all segments is ``len(self.spaces) * npts``.
 
         subs : dict, optional
             A dictionary of model parameter to value substitutions
@@ -1070,8 +1149,21 @@ class PropagationSolution(BaseSolution):
         if not args:
             args = ("beamsize", "gouy", "curvature")
 
-        prev_gouy = 0
+        resolution_map = {
+            "adaptive": self.__adaptive_npts_per_segment,
+            "equal": self.__equal_npts_per_segment,
+            "all": self.__all_npts_per_segment,
+        }
+        resolution_method = resolution_map.get(resolution.casefold())
+        if resolution_method is None:
+            raise ValueError(
+                f"Unexpected value for resolution argument: {resolution}. Expected "
+                "one of: 'adaptive', 'equal' or 'all'."
+            )
 
+        npts_per_space = resolution_method(npts)
+
+        prev_gouy = 0
         end_node = self.end_node
         for node in self.nodes:
             if node.is_input or node is end_node:
@@ -1084,7 +1176,7 @@ class PropagationSolution(BaseSolution):
                 # we want each to start from actual node position
                 normalise_z=False,
                 w_scale=w_scale,
-                npts=npts,
+                npts=npts_per_space[node.space],
                 subs=subs,
             )
 
@@ -1158,6 +1250,7 @@ class PropagationSolution(BaseSolution):
         name_yoffsets=None,
         ylims=None,
         npts=1000,
+        resolution="adaptive",
         subs=None,
     ):
         """Plot any combination of the beam sizes, accumulated Gouy phases and / or
@@ -1203,8 +1296,10 @@ class PropagationSolution(BaseSolution):
             manual axis y-limits.
 
         npts : int, optional; default: 1000
-            Number of points to use for computing beam sizes and
-            Gouy phases over spaces.
+            See equivalent argument in :meth:`.PropagationSolution.all_segments`.
+
+        resolution : str, optional; default: "adaptive"
+            See equivalent argument in :meth:`.PropagationSolution.all_segments`.
 
         subs : dict, optional
             A dictionary of model parameter to value substitutions
@@ -1246,8 +1341,10 @@ class PropagationSolution(BaseSolution):
             axs = [axs]
 
         maximums = {k: 0 for k in args}
-        minimums = {k: 1e12 for k in args}
-        data = self.all_segments(*args, w_scale=1e3, npts=npts, subs=subs)
+        minimums = {k: float("inf") for k in args}
+        data = self.all_segments(
+            *args, w_scale=1e3, npts=npts, resolution=resolution, subs=subs
+        )
         for zs, segd in data.values():
             for i, arg in enumerate(args):
                 y = segd[arg]
@@ -1537,7 +1634,7 @@ class PropagationSolution(BaseSolution):
                     comp_positions[node] = np.ma.zeros(N)
 
         maximums = {k: 0 for k in args}
-        minimums = {k: 1e12 for k in args}
+        minimums = {k: float("inf") for k in args}
         end_node = self.end_node
         for i in range(N):
             # Update animation parameters
@@ -1876,6 +1973,7 @@ class AstigmaticPropagationSolution(BaseSolution):
         name_yoffsets=None,
         ylims=None,
         npts=1000,
+        resolution="equal",
         subs=None,
     ):
         """Plot any combination of the beam sizes, accumulated Gouy phases and / or
@@ -1932,8 +2030,10 @@ class AstigmaticPropagationSolution(BaseSolution):
             manual axis y-limits.
 
         npts : int, optional; default: 1000
-            Number of points to use for computing beam sizes and
-            Gouy phases over spaces.
+            See equivalent argument in :meth:`.PropagationSolution.all_segments`.
+
+        resolution : str, optional; default: "equal"
+            See equivalent argument in :meth:`.PropagationSolution.all_segments`.
 
         subs : dict, optional
             A dictionary of model parameter to value substitutions
@@ -1978,21 +2078,36 @@ class AstigmaticPropagationSolution(BaseSolution):
         maximums = {k: 0 for k in args}
         diff_mins = {k: 0 for k in args}
 
-        data_x = self.ps_x.all_segments(w_scale=1e3, npts=npts, subs=subs)
-        data_y = self.ps_y.all_segments(w_scale=1e3, npts=npts, subs=subs)
+        if resolution.casefold() == "adaptive":
+            raise NotImplementedError(
+                "Adaptive resolution method for astigmatic propagation solution has "
+                "an outstanding issue and so is not yet supported."
+            )
 
-        for (zs, segd_x), (_, segd_y) in zip(data_x.values(), data_y.values()):
+        data_x = self.ps_x.all_segments(
+            w_scale=1e3, npts=npts, resolution=resolution, subs=subs
+        )
+        data_y = self.ps_y.all_segments(
+            w_scale=1e3, npts=npts, resolution=resolution, subs=subs
+        )
+
+        for (zs_x, segd_x), (zs_y, segd_y) in zip(data_x.values(), data_y.values()):
             for i, arg in enumerate(args):
                 vx = segd_x[arg]
                 vy = segd_y[arg]
                 if arg == "beamsize":
-                    axs[i][0].fill_between(zs, vx, -vx, color="r", alpha=0.5)
-                    axs[i][0].fill_between(zs, vy, -vy, color="b", alpha=0.5)
+                    axs[i][0].fill_between(zs_x, vx, -vx, color="r", alpha=0.5)
+                    axs[i][0].fill_between(zs_y, vy, -vy, color="b", alpha=0.5)
                 else:
-                    axs[i][0].plot(zs, vx)
-                    axs[i][0].plot(zs, vy, linestyle="--")
+                    axs[i][0].plot(zs_x, vx)
+                    axs[i][0].plot(zs_y, vy, linestyle="--")
 
-                axs[i][1].plot(zs, vx - vy, color="k")
+                # TODO (sjr) This currently won't work with adaptive resolution
+                #            method as vx and vy may be different size arrays.
+                #            Need to find a way to resolve this. Maybe just force
+                #            each segment in data_x, data_y to have same points
+                #            between the two (bit annoying to handle though).
+                axs[i][1].plot(zs_x, vx - vy, color="k")
 
                 maximums[arg] = max(maximums[arg], vx.max(), vy.max())
                 diff_mins[arg] = min(diff_mins[arg], (vx - vy).min())
@@ -2189,6 +2304,48 @@ class BeamTraceSolution(BaseSolution):
             return default
         except TypeError:
             raise
+
+    def q(self, node):
+        """A convenience method for getting the non-astigmatic beam parameter at a node.
+
+        .. warning::
+            This is only intended to be used on nodes which do not exhibit astigmatism. If
+            qx != qy at the node then this method will raise a ValueError.
+
+            To get both qx and qy at a node use either::
+
+                trace[node]
+
+            or::
+
+                trace.get(node)
+
+            where ``trace`` is an instance of this class.
+
+        Parameters
+        ----------
+        node : :class:`.OpticalNode`
+            The node at which to obtain q.
+
+        Returns
+        -------
+        q : :class:`.BeamParam`
+            The beam parameter (which is the same in both planes) at the node.
+
+        Raises
+        ------
+        ex : ValueError
+            If the beam parameters qx != qy at the node.
+        """
+        qx, qy = self._data[node]
+        if qx != qy:
+            raise ValueError(
+                f"Beam parameters qx != qy at node {node.full_name}. Use "
+                "sub-script operator or BeamTraceSolution.get to obtain both "
+                "qx and qy in general."
+            )
+
+        return qx
 
     def __str_q(self, q=None, node=None):
         if node is not None:
