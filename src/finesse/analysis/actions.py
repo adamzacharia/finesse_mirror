@@ -943,24 +943,32 @@ class FrequencyResponseSolution(BaseSolution):
         except (ValueError, IndexError, TypeError):
             return super().__getitem__(key)
 
-    def plot_dofs(self, *dofs, axs=None, ls=None, max_width=12, show_unity=False):
+    def plot_dofs(self, *dofs, axs=None, max_width=12, show_unity=False, **kwargs):
         import matplotlib.pyplot as plt
-
+        import numpy as np
+        
         if len(dofs) == 0:
             dofs = self.inputs
 
-        dofs = np.atleast_1d(dofs)
         if axs is None:
-            N = len(dofs)
-            W = min(5, max_width / N)
+            # if no axes are given then grab the figure
+            # and any axes that are in it
+            fig = plt.gcf()
+            axs = np.atleast_2d(fig.axes)
+        else:
+            axs = np.atleast_2d(axs)
+            fig = axs[0,0].get_figure()
+
+        dofs = np.atleast_1d(dofs)
+        N = len(dofs)
+        W = min(5, max_width / N)
+        if np.prod(axs.shape) != N:
             fig, axs = plt.subplots(
                 1, N, figsize=(W * N, 3.5), squeeze=False, sharey=True
             )
-        else:
-            fig = plt.gcf()
 
         for i, dof in enumerate(dofs):
-            axs[0, i].loglog(self.f, abs(self[dof]), ls=ls)
+            axs[0, i].loglog(self.f, abs(self[dof]), **kwargs)
             axs[0, i].legend(self.outputs)
             axs[0, i].set_xlabel("Frequency [Hz]")
             axs[0, i].set_title(dof)
@@ -971,6 +979,8 @@ class FrequencyResponseSolution(BaseSolution):
         plt.tight_layout()
 
         return fig, axs
+
+    plot = plot_dofs # Default plot option
 
     def plot_readouts(self, *readouts, axs=None, ls=None, max_width=12):
         import matplotlib.pyplot as plt
@@ -1050,7 +1060,7 @@ class FrequencyResponse(Action):
             inputs = (inputs,)
         if isinstance(outputs, str):
             outputs = (outputs,)
-        
+            
         try:
             self.f = np.array(f, dtype=np.float64, copy=True)
         except:
@@ -1079,6 +1089,7 @@ class FrequencyResponse(Action):
         sol.f = self.f
         sol.inputs = self.inputs
         sol.outputs = self.outputs
+        state.sim.carrier.run()
         sol.out = run_fsig_sweep(
             state.sim,
             self.f,
@@ -1404,6 +1415,33 @@ class SensingMatrixDC(Action):
         memo["changing_parameters"].extend((f"{_}.DC" for _ in self.dofs))
         return memo
 
+
+class Change(Action):
+    """Changes a model Parameter to some value during an analysis.
+    """
+    def __init__(self, change_dict=None, *, relative=False, **kwargs):
+        super().__init__(None)
+        self.kwargs = kwargs or {}
+        if change_dict:
+            self.kwargs.update(change_dict)
+        self.relative = relative
+
+    def _requests(self, model, memo, first=True):
+        from finesse import Parameter
+        for el in self.kwargs.keys():
+            p = model.reduce_get_attr(el)
+            if isinstance(p, Parameter):
+                memo['changing_parameters'].append(el)
+            else: 
+                raise TypeError(f"{el} is not a Parameter")
+
+    def _do(self, state):
+        for el, val in self.kwargs.items():
+            p = state.model.reduce_get_attr(el)
+            if self.relative:
+                p.value += val
+            else:
+                p.value = val
 
 ##########################################################################################
 ##########################################################################################

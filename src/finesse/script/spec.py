@@ -557,6 +557,7 @@ class KatSpec(BaseSpec):
         ("x2axis", {"setter": actions.X2axis, "getter": actions.X2axis}),
         ("x3axis", {"setter": actions.X3axis, "getter": actions.X3axis}),
         ("step", {"setter": actions.StepParamND, "getter": actions.StepParamND}),
+        ("change", {"setter": actions.Change, "getter": actions.Change}),
         (
             "freqresp",
             {"setter": actions.FrequencyResponse, "getter": actions.FrequencyResponse},
