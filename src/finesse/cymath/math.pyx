@@ -45,6 +45,30 @@ cdef double* FACTORIALS = [
     2432902008176640000.0
 ]
 
+cdef double* SQRT_FACTORIALS = [
+    1.0,
+    1.0,
+    1.4142135623730951,
+    2.4494897427831779,
+    4.8989794855663558,
+    10.9544511501033224,
+    26.8328157299974777,
+    70.9929573971953971,
+    200.7984063681781208,
+    602.3952191045343625,
+    1904.9409439665053014,
+    6317.9743589223280651,
+    21886.1051811417564750,
+    78911.4744508046860574,
+    295259.7012800764641725,
+    1143535.9058639130089432,
+    4574143.6234556520357728,
+    18859677.3062531463801861,
+    80014834.2854498475790024,
+    348776576.6344293951988220,
+    1559776268.6284978389739990,
+]
+
 
 cpdef double factorial(int n) nogil:
     global FACTORIALS
@@ -67,6 +91,13 @@ cpdef double factorial(int n) nogil:
 
     return exp(NATLOGS_N[n])
 
+cpdef double sqrt_factorial(int n) nogil:
+    global SQRT_FACTORIALS
+
+    if n < 21:
+        return SQRT_FACTORIALS[n]
+
+    return sqrt(factorial(n))
 
 cpdef double hermite(int n, double x) nogil:
     if n == 0:

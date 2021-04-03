@@ -9,12 +9,12 @@ from libc.stdlib cimport free, malloc, calloc
 from finesse.knm cimport (
     KnmMatrix,
     knm_bh_workspace,
-    knm_ws_init,
-    knm_ws_free,
-    knm_ws_is_changing,
-    knm_ws_recompute_mismatch,
-    knm_ws_recompute,
-    knm_ws_recompute_misalignment,
+    knm_bh_ws_init,
+    knm_bh_ws_free,
+    knm_bh_ws_is_changing,
+    knm_bh_ws_recompute_mismatch,
+    knm_bh_ws_recompute,
+    knm_bh_ws_recompute_misalignment,
 )
 from finesse.knm.bayerhelms cimport (
     fast_compute_refl_knm_matrix_bh__k00_zeroed,
@@ -219,10 +219,10 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
             beta_x = info.beta_x[0] if info.beta_x else 0
             beta_y = info.beta_y[0] if info.beta_y else 0
             # Initialise the Knm workspaces with the current values
-            knm_ws_init(
+            knm_bh_ws_init(
                 info.K_ws_x, qx_from_trns, q_to.qx, beta_x, info.beta_x_factor, info.nr_to, lambda0, maxtem
             )
-            knm_ws_init(
+            knm_bh_ws_init(
                 info.K_ws_y, qy_from_trns, q_to.qy, beta_y, info.beta_y_factor, info.nr_to, lambda0, maxtem,
             )
 
@@ -232,7 +232,7 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
             knm_bh_workspace *kws = NULL
 
         for i in range(2*self.N_opt_conns):
-            knm_ws_free(&self.Kws[i])
+            knm_bh_ws_free(&self.Kws[i])
 
     cdef void flag_changing_knm_workspaces(KnmConnectorWorkspace self):
         cdef:
@@ -253,7 +253,7 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
             info.K_ws_x.is_alignment_changing = info.beta_x_is_changing
             info.K_ws_y.is_alignment_changing = info.beta_y_is_changing
 
-            if knm_ws_is_changing(info.K_ws_x) or knm_ws_is_changing(info.K_ws_y):
+            if knm_bh_ws_is_changing(info.K_ws_x) or knm_bh_ws_is_changing(info.K_ws_y):
                 LOGGER.debug(f"{self.owner.name}.K{info.from_port_idx+1}{info.to_port_idx+2} is changing", )
 
     cdef void update_changing_knm_workspaces(KnmConnectorWorkspace self) nogil:
@@ -275,22 +275,22 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
             if info.K_ws_x.is_mm_changing:
                 qx_from_trns = c_transform_q(info.abcd_x, q_from.qx, info.nr_from, info.nr_to)
                 if info.beta_x == NULL:
-                    knm_ws_recompute_mismatch(info.K_ws_x, qx_from_trns, q_to.qx)
+                    knm_bh_ws_recompute_mismatch(info.K_ws_x, qx_from_trns, q_to.qx)
                 else:
-                    knm_ws_recompute(info.K_ws_x, qx_from_trns, q_to.qx, info.beta_x[0])
+                    knm_bh_ws_recompute(info.K_ws_x, qx_from_trns, q_to.qx, info.beta_x[0])
 
             elif info.K_ws_x.is_alignment_changing and info.beta_x != NULL:
-                knm_ws_recompute_misalignment(info.K_ws_x, info.beta_x[0])
+                knm_bh_ws_recompute_misalignment(info.K_ws_x, info.beta_x[0])
 
             if info.K_ws_y.is_mm_changing:
                 qy_from_trns = c_transform_q(info.abcd_y, q_from.qy, info.nr_from, info.nr_to)
                 if info.beta_y == NULL:
-                    knm_ws_recompute_mismatch(info.K_ws_y, qy_from_trns, q_to.qy)
+                    knm_bh_ws_recompute_mismatch(info.K_ws_y, qy_from_trns, q_to.qy)
                 else:
-                    knm_ws_recompute(info.K_ws_y, qy_from_trns, q_to.qy, info.beta_y[0])
+                    knm_bh_ws_recompute(info.K_ws_y, qy_from_trns, q_to.qy, info.beta_y[0])
 
             elif info.K_ws_y.is_alignment_changing and info.beta_y != NULL:
-                knm_ws_recompute_misalignment(info.K_ws_y, info.beta_y[0])
+                knm_bh_ws_recompute_misalignment(info.K_ws_y, info.beta_y[0])
 
     @cython.boundscheck(False)
     @cython.wraparound(False)
@@ -302,7 +302,7 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
 
         for i in range(self.N_opt_conns):
             info = &self.oconn_info[i]
-            if knm_ws_is_changing(info.K_ws_x) or knm_ws_is_changing(info.K_ws_y):
+            if knm_bh_ws_is_changing(info.K_ws_x) or knm_bh_ws_is_changing(info.K_ws_y):
                 info.bhelms_mtx_func(
                     info.K_ws_x,
                     info.K_ws_y,
@@ -321,7 +321,7 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
 
         for i in range(self.N_opt_conns):
             info = &self.oconn_info[i]
-            if knm_ws_is_changing(info.K_ws_x) or knm_ws_is_changing(info.K_ws_y):
+            if knm_bh_ws_is_changing(info.K_ws_x) or knm_bh_ws_is_changing(info.K_ws_y):
                 knm_loss(info.mtx.ptr, info.loss, self.sim.model_data.num_HOMs)
 
 

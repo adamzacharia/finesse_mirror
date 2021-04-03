@@ -1,10 +1,9 @@
-"""
-Containers for paths traversed through a configuration.
-"""
+"""Containers for paths traversed through a configuration."""
 
 
 class OpticalPath:
-    """Represents a path traversing through optical connections of a :class:`.Model` instance.
+    """Represents a path traversing through optical connections of a :class:`.Model`
+    instance.
 
     The underlying data stored by instances of this class are lists of two-element tuples containing
     optical nodes and the components that they connect into. This list is formatted as `[(from_node,
@@ -29,7 +28,7 @@ class OpticalPath:
         from tabulate import tabulate
 
         return tabulate(
-            self.__path,
+            [(node.full_name, comp.name) for node, comp in self.__path],
             ["From optical node", "Into component"],
             tablefmt="fancy_grid",
             missingval="None",
