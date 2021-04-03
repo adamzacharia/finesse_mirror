@@ -1,9 +1,10 @@
 from finesse.components import Connector, NodeType, NodeDirection
 from finesse.components.general import DOFDefinition
-from finesse.components.mechanical import MIMOTFWorkspace, mimo_fill
+from finesse.components.mechanical import MIMOTFWorkspace, mimo_fill, get_mechanical_port
 from finesse.components.workspace import ConnectorWorkspace
 import importlib.resources as pkg_resources
 import numpy as np
+from finesse.components import NodeType
 
 TRIPLE_DATA = (
     None  # Global for storing the triple pendulum data so we don't keep reloading it
@@ -79,8 +80,9 @@ class LIGOQuadSuspension(Connector):
     >>>     }, f, protocol=3)
     """
 
-    def __init__(self, name, mech_port):
+    def __init__(self, name, connect_to):
         super().__init__(name)
+        mech_port = get_mechanical_port(connect_to)
         # Add motion and force nodes to mech port.
         # Here we duplicate the already created mechanical
         # nodes in some other connector element
@@ -258,8 +260,9 @@ class LIGOTripleSuspension(Connector):
     (`tst` port) mass.
     """
 
-    def __init__(self, name, mech_port):
+    def __init__(self, name, connect_to):
         super().__init__(name)
+        mech_port = get_mechanical_port(connect_to)
         # Add motion and force nodes to mech port.
         # Here we duplicate the already created mechanical
         # nodes in some other connector element
