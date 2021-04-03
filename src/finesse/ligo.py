@@ -294,7 +294,7 @@ bs SR3 T=0 L=&Mloss alpha=0.785 Rc=35.972841
 s ls2 SR3.p2 SR2.p1 L=&LSR23
 bs SR2 T=0 L=&Mloss alpha=-0.87 Rc=-6.406
 s ls1 SR2.p2 SRM.p1 L=&lSRC-&LSR3BS-&LSR23-&BSsub2.L*&BSsub2.nr-&lmich  
-m SRM T=0.20 L=8.7u Rc=-5.6938
+m SRM T=0.32 L=8.7u Rc=-5.6938
 s SRMsub SRM.p2 SRMAR.p1 L=0.0749 nr=&nsilica
 m SRMAR R=0 L=50n
 ###############################################################################
