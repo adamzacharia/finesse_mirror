@@ -146,6 +146,7 @@ class Filter(Connector):
         """
         import matplotlib.pyplot as plt
         import scipy
+        import scipy.signal
 
         if f is not None:
             w = 2 * np.pi * f
