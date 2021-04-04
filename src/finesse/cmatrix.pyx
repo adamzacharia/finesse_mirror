@@ -586,16 +586,16 @@ cdef class SubCCSView:
     cdef void fill_negative_zm(self, complex_t[:,::1] M):
         raise NotImplementedError()
 
-    cdef void fill_prop_za_zm(self, SubCCSView V, int rhs_idx, complex_t a, complex_t[:,::1] M, bint increment):
+    cdef void fill_prop_za_zm(self, SubCCSView V, Py_ssize_t rhs_idx, complex_t a, complex_t[:,::1] M, bint increment):
         raise NotImplementedError()
 
-    cdef void fill_neg_prop_za_zm(self, SubCCSView V, int rhs_idx, complex_t a, complex_t[:,::1] M, bint increment):
+    cdef void fill_neg_prop_za_zm(self, SubCCSView V, Py_ssize_t rhs_idx, complex_t a, complex_t[:,::1] M, bint increment):
         raise NotImplementedError()
 
-    cdef void fill_prop_za(self, SubCCSView V, int rhs_idx, complex_t a, bint increment):
+    cdef void fill_prop_za(self, SubCCSView V, Py_ssize_t rhs_idx, complex_t a, bint increment):
         raise NotImplementedError()
 
-    cdef void fill_neg_prop_za(self, SubCCSView V, int rhs_idx, complex_t a, bint increment):
+    cdef void fill_neg_prop_za(self, SubCCSView V, Py_ssize_t rhs_idx, complex_t a, bint increment):
         raise NotImplementedError()
 
 
@@ -753,7 +753,7 @@ cdef class SubCCSMatrixView(SubCCSView):
     @cython.boundscheck(False)
     @cython.wraparound(False)
     @cython.initializedcheck(False)
-    cdef void fill_prop_za_zm(self, SubCCSView V, int rhs_idx, complex_t a, complex_t[:,::1] M, bint increment):
+    cdef void fill_prop_za_zm(self, SubCCSView V, Py_ssize_t rhs_idx, complex_t a, complex_t[:,::1] M, bint increment):
         # TODO ddb this can be optimised later once I know it works properly
         # For a given view of a matrix, propagate the current solved solution in it
         # then multiply it by some factor and apply some matrix operator to it
@@ -772,32 +772,51 @@ cdef class SubCCSMatrixView(SubCCSView):
     @cython.boundscheck(False)
     @cython.wraparound(False)
     @cython.initializedcheck(False)
-    cdef void fill_neg_prop_za_zm(self, SubCCSView V, int rhs_idx, complex_t a, complex_t[:,::1] M, bint increment):
+    cdef void fill_neg_prop_za_zm(self, SubCCSView V, Py_ssize_t rhs_idx, complex_t a, complex_t[:,::1] M, bint increment):
         self.fill_prop_za_zm(V, rhs_idx, -a, M, increment)
 
     @cython.boundscheck(False)
     @cython.wraparound(False)
     @cython.initializedcheck(False)
-    cdef void fill_prop_za(self, SubCCSView V, int rhs_idx, complex_t a, bint increment):
-        # TODO ddb this can be optimised later once I know it works properly
-        # For a given view of a matrix, propagate the current solved solution in it
-        # then multiply it by some factor and apply some matrix operator to it
-        V_rhs = np.atleast_2d(V.from_rhs_view[rhs_idx]).T
-        if self.conjugate_fill:
-            if increment:
-                self.view[:] += np.conj(a * V.view @ V_rhs)
-            else:
-                self.view[:] = np.conj(a * V.view @ V_rhs)
+    cdef void fill_prop_za(self, SubCCSView M, Py_ssize_t rhs_idx, complex_t a, bint increment):
+        cdef complex_t* V = &M.from_rhs_view[rhs_idx][0]
+        cdef Py_ssize_t N, stride, i, k
+        # this current subview that we'll fill should be a row or column vector
+        # we don't worry here about whether the matrix product is with a col or row
+        # inuput vector though
+        if self.size1 == self.size2 == 1:
+            N = 1
+            stride = max(self.stride1, self.stride2)
         else:
-            if increment:
-                self.view[:] += (a * V.view @ V_rhs)
+            # does a matrix vector product, so output must be a vector, or a 1x1
+            assert(self.size1 == 1 ^ self.size2 == 1) 
+            if self.size1 == 1:
+                N = self.size2
+                stride = self.stride2
             else:
-                self.view[:] = (a * V.view @ V_rhs)
+                N = self.size1
+                stride = self.stride1
+            assert(M.side1 == N)
+
+        # By the nature of how we get the rhs slice of the vector associated with the submatrix
+        # V, it should always be the right size for a matrix product
+        for i in range(N): # for each output element
+            if increment:
+                self.ptr[i*stride] = 0 # reset for M@V
+            # do the matrix product
+            if self.conjugate_fill:
+                for k in range(M.size2): # k-th col
+                    self.ptr[i*stride] += conj(M.ptr[i*M.stride1 + k*M.stride2] * V[k]) # V stride is always 1
+                self.ptr[i*stride] *= conj(a)
+            else:
+                for k in range(M.size2): # k-th col
+                    self.ptr[i*stride] += M.ptr[i*M.stride1 + k*M.stride2] * V[k] # V stride is always 1
+                self.ptr[i*stride] *= a
 
     @cython.boundscheck(False)
     @cython.wraparound(False)
     @cython.initializedcheck(False)
-    cdef void fill_neg_prop_za(self, SubCCSView V, int rhs_idx, complex_t a, bint increment):
+    cdef void fill_neg_prop_za(self, SubCCSView V, Py_ssize_t rhs_idx, complex_t a, bint increment):
         self.fill_prop_za(V, rhs_idx, -a, increment)
 
     @cython.boundscheck(False)

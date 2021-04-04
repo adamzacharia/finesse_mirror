@@ -152,10 +152,10 @@ cdef class SubCCSView:
     cdef void fill_za_zmvc(self, complex_t a, DenseZMatrix* M, DenseZVector* V)
     cdef void fill_negative_za_zmvc(self, complex_t a, DenseZMatrix* M, DenseZVector* V)
 
-    cdef void fill_prop_za_zm(self, SubCCSView V, int rhs_idx, complex_t a, complex_t[:,::1] M, bint increment)
-    cdef void fill_prop_za(self, SubCCSView V, int rhs_idx, complex_t a, bint increment)
-    cdef void fill_neg_prop_za_zm(self, SubCCSView V, int rhs_idx, complex_t a, complex_t[:,::1] M, bint increment)
-    cdef void fill_neg_prop_za(self, SubCCSView V, int rhs_idx, complex_t a, bint increment)
+    cdef void fill_prop_za_zm(self, SubCCSView V, Py_ssize_t rhs_idx, complex_t a, complex_t[:,::1] M, bint increment)
+    cdef void fill_prop_za(self, SubCCSView V, Py_ssize_t rhs_idx, complex_t a, bint increment)
+    cdef void fill_neg_prop_za_zm(self, SubCCSView V, Py_ssize_t rhs_idx, complex_t a, complex_t[:,::1] M, bint increment)
+    cdef void fill_neg_prop_za(self, SubCCSView V, Py_ssize_t rhs_idx, complex_t a, bint increment)
 
 
 cdef class SubCCSView1DArray:
