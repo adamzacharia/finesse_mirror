@@ -9,11 +9,6 @@ from finesse.parameter import model_parameter, Rebuild
 from finesse.utilities import refractive_index
 from finesse.components.modal.workspace import KnmConnectorWorkspace
 
-
-class OBPFWorkspace(KnmConnectorWorkspace):
-    def __init__(self, owner, sim, refill):
-        super().__init__(owner, sim, refill, refill)
-
         
 @model_parameter(
     "fc",
@@ -71,28 +66,6 @@ class OpticalBandpassFilter(Connector):
             interaction_type=InteractionType.TRANSMISSION,
         )
         
-    def _fill_optical_matrix(self, ws, matrix, connections):
-        B = 2*np.pi*ws.values.bandwidth
-        for freq in matrix.optical_frequencies.frequencies:
-            H = 1/ (1 + 1j*(2*np.pi*abs(freq.f-ws.values.fc))/B)
-            if connections.P1i_P2o_idx >= 0:
-                with matrix.component_edge_fill3(
-                    ws.owner_id, connections.P1i_P2o_idx, freq.index, freq.index,
-                ) as mat:
-                    mat[:] = H * ws.K12.data
-                    
-            if connections.P2i_P1o_idx >= 0:
-                with matrix.component_edge_fill3(
-                    ws.owner_id, connections.P2i_P1o_idx, freq.index, freq.index,
-                ) as mat:
-                    mat[:] = H * ws.K21.data
-
-    def _fill_carrier(self, ws):
-        self._fill_optical_matrix(ws, ws.sim.carrier, ws.carrier.connections)
-
-    def _fill_signal(self, ws):
-        self._fill_optical_matrix(ws, ws.sim.signal, ws.signal.connections)
-
     def _get_workspace(self, sim):
         from finesse.simulations.basematrix import CarrierSignalMatrixSimulation
 
@@ -104,8 +77,9 @@ class OpticalBandpassFilter(Connector):
                 or sim.carrier.any_frequencies_changing
                 or (sim.signal.any_frequencies_changing if sim.signal else False)
         )
+            from .modal.optical_bandpass import optical_bandpass_carrier_fill, optical_bandpass_signal_fill, OpticalBandpassWorkspace
 
-            ws = OBPFWorkspace(self, sim, refill)
+            ws = OpticalBandpassWorkspace(self, sim, refill)
             # This assumes that nr1/nr2 cannot change during a simulation
             ws.nr1 = refractive_index(self.p1)
             ws.nr2 = refractive_index(self.p2)
@@ -114,8 +88,8 @@ class OpticalBandpassFilter(Connector):
             # lens approximation
             assert ws.nr1 == ws.nr2
 
-            ws.carrier.set_fill_function(self._fill_carrier)
-            ws.signal.set_fill_function(self._fill_signal)
+            ws.carrier.set_fill_function(optical_bandpass_carrier_fill)
+            ws.signal.set_fill_function(optical_bandpass_signal_fill)
 
             if sim.is_modal:
                 # Set the coupling matrix information
