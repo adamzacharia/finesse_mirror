@@ -1,5 +1,6 @@
 cimport numpy as np
 from finesse.cymath cimport complex_t
+from finesse.cymath.gaussbeam cimport beam_param
 from finesse.tracing.ctracer cimport TraceForest, TraceTree
 from finesse.frequency cimport frequency_info_t, FrequencyContainer
 from cpython.ref cimport PyObject
@@ -15,8 +16,8 @@ cdef struct NodeInfoEntry:
 
 
 cdef struct NodeBeamParam:
-    complex_t qx
-    complex_t qy
+    beam_param qx
+    beam_param qy
     bint is_changing
 
 

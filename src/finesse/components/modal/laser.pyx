@@ -1,7 +1,7 @@
 from finesse.cymath cimport complex_t
 from finesse.cymath.complex cimport cexp, crotate
 from finesse.cymath.math cimport sqrt, radians
-from finesse.cymath.gaussbeam cimport gouy
+from finesse.cymath.gaussbeam cimport bp_gouy
 from finesse.cmatrix cimport SubCCSView, SubCCSView1DArray
 from finesse.knm cimport KnmMatrix
 from finesse.simulations.base cimport NodeBeamParam
@@ -183,8 +183,8 @@ cdef int set_tem_gouy_phases(ConnectorWorkspace ws) except -1:
     if not q_p1o.is_changing:
         return 0
 
-    gouy_x = gouy(q_p1o.qx)
-    gouy_y = gouy(q_p1o.qy)
+    gouy_x = bp_gouy(&q_p1o.qx)
+    gouy_y = bp_gouy(&q_p1o.qy)
 
     if ws.sim.model_data.zero_tem00_gouy:
         phase00 = 0.5 * gouy_x + 0.5 * gouy_y

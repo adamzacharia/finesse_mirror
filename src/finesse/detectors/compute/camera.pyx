@@ -316,7 +316,7 @@ cdef void check_changing_q(CameraWorkspace ws):
         const NodeBeamParam* q = &ws.sim.trace[ws.node_id]
 
     if q.is_changing:
-        ws.cache(q.qx, q.qy)
+        ws.cache(q.qx.q, q.qy.q)
 
 
 field_pixel_output = OutputFuncWrapper.make_from_ptr(c_field_pixel_output)

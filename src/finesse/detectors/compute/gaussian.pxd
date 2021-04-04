@@ -1,4 +1,5 @@
 from finesse.cymath cimport complex_t
+from finesse.cymath.gaussbeam cimport beam_param
 from finesse.components.modal.cavity cimport CavityWorkspace
 from finesse.detectors.workspace cimport DetectorWorkspace
 from finesse.simulations.base cimport NodeBeamParam
@@ -21,12 +22,14 @@ cdef class BPDetectorWorkspace(DetectorWorkspace):
     cdef readonly:
         BeamProperty detecting
 
+        bint is_changing
+        double initial
     cdef public:
-        double nr
         bint q_as_bp # Whether to return q as a BeamParam or just complex_t
 
     cdef:
-        complex_t* q # Pointer to the beam parameter entry in sim.trace
+        const beam_param* q
+        double (*compute_func)(const beam_param*)
 
 
 ### Cavity Property Detector ###
@@ -34,45 +37,52 @@ cdef class BPDetectorWorkspace(DetectorWorkspace):
 
 cpdef enum CavityProperty:
     LENGTH = 0
-    RTGOUY = 1
-    LOSS = 2
-    FINESSE = 3
-    FSR = 4
-    FWHM = 5
-    POLE = 6
-    MODESEP = 7
-    EIGENMODE = 8
-    STABILITY = 9
-    RESOLUTION = 10
-    W = 11
-    W0 = 12
-    Z = 13
-    SOURCEROC = 14
-    TAU = 15
-    ABCD = 16
+    LOSS = 1
+    FINESSE = 2
+    FSR = 3
+    FWHM = 4
+    POLE = 5
+    TAU = 6
+    ABCD = 7
+    STABILITY = 8
+    RTGOUY = 9
+    MODESEP = 10
+    RESOLUTION = 11
+    EIGENMODE = 12
+    SOURCE_SIZE = 13
+    SOURCE_WAISTSIZE = 14
+    SOURCE_DISTANCE = 15
+    SOURCE_RAYLEIGH = 16
+    SOURCE_DIVERGENCE = 17
+    SOURCE_ROC = 18
+    SOURCE_DEFOCUS = 19
 
 cdef class CPDetectorWorkspace(DetectorWorkspace):
     cdef readonly:
         CavityProperty detecting
-        CavityWorkspace cav_ws
 
     cdef:
         # Pointer to the attribute of CavityWorkspace being detected
         double* target
 
+cdef class CPDetectorABCDWorkspace(DetectorWorkspace):
+    cdef double[:, ::1] abcd
 
 cdef class CPDetectorModeWorkspace(DetectorWorkspace):
     cdef readonly:
         CavityProperty detecting
 
+        bint is_changing
+        double initial
     cdef:
         # Pointer to eigenmode
-        complex_t* q
+        const beam_param* q
         # Pointer to flag for whether cavity is stable in relevant plane
         bint* is_stable
 
+        double (*compute_func)(const beam_param*)
+
     cdef public:
-        double nr
         bint q_as_bp # Whether to return q as a BeamParam or just complex_t
 
 
@@ -81,7 +91,7 @@ cdef class CPDetectorModeWorkspace(DetectorWorkspace):
 
 cdef class AstigmatismDetectorWorkspace(DetectorWorkspace):
     # Pointer to beam parameter entry in sim.trace
-    cdef NodeBeamParam* q
+    cdef const NodeBeamParam* q
 
     cdef readonly double initial
 
@@ -91,17 +101,14 @@ cdef class AstigmatismDetectorWorkspace(DetectorWorkspace):
 
 cdef class ModeMismatchDetectorWorkspace(DetectorWorkspace):
     cdef readonly:
-        double nr1
-        double nr2
-
         int pscale
 
         bint is_changing
-        cdef double initial
+        double initial
     cdef:
         # Pointers to beam parameter entries in sim.trace
-        complex_t* q1
-        complex_t* q2
+        const beam_param* q1
+        const beam_param* q2
         const double[:, ::1] abcd
 
 

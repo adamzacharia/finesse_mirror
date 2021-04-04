@@ -15,7 +15,7 @@ from finesse.cymath.complex cimport carg, conj, creal, cimag, csqrt # Standard c
 from finesse.cymath.complex cimport ceq, inverse_unsafe, crotate, crotate2, cpow_re, cnorm
 from finesse.cymath.math cimport exp, sqrt, cos, sin # Standard math.h functions
 from finesse.cymath.math cimport factorial, sqrt_factorial, msign, nmin, nmax
-from finesse.cymath.gaussbeam cimport gouy, waist_size, z_q, z_R
+from finesse.cymath.gaussbeam cimport gouy, waist_size
 
 from finesse.knm.matrix cimport KnmMatrix
 
@@ -323,10 +323,10 @@ cdef void knm_bh_ws_recompute_misalignment(knm_bh_workspace* kws, double beta) n
         #            Issue #238 which tracks this
 
         # The divergence angle of the second mode
-        Theta = waist_size(kws.q2, kws.nr, kws.lambda0) / z_R(kws.q2)
+        Theta = waist_size(kws.q2, kws.nr, kws.lambda0) / cimag(kws.q2)
         # this gives the factor (gamma / w0) * zr
         gg0 = kws.gamma / Theta
-        z2z0 = z_q(kws.q2) / z_R(kws.q2)
+        z2z0 = creal(kws.q2) / cimag(kws.q2)
 
         x1 = z2z0 - 1.0j
         x2 = z2z0 + (1.0 + 2.0 * kws.K_conj) * 1.0j
