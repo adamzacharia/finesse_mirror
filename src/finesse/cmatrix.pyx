@@ -1,3 +1,4 @@
+# cython profile=True
 """
 Sparse matrix objects with factorisation and solving routines performed
 via KLU.
@@ -31,7 +32,14 @@ cdef status_string(int status):
     else:
         return "UNKNOWN"
 
-class _Column:
+cdef class _Column:
+    cdef public:
+        Py_ssize_t start
+        Py_ssize_t size
+        Py_ssize_t index
+        unicode name
+        list submatrices
+
     def __init__(self, size, index, name):
         assert(size>0)
         self.size = size
@@ -40,7 +48,14 @@ class _Column:
         self.submatrices = []
 
 
-class _SubMatrix:
+cdef class _SubMatrix:
+    cdef public:
+        Py_ssize_t to
+        Py_ssize_t rows
+        Py_ssize_t columns
+        unicode name
+        unicode type
+
     def __init__(self, type_, from_size, to_size, to, name):
         assert(from_size>0)
         assert(to_size>0)
@@ -49,6 +64,7 @@ class _SubMatrix:
         self.name = name
         self.columns = from_size #
         self.rows = to_size
+
 
 cdef class CCSMatrix:
     def __init__(self, name):
@@ -281,41 +297,45 @@ cdef class CCSMatrix:
             where to store memory start pointer
         """
         cdef:
-            SuiteSparse_long cdx = 0 # index where subcolumn starts in values array
-            SuiteSparse_long rowcount = 0 # number of non-zero rows in subcolumn
-            int i
+            Py_ssize_t cdx = 0 # index where subcolumn starts in values array
+            Py_ssize_t rowcount = 0 # number of non-zero rows in subcolumn
+            Py_ssize_t rows
+            Py_ssize_t i
 
             str _type = ""
-            SuiteSparse_long sdx = 0 # actual row index where submatrix starts
-
+            Py_ssize_t sdx = 0 # actual row index where submatrix starts
             complex_t[:] ptr
+
+            _Column sub_col
+            _SubMatrix sm
 
         from_rhs_index[0] = i = 0
         # get the from block RHS vector index
-        for _ in self.sub_columns.values():
+        for sub_col in self.sub_columns.values():
             if i == _from:
                 break
             else:
                 i+=1
-                from_rhs_index[0] += _.size
+                from_rhs_index[0] += sub_col.size
 
+        sub_col = self.sub_columns[_from]
         # actual index in sparse format where this subcolumn starts
-        cdx = self.sub_columns[_from].start
-        cols = self.sub_columns[_from].size
+        cdx = sub_col.start
+        cols = sub_col.size
 
         # Loop over each submatrix in the subcolumn
-        for _ in self.sub_columns[_from].submatrices:
-            if _.to == _to:
-                _type = _.type
+        for sm in sub_col.submatrices:
+            if sm.to == _to:
+                _type = sm.type
                 sdx   = rowcount
-                rows  = _.rows
+                rows  = sm.rows
 
-            if _.type == "d":
+            if sm.type == "d":
                 rowcount += 1
-            elif _.type == "m":
-                rowcount += _.rows
+            elif sm.type == "m":
+                rowcount += sm.rows
             else:
-                raise Exception("Unexpected result {}".format(_[0]))
+                raise Exception("Unexpected result {}".format(sm.type))
 
         # get a memoryview of the entire subcolumn
         ptr = <complex_t[:(rowcount*cols)]>(self.values + cdx)
@@ -472,6 +492,8 @@ cdef class SubCCSView:
         self.M      = weakref.ref(Matrix)
         self._from  = _from
         self._to    = _to
+        self.__shape = None
+        self.__strides = None
         self.conjugate_fill = conjugate_fill
 
     @property
@@ -482,7 +504,7 @@ cdef class SubCCSView:
 
     @property
     def shape(self):
-        return self.M().get_matrix(self._from, self._to).shape
+        return self.__shape
 
     @property
     def view(self):
@@ -505,11 +527,13 @@ cdef class SubCCSView:
 
         cdef CCSMatrix m = self.M()
         self.A = m.get_matrix(self._from, self._to, &self.ptr, &self.from_rhs_index)
-        self.stride1 = self.A[:].strides[0]//16
-        self.size1 = self.A[:].shape[0]
-        if len(self.A[:].strides) == 2:
-            self.stride2 = self.A[:].strides[1]//16
-            self.size2 = self.A[:].shape[1]
+        self.__shape = np.shape(self.A)
+        self.__strides = self.A[:].strides
+        self.stride1 = self.__strides[0]//16
+        self.size1 = self.__shape[0]
+        if len(self.__strides) == 2:
+            self.stride2 = self.__strides[1]//16
+            self.size2 = self.__shape[1]
             self.from_rhs_view = m.rhs_view[:, self.from_rhs_index:(self.from_rhs_index+self.size2)]
         else:
             self.from_rhs_view = m.rhs_view[:, self.from_rhs_index:(self.from_rhs_index+self.size1)]

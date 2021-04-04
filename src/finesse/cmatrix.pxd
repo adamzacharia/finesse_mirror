@@ -122,7 +122,9 @@ cdef class SubCCSView:
         readonly SuiteSparse_long from_rhs_index
         complex_t* ptr
         np.ndarray A
-        readonly complex_t[:, ::1] from_rhs_view
+        readonly complex_t[:, ::1] from_rhs_view # rhs[rhs index, rhs values]
+        tuple __shape
+        tuple __strides
 
     cdef void fill_za(self, complex_t a)
     cdef void fill_zd(self, complex_t[::1] D)
