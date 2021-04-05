@@ -108,6 +108,7 @@ cdef void space_fill_optical_2_optical(
         space_optical_connections *conn,
         SpaceWorkspace ws,
         frequency_info_t *freq,
+        Py_ssize_t freq_size,
         double pre_factor,
         double gouy_x,
         double gouy_y,

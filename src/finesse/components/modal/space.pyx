@@ -192,19 +192,16 @@ cdef object c_space_carrier_fill(ConnectorWorkspace cws):
         int n, m, i
         double ni, mi, gouy
         frequency_info_t *frequencies
-        frequency_info_t *freq
 
     frequencies = ws.sim.carrier.optical_frequencies.frequency_info
     size = ws.sim.carrier.optical_frequencies.size
 
-    for i in range(size):
-        freq = &frequencies[i]
-        space_fill_optical_2_optical(
-            conns, ws, freq, pre_factor,
-            gouy_x, gouy_y,
-            ws.sim.model_data.zero_tem00_gouy,
-            ws.sim.model_data.homs_view
-        )
+    space_fill_optical_2_optical(
+        conns, ws, &frequencies[0], size, pre_factor,
+        gouy_x, gouy_y,
+        ws.sim.model_data.zero_tem00_gouy,
+        ws.sim.model_data.homs_view
+    )
 
 @cython.boundscheck(False)
 @cython.wraparound(False)
@@ -213,6 +210,7 @@ cdef inline void space_fill_optical_2_optical(
         space_optical_connections *conn,
         SpaceWorkspace ws,
         frequency_info_t *freq,
+        Py_ssize_t freq_size,
         double pre_factor,
         double gouy_x,
         double gouy_y,
@@ -222,8 +220,8 @@ cdef inline void space_fill_optical_2_optical(
     cdef:
         int n, m
         double ni, nm
-
-    phi = pre_factor * freq.f
+        complex_t a
+        Py_ssize_t i
 
     for field_idx in range(homs_view.shape[0]):
         n = homs_view[field_idx][0]
@@ -237,14 +235,17 @@ cdef inline void space_fill_optical_2_optical(
             mi = m + 0.5
 
         gouy = ni * gouy_x + mi * gouy_y
-        ws.couplings[field_idx] = cexp(1j * (-phi + gouy))
+        ws.couplings[field_idx] = cexp(1j * gouy)
 
-    # Fill diagonals with the vector
-    if conn.P1i_P2o[freq.index]:
-        (<SubCCSView>conn.P1i_P2o[freq.index]).fill_negative_zd_2(ws.couplings, 1)
-    if conn.P2i_P1o[freq.index]:
-        (<SubCCSView>conn.P2i_P1o[freq.index]).fill_negative_zd_2(ws.couplings, 1)
-
+    for i in range(freq_size): # for each optical signal sideband
+        phi = pre_factor * freq[i].f
+        a = cexp(-1j*phi)
+        # Fill diagonals with the vector
+        if conn.P1i_P2o[freq.index]:
+            (<SubCCSView>conn.P1i_P2o[freq.index]).fill_negative_za_zd_2(a, ws.couplings, 1)
+        if conn.P2i_P1o[freq.index]:
+            (<SubCCSView>conn.P2i_P1o[freq.index]).fill_negative_za_zd_2(a, ws.couplings, 1)
+            
 
 space_signal_fill = FillFuncWrapper.make_from_ptr(c_space_signal_fill)
 @cython.boundscheck(False)
@@ -275,13 +276,13 @@ cdef object c_space_signal_fill(ConnectorWorkspace cws):
     frequencies = ws.sim.signal.optical_frequencies.frequency_info
     size = ws.sim.signal.optical_frequencies.size
 
-    for i in range(size): # for each optical signal sideband
-        space_fill_optical_2_optical(
-            oconns, ws, &frequencies[i], pre_factor,
-            gouy_x, gouy_y,
-            ws.sim.model_data.zero_tem00_gouy,
-            ws.sim.model_data.homs_view
-        )
+    #for i in range(size): # for each optical signal sideband
+    space_fill_optical_2_optical(
+        oconns, ws, &frequencies[0], size, pre_factor,
+        gouy_x, gouy_y,
+        ws.sim.model_data.zero_tem00_gouy,
+        ws.sim.model_data.homs_view
+    )
 
     if ws.strain_signal_enabled:
         for i in range(size): # for each optical signal sideband
