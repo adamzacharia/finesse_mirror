@@ -1,4 +1,5 @@
 from finesse.cymath cimport complex_t
+from finesse.cymath.gaussbeam cimport beam_param
 from finesse.cymath.homs cimport unm_workspace
 
 from finesse.detectors.workspace cimport (
@@ -9,6 +10,8 @@ from finesse.detectors.workspace cimport (
 from finesse.element cimport BaseCValues
 from finesse.simulations.basematrix cimport CarrierSignalMatrixSimulation
 from finesse.frequency cimport frequency_info_t
+
+from finesse.simulations.base cimport NodeBeamParam
 
 cdef enum ScanningAxis:
     XAXIS,
@@ -29,9 +32,9 @@ cdef class CameraWorkspace(MaskedDetectorWorkspace):
         Py_ssize_t ypts
         ScanningAxis scan_ax
 
-        double nr
+        const NodeBeamParam* q
 
-    cpdef cache(self, complex_t qx, complex_t qy)
+    cpdef cache(self)
 
 ### CCD type camera workspaces ###
 

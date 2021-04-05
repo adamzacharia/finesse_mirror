@@ -45,13 +45,13 @@ cimport numpy as np
 import numpy as np
 
 from finesse.cymath cimport complex_t
-from finesse.cymath.complex cimport conj, csqrt, creal, cimag
+from finesse.cymath.complex cimport conj, creal
 from finesse.cymath.complex cimport crotate2
-from finesse.cymath.math cimport sqrt, cos, sin
+from finesse.cymath.gaussbeam cimport bp_waistsize
+from finesse.cymath.math cimport cos, sin
 from finesse.cymath.math cimport float_eq
-from finesse.cymath.homs cimport unm_ws_init, u_nm
+from finesse.cymath.homs cimport unm_ws_init_from_bp, u_nm
 
-from finesse.simulations.base cimport NodeBeamParam
 
 ctypedef (double*,) ptr_tuple_1
 
@@ -66,13 +66,19 @@ LOGGER = logging.getLogger(__name__)
 cdef class CameraWorkspace(MaskedDetectorWorkspace):
     """Workspace class for cameras."""
 
-    def __init__(self, owner, sim, x, y, values=None):
+    def __init__(self, owner, sim, values=None):
         super().__init__(owner, sim, values)
 
         cdef int unm_cache_size
 
         self.node_id = self.sim.carrier.node_id(owner.node)
-        self.nr = owner._nr
+        self.q = &self.sim.trace[self.node_id]
+
+        x = owner.x
+        y = owner.y
+        if owner.is_waist_scaled:
+            x *= bp_waistsize(&self.q.qx)
+            y *= bp_waistsize(&self.q.qy)
 
         if isinstance(x, np.ndarray):
             self.x_view = x
@@ -89,33 +95,37 @@ cdef class CameraWorkspace(MaskedDetectorWorkspace):
         self.xpts = self.x_view.shape[0]
         self.ypts = self.y_view.shape[0]
 
-        # TODO (sjr) This is all quite memory-inefficient and can result
-        #            in v. high memory consumption for a simulation with
-        #            lots of cameras (especially if they are high-res and
-        #            the model has lots of modes). Need an alternative
-        #            solution which compromises between speed + memory, as
-        #            this current implementation is incredibly fast but at
-        #            a cost. Note that the phase_cache can stay though, as
-        #            this has a tiny memory footprint.
-        unm_cache_size = self.xpts * self.ypts * self.num_unmasked_HOMs
-        # limit the size of unm_cache -> if beyond this limit
-        # then unm data is computed at each point instead
-        if unm_cache_size < 10e6:
-            self.unm_cache = np.zeros(
-                (self.xpts, self.ypts, self.num_unmasked_HOMs),
-                dtype=np.complex128,
-            )
-        else:
-            LOGGER.warning(
-                "Npixels * Nhoms = %d is larger than allowed limit, "
-                "switching off caching of unm data for this camera.",
-                unm_cache_size
-            )
-            self.unm_cache = None
+        self.unm_cache = None
+        # No point in keeping a unm cache if q is changing
+        if not self.q.is_changing:
+            # TODO (sjr) This is all quite memory-inefficient and can result
+            #            in v. high memory consumption for a simulation with
+            #            lots of cameras (especially if they are high-res and
+            #            the model has lots of modes). Need an alternative
+            #            solution which compromises between speed + memory, as
+            #            this current implementation is incredibly fast but at
+            #            a cost. Note that the phase_cache can stay though, as
+            #            this has a tiny memory footprint.
+            unm_cache_size = self.xpts * self.ypts * self.num_unmasked_HOMs
+            # limit the size of unm_cache -> if beyond this limit
+            # then unm data is computed at each point instead
+            if unm_cache_size < 10e6:
+                self.unm_cache = np.zeros(
+                    (self.xpts, self.ypts, self.num_unmasked_HOMs),
+                    dtype=np.complex128,
+                )
+            else:
+                LOGGER.warning(
+                    "Npixels * Nhoms = %d is larger than allowed limit, "
+                    "switching off caching of unm data for this camera.",
+                    unm_cache_size
+                )
 
         self.phase_cache = np.zeros((self.num_unmasked_HOMs, 2))
 
-    cpdef cache(self, complex_t qx, complex_t qy):
+        self.cache()
+
+    cpdef cache(self):
         """Cache, or re-cache, the u_nm distribution and Gouy phase data."""
         cdef:
             Py_ssize_t i, j, k
@@ -127,7 +137,7 @@ cdef class CameraWorkspace(MaskedDetectorWorkspace):
             double m0 = 0.0
             double phase
 
-        unm_ws_init(&self.upd, qx, qy, self.nr, self.sim.model_data.lambda0)
+        unm_ws_init_from_bp(&self.upd, &self.q.qx, &self.q.qy)
 
         if not self.sim.model_data.zero_tem00_gouy:
             n0 = 0.5
@@ -159,15 +169,15 @@ cdef class CameraWorkspace(MaskedDetectorWorkspace):
 ### CCD type camera workspaces ###
 
 cdef class CCDWorkspace(CameraWorkspace):
-    def __init__(self, owner, sim, x, y, out):
-        super().__init__(owner, sim, x, y)
+    def __init__(self, owner, sim, out):
+        super().__init__(owner, sim)
 
         self.out = out
 
 
 cdef class CCDLineWorkspace(CameraWorkspace):
-    def __init__(self, owner, sim, x, y, out):
-        super().__init__(owner, sim, x, y)
+    def __init__(self, owner, sim, out):
+        super().__init__(owner, sim)
 
         self.out = out
 
@@ -180,19 +190,19 @@ cdef class ComplexCameraValues(BaseCValues):
         self.setup(params, sizeof(ptr), <double**>&ptr)
 
 cdef class ComplexCameraWorkspace(CameraWorkspace):
-    def __init__(self, owner, sim, x, y):
-        super().__init__(owner, sim, x, y, ComplexCameraValues())
+    def __init__(self, owner, sim):
+        super().__init__(owner, sim, ComplexCameraValues())
         self.v = <ComplexCameraValues>self.values
 
 cdef class FieldCameraWorkspace(ComplexCameraWorkspace):
-    def __init__(self, owner, sim, x, y, out):
-        super().__init__(owner, sim, x, y)
+    def __init__(self, owner, sim, out):
+        super().__init__(owner, sim)
 
         self.out = out
 
 cdef class FieldLineWorkspace(ComplexCameraWorkspace):
-    def __init__(self, owner, sim, x, y, out):
-        super().__init__(owner, sim, x, y)
+    def __init__(self, owner, sim, out):
+        super().__init__(owner, sim)
 
         self.out = out
 
@@ -311,20 +321,13 @@ cdef complex_t get_unm(
     return u_nm(n, m, cws.x_view[i], cws.y_view[j], &cws.upd)
 
 
-cdef void check_changing_q(CameraWorkspace ws):
-    cdef:
-        const NodeBeamParam* q = &ws.sim.trace[ws.node_id]
-
-    if q.is_changing:
-        ws.cache(q.qx.q, q.qy.q)
-
-
 field_pixel_output = OutputFuncWrapper.make_from_ptr(c_field_pixel_output)
 cdef c_field_pixel_output(DetectorWorkspace dws):
     cdef:
         FieldPixelWorkspace ws = <CameraWorkspace> dws
 
-    check_changing_q(ws)
+    if ws.q.is_changing:
+        ws.cache()
 
     return field_beam_pixel(ws, 0, 0)
 
@@ -334,7 +337,8 @@ cdef c_ccd_pixel_output(DetectorWorkspace dws):
     cdef:
         CameraWorkspace ws = <CameraWorkspace> dws
 
-    check_changing_q(ws)
+    if ws.q.is_changing:
+        ws.cache()
 
     return ccd_beam_pixel(ws, 0, 0)
 
@@ -345,7 +349,8 @@ cdef c_field_line_output(DetectorWorkspace dws):
         FieldLineWorkspace ws = <CameraWorkspace> dws
         Py_ssize_t i, Npts
 
-    check_changing_q(ws)
+    if ws.q.is_changing:
+        ws.cache()
 
     if ws.scan_ax == XAXIS:
         Npts = ws.xpts
@@ -367,7 +372,8 @@ cdef c_ccd_line_output(DetectorWorkspace dws):
         CCDLineWorkspace ws = <CameraWorkspace> dws
         Py_ssize_t i, Npts
 
-    check_changing_q(ws)
+    if ws.q.is_changing:
+        ws.cache()
 
     if ws.scan_ax == XAXIS:
         Npts = ws.xpts
@@ -389,7 +395,8 @@ cdef c_field_camera_output(DetectorWorkspace dws):
         FieldCameraWorkspace ws = <CameraWorkspace> dws
         Py_ssize_t i, j
 
-    check_changing_q(ws)
+    if ws.q.is_changing:
+        ws.cache()
 
     for i in prange(ws.xpts, nogil=True):
         for j in range(ws.ypts):
@@ -403,7 +410,8 @@ cdef c_ccd_output(DetectorWorkspace dws):
         CCDWorkspace ws = <CameraWorkspace> dws
         Py_ssize_t i, j
 
-    check_changing_q(ws)
+    if ws.q.is_changing:
+        ws.cache()
 
     for i in prange(ws.xpts, nogil=True):
         for j in range(ws.ypts):

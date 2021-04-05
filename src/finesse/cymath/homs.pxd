@@ -1,4 +1,5 @@
 from finesse.cymath.complex cimport complex_t
+from finesse.cymath.gaussbeam cimport beam_param
 
 
 cdef struct unm_workspace:
@@ -42,6 +43,14 @@ cdef class HGModeWorkspace:
     cpdef u_m(self, y, complex_t[::1] out=?)
     cpdef u_nm(self, x, y, out=?)
 
+
+cdef void unm_ws_init_from_bp(
+    unm_workspace* uws,
+    const beam_param* qx,
+    const beam_param* qy,
+    int* n=?,
+    int* m=?,
+)
 
 cdef void unm_ws_init(
     unm_workspace* uws,

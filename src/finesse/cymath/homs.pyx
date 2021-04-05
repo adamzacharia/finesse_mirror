@@ -134,6 +134,15 @@ cdef class HGModeWorkspace:
 # See Eq. (9.34) in "Interferometer Techniques for Gravitational Wave Detection"
 # as main point of reference for equations used in functions below
 
+cdef void unm_ws_init_from_bp(
+    unm_workspace* uws,
+    const beam_param* qx,
+    const beam_param* qy,
+    int* n=NULL,
+    int* m=NULL,
+): # Initialise uws from beam_param constructs
+    unm_ws_init(uws, qx.q, qy.q, qx.nr, qx.wavelength, n, m)
+
 cdef void unm_ws_init(
     unm_workspace* uws,
     complex_t qx,
