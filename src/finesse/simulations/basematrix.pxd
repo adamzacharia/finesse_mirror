@@ -63,6 +63,8 @@ cdef class MatrixSystemSolver:
     cdef refill(self)
     cdef fill_rhs(self)
     cdef fill_noise_inputs(self)
+    cdef refactor(self)
+    cdef factor(self)
     cdef solve(self)
     cdef solve_noises(self)
     cdef construct(self)

@@ -592,6 +592,12 @@ cdef class MatrixSystemSolver:
             for i in range(len(self.unique_elec_mech_fcnts)):
                 fcnt = (<FrequencyContainer>self.unique_elec_mech_fcnts[i]).update_frequency_info()
 
+    cdef factor(self):
+        raise NotImplementedError()
+
+    cdef refactor(self):
+        raise NotImplementedError()
+
     cdef solve(self):
         raise NotImplementedError()
 
@@ -638,6 +644,8 @@ cdef class MatrixSystemSolver:
                 sys_ws.fn_c.func(ws)
             elif sys_ws.fn_py is not None:
                 sys_ws.fn_py(ws)
+        # As we have changed the matrix elements we need to refill
+        self.refactor()
 
     cdef fill_rhs(self):
         cdef ConnectorWorkspace ws

@@ -68,7 +68,6 @@ cdef class KLUMatrixSystemSolver(MatrixSystemSolver):
         self._M.refactor()
         
     cdef solve(self):
-        self.refactor()
         self._M.solve()
         #self._M.print_rhs()
         #self._M.print_matrix()
