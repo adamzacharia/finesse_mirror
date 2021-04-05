@@ -1,3 +1,4 @@
+# cython profile=True
 """
 Sub-module consisting of the :class:`.Simulation` for
 performing specific executions of a :class:`.Model`.
@@ -56,15 +57,16 @@ cdef class KLUMatrixSystemSolver(MatrixSystemSolver):
         self.rcond_diff_lim = float(config_instance()['klu']['rcond_diff_lim'])
 
     cdef refactor(self):
-        cdef double rcond = (<KLUMatrix>self._M).rcond()
-        cdef double diff = abs((self.prev_rcond - rcond)/self.prev_rcond)
+        #cdef double rcond = (<KLUMatrix>self._M).rcond()
+        #cdef double diff = abs((self.prev_rcond - rcond)/self.prev_rcond)
 
-        if diff > self.rcond_diff_lim:
-            self._M.factor()
-            self.prev_rcond = rcond
-        else:
-            self._M.refactor()
-
+        #if diff > self.rcond_diff_lim:
+        #    self._M.factor()
+        #    self.prev_rcond = rcond
+        #else:
+        #    self._M.refactor()
+        self._M.refactor()
+        
     cdef solve(self):
         self.refactor()
         self._M.solve()
