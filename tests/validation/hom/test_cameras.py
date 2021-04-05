@@ -28,6 +28,42 @@ def fp_cavity_model():
     return IFO
 
 
+@pytest.mark.parametrize("ltype", ("fpx", "ccdpx"))
+@pytest.mark.parametrize("x", (0, 0.3, -1.2, np.pi))
+@pytest.mark.parametrize("y", (0, 0.7, -2.4, -np.pi))
+@pytest.mark.parametrize("w0_scaled", (True, False))
+def test_pixel_tem00_circ(fp_cavity_model: Model, ltype, x, y, w0_scaled):
+    """Test that pixel camera type outputs for a circulating field which should be a
+    pure HG00 mode corresponds to product of u_00 and a_00.
+
+    Tested for both FieldPixel and CCDPixel --- i.e. amp + phase and intensity.
+    """
+    IFO = fp_cavity_model
+    IFO.select_modes(maxtem=2)
+    IFO.parse(f"{ltype} px ITM.p2.o x={x} y={y} w0_scaled={int(w0_scaled)}")
+
+    IFO.parse("ad ad00 ITM.p2.o f=0 n=0 m=0")
+
+    out = noxaxis(IFO)
+
+    q_cav = IFO.FP.qx
+    HG00 = HGMode(q_cav)
+
+    x = IFO.px.x
+    y = IFO.px.y
+    if w0_scaled:
+        x *= q_cav.w0
+        y *= q_cav.w0
+
+    u_nm = HG00.un(x) * HG00.um(y)
+    if ltype == "fpx":
+        expect = u_nm * out["ad00"]
+    else:
+        expect = np.abs(u_nm) ** 2 * np.abs(out["ad00"]) ** 2
+
+    assert_allclose(out["px"], expect)
+
+
 @pytest.mark.parametrize("ltype", (camera.FieldScanLine, camera.CCDScanLine))
 @pytest.mark.parametrize("d", ("x", "y"))
 @pytest.mark.parametrize("other_ax_offset", (0, 0.5, -1.4))
@@ -35,9 +71,11 @@ def fp_cavity_model():
 def test_scanline_tem00_circ(
     fp_cavity_model: Model, ltype, d, other_ax_offset, w0_scaled
 ):
-    """Test that scan-line camera type outputs for a circulating field which should
-    be a pure HG00 mode corresponds to product of u_00 and a_00. Tested for both
-    FieldLine and CCDScanLine --- i.e. amp + phase and intensity."""
+    """Test that scan-line camera type outputs for a circulating field which should be a
+    pure HG00 mode corresponds to product of u_00 and a_00.
+
+    Tested for both FieldLine and CCDScanLine --- i.e. amp + phase and intensity.
+    """
     IFO = fp_cavity_model
     IFO.select_modes(maxtem=2)
     if d == "x":
@@ -94,8 +132,10 @@ def test_scanline_tem00_circ(
 @pytest.mark.parametrize("ltype", ("fcam", "ccd"))
 @pytest.mark.parametrize("w0_scaled", (True, False))
 def test_image_tem00_circ(fp_cavity_model: Model, ltype, w0_scaled):
-    """Test that image camera outputs for pure circulating TEM00 mode
-    correspond to u_00 * a_00 (for fcam) and |u_00|^2 |a_00|^2 (for ccd)."""
+    """Test that image camera outputs for pure circulating TEM00 mode.
+
+    correspond to u_00 * a_00 (for fcam) and |u_00|^2 |a_00|^2 (for ccd).
+    """
     IFO = fp_cavity_model
     IFO.select_modes(maxtem=2)
     IFO.parse(
