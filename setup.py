@@ -81,12 +81,12 @@ def make_extension(relpath, **kwargs):
         ext_args.get("library_dirs").append(conda_lib)
 
     define_macros = ext_args.get("define_macros")
-    define_macros.extend(
-        [
-            # Stops numpy version warning, cython uses an older API on purpose
-            ("NPY_NO_DEPRECATED_API", "NPY_1_7_API_VERSION"),
-        ]
-    )
+    # define_macros.extend(
+    #     [
+    #         # Stops numpy version warning, cython uses an older API on purpose
+    #         ("NPY_NO_DEPRECATED_API", "NPY_1_7_API_VERSION"),
+    #     ]
+    # )
 
     extra_compile_args = ext_args.get("extra_compile_args")
     extra_compile_args.extend(

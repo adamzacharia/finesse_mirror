@@ -485,7 +485,8 @@ cdef class CCSMatrix:
 
 cdef class SubCCSView:
     def __init__(self, CCSMatrix Matrix, Py_ssize_t _from, Py_ssize_t _to, unicode name, bint conjugate_fill):
-        self.M      = weakref.ref(Matrix)
+        self.M = weakref.ref(Matrix)
+        self.A = None
         self._from  = _from
         self._to    = _to
         self.__shape = None
@@ -520,18 +521,17 @@ cdef class SubCCSView:
         # Here we store the numpy array wrapper for the memory location
         # as well as some details about it. The details are used in the
         # fast filling routines
-
         cdef CCSMatrix m = self.M()
         self.A = m.get_matrix(self._from, self._to, &self.ptr, &self.from_rhs_index)
-        self.__shape = np.shape(self.A)
-        self.__strides = self.A[:].strides
-        self.stride1 = self.__strides[0]//16
-        self.size1 = self.__shape[0]
-        if len(self.__strides) == 2:
-            self.stride2 = self.__strides[1]//16
-            self.size2 = self.__shape[1]
+        self.size1 = self.A.shape[0]
+        self.stride1 = self.A.strides[0]//16
+        if self.A.ndim == 2:
+            self.size2 = self.A.shape[1]
+            self.stride2 = self.A.strides[1]//16
             self.from_rhs_view = m.rhs_view[:, self.from_rhs_index:(self.from_rhs_index+self.size2)]
         else:
+            self.size2 = 0
+            self.stride2 = 0
             self.from_rhs_view = m.rhs_view[:, self.from_rhs_index:(self.from_rhs_index+self.size1)]
 
     cdef void fill_za(self, complex_t a):
