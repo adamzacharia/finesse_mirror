@@ -334,7 +334,7 @@ cdef inline void beamsplitter_fill_optical_2_optical(
     # Uses N=-1, Eq.2.25 in Living Rev Relativ (2016) 19:3 DOI 10.1007/s41114-016-0002-8
     cdef double phi_r1 = 2 * phi * ws.cos_alpha
     cdef double phi_r2 = -2 * phi * ws.cos_alpha_2
-    cdef double phi_t = 0.5 * (phi_r1 + phi_r2) + (np.pi/2)
+    cdef double phi_t = 0.5 * (phi_r1 + phi_r2) + (PI/2)
     cdef double phase_shift_scaling = (1 + freq.f / ws.sim.model_data.f0)
     cdef complex_t _r1 = r * cexp(1j * phi_r1 * phase_shift_scaling)
     cdef complex_t _r2 = r * cexp(1j * phi_r2 * phase_shift_scaling)
