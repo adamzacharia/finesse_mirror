@@ -525,16 +525,19 @@ cdef class TraceForest:
 
         return None
 
-    cpdef object find_dependency_from_node(self, object node):
+    cpdef object find_dependency_from_node(self, object node, bint raise_not_found=True):
         """Finds the dependency object associated with the optical `node`.
 
-        If no tree is found associated with this node then a ``RuntimeError``
-        is raised.
+        If no tree is found associated with this node, and `raise_not_found` is true,
+        then a ``RuntimeError`` is raised. Otherwise `None` is returned.
 
         Parameters
         ----------
         node : :class:`.OpticalNode`
             An optical node.
+
+        raise_not_found : bool, optional; default: True
+            Raises a RuntimeError if no dependency found. Returns `None` if False.
         """
         cdef:
             Py_ssize_t tree_idx
@@ -547,10 +550,13 @@ cdef class TraceForest:
             if found is not None:
                 return found.dependency
 
-        raise RuntimeError(
-            "Bug encountered! Could not find a dependency object "
-            f"associated with node {node.full_name} in the trace forest."
-        )
+        if raise_not_found:
+            raise RuntimeError(
+                "Bug encountered! Could not find a dependency object "
+                f"associated with node {node.full_name} in the trace forest."
+            )
+        else:
+            return None
 
     cpdef set gather_nodes(self):
         """Generates a set of all the optical nodes covered by the forest."""
@@ -680,16 +686,51 @@ cdef class TraceForest:
         couplings : tuple
             A tuple of the node couplings where each element is ``(from_node, to_node)``.
         """
+        from finesse.components.general import InteractionType
+
         intersect_couplings = self.find_intersection_couplings(other)
 
-        cdef list couplings = []
+        cdef list refls = []
+        cdef list fake_refl_mismatches = []
         cdef tuple other_mrefls
         cdef object[:, ::1] refl_abcd_sym_x
         cdef object[:, ::1] refl_abcd_sym_y
         # If we're doing a symmetric trace then self-reflections from mirror-type components
         # can be potential mode mismatch couplings so need to add these too
         if self.symmetric:
-            couplings.extend(self.get_mirror_reflection_couplings())
+            refls.extend(self.get_mirror_reflection_couplings())
+            for node1, node2 in refls:
+                opp_surface_onode = None
+                # Find the output node on the other side of the surface
+                for n1s_name in list(self.model.optical_network.successors(node1.full_name)):
+                    n1s = self.node_from_name(n1s_name)
+                    if node1.component.interaction_type(node1, n1s) == InteractionType.TRANSMISSION:
+                        opp_surface_onode = n1s
+                        break
+
+                # If none found then nothing else needs to be done for this coupling
+                if opp_surface_onode is None:
+                    continue
+
+                # Reflection coupling on other side of surface is in the potential
+                # mismatch couplings so this one can remain too
+                if (opp_surface_onode.opposite, opp_surface_onode) in refls:
+                    continue
+
+                # Get the dependencies associated with the two sides of the surface
+                dep1 = self.find_dependency_from_node(node1)
+                dep2 = self.find_dependency_from_node(opp_surface_onode, raise_not_found=False)
+                if dep2 is None and other is not None:
+                    dep2 = other.find_dependency_from_node(opp_surface_onode)
+
+                # Finally, if the dependencies of the trees on both sides are the same
+                # then this isn't really a mismatch coupling (as beam params on both sides
+                # are guaranteed to be mode matched in such a case) so mark it to be removed
+                if dep1 is dep2:
+                    fake_refl_mismatches.append((node1, node2))
+
+            for fnodes in fake_refl_mismatches:
+                refls.remove(fnodes)
 
             # In addition, if the model trace forest is specified via other
             # then we need to check for reflection couplings here which
@@ -701,6 +742,11 @@ cdef class TraceForest:
                 )
 
                 for node1, node2 in other_mrefls:
+                    # Don't add the coupling if we already determined that it
+                    # was a "fake" mismatch coupling (see above)
+                    if (node1, node2) in fake_refl_mismatches:
+                        continue
+
                     comp = node1.component
                     # Get the symbolic ABCDs upon reflection from the surface...
                     refl_abcd_sym_x = comp.ABCD(
@@ -713,9 +759,9 @@ cdef class TraceForest:
                     # ... and check if they're changing, if so we have another
                     # possible mode mismatch coupling which needs to be added
                     if is_abcd_changing(refl_abcd_sym_x) or is_abcd_changing(refl_abcd_sym_y):
-                        couplings.append((node1, node2))
+                        refls.append((node1, node2))
 
-        return intersect_couplings + tuple(set(couplings))
+        return intersect_couplings + tuple(set(refls))
 
 
     cpdef tuple find_intersection_couplings(self, TraceForest other=None):
@@ -1458,19 +1504,26 @@ cdef class TraceTree:
 
         return left_contains_space or right_contains_space
 
-    cdef _get_mirror_refl_couplings(self, list couplings):
+    cdef __append_mirror_refl_coupling(self, list couplings):
         from finesse.components.surface import Surface
 
-        cdef object opp_node
-        cdef object comp
+        opp_node = self.node.opposite
+        comp = self.node.component
+        if opp_node.port is self.node.port and isinstance(comp, Surface):
+            # Make sure both sides of the surface get included if encountered
+            if self.node.is_input:
+                node1 = self.node
+                node2 = opp_node
+            else:
+                node1 = opp_node
+                node2 = self.node
 
-        if self.node.is_input:
-            opp_node = self.node.opposite
-            comp = self.node.component
-            if opp_node.port is self.node.port and isinstance(comp, Surface):
-                # Check that the reflection coupling makes sense
-                if comp.is_valid_coupling(self.node, opp_node):
-                    couplings.append((self.node, opp_node))
+            # Check that the reflection coupling makes sense
+            if comp.is_valid_coupling(node1, node2):
+                couplings.append((node1, node2))
+
+    cdef _get_mirror_refl_couplings(self, list couplings):
+        self.__append_mirror_refl_coupling(couplings)
 
         if self.left is not None:
             self.left._get_mirror_refl_couplings(couplings)
@@ -1479,21 +1532,9 @@ cdef class TraceTree:
             self.right._get_mirror_refl_couplings(couplings)
 
     cpdef list get_mirror_reflection_couplings(self):
-        cdef:
-            list couplings = []
+        cdef list couplings = []
 
-        from finesse.components.surface import Surface
-
-        cdef object opp_node
-        cdef object comp
-
-        if self.node.is_input:
-            opp_node = self.node.opposite
-            comp = self.node.component
-            if opp_node.port is self.node.port and isinstance(comp, Surface):
-                # Check that the reflection coupling makes sense
-                if comp.is_valid_coupling(self.node, opp_node):
-                    couplings.append((self.node, opp_node))
+        self.__append_mirror_refl_coupling(couplings)
 
         if self.left is not None:
             self.left._get_mirror_refl_couplings(couplings)

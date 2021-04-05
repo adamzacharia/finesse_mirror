@@ -1523,7 +1523,7 @@ cdef class CarrierSignalMatrixSimulation:
                 if self.mismatched_node_couplings:
                     LOGGER.info(
                         "Found changing mismatched node couplings: %s",
-                        [(n1.full_name, n2.full_name)
+                        [f"{n1.full_name} -> {n2.full_name}"
                          for n1, n2 in self.mismatched_node_couplings]
                     )
             else:
