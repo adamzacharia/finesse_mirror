@@ -313,15 +313,7 @@ cdef class CCSMatrix:
             _Column sub_col
             _SubMatrix sm
 
-        from_rhs_index[0] = i = 0
-        # get the from block RHS vector index
-        for sub_col in self.sub_columns.values():
-            if i == _from:
-                break
-            else:
-                i+=1
-                from_rhs_index[0] += sub_col.size
-
+        from_rhs_index[0] = self.diag_map[_from]
         sub_col = self.sub_columns[_from]
         # actual index in sparse format where this subcolumn starts
         cdx = sub_col.start
