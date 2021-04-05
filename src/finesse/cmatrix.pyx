@@ -201,20 +201,24 @@ cdef class CCSMatrix:
         CCS matrix structures. After this the matrix can be populated and solved.
         """
 
-        cdef SuiteSparse_long i      = 0
-        cdef SuiteSparse_long j      = 0
-        cdef SuiteSparse_long cnnz   = 0 # current element number
-        cdef SuiteSparse_long crow   = 0 # current row
-        cdef SuiteSparse_long ccol   = 0 # current column in a submatrix
-        cdef SuiteSparse_long nsc    = len(self.sub_columns) # number of sub_columns
-        cdef SuiteSparse_long nnz    = 0
+        cdef:
+            SuiteSparse_long i      = 0
+            SuiteSparse_long j      = 0
+            SuiteSparse_long k      = 0
+            SuiteSparse_long cnnz   = 0 # current element number
+            SuiteSparse_long crow   = 0 # current row
+            SuiteSparse_long ccol   = 0 # current column in a submatrix
+            SuiteSparse_long nsc    = len(self.sub_columns) # number of sub_columns
+            SuiteSparse_long nnz    = 0
+            _Column col
+            _SubMatrix sm
 
         for col in self.sub_columns.values():
             # sort so that the the submatrices are in row order
+            # ddb: This sort takes up about half the time of this method
+            #      maybe some optimised instertion sorted list might be better
             col.submatrices.sort(key=sortkey)
             assert(col.size > 0)
-            #self.num_eqs += col.size
-
             for sm in col.submatrices:
                 # count how many elements per column for allocating memory
                 if sm.type == 'm': # matrix
@@ -247,7 +251,7 @@ cdef class CCSMatrix:
                         for k in range(sm.rows):
                             self.row_idx[cnnz+k] = crow + k
                             # Set a default position, real=col, imag=row, helps with debugging
-                            self.values[cnnz+k] = complex(0, 0) #complex(ccol, self.row_idx[cnnz+k])
+                            self.values[cnnz+k] = 0 #complex(ccol, self.row_idx[cnnz+k])
 
                         # keep track of how many nnz we have actually done...
                         cnnz += sm.rows
