@@ -210,6 +210,7 @@ cdef class ModulatorWorkspace(KnmConnectorWorkspace):
                 if conn.P2i_P1o[mco.f1_index][mco.f2_index]:
                     (<SubCCSView>conn.P2i_P1o[mco.f1_index][mco.f2_index]).fill_negative_zm(self.eye)
 
+
 cdef object compute_factors(ModulatorWorkspace ws):
     """
     ToDo

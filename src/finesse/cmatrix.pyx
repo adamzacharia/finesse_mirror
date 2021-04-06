@@ -821,17 +821,15 @@ cdef class SubCCSMatrixView(SubCCSView):
         # By the nature of how we get the rhs slice of the vector associated with the submatrix
         # V, it should always be the right size for a matrix product
         for i in range(N): # for each output element
-            if increment:
+            if not increment:
                 self.ptr[i*stride] = 0 # reset for M@V
             # do the matrix product
             if self.conjugate_fill:
                 for k in range(M.size2): # k-th col
-                    self.ptr[i*stride] += conj(M.ptr[i*M.stride1 + k*M.stride2] * V[k]) # V stride is always 1
-                self.ptr[i*stride] *= conj(a)
+                    self.ptr[i*stride] += conj(a * M.ptr[i*M.stride1 + k*M.stride2] * V[k]) # V stride is always 1
             else:
                 for k in range(M.size2): # k-th col
-                    self.ptr[i*stride] += M.ptr[i*M.stride1 + k*M.stride2] * V[k] # V stride is always 1
-                self.ptr[i*stride] *= a
+                    self.ptr[i*stride] += a*M.ptr[i*M.stride1 + k*M.stride2] * V[k] # V stride is always 1
 
     @cython.boundscheck(False)
     @cython.wraparound(False)
