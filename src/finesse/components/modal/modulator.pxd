@@ -87,11 +87,11 @@ cdef class ModulatorWorkspace(KnmConnectorWorkspace):
     cdef readonly:
         dict carrier_frequency_couplings
         dict signal_frequency_couplings
+        bint amp_signal_enabled
+        bint phs_signal_enabled
     cdef:
         ModulatorType mod_type
         bint positive_only
-        bint amp_signal_enabled
-        bint phs_signal_enabled
         int order
         int N_orders
         ndarray orders
