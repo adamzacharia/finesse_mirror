@@ -124,7 +124,7 @@ class Wire(Connector):
             ws = WireWorkspace(self, sim, refill, refill)
             ws.frequencies = sim.signal.electrical_frequencies[self.p1.i].frequencies
             # Set the fill function for this simulation
-            ws.signal.set_fill_function(self.fill)
+            ws.signal.add_fill_function(self.fill, refill)
             return ws
         else:
             return None

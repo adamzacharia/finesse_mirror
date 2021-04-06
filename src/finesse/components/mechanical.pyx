@@ -69,7 +69,7 @@ cdef class MIMOTFWorkspace(ConnectorWorkspace):
             Connections(),
             Connections()
         )
-        self.signal.set_fill_function(mimo_fill)
+        self.signal.add_fill_function(mimo_fill, refill)
 
     def __dealloc__(self):
         if self.numerators:
@@ -320,7 +320,7 @@ class FreeMass(Connector):
         if sim.signal:
             refill = sim.model.fsig.f.is_changing or any(p.is_changing for p in self.parameters)
             ws = FreeMassWorkspace(self, sim, refill, refill)
-            ws.signal.set_fill_function(self.fill)
+            ws.signal.add_fill_function(self.fill, refill)
             return ws
         else:
             return None
@@ -406,7 +406,7 @@ class Pendulum(Connector):
         if sim.signal:
             refill = sim.model.fsig.f.is_changing or any(p.is_changing for p in self.parameters)
             ws = PendulumMassWorkspace(self, sim, refill, refill)
-            ws.signal.set_fill_function(self.fill)
+            ws.signal.add_fill_function(self.fill, refill)
             return ws
         else:
             return None

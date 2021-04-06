@@ -5,6 +5,8 @@ from libc.stdlib cimport calloc, free
 from finesse.cmatrix cimport SubCCSView
 from finesse.frequency cimport frequency_info_t
 
+from cpython.ref cimport PyObject, Py_XINCREF, Py_XDECREF
+
 cdef class FillFuncWrapper:
     """
     Helper class for wrapping a C fill function that
@@ -76,8 +78,6 @@ class NoiseSources:
 
 cdef class ConnectorMatrixSimulationInfo:
     def __init__(self, bint refill, object connections=None, object noise_sources=None):
-        self.fn_c = None
-        self.fn_py = None
         self.fn_rhs_c = None
         self.fn_rhs_py = None
         self.fn_quantum_noise_c = None
@@ -89,16 +89,42 @@ cdef class ConnectorMatrixSimulationInfo:
         self.connection_settings = {}
         self.noise_sources = noise_sources or NoiseSources()
 
-    def set_fill_function(self, callback):
-        """ This sets the callback function that will be used by the model to
+    def __dealloc__(self):
+        for i in range(self.matrix_fills.size):
+            if self.matrix_fills.infos[i].fn_py != NULL:
+                Py_XDECREF(self.matrix_fills.infos[i].fn_py)
+                self.matrix_fills.infos[i].fn_py = NULL
+
+    def add_fill_function(self, callback, bint refill):
+        """ This adds a  callback function that will be used by the model to
         fill the matrix elements. This can either be a Python function or cdef
         wrapped with `FillFuncWrapper`.
-        """
-        if type(callback) is FillFuncWrapper:
-            self.fn_c = callback
-        else:
-            self.fn_py = callback
 
+        Parameters
+        ----------
+        callback : Callable or FillFuncWrapper
+            Callback for fill function
+        refill : boolean
+            Flags that this fill function will need to be called multiple times
+            during simulation to refill the simulation matrix
+        """
+        cdef Py_ssize_t MAX = sizeof(self.matrix_fills.infos)//sizeof(fill_info_t)
+
+        if self.matrix_fills.size >= MAX:
+            raise IndexError(f"Reached maximum number ({MAX}) of fill functions")
+
+        if type(callback) is FillFuncWrapper:
+            self.matrix_fills.infos[self.matrix_fills.size].fn_c = (<FillFuncWrapper>callback).func
+            self.matrix_fills.infos[self.matrix_fills.size].fn_py = NULL
+        elif callable(callback):
+            self.matrix_fills.infos[self.matrix_fills.size].fn_py = <PyObject*> callback
+            Py_XINCREF(self.matrix_fills.infos[self.matrix_fills.size].fn_py)
+        else:
+            raise ValueError(f"Callback {callback} should be callable or a FillFuncWrapper")
+
+        self.matrix_fills.infos[self.matrix_fills.size].refill = refill
+        self.refill |= refill
+        self.matrix_fills.size += 1
         self.callback_flag = <ConnectorCallbacks> (self.callback_flag | ConnectorCallbacks.FILL_MATRIX)
 
     def set_fill_rhs_fn(self, callback):

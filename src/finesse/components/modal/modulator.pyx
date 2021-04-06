@@ -113,8 +113,8 @@ cdef class ModulatorWorkspace(KnmConnectorWorkspace):
         self.nr1 = refractive_index(owner.p1)
         self.nr2 = refractive_index(owner.p2)
 
-        self.carrier.set_fill_function(modulator_carrier_fill)
-        self.signal.set_fill_function(modulator_signal_fill)
+        self.carrier.add_fill_function(modulator_carrier_fill, refill)
+        self.signal.add_fill_function(modulator_signal_fill, refill)
 
         self.mv = self.values
         self.mcc = self.carrier.connections

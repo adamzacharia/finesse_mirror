@@ -362,8 +362,8 @@ class Mirror(Surface):
             ws.nr1 = refractive_index(self.p1)
             ws.nr2 = refractive_index(self.p2)
 
-            ws.carrier.set_fill_function(mirror_carrier_fill)
-            ws.signal.set_fill_function(mirror_signal_fill)
+            ws.carrier.add_fill_function(mirror_carrier_fill, refill)
+            ws.signal.add_fill_function(mirror_signal_fill, refill)
 
             # Initialise the ABCD matrix memory-views
             if sim.is_modal:

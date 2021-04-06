@@ -97,7 +97,7 @@ def make_extension(relpath, **kwargs):
             # so we suppress these warnings for the moment
             "-Wno-unused-function",
             "-Wno-unused-variable",
-            # "-DCYTHON_WITHOUT_ASSERTIONS"
+            # "-DCYTHON_WITHOUT_ASSERTIONS",
         ]
     )
 

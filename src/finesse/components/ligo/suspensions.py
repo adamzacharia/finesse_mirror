@@ -193,7 +193,7 @@ class LIGOQuadSuspension(Connector):
 
             if N > 0:
                 ws = MIMOSSWorkspace(self, sim, refill, refill)
-                ws.signal.set_fill_function(self._signal_fill)
+                ws.signal.add_fill_function(self._signal_fill)
                 ws.N = N
                 ws.iselect = tuple(set(idxs))
                 ws.oselect = tuple(set(odxs))

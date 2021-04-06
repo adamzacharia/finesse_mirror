@@ -88,8 +88,8 @@ class OpticalBandpassFilter(Connector):
             # lens approximation
             assert ws.nr1 == ws.nr2
 
-            ws.carrier.set_fill_function(optical_bandpass_carrier_fill)
-            ws.signal.set_fill_function(optical_bandpass_signal_fill)
+            ws.carrier.add_fill_function(optical_bandpass_carrier_fill, refill)
+            ws.signal.add_fill_function(optical_bandpass_signal_fill, refill)
 
             if sim.is_modal:
                 # Set the coupling matrix information
