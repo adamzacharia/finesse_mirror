@@ -1706,7 +1706,7 @@ cdef class CarrierSignalMatrixSimulation:
                     for info, ws_store in x:
                         if info.callback_flag & ConnectorCallbacks.FILL_MATRIX:
                             ws_store.to_initial_fill.append(ws) # Initial fill all
-                            if ws.carrier.refill:
+                            if info.refill:
                                 ws_store.to_refill.append(ws)
 
                         if info.callback_flag & ConnectorCallbacks.FILL_RHS:
@@ -1760,10 +1760,11 @@ cdef class CarrierSignalMatrixSimulation:
         self.carrier.workspaces.list_to_C()
         if self.signal:
             self.signal.workspaces.list_to_C()
-        # print(self.name)
-        # print("MATRIX")
-        # print("to_refill", self.to_refill)
-        # print("to_rhs_refill", self.to_rhs_refill)
+        #print(self.name)
+        #print("MATRIX")
+        #print("carrier to_refill", len(self.carrier.workspaces.to_refill))
+        #print("signal to_refill", len(self.signal.workspaces.to_refill))
+        #print("to_rhs_refill", self.to_rhs_refill)
 
     cpdef initialise_noise_matrices(self):
         from finesse.detectors.general import NoiseDetector
