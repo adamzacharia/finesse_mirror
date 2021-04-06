@@ -809,14 +809,14 @@ cdef class SubCCSMatrixView(SubCCSView):
             stride = max(self.stride1, self.stride2)
         else:
             # does a matrix vector product, so output must be a vector, or a 1x1
-            assert(self.size1 == 1 ^ self.size2 == 1) 
+            assert(self.size1 == 1 ^ self.size2 == 1, "self size wrong") 
             if self.size1 == 1:
                 N = self.size2
                 stride = self.stride2
             else:
                 N = self.size1
                 stride = self.stride1
-            assert(M.side1 == N)
+            assert(M.size1 == N, "M.side1 != N")
 
         # By the nature of how we get the rhs slice of the vector associated with the submatrix
         # V, it should always be the right size for a matrix product
