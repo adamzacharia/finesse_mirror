@@ -1,8 +1,7 @@
-"""Detectors for capturing images, slices and single pixels of
-a beam.
+"""Detectors for capturing images, slices and single pixels of a beam.
 
-The camera types are split into two categories (CCDs and ComplexCameras)
-based on the mathematical implementation shown in :ref:`camera_equations`.
+The camera types are split into two categories (CCDs and ComplexCameras) based on the
+mathematical implementation shown in :ref:`camera_equations`.
 """
 
 from abc import ABC
@@ -78,18 +77,6 @@ class Camera(MaskedDetector, ABC):
         :getter: Returns `True` if x and y have been scaled by the beam waist, `False` otherwise.
         """
         return self.__waist_scaled
-
-    def _common_workspace_params(self, sim):
-        qx, qy = sim.model.last_trace[self.node]
-
-        if self.is_waist_scaled:
-            x = qx.w0 * self._x
-            y = qy.w0 * self._y
-        else:
-            x = self._x
-            y = self._y
-
-        return x, y, qx, qy
 
 
 class Image:
@@ -529,13 +516,8 @@ class CCD(CCDCamera, Image):
         self._update_dtype_shape(self.resolution)
 
     def _get_workspace(self, sim):
-        x, y, qx, qy = self._common_workspace_params(sim)
-
-        ws = CCDWorkspace(self, sim, x, y, self._out)
-        ws.cache(qx, qy)
-
+        ws = CCDWorkspace(self, sim, self._out)
         ws.set_output_fn(ccd_output)
-
         return ws
 
 
@@ -591,13 +573,8 @@ class CCDScanLine(CCDCamera, ScanLine):
         self._update_dtype_shape(self.npts)
 
     def _get_workspace(self, sim):
-        x, y, qx, qy = self._common_workspace_params(sim)
-
-        ws = CCDLineWorkspace(self, sim, x, y, self._out)
-        ws.cache(qx, qy)
-
+        ws = CCDLineWorkspace(self, sim, self._out)
         ws.set_output_fn(ccd_line_output)
-
         return ws
 
 
@@ -631,13 +608,8 @@ class CCDPixel(CCDCamera, Pixel):
         CCDCamera.__init__(self, name, node, w0_scaled, label=label, unit=unit)
 
     def _get_workspace(self, sim):
-        x, y, qx, qy = self._common_workspace_params(sim)
-
-        ws = CameraWorkspace(self, sim, x, y)
-        ws.cache(qx, qy)
-
+        ws = CameraWorkspace(self, sim)
         ws.set_output_fn(ccd_pixel_output)
-
         return ws
 
 
@@ -748,13 +720,8 @@ class FieldCamera(ComplexCamera, Image):
         self._update_dtype_shape(self.resolution)
 
     def _get_workspace(self, sim):
-        x, y, qx, qy = self._common_workspace_params(sim)
-
-        ws = FieldCameraWorkspace(self, sim, x, y, self._out)
-        ws.cache(qx, qy)
-
+        ws = FieldCameraWorkspace(self, sim, self._out)
         ws.set_output_fn(field_camera_output)
-
         return ws
 
 
@@ -813,19 +780,15 @@ class FieldScanLine(ComplexCamera, ScanLine):
         self._update_dtype_shape(self.npts)
 
     def _get_workspace(self, sim):
-        x, y, qx, qy = self._common_workspace_params(sim)
-
-        ws = FieldLineWorkspace(self, sim, x, y, self._out)
-        ws.cache(qx, qy)
-
+        ws = FieldLineWorkspace(self, sim, self._out)
         ws.set_output_fn(field_line_output)
-
         return ws
 
 
 @model_parameter("f", "Frequency", 0, Rebuild.Frequencies, units="Hz")
 class FieldPixel(ComplexCamera, Pixel):
-    """Camera for detecting a single pixel of the beam in terms of the amplitude and phase.
+    """Camera for detecting a single pixel of the beam in terms of the amplitude and
+    phase.
 
     Parameters
     ----------
@@ -855,13 +818,8 @@ class FieldPixel(ComplexCamera, Pixel):
         ComplexCamera.__init__(self, name, node, f=f, w0_scaled=w0_scaled)
 
     def _get_workspace(self, sim):
-        x, y, qx, qy = self._common_workspace_params(sim)
-
-        ws = FieldPixelWorkspace(self, sim, x, y)
-        ws.cache(qx, qy)
-
+        ws = FieldPixelWorkspace(self, sim)
         ws.set_output_fn(field_pixel_output)
-
         return ws
 
 

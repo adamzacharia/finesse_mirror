@@ -2,7 +2,6 @@ import numpy as np
 
 from finesse.detectors.general import Detector
 from finesse.detectors.compute.gaussian import BPDetectorWorkspace, BeamProperty
-from finesse.utilities import refractive_index
 
 
 # Map of beam property keywords to enum fields.
@@ -106,6 +105,5 @@ class BeamPropertyDetector(Detector):
 
     def _get_workspace(self, sim):
         ws = BPDetectorWorkspace(self, sim)
-        ws.nr = refractive_index(self.node)
         ws.q_as_bp = self.q_as_bp
         return ws

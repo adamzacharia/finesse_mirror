@@ -6,7 +6,7 @@ cimport cython
 from finesse.knm.matrix cimport make_unscaled_X_scatter_knm_matrix, make_unscaled_Y_scatter_knm_matrix
 from finesse.cymath cimport complex_t
 from finesse.cymath.complex cimport conj, cexp
-from finesse.cymath.gaussbeam cimport transform_q, beam_size
+from finesse.cymath.gaussbeam cimport bp_beamsize
 from finesse.cymath.math cimport exp, sqrt, cos, sin, asin
 from finesse.cymath.math cimport radians
 from finesse.frequency cimport FrequencyContainer
@@ -737,7 +737,7 @@ cdef void single_yaw_mechanical_frequency_signal_calc (
         q_P4i = &ws.sim.trace[ws.P4i_id]
 
         if conn.yaw_P1o[yaw_freq_idx][freq.index]:
-            wx1o = beam_size(q_P1o.qx, ws.nr1, ws.sim.model_data.lambda0)
+            wx1o = bp_beamsize(&q_P1o.qx)
             # fill_prop_za as off-diagonal -1 is already included in the carrier connection
             (<SubCCSView>conn.yaw_P1o[yaw_freq_idx][freq.index]).fill_prop_za_zm (
                 # factor of 2 because misalignment is 2 * x/ybeta, but 0.5 factor from upper/lower SB gain
@@ -753,7 +753,7 @@ cdef void single_yaw_mechanical_frequency_signal_calc (
             )
 
         if conn.yaw_P2o[yaw_freq_idx][freq.index]:
-            wx2o = beam_size(q_P2o.qx, ws.nr1, ws.sim.model_data.lambda0)
+            wx2o = bp_beamsize(&q_P2o.qx)
             # fill_prop_za as off-diagonal -1 is already included in the carrier connection
             (<SubCCSView>conn.yaw_P2o[yaw_freq_idx][freq.index]).fill_prop_za_zm (
                 # factor of 2 because misalignment is 2 * x/ybeta, but 0.5 factor from upper/lower SB gain
@@ -769,7 +769,7 @@ cdef void single_yaw_mechanical_frequency_signal_calc (
             )
 
         if conn.yaw_P3o[yaw_freq_idx][freq.index]:
-            wx3o = beam_size(q_P3o.qx, ws.nr2, ws.sim.model_data.lambda0)
+            wx3o = bp_beamsize(&q_P3o.qx)
             # fill_prop_za as off-diagonal -1 is already included in the carrier connection
             (<SubCCSView>conn.yaw_P3o[yaw_freq_idx][freq.index]).fill_prop_za_zm (
                 # factor of 2 because misalignment is 2 * x/ybeta, but 0.5 factor from upper/lower SB gain
@@ -785,7 +785,7 @@ cdef void single_yaw_mechanical_frequency_signal_calc (
             )
 
         if conn.yaw_P4o[yaw_freq_idx][freq.index]:
-            wx4o = beam_size(q_P4o.qx, ws.nr2, ws.sim.model_data.lambda0)
+            wx4o = bp_beamsize(&q_P4o.qx)
             # fill_prop_za as off-diagonal -1 is already included in the carrier connection
             (<SubCCSView>conn.yaw_P4o[yaw_freq_idx][freq.index]).fill_prop_za_zm (
                 # factor of 2 because misalignment is 2 * x/ybeta, but 0.5 factor from upper/lower SB gain
@@ -807,7 +807,7 @@ cdef void single_yaw_mechanical_frequency_signal_calc (
         # There is a minus sign difference between side 1 and 2 here, because
         # of the coordinate system change
         if conn.P1i_Fyaw[freq.index][yaw_freq_idx]:
-            wx1i = beam_size(q_P1i.qx, ws.nr1, ws.sim.model_data.lambda0)
+            wx1i = bp_beamsize(&q_P1i.qx)
             (<SubCCSView>conn.P1i_Fyaw[freq.index][yaw_freq_idx]).fill_negative_za_zmvc (
                 ws.nr1 * wx1i * ws.field1_to_F, &ws.K_yaw_sig.mtx, &c_p1_i
             )
@@ -818,7 +818,7 @@ cdef void single_yaw_mechanical_frequency_signal_calc (
             )
 
         if conn.P2i_Fyaw[freq.index][yaw_freq_idx]:
-            wx2i = beam_size(q_P2i.qx, ws.nr1, ws.sim.model_data.lambda0)
+            wx2i = bp_beamsize(&q_P2i.qx)
             (<SubCCSView>conn.P2i_Fyaw[freq.index][yaw_freq_idx]).fill_negative_za_zmvc (
                 ws.nr1 * wx2i * ws.field1_to_F, &ws.K_yaw_sig.mtx, &c_p2_i
             )
@@ -828,7 +828,7 @@ cdef void single_yaw_mechanical_frequency_signal_calc (
             )
 
         if conn.P3i_Fyaw[freq.index][yaw_freq_idx]:
-            wx3i = beam_size(q_P3i.qx, ws.nr2, ws.sim.model_data.lambda0)
+            wx3i = bp_beamsize(&q_P3i.qx)
             (<SubCCSView>conn.P3i_Fyaw[freq.index][yaw_freq_idx]).fill_negative_za_zmvc (
                 ws.nr2 * wx3i * ws.field2_to_F, &ws.K_yaw_sig.mtx,  &c_p3_i
             )
@@ -838,7 +838,7 @@ cdef void single_yaw_mechanical_frequency_signal_calc (
             )
 
         if conn.P4i_Fyaw[freq.index][yaw_freq_idx]:
-            wx4i = beam_size(q_P4i.qx, ws.nr2, ws.sim.model_data.lambda0)
+            wx4i = bp_beamsize(&q_P4i.qx)
             (<SubCCSView>conn.P4i_Fyaw[freq.index][yaw_freq_idx]).fill_negative_za_zmvc (
                 ws.nr2 * wx4i * ws.field2_to_F, &ws.K_yaw_sig.mtx,  &c_p4_i
             )
@@ -895,7 +895,7 @@ cdef void single_pitch_mechanical_frequency_signal_calc (
         q_P4i = &ws.sim.trace[ws.P4i_id]
 
         if conn.pitch_P1o[pitch_freq_idx][freq.index]:
-            wy1o = beam_size(q_P1o.qy, ws.nr1, ws.sim.model_data.lambda0)
+            wy1o = bp_beamsize(&q_P1o.qy)
             # fill_prop_za as off-diagonal -1 is already included in the carrier connection
             (<SubCCSView>conn.pitch_P1o[pitch_freq_idx][freq.index]).fill_prop_za_zm (
                 # factor of 2 because misalignment is 2 * x/ybeta, but 0.5 factor from upper/lower SB gain
@@ -911,7 +911,7 @@ cdef void single_pitch_mechanical_frequency_signal_calc (
             )
 
         if conn.pitch_P2o[pitch_freq_idx][freq.index]:
-            wy2o = beam_size(q_P2o.qy, ws.nr1, ws.sim.model_data.lambda0)
+            wy2o = bp_beamsize(&q_P2o.qy)
             # fill_prop_za as off-diagonal -1 is already included in the carrier connection
             (<SubCCSView>conn.pitch_P2o[pitch_freq_idx][freq.index]).fill_prop_za_zm (
                 # factor of 2 because misalignment is 2 * x/ybeta, but 0.5 factor from upper/lower SB gain
@@ -927,7 +927,7 @@ cdef void single_pitch_mechanical_frequency_signal_calc (
             )
 
         if conn.pitch_P3o[pitch_freq_idx][freq.index]:
-            wy3o = beam_size(q_P3o.qy, ws.nr2, ws.sim.model_data.lambda0)
+            wy3o = bp_beamsize(&q_P3o.qy)
             # fill_prop_za as off-diagonal -1 is already included in the carrier connection
             (<SubCCSView>conn.pitch_P3o[pitch_freq_idx][freq.index]).fill_prop_za_zm (
                 # factor of 2 because misalignment is 2 * x/ybeta, but 0.5 factor from upper/lower SB gain
@@ -943,7 +943,7 @@ cdef void single_pitch_mechanical_frequency_signal_calc (
             )
 
         if conn.pitch_P4o[pitch_freq_idx][freq.index]:
-            wy4o = beam_size(q_P4o.qy, ws.nr2, ws.sim.model_data.lambda0)
+            wy4o = bp_beamsize(&q_P4o.qy)
             # fill_prop_za as off-diagonal -1 is already included in the carrier connection
             (<SubCCSView>conn.pitch_P4o[pitch_freq_idx][freq.index]).fill_prop_za_zm (
                 # factor of 2 because misalignment is 2 * x/ybeta, but 0.5 factor from upper/lower SB gain
@@ -965,7 +965,7 @@ cdef void single_pitch_mechanical_frequency_signal_calc (
         # There is a minus sign difference between side 1 and 2 here, because
         # of the coordinate system change
         if conn.P1i_Fpitch[freq.index][pitch_freq_idx]:
-            wy1i = beam_size(q_P1i.qy, ws.nr1, ws.sim.model_data.lambda0)
+            wy1i = bp_beamsize(&q_P1i.qy)
             (<SubCCSView>conn.P1i_Fpitch[freq.index][pitch_freq_idx]).fill_negative_za_zmvc (
                 -ws.nr1 * wy1i * ws.field1_to_F, &ws.K_pitch_sig.mtx, &c_p1_i
             )
@@ -976,7 +976,7 @@ cdef void single_pitch_mechanical_frequency_signal_calc (
             )
 
         if conn.P2i_Fpitch[freq.index][pitch_freq_idx]:
-            wy2i = beam_size(q_P2i.qy, ws.nr1, ws.sim.model_data.lambda0)
+            wy2i = bp_beamsize(&q_P2i.qy)
             (<SubCCSView>conn.P2i_Fpitch[freq.index][pitch_freq_idx]).fill_negative_za_zmvc (
                 -ws.nr1 * wy2i * ws.field1_to_F, &ws.K_pitch_sig.mtx, &c_p2_i
             )
@@ -986,7 +986,7 @@ cdef void single_pitch_mechanical_frequency_signal_calc (
             )
 
         if conn.P3i_Fpitch[freq.index][pitch_freq_idx]:
-            wy3i = beam_size(q_P3i.qy, ws.nr2, ws.sim.model_data.lambda0)
+            wy3i = bp_beamsize(&q_P3i.qy)
             (<SubCCSView>conn.P3i_Fpitch[freq.index][pitch_freq_idx]).fill_negative_za_zmvc (
                 ws.nr2 * wy3i * ws.field2_to_F, &ws.K_pitch_sig.mtx,  &c_p3_i
             )
@@ -996,7 +996,7 @@ cdef void single_pitch_mechanical_frequency_signal_calc (
             )
 
         if conn.P4i_Fpitch[freq.index][pitch_freq_idx]:
-            wy4i = beam_size(q_P4i.qy, ws.nr2, ws.sim.model_data.lambda0)
+            wy4i = bp_beamsize(&q_P4i.qy)
             (<SubCCSView>conn.P4i_Fpitch[freq.index][pitch_freq_idx]).fill_negative_za_zmvc (
                 ws.nr2 * wy4i * ws.field2_to_F, &ws.K_pitch_sig.mtx,  &c_p4_i
             )

@@ -213,17 +213,17 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
             q_from = &self.sim.trace[ni_idx]
             q_to = &self.sim.trace[no_idx]
             # 'From' Beam parameters after propagation through the connections ABCD
-            qx_from_trns = c_transform_q(info.abcd_x, q_from.qx, info.nr_from, info.nr_to)
-            qy_from_trns = c_transform_q(info.abcd_y, q_from.qy, info.nr_from, info.nr_to)
+            qx_from_trns = c_transform_q(info.abcd_x, q_from.qx.q, info.nr_from, info.nr_to)
+            qy_from_trns = c_transform_q(info.abcd_y, q_from.qy.q, info.nr_from, info.nr_to)
             # Get any misalignment factor is one has been set
             beta_x = info.beta_x[0] if info.beta_x else 0
             beta_y = info.beta_y[0] if info.beta_y else 0
             # Initialise the Knm workspaces with the current values
             knm_bh_ws_init(
-                info.K_ws_x, qx_from_trns, q_to.qx, beta_x, info.beta_x_factor, info.nr_to, lambda0, maxtem
+                info.K_ws_x, qx_from_trns, q_to.qx.q, beta_x, info.beta_x_factor, info.nr_to, lambda0, maxtem
             )
             knm_bh_ws_init(
-                info.K_ws_y, qy_from_trns, q_to.qy, beta_y, info.beta_y_factor, info.nr_to, lambda0, maxtem,
+                info.K_ws_y, qy_from_trns, q_to.qy.q, beta_y, info.beta_y_factor, info.nr_to, lambda0, maxtem,
             )
 
     cdef void free_knm_workspaces(KnmConnectorWorkspace self) nogil:
@@ -273,21 +273,21 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
             # if there's some changing Knm then we need to recompute it. Which parts need
             # to be recomputed are decided here then performed
             if info.K_ws_x.is_mm_changing:
-                qx_from_trns = c_transform_q(info.abcd_x, q_from.qx, info.nr_from, info.nr_to)
+                qx_from_trns = c_transform_q(info.abcd_x, q_from.qx.q, info.nr_from, info.nr_to)
                 if info.beta_x == NULL:
-                    knm_bh_ws_recompute_mismatch(info.K_ws_x, qx_from_trns, q_to.qx)
+                    knm_bh_ws_recompute_mismatch(info.K_ws_x, qx_from_trns, q_to.qx.q)
                 else:
-                    knm_bh_ws_recompute(info.K_ws_x, qx_from_trns, q_to.qx, info.beta_x[0])
+                    knm_bh_ws_recompute(info.K_ws_x, qx_from_trns, q_to.qx.q, info.beta_x[0])
 
             elif info.K_ws_x.is_alignment_changing and info.beta_x != NULL:
                 knm_bh_ws_recompute_misalignment(info.K_ws_x, info.beta_x[0])
 
             if info.K_ws_y.is_mm_changing:
-                qy_from_trns = c_transform_q(info.abcd_y, q_from.qy, info.nr_from, info.nr_to)
+                qy_from_trns = c_transform_q(info.abcd_y, q_from.qy.q, info.nr_from, info.nr_to)
                 if info.beta_y == NULL:
-                    knm_bh_ws_recompute_mismatch(info.K_ws_y, qy_from_trns, q_to.qy)
+                    knm_bh_ws_recompute_mismatch(info.K_ws_y, qy_from_trns, q_to.qy.q)
                 else:
-                    knm_bh_ws_recompute(info.K_ws_y, qy_from_trns, q_to.qy, info.beta_y[0])
+                    knm_bh_ws_recompute(info.K_ws_y, qy_from_trns, q_to.qy.q, info.beta_y[0])
 
             elif info.K_ws_y.is_alignment_changing and info.beta_y != NULL:
                 knm_bh_ws_recompute_misalignment(info.K_ws_y, info.beta_y[0])

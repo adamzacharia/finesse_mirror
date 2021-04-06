@@ -25,7 +25,7 @@ from finesse.components.workspace cimport ConnectionSetting
 from finesse.cymath cimport complex_t
 from finesse.cymath.math cimport float_eq
 from finesse.cymath.complex cimport conj
-from finesse.cymath.gaussbeam cimport transform_q, inv_transform_q
+from finesse.cymath.gaussbeam cimport beam_param, transform_q, inv_transform_q
 from finesse.detectors.workspace import DetectorWorkspace
 from finesse.element cimport ElementWorkspace
 from finesse.components.workspace cimport ConnectorWorkspace, FillFuncWrapper, ConnectorMatrixSimulationInfo
@@ -1215,8 +1215,8 @@ cdef class CarrierSignalMatrixSimulation:
             TraceTree rtree = tree.right
 
             const NodeBeamParam* q1 = &self.trace[tree.node_id]
-            complex_t qx1 = q1.qx
-            complex_t qy1 = q1.qy
+            complex_t qx1 = q1.qx.q
+            complex_t qy1 = q1.qy.q
             complex_t qx2, qy2
 
         if ltree is not None:
@@ -1239,11 +1239,11 @@ cdef class CarrierSignalMatrixSimulation:
                 qx2 = -conj(qx1)
                 qy2 = -conj(qy1)
 
-            self.trace[ltree.node_id].qx = qx2
-            self.trace[ltree.node_id].qy = qy2
+            self.trace[ltree.node_id].qx.q = qx2
+            self.trace[ltree.node_id].qy.q = qy2
             if symmetric:
-                self.trace[ltree.opp_node_id].qx = -conj(qx2)
-                self.trace[ltree.opp_node_id].qy = -conj(qy2)
+                self.trace[ltree.opp_node_id].qx.q = -conj(qx2)
+                self.trace[ltree.opp_node_id].qy.q = -conj(qy2)
 
             self._propagate_trace(ltree, symmetric)
 
@@ -1251,11 +1251,11 @@ cdef class CarrierSignalMatrixSimulation:
             qx2 = transform_q(tree.right_abcd_x, qx1, tree.nr, rtree.nr)
             qy2 = transform_q(tree.right_abcd_y, qy1, tree.nr, rtree.nr)
 
-            self.trace[rtree.node_id].qx = qx2
-            self.trace[rtree.node_id].qy = qy2
+            self.trace[rtree.node_id].qx.q = qx2
+            self.trace[rtree.node_id].qy.q = qy2
             if symmetric:
-                self.trace[rtree.opp_node_id].qx = -conj(qx2)
-                self.trace[rtree.opp_node_id].qy = -conj(qy2)
+                self.trace[rtree.opp_node_id].qx.q = -conj(qx2)
+                self.trace[rtree.opp_node_id].qy.q = -conj(qy2)
 
             self._propagate_trace(rtree, symmetric)
 
@@ -1367,11 +1367,11 @@ cdef class CarrierSignalMatrixSimulation:
                     qx_src = cav_ws.qx
                     qy_src = cav_ws.qy
 
-                self.trace[tree.node_id].qx = qx_src
-                self.trace[tree.node_id].qy = qy_src
+                self.trace[tree.node_id].qx.q = qx_src
+                self.trace[tree.node_id].qy.q = qy_src
                 if trace_forest.symmetric:
-                    self.trace[tree.opp_node_id].qx = -conj(qx_src)
-                    self.trace[tree.opp_node_id].qy = -conj(qy_src)
+                    self.trace[tree.opp_node_id].qx.q = -conj(qx_src)
+                    self.trace[tree.opp_node_id].qy.q = -conj(qy_src)
 
             self._propagate_trace(tree, trace_forest.symmetric)
 
@@ -1490,6 +1490,7 @@ cdef class CarrierSignalMatrixSimulation:
 
     cdef initialise_trace_forest(self, optical_nodes):
         cdef TraceForest model_trace_forest
+        cdef double nr
         # Before we setup the workspaces some initial beam trace must be done
         # so that workspaces can initialise themselves
         if self.is_modal:
@@ -1509,10 +1510,16 @@ cdef class CarrierSignalMatrixSimulation:
 
             for i, n in enumerate(optical_nodes):
                 qx, qy = self.model.last_trace[n]
+                nr = qx.nr
+
                 # NOTE set is_changing to True for all node beam params initially
                 #      so that initial scattering matrices get computed, these flags
                 #      will then be updated in _determine_changing_beam_params
-                self.trace[i] = NodeBeamParam(qx.q, qy.q, True)
+                self.trace[i] = NodeBeamParam(
+                    beam_param(qx.q, nr, self.model_data.lambda0),
+                    beam_param(qy.q, nr, self.model_data.lambda0),
+                    True
+                )
 
             if self.retrace:
                 # Construct the forest of changing trace trees - it's important
@@ -1536,7 +1543,7 @@ cdef class CarrierSignalMatrixSimulation:
                 if self.mismatched_node_couplings:
                     LOGGER.info(
                         "Found changing mismatched node couplings: %s",
-                        [(n1.full_name, n2.full_name)
+                        [f"{n1.full_name} -> {n2.full_name}"
                          for n1, n2 in self.mismatched_node_couplings]
                     )
             else:

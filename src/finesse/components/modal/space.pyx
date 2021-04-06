@@ -1,7 +1,7 @@
 from finesse.cymath cimport complex_t
 from finesse.cymath.complex cimport conj, cexp, ceq, creal, cimag, cabs
 from finesse.cymath.math cimport fabs, radians, degrees
-from finesse.cymath.gaussbeam cimport gouy, transform_q
+from finesse.cymath.gaussbeam cimport bp_gouy, transform_q
 from finesse.cmatrix cimport SubCCSView, SubCCSView1DArray, SubCCSView2DArray
 from finesse.knm cimport KnmMatrix
 from finesse.simulations.base cimport ModelData, NodeBeamParam
@@ -466,46 +466,46 @@ cdef int c_set_gouy_phase(ConnectorWorkspace cws) except -1:
         return 0
 
     qx_p1o_propagated = transform_q(
-        ws.abcd, q_p1o.qx, nr, nr
+        ws.abcd, q_p1o.qx.q, nr, nr
     )
     qy_p1o_propagated = transform_q(
-        ws.abcd, q_p1o.qy, nr, nr
+        ws.abcd, q_p1o.qy.q, nr, nr
     )
 
     # Can't have mismatches across spaces, these must occur at
     # components, so if a mismatch is present then report a bug
     # with an informative error message.
-    if not ceq(q_p2i.qx, qx_p1o_propagated):
+    if not ceq(q_p2i.qx.q, qx_p1o_propagated):
         raise RuntimeError(
             _space_mismatch_bug_report(
                 ws,
                 ws.P1i_id,
                 ws.P2o_id,
-                q_p1o.qx,
-                q_p2i.qx,
+                q_p1o.qx.q,
+                q_p2i.qx.q,
                 qx_p1o_propagated,
                 "x"
             )
         )
 
-    if not ceq(q_p2i.qy, qy_p1o_propagated):
+    if not ceq(q_p2i.qy.q, qy_p1o_propagated):
         raise RuntimeError(
             _space_mismatch_bug_report(
                 ws,
                 ws.P1i_id,
                 ws.P2o_id,
-                q_p1o.qy,
-                q_p2i.qy,
+                q_p1o.qy.q,
+                q_p2i.qy.q,
                 qy_p1o_propagated,
                 "y"
             )
         )
 
     ws.owner.gouy_x = degrees(
-        fabs(gouy(q_p2i.qx) - gouy(q_p1o.qx))
+        fabs(bp_gouy(&q_p2i.qx) - bp_gouy(&q_p1o.qx))
     )
     ws.owner.gouy_y = degrees(
-        fabs(gouy(q_p2i.qy) - gouy(q_p1o.qy))
+        fabs(bp_gouy(&q_p2i.qy) - bp_gouy(&q_p1o.qy))
     )
 
     return 0

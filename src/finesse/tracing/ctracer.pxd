@@ -27,7 +27,7 @@ cdef class TraceForest:
     cpdef set find_untraversed_nodes(self)
 
     cpdef TraceTree find_tree_from_node(self, object node)
-    cpdef object find_dependency_from_node(self, object node)
+    cpdef object find_dependency_from_node(self, object node, bint raise_not_found=?)
     cpdef set gather_nodes(self)
 
     cdef object node_from_name(self, name)
@@ -135,6 +135,7 @@ cdef class TraceTree:
 
     cpdef bint contains_space(self, object space)
 
+    cdef __append_mirror_refl_coupling(self, list couplings)
     cdef _get_mirror_refl_couplings(self, list couplings)
     cpdef list get_mirror_reflection_couplings(self)
 
