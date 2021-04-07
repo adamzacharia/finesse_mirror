@@ -98,6 +98,8 @@ class Space(Connector):
         self._namespace = ".spaces"
         self.L = L
         self.nr = nr
+        self.gouy_x.is_tunable = True
+        self.gouy_y.is_tunable = True
         self.gouy_x = gouy_x
         self.gouy_y = gouy_y
         
