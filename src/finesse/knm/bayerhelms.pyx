@@ -364,7 +364,7 @@ cdef void fast_compute_refl_knm_matrix_bh(
     """Compute a reflection Bayer-Helms scattering matrix in a very highly
     optimised way. Does a single pass over the matrix: computing
     the coupling coefficients, reverse Gouy phases in-place and flips sign
-    of all odd couplings in sagittal plane.
+    of all odd couplings in tangential plane.
 
     Uses a flat pointer to output matrix rather than memory-view such
     that KnmConnectorWorkspace.compute_scattering_matrices doesn't need
@@ -387,7 +387,7 @@ cdef void fast_compute_refl_knm_matrix_bh(
             coeff = k_nmnm(n1, m1, n2, m2, kws_x, kws_y)
             # Reverse the Gouy phase in-place
             coeff_rg = rev_gouy(coeff, n1, m1, n2, m2, kws_x, kws_y)
-            # Flip sign of odd-order sagittal modes
+            # Flip sign of odd-order tangential modes
             coeff_y_refl = msign(n2) * coeff_rg
 
             out[j*Nhoms + i] = coeff_y_refl
@@ -436,7 +436,7 @@ cdef void fast_compute_refl_knm_matrix_bh__k00_zeroed(
     optimised way. Does a single pass over the matrix: computing
     the coupling coefficients, reverse Gouy phases in-place, zeroes
     the phase of the k0000 coeff and flips sign of all odd couplings
-    in sagittal plane.
+    in tangential plane.
 
     Uses a flat pointer to output matrix rather than memory-view such
     that KnmConnectorWorkspace.compute_scattering_matrices doesn't need
@@ -466,7 +466,7 @@ cdef void fast_compute_refl_knm_matrix_bh__k00_zeroed(
             coeff_rg = rev_gouy(coeff, n1, m1, n2, m2, kws_x, kws_y)
             # Rotate the coefficient by the negative phase of k0000
             coeff_rotate = crotate2(coeff_rg, cph, sph)
-            # Flip sign of odd-order sagittal modes
+            # Flip sign of odd-order tangential modes
             coeff_y_refl = msign(n2) * coeff_rotate
 
             out[j*Nhoms + i] = coeff_y_refl

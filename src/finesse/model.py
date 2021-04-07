@@ -962,7 +962,7 @@ class Model:
         or disable certain dependencies in a context::
 
             with model.sim_trace_config_manager(disable="cavA"):
-                out = mode.run()
+                out = model.run()
         """
         self.sim_trace_config.update(kwargs)
 
@@ -3128,6 +3128,11 @@ class Model:
 
         # Filter order to just contain dependencies in enable_only
         if enable_only is not None:
+            if disable is not None:
+                LOGGER.warning(
+                    "Ignoring argument disable as enable_only has been given."
+                )
+
             if not is_iterable(enable_only):
                 enable_only = [enable_only]
             else:
@@ -3208,7 +3213,7 @@ class Model:
                 if dep is None:
                     raise ValueError(
                         f"Error in tracing order override:\n"
-                        f"    No item of name {dep} exists in the model."
+                        f"    No item of name {item} exists in the model."
                     )
             else:
                 dep = item
