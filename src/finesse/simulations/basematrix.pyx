@@ -1763,9 +1763,9 @@ cdef class CarrierSignalMatrixSimulation:
         if self.signal:
             self.signal.workspaces.list_to_C()
         #print(self.name)
-        print("MATRIX")
-        print("carrier to_refill", len(self.carrier.workspaces.to_refill))
-        print("signal to_refill", len(self.signal.workspaces.to_refill))
+        #print("MATRIX")
+        #print("carrier to_refill", len(self.carrier.workspaces.to_refill))
+        #print("signal to_refill", len(self.signal.workspaces.to_refill))
         #print("to_rhs_refill", self.to_rhs_refill)
 
     cpdef initialise_noise_matrices(self):
