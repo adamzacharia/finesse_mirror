@@ -61,7 +61,8 @@ cdef class MatrixSystemSolver:
                 dict mechanical_frequencies,
                 dict electrical_frequencies,
                 int num_optical_homs,
-                bint is_signal_matrix
+                bint is_signal_matrix,
+                bint forced_refill,
     ):
         if is_signal_matrix:
             if (mechanical_frequencies is None or electrical_frequencies is None):
@@ -74,6 +75,7 @@ cdef class MatrixSystemSolver:
         self.is_signal_matrix = is_signal_matrix
         self.manual_rhs = False
         self.workspaces = MatrixSystemWorkspaces()
+        self.forced_refill = forced_refill
         self._M = matrix_type(name)
         self.out_view = None
         self.nhoms = num_optical_homs
@@ -93,7 +95,6 @@ cdef class MatrixSystemSolver:
             )
             self.noise_sources = dict()
             self._noise_matrices = dict()
-
 
         self.any_frequencies_changing = False
         # Global flag for if any frequency is changing
@@ -649,7 +650,7 @@ cdef class MatrixSystemSolver:
                 fill_list = &ws.carrier.matrix_fills
 
             for j in range(fill_list.size):
-                if fill_list.infos[j].refill:
+                if fill_list.infos[j].refill or self.forced_refill:
                     if fill_list.infos[j].fn_c:
                         fill_list.infos[j].fn_c(ws)
                     elif fill_list.infos[j].fn_py:
@@ -942,13 +943,13 @@ cdef class CarrierSignalMatrixSimulation:
         # First we sort out the two matrix simulations as required by the model
         cf = self.generate_carrier_frequencies()
         onodes = self.model.optical_nodes
-        self.carrier = KLUMatrixSystemSolver("carrier", onodes, cf, None, None, self.model_data.num_HOMs, False)
+        self.carrier = KLUMatrixSystemSolver("carrier", onodes, cf, None, None, self.model_data.num_HOMs, False, self.model.force_refill)
 
         if self.compute_signals:
             nodes = onodes.copy()
             nodes.extend(self.model.get_active_elec_mech_nodes())
             sf, mf, ef = self.generate_signal_frequencies(nodes, cf)
-            self.signal = KLUMatrixSystemSolver("signal", nodes, sf, mf, ef, self.model_data.num_HOMs, True)
+            self.signal = KLUMatrixSystemSolver("signal", nodes, sf, mf, ef, self.model_data.num_HOMs, True, self.model.force_refill)
             self.initialise_noise_matrices()
 
         self.initialise_trace_forest(onodes)
@@ -1697,16 +1698,17 @@ cdef class CarrierSignalMatrixSimulation:
                     # todo list for looping over later
                     if self.signal:
                         x = (
-                            (ws.carrier, self.carrier.workspaces),
-                            (ws.signal, self.signal.workspaces)
+                            (ws.carrier, self.carrier),
+                            (ws.signal, self.signal)
                         )
                     else:
-                        x = ((ws.carrier, self.carrier.workspaces),)
+                        x = ((ws.carrier, self.carrier),)
 
-                    for info, ws_store in x:
+                    for info, mtx in x:
+                        ws_store = mtx.workspaces
                         if info.callback_flag & ConnectorCallbacks.FILL_MATRIX:
                             ws_store.to_initial_fill.append(ws) # Initial fill all
-                            if info.refill:
+                            if info.refill or mtx.forced_refill:
                                 ws_store.to_refill.append(ws)
 
                         if info.callback_flag & ConnectorCallbacks.FILL_RHS:
@@ -1761,9 +1763,9 @@ cdef class CarrierSignalMatrixSimulation:
         if self.signal:
             self.signal.workspaces.list_to_C()
         #print(self.name)
-        #print("MATRIX")
-        #print("carrier to_refill", len(self.carrier.workspaces.to_refill))
-        #print("signal to_refill", len(self.signal.workspaces.to_refill))
+        print("MATRIX")
+        print("carrier to_refill", len(self.carrier.workspaces.to_refill))
+        print("signal to_refill", len(self.signal.workspaces.to_refill))
         #print("to_rhs_refill", self.to_rhs_refill)
 
     cpdef initialise_noise_matrices(self):
