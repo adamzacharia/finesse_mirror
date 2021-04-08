@@ -171,11 +171,26 @@ class Filter(Connector):
 
 @model_parameter("gain", "Gain", 1, 0)
 class ZPKFilter(Filter):
-    def __init__(self, name, z, p, k, *, gain=1):
+    def __init__(self, name, z, p, k, *, fQ=False, gain=1):
         super().__init__(name, gain)
+        import cmath
+        root = lambda f, Q: -2*np.pi*f/(2*Q) + cmath.sqrt((2*np.pi*f/(2*Q))**2 - (2*np.pi*f)**2)
 
-        self.z = z
-        self.p = p
+        if fQ:
+            self.z = []
+            for f,Q in z:
+                r = root(f,Q)
+                self.z.append(r)
+                self.z.append(r.conjugate())
+            
+            self.p = []
+            for f,Q in p:
+                r = root(f,Q)
+                self.p.append(r)
+                self.p.append(r.conjugate())
+        else:
+            self.z = z
+            self.p = p
         self.k = k
 
     @property
@@ -184,10 +199,9 @@ class ZPKFilter(Filter):
 
     def eval(self, f):
         import scipy.signal as signal
-
         return (
             float(self.gain)
-            * signal.freqs_zpk(self.z, self.p, self.k, 2 * np.pi * f)[1]
+            * signal.freqs_zpk(self.z, self.p, float(self.k), 2 * np.pi * f)[1]
         )
 
 
