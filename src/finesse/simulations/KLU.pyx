@@ -1,3 +1,4 @@
+# cython profile=True
 """
 Sub-module consisting of the :class:`.Simulation` for
 performing specific executions of a :class:`.Model`.
@@ -19,6 +20,7 @@ from finesse.components.modulator import Modulator
 from finesse.components.general import NoiseType
 from finesse.detectors.general import Detector, NoiseDetector
 from finesse.detectors.workspace import DetectorWorkspace
+from finesse.components.workspace cimport ConnectorWorkspace, fill_list_t
 
 class KLUStatWorkspace(DetectorWorkspace):
     pass
@@ -56,27 +58,29 @@ cdef class KLUMatrixSystemSolver(MatrixSystemSolver):
         self.rcond_diff_lim = float(config_instance()['klu']['rcond_diff_lim'])
 
     cdef refactor(self):
-        cdef double rcond = (<KLUMatrix>self._M).rcond()
-        cdef double diff = abs((self.prev_rcond - rcond)/self.prev_rcond)
+        #cdef double rcond = (<KLUMatrix>self._M).rcond()
+        #cdef double diff = abs((self.prev_rcond - rcond)/self.prev_rcond)
 
-        if diff > self.rcond_diff_lim:
-            self._M.factor()
-            self.prev_rcond = rcond
-        else:
-            self._M.refactor()
-
+        #if diff > self.rcond_diff_lim:
+        #    self._M.factor()
+        #    self.prev_rcond = rcond
+        #else:
+        #    self._M.refactor()
+        self._M.refactor()
+        
     cdef solve(self):
-        self.refactor()
         self._M.solve()
         #self._M.print_rhs()
         #self._M.print_matrix()
 
     cdef solve_noises(self):
         cdef:
-            unsigned idx
+            Py_ssize_t idx, i
             bint factor = False
             KLUMatrix noise_M
             complex_t[::1] rhs
+            fill_list_t *fill_list
+            ConnectorWorkspace cws
 
         # Modulators couple things differently for the purposes of quantum noise, so we need to
         # refill them here
@@ -127,9 +131,14 @@ cdef class KLUMatrixSystemSolver(MatrixSystemSolver):
         # Restore the original signal matrix if it's not going to be refilled on the next step
         # TODO: is this needed? Probably
         if NoiseType.QUANTUM in self._noise_matrices:
-            for ws in self.workspaces.to_initial_fill:
-                if isinstance(ws.owner, Modulator) and ws not in self.workspaces.to_refill:
-                    ws.signal.fn_c.func(ws)
+            for cws in self.workspaces.to_initial_fill:
+                if isinstance(cws.owner, Modulator) and cws not in self.workspaces.to_refill:
+                    fill_list  = &cws.signal.matrix_fills
+                    for i in range(fill_list.size):
+                        if fill_list.infos[i].fn_c:
+                            fill_list.infos[i].fn_c(cws)
+                        elif fill_list.infos[i].fn_py:
+                            (<object>fill_list.infos[i].fn_py).__call__(cws)
             if factor:
                 self.refactor()
 

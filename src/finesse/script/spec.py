@@ -506,6 +506,10 @@ class KatSpec(BaseSpec):
             "ligo_triple",
             {"setter": ligo.LIGOTripleSuspension, "getter": ligo.LIGOTripleSuspension},
         ),
+        (
+            "ligo_quad",
+            {"setter": ligo.LIGOQuadSuspension, "getter": ligo.LIGOQuadSuspension},
+        ),
         # Lock.
         ("lock", {"setter": locks.Lock, "getter": locks.Lock}),
         # Noises.
@@ -553,13 +557,17 @@ class KatSpec(BaseSpec):
         ("x2axis", {"setter": actions.X2axis, "getter": actions.X2axis}),
         ("x3axis", {"setter": actions.X3axis, "getter": actions.X3axis}),
         ("step", {"setter": actions.StepParamND, "getter": actions.StepParamND}),
+        ("change", {"setter": actions.Change, "getter": actions.Change}),
         (
             "freqresp",
             {"setter": actions.FrequencyResponse, "getter": actions.FrequencyResponse},
         ),
         (
             "opt_rf_readout_phase",
-            {"setter": actions.OptimiseRFReadoutPhaseDC, "getter": actions.OptimiseRFReadoutPhaseDC},
+            {
+                "setter": actions.OptimiseRFReadoutPhaseDC,
+                "getter": actions.OptimiseRFReadoutPhaseDC,
+            },
         ),
         (
             "sensing_matrix_dc",
@@ -572,6 +580,17 @@ class KatSpec(BaseSpec):
         ),
         ("abcd", {"setter": actions.ABCD, "getter": actions.ABCD}),
         ("beam_trace", {"setter": actions.BeamTrace, "getter": actions.BeamTrace}),
+        (
+            "propagate_beam",
+            {"setter": actions.PropagateBeam, "getter": actions.PropagateBeam},
+        ),
+        (
+            "propagate_beam_astig",
+            {
+                "setter": actions.PropagateAstigmaticBeam,
+                "getter": actions.PropagateAstigmaticBeam,
+            },
+        ),
         # Utilities.
         ("debug", {"setter": actions.Debug, "getter": actions.Debug}),
         ("plot", {"setter": actions.Plot, "getter": actions.Plot}),

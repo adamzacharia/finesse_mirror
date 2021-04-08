@@ -238,7 +238,7 @@ class Model:
         self._EPSILON0_C = 1
         self._UNIT_VACUUM = 1
         self._x_scale = config_consts.getfloat("x_scale")
-
+        self.force_refill = False
         self.__elements = OrderedDict()  # list of all model elements
 
         # signal element
@@ -938,6 +938,39 @@ class Model:
         # with equal priority are sorted alphabetically by name
         self.__trace_order.sort(key=lambda x: (-x.priority, x.name))
 
+    @contextmanager
+    def sim_trace_config_manager(self, **kwargs):
+        """Change the :attr:`.Model.sim_trace_config` within a context.
+
+        This provides a convenient pattern through which one can temporarily
+        set the simulation beam tracing behaviour in a ``with`` block. The
+        method :meth:`.Model.reset_sim_trace_config` is called on exit.
+
+        Parameters
+        ----------
+        kwargs : keyword arguments
+            See :attr:`.Model.sim_trace_config`.
+
+        Examples
+        --------
+
+        Temporarily change the tracing order::
+
+            with model.sim_trace_config_manager(order=["cavC", "gauss1", "cavA"]):
+                out = model.run()
+
+        or disable certain dependencies in a context::
+
+            with model.sim_trace_config_manager(disable="cavA"):
+                out = mode.run()
+        """
+        self.sim_trace_config.update(kwargs)
+
+        try:
+            yield
+        finally:
+            self.reset_sim_trace_config()
+
     @property
     def sim_trace_config(self):
         """Dictionary corresponding to beam tracing configuration options for
@@ -949,6 +982,12 @@ class Model:
 
         The keys of this dict are: ``"order"`, `"disable"`, `"enable_only"` and `"symmetric"`;
         i.e. strings of the first four arguments of :meth:`.Model.beam_trace`.
+
+        .. hint::
+
+            Most of the time it is better to use :meth:`.Model.sim_trace_config_manager` to
+            temporarily set simulation beam tracing configuration options, rather than modifying
+            the entries here directly (which then requires manual re-setting as outlined below).
 
         :getter: Beam trace method arguments for simulations.
 

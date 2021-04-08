@@ -1,6 +1,4 @@
-"""
-Optical cavities with associated properties.
-"""
+"""Optical cavities with associated properties."""
 
 from copy import deepcopy
 import cmath
@@ -133,6 +131,16 @@ class Cavity(TraceDependency):
         # expensive operation so no big deal for now
         self.__tree = tmp
         return new
+
+    def draw(self):
+        """A string representation of the cavity route.
+
+        Returns
+        -------
+        s : str
+            The node path of the cavity as a string.
+        """
+        return self.__tree.draw()
 
     @property
     def path(self):
@@ -946,8 +954,8 @@ class Cavity(TraceDependency):
         return CavityWorkspace(self, sim)
 
     def initialise(self):
-        """Initialises the symbolic equations of the cavity and calculates the
-        cavity path from the associated model."""
+        """Initialises the symbolic equations of the cavity and calculates the cavity
+        path from the associated model."""
 
         # determine the target node of the cavity path
         if isinstance(self.source.component, components.Mirror):
@@ -996,8 +1004,8 @@ class Cavity(TraceDependency):
                 )
 
     def any_changing_params(self, geometric=False):
-        """Determines whether any parameter of any component inside the
-        cavity is changing.
+        """Determines whether any parameter of any component inside the cavity is
+        changing.
 
         If the optional argument `geometric` is True, then this will only
         check that the following parameters are changing:
@@ -1032,7 +1040,8 @@ class Cavity(TraceDependency):
 
     @property
     def is_changing(self):
-        """Flag indicating whether any geometric parameter inside the cavity is changing.
+        """Flag indicating whether any geometric parameter inside the cavity is
+        changing.
 
         A geometric parameter is defined as one of:
 
@@ -1047,9 +1056,8 @@ class Cavity(TraceDependency):
         return self.any_changing_params(geometric=True)
 
     def get_exit_nodes(self):
-        """Obtains a dictionary of `source: target` mappings
-        where source -> target and target is an exit node of
-        the cavity.
+        """Obtains a dictionary of `source: target` mappings where source -> target and
+        target is an exit node of the cavity.
 
         An exit node is defined to be a node that is not internal
         to the cavity, rather it is obtained on propagation from
@@ -1094,8 +1102,7 @@ class Cavity(TraceDependency):
         return BeamTraceSolution(f"{self.name}_trace", trace, [self.__tree])
 
     def plot(self, direction=None, *args, **kwargs):
-        """Plots the beam representing the cavity eigenmode over the
-        path of the cavity.
+        """Plots the beam representing the cavity eigenmode over the path of the cavity.
 
         See :meth:`.PropagationSolution.plot` if specifying `direction` or
         :meth:`.AstigmaticPropagationSolution.plot` otherwise.

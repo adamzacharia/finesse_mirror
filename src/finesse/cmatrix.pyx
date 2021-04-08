@@ -1,3 +1,4 @@
+# cython profile=True
 """
 Sparse matrix objects with factorisation and solving routines performed
 via KLU.
@@ -31,7 +32,14 @@ cdef status_string(int status):
     else:
         return "UNKNOWN"
 
-class _Column:
+cdef class _Column:
+    cdef public:
+        Py_ssize_t start
+        Py_ssize_t size
+        Py_ssize_t index
+        unicode name
+        list submatrices
+
     def __init__(self, size, index, name):
         assert(size>0)
         self.size = size
@@ -40,7 +48,14 @@ class _Column:
         self.submatrices = []
 
 
-class _SubMatrix:
+cdef class _SubMatrix:
+    cdef public:
+        Py_ssize_t to
+        Py_ssize_t rows
+        Py_ssize_t columns
+        unicode name
+        unicode type
+
     def __init__(self, type_, from_size, to_size, to, name):
         assert(from_size>0)
         assert(to_size>0)
@@ -49,6 +64,7 @@ class _SubMatrix:
         self.name = name
         self.columns = from_size #
         self.rows = to_size
+
 
 cdef class CCSMatrix:
     def __init__(self, name):
@@ -185,20 +201,24 @@ cdef class CCSMatrix:
         CCS matrix structures. After this the matrix can be populated and solved.
         """
 
-        cdef SuiteSparse_long i      = 0
-        cdef SuiteSparse_long j      = 0
-        cdef SuiteSparse_long cnnz   = 0 # current element number
-        cdef SuiteSparse_long crow   = 0 # current row
-        cdef SuiteSparse_long ccol   = 0 # current column in a submatrix
-        cdef SuiteSparse_long nsc    = len(self.sub_columns) # number of sub_columns
-        cdef SuiteSparse_long nnz    = 0
+        cdef:
+            SuiteSparse_long i      = 0
+            SuiteSparse_long j      = 0
+            SuiteSparse_long k      = 0
+            SuiteSparse_long cnnz   = 0 # current element number
+            SuiteSparse_long crow   = 0 # current row
+            SuiteSparse_long ccol   = 0 # current column in a submatrix
+            SuiteSparse_long nsc    = len(self.sub_columns) # number of sub_columns
+            SuiteSparse_long nnz    = 0
+            _Column col
+            _SubMatrix sm
 
         for col in self.sub_columns.values():
             # sort so that the the submatrices are in row order
+            # ddb: This sort takes up about half the time of this method
+            #      maybe some optimised instertion sorted list might be better
             col.submatrices.sort(key=sortkey)
             assert(col.size > 0)
-            #self.num_eqs += col.size
-
             for sm in col.submatrices:
                 # count how many elements per column for allocating memory
                 if sm.type == 'm': # matrix
@@ -231,7 +251,7 @@ cdef class CCSMatrix:
                         for k in range(sm.rows):
                             self.row_idx[cnnz+k] = crow + k
                             # Set a default position, real=col, imag=row, helps with debugging
-                            self.values[cnnz+k] = complex(0, 0) #complex(ccol, self.row_idx[cnnz+k])
+                            self.values[cnnz+k] = 0 #complex(ccol, self.row_idx[cnnz+k])
 
                         # keep track of how many nnz we have actually done...
                         cnnz += sm.rows
@@ -281,41 +301,37 @@ cdef class CCSMatrix:
             where to store memory start pointer
         """
         cdef:
-            SuiteSparse_long cdx = 0 # index where subcolumn starts in values array
-            SuiteSparse_long rowcount = 0 # number of non-zero rows in subcolumn
-            int i
+            Py_ssize_t cdx = 0 # index where subcolumn starts in values array
+            Py_ssize_t rowcount = 0 # number of non-zero rows in subcolumn
+            Py_ssize_t rows
+            Py_ssize_t i
 
             str _type = ""
-            SuiteSparse_long sdx = 0 # actual row index where submatrix starts
-
+            Py_ssize_t sdx = 0 # actual row index where submatrix starts
             complex_t[:] ptr
 
-        from_rhs_index[0] = i = 0
-        # get the from block RHS vector index
-        for _ in self.sub_columns.values():
-            if i == _from:
-                break
-            else:
-                i+=1
-                from_rhs_index[0] += _.size
+            _Column sub_col
+            _SubMatrix sm
 
+        from_rhs_index[0] = self.diag_map[_from]
+        sub_col = self.sub_columns[_from]
         # actual index in sparse format where this subcolumn starts
-        cdx = self.sub_columns[_from].start
-        cols = self.sub_columns[_from].size
+        cdx = sub_col.start
+        cols = sub_col.size
 
         # Loop over each submatrix in the subcolumn
-        for _ in self.sub_columns[_from].submatrices:
-            if _.to == _to:
-                _type = _.type
+        for sm in sub_col.submatrices:
+            if sm.to == _to:
+                _type = sm.type
                 sdx   = rowcount
-                rows  = _.rows
+                rows  = sm.rows
 
-            if _.type == "d":
+            if sm.type == "d":
                 rowcount += 1
-            elif _.type == "m":
-                rowcount += _.rows
+            elif sm.type == "m":
+                rowcount += sm.rows
             else:
-                raise Exception("Unexpected result {}".format(_[0]))
+                raise Exception("Unexpected result {}".format(sm.type))
 
         # get a memoryview of the entire subcolumn
         ptr = <complex_t[:(rowcount*cols)]>(self.values + cdx)
@@ -469,9 +485,12 @@ cdef class CCSMatrix:
 
 cdef class SubCCSView:
     def __init__(self, CCSMatrix Matrix, Py_ssize_t _from, Py_ssize_t _to, unicode name, bint conjugate_fill):
-        self.M      = weakref.ref(Matrix)
+        self.M = weakref.ref(Matrix)
+        self.A = None
         self._from  = _from
         self._to    = _to
+        self.__shape = None
+        self.__strides = None
         self.conjugate_fill = conjugate_fill
 
     @property
@@ -482,7 +501,7 @@ cdef class SubCCSView:
 
     @property
     def shape(self):
-        return self.M().get_matrix(self._from, self._to).shape
+        return self.__shape
 
     @property
     def view(self):
@@ -502,16 +521,17 @@ cdef class SubCCSView:
         # Here we store the numpy array wrapper for the memory location
         # as well as some details about it. The details are used in the
         # fast filling routines
-
         cdef CCSMatrix m = self.M()
         self.A = m.get_matrix(self._from, self._to, &self.ptr, &self.from_rhs_index)
-        self.stride1 = self.A[:].strides[0]//16
-        self.size1 = self.A[:].shape[0]
-        if len(self.A[:].strides) == 2:
-            self.stride2 = self.A[:].strides[1]//16
-            self.size2 = self.A[:].shape[1]
+        self.size1 = self.A.shape[0]
+        self.stride1 = self.A.strides[0]//16
+        if self.A.ndim == 2:
+            self.size2 = self.A.shape[1]
+            self.stride2 = self.A.strides[1]//16
             self.from_rhs_view = m.rhs_view[:, self.from_rhs_index:(self.from_rhs_index+self.size2)]
         else:
+            self.size2 = 0
+            self.stride2 = 0
             self.from_rhs_view = m.rhs_view[:, self.from_rhs_index:(self.from_rhs_index+self.size1)]
 
     cdef void fill_za(self, complex_t a):
@@ -586,16 +606,16 @@ cdef class SubCCSView:
     cdef void fill_negative_zm(self, complex_t[:,::1] M):
         raise NotImplementedError()
 
-    cdef void fill_prop_za_zm(self, SubCCSView V, int rhs_idx, complex_t a, complex_t[:,::1] M, bint increment):
+    cdef void fill_prop_za_zm(self, SubCCSView V, Py_ssize_t rhs_idx, complex_t a, complex_t[:,::1] M, bint increment):
         raise NotImplementedError()
 
-    cdef void fill_neg_prop_za_zm(self, SubCCSView V, int rhs_idx, complex_t a, complex_t[:,::1] M, bint increment):
+    cdef void fill_neg_prop_za_zm(self, SubCCSView V, Py_ssize_t rhs_idx, complex_t a, complex_t[:,::1] M, bint increment):
         raise NotImplementedError()
 
-    cdef void fill_prop_za(self, SubCCSView V, int rhs_idx, complex_t a, bint increment):
+    cdef void fill_prop_za(self, SubCCSView V, Py_ssize_t rhs_idx, complex_t a, bint increment):
         raise NotImplementedError()
 
-    cdef void fill_neg_prop_za(self, SubCCSView V, int rhs_idx, complex_t a, bint increment):
+    cdef void fill_neg_prop_za(self, SubCCSView V, Py_ssize_t rhs_idx, complex_t a, bint increment):
         raise NotImplementedError()
 
 
@@ -753,7 +773,7 @@ cdef class SubCCSMatrixView(SubCCSView):
     @cython.boundscheck(False)
     @cython.wraparound(False)
     @cython.initializedcheck(False)
-    cdef void fill_prop_za_zm(self, SubCCSView V, int rhs_idx, complex_t a, complex_t[:,::1] M, bint increment):
+    cdef void fill_prop_za_zm(self, SubCCSView V, Py_ssize_t rhs_idx, complex_t a, complex_t[:,::1] M, bint increment):
         # TODO ddb this can be optimised later once I know it works properly
         # For a given view of a matrix, propagate the current solved solution in it
         # then multiply it by some factor and apply some matrix operator to it
@@ -772,32 +792,49 @@ cdef class SubCCSMatrixView(SubCCSView):
     @cython.boundscheck(False)
     @cython.wraparound(False)
     @cython.initializedcheck(False)
-    cdef void fill_neg_prop_za_zm(self, SubCCSView V, int rhs_idx, complex_t a, complex_t[:,::1] M, bint increment):
+    cdef void fill_neg_prop_za_zm(self, SubCCSView V, Py_ssize_t rhs_idx, complex_t a, complex_t[:,::1] M, bint increment):
         self.fill_prop_za_zm(V, rhs_idx, -a, M, increment)
 
     @cython.boundscheck(False)
     @cython.wraparound(False)
     @cython.initializedcheck(False)
-    cdef void fill_prop_za(self, SubCCSView V, int rhs_idx, complex_t a, bint increment):
-        # TODO ddb this can be optimised later once I know it works properly
-        # For a given view of a matrix, propagate the current solved solution in it
-        # then multiply it by some factor and apply some matrix operator to it
-        V_rhs = np.atleast_2d(V.from_rhs_view[rhs_idx]).T
-        if self.conjugate_fill:
-            if increment:
-                self.view[:] += np.conj(a * V.view @ V_rhs)
-            else:
-                self.view[:] = np.conj(a * V.view @ V_rhs)
+    cdef void fill_prop_za(self, SubCCSView M, Py_ssize_t rhs_idx, complex_t a, bint increment):
+        cdef complex_t* V = &M.from_rhs_view[rhs_idx][0]
+        cdef Py_ssize_t N, stride, i, k
+        # this current subview that we'll fill should be a row or column vector
+        # we don't worry here about whether the matrix product is with a col or row
+        # inuput vector though
+        if self.size1 == self.size2 == 1:
+            N = 1
+            stride = max(self.stride1, self.stride2)
         else:
-            if increment:
-                self.view[:] += (a * V.view @ V_rhs)
+            # does a matrix vector product, so output must be a vector, or a 1x1
+            assert(self.size1 == 1 ^ self.size2 == 1, "self size wrong") 
+            if self.size1 == 1:
+                N = self.size2
+                stride = self.stride2
             else:
-                self.view[:] = (a * V.view @ V_rhs)
+                N = self.size1
+                stride = self.stride1
+            assert(M.size1 == N, "M.side1 != N")
+
+        # By the nature of how we get the rhs slice of the vector associated with the submatrix
+        # V, it should always be the right size for a matrix product
+        for i in range(N): # for each output element
+            if not increment:
+                self.ptr[i*stride] = 0 # reset for M@V
+            # do the matrix product
+            if self.conjugate_fill:
+                for k in range(M.size2): # k-th col
+                    self.ptr[i*stride] += conj(a * M.ptr[i*M.stride1 + k*M.stride2] * V[k]) # V stride is always 1
+            else:
+                for k in range(M.size2): # k-th col
+                    self.ptr[i*stride] += a*M.ptr[i*M.stride1 + k*M.stride2] * V[k] # V stride is always 1
 
     @cython.boundscheck(False)
     @cython.wraparound(False)
     @cython.initializedcheck(False)
-    cdef void fill_neg_prop_za(self, SubCCSView V, int rhs_idx, complex_t a, bint increment):
+    cdef void fill_neg_prop_za(self, SubCCSView V, Py_ssize_t rhs_idx, complex_t a, bint increment):
         self.fill_prop_za(V, rhs_idx, -a, increment)
 
     @cython.boundscheck(False)

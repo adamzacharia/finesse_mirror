@@ -203,8 +203,8 @@ class Lens(Connector):
             # lens approximation
             assert ws.nr1 == ws.nr2
 
-            ws.carrier.set_fill_function(self._fill_carrier)
-            ws.signal.set_fill_function(self._fill_signal)
+            ws.carrier.add_fill_function(self._fill_carrier, refill)
+            ws.signal.add_fill_function(self._fill_signal, refill)
 
             if sim.is_modal:
                 ws.abcd_x = self.ABCD(self.p1.i, self.p2.o, "x", copy=False)

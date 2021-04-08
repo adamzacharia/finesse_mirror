@@ -77,9 +77,9 @@ class DirectionalBeamsplitter(Connector):
     def _get_workspace(self, sim):
         ws = DBSWorkspace(self, sim, False)
         ws.I = np.eye(sim.model_data.num_HOMs, dtype=np.complex128)
-        ws.carrier.set_fill_function(self._fill_carrier)
+        ws.carrier.add_fill_function(self._fill_carrier, False)
         if sim.signal:
-            ws.signal.set_fill_function(self._fill_signal)
+            ws.signal.add_fill_function(self._fill_signal, False)
 
         ws.nr1 = refractive_index(self.p1)
         ws.nr2 = refractive_index(self.p2)

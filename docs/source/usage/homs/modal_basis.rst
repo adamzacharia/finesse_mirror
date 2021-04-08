@@ -40,8 +40,8 @@ cavity; with an optional `via` node if the cavity path should traverse via a spe
 node.
 
 For simple cavities where the surfaces are not bounded (on the inside of the cavity
-path) by AR / HR coating surfaces, you only ever need to specify the `source` node. The
-cavity path will then be determined automatically from just this node. An example of this
+path) by AR / HR coating surfaces, you only ever need to specify the `source` node or port.
+The cavity path will then be determined automatically from just this node. An example of this
 is shown below, using a simple Fabry-Perot type cavity model:
 
 .. jupyter-execute::
@@ -57,14 +57,14 @@ is shown below, using a simple Fabry-Perot type cavity model:
     m ITM R=0.99 T=0.01 Rc=-2.5
     s sCAV ITM.p2 ETM.p1 L=1
     m ETM R=0.99 T=0.01 Rc=2.5
+
+    # Add a cavity object with source node as output node
+    # of the second port of mirror ITM
+    cav FP ITM.p2
     """)
 
-    # add the Cavity object with source node as second
-    # port output node
-    model.add(components.Cavity("FP", model.ITM.p2.o))
-
     # showing the cavity path
-    print(model.FP.path)
+    print(model.FP.draw())
 
 If you have a model with AR / HR coatings at surfaces then you will need to specify the `via`
 node argument in order for the cavity path to include the surface itself. See the example below:
@@ -95,7 +95,7 @@ node argument in order for the cavity path to include the surface itself. See th
     # INCORRECT -- doesn't include ITM
     model.add(components.Cavity("PRC_wrong", model.PRM.p2.o))
 
-    print(model.PRC_wrong.path)
+    print(model.PRC_wrong.draw())
 
 You can see from this cavity path that the cavity "end" point is ITMAR, **not** ITM, as
 by default the cavity will find the shortest path back to the source node. To correct this,
@@ -106,7 +106,7 @@ you must use the `via` node:
     # CORRECT -- now we specify that the path must traverse via ITM
     model.add(components.Cavity("PRC", model.PRM.p2.o, model.ITM.p1.i))
 
-    print(model.PRC.path)
+    print(model.PRC.draw())
 
 .. rubric:: Showing the importance of including Cavity objects
 

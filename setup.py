@@ -81,12 +81,12 @@ def make_extension(relpath, **kwargs):
         ext_args.get("library_dirs").append(conda_lib)
 
     define_macros = ext_args.get("define_macros")
-    define_macros.extend(
-        [
-            # Stops numpy version warning, cython uses an older API on purpose
-            ("NPY_NO_DEPRECATED_API", "NPY_1_7_API_VERSION"),
-        ]
-    )
+    # define_macros.extend(
+    #     [
+    #         # Stops numpy version warning, cython uses an older API on purpose
+    #         ("NPY_NO_DEPRECATED_API", "NPY_1_7_API_VERSION"),
+    #     ]
+    # )
 
     extra_compile_args = ext_args.get("extra_compile_args")
     extra_compile_args.extend(
@@ -97,7 +97,7 @@ def make_extension(relpath, **kwargs):
             # so we suppress these warnings for the moment
             "-Wno-unused-function",
             "-Wno-unused-variable",
-            # "-DCYTHON_WITHOUT_ASSERTIONS"
+            # "-DCYTHON_WITHOUT_ASSERTIONS",
         ]
     )
 
@@ -166,18 +166,7 @@ def ext_modules():
         ("simulations/KLU.pyx", default_ext_args),
         ("components/workspace.pyx", default_ext_args),
         ("components/mechanical.pyx", default_ext_args),
-        ("components/modal/workspace.pyx", default_ext_args),
-        ("components/modal/mirror.pyx", default_ext_args),
-        ("components/modal/beamsplitter.pyx", default_ext_args),
-        ("components/modal/signal.pyx", default_ext_args),
-        ("components/modal/space.pyx", default_ext_args),
-        ("components/modal/laser.pyx", default_ext_args),
-        ("components/modal/lens.pyx", default_ext_args),
-        ("components/modal/modulator.pyx", default_ext_args),
-        ("components/modal/isolator.pyx", default_ext_args),
-        ("components/modal/cavity.pyx", default_ext_args),
-        ("components/modal/variable.pyx", default_ext_args),
-        ("components/modal/squeezer.pyx", default_ext_args),
+        ("components/modal/*.pyx", default_ext_args),
         ("detectors/workspace.pyx", default_ext_args),
         ("detectors/compute/amplitude.pyx", default_ext_args),
         ("detectors/compute/camera.pyx", {**default_ext_args, **open_mp_args}),

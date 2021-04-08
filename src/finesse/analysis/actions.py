@@ -208,7 +208,8 @@ class Action(metaclass=abc.ABCMeta):
             if type(result) is tuple:
                 sol = BaseSolution("root")
                 for _ in result:
-                    sol.add(_)
+                    if _ is not None:
+                        sol.add(_)
             else:
                 sol = result
 
@@ -855,18 +856,15 @@ class Debug(Action):
             self.shell()
 
 
+### Beam tracing related actions ###
+
+
 class ABCD(Action):
-    def __init__(self, name="abcd"):
-        super().__init__(name)
+    """Computation of an ABCD matrix over a path.
 
-    def _requests(self, model, memo, first=True):
-        pass
+    See :func:`.compute_abcd` for details.
+    """
 
-    def _do(self, state):
-        raise NotImplementedError()
-
-
-class BeamTrace(Action):
     def __init__(self, name="abcd", **kwargs):
         super().__init__(name)
         self.kwargs = kwargs
@@ -875,7 +873,58 @@ class BeamTrace(Action):
         pass
 
     def _do(self, state):
-        raise NotImplementedError()
+        return state.model.ABCD(solution_name=self.name, **self.kwargs)
+
+
+class BeamTrace(Action):
+    """Full beam tracing on a complete model.
+
+    See :meth:`.Model.beam_trace` for details.
+    """
+
+    def __init__(self, name="beam_trace", **kwargs):
+        super().__init__(name)
+        self.kwargs = kwargs
+
+    def _requests(self, model, memo, first=True):
+        pass
+
+    def _do(self, state):
+        return state.model.beam_trace(solution_name=self.name, **self.kwargs)
+
+
+class PropagateBeam(Action):
+    """Propagation of a beam, in a single plane, through a given path.
+
+    See :func:`.propagate_beam` for details.
+    """
+
+    def __init__(self, name="propagation", **kwargs):
+        super().__init__(name)
+        self.kwargs = kwargs
+
+    def _requests(self, model, memo, first=True):
+        pass
+
+    def _do(self, state):
+        return state.model.propagate_beam(solution_name=self.name, **self.kwargs)
+
+
+class PropagateAstigmaticBeam(Action):
+    """Propagation of a beam, in both planes, through a given path.
+
+    See :func:`.propagate_beam_astic` for details.
+    """
+
+    def __init__(self, name="astig_propagation", **kwargs):
+        super().__init__(name)
+        self.kwargs = kwargs
+
+    def _requests(self, model, memo, first=True):
+        pass
+
+    def _do(self, state):
+        return state.model.propagate_beam_astig(solution_name=self.name, **self.kwargs)
 
 
 class Plot(Action):
@@ -942,29 +991,68 @@ class FrequencyResponseSolution(BaseSolution):
         except (ValueError, IndexError, TypeError):
             return super().__getitem__(key)
 
-    def plot(self, *dofs, axs=None, max_width=12):
+    def plot_dofs(self, *dofs, axs=None, max_width=12, show_unity=False, **kwargs):
         import matplotlib.pyplot as plt
-
+        import numpy as np
+        
         if len(dofs) == 0:
             dofs = self.inputs
 
-        dofs = np.atleast_1d(dofs)
         if axs is None:
-            N = len(dofs)
-            W = min(4, max_width / N)
+            # if no axes are given then grab the figure
+            # and any axes that are in it
+            fig = plt.gcf()
+            axs = np.atleast_2d(fig.axes)
+        else:
+            axs = np.atleast_2d(axs)
+            fig = axs[0,0].get_figure()
+
+        dofs = np.atleast_1d(dofs)
+        N = len(dofs)
+        W = min(5, max_width / N)
+        if np.prod(axs.shape) != N:
+            fig, axs = plt.subplots(
+                1, N, figsize=(W * N, 3.5), squeeze=False, sharey=True
+            )
+
+        for i, dof in enumerate(dofs):
+            axs[0, i].loglog(self.f, abs(self[dof]), **kwargs)
+            axs[0, i].legend(self.outputs)
+            axs[0, i].set_xlabel("Frequency [Hz]")
+            axs[0, i].set_title(dof)
+            if show_unity:
+                axs[0, i].hlines(1, min(self.f), max(self.f), color='k', ls=":", zorder=-10)
+
+        axs[0, 0].set_ylabel("OUTPUT/DOF")
+        plt.tight_layout()
+
+        return fig, axs
+
+    plot = plot_dofs # Default plot option
+
+    def plot_readouts(self, *readouts, axs=None, ls=None, max_width=12):
+        import matplotlib.pyplot as plt
+
+        if len(readouts) == 0:
+            readouts = self.outputs
+
+        readouts = np.atleast_1d(readouts)
+        if axs is None:
+            N = len(readouts)
+            W = min(5, max_width / N)
             fig, axs = plt.subplots(
                 1, N, figsize=(W * N, 3.5), squeeze=False, sharey=True
             )
         else:
             fig = plt.gcf()
 
-        for i, dof in enumerate(dofs):
-            axs[0, i].loglog(self.f, abs(self[dof]))
-            axs[0, i].legend(self.outputs)
+        for i, rd in enumerate(readouts):
+            axs[0, i].loglog(self.f, abs(self[rd]), ls=ls)
+            axs[0, i].legend(self.inputs)
             axs[0, i].set_xlabel("Frequency [Hz]")
-            axs[0, i].set_title(dof)
+            axs[0, i].set_title(rd)
 
-        axs[0, 0].set_ylabel("W/DOF")
+        axs[0, 0].set_ylabel("OUTPUT/DOF")
         plt.tight_layout()
 
         return fig, axs
@@ -1020,7 +1108,12 @@ class FrequencyResponse(Action):
             inputs = (inputs,)
         if isinstance(outputs, str):
             outputs = (outputs,)
-        self.f = np.array(f, dtype=np.float64)
+            
+        try:
+            self.f = np.array(f, dtype=np.float64, copy=True)
+        except:
+            # If the f is a symbol...
+            self.f = np.array(f.eval(), dtype=np.float64, copy=True)
 
         def process(x):
             if type(x) is not str:
@@ -1044,6 +1137,7 @@ class FrequencyResponse(Action):
         sol.f = self.f
         sol.inputs = self.inputs
         sol.outputs = self.outputs
+        state.sim.carrier.run()
         sol.out = run_fsig_sweep(
             state.sim,
             self.f,
@@ -1081,8 +1175,8 @@ class OptimiseRFReadoutPhaseDC(Action):
         The small offset applied to the DOFs to compute the gradients of the error
         signals.
 
-    Example
-    -------
+    Examples
+    --------
     Here we optimise REFL9 I and AS45 I to sense CARM and DARM optimially:
     >>> sol = OptimiseRFReadoutPhaseDC("CARM", "REFL9", "DARM", "AS45").run(aligo)
     """
@@ -1138,15 +1232,17 @@ class OptimiseRFReadoutPhaseDC(Action):
             # reset value
             dcs[i].value -= self.d_dof
         # Compute the gradients in both I and Q
-        sol.Igradients = (sol.Ivals[:, 1] - sol.Ivals[:, 0]) / 2e-6
-        sol.Qgradients = (sol.Qvals[:, 1] - sol.Qvals[:, 0]) / 2e-6
+        sol.Igradients = (sol.Ivals[:,1] - sol.Ivals[:,0])/2e-6
+        sol.Qgradients = (sol.Qvals[:,1] - sol.Qvals[:,0])/2e-6
         # We can use the complex angle to compute how much to change the
         # demod phase by to optimise it
-        sol.add_degrees = np.angle(sol.Igradients + 1j * sol.Qgradients, deg=True)
+        sol.add_degrees = np.angle(sol.Igradients + 1j*sol.Qgradients, deg=True)
+        sol.phases = {}
         for i in range(N):
             param = state.model.reduce_get_attr(f"{self.readouts[i]}.phase")
             param.value += sol.add_degrees[i]
-
+            sol.phases[self.readouts[i]] = float(param.value)
+            
         return sol
 
     def _requests(self, model, memo, first=True):
@@ -1367,6 +1463,33 @@ class SensingMatrixDC(Action):
         memo["changing_parameters"].extend((f"{_}.DC" for _ in self.dofs))
         return memo
 
+
+class Change(Action):
+    """Changes a model Parameter to some value during an analysis.
+    """
+    def __init__(self, change_dict=None, *, relative=False, **kwargs):
+        super().__init__(None)
+        self.kwargs = kwargs or {}
+        if change_dict:
+            self.kwargs.update(change_dict)
+        self.relative = relative
+
+    def _requests(self, model, memo, first=True):
+        from finesse import Parameter
+        for el in self.kwargs.keys():
+            p = model.reduce_get_attr(el)
+            if isinstance(p, Parameter):
+                memo['changing_parameters'].append(el)
+            else: 
+                raise TypeError(f"{el} is not a Parameter")
+
+    def _do(self, state):
+        for el, val in self.kwargs.items():
+            p = state.model.reduce_get_attr(el)
+            if self.relative:
+                p.value += val
+            else:
+                p.value = val
 
 ##########################################################################################
 ##########################################################################################

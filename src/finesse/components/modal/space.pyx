@@ -1,7 +1,7 @@
 from finesse.cymath cimport complex_t
 from finesse.cymath.complex cimport conj, cexp, ceq, creal, cimag, cabs
 from finesse.cymath.math cimport fabs, radians, degrees
-from finesse.cymath.gaussbeam cimport gouy, transform_q
+from finesse.cymath.gaussbeam cimport bp_gouy, transform_q
 from finesse.cmatrix cimport SubCCSView, SubCCSView1DArray, SubCCSView2DArray
 from finesse.knm cimport KnmMatrix
 from finesse.simulations.base cimport ModelData, NodeBeamParam
@@ -16,6 +16,11 @@ cimport cython
 from cpython.ref cimport PyObject, Py_XINCREF, Py_XDECREF
 from libc.string cimport strcmp, memcpy
 from libc.stdlib cimport free, calloc
+
+
+cdef extern from "math.h":
+    double sin(double)
+    double cos(double)
 
 
 ctypedef (double*, double*, double*, double*) ptr_tuple_4
@@ -128,6 +133,9 @@ cdef class SpaceWorkspace(ConnectorWorkspace):
 
 
 space_carrier_fill = FillFuncWrapper.make_from_ptr(c_space_carrier_fill)
+@cython.boundscheck(False)
+@cython.wraparound(False)
+@cython.initializedcheck(False)
 cdef object c_space_carrier_fill(ConnectorWorkspace cws):
     r"""
     Fills the sub-matrix of the interferometer matrix held by `sim`, corresponding
@@ -198,7 +206,9 @@ cdef object c_space_carrier_fill(ConnectorWorkspace cws):
             ws.sim.model_data.homs_view
         )
 
-
+@cython.boundscheck(False)
+@cython.wraparound(False)
+@cython.initializedcheck(False)
 cdef inline void space_fill_optical_2_optical(
         space_optical_connections *conn,
         SpaceWorkspace ws,
@@ -209,6 +219,10 @@ cdef inline void space_fill_optical_2_optical(
         bint zero_tem00_gouy,
         int[:, ::1] homs_view
     ):
+    cdef:
+        int n, m
+        double ni, nm
+
     phi = pre_factor * freq.f
 
     for field_idx in range(homs_view.shape[0]):
@@ -233,6 +247,9 @@ cdef inline void space_fill_optical_2_optical(
 
 
 space_signal_fill = FillFuncWrapper.make_from_ptr(c_space_signal_fill)
+@cython.boundscheck(False)
+@cython.wraparound(False)
+@cython.initializedcheck(False)
 cdef object c_space_signal_fill(ConnectorWorkspace cws):
     cdef:
         SpaceWorkspace ws = <SpaceWorkspace>cws
@@ -279,6 +296,9 @@ cdef object c_space_signal_fill(ConnectorWorkspace cws):
             amplitude_signal_fill(sconns, ws, &frequencies[i])
 
 
+@cython.boundscheck(False)
+@cython.wraparound(False)
+@cython.initializedcheck(False)
 cdef inline void phase_signal_fill(
     space_signal_connections *sconns,
     SpaceWorkspace ws,
@@ -320,6 +340,9 @@ cdef inline void phase_signal_fill(
         )
 
 
+@cython.boundscheck(False)
+@cython.wraparound(False)
+@cython.initializedcheck(False)
 cdef inline void amplitude_signal_fill(
     space_signal_connections *sconns,
     SpaceWorkspace ws,
@@ -362,6 +385,9 @@ cdef inline void amplitude_signal_fill(
         )
 
 
+@cython.boundscheck(False)
+@cython.wraparound(False)
+@cython.initializedcheck(False)
 cdef void strain_signal_fill(
     space_signal_connections *sconns,
     SpaceWorkspace ws,
@@ -384,7 +410,7 @@ cdef void strain_signal_fill(
     # fields, but this is really just a scaling of w0
     w_0 = 2 * PI * (ws.sim.model_data.f0 + freq.f_car[0])
     # 1/2 factor from Eq.7
-    m_g = - 0.5 * w_0/w_g * np.sin(w_g * ws.sv.L * ws.sv.nr / 2 / C_LIGHT) # GW signal per strain [1/h] Eq.14
+    m_g = - 0.5 * w_0/w_g * sin(w_g * ws.sv.L * ws.sv.nr / 2 / C_LIGHT) # GW signal per strain [1/h] Eq.14
     phi_sb = - w_g * ws.sv.L * ws.sv.nr / 2 / C_LIGHT # Eq.15
     # audio order here takes care of minus sign options in Eq.17
     z = 1j*m_g * cexp(1j * phi_sb * freq.audio_order) # i factor from pi/2 in Eq.17
@@ -422,6 +448,8 @@ cdef void strain_signal_fill(
 
 
 space_set_gouy = GouyFuncWrapper.make_from_ptr(c_set_gouy_phase)
+@cython.boundscheck(False)
+@cython.wraparound(False)
 @cython.initializedcheck(False)
 cdef int c_set_gouy_phase(ConnectorWorkspace cws) except -1:
     cdef:
@@ -438,46 +466,46 @@ cdef int c_set_gouy_phase(ConnectorWorkspace cws) except -1:
         return 0
 
     qx_p1o_propagated = transform_q(
-        ws.abcd, q_p1o.qx, nr, nr
+        ws.abcd, q_p1o.qx.q, nr, nr
     )
     qy_p1o_propagated = transform_q(
-        ws.abcd, q_p1o.qy, nr, nr
+        ws.abcd, q_p1o.qy.q, nr, nr
     )
 
     # Can't have mismatches across spaces, these must occur at
     # components, so if a mismatch is present then report a bug
     # with an informative error message.
-    if not ceq(q_p2i.qx, qx_p1o_propagated):
+    if not ceq(q_p2i.qx.q, qx_p1o_propagated):
         raise RuntimeError(
             _space_mismatch_bug_report(
                 ws,
                 ws.P1i_id,
                 ws.P2o_id,
-                q_p1o.qx,
-                q_p2i.qx,
+                q_p1o.qx.q,
+                q_p2i.qx.q,
                 qx_p1o_propagated,
                 "x"
             )
         )
 
-    if not ceq(q_p2i.qy, qy_p1o_propagated):
+    if not ceq(q_p2i.qy.q, qy_p1o_propagated):
         raise RuntimeError(
             _space_mismatch_bug_report(
                 ws,
                 ws.P1i_id,
                 ws.P2o_id,
-                q_p1o.qy,
-                q_p2i.qy,
+                q_p1o.qy.q,
+                q_p2i.qy.q,
                 qy_p1o_propagated,
                 "y"
             )
         )
 
     ws.owner.gouy_x = degrees(
-        fabs(gouy(q_p2i.qx) - gouy(q_p1o.qx))
+        fabs(bp_gouy(&q_p2i.qx) - bp_gouy(&q_p1o.qx))
     )
     ws.owner.gouy_y = degrees(
-        fabs(gouy(q_p2i.qy) - gouy(q_p1o.qy))
+        fabs(bp_gouy(&q_p2i.qy) - bp_gouy(&q_p1o.qy))
     )
 
     return 0

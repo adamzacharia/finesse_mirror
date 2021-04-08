@@ -12,11 +12,14 @@ advanced usage via the new script syntax and Python API.
 .. toctree::
     :maxdepth: 3
 
-    legacy_mode
-    syntax
+    kat_script
+    elements/index
+    commands/index
+    analyses/index
     updating_params
     nodesystem/index
     homs/index
+    legacy_support
     logging
     cli
     numerical_precision

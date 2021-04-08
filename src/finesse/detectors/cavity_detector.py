@@ -4,34 +4,36 @@ from finesse.components import Cavity
 from finesse.detectors.general import Detector
 from finesse.detectors.compute.gaussian import (
     CPDetectorWorkspace,
+    CPDetectorABCDWorkspace,
     CPDetectorModeWorkspace,
     CavityProperty,
 )
-from finesse.utilities import refractive_index
 
 
 # Map of cavity property keywords to enum fields.
 CP_KEYWORDS = {
     "length": CavityProperty.LENGTH,
     "l": CavityProperty.LENGTH,
-    "gouy": CavityProperty.RTGOUY,
     "loss": CavityProperty.LOSS,
     "finesse": CavityProperty.FINESSE,
     "fsr": CavityProperty.FSR,
     "fwhm": CavityProperty.FWHM,
     "pole": CavityProperty.POLE,
-    "modesep": CavityProperty.MODESEP,
-    "q": CavityProperty.EIGENMODE,
-    "g": CavityProperty.STABILITY,
-    "stability": CavityProperty.STABILITY,
-    "s": CavityProperty.RESOLUTION,
-    "resolution": CavityProperty.RESOLUTION,
-    "w": CavityProperty.W,
-    "w0": CavityProperty.W0,
-    "z": CavityProperty.Z,
-    "r": CavityProperty.SOURCEROC,
     "tau": CavityProperty.TAU,
     "abcd": CavityProperty.ABCD,
+    "g": CavityProperty.STABILITY,
+    "stability": CavityProperty.STABILITY,
+    "gouy": CavityProperty.RTGOUY,
+    "modesep": CavityProperty.MODESEP,
+    "resolution": CavityProperty.RESOLUTION,
+    "q": CavityProperty.EIGENMODE,
+    "w": CavityProperty.SOURCE_SIZE,
+    "w0": CavityProperty.SOURCE_WAISTSIZE,
+    "z": CavityProperty.SOURCE_DISTANCE,
+    "zr": CavityProperty.SOURCE_RAYLEIGH,
+    "div": CavityProperty.SOURCE_DIVERGENCE,
+    "rc": CavityProperty.SOURCE_ROC,
+    "s": CavityProperty.SOURCE_DEFOCUS,
 }
 
 
@@ -79,6 +81,10 @@ class CavityPropertyDetector(Detector):
             dtype = np.float64
             if prop == CavityProperty.RTGOUY:
                 units = "degrees"
+            elif prop == CavityProperty.SOURCE_DIVERGENCE:
+                units = "radians"
+            elif prop == CavityProperty.SOURCE_DEFOCUS:
+                units = "1/m"
             elif prop == CavityProperty.TAU:
                 units = "s"
             elif prop in (
@@ -88,7 +94,14 @@ class CavityPropertyDetector(Detector):
                 CavityProperty.MODESEP,
             ):
                 units = "Hz"
-            elif prop in (CavityProperty.LENGTH, CavityProperty.W, CavityProperty.W0,):
+            elif prop in (
+                CavityProperty.LENGTH,
+                CavityProperty.SOURCE_SIZE,
+                CavityProperty.SOURCE_WAISTSIZE,
+                CavityProperty.SOURCE_DISTANCE,
+                CavityProperty.SOURCE_RAYLEIGH,
+                CavityProperty.SOURCE_ROC,
+            ):
                 units = "m"
 
         if prop == CavityProperty.ABCD:
@@ -98,22 +111,25 @@ class CavityPropertyDetector(Detector):
 
         property_to_label = {
             CavityProperty.LENGTH: "Cavity round-trip length",
-            CavityProperty.RTGOUY: "Cavity round-trip Gouy phase",
             CavityProperty.LOSS: "Cavity loss",
             CavityProperty.FINESSE: "Cavity finesse",
             CavityProperty.FSR: "Cavity FSR",
             CavityProperty.FWHM: "Cavity FWHM",
             CavityProperty.POLE: "Cavity pole frequency",
-            CavityProperty.MODESEP: "Cavity mode separation frequency",
-            CavityProperty.EIGENMODE: "Cavity eigenmode",
-            CavityProperty.STABILITY: "Stability of cavity",
-            CavityProperty.RESOLUTION: "Cavity resolution",
-            CavityProperty.W: "Beam radius of cavity eigenmode",
-            CavityProperty.W0: "Waist radius of cavity eigenmode",
-            CavityProperty.Z: "Distance to waist of cavity eigenmode",
-            CavityProperty.SOURCEROC: "Wavefront RoC of cavity eigenmode",
             CavityProperty.TAU: "Cavity storage time",
             CavityProperty.ABCD: "Round-trip ABCD matrix",
+            CavityProperty.STABILITY: "Stability of cavity",
+            CavityProperty.RTGOUY: "Cavity round-trip Gouy phase",
+            CavityProperty.MODESEP: "Cavity mode separation frequency",
+            CavityProperty.RESOLUTION: "Cavity resolution",
+            CavityProperty.EIGENMODE: "Cavity eigenmode",
+            CavityProperty.SOURCE_SIZE: "Beam radius of eigenmode",
+            CavityProperty.SOURCE_WAISTSIZE: "Waist radius of eigenmode",
+            CavityProperty.SOURCE_DISTANCE: "Distance to waist of eigenmode",
+            CavityProperty.SOURCE_RAYLEIGH: "Rayleigh range of eigenmode",
+            CavityProperty.SOURCE_DIVERGENCE: "Divergence angle of eigenmode",
+            CavityProperty.SOURCE_ROC: "Wavefront RoC of eigenmode",
+            CavityProperty.SOURCE_DEFOCUS: "Wavefront defocus of eigenmode",
         }
         label = property_to_label[prop]
 
@@ -136,10 +152,13 @@ class CavityPropertyDetector(Detector):
     def needs_trace(self):
         return self.detecting in (
             CavityProperty.EIGENMODE,
-            CavityProperty.W,
-            CavityProperty.W0,
-            CavityProperty.Z,
-            CavityProperty.SOURCEROC,
+            CavityProperty.SOURCE_SIZE,
+            CavityProperty.SOURCE_WAISTSIZE,
+            CavityProperty.SOURCE_DISTANCE,
+            CavityProperty.SOURCE_RAYLEIGH,
+            CavityProperty.SOURCE_DIVERGENCE,
+            CavityProperty.SOURCE_ROC,
+            CavityProperty.SOURCE_DEFOCUS,
         )
 
     @property
@@ -169,9 +188,11 @@ class CavityPropertyDetector(Detector):
     def _get_workspace(self, sim):
         if self.needs_trace:
             ws = CPDetectorModeWorkspace(self, sim)
-            ws.nr = refractive_index(self.cavity.source)
             ws.q_as_bp = self.q_as_bp
         else:
-            ws = CPDetectorWorkspace(self, sim)
+            if self.detecting == CavityProperty.ABCD:
+                ws = CPDetectorABCDWorkspace(self, sim)
+            else:
+                ws = CPDetectorWorkspace(self, sim)
 
         return ws
