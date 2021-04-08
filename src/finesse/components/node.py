@@ -126,6 +126,9 @@ class Port(Freezable):
             raise Exception("Node and port type must be the same")
 
         self.__nodes[name] = node
+        # Update Elements node dict so it doesn't have to keep checking
+        # it's ports about what nodes it has
+        self.__component()._Connector__nodes[node.full_name] = node
         self._unfreeze()
         assert not hasattr(self, name)
         setattr(self, name, node)

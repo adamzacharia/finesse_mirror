@@ -23,7 +23,7 @@ from libc.stdlib cimport free, calloc
 from finesse.cymath.complex cimport DenseZVector
 import logging
 
-ctypedef (double*, double*, double*, double*, double*, double*, double*, double*) ptr_tuple_8
+ctypedef (double*, double*, double*, double*, double*, double*, double*, double*, double*) ptr_tuple_9
 
 cdef extern from "constants.h":
     long double PI
@@ -36,8 +36,8 @@ LOGGER = logging.getLogger(__name__)
 
 cdef class MirrorValues(BaseCValues):
     def __init__(MirrorValues self):
-        cdef ptr_tuple_8 ptr = (&self.R, &self.T, &self.L, &self.phi, &self.Rcx, &self.Rcy, &self.xbeta, &self.ybeta)
-        cdef tuple params = ("R","T","L","phi","Rcx","Rcy","xbeta","ybeta")
+        cdef ptr_tuple_9 ptr = (&self.R, &self.T, &self.L, &self.phi, &self.Rcx, &self.Rcy, &self.xbeta, &self.ybeta, &self.misaligned)
+        cdef tuple params = ("R","T","L","phi","Rcx","Rcy","xbeta","ybeta","misaligned")
         self.setup(params, sizeof(ptr), <double**>&ptr)
 
 
@@ -222,6 +222,10 @@ cdef inline void mirror_fill_optical_2_optical(
     cdef double phase_shift = 2.0 * phi * (1 + freq.f / ws.sim.model_data.f0)
     cdef complex_t tuning = cexp(1.0j * phase_shift)
     cdef complex_t ctuning = conj(tuning)
+    
+    if ws.mv.misaligned == 1:
+        r = 0
+
     # Reflections
     if conn.P1i_P1o[freq.index]:
         (<SubCCSView>conn.P1i_P1o[freq.index]).fill_negative_za_zm_2(

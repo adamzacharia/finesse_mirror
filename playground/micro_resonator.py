@@ -60,7 +60,7 @@ class MicroResonator(Connector):
                 or self.Q.is_changing
             )
             ws = MicroResonatorWorkspace(self, sim, refill, refill)
-            ws.signal.set_fill_function(self.fill)
+            ws.signal.add_fill_function(self.fill)
             ws.Fz_frequencies = sim.signal.mechanical_frequencies[self.mech.F_z]
             ws.z_frequencies = sim.signal.mechanical_frequencies[self.mech.z]
             return ws

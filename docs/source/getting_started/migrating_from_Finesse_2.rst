@@ -39,6 +39,8 @@ There are 2 available functions for parsing Finesse 2 style kat script: :meth:`.
 and :meth:`.Model.parse_legacy_file`. There are also two similar functions for parsing the newer
 Finesse 3 style script :meth:`.Model.parse` and :meth:`.Model.parse_file`.
 
+.. seealso:: See :ref:`legacy_syntax` for more details.
+
 Syntax changes
 **************
 
@@ -48,7 +50,7 @@ object definition line; furthermore, the new Finesse 3 syntax allows for arbitra
 expressions with references to other parameters. This removes the need for the Finesse 2 `set`,
 `func` and `put` commands.
 
-.. seealso:: See :ref:`syntax` for more details.
+.. seealso:: See :ref:`syntax_reference` for more details.
 
 The port and node system
 ************************

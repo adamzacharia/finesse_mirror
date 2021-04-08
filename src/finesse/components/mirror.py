@@ -45,6 +45,7 @@ LOGGER = logging.getLogger(__name__)
 )
 @model_parameter("xbeta", "Misalignment (x)", 0.0, Rebuild.HOM, units="radians")
 @model_parameter("ybeta", "Misalignment (y)", 0.0, Rebuild.HOM, units="radians")
+@model_parameter("misaligned", "Misaligned: 1 = True, 0 = False", 0.0, Rebuild.PlaneWave, units="bool")
 class Mirror(Surface):
     """Represents a mirror optical component with associated properties such as
     reflectivity, tuning and radius of curvature.
@@ -353,7 +354,7 @@ class Mirror(Surface):
                 sim.is_component_in_mismatch_couplings(self)
                 or sim.carrier.any_frequencies_changing
                 or (sim.signal.any_frequencies_changing if sim.signal else False)
-                or (len(is_changing) and is_changing.issubset(self.__changing_check))
+                or len(is_changing)
             )
 
             ws = MirrorWorkspace(self, sim, refill)
@@ -361,8 +362,8 @@ class Mirror(Surface):
             ws.nr1 = refractive_index(self.p1)
             ws.nr2 = refractive_index(self.p2)
 
-            ws.carrier.set_fill_function(mirror_carrier_fill)
-            ws.signal.set_fill_function(mirror_signal_fill)
+            ws.carrier.add_fill_function(mirror_carrier_fill, refill)
+            ws.signal.add_fill_function(mirror_signal_fill, refill)
 
             # Initialise the ABCD matrix memory-views
             if sim.is_modal:

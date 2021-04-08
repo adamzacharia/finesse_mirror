@@ -157,16 +157,43 @@ class Modulator(Connector, FrequencyGenerator):
         self.__order = int(value)
 
     def _get_workspace(self, sim):
-        refill = (
-            sim.carrier.any_frequencies_changing
-            or (
-                sim.signal.any_frequencies_changing if sim.signal is not None else False
-            )
-            or any(_.is_changing for _ in self.parameters)
+        from finesse.components.modal.modulator import (
+            ModulatorWorkspace,
+            modulator_carrier_fill,
+            modulator_signal_optical_fill,
+            modulator_signal_phase_fill,
+            modulator_signal_amp_fill
         )
-        from finesse.components.modal.modulator import ModulatorWorkspace
 
-        return ModulatorWorkspace(self, sim, refill)
+        ws = ModulatorWorkspace(self, sim, False)
+        
+        ws.carrier.add_fill_function(
+            modulator_carrier_fill,
+            self.midx.is_changing or self.phase.is_changing
+        )
+
+        if sim.signal:
+            # modulator for signals doesn't actually need refilling each time if
+            # signal frequency is changing, as the coupling depends on the 
+            ws.signal.add_fill_function(
+                modulator_signal_optical_fill,
+                self.midx.is_changing or self.phase.is_changing
+            )
+
+            if ws.amp_signal_enabled:
+                # Amplitude signal elements do not depend on the signal frequency
+                ws.signal.add_fill_function(
+                    modulator_signal_amp_fill,
+                    self.midx.is_changing or self.phase.is_changing
+                )
+
+            if ws.phs_signal_enabled:
+                # Phase signal elements do not depend on the signal frequency
+                ws.signal.add_fill_function(
+                    modulator_signal_phase_fill, 
+                    self.midx.is_changing or self.phase.is_changing
+                )
+        return ws 
 
     # TODO ddb this doesn't get called by anything, probably should
     # def _update_source_frequency(self, sim, freq):

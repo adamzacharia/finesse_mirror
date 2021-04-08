@@ -7,4 +7,3 @@ coverage == 4.5.4  # Can't use latest version due to Cython bug: https://github.
 pycobertura >= 2.0.0
 Faker == 4.0.2
 hypothesis == 5.10.1
-sympy >= 1.5

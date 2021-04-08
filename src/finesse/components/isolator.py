@@ -64,7 +64,7 @@ class Isolator(Connector):
         ws.nr1 = refractive_index(self.p1)
         ws.nr2 = refractive_index(self.p2)
 
-        ws.set_fill_function(self._fill_matrix)
+        ws.add_fill_function(self._fill_matrix, refill)
 
         if sim.is_modal:
             ws.set_knm_info(

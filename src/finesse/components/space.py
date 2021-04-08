@@ -98,8 +98,6 @@ class Space(Connector):
         self._namespace = ".spaces"
         self.L = L
         self.nr = nr
-        # Gouy needs to always be tunable, will need to be fixed later
-        # When we can tell if the q along the space is changing or not
         self.gouy_x.is_tunable = True
         self.gouy_y.is_tunable = True
         self.gouy_x = gouy_x
@@ -189,27 +187,24 @@ class Space(Connector):
 
         _, is_changing = self._eval_parameters()
 
-        refill = (
-            sim.trace_forest.contains_space(self)
-            or sim.carrier.any_frequencies_changing
-            or (
-                sim.signal.any_frequencies_changing if sim.signal is not None else False
-            )
-            or len(is_changing)
-        )
-        ws = SpaceWorkspace(self, sim, refill)
+        carrier_refill = sim.carrier.any_frequencies_changing and (float(self.L.value) > 0 or self.L.is_changing)
+        carrier_refill |= len(is_changing)
+        carrier_refill |= sim.trace_forest.contains_space(self)
 
+        ws = SpaceWorkspace(self, sim, False)
         ws.set_gouy_function(space_set_gouy)
         # Set the fill function for this simulation
-        ws.carrier.set_fill_function(space_carrier_fill)
-
+        ws.carrier.add_fill_function(space_carrier_fill, carrier_refill)
         ws.carrier.connection_settings["P1i_P2o"] = ConnectionSetting.DIAGONAL
         ws.carrier.connection_settings["P2i_P1o"] = ConnectionSetting.DIAGONAL
 
         if sim.signal:
-            refill |= sim.model.fsig.f.is_changing
-            refill |= sim.signal.any_frequencies_changing
-            ws.signal.set_fill_function(space_signal_fill)
+            signal_refill = sim.signal.any_frequencies_changing and (float(self.L.value) > 0 or self.L.is_changing)
+            signal_refill |= len(is_changing)
+            signal_refill |= sim.trace_forest.contains_space(self)
+            
+            ws.signal.add_fill_function(space_signal_fill, signal_refill)
+            
             ws.signal.connection_settings["P1i_P2o"] = ConnectionSetting.DIAGONAL
             ws.signal.connection_settings["P2i_P1o"] = ConnectionSetting.DIAGONAL
             ws.signal.connection_settings["SIGPHS_P1o"] = ConnectionSetting.DIAGONAL
