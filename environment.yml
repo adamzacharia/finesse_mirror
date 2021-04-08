@@ -1,11 +1,12 @@
 channels:
 - default
 - conda
+- conda-forge
 dependencies:
   - python >= 3.8
   - make
   - suitesparse
-  - numpy >= 1.11.0
+  - numpy >= 1.20.1
   - scipy >= 1.4.0
   - matplotlib >= 3.0.0
   - pip
