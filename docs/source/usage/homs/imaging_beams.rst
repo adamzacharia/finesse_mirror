@@ -153,15 +153,12 @@ a :class:`.CCD` or :class:`.FieldCamera`) to a model, then scan over a model par
 (using the ``xaxis`` command for example) to produce 3D data which will be animated using
 the parameter scan axis when plotting via :meth:`.ArraySolution.plot`.
 
-An example of this is shown below, where a beam with several HOMs is injected into a Fabry-Perot
-cavity. A cavity scan is then performed whilst a CCD captures the beam image at each mirror
-detuning to produce a mode scan animation. Note that the HTML import and call are just for
-embedding purposes here and are not required when running a script like this from within a
-bash-like environment.
+An example of this is shown below, where a distorted beam is injected into a Fabry-Perot
+cavity. A cavity scan is then performed whilst a CCD captures the beam image, at each mirror
+detuning, to produce a mode scan animation.
 
 .. jupyter-execute::
-
-    from IPython.display import HTML
+    :hide-output:
 
     ifo = finesse.Model()
     ifo.parse(
@@ -176,19 +173,24 @@ bash-like environment.
 
     cav FP ITM.p2.o
 
+    tem(L0, n=0, m=1, factor=0.9)
+    tem(L0, m=1, n=0, factor=0.9)
+    tem(L0, n=0, m=2, factor=0.8)
+    tem(L0, n=1, m=1, factor=0.4)
+    tem(L0, n=2, m=0, factor=0.5)
+
     ccd trns ETM.p2.o xlim=3 ylim=3 npts=300
 
-    modes(maxtem=3)
+    modes(maxtem=2)
     xaxis(ITM.phi, lin, 0, 180, 90)
     """
     )
 
-    ifo.L0.tem(0, 2, 0.8)
-    ifo.L0.tem(1, 2, 0.4)
-    ifo.L0.tem(3, 0, 0.5)
-    ifo.L0.tem(1, 1, 0.3)
-
     out = ifo.run()
-    figures, animations = out.plot(cmap="hot", show=False)
+    figures, animations = out.plot(cmap="hot")
 
+.. jupyter-execute::
+    :hide-code:
+
+    from IPython.display import HTML
     HTML(animations["trns"].to_jshtml())

@@ -50,7 +50,13 @@ from finesse.cymath.complex cimport crotate2
 from finesse.cymath.gaussbeam cimport bp_waistsize
 from finesse.cymath.math cimport cos, sin
 from finesse.cymath.math cimport float_eq
-from finesse.cymath.homs cimport unm_ws_init_from_bp, u_nm
+from finesse.cymath.homs cimport (
+    unm_ws_init_from_bp,
+    unm_factor_store_init,
+    unm_factor_store_recache,
+    unm_factor_store_free,
+    u_nm__fast
+)
 
 
 ctypedef (double*,) ptr_tuple_1
@@ -123,9 +129,12 @@ cdef class CameraWorkspace(MaskedDetectorWorkspace):
 
         self.phase_cache = np.zeros((self.num_unmasked_HOMs, 2))
 
-        self.cache()
+        self.cache(initial=True)
 
-    cpdef cache(self):
+    def __dealloc__(self):
+        unm_factor_store_free(&self.ufs)
+
+    cpdef cache(self, bint initial=False):
         """Cache, or re-cache, the u_nm distribution and Gouy phase data."""
         cdef:
             Py_ssize_t i, j, k
@@ -137,7 +146,16 @@ cdef class CameraWorkspace(MaskedDetectorWorkspace):
             double m0 = 0.0
             double phase
 
-        unm_ws_init_from_bp(&self.upd, &self.q.qx, &self.q.qy)
+            int max_n, max_m
+
+        unm_ws_init_from_bp(&self.uws, &self.q.qx, &self.q.qy)
+        if initial:
+            max_n = np.max(self.sim.model.homs[:,0])
+            max_m = np.max(self.sim.model.homs[:,1])
+            unm_factor_store_init(&self.ufs, &self.uws, max_n, max_m)
+        else:
+            unm_factor_store_recache(&self.ufs, &self.uws)
+
 
         if not self.sim.model_data.zero_tem00_gouy:
             n0 = 0.5
@@ -154,14 +172,16 @@ cdef class CameraWorkspace(MaskedDetectorWorkspace):
                         n = self.sim.model_data.homs_view[p][0]
                         m = self.sim.model_data.homs_view[p][1]
 
-                        self.unm_cache[i][j][k] = u_nm(n, m, xval, yval, &self.upd)
+                        self.unm_cache[i][j][k] = u_nm__fast(
+                            &self.uws, &self.ufs, n, m, xval, yval
+                        )
 
         for i in range(self.num_unmasked_HOMs):
             p = self.unmasked_mode_indices[i]
             n = self.sim.model_data.homs_view[p][0]
             m = self.sim.model_data.homs_view[p][1]
 
-            phase = (n + n0) * self.upd.gouyx + (m + m0) * self.upd.gouyy
+            phase = (n + n0) * self.uws.gouyx + (m + m0) * self.uws.gouyy
 
             self.phase_cache[i][0] = cos(phase)
             self.phase_cache[i][1] = -sin(phase)
@@ -318,7 +338,7 @@ cdef complex_t get_unm(
     if cws.unm_cache is not None:
         return cws.unm_cache[i][j][k]
 
-    return u_nm(n, m, cws.x_view[i], cws.y_view[j], &cws.upd)
+    return u_nm__fast(&cws.uws, &cws.ufs, n, m, cws.x_view[i], cws.y_view[j])
 
 
 field_pixel_output = OutputFuncWrapper.make_from_ptr(c_field_pixel_output)

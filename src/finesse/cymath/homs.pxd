@@ -4,45 +4,25 @@ from finesse.cymath.gaussbeam cimport beam_param
 
 cdef struct unm_workspace:
     double k
-    double w0x
-    double w0y
+    double root_w0x # sqrt(w0x)
+    double root_w0y # sqrt(w0y)
     double gouyx
     double gouyy
-    double root2_on_wx
-    double root2_on_wy
+    double root2_on_wx # sqrt(2) / wx
+    double root2_on_wy # sqrt(2) / wy
     complex_t inv_qx
     complex_t inv_qy
-    complex_t xgauss_exponent
-    complex_t ygauss_exponent
-    complex_t z1x
-    complex_t z1y
-    complex_t z2x
-    complex_t z2y
+    complex_t xgauss_exponent # - ik / (2 qx)
+    complex_t ygauss_exponent # - ik / (2 qy)
+    complex_t z1x # sqrt(i Im{qx} / qx)
+    complex_t z1y # sqrt(i Im{qy} / qy)
+    complex_t z2x # sqrt(i Im(qx) qx* / (-i Im(qx) qx))
+    complex_t z2y # sqrt(i Im(qy) qy* / (-i Im(qy) qy))
     # Used when n, m specified in unm_ws_init so that more
     # optimised fixed mode index calculations can be performed
     int n, m
     complex_t xpre_factor
     complex_t ypre_factor
-
-
-cdef class HGModeWorkspace:
-    cdef public int n, m
-
-    cdef readonly:
-        complex_t qx, qy
-        double nr
-        double lambda0
-
-        bint is_astigmatic
-
-    cdef unm_workspace uws
-
-    cpdef set_values(self, qx=?, qy=?, nr=?, lambda0=?)
-
-    cpdef u_n(self, x, complex_t[::1] out=?)
-    cpdef u_m(self, y, complex_t[::1] out=?)
-    cpdef u_nm(self, x, y, out=?)
-
 
 cdef void unm_ws_init_from_bp(
     unm_workspace* uws,
@@ -62,15 +42,72 @@ cdef void unm_ws_init(
     int* m=?
 ) nogil
 
-cdef complex_t u_nm(int n, int m, double x, double y, unm_workspace* upd) nogil
-cdef complex_t u_nmconst(double x, double y, unm_workspace* upd) nogil
+cdef struct unm_factor_store:
+    # (2 / pi)^{1/4} * 1 / sqrt(2**n * n! * w0x) * z1x * z2x**m
+    # for each mode index n
+    complex_t* xpre_factor_cache
+    # same as above but for y and each mode index m
+    complex_t* ypre_factor_cache
+    int nsize
+    int msize
 
-cdef complex_t u_n(int n, double x, unm_workspace* upd) nogil
-cdef complex_t u_nconst(double x, unm_workspace* upd) nogil
+cdef void unm_factor_store_init(
+    unm_factor_store* ufs,
+    const unm_workspace* uws,
+    int max_n,
+    int max_m,
+) nogil
 
-cdef complex_t u_m(int m, double y, unm_workspace* upd) nogil
-cdef complex_t u_mconst(double y, unm_workspace* upd) nogil
+cdef void unm_factor_store_recache(unm_factor_store* ufs, const unm_workspace* uws) nogil
+
+cdef void unm_factor_store_free(unm_factor_store* ufs) nogil
+
+cdef complex_t u_nm(const unm_workspace* uws, int n, int m, double x, double y) nogil
+cdef complex_t u_nm__fast(
+    const unm_workspace* uws,
+    const unm_factor_store* ufs,
+    int n, int m,
+    double x, double y
+) nogil
+cdef complex_t u_nmconst(const unm_workspace* uws, double x, double y) nogil
+
+cdef complex_t u_n(const unm_workspace* uws, int n, double x) nogil
+cdef complex_t u_n__fast(
+    const unm_workspace* uws,
+    const unm_factor_store* ufs,
+    int n,
+    double x,
+) nogil
+cdef complex_t u_nconst(const unm_workspace* uws, double x) nogil
+
+cdef complex_t u_m(const unm_workspace* uws, int m, double y) nogil
+cdef complex_t u_m__fast(
+    const unm_workspace* uws,
+    const unm_factor_store* ufs,
+    int m,
+    double y,
+) nogil
+cdef complex_t u_mconst(const unm_workspace* uws, double y) nogil
 
 
 cpdef Py_ssize_t field_index(int n, int m, const int[:, ::1] homs) nogil
 cpdef bint in_mask(int n, int m, const int[:, ::1] mask) nogil
+
+
+cdef class HGModeWorkspace:
+    cdef public int n, m
+
+    cdef readonly:
+        complex_t qx, qy
+        double nr
+        double lambda0
+
+        bint is_astigmatic
+
+    cdef unm_workspace uws
+
+    cpdef set_values(self, qx=?, qy=?, nr=?, lambda0=?)
+
+    cpdef u_n(self, x, complex_t[::1] out=?)
+    cpdef u_m(self, y, complex_t[::1] out=?)
+    cpdef u_nm(self, x, y, out=?)
