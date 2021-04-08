@@ -39,12 +39,26 @@ cdef class NoiseInfo:
         node_noise_info* node_info
         PyObject*** ptrs
 
+
+ctypedef struct fill_info_t:
+    # All callables should only take workspace as an argument
+    PyObject *fn_py # Python callable
+    fptr_c_fill fn_c # C callable
+    bint refill
+    
+
+ctypedef struct fill_list_t:
+    Py_ssize_t size    
+    fill_info_t[10] infos # 10 for now, can make this more adaptable with realloc if we want
+
+
 cdef class ConnectorMatrixSimulationInfo:
     cdef:
         readonly object connections
         readonly object noise_sources
-        FillFuncWrapper fn_c  # C fill function
-        object fn_py  # Python fill function
+
+        fill_list_t matrix_fills
+
         FillFuncWrapper fn_rhs_c  # C RHS fill function
         object fn_rhs_py  # Python RHS fill function
         FillFuncWrapper fn_quantum_noise_c  # C noise input fill function
@@ -54,6 +68,7 @@ cdef class ConnectorMatrixSimulationInfo:
         readonly ConnectorCallbacks callback_flag # flag stating which fill methods are to be called
         readonly bint refill # Should this matrix be refilled continuously
         readonly dict connection_settings
+
 
 cdef class ConnectorWorkspace(ElementWorkspace):
     cdef readonly:

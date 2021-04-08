@@ -91,7 +91,7 @@ class ReadoutDC(Readout):
 
             ws = ReadoutWorkspace(self, sim, True, True)
             ws.I = np.eye(sim.model_data.num_HOMs, dtype=np.complex128)
-            ws.signal.set_fill_function(self._fill_matrix)
+            ws.signal.add_fill_function(self._fill_matrix, True)
             ws.frequencies = sim.signal.electrical_frequencies[self.DC.o].frequencies
             return ws
         else:
@@ -170,7 +170,7 @@ class ReadoutDCQPD(Readout):
                 return None # Don't do anything if no nodes included
 
             ws = ReadoutWorkspace(self, sim, True, True)
-            ws.signal.set_fill_function(self._fill_matrix)
+            ws.signal.add_fill_function(self._fill_matrix, True)
             ws.frequencies = sim.signal.electrical_frequencies[self.y.o].frequencies
             ws.Kx = pdtypes.construct_segment_beat_matrix(
                 sim.model.mode_index_map,
@@ -274,7 +274,7 @@ class ReadoutRF(Readout):
                 return None # Don't do anything if no nodes included
 
             ws = ReadoutWorkspace(self, sim, True, True)
-            ws.signal.set_fill_function(self._fill_matrix)
+            ws.signal.add_fill_function(self._fill_matrix, True)
             ws.frequencies = sim.signal.electrical_frequencies[self.I.o if has_I_node else self.Q.o].frequencies
             ws.dc_node_id = sim.carrier.node_id(self.p1.i)
             return ws

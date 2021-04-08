@@ -506,6 +506,10 @@ class KatSpec(BaseSpec):
             "ligo_triple",
             {"setter": ligo.LIGOTripleSuspension, "getter": ligo.LIGOTripleSuspension},
         ),
+        (
+            "ligo_quad",
+            {"setter": ligo.LIGOQuadSuspension, "getter": ligo.LIGOQuadSuspension},
+        ),
         # Lock.
         ("lock", {"setter": locks.Lock, "getter": locks.Lock}),
         # Noises.
@@ -553,6 +557,7 @@ class KatSpec(BaseSpec):
         ("x2axis", {"setter": actions.X2axis, "getter": actions.X2axis}),
         ("x3axis", {"setter": actions.X3axis, "getter": actions.X3axis}),
         ("step", {"setter": actions.StepParamND, "getter": actions.StepParamND}),
+        ("change", {"setter": actions.Change, "getter": actions.Change}),
         (
             "freqresp",
             {"setter": actions.FrequencyResponse, "getter": actions.FrequencyResponse},

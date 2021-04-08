@@ -105,7 +105,7 @@ class DegreeOfFreedom(Connector):
     def _get_workspace(self, sim):
         if sim.signal:
             ws = DOFWorkspace(self, sim, False)
-            ws.signal.set_fill_function(self.__fill)
+            ws.signal.add_fill_function(self.__fill, False)
             ws.drives = self.drives
             ws.amplitudes = np.array(self.amplitudes)
             for i, drive in enumerate(self.drives):

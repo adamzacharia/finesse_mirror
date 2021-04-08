@@ -1,3 +1,4 @@
+# cython profile=True
 """
 Sub-module consisting of the :class:`.Simulation` for
 performing specific executions of a :class:`.Model`.
@@ -29,7 +30,7 @@ from finesse.detectors.workspace import DetectorWorkspace
 from finesse.element cimport ElementWorkspace
 from finesse.components.workspace cimport ConnectorWorkspace, FillFuncWrapper, ConnectorMatrixSimulationInfo
 from finesse.components.modal.workspace cimport KnmConnectorWorkspace
-from finesse.components.workspace cimport ConnectorCallbacks
+from finesse.components.workspace cimport ConnectorCallbacks, fill_list_t
 from finesse.components.modal.cavity cimport CavityWorkspace
 
 LOGGER = logging.getLogger(__name__)
@@ -60,7 +61,8 @@ cdef class MatrixSystemSolver:
                 dict mechanical_frequencies,
                 dict electrical_frequencies,
                 int num_optical_homs,
-                bint is_signal_matrix
+                bint is_signal_matrix,
+                bint forced_refill,
     ):
         if is_signal_matrix:
             if (mechanical_frequencies is None or electrical_frequencies is None):
@@ -73,6 +75,7 @@ cdef class MatrixSystemSolver:
         self.is_signal_matrix = is_signal_matrix
         self.manual_rhs = False
         self.workspaces = MatrixSystemWorkspaces()
+        self.forced_refill = forced_refill
         self._M = matrix_type(name)
         self.out_view = None
         self.nhoms = num_optical_homs
@@ -92,7 +95,6 @@ cdef class MatrixSystemSolver:
             )
             self.noise_sources = dict()
             self._noise_matrices = dict()
-
 
         self.any_frequencies_changing = False
         # Global flag for if any frequency is changing
@@ -591,6 +593,12 @@ cdef class MatrixSystemSolver:
             for i in range(len(self.unique_elec_mech_fcnts)):
                 fcnt = (<FrequencyContainer>self.unique_elec_mech_fcnts[i]).update_frequency_info()
 
+    cdef factor(self):
+        raise NotImplementedError()
+
+    cdef refactor(self):
+        raise NotImplementedError()
+
     cdef solve(self):
         raise NotImplementedError()
 
@@ -598,7 +606,11 @@ cdef class MatrixSystemSolver:
         raise NotImplementedError()
 
     cdef initial_fill(self):
+        cdef Py_ssize_t i
         cdef ConnectorWorkspace ws
+        cdef ConnectorMatrixSimulationInfo cmsinfo
+        cdef fill_list_t *fill_list
+
         self.optical_frequencies.initialise_frequency_info()
         if self.is_signal_matrix:
             for i in range(len(self.unique_elec_mech_fcnts)):
@@ -607,19 +619,23 @@ cdef class MatrixSystemSolver:
         for ws in self.workspaces.to_initial_fill:
             ws.update_parameter_values()
             if self.is_signal_matrix:
-                info = ws.signal
+                cmsinfo = ws.signal
             else:
-                info = ws.carrier
+                cmsinfo = ws.carrier
+            fill_list = &cmsinfo.matrix_fills
 
-            if info.fn_c is not None:
-                info.fn_c.func(ws)
-            elif info.fn_py is not None:
-                info.fn_py(ws)
+            for i in range(fill_list.size):
+                if fill_list.infos[i].fn_c:
+                    fill_list.infos[i].fn_c(ws)
+                elif fill_list.infos[i].fn_py:
+                    (<object>fill_list.infos[i].fn_py).__call__(ws)
 
     cdef refill(self):
-        cdef int i
+        cdef Py_ssize_t i, j
         cdef ConnectorWorkspace ws
-        cdef ConnectorMatrixSimulationInfo sys_ws
+        cdef ConnectorMatrixSimulationInfo cmsinfo
+        cdef fill_list_t *fill_list
+
         if self.any_frequencies_changing:
             self.update_frequency_info()
 
@@ -627,16 +643,21 @@ cdef class MatrixSystemSolver:
             ws = <ConnectorWorkspace>self.workspaces.ptr_to_refill[i]
             # TODO (sjr) Probably don't need this update call for now
             #            (see start of self.run method)
-            if self.is_signal_matrix:
-                sys_ws = ws.signal
-            else:
-                sys_ws = ws.carrier
-
             ws.update_parameter_values()
-            if sys_ws.fn_c is not None:
-                sys_ws.fn_c.func(ws)
-            elif sys_ws.fn_py is not None:
-                sys_ws.fn_py(ws)
+            if self.is_signal_matrix:
+                fill_list = &ws.signal.matrix_fills
+            else:
+                fill_list = &ws.carrier.matrix_fills
+
+            for j in range(fill_list.size):
+                if fill_list.infos[j].refill or self.forced_refill:
+                    if fill_list.infos[j].fn_c:
+                        fill_list.infos[j].fn_c(ws)
+                    elif fill_list.infos[j].fn_py:
+                        (<object>fill_list.infos[j].fn_py).__call__(ws)
+
+        # As we have changed the matrix elements we need to refactor
+        self.refactor()
 
     cdef fill_rhs(self):
         cdef ConnectorWorkspace ws
@@ -922,13 +943,13 @@ cdef class CarrierSignalMatrixSimulation:
         # First we sort out the two matrix simulations as required by the model
         cf = self.generate_carrier_frequencies()
         onodes = self.model.optical_nodes
-        self.carrier = KLUMatrixSystemSolver("carrier", onodes, cf, None, None, self.model_data.num_HOMs, False)
+        self.carrier = KLUMatrixSystemSolver("carrier", onodes, cf, None, None, self.model_data.num_HOMs, False, self.model.force_refill)
 
         if self.compute_signals:
             nodes = onodes.copy()
             nodes.extend(self.model.get_active_elec_mech_nodes())
             sf, mf, ef = self.generate_signal_frequencies(nodes, cf)
-            self.signal = KLUMatrixSystemSolver("signal", nodes, sf, mf, ef, self.model_data.num_HOMs, True)
+            self.signal = KLUMatrixSystemSolver("signal", nodes, sf, mf, ef, self.model_data.num_HOMs, True, self.model.force_refill)
             self.initialise_noise_matrices()
 
         self.initialise_trace_forest(onodes)
@@ -1677,16 +1698,17 @@ cdef class CarrierSignalMatrixSimulation:
                     # todo list for looping over later
                     if self.signal:
                         x = (
-                            (ws.carrier, self.carrier.workspaces),
-                            (ws.signal, self.signal.workspaces)
+                            (ws.carrier, self.carrier),
+                            (ws.signal, self.signal)
                         )
                     else:
-                        x = ((ws.carrier, self.carrier.workspaces),)
+                        x = ((ws.carrier, self.carrier),)
 
-                    for info, ws_store in x:
+                    for info, mtx in x:
+                        ws_store = mtx.workspaces
                         if info.callback_flag & ConnectorCallbacks.FILL_MATRIX:
                             ws_store.to_initial_fill.append(ws) # Initial fill all
-                            if ws.carrier.refill:
+                            if info.refill or mtx.forced_refill:
                                 ws_store.to_refill.append(ws)
 
                         if info.callback_flag & ConnectorCallbacks.FILL_RHS:
@@ -1740,10 +1762,11 @@ cdef class CarrierSignalMatrixSimulation:
         self.carrier.workspaces.list_to_C()
         if self.signal:
             self.signal.workspaces.list_to_C()
-        # print(self.name)
-        # print("MATRIX")
-        # print("to_refill", self.to_refill)
-        # print("to_rhs_refill", self.to_rhs_refill)
+        #print(self.name)
+        #print("MATRIX")
+        #print("carrier to_refill", len(self.carrier.workspaces.to_refill))
+        #print("signal to_refill", len(self.signal.workspaces.to_refill))
+        #print("to_rhs_refill", self.to_rhs_refill)
 
     cpdef initialise_noise_matrices(self):
         from finesse.detectors.general import NoiseDetector

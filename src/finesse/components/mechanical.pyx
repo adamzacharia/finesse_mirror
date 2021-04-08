@@ -11,6 +11,7 @@ from finesse.components.workspace import Connections
 from finesse.cymath cimport complex_t
 from finesse.components import Connector, NodeType, NodeDirection
 from finesse.parameter import model_parameter
+from finesse.components.general import DOFDefinition
 
 from cpython.ref cimport PyObject, Py_XINCREF, Py_XDECREF
 from libc.string cimport strcmp, memcpy
@@ -21,6 +22,18 @@ import numpy as np
 
 cdef extern from "constants.h":
     long double PI
+
+
+def get_mechanical_port(connect_to):
+    # Handle different types of elements or mech ports to connect to
+    if isinstance(connect_to, Connector):
+        mech_ports = [p for p in connect_to.ports if p.type == NodeType.MECHANICAL]
+        if len(mech_ports) > 1:
+            raise Exception(f"{connect_to} has more than one mechanical node so please specify which to use.")
+        return mech_ports[0]
+    else:
+        return connect_to
+
 
 cdef class MIMOTFWorkspace(ConnectorWorkspace):
     """Workspace that contains MIMO transfer functions stored
@@ -56,6 +69,7 @@ cdef class MIMOTFWorkspace(ConnectorWorkspace):
             Connections(),
             Connections()
         )
+        self.signal.add_fill_function(mimo_fill, refill)
 
     def __dealloc__(self):
         if self.numerators:
@@ -266,8 +280,9 @@ class FreeMass(Connector):
     nodes z, pitch, and yaw and forces F_z, F_pitch, and F_yaw.
     """
 
-    def __init__(self, name, mech_port, mass=np.inf, I_yaw=np.inf, I_pitch=np.inf):
+    def __init__(self, name, connect_to, mass=np.inf, I_yaw=np.inf, I_pitch=np.inf):
         super().__init__(name)
+        mech_port = get_mechanical_port(connect_to)
         self.mass = mass
         self.I_yaw = I_yaw
         self.I_pitch = I_pitch
@@ -295,12 +310,17 @@ class FreeMass(Connector):
             "F_to_PITCH", self.mech.F_pitch, self.mech.pitch,
             enabled_check=lambda: self.I_pitch < np.inf and not self.I_pitch.is_changing
         )
+        # Define typical degrees of freedom for this component
+        import types
+        self.dofs = types.SimpleNamespace()
+        self.dofs.z = DOFDefinition(None, self.mech.z, 1)
+        self.dofs.F_z = DOFDefinition(None, self.mech.F_z, 1)
 
     def _get_workspace(self, sim):
         if sim.signal:
             refill = sim.model.fsig.f.is_changing or any(p.is_changing for p in self.parameters)
             ws = FreeMassWorkspace(self, sim, refill, refill)
-            ws.signal.set_fill_function(self.fill)
+            ws.signal.add_fill_function(self.fill, refill)
             return ws
         else:
             return None
@@ -386,7 +406,7 @@ class Pendulum(Connector):
         if sim.signal:
             refill = sim.model.fsig.f.is_changing or any(p.is_changing for p in self.parameters)
             ws = PendulumMassWorkspace(self, sim, refill, refill)
-            ws.signal.set_fill_function(self.fill)
+            ws.signal.add_fill_function(self.fill, refill)
             return ws
         else:
             return None

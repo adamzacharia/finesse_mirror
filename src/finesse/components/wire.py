@@ -124,14 +124,15 @@ class Wire(Connector):
             ws = WireWorkspace(self, sim, refill, refill)
             ws.frequencies = sim.signal.electrical_frequencies[self.p1.i].frequencies
             # Set the fill function for this simulation
-            ws.signal.set_fill_function(self.fill)
+            ws.signal.add_fill_function(self.fill, refill)
             return ws
         else:
             return None
 
     def fill(self, ws):
         for _ in ws.frequencies:
-            with ws.sim.component_edge_fill3(
-                ws.owner_id, ws.connections.P1i_P2o_idx, _.index, _.index,
-            ) as mat:
-                mat[:] = np.exp(1j * ws.values.delay * _.f)
+            if ws.signal.connections.P1i_P2o_idx > -1:
+                with ws.sim.signal.component_edge_fill3(
+                    ws.owner_id, ws.signal.connections.P1i_P2o_idx, _.index, _.index,
+                ) as mat:
+                    mat[:] = np.exp(1j * ws.values.delay * _.f)

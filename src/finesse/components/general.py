@@ -253,7 +253,7 @@ class Connector(ModelElement):
         self.__enabled_checks = OrderedDict()
         self.__ports = OrderedDict()
         self.__interaction_types = {}
-
+        self.__nodes = OrderedDict()
         self._abcd_matrices = {}
         self.__abcds_symbolised = False
 
@@ -400,12 +400,7 @@ class Connector(ModelElement):
         -------
         nodes : tuple(:class:`.Node`)
         """
-        nodes = []
-
-        for port in self.__ports.values():
-            nodes.extend(port.nodes)
-
-        return {n.full_name: n for n in nodes}
+        return self.__nodes
 
     def _register_node_coupling(
         self,

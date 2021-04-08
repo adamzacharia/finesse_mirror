@@ -26,7 +26,6 @@ cdef class MatrixSystemWorkspaces:
         int num_to_noise_refill
         int num_to_noise_input_refill
         int num_noise_detectors
-
     cdef:
         PyObject** ptr_to_refill
         PyObject** ptr_to_rhs_refill
@@ -54,6 +53,7 @@ cdef class MatrixSystemSolver:
         readonly const complex_t[::1] out_view
         readonly bint any_frequencies_changing
         bint is_signal_matrix
+        readonly bint forced_refill
         public bint manual_rhs
         readonly MatrixSystemWorkspaces workspaces
 
@@ -63,6 +63,8 @@ cdef class MatrixSystemSolver:
     cdef refill(self)
     cdef fill_rhs(self)
     cdef fill_noise_inputs(self)
+    cdef refactor(self)
+    cdef factor(self)
     cdef solve(self)
     cdef solve_noises(self)
     cdef construct(self)

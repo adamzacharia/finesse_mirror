@@ -39,19 +39,20 @@ class ZPKNodeActuator(Connector):
                 p.is_changing for p in self.parameters
             )
             ws = FilterWorkspace(self, sim, refill, refill)
-            ws.signal.set_fill_function(self.fill)
+            ws.signal.add_fill_function(self.fill, refill)
             ws.frequencies = sim.electrical_frequencies[self.p1.i].frequencies
             return ws
         else:
             return None
 
     def fill(self, ws):
-        for _ in ws.frequencies:
-            # Assumes only couples to first mech frequency
-            with ws.sim.signal.component_edge_fill3(
-                ws.owner_id, ws.connections.P1_ACT_idx, _.index, 0,
-            ) as mat:
-                mat[:] = ws.values.gain
+        if ws.signal.connections.P1_ACT_idx > -1:
+            for _ in ws.frequencies:
+                # Assumes only couples to first mech frequency
+                with ws.sim.signal.component_edge_fill3(
+                    ws.owner_id, ws.signal.connections.P1_ACT_idx, _.index, 0,
+                ) as mat:
+                    mat[:] = ws.values.gain
 
 
 @model_parameter("gain", "Gain", 1, 0)
@@ -70,22 +71,25 @@ class Amplifier(Connector):
 
     def _get_workspace(self, sim):
         if sim.signal:
+            if self.p1.i.full_name not in sim.signal.nodes:
+                return
             refill = sim.model.fsig.f.is_changing or any(
                 p.is_changing for p in self.parameters
             )
             ws = FilterWorkspace(self, sim, refill, refill)
-            ws.signal.set_fill_function(self.fill)
-            ws.frequencies = sim.electrical_frequencies[self.p1.i].frequencies
+            ws.signal.add_fill_function(self.fill, refill)
+            ws.frequencies = sim.signal.electrical_frequencies[self.p1.i].frequencies
             return ws
         else:
             return None
 
     def fill(self, ws):
-        for _ in ws.frequencies:
-            with ws.sim.signal.component_edge_fill3(
-                ws.owner_id, ws.connections.P1_P2_idx, 0, 0,
-            ) as mat:
-                mat[:] = ws.values.gain
+        if ws.signal.connections.P1_P2_idx > -1:
+            for _ in ws.frequencies:
+                with ws.sim.signal.component_edge_fill3(
+                    ws.owner_id, ws.signal.connections.P1_P2_idx, 0, 0,
+                ) as mat:
+                    mat[:] = ws.values.gain
 
     def eval(self, f):
         return float(self.gain)
@@ -111,7 +115,7 @@ class Filter(Connector):
                 p.is_changing for p in self.parameters
             )
             ws = FilterWorkspace(self, sim, refill, refill)
-            ws.signal.set_fill_function(self.fill)
+            ws.signal.add_fill_function(self.fill, refill)
             ws.frequencies = sim.signal.electrical_frequencies[self.p1.i].frequencies
             return ws
         else:
@@ -119,14 +123,14 @@ class Filter(Connector):
 
     def fill(self, ws):
         Hz = self.eval(ws.sim.model_data.fsig)
+        if ws.signal.connections.P1_P2_idx > -1:
+            for _ in ws.frequencies:
+                with ws.sim.signal.component_edge_fill3(
+                    ws.owner_id, ws.signal.connections.P1_P2_idx, 0, 0,
+                ) as mat:
+                    mat[:] = Hz
 
-        for _ in ws.frequencies:
-            with ws.sim.signal.component_edge_fill3(
-                ws.owner_id, ws.connections.P1_P2_idx, 0, 0,
-            ) as mat:
-                mat[:] = Hz
-
-    def bode_plot(self, f=None, return_axes=False):
+    def bode_plot(self, f=None, n=None, return_axes=False):
         """
         Plots Bode for this filter.
 
@@ -134,22 +138,22 @@ class Filter(Connector):
         ----------
         f : optional
             Frequencies to plot for in Hz (Not radians)
-
+        n : int, optional
+            number of points to plot
         Returns
         -------
         axis : Matplotlib axis for plot if return_axes=True
         """
         import matplotlib.pyplot as plt
         import scipy
+        import scipy.signal
 
         if f is not None:
             w = 2 * np.pi * f
         else:
             w = None
 
-        w, mag, phase = scipy.signal.bode(
-            tuple(np.array(_, dtype=float) for _ in self.sys)
-        )
+        w, mag, phase = scipy.signal.bode(self.sys, n=n)
 
         fig, axs = plt.subplots(2, 1, sharex=True)
         axs[0].semilogx(w / 2 / np.pi, mag)
@@ -167,11 +171,26 @@ class Filter(Connector):
 
 @model_parameter("gain", "Gain", 1, 0)
 class ZPKFilter(Filter):
-    def __init__(self, name, z, p, k, *, gain=1):
+    def __init__(self, name, z, p, k, *, fQ=False, gain=1):
         super().__init__(name, gain)
+        import cmath
+        root = lambda f, Q: -2*np.pi*f/(2*Q) + cmath.sqrt((2*np.pi*f/(2*Q))**2 - (2*np.pi*f)**2)
 
-        self.z = z
-        self.p = p
+        if fQ:
+            self.z = []
+            for f,Q in z:
+                r = root(f,Q)
+                self.z.append(r)
+                self.z.append(r.conjugate())
+            
+            self.p = []
+            for f,Q in p:
+                r = root(f,Q)
+                self.p.append(r)
+                self.p.append(r.conjugate())
+        else:
+            self.z = z
+            self.p = p
         self.k = k
 
     @property
@@ -180,26 +199,71 @@ class ZPKFilter(Filter):
 
     def eval(self, f):
         import scipy.signal as signal
-
         return (
             float(self.gain)
-            * signal.freqs_zpk(self.z, self.p, self.k, 2 * np.pi * f)[1]
+            * signal.freqs_zpk(self.z, self.p, float(self.k), 2 * np.pi * f)[1]
         )
 
 
 @model_parameter("gain", "Gain", 1, 0)
 class ButterFilter(ZPKFilter):
     def __init__(self, name, order, btype, frequency, *, gain=1, analog=True):
-        import scipy.signal as signal
+        super().__init__(name, [],[],[], gain=gain)
+        self.__order = order
+        self.__btype = btype
+        self.__analog = analog
+        self.__frequency = frequency
+        self.set_zpk()
 
-        zpk = signal.butter(
-            order,
-            2 * np.pi * np.array(frequency),
-            btype=btype,
-            analog=analog,
+    def set_zpk(self):
+        import scipy.signal as signal
+        z,p,k = signal.butter(
+            self.order,
+            2 * np.pi * np.array(self.frequency),
+            btype=self.btype,
+            analog=self.analog,
             output="zpk",
         )
-        super().__init__(name, *zpk, gain=gain)
+        self.z = z
+        self.p = p
+        self.k = k
+
+    @property
+    def frequency(self):
+        return self.__frequency
+
+    @frequency.setter
+    def frequency(self, value):
+        self.__frequency = value
+        self.set_zpk()
+
+    @property
+    def order(self):
+        return self.__order
+
+    @order.setter
+    def order(self, value):
+        self.__order = value
+        self.set_zpk()
+
+    @property
+    def btype(self):
+        return self.__btype
+
+    @btype.setter
+    def btype(self, value):
+        self.__btype = value
+        self.set_zpk()
+
+    @property
+    def analog(self):
+        return self.__analog
+
+    @analog.setter
+    def analog(self, value):
+        self.__analog = value
+        self.set_zpk()
+
 
 
 @model_parameter("gain", "Gain", 1, 0)
