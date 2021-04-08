@@ -14,7 +14,7 @@ From the definition of the component ‘space’ that always represents a macros
 Mirror
 ------
 
-The coupling of light field amplitudes with a mirror under normal incidence can be described as follows: there are two coherent input fields, :math:`a}_{1}` impinging on the mirror on the front and :math:`a}_{2}` on the back surface. Two output fields leave the mirror, :math:`b}_{1}` and :math:`b}_{2}`.
+The coupling of light field amplitudes with a mirror under normal incidence can be described as follows: there are two coherent input fields, :math:`a_{1}` impinging on the mirror on the front and :math:`a_{2}` on the back surface. Two output fields leave the mirror, :math:`b_{1}` and :math:`b_{2}`.
 
 .. _fig_flat_surface_tuning:
 .. figure:: images/flat_surface_tuning.*
