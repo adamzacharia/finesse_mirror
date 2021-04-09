@@ -86,6 +86,11 @@ def init(mode="display", dpi=None, fmts=None):
         dpi = int(dpi)
         mpl.rcParams.update({"figure.dpi": dpi})
         mpl.rcParams.update({"savefig.dpi": dpi})
+    # always apply white background and remove transparency. Make plots readable
+    # when using dark background/themes in jupyter notebooks and such
+    mpl.rcParams.update({
+        "figure.facecolor":  (1.0, 1.0, 1.0, 1.0),  # red   with alpha = 30%
+    })
 
 
 __all__ = (
