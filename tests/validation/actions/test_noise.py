@@ -33,3 +33,4 @@ def test_siso_laser_amplitude(siso_laser_amplitude):
     
 def test_siso_laser_amplitude_plot(siso_laser_amplitude):
     siso_laser_amplitude.run().plot()
+    siso_laser_amplitude.run().plot("witness.DC")
