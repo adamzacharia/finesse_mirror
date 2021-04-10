@@ -1521,7 +1521,7 @@ class NoiseProjectionSolution(BaseSolution):
         ax.loglog(self.f, total, c='k', ls='-.', lw=2)
         ax.legend((*np.array(self.noises)[noises_to_plot], 'Total'))
         ax.set_ylim(*rng)
-        ax.set_ylabel(f'ASD [{output_node}/$\sqrt{{\mathrm{{Hz}}}}$]')
+        ax.set_ylabel(f'ASD [{output_node if not self.scaling else self.scaling}/$\sqrt{{\mathrm{{Hz}}}}$]')
         ax.set_xlabel('Frequency [Hz]')
 
 
@@ -1536,9 +1536,11 @@ class NoiseProjection(Action):
         if len(output_nodes) == 0:
             raise ValueError("At least one output node must be specified to compute noise projection to")
         super().__init__(name)
+        process = lambda x: x.full_name if type(x) is not str else x
+
         self.f = f
-        self.scaling = scaling
-        self.output_nodes = tuple(o.full_name for o in output_nodes)
+        self.scaling = process(scaling) if scaling is not None else None
+        self.output_nodes = tuple(process(o) for o in output_nodes)
         
         if len(self.output_nodes) > len(set(self.output_nodes)):
             raise ValueError(f"The same output node has been requested multiple times {self.output_nodes}")
@@ -1547,6 +1549,7 @@ class NoiseProjection(Action):
         sol = NoiseProjectionSolution(self.name)
         sol.f = self.f
         sol.output_nodes = self.output_nodes
+        sol.scaling = self.scaling
         # create a list of callables func(fsig) to get the ASD noises
         noise_ASDs = {name:el.ASD.lambdify(state.model.fsig.f) for name, el in state.model.noises.items()}
         # labels for noises
@@ -1606,7 +1609,7 @@ class NoiseProjection(Action):
         out_indices = tuple(inv_noise_node_map[name] for name in noise_ASDs.keys())
         # Here we can compute some projection for calculating equivalent noise budgets
         if self.scaling:
-            sol.scaling = FrequencyResponse(
+            sol.scaling_solution = FrequencyResponse(
                                 self.f,
                                 self.scaling,
                                 self.output_nodes,
@@ -1621,7 +1624,11 @@ class NoiseProjection(Action):
         # them here to project the noises
         for i, output_node in enumerate(self.output_nodes):
             # sqrt(output**2/node**2 * node**2/Hz) => output/rtHz
-            sol.out[output_node] = np.sqrt(HH[:, :, i] * sol.PSDs) 
+            sol.out[output_node] =  np.sqrt(HH[:, :, i] * sol.PSDs)
+            if self.scaling:
+                # output / scaling
+                # sqrt(output**2/node**2 * node**2/Hz) => scaling/rtHz
+                sol.out[output_node] /= np.abs(sol.scaling_solution.out[:, :, 0])
         return sol
         
     def _requests(self, model, memo, first=True):
