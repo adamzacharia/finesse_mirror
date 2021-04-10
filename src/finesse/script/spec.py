@@ -596,6 +596,7 @@ class KatSpec(BaseSpec):
         ("plot", {"setter": actions.Plot, "getter": actions.Plot}),
         ("print", {"setter": actions.Printer, "getter": actions.Printer}),
         ("run_locks", {"setter": actions.RunLocks, "getter": actions.RunLocks}),
+        ("noise_projection", {"setter": actions.NoiseProjection, "getter": actions.NoiseProjection}),
         ("print_model", {"setter": actions.PrintModel, "getter": actions.PrintModel}),
         (
             "print_model_attr",
