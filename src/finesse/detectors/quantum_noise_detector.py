@@ -217,7 +217,7 @@ class QuantumShotNoiseDetector(Detector):
         self.nsr = nsr
 
         Detector.__init__(
-            self, name, node, dtype=np.float64, unit="1/sqrt(Hz)", label="ASD"
+            self, name, node, dtype=np.float64, unit="W/sqrt(Hz)", label="ASD"
         )
 
     def _get_workspace(self, sims):
@@ -257,7 +257,7 @@ class QuantumShotNoiseDetectorDemod1(Detector):
 
     def __init__(self, name, node, f, phase, nsr=False):
         Detector.__init__(
-            self, name, node, dtype=np.float64, unit="1/sqrt(Hz)", label="ASD"
+            self, name, node, dtype=np.float64, unit="W/sqrt(Hz)", label="ASD"
         )
 
         self.f = f
