@@ -208,6 +208,7 @@ cdef class QNDNWorkspace(DetectorWorkspace):
         int neq
 
     def __init__(self, owner, sims, num_demod, nsr, sources, exclude_sources):
+        assert(sims.signal is not None)
         if num_demod == 1:
             values = QND1Values()
         else:
@@ -465,11 +466,12 @@ cdef class QShot0Workspace(DetectorWorkspace):
         double[::1] demod_f
         bint nsr
 
-    def __init__(self, owner, sims, nsr):
-        super().__init__(owner, sims)
-
-        self.dc_node_id = self.sim.carrier.node_id(owner.node)
-        self.ac_node_id = self.sim.signal.node_id(owner.node)
+    def __init__(self, owner, sims, nsr, *, output_info=None):
+        assert(sims.signal is not None)
+        super().__init__(owner, sims, oinfo=output_info)
+        
+        self.dc_node_id = self.sim.carrier.node_id(output_info.nodes[0])
+        self.ac_node_id = self.sim.signal.node_id(output_info.nodes[0])
         self.set_output_fn(qshot0_output)
 
         # As we're only doing 1 demodulation, we have a maximum of 2 signal frequencies for each
@@ -589,16 +591,17 @@ cdef class QShotNWorkspace(DetectorWorkspace):
         double[::1] phases
         double[::1] tmp_fs
 
-    def __init__(self, owner, sims, num_demod, nsr):
+    def __init__(self, owner, sims, num_demod, nsr, *, output_info=None):
+        assert(sims.signal is not None)
         if num_demod == 1:
             values = QND1Values()
         else:
             values = QNDNValues()
-        super().__init__(owner, sims, values)
+        super().__init__(owner, sims, values, oinfo=output_info)
         self.v = <QNDNValues>self.values
 
-        self.dc_node_id = self.sim.carrier.node_id(owner.node)
-        self.ac_node_id = self.sim.signal.node_id(owner.node)
+        self.dc_node_id = self.sim.carrier.node_id(output_info.nodes[0])
+        self.ac_node_id = self.sim.signal.node_id(output_info.nodes[0])
         self.set_output_fn(qshotN_output)
 
         # N demodulations, so we have a maximum of 2**N signal frequencies for each carrier
@@ -755,6 +758,7 @@ cdef class QuantumNoiseDetectorWorkspace(DetectorWorkspace):
         int neq
 
     def __init__(self, owner, sims):
+        assert(sims.signal is not None)
         super().__init__(owner, sims)
         for sim in sims:
             if sim.is_audio:
