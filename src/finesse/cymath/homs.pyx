@@ -12,6 +12,8 @@ modes.
     instead use the Python class :class:`.HGMode` defined in :mod:`finesse.gaussian`.
 """
 
+from libc.stdlib cimport calloc, free
+
 cimport numpy as np
 import numpy as np
 
@@ -19,7 +21,7 @@ from cython.parallel import prange
 
 from finesse.cymath.complex cimport complex_t, inverse_unsafe, ceq, cpow_re, cexp
 from finesse.cymath.gaussbeam cimport waist_size, beam_size, gouy
-from finesse.cymath.math cimport factorial, hermite
+from finesse.cymath.math cimport factorial, sqrt_factorial, hermite
 
 cdef extern from "complex.h" nogil:
     double cimag(double complex z)
@@ -38,101 +40,12 @@ cdef extern from "constants.h":
     double complex COMPLEX_0
 
 
-cdef class HGModeWorkspace:
-    """Fast computation of Hermite-Gauss spatial distributions.
-
-    This workspace class is used internally by :class:`.HGMode`. Users should
-    only ever interact with the :class:`.HGMode` object rather than this class."""
-    def __init__(
-        self, int n, int m, complex_t qx, complex_t qy, double nr, double lambda0
-    ):
-        self.n = n
-        self.m = m
-
-        self.set_values(qx, qy, nr, lambda0)
-
-    cpdef set_values(self, qx=None, qy=None, nr=None, lambda0=None):
-        cdef:
-            complex_t qx_, qy_
-            double nr_, lambda0_
-
-        if qx is not None:
-            self.qx = complex(qx)
-
-        if qy is not None:
-            self.qy = complex(qy)
-
-        self.is_astigmatic = not ceq(self.qx, self.qy)
-
-        if nr is not None:
-            self.nr = float(nr)
-
-        if lambda0 is not None:
-            self.lambda0 = float(lambda0)
-
-        unm_ws_init(&self.uws, self.qx, self.qy, self.nr, self.lambda0, &self.n, &self.m)
-
-    cpdef u_n(self, x, complex_t[::1] out=None):
-        from finesse.utilities.misc import is_iterable
-
-        if not is_iterable(x):
-            return u_nconst(float(x), &self.uws)
-
-        cdef double[::1] xs = x
-        cdef Py_ssize_t N = xs.shape[0]
-
-        cdef np.ndarray[complex_t, ndim=1] out_arr
-        if out is None:
-            out_arr = np.zeros(N, dtype=np.complex128)
-            out = out_arr
-
-        cdef Py_ssize_t i
-        for i in prange(N, nogil=True):
-            out[i] = u_nconst(xs[i], &self.uws)
-
-        return out.base
-
-    cpdef u_m(self, y, complex_t[::1] out=None):
-        from finesse.utilities.misc import is_iterable
-
-        if not is_iterable(y):
-            return u_mconst(float(y), &self.uws)
-
-        cdef double[::1] ys = y
-        cdef Py_ssize_t N = ys.shape[0]
-
-        cdef np.ndarray[complex_t, ndim=1] out_arr
-        if out is None:
-            out_arr = np.zeros(N, dtype=np.complex128)
-            out = out_arr
-
-        cdef Py_ssize_t i
-        for i in prange(N, nogil=True):
-            out[i] = u_mconst(ys[i], &self.uws)
-
-        return out.base
-
-    cpdef u_nm(self, x, y, out=None):
-        u_n = self.u_n(x)
-        if self.n != self.m or self.is_astigmatic:
-            u_m = self.u_m(y)
-        else:
-            u_m = u_n
-
-        # NumPy outer product much faster than manually
-        # computing u_nm so use this here instead
-        u_nm = np.outer(u_n, u_m)
-        if out is not None:
-            out[:] = u_nm
-            return out
-        else:
-            return u_nm
-
-
 ### Spatial distribution (u_m, u_m) functions and workspace for HG modes ###
 
 # See Eq. (9.34) in "Interferometer Techniques for Gravitational Wave Detection"
 # as main point of reference for equations used in functions below
+
+## General workspace struct for u_nm calculations ##
 
 cdef void unm_ws_init_from_bp(
     unm_workspace* uws,
@@ -157,7 +70,7 @@ cdef void unm_ws_init(
         double zry
 
     uws.k = 2.0 * PI / lambda0 * nr
-    uws.w0x = waist_size(qx, nr, lambda0)
+    uws.root_w0x = sqrt(waist_size(qx, nr, lambda0))
     uws.gouyx = gouy(qx)
     uws.root2_on_wx = ROOT2 / beam_size(qx, nr, lambda0)
     uws.inv_qx = inverse_unsafe(qx)
@@ -170,7 +83,7 @@ cdef void unm_ws_init(
         uws.n = n[0]
         uws.xpre_factor = (
             TWO_ON_PI_QRT
-            * (1 / sqrt(2**uws.n * factorial(uws.n) * uws.w0x))
+            * 1 / (sqrt(2**uws.n) * sqrt_factorial(uws.n) * uws.root_w0x)
             * uws.z1x * cpow_re(uws.z2x, uws.n)
         )
     else:
@@ -179,7 +92,7 @@ cdef void unm_ws_init(
 
     # Equality check quicker than other calculations
     if ceq(qx, qy):
-        uws.w0y = uws.w0x
+        uws.root_w0y = uws.root_w0x
         uws.gouyy = uws.gouyx
         uws.root2_on_wy = uws.root2_on_wx
         uws.inv_qy = uws.inv_qx
@@ -188,7 +101,7 @@ cdef void unm_ws_init(
         uws.z2y = uws.z2x
     else:
         zry = cimag(qy)
-        uws.w0y = waist_size(qy, nr, lambda0)
+        uws.root_w0y = sqrt(waist_size(qy, nr, lambda0))
         uws.gouyy = gouy(qy)
         uws.root2_on_wy = ROOT2 / beam_size(qy, nr, lambda0)
         uws.inv_qy = inverse_unsafe(qy)
@@ -202,46 +115,116 @@ cdef void unm_ws_init(
         uws.m = m[0]
         uws.ypre_factor = (
             TWO_ON_PI_QRT
-            * (1 / sqrt(2**uws.m * factorial(uws.m) * uws.w0y))
+            * 1 / (sqrt(2**uws.m) * sqrt_factorial(uws.m) * uws.root_w0y)
             * uws.z1y * cpow_re(uws.z2y, uws.m)
         )
     else:
         uws.m = -1
         uws.ypre_factor = COMPLEX_0
 
+## Additional specialised u_nm workspace struct holding pre-factor power caches ##
 
-cdef complex_t u_nm(int n, int m, double x, double y, unm_workspace* uws) nogil:
-    return u_n(n, x, uws) * u_m(m, y, uws)
+cdef void unm_factor_store_init(
+    unm_factor_store* ufs,
+    const unm_workspace* uws,
+    int max_n,
+    int max_m,
+) nogil:
+    ufs.nsize = 1 + max_n
+    ufs.msize = 1 + max_m
+    ufs.xpre_factor_cache = <complex_t*> calloc(ufs.nsize, sizeof(complex_t))
+    ufs.ypre_factor_cache = <complex_t*> calloc(ufs.msize, sizeof(complex_t))
 
-cdef complex_t u_nmconst(double x, double y, unm_workspace* uws) nogil:
-    return u_nconst(x, uws) * u_mconst(y, uws)
+    unm_factor_store_recache(ufs, uws)
 
-cdef complex_t u_n(int n, double x, unm_workspace* uws) nogil:
+cdef void unm_factor_store_recache(unm_factor_store* ufs, const unm_workspace* uws) nogil:
+    cdef complex_t x_const = TWO_ON_PI_QRT * uws.z1x / uws.root_w0x
+    cdef complex_t y_const = TWO_ON_PI_QRT * uws.z1y / uws.root_w0y
+
+    cdef int n
+    for n in range(ufs.nsize):
+        ufs.xpre_factor_cache[n] = (
+            x_const * cpow_re(uws.z2x, n) * 1 / (sqrt(2**n) * sqrt_factorial(n))
+        )
+
+    cdef int m
+    for m in range(ufs.msize):
+        ufs.ypre_factor_cache[m] = (
+            y_const * cpow_re(uws.z2y, m) * 1 / (sqrt(2**m) * sqrt_factorial(m))
+        )
+
+cdef void unm_factor_store_free(unm_factor_store* ufs) nogil:
+    if ufs.xpre_factor_cache != NULL: free(ufs.xpre_factor_cache)
+    if ufs.ypre_factor_cache != NULL: free(ufs.ypre_factor_cache)
+
+## The u_n, u_m and u_nm functions themselves ##
+
+cdef complex_t u_nm(const unm_workspace* uws, int n, int m, double x, double y) nogil:
+    return u_n(uws, n, x) * u_m(uws, m, y)
+
+cdef complex_t u_nm__fast(
+    const unm_workspace* uws,
+    const unm_factor_store* ufs,
+    int n, int m,
+    double x, double y
+) nogil:
+    return u_n__fast(uws, ufs, n, x) * u_m__fast(uws, ufs, m, y)
+
+cdef complex_t u_nmconst(const unm_workspace* uws, double x, double y) nogil:
+    return u_nconst(uws, x) * u_mconst(uws, y)
+
+
+cdef complex_t u_n(const unm_workspace* uws, int n, double x) nogil:
     return (
         TWO_ON_PI_QRT
-        * 1 / sqrt(2**n * factorial(n) * uws.w0x)
+        * 1 / (sqrt(2**n) * sqrt_factorial(n) * uws.root_w0x)
         * uws.z1x * cpow_re(uws.z2x, n)
         * hermite(n, uws.root2_on_wx * x)
         * cexp(uws.xgauss_exponent * x * x)
     )
 
-cdef complex_t u_nconst(double x, unm_workspace* uws) nogil:
+cdef complex_t u_n__fast(
+    const unm_workspace* uws,
+    const unm_factor_store* ufs,
+    int n,
+    double x,
+) nogil:
+    return (
+        ufs.xpre_factor_cache[n]
+        * hermite(n, uws.root2_on_wx * x)
+        * cexp(uws.xgauss_exponent * x * x)
+    )
+
+cdef complex_t u_nconst(const unm_workspace* uws, double x) nogil:
     return (
         uws.xpre_factor
         * hermite(uws.n, uws.root2_on_wx * x)
         * cexp(uws.xgauss_exponent * x * x)
     )
 
-cdef complex_t u_m(int m, double y, unm_workspace* uws) nogil:
+
+cdef complex_t u_m(const unm_workspace* uws, int m, double y) nogil:
     return (
         TWO_ON_PI_QRT
-        * 1 / sqrt(2**m * factorial(m) * uws.w0y)
+        * 1 / (sqrt(2**m) * sqrt_factorial(m) * uws.root_w0y)
         * uws.z1y * cpow_re(uws.z2y, m)
         * hermite(m, uws.root2_on_wy * y)
         * cexp(uws.ygauss_exponent * y * y)
     )
 
-cdef complex_t u_mconst(double y, unm_workspace* uws) nogil:
+cdef complex_t u_m__fast(
+    const unm_workspace* uws,
+    const unm_factor_store* ufs,
+    int m,
+    double y,
+) nogil:
+    return (
+        ufs.ypre_factor_cache[m]
+        * hermite(m, uws.root2_on_wy * y)
+        * cexp(uws.ygauss_exponent * y * y)
+    )
+
+cdef complex_t u_mconst(const unm_workspace* uws, double y) nogil:
     return (
         uws.ypre_factor
         * hermite(uws.m, uws.root2_on_wy * y)
@@ -283,3 +266,94 @@ cpdef bint in_mask(int n, int m, const int[:, ::1] mask) nogil:
             return True
 
     return False
+
+
+cdef class HGModeWorkspace:
+    """Fast computation of Hermite-Gauss spatial distributions.
+
+    This workspace class is used internally by :class:`.HGMode`. Users should
+    only ever interact with the :class:`.HGMode` object rather than this class."""
+    def __init__(
+        self, int n, int m, complex_t qx, complex_t qy, double nr, double lambda0
+    ):
+        self.n = n
+        self.m = m
+
+        self.set_values(qx, qy, nr, lambda0)
+
+    cpdef set_values(self, qx=None, qy=None, nr=None, lambda0=None):
+        cdef:
+            complex_t qx_, qy_
+            double nr_, lambda0_
+
+        if qx is not None:
+            self.qx = complex(qx)
+
+        if qy is not None:
+            self.qy = complex(qy)
+
+        self.is_astigmatic = not ceq(self.qx, self.qy)
+
+        if nr is not None:
+            self.nr = float(nr)
+
+        if lambda0 is not None:
+            self.lambda0 = float(lambda0)
+
+        unm_ws_init(&self.uws, self.qx, self.qy, self.nr, self.lambda0, &self.n, &self.m)
+
+    cpdef u_n(self, x, complex_t[::1] out=None):
+        from finesse.utilities.misc import is_iterable
+
+        if not is_iterable(x):
+            return u_nconst(&self.uws, float(x))
+
+        cdef double[::1] xs = x
+        cdef Py_ssize_t N = xs.shape[0]
+
+        cdef np.ndarray[complex_t, ndim=1] out_arr
+        if out is None:
+            out_arr = np.zeros(N, dtype=np.complex128)
+            out = out_arr
+
+        cdef Py_ssize_t i
+        for i in prange(N, nogil=True):
+            out[i] = u_nconst(&self.uws, xs[i])
+
+        return out.base
+
+    cpdef u_m(self, y, complex_t[::1] out=None):
+        from finesse.utilities.misc import is_iterable
+
+        if not is_iterable(y):
+            return u_mconst(&self.uws, float(y))
+
+        cdef double[::1] ys = y
+        cdef Py_ssize_t N = ys.shape[0]
+
+        cdef np.ndarray[complex_t, ndim=1] out_arr
+        if out is None:
+            out_arr = np.zeros(N, dtype=np.complex128)
+            out = out_arr
+
+        cdef Py_ssize_t i
+        for i in prange(N, nogil=True):
+            out[i] = u_mconst(&self.uws, ys[i])
+
+        return out.base
+
+    cpdef u_nm(self, x, y, out=None):
+        U_n = self.u_n(x)
+        if self.n != self.m or self.is_astigmatic:
+            U_m = self.u_m(y)
+        else:
+            U_m = U_n
+
+        # NumPy outer product much faster than manually
+        # computing u_nm so use this here instead
+        U_nm = np.outer(U_n, U_m)
+        if out is not None:
+            out[:] = U_nm
+            return out
+        else:
+            return U_nm

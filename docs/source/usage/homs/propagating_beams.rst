@@ -19,9 +19,10 @@ As noted in the API documentation linked above, this function can take any optic
 a defined model and propagate an arbitrary beam from the start node to the end node of the
 path.
 
-Here we will use a proposed, preliminary design of the Einstein Telescope Low-Frequency (ET-LF)
-signal recycling cavity (SRC), complete with arm telescopes, to highlight how this function
-can be used. The model is defined below via |Finesse| kat-file syntax (see :ref:`syntax`).
+Here we will use a proposed, preliminary design :cite:`PhysRevD.103.023004` of the Einstein
+Telescope Low-Frequency (ET-LF) signal recycling cavity (SRC), complete with arm telescopes,
+to highlight how this function can be used. The model is defined below via |Finesse| kat-file
+syntax (see :ref:`syntax`).
 
 .. jupyter-execute::
 

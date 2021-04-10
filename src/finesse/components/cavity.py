@@ -182,10 +182,7 @@ class Cavity(TraceDependency):
 
         unique_spaces = set(self.path.spaces)
         # cavity is Fabry-Perot if there's only one space in the path
-        if len(unique_spaces) == 1:
-            return True
-
-        return False
+        return len(unique_spaces) == 1
 
     ### Non-geometric properties ###
 

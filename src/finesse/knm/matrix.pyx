@@ -108,6 +108,28 @@ cdef class KnmMatrix:
         kmat.mtx.stride2 = kmat.data_view.strides[1]//sizeof(complex_t)
         return kmat
 
+    @staticmethod
+    def of_zeros(const int[:, ::1] modes, **kwargs):
+        """Constuct a KnmMatrix where each element is (complex) zero.
+
+        Parameters
+        ----------
+        modes : array-like
+            A 2D array, or memory-view to the array, of the mode indices
+            associated with the scattering matrix.
+
+        kwargs : keyword arguments, optional
+            Additional args to pass to constructor of KnmMatrix.
+
+        Returns
+        -------
+        kmat : :class:`.KnmMatrix`
+            The KnmMatrix object consisting of a matrix of zeroes.
+        """
+        cdef KnmMatrix kmat = KnmMatrix(modes, **kwargs)
+        kmat.data[:] = 0 + 0j
+        return kmat
+
     def __str__(self):
         cdef:
             Py_ssize_t i, j
@@ -371,10 +393,7 @@ cpdef make_unscaled_X_scatter_knm_matrix(int[:, ::1] modes):
     KnmMatrix
     """
     cdef int i, j, n_, m_, n, m
-    cdef KnmMatrix k_yaw = KnmMatrix.from_buffer(
-        np.zeros((modes.shape[0],modes.shape[0]), dtype=np.complex128),
-        modes
-    )
+    cdef KnmMatrix k_yaw = KnmMatrix.of_zeros(modes)
     i = j = -1
     for n_, m_ in modes: # from
         i += 1
@@ -405,10 +424,7 @@ cpdef make_unscaled_Y_scatter_knm_matrix(int[:, ::1] modes):
     KnmMatrix
     """
     cdef int i, j, n_, m_, n, m
-    cdef KnmMatrix k = KnmMatrix.from_buffer(
-        np.zeros((modes.shape[0],modes.shape[0]), dtype=np.complex128),
-        modes
-    )
+    cdef KnmMatrix k_pitch = KnmMatrix.of_zeros(modes)
     i = j = -1
     for n_, m_ in modes: # from
         i += 1
@@ -418,10 +434,10 @@ cpdef make_unscaled_Y_scatter_knm_matrix(int[:, ::1] modes):
             if n == n_:
                 if m + 1 == m_:
                     # matrix is hermitian
-                    k.data_view[j, i] = sqrt(m+1)/2
-                    k.data_view[i, j] = sqrt(m+1)/2
+                    k_pitch.data_view[j, i] = sqrt(m+1)/2
+                    k_pitch.data_view[i, j] = sqrt(m+1)/2
 
-    return k
+    return k_pitch
 
 
 cdef void knm_loss(const complex_t* knm_mat, double* out, Py_ssize_t N) nogil:

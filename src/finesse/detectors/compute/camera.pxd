@@ -1,6 +1,6 @@
 from finesse.cymath cimport complex_t
 from finesse.cymath.gaussbeam cimport beam_param
-from finesse.cymath.homs cimport unm_workspace
+from finesse.cymath.homs cimport unm_workspace, unm_factor_store
 
 from finesse.detectors.workspace cimport (
     DetectorWorkspace,
@@ -21,7 +21,8 @@ cdef class CameraWorkspace(MaskedDetectorWorkspace):
     cdef:
         Py_ssize_t node_id
 
-        unm_workspace upd
+        unm_workspace uws
+        unm_factor_store ufs
 
         complex_t[:, :, ::1] unm_cache
         double[:, ::1] phase_cache
@@ -34,7 +35,7 @@ cdef class CameraWorkspace(MaskedDetectorWorkspace):
 
         const NodeBeamParam* q
 
-    cpdef cache(self)
+    cpdef cache(self, bint initial=?)
 
 ### CCD type camera workspaces ###
 

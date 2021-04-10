@@ -1,6 +1,8 @@
 .. _syntax:
 .. include:: /defs.hrst
 
+.. seealso:: See :ref:`migration` for a quick overview on the differences between Finesse2 and Finesse3, including a summary of syntax changes.
+
 Kat script
 ==========
 
@@ -121,6 +123,8 @@ In Finesse 3, we can take references to a parameter by prefixing it with an ampe
 
     m m1 0.99 0.01
     m m2 R=&m1.R T=&m1.T
+
+.. seealso:: See :ref:`migration` for more an example of locking a Fabry Perot cavity in Finesse3.
 
 Expressions
 -----------
