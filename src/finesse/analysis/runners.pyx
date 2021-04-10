@@ -13,8 +13,14 @@ from finesse.parameter cimport Parameter
 from finesse.simulations.basematrix cimport CarrierSignalMatrixSimulation
 from finesse.solutions.array import ArraySolution
 from finesse.solutions.array cimport ArraySolution
+from finesse.detectors.workspace import DetectorWorkspace
+from finesse.detectors.workspace cimport DetectorWorkspace
 
 LOGGER = logging.getLogger(__name__)
+
+
+ctypedef object (*fptr_callback)(CarrierSignalMatrixSimulation)
+
 
 @cython.boundscheck(False)
 @cython.wraparound(False)
@@ -26,6 +32,8 @@ cpdef run_fsig_sweep(
         long[::1] output_rhs_indices,
         complex_t[:,:,::1] out,
         bint compute_open_loop,
+        tuple fsig_independant_outputs = None,
+        tuple fsig_dependant_outputs = None
     ):
     """ Runs a simulation to sweep over a signal frequency axis.
     It does this in an optimised way for multiple inputs and outputs.
@@ -42,7 +50,9 @@ cpdef run_fsig_sweep(
         complex_t denom
         Parameter f = sim.model.fsig.f
         bint cast_out = False
-
+        DetectorWorkspace dws
+        dict other_outputs = None
+        
     if out is None:
         out = np.zeros((Na, Ni, No), dtype=np.complex128)
         cast_out = True
@@ -51,6 +61,9 @@ cpdef run_fsig_sweep(
         assert(out.shape[1] == Na)
         assert(out.shape[2] == No)
 
+    if fsig_independant_outputs or fsig_dependant_outputs:
+        other_outputs = {}
+
     # We'll be making our own RHS inputs for this simulation
     sim.signal.manual_rhs = True
     cdef double ifsig = sim.model_data.fsig
@@ -58,43 +71,51 @@ cpdef run_fsig_sweep(
     for j in range(Na):
         f.set_double_value(axis[j])
         sim.model_data.fsig = axis[j]
-        sim.signal.refill() # 190
+        sim.signal.refill()
+        # For each output that is fsig independant get and store the output
+        if fsig_independant_outputs:
+            for dws in fsig_independant_outputs:
+                other_outputs[dws.oinfo.name] = dws.get_output()
 
         for i in range(Ni):
             sim.signal.clear_rhs()
             sim.signal.set_source_fast_2(
                 input_rhs_indices[i], 1
             )
-            sim.signal.solve() # 70ms
+            sim.signal.solve()
             if not compute_open_loop:
                 for o in range(No):
                     out[j][i][o] = sim.signal.out_view[output_rhs_indices[o]]
             else:
                 for o in range(No):
-                    if denom.real == denom.imag == 0:
-                        out[j][i][o] = 0
+                    out[j][i][o] = sim.signal.out_view[output_rhs_indices[o]]
+                    if input_rhs_indices[i] == output_rhs_indices[o]:
+                        out[j][i][o] -= 1 # remove injected signal
+                        out[j][i][o] = out[j][i][o]/(1+out[j][i][o])
                     else:
-                        out[j][i][o] = sim.signal.out_view[output_rhs_indices[o]]
-                        if input_rhs_indices[i] == output_rhs_indices[o]:
-                            out[j][i][o] -= 1 # remove injected signal
-                            out[j][i][o] = out[j][i][o]/(1+out[j][i][o])
+                        # We can divide out the 1/(1-H) closed loop behaviours by
+                        # using the coupling computed back into the same input node
+                        denom = sim.signal.out_view[input_rhs_indices[i]]
+                        if denom.real == denom.imag == 0:
+                            out[j][i][o] = 0
                         else:
-                            # We can divide out the 1/(1-H) closed loop behaviours by
-                            # using the coupling computed back into the same input node
-                            denom = sim.signal.out_view[input_rhs_indices[i]]
-                            if denom.real == denom.imag == 0:
-                                out[j][i][o] = 0
-                            else:
-                                out[j][i][o] /= denom
+                            out[j][i][o] /= denom
 
     sim.signal.manual_rhs = False
     sim.model_data.fsig = ifsig
     f.set_double_value(ifsig)
     
-    if cast_out:
-        return np.array(out)
+    if other_outputs is not None:
+        if cast_out:
+            return np.array(out), other_outputs
+        else:
+            return out, other_outputs
     else:
-        return out
+        if cast_out:
+            return np.array(out)
+        else:
+            return out
+
 
 @cython.boundscheck(False)
 @cython.wraparound(False)
