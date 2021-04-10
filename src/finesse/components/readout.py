@@ -14,6 +14,10 @@ from finesse.parameter import model_parameter
 from finesse.detectors.compute.power import PD0Workspace, PD1Workspace, PD2Workspace
 from finesse.element import ModelElement
 
+from finesse.detectors.compute.quantum import (
+    QShot0Workspace,
+    QShotNWorkspace,
+)
 
 class ReadoutWorkspace(ConnectorWorkspace):
     pass
@@ -121,6 +125,21 @@ class ReadoutDC(Readout):
             ws.dc_node_id = sim.carrier.node_id(oinfo.nodes[0])
             ws.set_output_fn(pd0_DC_output)
             wss.append(ws)
+
+        if sim.signal:
+            oinfo = OutputInformation(
+                self.name + "_shot_noise",
+                (self.p1.i, ),
+                np.float64,
+                "W/rtHz",
+                None,
+                "ASD",
+                True,
+                False
+            )
+            wss.append(
+                QShot0Workspace(self, sim, False, output_info=oinfo)
+            )
 
         return wss
 
@@ -314,6 +333,20 @@ class ReadoutRF(Readout):
 
             wss.append(ws)
 
+        if sim.signal:
+            oinfo = OutputInformation(
+                self.name + "_shot_noise",
+                (self.p1.i, ),
+                np.float64,
+                "W/rtHz",
+                None,
+                "ASD",
+                True,
+                False
+            )
+            wss.append(
+                QShotNWorkspace(self, sim, 1, False, output_info=oinfo)
+            )
         return wss
 
     def _fill_matrix(self, ws):
