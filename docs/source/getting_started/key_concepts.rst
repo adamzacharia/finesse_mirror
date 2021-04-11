@@ -50,4 +50,5 @@ The simulation matrix
 
 |Finesse| uses a sparse matrices to perform the main simulation task.
 
-.. todo:: add description and DC, and signal matrices (and quantum?)
+.. todo:: probably the matrix part is not required here. This section should be limited to key concepts that a new user would need to run and understand an example. Internals such as the matrix can be handled elsewhere.
+

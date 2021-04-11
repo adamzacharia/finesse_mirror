@@ -1,5 +1,8 @@
 .. _plane_waves:
 
+Plane-wave optics
+=================
+
 .. toctree::
     :maxdepth: 2
 

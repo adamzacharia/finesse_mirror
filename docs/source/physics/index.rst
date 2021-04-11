@@ -1,5 +1,7 @@
-Mathematical description of light beams and optical components
---------------------------------------------------------------
+.. include:: /defs.hrst
+
+Physics of |Finesse|
+--------------------
 
 The following sections provide information about how the various aspects of an
 interferometer simulation are coded within the Finesse source code. The
@@ -22,6 +24,8 @@ is a straightforward extension of the plane wave analysis and makes use of the
 methods described
 
 .. toctree::
-    :maxdepth: 1
+   :maxdepth: 1
 
-    plane-waves/index
+   plane-waves/index
+   higher_order_modes/index
+   radiation_pressure/index

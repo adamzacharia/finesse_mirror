@@ -23,9 +23,9 @@
     :name: sec-usage
 
     getting_started/index
-    manual/index
     usage/index
     syntax/index
+    physics/index
     developer/index
 
 .. toctree::
