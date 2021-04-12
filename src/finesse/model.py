@@ -63,7 +63,7 @@ LOGGER = logging.getLogger(__name__)
 class PhaseConfig:
     ZERO_K00: bool
     ZERO_TEM00_GOUY: bool
-    SIMPLE_BS_PHASE_TRANS: bool
+    V2_TRANSMISSION_PHASE: bool
 
 
 class IOMatrix:
@@ -209,7 +209,7 @@ class Model:
         self.phase_config = PhaseConfig(
             ZERO_K00=True,
             ZERO_TEM00_GOUY=True,
-            SIMPLE_BS_PHASE_TRANS=True
+            V2_TRANSMISSION_PHASE=True
         )
 
         # beam tracing attributes

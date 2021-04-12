@@ -36,11 +36,11 @@ def model():
 @pytest.mark.parametrize("phi",(0, 1, 1130123.3))
 @pytest.mark.parametrize("flag",(True, False))
 def test_power_conservation(model, f, angle, nr, phi, flag):
-    model.phase_config.SIMPLE_BS_PHASE_TRANS = flag
+    model.phase_config.V2_TRANSMISSION_PHASE = flag
     model.i1.f = f
     model.BS.alpha = angle
     model.BS.phi = phi
     model.spaces.sX.nr = nr
     model.spaces.sY.nr = nr
     out = model.run()
-    assert_allclose(out["PREFL"] + out["PAS"], out["PIN"], rtol=1e-15, atol=1e-15)
+    assert_allclose(out["PREFL"] + out["PAS"], out["PIN"], rtol=1e-14, atol=1e-14)

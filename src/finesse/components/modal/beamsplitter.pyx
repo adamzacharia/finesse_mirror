@@ -329,34 +329,32 @@ cdef inline void beamsplitter_fill_optical_2_optical(
         frequency_info_t *freq,
         double r,
         double t,
-        double phi,
+        double phi_0,
         double alpha
     ):
     cdef double phase_shift_scaling = (1 + freq.f / ws.sim.model_data.f0)
     # Phase on reflection is not equal if nr1 != nr2 and AoI != 0
     # so the usual i on transmission phase no longer works.
-    # Uses N=-1, Eq.2.25 in Living Rev Relativ (2016) 19:3 DOI 10.1007/s41114-016-0002-8
     cdef double phi_r1, phi_r2, phi_t
     cdef complex_t _r1, _r2, _t0
-    if ws.sim.model_data.simple_bs_t_phase or ws.nr1 == ws.nr2:
+    if ws.sim.model_data.v2_transmission_phase or ws.nr1 == ws.nr2:
+        # old v2 phase on transmission
         # The usual i on transmission and reflections
         # are opposite phase on each side
-        phi_r1 = 2 * phi * ws.cos_alpha
-        phi_t = PI/2
-
-        _r1 = r * cexp(1j * phi_r1 * phase_shift_scaling)
+        phi_r1 = 2 * phi_0 * ws.cos_alpha * phase_shift_scaling
+        _r1 = r * cexp(1j * phi_r1)
         _r2 = conj(_r1)
-        _t0 = t * cexp(1j * phi_t)
+        _t0 = 1j * t
     else:
+        # Uses N=-1, Eq.2.25 in Living Rev Relativ (2016) 19:3 DOI 10.1007/s41114-016-0002-8
         # bs transmission phase depends on the reflectivity, refractive indices,
         # and angle of incidence
-        phi_r1 = 2 * phi * ws.cos_alpha
-        phi_r2 = -2 * phi * ws.cos_alpha_2
-        phi_t = 0.5 * (phi_r1 + phi_r2) + PI/2
-    
-        _r1 = r * cexp(1j * phi_r1 * phase_shift_scaling)
-        _r2 = r * cexp(1j * phi_r2 * phase_shift_scaling)
-        _t0 = t * cexp(1j * phi_t * phase_shift_scaling)
+        phi_r1 = 2 * phi_0 * ws.nr1 * ws.cos_alpha * phase_shift_scaling
+        phi_r2 = -2 * phi_0 * ws.nr2 * ws.cos_alpha_2 * phase_shift_scaling
+        phi_t = PI/2 + 0.5 * (phi_r1 + phi_r2)
+        _r1 = r * cexp(1j * phi_r1)
+        _r2 = r * cexp(1j * phi_r2)
+        _t0 = t * cexp(1j * phi_t)
 
     # reflections
     if conn.P1i_P2o[freq.index]:
