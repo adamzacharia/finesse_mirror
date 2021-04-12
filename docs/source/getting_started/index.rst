@@ -23,3 +23,4 @@ More worked examples can be found in the `examples folder <https://git.ligo.org/
     examples/4_geometrical_params
     examples/5_modulation
     examples/6_radiation_pressure
+    examples/7_homodyne

@@ -16,7 +16,7 @@ laser incident upon a two-mirror optical cavity. Measuring the reflected, transm
 and circulating power requires the use of three photodiodes - PD\ :sub:`refl`, PD\ :sub:`trans`
 and PD\ :sub:`circ`, respectively.
 
-.. figure:: ../images/fabry_perot.*
+.. figure:: images/fabry_perot_example1.*
     :align: center
     :width: 80%
 
