@@ -469,9 +469,9 @@ cdef class QShot0Workspace(DetectorWorkspace):
     def __init__(self, owner, sims, nsr, *, output_info=None):
         assert(sims.signal is not None)
         super().__init__(owner, sims, oinfo=output_info)
-        
-        self.dc_node_id = self.sim.carrier.node_id(output_info.nodes[0])
-        self.ac_node_id = self.sim.signal.node_id(output_info.nodes[0])
+
+        self.dc_node_id = self.sim.carrier.node_id(self.oinfo.nodes[0])
+        self.ac_node_id = self.sim.signal.node_id(self.oinfo.nodes[0])
         self.set_output_fn(qshot0_output)
 
         # As we're only doing 1 demodulation, we have a maximum of 2 signal frequencies for each
