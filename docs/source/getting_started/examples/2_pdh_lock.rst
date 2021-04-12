@@ -5,7 +5,7 @@ Example 2 - A Pound Drever Hall Lock
 In order to maintain the resonance conition,
 often optical resonators are locked.
 
-.. image:: fabry-perot.svg
+.. image:: images/fabry_perot.svg
 
 .. jupyter-execute::
 
