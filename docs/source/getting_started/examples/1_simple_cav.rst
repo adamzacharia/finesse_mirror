@@ -1,5 +1,5 @@
 .. _simple_example:
-.. include:: ../defs.hrst
+.. include:: ../../defs.hrst
 
 Example 1 - Simple Cavity
 --------------------------
@@ -87,7 +87,7 @@ Printing Model Information
 **************************
 
 There are three options for outputting a textual summary of the model.
-Firstly, a quick summary of the model can be retrieved by printing it:
+Firstly, printing the model directly gives the usual Python object information:
 
 .. jupyter-execute::
 
