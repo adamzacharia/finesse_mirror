@@ -2,8 +2,8 @@
 .. _beamsplitter:
 
 
-Coupling of light field amplitudes
-==================================
+Mirror and beamsplitter
+-----------------------
 
 Passive optical components, such as mirrors, beam splitters and lenses, can be described mathematically using linear coupling of light field amplitudes.
 
