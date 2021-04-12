@@ -13,7 +13,7 @@ from dataclasses import dataclass
 @total_ordering
 @dataclass(eq=True, frozen=True)
 class KatCoordinate:
-    """Coordinate supporting comparison operations."""
+    """Kat script file coordinate supporting comparison operations."""
 
     lineno: int
     index: int
@@ -38,6 +38,11 @@ class KatCoordinate:
 
 @dataclass(eq=True, frozen=True)
 class KatBounds:
+    """Kat script start and stop bounds.
+
+    This represents a block of text in a kat script file.
+    """
+
     start: KatCoordinate
     stop: KatCoordinate
 
@@ -86,8 +91,8 @@ class Addressable(metaclass=abc.ABCMeta):
     def script(self, bounds=None):
         """Get the script in the interval [start, stop).
 
-        Lines between `start` and `stop` with no tokens are yielded as empty lines. Gaps between
-        the columns spanned by tokens on the same line are yielded as spaces.
+        Lines between `start` and `stop` with no tokens are yielded as empty lines. Gaps
+        between the columns spanned by tokens on the same line are yielded as spaces.
         """
         if bounds is None:
             bounds = self.bounds
@@ -190,8 +195,9 @@ class KatFile(Addressable):
             return [""]
         lines = self.text.splitlines(True)
         if self.text.endswith("\n"):
-            # Add a last empty line because splitlines() ignores it, but it affects the file's stop
-            # position. See https://docs.python.org/3/library/stdtypes.html#str.splitlines.
+            # Add a last empty line because splitlines() ignores it, but it affects the
+            # file's stop position. See
+            # https://docs.python.org/3/library/stdtypes.html#str.splitlines.
             lines.append("")
         return lines
 
@@ -232,12 +238,13 @@ class KatFile(Addressable):
 class KatMetaToken(TokenContainer):
     """A token that may not map to a real token.
 
-    Meta tokens are employed by :class:`.KatTokenizer` when converting whitespace and newline tokens
-    (provided by :class:`.KatRawTokenizer`) used as delimiters into DELIMITER. The use of a single
-    meta token for DELIMITER in this case simplifies the parser rules.
+    Meta tokens are employed by :class:`.KatTokenizer` when converting whitespace and
+    newline tokens (provided by :class:`.KatRawTokenizer`) used as delimiters into
+    DELIMITER. The use of a single meta token for DELIMITER in this case simplifies the
+    parser rules.
 
-    By definition, the value of a meta token does not matter so the class doesn't support having
-    one.
+    By definition, the value of a meta token does not matter so the class doesn't
+    support having one.
     """
 
     lineno: int
@@ -474,6 +481,8 @@ class KatElement(ArgumentContainer, ExtraTokenContainer, KatScriptItem):
 
 @dataclass(eq=True)
 class KatFunction(ArgumentContainer, ExtraTokenContainer, KatScriptItem):
+    """Represents a parsed kat function statement and any corresponding arguments."""
+
     @property
     def name(self):
         """The token that represents the function name.
@@ -496,6 +505,8 @@ class KatFunction(ArgumentContainer, ExtraTokenContainer, KatScriptItem):
 
 @dataclass(eq=True)
 class KatKwarg(ExtraTokenContainer, TokenContainer):
+    """Represents a kat argument containing a key, value and '='."""
+
     key: KatToken
     value: Union[KatToken, KatFunction, KatExpression, KatGroupedExpression, KatArray]
 
@@ -523,6 +534,8 @@ class KatKwarg(ExtraTokenContainer, TokenContainer):
 
 @dataclass(eq=True)
 class KatExpression(ArgumentContainer, ExtraTokenContainer, TokenContainer):
+    """Represents a kat script expression."""
+
     operator: KatToken
 
     @property
@@ -543,6 +556,8 @@ class KatExpression(ArgumentContainer, ExtraTokenContainer, TokenContainer):
 
 @dataclass(eq=True)
 class KatGroupedExpression(ArgumentContainer, ExtraTokenContainer, TokenContainer):
+    """Represents a kat script expression group, i.e. `(<expression>)`."""
+
     @property
     def expression(self):
         return self.arguments[0]
@@ -553,12 +568,16 @@ class KatGroupedExpression(ArgumentContainer, ExtraTokenContainer, TokenContaine
 
 @dataclass(eq=True)
 class KatArray(ArgumentContainer, ExtraTokenContainer, TokenContainer):
+    """Represents a kat script array."""
+
     def __str__(self):
         return f"[{', '.join([str(argument) for argument in self.arguments])}]"
 
 
 @dataclass(eq=True)
 class KatNumericalArray(KatArray):
+    """Represents a kat script numerical array."""
+
     def __str__(self):
         return f"ndarray([{', '.join([str(argument) for argument in self.arguments])}])"
 

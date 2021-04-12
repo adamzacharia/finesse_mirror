@@ -1,3 +1,9 @@
+"""Kat script exceptions.
+
+These are special exceptions that add extra context-specific information when errors
+occur during parsing or unparsing.
+"""
+
 from itertools import chain
 from collections import defaultdict
 from ..exceptions import FinesseException
@@ -9,8 +15,8 @@ from .util import index_ranges, scriptsorted
 class KatParsingError(FinesseException):
     """An error during the parsing process.
 
-    This handles errors raised by the tokenizer, parser and builder. These are, confusingly,
-    collectively referred to as the "parser".
+    This handles errors raised by the tokenizer, parser and builder. These are,
+    confusingly, collectively referred to as the "parser".
     """
 
 
@@ -23,20 +29,21 @@ class KatScriptError(KatParsingError):
         The error or error message.
 
     container : :class:`.KatAddressable`
-        The kat script container, used to show lines before/after error lines if requested.
+        The kat script container, used to show lines before/after error lines if
+        requested.
 
     error_items : sequence of sequences of :class:`.ScriptLocation`
-        The error(s) to show. Each item of the topmost sequence should itself be an ordered sequence
-        of :class:`.ScriptLocation` objects in increasing order of depth. The last item is
-        considered to be where the error occurred, but the start and end lines (plus optional
-        buffer) of each of the other items are also shown.
+        The error(s) to show. Each item of the topmost sequence should itself be an
+        ordered sequence of :class:`.ScriptLocation` objects in increasing order of
+        depth. The last item is considered to be where the error occurred, but the start
+        and end lines (plus optional buffer) of each of the other items are also shown.
     """
 
     # Maximum number of unrelated lines to show before and after show items.
     MAX_BUFFER_LINES = 1
 
     def __init__(self, error, container, error_items):
-        # Store the passed data as attributes in case another exception wants to grab it.
+        # Store passed data as attributes in case another exception wants to grab it.
         self.error_msg = error
         self.container = container
         self.error_items = error_items
@@ -65,7 +72,8 @@ class KatScriptError(KatParsingError):
     def _marker_bounds(self):
         """Sequence of sorted marker coordinates without overlapping intervals.
 
-        The marker bounds are those of the final item in each item of :attr:`.error_items`.
+        The marker bounds are those of the final item in each item of
+        :attr:`.error_items`.
         """
         return self._dedup_bounds(
             scriptsorted(set(item.bounds for item in self._marker_items))
@@ -142,12 +150,12 @@ class KatScriptError(KatParsingError):
         for lineno, linechunks in self.chunkify().items():
             for bounds, is_error in linechunks:
                 if bounds.isempty():
-                    # Skip empty bounds, which might otherwise cause an empty extra line to appear
-                    # at the end of the error.
+                    # Skip empty bounds, which might otherwise cause an empty extra line
+                    # to appear at the end of the error.
                     continue
 
-                # Grab the first line (excluding newline character) since the bounds don't cross
-                # lines.
+                # Grab the first line (excluding newline character) since the bounds
+                # don't cross lines.
                 script = self.container.script_lines(bounds)
                 assert len(script) < 2
                 if script:
@@ -194,15 +202,16 @@ class KatScriptError(KatParsingError):
         return "\n".join(lines)
 
     def chunkify(self):
-        """Convert the error script into a dict of line numbers to (str, is_error) sequences.
+        """Convert the error script into a dict of line numbers to (str, is_error)
+        sequences.
 
-        Each (str, is_error) chunk contains a piece of the script specified in `error_items`, with
-        the `is_error` flag set depending on whether each error item appeared last in a
-        `error_items` sequence, which specifies that it is an error as opposed to just useful
-        related code.
+        Each (str, is_error) chunk contains a piece of the script specified in
+        `error_items`, with the `is_error` flag set depending on whether each error item
+        appeared last in a `error_items` sequence, which specifies that it is an error
+        as opposed to just useful related code.
         """
-        # Merge the error and marker bounds by starting coordinate, adding an extra flag to remember
-        # the type.
+        # Merge the error and marker bounds by starting coordinate, adding an extra flag
+        # to remember the type.
         bounds = sorted(
             [(bound, False) for bound in self._show_error_bounds()]
             + [(bound, True) for bound in self._marker_bounds()],

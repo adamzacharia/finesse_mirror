@@ -34,9 +34,9 @@ def parse_file(path, model=None, spec=None):
     Parameters
     ----------
     path : str or :py:class:`io.FileIO`
-        The path or file object to read kat script from. If an open file object is passed, it
-        will be read from and left open. If a path is passed, it will be opened, read from, then
-        closed.
+        The path or file object to read kat script from. If an open file object is
+        passed, it will be read from and left open. If a path is passed, it will be
+        opened, read from, then closed.
 
     model : :class:`.Model`, optional
         The Finesse model to add the parsed objects to. Defaults to a new, empty model.
@@ -68,8 +68,8 @@ def parse_legacy(text, model=None, ignored_blocks=None):
         The Finesse model to add the parsed objects to.
 
     ignored_blocks : list, optional
-        A list of names of ``FTBLOCK`` sections in the kat code to leave out of the model;
-        defaults to empty list.
+        A list of names of ``FTBLOCK`` sections in the kat code to leave out of the
+        model; defaults to empty list.
 
     Returns
     -------
@@ -82,9 +82,9 @@ def parse_legacy(text, model=None, ignored_blocks=None):
         # Newly-created models contain an fsig, so we need to account for that
         if len(model.elements) > 1:
             raise ValueError(
-                "Legacy parsing of extra commands with an existing model is unsupported. "
-                "Please switch to the new syntax, or only call 'parse_legacy' on a complete kat"
-                "file."
+                "Legacy parsing of extra commands with an existing model is "
+                "unsupported. Please switch to the new syntax, or only call "
+                "'parse_legacy' on a complete kat file."
             )
     parser = KatParser()
     return parser.parse(text, model=model, ignored_blocks=ignored_blocks)
@@ -96,16 +96,16 @@ def parse_legacy_file(path, model=None, ignored_blocks=None):
     Parameters
     ----------
     path : str or :py:class:`io.FileIO`
-        The path or file object to read kat script from. If an open file object is passed, it
-        will be read from and left open. If a path is passed, it will be opened, read from, then
-        closed.
+        The path or file object to read kat script from. If an open file object is
+        passed, it will be read from and left open. If a path is passed, it will be
+        opened, read from, then closed.
 
     model : :class:`.Model`
         The Finesse model to add the parsed objects to.
 
     ignored_blocks : list, optional
-        A list of names of ``FTBLOCK`` sections in the kat code to leave out of the model;
-        defaults to empty list.
+        A list of names of ``FTBLOCK`` sections in the kat code to leave out of the
+        model; defaults to empty list.
 
     Returns
     -------
@@ -118,9 +118,9 @@ def parse_legacy_file(path, model=None, ignored_blocks=None):
         # Newly-created models contain an fsig, so we need to account for that
         if len(model.elements) > 1:
             raise ValueError(
-                "Legacy parsing of extra commands with an existing model is unsupported. "
-                "Please switch to the new syntax, or only call 'parse_legacy' on a complete kat"
-                "file."
+                "Legacy parsing of extra commands with an existing model is "
+                "unsupported. Please switch to the new syntax, or only call "
+                "'parse_legacy' on a complete kat file."
             )
 
     parser = KatParser()

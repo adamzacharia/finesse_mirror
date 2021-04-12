@@ -74,16 +74,24 @@ A brief overview of the process is given below, with more details to be found in
 
    Replacing `<username>` with your username on the LIGO GitLab server.
 
-5. Create a new branch on your local copy to hold the additions / changes you want to contribute::
+5. Install the developer dependencies via pip::
+
+    pip install -r requirements-dev.txt
+
+6. Install the pre-commit hooks that will check your code for style errors when you commit::
+
+    pre-commit install
+
+7. Create a new branch on your local copy to hold the additions / changes you want to contribute::
 
     git checkout -b <feature-name> origin/master
 
    and start programming! **Note that you should never work in the** `master` **branch**.
 
-6. Work on this branch, on your machine, using Git to do the version control. Push any changes you have
+8. Work on this branch, on your machine, using Git to do the version control. Push any changes you have
    committed to your copy of the Finesse 3 repository::
 
     git push -u origin <feature-name>
 
-7. Once you are happy with the state of your changes, go to the webpage of your fork of the Finesse 3 repository
+9. Once you are happy with the state of your changes, go to the webpage of your fork of the Finesse 3 repository
    and click "Merge Request" to send these changes to the maintainers of Finesse for review.

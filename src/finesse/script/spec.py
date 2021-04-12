@@ -1,3 +1,9 @@
+"""Kat script specification.
+
+This defines supported kat script syntax and maps it to Finesse Python classes via
+adapters.
+"""
+
 import abc
 from difflib import get_close_matches
 import logging
@@ -153,8 +159,8 @@ class BaseSpec(metaclass=abc.ABCMeta):
     @property
     def directives(self):
         """All top level parser directives."""
-        # ChainMap yields in LIFO order so key order becomes elements, then commands, then analyses.
-        # This order is relied upon by :func:`.syntax`.
+        # ChainMap yields in LIFO order so key order becomes elements, then commands,
+        # then analyses. This order is relied upon by :func:`.syntax`.
         return ChainMap(self.analyses, self.commands, self.elements)
 
     @property
@@ -177,8 +183,9 @@ class BaseSpec(metaclass=abc.ABCMeta):
                     LOGGER.info(f"Overwriting existing '{alias}' with {adapter}")
                 else:
                     raise KeyError(
-                        f"'{alias}' from {adapter} already exists (provided by {mapping[alias]}). "
-                        f"If you intend to overwrite the existing definition, set overwrite=True."
+                        f"'{alias}' from {adapter} already exists (provided by "
+                        f"{mapping[alias]}). If you intend to overwrite the existing "
+                        f"definition, set overwrite=True."
                     )
 
             mapping[alias] = adapter
@@ -252,8 +259,8 @@ class BaseSpec(metaclass=abc.ABCMeta):
             The maximum number of matches to return.
 
         cutoff : float, optional
-            The cutoff below which to assume no match. This is the ratio as defined in the `Python
-            documentation
+            The cutoff below which to assume no match. This is the ratio as defined in
+            the `Python documentation
             <https://docs.python.org/3/library/difflib.html#difflib.SequenceMatcher.ratio>`__.
 
         Returns
@@ -274,9 +281,9 @@ class KatSpec(BaseSpec):
     `_DEFAULT_`) should not be modified after import.
     """
 
-    # List of default elements in (aliases, type, kwargs) form. :class:`.InstructionAdapter` objects
-    # are created for each element and the aliases are each mapped to their corresponding adapter.
-    # Order here does not matter.
+    # List of default elements in (aliases, type, kwargs) form.
+    # :class:`.InstructionAdapter` objects are created for each element and the aliases
+    # are each mapped to their corresponding adapter. Order here does not matter.
     _DEFAULT_ELEMENTS = [
         # Components.
         (
@@ -287,10 +294,11 @@ class KatSpec(BaseSpec):
             ("beam_splitter", "bs"),
             {"setter": components.Beamsplitter, "getter": components.Beamsplitter},
         ),
-        # Cavity's `build_last` flag is set because it implicitly depends on any nodes that appear
-        # in the path from its start port back to itself, so its dependencies cannot be determined
-        # by the time the first set of elements are built into the model. It is therefore moved to
-        # the second build pass by this flag.
+        # Cavity's `build_last` flag is set because it implicitly depends on any nodes
+        # that appear in the path from its start port back to itself, so its
+        # dependencies cannot be determined by the time the first set of elements are
+        # built into the model. It is therefore moved to the second build pass by this
+        # flag.
         (
             ("cavity", "cav"),
             {
@@ -401,10 +409,11 @@ class KatSpec(BaseSpec):
             {"setter": detectors.FieldScanLine, "getter": detectors.FieldScanLine},
         ),
         ("fpx", {"setter": detectors.FieldPixel, "getter": detectors.FieldPixel}),
-        # Gouy's `build_last` flag is set because it implicitly depends on any nodes that appear
-        # in the path from its start port back to itself, so its dependencies cannot be determined
-        # by the time the first set of elements are built into the model. It is therefore moved to
-        # the second build pass by this flag.
+        # Gouy's `build_last` flag is set because it implicitly depends on any nodes
+        # that appear in the path from its start port back to itself, so its
+        # dependencies cannot be determined by the time the first set of elements are
+        # built into the model. It is therefore moved to the second build pass by this
+        # flag.
         (
             "gouy",
             {"setter": detectors.Gouy, "getter": detectors.Gouy, "build_last": True},
@@ -522,8 +531,8 @@ class KatSpec(BaseSpec):
     _DEFAULT_COMMANDS = [
         (
             # Fsig.
-            # This technically sets a component (:class:`.finesse.frequency.Fsig`), but it's always
-            # present in models so this is instead implemented as a command.
+            # This technically sets a component (:class:`.finesse.frequency.Fsig`), but
+            # it's always present in models so this is instead implemented as a command.
             "fsig",
             {"setter": _set_fsig, "getter": _FsigGetterProxy(), "singular": True},
         ),
@@ -596,7 +605,10 @@ class KatSpec(BaseSpec):
         ("plot", {"setter": actions.Plot, "getter": actions.Plot}),
         ("print", {"setter": actions.Printer, "getter": actions.Printer}),
         ("run_locks", {"setter": actions.RunLocks, "getter": actions.RunLocks}),
-        ("noise_projection", {"setter": actions.NoiseProjection, "getter": actions.NoiseProjection}),
+        (
+            "noise_projection",
+            {"setter": actions.NoiseProjection, "getter": actions.NoiseProjection},
+        ),
         ("print_model", {"setter": actions.PrintModel, "getter": actions.PrintModel}),
         (
             "print_model_attr",

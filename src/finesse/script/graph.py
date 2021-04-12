@@ -1,3 +1,5 @@
+"""Graph represening a parsed kat script file."""
+
 # Can remove once Finesse requires at least Python 3.9.
 from __future__ import annotations
 
@@ -29,8 +31,8 @@ class KatNodeType(Flag):
     # Dependent types.
     DEPENDENT_NODES = PARAMETER | PARAMETER_REFERENCE
 
-    # Nodes that don't have any further (incoming) dependencies. The compiler and generator terminal
-    # nodes are slightly different due to the handling of references.
+    # Nodes that don't have any further (incoming) dependencies. The compiler and
+    # generator terminal nodes are slightly different due to the handling of references.
     COMPILER_TERMINAL_NODES = VALUE | KEYWORD
     GENERATOR_TERMINAL_NODES = (
         VALUE | KEYWORD | CONSTANT | PARAMETER | PARAMETER_REFERENCE
@@ -71,7 +73,8 @@ class KatGraph(nx.DiGraph):
         return graph
 
     def _node_view(self, nodes, data=False, default=None):
-        """Return a node view in the same way that calling :class:`nx.DiGraph.nodes` would."""
+        """Return a node view in the same way that calling :class:`nx.DiGraph.nodes`
+        would."""
         nodegraph = self.subgraph(nodes)
         if data is False:
             return nodegraph.nodes
@@ -139,7 +142,8 @@ class KatGraph(nx.DiGraph):
 
     def root_directive_nodes(self, **kwargs):
         # Return nodes that are a DIRECTIVE_NODES type but don't have outgoing edges
-        # (dependencies) of type ARGUMENT which would indicate they are not a root directive.
+        # (dependencies) of type ARGUMENT which would indicate they are not a root
+        # directive.
         return self.in_edge_source_nodes_by_edge_type(
             self.ROOT_NODE_NAME, KatEdgeType.ARGUMENT, **kwargs
         )
@@ -172,8 +176,8 @@ class KatGraph(nx.DiGraph):
     def is_independent(self, node):
         """Check if the node has no external dependencies.
 
-        A node is independent if it is a terminal type or if its arguments have no non-argument
-        incoming edges.
+        A node is independent if it is a terminal type or if its arguments have no non-
+        argument incoming edges.
         """
         if dependencies := self.dependent_argument_nodes(node):
             return all(self.is_independent(dep) for dep in dependencies)
@@ -181,30 +185,6 @@ class KatGraph(nx.DiGraph):
         if node_type not in KatNodeType.COMPILER_TERMINAL_NODES or self.in_edges(node):
             return False
         return True
-
-    def _inclusive_descendants(self, node):
-        """The descendant nodes of `node`, including `node` if it is part of a cycle.
-
-        This is a modified version of
-        :func:`networkx.algorithms.shortest_paths.unweighted.single_source_shortest_path_length`.
-        """
-        seen = set()
-        nextlevel = set(self.adj[node])
-        n = len(self.adj)
-        while nextlevel:
-            thislevel = nextlevel
-            nextlevel = set()
-            found = []
-            for v in thislevel:
-                if v not in seen:
-                    seen.add(v)
-                    found.append(v)
-                    yield v
-            if len(seen) == n:
-                return
-            for v in found:
-                nextlevel.update(self.adj[v])
-        del seen
 
     @classmethod
     def item_node_name(cls, name, parent_path):
