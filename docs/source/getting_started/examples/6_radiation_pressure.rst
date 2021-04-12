@@ -34,7 +34,7 @@ The |Finesse| Model
     s s1 l1.p1 m1.p1
     m m1 R=1 T=0
 
-    # Define a pendulum to our mirror, with a z-motion resonance at 10Hz
+    # Define a pendulum for our mirror, with a z-motion resonance at 10Hz
     # and Q factor of 1000
     pendulum sus1 m1.mech mass=1 fz=10 Qz=1000
 
