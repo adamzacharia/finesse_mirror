@@ -2454,7 +2454,7 @@ class BeamTraceSolution(BaseSolution):
             return all_trees
 
         if self.__forest is None:  # Drawing a full model beam trace
-            forest = nodes[0]._model._trace_forest.forest
+            forest = nodes[0]._model.trace_forest.forest
         else:  # Drawing a custom forest, e.g. from a single cavity trace
             forest = self.__forest
 

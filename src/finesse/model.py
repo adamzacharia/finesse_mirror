@@ -207,13 +207,11 @@ class Model:
         self.alternate_name_map = {}
 
         self.phase_config = PhaseConfig(
-            ZERO_K00=True,
-            ZERO_TEM00_GOUY=True,
-            V2_TRANSMISSION_PHASE=True
+            ZERO_K00=True, ZERO_TEM00_GOUY=True, V2_TRANSMISSION_PHASE=True
         )
 
         # beam tracing attributes
-        self._trace_forest = ctracer.TraceForest(self)
+        self.__trace_forest = ctracer.TraceForest(self)
         self._rebuild_trace_forest = True
         self.__gauss_commands = {}
         self.__last_trace = None
@@ -325,10 +323,10 @@ class Model:
         # fields to exclude from copying straight away
         # -> see below for cavities
         # -> TraceForest instances are non-copyable by design so
-        #    new model must rebuild its _trace_forest by itself
+        #    new model must rebuild its trace_forest by itself
         exclude = [
             "_Model__cavities",
-            "_trace_forest",
+            "_Model__trace_forest",
         ]
         sdict = {}
         for k, v in self.__dict__.items():
@@ -370,7 +368,7 @@ class Model:
             filter_edge=lambda i, o: new.network[i][o]["coupling_type"]
             == CouplingType.OPTICAL_TO_OPTICAL,
         )
-        new._trace_forest = ctracer.TraceForest(new)
+        new.__trace_forest = ctracer.TraceForest(new)
         new._rebuild_trace_forest = True
         new.__last_trace = None
 
@@ -942,6 +940,37 @@ class Model:
         # Sort in order of descending priority and ensure dependencies
         # with equal priority are sorted alphabetically by name
         self.__trace_order.sort(key=lambda x: (-x.priority, x.name))
+
+    @property
+    def trace_forest(self):
+        """The :class:`.TraceForest` instance held by the model.
+
+        This is a representation of the beam tracing paths from each dependency which takes
+        on a form corresponding to the last call to :meth:`.Model.beam_trace`. See the
+        documentation for :class:`.TraceForest` itself for details on what exactly this
+        object is, and the various methods and properties it exposes.
+
+        .. hint::
+
+            Most of the time users will not need to touch this property as it is generally
+            just used internally. Beam tracing functionality should instead be used via
+            the carefully designed interfaces, i.e: :meth:`.Model.beam_trace` for full model
+            beam traces, :meth:`.Model.propagate_beam` for propagating an arbitrary beam
+            through a path etc. See :mod:`.tracing.tools` for details on various beam tracing
+            tools.
+
+            Despite the above, it *can* sometimes be useful to query this property to get a visual
+            representation of how the beam tracing paths look in your model. To do this one
+            can simply print the return of this property, i.e.::
+
+                print(model.trace_forest)
+
+            to get a forest-like structure of all the beam tracing trees which represent the
+            current state (as of the last :meth:`.Model.beam_trace` call) of the model.
+
+        :getter: The :class:`.TraceForest` object associated with this model. Read-only.
+        """
+        return self.__trace_forest
 
     @contextmanager
     def sim_trace_config_manager(self, **kwargs):
@@ -2585,7 +2614,7 @@ class Model:
         trace = self.beam_trace(store=False, **kwargs)
 
         mismatches = {}
-        couplings = self._trace_forest.find_potential_mismatch_couplings()
+        couplings = self.trace_forest.find_potential_mismatch_couplings()
 
         # No mode mismatch couplings present
         if not couplings:
@@ -3181,20 +3210,20 @@ class Model:
         #  - the symmetric flag has changed since the last plant
         #  - or the tracing priority has changed
         self._rebuild_trace_forest |= (
-            self._trace_forest.symmetric != symmetric
-            or self._trace_forest.dependencies != order
+            self.trace_forest.symmetric != symmetric
+            or self.trace_forest.dependencies != order
         )
         if self._rebuild_trace_forest:
             LOGGER.info(
                 "Re-planting the model trace forest with dependency order: %s",
                 [d.name for d in order],
             )
-            self._trace_forest.symmetric = symmetric
-            self._trace_forest.plant(order)
-            LOGGER.info("Planted the full model trace forest: %s", self._trace_forest)
+            self.trace_forest.symmetric = symmetric
+            self.trace_forest.plant(order)
+            LOGGER.info("Planted the full model trace forest: %s", self.trace_forest)
             self._rebuild_trace_forest = False
 
-        trace_results = self._trace_forest.full_beam_trace()
+        trace_results = self.trace_forest.full_beam_trace()
         trace = BeamTraceSolution(solution_name, trace_results)
 
         LOGGER.debug("\n%s", trace)

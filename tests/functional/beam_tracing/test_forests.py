@@ -1,5 +1,6 @@
-"""Testing the structure of TraceForests built for beam tracing routines. These
-form the core of all beam tracing code so simply testing that these are structured
+"""Testing the structure of TraceForests built for beam tracing routines.
+
+These form the core of all beam tracing code so simply testing that these are structured
 correctly is enough to check beam tracing itself in most cases.
 """
 
@@ -27,8 +28,8 @@ def fp_cavity_script():
 
 
 def test_fp_single_cavity_forest(model, fp_cavity_script):
-    """Check forest structure for simple FP cavity file with single Cavity object
-    as dependency."""
+    """Check forest structure for simple FP cavity file with single Cavity object as
+    dependency."""
     model.parse(fp_cavity_script)
     model.parse("cav FP ITM.p2")
 
@@ -44,9 +45,9 @@ def test_fp_single_cavity_forest(model, fp_cavity_script):
 
     forest = [internal_cav_tree, external_tree_out, external_tree_back]
 
-    assert len(forest) == len(model._trace_forest.forest)
+    assert len(forest) == len(model.trace_forest.forest)
 
-    for tree, ttree in zip(forest, model._trace_forest.forest):
+    for tree, ttree in zip(forest, model.trace_forest.forest):
         assert_trace_trees_equal(tree, ttree)
 
 
@@ -64,9 +65,9 @@ def test_fp_single_gauss_at_laser_forest(model, fp_cavity_script):
 
     forest = [gauss_tree]
 
-    assert len(forest) == len(model._trace_forest.forest)
+    assert len(forest) == len(model.trace_forest.forest)
 
-    for tree, ttree in zip(forest, model._trace_forest.forest):
+    for tree, ttree in zip(forest, model.trace_forest.forest):
         assert_trace_trees_equal(tree, ttree)
 
 
@@ -87,16 +88,18 @@ def test_fp_single_gauss_at_laser_reversed_forest(model, fp_cavity_script):
 
     forest = [gauss_tree_single, gauss_tree_forward]
 
-    assert len(forest) == len(model._trace_forest.forest)
+    assert len(forest) == len(model.trace_forest.forest)
 
-    for tree, ttree in zip(forest, model._trace_forest.forest):
+    for tree, ttree in zip(forest, model.trace_forest.forest):
         assert_trace_trees_equal(tree, ttree)
 
 
 def test_fp_cavity_with_laser_gauss_forest__implicit_order(model, fp_cavity_script):
-    """Check forest structure for simple FP cavity file with Gauss object,
-    positioned at Laser output, and Cavity object as dependencies. No
-    tracing priorities given, using implicit ordering."""
+    """Check forest structure for simple FP cavity file with Gauss object, positioned at
+    Laser output, and Cavity object as dependencies.
+
+    No tracing priorities given, using implicit ordering.
+    """
     model.parse(fp_cavity_script)
     model.parse(
         """
@@ -121,16 +124,18 @@ def test_fp_cavity_with_laser_gauss_forest__implicit_order(model, fp_cavity_scri
 
     forest = [internal_cav_tree, external_tree_out, gauss_tree]
 
-    assert len(forest) == len(model._trace_forest.forest)
+    assert len(forest) == len(model.trace_forest.forest)
 
-    for tree, ttree in zip(forest, model._trace_forest.forest):
+    for tree, ttree in zip(forest, model.trace_forest.forest):
         assert_trace_trees_equal(tree, ttree)
 
 
 def test_fp_cavity_with_laser_gauss_forest__explicit_order(model, fp_cavity_script):
-    """Check forest structure for simple FP cavity file with Gauss object,
-    positioned at Laser output, and Cavity object as dependencies. Set
-    Gauss object as highest priority."""
+    """Check forest structure for simple FP cavity file with Gauss object, positioned at
+    Laser output, and Cavity object as dependencies.
+
+    Set Gauss object as highest priority.
+    """
     model.parse(fp_cavity_script)
     model.parse(
         """
@@ -155,9 +160,9 @@ def test_fp_cavity_with_laser_gauss_forest__explicit_order(model, fp_cavity_scri
 
     forest = [internal_cav_tree, gauss_tree, external_tree_out]
 
-    assert len(forest) == len(model._trace_forest.forest)
+    assert len(forest) == len(model.trace_forest.forest)
 
-    for tree, ttree in zip(forest, model._trace_forest.forest):
+    for tree, ttree in zip(forest, model.trace_forest.forest):
         assert_trace_trees_equal(tree, ttree)
 
 
@@ -175,16 +180,18 @@ def test_fp_single_gauss_at_back_of_cavity(model, fp_cavity_script):
 
     forest = [gauss_tree]
 
-    assert len(forest) == len(model._trace_forest.forest)
+    assert len(forest) == len(model.trace_forest.forest)
 
-    for tree, ttree in zip(forest, model._trace_forest.forest):
+    for tree, ttree in zip(forest, model.trace_forest.forest):
         assert_trace_trees_equal(tree, ttree)
 
 
 def test_fp_cavity_with_gauss_at_back(model, fp_cavity_script):
-    """Check forest structure for simple FP cavity file with Gauss object,
-    positioned at rear of cavity, and Cavity object as dependencies. No
-    tracing priorities given, using implicit ordering."""
+    """Check forest structure for simple FP cavity file with Gauss object, positioned at
+    rear of cavity, and Cavity object as dependencies.
+
+    No tracing priorities given, using implicit ordering.
+    """
     model.parse(fp_cavity_script)
     model.parse(
         """
@@ -209,15 +216,15 @@ def test_fp_cavity_with_gauss_at_back(model, fp_cavity_script):
 
     forest = [internal_cav_tree, external_tree_back, gauss_tree]
 
-    assert len(forest) == len(model._trace_forest.forest)
+    assert len(forest) == len(model.trace_forest.forest)
 
-    for tree, ttree in zip(forest, model._trace_forest.forest):
+    for tree, ttree in zip(forest, model.trace_forest.forest):
         assert_trace_trees_equal(tree, ttree)
 
 
 def test_fp_cavity_with_gauss_in_cavity_logs_error(model, fp_cavity_script, caplog):
-    """Test that putting a Gauss object inside a Cavity path logs an error and
-    continues without Gauss."""
+    """Test that putting a Gauss object inside a Cavity path logs an error and continues
+    without Gauss."""
     model.parse(fp_cavity_script)
     model.parse(
         """
@@ -241,15 +248,15 @@ def test_fp_cavity_with_gauss_in_cavity_logs_error(model, fp_cavity_script, capl
 
     forest = [internal_cav_tree, external_tree_out, external_tree_back]
 
-    assert len(forest) == len(model._trace_forest.forest)
+    assert len(forest) == len(model.trace_forest.forest)
 
-    for tree, ttree in zip(forest, model._trace_forest.forest):
+    for tree, ttree in zip(forest, model.trace_forest.forest):
         assert_trace_trees_equal(tree, ttree)
 
 
 def test_fp_single_cavity_unstable_raises_exception(model, fp_cavity_script):
-    """Test that Fabry-Perot cavity file with cavity unstable
-    raises BeamTraceException."""
+    """Test that Fabry-Perot cavity file with cavity unstable raises
+    BeamTraceException."""
     model.parse(fp_cavity_script)
     model.elements["CAV"].L = 20
     model.parse("cav FP ITM.p2")
@@ -259,8 +266,8 @@ def test_fp_single_cavity_unstable_raises_exception(model, fp_cavity_script):
 
 
 def test_fp_gauss_at_laser_and_unstable_cavity_forest(model, fp_cavity_script, caplog):
-    """Check forest structure for simple FP cavity file with Gauss object,
-    positioned at Laser output, as dependency and an unstable cavity."""
+    """Check forest structure for simple FP cavity file with Gauss object, positioned at
+    Laser output, as dependency and an unstable cavity."""
     model.parse(fp_cavity_script)
     model.elements["CAV"].L = 20
     model.parse(
@@ -281,9 +288,9 @@ def test_fp_gauss_at_laser_and_unstable_cavity_forest(model, fp_cavity_script, c
 
     forest = [gauss_tree]
 
-    assert len(forest) == len(model._trace_forest.forest)
+    assert len(forest) == len(model.trace_forest.forest)
 
-    for tree, ttree in zip(forest, model._trace_forest.forest):
+    for tree, ttree in zip(forest, model.trace_forest.forest):
         assert_trace_trees_equal(tree, ttree)
 
 
@@ -313,8 +320,10 @@ def michelson_fp_script():
 
 
 def test_mfp_forest_xy_arm_cavities__implicit_order(model, michelson_fp_script):
-    """Check forest structure for Michelson with both ARM cavities. No priorities
-    given so using implicit order."""
+    """Check forest structure for Michelson with both ARM cavities.
+
+    No priorities given so using implicit order.
+    """
     model.parse(michelson_fp_script)
     model.parse(
         """
@@ -354,15 +363,17 @@ def test_mfp_forest_xy_arm_cavities__implicit_order(model, michelson_fp_script):
         external_Ycav_back,
     ]
 
-    assert len(forest) == len(model._trace_forest.forest)
+    assert len(forest) == len(model.trace_forest.forest)
 
-    for tree, ttree in zip(forest, model._trace_forest.forest):
+    for tree, ttree in zip(forest, model.trace_forest.forest):
         assert_trace_trees_equal(tree, ttree)
 
 
 def test_mfp_forest_xy_arm_cavities__explicit_order(model, michelson_fp_script):
-    """Check forest structure for Michelson with both ARM cavities. Set YARM
-    as highest priority."""
+    """Check forest structure for Michelson with both ARM cavities.
+
+    Set YARM as highest priority.
+    """
     model.parse(michelson_fp_script)
     model.parse(
         """
@@ -402,15 +413,15 @@ def test_mfp_forest_xy_arm_cavities__explicit_order(model, michelson_fp_script):
         external_Xcav_back,
     ]
 
-    assert len(forest) == len(model._trace_forest.forest)
+    assert len(forest) == len(model.trace_forest.forest)
 
-    for tree, ttree in zip(forest, model._trace_forest.forest):
+    for tree, ttree in zip(forest, model.trace_forest.forest):
         assert_trace_trees_equal(tree, ttree)
 
 
 def test_mfp_forest_gauss_laser(model, michelson_fp_script):
-    """Check forest structure for Michelson with neither ARM cavity, but single
-    gauss at laser output."""
+    """Check forest structure for Michelson with neither ARM cavity, but single gauss at
+    laser output."""
     model.parse(michelson_fp_script)
     model.parse("gauss gL0 L0.p1.o w0=1.2m z=-1.2")
     model.beam_trace()
@@ -427,17 +438,20 @@ def test_mfp_forest_gauss_laser(model, michelson_fp_script):
         gauss_bs_branch_tree,
     ]
 
-    assert len(forest) == len(model._trace_forest.forest)
+    assert len(forest) == len(model.trace_forest.forest)
 
-    for tree, ttree in zip(forest, model._trace_forest.forest):
+    for tree, ttree in zip(forest, model.trace_forest.forest):
         assert_trace_trees_equal(tree, ttree)
 
 
 def test_mfp_forest_xy_arm_cavities_gauss_laser__implicit_order(
     model, michelson_fp_script
 ):
-    """Check forest structure for Michelson with both ARM cavities and a gauss
-    at the laser. No priorities given so using implicit order."""
+    """Check forest structure for Michelson with both ARM cavities and a gauss at the
+    laser.
+
+    No priorities given so using implicit order.
+    """
     model.parse(michelson_fp_script)
     model.parse(
         """
@@ -488,17 +502,20 @@ def test_mfp_forest_xy_arm_cavities_gauss_laser__implicit_order(
         gauss_tree,
     ]
 
-    assert len(forest) == len(model._trace_forest.forest)
+    assert len(forest) == len(model.trace_forest.forest)
 
-    for tree, ttree in zip(forest, model._trace_forest.forest):
+    for tree, ttree in zip(forest, model.trace_forest.forest):
         assert_trace_trees_equal(tree, ttree)
 
 
 def test_mfp_forest_xy_arm_cavities_gauss_laser__explicit_order1(
     model, michelson_fp_script
 ):
-    """Check forest structure for Michelson with both ARM cavities and a gauss
-    at the laser. Gauss has higher priority than both cavities."""
+    """Check forest structure for Michelson with both ARM cavities and a gauss at the
+    laser.
+
+    Gauss has higher priority than both cavities.
+    """
     model.parse(michelson_fp_script)
     model.parse(
         """
@@ -537,18 +554,20 @@ def test_mfp_forest_xy_arm_cavities_gauss_laser__explicit_order1(
         gauss_bs_branch_tree,
     ]
 
-    assert len(forest) == len(model._trace_forest.forest)
+    assert len(forest) == len(model.trace_forest.forest)
 
-    for tree, ttree in zip(forest, model._trace_forest.forest):
+    for tree, ttree in zip(forest, model.trace_forest.forest):
         assert_trace_trees_equal(tree, ttree)
 
 
 def test_mfp_forest_xy_arm_cavities_gauss_laser__explicit_order2(
     model, michelson_fp_script
 ):
-    """Check forest structure for Michelson with both ARM cavities and a gauss
-    at the laser. XARM cavity has highest priority, followed by Gauss then YARM
-    last as implicit."""
+    """Check forest structure for Michelson with both ARM cavities and a gauss at the
+    laser.
+
+    XARM cavity has highest priority, followed by Gauss then YARM last as implicit.
+    """
     model.parse(michelson_fp_script)
     model.parse(
         """
@@ -594,15 +613,17 @@ def test_mfp_forest_xy_arm_cavities_gauss_laser__explicit_order2(
         external_Ycav_out,
     ]
 
-    assert len(forest) == len(model._trace_forest.forest)
+    assert len(forest) == len(model.trace_forest.forest)
 
-    for tree, ttree in zip(forest, model._trace_forest.forest):
+    for tree, ttree in zip(forest, model.trace_forest.forest):
         assert_trace_trees_equal(tree, ttree)
 
 
 def test_mfp_forest_only_xarm(model, michelson_fp_script):
-    """Check forest structure for Michelson with only XARM cavity. This tests
-    that branching at beam splitters --- from BS.p1 -> yarm branch."""
+    """Check forest structure for Michelson with only XARM cavity.
+
+    This tests that branching at beam splitters --- from BS.p1 -> yarm branch.
+    """
     model.parse(michelson_fp_script)
     model.parse(
         """
@@ -630,15 +651,17 @@ def test_mfp_forest_only_xarm(model, michelson_fp_script):
         branch_to_yarm_tree,
     ]
 
-    assert len(forest) == len(model._trace_forest.forest)
+    assert len(forest) == len(model.trace_forest.forest)
 
-    for tree, ttree in zip(forest, model._trace_forest.forest):
+    for tree, ttree in zip(forest, model.trace_forest.forest):
         assert_trace_trees_equal(tree, ttree)
 
 
 def test_mfp_forest_only_yarm(model, michelson_fp_script):
-    """Check forest structure for Michelson with only YARM cavity. This tests
-    that branching at beam splitters --- from BS.p4 -> xarm branch."""
+    """Check forest structure for Michelson with only YARM cavity.
+
+    This tests that branching at beam splitters --- from BS.p4 -> xarm branch.
+    """
     model.parse(michelson_fp_script)
     model.parse(
         """
@@ -666,9 +689,9 @@ def test_mfp_forest_only_yarm(model, michelson_fp_script):
         branch_to_xarm_tree,
     ]
 
-    assert len(forest) == len(model._trace_forest.forest)
+    assert len(forest) == len(model.trace_forest.forest)
 
-    for tree, ttree in zip(forest, model._trace_forest.forest):
+    for tree, ttree in zip(forest, model.trace_forest.forest):
         assert_trace_trees_equal(tree, ttree)
 
 
@@ -691,8 +714,8 @@ def linear_coupled_cav_script():
 
 
 def test_linear_coupled_cavity_implicit_ordering(model, linear_coupled_cav_script):
-    """Test a linear coupled cavity forest structure for two sub-cavities defined
-    with implicit trace ordering."""
+    """Test a linear coupled cavity forest structure for two sub-cavities defined with
+    implicit trace ordering."""
     model.parse(linear_coupled_cav_script)
     model.parse(
         """
@@ -719,15 +742,15 @@ def test_linear_coupled_cavity_implicit_ordering(model, linear_coupled_cav_scrip
         external_sub2_out,
     ]
 
-    assert len(forest) == len(model._trace_forest.forest)
+    assert len(forest) == len(model.trace_forest.forest)
 
-    for tree, ttree in zip(forest, model._trace_forest.forest):
+    for tree, ttree in zip(forest, model.trace_forest.forest):
         assert_trace_trees_equal(tree, ttree)
 
 
 def test_linear_coupled_cavity_explicit_ordering(model, linear_coupled_cav_script):
-    """Test a linear coupled cavity forest structure for two sub-cavities defined
-    with explicit trace ordering."""
+    """Test a linear coupled cavity forest structure for two sub-cavities defined with
+    explicit trace ordering."""
     model.parse(linear_coupled_cav_script)
     model.parse(
         """
@@ -754,9 +777,9 @@ def test_linear_coupled_cavity_explicit_ordering(model, linear_coupled_cav_scrip
         external_sub1_back,
     ]
 
-    assert len(forest) == len(model._trace_forest.forest)
+    assert len(forest) == len(model.trace_forest.forest)
 
-    for tree, ttree in zip(forest, model._trace_forest.forest):
+    for tree, ttree in zip(forest, model.trace_forest.forest):
         assert_trace_trees_equal(tree, ttree)
 
 

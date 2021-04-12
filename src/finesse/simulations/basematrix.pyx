@@ -1187,7 +1187,7 @@ cdef class CarrierSignalMatrixSimulation:
 
     cdef TraceForest _initialise_contingent_forest(self, tuple unstable_cavities):
         cdef TraceForest contingent_forest = TraceForest(self.model)
-        cdef TraceForest model_trace_forest = self.model._trace_forest
+        cdef TraceForest model_trace_forest = self.model.trace_forest
         cdef list order = model_trace_forest.dependencies.copy()
         for uc in unstable_cavities:
             order.remove(uc)
@@ -1503,7 +1503,7 @@ cdef class CarrierSignalMatrixSimulation:
                 self.model.sim_trace_config,
             )
             self.model.beam_trace(**self.model.sim_trace_config)
-            model_trace_forest = self.model._trace_forest
+            model_trace_forest = self.model.trace_forest
             self.retrace = self.model.retrace
             self.trace = <NodeBeamParam*> calloc(len(optical_nodes), sizeof(NodeBeamParam))
             if not self.trace:
