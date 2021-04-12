@@ -1,4 +1,8 @@
-"""Kat script to Finesse object adapters."""
+"""Kat script to Finesse object adapters.
+
+Adapters provide various useful information to the kat script compiler about Finesse
+objects, and vice versa for the kat script generator.
+"""
 
 import abc
 import inspect

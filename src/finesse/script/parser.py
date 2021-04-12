@@ -1,13 +1,13 @@
 """Kat parser to convert tokens to productions.
 
-This is a recursive descent parser, providing unlimited lookahead capabilities to allow arbitrary
-context-free grammars to be parsed. The implementation of memoization makes it a *packrat* parser
-which runs in linear time at the expense of potentially unlimited memory use. In practice memory use
-is limited by the simplicity of typical kat scripts (e.g. expressions don't tend to have many
-subexpressions).
+This is a recursive descent parser, providing unlimited lookahead capabilities to allow
+arbitrary context-free grammars to be parsed. The implementation of memoization makes it
+a *packrat* parser which runs in linear time at the expense of potentially unlimited
+memory use. In practice memory use is limited by the simplicity of typical kat scripts
+(e.g. expressions don't tend to have many subexpressions).
 
-This is inspired by Python's PEG parser, used as of 3.9. Some introductory information can be found
-in `this series of blog posts
+This is inspired by Python's PEG parser, used as of 3.9. Some introductory information
+can be found in `this series of blog posts
 <https://medium.com/@gvanrossum_83706/peg-parsing-series-de5d41b2ed60>`__.
 
 Sean Leavey <sean.leavey@ligo.org>
@@ -35,9 +35,9 @@ LOGGER = logging.getLogger(__name__)
 class KatParser:
     """Kat script parser.
 
-    This uses so-called *packrat* parsing to reduce, via productions, tokens yielded from a token
-    stream generated from an input file or string to :class:`.KatStatement` objects containing the
-    associated :class:`tokens <.Token>`.
+    This uses so-called *packrat* parsing to reduce, via productions, tokens yielded
+    from a token stream generated from an input file or string to :class:`.KatStatement`
+    objects containing the associated :class:`tokens <.Token>`.
     """
 
     def __init__(self):
@@ -609,8 +609,8 @@ class KatParser:
         pos = self.mark()
 
         # value -> array
-        # Should be above `expr` so arrays that aren't part of expressions stay as lists instead of
-        # get converted into ndarrays.
+        # Should be above `expr` so arrays that aren't part of expressions stay as lists
+        # instead of get converted into ndarrays.
         if (array := self.expect_production("array", multiline)) is not None:
             return array
 
@@ -796,7 +796,8 @@ class KatParser:
     def expr4(self, multiline, whitespace):
         """Parentheses, functions, references, names and numbers.
 
-        Names are allowed here to support keywords and copy-/read-by-value parameters like l1.P.
+        Names are allowed here to support keywords and copy-/read-by-value parameters
+        like l1.P.
         """
         pos = self.mark()
 
@@ -906,8 +907,8 @@ class KatParser:
         pos = self.mark()
 
         # array_value -> array
-        # Should be above `expr` so arrays that aren't part of expressions stay as lists instead of
-        # get converted into ndarrays.
+        # Should be above `expr` so arrays that aren't part of expressions stay as lists
+        # instead of get converted into ndarrays.
         if (array := self.expect_production("array", multiline)) is not None:
             return array
 
@@ -930,8 +931,8 @@ class KatParser:
     def invalid_script_line(self):
         pos = self.mark()
 
-        # Check for positional arguments specified after keyword arguments in inline statements.
-        # Multiline statements are checked elsewhere.
+        # Check for positional arguments specified after keyword arguments in inline
+        # statements. Multiline statements are checked elsewhere.
         if (
             True
             and self.loop("script_line_empty", False) is not None
@@ -949,8 +950,8 @@ class KatParser:
         self.reset(pos)
 
         # Invalid parameter.
-        # This has to be located here because we want the above rules to first check for NEWLINE,
-        # to avoid matching valid elements.
+        # This has to be located here because we want the above rules to first check for
+        # NEWLINE, to avoid matching valid elements.
         if (
             True
             and self.expect_token("NAME") is not None

@@ -38,6 +38,7 @@ from .exceptions import KatSyntaxError
 
 
 def as_metatoken(token, toktype):
+    """Convert `token` to a meta token with the same attributes."""
     return KatMetaToken(
         lineno=token.lineno, start=token.start, stop=token.stop, type=toktype
     )
@@ -48,8 +49,8 @@ class KatTokenizer:
 
     Regular expressions define patterns to match prototypes. Prototypes are then either
     emitted as tokens as-is, or modified by corresponding methods defined in this class.
-    For example, the `EQUALS` token ``=`` is passed as-is but `STRING` gets its surrounding
-    quotation marks removed by the method :meth:`.STRING`.
+    For example, the `EQUALS` token ``=`` is passed as-is but `STRING` gets its
+    surrounding quotation marks removed by the method :meth:`.STRING`.
 
     Parameters
     ----------
@@ -144,11 +145,12 @@ class KatTokenizer:
             # Store the line for use in error messages.
             self.script.add(line)
 
-            # The current string index on the current line. The start/stop values stored in tokens
-            # are this value + 1.
-            # This can be modified by the error function, so it's part of the object scope.
-            # We also remember the total extra space characters used to compensate for tabs, which
-            # only take up 1 character in the file but more when displayed.
+            # The current string index on the current line. The start/stop values stored
+            # in tokens are this value + 1.
+            # This can be modified by the error function, so it's part of the object
+            # scope. We also remember the total extra space characters used to
+            # compensate for tabs, which only take up 1 character in the file but more
+            # when displayed.
             self._index = 0
             self._taboffset = 0
 
@@ -158,8 +160,8 @@ class KatTokenizer:
                 if matches:
                     raw_value = matches.group()
 
-                    # Compensate for tabs. Tabs only take up one character but when displayed take
-                    # up whatever we decide here.
+                    # Compensate for tabs. Tabs only take up one character but when
+                    # displayed take up whatever we decide here.
                     start_index = self._index + self._taboffset + 1
                     self._taboffset += (
                         KatWhitespaceToken.TAB_SIZE - 1
@@ -167,8 +169,8 @@ class KatTokenizer:
                     stop_index = matches.end() + self._taboffset + 1
 
                     token_type = matches.lastgroup
-                    # If a special token type is defined, use its corresponding class instead of
-                    # :class:`.Token`.
+                    # If a special token type is defined, use its corresponding class
+                    # instead of :class:`.Token`.
                     token_class = self._TOKEN_CLASSES.get(token_type, KatToken)
 
                     try:
@@ -205,7 +207,8 @@ class KatTokenizer:
                         type="ERROR",
                         raw_value=line[self._index :],
                     )
-                    # Leave it to the error function to advance the index and/or recover the token.
+                    # Leave it to the error function to advance the index and/or recover
+                    # the token.
                     token = self._raise_lexing_error(token)
 
                 yield token
@@ -215,8 +218,8 @@ class KatTokenizer:
             for token in self._nesting:
                 self._raise_error(f"unclosed '{token.value}'", token)
 
-        # Add an implicit NEWLINE if the input doesn't end in one (this simplifies the parser
-        # rules).
+        # Add an implicit NEWLINE if the input doesn't end in one (this simplifies the
+        # parser rules).
         if not previous_line or (previous_line and previous_line[-1] not in "\r\n"):
             yield KatMetaToken(
                 self._lineno, self._index + 1, self._index + 1, "NEWLINE"

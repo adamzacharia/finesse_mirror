@@ -1,3 +1,5 @@
+"""Kat script generator."""
+
 import logging
 from io import StringIO
 from functools import singledispatchmethod

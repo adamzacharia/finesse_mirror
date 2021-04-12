@@ -1,4 +1,4 @@
-"""Base parser interface."""
+"""Base parser interfaces."""
 
 import abc
 import logging
@@ -82,7 +82,8 @@ class BaseKatParser(metaclass=abc.ABCMeta):
 
 
 class BaseKatGenerator(metaclass=abc.ABCMeta):
-    """Base kat generator defining the interface that concrete generators should implement."""
+    """Base kat generator defining the interface that concrete generators should
+    implement."""
 
     def dump(self, model, **kwargs):
         """Serialize model to kat script and return as a string.
