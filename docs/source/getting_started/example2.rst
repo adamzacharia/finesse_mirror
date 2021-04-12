@@ -2,7 +2,10 @@
 
 Example 2 - A Pound Drever Hall Lock
 ----------------------------------------
-The typical locking example for the following system:
+In order to maintain the resonance conition,
+often optical resonators are locked.
+
+.. image:: fabry-perot.svg
 
 .. jupyter-execute::
 
