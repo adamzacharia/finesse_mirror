@@ -1,3 +1,7 @@
+"""User-defined Gaussian beam tracing dependencies at a node."""
+
+from itertools import chain
+
 from ..config import config_instance
 from ..parameter import Rebuild, model_parameter
 from ..gaussian import BeamParam
@@ -22,16 +26,21 @@ class Gauss(TraceDependency):
     The following are legal initialisations of a `Gauss`
     object::
 
-        q = Gauss('name', node, q=q) # cannot specify another parameter
+        # Non-astigmatic
+        q = Gauss('name', node, q=q)
+        q = Gauss('name', node, w0=w0, z=z) # waist size and position
+        q = Gauss('name', node, zr=zr, z=z) # Rayleigh range and waist position
+        q = Gauss('name', node, w=w, Rc=Rc) # beam size and RoC
+        q = Gauss('name', node, w=w, S=S) # beam size and curvature
+
+        # Astigmatic
         q = Gauss('name', node, qx=qx, qy=qy)
-        q = Gauss('name', node, w0=w0, z=z)
-        q = Gauss('name', node, w=w, Rc=Rc)
-        q = Gauss('name', node, w=w, S=S)
+        q = Gauss('name', node, w0x=wx, zx=zx, w0y=wy, zy=zy)
+        q = Gauss('name', node, zrx=zrx, zx=zx, zry=zry, zy=zy)
         q = Gauss('name', node, wx=wx, Rcx=Rcx, wy=wy, Rcy=Rcy)
         q = Gauss('name', node, wx=wx, Sx=Sx, wy=wy, Sy=Sy)
-        q = Gauss('name', node, w0x=wx, zx=zx, w0y=wy, zy=zy)
 
-    See :class:`.gaussian.BeamParam` for a descriptions
+    See :class:`.gaussian.BeamParam` for more detailed descriptions
     of these variables.
     """
 
@@ -41,6 +50,8 @@ class Gauss(TraceDependency):
         self.__node = node
         wl, nr = self.__get_lambda0_nr()
 
+        # Handle q differently so that inner type of a BeamTraceSolution
+        # can be used directly via this argument
         if "q" in kwargs:
             if len(kwargs) > 1:
                 raise ValueError("Cannot specify both q and another parameter")
@@ -51,71 +62,36 @@ class Gauss(TraceDependency):
                 qx, qy = kwargs["q"]
             else:
                 qx = qy = complex(kwargs["q"])
-        elif len({"qx", "qy"} & kwargs.keys()) > 0:
-            if len({"qx", "qy"} & kwargs.keys()) != 2:
-                raise ValueError("Must specify both qx and qy, or just q")
-            elif len(kwargs) != 2:
-                raise ValueError("Cannot specify qx, qy and another parameter")
-
-            qx = complex(kwargs["qx"])
-            qy = complex(kwargs["qy"])
-        elif len({"w0", "z"} & kwargs.keys()) > 0:
-            if len({"w0", "z"} & kwargs.keys()) != 2:
-                raise ValueError("Must specify both w0 and z")
-            elif len(kwargs) != 2:
-                raise ValueError("Cannot specify w0, z and another parameter")
-
-            qx = qy = BeamParam(wavelength=wl, nr=nr, **kwargs)
-        elif len({"w", "Rc"} & kwargs.keys()) > 0:
-            if len({"w", "Rc"} & kwargs.keys()) != 2:
-                raise ValueError("Must specify both w and Rc")
-            elif len(kwargs) != 2:
-                raise ValueError("Cannot specify w, Rc and another parameter")
-
-            qx = qy = BeamParam(wavelength=wl, nr=nr, w=kwargs["w"], rc=kwargs["Rc"])
-        elif len({"w", "S"} & kwargs.keys()) > 0:
-            if len({"w", "S"} & kwargs.keys()) != 2:
-                raise ValueError("Must specify both w and S")
-            elif len(kwargs) != 2:
-                raise ValueError("Cannot specify w, S and another parameter")
-
-            qx = qy = BeamParam(wavelength=wl, nr=nr, w=kwargs["w"], S=kwargs["S"])
-        elif len({"wx", "Rcx", "wy", "Rcy"} & kwargs.keys()) > 0:
-            if len({"wx", "Rcx", "wy", "Rcy"} & kwargs.keys()) != 4:
-                raise ValueError("Must specify all of w[x|y], Rc[x|y]")
-            elif len(kwargs) != 4:
-                raise ValueError("Cannot specify w[x|y], Rc[x|y] and another parameter")
-
-            qx = BeamParam(wavelength=wl, nr=nr, w=kwargs["wx"], rc=kwargs["Rcx"])
-            qy = BeamParam(wavelength=wl, nr=nr, w=kwargs["wy"], rc=kwargs["Rcy"])
-        elif len({"wx", "Sx", "wy", "Sy"} & kwargs.keys()) > 0:
-            if len({"wx", "Sx", "wy", "Sy"} & kwargs.keys()) != 4:
-                raise ValueError("Must specify all of w[x|y], S[x|y]")
-            elif len(kwargs) != 4:
-                raise ValueError("Cannot specify w[x|y], S[x|y] and another parameter")
-
-            qx = BeamParam(wavelength=wl, nr=nr, w=kwargs["wx"], S=kwargs["Sx"])
-            qy = BeamParam(wavelength=wl, nr=nr, w=kwargs["wy"], S=kwargs["Sy"])
-        elif len({"w0x", "w0y", "zx", "zy"} & kwargs.keys()) > 0:
-            if len({"w0x", "w0y", "zx", "zy"} & kwargs.keys()) != 4:
-                raise ValueError("Must specify all of w0[x|y] and z[x|y]")
-            elif len(kwargs) != 4:
-                raise ValueError("Cannot specify w0[x|y], z[x|y] and another parameter")
-
-            qx = BeamParam(w0=kwargs["w0x"], z=kwargs["zx"])
-            qy = BeamParam(w0=kwargs["w0y"], z=kwargs["zy"])
         else:
-            raise ValueError(
-                "Invalid arguments to Gauss. Expected one of:\n"
-                " - q\n"
-                " - w0, z\n"
-                " - w, Rc\n"
-                " - w, S\n"
-                " - qx, qy\n"
-                " - w0x, zx, w0y, zy\n"
-                " - wx, Rcx, wy, Rcy\n"
-                " - wx, Sx, wy, Sy\n"
-            )
+            astig_params = [
+                ("qx", "qy"),
+                ("zrx", "zry", "zx", "zy"),
+                ("w0x", "w0y", "zx", "zy"),
+                ("Rcx", "Rcy", "wx", "wy"),
+                ("Sx", "Sy", "wx", "wy"),
+            ]
+            # Non-astigmatic beam parameters
+            if not len(set(chain.from_iterable(astig_params)) & kwargs.keys()):
+                try:
+                    qx = qy = BeamParam(wavelength=wl, nr=nr, **kwargs)
+                except ValueError as ex:
+                    raise ValueError(
+                        "Invalid arguments for non-astigmatic Gauss." + str(ex)
+                    )
+            # Astigmatic beam parameters
+            else:
+                if tuple(sorted(kwargs)) not in astig_params:
+                    raise ValueError(
+                        "Invalid arguments for astigmatic Gauss. Expected one of:\n - "
+                        + "\n - ".join([", ".join(comb) for comb in astig_params])
+                    )
+
+                # Separate the tangential and sagittal plane arguments
+                xargs = {k.split("x")[0]: v for k, v in kwargs.items() if "x" in k}
+                yargs = {k.split("y")[0]: v for k, v in kwargs.items() if "y" in k}
+
+                qx = BeamParam(wavelength=wl, nr=nr, **xargs)
+                qy = BeamParam(wavelength=wl, nr=nr, **yargs)
 
         if not isinstance(qx, BeamParam):
             self.__qx = BeamParam(q=qx, wavelength=wl, nr=nr)
@@ -207,13 +183,6 @@ class Gauss(TraceDependency):
         """
         params = (self.w0x, self.w0y, self.zx, self.zy)
         return any(p.is_changing for p in params)
-
-    @property
-    def model_entry(self):
-        if not self.has_model:
-            return None
-
-        return self._model.gauss_commands.get(self.node)
 
     def _validate_w0x(self, value):
         if not value > 0:
