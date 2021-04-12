@@ -50,7 +50,7 @@ cdef class MatrixSystemSolver:
         readonly tuple unique_elec_mech_fcnts # Unique frequency containers for mech/elec
         readonly dict noise_sources
         readonly int nhoms
-        readonly const complex_t[::1] out_view
+        readonly complex_t[::1] out_view
         readonly bint any_frequencies_changing
         bint is_signal_matrix
         readonly bint forced_refill
