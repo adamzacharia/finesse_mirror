@@ -16,10 +16,10 @@ More worked examples can be found in the `examples folder <https://git.ligo.org/
 
     installation
     key_concepts
-    simple_example
-    example2
-    example3
-    example4
-    examples/example5_modulation
-    examples/example6_radiation_pressure
     migrating_from_Finesse_2
+    examples/1_simple_cav
+    examples/2_pdh_lock
+    examples/3_near_unstable
+    examples/4_geometrical_params
+    examples/5_modulation
+    examples/6_radiation_pressure
