@@ -285,6 +285,7 @@ cdef class ArraySolution(BaseSolution):
         figsize_scale=1,
         tight_layout=True,
         show=True,
+        separate=True,
         _test_fig_handles=None,
     ):
         """
@@ -294,7 +295,7 @@ cdef class ArraySolution(BaseSolution):
         plotter.scale = figsize_scale
         plotter.tight_layout = tight_layout
 
-        return plotter.plot(detectors, log, logx, logy, degrees, cmap, show, _test_fig_handles)
+        return plotter.plot(detectors, log, logx, logy, degrees, cmap, show, separate, _test_fig_handles)
 
     def get_legacy_data(self,model):
         """ Get legacy style data

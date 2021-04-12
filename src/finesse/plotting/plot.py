@@ -1102,6 +1102,7 @@ class Plotter:
         degrees=True,
         cmap=None,
         show=True,
+        separate=True,
         _test_fig_handles=None,
     ):
         r"""Plots the outputs from the specified `detectors` of a given solution `out`, or all
@@ -1188,6 +1189,10 @@ class Plotter:
         show : bool, optional
             Shows all the produced figures if true, defaults to `True`.
 
+        separate : bool, optional
+            Plots the output of different detector types on different
+            axes if true, defaults to `True`.
+
         Returns
         -------
         figures : dict
@@ -1220,10 +1225,14 @@ class Plotter:
                 else:
                     cp_detector_map[detector.detecting] = [detector]
             else:
-                if type(detector) in detector_type_map:
-                    detector_type_map[type(detector)].append(detector)
+                if separate:
+                    key = type(detector)
                 else:
-                    detector_type_map[type(detector)] = [detector]
+                    key = type(fd.Detector)
+                if key in detector_type_map:
+                    detector_type_map[key].append(detector)
+                else:
+                    detector_type_map[key] = [detector]
 
         if cmap is None:
             cmap = Plotter.plt.get_cmap()
