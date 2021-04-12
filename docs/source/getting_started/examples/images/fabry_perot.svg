@@ -1,6 +1,4 @@
 <?xml version="1.0" encoding="UTF-8" standalone="no"?>
-<!-- Created with Inkscape (http://www.inkscape.org/) -->
-
 <svg
    xmlns:i="http://ns.adobe.com/AdobeIllustrator/10.0/"
    xmlns:a="http://ns.adobe.com/AdobeSVGViewerExtensions/3.0/"
@@ -16,7 +14,7 @@
    height="99.755516"
    id="svg2"
    sodipodi:version="0.32"
-   inkscape:version="0.91 r13725"
+   inkscape:version="1.0.1 (3bc2e813f5, 2020-09-07)"
    version="1.0"
    sodipodi:docname="fabry-perot.svg"
    style="enable-background:new"
@@ -31,15 +29,15 @@
      objecttolerance="10"
      inkscape:pageopacity="0.0"
      inkscape:pageshadow="2"
-     inkscape:zoom="1.5795907"
-     inkscape:cx="185.62188"
-     inkscape:cy="36.32824"
+     inkscape:zoom="2.5719453"
+     inkscape:cx="172.7338"
+     inkscape:cy="15.053913"
      inkscape:document-units="px"
      inkscape:current-layer="layer2"
      width="1052.3622px"
      height="744.09449px"
-     inkscape:window-width="1405"
-     inkscape:window-height="856"
+     inkscape:window-width="1831"
+     inkscape:window-height="872"
      inkscape:window-x="32"
      inkscape:window-y="0"
      showgrid="false"
@@ -57,14 +55,15 @@
      fit-margin-top="0"
      fit-margin-left="0"
      fit-margin-right="0"
-     fit-margin-bottom="0">
+     fit-margin-bottom="0"
+     inkscape:document-rotation="0">
     <inkscape:grid
        id="GridFromPre046Settings"
        type="xygrid"
-       originx="4.8637378e-07"
-       originy="-3.6785554"
-       spacingx="0.1mm"
-       spacingy="0.1mm"
+       originx="4.5597542e-07"
+       originy="-3.4486457"
+       spacingx="0.35433071"
+       spacingy="0.35433071"
        color="#0000ff"
        empcolor="#0000ff"
        opacity="0.2"
@@ -155,16 +154,6 @@
        y1="112.7585"
        x2="43.5355"
        y2="76.388496" />
-    <linearGradient
-       inkscape:collect="always"
-       xlink:href="#linearGradient3622"
-       id="linearGradient3637"
-       gradientUnits="userSpaceOnUse"
-       gradientTransform="matrix(0.8,0,0,0.8,-34.8284,-61.1108)"
-       x1="44.537998"
-       y1="112.411"
-       x2="44.537998"
-       y2="81.920998" />
     <linearGradient
        inkscape:collect="always"
        xlink:href="#linearGradient3665"
@@ -3422,17 +3411,6 @@
        inkscape:vp_y="0 : 1000 : 0"
        inkscape:vp_x="0 : 526.18109 : 1"
        sodipodi:type="inkscape:persp3d" />
-    <radialGradient
-       inkscape:collect="always"
-       xlink:href="#radialGradient5264"
-       id="radialGradient18294"
-       gradientUnits="userSpaceOnUse"
-       gradientTransform="matrix(2.712285,-4.933168e-8,1.318884e-7,2.65854,-16.41568,-15.83199)"
-       cx="9.5870008"
-       cy="8.2452106"
-       fx="9.5870008"
-       fy="8.2452106"
-       r="6.7529998" />
     <linearGradient
        inkscape:collect="always"
        xlink:href="#XMLID_3_"
@@ -3529,6 +3507,122 @@
          style="stop-color:#BA0000"
          offset="0.6854" />
     </radialGradient>
+    <linearGradient
+       id="linearGradient4610"
+       gradientUnits="userSpaceOnUse"
+       x1="55.993198"
+       y1="110.8086"
+       x2="55.993198"
+       y2="81.256798"
+       gradientTransform="matrix(0.8,0,0,0.8,-33.8884,-60.2056)">
+      <stop
+         offset="0"
+         style="stop-color:#FFFFFF"
+         id="stop3588-4" />
+      <stop
+         offset="0.1314"
+         style="stop-color:#C4C4C4"
+         id="stop3590-4" />
+      <stop
+         offset="0.3752"
+         style="stop-color:#5C5C5C"
+         id="stop3592-6" />
+      <stop
+         offset="0.5444"
+         style="stop-color:#1A1A1A"
+         id="stop3594-9" />
+      <stop
+         offset="0.6236"
+         style="stop-color:#000000"
+         id="stop3596-7" />
+      <stop
+         offset="0.6657"
+         style="stop-color:#151515"
+         id="stop3598-0" />
+      <stop
+         offset="0.7529"
+         style="stop-color:#4C4C4C"
+         id="stop3600-2" />
+      <stop
+         offset="0.8765"
+         style="stop-color:#A2A2A2"
+         id="stop3602-3" />
+      <stop
+         offset="1"
+         style="stop-color:#FFFFFF"
+         id="stop3604-5" />
+      <a:midPointStop
+         offset="0"
+         style="stop-color:#FFFFFF" />
+      <a:midPointStop
+         offset="0.4636"
+         style="stop-color:#FFFFFF" />
+      <a:midPointStop
+         offset="0.6236"
+         style="stop-color:#000000" />
+      <a:midPointStop
+         offset="0.5441"
+         style="stop-color:#000000" />
+      <a:midPointStop
+         offset="1"
+         style="stop-color:#FFFFFF" />
+    </linearGradient>
+    <linearGradient
+       gradientTransform="matrix(0.8,0,0,0.8,-35.0284,-61.5817)"
+       y2="86.302696"
+       x2="63.7393"
+       y1="107.5635"
+       x1="63.7393"
+       gradientUnits="userSpaceOnUse"
+       id="linearGradient4663">
+      <stop
+         id="stop4569-1"
+         style="stop-color:#FFFFFF"
+         offset="0" />
+      <stop
+         id="stop4571-6"
+         style="stop-color:#FFFF99"
+         offset="0.2501" />
+      <stop
+         id="stop4573-6"
+         style="stop-color:#FFFF58"
+         offset="0.428" />
+      <stop
+         id="stop4575-0"
+         style="stop-color:#FFFF3E"
+         offset="0.5112" />
+      <stop
+         id="stop4577-8"
+         style="stop-color:#FFFF53"
+         offset="0.581" />
+      <stop
+         id="stop4579-6"
+         style="stop-color:#FFFF89"
+         offset="0.7253" />
+      <stop
+         id="stop4581-3"
+         style="stop-color:#FFFFE0"
+         offset="0.9301" />
+      <stop
+         id="stop4583-2"
+         style="stop-color:#FFFFFF"
+         offset="1" />
+      <a:midPointStop
+         style="stop-color:#FFFFFF"
+         offset="0" />
+      <a:midPointStop
+         style="stop-color:#FFFFFF"
+         offset="0.4636" />
+      <a:midPointStop
+         style="stop-color:#FFFF3E"
+         offset="0.5112" />
+      <a:midPointStop
+         style="stop-color:#FFFF3E"
+         offset="0.5441" />
+      <a:midPointStop
+         style="stop-color:#FFFFFF"
+         offset="1" />
+    </linearGradient>
   </defs>
   <metadata
      id="metadata7">
@@ -4657,19 +4751,19 @@
      transform="translate(-511.51872,-359.53331)">
     <path
        style="display:inline;fill:none;stroke:#ff0000;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:miter;stroke-miterlimit:4;stroke-dasharray:none;stroke-opacity:1"
-       d="m 557.50872,407.41082 79.47408,0.0576"
+       d="m 557.50872,407.41082 107.46845,0.0576"
        id="path7664"
        sodipodi:nodetypes="cc"
        inkscape:connector-curvature="0" />
     <path
        style="display:inline;fill:none;stroke:#ff0000;stroke-width:4.5;stroke-linecap:round;stroke-linejoin:miter;stroke-miterlimit:4;stroke-dasharray:none;stroke-opacity:1"
-       d="m 639.10875,407.4684 117.99218,0"
+       d="M 655.10875,407.4684 H 773.10093"
        id="path8637"
        sodipodi:nodetypes="cc"
        inkscape:connector-curvature="0" />
     <path
        style="display:inline;fill:none;stroke:#ff0000;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:miter;stroke-miterlimit:4;stroke-dasharray:none;stroke-opacity:1"
-       d="m 757.10093,407.4684 35.0787,0"
+       d="m 773.10093,407.4684 h 35.0787"
        id="path8639"
        sodipodi:nodetypes="cc"
        inkscape:connector-curvature="0" />
@@ -4687,14 +4781,8 @@
        inkscape:connector-curvature="0" />
     <path
        style="display:inline;fill:none;stroke:#ff0000;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:miter;stroke-miterlimit:4;stroke-dasharray:none;stroke-opacity:1;enable-background:new"
-       d="m 626.70489,407.54927 c -17.93568,-0.11869 -15.61303,26.77372 -15.06599,40.55501"
+       d="m 642.70489,407.54927 c -17.93568,-0.11869 -25.91651,16.27583 -25.36947,30.05712"
        id="path7454-6"
-       sodipodi:nodetypes="cc"
-       inkscape:connector-curvature="0" />
-    <path
-       style="display:inline;fill:none;stroke:#ff0000;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:miter;stroke-miterlimit:4;stroke-dasharray:none;stroke-opacity:1;enable-background:new"
-       d="m 706.75628,406.87266 c -17.93568,-0.11869 -15.61303,26.77372 -15.06599,40.55501"
-       id="path7454-6-6"
        sodipodi:nodetypes="cc"
        inkscape:connector-curvature="0" />
   </g>
@@ -4824,7 +4912,7 @@
        i:dimmedPercent="50"
        i:layer="yes"
        id="g7494"
-       transform="matrix(-0.75,0,0,-0.75,643.29788,418.37942)">
+       transform="matrix(-0.75,0,0,-0.75,659.29788,418.37942)">
       <g
          id="g7496">
         <linearGradient
@@ -4865,7 +4953,7 @@
         </linearGradient>
         <path
            id="path7506"
-           d="m 8.836,0.375 -8.356,0 c 0.764,3.046 1.27,8.254 1.27,14.172 0,5.92 -0.506,11.128 -1.27,14.174 l 8.355,0 0,-28.346 10e-4,0 0,0 z"
+           d="M 8.836,0.375 H 0.48 c 0.764,3.046 1.27,8.254 1.27,14.172 0,5.92 -0.506,11.128 -1.27,14.174 H 8.835 V 0.375 Z"
            i:knockout="Off"
            style="fill:url(#linearGradient7512);fill-opacity:1;stroke:#000000;stroke-width:0.75"
            inkscape:connector-curvature="0" />
@@ -4893,7 +4981,7 @@
        i:dimmedPercent="50"
        i:layer="yes"
        id="g7514"
-       transform="matrix(0.75,0,0,0.75,752.24888,396.55742)">
+       transform="matrix(0.75,0,0,0.75,768.24888,396.55742)">
       <g
          id="g7516">
         <linearGradient
@@ -4966,7 +5054,7 @@
         </linearGradient>
         <path
            id="path7526"
-           d="m 8.836,0.375 -8.356,0 c 0.764,3.046 1.27,8.254 1.27,14.172 0,5.92 -0.506,11.128 -1.27,14.174 l 8.355,0 0,-28.346 10e-4,0 0,0 z"
+           d="M 8.836,0.375 H 0.48 c 0.764,3.046 1.27,8.254 1.27,14.172 0,5.92 -0.506,11.128 -1.27,14.174 H 8.835 V 0.375 Z"
            i:knockout="Off"
            style="fill:url(#linearGradient7530);fill-opacity:1;stroke:#000000;stroke-width:0.75"
            inkscape:connector-curvature="0" />
@@ -21528,16 +21616,114 @@
       </g>
     </g>
     <g
-       transform="matrix(0.75,0,0,0.75,789.83934,398.44224)"
-       id="g18280"
+       style="display:inline;opacity:1;enable-background:new"
+       i:rgbTrio="#4F008000FFFF"
+       i:dimmedPercent="50"
+       i:layer="yes"
+       id="g5995"
+       transform="translate(568.26083,389.44698)">
+      <g
+         id="g5993">
+        <linearGradient
+           gradientTransform="matrix(0.8,0,0,0.8,-35.0284,-61.5817)"
+           y2="86.302696"
+           x2="63.7393"
+           y1="107.5635"
+           x1="63.7393"
+           gradientUnits="userSpaceOnUse"
+           id="linearGradient5985">
+          <stop
+             id="stop5968"
+             style="stop-color:#FFFFFF"
+             offset="0" />
+          <stop
+             id="stop5970"
+             style="stop-color:#FFFF99"
+             offset="0.2501" />
+          <stop
+             id="stop5972"
+             style="stop-color:#FFFF58"
+             offset="0.428" />
+          <stop
+             id="stop5974"
+             style="stop-color:#FFFF3E"
+             offset="0.5112" />
+          <stop
+             id="stop5976"
+             style="stop-color:#FFFF53"
+             offset="0.581" />
+          <stop
+             id="stop5978"
+             style="stop-color:#FFFF89"
+             offset="0.7253" />
+          <stop
+             id="stop5980"
+             style="stop-color:#FFFFE0"
+             offset="0.9301" />
+          <stop
+             id="stop5982"
+             style="stop-color:#FFFFFF"
+             offset="1" />
+          <a:midPointStop
+             style="stop-color:#FFFFFF"
+             offset="0" />
+          <a:midPointStop
+             style="stop-color:#FFFFFF"
+             offset="0.4636" />
+          <a:midPointStop
+             style="stop-color:#FFFF3E"
+             offset="0.5112" />
+          <a:midPointStop
+             style="stop-color:#FFFF3E"
+             offset="0.5441" />
+          <a:midPointStop
+             style="stop-color:#FFFFFF"
+             offset="1" />
+        </linearGradient>
+        <rect
+           id="rect5987"
+           height="17.009001"
+           width="31.18"
+           i:knockout="Off"
+           y="7.4619999"
+           x="0.375"
+           style="fill:url(#linearGradient4612);fill-opacity:1;stroke:#000000;stroke-width:0.75" />
+        <rect
+           id="rect5989"
+           height="4.2519999"
+           width="31.181"
+           i:knockout="Off"
+           y="0.375"
+           x="0.375"
+           style="fill:#8a644a;stroke:#000000;stroke-width:0.75" />
+        <rect
+           id="rect5991"
+           height="4.2519999"
+           width="31.181"
+           i:knockout="Off"
+           y="27.305"
+           x="0.375"
+           style="fill:#8a644a;stroke:#000000;stroke-width:0.75" />
+      </g>
+    </g>
+  </g>
+  <g
+     inkscape:groupmode="layer"
+     id="layer2"
+     inkscape:label="Text"
+     style="display:inline"
+     transform="translate(-511.51872,-359.53331)">
+    <g
+       transform="matrix(0.75,0,0,0.75,809.08493,398.49616)"
+       id="g7532-3"
        i:layer="yes"
        i:dimmedPercent="50"
        i:rgbTrio="#4F008000FFFF"
-       style="display:inline">
+       style="display:inline;enable-background:new">
       <g
-         id="g18282">
+         id="g7534-0">
         <radialGradient
-           id="radialGradient18284"
+           id="radialGradient7536-2"
            cx="8.8794003"
            cy="7.4608998"
            r="17.067101"
@@ -21547,11 +21733,11 @@
           <stop
              offset="0"
              style="stop-color:#FEDE58"
-             id="stop18286" />
+             id="stop7538-8" />
           <stop
              offset="0.6854"
              style="stop-color:#BA0000"
-             id="stop18288" />
+             id="stop7540-8" />
           <a:midPointStop
              offset="0"
              style="stop-color:#FEDE58" />
@@ -21563,11 +21749,11 @@
              style="stop-color:#BA0000" />
         </radialGradient>
         <path
-           style="fill:url(#radialGradient18294);fill-opacity:1;stroke:#000000;stroke-width:0.75"
+           inkscape:connector-curvature="0"
+           style="fill:url(#radialGradient7546-4);fill-opacity:1;stroke:#000000;stroke-width:0.75"
            i:knockout="Off"
-           d="m 6.044,1.792 c -0.986,0 -1.936,0.148 -2.835,0.417 l 0,19.01 c 0.899,0.268 1.849,0.416 2.835,0.416 5.479,0 9.921,-4.441 9.921,-9.921 0,-5.48 -4.442,-9.922 -9.921,-9.922 l 0,0 z"
-           id="path18290"
-           inkscape:connector-curvature="0" />
+           d="m 6.044,1.792 c -0.986,0 -1.936,0.148 -2.835,0.417 v 19.01 c 0.899,0.268 1.849,0.416 2.835,0.416 5.479,0 9.921,-4.441 9.921,-9.921 0,-5.48 -4.442,-9.922 -9.921,-9.922 z"
+           id="path7542-2" />
         <rect
            style="stroke:#000000;stroke-width:0.75"
            x="0.375"
@@ -21575,355 +21761,334 @@
            i:knockout="Off"
            width="2.835"
            height="22.677999"
-           id="rect18292" />
+           id="rect7544-9" />
       </g>
     </g>
-  </g>
-  <g
-     inkscape:groupmode="layer"
-     id="layer2"
-     inkscape:label="Text"
-     style="display:inline"
-     transform="translate(-511.51872,-359.53331)">
+    <text
+       id="text4107-4"
+       y="427.10889"
+       x="813.62311"
+       style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;line-height:0%;font-family:sans-serif;-inkscape-font-specification:Sans;text-align:start;writing-mode:lr-tb;text-anchor:start;fill:#000000;fill-opacity:1;stroke:none"
+       xml:space="preserve"><tspan
+         y="427.10889"
+         x="813.62311"
+         id="tspan16845-8"
+         sodipodi:role="line"
+         style="font-size:12px;line-height:1.25;font-family:sans-serif">trans</tspan></text>
     <text
        xml:space="preserve"
-       style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;font-size:12px;line-height:125%;font-family:cmr10;-inkscape-font-specification:cmr10;text-align:start;writing-mode:lr-tb;text-anchor:start;display:inline;fill:#000000;fill-opacity:1;stroke:none"
-       x="523.07349"
-       y="383.18811"
-       id="text4083"
-       sodipodi:linespacing="125%"><tspan
+       style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;line-height:0%;font-family:cmr10;-inkscape-font-specification:cmr10;text-align:start;writing-mode:lr-tb;text-anchor:start;display:inline;fill:#000000;fill-opacity:1;stroke:none"
+       x="530.46088"
+       y="386.68741"
+       id="text4083"><tspan
          sodipodi:role="line"
          id="tspan16269"
-         x="523.07349"
-         y="383.18811">laser</tspan></text>
+         x="530.46088"
+         y="386.68741"
+         style="font-size:12px;line-height:1.25">i1</tspan></text>
     <text
        xml:space="preserve"
-       style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;font-size:12px;line-height:125%;font-family:cmr10;-inkscape-font-specification:cmr10;text-align:start;writing-mode:lr-tb;text-anchor:start;display:inline;fill:#0000ae;fill-opacity:1;stroke:none"
-       x="792.48169"
+       style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;line-height:0%;font-family:cmr10;-inkscape-font-specification:cmr10;text-align:start;writing-mode:lr-tb;text-anchor:start;display:inline;fill:#0000ae;fill-opacity:1;stroke:none"
+       x="808.48169"
        y="373.5217"
-       id="text4103"
-       sodipodi:linespacing="125%"><tspan
+       id="text4103"><tspan
          sodipodi:role="line"
          id="tspan16271"
-         x="792.48169"
-         y="373.5217">cavity</tspan></text>
+         x="808.48169"
+         y="373.5217"
+         style="font-size:12px;line-height:1.25">cavity</tspan></text>
     <g
-       id="g7910"
-       transform="translate(22,-4)">
+       transform="matrix(0,0.75,-0.75,0,626.64679,437.57541)"
+       id="g7532"
+       i:layer="yes"
+       i:dimmedPercent="50"
+       i:rgbTrio="#4F008000FFFF"
+       style="display:inline;enable-background:new">
       <g
-         transform="matrix(0,0.75,-0.75,0,598.36706,450.71246)"
-         id="g7532"
-         i:layer="yes"
-         i:dimmedPercent="50"
-         i:rgbTrio="#4F008000FFFF"
-         style="display:inline;enable-background:new">
-        <g
-           id="g7534">
-          <radialGradient
-             id="radialGradient7536"
-             cx="8.8794003"
-             cy="7.4608998"
-             r="17.067101"
-             fx="8.8794003"
-             fy="7.4608998"
-             gradientUnits="userSpaceOnUse">
-            <stop
-               offset="0"
-               style="stop-color:#FEDE58"
-               id="stop7538" />
-            <stop
-               offset="0.6854"
-               style="stop-color:#BA0000"
-               id="stop7540" />
-            <a:midPointStop
-               offset="0"
-               style="stop-color:#FEDE58" />
-            <a:midPointStop
-               offset="0.5"
-               style="stop-color:#FEDE58" />
-            <a:midPointStop
-               offset="0.6854"
-               style="stop-color:#BA0000" />
-          </radialGradient>
-          <path
-             inkscape:connector-curvature="0"
-             style="fill:url(#radialGradient7546);fill-opacity:1;stroke:#000000;stroke-width:0.75"
-             i:knockout="Off"
-             d="m 6.044,1.792 c -0.986,0 -1.936,0.148 -2.835,0.417 l 0,19.01 c 0.899,0.268 1.849,0.416 2.835,0.416 5.479,0 9.921,-4.441 9.921,-9.921 0,-5.48 -4.442,-9.922 -9.921,-9.922 l 0,0 z"
-             id="path7542" />
-          <rect
-             style="stroke:#000000;stroke-width:0.75"
-             x="0.375"
-             y="0.375"
-             i:knockout="Off"
-             width="2.835"
-             height="22.677999"
-             id="rect7544" />
-        </g>
+         id="g7534">
+        <radialGradient
+           id="radialGradient7536"
+           cx="8.8794003"
+           cy="7.4608998"
+           r="17.067101"
+           fx="8.8794003"
+           fy="7.4608998"
+           gradientUnits="userSpaceOnUse">
+          <stop
+             offset="0"
+             style="stop-color:#FEDE58"
+             id="stop7538" />
+          <stop
+             offset="0.6854"
+             style="stop-color:#BA0000"
+             id="stop7540" />
+          <a:midPointStop
+             offset="0"
+             style="stop-color:#FEDE58" />
+          <a:midPointStop
+             offset="0.5"
+             style="stop-color:#FEDE58" />
+          <a:midPointStop
+             offset="0.6854"
+             style="stop-color:#BA0000" />
+        </radialGradient>
+        <path
+           inkscape:connector-curvature="0"
+           style="fill:url(#radialGradient7546);fill-opacity:1;stroke:#000000;stroke-width:0.75"
+           i:knockout="Off"
+           d="m 6.044,1.792 c -0.986,0 -1.936,0.148 -2.835,0.417 v 19.01 c 0.899,0.268 1.849,0.416 2.835,0.416 5.479,0 9.921,-4.441 9.921,-9.921 0,-5.48 -4.442,-9.922 -9.921,-9.922 z"
+           id="path7542" />
+        <rect
+           style="stroke:#000000;stroke-width:0.75"
+           x="0.375"
+           y="0.375"
+           i:knockout="Off"
+           width="2.835"
+           height="22.677999"
+           id="rect7544" />
       </g>
-      <text
-         id="text4107"
-         y="458.00427"
-         x="603.93341"
-         style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;font-size:12px;line-height:125%;font-family:Sans;-inkscape-font-specification:Sans;text-align:start;writing-mode:lr-tb;text-anchor:start;fill:#000000;fill-opacity:1;stroke:none"
-         xml:space="preserve"
-         sodipodi:linespacing="125%"><tspan
-           y="458.00427"
-           x="603.93341"
-           id="tspan16845"
-           sodipodi:role="line">PD</tspan></text>
-      <text
-         id="text5897"
-         y="459.83929"
-         x="622.79041"
-         style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;font-size:10px;line-height:125%;font-family:cmr10;-inkscape-font-specification:cmr10;text-align:start;writing-mode:lr-tb;text-anchor:start;fill:#000000;fill-opacity:1;stroke:none"
-         xml:space="preserve"
-         sodipodi:linespacing="125%"><tspan
-           style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;font-size:10px;line-height:125%;font-family:cmr10;-inkscape-font-specification:cmr10;text-align:start;writing-mode:lr-tb;text-anchor:start"
-           y="459.83929"
-           x="622.79041"
-           id="tspan5899"
-           sodipodi:role="line">refl</tspan></text>
     </g>
     <text
        xml:space="preserve"
-       style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;font-size:18px;line-height:125%;font-family:Arial;text-align:start;writing-mode:lr-tb;text-anchor:start;display:inline;fill:#000000;fill-opacity:1;stroke:none"
+       style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;line-height:0%;font-family:Arial;text-align:start;writing-mode:lr-tb;text-anchor:start;display:inline;fill:#000000;fill-opacity:1;stroke:none"
        x="1065.1582"
        y="805.3465"
-       id="text6942"
-       sodipodi:linespacing="125%"><tspan
+       id="text6942"><tspan
          sodipodi:role="line"
          id="tspan6944"
          x="1065.1582"
-         y="805.3465">generic amplifier</tspan></text>
+         y="805.3465"
+         style="font-size:18px;line-height:1.25">generic amplifier</tspan></text>
     <text
        xml:space="preserve"
-       style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;font-size:18px;line-height:125%;font-family:Arial;text-align:start;writing-mode:lr-tb;text-anchor:start;display:inline;fill:#000000;fill-opacity:1;stroke:none"
+       style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;line-height:0%;font-family:Arial;text-align:start;writing-mode:lr-tb;text-anchor:start;display:inline;fill:#000000;fill-opacity:1;stroke:none"
        x="1064.3848"
        y="871.19897"
-       id="text6946"
-       sodipodi:linespacing="125%"><tspan
+       id="text6946"><tspan
          sodipodi:role="line"
          id="tspan6948"
          x="1064.3848"
-         y="871.19897">HV amplifier</tspan></text>
+         y="871.19897"
+         style="font-size:18px;line-height:1.25">HV amplifier</tspan></text>
     <text
        xml:space="preserve"
-       style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;font-size:18px;line-height:125%;font-family:Arial;text-align:start;writing-mode:lr-tb;text-anchor:start;display:inline;fill:#000000;fill-opacity:1;stroke:none"
+       style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;line-height:0%;font-family:Arial;text-align:start;writing-mode:lr-tb;text-anchor:start;display:inline;fill:#000000;fill-opacity:1;stroke:none"
        x="1065.1758"
        y="947.77161"
-       id="text6950"
-       sodipodi:linespacing="125%"><tspan
+       id="text6950"><tspan
          sodipodi:role="line"
          id="tspan6952"
          x="1065.1758"
-         y="947.77161">servo</tspan></text>
+         y="947.77161"
+         style="font-size:18px;line-height:1.25">servo</tspan></text>
     <text
        xml:space="preserve"
-       style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;font-size:18px;line-height:125%;font-family:Arial;text-align:start;writing-mode:lr-tb;text-anchor:start;display:inline;fill:#000000;fill-opacity:1;stroke:none"
+       style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;line-height:0%;font-family:Arial;text-align:start;writing-mode:lr-tb;text-anchor:start;display:inline;fill:#000000;fill-opacity:1;stroke:none"
        x="1064.4551"
        y="1012.0926"
-       id="text6954"
-       sodipodi:linespacing="125%"><tspan
+       id="text6954"><tspan
          sodipodi:role="line"
          id="tspan6956"
          x="1064.4551"
-         y="1012.0926">lowpass filter</tspan></text>
+         y="1012.0926"
+         style="font-size:18px;line-height:1.25">lowpass filter</tspan></text>
     <text
        xml:space="preserve"
-       style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;font-size:18px;line-height:125%;font-family:Arial;text-align:start;writing-mode:lr-tb;text-anchor:start;display:inline;fill:#000000;fill-opacity:1;stroke:none"
+       style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;line-height:0%;font-family:Arial;text-align:start;writing-mode:lr-tb;text-anchor:start;display:inline;fill:#000000;fill-opacity:1;stroke:none"
        x="1064.5166"
        y="1061.0991"
-       id="text6958"
-       sodipodi:linespacing="125%"><tspan
+       id="text6958"><tspan
          sodipodi:role="line"
          id="tspan6960"
          x="1064.5166"
-         y="1061.0991">highpass filter</tspan></text>
+         y="1061.0991"
+         style="font-size:18px;line-height:1.25">highpass filter</tspan></text>
     <text
        xml:space="preserve"
-       style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;font-size:18px;line-height:125%;font-family:Arial;text-align:start;writing-mode:lr-tb;text-anchor:start;display:inline;fill:#000000;fill-opacity:1;stroke:none"
+       style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;line-height:0%;font-family:Arial;text-align:start;writing-mode:lr-tb;text-anchor:start;display:inline;fill:#000000;fill-opacity:1;stroke:none"
        x="1064.5166"
        y="1103.9797"
-       id="text6962"
-       sodipodi:linespacing="125%"><tspan
+       id="text6962"><tspan
          sodipodi:role="line"
          id="tspan6964"
          x="1064.5166"
-         y="1103.9797">mixer</tspan></text>
+         y="1103.9797"
+         style="font-size:18px;line-height:1.25">mixer</tspan></text>
     <text
        xml:space="preserve"
-       style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;font-size:18px;line-height:125%;font-family:Arial;text-align:start;writing-mode:lr-tb;text-anchor:start;display:inline;fill:#000000;fill-opacity:1;stroke:none"
+       style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;line-height:0%;font-family:Arial;text-align:start;writing-mode:lr-tb;text-anchor:start;display:inline;fill:#000000;fill-opacity:1;stroke:none"
        x="1065.1758"
        y="1165.2379"
-       id="text6966"
-       sodipodi:linespacing="125%"><tspan
+       id="text6966"><tspan
          sodipodi:role="line"
          id="tspan6968"
          x="1065.1758"
-         y="1165.2379">signal generator</tspan></text>
+         y="1165.2379"
+         style="font-size:18px;line-height:1.25">signal generator</tspan></text>
     <text
        xml:space="preserve"
-       style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;font-size:18px;line-height:125%;font-family:Arial;text-align:start;writing-mode:lr-tb;text-anchor:start;display:inline;fill:#000000;fill-opacity:1;stroke:none"
+       style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;line-height:0%;font-family:Arial;text-align:start;writing-mode:lr-tb;text-anchor:start;display:inline;fill:#000000;fill-opacity:1;stroke:none"
        x="1065.1758"
        y="1210.67"
-       id="text6970"
-       sodipodi:linespacing="125%"><tspan
+       id="text6970"><tspan
          sodipodi:role="line"
          id="tspan6972"
          x="1065.1758"
-         y="1210.67">sum</tspan></text>
+         y="1210.67"
+         style="font-size:18px;line-height:1.25">sum</tspan></text>
     <text
        xml:space="preserve"
-       style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;font-size:18px;line-height:125%;font-family:Arial;text-align:start;writing-mode:lr-tb;text-anchor:start;display:inline;fill:#000000;fill-opacity:1;stroke:none"
+       style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;line-height:0%;font-family:Arial;text-align:start;writing-mode:lr-tb;text-anchor:start;display:inline;fill:#000000;fill-opacity:1;stroke:none"
        x="1065.1582"
        y="1261.8617"
-       id="text6974"
-       sodipodi:linespacing="125%"><tspan
+       id="text6974"><tspan
          sodipodi:role="line"
          id="tspan6976"
          x="1065.1582"
-         y="1261.8617">difference</tspan></text>
+         y="1261.8617"
+         style="font-size:18px;line-height:1.25">difference</tspan></text>
     <text
        xml:space="preserve"
-       style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;font-size:18px;line-height:125%;font-family:Arial;text-align:start;writing-mode:lr-tb;text-anchor:start;display:inline;fill:#000000;fill-opacity:1;stroke:none"
+       style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;line-height:0%;font-family:Arial;text-align:start;writing-mode:lr-tb;text-anchor:start;display:inline;fill:#000000;fill-opacity:1;stroke:none"
        x="1065.1758"
        y="1308.7151"
-       id="text6978"
-       sodipodi:linespacing="125%"><tspan
+       id="text6978"><tspan
          sodipodi:role="line"
          id="tspan6980"
          x="1065.1758"
-         y="1308.7151">sum/difference</tspan></text>
+         y="1308.7151"
+         style="font-size:18px;line-height:1.25">sum/difference</tspan></text>
     <text
        xml:space="preserve"
-       style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;font-size:18px;line-height:125%;font-family:Arial;text-align:start;writing-mode:lr-tb;text-anchor:start;display:inline;fill:#000000;fill-opacity:1;stroke:none"
+       style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;line-height:0%;font-family:Arial;text-align:start;writing-mode:lr-tb;text-anchor:start;display:inline;fill:#000000;fill-opacity:1;stroke:none"
        x="1065.1582"
        y="1360.842"
-       id="text4628"
-       sodipodi:linespacing="125%"><tspan
+       id="text4628"><tspan
          sodipodi:role="line"
          id="tspan4630"
          x="1065.1582"
-         y="1360.842">electrical wires</tspan></text>
+         y="1360.842"
+         style="font-size:18px;line-height:1.25">electrical wires</tspan></text>
     <text
        xml:space="preserve"
-       style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;font-size:18px;line-height:125%;font-family:Arial;text-align:start;writing-mode:lr-tb;text-anchor:start;display:inline;fill:#000000;fill-opacity:1;stroke:none"
+       style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;line-height:0%;font-family:Arial;text-align:start;writing-mode:lr-tb;text-anchor:start;display:inline;fill:#000000;fill-opacity:1;stroke:none"
        x="788.89539"
        y="816.58105"
-       id="text6906"
-       sodipodi:linespacing="125%"><tspan
+       id="text6906"><tspan
          sodipodi:role="line"
          id="tspan6908"
          x="788.89539"
-         y="816.58105">Laser</tspan></text>
+         y="816.58105"
+         style="font-size:18px;line-height:1.25">Laser</tspan></text>
     <text
        xml:space="preserve"
-       style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;font-size:18px;line-height:125%;font-family:Arial;text-align:start;writing-mode:lr-tb;text-anchor:start;display:inline;fill:#000000;fill-opacity:1;stroke:none"
+       style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;line-height:0%;font-family:Arial;text-align:start;writing-mode:lr-tb;text-anchor:start;display:inline;fill:#000000;fill-opacity:1;stroke:none"
        x="789.02722"
        y="921.71698"
-       id="text6910"
-       sodipodi:linespacing="125%"><tspan
+       id="text6910"><tspan
          sodipodi:role="line"
          id="tspan6912"
          x="789.02722"
-         y="921.71698">modecleaner</tspan></text>
+         y="921.71698"
+         style="font-size:18px;line-height:1.25">modecleaner</tspan></text>
     <text
        xml:space="preserve"
-       style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;font-size:18px;line-height:125%;font-family:Arial;text-align:start;writing-mode:lr-tb;text-anchor:start;display:inline;fill:#000000;fill-opacity:1;stroke:none"
+       style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;line-height:0%;font-family:Arial;text-align:start;writing-mode:lr-tb;text-anchor:start;display:inline;fill:#000000;fill-opacity:1;stroke:none"
        x="789.66882"
        y="1046.2316"
-       id="text6914"
-       sodipodi:linespacing="125%"><tspan
+       id="text6914"><tspan
          sodipodi:role="line"
          id="tspan6916"
          x="789.66882"
-         y="1046.2316">crystals</tspan></text>
+         y="1046.2316"
+         style="font-size:18px;line-height:1.25">crystals</tspan></text>
     <text
        xml:space="preserve"
-       style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;font-size:18px;line-height:125%;font-family:Arial;text-align:start;writing-mode:lr-tb;text-anchor:start;display:inline;fill:#000000;fill-opacity:1;stroke:none"
+       style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;line-height:0%;font-family:Arial;text-align:start;writing-mode:lr-tb;text-anchor:start;display:inline;fill:#000000;fill-opacity:1;stroke:none"
        x="788.89539"
        y="996.19141"
-       id="text6918"
-       sodipodi:linespacing="125%"><tspan
+       id="text6918"><tspan
          sodipodi:role="line"
          id="tspan6920"
          x="788.89539"
-         y="996.19141">Laser crystal</tspan></text>
+         y="996.19141"
+         style="font-size:18px;line-height:1.25">Laser crystal</tspan></text>
     <text
        xml:space="preserve"
-       style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;font-size:18px;line-height:125%;font-family:Arial;text-align:start;writing-mode:lr-tb;text-anchor:start;display:inline;fill:#000000;fill-opacity:1;stroke:none"
+       style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;line-height:0%;font-family:Arial;text-align:start;writing-mode:lr-tb;text-anchor:start;display:inline;fill:#000000;fill-opacity:1;stroke:none"
        x="789.6864"
        y="1117.5117"
-       id="text6922"
-       sodipodi:linespacing="125%"><tspan
+       id="text6922"><tspan
          sodipodi:role="line"
          id="tspan6924"
          x="789.6864"
-         y="1117.5117">spectrum </tspan><tspan
+         y="1117.5117"
+         style="font-size:18px;line-height:1.25">spectrum </tspan><tspan
          sodipodi:role="line"
          x="789.6864"
          y="1140.0117"
-         id="tspan4590">analyzer</tspan></text>
+         id="tspan4590"
+         style="font-size:18px;line-height:1.25">analyzer</tspan></text>
     <text
        xml:space="preserve"
-       style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;font-size:18px;line-height:125%;font-family:Arial;text-align:start;writing-mode:lr-tb;text-anchor:start;display:inline;fill:#000000;fill-opacity:1;stroke:none"
+       style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;line-height:0%;font-family:Arial;text-align:start;writing-mode:lr-tb;text-anchor:start;display:inline;fill:#000000;fill-opacity:1;stroke:none"
        x="788.89539"
        y="1184.2079"
-       id="text6926"
-       sodipodi:linespacing="125%"><tspan
+       id="text6926"><tspan
          sodipodi:role="line"
          id="tspan6928"
          x="788.89539"
-         y="1184.2079">PC</tspan></text>
+         y="1184.2079"
+         style="font-size:18px;line-height:1.25">PC</tspan></text>
     <text
        xml:space="preserve"
-       style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;font-size:18px;line-height:125%;font-family:Arial;text-align:start;writing-mode:lr-tb;text-anchor:start;display:inline;fill:#000000;fill-opacity:1;stroke:none"
+       style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;line-height:0%;font-family:Arial;text-align:start;writing-mode:lr-tb;text-anchor:start;display:inline;fill:#000000;fill-opacity:1;stroke:none"
        x="789.02722"
        y="1241.1747"
-       id="text6930"
-       sodipodi:linespacing="125%"><tspan
+       id="text6930"><tspan
          sodipodi:role="line"
          id="tspan6932"
          x="789.02722"
-         y="1241.1747">photodetector</tspan></text>
+         y="1241.1747"
+         style="font-size:18px;line-height:1.25">photodetector</tspan></text>
     <text
        xml:space="preserve"
-       style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;font-size:18px;line-height:125%;font-family:Arial;text-align:start;writing-mode:lr-tb;text-anchor:start;display:inline;fill:#000000;fill-opacity:1;stroke:none"
+       style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;line-height:0%;font-family:Arial;text-align:start;writing-mode:lr-tb;text-anchor:start;display:inline;fill:#000000;fill-opacity:1;stroke:none"
        x="789.02722"
        y="1288.6687"
-       id="text6934"
-       sodipodi:linespacing="125%"><tspan
+       id="text6934"><tspan
          sodipodi:role="line"
          id="tspan6936"
          x="789.02722"
-         y="1288.6687">photodetector </tspan><tspan
+         y="1288.6687"
+         style="font-size:18px;line-height:1.25">photodetector </tspan><tspan
          sodipodi:role="line"
          x="789.02722"
          y="1311.1687"
-         id="tspan4588">green</tspan></text>
+         id="tspan4588"
+         style="font-size:18px;line-height:1.25">green</tspan></text>
     <text
        xml:space="preserve"
-       style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;font-size:18px;line-height:125%;font-family:Arial;text-align:start;writing-mode:lr-tb;text-anchor:start;display:inline;fill:#000000;fill-opacity:1;stroke:none"
+       style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;line-height:0%;font-family:Arial;text-align:start;writing-mode:lr-tb;text-anchor:start;display:inline;fill:#000000;fill-opacity:1;stroke:none"
        x="789.66882"
        y="1344.8444"
-       id="text6938"
-       sodipodi:linespacing="125%"><tspan
+       id="text6938"><tspan
          sodipodi:role="line"
          id="tspan6940"
          x="789.66882"
-         y="1344.8444">quadrant </tspan><tspan
+         y="1344.8444"
+         style="font-size:18px;line-height:1.25">quadrant </tspan><tspan
          sodipodi:role="line"
          x="789.66882"
          y="1367.3444"
-         id="tspan4586">photodetector</tspan></text>
+         id="tspan4586"
+         style="font-size:18px;line-height:1.25">photodetector</tspan></text>
     <text
        xml:space="preserve"
-       style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;font-size:18px;line-height:125%;font-family:Arial;text-align:start;writing-mode:lr-tb;text-anchor:start;display:inline;fill:#000000;fill-opacity:1;stroke:none"
+       style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;line-height:0%;font-family:Arial;text-align:start;writing-mode:lr-tb;text-anchor:start;display:inline;fill:#000000;fill-opacity:1;stroke:none"
        x="388.60446"
        y="793.2688"
-       id="text6842"
-       sodipodi:linespacing="125%"><tspan
+       id="text6842"><tspan
          sodipodi:role="line"
          x="388.60446"
          y="793.2688"
@@ -21931,11 +22096,10 @@
          style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;font-size:18px;line-height:125%;font-family:Arial;text-align:start;writing-mode:lr-tb;text-anchor:start">lenses</tspan></text>
     <text
        xml:space="preserve"
-       style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;font-size:18px;line-height:125%;font-family:Arial;text-align:start;writing-mode:lr-tb;text-anchor:start;display:inline;fill:#000000;fill-opacity:1;stroke:none"
+       style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;line-height:0%;font-family:Arial;text-align:start;writing-mode:lr-tb;text-anchor:start;display:inline;fill:#000000;fill-opacity:1;stroke:none"
        x="388.66599"
        y="830.60828"
-       id="text6850"
-       sodipodi:linespacing="125%"><tspan
+       id="text6850"><tspan
          sodipodi:role="line"
          x="388.66599"
          y="830.60828"
@@ -21943,11 +22107,10 @@
          style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;font-size:18px;line-height:125%;font-family:Arial;text-align:start;writing-mode:lr-tb;text-anchor:start">beamsplitters</tspan></text>
     <text
        xml:space="preserve"
-       style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;font-size:18px;line-height:125%;font-family:Arial;text-align:start;writing-mode:lr-tb;text-anchor:start;display:inline;fill:#000000;fill-opacity:1;stroke:none"
+       style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;line-height:0%;font-family:Arial;text-align:start;writing-mode:lr-tb;text-anchor:start;display:inline;fill:#000000;fill-opacity:1;stroke:none"
        x="389.30759"
        y="864.34631"
-       id="text6854"
-       sodipodi:linespacing="125%"><tspan
+       id="text6854"><tspan
          sodipodi:role="line"
          x="389.30759"
          y="864.34631"
@@ -21955,143 +22118,142 @@
          style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;font-size:18px;line-height:125%;font-family:Arial;text-align:start;writing-mode:lr-tb;text-anchor:start">dicroic beamsplitter</tspan></text>
     <text
        xml:space="preserve"
-       style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;font-size:18px;line-height:125%;font-family:Arial;text-align:start;writing-mode:lr-tb;text-anchor:start;display:inline;fill:#000000;fill-opacity:1;stroke:none"
+       style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;line-height:0%;font-family:Arial;text-align:start;writing-mode:lr-tb;text-anchor:start;display:inline;fill:#000000;fill-opacity:1;stroke:none"
        x="388.66599"
        y="904.35394"
-       id="text6862"
-       sodipodi:linespacing="125%"><tspan
+       id="text6862"><tspan
          sodipodi:role="line"
          id="tspan6864"
          x="388.66599"
-         y="904.35394">mirrors</tspan></text>
+         y="904.35394"
+         style="font-size:18px;line-height:1.25">mirrors</tspan></text>
     <text
        xml:space="preserve"
-       style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;font-size:18px;line-height:125%;font-family:Arial;text-align:start;writing-mode:lr-tb;text-anchor:start;display:inline;fill:#000000;fill-opacity:1;stroke:none"
+       style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;line-height:0%;font-family:Arial;text-align:start;writing-mode:lr-tb;text-anchor:start;display:inline;fill:#000000;fill-opacity:1;stroke:none"
        x="388.60446"
        y="947.25696"
-       id="text6866"
-       sodipodi:linespacing="125%"><tspan
+       id="text6866"><tspan
          sodipodi:role="line"
          id="tspan6868"
          x="388.60446"
-         y="947.25696">dicroic mirrors</tspan></text>
+         y="947.25696"
+         style="font-size:18px;line-height:1.25">dicroic mirrors</tspan></text>
     <text
        xml:space="preserve"
-       style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;font-size:18px;line-height:125%;font-family:Arial;text-align:start;writing-mode:lr-tb;text-anchor:start;display:inline;fill:#000000;fill-opacity:1;stroke:none"
+       style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;line-height:0%;font-family:Arial;text-align:start;writing-mode:lr-tb;text-anchor:start;display:inline;fill:#000000;fill-opacity:1;stroke:none"
        x="389.88766"
        y="999.42932"
-       id="text6870"
-       sodipodi:linespacing="125%"><tspan
+       id="text6870"><tspan
          sodipodi:role="line"
          id="tspan6872"
          x="389.88766"
-         y="999.42932">flip mirror</tspan></text>
+         y="999.42932"
+         style="font-size:18px;line-height:1.25">flip mirror</tspan></text>
     <text
        xml:space="preserve"
-       style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;font-size:18px;line-height:125%;font-family:Arial;text-align:start;writing-mode:lr-tb;text-anchor:start;display:inline;fill:#000000;fill-opacity:1;stroke:none"
+       style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;line-height:0%;font-family:Arial;text-align:start;writing-mode:lr-tb;text-anchor:start;display:inline;fill:#000000;fill-opacity:1;stroke:none"
        x="389.30759"
        y="1048.5076"
-       id="text6874"
-       sodipodi:linespacing="125%"><tspan
+       id="text6874"><tspan
          sodipodi:role="line"
          id="tspan6876"
          x="389.30759"
-         y="1048.5076">grating</tspan></text>
+         y="1048.5076"
+         style="font-size:18px;line-height:1.25">grating</tspan></text>
     <text
        xml:space="preserve"
-       style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;font-size:18px;line-height:125%;font-family:Arial;text-align:start;writing-mode:lr-tb;text-anchor:start;display:inline;fill:#000000;fill-opacity:1;stroke:none"
+       style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;line-height:0%;font-family:Arial;text-align:start;writing-mode:lr-tb;text-anchor:start;display:inline;fill:#000000;fill-opacity:1;stroke:none"
        x="388.66599"
        y="1088.9633"
-       id="text6878"
-       sodipodi:linespacing="125%"><tspan
+       id="text6878"><tspan
          sodipodi:role="line"
          id="tspan6880"
          x="388.66599"
-         y="1088.9633">retardation plates</tspan></text>
+         y="1088.9633"
+         style="font-size:18px;line-height:1.25">retardation plates</tspan></text>
     <text
        xml:space="preserve"
-       style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;font-size:18px;line-height:125%;font-family:Arial;text-align:start;writing-mode:lr-tb;text-anchor:start;display:inline;fill:#000000;fill-opacity:1;stroke:none"
+       style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;line-height:0%;font-family:Arial;text-align:start;writing-mode:lr-tb;text-anchor:start;display:inline;fill:#000000;fill-opacity:1;stroke:none"
        x="388.66599"
        y="1127.7561"
-       id="text6882"
-       sodipodi:linespacing="125%"><tspan
+       id="text6882"><tspan
          sodipodi:role="line"
          id="tspan6884"
          x="388.66599"
-         y="1127.7561">phase shifter</tspan></text>
+         y="1127.7561"
+         style="font-size:18px;line-height:1.25">phase shifter</tspan></text>
     <text
        xml:space="preserve"
-       style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;font-size:18px;line-height:125%;font-family:Arial;text-align:start;writing-mode:lr-tb;text-anchor:start;display:inline;fill:#000000;fill-opacity:1;stroke:none"
+       style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;line-height:0%;font-family:Arial;text-align:start;writing-mode:lr-tb;text-anchor:start;display:inline;fill:#000000;fill-opacity:1;stroke:none"
        x="389.88766"
        y="1165.0447"
-       id="text6886"
-       sodipodi:linespacing="125%"><tspan
+       id="text6886"><tspan
          sodipodi:role="line"
          id="tspan6888"
          x="389.88766"
-         y="1165.0447">faraday isolators</tspan></text>
+         y="1165.0447"
+         style="font-size:18px;line-height:1.25">faraday isolators</tspan></text>
     <text
        xml:space="preserve"
-       style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;font-size:18px;line-height:125%;font-family:Arial;text-align:start;writing-mode:lr-tb;text-anchor:start;display:inline;fill:#000000;fill-opacity:1;stroke:none"
+       style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;line-height:0%;font-family:Arial;text-align:start;writing-mode:lr-tb;text-anchor:start;display:inline;fill:#000000;fill-opacity:1;stroke:none"
        x="389.88766"
        y="1200.1089"
-       id="text6890"
-       sodipodi:linespacing="125%"><tspan
+       id="text6890"><tspan
          sodipodi:role="line"
          id="tspan6892"
          x="389.88766"
-         y="1200.1089">faraday rortator</tspan></text>
+         y="1200.1089"
+         style="font-size:18px;line-height:1.25">faraday rortator</tspan></text>
     <text
        xml:space="preserve"
-       style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;font-size:18px;line-height:125%;font-family:Arial;text-align:start;writing-mode:lr-tb;text-anchor:start;display:inline;fill:#000000;fill-opacity:1;stroke:none"
+       style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;line-height:0%;font-family:Arial;text-align:start;writing-mode:lr-tb;text-anchor:start;display:inline;fill:#000000;fill-opacity:1;stroke:none"
        x="388.66599"
        y="1243.4948"
-       id="text6894"
-       sodipodi:linespacing="125%"><tspan
+       id="text6894"><tspan
          sodipodi:role="line"
          id="tspan6896"
          x="388.66599"
-         y="1243.4948">beam dumps</tspan></text>
+         y="1243.4948"
+         style="font-size:18px;line-height:1.25">beam dumps</tspan></text>
     <text
        xml:space="preserve"
-       style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;font-size:18px;line-height:125%;font-family:Arial;text-align:start;writing-mode:lr-tb;text-anchor:start;display:inline;fill:#000000;fill-opacity:1;stroke:none"
+       style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;line-height:0%;font-family:Arial;text-align:start;writing-mode:lr-tb;text-anchor:start;display:inline;fill:#000000;fill-opacity:1;stroke:none"
        x="388.53415"
        y="1289.6128"
-       id="text6898"
-       sodipodi:linespacing="125%"><tspan
+       id="text6898"><tspan
          sodipodi:role="line"
          id="tspan6900"
          x="388.53415"
-         y="1289.6128">EOM's</tspan></text>
+         y="1289.6128"
+         style="font-size:18px;line-height:1.25">EOM's</tspan></text>
     <text
        xml:space="preserve"
-       style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;font-size:18px;line-height:125%;font-family:Arial;text-align:start;writing-mode:lr-tb;text-anchor:start;display:inline;fill:#000000;fill-opacity:1;stroke:none"
+       style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;line-height:0%;font-family:Arial;text-align:start;writing-mode:lr-tb;text-anchor:start;display:inline;fill:#000000;fill-opacity:1;stroke:none"
        x="390.16013"
        y="1334.9193"
-       id="text6902"
-       sodipodi:linespacing="125%"><tspan
+       id="text6902"><tspan
          sodipodi:role="line"
          id="tspan6904"
          x="390.16013"
-         y="1334.9193">AOM</tspan></text>
+         y="1334.9193"
+         style="font-size:18px;line-height:1.25">AOM</tspan></text>
     <text
        xml:space="preserve"
-       style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;font-size:18px;line-height:125%;font-family:Arial;text-align:start;writing-mode:lr-tb;text-anchor:start;display:inline;fill:#000000;fill-opacity:1;stroke:none"
+       style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;line-height:0%;font-family:Arial;text-align:start;writing-mode:lr-tb;text-anchor:start;display:inline;fill:#000000;fill-opacity:1;stroke:none"
        x="388.53415"
        y="1368.6886"
-       id="text4644"
-       sodipodi:linespacing="125%"><tspan
+       id="text4644"><tspan
          sodipodi:role="line"
          id="tspan4646"
          x="388.53415"
-         y="1368.6886">Laser beams</tspan></text>
+         y="1368.6886"
+         style="font-size:18px;line-height:1.25">Laser beams</tspan></text>
     <text
        xml:space="preserve"
-       style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;font-size:18px;line-height:125%;font-family:Arial;text-align:start;writing-mode:lr-tb;text-anchor:start;display:inline;fill:#000000;fill-opacity:1;stroke:none"
+       style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;line-height:0%;font-family:Arial;text-align:start;writing-mode:lr-tb;text-anchor:start;display:inline;fill:#000000;fill-opacity:1;stroke:none"
        x="15.226233"
        y="832.71069"
-       id="text3601"
-       sodipodi:linespacing="125%"><tspan
+       id="text3601"><tspan
          sodipodi:role="line"
          id="tspan3603"
          x="15.226233"
@@ -22109,26 +22271,26 @@
          id="tspan3605">cavities</tspan></text>
     <text
        xml:space="preserve"
-       style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;font-size:18px;line-height:125%;font-family:Arial;text-align:start;writing-mode:lr-tb;text-anchor:start;display:inline;fill:#000000;fill-opacity:1;stroke:none"
+       style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;line-height:0%;font-family:Arial;text-align:start;writing-mode:lr-tb;text-anchor:start;display:inline;fill:#000000;fill-opacity:1;stroke:none"
        x="15.806311"
        y="1002.0049"
-       id="text3607"
-       sodipodi:linespacing="125%"><tspan
+       id="text3607"><tspan
          sodipodi:role="line"
          id="tspan3609"
          x="15.806311"
-         y="1002.0049">fiber stuff</tspan></text>
+         y="1002.0049"
+         style="font-size:18px;line-height:1.25">fiber stuff</tspan></text>
     <text
        xml:space="preserve"
-       style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;font-size:18px;line-height:125%;font-family:Arial;text-align:start;writing-mode:lr-tb;text-anchor:start;display:inline;fill:#000000;fill-opacity:1;stroke:none"
+       style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;line-height:0%;font-family:Arial;text-align:start;writing-mode:lr-tb;text-anchor:start;display:inline;fill:#000000;fill-opacity:1;stroke:none"
        x="15.226233"
        y="1098.6332"
-       id="text4025"
-       sodipodi:linespacing="125%"><tspan
+       id="text4025"><tspan
          sodipodi:role="line"
          id="tspan4027"
          x="15.226233"
-         y="1098.6332">greek symbols</tspan></text>
+         y="1098.6332"
+         style="font-size:18px;line-height:1.25">greek symbols</tspan></text>
     <path
        style="display:inline"
        d="m -387.1751,1077.4791 1.6245,0 -1.27222,4.4511 c -0.0851,0.2805 -0.21872,0.7212 -0.4007,1.3206 0.2471,1.0034 0.43409,1.6045 0.55764,1.7998 0.23541,0.3589 0.53093,0.5376 0.88989,0.5376 0.26045,0 0.50254,-0.1068 0.7246,-0.3222 0.22205,-0.2154 0.36897,-0.5509 0.44077,-1.0085 l 0.39068,0 c -0.0918,0.94 -0.28884,1.5895 -0.59271,1.9468 -0.30386,0.3572 -0.65447,0.5376 -1.05183,0.5376 -0.37232,0 -0.70958,-0.1569 -1.01177,-0.4692 -0.30219,-0.3122 -0.57601,-0.985 -0.81642,-2.0152 -0.28717,0.5677 -0.56766,0.9984 -0.84147,1.2907 -0.384,0.404 -0.8014,0.7061 -1.25219,0.9049 -0.45079,0.1986 -0.96335,0.3005 -1.53601,0.3005 -1.44085,0 -2.50104,-0.4792 -3.17889,-1.4375 -0.67785,-0.9584 -1.01844,-2.0519 -1.01844,-3.2791 0,-1.4342 0.39736,-2.5979 1.19375,-3.4878 0.79638,-0.8898 1.72802,-1.3356 2.79822,-1.3356 0.74296,0 1.39911,0.2271 1.96676,0.6795 0.56766,0.4524 1.08189,1.2972 1.54436,2.5311 l 0.84148,-2.9451 z m -1.18374,4.0404 c -0.35228,-1.344 -0.80474,-2.2807 -1.35904,-2.8133 -0.5543,-0.5326 -1.11862,-0.7964 -1.69295,-0.7964 -0.63945,0 -1.17038,0.3506 -1.59445,1.0518 -0.42408,0.7013 -0.63611,1.8166 -0.63611,3.3492 0,0.9066 0.0918,1.6195 0.27381,2.1371 0.18198,0.5176 0.45746,0.92 0.82644,1.2037 0.36898,0.2839 0.75799,0.4258 1.16871,0.4258 0.50254,0 0.96168,-0.2321 1.37907,-0.6946 0.56766,-0.6261 1.11362,-1.9133 1.63452,-3.8633 z"
@@ -22390,178 +22552,103 @@
        id="path3965"
        inkscape:connector-curvature="0" />
     <text
-       sodipodi:linespacing="125%"
        id="text4663"
        y="1404.0945"
        x="380"
-       style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;font-size:18px;line-height:125%;font-family:Arial;text-align:start;writing-mode:lr-tb;text-anchor:start;display:inline;fill:#000000;fill-opacity:1;stroke:none"
+       style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;line-height:0%;font-family:Arial;text-align:start;writing-mode:lr-tb;text-anchor:start;display:inline;fill:#000000;fill-opacity:1;stroke:none"
        xml:space="preserve"><tspan
          y="1404.0945"
          x="380"
          id="tspan4665"
-         sodipodi:role="line">Phaseplate</tspan></text>
+         sodipodi:role="line"
+         style="font-size:18px;line-height:1.25">Phaseplate</tspan></text>
     <text
-       id="text18298"
-       y="410.07022"
-       x="807.07367"
-       style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;font-size:12px;line-height:125%;font-family:cmr10;-inkscape-font-specification:cmr10;text-align:start;writing-mode:lr-tb;text-anchor:start;fill:#000000;fill-opacity:1;stroke:none"
-       xml:space="preserve"
-       sodipodi:linespacing="125%"><tspan
-         y="410.07022"
-         x="807.07367"
-         id="tspan18300"
-         sodipodi:role="line">PD</tspan></text>
-    <text
-       id="text18302"
-       y="411.90524"
-       x="826.47925"
-       style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;font-size:10px;line-height:125%;font-family:cmr10;-inkscape-font-specification:cmr10;text-align:start;writing-mode:lr-tb;text-anchor:start;fill:#000000;fill-opacity:1;stroke:none"
-       xml:space="preserve"
-       sodipodi:linespacing="125%"><tspan
-         y="411.90524"
-         x="826.47925"
-         id="tspan18306"
-         sodipodi:role="line">trans</tspan></text>
-    <text
-       sodipodi:linespacing="125%"
        id="text18524"
        y="377.67621"
-       x="711.8092"
-       style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;font-size:12px;line-height:125%;font-family:cmr10;-inkscape-font-specification:cmr10;text-align:start;writing-mode:lr-tb;text-anchor:start;display:inline;fill:#000000;fill-opacity:1;stroke:none;enable-background:new"
+       x="727.8092"
+       style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;line-height:0%;font-family:cmr10;-inkscape-font-specification:cmr10;text-align:start;writing-mode:lr-tb;text-anchor:start;display:inline;fill:#000000;fill-opacity:1;stroke:none;enable-background:new"
        xml:space="preserve"
        inkscape:transform-center-x="15.637485"
        inkscape:transform-center-y="90.421631"><tspan
          sodipodi:role="line"
-         x="711.8092"
+         x="727.8092"
          y="377.67621"
-         id="tspan7897">end mirror </tspan><tspan
+         id="tspan7897"
+         style="font-size:12px;line-height:1.25">end mirror </tspan><tspan
          sodipodi:role="line"
-         x="711.8092"
+         x="727.8092"
          y="392.67621"
-         id="tspan7901">         m2</tspan></text>
+         id="tspan7901"
+         style="font-size:12px;line-height:1.25">         m2</tspan></text>
     <text
        inkscape:transform-center-y="90.421631"
        inkscape:transform-center-x="15.637485"
        xml:space="preserve"
-       style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;font-size:12px;line-height:125%;font-family:cmr10;-inkscape-font-specification:cmr10;text-align:start;writing-mode:lr-tb;text-anchor:start;display:inline;fill:#000000;fill-opacity:1;stroke:none;enable-background:new"
-       x="613.4245"
+       style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;line-height:0%;font-family:cmr10;-inkscape-font-specification:cmr10;text-align:start;writing-mode:lr-tb;text-anchor:start;display:inline;fill:#000000;fill-opacity:1;stroke:none;enable-background:new"
+       x="629.4245"
        y="378.2692"
-       id="text16783"
-       sodipodi:linespacing="125%"><tspan
+       id="text16783"><tspan
          sodipodi:role="line"
          id="tspan16787"
-         x="613.4245"
-         y="378.2692">input mirror </tspan><tspan
+         x="629.4245"
+         y="378.2692"
+         style="font-size:12px;line-height:1.25">input mirror </tspan><tspan
          sodipodi:role="line"
-         x="613.4245"
+         x="629.4245"
          y="393.2692"
-         id="tspan7895">    m1</tspan></text>
+         id="tspan7895"
+         style="font-size:12px;line-height:1.25">    m1</tspan></text>
     <path
        id="path8669"
-       d="m 647.94673,398.79811 c 42.51968,0 99.2126,0 99.2126,0"
+       d="m 663.94673,398.79811 c 42.51968,0 99.2126,0 99.2126,0"
        style="display:inline;stroke:#000000;stroke-width:1.5;stroke-miterlimit:4;stroke-dasharray:none;stroke-opacity:1;marker-start:url(#Arrow2Mstart);marker-mid:none;marker-end:url(#Arrow2Mend);enable-background:new"
        sodipodi:nodetypes="cc"
        inkscape:connector-curvature="0" />
     <text
-       sodipodi:linespacing="125%"
        id="text8683"
        y="395.87607"
-       x="691.60388"
-       style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;font-size:12px;line-height:125%;font-family:cmr10;-inkscape-font-specification:cmr10;text-align:start;writing-mode:lr-tb;text-anchor:start;display:inline;fill:#000000;fill-opacity:1;stroke:none;enable-background:new"
+       x="707.60388"
+       style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;line-height:0%;font-family:cmr10;-inkscape-font-specification:cmr10;text-align:start;writing-mode:lr-tb;text-anchor:start;display:inline;fill:#000000;fill-opacity:1;stroke:none;enable-background:new"
        xml:space="preserve"
        inkscape:transform-center-x="15.637485"
        inkscape:transform-center-y="90.421631"><tspan
          id="tspan8685"
          sodipodi:role="line"
-         x="691.60388"
-         y="395.87607">D</tspan></text>
+         x="707.60388"
+         y="395.87607"
+         style="font-size:12px;line-height:1.25">s3</tspan></text>
     <rect
-       style="fill:none;stroke:#0000ae;stroke-width:2.05459452;stroke-linecap:round;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:8.21837765, 8.21837765;stroke-dashoffset:0;stroke-opacity:1"
+       style="fill:none;stroke:#0000ae;stroke-width:1.94987;stroke-linecap:round;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:7.79948, 7.79948;stroke-dashoffset:0;stroke-opacity:1"
        id="rect16835"
-       width="178.76823"
-       height="72.900734"
-       x="606.83325"
-       y="360.56061"
-       rx="11.246533"
-       ry="11.876229" />
-    <g
-       style="display:inline;enable-background:new"
-       id="g7910-6"
-       transform="translate(102.70791,-3.6786352)">
-      <g
-         transform="matrix(0,0.75,-0.75,0,598.36706,450.71246)"
-         id="g7532-3"
-         i:layer="yes"
-         i:dimmedPercent="50"
-         i:rgbTrio="#4F008000FFFF"
-         style="display:inline;enable-background:new">
-        <g
-           id="g7534-0">
-          <radialGradient
-             id="radialGradient7536-2"
-             cx="8.8794003"
-             cy="7.4608998"
-             r="17.067101"
-             fx="8.8794003"
-             fy="7.4608998"
-             gradientUnits="userSpaceOnUse">
-            <stop
-               offset="0"
-               style="stop-color:#FEDE58"
-               id="stop7538-8" />
-            <stop
-               offset="0.6854"
-               style="stop-color:#BA0000"
-               id="stop7540-8" />
-            <a:midPointStop
-               offset="0"
-               style="stop-color:#FEDE58" />
-            <a:midPointStop
-               offset="0.5"
-               style="stop-color:#FEDE58" />
-            <a:midPointStop
-               offset="0.6854"
-               style="stop-color:#BA0000" />
-          </radialGradient>
-          <path
-             inkscape:connector-curvature="0"
-             style="fill:url(#radialGradient7546-4);fill-opacity:1;stroke:#000000;stroke-width:0.75"
-             i:knockout="Off"
-             d="m 6.044,1.792 c -0.986,0 -1.936,0.148 -2.835,0.417 l 0,19.01 c 0.899,0.268 1.849,0.416 2.835,0.416 5.479,0 9.921,-4.441 9.921,-9.921 0,-5.48 -4.442,-9.922 -9.921,-9.922 l 0,0 z"
-             id="path7542-2" />
-          <rect
-             style="stroke:#000000;stroke-width:0.75"
-             x="0.375"
-             y="0.375"
-             i:knockout="Off"
-             width="2.835"
-             height="22.677999"
-             id="rect7544-9" />
-        </g>
-      </g>
-      <text
-         id="text4107-4"
-         y="458.00427"
-         x="603.93341"
-         style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;font-size:12px;line-height:125%;font-family:Sans;-inkscape-font-specification:Sans;text-align:start;writing-mode:lr-tb;text-anchor:start;fill:#000000;fill-opacity:1;stroke:none"
-         xml:space="preserve"
-         sodipodi:linespacing="125%"><tspan
-           y="458.00427"
-           x="603.93341"
-           id="tspan16845-8"
-           sodipodi:role="line">PD</tspan></text>
-      <text
-         id="text5897-0"
-         y="459.83929"
-         x="622.79041"
-         style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;font-size:10px;line-height:125%;font-family:cmr10;-inkscape-font-specification:cmr10;text-align:start;writing-mode:lr-tb;text-anchor:start;fill:#000000;fill-opacity:1;stroke:none"
-         xml:space="preserve"
-         sodipodi:linespacing="125%"><tspan
-           style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;font-size:10px;line-height:125%;font-family:cmr10;-inkscape-font-specification:cmr10;text-align:start;writing-mode:lr-tb;text-anchor:start"
-           y="459.83929"
-           x="622.79041"
-           id="tspan5899-3"
-           sodipodi:role="line">circ</tspan></text>
-    </g>
+       width="178.87485"
+       height="65.619347"
+       x="622.77997"
+       y="360.50916"
+       rx="11.253241"
+       ry="10.690022" />
+    <text
+       id="text4107-4-8"
+       y="448.22171"
+       x="629.01636"
+       style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;line-height:0%;font-family:sans-serif;-inkscape-font-specification:Sans;text-align:start;writing-mode:lr-tb;text-anchor:start;display:inline;fill:#000000;fill-opacity:1;stroke:none;enable-background:new"
+       xml:space="preserve"><tspan
+         y="448.22171"
+         x="629.01636"
+         id="tspan16845-8-2"
+         sodipodi:role="line"
+         style="font-size:12px;line-height:1.25;font-family:sans-serif">refl</tspan></text>
+    <text
+       xml:space="preserve"
+       style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;line-height:0%;font-family:cmr10;-inkscape-font-specification:cmr10;text-align:start;writing-mode:lr-tb;text-anchor:start;display:inline;fill:#000000;fill-opacity:1;stroke:none;enable-background:new"
+       x="575.78094"
+       y="385.6983"
+       id="text4083-2"
+       inkscape:transform-center-x="39.269886"
+       inkscape:transform-center-y="-0.38881075"><tspan
+         sodipodi:role="line"
+         id="tspan16269-5"
+         x="575.78094"
+         y="385.6983"
+         style="font-size:12px;line-height:1.25">eo1</tspan></text>
   </g>
 </svg>

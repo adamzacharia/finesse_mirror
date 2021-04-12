@@ -25,7 +25,8 @@ and kat code are shown below,
 
 .. seealso:: Section 8.10 of :cite:`LivingReview` for background information on resonator length sensing and control.
 
-.. image:: images/fabry-perot.svg
+.. image:: images/fabry_perot.svg
+
 
 .. jupyter-execute::
 

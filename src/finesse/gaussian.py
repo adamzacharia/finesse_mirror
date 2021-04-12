@@ -316,6 +316,15 @@ class BeamParam:
         self.__nr = nr
         self.__symbolic = False
 
+        err_msg = (
+            "Expected one of:\n"
+            " - q\n"
+            " - w0, z\n"
+            " - zr, z\n"
+            " - w, Rc\n"
+            " - w, S\n"
+        )
+
         if len(args) == 1:
             if isinstance(args[0], Symbol):
                 self.__q = args[0]
@@ -331,21 +340,18 @@ class BeamParam:
                 else:
                     self.__q = complex(kwargs["q"])
             else:
-                raise Exception(
-                    "Must specify: z and w0 or z and zr or rc and w or q, to define the beam "
-                    "parameter"
-                )
+                raise ValueError(err_msg)
 
         elif len(kwargs) == 2:
-
             if "w0" in kwargs and "z" in kwargs:
                 q = kwargs["z"] + 1j * math.pi * kwargs["w0"] ** 2 / (
                     self.__lambda / self.__nr
                 )
             elif "z" in kwargs and "zr" in kwargs:
                 q = kwargs["z"] + 1j * kwargs["zr"]
-            elif "rc" in kwargs and "w" in kwargs:
-                one_q = 1 / kwargs["rc"] - 1j * self.__lambda / (
+            elif ("rc" in kwargs or "Rc" in kwargs) and "w" in kwargs:
+                Rc = kwargs.get("Rc") or kwargs.get("rc")
+                one_q = 1 / Rc - 1j * self.__lambda / (
                     math.pi * self.__nr * kwargs["w"] ** 2
                 )
                 q = 1 / one_q
@@ -355,16 +361,13 @@ class BeamParam:
                 )
                 q = 1 / one_q
             else:
-                raise Exception(
-                    "Must specify: z and w0 or z and zr or rc and w or q, to define the beam "
-                    "parameter"
-                )
+                raise ValueError(err_msg)
 
             self.__symbolic = any(isinstance(v, Symbol) for v in kwargs.values())
 
             self.__q = q
         else:
-            raise Exception("Incorrect usage for BeamParam constructor")
+            raise ValueError(err_msg)
 
     def __repr__(self):
         return "<%s (w0=%s, w=%s, z=%s) at %s>" % (
