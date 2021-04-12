@@ -572,10 +572,6 @@ class Beamsplitter(Surface):
         )
 
         ws = BeamsplitterWorkspace(self, sim, refill)
-        # This assumes that nr1/nr2 cannot change during a simulation
-        ws.nr1 = refractive_index(self.p1)
-        ws.nr2 = refractive_index(self.p3)
-
         ws.carrier.add_fill_function(beamsplitter_carrier_fill, refill)
         ws.signal.add_fill_function(beamsplitter_signal_fill, refill)
 

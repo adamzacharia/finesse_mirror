@@ -14,6 +14,7 @@ from finesse.cmatrix cimport SubCCSView, SubCCSView1DArray, SubCCSView2DArray
 from finesse.parameter cimport Parameter, ParameterState
 from finesse.symbols import Symbol
 from finesse.cymath.complex cimport DenseZVector
+from finesse.utilities import refractive_index
 
 from cpython.ref cimport PyObject, Py_XINCREF, Py_XDECREF
 from libc.string cimport strcmp, memcpy
@@ -171,6 +172,16 @@ cdef class BeamsplitterWorkspace(KnmConnectorWorkspace):
             self.bsc = None
         self.cvalues = self.values
 
+        self.nr1 = refractive_index(owner.p1)
+        self.nr2 = refractive_index(owner.p3)
+
+        if owner.alpha.value == 0.0:
+            self.cos_alpha = 1
+            self.cos_alpha_2 = 1
+        else:
+            self.cos_alpha = np.cos(float(owner.alpha.value*DEG2RAD))
+            self.cos_alpha_2 = np.cos(np.arcsin(self.nr1 / self.nr2 * np.sin(float(owner.alpha.value*DEG2RAD))))
+
         # tracing node information
         self.P1i_id = sim.carrier.node_id(owner.p1.i)
         self.P1o_id = sim.carrier.node_id(owner.p1.o)
@@ -321,24 +332,32 @@ cdef inline void beamsplitter_fill_optical_2_optical(
         double phi,
         double alpha
     ):
-
-    if ws.cvalues.alpha == 0.0:
-        ws.cos_alpha = 1
-        ws.cos_alpha_2 = 1
-    else:
-        ws.cos_alpha = cos(alpha)
-        ws.cos_alpha_2 = cos(asin(ws.nr1 / ws.nr2 * sin(alpha)))
-
+    cdef double phase_shift_scaling = (1 + freq.f / ws.sim.model_data.f0)
     # Phase on reflection is not equal if nr1 != nr2 and AoI != 0
     # so the usual i on transmission phase no longer works.
     # Uses N=-1, Eq.2.25 in Living Rev Relativ (2016) 19:3 DOI 10.1007/s41114-016-0002-8
-    cdef double phi_r1 = 2 * phi * ws.cos_alpha
-    cdef double phi_r2 = -2 * phi * ws.cos_alpha_2
-    cdef double phi_t = 0.5 * (phi_r1 + phi_r2) + (np.pi/2)
-    cdef double phase_shift_scaling = (1 + freq.f / ws.sim.model_data.f0)
-    cdef complex_t _r1 = r * cexp(1j * phi_r1 * phase_shift_scaling)
-    cdef complex_t _r2 = r * cexp(1j * phi_r2 * phase_shift_scaling)
-    cdef complex_t _t0 = t * cexp(1j * phi_t * phase_shift_scaling)
+    cdef double phi_r1, phi_r2, phi_t
+    cdef complex_t _r1, _r2, _t0
+    if ws.sim.model_data.simple_bs_t_phase or ws.nr1 == ws.nr2:
+        # The usual i on transmission and reflections
+        # are opposite phase on each side
+        phi_r1 = 2 * phi * ws.cos_alpha
+        phi_t = PI/2
+
+        _r1 = r * cexp(1j * phi_r1 * phase_shift_scaling)
+        _r2 = conj(_r1)
+        _t0 = t * cexp(1j * phi_t)
+    else:
+        # bs transmission phase depends on the reflectivity, refractive indices,
+        # and angle of incidence
+        phi_r1 = 2 * phi * ws.cos_alpha
+        phi_r2 = -2 * phi * ws.cos_alpha_2
+        phi_t = 0.5 * (phi_r1 + phi_r2) + PI/2
+    
+        _r1 = r * cexp(1j * phi_r1 * phase_shift_scaling)
+        _r2 = r * cexp(1j * phi_r2 * phase_shift_scaling)
+        _t0 = t * cexp(1j * phi_t * phase_shift_scaling)
+
     # reflections
     if conn.P1i_P2o[freq.index]:
         (<SubCCSView>conn.P1i_P2o[freq.index]).fill_negative_za_zm_2(_r1, ws.K12.mtx.ptr, ws.K12.mtx.stride1, ws.K12.mtx.stride2)
@@ -872,7 +891,7 @@ cdef void single_pitch_mechanical_frequency_signal_calc (
         NodeBeamParam *q_P3i
         NodeBeamParam *q_P4o
         NodeBeamParam *q_P4i
-        complex_t a_2_o_factor
+        complex_t a_2_o_factor = 0
         complex_t phase_shift = cexp(1j*phi * freq.f / ws.sim.model_data.f0)
         DenseZVector c_p1_i, c_p2_i, c_p1_o, c_p2_o
         DenseZVector c_p3_i, c_p4_i, c_p3_o, c_p4_o
