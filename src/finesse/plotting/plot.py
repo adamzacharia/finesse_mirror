@@ -1097,8 +1097,8 @@ class Plotter:
         self,
         detectors=None,
         log=False,
-        logx=False,
-        logy=False,
+        logx=None,
+        logy=None,
         degrees=True,
         cmap=None,
         show=True,
@@ -1175,10 +1175,12 @@ class Plotter:
             on a log-scale between limits of image data. Defaults to `False`.
 
         logx : bool, optional
-            Use log-scale on x-axis if appropriate, defaults to `False`.
+            Use log-scale on x-axis if appropriate, defaults to the
+            value of `log`.
 
         logy : bool, optional
-            Use log-scale on y-axis if appropriate, defaults to `False`.
+            Use log-scale on y-axis if appropriate, defaults to the
+            value of `log`.
 
         degrees : bool, optional
             Plots angle and phase outputs in degrees, defaults to `True`.
@@ -1196,6 +1198,10 @@ class Plotter:
         animations : dict
             A dictionary of `detector.name : animation` mappings.
         """
+        if logx is None:
+            logx = log
+        if logy is None:
+            logy = log
         detectors = self.__get_detectors(detectors)
 
         detector_type_map = {}
