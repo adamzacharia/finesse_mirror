@@ -66,54 +66,7 @@ can be replaced with,
     mirror ETM T=1e-5 L=1e-6 Rc=10
     """)
 
-Furthermore, the new Finesse 3 syntax allows for arbitrary symbolic
-expressions with references to other parameters. This removes the need for the Finesse 2 `set`, `func` and `put` which are not supported in the legacy parser. The typical locking example for the following system:
-
-.. jupyter-execute::
-
-    model = Model()
-    model.parse_legacy("""
-    # laser and EOM
-    l i1 1 0 n00
-    s s0_0 0 n00 n0
-    mod eo1 40k 0.3 3 pm n0 n10
-    s s0_1 0 n10 n1
-    m m1 0.9 0.1 0 n1 n2
-    s s1 1200 n2 n3
-    m m2 .9 0.01 0 n3 n4
-
-    pd1 pdh 40k 0 n1
-    pd circ n2
-    """)
-
-translates from Finesse2 syntax,
-
-.. code-block:: python
-
-    kat.parse("""
-    # set the error signal to be photodiode output (`re' stands
-    # for the real part of the diode output. `re' has to be used
-    # with diodes that provide a real output.
-    set err pdh re
-    # Perform the lock! Gain is -10 and the accuracy 10n ( = 1e-8)
-    lock z $err -10 10n
-    # ... and connect the feedback to the interferometer
-    put* m1 phi $z
-
-    xaxis m2 phi lin 0 100 400
-    """)
-
-into Finesse3 syntax:
-
-.. jupyter-execute::
-
-    model.parse("""
-    lock z pdh m1.phi -10 1e-8
-    xaxis(m2.phi, lin, 0, 100, 400, pre_step=run_locks())
-
-    """)
-    out = model.run()
-    out.plot()
+Furthermore, the new Finesse 3 syntax allows for arbitrary symbolic expressions with references to other parameters. This removes the need for the Finesse 2 `set`, `func` and `put` which are not supported in the legacy parser. The `set, lock, put` syntax required to lock a cavity in |Finesse|2 (see Section 3.5 of :cite:finesse2_manual), is replaced by the :kat:command:`lock` command, see  :ref:`example_locking` for an example.
 
 .. seealso:: See :ref:`syntax` for more details.
 
