@@ -216,33 +216,53 @@ cdef inline void mirror_fill_optical_2_optical(
         MirrorWorkspace ws,
         frequency_info_t *freq,
         double r,
-        complex_t it,
-        double phi
+        double t,
+        double phi_0
     ):
-    cdef double phase_shift = 2.0 * phi * (1 + freq.f / ws.sim.model_data.f0)
-    cdef complex_t tuning = cexp(1.0j * phase_shift)
-    cdef complex_t ctuning = conj(tuning)
-    
-    if ws.mv.misaligned == 1:
+    if ws.mv.misaligned >= 1:
         r = 0
 
+    cdef double phase_shift_scaling = (1 + freq.f / ws.sim.model_data.f0)
+    # Phase on reflection is not equal if nr1 != nr2 and AoI != 0
+    # so the usual i on transmission phase no longer works.
+    cdef double phi_r1, phi_r2, phi_t
+    cdef complex_t _r1, _r2, _t0
+    if ws.sim.model_data.v2_transmission_phase or ws.nr1 == ws.nr2:
+        # old v2 phase on transmission
+        # The usual i on transmission and reflections
+        # are opposite phase on each side, ignores refractive index
+        phi_r1 = 2 * phi_0 * phase_shift_scaling
+        _r1 = r * cexp(1j * phi_r1)
+        _r2 = conj(_r1)
+        _t0 = 1j * t
+    else:
+        # Uses N=-1, Eq.2.25 in Living Rev Relativ (2016) 19:3 DOI 10.1007/s41114-016-0002-8
+        # bs transmission phase depends on the reflectivity, refractive indices,
+        # and angle of incidence
+        phi_r1 = 2 * phi_0 * ws.nr1 * phase_shift_scaling
+        phi_r2 = -2 * phi_0 * ws.nr2 * phase_shift_scaling
+        phi_t = PI/2 + 0.5 * (phi_r1 + phi_r2)
+        _r1 = r * cexp(1j * phi_r1)
+        _r2 = r * cexp(1j * phi_r2)
+        _t0 = t * cexp(1j * phi_t)
+    
     # Reflections
     if conn.P1i_P1o[freq.index]:
         (<SubCCSView>conn.P1i_P1o[freq.index]).fill_negative_za_zm_2(
-            r * tuning, ws.K11.mtx.ptr, ws.K11.mtx.stride1, ws.K11.mtx.stride2
+            _r1, ws.K11.mtx.ptr, ws.K11.mtx.stride1, ws.K11.mtx.stride2
         )
     if conn.P2i_P2o[freq.index]:
         (<SubCCSView>conn.P2i_P2o[freq.index]).fill_negative_za_zm_2(
-            r * ctuning, ws.K22.mtx.ptr, ws.K22.mtx.stride1, ws.K22.mtx.stride2
+            _r2, ws.K22.mtx.ptr, ws.K22.mtx.stride1, ws.K22.mtx.stride2
         )
     # Transmission
     if conn.P1i_P2o[freq.index]:
         (<SubCCSView>conn.P1i_P2o[freq.index]).fill_negative_za_zm_2(
-            it, ws.K12.mtx.ptr, ws.K12.mtx.stride1, ws.K12.mtx.stride2
+            _t0, ws.K12.mtx.ptr, ws.K12.mtx.stride1, ws.K12.mtx.stride2
         )
     if conn.P2i_P1o[freq.index]:
         (<SubCCSView>conn.P2i_P1o[freq.index]).fill_negative_za_zm_2(
-            it, ws.K21.mtx.ptr, ws.K21.mtx.stride1, ws.K21.mtx.stride2
+            _t0, ws.K21.mtx.ptr, ws.K21.mtx.stride1, ws.K21.mtx.stride2
         )
 
 mirror_carrier_fill = FillFuncWrapper.make_from_ptr(c_mirror_carrier_fill)
@@ -310,8 +330,8 @@ cdef object c_mirror_carrier_fill(ConnectorWorkspace cws):
     """
     cdef:
         MirrorWorkspace ws = <MirrorWorkspace>cws
-        complex_t _it = 1.0j * sqrt(ws.mv.T)
-        double _r = sqrt(ws.mv.R)
+        double t = sqrt(ws.mv.T)
+        double r = sqrt(ws.mv.R)
         double phi = radians(ws.mv.phi)
         Py_ssize_t i, size
         mirror_optical_connections *conn = &ws.mcc.opt_conn_ptrs
@@ -321,15 +341,15 @@ cdef object c_mirror_carrier_fill(ConnectorWorkspace cws):
     frequencies = ws.sim.carrier.optical_frequencies.frequency_info
 
     for i in range(size):
-        mirror_fill_optical_2_optical(conn, ws, &(frequencies[i]), _r, _it, phi)
+        mirror_fill_optical_2_optical(conn, ws, &(frequencies[i]), r, t, phi)
 
 
 mirror_signal_fill = FillFuncWrapper.make_from_ptr(c_mirror_signal_fill)
 cdef object c_mirror_signal_fill(ConnectorWorkspace cws):
     cdef:
         MirrorWorkspace ws = <MirrorWorkspace>cws
-        complex_t _it = 1.0j * sqrt(ws.mv.T)
-        double _r = sqrt(ws.mv.R)
+        double t = sqrt(ws.mv.T)
+        double r = sqrt(ws.mv.R)
         double phi = radians(ws.mv.phi)
         Py_ssize_t i, size
         mirror_optical_connections *car_conn = &ws.mcc.opt_conn_ptrs
@@ -344,7 +364,7 @@ cdef object c_mirror_signal_fill(ConnectorWorkspace cws):
     ws.field_to_F = 1 / (C_LIGHT * ws.sim.model_data.x_scale)
 
     for i in range(size):
-        mirror_fill_optical_2_optical(conn, ws, &(frequencies[i]), _r, _it, phi)
+        mirror_fill_optical_2_optical(conn, ws, &(frequencies[i]), r, t, phi)
 
     if ws.z_signal_enabled:
         for i in range(size):

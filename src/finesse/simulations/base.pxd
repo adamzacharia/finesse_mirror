@@ -33,7 +33,7 @@ cdef class ModelData:
         double x_scale
         bint zero_K00 # should phase of k0000 coefficients be zeroed
         bint zero_tem00_gouy # should Gouy phase of TEM00 be zeroed
-        bint simple_bs_t_phase 
+        bint v2_transmission_phase 
     cdef:
         # Flat contiguous ptr to homs_view
         int* homs_ptr
