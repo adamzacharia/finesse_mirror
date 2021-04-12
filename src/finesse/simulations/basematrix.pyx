@@ -1571,6 +1571,7 @@ cdef class CarrierSignalMatrixSimulation:
             self.model_data.fsig = self.model.fsig.f.value
         self.model_data.zero_K00 = self.model.phase_config.ZERO_K00
         self.model_data.zero_tem00_gouy = self.model.phase_config.ZERO_TEM00_GOUY
+        self.model_data.simple_bs_t_phase = self.model.phase_config.SIMPLE_BS_PHASE_TRANS
 
     def generate_carrier_frequencies(self):
         """Returns a list of Frequency objects that the model has requested"""

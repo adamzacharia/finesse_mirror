@@ -63,6 +63,7 @@ LOGGER = logging.getLogger(__name__)
 class PhaseConfig:
     ZERO_K00: bool
     ZERO_TEM00_GOUY: bool
+    SIMPLE_BS_PHASE_TRANS: bool
 
 
 class IOMatrix:
@@ -205,7 +206,11 @@ class Model:
 
         self.alternate_name_map = {}
 
-        self.phase_config = PhaseConfig(ZERO_K00=True, ZERO_TEM00_GOUY=True)
+        self.phase_config = PhaseConfig(
+            ZERO_K00=True,
+            ZERO_TEM00_GOUY=True,
+            SIMPLE_BS_PHASE_TRANS=True
+        )
 
         # beam tracing attributes
         self._trace_forest = ctracer.TraceForest(self)
