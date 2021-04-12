@@ -17,6 +17,7 @@ from finesse.simulations.basematrix cimport MatrixSystemSolver
 LOGGER = logging.getLogger(__name__)
 
 from finesse.components.modulator import Modulator
+from finesse.components.modal.modulator cimport ModulatorWorkspace
 from finesse.components.general import NoiseType
 from finesse.detectors.general import Detector, NoiseDetector
 from finesse.detectors.workspace import DetectorWorkspace
@@ -67,7 +68,7 @@ cdef class KLUMatrixSystemSolver(MatrixSystemSolver):
         #else:
         #    self._M.refactor()
         self._M.refactor()
-        
+
     cdef solve(self):
         self._M.solve()
         #self._M.print_rhs()

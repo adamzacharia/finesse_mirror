@@ -300,15 +300,15 @@ class FreeMass(Connector):
         # We just have direct coupling between DOF, no cross-couplings
         self._register_node_coupling(
             "F_to_Z", self.mech.F_z, self.mech.z,
-            enabled_check=lambda: self.mass < np.inf and not self.mass.is_changing
+            enabled_check=lambda: float(self.mass) < np.inf and not self.mass.is_changing
         )
         self._register_node_coupling(
             "F_to_YAW", self.mech.F_yaw, self.mech.yaw,
-            enabled_check=lambda: self.I_yaw < np.inf and not self.I_yaw.is_changing
+            enabled_check=lambda: float(self.I_yaw) < np.inf and not self.I_yaw.is_changing
         )
         self._register_node_coupling(
             "F_to_PITCH", self.mech.F_pitch, self.mech.pitch,
-            enabled_check=lambda: self.I_pitch < np.inf and not self.I_pitch.is_changing
+            enabled_check=lambda: float(self.I_pitch) < np.inf and not self.I_pitch.is_changing
         )
         # Define typical degrees of freedom for this component
         import types
@@ -391,15 +391,15 @@ class Pendulum(Connector):
         # We just have direct coupling between DOF, no cross-couplings
         self._register_node_coupling(
             "F_to_Z", self.mech.F_z, self.mech.z,
-            enabled_check=lambda: self.mass < np.inf and not self.mass.is_changing
+            enabled_check=lambda: float(self.mass) < np.inf and not self.mass.is_changing
         )
         self._register_node_coupling(
             "F_to_YAW", self.mech.F_yaw, self.mech.yaw,
-            enabled_check=lambda: self.I_yaw < np.inf and not self.I_yaw.is_changing
+            enabled_check=lambda: float(self.I_yaw) < np.inf and not self.I_yaw.is_changing
         )
         self._register_node_coupling(
             "F_to_PITCH", self.mech.F_pitch, self.mech.pitch,
-            enabled_check=lambda: self.I_pitch < np.inf and not self.I_pitch.is_changing
+            enabled_check=lambda: float(self.I_pitch) < np.inf and not self.I_pitch.is_changing
         )
 
     def _get_workspace(self, sim):
