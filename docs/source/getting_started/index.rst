@@ -20,4 +20,6 @@ More worked examples can be found in the `examples folder <https://git.ligo.org/
     example2
     example3
     example4
+    examples/example5_modulation
+    examples/example6_radiation_pressure
     migrating_from_Finesse_2
