@@ -66,7 +66,7 @@ can be replaced with,
     mirror ETM T=1e-5 L=1e-6 Rc=10
     """)
 
-Furthermore, the new Finesse 3 syntax allows for arbitrary symbolic expressions with references to other parameters. This removes the need for the Finesse 2 `set`, `func` and `put` which are not supported in the legacy parser. The `set, lock, put` syntax required to lock a cavity in |Finesse|2 (see Section 3.5 of :cite:finesse2_manual), is replaced by the :kat:command:`lock` command, see  :ref:`example_locking` for an example.
+Furthermore, the new Finesse 3 syntax allows for arbitrary symbolic expressions with references to other parameters. This removes the need for the Finesse 2 `set`, `func` and `put` which are not supported in the legacy parser. The `set, lock, put` syntax required to lock a cavity in |Finesse|2 (see Section 3.5 of :cite:finesse2_manual), is replaced by the :kat:element:`lock` command, see  :ref:`example_locking` for an example.
 
 .. seealso:: See :ref:`syntax` for more details.
 

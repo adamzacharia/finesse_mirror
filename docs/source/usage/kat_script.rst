@@ -124,7 +124,7 @@ In Finesse 3, we can take references to a parameter by prefixing it with an ampe
     m m1 0.99 0.01
     m m2 R=&m1.R T=&m1.T
 
-.. seealso:: See :ref:`migration` for more an example of locking a Fabry Perot cavity in Finesse3.
+.. seealso:: See :ref:`example_locking` an example of locking a Fabry Perot cavity in Finesse3.
 
 Expressions
 -----------
