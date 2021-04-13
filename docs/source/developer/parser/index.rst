@@ -1,9 +1,9 @@
 .. include:: /defs.hrst
 
-The kat script parser
----------------------
+The KatScript parser
+--------------------
 
-The kat script parser converts kat script from text files or the user's shell into
+The KatScript parser converts KatScript from text files or the user's shell into
 Finesse objects like models, components and detectors. It is a large and somewhat
 complicated subpackage of |Finesse| 3. This section outlines its main functions and
 organisation.
@@ -14,22 +14,22 @@ Introduction
 Starting from a text file, the parser has to create corresponding built-in Python and
 :mod:`.finesse` objects.
 
-All kat scripts define the items for a single model. The commands within the script can
+All KatScripts define the items for a single model. The commands within the script can
 represent elements such as ``mirror``, detectors such as ``pd``, functions such as
 ``maxtem``, analyses such as ``xaxis``, or comments and whitespace. Commands themselves
 may also contain expressions, and expressions may contain symbols. The parser has to
 handle all of these types of syntax.
 
-Parsing kat script is more complicated than many other typical small
+Parsing KatScript is more complicated than many other typical small
 application-specific languages due to the nature of the script and the way in which it
-is typically used. Kat script is a `declarative
+is typically used. KatScript is a `declarative
 <https://en.wikipedia.org/wiki/Declarative_programming>`__ language, meaning that the
 order in which commands are defined should not influence the results; yet, because it
 has to create objects in Python - an `imperative
 <https://en.wikipedia.org/wiki/Imperative_programming>`__ language - the parser must
 figure out the correct order in which to create commands and expressions that might rely
 on those defined elsewhere. Another issue to handle arises from the requirement to be
-able to regenerate kat script from a parsed model in a similar form to the original
+able to regenerate KatScript from a parsed model in a similar form to the original
 script that built the model. This need arises from the way that Finesse is typically
 used when building "base" scripts to represent gravitational wave detectors at their
 operating points. The process of constructing such scripts involves optimising
@@ -38,10 +38,10 @@ update the script before another aspect is optimised. The final script is then t
 that is shared with end users who can then use the optimised script to study a
 particular behaviour of the interferometer at the operating point.
 
-Kat script grammar
-~~~~~~~~~~~~~~~~~~
+KatScript grammar
+~~~~~~~~~~~~~~~~~
 
-Kat script is a simple declarative grammar supporting statements and arguments. Defined
+KatScript is a simple declarative grammar supporting statements and arguments. Defined
 using `PEG syntax <https://en.wikipedia.org/wiki/Parsing_expression_grammar>`__, its
 grammar rules can be approximated by the following::
 
@@ -76,7 +76,7 @@ grammar rules can be approximated by the following::
     array_value             ← expr / array / NONE / NUMBER / NAME / BOOLEAN / REFERENCE / STRING
     empty                   ← WHITESPACE / COMMENT / NEWLINE
 
-The above is not an exact definition of kat script; the real grammar is more complicated
+The above is not an exact definition of KatScript; the real grammar is more complicated
 due to the way in which whitespace and errors are handled. It is sufficient however for
 the purpose of outlining the key rules.
 
@@ -93,7 +93,7 @@ The parsing toolchain
 Parsing starts with the tokeniser, which converts raw characters into particular token
 types such as `NAME`, `STRING`, `NUMBER`, `COMMENT`, etc.
 
-Because it must be possible to regenerate kat script including comments and whitespace
+Because it must be possible to regenerate KatScript including comments and whitespace
 from a parsed Finesse model, the parsing process produces a `concrete` syntax tree
 rather than an abstract syntax tree as is more typical. The tokeniser therefore does not
 ignore any token types, and the parser produces productions containing whitespace and
@@ -105,7 +105,7 @@ such as ``NUMBER`` to distinguish them from parsed productions such as ``expr``
 
 Tokeniser *********
 
-The available kat script token types are defined in ``src/finesse/script/tokens.py``
+The available KatScript token types are defined in ``src/finesse/script/tokens.py``
 using regular expressions. Text may match multiple token types, but the order in which
 they are defined in the overall regular expression that is built from the individual
 token expressions in ``src/finesse/script/tokens.py`` determines the matching priority.
@@ -123,13 +123,13 @@ Parser
 ******
 
 The parser reads the token stream until exhausted and attempts to reduce them to
-`productions`, which are containers representing particular rules in kat script grammar.
-The kat script parser implementation is a so-called `packrat` parser, using recursive
+`productions`, which are containers representing particular rules in KatScript grammar.
+The KatScript parser implementation is a so-called `packrat` parser, using recursive
 descent to perform unlimited lookahead, in contrast to e.g. `LALR(1)` parsers that can
 only look at the next character to decide which production to use to reduce the current
 tokens. This algorithm uses potentially unlimited memory but is guaranteed to run in
 linear time due to the use of caching. In practice memory use is limited by the input
-script size and kat script grammar, which are both typically small with respect to
+script size and KatScript grammar, which are both typically small with respect to
 available memory on modern computers. Packrat parsers also provide other advantages over
 LALR(1) such as the ability to handle left-recursive rules.
 
@@ -171,7 +171,7 @@ There can be some special behaviour depending on the location in which the array
 appears. Stand-alone array arguments are passed as :py:class:`lists <list>`, but arrays
 embedded inside expressions are converted to :class:`ndarrays <numpy.ndarray>` so as to
 support element-wise operations such as ``2 * [1, 2]``. This context-specific behaviour
-is employed so that lists of strings can be passed to e.g. plot commands in kat script
+is employed so that lists of strings can be passed to e.g. plot commands in KatScript
 without having these converted to ``ndarray``, which are most suited to containing
 numbers.
 
@@ -212,7 +212,7 @@ an error message:
 Compiler
 ********
 
-*This section frequently shows the results of building kat script into graphs, so we'll
+*This section frequently shows the results of building KatScript into graphs, so we'll
 define a convenience function to let us see them:*
 
 .. jupyter-execute::
@@ -242,7 +242,7 @@ The compiler's job is to take the parsed productions and turn them into a :class
 <.Model>` and :class:`elements <.ModelElement>` containing the relevant parameter values
 and references. There are three sub-steps to compilation: *filling*, *resolving* and
 *building*. These all involve writing to or reading from a graph that gets constructed
-to represent the kat script's syntax.
+to represent the KatScript's syntax.
 
 Filling
 ~~~~~~~
@@ -256,7 +256,7 @@ As mentioned in the introduction, a *concrete* syntax tree is constructed becaus
 Finesse cannot ignore (and therefore must parse) whitespace, comments and other
 meta-tokens so that it can still reconstruct something resembling the original kat
 script later. In practice, the tokens stored in the container parsed from a particular
-part of the kat script are stored as node attributes. All containers have a primary
+part of the KatScript are stored as node attributes. All containers have a primary
 token, which is stored as the field ``token``. Named containers (elements and functions)
 also store a ``name_token`` field, and extra characters such as the ``=`` of a keyword
 parameter are stored in ``extra_tokens``.

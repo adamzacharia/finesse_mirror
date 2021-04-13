@@ -3,8 +3,8 @@
 
 .. seealso:: See :ref:`migration` for a quick overview on the differences between Finesse2 and Finesse3, including a summary of syntax changes.
 
-Kat script
-==========
+KatScript
+=========
 
 Finesse 3's `kat` syntax is broadly similar in style to that seen in Finesse 2, however
 there are many changes to the details. Here we show the changes made in the new syntax,
@@ -138,7 +138,7 @@ command from Finesse 2::
 
     m m2 R=&m1.R*0.5 T=1-&m1.R*0.5 phi=cos(&l1.P/10)
 
-In top level kat script, expression operators cannot be surrounded by spaces; however,
+In top level KatScript, expression operators cannot be surrounded by spaces; however,
 this is allowed when the expression is enclosed in parentheses::
 
     # NOT allowed:
@@ -194,7 +194,7 @@ arguments separated by a comma::
 Keywords
 --------
 
-The following keywords exist in kat script and serve special purposes. These do not need
+The following keywords exist in KatScript and serve special purposes. These do not need
 to be specified in quotes when used as element or function arguments::
 
     none

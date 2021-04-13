@@ -44,14 +44,14 @@ occasionally leads to seemingly unintuitive reformatting, such as when embedding
 script inside Python. For example, this code::
 
     parse("""
-        # some kat script
+        # some KatScript
     """)
 
 gets reformatted to::
 
     parse(
         """
-        # some kat script
+        # some KatScript
     """
     )
 
@@ -63,12 +63,12 @@ alone. The result is that the opening multi-line quotes get indented by one, but
 contents and the closing multi-line quotes get kept as they are.
 
 To avoid this somewhat ugly reformatting, the solution to this is to manually indent the
-contents and closing multi-line quotes as well, if appropriate. Since kat script ignores
+contents and closing multi-line quotes as well, if appropriate. Since KatScript ignores
 indents, the following would work for the above example::
 
     parse(
         """
-        # some kat script
+        # some KatScript
         """
     )
 

@@ -112,7 +112,7 @@ attribute, method etc.) simply use the following directives:
   internal class attribute.
 
 The Finesse documentation tooling provides additional cross-reference support for
-:ref:`kat script instructions <syntax_reference>`:
+:ref:`KatScript instructions <syntax_reference>`:
 
 - `:kat:command:\`command_name\`` to create a link to a kat-script command,
 - `:kat:element:\`element_name\`` to create a link to a kat-script element,
