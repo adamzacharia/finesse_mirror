@@ -79,7 +79,7 @@ you can use the ``noxaxis`` action as was possible in version 2.
 
 
 Solutions
-^^^^^^^^^
+*********
 
 Solutions replace the the ``.out`` file generated in Finesse v2. There we were very limited by the type of data we could
 output from Finesse. In version 3 solutions are introduce to fix this issue and enable a wide variety of outputs to be
