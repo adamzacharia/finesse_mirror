@@ -796,7 +796,7 @@ class Plotter:
 
             cmap = Plotter.select_detector_cmap(cmaps, det)
 
-            extent = [det.x.min(), det.x.max(), det.y.min(), det.y.max()]
+            extent = [*det.xlim, *det.ylim]
 
             cb_label = r"Intensity [W m$^{-2}$ px]" + f" ({det.name})"
 
@@ -857,7 +857,7 @@ class Plotter:
 
             cmap = Plotter.select_detector_cmap(cmaps, det)
 
-            extent = [det.x.min(), det.x.max(), det.y.min(), det.y.max()]
+            extent = [*det.xlim, *det.ylim]
 
             mag_ax = fig.add_subplot(211)
             phase_ax = fig.add_subplot(212)
@@ -931,9 +931,9 @@ class Plotter:
 
             data = self.out[det]
             if det.direction == "x":
-                x = det.x
+                x = det.xdata
             else:
-                x = det.y
+                x = det.ydata
             w0_scaled = det.w0_scaled
 
             if not self.out.axes:
@@ -1013,9 +1013,9 @@ class Plotter:
             phase_ax = fig.add_subplot(212)
 
             if det.direction == "x":
-                x = det.x
+                x = det.xdata
             else:
-                x = det.y
+                x = det.ydata
             w0_scaled = det.w0_scaled
 
             amplitude = np.abs(self.out[det])

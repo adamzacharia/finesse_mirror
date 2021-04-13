@@ -138,7 +138,23 @@ class Image:
         self._out = np.zeros(self.resolution, dtype=dtype)
 
     @property
-    def x(self):
+    def xlim(self):
+        """The limits of the x coordinate data.
+
+        :getter: Returns a tuple of ``(xmin, xmax)``. Read-only.
+        """
+        return self._x[0], self._x[-1]
+
+    @property
+    def ylim(self):
+        """The limits of the y coordinate data.
+
+        :getter: Returns a tuple of ``(ymin, ymax)``. Read-only.
+        """
+        return self._y[0], self._y[-1]
+
+    @property
+    def xdata(self):
         """The array of data points for the x-axis.
 
         :getter: Returns a copy of the :class:`numpy.ndarray` containing the x-axis points.
@@ -146,7 +162,7 @@ class Image:
         return self._x.copy()
 
     @property
-    def y(self):
+    def ydata(self):
         """The array of data points for the y-axis.
 
         :getter: Returns a copy of the :class:`numpy.ndarray` containing the y-axis points.
@@ -154,47 +170,30 @@ class Image:
         return self._y.copy()
 
     @property
-    def xpts(self):
+    def npts(self):
+        """Number of pixels in each axis.
+
+        :getter: Returns the number of pixels in each axis.
+        :setter: Sets the number of pixels in each axis.
+        """
         return self._x.shape[0]
 
-    @xpts.setter
-    def xpts(self, value):
+    @npts.setter
+    def npts(self, value):
         self.__set_x_space(value)
-        self.__set_out_grid()
-
-    @property
-    def ypts(self):
-        return self._y.shape[0]
-
-    @ypts.setter
-    def ypts(self, value):
         self.__set_y_space(value)
         self.__set_out_grid()
 
     @property
     def resolution(self):
-        """Image resolution - i.e. number of pixels in each axis.
+        """The resolution of the image.
 
-        :getter: Returns a tuple of the number of x-pixels and number of y-pixels.
-        :setter: Sets the number of pixels in each axis.
+        Currently this is always square (i.e. number of points in both axes
+        always equal).
+
+        :getter: Returns the tuple ``(xpts, ypts)``.
         """
-        return self.xpts, self.ypts
-
-    @resolution.setter
-    def resolution(self, value):
-        if is_iterable(value):
-            if len(value) != 2:
-                raise ValueError("Expected a single number or iterable of two values.")
-
-            xpts, ypts = value
-        else:
-            xpts = ypts = value
-
-        # Avoids setting _out grid twice by not using
-        # self.xpts, self.ypts setters directly
-        self.__set_x_space(xpts)
-        self.__set_y_space(ypts)
-        self.__set_out_grid()
+        return self.npts, self.npts
 
     def at(self, x=None, y=None):
         """Retrieves a slice or single pixel of the output image.
@@ -246,42 +245,65 @@ class ScanLine:
 
     Parameters
     ----------
-    x : scalar or array-like
-        The x co-ordinate(s) of the scan-line to measure. If this is the scanning axis then it
-        should be specified as a limit of this axis, i.e. a single number gives
-        :math:`x_{\mathrm{axis}} \in [-x, +x]`, or a tuple of size two gives
+    x : scalar or None
+        The x coordinate of the slice.
+
+    y : scalar or None
+        The y coordinate of the slice.
+
+    xlim : scalar or size two sequence
+        The limits of the x-axis scan lines. A single number gives
+        :math:`x_{\mathrm{axis}} \in [-|x|, +|x|]`, or a tuple of size two gives
         :math:`x_{\mathrm{axis}} \in [x[0], x[1]]`.
 
-    y : scalar or array-like
-        The y co-ordinate(s) of the scan-line to measure. If this is the scanning axis then it
-        should be specified as a limit of this axis, i.e. a single number gives
-        :math:`y_{\mathrm{axis}} \in [-y, +y]`, or a tuple of size two gives
+    ylim : scalar or array-like
+        The limits of the y-axis scan lines. A single number gives
+        :math:`y_{\mathrm{axis}} \in [-|y|, +|y|]`, or a tuple of size two gives
         :math:`y_{\mathrm{axis}} \in [y[0], y[1]]`.
 
     npts : int
         Number of points in slice axis.
 
-    direction : str
-        Slice axis - i.e. 'x' for x-axis, 'y' for y-axis.
-
     dtype : str or dtype
         Data type of the slice to pass to NumPy for array creation.
     """
 
-    def __init__(self, x, y, npts, direction, dtype):
-        self.__direction = direction
+    def __init__(self, npts, dtype, x=None, y=None, xlim=None, ylim=None):
+        if xlim is not None and ylim is not None:
+            raise ValueError("Both xlim and ylim cannot be specified.")
 
-        if self.__direction == "x":
-            xl, xu = _check_limits(x)
+        if xlim is not None:
+            self.__direction = "x"
+        elif ylim is not None:
+            self.__direction = "y"
+        else:
+            raise ValueError("One of xlim or ylim must be specified.")
+
+        if self.direction == "x":
+            xl, xu = _check_limits(xlim)
             self._x = np.linspace(xl, xu, npts, dtype=np.float64)
+
+            if x is not None:
+                LOGGER.warning(
+                    "Ignoring x = %f argument passed to ScanLine as xlim "
+                    "has been specified.",
+                    x,
+                )
 
             if y is None:
                 self._y = 0
             else:
                 self._y = y
         else:
-            yl, yu = _check_limits(y)
+            yl, yu = _check_limits(ylim)
             self._y = np.linspace(yl, yu, npts, dtype=np.float64)
+
+            if y is not None:
+                LOGGER.warning(
+                    "Ignoring y = %f argument passed to ScanLine as ylim "
+                    "has been specified.",
+                    y,
+                )
 
             if x is None:
                 self._x = 0
@@ -327,13 +349,64 @@ class ScanLine:
 
     @property
     def x(self):
-        """The x co-ordinate or slice.
+        """The x co-ordinate of the slice.
 
-        If :attr:`ScanLine.direction` is 'x' then this will be an array
-        containing the x-slice data points, otherwise it will be a single
-        value.
+        If :attr:`.ScanLine.direction` is 'x' then this will return ``None``.
 
-        :getter: Returns the x co-ordinate or slice copy.
+        :getter: Returns the x co-ordinate of the slice. Read-only.
+        """
+        if self.direction == "x":
+            return None
+
+        return self._x
+
+    @property
+    def y(self):
+        """The y co-ordinate of the slice.
+
+        If :attr:`ScanLine.direction` is 'y' then this will return ``None``.
+
+        :getter: Returns the y co-ordinate of the slice. Read-only.
+        """
+        if self.direction == "y":
+            return None
+
+        return self._y
+
+    @property
+    def xlim(self):
+        """The limits of the slice in the x-axis.
+
+        If :attr:`ScanLine.direction` is 'y' then this will return ``None``.
+
+        :getter: Returns a tuple of ``(xmin, xmax)``. Read-only.
+        """
+        if self.direction == "y":
+            return None
+
+        return self._x[0], self._x[-1]
+
+    @property
+    def ylim(self):
+        """The limits of the slice in the y-axis.
+
+        If :attr:`ScanLine.direction` is 'x' then this will return ``None``.
+
+        :getter: Returns a tuple of ``(ymin, ymax)``. Read-only.
+        """
+        if self.direction == "x":
+            return None
+
+        return self._y[0], self._y[-1]
+
+    @property
+    def xdata(self):
+        """The numeric value(s) of the x coordinate.
+
+        If :attr:`ScanLine.direction` is 'x' then this will be a copy of the array of
+        values, otherwise it is a single value equivalent to :attr:`.ScanLine.x`.
+
+        :getter: The x coordinate value(s). Read-only.
         """
         if self.direction == "x":
             return self._x.copy()
@@ -341,14 +414,13 @@ class ScanLine:
         return self._x
 
     @property
-    def y(self):
-        """The y co-ordinate or slice.
+    def ydata(self):
+        """The numeric value(s) of the y coordinate.
 
-        If :attr:`ScanLine.direction` is 'y' then this will be an array
-        containing the y-slice data points, otherwise it will be a single
-        value.
+        If :attr:`ScanLine.direction` is 'y' then this will be a copy of the array of
+        values, otherwise it is a single value equivalent to :attr:`.ScanLine.y`.
 
-        :getter: Returns the y co-ordinate or slice copy.
+        :getter: The y coordinate value(s). Read-only.
         """
         if self.direction == "y":
             return self._y.copy()
@@ -384,8 +456,8 @@ class Pixel:
     """
 
     def __init__(self, x, y, dtype):
-        self._x = x
-        self._y = y
+        self.x = x
+        self.y = y
 
         if dtype == np.complex128:
             self._out = complex(0, 0)
@@ -406,6 +478,14 @@ class Pixel:
         self._x = float(value)
 
     @property
+    def xdata(self):
+        """Equivalent to :attr:`.Pixel.x`.
+
+        :getter: Returns the x coordinate of the pixel. Read-only version.
+        """
+        return self._x
+
+    @property
     def y(self):
         """The y coordinate of the pixel.
 
@@ -417,6 +497,14 @@ class Pixel:
     @y.setter
     def y(self, value):
         self._y = float(value)
+
+    @property
+    def ydata(self):
+        """Equivalent to :attr:`.Pixel.y`.
+
+        :getter: Returns the y coordinate of the pixel. Read-only version.
+        """
+        return self._y
 
 
 class CCDCamera(Camera, ABC):
@@ -458,6 +546,9 @@ class CCDCamera(Camera, ABC):
 class CCD(CCDCamera, Image):
     r"""Camera for detecting the full image of the beam in terms of the intensity.
 
+    Get the unscaled x and y coordinate data via :attr:`.Image.xdata` and :attr:`.Image.ydata`,
+    respectively.
+
     Parameters
     ----------
     name : str
@@ -488,30 +579,12 @@ class CCD(CCDCamera, Image):
         CCDCamera.__init__(self, name, node, w0_scaled)
 
     @property
-    def xpts(self):
-        return super().xpts
+    def npts(self):
+        return super().npts
 
-    @xpts.setter
-    def xpts(self, value):
-        super(CCD, self.__class__).xpts.fset(self, value)
-        self._update_dtype_shape(self.resolution)
-
-    @property
-    def ypts(self):
-        return super().ypts
-
-    @ypts.setter
-    def ypts(self, value):
-        super(CCD, self.__class__).ypts.fset(self, value)
-        self._update_dtype_shape(self.resolution)
-
-    @property
-    def resolution(self):
-        return super().resolution
-
-    @resolution.setter
-    def resolution(self, value):
-        super(CCD, self.__class__).resolution.fset(self, value)
+    @npts.setter
+    def npts(self, value):
+        super(CCD, self.__class__).npts.fset(self, value)
         self._update_dtype_shape(self.resolution)
 
     def _get_workspace(self, sim):
@@ -522,6 +595,12 @@ class CCD(CCDCamera, Image):
 
 class CCDScanLine(CCDCamera, ScanLine):
     r"""Camera for detecting a slice of the beam in terms of the intensity.
+
+    The :attr:`.ScanLine.direction` (i.e. axis of slice) is determined
+    from which of `xlim` or `ylim` is specified.
+
+    Get the unscaled x and y coordinate data via :attr:`.ScanLine.xdata` and
+    :attr:`.ScanLine.ydata`, respectively.
 
     Parameters
     ----------
@@ -534,19 +613,24 @@ class CCDScanLine(CCDCamera, ScanLine):
     npts : int
         Number of points in slice axis.
 
-    direction : str
-        Slice axis - i.e. 'x' for x-axis, 'y' for y-axis.
+    x : scalar or None; default: None
+        The x coordinate of the slice. If ylim is given and this is
+        not specified then defaults to zero. If xlim is given and
+        this is also specified then it is ignored.
 
-    x : scalar or array-like
-        The x co-ordinate(s) of the scan-line to measure. If this is the scanning axis then it
-        should be specified as a limit of this axis, i.e. a single number gives
-        :math:`x_{\mathrm{axis}} \in [-x, +x]`, or a tuple of size two gives
+    y : scalar or None; default: None
+        The y coordinate of the slice. If xlim is given and this is
+        not specified then defaults to zero. If ylim is given and
+        this is also specified then it is ignored.
+
+    xlim : scalar or size two sequence; default: None
+        The limits of the x-axis scan lines. A single number gives
+        :math:`x_{\mathrm{axis}} \in [-|x|, +|x|]`, or a tuple of size two gives
         :math:`x_{\mathrm{axis}} \in [x[0], x[1]]`.
 
-    y : scalar or array-like
-        The y co-ordinate(s) of the scan-line to measure. If this is the scanning axis then it
-        should be specified as a limit of this axis, i.e. a single number gives
-        :math:`y_{\mathrm{axis}} \in [-y, +y]`, or a tuple of size two gives
+    ylim : scalar or array-like; default: None
+        The limits of the y-axis scan lines. A single number gives
+        :math:`y_{\mathrm{axis}} \in [-|y|, +|y|]`, or a tuple of size two gives
         :math:`y_{\mathrm{axis}} \in [y[0], y[1]]`.
 
     w0_scaled : bool, optional; default: True
@@ -555,11 +639,15 @@ class CCDScanLine(CCDCamera, ScanLine):
         at `node`.
     """
 
-    def __init__(self, name, node, npts, direction, x=None, y=None, w0_scaled=True):
+    def __init__(
+        self, name, node, npts, x=None, y=None, xlim=None, ylim=None, w0_scaled=True
+    ):
         label = "Pixel intensity"
         unit = r"W m$^{-2}$"
 
-        ScanLine.__init__(self, x, y, npts, direction, dtype=np.float64)
+        ScanLine.__init__(
+            self, x=x, y=y, xlim=xlim, ylim=ylim, npts=npts, dtype=np.float64
+        )
         CCDCamera.__init__(self, name, node, w0_scaled, label=label, unit=unit)
 
     @property
@@ -579,6 +667,9 @@ class CCDScanLine(CCDCamera, ScanLine):
 
 class CCDPixel(CCDCamera, Pixel):
     """Camera for detecting a single pixel of the beam in terms of the intensity.
+
+    Get the unscaled x and y coordinate data via :attr:`.Pixel.xdata` and
+    :attr:`.Pixel.ydata`, respectively.
 
     Parameters
     ----------
@@ -659,6 +750,9 @@ class ComplexCamera(Camera, ABC):
 class FieldCamera(ComplexCamera, Image):
     r"""Camera for detecting the full image of the beam in terms of amplitude and phase.
 
+    Get the unscaled x and y coordinate data via :attr:`.Image.xdata` and :attr:`.Image.ydata`,
+    respectively.
+
     Parameters
     ----------
     name : str
@@ -692,30 +786,12 @@ class FieldCamera(ComplexCamera, Image):
         ComplexCamera.__init__(self, name, node, f=f, w0_scaled=w0_scaled)
 
     @property
-    def xpts(self):
-        return super().xpts
+    def npts(self):
+        return super().npts
 
-    @xpts.setter
-    def xpts(self, value):
-        super(FieldCamera, self.__class__).xpts.fset(self, value)
-        self._update_dtype_shape(self.resolution)
-
-    @property
-    def ypts(self):
-        return super().ypts
-
-    @ypts.setter
-    def ypts(self, value):
-        super(FieldCamera, self.__class__).ypts.fset(self, value)
-        self._update_dtype_shape(self.resolution)
-
-    @property
-    def resolution(self):
-        return super().resolution
-
-    @resolution.setter
-    def resolution(self, value):
-        super(FieldCamera, self.__class__).resolution.fset(self, value)
+    @npts.setter
+    def npts(self, value):
+        super(FieldCamera, self.__class__).npts.fset(self, value)
         self._update_dtype_shape(self.resolution)
 
     def _get_workspace(self, sim):
@@ -728,6 +804,12 @@ class FieldCamera(ComplexCamera, Image):
 class FieldScanLine(ComplexCamera, ScanLine):
     r"""Camera for detecting a slice of the beam in terms of amplitude and phase.
 
+    The :attr:`.ScanLine.direction` (i.e. axis of slice) is determined
+    from which of `xlim` or `ylim` is specified.
+
+    Get the unscaled x and y coordinate data via :attr:`.ScanLine.xdata` and
+    :attr:`.ScanLine.ydata`, respectively.
+
     Parameters
     ----------
     name : str
@@ -739,19 +821,24 @@ class FieldScanLine(ComplexCamera, ScanLine):
     npts : int
         Number of points in slice axis.
 
-    direction : str
-        Slice axis - i.e. 'x' for x-axis, 'y' for y-axis.
+    x : scalar or None; default: None
+        The x coordinate of the slice. If ylim is given and this is
+        not specified then defaults to zero. If xlim is given and
+        this is also specified then it is ignored.
 
-    x : scalar or array-like
-        The x co-ordinate(s) of the scan-line to measure. If this is the scanning axis then it
-        should be specified as a limit of this axis, i.e. a single number gives
-        :math:`x_{\mathrm{axis}} \in [-x, +x]`, or a tuple of size two gives
+    y : scalar or None; default: None
+        The y coordinate of the slice. If xlim is given and this is
+        not specified then defaults to zero. If ylim is given and
+        this is also specified then it is ignored.
+
+    xlim : scalar or size two sequence; default: None
+        The limits of the x-axis scan lines. A single number gives
+        :math:`x_{\mathrm{axis}} \in [-|x|, +|x|]`, or a tuple of size two gives
         :math:`x_{\mathrm{axis}} \in [x[0], x[1]]`.
 
-    y : scalar or array-like
-        The y co-ordinate(s) of the scan-line to measure. If this is the scanning axis then it
-        should be specified as a limit of this axis, i.e. a single number gives
-        :math:`y_{\mathrm{axis}} \in [-y, +y]`, or a tuple of size two gives
+    ylim : scalar or array-like; default: None
+        The limits of the y-axis scan lines. A single number gives
+        :math:`y_{\mathrm{axis}} \in [-|y|, +|y|]`, or a tuple of size two gives
         :math:`y_{\mathrm{axis}} \in [y[0], y[1]]`.
 
     f : scalar, optional; default: 0
@@ -764,9 +851,20 @@ class FieldScanLine(ComplexCamera, ScanLine):
     """
 
     def __init__(
-        self, name, node, npts, direction, x=None, y=None, f=0, w0_scaled=True
+        self,
+        name,
+        node,
+        npts,
+        x=None,
+        y=None,
+        xlim=None,
+        ylim=None,
+        f=0,
+        w0_scaled=True,
     ):
-        ScanLine.__init__(self, x, y, npts, direction, dtype=np.complex128)
+        ScanLine.__init__(
+            self, x=x, y=y, xlim=xlim, ylim=ylim, npts=npts, dtype=np.complex128
+        )
         ComplexCamera.__init__(self, name, node, f=f, w0_scaled=w0_scaled)
 
     @property
@@ -788,6 +886,9 @@ class FieldScanLine(ComplexCamera, ScanLine):
 class FieldPixel(ComplexCamera, Pixel):
     """Camera for detecting a single pixel of the beam in terms of the amplitude and
     phase.
+
+    Get the unscaled x and y coordinate data via :attr:`.Pixel.xdata` and
+    :attr:`.Pixel.ydata`, respectively.
 
     Parameters
     ----------
