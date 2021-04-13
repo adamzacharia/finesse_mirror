@@ -64,7 +64,7 @@ def request_dict_reduction(A, B):
 
 class AnalysisState(TreeNode):
     def __init__(self, model, name="AnalysisState", parent=None):
-        super().__init__(name, parent=parent)
+        super().__init__(f"{name} {model}" , parent=parent)
         assert isinstance(model, finesse.model.Model)
         self.__model = model
         self.__sim = None
@@ -964,7 +964,7 @@ class PrintModel(Action):
 class PrintModelAttr(Action):
     def __init__(self, *args):
         super().__init__(self.__class__.__name__)
-        self.args = args
+        self.args = tuple(a.full_name for a in args)
 
     def _requests(self, model, memo, first=True):
         pass

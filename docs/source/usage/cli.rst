@@ -21,7 +21,7 @@ Running and manipulating scripts
    :nested: none
 
 Specified on its own, the :program:`kat3` command lists the available subcommands. You
-may also supply it with a kat script :option:`INPUT_FILE` as an argument to parse and
+may also supply it with a KatScript :option:`INPUT_FILE` as an argument to parse and
 run the contents. If you require more fine-grained control over the simulation to be
 performed, use :program:`kat3 run` instead.
 
