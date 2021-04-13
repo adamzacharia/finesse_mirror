@@ -6,8 +6,8 @@ Introduction
 Version 3 of Finesse introduces a new way in which to run simulations. The primary idea is to allow multiple
 numerical studies/simulations to be performed on a model in a more adaptable and computationally efficient way.
 
-It is worthwhile revisiting breifly what this involved in version 2 and Pykat to see why we made this change.
-In version 2 the only analyses that could be perormed were ``noxaxis``, ``xaxis``, and ``x2axis``. All these did was
+It is worthwhile revisiting briefly what this involved in version 2 and Pykat to see why we made this change.
+In version 2 the only analyses that could be performed were ``noxaxis``, ``xaxis``, and ``x2axis``. All these did was
 simulate the model over some linear or logarithmic parameter range. If you wanted to explore some parameter space
 in a non uniform way or many more dimensions, you would have to use ``noxaxis`` and call the v2 Finesse binary multiple
 times in Python, via a for-loop, for example. Computing multiple xaxis at a time was also not possible due to the
@@ -38,9 +38,10 @@ consisting of a laser beam incident on a photodiode reading out the power measur
 .. jupyter-kernel:: python3
     :id: ex1
 
-.. note:: Action KatScript uses a function style syntax in version 3.
-          This was introduced as parsing the nested action syntax in v3
-          was problematic with no delimiters.
+.. note::
+
+    Action KatScript uses function style syntax in version 3. This enables the
+    construction of nested action trees each with their own sets of delimiters.
 
 .. jupyter-execute::
 
@@ -81,7 +82,7 @@ you can use the ``noxaxis`` action as was possible in version 2.
 Solutions
 *********
 
-Solutions replace the the ``.out`` file generated in Finesse v2. There we were very limited by the type of data we could
+Solutions replace the ``.out`` file generated in Finesse v2. There we were very limited by the type of data we could
 output from Finesse. In version 3 solutions are introduce to fix this issue and enable a wide variety of outputs to be
 produced.
 
@@ -191,9 +192,9 @@ with the same example from above:
     print(sol['xaxis1']['P'])
     print(sol['xaxis2']['P'])
 
-The xaxis actions changes the laser power relative to its initial value (``xaxis*`` in version 2). You'll see 
+The xaxis actions changes the laser power relative to its initial value (``xaxis*`` in version 2). You'll see
 from the output that the initial value is the same. This is because the xaxis actions revert the state of the
-model after it has swept the parameters. If we wanted to change the state of the model so that the laser power 
+model after it has swept the parameters. If we wanted to change the state of the model so that the laser power
 is different we can use the ``change`` action
 
 .. jupyter-execute::
@@ -308,9 +309,9 @@ which means ``sol[:, 'xaxis1']`` in the above scenario would not work.
 Extracting model states from an analysis
 ****************************************
 
-In some instances we might want to perform a complex analysis on a model which involves copying it 
+In some instances we might want to perform a complex analysis on a model which involves copying it
 but still access the final state of the model generated. For example, an analysis that might perform
-multiple optimisations in a parallel action where we want to get the final model states. 
+multiple optimisations in a parallel action where we want to get the final model states.
 
 To return these internally generated states we can set the ``return_state`` flag in ``run``:
 
@@ -332,7 +333,7 @@ To return these internally generated states we can set the ``return_state`` flag
 
 The returned ``state`` object is another tree structure. It is the root state of the analysis tree that is internally generated.
 What we can do with this tree is dig into the children and extract the model. Currently there is no accessing the states via the
-names of the actions, which may be implemented at a later date. 
+names of the actions, which may be implemented at a later date.
 
 .. jupyter-execute::
 
@@ -347,7 +348,7 @@ Certain actions have `events` which you can run actions on when they occur. Plea
 for detailed descriptions of any events they may expose.
 
 Let's look at two events which will are commonly used in the xaxis action, `pre_step` and `post_step`. These events are called
-before and after each step along the axis. Therefore we are able to run an action after each step, such as running locks, or 
+before and after each step along the axis. Therefore we are able to run an action after each step, such as running locks, or
 computing a whole other xaxis action. Here we simply demonstrate this using the ``print_model_attr`` action, which just prints
 the current value of some model value. We see the first pre-step is the initial value of the laser power.
 
