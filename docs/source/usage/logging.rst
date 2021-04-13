@@ -1,5 +1,5 @@
-.. _logging:
 .. include:: /defs.hrst
+.. _logging:
 
 Viewing logs
 ============

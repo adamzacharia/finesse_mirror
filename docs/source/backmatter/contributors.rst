@@ -1,6 +1,5 @@
-.. _contributors:
-
 .. include:: /defs.hrst
+.. _contributors:
 
 Contributors (the |Finesse| team)
 =================================

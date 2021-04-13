@@ -1,5 +1,5 @@
-.. _example5:
 .. include:: ../../defs.hrst
+.. _example5:
 
 Example 5 - Modulation and Bessel Functions
 -------------------------------------------

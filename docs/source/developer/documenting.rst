@@ -45,10 +45,12 @@ documentation::
 
 The starting line (`.. _intro:`) defines a cross-reference label for the file so that
 other reST files within the documentation can link to the introduction index page using
-`:ref:`<intro>``. Within the snippet above a ``toctree`` is defined which links the
-listed reST files to the index page for the introduction. As described earlier, if you
-wanted to link a new reST file for a different topic within the introduction then you
-would simply add the name of this file to the toctree directive list.
+`:ref:`<intro>``. Note that this label must come **after** any `.. include:` directives,
+otherwise Sphinx will fail to find it. Within the snippet above a ``toctree`` is defined
+which links the listed reST files to the index page for the introduction. As described
+earlier, if you wanted to link a new reST file for a different topic within the
+introduction then you would simply add the name of this file to the toctree directive
+list.
 
 Comments and todo items
 =======================
