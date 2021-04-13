@@ -330,7 +330,7 @@ class KatBooleanToken(BaseCustomToken):
 
     @property
     def value(self):
-        return self.raw_value == "true"
+        return self.raw_value == "True" or self.raw_value == "true"
 
 
 @dataclass(eq=True)

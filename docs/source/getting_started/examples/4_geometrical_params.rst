@@ -19,6 +19,6 @@ alignments.
 
 We consider the case of a hemispherical cavity, where the input coupler is the flat mirror and the output coupler is the curved mirror. The combinations are shown below:
 
-.. image:: misalignment_diagram.jpg
+.. image:: misalignment_diagram.*
 
 We can output these parameters as a function of tilt at the

@@ -82,7 +82,7 @@ cdef class CameraWorkspace(MaskedDetectorWorkspace):
 
         x = owner.x
         y = owner.y
-        if owner.is_waist_scaled:
+        if owner.w0_scaled:
             x *= bp_waistsize(&self.q.qx)
             y *= bp_waistsize(&self.q.qy)
 

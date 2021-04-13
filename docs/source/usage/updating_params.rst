@@ -4,7 +4,7 @@
 Updating Model Parameters
 ==========================
 
-A common |Finesse| recipe is to produce a model out of katscript, run the simulation and then update some parameters and re-run the simulation.
+A common |Finesse| recipe is to produce a model out of KatScript, run the simulation and then update some parameters and re-run the simulation.
 
 The independent variable
 -------------------------
@@ -51,7 +51,7 @@ Spaces are not available on the :class:`.Model` name-space by default, to preven
 
 Outputting Updated katscipt
 ----------------------------
-The updated katscript can be easily output by calling :meth:`.Model.unparse`
+The updated KatScript can be easily output by calling :meth:`.Model.unparse`
 
 .. jupyter-execute::
 

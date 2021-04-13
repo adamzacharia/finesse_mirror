@@ -60,9 +60,8 @@ class Camera(MaskedDetector, ABC):
 
     def __init__(self, name, node, w0_scaled, dtype, shape, **kwargs):
         MaskedDetector.__init__(self, name, node, dtype=dtype, shape=shape, **kwargs)
-        self.__waist_scaled = w0_scaled in (True, 1, "True", "true", "Y", "y")
+        self.__w0_scaled = w0_scaled in (True, 1, "True", "true", "Y", "y")
         self._nr = self.node.space.nr if self.node.space is not None else 1.0
-
         self._changing_check = set()
 
     @property
@@ -70,13 +69,13 @@ class Camera(MaskedDetector, ABC):
         return True
 
     @property
-    def is_waist_scaled(self):
+    def w0_scaled(self):
         """Flag for whether the x and y co-ordinates have been scaled by the waist-size
         of the beam parameter at the detection node.
 
         :getter: Returns `True` if x and y have been scaled by the beam waist, `False` otherwise.
         """
-        return self.__waist_scaled
+        return self.__w0_scaled
 
 
 class Image:

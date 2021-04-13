@@ -792,7 +792,7 @@ class Plotter:
             norm = None
             if log:
                 norm = Plotter.colors.LogNorm(data.min(), data.max())
-            w0_scaled = det.is_waist_scaled
+            w0_scaled = det.w0_scaled
 
             cmap = Plotter.select_detector_cmap(cmaps, det)
 
@@ -853,7 +853,7 @@ class Plotter:
             norm = None
             if log:
                 norm = Plotter.colors.LogNorm(data.min(), data.max())
-            w0_scaled = det.is_waist_scaled
+            w0_scaled = det.w0_scaled
 
             cmap = Plotter.select_detector_cmap(cmaps, det)
 
@@ -934,7 +934,7 @@ class Plotter:
                 x = det.x
             else:
                 x = det.y
-            w0_scaled = det.is_waist_scaled
+            w0_scaled = det.w0_scaled
 
             if not self.out.axes:
                 plot_func = Plotter.choose_plot_func(log, log)
@@ -1016,7 +1016,7 @@ class Plotter:
                 x = det.x
             else:
                 x = det.y
-            w0_scaled = det.is_waist_scaled
+            w0_scaled = det.w0_scaled
 
             amplitude = np.abs(self.out[det])
             phase = np.angle(self.out[det], degrees)

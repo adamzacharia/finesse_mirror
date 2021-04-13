@@ -132,10 +132,11 @@ class BaseAdapter(metaclass=abc.ABCMeta):
                 except AttributeError as e:
                     raise RuntimeError(
                         f"The dump signature (getter) for '{self!r}' defines parameter "
-                        f"'{name}' that is not a property or attribute of container "
+                        f"'{name}' that is not a property or attribute of "
                         f"'{container!r}'. Either define "
-                        f"'{container.__class__.__name__}.{name}' or set `getter` to a "
-                        f"`GetterProxy`."
+                        f"'{container.__class__.__name__}.{name}' as a property or "
+                        f"attribute or set {self.full_name}'s `getter` to a "
+                        f"`GetterProxy` object (see BaseAdapter docstring)."
                     ) from e
 
                 kwargs[name] = value
