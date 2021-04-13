@@ -117,7 +117,7 @@ style guide).
         def phi(self, value):
             self._phi = value
 
-    The above docstrings result in the :property:`.Surface.phi` documentation page.
+    The above docstrings result in the :attr:`.Surface.phi` documentation page.
 
 Linking to internal and external module objects
 ===============================================
@@ -135,7 +135,7 @@ attribute, method etc.) simply use the following directives:
   internal class attribute.
 
 The Finesse documentation tooling provides additional cross-reference support for
-:ref:`KatScript instructions <syntax_reference>`:
+KatScript instructions:
 
 - `:kat:command:\`command_name\`` to create a link to a kat-script command,
 - `:kat:element:\`element_name\`` to create a link to a kat-script element,
@@ -195,7 +195,7 @@ documentation <http://www.sphinx-doc.org/en/master/ext/intersphinx.html>`_.
 
 Once the necessary target is included in ``intersphinx_mapping``, then you can create
 links to external modules' documentation as before using the directive syntax shown in
-the bulleted list above. An example follows for the :property:`Model.network` attribute
+the bulleted list above. An example follows for the :attr:`Model.network` attribute
 which creates a link to the :class:`.networkx.DiGraph` class::
 
     @property
@@ -240,7 +240,7 @@ Style guide
 
 Finesse 3 is developed by many people and maintaining consistency across the
 documentation is essential. The following subsections describe some style aspects to be
-confirmed to when writing documentation.
+conformed to when writing documentation.
 
 Where style guidance is undefined, conform first to the rules enforced by `doc8
 <https://github.com/PyCQA/doc8>`_ then the `Python documentation style guide
@@ -288,9 +288,10 @@ documentation should nevertheless ideally follow this convention:
 Capitalisation
 --------------
 
-Various Finesse-related terms have particular capitalisation conventions:
+Various Finesse-related terms have particular capitalisation conventions. Some are also
+defined as macros which format the text appropriately:
 
-* `Finesse`, not e.g. `FINESSE`
+* `|Finesse|`, not e.g. `FINESSE`
 * `Pykat`, not e.g. `PyKat`
 * `KatScript`, not e.g. `kat script`, `katscript`, or `kat-script`
 

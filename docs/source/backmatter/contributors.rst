@@ -88,7 +88,7 @@ for running |Finesse|. These tools have been published as the open source packag
 Rowlinson, Sean Leavey, Anna C.Green and Daniel Töyrä.
 
 |Finesse| 1 and 2 (2011 - to date)
--------------------------------
+----------------------------------
 
 At the University of Birmingham Andreas started a new research group with a focus on
 optical technology and interferometer design. Over the years many members of the
@@ -103,7 +103,7 @@ and Jan Harms helped Daniel with implementing radiation pressure effects and a f
 quantum noise treatment in the two-photon formalism.
 
 |Finesse| beginnings (1997 - 2010)
-----------------------------
+----------------------------------
 
 |Finesse| has been originally developed by Andreas Freise during his PhD at |GEO600|
 (`Frequency domain interferometer simulation with higher-order spatial modes

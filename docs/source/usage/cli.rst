@@ -51,10 +51,6 @@ Extracting model information
    :prog: kat3 info
    :nested: none
 
-.. click:: finesse.__main__:graph
-   :prog: kat3 graph
-   :nested: none
-
 Beam tracing tools
 ~~~~~~~~~~~~~~~~~~
 

@@ -39,14 +39,15 @@ from .util import KatState
 def syntax(ctx, query, elements, commands, analyses, verbose):
     """Query the kat script syntax documentation.
 
-    Specify zero or more QUERY terms. By default, all syntax is shown.
-
     \b
     Simple wildcards are supported:
-        * matches 0 or more characters
-        ? matches any single character
-        [abc] matches any characters in abc
-        [!abc] matches any characters not in abc
+
+    - ``*`` matches 0 or more characters
+    - ``?`` matches any single character
+    - ``[abc]`` matches any characters in abc
+    - ``[!abc]`` matches any characters not in abc
+
+    Specify zero or more QUERY terms. By default, all syntax is shown.
     """
     from ..script.spec import KatSpec
     from ..script.adapter import ElementAdapter, CommandAdapter, AnalysisAdapter

@@ -32,7 +32,7 @@ Linux / MacOS (Unix) / WSL
 2. Install gcc. If you are on Debian/Ubuntu or similar, install via::
 
     apt-get install build-essential
-  
+
    Or if you are on a Mac::
 
     xcode-select --install
@@ -127,10 +127,9 @@ Windows
 
 10. Installation of Finesse 3 in development mode is now simple, just run::
 
-    pip install -e .
+     pip install -e .
 
-   in the root directory of your local copy of the Finesse 3 repository.
-
+    in the root directory of your local copy of the Finesse 3 repository.
 
 If you encounter any issues here then refer to the troubleshooting guide below.
 

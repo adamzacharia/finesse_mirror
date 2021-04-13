@@ -24,7 +24,7 @@ from finesse.model import Model
 from finesse.parameter import GeometricParameter
 from finesse.element import ModelElement
 from finesse.components import Port, Node, NodeType, DegreeOfFreedom
-from finesse.detectors.compute.quantum import QShot0Workspace, QShotNWorkspace 
+from finesse.detectors.compute.quantum import QShot0Workspace, QShotNWorkspace
 
 LOGGER = logging.getLogger(__name__)
 
@@ -64,7 +64,7 @@ def request_dict_reduction(A, B):
 
 class AnalysisState(TreeNode):
     def __init__(self, model, name="AnalysisState", parent=None):
-        super().__init__(f"{name} {model}" , parent=parent)
+        super().__init__(f"{name} {model}", parent=parent)
         assert isinstance(model, finesse.model.Model)
         self.__model = model
         self.__sim = None
@@ -897,7 +897,7 @@ class BeamTrace(Action):
 class PropagateBeam(Action):
     """Propagation of a beam, in a single plane, through a given path.
 
-    See :func:`.propagate_beam` for details.
+    See :meth:`.Model.propagate_beam` for details.
     """
 
     def __init__(self, name="propagation", **kwargs):
@@ -914,7 +914,7 @@ class PropagateBeam(Action):
 class PropagateAstigmaticBeam(Action):
     """Propagation of a beam, in both planes, through a given path.
 
-    See :func:`.propagate_beam_astic` for details.
+    See :func:`.propagate_beam_astig` for details.
     """
 
     def __init__(self, name="astig_propagation", **kwargs):
@@ -995,7 +995,7 @@ class FrequencyResponseSolution(BaseSolution):
     def plot_dofs(self, *dofs, axs=None, max_width=12, show_unity=False, **kwargs):
         import matplotlib.pyplot as plt
         import numpy as np
-        
+
         if len(dofs) == 0:
             dofs = self.inputs
 
@@ -1006,7 +1006,7 @@ class FrequencyResponseSolution(BaseSolution):
             axs = np.atleast_2d(fig.axes)
         else:
             axs = np.atleast_2d(axs)
-            fig = axs[0,0].get_figure()
+            fig = axs[0, 0].get_figure()
 
         dofs = np.atleast_1d(dofs)
         N = len(dofs)
@@ -1022,14 +1022,16 @@ class FrequencyResponseSolution(BaseSolution):
             axs[0, i].set_xlabel("Frequency [Hz]")
             axs[0, i].set_title(dof)
             if show_unity:
-                axs[0, i].hlines(1, min(self.f), max(self.f), color='k', ls=":", zorder=-10)
+                axs[0, i].hlines(
+                    1, min(self.f), max(self.f), color="k", ls=":", zorder=-10
+                )
 
         axs[0, 0].set_ylabel("OUTPUT/DOF")
         plt.tight_layout()
 
         return fig, axs
 
-    plot = plot_dofs # Default plot option
+    plot = plot_dofs  # Default plot option
 
     def plot_readouts(self, *readouts, axs=None, ls=None, max_width=12):
         import matplotlib.pyplot as plt
@@ -1109,7 +1111,7 @@ class FrequencyResponse(Action):
             inputs = (inputs,)
         if isinstance(outputs, str):
             outputs = (outputs,)
-            
+
         try:
             self.f = np.array(f, dtype=np.float64, copy=True)
         except:
@@ -1132,8 +1134,8 @@ class FrequencyResponse(Action):
         for i, node in enumerate(state.name_to_elec_mech_nodes(self.inputs)):
             input_rhs_indices[i] = state.sim.signal.field(node, 0, 0)
         for i, node in enumerate(state.name_to_elec_mech_nodes(self.outputs)):
-            output_rhs_indices[i] = state.sim.signal.field(node, 0, 0)        
-            
+            output_rhs_indices[i] = state.sim.signal.field(node, 0, 0)
+
         sol = FrequencyResponseSolution(self.name)
         sol.f = self.f
         sol.inputs = self.inputs
@@ -1146,15 +1148,19 @@ class FrequencyResponse(Action):
             output_rhs_indices,
             None,
             self.open_loop,
-            tuple(fsig_independant_outputs) if fsig_independant_outputs is not None else None,
-            tuple(fsig_dependant_outputs) if fsig_dependant_outputs is not None else None
+            tuple(fsig_independant_outputs)
+            if fsig_independant_outputs is not None
+            else None,
+            tuple(fsig_dependant_outputs)
+            if fsig_dependant_outputs is not None
+            else None,
         )
         if len(rtn) == 2:
             sol.out = rtn[0]
             sol.extra_outputs = rtn[1]
         else:
             sol.out = rtn
-            
+
         return sol
 
     def _requests(self, model, memo, first=True):
@@ -1241,17 +1247,17 @@ class OptimiseRFReadoutPhaseDC(Action):
             # reset value
             dcs[i].value -= self.d_dof
         # Compute the gradients in both I and Q
-        sol.Igradients = (sol.Ivals[:,1] - sol.Ivals[:,0])/2e-6
-        sol.Qgradients = (sol.Qvals[:,1] - sol.Qvals[:,0])/2e-6
+        sol.Igradients = (sol.Ivals[:, 1] - sol.Ivals[:, 0]) / 2e-6
+        sol.Qgradients = (sol.Qvals[:, 1] - sol.Qvals[:, 0]) / 2e-6
         # We can use the complex angle to compute how much to change the
         # demod phase by to optimise it
-        sol.add_degrees = np.angle(sol.Igradients + 1j*sol.Qgradients, deg=True)
+        sol.add_degrees = np.angle(sol.Igradients + 1j * sol.Qgradients, deg=True)
         sol.phases = {}
         for i in range(N):
             param = state.model.reduce_get_attr(f"{self.readouts[i]}.phase")
             param.value += sol.add_degrees[i]
             sol.phases[self.readouts[i]] = float(param.value)
-            
+
         return sol
 
     def _requests(self, model, memo, first=True):
@@ -1474,8 +1480,8 @@ class SensingMatrixDC(Action):
 
 
 class Change(Action):
-    """Changes a model Parameter to some value during an analysis.
-    """
+    """Changes a model Parameter to some value during an analysis."""
+
     def __init__(self, change_dict=None, *, relative=False, **kwargs):
         super().__init__(None)
         self.kwargs = kwargs or {}
@@ -1485,11 +1491,12 @@ class Change(Action):
 
     def _requests(self, model, memo, first=True):
         from finesse import Parameter
+
         for el in self.kwargs.keys():
             p = model.reduce_get_attr(el)
             if isinstance(p, Parameter):
-                memo['changing_parameters'].append(el)
-            else: 
+                memo["changing_parameters"].append(el)
+            else:
                 raise TypeError(f"{el} is not a Parameter")
 
     def _do(self, state):
@@ -1504,54 +1511,57 @@ class Change(Action):
 class NoiseProjectionSolution(BaseSolution):
     def plot(self, output_node=None, lower=0.1, upper=3, *, ax=None):
         import matplotlib.pyplot as plt
-        
+
         if output_node is None:
             output_node = self.output_nodes[0]
 
         if ax is None:
             fig = plt.gcf()
             if len(fig.axes) == 0:
-                fig.subplots(1,1)
+                fig.subplots(1, 1)
             ax = fig.axes[0]
 
-        total = np.sqrt((self.out[output_node]**2).sum(1))
-        rng = lower*total.min(), upper*total.max()
+        total = np.sqrt((self.out[output_node] ** 2).sum(1))
+        rng = lower * total.min(), upper * total.max()
         noises_to_plot = np.any(self.out[output_node] > rng[0], 0)
         ax.loglog(self.f, self.out[output_node][:, noises_to_plot])
-        ax.loglog(self.f, total, c='k', ls='-.', lw=2)
-        ax.legend((*np.array(self.noises)[noises_to_plot], 'Total'))
+        ax.loglog(self.f, total, c="k", ls="-.", lw=2)
+        ax.legend((*np.array(self.noises)[noises_to_plot], "Total"))
         ax.set_ylim(*rng)
-        ax.set_ylabel(f'ASD [{output_node if not self.scaling else self.scaling}/$\sqrt{{\mathrm{{Hz}}}}$]')
-        ax.set_xlabel('Frequency [Hz]')
+        ax.set_ylabel(
+            f"ASD [{output_node if not self.scaling else self.scaling}/$\sqrt{{\mathrm{{Hz}}}}$]"
+        )
+        ax.set_xlabel("Frequency [Hz]")
 
 
 class NoiseProjection(Action):
-    def __init__(
-        self,
-        f,
-        *output_nodes,
-        scaling=None,
-        name='loop'
-    ):
+    def __init__(self, f, *output_nodes, scaling=None, name="loop"):
         if len(output_nodes) == 0:
-            raise ValueError("At least one output node must be specified to compute noise projection to")
+            raise ValueError(
+                "At least one output node must be specified to compute noise projection to"
+            )
         super().__init__(name)
         process = lambda x: x.full_name if type(x) is not str else x
 
         self.f = f
         self.scaling = process(scaling) if scaling is not None else None
         self.output_nodes = tuple(process(o) for o in output_nodes)
-        
+
         if len(self.output_nodes) > len(set(self.output_nodes)):
-            raise ValueError(f"The same output node has been requested multiple times {self.output_nodes}")
-        
+            raise ValueError(
+                f"The same output node has been requested multiple times {self.output_nodes}"
+            )
+
     def _do(self, state):
         sol = NoiseProjectionSolution(self.name)
         sol.f = self.f
         sol.output_nodes = self.output_nodes
         sol.scaling = self.scaling
         # create a list of callables func(fsig) to get the ASD noises
-        noise_ASDs = {name:el.ASD.lambdify(state.model.fsig.f) for name, el in state.model.noises.items()}
+        noise_ASDs = {
+            name: el.ASD.lambdify(state.model.fsig.f)
+            for name, el in state.model.noises.items()
+        }
         # labels for noises
         sol.noises = list(el.name for _, el in state.model.noises.items())
         # Keep track of which nodes have what noise injected into them
@@ -1567,7 +1577,7 @@ class NoiseProjection(Action):
         fsig_indep_output = []
         for dws in state.sim.readout_workspaces:
             if isinstance(dws, (QShot0Workspace, QShotNWorkspace)):
-                added = 0 # don't calculate anything if we aren't modelling the nodes
+                added = 0  # don't calculate anything if we aren't modelling the nodes
                 # The quantum shot noise detectors will be on the optiical
                 # input node, which we can't inject a signal into for computing
                 # the noise propagation. Here we need to get the electrical outputs
@@ -1586,14 +1596,14 @@ class NoiseProjection(Action):
         # not have the model to grab all the various noise and shot-noise nodes
         self.input_nodes = tuple(noise_node_map.keys())
         sol.freqresp = FrequencyResponse(
-            self.f,
-            self.input_nodes,
-            self.output_nodes
-        )._do(state, fsig_indep_output) 
+            self.f, self.input_nodes, self.output_nodes
+        )._do(state, fsig_indep_output)
         # Get any shot noise outputs from the solution
         for dws in fsig_indep_output:
             # Make a simple callable to work wiht the noise ASD functions
-            noise_ASDs[dws.oinfo.name] = lambda f: sol.freqresp.extra_outputs[dws.oinfo.name]
+            noise_ASDs[dws.oinfo.name] = lambda f: sol.freqresp.extra_outputs[
+                dws.oinfo.name
+            ]
             sol.noises.append(dws.oinfo.name)
         # get a map from nodes->noise, for noise->node index in output
         inv_noise_node_map = {}
@@ -1602,7 +1612,7 @@ class NoiseProjection(Action):
                 inv_noise_node_map[n] = self.input_nodes.index(k)
         # Convert all the ASDs into PSDs
         sol.PSDs = np.array(
-            tuple(np.ones_like(self.f) * fn(self.f)**2 for fn in noise_ASDs.values())
+            tuple(np.ones_like(self.f) * fn(self.f) ** 2 for fn in noise_ASDs.values())
         ).T
         # Use this to broadcast from the frequency response output to get the right
         # transfer function for each noise source
@@ -1610,35 +1620,32 @@ class NoiseProjection(Action):
         # Here we can compute some projection for calculating equivalent noise budgets
         if self.scaling:
             sol.scaling_solution = FrequencyResponse(
-                                self.f,
-                                self.scaling,
-                                self.output_nodes,
-                                open_loop=True
-                            )._do(state)
+                self.f, self.scaling, self.output_nodes, open_loop=True
+            )._do(state)
         sol.out = {}
         # compute abs(H)**2 for noise projection of PSDS
-        HH = np.zeros((len(self.f), len(out_indices), len(self.output_nodes)), dtype=float)
-        np.abs(sol.freqresp.out[:, out_indices,:], out=HH)
+        HH = np.zeros(
+            (len(self.f), len(out_indices), len(self.output_nodes)), dtype=float
+        )
+        np.abs(sol.freqresp.out[:, out_indices, :], out=HH)
         np.multiply(HH, HH, out=HH)
         # The final index of HH is the output node index, so we can quickly iterate over
         # them here to project the noises
         for i, output_node in enumerate(self.output_nodes):
             # sqrt(output**2/node**2 * node**2/Hz) => output/rtHz
-            sol.out[output_node] =  np.sqrt(HH[:, :, i] * sol.PSDs)
+            sol.out[output_node] = np.sqrt(HH[:, :, i] * sol.PSDs)
             if self.scaling:
                 # output / scaling
                 # sqrt(output**2/node**2 * node**2/Hz) => scaling/rtHz
                 sol.out[output_node] /= np.abs(sol.scaling_solution.out[:, :, 0])
         return sol
-        
+
     def _requests(self, model, memo, first=True):
         memo["changing_parameters"].append("fsig.f")
         memo["keep_nodes"].extend(self.output_nodes)
         if self.scaling:
             memo["keep_nodes"].append(self.scaling)
-        memo["keep_nodes"].extend(
-            (el.node.full_name for n, el in model.noises.items())
-        )
+        memo["keep_nodes"].extend((el.node.full_name for n, el in model.noises.items()))
 
 
 ##########################################################################################

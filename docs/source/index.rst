@@ -24,7 +24,6 @@
 
     getting_started/index
     usage/index
-    syntax/index
     physics/index
     developer/index
 
