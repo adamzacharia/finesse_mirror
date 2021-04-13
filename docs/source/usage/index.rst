@@ -14,10 +14,9 @@ advanced usage via the new script syntax and Python API.
 
     kat_script
     elements/index
+    nodesystem/index
     commands/index
     analyses/index
-    updating_params
-    nodesystem/index
     homs/index
     legacy_support
     logging
