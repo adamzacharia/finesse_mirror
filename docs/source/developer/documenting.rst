@@ -1,15 +1,21 @@
 .. _documenting:
 
+=================================
 Contributing to the Documentation
----------------------------------
+=================================
 
-Here we will describe the procedure through which to contribute to these Finesse
+Here we describe the procedure through which to contribute to these Finesse
 documentation pages and guidelines for conventions and styles to use. The documentation
-is built with `Sphinx <http://sphinx-doc.org/>`_ and uses  `reStructured Text
-<http://docutils.sourceforge.net/rst.html>`_ (reST) for formatting and markdown support.
+is built with `Sphinx <http://sphinx-doc.org/>`_ and uses reStructured Text (reST) for
+formatting and markdown support.
 
-Structure of the Project
-************************
+.. seealso::
+
+    The authoritative `reStructuredText User
+    Documentation <http://docutils.sourceforge.net/rst.html>`_.
+
+Structure of the project
+========================
 
 The directory structure of the project is shown in the figure below. Each directory
 within ``finesse/docs/source/`` contains the documentation files which these pages are
@@ -26,7 +32,8 @@ documentation::
 
     .. _intro:
 
-    An Introduction to Finesse
+    ==========================
+    An introduction to Finesse
     ==========================
 
     This section contains information regarding the key concepts of Finesse and how to
@@ -43,15 +50,30 @@ documentation::
 
 The starting line (`.. _intro:`) defines a cross-reference label for the file so that
 other reST files within the documentation can link to the introduction index page using
-`:ref:`<intro>``. Note that this label must come **after** any `.. include:` directives,
-otherwise Sphinx will fail to find it. Within the snippet above a ``toctree`` is defined
+`:ref:`intro`` (see note below). Within the snippet above a ``toctree`` is defined
 which links the listed reST files to the index page for the introduction. As described
 earlier, if you wanted to link a new reST file for a different topic within the
 introduction then you would simply add the name of this file to the toctree directive
 list.
 
-Comments and Todo items
-***********************
+.. note::
+
+    References to labels can be written in the form `:ref:`intro`` only if the `intro`
+    label is defined directly before a section or figure directive. If a label is
+    defined somewhere else then references can only be made to this label with an
+    explicit title, e.g. `:ref:`Some label <mylabel>``.
+
+    A common pitfall is to define a label before an `.. include:` directive at the top
+    of a ``.rst`` file. In this case Sphinx cannot work out which label to use for the
+    reference and so emits a warning during the build. The fix is to either move the
+    label to be before a section title or add an explicit title to its references.
+
+    See the `Sphinx referencing documentation
+    <https://www.sphinx-doc.org/en/master/usage/restructuredtext/roles.html#role-ref>`_
+    for more information.
+
+Comments and todo items
+=======================
 
 The `.. todo::` directive will add a highlighted todo item in the manual, these should
 be used only as placeholders for larger sections, such as  `.. todo:: This section is
@@ -60,14 +82,13 @@ simple comment can be used, for example: `.. Todo: fix this later`.
 
 .. Todo test
 
-Writing Sphinx Compatible Docstrings
-************************************
+Writing Sphinx compatible docstrings
+====================================
 
 To produce well formatted API documentation for Finesse, all module, class and function
 docstrings will be written in the `numpydoc
 <https://numpydoc.readthedocs.io/en/latest/format.html>`_ style (follow the link for the
-style guide). If you installed Python through Anaconda then you should already have the
-``numpydoc`` extension installed, otherwise run ``pip install numpydoc`` to retrieve it.
+style guide).
 
 .. note::
 
@@ -78,10 +99,10 @@ style guide). If you installed Python through Anaconda then you should already h
 .. note::
 
     There is currently no directly supported method for documenting properties in
-    numpydoc, instead you should use the Sphinx formatting syntax in the docstrings for
-    a class property. This involves using docstrings only for the "getter" and passing
-    the tags `:getter:` and `:setter:` to document both. An example is shown below for
-    the tuning (:math:`\phi`) property of the class :class:`.Surface`::
+    numpydoc, instead you should use reST syntax in the docstrings for a class property.
+    This involves using docstrings only for the "getter" and passing the tags `:getter:`
+    and `:setter:` to document both. An example is shown below for the tuning
+    (:math:`\phi`) property of the class :class:`.Surface`::
 
         @property
         def phi(self):
@@ -96,10 +117,10 @@ style guide). If you installed Python through Anaconda then you should already h
         def phi(self, value):
             self._phi = value
 
-    The above docstrings result in the :property:`.Surface.phi` documentation page.
+    The above docstrings result in the :attr:`.Surface.phi` documentation page.
 
 Linking to internal and external module objects
-***********************************************
+===============================================
 
 Sphinx enables you to cross-reference modules, classes, functions and attributes both
 internal to the project and external to it. To cross-reference an internal object (or
@@ -114,7 +135,7 @@ attribute, method etc.) simply use the following directives:
   internal class attribute.
 
 The Finesse documentation tooling provides additional cross-reference support for
-:ref:`KatScript instructions <syntax_reference>`:
+KatScript instructions:
 
 - `:kat:command:\`command_name\`` to create a link to a kat-script command,
 - `:kat:element:\`element_name\`` to create a link to a kat-script element,
@@ -174,7 +195,7 @@ documentation <http://www.sphinx-doc.org/en/master/ext/intersphinx.html>`_.
 
 Once the necessary target is included in ``intersphinx_mapping``, then you can create
 links to external modules' documentation as before using the directive syntax shown in
-the bulleted list above. An example follows for the :property:`Model.network` attribute
+the bulleted list above. An example follows for the :attr:`Model.network` attribute
 which creates a link to the :class:`.networkx.DiGraph` class::
 
     @property
@@ -191,13 +212,13 @@ which creates a link to the :class:`.networkx.DiGraph` class::
         """
         return self.__network
 
-Documenting cython extensions
-*****************************
+Documenting Cython extensions
+=============================
 
 See :ref:`cython_documenting`.
 
 Showing output from inline scripts
-**********************************
+==================================
 
 The `jupyter-sphinx <https://jupyter-sphinx.readthedocs.io/>`__ extension is available
 which provides the ability to execute code embedded in the documentation in a Jupyter
@@ -214,8 +235,84 @@ advanced usage is possible, such as running scripts within different kernels (us
 scripts on the file system, etc. See `the jupyter-sphinx documentation
 <https://jupyter-sphinx.readthedocs.io/>`__ for more information.
 
-Building the Documentation
-**************************
+Style guide
+===========
+
+Finesse 3 is developed by many people and maintaining consistency across the
+documentation is essential. The following subsections describe some style aspects to be
+conformed to when writing documentation.
+
+Where style guidance is undefined, conform first to the rules enforced by `doc8
+<https://github.com/PyCQA/doc8>`_ then the `Python documentation style guide
+<https://devguide.python.org/documenting/#style-guide>`_.
+
+Line length
+-----------
+
+Maximum 88 characters. This is consistent with the rules for Python code, set by Black.
+This limit isn't just for aesthetics in your IDE: code blocks in documentation pages
+with longer lines will overflow the visible page and create irritating horizontal scroll
+bars.
+
+You may wish to create a ruler in your IDE to give a visual cue for this limit.
+
+.. hint::
+
+    In some editors you can highlight a block of text and press :kbd:`Alt` + :kbd:`Q` to
+    automatically wrap the text at the configured line length. In Visual Studio Code you
+    might wish to install the `Rewrap` extension to enable this shortcut, and set a
+    ruler in ``.vscode/settings.json`` using e.g. ``"editor.rulers": [88],``.
+
+Sections
+--------
+
+Try not to write documentation with many nested subsections; documentation should be
+mostly prose. Only the first four section levels are displayed in the sidebar of the
+HTML documentation, and each level beyond the top level is hidden until its parent is
+navigated to. If a section makes sense to appear in the sidebar then it should be within
+the top four levels; use common sense.
+
+Section titles should use sentence case, e.g. `Showing output from inline scripts`, not
+`Showing Output from Inline Scripts`.
+
+There are particular characters assigned to heading levels in reST; the structure is
+determined from the succession of headings as defined in each ``.rst`` file. Finesse 3
+documentation should nevertheless ideally follow this convention:
+
+* ``=`` with overline, for page titles
+* ``=``, for sections
+* ``-``, for subsections
+* ``^``, for subsubsections
+* ``"``, for paragraphs
+
+Grammar
+-------
+
+Use of US English is preferred, for consistency with the Python documentation; however,
+refactoring existing text just for the sake of changing English forms is discouraged.
+As with the Python documentation, consistency within a page is more important than
+global consistency.
+
+|Finesse| 3 should be referred to in the documentation simply as |Finesse|. Explicit
+inclusion of version numbers should only be made when referring to or comparing
+differences between |Finesse| 2 and 3.
+
+Use an affirmative, succinct tone. Concise is better than verbose. Users typically don't
+read whole pages of documentation but rather arrive at particular sections via links or
+search results.
+
+Capitalisation
+--------------
+
+Various Finesse-related terms have particular capitalisation conventions. Some are also
+defined as macros which format the text appropriately:
+
+* `|Finesse|`, not e.g. `FINESSE`
+* `Pykat`, not e.g. `PyKat`
+* `KatScript`, not e.g. `kat script`, `katscript`, or `kat-script`
+
+Building the documentation
+==========================
 
 The documentation can be built using the Makefile provided within the ``docs``
 directory. Run ``make`` with no arguments to print a list of available output formats.
@@ -223,3 +320,18 @@ The most common output format is HTML, which can be produced with the command ``
 html``. Note that in order to compile the documentation certain extra dependencies are
 required. These are automatically installed when the project is installed in ``dev``
 mode, e.g. using ``pip install -e .[dev]``.
+
+Linting tools
+=============
+
+The `doc8 <https://pypi.org/project/doc8/>`__ package provides a command line tool to
+check documentation. Running ``doc8`` from the project root directory will have it
+automatically pick up the line length setting defined in ``setup.cfg``. For instance,
+you can lint the whole documentation source with:
+
+.. code::
+
+    $ cd /path/to/finesse/git/project/  # The directory that contains setup.cfg.
+    $ doc8 docs/source
+
+This will print a list of files and their corresponding issues, if any.

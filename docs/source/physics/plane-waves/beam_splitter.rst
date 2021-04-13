@@ -48,9 +48,12 @@ A light field reflected by one side of a mirror is in general changed in phase a
 with
 
 .. math::
-    M_{11} = r e^{i(\rho_{1}+2n_{1}\phi)} 
+    M_{11} = r e^{i(\rho_{1}+2n_{1}\phi)}
 
-where :math:`r` is the amplitude reflectance of the mirror, :math:`\rho_{1}` a constant phase jump due to reflection (depending on the type of surface), :math:`n_{1}` the refractive index of the medium and :math:`\phi=kx` the microscopic position or `tuning' of the surface. 
+where :math:`r` is the amplitude reflectance of the mirror, :math:`\rho_{1}` a constant
+phase jump due to reflection (depending on the type of surface), :math:`n_{1}` the
+refractive index of the medium and :math:`\phi=kx` the microscopic position or `tuning`
+of the surface.
 
 .. todo:: add a page explaining why rho and tau are a choice, i.e. adding the old 'phase relations at a beam splitter' in the manual
 
@@ -74,7 +77,7 @@ If a second light beam impinges the mirror from the other direction, its phase a
 The tuning of the mirror also induces a change in the optical path for a beam transmitted by the mirror. The phase and amplitude of that beam change as:
 
 .. math::
-    M_{12} = M_{21} = t e^{i(\tau+(n_{1}-n_{2})\phi)} 
+    M_{12} = M_{21} = t e^{i(\tau+(n_{1}-n_{2})\phi)}
 
 where :math:`t` is the mirror transmittance. Due to the symmetry of the situation the phase jumps in transmission :math:`\tau` cannot depend on the direction of propagation.
 
@@ -90,7 +93,7 @@ To summarise, the coupling coefficients are given as:
 For a loss-less surface we can compute conditions for :math:`\rho` and :math:`\tau` from energy conservation:
 
 .. math::
-    |b_1|^{2} + |b_2|^{2} = |a_1|^{2} + |a_2|^{2}  
+    |b_1|^{2} + |b_2|^{2} = |a_1|^{2} + |a_2|^{2}
 
 each term in the equation up above is a power and is defined as:
 
@@ -112,7 +115,7 @@ Therefore:
 
 
 .. math::
-    2\tau - (\rho_{1}+\rho_{2}) = (2N+1)\pi 
+    2\tau - (\rho_{1}+\rho_{2}) = (2N+1)\pi
 
 
 Where :math:`N` is an integer. We have chosen to use a symmetric convention and set :math:`\rho_{1}=\rho_{2}=0` and :math:`N=0` so that:
@@ -200,7 +203,7 @@ A light field transmitted by the front to back side of the beam splitter is chan
 If a second light beam impinges the mirror from the other direction, its phase and amplitude change as:
 
 .. math::
-    B_{12} = t e^{i(\tau+n_{1}\varphi'-n_{2}\phi)} 
+    B_{12} = t e^{i(\tau+n_{1}\varphi'-n_{2}\phi)}
 
 As energy must be conserved:
 
@@ -232,7 +235,7 @@ We arbitrarily set :math:`\rho_{1}=\rho_{2}=0` and :math:`N=0` so that:
 By substituting :math:`\tau` into the equation for :math:`B_{21}` and :math:`B_{12}`, we obtain the total phase jump in transmission as:
 
 .. math::
-        
+
     \arg(B_{21}) = \frac{1}{2}\left[\pi+\left(3-\frac{1}{\cos(\alpha-\beta')}\right)n_{1}\phi-\left(1+\frac{1}{\cos(\alpha-\beta)}\right)n_{2}\phi\right]\\
 
     \arg(B_{12}) = \frac{1}{2}\left[\pi+\left(1+\frac{1}{\cos(\alpha-\beta')}\right)n_{1}\phi-\left(3-\frac{1}{\cos(\alpha-\beta)}\right)n_{2}\phi\right]

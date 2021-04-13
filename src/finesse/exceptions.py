@@ -6,9 +6,9 @@ from .environment import traceback_handler_instance
 class FinesseException(Exception):
     """The exception type which gets raised upon a Finesse failure.
 
-    This identifies whether the current session is interactive or not, and consequently sets the
-    level of verbosity. This can be overridden by calling :meth:`finesse.show_tracebacks` with
-    ``True``.
+    This identifies whether the current session is interactive or not, and consequently
+    sets the level of verbosity. This can be overridden by calling
+    :func:`~finesse.environment.show_tracebacks` with ``True``.
     """
 
     def __init__(self, message, **kwargs):
@@ -20,7 +20,7 @@ class FinesseException(Exception):
         super().__init__(message, **kwargs)
 
     def _render_traceback_(self):
-        """ use custom traceback in IPython/Jupyter"""
+        """use custom traceback in IPython/Jupyter."""
         tb = traceback_handler_instance()
         tb.store_tb()
 
@@ -71,7 +71,8 @@ class BeamTraceException(FinesseException):
 
 
 class TotalReflectionError(FinesseException):
-    """Exception indicating total reflection of a beam at a component when performing beam tracing.
+    """Exception indicating total reflection of a beam at a component when performing
+    beam tracing.
 
     Parameters
     ----------
@@ -118,9 +119,9 @@ class ModelAttributeError(FinesseException):
 class ModelParameterDefaultValueError(FinesseException):
     """Error indicating a model element has no default model parameter.
 
-    Some model parameters have defaults, such that they can be referenced in kat script using e.g.
-    `&myvar` instead of `&myvar.value`. This error indicates a model element without such a default
-    was referenced directly.
+    Some model parameters have defaults, such that they can be referenced in kat script
+    using e.g. `&myvar` instead of `&myvar.value`. This error indicates a model element
+    without such a default was referenced directly.
     """
 
     def __init__(self, element):

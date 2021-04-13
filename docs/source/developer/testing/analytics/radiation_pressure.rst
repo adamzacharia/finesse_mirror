@@ -1,4 +1,4 @@
-.. _radiation_pressure:
+.. _radiation_pressure_testing:
 
 Plane-wave Radiation Pressure Effects
 =====================================

@@ -80,8 +80,8 @@ cdef class CameraWorkspace(MaskedDetectorWorkspace):
         self.node_id = self.sim.carrier.node_id(owner.node)
         self.q = &self.sim.trace[self.node_id]
 
-        x = owner.x
-        y = owner.y
+        x = owner.xdata
+        y = owner.ydata
         if owner.w0_scaled:
             x *= bp_waistsize(&self.q.qx)
             y *= bp_waistsize(&self.q.qy)

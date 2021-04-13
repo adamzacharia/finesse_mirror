@@ -21,9 +21,8 @@ def config_instance():
 
     Returns
     -------
-    :class:`._FinesseConfig`
-        The Finesse configuration object, with interface identical to that of a
-        :py:class:`configparser.RawConfigParser`.
+    :class:`configparser.RawConfigParser`
+        The Finesse configuration object.
     """
     return datastore.init_singleton(_FinesseConfig)
 
@@ -39,16 +38,15 @@ def configure(
         Initialise Finesse plot theme for display.
 
     log_level : str, optional
-        Configure a special :mod:`finesse` :class:`log handler <_FinesseStreamHandler>`
-        to print log messages emitted at this level or higher to the error stream. The
-        Python log levels "debug", "info", "warning", "error" and "critical" are
-        supported, as are their corresponding level numbers (see :py:mod:`logging`). The
-        logger is only created once, but subsequent calls to this function will update
-        the log level.
+        Configure a special :mod:`finesse` log handler to print log messages emitted at
+        this level or higher to the error stream. The Python log levels "debug", "info",
+        "warning", "error" and "critical" are supported, as are their corresponding
+        level numbers (see :mod:`logging`). The logger is only created once, but
+        subsequent calls to this function will update the log level.
 
     log_exclude : list[str], optional
-        Names of log channels to suppress, if a Finesse :class:`log handler
-        <FinesseStreamHandler>` can be configured (see notes).
+        Names of log channels to suppress, if a Finesse log handler can be configured
+        (see notes).
 
     jupyter_tracebacks : bool, optional
         Show full tracebacks in Finesse errors when using Finesse in IPython. This
@@ -57,7 +55,7 @@ def configure(
     Notes
     -----
     The `log_level` and `log_exclude` parameters are only set if the root `finesse` log
-    handler is a :class:`.FinesseStreamHandler`. This is the case when the user has not
+    handler is a `_FinesseStreamHandler`. This is the case when the user has not
     configured any other `finesse` log handler prior to running this function for the
     first time in the current session, which allows this function to safely create one.
     If another log handler does exist and `log_level` and/or `log_exclude` are set, they

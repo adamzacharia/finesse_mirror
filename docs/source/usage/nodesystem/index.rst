@@ -20,4 +20,3 @@ allowed between these different nodes.
     :maxdepth: 1
 
     basic_usage
-    beam_parameters

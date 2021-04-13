@@ -83,10 +83,9 @@ def test_scanline_tem00_circ(
             ltype(
                 "line",
                 IFO.ITM.p2.o,
-                x=3,
+                xlim=3,
                 y=other_ax_offset,
                 npts=299,
-                direction="x",
                 w0_scaled=w0_scaled,
             )
         )
@@ -96,9 +95,8 @@ def test_scanline_tem00_circ(
                 "line",
                 IFO.ITM.p2.o,
                 x=other_ax_offset,
-                y=3,
+                ylim=3,
                 npts=299,
-                direction="y",
                 w0_scaled=w0_scaled,
             )
         )
@@ -110,11 +108,11 @@ def test_scanline_tem00_circ(
     q_cav = IFO.FP.qx
     HG00 = HGMode(q_cav)
     if d == "x":
-        x = IFO.line.x
+        x = IFO.line.xdata
         y = other_ax_offset
     else:
         x = other_ax_offset
-        y = IFO.line.y
+        y = IFO.line.ydata
 
     if w0_scaled:
         x *= q_cav.w0
@@ -149,8 +147,8 @@ def test_image_tem00_circ(fp_cavity_model: Model, ltype, w0_scaled):
     q_cav = IFO.FP.qx
     HG00 = HGMode(q_cav)
 
-    x = IFO.image.x
-    y = IFO.image.y
+    x = IFO.image.xdata
+    y = IFO.image.ydata
     if w0_scaled:
         x *= q_cav.w0
         y *= q_cav.w0

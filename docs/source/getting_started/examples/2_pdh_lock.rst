@@ -1,18 +1,17 @@
 .. _example_locking:
 
-Example 2 - A Pound Drever Hall Lock
+Example 2 - A Pound-Drever-Hall Lock
 ------------------------------------
 
-In order to maintain the resonance condition, often optical resonators are locked.
-Optical resonators do not always need to be locked in Finesse as the mirrors can be
+In order to maintain the resonance condition, optical resonators are often locked.
+Optical resonators do not always need to be locked in |Finesse|, as the mirrors can be
 placed at the operating point exactly. However, some effects such as beam shape
-distortions drag the operating point of the resonator and in these instances is valuable
-to simulate the locking loop.
+distortions drag the operating point of the resonator, and in these instances it is
+valuable to simulate the locking loop.
 
 In this simple example, a two mirror cavity will be locked using a simple loop, using
-the Pound, Drever, and Hall technique :cite:`drever83`. We will move the end mirror and
-watch the simulation adjust the position of the input mirror to maintain the operating
-point.
+the Pound-Drever-Hall technique :cite:`drever83`. We will move the end mirror and watch
+the simulation adjust the position of the input mirror to maintain the operating point.
 
 The optical setup
 *****************
@@ -24,7 +23,9 @@ The optical setup and kat code are shown below.
     Section 8.10 of :cite:`LivingReview` for background information on resonator length
     sensing and control.
 
-.. image:: images/fabry_perot_example2.svg
+.. image:: images/fabry_perot_example2.*
+    :align: center
+    :width: 80%
 
 .. jupyter-execute::
 
@@ -50,7 +51,7 @@ The optical setup and kat code are shown below.
 
 .. seealso:: :ref:`simple_example` for an introduction to modeling a simple cavity.
 
-Optimizing the demodulation phase
+Optimising the demodulation phase
 *********************************
 
 We can then create a number of power detectors with different demodulation phases and
@@ -107,13 +108,13 @@ phases and computing the gradient of the error signal, as shown below.
     # Find the maximum gradient.
     grad = np.array(grad)
     idxmax = np.argmax(np.abs(grad))
-    print(f'Maximum error signal gradiant occurs at {phases[idxmax]} degrees')
+    print(f'Maximum error signal gradient occurs at {phases[idxmax]} degrees')
 
     # Plot.
     from matplotlib import pyplot as plt
     plt.plot(phases,grad)
     plt.xlabel('Demodulation Phase (°)')
-    plt.ylabel('Error Signal Gradiant (arb)');
+    plt.ylabel('Error Signal Gradient (arb)');
 
 
 Closing the loop
@@ -134,7 +135,7 @@ it will not do this.
     remove_demod_pds(verbose=False)
     model.parse("""
     power_detector_demod_1 pdh node=m1.p1.o f=&eo1.f phase=9
-    lock lock_lenght pdh m1.phi -10 1e-8
+    lock lock_length pdh m1.phi -10 1e-8
     xaxis(m2.phi, lin, 0, 100, 400, pre_step=run_locks())
     """)
     model.run().plot();

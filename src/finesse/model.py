@@ -1014,7 +1014,7 @@ class Model:
         call when initialising a modal simulation, determining the structure of the
         :class:`.TraceForest` which will be used for tracing the beam during the simulation.
 
-        The keys of this dict are: ``"order"`, `"disable"`, `"enable_only"` and `"symmetric"`;
+        The keys of this dict are: `"order"`, `"disable"`, `"enable_only"` and `"symmetric"`;
         i.e. strings of the first four arguments of :meth:`.Model.beam_trace`.
 
         .. hint::

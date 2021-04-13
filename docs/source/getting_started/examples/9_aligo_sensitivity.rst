@@ -3,8 +3,8 @@
 
 Example 9 - Quantum-Noise Limited Sensitivity of aLIGO
 ------------------------------------------------------
-This example shows how to compute the quantum-noise limited sensitivity of an interferometric
-gravitational wave detector with |Finesse|.
+This example shows how to compute the quantum-noise limited sensitivity of an
+interferometric gravitational wave detector with |Finesse|.
 
 The Optical Configuration
 *************************
@@ -13,10 +13,10 @@ The Optical Configuration
     :align: center
     :width: 80%
 
-The optical layout is a very much simplified version of the Advanced LIGO interferometer, a
-Michelson interferometer with Fabry-Perot cavities in the arms, power recycling and signal
-recycling. Squeezed light is injected into the so-called dark port, which is also the main detection
-port, from which we measure the sensitivity.
+The optical layout is a very much simplified version of the Advanced LIGO
+interferometer, a Michelson interferometer with Fabry-Perot cavities in the arms, power
+recycling and signal recycling. Squeezed light is injected into the so-called dark port,
+which is also the main detection port, from which we measure the sensitivity.
 
 The |Finesse| Model
 *******************
@@ -99,11 +99,11 @@ The |Finesse| Model
     xaxis(darmx.f, log, 5, 5k, 100)
     """)
 
-The file sets up all the various optical cavities using a plane waves model. The arm cavity mirrors
-are suspended from a simple pendulum with a resonance at 1 Hz. A gravitational wave signal is
-injected as a modulation to both arm 'spaces', out of phase by 180 degrees. We then use the
-:kat:element:`qnoised` and :kat:element:`qshot` detectors to output the noise-to-signal ratio, or
-the sensitivity. 
+The file sets up all the various optical cavities using a plane waves model. The arm
+cavity mirrors are suspended from a simple pendulum with a resonance at 1 Hz. A
+gravitational wave signal is injected as a modulation to both arm 'spaces', out of phase
+by 180 degrees. We then use the :kat:element:`qnoised` and :kat:element:`qshot`
+detectors to output the noise-to-signal ratio, or the sensitivity. 
 
 Output Plots
 ************
@@ -112,8 +112,9 @@ Output Plots
     out = kat.run()
     out.plot(log=True, separate=False);
 
-The model is loosely based on the Advanced LIGO design file, so we expect to see peak sensitivity
-around 100 Hz at a sensitivity of about :math:`10^{-23}/\sqrt{\mathrm{Hz}}`. We can see that both
-the :kat:element:`qnoised` and :kat:element:`qshot` agree at high frequencies, because they both
-model shot noise correctly. At low frequencies we see that they differ, as only
-:kat:element:`qnoised` takes into account the radiation pressure effects.
+The model is loosely based on the Advanced LIGO design file, so we expect to see peak
+sensitivity around 100 Hz at a sensitivity of about :math:`10^{-23}/\sqrt{\mathrm{Hz}}`.
+We can see that both the :kat:element:`qnoised` and :kat:element:`qshot` agree at high
+frequencies, because they both model shot noise correctly. At low frequencies we see
+that they differ, as only :kat:element:`qnoised` takes into account the radiation
+pressure effects.
