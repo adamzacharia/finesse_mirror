@@ -4,10 +4,15 @@
 Contributing to the Documentation
 =================================
 
-Here we will describe the procedure through which to contribute to these Finesse
+Here we describe the procedure through which to contribute to these Finesse
 documentation pages and guidelines for conventions and styles to use. The documentation
-is built with `Sphinx <http://sphinx-doc.org/>`_ and uses  `reStructured Text
-<http://docutils.sourceforge.net/rst.html>`_ (reST) for formatting and markdown support.
+is built with `Sphinx <http://sphinx-doc.org/>`_ and uses reStructured Text (reST) for
+formatting and markdown support.
+
+.. seealso::
+
+    The authoritative `reStructuredText User
+    Documentation <http://docutils.sourceforge.net/rst.html>`_.
 
 Structure of the project
 ========================
@@ -45,12 +50,27 @@ documentation::
 
 The starting line (`.. _intro:`) defines a cross-reference label for the file so that
 other reST files within the documentation can link to the introduction index page using
-`:ref:`<intro>``. Note that this label must come **after** any `.. include:` directives,
-otherwise Sphinx will fail to find it. Within the snippet above a ``toctree`` is defined
+`:ref:`intro`` (see note below). Within the snippet above a ``toctree`` is defined
 which links the listed reST files to the index page for the introduction. As described
 earlier, if you wanted to link a new reST file for a different topic within the
 introduction then you would simply add the name of this file to the toctree directive
 list.
+
+.. note::
+
+    References to labels can be written in the form `:ref:`intro`` only if the `intro`
+    label is defined directly before a section or figure directive. If a label is
+    defined somewhere else then references can only be made to this label with an
+    explicit title, e.g. `:ref:`Some label <mylabel>``.
+
+    A common pitfall is to define a label before an `.. include:` directive at the top
+    of a ``.rst`` file. In this case Sphinx cannot work out which label to use for the
+    reference and so emits a warning during the build. The fix is to either move the
+    label to be before a section title or add an explicit title to its references.
+
+    See the `Sphinx referencing documentation
+    <https://www.sphinx-doc.org/en/master/usage/restructuredtext/roles.html#role-ref>`_
+    for more information.
 
 Comments and todo items
 =======================
@@ -215,16 +235,6 @@ advanced usage is possible, such as running scripts within different kernels (us
 scripts on the file system, etc. See `the jupyter-sphinx documentation
 <https://jupyter-sphinx.readthedocs.io/>`__ for more information.
 
-Building the documentation
-==========================
-
-The documentation can be built using the Makefile provided within the ``docs``
-directory. Run ``make`` with no arguments to print a list of available output formats.
-The most common output format is HTML, which can be produced with the command ``make
-html``. Note that in order to compile the documentation certain extra dependencies are
-required. These are automatically installed when the project is installed in ``dev``
-mode, e.g. using ``pip install -e .[dev]``.
-
 Style guide
 ===========
 
@@ -246,6 +256,13 @@ bars.
 
 You may wish to create a ruler in your IDE to give a visual cue for this limit.
 
+.. hint::
+
+    In some editors you can highlight a block of text and press :kbd:`Alt` + :kbd:`Q` to
+    automatically wrap the text at the configured line length. In Visual Studio Code you
+    might wish to install the `Rewrap` extension to enable this shortcut, and set a
+    ruler in ``.vscode/settings.json`` using e.g. ``"editor.rulers": [88],``.
+
 Sections
 --------
 
@@ -254,6 +271,9 @@ mostly prose. Only the first four section levels are displayed in the sidebar of
 HTML documentation, and each level beyond the top level is hidden until its parent is
 navigated to. If a section makes sense to appear in the sidebar then it should be within
 the top four levels; use common sense.
+
+Section titles should use sentence case, e.g. `Showing output from inline scripts`, not
+`Showing Output from Inline Scripts`.
 
 There are particular characters assigned to heading levels in reST; the structure is
 determined from the succession of headings as defined in each ``.rst`` file. Finesse 3
@@ -273,3 +293,28 @@ Various Finesse-related terms have particular capitalisation conventions:
 * `Finesse`, not e.g. `FINESSE`
 * `Pykat`, not e.g. `PyKat`
 * `KatScript`, not e.g. `kat script`, `katscript`, or `kat-script`
+
+Building the documentation
+==========================
+
+The documentation can be built using the Makefile provided within the ``docs``
+directory. Run ``make`` with no arguments to print a list of available output formats.
+The most common output format is HTML, which can be produced with the command ``make
+html``. Note that in order to compile the documentation certain extra dependencies are
+required. These are automatically installed when the project is installed in ``dev``
+mode, e.g. using ``pip install -e .[dev]``.
+
+Linting tools
+=============
+
+The `doc8 <https://pypi.org/project/doc8/>`__ package provides a command line tool to
+check documentation. Running ``doc8`` from the project root directory will have it
+automatically pick up the line length setting defined in ``setup.cfg``. For instance,
+you can lint the whole documentation source with:
+
+.. code::
+
+    $ cd /path/to/finesse/git/project/  # The directory that contains setup.cfg.
+    $ doc8 docs/source
+
+This will print a list of files and their corresponding issues, if any.
