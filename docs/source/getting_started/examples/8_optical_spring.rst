@@ -12,10 +12,10 @@ The Optical Configuration
     :align: center
     :width: 80%
 
-The optical layout shows a laser beam being injected into a Fabry-Perot cavity. What we want to
-model here is how both of the mirrors move if we apply a force to only one of them. In this example,
-a force is applied the end cavity mirror. Note that the cavity must be tuned slightly away from
-resonance for the optical spring to occur.
+The optical layout shows a laser beam being injected into a Fabry-Perot cavity. What we
+want to model here is how both of the mirrors move if we apply a force to only one of
+them. In this example, a force is applied the end cavity mirror. Note that the cavity
+must be tuned slightly away from resonance for the optical spring to occur.
 
 The |Finesse| Model
 *******************
@@ -56,14 +56,15 @@ Output Plots
     out = kat.run()
     out.plot(log=True);
 
-The plot shows the magnitude and phase of both mirrors' motion. An unexpected result, you may think,
-is that by applying a force to only one mirror, the other one also moves, despite the absence of any
-mechanical link between them. However, the optical beam now couples the motions of the two mirrors.
-This behaviour is called an optical spring: the light field circulating in the cavity essentially
-creates exactly the same effect as if a physical spring were connecting the mirrors. Concentrating
-on the magnitude of the motions first, we see 2 resonances: the first being the mechanical resonance
-of the mirror suspensions, the second being the resonance of the optical spring. If we consider the
-phase of the motions we can see that at low frequency the mirrors move exactly in-phase, thus the
-whole cavity moves together; this is called optical rigidity and can approach the stiffness of
-diamond! Near the optical spring resonance the behaviour changes and at high frequencies the mirrors
-begin to move out of phase with one another.
+The plot shows the magnitude and phase of both mirrors' motion. An unexpected result,
+you may think, is that by applying a force to only one mirror, the other one also moves,
+despite the absence of any mechanical link between them. However, the optical beam now
+couples the motions of the two mirrors. This behaviour is called an optical spring: the
+light field circulating in the cavity essentially creates exactly the same effect as if
+a physical spring were connecting the mirrors. Concentrating on the magnitude of the
+motions first, we see two resonances: the first being the mechanical resonance of the
+mirror suspensions, the second being the resonance of the optical spring. If we consider
+the phase of the motions we can see that at low frequency the mirrors move exactly
+in-phase, thus the whole cavity moves together; this is called optical rigidity and can
+approach the stiffness of diamond! Near the optical spring resonance the behaviour
+changes and at high frequencies the mirrors begin to move out of phase with one another.

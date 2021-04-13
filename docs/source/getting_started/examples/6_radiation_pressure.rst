@@ -3,8 +3,8 @@
 
 Example 6 - Radiation Pressure
 ------------------------------
-This example shows a simple example for a |Finesse| simulation of radiation pressure causing a
-mirror to move.
+This example shows a simple example for a |Finesse| simulation of radiation pressure
+causing a mirror to move.
 
 The Optical Configuration
 *************************
@@ -13,11 +13,12 @@ The Optical Configuration
     :align: center
     :width: 80%
 
-The optical layout is very simple, with a laser beam being reflected by a single mirror. The
-interesting aspects of this setup are hidden in the details: The laser beam includes an amplitude
-modulation 'signal' whose frequency we can tune; secondly, the mirror is suspended on a pendulum. An
-``xd`` detector is then used to plot the transfer function from laser amplitude fluctuations to the
-mirror's longitudinal motion.
+The optical layout is very simple, with a laser beam being reflected by a single mirror.
+The interesting aspects of this setup are hidden in the details: The laser beam includes
+an amplitude modulation 'signal' whose frequency we can tune; secondly, the mirror is
+suspended on a :class:`~.components.mechanical.Pendulum`. A
+:class:`~.detectors.motion_detector.MotionDetector` is then used to plot the transfer
+function from laser amplitude fluctuations to the mirror's longitudinal motion.
 
 
 The |Finesse| Model
@@ -52,6 +53,14 @@ The |Finesse| Model
     xaxis(fsig.f, log, 1, 100, 400)
     """)
 
+The are also two new commands in this script. :kat:command:`fsig` sets the "signal
+frequency" of the model; this is the frequency at which effects such as field amplitude
+or mirror oscillations are modeled. It is set to 1 Hz, as the frequency will be swept by
+the :kat:analysis:`xaxis` anyway. Next, the :kat:element:`sgen` command is used to
+inject a signal at the model's signal frequency into the
+:class:`~.components.laser.Laser`'s ``amp`` port, which causes a small amplitude
+modulation to be generated.
+
 Output Plots
 ************
 .. jupyter-execute::
@@ -59,12 +68,19 @@ Output Plots
     out = kat.run()
     out.plot(log=True);
 
-Upon reflection by the mirror the photons reverse their momentum. This momentum transfer gives rise
-to a force on the mirror, the so-called 'radiation-pressure force'. |Finesse| assumes a steady state
-of the optical system, which in this case means that we assume the static radiation-pressure force
-to be compensated by another static force, for example via active control or through gravity. The
-amplitude modulation signal on the laser light, however, creates a modulation of the force which we
-can model and measure in a steady state. The mechanical transfer function of the mirror determines
-how the longitudinal force (as a function of frequency) translates into motion. Thus the ``xd``
-detector here essentially probes the shape this transfer function, a single pole at 10 Hz with a Q
-factor of 1000.
+Upon reflection by the mirror the photons reverse their momentum. This momentum transfer
+gives rise to a force on the mirror, the so-called 'radiation-pressure force'. |Finesse|
+assumes a steady state of the optical system, which in this case means that we assume
+the static radiation-pressure force to be compensated by another static force, for
+example via active control or through gravity. The amplitude modulation signal on the
+laser light, however, creates a modulation of the force which we can model and measure
+in a steady state. The mechanical transfer function of the mirror determines how the
+longitudinal force (as a function of frequency) translates into motion. Thus the ``xd``
+detector here essentially probes the shape of this transfer function, a single pole at
+10 Hz with a Q factor of 1000.
+
+.. seealso::
+
+    For further reading, :cite:`PhysRevLett.45.75` gives a brief but fairly detailed
+    introduction to radiation pressure effects in the context of gravitational wave
+    detectors.

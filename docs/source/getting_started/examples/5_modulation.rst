@@ -3,8 +3,8 @@
 
 Example 5 - Modulation and Bessel Functions
 -------------------------------------------
-This example demonstrates the basic use of modulators and amplitude detectors for detecting specific
-frequency components of the light field.
+This example demonstrates the basic use of modulators and amplitude detectors for
+detecting specific frequency components of the light field.
 
 
 The Optical Configuration
@@ -14,9 +14,10 @@ The Optical Configuration
     :align: center
     :width: 80%
 
-The optical layout simply consists of a laser, an electro-optical modulator (EOM) and three
-amplitude detectors. Note that all three detectors are connected to the same node and thus probe the
-same field amplitude.
+The optical layout simply consists of a laser, an electro-optical
+:class:`~.components.modulator.Modulator` (EOM) and three
+:class:`~.detectors.amplitude_detector.AmplitudeDetector`\ s. Note that all three
+detectors are connected to the same node and thus probe the same field amplitude.
 
 
 The |Finesse| Model
