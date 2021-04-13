@@ -1,4 +1,4 @@
-"""Setup file"""
+"""Setup file."""
 from setuptools import setup, find_packages
 import os
 import sys
@@ -290,10 +290,8 @@ def parallelise_build():
     from concurrent.futures.process import BrokenProcessPool
 
     def build_extensions(self):
-        """
-        Function to monkey-patch Cython.Build.build_ext.build_extensions to
-        build extensions in parallel.
-        """
+        """Function to monkey-patch Cython.Build.build_ext.build_extensions to build
+        extensions in parallel."""
         self.check_extensions_list(self.extensions)
         num_jobs = os.cpu_count()
         try:
