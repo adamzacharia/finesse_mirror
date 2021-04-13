@@ -1,5 +1,5 @@
-.. _example6:
 .. include:: ../../defs.hrst
+.. _example6:
 
 Example 6 - Radiation Pressure
 ------------------------------

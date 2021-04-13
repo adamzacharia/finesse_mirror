@@ -1,4 +1,5 @@
 .. include:: ../../defs.hrst
+.. _analyses_introduction:
 
 Introduction
 ============

@@ -1,4 +1,3 @@
-.. _simple_example:
 .. include:: ../../defs.hrst
 
 Example 1 - Simple Cavity
