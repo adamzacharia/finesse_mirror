@@ -964,7 +964,7 @@ class PrintModel(Action):
 class PrintModelAttr(Action):
     def __init__(self, *args):
         super().__init__(self.__class__.__name__)
-        self.args = args
+        self.args = tuple(a.full_name for a in args)
 
     def _requests(self, model, memo, first=True):
         pass
