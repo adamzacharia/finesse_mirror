@@ -24,7 +24,7 @@ class _GuassGetterProxy(GetterProxy):
     def __call__(self, gauss):
         # Use the :attr:`.Gauss._specified_params` attribute to dump the `kwargs`
         # signature argument.
-        return {"node": gauss.node, **gauss._specified_params}
+        return [], {"name": gauss.name, "node": gauss.node, **gauss._specified_params}
 
 
 class _FsigGetterProxy(GetterProxy):

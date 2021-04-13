@@ -43,6 +43,9 @@ class ElementContainer:
         super().__init__()
         self.element = element
 
+    def __repr__(self):
+        return f"ElementContainer({repr(self.element)})"
+
 
 class CommandContainer:
     """Container for top level commands, used by the generator."""
@@ -52,6 +55,9 @@ class CommandContainer:
         self.adapter = adapter
         self.args = args
         self.kwargs = kwargs
+
+    def __repr__(self):
+        return f"CommandContainer({self.adapter.full_name})"
 
 
 class KatUnbuilder:
@@ -129,8 +135,8 @@ class KatUnbuilder:
             if order > 0:
                 extra_tokens.append(self._newline_token())
 
-            # Define a proxy so we can differentiate model element definitions from references to
-            # model elements.
+            # Define a proxy so we can differentiate model element definitions from
+            # references to model elements.
             proxy = ElementContainer(element)
             element_path = self.graph.item_node_name(order, path)
             if self._fill(proxy, element_path):
