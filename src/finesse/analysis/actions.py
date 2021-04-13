@@ -64,7 +64,7 @@ def request_dict_reduction(A, B):
 
 class AnalysisState(TreeNode):
     def __init__(self, model, name="AnalysisState", parent=None):
-        super().__init__(name, parent=parent)
+        super().__init__(f"{name} {model}" , parent=parent)
         assert isinstance(model, finesse.model.Model)
         self.__model = model
         self.__sim = None
