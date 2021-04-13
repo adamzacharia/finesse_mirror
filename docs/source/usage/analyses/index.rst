@@ -1,13 +1,10 @@
-.. include:: /defs.hrst
+.. include:: ../../defs.hrst
 
-Analyses
-========
-
-Analyses allow you to perform some sequence of actions on the model, such as sweeping a
-component value while monitoring a photodetector output.
+Actions and Analyses
+====================
 
 .. toctree::
-
+    intro
     groups
     axes
     physics
