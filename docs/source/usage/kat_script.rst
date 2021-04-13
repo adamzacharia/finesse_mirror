@@ -1,5 +1,5 @@
-.. _syntax:
 .. include:: /defs.hrst
+.. _syntax:
 
 .. seealso:: See :ref:`migration` for a quick overview on the differences between Finesse2 and Finesse3, including a summary of syntax changes.
 
@@ -189,7 +189,7 @@ Function     Description
 Functions that require multiple arguments (currently only `arctan2`) should have those
 arguments separated by a comma::
 
-    atan2(1, 0)
+    arctan2(1, 0)
 
 Keywords
 --------

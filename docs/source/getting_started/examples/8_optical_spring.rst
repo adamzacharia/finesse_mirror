@@ -1,5 +1,5 @@
-.. _example8:
 .. include:: ../../defs.hrst
+.. _example8:
 
 Example 8 - Optical Spring
 --------------------------------------------

@@ -1,5 +1,5 @@
-.. _example9:
 .. include:: ../../defs.hrst
+.. _example9:
 
 Example 9 - Quantum-Noise Limited Sensitivity of aLIGO
 ------------------------------------------------------
