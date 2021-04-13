@@ -2232,7 +2232,7 @@ class Model:
 
         rtn = analysis.run(self, return_state=return_state)
 
-        if len(rtn) == 1:
+        if not return_state:
             s = rtn
         else:
             s, states = rtn
@@ -2245,7 +2245,7 @@ class Model:
             s.children.clear()
             s = _s
 
-        if len(rtn) == 1:
+        if not return_state:
             return s
         else:
             return s, states
