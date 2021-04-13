@@ -476,6 +476,14 @@ class StepParamND(Action):
         self.out_shape = tuple(np.size(_) for _ in self.axes)
 
     def _requests(self, model, memo, first=True):
+        if self.reset_parameter:
+            # Get the actual parameter for this xaxis
+            params = tuple(get_param(model, _) for _ in self.parameters)
+            for p in params:
+                if p.value is None:
+                    raise ValueError(
+                        f"Parameters being changed in a simulation must start with a float value not None. Change {repr(p)} to a float value.")
+
         memo["changing_parameters"].extend(self.parameters)
         if self.pre_step:
             rq = self.pre_step._requests(model, memo)
