@@ -285,6 +285,22 @@ documentation should nevertheless ideally follow this convention:
 * ``^``, for subsubsections
 * ``"``, for paragraphs
 
+Grammar
+-------
+
+Use of US English is preferred, for consistency with the Python documentation; however,
+refactoring existing text just for the sake of changing English forms is discouraged.
+As with the Python documentation, consistency within a page is more important than
+global consistency.
+
+|Finesse| 3 should be referred to in the documentation simply as |Finesse|. Explicit
+inclusion of version numbers should only be made when referring to or comparing
+differences between |Finesse| 2 and 3.
+
+Use an affirmative, succinct tone. Concise is better than verbose. Users typically don't
+read whole pages of documentation but rather arrive at particular sections via links or
+search results.
+
 Capitalisation
 --------------
 
