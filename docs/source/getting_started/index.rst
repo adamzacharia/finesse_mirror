@@ -25,3 +25,4 @@ More worked examples can be found in the `examples folder <https://git.ligo.org/
     examples/6_radiation_pressure
     examples/7_homodyne
     examples/8_optical_spring
+    examples/9_aligo_sensitivity
