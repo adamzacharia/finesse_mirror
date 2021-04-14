@@ -63,8 +63,8 @@ on reflection from a mirror whilst tilting the mirror in the x-direction.
     import finesse
     finesse.configure(plotting=True)
 
-    ifo = finesse.Model()
-    ifo.parse("""
+    IFO = finesse.Model()
+    IFO.parse("""
     l L0 P=1
     s s0 L0.p1 ITM.p1 L=1
     m ITM R=0.99 T=0.01
@@ -78,7 +78,7 @@ on reflection from a mirror whilst tilting the mirror in the x-direction.
     """
     )
 
-    out = ifo.run()
+    out = IFO.run()
     out.plot();
 
 Note that, as implied in the code above, the constructor for :class:`.FieldPixel`
@@ -95,25 +95,21 @@ image, in terms of the intensity, is computed and plotted using a :class:`.CCDSc
 
 .. jupyter-execute::
 
-    ifo = finesse.Model()
-    ifo.parse("""
+    IFO = finesse.Model()
+    IFO.parse("""
     l L0 P=1
     s s0 L0.p1 ITM.p1 L=1
     m ITM R=0.99 T=0.01
     gauss gL0 L0.p1.o q=(-2+3j)
 
+    # A CCDScanLine detecting x in [-3, 3] with y = 0 by default
+    ccdline refl_x ITM.p1.o xlim=3 npts=300
+
     modes(maxtem=2)
     """
     )
 
-    # a CCDScanLine detector - detecting x in [-3, 3] with y = 0 by default
-    ifo.add(
-        finesse.detectors.CCDScanLine(
-            "refl_x", ifo.ITM.p1.o, npts=300, direction='x', x=3,
-        )
-    )
-
-    out = ifo.run()
+    out = IFO.run()
     out.plot();
 
 A single value can be specified for x, y when either of these is the scanning axis - this
@@ -131,17 +127,15 @@ model as above but now taking the full beam distribution image in terms of the i
 
 .. jupyter-execute::
 
-    # remove the CCDScanLine detector from above
-    ifo.remove(ifo.refl_x)
+    # Remove the CCDScanLine detector from above
+    IFO.remove(IFO.refl_x)
 
-    # add a CCD with x in [-1, 1], y in [-1, 1] with 300 pixels per axis
-    ifo.add(
-        finesse.detectors.CCD(
-            "refl_im", ifo.ITM.p1.o, xlim=1, ylim=1, npts=300
-        )
-    )
+    # Add a CCD with x in [-1, 1] and y in [-1, 1] with 300 pixels per axis
+    IFO.parse("""
+    ccd refl_im ITM.p1.o xlim=1 ylim=1 npts=300
+    """)
 
-    out = ifo.run()
+    out = IFO.run()
     out.plot();
 
 
@@ -160,8 +154,8 @@ detuning, to produce a mode scan animation.
 .. jupyter-execute::
     :hide-output:
 
-    ifo = finesse.Model()
-    ifo.parse(
+    IFO = finesse.Model()
+    IFO.parse(
     """
     l L0 P=1
 
@@ -186,7 +180,7 @@ detuning, to produce a mode scan animation.
     """
     )
 
-    out = ifo.run()
+    out = IFO.run()
     figures, animations = out.plot(cmap="hot")
 
 .. jupyter-execute::

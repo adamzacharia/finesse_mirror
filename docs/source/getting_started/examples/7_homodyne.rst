@@ -12,11 +12,14 @@ The Optical Configuration
     :align: center
     :width: 60%
 
-The optical layout shows a laser and a squeezed light source whose beams are superimposed on a beam
-splitter. Two quantum noise detectors are used for detection, the qshot detector measuring only the
-shot noise (ignoring the squeezing) and the qnoised detector measuring the correct quantum noise. We
-mix a 10dB squeezed source and a 1W laser at the beamsplitter and measure the result at the
-photodiode, varying the phase of the laser field. 
+The optical layout shows a laser and a squeezed light source whose beams are
+superimposed on a beam splitter. Two quantum noise detectors are used for detection, the
+:class:`qshot<finesse.detectors.quantum_noise_detector.QuantumShotNoiseDetector>`
+detector measuring only the shot noise (ignoring the squeezing) and the
+:class:`qnoised<finesse.detectors.quantum_noise_detector.QuantumNoiseDetector>` detector
+measuring the correct quantum noise. We mix a 10dB squeezed source and a 1W laser at the
+beamsplitter and measure the result at the photodiode, varying the phase of the laser
+field. 
 
 The |Finesse| Model
 *******************
@@ -52,7 +55,11 @@ Output Plots
     out = kat.run()
     out.plot(separate=False);
 
-The plot shows that the ``qshot`` output is flat, whereas the ``qnoised`` output rises above and
-falls below the shot noise depending on the phase. You should also see here that you must be careful
-to ensure that any squeezed field and laser fields have the correct phase and squeezing angle to
-give the desired effect (try for example to change the length of ``s1`` and see what happens). 
+The plot shows that the
+:class:`qshot<finesse.detectors.quantum_noise_detector.QuantumShotNoiseDetector>` output
+is flat, whereas the
+:class:`qnoised<finesse.detectors.quantum_noise_detector.QuantumNoiseDetector>` output
+rises above and falls below the shot noise depending on the phase. You should also see
+here that you must be careful to ensure that any squeezed field and laser fields have
+the correct phase and squeezing angle to give the desired effect (try for example to
+change the length of ``s1`` and see what happens). 

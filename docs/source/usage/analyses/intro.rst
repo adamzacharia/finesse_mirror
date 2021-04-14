@@ -4,13 +4,13 @@
 Introduction
 ============
 
-Version 3 of Finesse introduces a new way in which to run simulations. The primary idea is to allow multiple
+|Finesse| 3 introduces a new way in which to run simulations. The primary idea is to allow multiple
 numerical studies/simulations to be performed on a model in a more adaptable and computationally efficient way.
 
-It is worthwhile revisiting briefly what this involved in version 2 and Pykat to see why we made this change.
-In version 2 the only analyses that could be performed were ``noxaxis``, ``xaxis``, and ``x2axis``. All these did was
+It is worthwhile revisiting breifly what this involved in |Finesse| 2 and Pykat to see why we made this change.
+In |Finesse| 2 the only analyses that could be perormed were ``noxaxis``, ``xaxis``, and ``x2axis``. All these did was
 simulate the model over some linear or logarithmic parameter range. If you wanted to explore some parameter space
-in a non uniform way or many more dimensions, you would have to use ``noxaxis`` and call the v2 Finesse binary multiple
+in a non uniform way or many more dimensions, you would have to use ``noxaxis`` and call the |Finesse| 2 C binary multiple
 times in Python, via a for-loop, for example. Computing multiple xaxis at a time was also not possible due to the
 structure of the C code.
 
@@ -24,13 +24,13 @@ binary calls.
 
 Using actions to compose an analyses to perform on a model is a solution to the problems mentioned above.
 They allow a user to build custom analyses from simpler blocks that would have taken many lines of code
-in Pykat and Finesse v2. This page aims to introduce the basics of actions and how to start composing more
+in Pykat and |Finesse| 2. This page aims to introduce the basics of actions and how to start composing more
 complicated analyses.
 
 The ``xaxis`` and ``noxaxis`` action
 ************************************
 
-In version 3 we have introduced the concept of an `analysis` that is to be performed on a model. An analysis can be
+In |Finesse| 3 we have introduced the concept of an `analysis` that is to be performed on a model. An analysis can be
 simple or very complex. They are composed of single or multiple atomic simulation tasks we call ``Actions``. For example,
 ``xaxis`` is now an action. Its task is to sweep some parameter and computes all the detector outputs and returns a
 solution object with its result, and finally reset all the values it has changed during the sweep. Take the following simple example
@@ -39,10 +39,9 @@ consisting of a laser beam incident on a photodiode reading out the power measur
 .. jupyter-kernel:: python3
     :id: ex1
 
-.. note::
-
-    Action KatScript uses function style syntax in version 3. This enables the
-    construction of nested action trees each with their own sets of delimiters.
+.. note:: Action KatScript uses a function style syntax in |Finesse| 3.
+          This was introduced as parsing the nested action syntax in v3
+          was problematic with no delimiters.
 
 .. jupyter-execute::
 
@@ -69,7 +68,7 @@ below.
 
 You can quickly replace which analysis you want to run by parsing a new one.
 To generate a single data point for the current state of the model
-you can use the ``noxaxis`` action as was possible in version 2.
+you can use the ``noxaxis`` action as was possible in |Finesse| 2.
 
 .. jupyter-execute::
 
@@ -83,8 +82,8 @@ you can use the ``noxaxis`` action as was possible in version 2.
 Solutions
 *********
 
-Solutions replace the ``.out`` file generated in Finesse v2. There we were very limited by the type of data we could
-output from Finesse. In version 3 solutions are introduce to fix this issue and enable a wide variety of outputs to be
+Solutions replace the the ``.out`` file generated in |Finesse| 2, there we were very limited by the type of data we could
+output. In |Finesse| 3 solutions are introduce to fix this issue and enable a wide variety of outputs to be
 produced.
 
 As mentioned, each action may or may not produce a solution. Some actions just perform some task but do not generate
@@ -193,7 +192,7 @@ with the same example from above:
     print(sol['xaxis1']['P'])
     print(sol['xaxis2']['P'])
 
-The xaxis actions changes the laser power relative to its initial value (``xaxis*`` in version 2). You'll see
+The xaxis actions changes the laser power relative to its initial value (``xaxis*`` in KatScript 2). You'll see 
 from the output that the initial value is the same. This is because the xaxis actions revert the state of the
 model after it has swept the parameters. If we wanted to change the state of the model so that the laser power
 is different we can use the ``change`` action
@@ -414,7 +413,7 @@ Or via the usual solution tree node object:
 Python API
 **********
 
-As with the rest of Finesse 3 any feature that is accesible via KatScript can also
+As with the rest of |Finesse| 3 any feature that is accesible via KatScript can also
 be accessed and interacted with via the Python API. All the builtin actions are stored in
 ``finesse.analysis.actions``. Each KatScript command is associated with a similarly named
 class in this module. The class names are usually a longer CamelCase style naming.
