@@ -12,7 +12,7 @@ detailed documentation:
 * Using a CCD
 * Locking a cavity
 
-.. seealso:: :ref:`homs_usage`, :ref:`updating_params`.
+.. seealso:: :ref:`homs_usage`
 
 
 The model

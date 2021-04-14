@@ -1,13 +1,11 @@
 .. _migration:
 
-.. seealso:: :ref:`recipes` for common recipes with Finesse 3.
+Migrating from Pykat + Finesse 2
+--------------------------------
 
-Migrating from PyKat + Finesse 2
----------------------------------
-
-Many of the features from PyKat have been integrated directly into Finesse 3 and in some
+Many of the features from Pykat have been integrated directly into Finesse 3 and in some
 cases, expanded. This leads to some important difference in the usual recipes to produce
-an interferometer and start modeling, which are summarized below.
+an interferometer and start modelling, which are summarized below.
 
 Creating a model
 ****************
@@ -102,7 +100,7 @@ output field at each side of the mirror.
 Running a model
 ***************
 
-Similar to PyKat, models can be run by calling the :meth:`~.Model.run` method on the
+Similar to Pykat, models can be run by calling the :meth:`~.Model.run` method on the
 model object. As before, this produces an output object, which can be plotted.
 
 .. jupyter-execute::

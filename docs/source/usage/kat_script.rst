@@ -1,7 +1,5 @@
 .. include:: /defs.hrst
 
-.. seealso:: See :ref:`migration` for a quick overview on the differences between Finesse2 and Finesse3, including a summary of syntax changes.
-
 .. _syntax:
 
 KatScript

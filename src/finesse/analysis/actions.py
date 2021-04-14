@@ -1261,23 +1261,25 @@ class OptimiseRFReadoutPhaseDC(Action):
 
 
 class SensingMatrixDCSolution(BaseSolution):
-    """The raw sensing matrix information can be accessed using the
+    """Sensing matrix DC solution.
+
+    The raw sensing matrix information can be accessed using the
     `SensingMatrixDCSolution.out` member. This is a complex-valued array with dimensions
     (DOFs, Readouts), which are accessible via `SensingMatrixDCSolution.dofs` and
     `SensingMatrixDCSolution.readouts`.
 
-    A table can be printed using `SensingMatrixDCSolution.display`.
+    A table can be printed using :meth:`.SensingMatrixDCSolution.display`.
 
-    Polar plot can be generated usin `SensingMatrixDCSolution.plot`
+    Polar plot can be generated using :meth:`.SensingMatrixDCSolution.plot`
 
-    Printing `SensingMatrixDCSolution` will show an ASCII table of the data.
+    Printing :class:`.SensingMatrixDCSolution` will show an ASCII table of the data.
     """
 
     def display(self, dofs=None, readouts=None, tablefmt="html", floatfmt=".2G"):
         """Displays a HTML table of the sensing matrix.
 
-        Note
-        ----
+        Notes
+        -----
         Only works when called from an IPython environmeny with the `display`
         method available.
 
