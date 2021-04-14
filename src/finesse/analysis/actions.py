@@ -457,7 +457,7 @@ class StepParamND(Action):
         self.parameters = tuple(process_input_parameter(p) for p in args[::3])
 
         self.axes = tuple(np.atleast_1d(_).astype(np.float64) for _ in args[1::3])
-        self.relative = np.array(args[2::3], dtype=np.float64)
+        self.offsets = np.array(args[2::3], dtype=np.float64)
         self.out_shape = tuple(np.size(_) for _ in self.axes)
 
     def _requests(self, model, memo, first=True):
@@ -511,7 +511,7 @@ class StepParamND(Action):
             self.axes,
             params,
         )
-        offsets = np.array(params, dtype=np.float64) * self.relative
+        offsets = np.array(params, dtype=np.float64) * self.offsets
         # Make new folder structure in solution if we have any actions
         # that branch off.
         pre_step = Folder("pre_step", self.pre_step, sol) if self.pre_step else None
@@ -554,7 +554,7 @@ class XNaxis(StepParamND):
             raise Exception(
                 f"XNaxis arguments must come in groups of five: parameter, mode, start, stop, steps not {args}"
             )
-
+        self.relative = relative
         self.N = len(args) // 5
 
         if self.N == 0:
