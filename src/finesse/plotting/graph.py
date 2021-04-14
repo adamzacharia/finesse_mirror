@@ -36,19 +36,19 @@ def plot_nx_graph(
 
     Parameters
     ----------
-    network : :class:`nx.Graph`
+    network : :class:`networkx.Graph`
         The network to plot.
 
     layout : str
-        The layout type to use. Any layout algorithm provided by :mod:`nx.drawing.layout` is
-        supported.
+        The layout type to use. Any layout algorithm provided by
+        :mod:`networkx.drawing.layout` is supported.
 
     node_labels : :py:class:`bool`, optional
         Show node names; defaults to True.
 
     node_attrs : :py:class:`bool` or :py:class:`list`, optional
-        Show node data. This can be `True`, in which case all node data is shown, or a list, in
-        which case only the specified keys are shown. Defaults to `True`.
+        Show node data. This can be `True`, in which case all node data is shown, or a
+        list, in which case only the specified keys are shown. Defaults to `True`.
 
     edge_attrs : :py:class:`bool` or :py:class:`list`, optional
         Show edge data. This can be `True`, in which case all edge data is shown, or a list, in
@@ -64,7 +64,7 @@ def plot_nx_graph(
     Other Parameters
     ----------------
     kwargs
-        Anything else supported by :class:`.nx.draw`.
+        Anything else supported by :func:`networkx.draw`.
 
     Raises
     ------
@@ -188,7 +188,7 @@ def plot_graphviz(network, layout):
 
     Parameters
     ----------
-    network : :class:`nx.Graph`
+    network : :class:`networkx.Graph`
         The network to plot.
 
     layout : str

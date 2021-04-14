@@ -104,7 +104,7 @@ style guide).
     numpydoc, instead you should use reST syntax in the docstrings for a class property.
     This involves using docstrings only for the "getter" and passing the tags `:getter:`
     and `:setter:` to document both. An example is shown below for the tuning
-    (:math:`\phi`) property of the class :class:`.Surface`::
+    (:math:`\phi`) property of the class :class:`~finesse.components.surface.Surface`::
 
         @property
         def phi(self):
@@ -119,7 +119,8 @@ style guide).
         def phi(self, value):
             self._phi = value
 
-    The above docstrings result in the :attr:`.Surface.phi` documentation page.
+    The above docstrings result in the :attr:`finesse.components.surface.Surface.phi`
+    documentation page.
 
 Linking to internal and external module objects
 ===============================================

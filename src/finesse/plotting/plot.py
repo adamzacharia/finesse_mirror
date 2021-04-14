@@ -59,8 +59,8 @@ def ws_phase_space(
 ):
     """Plots the overlap contours for WS phase space data.
 
-    The return values of :func:`.ws_overlap_grid` correspond to the first three arguments
-    of this function.
+    The return values of :func:`.ws_overlap_grid` correspond to the first three
+    arguments of this function.
 
     Parameters
     ----------
@@ -86,16 +86,16 @@ def ws_phase_space(
         Reciprocal units for S-axis (i.e. defocus units).
 
     contour_kwargs : dict, optional
-        Dictionary of keyword arguments to pass to matplotlib contour function.
-        If not specified then the following defaults are used:
+        Dictionary of keyword arguments to pass to matplotlib contour function. If not
+        specified then the following defaults are used:
 
         - "colors": "k"
         - "linestyles": "--"
         - "linewidths": 0.5
 
     clabel_kwargs : dict, optional
-        Dictionary of keyword arguments to pass to matplotlib clabel function.
-        If not specified then the following defaults are used:
+        Dictionary of keyword arguments to pass to matplotlib clabel function. If not
+        specified then the following defaults are used:
 
         - "colors": same as `contour_kwargs`
         - "inline": True
@@ -103,26 +103,24 @@ def ws_phase_space(
     show : bool, optional; default: True
         Whether to show the figure immediately.
 
-    fig : :class:`matplotlib.Figure`, optional, default: None
-        The figure object to use.
-        If not specified a new figure will be drawn
+    fig : :class:`~matplotlib.figure.Figure`, optional, default: None
+        The figure object to use. If not specified a new figure will be drawn.
 
-    ax : :class:`matplotlib.Axes`, optional, default: None
-        The axes to use.
-        If not specified the first pair will be used,
-        or created. Ignored if fig=None.
+    ax : :class:`~matplotlib.axes.Axes`, optional, default: None
+        The axes to use. If not specified the first pair will be used, or created.
+        Ignored if `fig` is None.
 
     Returns
     -------
-    fig : Figure
+    fig : :class:`~matplotlib.figure.Figure`
         Handle to the matplotlib Figure.
 
-    ax : Axis
+    ax : :class:`~matplotlib.axes.Axes`
         Handle to the matplotlib Axis.
 
     See Also
     --------
-    finesse.gaussian.ws_overlap_grid
+    :class:`~finesse.gaussian.ws_overlap_grid`
     """
     import matplotlib.pyplot as plt
 

@@ -1,8 +1,9 @@
 """Beam propagation tools for use outside of a simulation context.
 
-The recommended function for most use-cases is :func:`.propagate_beam` (and
-:func:`.propagate_beam_astig` for astigmatic beam propagations) which
-traces a beam through a specified path of a model. See :ref:`propagating_beams`
+The recommended function for most use-cases is
+:func:`~finesse.tracing.tools.propagate_beam` (and
+:func:`~finesse.tracing.tools.propagate_beam_astig` for astigmatic beam propagations)
+which traces a beam through a specified path of a model. See :ref:`propagating_beams`
 for details and examples.
 """
 

@@ -91,8 +91,7 @@ employed using a safer mechanism. Some Finesse objects makes use of a single, gl
 "datastore" that stores references to single instances of what would otherwise have been
 singletons. This single datastore is then reset between unit tests by a single tear-down
 function shared by all tests, ensuring the state is returned to the default for the next
-test. Two examples of this are :class:`~finesse.config._FinesseConfig` and
-:class:`~finesse.environment._TracebackHandler`.
+test. Two examples of this are `_FinesseConfig` and `_TracebackHandler`.
 
 An alternative approach could be to use so-called *dependency injection*, but this
 requires a little more boilerplate code to set up and maintain so may be overkill
