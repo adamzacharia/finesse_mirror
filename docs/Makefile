@@ -24,7 +24,8 @@ help:
 clean:
 	-rm -f .apipages
 	-rm -rf $(BUILDDIR)/* ./html
-	find $(SOURCEDIR)/api -type d -name "generated" -exec rm -r {} +
+	find $(SOURCEDIR)/api -type f -name "*.rst" ! -name "index.rst" -delete
+	find $(SOURCEDIR)/api -type d -empty -delete
 
 .apipages: $(SRCFILES)
 	$(RESLATE) --clean
