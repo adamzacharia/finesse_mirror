@@ -100,11 +100,8 @@ respectively.
 By default, exceptions raised by |Finesse| code will display only the *message*. To also
 display the exception's corresponding *traceback*, specify the :option:`--debug` flag.
 
-.. _cli_filtering_log_channels:
 Filtering log channels
 ~~~~~~~~~~~~~~~~~~~~~~
-
-.. seealso:: :ref:`filtering_log_channels`
 
 You may wish to exclude particular log channels from being displayed by the command line
 interface. For instance, enabling ``DEBUG`` logs results in a large amount of messaging

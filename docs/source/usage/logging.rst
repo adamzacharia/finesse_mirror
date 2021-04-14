@@ -80,11 +80,8 @@ messages to files or over the web and to apply custom formatting to messages. Fo
 information, see for instance this `Python logging guide
 <https://docs.python.org/3/howto/logging.html>`__.
 
-.. _filtering_log_channels:
 Filtering log channels
 ----------------------
-
-.. seealso:: :ref:`cli_filtering_log_channels`
 
 You may wish to exclude a particular channel from being displayed by the logging system.
 You can do this by passing a list of channels to be excluded to the `log_exclude`
