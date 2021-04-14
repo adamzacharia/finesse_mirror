@@ -182,6 +182,7 @@ latex_use_modindex = False
 # html_sidebars = {}
 
 html_logo = "images/finesse_logo.png"
+html_title = "Finesse documentation"
 
 # for animated gifs use image.* in the code and provide both gif and png
 # images. With the code below the gif will be preferred for HTML
