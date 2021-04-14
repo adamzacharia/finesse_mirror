@@ -18,6 +18,7 @@ advanced usage via the new script syntax and Python API.
     commands/index
     analyses/index
     homs/index
+    lti/index
     legacy_support
     logging
     cli
