@@ -31,8 +31,8 @@ See the :ref:`CLI docs <cli>` for more information.
 Option 2: call :func:`finesse.configure <finesse.config.configure>`
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-The function :func:`~finesse.configure` can be imported from :mod:`finesse` and used to
-set the printed log level::
+The function :func:`~finesse.config.configure` can be imported from :mod:`finesse` and
+used to set the printed log level::
 
     from finesse import configure
 
@@ -46,7 +46,7 @@ displayed.
 Option 3: wrap your code in a :func:`logs <finesse.utilities.misc.logs>` context
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-The context manager :func:`finesse.utilities.logs` provides a quick way to turn on
+The context manager :func:`~finesse.utilities.misc.logs` provides a quick way to turn on
 verbose logging for a small block of code::
 
     from finesse import Model

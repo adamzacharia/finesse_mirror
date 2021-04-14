@@ -129,7 +129,7 @@ def acc_gouy(
     representation of the accumulated Gouy phase rather than a number.
 
     If the argument `q_in` is not specified then this value will be determined
-    from a call to :meth:`Model.beam_trace`. Arguments to this beam trace call can be
+    from a call to :meth:`.Model.beam_trace`. Arguments to this beam trace call can be
     passed via the `kwargs` of this method.
 
     Parameters

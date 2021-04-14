@@ -91,9 +91,9 @@ From this plot we can see that we now get scattering into the 02 and 04 modes as
 would expect from introducing a mode mismatch.
 
 Note that the :meth:`.Model.create_mismatch` method returns the
-:class:`finesse.gaussian.Gauss` object (i.e. user-set beam parameter object) which was
-created / modified in the method. We will use the return value (`mm_gauss`) of this
-example later on.
+:class:`~finesse.components.gauss.Gauss` object (i.e. user-set beam parameter object)
+which was created / modified in the method. We will use the return value (`mm_gauss`) of
+this example later on.
 
 Detecting mode mismatches
 `````````````````````````

@@ -305,7 +305,7 @@ cdef class ArraySolution(BaseSolution):
 
         See Also
         --------
-        :meth:`.write_legacy_output`
+        :meth:`.write_legacy_data`
 
         Parameters
         ----------
