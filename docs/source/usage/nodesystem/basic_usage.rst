@@ -3,13 +3,13 @@
 Basic usage of ports and nodes
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-All components in |Finesse| 3 that can be connected together have various
-:class:`.Port`s associated with them, which in turn contain :class:`.Node` objects
-representing some optical, electrical, or mechanical state. Each state has a
-directionality associated with it: input, output, or bidirectional. Input nodes can only
-be connected to another output node, whereas bidirectional do not care. Every optical
-port has an input and output node, usually called `i` and `o`. Electrical ports usually
-just have a single input or output node.
+All components in |Finesse| 3 that can be connected together have various :class:`ports
+<finesse.components.node.Port>` associated with them, which in turn contain
+:class:`.Node` objects representing some optical, electrical, or mechanical state. Each
+state has a directionality associated with it: input, output, or bidirectional. Input
+nodes can only be connected to another output node, whereas bidirectional do not care.
+Every optical port has an input and output node, usually called `i` and `o`. Electrical
+ports usually just have a single input or output node.
 
 Mechanical ports have bidirectional nodes, but you cannot directly connect multiple
 mechanical components together as of |Finesse| 3 alpha. Additional mechanical features
