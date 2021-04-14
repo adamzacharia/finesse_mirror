@@ -467,7 +467,8 @@ class StepParamND(Action):
             for p in params:
                 if p.value is None:
                     raise ValueError(
-                        f"Parameters being changed in a simulation must start with a float value not None. Change {repr(p)} to a float value.")
+                        f"Parameters being changed in a simulation must start with a float value not None. Change {repr(p)} to a float value."
+                    )
 
         memo["changing_parameters"].extend(self.parameters)
         if self.pre_step:
@@ -1330,8 +1331,8 @@ class SensingMatrixDCSolution(BaseSolution):
         Returns
         -------
         matrix : 2D numpy array, complex
-        dofs : list[str]
-        readouts: list[str]
+        dofs : list of :class:`str`
+        readouts: list of :class:`str`
         """
         from tabulate import tabulate
 

@@ -33,6 +33,7 @@ class KatCoordinate:
         return f"({self.lineno}, {self.index})"
 
     def compact(self):
+        """Compact coordinate representation."""
         return f"{self.lineno}:{self.index}"
 
 
@@ -54,6 +55,7 @@ class KatBounds:
         return f"{self.start}:{self.stop}".replace(" ", "")
 
     def isempty(self):
+        """Whether the contents contained within the bounds is empty."""
         return self.start == self.stop
 
     def lexpand(self, newstart):
@@ -108,10 +110,12 @@ class Addressable(metaclass=abc.ABCMeta):
 
     @property
     def start(self):
+        """Start coordinate."""
         return self.bounds.start
 
     @property
     def stop(self):
+        """Stop coordinate."""
         return self.bounds.stop
 
     @property
@@ -131,18 +135,22 @@ class TokenContainer(Addressable, metaclass=abc.ABCMeta):
 
     @property
     def sorted_tokens(self):
+        """Tokens contained in the container, in ascending coordinate order."""
         return sorted(self.tokens, key=lambda item: item.start)
 
     @property
     def first_token(self):
+        """First container token by coordinate."""
         return self.sorted_tokens[0]
 
     @property
     def last_token(self):
+        """Last container token by coordinate."""
         return self.sorted_tokens[-1]
 
     @property
     def bounds(self):
+        """Container bounds."""
         return KatBounds(self.first_token.start, self.last_token.stop)
 
     def _script(self, bounds):
@@ -226,11 +234,13 @@ class KatFile(Addressable):
 
     @property
     def bounds(self):
+        """File bounds."""
         start = KatCoordinate(1, 1)
         stop = KatCoordinate(len(self._text_lines), 1 + len(self._text_lines[-1]))
         return KatBounds(start, stop)
 
     def add(self, string):
+        """Add string to end of file."""
         self.text += string
 
 

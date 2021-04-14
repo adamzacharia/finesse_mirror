@@ -1,3 +1,5 @@
+.. include:: /defs.hrst
+
 .. _example_locking:
 
 Example 2 - A Pound-Drever-Hall Lock
