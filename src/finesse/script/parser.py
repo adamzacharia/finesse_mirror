@@ -52,10 +52,34 @@ class KatParser:
         return self._tokenizer.script
 
     def parse(self, string):
+        """Parse the contents of `string`.
+
+        Parameters
+        ----------
+        string : :class:`str`
+            The string to parse kat script from.
+
+        Returns
+        -------
+        :class:`.KatScript`
+            The parsed kat script.
+        """
         return self.parse_file(StringIO(string))
 
     def parse_file(self, fobj):
-        """Parse the contents of the specified file."""
+        """Parse the contents of the specified file.
+
+        Parameters
+        ----------
+        fobj : :class:`io.FileIO`
+            The file object to parse kat script from. This should be opened in text
+            mode.
+
+        Returns
+        -------
+        :class:`.KatScript`
+            The parsed kat script.
+        """
         # Reset parser state.
         self.tokens = []
         self.pos = 0

@@ -33,7 +33,13 @@ class KatCoordinate:
         return f"({self.lineno}, {self.index})"
 
     def compact(self):
-        """Compact coordinate representation."""
+        """Compact coordinate representation.
+
+        Returns
+        -------
+        :class:`str`
+            Compact coordinates.
+        """
         return f"{self.lineno}:{self.index}"
 
 
@@ -55,11 +61,33 @@ class KatBounds:
         return f"{self.start}:{self.stop}".replace(" ", "")
 
     def isempty(self):
-        """Whether the contents contained within the bounds is empty."""
+        """Whether the contents contained within the bounds is empty.
+
+        Returns
+        -------
+        :class:`bool`
+            True if empty, False otherwise.
+        """
         return self.start == self.stop
 
     def lexpand(self, newstart):
-        """Expand start boundary."""
+        """Expand start boundary.
+
+        Parameters
+        ----------
+        newstart : :class:`.KatCoordinate`
+            The new start coordinate.
+
+        Returns
+        -------
+        :class:`.KatBounds`
+            The expanded bounds.
+
+        Raises
+        ------
+        ValueError
+            If `newstart` is not <= current start coordinate.
+        """
         if self.start.lineno < newstart.lineno:
             raise ValueError(
                 f"New start {newstart} is not <= current start {self.start}"
@@ -67,13 +95,45 @@ class KatBounds:
         return self.__class__(newstart, self.stop)
 
     def rexpand(self, newstop):
-        """Expand stop boundary."""
+        """Expand stop boundary.
+
+        Parameters
+        ----------
+        newstop : :class:`.KatCoordinate`
+            The new stop coordinate.
+
+        Returns
+        -------
+        :class:`.KatBounds`
+            The expanded bounds.
+
+        Raises
+        ------
+        ValueError
+            If `newstop` is not >= current stop coordinate.
+        """
         if self.stop.lineno > newstop.lineno:
             raise ValueError(f"New stop {newstop} is not >= current stop {self.stop}")
         return self.__class__(self.start, newstop)
 
     def lcontract(self, newstart):
-        """Contract start boundary."""
+        """Contract start boundary.
+
+        Parameters
+        ----------
+        newstart : :class:`.KatCoordinate`
+            The new start coordinate.
+
+        Returns
+        -------
+        :class:`.KatBounds`
+            The contracted bounds.
+
+        Raises
+        ------
+        ValueError
+            If `newstart` is not >= current start coordinate.
+        """
         if self.start.lineno > newstart.lineno:
             raise ValueError(
                 f"New start {newstart} is not >= current start {self.start}"
@@ -81,7 +141,23 @@ class KatBounds:
         return self.__class__(newstart, self.stop)
 
     def rcontract(self, newstop):
-        """Contract stop boundary."""
+        """Contract stop boundary.
+
+        Parameters
+        ----------
+        newstop : :class:`.KatCoordinate`
+            The new stop coordinate.
+
+        Returns
+        -------
+        :class:`.KatBounds`
+            The contracted bounds.
+
+        Raises
+        ------
+        ValueError
+            If `newstop` is not <= current stop coordinate.
+        """
         if self.stop.lineno < newstop.lineno:
             raise ValueError(f"New stop {newstop} is not <= current stop {self.stop}")
         return self.__class__(self.start, newstop)
@@ -91,17 +167,40 @@ class Addressable(metaclass=abc.ABCMeta):
     """Mixin defining interface to retrieve strings containing script lines."""
 
     def script(self, bounds=None):
-        """Get the script in the interval [start, stop).
+        """Get the script in the interval [start, stop) defined by `bounds`.
 
         Lines between `start` and `stop` with no tokens are yielded as empty lines. Gaps
         between the columns spanned by tokens on the same line are yielded as spaces.
+
+        Parameters
+        ----------
+        bounds : :class:`.KatBounds`, optional
+            Bounds within which to retrieve script. Defaults to the whole script.
+
+        Returns
+        -------
+        :class:`str`
+            The script.
         """
         if bounds is None:
             bounds = self.bounds
         return self._script(bounds)
 
     def script_lines(self, bounds):
-        """The script lines within `bounds` provided as a list of lines."""
+        """The script within `bounds` by line.
+
+        Parameters
+        ----------
+        bounds : :class:`.KatBounds`
+            The bounds to retrieve script between.
+
+        Returns
+        -------
+        :class:`list`
+            Lines within `bounds`. Where `bounds` starts or stops mid-way through a
+            line, only the part of the line that falls within `bounds` is contained in
+            the corresponding line.
+        """
         return self.script(bounds).splitlines()
 
     @abc.abstractmethod
@@ -110,17 +209,27 @@ class Addressable(metaclass=abc.ABCMeta):
 
     @property
     def start(self):
-        """Start coordinate."""
+        """Start coordinate.
+
+        :getter: The start :class:`.KatCoordinate`.
+        """
         return self.bounds.start
 
     @property
     def stop(self):
-        """Stop coordinate."""
+        """Stop coordinate.
+
+        :getter: The stop :class:`.KatCoordinate`.
+        """
         return self.bounds.stop
 
     @property
     @abc.abstractmethod
     def bounds(self):
+        """Container bounds.
+
+        :getter: :class:`.KatBounds` for this container.
+        """
         raise NotImplementedError
 
 
@@ -130,36 +239,48 @@ class TokenContainer(Addressable, metaclass=abc.ABCMeta):
     @property
     @abc.abstractmethod
     def tokens(self):
-        """Tokens contained in the container."""
+        """Tokens contained in the container.
+
+        :getter: :class:`list` of :class:`.KatToken` objects within this container.
+        """
         return []
 
     @property
     def sorted_tokens(self):
-        """Tokens contained in the container, in ascending coordinate order."""
+        """Tokens contained in the container, in ascending coordinate order.
+
+        :getter: sorted :class:`list` of :class:`.KatToken` objects within this
+                 container.
+        """
         return sorted(self.tokens, key=lambda item: item.start)
 
     @property
     def first_token(self):
-        """First container token by coordinate."""
+        """First container token by coordinate.
+
+        :getter: first :class:`.KatToken` within this container.
+        """
         return self.sorted_tokens[0]
 
     @property
     def last_token(self):
-        """Last container token by coordinate."""
+        """Last container token by coordinate.
+
+        :getter: last :class:`.KatToken` within this container.
+        """
         return self.sorted_tokens[-1]
 
     @property
     def bounds(self):
-        """Container bounds."""
         return KatBounds(self.first_token.start, self.last_token.stop)
 
     def _script(self, bounds):
         script = ""
 
         for token in self.sorted_tokens:
-            # The code here can't cope with tokens spanning lines. All tokens created by the
-            # tokenizer are single-lined, including newline characters (just like Python's
-            # tokenizer).
+            # The code here can't cope with tokens spanning lines. All tokens created by
+            # the tokenizer are single-lined, including newline characters (just like
+            # Python's tokenizer).
             assert token.start.lineno == token.stop.lineno
 
             # Tokens are in order, so we can do some simple exit checks.
@@ -234,13 +355,18 @@ class KatFile(Addressable):
 
     @property
     def bounds(self):
-        """File bounds."""
         start = KatCoordinate(1, 1)
         stop = KatCoordinate(len(self._text_lines), 1 + len(self._text_lines[-1]))
         return KatBounds(start, stop)
 
     def add(self, string):
-        """Add string to end of file."""
+        """Add string to end of file.
+
+        Parameters
+        ----------
+        string : :class:`str`
+            The string to add to the end of the file.
+        """
         self.text += string
 
 
@@ -293,6 +419,21 @@ class KatToken(KatMetaToken):
 
     @classmethod
     def with_new_type(cls, tok, new_type):
+        """Convert token to a different type.
+
+        Parameters
+        ----------
+        tok : :class:`.KatToken`
+            The token to convert.
+
+        new_type : :class:`str`
+            The new token type.
+
+        Returns
+        -------
+        :class:`.KatToken`
+            The kat token, copied from `tok`, with type `new_type`.
+        """
         return cls(
             lineno=tok.lineno,
             start_index=tok.start_index,
@@ -310,13 +451,13 @@ class BaseCustomToken(KatToken, metaclass=abc.ABCMeta):
     """A custom token."""
 
     def __post_init__(self):
-        # Ensure the value is valid. Ensures errors in determining the token's value get thrown on
-        # instantiation rather than when later read.
+        # Ensure the value is valid. Ensures errors in determining the token's value get
+        # thrown on instantiation rather than when later read.
         try:
             self.value
         except ValueError:
-            # NOTE: the actual syntax that's incorrect will be added by the tokenizer when it
-            # catches this.
+            # NOTE: the actual syntax that's incorrect will be added by the tokenizer
+            # when it catches this.
             raise SyntaxError("syntax error")
 
 
@@ -329,8 +470,8 @@ class KatWhitespaceToken(BaseCustomToken):
 
     @property
     def display_value(self):
-        # Convert tabs into the same number of spaces assumed by the tokenizer. This avoids issues
-        # when displaying script inside error messaages.
+        # Convert tabs into the same number of spaces assumed by the tokenizer. This
+        # avoids issues when displaying script inside error messaages.
         return self.raw_value.replace("\t", "~" * self.TAB_SIZE)
 
 

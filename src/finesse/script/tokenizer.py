@@ -37,13 +37,6 @@ from .containers import (
 from .exceptions import KatSyntaxError
 
 
-def as_metatoken(token, toktype):
-    """Convert `token` to a meta token with the same attributes."""
-    return KatMetaToken(
-        lineno=token.lineno, start=token.start, stop=token.stop, type=toktype
-    )
-
-
 class KatTokenizer:
     """Kat script token generator.
 
@@ -107,21 +100,34 @@ class KatTokenizer:
         self._index += len(token.value)
         return token
 
-    def tokenize(self, string, *args, **kwargs):
-        return self.tokenize_file(StringIO(string), *args, **kwargs)
+    def tokenize(self, string):
+        """Tokenize specified `string`.
+
+        Parameters
+        ----------
+        string : :class:`str`
+            The string to tokenize kat script from.
+
+        Yields
+        ------
+        :class:`.KatToken`
+            The next token read from `string`.
+        """
+        yield from self.tokenize_file(StringIO(string))
 
     def tokenize_file(self, fobj):
         """Generate tokens from the given file.
 
         Parameters
         ----------
-        fobj : file-like
-            A file object opened in text mode.
+        fobj : :class:`io.FileIO`
+            The file object to tokenize kat script from. This should be opened in text
+            mode.
 
         Yields
         ------
         :class:`.KatToken`
-            The next token.
+            The next token read from `fobj`.
         """
         # Reset tokenizer state.
         self.done = False

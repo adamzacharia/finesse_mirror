@@ -87,10 +87,58 @@ class KatCompiler:
         return self._parser.script
 
     def compile(self, string, **kwargs):
+        """Compile the contents of `string`.
+
+        Parameters
+        ----------
+        string : :class:`str`
+            The string to compile kat script from.
+
+        Other Parameters
+        ----------------
+        kwargs
+            Keyword arguments supported by :meth:`.compile_file`.
+
+        Returns
+        -------
+        :class:`.Model`
+            The model compiled from reading `string`.
+        """
         return self.compile_file(StringIO(string), **kwargs)
 
     def compile_file(self, fobj, model=None, resolve=True, build=True):
-        """Compile the contents of the specified file."""
+        """Compile the contents of the specified file.
+
+        Parameters
+        ----------
+        fobj : :class:`io.FileIO`
+            The file object to compile kat script from. This should be opened in text
+            mode.
+
+        model : :class:`.Model`, optional
+            An existing model to compile the contents of `fobj` into. If not specified,
+            a new, empty model is created.
+
+        resolve : :class:`bool`, optional
+            Resolve the parsed script. If False, the parsed contents is added to graph
+            but no sanity checks are performed and nothing is returned. Defaults to
+            True.
+
+        build : :class:`bool`, optional
+            Build the parsed script. If False, no Finesse objects will be added to the
+            model and nothing will be returned. Defaults to True.
+
+        Returns
+        -------
+        :class:`.Model` or None
+            If `resolve` and `build` are True, the model compiled from reading `fobj`;
+            None otherwise.
+
+        Raises
+        ------
+        :class:`.KatSyntaxError`
+            If a syntax error is present in the contents of `fobj`.
+        """
         # Reset state.
         self._parser = KatParser()
         self.graph = KatGraph()

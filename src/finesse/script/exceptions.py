@@ -209,6 +209,12 @@ class KatScriptError(KatParsingError):
         `error_items`, with the `is_error` flag set depending on whether each error item
         appeared last in a `error_items` sequence, which specifies that it is an error
         as opposed to just useful related code.
+
+        Returns
+        -------
+        :class:`dict`
+            Mapping of line numbers to lists of (:class:`str`, :class:`bool`) tuples
+            indicating script chunks and whether they contain an error.
         """
         # Merge the error and marker bounds by starting coordinate, adding an extra flag
         # to remember the type.
