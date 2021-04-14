@@ -120,7 +120,7 @@ class KatTokenizer:
 
         Yields
         ------
-        :class:`.Token`
+        :class:`.KatToken`
             The next token.
         """
         # Reset tokenizer state.
@@ -170,7 +170,7 @@ class KatTokenizer:
 
                     token_type = matches.lastgroup
                     # If a special token type is defined, use its corresponding class
-                    # instead of :class:`.Token`.
+                    # instead of :class:`.KatToken`.
                     token_class = self._TOKEN_CLASSES.get(token_type, KatToken)
 
                     try:

@@ -4,7 +4,7 @@
 def ngettext(n, fsingle, fplural, sub=True):
     """Get the singular or plural form of the specified messages based on n.
 
-    Simplified version of the Python standard library function :py:class:`gettext.ngettext`.
+    Simplified version of the Python standard library function :func:`gettext.ngettext`.
 
     Parameters
     ----------
@@ -79,8 +79,8 @@ def add_linenos(linenos, lines):
 def stringify(item):
     """Recursively stringify `item`.
 
-    This is useful for when it doesn't make sense or isn't possible to override the __repr__ method
-    of an object to get a compact string representation.
+    This is useful for when it doesn't make sense or isn't possible to override the
+    __repr__ method of an object to get a compact string representation.
     """
     if isinstance(item, (list, tuple)):
         return f"[{', '.join(stringify(i) for i in item)}]"
@@ -88,7 +88,8 @@ def stringify(item):
 
 
 def stringify_graph_gml(graph):
-    """Convert the specified NetworkX graph to string representation using GML markup."""
+    """Convert the specified NetworkX graph to string representation using GML
+    markup."""
     from io import BytesIO
     import networkx as nx
 

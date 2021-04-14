@@ -216,7 +216,7 @@ def propagate_beam(
 
     The argument `q_in` can be used to specify an arbitrary input beam parameter
     to be used at the starting node of the propagation. If not given then this
-    will be determined from a call to :meth:`Model.beam_trace`. Arguments to this
+    will be determined from a call to :meth:`.Model.beam_trace`. Arguments to this
     beam trace call can be passed via the `kwargs` of this method.
 
     Parameters
@@ -301,9 +301,9 @@ def propagate_beam_astig(
     """Propagates the beam through a specified path over both the tangential and
     sagittal planes.
 
-    Internally this calls :func:`.propagate_beam` twice - for both the tangential
-    and sagittal planes - and returns a solution object which stores the returns
-    of these as properties.
+    Internally this calls :func:`~finesse.tracing.tools.propagate_beam` twice - for both
+    the tangential and sagittal planes - and returns a solution object which stores the
+    returns of these as properties.
 
     Parameters
     ----------

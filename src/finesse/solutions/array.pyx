@@ -297,15 +297,15 @@ cdef class ArraySolution(BaseSolution):
 
         return plotter.plot(detectors, log, logx, logy, degrees, cmap, show, separate, _test_fig_handles)
 
-    def get_legacy_data(self,model):
-        """ Get legacy style data
+    def get_legacy_data(self, model):
+        """Get legacy style data
 
-        This produces a NumPy array and set of headers which
-        is equivelent to parsing a Finesse2 output file.
+        This produces a Numpy array and set of headers which is equivelent to parsing a
+        Finesse 2 output file.
 
         See Also
         --------
-        :meth:`.finesse.solutions.array.ArraySolution.write_legacy_output`
+        :meth:`.write_legacy_output`
 
         Parameters
         ----------
@@ -314,19 +314,16 @@ cdef class ArraySolution(BaseSolution):
 
         Returns
         -------
-        legacy_data : numpy.array
+        legacy_data : :class:`numpy.ndarray`
             The data array
-        column_names : list
+
+        column_names : :class:`list`
             List of column names
 
-        plot_type : ('2D plot', '3D plot')
-            String indicating if the data should represent
-            2D or 3D scan.
-
-
+        plot_type : '2D plot' or '3D plot'
+            String indicating if the data should represent 2D or 3D scan.
         """
         import finesse
-        LOGGER.info("Assembling data")
 
         # This first block creates the x axes in a Finesse 2 style
 
@@ -461,40 +458,41 @@ cdef class ArraySolution(BaseSolution):
         return np.array(outfile).T, column_names, plot_type
 
 
-    def write_legacy_data(self,model,filename='data.out',
-                            legacy_data=None,column_names=None,
-                            plot_type=None):
-        """ Write an Finesse2 style ASCII output file
+    def write_legacy_data(
+        self,
+        model,
+        filename="data.out",
+        legacy_data=None,
+        column_names=None,
+        plot_type=None
+    ):
+        """Write Finesse 2 style ASCII output file
 
         See Also
         --------
-        :meth:`.finesse.solutions.array.ArraySolution.prep_legacy_output`
+        :meth:`.prep_legacy_output`
 
         Parameters
         ----------
+        model : :class:`.Model`
+           The model used to produce this output file.
 
-        model : finesse.model.Model
-           The Model used to produce this output file.
-
-        filename : string
+        filename : :class:`str`, optional
             The path of the output file.
 
-        legacy_data : (np.array, None)
+        legacy_data : :class:`numpy.ndarray`, optional
             The legacy output data to be written.
 
-        column_names : (list, None)
-            The colomn names which correspond to the
-            legacy data.
+        column_names : :class:`list`, optional
+            The colomn names which correspond to the legacy data.
 
-        plot_type : ('2D plot', '3D plot', None)
-            String indicating if the data should represent
-            2D or 3D scan.
+        plot_type : "2D plot" or "3D plot", optional
+            String indicating if the data should represent 2D or 3D scan.
 
         Notes
         -----
-        If any of legacy_data, column_names or plot_type are None
-        then all three will be automatically computed.
-
+        If any of legacy_data, column_names or plot_type are None then all three will be
+        automatically computed.
         """
         from os import path
         import finesse
@@ -503,7 +501,9 @@ cdef class ArraySolution(BaseSolution):
 
         if legacy_data is None or column_names is None or plot_type is None:
             if not (legacy_data is None and column_names is None and plot_type is None):
-                LOGGER.warning('legacy_data, column_names and plot_type are being recomputed.')
+                LOGGER.warning(
+                    "legacy_data, column_names and plot_type are being recomputed."
+                )
             legacy_data, column_names, plot_type = self.get_legacy_data(model)
 
         hdr = 'Finesse3 '+'({})\n'.format(finesse.__version__)
