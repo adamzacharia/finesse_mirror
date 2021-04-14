@@ -1,11 +1,10 @@
-.. include:: ../../defs.hrst
+.. include:: /defs.hrst
 .. _example5:
 
 Example 5 - Modulation and Bessel Functions
 -------------------------------------------
 This example demonstrates the basic use of modulators and amplitude detectors for
 detecting specific frequency components of the light field.
-
 
 The Optical Configuration
 *************************
@@ -22,6 +21,7 @@ detectors are connected to the same node and thus probe the same field amplitude
 
 The |Finesse| Model
 *******************
+
 .. jupyter-execute::
 
     import finesse
@@ -46,22 +46,25 @@ The |Finesse| Model
     xaxis(eom1.midx, lin, 0, 10, 300)
     """)
 
-A laser beam is passed through an electro-optical modulator (EOM) which applies a phase modulation
-with a frequency of 40 kHz and a modulation index of 0.05. The modulator is set such that up to five
-orders or sidebands will be created (at plus/minus 40, 80, 120, 160 and 200 kHz respectively). The
-modulated beam is then detected with three amplitude detectors, each of which is set to a particular
-frequency. This means, for example, that the detector ``bessel2`` can only 'see' the sideband at +80
-kHz and no other part of the beam.
+A laser beam is passed through an electro-optical modulator (EOM) which applies a phase
+modulation with a frequency of 40 kHz and a modulation index of 0.05. The modulator is
+set such that up to five orders or sidebands will be created (at plus/minus 40, 80, 120,
+160 and 200 kHz respectively). The modulated beam is then detected with three amplitude
+detectors, each of which is set to a particular frequency. This means, for example, that
+the detector ``bessel2`` can only 'see' the sideband at +80 kHz and no other part of the
+beam.
 
 Output Plots
 ************
+
 .. jupyter-execute::
 
     out = kat.run()
     out.plot();
 
-Phase modulation (with up to five higher harmonics) is applied to a laser beam and amplitude
-detectors are used to measure the field at the first three harmonics. The three traces show the
-amplitude of the single sidebands at 40kHz, 80 kHz and 120 kHz as a function of the modulation index
-at the modulator. The sideband amplitude are given as Bessel functions of the first kind
-:math:`J_n(m)` with :math:`n` being the sideband order and :math:`m` the modulation index.
+Phase modulation (with up to five higher harmonics) is applied to a laser beam and
+amplitude detectors are used to measure the field at the first three harmonics. The
+three traces show the amplitude of the single sidebands at 40kHz, 80 kHz and 120 kHz as
+a function of the modulation index at the modulator. The sideband amplitude are given as
+Bessel functions of the first kind :math:`J_n(m)` with :math:`n` being the sideband
+order and :math:`m` the modulation index.

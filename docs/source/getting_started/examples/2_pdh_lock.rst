@@ -149,7 +149,7 @@ Using complex power demodulation for demodulation phase calculation
 The optimal demodulation phase can be computed in multiple ways. As above
 we can do this manually. Another alternative is to use the power
 detector with its demodulation phase set to ``None``. In this case the detector
-outputs the complex-value of the optical beat and a local oscillator before 
+outputs the complex-value of the optical beat and a local oscillator before
 a demodulation phase is applied. The real and imaginary parts of this output
 are the in-phase and quadrature signals of the error signal. By computing the
 gradient of the real and imaginary part of this output with respect to the cavity
@@ -157,15 +157,20 @@ length change we can calculate what the optimal demodulation phase is in much fe
 steps.
 
 .. seealso::
-    For more mathematical details of this, see Equation 4.13 in `Optical readout` of :cite:`LivingReview`.
+
+    For more mathematical details of this, see Equation 4.13 in `Optical readout` of
+    :cite:`LivingReview`.
 
 .. note::
-    Those used to |Finesse| 2 will notice that there is no longer a ``yaxis`` command to specify
-    where the output should be real and imaginary, or magnitude and phase. Detectors in |Finesse| 3
-    are smarter, and return an output in the correct datatype. So detectors measuring DC powers always
-    return real-valued outputs, and those computing complex-values return them appropriately.
 
-Here we build the same cavity model as before but with the complex-valued power demodulator.
+    Those used to |Finesse| 2 will notice that there is no longer a ``yaxis`` command to
+    specify where the output should be real and imaginary, or magnitude and phase.
+    Detectors in |Finesse| 3 are smarter, and return an output in the correct datatype.
+    So detectors measuring DC powers always return real-valued outputs, and those
+    computing complex-values return them appropriately.
+
+Here we build the same cavity model as before but with the complex-valued power
+demodulator.
 
 .. jupyter-execute::
     :emphasize-lines: 16
@@ -189,16 +194,17 @@ Here we build the same cavity model as before but with the complex-valued power 
         """
     )
 
-Next we use the ``np.gradient`` to perform a finite central difference calculation of the gradient.
-This requires computing two steps either side of our initial state, we do this with a single step ``xaxis``.
-The optimal demodulation phase is then the complex argument of the differentiated value.
+Next we use the ``np.gradient`` to perform a finite central difference calculation of
+the gradient. This requires computing two steps either side of our initial state, we do
+this with a single step ``xaxis``. The optimal demodulation phase is then the complex
+argument of the differentiated value.
 
 .. jupyter-execute::
 
     eps = 1e-9 # finite difference step size for gradient calculation
     model.parse(f"xaxis(m1.phi, lin, -{eps/2}, {eps/2}, 1, relative=True)")
     sol = model.run()
-    # compute the real and imaginary gradient with respect to the 
+    # compute the real and imaginary gradient with respect to the
     # cavity length change, then compute the complex argument (angle)
     # to get the optimial demodulation phase
     opt_demod = np.angle(
@@ -209,7 +215,7 @@ The optimal demodulation phase is then the complex argument of the differentiate
     )
     print(opt_demod)
 
-Lastly, we make two real-valued demodulated power detectors for the in-phase and 
+Lastly, we make two real-valued demodulated power detectors for the in-phase and
 quadrature signals and plot the error signal.
 
 .. jupyter-execute::

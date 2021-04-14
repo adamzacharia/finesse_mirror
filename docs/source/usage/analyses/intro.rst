@@ -1,40 +1,47 @@
-.. include:: ../../defs.hrst
+.. include:: /defs.hrst
 .. _analyses_introduction:
 
 Introduction
 ============
 
-|Finesse| 3 introduces a new way in which to run simulations. The primary idea is to allow multiple
-numerical studies/simulations to be performed on a model in a more adaptable and computationally efficient way.
+|Finesse| 3 introduces a new way in which to run simulations. The primary idea is to
+allow multiple numerical studies/simulations to be performed on a model in a more
+adaptable and computationally efficient way.
 
-It is worthwhile revisiting breifly what this involved in |Finesse| 2 and Pykat to see why we made this change.
-In |Finesse| 2 the only analyses that could be perormed were ``noxaxis``, ``xaxis``, and ``x2axis``. All these did was
-simulate the model over some linear or logarithmic parameter range. If you wanted to explore some parameter space
-in a non uniform way or many more dimensions, you would have to use ``noxaxis`` and call the |Finesse| 2 C binary multiple
-times in Python, via a for-loop, for example. Computing multiple xaxis at a time was also not possible due to the
-structure of the C code.
+It is worthwhile revisiting breifly what this involved in |Finesse| 2 and Pykat to see
+why we made this change. In |Finesse| 2 the only analyses that could be perormed were
+``noxaxis``, ``xaxis``, and ``x2axis``. All these did was simulate the model over some
+linear or logarithmic parameter range. If you wanted to explore some parameter space in
+a non uniform way or many more dimensions, you would have to use ``noxaxis`` and call
+the |Finesse| 2 C binary multiple times in Python, via a for-loop, for example.
+Computing multiple xaxis at a time was also not possible due to the structure of the C
+code.
 
-Calling the v2 binary builds the model each time it is invoked; it allocated memory, scanning some parameters, computing
-detectors outputs, writing to an ASCII output file, freeing memory, then loading the output file into Python for processing.
-Obviously for a large model like a LIGO file each binary call was quite costly when using many higher-order modes and locks.
-Take a common example such as computing multiple input and output transfer functions. In v2 only a single input could be
-computed at once. So for each excitation the model would have to be built, the operating point found with locks (which was
-costly), and the transfer functions calculated. That state of the simulation would be thrown away each time between
-binary calls.
+Calling the v2 binary builds the model each time it is invoked; it allocated memory,
+scanning some parameters, computing detectors outputs, writing to an ASCII output file,
+freeing memory, then loading the output file into Python for processing. Obviously for a
+large model like a LIGO file each binary call was quite costly when using many
+higher-order modes and locks. Take a common example such as computing multiple input and
+output transfer functions. In v2 only a single input could be computed at once. So for
+each excitation the model would have to be built, the operating point found with locks
+(which was costly), and the transfer functions calculated. That state of the simulation
+would be thrown away each time between binary calls.
 
-Using actions to compose an analyses to perform on a model is a solution to the problems mentioned above.
-They allow a user to build custom analyses from simpler blocks that would have taken many lines of code
-in Pykat and |Finesse| 2. This page aims to introduce the basics of actions and how to start composing more
-complicated analyses.
+Using actions to compose an analyses to perform on a model is a solution to the problems
+mentioned above. They allow a user to build custom analyses from simpler blocks that
+would have taken many lines of code in Pykat and |Finesse| 2. This page aims to
+introduce the basics of actions and how to start composing more complicated analyses.
 
 The ``xaxis`` and ``noxaxis`` action
 ************************************
 
-In |Finesse| 3 we have introduced the concept of an `analysis` that is to be performed on a model. An analysis can be
-simple or very complex. They are composed of single or multiple atomic simulation tasks we call ``Actions``. For example,
-``xaxis`` is now an action. Its task is to sweep some parameter and computes all the detector outputs and returns a
-solution object with its result, and finally reset all the values it has changed during the sweep. Take the following simple example
-consisting of a laser beam incident on a photodiode reading out the power measured as we vary the power:
+In |Finesse| 3 we have introduced the concept of an `analysis` that is to be performed
+on a model. An analysis can be simple or very complex. They are composed of single or
+multiple atomic simulation tasks we call ``Actions``. For example, ``xaxis`` is now an
+action. Its task is to sweep some parameter and computes all the detector outputs and
+returns a solution object with its result, and finally reset all the values it has
+changed during the sweep. Take the following simple example consisting of a laser beam
+incident on a photodiode reading out the power measured as we vary the power:
 
 .. jupyter-kernel:: python3
     :id: ex1
@@ -54,11 +61,12 @@ consisting of a laser beam incident on a photodiode reading out the power measur
     """)
     print(model.analysis)
 
-Only a single analysis can be specified when writing it in KatScript, this is placed in the ``model.analysis`` member.
-When you run a model it will perform whatever analysis is set in ``model.analysis``. We can see from above that
-we it is set to ``finesse.analysis.actions.Xaxis``. Running the model returns a solution generated by the analysis - if one
-is generated. For an xaxis an ``ArraySolution`` is produced. The detector outputs can be retrieved using their names as shown
-below.
+Only a single analysis can be specified when writing it in KatScript, this is placed in
+the ``model.analysis`` member. When you run a model it will perform whatever analysis is
+set in ``model.analysis``. We can see from above that we it is set to
+``finesse.analysis.actions.Xaxis``. Running the model returns a solution generated by
+the analysis - if one is generated. For an xaxis an ``ArraySolution`` is produced. The
+detector outputs can be retrieved using their names as shown below.
 
 .. jupyter-execute::
 
@@ -66,9 +74,9 @@ below.
     print(sol)
     print(sol['P'])
 
-You can quickly replace which analysis you want to run by parsing a new one.
-To generate a single data point for the current state of the model
-you can use the ``noxaxis`` action as was possible in |Finesse| 2.
+You can quickly replace which analysis you want to run by parsing a new one. To generate
+a single data point for the current state of the model you can use the ``noxaxis``
+action as was possible in |Finesse| 2.
 
 .. jupyter-execute::
 
@@ -82,26 +90,29 @@ you can use the ``noxaxis`` action as was possible in |Finesse| 2.
 Solutions
 *********
 
-Solutions replace the the ``.out`` file generated in |Finesse| 2, there we were very limited by the type of data we could
-output. In |Finesse| 3 solutions are introduce to fix this issue and enable a wide variety of outputs to be
-produced.
+Solutions replace the the ``.out`` file generated in |Finesse| 2, there we were very
+limited by the type of data we could output. In |Finesse| 3 solutions are introduce to
+fix this issue and enable a wide variety of outputs to be produced.
 
-As mentioned, each action may or may not produce a solution. Some actions just perform some task but do not generate
-any particular output. Others like ``xaxis`` generate an array of detector outputs. Others like ``frequency_response`` can
-compute multiple-input-multiple-output transfer function matrices.
+As mentioned, each action may or may not produce a solution. Some actions just perform
+some task but do not generate any particular output. Others like ``xaxis`` generate an
+array of detector outputs. Others like ``frequency_response`` can compute
+multiple-input-multiple-output transfer function matrices.
 
-Each solution generated is domain specific and can contain very different data so it is worthwhile refering to the documentation
-of each action and its solution to determine how to use it. Broadly those solutions that generate data also contain helper functions
+Each solution generated is domain specific and can contain very different data so it is
+worthwhile refering to the documentation of each action and its solution to determine
+how to use it. Broadly those solutions that generate data also contain helper functions
 such as `.plot()` to quickly make standard plots.
-
 
 Analysis with multiple actions - ``series``
 *******************************************
 
-The real power now comes from being able to chain together multiple actions to perform in a single analysis. This enables
-us to run more complex simulations without having to resort to writing a lot of boilerplate code that was required in Pykat.
-Say we want to run two xaxis actions but only build the model once (which was not possible in Pykat).
-For this we use the ``series`` action. This runs each action it is given sequentially in the same simulation.
+The real power now comes from being able to chain together multiple actions to perform
+in a single analysis. This enables us to run more complex simulations without having to
+resort to writing a lot of boilerplate code that was required in Pykat. Say we want to
+run two xaxis actions but only build the model once (which was not possible in Pykat).
+For this we use the ``series`` action. This runs each action it is given sequentially in
+the same simulation.
 
 .. jupyter-execute::
 
@@ -116,7 +127,8 @@ For this we use the ``series`` action. This runs each action it is given sequent
     """)
     print(model.analysis.plan())
 
-We can print the analysis' plan on what it will try and run and we see it will try and run two xaxis actions.
+We can print the analysis' plan on what it will try and run and we see it will try and
+run two xaxis actions.
 
 .. jupyter-execute::
 
@@ -124,8 +136,9 @@ We can print the analysis' plan on what it will try and run and we see it will t
     print(sol)
     display(sol)
 
-Running it we now see our solution is a bit more complicated and it has two children, as we have two array solutions. The solutions
-are essentially a tree structure, where each solution can have multiple children, depending on what analysis you create.
+Running it we now see our solution is a bit more complicated and it has two children, as
+we have two array solutions. The solutions are essentially a tree structure, where each
+solution can have multiple children, depending on what analysis you create.
 
 .. jupyter-execute::
 
@@ -143,9 +156,10 @@ Or by name:
 
     sol['xaxis']
 
-You'll notice that this last option returns an ``ArraySolutionSet`` which is combined set of array solutions generated by an xaxis.
-This requires the number of steps to be the same in each ``xaxis`` used as a single large array is generated. You can then access
-outputs from this combined set
+You'll notice that this last option returns an ``ArraySolutionSet`` which is combined
+set of array solutions generated by an xaxis. This requires the number of steps to be
+the same in each ``xaxis`` used as a single large array is generated. You can then
+access outputs from this combined set
 
 .. jupyter-execute::
 
@@ -172,10 +186,11 @@ We can give actions names for easier access too:
 Actions and model state changes
 *******************************
 
-The series action internally passes the state of the model and simulation from one action to the next.
-The model state refers to the value of all the model elements, parameters, settings, and model layout.
-This allows one action to change the state of the model, then the next one acts on that. We can try this
-with the same example from above:
+The series action internally passes the state of the model and simulation from one
+action to the next. The model state refers to the value of all the model elements,
+parameters, settings, and model layout. This allows one action to change the state of
+the model, then the next one acts on that. We can try this with the same example from
+above:
 
 .. jupyter-execute::
 
@@ -192,10 +207,11 @@ with the same example from above:
     print(sol['xaxis1']['P'])
     print(sol['xaxis2']['P'])
 
-The xaxis actions changes the laser power relative to its initial value (``xaxis*`` in KatScript 2). You'll see 
-from the output that the initial value is the same. This is because the xaxis actions revert the state of the
-model after it has swept the parameters. If we wanted to change the state of the model so that the laser power
-is different we can use the ``change`` action
+The xaxis actions changes the laser power relative to its initial value (``xaxis*`` in
+KatScript 2). You'll see from the output that the initial value is the same. This is
+because the xaxis actions revert the state of the model after it has swept the
+parameters. If we wanted to change the state of the model so that the laser power is
+different we can use the ``change`` action
 
 .. jupyter-execute::
 
@@ -213,11 +229,12 @@ is different we can use the ``change`` action
     print(sol['xaxis1']['P'])
     print(sol['xaxis2']['P'])
 
-Now we see the second solution starts from 2. The change action can alter several variables at once
-``change(l1.p=2, l1.phase=45)``.
+Now we see the second solution starts from 2. The change action can alter several
+variables at once ``change(l1.p=2, l1.phase=45)``.
 
-It is important to remember that ``series`` does not deepcopy the model it is asked to run on, therefore
-any state changes made will still be present at the end of the analysis.
+It is important to remember that ``series`` does not deepcopy the model it is asked to
+run on, therefore any state changes made will still be present at the end of the
+analysis.
 
 .. jupyter-execute::
 
@@ -235,25 +252,30 @@ any state changes made will still be present at the end of the analysis.
     sol = model.run()
     print(model.l1.P)
 
-We see that the laser power in our original model is now 3W instead of 1W. The reason that actions can leave
-behind state changes is so that more advanced actions can be used. For example, running locks, optimising
-parameters, or finding the correcting operating point of an interferometer.
-Overall reducing the amount of times a model is copied is ideal as it is computationally expensive
-for larger models.
-
+We see that the laser power in our original model is now 3W instead of 1W. The reason
+that actions can leave behind state changes is so that more advanced actions can be
+used. For example, running locks, optimising parameters, or finding the correcting
+operating point of an interferometer. Overall reducing the amount of times a model is
+copied is ideal as it is computationally expensive for larger models.
 
 Analysis with multiple actions - ``parallel``
 *********************************************
 
-.. note:: In the alpha version, the parallel action is not multithreaded. This will be added at a later date.
+.. note::
 
-Along with ``series`` there is also ``parallel``. This creates copies of the model and restarts the simulation for each
-action in the parallel arguments. Essentially this is equivalent to writing python code to deepcopy the model object
-and run each action one after another. Eventually, this will automatically handle running multiple simulation concurrently, via multiprocessing,
-threads, or distributing them to some computing cluster. As the parallel action copies the model, any state changes made
-will not be present in the initial model that was run, unlike ``series``.
+    In the alpha version, the parallel action is not multithreaded. This will be added
+    at a later date.
 
-Take our previous example, using parallel we see that our relative change in the laser power is not doing anything different.
+Along with ``series`` there is also ``parallel``. This creates copies of the model and
+restarts the simulation for each action in the parallel arguments. Essentially this is
+equivalent to writing python code to deepcopy the model object and run each action one
+after another. Eventually, this will automatically handle running multiple simulation
+concurrently, via multiprocessing, threads, or distributing them to some computing
+cluster. As the parallel action copies the model, any state changes made will not be
+present in the initial model that was run, unlike ``series``.
+
+Take our previous example, using parallel we see that our relative change in the laser
+power is not doing anything different.
 
 .. jupyter-execute::
 
@@ -271,8 +293,8 @@ Take our previous example, using parallel we see that our relative change in the
     print(sol['xaxis1']['P'])
     print(sol['xaxis2']['P'])
 
-To run multiple actions in parallel we need to build up our action using series. You should note that the solution has a more
-complicated structure now.
+To run multiple actions in parallel we need to build up our action using series. You
+should note that the solution has a more complicated structure now.
 
 .. jupyter-execute::
 
@@ -294,7 +316,8 @@ complicated structure now.
     sol = model.run()
     print(sol)
 
-Care must be taken when extracting out solutions from these states. There are various ways to extract each one, or select multiple
+Care must be taken when extracting out solutions from these states. There are various
+ways to extract each one, or select multiple
 
 .. jupyter-execute::
 
@@ -302,18 +325,20 @@ Care must be taken when extracting out solutions from these states. There are va
     display(sol['series']) # a tuple of the solutions generated by a series
     display(tuple(s['xaxis1'] for s in sol['series'])) # Generator syntax to extract each xaxis solution
 
-Improved indexing will likely be added in later versions. Currently slices can only be used in the final index
-which means ``sol[:, 'xaxis1']`` in the above scenario would not work.
-
+Improved indexing will likely be added in later versions. Currently slices can only be
+used in the final index which means ``sol[:, 'xaxis1']`` in the above scenario would not
+work.
 
 Extracting model states from an analysis
 ****************************************
 
-In some instances we might want to perform a complex analysis on a model which involves copying it
-but still access the final state of the model generated. For example, an analysis that might perform
-multiple optimisations in a parallel action where we want to get the final model states.
+In some instances we might want to perform a complex analysis on a model which involves
+copying it but still access the final state of the model generated. For example, an
+analysis that might perform multiple optimisations in a parallel action where we want to
+get the final model states.
 
-To return these internally generated states we can set the ``return_state`` flag in ``run``:
+To return these internally generated states we can set the ``return_state`` flag in
+``run``:
 
 .. jupyter-execute::
     :emphasize-lines: 10
@@ -331,26 +356,28 @@ To return these internally generated states we can set the ``return_state`` flag
     print("Initial model =", model)
     print(state)
 
-The returned ``state`` object is another tree structure. It is the root state of the analysis tree that is internally generated.
-What we can do with this tree is dig into the children and extract the model. Currently there is no accessing the states via the
+The returned ``state`` object is another tree structure. It is the root state of the
+analysis tree that is internally generated. What we can do with this tree is dig into
+the children and extract the model. Currently there is no accessing the states via the
 names of the actions, which may be implemented at a later date.
 
 .. jupyter-execute::
 
     state.children[0].model.l1.P
 
-
-
 Action events
 *************
 
-Certain actions have `events` which you can run actions on when they occur. Please refer to the documentation on each action
-for detailed descriptions of any events they may expose.
+Certain actions have `events` which you can run actions on when they occur. Please refer
+to the documentation on each action for detailed descriptions of any events they may
+expose.
 
-Let's look at two events which will are commonly used in the xaxis action, `pre_step` and `post_step`. These events are called
-before and after each step along the axis. Therefore we are able to run an action after each step, such as running locks, or
-computing a whole other xaxis action. Here we simply demonstrate this using the ``print_model_attr`` action, which just prints
-the current value of some model value. We see the first pre-step is the initial value of the laser power.
+Let's look at two events which will are commonly used in the xaxis action, `pre_step`
+and `post_step`. These events are called before and after each step along the axis.
+Therefore we are able to run an action after each step, such as running locks, or
+computing a whole other xaxis action. Here we simply demonstrate this using the
+``print_model_attr`` action, which just prints the current value of some model value. We
+see the first pre-step is the initial value of the laser power.
 
 .. jupyter-execute::
     :emphasize-lines: 8,9
@@ -388,8 +415,9 @@ In this example we run a whole other xaxis for each post-step along the initial 
     sol = model.run()
     print(sol)
 
-If we look at the solution generated we see there is an additional entry called ``post_step`` where all our xaxis solutions
-are now stored. We are now able to access them all as a set of array solutions extracting detector outputs from all of the
+If we look at the solution generated we see there is an additional entry called
+``post_step`` where all our xaxis solutions are now stored. We are now able to access
+them all as a set of array solutions extracting detector outputs from all of the
 solutions
 
 .. jupyter-execute::
@@ -408,19 +436,17 @@ Or via the usual solution tree node object:
 
     sol['post_step'].children
 
-
-
 Python API
 **********
 
-As with the rest of |Finesse| 3 any feature that is accesible via KatScript can also
-be accessed and interacted with via the Python API. All the builtin actions are stored in
-``finesse.analysis.actions``. Each KatScript command is associated with a similarly named
-class in this module. The class names are usually a longer CamelCase style naming.
+As with the rest of |Finesse| 3 any feature that is accesible via KatScript can also be
+accessed and interacted with via the Python API. All the builtin actions are stored in
+``finesse.analysis.actions``. Each KatScript command is associated with a similarly
+named class in this module. The class names are usually a longer CamelCase style naming.
 
 Reusing our simple example, the ``Xaxis`` action class can be used in a similar manner.
-Rather than adding the analysis to the model we just run it directly and provide the model
-to run it on.
+Rather than adding the analysis to the model we just run it directly and provide the
+model to run it on.
 
 .. jupyter-execute::
 
@@ -437,5 +463,5 @@ to run it on.
     print(sol['P'])
 
 Which produces exactly the same result as the KatScript interface. The Python API allows
-you to programatically build up actions in scripts if needed. Action events are similarly
-set using the keyword-argument of the action classes.
+you to programatically build up actions in scripts if needed. Action events are
+similarly set using the keyword-argument of the action classes.

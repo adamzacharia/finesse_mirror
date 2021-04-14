@@ -3,10 +3,9 @@
 Elements
 ========
 
-
-Elements represent real-world components such as mirrors, lenses and detectors.
-The manual contains a complete description of the physics behind |Finesse|, with equations
-provided that match the expressions used within the code itself. 
+Elements represent real-world components such as mirrors, lenses and detectors. The
+manual contains a complete description of the physics behind |Finesse|, with equations
+provided that match the expressions used within the code itself.
 
 
 .. toctree::

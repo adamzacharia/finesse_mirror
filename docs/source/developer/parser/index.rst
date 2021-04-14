@@ -14,11 +14,11 @@ Introduction
 Starting from a text file or string, the parser has to create corresponding
 :mod:`finesse` and Python objects.
 
-All KatScript scripts define the items for a single model. The commands within the
-script can represent elements such as ``mirror``, detectors such as ``pd``, functions
-such as ``maxtem``, analyses such as ``xaxis``, or comments and whitespace. Commands
-themselves may also contain expressions, and expressions may contain symbols. The parser
-has to handle all of these types of syntax.
+KatScript is used to define the items for a single model. The commands within the script
+can represent elements such as ``mirror``, detectors such as ``pd``, functions such as
+``maxtem``, analyses such as ``xaxis``, or comments and whitespace. Commands themselves
+may also contain expressions, and expressions may contain symbols. The parser has to
+handle all of these types of syntax.
 
 Parsing KatScript is more complicated than many other typical small application-specific
 languages due to the nature of the script and the way in which it is typically used.

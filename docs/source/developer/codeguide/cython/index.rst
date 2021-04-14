@@ -3,9 +3,10 @@
 The Finesse Cython extensions
 *****************************
 
-For performance reasons, all of the code which involves factoring and solving the interferometer
-matrix, and much of the code associated with the mathematically intensive tasks, must be written
-in the form of Cython extensions in order to leverage the speed of the produced C code.
+For performance reasons, all of the code which involves factoring and solving the
+interferometer matrix, and much of the code associated with the mathematically intensive
+tasks, must be written in the form of Cython extensions in order to leverage the speed
+of the produced C code.
 
 If you are new to Cython, or need a refresher on some key language concepts, then see
 :ref:`cython_resources` for details from the developers.

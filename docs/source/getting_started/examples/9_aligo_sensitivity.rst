@@ -1,4 +1,4 @@
-.. include:: ../../defs.hrst
+.. include:: /defs.hrst
 .. _example9:
 
 Example 9 - Quantum-Noise Limited Sensitivity of aLIGO
@@ -91,7 +91,7 @@ The |Finesse| Model
     # Output just the shot noise limited sensitivity
     qshot NSR_without_RP srm.p2.o nsr=True
 
-    # We could also display the quantum noise and the signal 
+    # We could also display the quantum noise and the signal
     # separately by uncommenting these two lines.
     # qnoised noise srm.p2.o
     # pd1 signal srm.p2.o f=&fsig
@@ -103,7 +103,7 @@ The file sets up all the various optical cavities using a plane waves model. The
 cavity mirrors are suspended from a simple pendulum with a resonance at 1 Hz. A
 gravitational wave signal is injected as a modulation to both arm 'spaces', out of phase
 by 180 degrees. We then use the :kat:element:`qnoised` and :kat:element:`qshot`
-detectors to output the noise-to-signal ratio, or the sensitivity. 
+detectors to output the noise-to-signal ratio, or the sensitivity.
 
 Output Plots
 ************
