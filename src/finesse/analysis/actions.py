@@ -349,21 +349,6 @@ class Parallel(Action):
         pass
 
 
-class Noxaxis(Action):
-    """Runs the given model or simulation for a single data point."""
-
-    def __init__(self, name="noxaxis"):
-        super().__init__(name)
-
-    def _do(self, state):
-        sol = BaseSolution(self.name)
-        return sol
-
-    def _requests(self, model, memo, first=True):
-        # Just runs the model in the state that it's in
-        return None
-
-
 class Series(Action):
     def __init__(self, *actions, flatten=True):
         super().__init__("series", True)
