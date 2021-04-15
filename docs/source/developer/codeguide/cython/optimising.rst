@@ -115,8 +115,8 @@ The most important aspects of memoryviews are summarised here:
     def operation_on_matrix(double[:, ::1] contig_matrix_view):
         ...
 
-rubric:: Multi-threading
-````````````````````````
+Multi-threading
+```````````````
 
 Cython has support for OpenMP via the sub-module ``cython.parallel``, which contains
 convenient wrappers such as the function `prange

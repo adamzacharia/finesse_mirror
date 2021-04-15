@@ -16,7 +16,6 @@ If you are new to Cython, or need a refresher on some key language concepts, the
 
     extension_structure
     cymath_extension
-    note_on_class_pxd
     optimising
     exceptions
     annotations
