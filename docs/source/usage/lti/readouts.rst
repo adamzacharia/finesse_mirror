@@ -1,7 +1,7 @@
 .. include:: /defs.hrst
 
-Using ``Readout`` and the ``frequency_response`` action
-********************************************************
+The ``frequency_response`` action for modelling transfer functions
+******************************************************************
 
 As seen in the previous section we can manually compute single input to multiple output (SIMO) transfer functions
 with a few lines of KatScript. If we wanted to inject multiple signals separately from one another to
@@ -60,9 +60,11 @@ Next we provide an array of inputs nodes, followed by an array (or singular in t
     sol.plot_readouts(); # alternate plot method
     
 
-.. note:: In cases where a port only has a single node you can just write the port for shorthand ``REFL.DC.o`` is
+.. note::
+    In cases where a port only has a single node you can just write the port for shorthand ``REFL.DC.o`` is
     equivalent to ``REFL.DC`` when some element or command expects a node.
 
-.. seealso:: Along with ``readout_dc`` there is also variety of others, such as ``readout_rf`` which does
-             radio-frequency demodulation of optical beats then outputs the electrical signals to an ``I`` and ``Q`` port.
-            Then there is also ``readout_dc_qpd`` for modelling quadrant-photodiodes which have ``X`` and ``Y`` output ports.
+.. seealso::
+    Along with ``readout_dc`` there is also variety of others, such as ``readout_rf`` which does
+    radio-frequency demodulation of optical beats then outputs the electrical signals to an ``I`` and ``Q`` port.
+    Then there is also ``readout_dc_qpd`` for modelling quadrant-photodiodes which have ``X`` and ``Y`` output ports.
