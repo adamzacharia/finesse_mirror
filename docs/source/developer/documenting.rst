@@ -198,8 +198,8 @@ documentation <http://www.sphinx-doc.org/en/master/ext/intersphinx.html>`_.
 
 Once the necessary target is included in ``intersphinx_mapping``, then you can create
 links to external modules' documentation as before using the directive syntax shown in
-the bulleted list above. An example follows for the :attr:`Model.network` attribute
-which creates a link to the :class:`.networkx.DiGraph` class::
+the bulleted list above. An example follows for the :attr:`~.Model.network` attribute
+which creates a link to the :class:`networkx.DiGraph` class::
 
     @property
     def network(self):
