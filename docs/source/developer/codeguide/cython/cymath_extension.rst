@@ -1,5 +1,5 @@
-The ``finesse.cmath`` extension
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+The ``finesse.cymath`` extension
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 Using fast mathematical routines
 ````````````````````````````````
@@ -26,7 +26,7 @@ simply add the following to your `.pyx` file(s)::
 
     from finesse.cymath cimport complex_t
 
-.. rubric:: Importing ``"math.h"`` and ``"complex.h"`` functions from :mod:`.finesse.cmath`
+.. rubric:: Importing ``"math.h"`` and ``"complex.h"`` functions from :mod:`.finesse.cymath`
 
 If the fast function you need in your extension is one defined in these C headers then
 you can simply import this function in your `.pyx` file(s) with, e.g.::
@@ -38,6 +38,6 @@ And if this function is not yet included in the ``cdef extern`` block of, e.g.,
 signature given in the `Common Mathematical Functions C reference
 <https://en.cppreference.com/w/c/numeric/math>`_ (or `Complex Number Arithmetic C
 reference <https://en.cppreference.com/w/c/numeric/complex>`_ for
-``finesse/cymath/cmath.pxd``).
+``finesse/cymath/complex.pxd``).
 
-.. rubric:: Importing custom fast arithmetic functions from :mod:`.finesse.cmath`
+.. rubric:: Importing custom fast arithmetic functions from :mod:`.finesse.cymath`
