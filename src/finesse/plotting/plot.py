@@ -1195,7 +1195,7 @@ class Plotter:
         -------
         figures : dict
             A dictionary mapping `type(detector)` and detector names to corresponding
-            :class:`~matplotlib.Figure` objects. Note that some keys, i.e. those of each
+            :class:`~matplotlib.figure.Figure` objects. Note that some keys, i.e. those of each
             `type(detector)` and the names of the detectors of that type, share the same values.
 
         animations : dict
