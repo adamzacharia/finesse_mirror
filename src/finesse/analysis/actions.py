@@ -1100,10 +1100,8 @@ class FrequencyResponse(Action):
 
     def __init__(self, f, inputs, outputs, *, open_loop=False, name="inject"):
         super().__init__(name)
-        if isinstance(inputs, str):
-            inputs = (inputs,)
-        if isinstance(outputs, str):
-            outputs = (outputs,)
+        inputs = np.atleast_1d(inputs)
+        outputs = np.atleast_1d(outputs)
 
         try:
             self.f = np.array(f, dtype=np.float64, copy=True)
