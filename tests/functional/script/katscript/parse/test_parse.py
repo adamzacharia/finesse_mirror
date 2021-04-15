@@ -1,4 +1,4 @@
-"""Parsing tests."""
+"""Parse function tests."""
 
 import pytest
 from finesse.script import parse, parse_file
@@ -39,7 +39,7 @@ def model_via_file(tmp_path, model_kat_script):
 def test_parse_function_is_same_as_model_parse_method(
     model_via_string, model, model_kat_script
 ):
-    """Test that parsing directly with :meth:`.parse` results in the same model as \
+    """Test that parsing directly with :meth:`.parse` results in the same model as
     :meth:`.Model.parse`."""
     model.parse(model_kat_script)
     assert_models_equivalent(model_via_string, model)

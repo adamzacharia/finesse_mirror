@@ -137,6 +137,17 @@ class KatParser:
             return []
         return self.loop("empty", False, multiline)
 
+    def maybe_trailing_comma(self, multiline):
+        pos = self.mark()
+        if (
+            True
+            and (empty := self.loop("empty", False, multiline)) is not None
+            and (COMMA := self.expect_token("COMMA")) is not None
+        ):
+            return [*empty, COMMA]
+        self.reset(pos)
+        return []
+
     @memoize
     def expect_token(self, arg):
         self._log_stack.append(arg)
@@ -484,7 +495,7 @@ class KatParser:
     def function_params(self, multiline):
         pos = self.mark()
 
-        # function_params -> function_value_list empty* ',' empty* function_key_value_list
+        # function_params -> function_value_list empty* ',' empty* function_key_value_list (empty* ',')?
         if (
             True
             and (
@@ -502,33 +513,53 @@ class KatParser:
                 )
             )
             is not None
+            and (trailing_comma := self.maybe_trailing_comma(multiline)) is not None
         ):
             values, value_extra = function_value_list
             key_values, key_value_extra = function_key_value_list
             return (
                 [*values, *key_values],
-                [*value_extra, *empty1, COMMA, *empty2, *key_value_extra],
+                [
+                    *value_extra,
+                    *empty1,
+                    COMMA,
+                    *empty2,
+                    *key_value_extra,
+                    *trailing_comma,
+                ],
             )
 
         self.reset(pos)
 
-        # function_params -> function_value_list
+        # function_params -> function_value_list (empty* ',')?
         if (
-            function_value_list := self.expect_production(
-                "function_value_list", multiline
+            True
+            and (
+                function_value_list := self.expect_production(
+                    "function_value_list", multiline
+                )
             )
-        ) is not None:
-            return function_value_list
+            is not None
+            and (trailing_comma := self.maybe_trailing_comma(multiline)) is not None
+        ):
+            values, value_extra = function_value_list
+            return values, [*value_extra, *trailing_comma]
 
         self.reset(pos)
 
-        # function_params -> function_key_value_list
+        # function_params -> function_key_value_list (empty* ',')?
         if (
-            function_key_value_list := self.expect_production(
-                "function_key_value_list", multiline
+            True
+            and (
+                function_key_value_list := self.expect_production(
+                    "function_key_value_list", multiline
+                )
             )
-        ) is not None:
-            return function_key_value_list
+            is not None
+            and (trailing_comma := self.maybe_trailing_comma(multiline)) is not None
+        ):
+            key_values, key_value_extra = function_key_value_list
+            return key_values, [*key_value_extra, *trailing_comma]
 
         self.reset(pos)
 
@@ -546,7 +577,7 @@ class KatParser:
             )
             is not None
             and (empty1 := self.loop("empty", False, multiline)) is not None
-            and (COMMA := self.expect_token("COMMA")) is not None
+            and (COMMA1 := self.expect_token("COMMA")) is not None
             and (empty2 := self.loop("empty", False, multiline)) is not None
             and (
                 function_value_list := self.expect_production(
@@ -558,7 +589,7 @@ class KatParser:
             values, value_extra = function_value_list
             return (
                 [positional_value, *values],
-                [*empty1, COMMA, *empty2, *value_extra],
+                [*empty1, COMMA1, *empty2, *value_extra],
             )
 
         self.reset(pos)
@@ -825,7 +856,7 @@ class KatParser:
         """
         pos = self.mark()
 
-        # expr4 -> '(' inline_empty* expr inline_empty* ')'
+        # expr4 -> '(' empty* expr empty* ')'
         if (
             True
             and (LPAREN := self.expect_token("LPAREN")) is not None
@@ -902,27 +933,34 @@ class KatParser:
     def array_values(self, multiline):
         pos = self.mark()
 
-        # array_values -> array_value inline_empty* ',' inline_empty* array_values
+        # array_values -> array_value empty* ',' empty* array_values (empty* ',')?
         if (
             True
             and (array_value := self.expect_production("array_value", multiline))
             is not None
-            and (empty1 := self.loop("empty", False, False)) is not None
+            and (empty1 := self.loop("empty", False, multiline)) is not None
             and (COMMA := self.expect_token("COMMA")) is not None
-            and (empty2 := self.loop("empty", False, False)) is not None
+            and (empty2 := self.loop("empty", False, multiline)) is not None
             and (array_values := self.expect_production("array_values", multiline))
             is not None
+            and (trailing_comma := self.maybe_trailing_comma(multiline)) is not None
         ):
             values, value_extra = array_values
-            return [array_value, *values], [*empty1, COMMA, *empty2, *value_extra]
+            return (
+                [array_value, *values],
+                [*empty1, COMMA, *empty2, *value_extra, *trailing_comma],
+            )
 
         self.reset(pos)
 
-        # array_values -> array_value
+        # array_values -> array_value (empty* ',')?
         if (
-            array_value := self.expect_production("array_value", multiline)
-        ) is not None:
-            return [array_value], []
+            True
+            and (array_value := self.expect_production("array_value", multiline))
+            is not None
+            and (trailing_comma := self.maybe_trailing_comma(multiline)) is not None
+        ):
+            return [array_value], trailing_comma
 
         self.reset(pos)
 
@@ -1033,22 +1071,6 @@ class KatParser:
     @memoize
     def invalid_array(self, multiline):
         pos = self.mark()
-
-        # Invalid: trailing comma.
-        if (
-            True
-            and self.expect_token("LBRACKET") is not None
-            and self.expect_production("array_values", multiline) is not None
-            and self.loop("empty", False, False) is not None
-            and (COMMA := self.expect_token("COMMA")) is not None
-            and self.loop("empty", False, False) is not None
-            and self.expect_token("RBRACKET") is not None
-        ):
-            return KatSyntaxError(
-                "a value must follow a comma in an array", self.script, COMMA
-            )
-
-        self.reset(pos)
 
         # Invalid: no comma as a delimiter.
         if (
