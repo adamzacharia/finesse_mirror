@@ -3029,8 +3029,8 @@ class Model:
         store=True,
         solution_name="beam_trace",
     ):
-        """Performs a full beam trace on the model, setting the beam parameters at each
-        optical node.
+        """Performs a full beam trace on the model, calculating the beam parameters at
+        each optical node.
 
         Beam tracing requires at least one stable :class:`.TraceDependency` object -
         defined as a :class:`.Gauss` or :class:`.Cavity` object - in the model. Note

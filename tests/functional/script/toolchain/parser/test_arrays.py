@@ -192,6 +192,45 @@ from ..data import SI_PREFICES, INTEGERS, FLOATS, IMAGINARIES, STRINGS, BOOLEANS
                 ],
             ),
         ),
+        # Trailing comma.
+        pytest.param(
+            "[1,]",
+            KatArray(
+                arguments=[NUMBER(1, 19, "1")],
+                extra=[LBRACKET(1, 18), COMMA(1, 20), RBRACKET(1, 21)],
+            ),
+            id="single-line-trailing-comma-nospace",
+        ),
+        pytest.param(
+            "[1 ,]",
+            KatArray(
+                arguments=[NUMBER(1, 19, "1")],
+                extra=[LBRACKET(1, 18), SPACE(1, 20), COMMA(1, 21), RBRACKET(1, 22)],
+            ),
+            id="single-line-trailing-comma-prespace",
+        ),
+        pytest.param(
+            "[1, ]",
+            KatArray(
+                arguments=[NUMBER(1, 19, "1")],
+                extra=[LBRACKET(1, 18), COMMA(1, 20), SPACE(1, 21), RBRACKET(1, 22)],
+            ),
+            id="single-line-trailing-comma-postspace",
+        ),
+        pytest.param(
+            "[1 , ]",
+            KatArray(
+                arguments=[NUMBER(1, 19, "1")],
+                extra=[
+                    LBRACKET(1, 18),
+                    SPACE(1, 20),
+                    COMMA(1, 21),
+                    SPACE(1, 22),
+                    RBRACKET(1, 23),
+                ],
+            ),
+            id="single-line-trailing-comma-prepostspace",
+        ),
     ),
 )
 def test_array_single_line(parser, string, array):
@@ -313,42 +352,6 @@ def test_array_boolean_values(parser, value, _a, _b):
 @pytest.mark.parametrize(
     "expression,error",
     (
-        pytest.param(
-            "[1,]",
-            (
-                "\nline 1: a value must follow a comma in an array\n"
-                "-->1: fake_element el1 [1,]\n"
-                "                         ^"
-            ),
-            id="trailing-comma",
-        ),
-        pytest.param(
-            "[1, ]",
-            (
-                "\nline 1: a value must follow a comma in an array\n"
-                "-->1: fake_element el1 [1, ]\n"
-                "                         ^"
-            ),
-            id="trailing-comma-space",
-        ),
-        pytest.param(
-            "[1, 1,]",
-            (
-                "\nline 1: a value must follow a comma in an array\n"
-                "-->1: fake_element el1 [1, 1,]\n"
-                "                            ^"
-            ),
-            id="trailing-comma-twovalue",
-        ),
-        pytest.param(
-            "[1, 1, ]",
-            (
-                "\nline 1: a value must follow a comma in an array\n"
-                "-->1: fake_element el1 [1, 1, ]\n"
-                "                            ^"
-            ),
-            id="trailing-comma-twovalue-space",
-        ),
         pytest.param(
             "[1 1]",
             (

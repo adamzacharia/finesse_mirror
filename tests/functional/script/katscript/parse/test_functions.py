@@ -6,6 +6,30 @@ from ...util import dedent_multiline
 
 
 @pytest.mark.parametrize(
+    "script",
+    (
+        # Positional argument.
+        "lambda(1550e-9,)",
+        "lambda(1550e-9 ,)",
+        "lambda(1550e-9, )",
+        "lambda(1550e-9 , )",
+        # Keyword argument.
+        "modes(maxtem=3,)",
+        "modes(maxtem=3 ,)",
+        "modes(maxtem=3, )",
+        "modes(maxtem=3 , )",
+        # Mixed arguments.
+        "modes(odd, maxtem=7,)",
+        "modes(odd, maxtem=7 ,)",
+        "modes(odd, maxtem=7, )",
+        "modes(odd, maxtem=7 , )",
+    ),
+)
+def test_trailing_comma(script):
+    parse(script)
+
+
+@pytest.mark.parametrize(
     "script,error",
     (
         pytest.param(
