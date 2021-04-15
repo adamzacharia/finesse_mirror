@@ -135,7 +135,7 @@ class Port(Freezable):
         self._freeze()
 
     def __repr__(self):
-        return f"<Port {self.component.name}.{self.name} @ {hex(id(self))}>"
+        return f"<Port {self.component.name}.{self.name} Type={self.__type} @ {hex(id(self))}>"
 
     @property
     def full_name(self):
