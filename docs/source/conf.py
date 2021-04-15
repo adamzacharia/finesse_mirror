@@ -115,6 +115,16 @@ pygments_style = "friendly"
 # only by HTML and LaTeX builders.
 numfig = True
 
+# Cython generates function signatures, which Sphinx then tries to generate references for. This
+# will always fail for C types, so we just ignore the warnings here.
+nitpick_ignore = [
+        ('py:class', 'const double complex[::1]'),
+        ('py:class', 'double'),
+        ('py:class', 'double complex'),
+        ('py:class', 'Py_ssize_t'),
+        ('py:class', 'void'),
+]
+
 # -- Options for HTML output -------------------------------------------------
 
 # The theme to use for HTML and HTML Help pages.  See the documentation for
