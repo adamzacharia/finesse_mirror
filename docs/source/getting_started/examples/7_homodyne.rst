@@ -1,8 +1,9 @@
-.. include:: ../../defs.hrst
+.. include:: /defs.hrst
 .. _example7:
 
 Example 7 - Squeezing and Homodyne Detection
 --------------------------------------------
+
 This example shows a simple example of modelling squeezed light with |Finesse|.
 
 The Optical Configuration
@@ -19,7 +20,7 @@ detector measuring only the shot noise (ignoring the squeezing) and the
 :class:`qnoised<finesse.detectors.quantum_noise_detector.QuantumNoiseDetector>` detector
 measuring the correct quantum noise. We mix a 10dB squeezed source and a 1W laser at the
 beamsplitter and measure the result at the photodiode, varying the phase of the laser
-field. 
+field.
 
 The |Finesse| Model
 *******************
@@ -40,8 +41,8 @@ The |Finesse| Model
     # (needed for squeezing effects to be observed)
     fsig(1)
 
-    # Output the pure shot noise along with the qnoised detector 
-    # measuring the effects of the squeezing 
+    # Output the pure shot noise along with the qnoised detector
+    # measuring the effects of the squeezing
     qnoised sqzd_noise bs1.p2.o
     qshot shot_noise bs1.p2.o
 
@@ -62,4 +63,4 @@ is flat, whereas the
 rises above and falls below the shot noise depending on the phase. You should also see
 here that you must be careful to ensure that any squeezed field and laser fields have
 the correct phase and squeezing angle to give the desired effect (try for example to
-change the length of ``s1`` and see what happens). 
+change the length of ``s1`` and see what happens).

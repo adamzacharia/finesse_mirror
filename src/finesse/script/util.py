@@ -49,7 +49,7 @@ def scriptsorted(items, reverse=False):
 
     Returns
     -------
-    list[:class:`.TokenContainer`]
+    list of :class:`.TokenContainer`
         Container items sorted by line number then column.
     """
     return sorted(items, key=lambda item: item.start, reverse=reverse)

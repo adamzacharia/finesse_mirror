@@ -1,6 +1,4 @@
-"""
-Optical components performing modulation of beams.
-"""
+"""Optical components performing modulation of beams."""
 import logging
 
 import numpy as np
@@ -22,8 +20,8 @@ LOGGER = logging.getLogger(__name__)
 @info_parameter("mod_type", "Modulation type")
 @info_parameter("positive_only", "Positive only")
 class Modulator(Connector, FrequencyGenerator):
-    """Represents a modulator optical component with associated properties such as modulation \
-    frequency, index and order.
+    """Represents a modulator optical component with associated properties such as
+    modulation frequency, index and order.
 
     Parameters
     ----------
@@ -127,11 +125,11 @@ class Modulator(Connector, FrequencyGenerator):
 
     @property
     def f(self):
-        """:class:`.SourceFrequency` representing modulation.
+        """Source frequency representing modulation.
 
         Returns
         -------
-        :class:`.SourceFrequency`
+        :class:`float` or :class:`.Frequency`
             The modulation frequency.
         """
         return self.__f
@@ -142,8 +140,7 @@ class Modulator(Connector, FrequencyGenerator):
 
     @property
     def order(self):
-        """The maximum order of modulations produced by
-        the modulator.
+        """The maximum order of modulations produced by the modulator.
 
         Returns
         -------
@@ -162,38 +159,37 @@ class Modulator(Connector, FrequencyGenerator):
             modulator_carrier_fill,
             modulator_signal_optical_fill,
             modulator_signal_phase_fill,
-            modulator_signal_amp_fill
+            modulator_signal_amp_fill,
         )
 
         ws = ModulatorWorkspace(self, sim, False)
-        
+
         ws.carrier.add_fill_function(
-            modulator_carrier_fill,
-            self.midx.is_changing or self.phase.is_changing
+            modulator_carrier_fill, self.midx.is_changing or self.phase.is_changing
         )
 
         if sim.signal:
             # modulator for signals doesn't actually need refilling each time if
-            # signal frequency is changing, as the coupling depends on the 
+            # signal frequency is changing, as the coupling depends on the
             ws.signal.add_fill_function(
                 modulator_signal_optical_fill,
-                self.midx.is_changing or self.phase.is_changing
+                self.midx.is_changing or self.phase.is_changing,
             )
 
             if ws.amp_signal_enabled:
                 # Amplitude signal elements do not depend on the signal frequency
                 ws.signal.add_fill_function(
                     modulator_signal_amp_fill,
-                    self.midx.is_changing or self.phase.is_changing
+                    self.midx.is_changing or self.phase.is_changing,
                 )
 
             if ws.phs_signal_enabled:
                 # Phase signal elements do not depend on the signal frequency
                 ws.signal.add_fill_function(
-                    modulator_signal_phase_fill, 
-                    self.midx.is_changing or self.phase.is_changing
+                    modulator_signal_phase_fill,
+                    self.midx.is_changing or self.phase.is_changing,
                 )
-        return ws 
+        return ws
 
     # TODO ddb this doesn't get called by anything, probably should
     # def _update_source_frequency(self, sim, freq):

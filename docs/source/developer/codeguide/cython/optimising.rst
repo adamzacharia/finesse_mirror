@@ -1,22 +1,22 @@
 Optimising Cython code
 ~~~~~~~~~~~~~~~~~~~~~~
 
-Writing fast Cython code is a large topic, with many options and tricks available to users, so we
-will not cover everything here. See the links in :ref:`cython_resources` for more details. Only the
-key aspects of Cython optimising with be detailed here.
+Writing fast Cython code is a large topic, with many options and tricks available to
+users, so we will not cover everything here. See the links in :ref:`cython_resources`
+for more details. Only the key aspects of Cython optimising with be detailed here.
 
 Typing variables and returns
 ````````````````````````````
 
-One of the major reasons why Python is slow compared to statically typed languages is that *all*
-variables, function arguments and function return types are ``PyObject*`` instances in CPython (unless
-otherwise stated). Python then requires that various book-keeping tasks must be performed on these
-objects (updating reference counters and adding tracebacks) when they are instantiated and returned from
-functions.
+One of the major reasons why Python is slow compared to statically typed languages is
+that *all* variables, function arguments and function return types are ``PyObject*``
+instances in CPython (unless otherwise stated). Python then requires that various
+book-keeping tasks must be performed on these objects (updating reference counters and
+adding tracebacks) when they are instantiated and returned from functions.
 
-To avoid requiring these tasks to be performed if they don't need to be, then one can (and should) explicitly
-type any variable and/or return type where possible. Types of variables can be declared inside function
-bodies::
+To avoid requiring these tasks to be performed if they don't need to be, then one can
+(and should) explicitly type any variable and/or return type where possible. Types of
+variables can be declared inside function bodies::
 
     cimport numpy as np # required for ndarray
     import numpy as np # for zeros function
@@ -37,15 +37,16 @@ bodies::
 
         # ...
 
-And as arguments to any function (*note: passing arrays in this way is generally not the preferred
-method for Finesse Cython code - typed memory views are preferred, see* :ref:`cython_memoryviews`)::
+And as arguments to any function (*note: passing arrays in this way is generally not the
+preferred method for Finesse Cython code - typed memory views are preferred, see*
+:ref:`cython_memoryviews`)::
 
     cimport numpy as np
 
     def bar(int x, double y, np.ndarray[double, ndim=2] mat)
 
-And, finally, also as return types of ``cdef`` and ``cpdef`` functions (``def`` *functions cannot have
-typed returns as they must always return* ``PyObject*``)::
+And, finally, also as return types of ``cdef`` and ``cpdef`` functions (``def``
+*functions cannot have typed returns as they must always return* ``PyObject*``)::
 
     cpdef double mean(np.ndarray[double, ndim=1] a):
         cdef:
@@ -58,16 +59,17 @@ typed returns as they must always return* ``PyObject*``)::
 
         return sum / N
 
-Note the use of the type ``Py_ssize_t`` here - this type should always be given to variables which
-are used for indexing arrays.
+Note the use of the type ``Py_ssize_t`` here - this type should always be given to
+variables which are used for indexing arrays.
 
 Writing fast for-loops
 ``````````````````````
 
-In order to allow Cython to convert a for-loop into pure C, all loop incrementing and limit variables
-should be declared with ``cdef`` (if any of these are left untyped then they are assumed to be Python objects and
-so the loop cannot be translated to a simple, pure C loop). An example of this is shown in the ``mean``
-function above - both ``i`` and ``N`` (which are used as the incrementing/indexing and limit variables,
+In order to allow Cython to convert a for-loop into pure C, all loop incrementing and
+limit variables should be declared with ``cdef`` (if any of these are left untyped then
+they are assumed to be Python objects and so the loop cannot be translated to a simple,
+pure C loop). An example of this is shown in the ``mean`` function above - both ``i``
+and ``N`` (which are used as the incrementing/indexing and limit variables,
 respectively) are declared as the type ``Py_ssize_t``.
 
 .. _cython_memoryviews:
@@ -75,11 +77,12 @@ respectively) are declared as the type ``Py_ssize_t``.
 Typed memory-views
 ``````````````````
 
-Typed memoryviews are the preferred objects for interacting with NumPy arrays in the Finesse Cython
-extensions. They provide efficient access to the memory buffers underlying NumPy arrays without
-incurring any Python overhead, and have more features and a cleaner syntax than using ``ndarray[Ty,
-ndim=n]`` the style syntax we saw above.  For more information, and a full feature list, see the
-`Typed memoryview documentation <https://cython.readthedocs.io/en/latest/src/userguide/memoryviews.html>`_.
+Typed memoryviews are the preferred objects for interacting with NumPy arrays in the
+Finesse Cython extensions. They provide efficient access to the memory buffers
+underlying NumPy arrays without incurring any Python overhead, and have more features
+and a cleaner syntax than using ``ndarray[Ty, ndim=n]`` the style syntax we saw above.
+For more information, and a full feature list, see the `Typed memoryview documentation
+<https://cython.readthedocs.io/en/latest/src/userguide/memoryviews.html>`_.
 
 The most important aspects of memoryviews are summarised here:
 
@@ -98,15 +101,16 @@ The most important aspects of memoryviews are summarised here:
     def do_array_operation(double[:] array_view):
         ...
 
-- All the arrays that we work with will have a contiguous C layout (the default memory structure
-  of NumPy arrays). This means we should declare memoryviews with the::
+- All the arrays that we work with will have a contiguous C layout (the default memory
+  structure of NumPy arrays). This means we should declare memoryviews with the::
 
     cdef Ty[::1] contig_view = exporting_contig_object
 
   syntax - where this creates a 1D contiguous view on the memory buffer assigned to.
 
-- This, of course, works for higher dimensional arrays too (here the elements in the second-dimension
-  are one element, `sizeof(double)`, apart in memory - which is true for multi-dimensional C arrays)::
+- This, of course, works for higher dimensional arrays too (here the elements in the
+  second-dimension are one element, `sizeof(double)`, apart in memory - which is true
+  for multi-dimensional C arrays)::
 
     def operation_on_matrix(double[:, ::1] contig_matrix_view):
         ...
@@ -114,13 +118,14 @@ The most important aspects of memoryviews are summarised here:
 rubric:: Multi-threading
 ````````````````````````
 
-Cython has support for OpenMP via the sub-module ``cython.parallel``, which contains convenient
-wrappers such as the function `prange <https://cython.readthedocs.io/en/latest/src/userguide/parallelism.html#cython.parallel.prange>`_. Since
-we perform a lot of elementwise operations in Finesse, we can make use of this feature of Cython to distribute
-the work among multiple threads.
+Cython has support for OpenMP via the sub-module ``cython.parallel``, which contains
+convenient wrappers such as the function `prange
+<https://cython.readthedocs.io/en/latest/src/userguide/parallelism.html#cython.parallel.prange>`_.
+Since we perform a lot of elementwise operations in Finesse, we can make use of this
+feature of Cython to distribute the work among multiple threads.
 
-A simple example of using Cython parallelism is shown here, this silly example
-was chosen just to highlight which dependencies need to be declared `nogil`::
+A simple example of using Cython parallelism is shown here, this silly example was
+chosen just to highlight which dependencies need to be declared `nogil`::
 
     cimport numpy as np
     import numpy as np
@@ -154,20 +159,26 @@ was chosen just to highlight which dependencies need to be declared `nogil`::
 Compiler directives
 ```````````````````
 
-Compiler directives are instructions which can be passed to Cython which modify the behaviour of
-certain parts of the code. Some of the available options (`listed here <https://cython.readthedocs.io/en/latest/src/userguide/source_files_and_compilation.html#compiler-directives>`_) can be used to improve performance.
+Compiler directives are instructions which can be passed to Cython which modify the
+behaviour of certain parts of the code. Some of the available options (`listed here
+<https://cython.readthedocs.io/en/latest/src/userguide/source_files_and_compilation.html#compiler-directives>`_)
+can be used to improve performance.
 
-One of the key directives which we apply by default to all Cython extensions in Finesse is the `cdivision` directive. This
-has the effect of translating all division operations in the Cython code to C style divisions - most importantly, this means
-that no zero-checking is performed on the denominator.
+One of the key directives which we apply by default to all Cython extensions in Finesse
+is the `cdivision` directive. This has the effect of translating all division operations
+in the Cython code to C style divisions - most importantly, this means that no
+zero-checking is performed on the denominator.
 
-Other performance improving directives, which are used in certain extensions or as decorators to specific functions in Finesse,
-are listed here for convenience:
+Other performance improving directives, which are used in certain extensions or as
+decorators to specific functions in Finesse, are listed here for convenience:
 
-- `boundscheck = False`: no checks on indices being out of bounds are carried out on arrays or memory-views.
-- `wraparound = False`: disables the use of negative indices being passed to arrays and memory-views. If a negative
-   index *is* passed then no checks are performed resulting in *Undefined Behaviour* (likely manifesting as segfaults).
-- `initializedcheck = False`: disables checks on whether memory-views have been initialised on every access operation.
+- `boundscheck = False`: no checks on indices being out of bounds are carried out on
+  arrays or memory-views.
+- `wraparound = False`: disables the use of negative indices being passed to arrays and
+  memory-views. If a negative index *is* passed then no checks are performed resulting
+  in *Undefined Behaviour* (likely manifesting as segfaults).
+- `initializedcheck = False`: disables checks on whether memory-views have been
+  initialised on every access operation.
 
 To apply a directive to a body of code within a function::
 
@@ -221,6 +232,6 @@ And, finally, to all extensions (globally) via `setup.py`::
                   "boundscheck" : False
               })
 
-Note that this is not recommended for arbitrary directives unless it is agreed upon by the
-Finesse development team as a whole. Only directives which improve performance without
-having unexpected side-effects should be applied globally (e.g. `cdivision`).
+Note that this is not recommended for arbitrary directives unless it is agreed upon by
+the Finesse development team as a whole. Only directives which improve performance
+without having unexpected side-effects should be applied globally (e.g. `cdivision`).

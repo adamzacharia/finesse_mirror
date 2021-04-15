@@ -103,8 +103,6 @@ display the exception's corresponding *traceback*, specify the :option:`--debug`
 Filtering log channels
 ~~~~~~~~~~~~~~~~~~~~~~
 
-.. seealso:: :ref:`logging/Filtering log channels`
-
 You may wish to exclude particular log channels from being displayed by the command line
 interface. For instance, enabling ``DEBUG`` logs results in a large amount of messaging
 from the parser. Channels can be disabled by passing a ``--log-exclude`` flag with a

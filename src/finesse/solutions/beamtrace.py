@@ -92,15 +92,18 @@ class ABCDSolution(BaseSolution):
 
 
 class PropagationSolution(BaseSolution):
-    """Solution representation of a call to :func:`.propagate_beam`.
+    """Solution representation of a call to
+    :func:`~finesse.tracing.tools.propagate_beam`.
 
     This class contains useful attributes and methods for accessing properties of the
     beam that was propagated through the path specified by the above function call. If
     this propagation call was symbolic then each property returned from this class will
-    also be symbolic - evaluate these using the ``eval`` method of the symbolic expression.
+    also be symbolic - evaluate these using the ``eval`` method of the symbolic
+    expression.
 
-    Note that PropagationSolution objects are returned via :func:`.propagate_beam`
-    (or :meth:`.Model.propagate_beam`), they should never need to be created manually.
+    Note that PropagationSolution objects are returned via
+    :func:`~finesse.tracing.tools.propagate_beam` (or :meth:`.Model.propagate_beam`),
+    they should never need to be created manually.
 
     See :ref:`propagating_beams` for details and examples on using this class.
     """

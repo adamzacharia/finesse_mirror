@@ -15,13 +15,10 @@ from finesse.config import config_instance
 from finesse.constants import values as constants
 from finesse.components import (
     Port,
-    Node,
     NodeDirection,
     Connector,
     Space,
     Surface,
-    Mirror,
-    Beamsplitter,
     FrequencyGenerator,
     Cavity,
     Wire,
@@ -417,13 +414,12 @@ class Model:
         """The directed graph object containing the optical configuration as a
         :class:`networkx.DiGraph` instance.
 
-        The `network` stores :class:`.Node` instances as nodes and
-        :class:`.Space` instances as edges, where the former has
-        access to its associated component via :attr:`Node.component`.
+        The `network` stores :class:`.Node` instances as nodes and :class:`.Space`
+        instances as edges, where the former has access to its associated component via
+        :attr:`Node.component`.
 
-        See the :mod:`networkx` documentation for further details and
-        a reference to the data structures and algorithms within this
-        module.
+        See the NetworkX documentation for further details and a reference to the data
+        structures and algorithms within this module.
 
         :getter: Returns the directed graph object containing the configuration
                  (read-only).
@@ -442,8 +438,8 @@ class Model:
 
     def to_component_network(self):
         """Generate an undirected graph containing components as the nodes of the graph
-        and \ connections (spaces, wires, joints) between component nodes as the edges
-        of the graph.
+        and connections (spaces, wires, joints) between component nodes as the edges of
+        the graph.
 
         Returns
         -------
@@ -1612,12 +1608,13 @@ class Model:
         Parameters
         ----------
         path : str or :py:class:`io.FileIO`
-            The path or file object to read kat script from. If an open file object is passed, it
-            will be read from and left open. If a path is passed, it will be opened, read from, then
-            closed.
+            The path or file object to read kat script from. If an open file object is
+            passed, it will be read from and left open. If a path is passed, it will be
+            opened, read from, then closed.
 
         spec : :class:`.spec.BaseSpec`, optional
-            The language specification to use. Defaults to :class:`.script.spec.KatSpec`.
+            The language specification to use. Defaults to
+            :class:`.script.spec.KatSpec`.
 
         See Also
         --------
@@ -1650,14 +1647,14 @@ class Model:
 
     def parse_legacy_file(self, path):
         """Parses legacy (Finesse 2) kat script from a file and adds the resulting
-        objects to the \ model.
+        objects to the model.
 
         Parameters
         ----------
         path : str or :py:class:`io.FileIO`
-            The path or file object to read kat script from. If an open file object is passed, it
-            will be read from and left open. If a path is passed, it will be opened, read from, then
-            closed.
+            The path or file object to read kat script from. If an open file object is
+            passed, it will be read from and left open. If a path is passed, it will be
+            opened, read from, then closed.
 
         See Also
         --------
@@ -1687,9 +1684,9 @@ class Model:
         Parameters
         ----------
         path : str or :py:class:`io.FileIO`
-            The path or file object to write kat script to. If an open file object is passed, it
-            will be written to and left open. If a path is passed, it will be opened, written to,
-            then closed.
+            The path or file object to write kat script to. If an open file object is
+            passed, it will be written to and left open. If a path is passed, it will be
+            opened, written to, then closed.
         """
         from .script import unparse_file
 
@@ -1760,11 +1757,11 @@ class Model:
         self._freeze()
 
     def add_frequency(self, freq):
-        """Add a :class:`.SourceFrequency` to the model description.
+        """Add a source frequency to the model description.
 
         Parameters
         ----------
-        freq: :class:`.SourceFrequency`
+        :class:`float` or :class:`.Frequency`
             The frequency to add.
         """
         if freq in self.__frequencies:

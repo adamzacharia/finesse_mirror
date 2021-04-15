@@ -6,8 +6,9 @@ import networkx as nx
 cdef class TreeNode:
     """Container for tree-like structures.
 
-    Tree nodes can contain other tree nodes, allowing these objects to be built into a tree-like
-    hierarchy useful for representing connections between components, nested data sets, etc.
+    Tree nodes can contain other tree nodes, allowing these objects to be built into a
+    tree-like hierarchy useful for representing connections between components, nested
+    data sets, etc.
 
     Parameters
     ----------
@@ -18,8 +19,8 @@ cdef class TreeNode:
         The parent tree node, if not the root.
 
     empty : bool, optional
-        Whether this node is considered "empty", which determines which character to use to
-        represent the node in the tree; defaults to True.
+        Whether this node is considered "empty", which determines which character to use
+        to represent the node in the tree; defaults to True.
     """
     def __init__(self, str name, TreeNode parent=None, bint empty=True):
         self.__name = name
@@ -35,8 +36,8 @@ cdef class TreeNode:
 
         Notes
         -----
-        Cyclic networks are handled by :meth:`networkx.dfs_tree`, so this method does not need to
-        detect and avoid such cycles.
+        Cyclic networks are handled by :func:`networkx.dfs_tree`, so this method does
+        not need to detect and avoid such cycles.
 
         Parameters
         ----------
@@ -70,7 +71,7 @@ cdef class TreeNode:
     def add(self, child):
         if child is self:
             raise Exception("Can't add self as a node")
-            
+
         if child in self.children:
             raise Exception(
                 f"Child {repr(child)} has already been added to {repr(self)}"

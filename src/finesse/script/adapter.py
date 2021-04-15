@@ -11,7 +11,7 @@ import logging
 LOGGER = logging.getLogger(__name__)
 
 
-def remove_signature_parameters(signature, remove_first=True, remove_extra=None):
+def _remove_signature_parameters(signature, remove_first=True, remove_extra=None):
     """Remove any parameter whose name appears in `remove` from `signature`.
 
     There is also the option to remove the first parameter, which is usually "self" (in
@@ -106,7 +106,27 @@ class BaseAdapter(metaclass=abc.ABCMeta):
         raise NotImplementedError
 
     def get(self, container):
-        """Get ordered mapping of argument names to values for `container`."""
+        """Get ordered mapping of argument names to values from `container`.
+
+        Parameters
+        ----------
+        container : object
+            The container to retrieve argument names and values for.
+
+        Returns
+        -------
+        :class:`list`
+            Positional argument values.
+
+        :class:`dict`
+            Mapping of keyword argument names to values.
+
+        Raises
+        ------
+        RuntimeError
+            If this adapter's :meth:`.dump_signature` contains parameters that are not
+            present in `container`.
+        """
         if not self.getter:
             LOGGER.debug(f"{self!r} has no kat script representation")
             return
@@ -149,6 +169,8 @@ class BaseAdapter(metaclass=abc.ABCMeta):
     def docobj_type(self):
         """Type to use to get the Python object's docstring.
 
+        :getter: Returns the type to be used to retrieve the Python object's docstring.
+
         Notes
         -----
         This assumes that classes contain the documentation for the `__init__` method,
@@ -179,7 +201,7 @@ class BaseAdapter(metaclass=abc.ABCMeta):
         :py:class:`inspect.Signature`
             The documentation object's pseudo-signature.
         """
-        return remove_signature_parameters(
+        return _remove_signature_parameters(
             inspect.signature(self.docobj_type),
             remove_first=True,
             remove_extra=["name"] if exclude_name else [],
@@ -187,7 +209,11 @@ class BaseAdapter(metaclass=abc.ABCMeta):
 
     @property
     def call_signature_type(self):
-        """Type to use to get the Python object's call signature."""
+        """Type to use to get the Python object's call signature.
+
+        :getter: Returns the type to be used to retrieve the Python object's call
+                 signature.
+        """
         signature_type = self.setter
 
         if inspect.isclass(signature_type):
@@ -216,7 +242,7 @@ class BaseAdapter(metaclass=abc.ABCMeta):
         :py:class:`inspect.Signature`
             The call object's pseudo-signature.
         """
-        return remove_signature_parameters(
+        return _remove_signature_parameters(
             inspect.signature(self.call_signature_type),
             remove_first=True,
             remove_extra=["name"] if exclude_name else [],
@@ -261,7 +287,7 @@ class BaseAdapter(metaclass=abc.ABCMeta):
         :py:class:`inspect.Signature`
             The dump object's pseudo-signature.
         """
-        return remove_signature_parameters(
+        return _remove_signature_parameters(
             inspect.signature(self.dump_signature_type),
             remove_first=True,
             remove_extra=["name"] if exclude_name else [],

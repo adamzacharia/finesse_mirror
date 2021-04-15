@@ -44,7 +44,7 @@ def configure(
         level numbers (see :mod:`logging`). The logger is only created once, but
         subsequent calls to this function will update the log level.
 
-    log_exclude : list[str], optional
+    log_exclude : list of :class:`str`, optional
         Names of log channels to suppress, if a Finesse log handler can be configured
         (see notes).
 

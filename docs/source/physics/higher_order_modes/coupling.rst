@@ -10,46 +10,50 @@ Coupling of higher-order-modes
 Solving the overlap integral
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-The coupling of a mode refers to how a spatial mode in one basis is represented in another; e.g.
-which sum of modes in the cavity basis :math:`q_2` produces the :math:`\mathrm{HG}_{00}` mode in the :math:`q_1` basis. Hermite–Gauss
-modes are coupled whenever a beam is not matched or aligned to a cavity or beam segment. This
-coupling is sometimes referred to as scattering into higher-order modes because in most cases the
-laser beam is a considered as a pure :math:`\mathrm{HG}_{00}` mode and any mode coupling would transfer power from
-the fundamental into higher-order modes. However, in general every mode with non-zero power
-will transfer energy into other modes whenever mismatch or misalignment occur, and this effect
-also includes the transfer from higher orders into a low order.
+The coupling of a mode refers to how a spatial mode in one basis is represented in
+another; e.g. which sum of modes in the cavity basis :math:`q_2` produces the
+:math:`\mathrm{HG}_{00}` mode in the :math:`q_1` basis. Hermite–Gauss modes are coupled
+whenever a beam is not matched or aligned to a cavity or beam segment. This coupling is
+sometimes referred to as scattering into higher-order modes because in most cases the
+laser beam is a considered as a pure :math:`\mathrm{HG}_{00}` mode and any mode coupling
+would transfer power from the fundamental into higher-order modes. However, in general
+every mode with non-zero power will transfer energy into other modes whenever mismatch
+or misalignment occur, and this effect also includes the transfer from higher orders
+into a low order.
 
 To compute the amount of coupling the beam must be projected into the base system of the
-cavity or beam segment it is being injected into. This is always possible, provided that the paraxial
-approximation holds, because each set of Hermite–Gauss modes, defined by the beam parameter
-at a position :math:`z`, forms a complete set. Such a change of the basis system results in a different
-distribution of light power in the new Hermite–Gauss modes and can be expressed by coupling
-coefficients that yield the change in the light amplitude and phase with respect to mode number.
+cavity or beam segment it is being injected into. This is always possible, provided that
+the paraxial approximation holds, because each set of Hermite–Gauss modes, defined by
+the beam parameter at a position :math:`z`, forms a complete set. Such a change of the
+basis system results in a different distribution of light power in the new Hermite–Gauss
+modes and can be expressed by coupling coefficients that yield the change in the light
+amplitude and phase with respect to mode number.
 
-Let us assume that a beam described by the beam parameter :math:`q_1` is
-injected into a segment described by the parameter :math:`q_2`. Let the
-optical axis of the beam be misaligned: the coordinate system of the
-beam is given by (:math:`x, y, z`) and the beam travels along the :math:`z`-axis.
-The beam segment is parallel to the :math:`z'`-axis and the coordinate
-system (:math:`x', y', z'`) is given by rotating the (:math:`x, y, z`) system
-around the :math:`y`-axis by the *misalignment angle* :math:`\gamma`. The
-amplitude of a particular mode :math:`\mathrm{TEM}_{nm}` in the beam segment is then defined as:
+Let us assume that a beam described by the beam parameter :math:`q_1` is injected into a
+segment described by the parameter :math:`q_2`. Let the optical axis of the beam be
+misaligned: the coordinate system of the beam is given by (:math:`x, y, z`) and the beam
+travels along the :math:`z`-axis. The beam segment is parallel to the :math:`z'`-axis
+and the coordinate system (:math:`x', y', z'`) is given by rotating the (:math:`x, y,
+z`) system around the :math:`y`-axis by the *misalignment angle* :math:`\gamma`. The
+amplitude of a particular mode :math:`\mathrm{TEM}_{nm}` in the beam segment is then
+defined as:
 
 .. math::
     u_{n m}(x,y;\,q_2)\exp{\left(i(\omega t -k z)\right)}=\sum_{n',m'}k_{n,m,n',m'}u_{n'
     m'}(x,y;\,q_1)\exp{\left(i(\omega t -k z')\right)},
 
-where :math:`u_{n' m'}(x,y;\,q_1)` are the HG modes used to describe the injected
-beam, :math:`u_{n m}(x,y;\,q_2)` are the "new" modes that are used to
-describe the light in the beam segment and :math:`k_{n,m,n',m'}` is the
-*coupling coefficient* from each :math:`\mathrm{TEM}_{n'm'}` into :math:`\mathrm{TEM}_{nm}`.
+where :math:`u_{n' m'}(x,y;\,q_1)` are the HG modes used to describe the injected beam,
+:math:`u_{n m}(x,y;\,q_2)` are the "new" modes that are used to describe the light in
+the beam segment and :math:`k_{n,m,n',m'}` is the *coupling coefficient* from each
+:math:`\mathrm{TEM}_{n'm'}` into :math:`\mathrm{TEM}_{nm}`.
 
-Note that including the plane wave phase propagation within the definition of coupling coefficients
-is important because it results in coupling coefficients that are independent of the position on the
-optical axis for which the coupling coefficients are computed.
+Note that including the plane wave phase propagation within the definition of coupling
+coefficients is important because it results in coupling coefficients that are
+independent of the position on the optical axis for which the coupling coefficients are
+computed.
 
-Using the fact that the HG modes :math:`u_{n m}` are orthonormal, we can compute the coupling coefficients
-by the overlap integral :cite:`BayerHelms`:
+Using the fact that the HG modes :math:`u_{n m}` are orthonormal, we can compute the
+coupling coefficients by the overlap integral :cite:`BayerHelms`:
 
 .. math::
     k_{n,m,n',m'}=\exp{\left(i 2 k z'
@@ -57,18 +61,21 @@ by the overlap integral :cite:`BayerHelms`:
     u_{n' m'}\exp{\left(i k x' \sin{\gamma}\right)}~u^*_{n m}.
 
 
-Since the Hermite--Gauss modes can be separated with respect to :math:`x` and
-:math:`y`, the coupling coefficients can also be split into :math:`k_{n m n' m'}=k_{n n'}k_{m m'}`. These equations
-are very useful in the paraxial approximation as the coupling coefficients decrease with
-large mode numbers. In order to be described as paraxial, the angle :math:`\gamma` must not be larger than the diffraction angle.
-In addition, to obtain correct results with a finite number of modes the beam
-parameters :math:`q_1` and :math:`q_2` must not differ too much.
+Since the Hermite--Gauss modes can be separated with respect to :math:`x` and :math:`y`,
+the coupling coefficients can also be split into :math:`k_{n m n' m'}=k_{n n'}k_{m m'}`.
+These equations are very useful in the paraxial approximation as the coupling
+coefficients decrease with large mode numbers. In order to be described as paraxial, the
+angle :math:`\gamma` must not be larger than the diffraction angle. In addition, to
+obtain correct results with a finite number of modes the beam parameters :math:`q_1` and
+:math:`q_2` must not differ too much.
 
-The integral can be computed directly using numerical integration methods. However, this can potentially be computationally
-very expensive depending on how difficult the integrand is to evaluate and complex it is. The following part of this section is based on the work of
-Bayer-Helms :cite:`BayerHelms` and provides an analytic solution to the integral. In :cite:`BayerHelms` the above integral
-is partly solved and the coupling coefficients are given by multiple sums as functions of :math:`\gamma` and the mode mismatch parameter :math:`K`,
-which is defined by
+The integral can be computed directly using numerical integration methods. However, this
+can potentially be computationally very expensive depending on how difficult the
+integrand is to evaluate and complex it is. The following part of this section is based
+on the work of Bayer-Helms :cite:`BayerHelms` and provides an analytic solution to the
+integral. In :cite:`BayerHelms` the above integral is partly solved and the coupling
+coefficients are given by multiple sums as functions of :math:`\gamma` and the mode
+mismatch parameter :math:`K`, which is defined by
 
 .. math::
     K=\frac{1}{2} (K_0+iK_2),
@@ -79,7 +86,8 @@ can also be written using :math:`q=i\zr +z-z_0`, as
 .. math::
     K=\frac{i (q-q')^*}{2 \Im{q'}}.
 
-The coupling coefficients for misalignment and mismatch (but no lateral displacement) can then be written as
+The coupling coefficients for misalignment and mismatch (but no lateral displacement)
+can then be written as
 
 .. math::
     k_{n n'}=(-1)^{n'} E^{(x)} (n!n'!)^{1/2} (1+K_0)^{n/2+1/4}
@@ -129,15 +137,14 @@ The other abbreviations used in the above definition are
 Scattering matrices
 ~~~~~~~~~~~~~~~~~~~
 
-|Finesse| computes and stores *scattering matrices* to describe how spatial
-modes couple with respect to each other between beam parameter bases. A
-scattering matrix is simply a square matrix of coupling coefficients where
-each coefficient represents how one mode couples into another - i.e. the
-scaling between the modes in terms of both the amplitude and phase of the field.
+|Finesse| computes and stores *scattering matrices* to describe how spatial modes couple
+with respect to each other between beam parameter bases. A scattering matrix is simply a
+square matrix of coupling coefficients where each coefficient represents how one mode
+couples into another - i.e. the scaling between the modes in terms of both the amplitude
+and phase of the field.
 
-:numref:`fig_m_couplings` shows the four scattering matrices present at a mirror
-M. For a mode-matched and aligned system, each of these matrices are just identity
-matrices.
+:numref:`fig_m_couplings` shows the four scattering matrices present at a mirror M. For
+a mode-matched and aligned system, each of these matrices are just identity matrices.
 
 .. _fig_m_couplings:
 .. figure:: images/mirror_couplings.*
@@ -147,9 +154,9 @@ matrices.
     whilst K12 and K21 are the transmission coupling matrices.
 
 To compute the overall field couplings at the mirror M, |Finesse| multiplies the
-corresponding element of the mirrors' local coupling matrix by the associated
-scattering matrix. For example, to compute the coupling of the reflected field from
-the first surface, :math:`m_{11}`, the equation,
+corresponding element of the mirrors' local coupling matrix by the associated scattering
+matrix. For example, to compute the coupling of the reflected field from the first
+surface, :math:`m_{11}`, the equation,
 
 .. math::
     m_{11} = r K_{11} \exp{\left(i\varphi\right)},
@@ -161,7 +168,8 @@ for more details).
 API for coupling coefficient calculations
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-Functions for computing and modifying scattering matrices can be found in this submodule:
+Functions for computing and modifying scattering matrices can be found in this
+submodule:
 
 .. autosummary::
 
