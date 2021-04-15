@@ -416,7 +416,7 @@ class Model:
 
         The `network` stores :class:`.Node` instances as nodes and :class:`.Space`
         instances as edges, where the former has access to its associated component via
-        :attr:`Node.component`.
+        :attr:`.Node.component`.
 
         See the NetworkX documentation for further details and a reference to the data
         structures and algorithms within this module.
@@ -2754,8 +2754,8 @@ class Model:
 
         name : str, optional
             Optional name of the new Gauss object. If not specified then the name
-            will be automatically given as "AUTO_MM_nodename" where nodename is
-            :attr:`.OpticalNode.full_name`.
+            will be automatically given as "AUTO_MM_nodename" where `nodename` is
+            the node's :attr:`full name <.Node.full_name>`.
 
         priority : int, optional; default: 0
             The priority value of the Gauss object. See :attr:`.TraceDependency.priority`

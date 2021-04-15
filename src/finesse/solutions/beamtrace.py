@@ -1856,8 +1856,8 @@ class AstigmaticPropagationSolution(BaseSolution):
 
     Internally this stores two :class:`.PropagationSolution` instances which are used to
     access the per-plane beam parameters. These propagation solutions can be accessed
-    via :class:`.AstigmaticPropagationSolution.ps_x` and
-    :class:`.AstigmaticPropagationSolution.ps_y` for the tangential and sagittal planes,
+    via :attr:`.AstigmaticPropagationSolution.ps_x` and
+    :attr:`.AstigmaticPropagationSolution.ps_y` for the tangential and sagittal planes,
     respectively.
     """
 

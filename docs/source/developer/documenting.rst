@@ -103,23 +103,23 @@ style guide).
     There is currently no directly supported method for documenting properties in
     numpydoc, instead you should use reST syntax in the docstrings for a class property.
     This involves using docstrings only for the "getter" and passing the tags `:getter:`
-    and `:setter:` to document both. An example is shown below for the tuning
-    (:math:`\phi`) property of the class :class:`~finesse.components.surface.Surface`::
+    and `:setter:` to document both. An example is shown below for the `nr` property of
+    the class :class:`~finesse.gaussian.BeamParam`::
 
         @property
-        def phi(self):
-            """The microscopic tuning of the surface.
+        def nr(self):
+            """The refractive index associated with the `BeamParam`.
 
-            :getter: Returns the surface tuning.
-            :setter: Sets the surface tuning.
+            :getter: Returns the index of refraction.
+            :setter: Sets the index of refraction.
             """
-            return self._phi
+            return self.__nr
 
-        @phi.setter
-        def phi(self, value):
-            self._phi = value
+        @nr.setter
+        def nr(self, value):
+            self.__nr = value
 
-    The above docstrings result in the :attr:`finesse.components.surface.Surface.phi`
+    The above docstrings result in the :attr:`finesse.gaussian.BeamParam.nr`
     documentation page.
 
 Linking to internal and external module objects

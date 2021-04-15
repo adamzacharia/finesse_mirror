@@ -41,9 +41,7 @@ class KatTokenizer:
     """Kat script token generator.
 
     Regular expressions define patterns to match prototypes. Prototypes are then either
-    emitted as tokens as-is, or modified by corresponding methods defined in this class.
-    For example, the `EQUALS` token ``=`` is passed as-is but `STRING` gets its
-    surrounding quotation marks removed by the method :meth:`.STRING`.
+    emitted as tokens as-is, or modified by callback methods defined in this class.
 
     Parameters
     ----------

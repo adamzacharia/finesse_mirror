@@ -36,8 +36,9 @@ class KatParser:
     """Kat script parser.
 
     This uses so-called *packrat* parsing to reduce, via productions, tokens yielded
-    from a token stream generated from an input file or string to :class:`.KatStatement`
-    objects containing the associated :class:`tokens <.Token>`.
+    from a token stream generated from an input file or string to
+    :class:`.KatScriptItem` objects containing the associated :class:`tokens
+    <.KatToken>`.
     """
 
     def __init__(self):
