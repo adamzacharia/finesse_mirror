@@ -37,10 +37,10 @@ copyright = u"1999 to {} by {}".format(
     datetime.datetime.now().year, " {}".format(authors_str)
 )
 # [adf] removed for now
-#ligo_dcc_no = ""
-#ligo_dcc = "This document has been assigned the LIGO DCC number: {}.".format(
+# ligo_dcc_no = ""
+# ligo_dcc = "This document has been assigned the LIGO DCC number: {}.".format(
 #    ligo_dcc_no
-#)
+# )
 
 # The short X.Y version
 version = "3.0"
@@ -102,10 +102,10 @@ language = None
 # directories to ignore when looking for source files.
 # This pattern also affects html_static_path and html_extra_path .
 exclude_patterns = []
-if tags.has('latex'):
-    exclude_patterns = ['api/*']
-if tags.has('htmlfast'):
-    exclude_patterns = ['api/*']
+if tags.has("latex"):
+    exclude_patterns = ["api/*"]
+if tags.has("htmlfast"):
+    exclude_patterns = ["api/*"]
 
 # The name of the Pygments (syntax highlighting) style to use.
 pygments_style = "friendly"
@@ -115,14 +115,15 @@ pygments_style = "friendly"
 # only by HTML and LaTeX builders.
 numfig = True
 
-# Cython generates function signatures, which Sphinx then tries to generate references for. This
-# will always fail for C types, so we just ignore the warnings here.
+# Cython generates function signatures, which Sphinx then tries to generate references
+# for. This will always fail for C types, so we just ignore the warnings here.
 nitpick_ignore = [
-        ('py:class', 'const double complex[::1]'),
-        ('py:class', 'double'),
-        ('py:class', 'double complex'),
-        ('py:class', 'Py_ssize_t'),
-        ('py:class', 'void'),
+    ("py:class", "const double complex[::1]"),
+    ("py:class", "double"),
+    ("py:class", "double complex"),
+    ("py:class", "Py_ssize_t"),
+    ("py:class", "void"),
+    ("py:class", "ndim"),
 ]
 
 # -- Options for HTML output -------------------------------------------------
@@ -241,7 +242,7 @@ latex_elements = {
     #  remove extra empty pages for 'manual'
     "extraclassoptions": "openany,oneside",
     #
-    'sphinxsetup': r"""
+    "sphinxsetup": r"""
         %verbatimwithframe=false,
         %verbatimwrapslines=false,
         %verbatimhintsturnover=false,
@@ -356,7 +357,7 @@ latex_elements = {
 
     \renewcommand{\today}{\ifcase \month \or January\or February\or March\or %
     April\or May \or June\or July\or August\or September\or October\or November\or %
-    December\fi, \number \year} 
+    December\fi, \number \year}
     %\year=2020 #for setting custom dates
     \today
     \end{center}
@@ -424,14 +425,7 @@ latex_additional_files = ["images/logo.pdf", "images/ascii_rider_finesse_3.pdf"]
 # (source start file, target name, title,
 #  author, documentclass [howto, manual, or own class]).
 latex_documents = [
-    (
-        master_doc,
-        "Finesse3.tex",
-        "Finesse 3 Documentation",
-        authors,
-        "manual",
-        True,
-    ),
+    (master_doc, "Finesse3.tex", "Finesse 3 Documentation", authors, "manual", True,),
 ]
 
 latex_show_pagerefs = True
