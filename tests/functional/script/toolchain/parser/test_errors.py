@@ -35,7 +35,7 @@ from ...util import dedent_multiline
         pytest.param(
             "modes ()",
             ("\nline 1: space not allowed here\n" "-->1: modes ()\n" "           ^"),
-            id="invalid-space-function-0-params",
+            id="space-after-function-0-params",
         ),
         pytest.param(
             "modes (maxtem=1)",
@@ -44,7 +44,7 @@ from ...util import dedent_multiline
                 "-->1: modes (maxtem=1)\n"
                 "           ^"
             ),
-            id="invalid-space-function-1-param",
+            id="space-after-function-1-param",
         ),
         pytest.param(
             "modes (odd, maxtem=1)",
@@ -53,7 +53,81 @@ from ...util import dedent_multiline
                 "-->1: modes (odd, maxtem=1)\n"
                 "           ^"
             ),
-            id="invalid-space-function-2-params",
+            id="space-after-function-2-params",
+        ),
+        # Too many trailing commas.
+        pytest.param(
+            "modes(odd, maxtem=1,,)",
+            (
+                "\nline 1: syntax error\n"
+                "-->1: modes(odd, maxtem=1,,)\n"
+                "                          ^"
+            ),
+            id="two-trailing-commas-nospace",
+        ),
+        pytest.param(
+            "modes(odd, maxtem=1 ,,)",
+            (
+                "\nline 1: syntax error\n"
+                "-->1: modes(odd, maxtem=1 ,,)\n"
+                "                           ^"
+            ),
+            id="two-trailing-commas-prespace",
+        ),
+        pytest.param(
+            "modes(odd, maxtem=1, ,)",
+            (
+                "\nline 1: syntax error\n"
+                "-->1: modes(odd, maxtem=1, ,)\n"
+                "                           ^"
+            ),
+            id="two-trailing-commas-innerspace",
+        ),
+        pytest.param(
+            "modes(odd, maxtem=1,, )",
+            (
+                "\nline 1: syntax error\n"
+                "-->1: modes(odd, maxtem=1,, )\n"
+                "                          ^"
+            ),
+            id="two-trailing-commas-postspace",
+        ),
+        pytest.param(
+            "modes(odd, maxtem=1 , , )",
+            (
+                "\nline 1: syntax error\n"
+                "-->1: modes(odd, maxtem=1 , , )\n"
+                "                            ^"
+            ),
+            id="two-trailing-commas-preinnerpostspace",
+        ),
+        pytest.param(
+            "modes(odd, maxtem=1,,,,)",
+            (
+                "\nline 1: syntax error\n"
+                "-->1: modes(odd, maxtem=1,,,,)\n"
+                "                          ^"
+            ),
+            id="four-trailing-commas",
+        ),
+        pytest.param(
+            dedent_multiline(
+                """
+                modes(
+                    odd,
+                    maxtem=1,
+                    # comment
+                    ,
+                )
+                """
+            ),
+            (
+                "\nline 5: syntax error\n"
+                "   4:     # comment\n"
+                "-->5:     ,\n"
+                "          ^"
+            ),
+            id="two-trailing-commas-comment-multiline",
         ),
     ),
 )

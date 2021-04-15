@@ -10,6 +10,7 @@ from ..util import (
     EQUALS,
     LPAREN,
     RPAREN,
+    COMMENT,
 )
 
 
@@ -109,6 +110,139 @@ from ..util import (
                 ],
             ),
         ),
+        # Trailing comma.
+        pytest.param(
+            "fake_function(1,)",
+            KatFunction(
+                directive=NAME(1, 1, "fake_function"),
+                arguments=[NUMBER(1, 15, "1"),],
+                extra=[LPAREN(1, 14), COMMA(1, 16), RPAREN(1, 17),],
+            ),
+            id="single-line-trailing-comma-arg-nospace",
+        ),
+        pytest.param(
+            "fake_function(1 ,)",
+            KatFunction(
+                directive=NAME(1, 1, "fake_function"),
+                arguments=[NUMBER(1, 15, "1"),],
+                extra=[LPAREN(1, 14), SPACE(1, 16), COMMA(1, 17), RPAREN(1, 18),],
+            ),
+            id="single-line-trailing-comma-arg-prespace",
+        ),
+        pytest.param(
+            "fake_function(1, )",
+            KatFunction(
+                directive=NAME(1, 1, "fake_function"),
+                arguments=[NUMBER(1, 15, "1"),],
+                extra=[LPAREN(1, 14), COMMA(1, 16), SPACE(1, 17), RPAREN(1, 18),],
+            ),
+            id="single-line-trailing-comma-arg-postspace",
+        ),
+        pytest.param(
+            "fake_function(1 , )",
+            KatFunction(
+                directive=NAME(1, 1, "fake_function"),
+                arguments=[NUMBER(1, 15, "1"),],
+                extra=[
+                    LPAREN(1, 14),
+                    SPACE(1, 16),
+                    COMMA(1, 17),
+                    SPACE(1, 18),
+                    RPAREN(1, 19),
+                ],
+            ),
+            id="single-line-trailing-comma-arg-prepostspace",
+        ),
+        pytest.param(
+            "fake_function(a=1,)",
+            KatFunction(
+                directive=NAME(1, 1, "fake_function"),
+                arguments=[
+                    KatKwarg(
+                        key=NAME(1, 15, "a"),
+                        value=NUMBER(1, 17, "1"),
+                        extra=[EQUALS(1, 16)],
+                    ),
+                ],
+                extra=[LPAREN(1, 14), COMMA(1, 18), RPAREN(1, 19),],
+            ),
+            id="single-line-trailing-comma-kwarg-nospace",
+        ),
+        pytest.param(
+            "fake_function(a=1 ,)",
+            KatFunction(
+                directive=NAME(1, 1, "fake_function"),
+                arguments=[
+                    KatKwarg(
+                        key=NAME(1, 15, "a"),
+                        value=NUMBER(1, 17, "1"),
+                        extra=[EQUALS(1, 16)],
+                    ),
+                ],
+                extra=[LPAREN(1, 14), SPACE(1, 18), COMMA(1, 19), RPAREN(1, 20),],
+            ),
+            id="single-line-trailing-comma-kwarg-prespace",
+        ),
+        pytest.param(
+            "fake_function(a=1, )",
+            KatFunction(
+                directive=NAME(1, 1, "fake_function"),
+                arguments=[
+                    KatKwarg(
+                        key=NAME(1, 15, "a"),
+                        value=NUMBER(1, 17, "1"),
+                        extra=[EQUALS(1, 16)],
+                    ),
+                ],
+                extra=[LPAREN(1, 14), COMMA(1, 18), SPACE(1, 19), RPAREN(1, 20),],
+            ),
+            id="single-line-trailing-comma-kwarg-postspace",
+        ),
+        pytest.param(
+            "fake_function(a=1 , )",
+            KatFunction(
+                directive=NAME(1, 1, "fake_function"),
+                arguments=[
+                    KatKwarg(
+                        key=NAME(1, 15, "a"),
+                        value=NUMBER(1, 17, "1"),
+                        extra=[EQUALS(1, 16)],
+                    ),
+                ],
+                extra=[
+                    LPAREN(1, 14),
+                    SPACE(1, 18),
+                    COMMA(1, 19),
+                    SPACE(1, 20),
+                    RPAREN(1, 21),
+                ],
+            ),
+            id="single-line-trailing-comma-kwarg-prepostspace",
+        ),
+        pytest.param(
+            "fake_function(1, b=2 , )",
+            KatFunction(
+                directive=NAME(1, 1, "fake_function"),
+                arguments=[
+                    NUMBER(1, 15, "1"),
+                    KatKwarg(
+                        key=NAME(1, 18, "b"),
+                        value=NUMBER(1, 20, "2"),
+                        extra=[EQUALS(1, 19)],
+                    ),
+                ],
+                extra=[
+                    LPAREN(1, 14),
+                    COMMA(1, 16),
+                    SPACE(1, 17),
+                    SPACE(1, 21),
+                    COMMA(1, 22),
+                    SPACE(1, 23),
+                    RPAREN(1, 24),
+                ],
+            ),
+            id="single-line-trailing-comma-arg-kwarg-prepostspace",
+        ),
     ),
 )
 def test_single_line(parser, script, function):
@@ -194,6 +328,33 @@ def test_single_line(parser, script, function):
                     RPAREN(6, 1),
                 ],
             ),
+        ),
+        # Trailing comma.
+        pytest.param(
+            dedent_multiline(
+                """
+                fake_function(
+                    1,
+                    # 2,
+                )
+                """
+            ),
+            KatFunction(
+                directive=NAME(1, 1, "fake_function"),
+                arguments=[NUMBER(2, 5, "1")],
+                extra=[
+                    LPAREN(1, 14),
+                    NEWLINE(1, 15),
+                    SPACE(2, 1, 4),
+                    COMMA(2, 6),
+                    NEWLINE(2, 7),
+                    SPACE(3, 1, 4),
+                    COMMENT(3, 5, "# 2,"),
+                    NEWLINE(3, 9),
+                    RPAREN(4, 1),
+                ],
+            ),
+            id="multi-line-trailing-comma",
         ),
     ),
 )
