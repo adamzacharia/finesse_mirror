@@ -126,9 +126,9 @@ with :math:`A` as a real amplitude factor, :math:`B` a constant phase term and
 with :math:`m` the modulation index, :math:`\w_s` the signal frequency and
 :math:`\varphi_s` the phase as defined by ``fsig``. The modulation index will in general
 depend on the signal amplitude :math:`a_s` as given by ``fsig`` and also other
-parameters (see below). As mentioned in Section :ref:`trans+err`, the simple form for
-very small modulation indices (:math:`m \ll 1`) can be used: only the two sidebands of
-the first order are taken into account and the Bessel functions can be approximated by:
+parameters (see below). The simple form for very small modulation indices (:math:`m \ll
+1`) can be used: only the two sidebands of the first order are taken into account and
+the Bessel functions can be approximated by:
 
 .. math::
    \begin{array}{l}
@@ -279,10 +279,9 @@ Beam splitter
 
 When the signal frequency is applied to the beam splitter, the reflected light is
 modulated in phase. In fact, the same computations as for mirrors can be used for beam
-splitters. However, all distances have to be scaled by :math:`\cos(\alpha)` (see Section
-:ref:`coupling`). Again, only the reflected fields are changed by the modulation and the
-front side and back side modulation have different phases. The amplitude and phases
-compute to:
+splitters. However, all distances have to be scaled by :math:`\cos(\alpha)`. Again, only
+the reflected fields are changed by the modulation and the front side and back side
+modulation have different phases. The amplitude and phases compute to:
 
 .. math::
    \begin{aligned}
@@ -385,9 +384,8 @@ with sidebands
 Modulator
 ^^^^^^^^^
 
-Signal frequencies at a modulator are treated as 'phase noise'. See Section
-:ref:`phasenoise` for details. The electric field that leaves the modulator can be
-written as:
+Signal frequencies at a modulator are treated as 'phase noise'. The electric field that
+leaves the modulator can be written as:
 
 .. math::
    \begin{array}{rl}
