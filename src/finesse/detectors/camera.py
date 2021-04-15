@@ -141,17 +141,29 @@ class Image:
     def xlim(self):
         """The limits of the x coordinate data.
 
-        :getter: Returns a tuple of ``(xmin, xmax)``. Read-only.
+        :getter: Returns a tuple of ``(xmin, xmax)``.
+        :setter: Sets the x-axis limits.
         """
         return self._x[0], self._x[-1]
+
+    @xlim.setter
+    def xlim(self, value):
+        xl, xu = _check_limits(value)
+        self.__set_x_space(self.npts, xl, xu)
 
     @property
     def ylim(self):
         """The limits of the y coordinate data.
 
-        :getter: Returns a tuple of ``(ymin, ymax)``. Read-only.
+        :getter: Returns a tuple of ``(ymin, ymax)``.
+        :setter: Sets the y-axis limits.
         """
         return self._y[0], self._y[-1]
+
+    @ylim.setter
+    def ylim(self, value):
+        yl, yu = _check_limits(value)
+        self.__set_y_space(self.npts, yl, yu)
 
     @property
     def xdata(self):
@@ -353,12 +365,22 @@ class ScanLine:
 
         If :attr:`.ScanLine.direction` is 'x' then this will return ``None``.
 
-        :getter: Returns the x co-ordinate of the slice. Read-only.
+        :getter: Returns the x coordinate of the slice.
+        :setter: Sets the x coordinate of the slice.
         """
         if self.direction == "x":
             return None
 
         return self._x
+
+    @x.setter
+    def x(self, value):
+        if self.direction == "x":
+            raise RuntimeError(
+                "Cannot set x-position of scan line when the slice is in the x-axis."
+            )
+
+        self._x = float(value)
 
     @property
     def y(self):
@@ -366,12 +388,22 @@ class ScanLine:
 
         If :attr:`ScanLine.direction` is 'y' then this will return ``None``.
 
-        :getter: Returns the y co-ordinate of the slice. Read-only.
+        :getter: Returns the y coordinate of the slice.
+        :setter: Sets the y coordinate of the slice.
         """
         if self.direction == "y":
             return None
 
         return self._y
+
+    @y.setter
+    def y(self, value):
+        if self.direction == "y":
+            raise RuntimeError(
+                "Cannot set y-position of scan line when the slice is in the y-axis."
+            )
+
+        self._y = float(value)
 
     @property
     def xlim(self):
@@ -379,12 +411,21 @@ class ScanLine:
 
         If :attr:`ScanLine.direction` is 'y' then this will return ``None``.
 
-        :getter: Returns a tuple of ``(xmin, xmax)``. Read-only.
+        :getter: Returns a tuple of ``(xmin, xmax)``.
+        :setter: Sets the x-axis limits.
         """
         if self.direction == "y":
             return None
 
         return self._x[0], self._x[-1]
+
+    @xlim.setter
+    def xlim(self, value):
+        if self.direction == "y":
+            raise RuntimeError("Cannot set x-axis limits for scan line in the y-axis.")
+
+        xl, xu = _check_limits(value)
+        self.__set_ax_space(self.npts, xl, xu)
 
     @property
     def ylim(self):
@@ -392,12 +433,21 @@ class ScanLine:
 
         If :attr:`ScanLine.direction` is 'x' then this will return ``None``.
 
-        :getter: Returns a tuple of ``(ymin, ymax)``. Read-only.
+        :getter: Returns a tuple of ``(ymin, ymax)``.
+        :setter: Sets the y-axis limits.
         """
         if self.direction == "x":
             return None
 
         return self._y[0], self._y[-1]
+
+    @ylim.setter
+    def ylim(self, value):
+        if self.direction == "x":
+            raise RuntimeError("Cannot set y-axis limits for scan line in the x-axis.")
+
+        yl, yu = _check_limits(value)
+        self.__set_ax_space(self.npts, yl, yu)
 
     @property
     def xdata(self):
@@ -429,6 +479,11 @@ class ScanLine:
 
     @property
     def npts(self):
+        """Number of pixels in the scanning axis.
+
+        :getter: Returns the number of pixels in the slice axis.
+        :setter: Sets the number of pixels in the slice axis.
+        """
         if self.direction == "x":
             return self._x.shape[0]
 
