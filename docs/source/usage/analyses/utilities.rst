@@ -2,6 +2,8 @@
 Utilities
 =========
 
+.. kat:analysis:: change
+
 .. kat:analysis:: debug
 
 .. kat:analysis:: plot

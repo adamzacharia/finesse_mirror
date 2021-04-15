@@ -45,6 +45,8 @@ arg3=val3 ...``::
 
 Element definitions cannot span multiple lines.
 
+.. _function_syntax:
+
 Commands and analyses
 ---------------------
 
