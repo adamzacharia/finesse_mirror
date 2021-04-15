@@ -1,7 +1,7 @@
-"""Finesse syntax reference documentation extension.
+"""Finesse Sphinx extension.
 
-This provides the `kat:command`, `kat:element` and `kat:analysis` directives and indices for use in
-the documentation to document and cross-reference kat-script instructions.
+This provides the `kat:command`, `kat:element` and `kat:analysis` directives and indices
+for use in the documentation to document and cross-reference KatScript instructions.
 
 Loosely based on https://www.sphinx-doc.org/en/master/development/tutorials/recipe.html.
 
@@ -21,7 +21,7 @@ from numpydoc.docscrape_sphinx import get_doc_object
 from finesse.script.spec import KatSpec
 from finesse.script.generator import KatSyntaxUnparser
 
-__version__ = "0.5.0"
+__version__ = "0.6.0"
 
 _SPEC = KatSpec()
 _SYNTAXGEN = KatSyntaxUnparser()
@@ -33,7 +33,7 @@ def kat_syntax(adapter):
 
 
 class InstructionDirective(ObjectDescription, metaclass=abc.ABCMeta):
-    """A custom directive that describes a kat script instruction."""
+    """A custom directive that describes a KatScript instruction."""
 
     description = "Instruction"
 
@@ -60,20 +60,22 @@ class InstructionDirective(ObjectDescription, metaclass=abc.ABCMeta):
     def generate_docstring(self):
         """Generate the docstring for the object.
 
-        We could use numpydoc's mangle_docstrings for this, but that prints all sorts of extra stuff
-        that we don't want like class method signatures, so instead we do it manually.
+        We could use numpydoc's mangle_docstrings for this, but that prints all sorts of
+        extra stuff that we don't want like class method signatures, so instead we do it
+        manually.
 
-        We also have to build a list of source lines required by docutils' ViewList class manually,
-        so that error messages reported by Sphinx can reference the correct bad lines. In reality,
-        we don't bother finding the exact source lines for the parameters and instead just mark the
-        file and line 1. This results in error messages like:
+        We also have to build a list of source lines required by docutils' ViewList
+        class manually, so that error messages reported by Sphinx can reference the
+        correct bad lines. In reality, we don't bother finding the exact source lines
+        for the parameters and instead just mark the file and line 1. This results in
+        error messages like:
 
             thing.py:1: WARNING: py:class reference target not found: finesse.thing.MissingThing
 
-        When in reality the reference to `finesse.thing.MissingThing` probably occurs on a later
-        line of `locks.py`, not line 1. Figuring out source lines to match to generated
-        reStructuredText would be tricky and probably not worth it for such a minor aspect of the
-        documentation tooling.
+        When in reality the reference to `finesse.thing.MissingThing` probably occurs on
+        a later line of `locks.py`, not line 1. Figuring out source lines to match to
+        generated reStructuredText would be tricky and probably not worth it for such a
+        minor aspect of the documentation tooling.
         """
         # The source file and line mapping (used to report errors with the source text).
         source = getabsfile(self.adapter.call_signature_type)
@@ -87,8 +89,8 @@ class InstructionDirective(ObjectDescription, metaclass=abc.ABCMeta):
                 if lineno is not None:
                     this_lineno = lineno + i
                 else:
-                    # The line number was not provided, so assume it's at the top of the file (not
-                    # so nice, but meh).
+                    # The line number was not provided, so assume it's at the top of the
+                    # file (not so nice, but meh).
                     this_lineno = 0
 
                 items.append((source, this_lineno))
@@ -166,7 +168,9 @@ class InstructionDirective(ObjectDescription, metaclass=abc.ABCMeta):
 
         if "noindex" not in self.options:
             kat = self.env.get_domain("kat")
-            kat.add_instruction(self, sig)
+            # Add index entries for all aliases.
+            for alias in self.adapter.aliases:
+                kat.add_instruction(self, alias)
 
     def run(self):
         """Main content population method, called by docutils upon encountering the
@@ -177,8 +181,8 @@ class InstructionDirective(ObjectDescription, metaclass=abc.ABCMeta):
         lines, items = self.generate_docstring()
         view_list = ViewList(lines, items=items, parent=self.content.parent)
 
-        # Prepend the generated documentation to the existing content, i.e. the content that was
-        # written directly into the directive body.
+        # Prepend the generated documentation to the existing content, i.e. the content
+        # that was written directly into the directive body.
         self.content = view_list + self.content
 
         return super().run()
@@ -214,8 +218,8 @@ class KatIndex(Index, metaclass=abc.ABCMeta):
         instructions = self.domain.get_objects()
         instructions = sorted(instructions, key=lambda instruction: instruction[0])
 
-        # Generate the expected output, shown below, from the above using the first letter of the
-        # recipe as a key to group thing.
+        # Generate the expected output, shown below, from the above using the first
+        # letter of the recipe as a key to group thing.
         #
         # name, subtype, docname, anchor, extra, qualifier, description
         for name, dispname, typ, docname, anchor, _ in instructions:
@@ -225,6 +229,7 @@ class KatIndex(Index, metaclass=abc.ABCMeta):
             display_name = self.format_display_name(dispname)
             description = typ
 
+            # The key is the index (in this case, the first character).
             content[display_name[0].lower()].append(
                 (display_name, 0, docname, anchor, docname, "", description)
             )
@@ -294,23 +299,25 @@ class KatDomain(Domain):
         yield from self.data["instructions"]
 
     def resolve_xref(self, env, fromdocname, builder, typ, target, node, contnode):
+        # Match the specified reference to an alias of the available kat script
+        # directives.
         if typ == "command":
             match = [
                 (docname, anchor)
                 for name, sig, otyp, docname, anchor, prio in self.get_objects()
-                if (otyp == "Command" and sig == target)
+                if (otyp == "Command" and target in _SPEC.commands[sig].aliases)
             ]
         elif typ == "element":
             match = [
                 (docname, anchor)
                 for name, sig, otyp, docname, anchor, prio in self.get_objects()
-                if (otyp == "Element" and sig == target)
+                if (otyp == "Element" and target in _SPEC.elements[sig].aliases)
             ]
         elif typ == "analysis":
             match = [
                 (docname, anchor)
                 for name, sig, otyp, docname, anchor, prio in self.get_objects()
-                if (otyp == "Analysis" and sig == target)
+                if (otyp == "Analysis" and target in _SPEC.analyses[sig].aliases)
             ]
         else:
             match = []
