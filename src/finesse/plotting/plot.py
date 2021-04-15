@@ -1112,8 +1112,8 @@ class Plotter:
 
         .. note::
 
-            It is recommended to use this function with :func:`finesse.plotting.init`. This then
-            means that all figures produced by this function will use matplotlib rcParams
+            It is recommended to use this function with :func:`finesse.plotting.tools.init`. This
+            then means that all figures produced by this function will use matplotlib rcParams
             corresponding to the style selected.
 
             For example::
