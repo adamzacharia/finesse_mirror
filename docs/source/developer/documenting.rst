@@ -252,10 +252,10 @@ Where style guidance is undefined, conform first to the rules enforced by `doc8
 Line length
 -----------
 
-Maximum 88 characters. This is consistent with the rules for Python code, set by Black.
-This limit isn't just for aesthetics in your IDE: code blocks in documentation pages
-with longer lines will overflow the visible page and create irritating horizontal scroll
-bars.
+Try to stick to a maximum of 88 characters. This is consistent with the rules for Python
+code, set by Black. This limit isn't just for aesthetics in your IDE: code blocks in
+documentation pages with longer lines will overflow the visible page and create
+irritating horizontal scroll bars.
 
 You may wish to create a ruler in your IDE to give a visual cue for this limit.
 
@@ -291,18 +291,23 @@ documentation should nevertheless ideally follow this convention:
 Grammar
 -------
 
-Use of US English is preferred, for consistency with the Python documentation; however,
-refactoring existing text just for the sake of changing English forms is discouraged.
-As with the Python documentation, consistency within a page is more important than
-global consistency.
-
-|Finesse| 3 should be referred to in the documentation simply as |Finesse|. Explicit
-inclusion of version numbers should only be made when referring to or comparing
-differences between |Finesse| 2 and 3.
-
 Use an affirmative, succinct tone. Concise is better than verbose. Users typically don't
 read whole pages of documentation but rather arrive at particular sections via links or
 search results.
+
+Use of US English is preferred, for consistency with the Python documentation; however,
+refactoring existing text just for the sake of changing English forms is discouraged -
+focus your efforts on something more fruitful. As with the Python documentation,
+consistency within a page or section is more important than global consistency.
+
+|Finesse| 3 should be referred to in the documentation simply as |Finesse|. Explicit
+inclusion of version numbers should only be made when referring to or comparing
+differences in behaviour.
+
+Core documentation should focus on explaining how |Finesse| 3 works, not how it's
+different to other tools or previous versions. Discussions of differences between
+|Finesse| 2 and 3 should be kept in relevant sections. It's fine however to include
+brief "see also" directives in |Finesse| 3 documentation pointing to such discussions.
 
 Capitalisation
 --------------
