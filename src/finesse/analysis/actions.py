@@ -908,7 +908,7 @@ class PropagateBeam(Action):
 class PropagateAstigmaticBeam(Action):
     """Propagation of a beam, in both planes, through a given path.
 
-    See :func:`.Model.propagate_beam_astig` for details.
+    See :meth:`.Model.propagate_beam_astig` for details.
     """
 
     def __init__(self, name="astig_propagation", **kwargs):
