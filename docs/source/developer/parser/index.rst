@@ -11,79 +11,187 @@ organisation.
 Introduction
 ************
 
-Starting from a text file, the parser has to create corresponding built-in Python and
-:mod:`.finesse` objects.
+Starting from a text file or string, the parser has to create corresponding
+:mod:`finesse` and Python objects.
 
-All KatScripts define the items for a single model. The commands within the script can
-represent elements such as ``mirror``, detectors such as ``pd``, functions such as
+KatScript is used to define the items for a single model. The commands within the script
+can represent elements such as ``mirror``, detectors such as ``pd``, functions such as
 ``maxtem``, analyses such as ``xaxis``, or comments and whitespace. Commands themselves
 may also contain expressions, and expressions may contain symbols. The parser has to
 handle all of these types of syntax.
 
-Parsing KatScript is more complicated than many other typical small
-application-specific languages due to the nature of the script and the way in which it
-is typically used. KatScript is a `declarative
-<https://en.wikipedia.org/wiki/Declarative_programming>`__ language, meaning that the
-order in which commands are defined should not influence the results; yet, because it
-has to create objects in Python - an `imperative
+Parsing KatScript is more complicated than many other typical small application-specific
+languages due to the nature of the script and the way in which it is typically used.
+KatScript is a `declarative <https://en.wikipedia.org/wiki/Declarative_programming>`__
+language, meaning that the order in which commands are defined should not influence the
+results; yet, because it has to create objects in Python - an `imperative
 <https://en.wikipedia.org/wiki/Imperative_programming>`__ language - the parser must
 figure out the correct order in which to create commands and expressions that might rely
 on those defined elsewhere. Another issue to handle arises from the requirement to be
 able to regenerate KatScript from a parsed model in a similar form to the original
 script that built the model. This need arises from the way that Finesse is typically
-used when building "base" scripts to represent gravitational wave detectors at their
-operating points. The process of constructing such scripts involves optimising
-particular aspects of the script sequentially, so the outputs from analyses are used to
-update the script before another aspect is optimised. The final script is then the form
-that is shared with end users who can then use the optimised script to study a
-particular behaviour of the interferometer at the operating point.
+used when building "base" scripts to represent gravitational wave detectors. The process
+of constructing such scripts involves optimising particular aspects of the script
+sequentially, where the outputs from analyses are used to update the script before
+another aspect is optimised. The final script is then the form that is shared with
+others who can then use the optimised script to study a particular behaviour of the
+interferometer at the operating point.
 
-KatScript grammar
-~~~~~~~~~~~~~~~~~
+Grammar
+*******
 
-KatScript is a simple declarative grammar supporting statements and arguments. Defined
-using `PEG syntax <https://en.wikipedia.org/wiki/Parsing_expression_grammar>`__, its
-grammar rules can be approximated by the following::
+KatScript is a declarative grammar supporting statements and arguments. The following
+sections contain a close approximation of the grammar rules in `EBNF notation
+<https://en.wikipedia.org/wiki/Extended_Backus%E2%80%93Naur_form>`__. When run, the
+parser starts at the :token:`~kat-grammar:start` rule and recursively reduces tokens
+until finished, backtracking if necessary.
 
-    start                   ← (script_line+ ENDMARKER) / ENDMARKER
-    script_line             ← (statement NEWLINE) / NEWLINE
-    statement               ← element / function
-    element                 ← (NAME empty+ NAME empty+ element_params) / (NAME empty+ NAME)
-    element_params          ← (element_value_list empty+ element_key_value_list)
-                              / element_value_list
-                              / element_key_value_list
-    element_value_list      ← (positional_value empty+ element_value_list)
-                              / positional_value
-    element_key_value_list  ← (element_key_value_list empty+ element_key_value_list) / key_value
-    function                ← (NAME '(' function_params? ')')
-    function_params         ← (function_value_list empty* ',' empty* function_key_value_list)
-                              / function_value_list
-                              / function_key_value_list
-    function_value_list     ← (positional_value empty* ',' empty* function_value_list)
-                              / positional_value
-    function_key_value_list ← (function_key_value_list empty* ',' empty* function_key_value_list)
-                              / key_value
-    positional_value        ← value !'='
-    value                   ← expr / function / array / NONE / BOOLEAN / STRING
-    key_value               ← NAME '=' value
-    expr                    ← (expr empty* ('+' / '-') empty* expr1) / expr1
-    expr1                   ← (expr1 empty* ('*' / '/' / '//') empty* expr2) / expr2
-    expr2                   ← (('+' / '-') expr2) / expr3
-    expr3                   ← (expr4 empty* '**' empty* expr2) / expr4
-    expr4                   ← ('(' expr ')') / function / array / NUMBER / NAME / REFERENCE
-    array                   ← '[' empty* array_values? empty* ']'
-    array_values            ← (array_value (empty* ',' empty* array_values)*)
-    array_value             ← expr / array / NONE / NUMBER / NAME / BOOLEAN / REFERENCE / STRING
-    empty                   ← WHITESPACE / COMMENT / NEWLINE
+.. note::
 
-The above is not an exact definition of KatScript; the real grammar is more complicated
-due to the way in which whitespace and errors are handled. It is sufficient however for
-the purpose of outlining the key rules.
+    The declarations below are not an exact definition of KatScript; the real grammar is
+    more complicated due to the way in which whitespace and errors are handled. It is
+    sufficient however for the purpose of outlining the key rules.
+
+Script
+======
+
+Scripts contain zero or more :token:`~kat-grammar:script_line` productions followed by
+an :token:`~kat-grammar:ENDMARKER` token.
+
+.. productionlist:: kat-grammar
+    start: (`script_line`+)? `ENDMARKER`
+    script_line: (`statement`)? `NEWLINE`
+
+Statements
+==========
+
+Statements are either element-like (space delimited) or function-like (comma delimited).
+Both have types but only elements have names.
+
+.. productionlist:: kat-grammar
+    statement: `element` | `function`
+
+Elements
+========
+
+Element statements are space-delimited and may not span multiple lines. They take the
+form ``myelement myname 1 2 3 d=4 e=5``.
+
+.. productionlist:: kat-grammar
+    element: `NAME` `empty`+ `NAME` (`empty`+ `element_params`)?
+    element_params: `element_value_list` `empty`+ `element_key_value_list`
+                  : | `element_value_list`
+                  : | `element_key_value_list`
+    element_value_list: `positional_value` (`empty`+ `element_value_list`)?
+    element_key_value_list: `key_value` (`empty`+ `element_key_value_list`)?
+
+Functions
+=========
+
+Function statements are comma-delimited, enclosed in brackets and may span multiple
+lines. They take the form ``myfunction(1, 2, 3, d=4, e=5)``.
+
+.. productionlist:: kat-grammar
+    function: `NAME` "(" `function_params`? ")"
+    function_params: `function_value_list` `empty`*
+                   : ("," `empty`* `function_key_value_list`)?
+    function_value_list: `positional_value` `empty`*
+                       : ("," `empty`* `function_value_list`)*
+    function_key_value_list: `key_value` `empty`*
+                           : ("," `empty`* `function_key_value_list`)?
+
+Parameters
+==========
+
+Parameters can be positional (simply a value) or keyword (a key, an equals sign, and a
+value).
+
+.. productionlist:: kat-grammar
+    positional_value: `value` !"="
+    value: `expr` | `function` | `array` | `NONE` | `BOOLEAN` | `STRING`
+    key_value: `NAME` "=" `value`
+
+Expressions
+===========
+
+Expressions can be unary (e.g. ``-1``) or binary (e.g. ``1+2``). Standard `operator
+precedence <https://en.wikipedia.org/wiki/Order_of_operations>`__ is baked in to the
+rules by the way in which they are separated and referenced by each other.
+
+.. note::
+
+    In practice, there are additional aspects to these rules to match
+    :token:`~kat-grammar:empty` productions between terms of the expressions if it is in
+    a context that allows it (e.g. a parenthesised expression or
+    :token:`~kat-grammar:function`).
+
+.. productionlist:: kat-grammar
+    expr: (`expr` ("+" | "-"))? `expr1`
+    expr1: (`expr1` ("*" | "/" | "//"))? `expr2`
+    expr2: ("+" | "-") `expr2` | `expr3`
+    expr3: `expr4` ("**" `expr2`)?
+    expr4: "(" `expr` ")" | `function` | `array` | `NUMBER` | `NAME` | `REFERENCE`
+
+Arrays
+======
+
+Arrays are comma-delimited :class:`lists <list>` of :token:`values <kat-grammar:value>`
+or :token:`arrays <kat-grammar:array>` contained within brackets (``[...]``).
+*Numerical* arrays are created with type :class:`numpy.ndarray` when a standard
+:token:`~kat-grammar:array` is contained within an expression.
+
+.. productionlist:: kat-grammar
+    array: "[" `empty`* `array_values`? `empty`* "]"
+    array_values: `array_value` (`empty`* "," `empty`* `array_values`)*
+    array_value: `expr` | `array` | `NONE` | `NUMBER` | `NAME` | `BOOLEAN`
+               : | `REFERENCE` | `STRING`
+
+Empty
+=====
+
+Emptiness can be represented by whitespace, comments or newlines. Emptiness is sometimes
+important (e.g. between parameters of an :token:`~kat-grammar:element`), sometimes not
+(e.g. between parameters of a :token:`~kat-grammar:function`).
+
+.. productionlist:: kat-grammar
+    empty: `WHITESPACE` | `COMMENT` | `NEWLINE`
+
+Tokens
+======
+
+Tokens are matched using regular expressions, as shown below. The matching is pretty
+simple except for :token:`numbers <kat-grammar:NUMBER>`. Numbers may be integer, float,
+imaginary or scientific, and may contain SI prefices such as `k`. Scientific forms
+cannot also use SI prefices. Number tokens are *not* tokenised with signs. Such unary
+operations are matched as expressions and eventually converted into functions in a later
+stage. Similarly, complex numbers are actually represented by two expressions (the real
+and imaginary parts) and a binary operator (``+`` or ``-``), built by the parser into
+functions. The number matching regular expression is particularly huge; see
+:data:`finesse.script.tokens.NUMBER` for the full form.
+
+.. note::
+
+    The :token:`~kat-grammar:ENDMARKER` entry below is a *meta* token which has no
+    representation in string form. It is used by the tokeniser to indicate the end of
+    the current file.
+
+.. productionlist:: kat-grammar
+    NAME: [a-zA-Z_][a-zA-Z0-9_.]*
+    REFERENCE: &[a-zA-Z_][a-zA-Z0-9_.]*
+    NUMBER: (see text)
+    STRING: '[^\n'\\]*(?:\\.[^\n'\\]*)*'|"[^\n"\\]*(?:\\.[^\n"\\]*)*"
+    BOOLEAN: true|True|false|False
+    NONE: none|None
+    WHITESPACE: [ \f\t]+
+    COMMENT: #[^\r\n]*
+    NEWLINE: \r?\n+
+    ENDMARKER: (see note)
+
 
 The parsing toolchain
-~~~~~~~~~~~~~~~~~~~~~
+*********************
 
-.. note:: Terminology
+.. note::
 
     While the process of converting some script into machine code is typically called
     "parsing", parsing is strictly just one part of the toolchain. A typical "parser"
@@ -103,24 +211,16 @@ In the documentation below, tokens of a particular type are referred to using up
 such as ``NUMBER`` to distinguish them from parsed productions such as ``expr``
 (expression).
 
-Tokeniser *********
+Tokeniser
+=========
 
 The available KatScript token types are defined in ``src/finesse/script/tokens.py``
 using regular expressions. Text may match multiple token types, but the order in which
 they are defined in the overall regular expression that is built from the individual
 token expressions in ``src/finesse/script/tokens.py`` determines the matching priority.
 
-``NUMBER`` ~~~~~~~~~~
-
-Numbers may be integer, float, imaginary, scientific, and may contain SI prefices such
-as `k`. Scientific forms cannot also use SI prefices. Number tokens are *not* tokenised
-with signs. Such `unary` operators are parsed together with tokens into functions in the
-parsing stage. Similarly, complex numbers are actually represented by two tokens (the
-real and imaginary parts) and a binary operator (``+`` or ``-``), built by the parser
-into functions.
-
 Parser
-******
+======
 
 The parser reads the token stream until exhausted and attempts to reduce them to
 `productions`, which are containers representing particular rules in KatScript grammar.
@@ -210,7 +310,7 @@ an error message:
         print(err)
 
 Compiler
-********
+========
 
 *This section frequently shows the results of building KatScript into graphs, so we'll
 define a convenience function to let us see them:*

@@ -31,8 +31,8 @@ See the :ref:`CLI docs <cli>` for more information.
 Option 2: call :func:`finesse.configure <finesse.config.configure>`
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-The function :func:`~finesse.configure` can be imported from :mod:`finesse` and used to
-set the printed log level::
+The function :func:`~finesse.config.configure` can be imported from :mod:`finesse` and
+used to set the printed log level::
 
     from finesse import configure
 
@@ -46,7 +46,7 @@ displayed.
 Option 3: wrap your code in a :func:`logs <finesse.utilities.misc.logs>` context
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-The context manager :func:`finesse.utilities.logs` provides a quick way to turn on
+The context manager :func:`~finesse.utilities.misc.logs` provides a quick way to turn on
 verbose logging for a small block of code::
 
     from finesse import Model
@@ -82,8 +82,6 @@ information, see for instance this `Python logging guide
 
 Filtering log channels
 ----------------------
-
-.. seealso:: :ref:`cli/Filtering log channels`
 
 You may wish to exclude a particular channel from being displayed by the logging system.
 You can do this by passing a list of channels to be excluded to the `log_exclude`

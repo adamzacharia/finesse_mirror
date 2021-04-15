@@ -1,4 +1,4 @@
-.. include:: ../../defs.hrst
+.. include:: /defs.hrst
 .. _example8:
 
 Example 8 - Optical Spring
@@ -32,7 +32,7 @@ The |Finesse| Model
     # The cavity
     m Min R=0.9937 L=0
     s scav Min.p2 Mend.p1 L=1
-    m Mend R=1 L=0 phi=-0.048  # Roughly 40kHz detuning 
+    m Mend R=1 L=0 phi=-0.048  # Roughly 40kHz detuning
 
     # Suspend mirrors on pendula
     pendulum sus1 Min.mech mass=0.25 fz=1 Qz=1000

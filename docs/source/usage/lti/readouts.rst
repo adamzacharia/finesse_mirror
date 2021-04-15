@@ -1,4 +1,4 @@
-.. include:: ../../defs.hrst
+.. include:: /defs.hrst
 
 Using ``Readout`` and the ``frequency_response`` action
 ********************************************************

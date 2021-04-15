@@ -75,13 +75,19 @@ def parse_legacy(text, model=None, ignored_blocks=None):
     -------
     :class:`.Model`
         The parsed model.
+
+    Raises
+    ------
+    NotImplementedError
+        If `model` contains any non-default elements. Parsing into existing models is
+        unsupported.
     """
     from .legacy import KatParser
 
     if model:
         # Newly-created models contain an fsig, so we need to account for that
         if len(model.elements) > 1:
-            raise ValueError(
+            raise NotImplementedError(
                 "Legacy parsing of extra commands with an existing model is "
                 "unsupported. Please switch to the new syntax, or only call "
                 "'parse_legacy' on a complete kat file."
@@ -111,13 +117,19 @@ def parse_legacy_file(path, model=None, ignored_blocks=None):
     -------
     :class:`.Model`
         The parsed model.
+
+    Raises
+    ------
+    NotImplementedError
+        If `model` contains any non-default elements. Parsing into existing models is
+        unsupported.
     """
     from .legacy import KatParser
 
     if model:
         # Newly-created models contain an fsig, so we need to account for that
         if len(model.elements) > 1:
-            raise ValueError(
+            raise NotImplementedError(
                 "Legacy parsing of extra commands with an existing model is "
                 "unsupported. Please switch to the new syntax, or only call "
                 "'parse_legacy' on a complete kat file."
@@ -147,7 +159,7 @@ def unparse(model):
     return unbuilder.unbuild(model)
 
 
-def unparse_file(path, model, **kwargs):
+def unparse_file(path, model):
     """Serialise a model to kat script in a file.
 
     Parameters

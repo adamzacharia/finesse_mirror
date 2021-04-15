@@ -1,13 +1,11 @@
 .. _migration:
 
-.. seealso:: :ref:`recipes` for common recipes with Finesse 3.
+Migrating from Pykat + Finesse 2
+--------------------------------
 
-Migrating from PyKat + Finesse 2
----------------------------------
-
-Many of the features from PyKat have been integrated directly into Finesse 3 and in some
+Many of the features from Pykat have been integrated directly into Finesse 3 and in some
 cases, expanded. This leads to some important difference in the usual recipes to produce
-an interferometer and start modeling, which are summarized below.
+an interferometer and start modelling, which are summarized below.
 
 Creating a model
 ****************
@@ -99,10 +97,43 @@ output field at each side of the mirror.
 
 .. seealso:: See :ref:`ports` for more details.
 
+Inline expressions
+******************
+
+In |Finesse| 3, expressions and functions can be specified inside parameter definitions.
+This removes the need for the ``func`` command::
+
+    m m2 R=&m1.R*0.5 T=1-&m1.R*0.5 phi=cos(&l1.P/10)
+
+Variables, constants and references
+***********************************
+
+In |Finesse| 2, in order to make a parameter of one component track another, a
+combination of `set` and `put` commands would have to be used::
+
+    m m1 0.99 0.01 0 n1 n2
+    m m2 0.5 0.5 0 n3 n4
+
+    set refl m1 R
+    set trans m1 T
+    put m2 R $refl
+    put m2 T $trans
+
+In |Finesse| 3, we can take references to a parameter by prefixing it with an ampersand
+(`&`), transforming the above into::
+
+    m m1 0.99 0.01
+    m m2 R=&m1.R T=&m1.T
+
+.. seealso::
+
+    See :ref:`example_locking` an example of locking a Fabry-Perot cavity in |Finesse|
+    3.
+
 Running a model
 ***************
 
-Similar to PyKat, models can be run by calling the :meth:`~.Model.run` method on the
+Similar to Pykat, models can be run by calling the :meth:`~.Model.run` method on the
 model object. As before, this produces an output object, which can be plotted.
 
 .. jupyter-execute::

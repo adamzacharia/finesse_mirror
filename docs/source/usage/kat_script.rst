@@ -1,83 +1,84 @@
 .. include:: /defs.hrst
 
-.. seealso:: See :ref:`migration` for a quick overview on the differences between Finesse2 and Finesse3, including a summary of syntax changes.
-
 .. _syntax:
 
 KatScript
 =========
 
-Finesse 3's `kat` syntax is broadly similar in style to that seen in Finesse 2, however
-there are many changes to the details. Here we show the changes made in the new syntax,
-along with usage examples.
+|Finesse| includes a built-in definition language called KatScript that provides an
+alternative way to build models without using the Python :term:`API`. It is concise,
+simple, and easy to use.
 
-Supported :ref:`elements`, :ref:`commands` and :ref:`analyses` are described in their
-corresponding sections. There are also :ref:`command <kat-commandindex>`, :ref:`element
-<kat-elementindex>` and :ref:`analysis <kat-analysisindex>` indices for quick reference.
+Supported :ref:`elements <elements>`, :ref:`commands <commands>` and :ref:`analyses
+<analyses>` are described in their corresponding sections. There are also :ref:`command
+<kat-commandindex>`, :ref:`element <kat-elementindex>` and :ref:`analysis
+<kat-analysisindex>` indices for quick reference.
 
 .. hint::
 
-    |Finesse| 2's :ref:`most common syntax <legacy_syntax>` is also supported via a
-    legacy parser.
+    KatScript in |Finesse| 3 is different to that of |Finesse| 2, however the :ref:`most
+    common syntax <legacy_syntax>` is also supported via a separate legacy parser. There
+    is also a :ref:`migration guide <migration>`.
 
-Components
-----------
+Components and detectors
+------------------------
 
-Component definitions now mirror their Python constructor signatures for the most part.
-Both positional and keyword arguments are supported. Additionally, any components which
-had shortened names in Finesse 2 syntax (e.g. `m` for :kat:element:`mirror`) can now
-also be created via the full name of the component. For example::
+Component and detector definitions, collectively referred to as `elements`, mirror their
+Python API signatures for the most part. Both positional and keyword arguments are
+supported. Elements can be referred to using either their full name or an abbreviated
+short form. They are defined using syntax of the form ``element name arg1 arg2
+arg3=val3 ...``::
 
-    # Old-style definition with positional arguments: a mirror named "m1" with
+    # Definition with positional arguments (Finesse 2 style): a mirror named "m1" with
     # reflectivity R=0.99 and transmissivity T=0.01.
     m m1 0.99 0.01
 
-    # New-style definition with keyword arguments.
+    # Definition with keyword arguments.
     # Note that only two of "R", "T" and "L" are required, and the third is calculated
     # from the first two. You can still specify all three, but they must all add up to
-    # 1. The old "m1" and "m2" components are gone.
+    # 1.
     mirror m2 R=0.99 T=0.01
 
     # You can mix positional and keyword arguments as long as they make sense. Like in
     # Python, positional arguments must always come before keyword arguments.
     m m4 1 0 Rc=[1, 1.1]  # Rcx and Rcy defined together.
 
+Element definitions cannot span multiple lines.
+
 Commands and analyses
 ---------------------
 
-Commands such as the Finesse 2 ``maxtem`` now use *function* syntax, in the form
-``command(arg1, arg2, ...)``::
+Commands set some special behaviour in the model. Analyses define one or more procedures
+to perform on the model defined in the script. Both commands and analyses are defined
+using syntax in the form ``command(arg1, arg2, ...)``::
 
-    # Old-style `maxtem` command.
-    maxtem 3
-
-    # New-style `modes` command used to set `maxtem`.
+    # Command used to set the higher order modes to simulate.
     modes(maxtem=3)
 
-    # You can specify more than just `maxtem` now, such as individual modes...
+    # The `modes` command supports various different types of input. You can for example
+    # specify individual modes...
     modes([[1, 0], [0, 1], [2, 0]])
 
-    # ...or even modes up to 10.
-    modes(10, "even")
+    # ...or odd modes up to 9.
+    modes("odd", maxtem=9)
 
-    # Whitespace and newlines don't matter inside the parentheses.
+The arguments inside the parentheses in command and analysis definitions can span across
+multiple lines, and may contain comments::
+
     modes(
         "even",
-        10
+        # Set maximum mode.
+        maxtem=10
     )
 
-All directives that aren't named elements (components and detectors) are now functions.
-Functions can contain other functions, so you can build arbitrarily nested analyses
-rather than being limited to Finesse 2's single `xaxis` command::
+Some analyses can contain other analyses; this is used for example to build a set of
+nested procedures to perform on the model::
 
-    # Old-style xaxis command.
-    xaxis m1 phi lin 0 10k 500
-
-    # New-style xaxis function.
+    # Xaxis function to perform a linear sweep over the value of m1.phi.
     xaxis(m1.phi, lin, 0, 10k, 500)
 
-    # Nested action tree.
-    parallel(
+    # A nested action tree.
+    series(
         # First sweep m1.R...
         xaxis(m1.R, lin, 0, 1, 10),
         # ...then L0.P.
@@ -87,11 +88,11 @@ rather than being limited to Finesse 2's single `xaxis` command::
 Ports and nodes
 ---------------
 
-Users of Finesse 2 may have noticed that none of the example component definitions above
-mention which nodes they are connected to. This is due to a reworking of the node system
-in Finesse 2; components now own 'ports', which are similar to nodes in Finesse 2. These
-can be accessed directly via the component, eliminating the need to give them specific
-names. For a full explanation, see :ref:`ports`. Some brief examples are shown below::
+Some components define `ports` which act as reference points in the model to which
+detectors and other components may be connected or certain properties such as beam sizes
+may be defined. Ports themselves contain `nodes` which provide access to the underlying
+directions. For a full explanation, see :ref:`ports`. Some brief examples are shown
+below::
 
     # Spaces connect directly to component's ports.
     l l1 P=1
@@ -105,42 +106,50 @@ names. For a full explanation, see :ref:`ports`. Some brief examples are shown b
     pd circ m2.p1.i  # Incoming beam at port p1
     pd trans m2.p2.o  # Outgoing beam at port p2
 
-Variables, constants and references
------------------------------------
+Paths
+-----
 
-In Finesse 2, in order to make a parameter of one component track another, a combination
-of `set` and `put` commands would have to be used::
+Elements and their attributes and parameters can be addressed elsewhere in models using
+their `path`. Elements are simply referred to by their name; for example, a
+:kat:element:`mirror` named `m1` has path ``m1``. Attribute and parameter paths are
+formed by combining their owner's path with the attribute or parameter name, separated
+by a ``.``; for example, a mirror's `phi` model parameter has path ``m1.phi``. Ports and
+nodes are also addressable this way: the mirror's first port has path ``m1.p1`` and the
+incoming node of that port has path ``m1.p1.i``. Commands and analyses do not have names
+and can thus not be addressed this way.
 
-    m m1 0.99 0.01 0 n1 n2
-    m m2 0.5 0.5 0 n3 n4
+Paths are mainly useful when specifying spaces, detectors and analyses. Spaces can be
+used to connect components by referring to the paths of their ports::
 
-    set refl m1 R
-    set trans m1 T
-    put m2 R $refl
-    put m2 T $trans
+    m m1 R=0.99 T=0.01
+    m m2 R=0.99 T=0.01
+    s s1 m1.p2 m2.p1 L=10  # Connect port 2 of m1 to port 1 of m2.
 
-In Finesse 3, we can take references to a parameter by prefixing it with an ampersand
-(`&`), transforming the above into::
+Detectors can "look at" a particular port or node in a model::
 
-    m m1 0.99 0.01
-    m m2 R=&m1.R T=&m1.T
+    l l1 P=10
+    m m1 R=0.99 T=0.01
+    s s1 l1.p1 m1.p1
+    pd pd1 m1.p1.i  # Look at the power incident on m1.
 
-.. seealso:: See :ref:`example_locking` an example of locking a Fabry Perot cavity in Finesse3.
+Certain :ref:`analyses <analyses>` can sweep model parameters::
 
-Expressions
------------
+    l l1 P=1
+    m m1 R=0.99 T=0.01
+    m m2 R=0.99 T=0.01
+    s s1 m1.p2 m2.p1 L=10
+    xaxis(l1.P, lin, 0, 10, 100)  # Sweep l1's power from 0 to 10 W over 100 points.
 
-Finesse 3 introduces support for arbitrary inline expressions::
+Expressions and references
+--------------------------
+
+Parameter values can contain expressions::
 
     m m2 R=0.5 T=0.5 phi=cos(2*pi)
 
-Parameters can be used in arbitrary expressions, removing the need for the `func`
-command from Finesse 2::
-
-    m m2 R=&m1.R*0.5 T=1-&m1.R*0.5 phi=cos(&l1.P/10)
-
-In top level KatScript, expression operators cannot be surrounded by spaces; however,
-this is allowed when the expression is enclosed in parentheses::
+When used in element definitions, expressions cannot contain spaces. Spaces are allowed
+when the expression is enclosed in parentheses, either inside a function or
+parentheses::
 
     # NOT allowed:
     l l2 P=&l1.P / 10
@@ -150,6 +159,9 @@ this is allowed when the expression is enclosed in parentheses::
 
     # Functions also work:
     l l2 P=cos(&l1.P / 10)
+
+Supported operators
+~~~~~~~~~~~~~~~~~~~
 
 The following operators are supported:
 
@@ -163,6 +175,9 @@ Operator  Description
 ``//``    Floor division
 ``**``    Exponentiation
 ========  ==============
+
+Supported expression functions
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 The following mathematical functions are supported:
 
@@ -191,6 +206,31 @@ Functions that require multiple arguments (currently only `arctan2`) should have
 arguments separated by a comma::
 
     arctan2(1, 0)
+
+References
+~~~~~~~~~~
+
+Expressions in KatScript can make references to model parameters by prefixing the
+parameter's address with an ampersand (``&``). This allows the value of the target model
+parameter to be used inside expressions. Since expressions can themselves be the value
+of other model parameters, this lets model parameters be linked::
+
+    m m1 0.99 0.01
+    m m2 R=&m1.R T=&m1.T  # m2's R and T parameters take their values from those of m1.
+
+References can be included within larger expressions::
+
+    l l1 P=1
+    l l2 P=2*&l1.P  # Set l2's power to twice that of l1.
+
+References can also refer to other parameters within the same element::
+
+    m m1 R=1-&m1.T T=0.01  # Set R to ensure R + T = 1.
+
+Model parameter values containing references (either directly or via expressions) get
+updated on each step of simulations, allowing for a single axis sweep to update many
+parameters indirectly. This is a powerful feature of KatScript, allowing for compact
+descriptions of complex models.
 
 Keywords
 --------

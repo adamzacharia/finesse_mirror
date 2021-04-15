@@ -3,20 +3,24 @@
 Basic usage of ports and nodes
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-All components in |Finesse| 3 that can be connected together have various :class:`.Port`s associated with them, which in turn
-contain :class:`.Node` objects representing some optical, electrical, or mechanical state. Each state has a directionality associated with
-it: input, output, or bidirectional. Input nodes can only be connected to another output node, whereas bidirectional do not care.
-Every optical port has an input and output node, usually called `i` and `o`. Electrical ports usually
-just have a single input or output node.
+All components in |Finesse| 3 that can be connected together have various :class:`ports
+<finesse.components.node.Port>` associated with them, which in turn contain
+:class:`.Node` objects representing some optical, electrical, or mechanical state. Each
+state has a directionality associated with it: input, output, or bidirectional. Input
+nodes can only be connected to another output node, whereas bidirectional do not care.
+Every optical port has an input and output node, usually called `i` and `o`. Electrical
+ports usually just have a single input or output node.
 
-Mechanical ports have bidirectional nodes, but you cannot directly connect multiple mechanical components together as of |Finesse| 3 alpha.
-Additional mechanical features may be added in a later version.
+Mechanical ports have bidirectional nodes, but you cannot directly connect multiple
+mechanical components together as of |Finesse| 3 alpha. Additional mechanical features
+may be added in a later version.
 
 Accessing ports
 ```````````````
 
-Ports of a component can be accessed via the component through the names that they were assigned during construction.
-For example, a :class:`.Mirror` has two ports (`p1` and `p2`) which can be grabbed directly:
+Ports of a component can be accessed via the component through the names that they were
+assigned during construction. For example, a :class:`.Mirror` has two ports (`p1` and
+`p2`) which can be grabbed directly:
 
 .. jupyter-kernel:: python3
     :id: ex1
@@ -42,9 +46,9 @@ You can also get a *read-only tuple* of all the ports available:
 What does a port contain?
 `````````````````````````
 
-In the example code below we show the main properties of a :class:`.Port` - namely its type, the
-nodes that it holds and the component that it is attached to (which is always a :class:`.Space`
-between different optical connections):
+In the example code below we show the main properties of a :class:`.Port` - namely its
+type, the nodes that it holds and the component that it is attached to (which is always
+a :class:`.Space` between different optical connections):
 
 .. jupyter-kernel:: python3
     :id: ex2
@@ -70,9 +74,9 @@ between different optical connections):
 Accessing nodes --- via a component
 ```````````````````````````````````
 
-Nodes can be accessed directly through components or via the :class:`.Model` instance that their
-owning component is associated with (see next section for details). To access all the nodes of a
-component:
+Nodes can be accessed directly through components or via the :class:`.Model` instance
+that their owning component is associated with (see next section for details). To access
+all the nodes of a component:
 
 .. jupyter-execute::
 
@@ -94,22 +98,22 @@ Get a single optical node of a component by its *direction*:
 Accessing nodes --- via the model
 `````````````````````````````````
 
-Nodes play an important role in the :class:`.Model` class as the :attr:`.Node.full_name` property
-forms the `node_type` of the underlying directed graph object (stored in :attr:`.Model.network`).
-Thus, we use Node instances to report on graph data as well as perform operations on this graph -
-see `the networkx DiGraph documentation
-<https://networkx.github.io/documentation/stable/reference/classes/digraph.html>`_ for details on
-these methods and attributes.
+Nodes play an important role in the :class:`.Model` class as the :attr:`.Node.full_name`
+property forms the `node_type` of the underlying directed graph object (stored in
+:attr:`.Model.network`). Thus, we use Node instances to report on graph data as well as
+perform operations on this graph - see `the networkx DiGraph documentation
+<https://networkx.github.io/documentation/stable/reference/classes/digraph.html>`_ for
+details on these methods and attributes.
 
-You can also access all the nodes of a given :class:`.NodeType` in a Model instance with (e.g. for
-optical nodes):
+You can also access all the nodes of a given :class:`.NodeType` in a Model instance with
+(e.g. for optical nodes):
 
 .. jupyter-execute::
 
     print(f"All optical nodes in model: {model.optical_nodes}")
 
-Node names are used as keys in the network of a Model to get data on the node itself and edges
-connected to the node:
+Node names are used as keys in the network of a Model to get data on the node itself and
+edges connected to the node:
 
 .. jupyter-execute::
 

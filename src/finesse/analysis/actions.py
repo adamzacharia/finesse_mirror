@@ -467,7 +467,8 @@ class StepParamND(Action):
             for p in params:
                 if p.value is None:
                     raise ValueError(
-                        f"Parameters being changed in a simulation must start with a float value not None. Change {repr(p)} to a float value.")
+                        f"Parameters being changed in a simulation must start with a float value not None. Change {repr(p)} to a float value."
+                    )
 
         memo["changing_parameters"].extend(self.parameters)
         if self.pre_step:
@@ -907,7 +908,7 @@ class PropagateBeam(Action):
 class PropagateAstigmaticBeam(Action):
     """Propagation of a beam, in both planes, through a given path.
 
-    See :func:`.propagate_beam_astig` for details.
+    See :func:`.Model.propagate_beam_astig` for details.
     """
 
     def __init__(self, name="astig_propagation", **kwargs):
@@ -1258,23 +1259,25 @@ class OptimiseRFReadoutPhaseDC(Action):
 
 
 class SensingMatrixDCSolution(BaseSolution):
-    """The raw sensing matrix information can be accessed using the
+    """Sensing matrix DC solution.
+
+    The raw sensing matrix information can be accessed using the
     `SensingMatrixDCSolution.out` member. This is a complex-valued array with dimensions
     (DOFs, Readouts), which are accessible via `SensingMatrixDCSolution.dofs` and
     `SensingMatrixDCSolution.readouts`.
 
-    A table can be printed using `SensingMatrixDCSolution.display`.
+    A table can be printed using :meth:`.SensingMatrixDCSolution.display`.
 
-    Polar plot can be generated usin `SensingMatrixDCSolution.plot`
+    Polar plot can be generated using :meth:`.SensingMatrixDCSolution.plot`
 
-    Printing `SensingMatrixDCSolution` will show an ASCII table of the data.
+    Printing :class:`.SensingMatrixDCSolution` will show an ASCII table of the data.
     """
 
     def display(self, dofs=None, readouts=None, tablefmt="html", floatfmt=".2G"):
         """Displays a HTML table of the sensing matrix.
 
-        Note
-        ----
+        Notes
+        -----
         Only works when called from an IPython environmeny with the `display`
         method available.
 
@@ -1328,8 +1331,8 @@ class SensingMatrixDCSolution(BaseSolution):
         Returns
         -------
         matrix : 2D numpy array, complex
-        dofs : list[str]
-        readouts: list[str]
+        dofs : list of :class:`str`
+        readouts: list of :class:`str`
         """
         from tabulate import tabulate
 

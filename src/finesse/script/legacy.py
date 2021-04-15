@@ -10,7 +10,7 @@ from sly import Lexer, Parser
 
 from .. import Model, analysis, components, constants, detectors, symbols, gaussian
 from ..frequency import Frequency
-from .base import BaseKatParser
+from ..utilities import opened_file
 
 LOGGER = logging.getLogger(__name__)
 
@@ -72,8 +72,69 @@ def get_model_element(model, element):
         raise KeyError(f"Element '{element}' not in model.")
 
 
-class KatParser(BaseKatParser):
+class KatParser:
     """Kat file lexer, parser and builder."""
+
+    def parse(self, text, model=None, **kwargs):
+        """Parse kat code into a model.
+
+        Parameters
+        ----------
+        text : str
+            String containing the kat code to be parsed.
+
+        model : :class:`.Model`, optional
+            Model object to add components to. If not specified, a new model will be
+            created.
+
+        ignored_blocks : list, optional
+            A list of names of ``FTBLOCK`` sections in the kat code to leave out of the
+            model; defaults to empty list.
+
+        Returns
+        -------
+        :class:`.Model`
+            The constructed model.
+
+        Raises
+        ------
+        :class:`.KatParserError`
+            If an error occurs during parsing or building.
+        """
+        if model is not None:
+            LOGGER.info(f"Parsing into existing model {model!r}.")
+        else:
+            model = Model()
+
+        return self._build(self._parse(text), model, **kwargs)
+
+    def parse_file(self, path, model=None, **kwargs):
+        """Parse kat code from a file into a model.
+
+        Parameters
+        ----------
+        path : str or :py:class:`io.FileIO`
+            The path or file object to read kat script from. If an open file object is
+            passed, it will be read from and left open. If a path is passed, it will be
+            opened, read from, then closed.
+
+        model : :class:`.Model`, optional
+            Model object to add components to. If not specified, a new model will be
+            created.
+
+        Other Parameters
+        ----------------
+        **kwargs
+            Keyword parameters supported by :meth:`.parse`.
+
+        Raises
+        ------
+        :class:`.KatParserError`
+            If an error occurs during parsing or building.
+        """
+        with opened_file(path, "r") as fobj:
+            LOGGER.info(f"Parsing kat script from {fobj.name}")
+            return self.parse(fobj.read(), model=model, **kwargs)
 
     def _parse(self, text):
         """Parses kat code into a model.
@@ -655,18 +716,16 @@ class KatParser(BaseKatParser):
                         comp.name,
                         node,
                         npts,
-                        direction,
-                        x=lim if direction == "x" else 0,
-                        y=lim if direction == "y" else 0,
+                        xlim=lim if direction == "x" else None,
+                        ylim=lim if direction == "y" else None,
                     )
                 else:
                     camera_replacement = detectors.FieldScanLine(
                         comp.name,
                         node,
                         npts,
-                        direction,
-                        x=lim if direction == "x" else 0,
-                        y=lim if direction == "y" else 0,
+                        xlim=lim if direction == "x" else None,
+                        ylim=lim if direction == "y" else None,
                         f=f,
                     )
                 model.add(camera_replacement)
@@ -763,8 +822,6 @@ class KatParser(BaseKatParser):
                                 x2axis["min"],
                                 x2axis["max"],
                                 x2axis["steps"],
-                                offset1=xaxis["offset"],
-                                offset2=x2axis["offset"],
                             )
                         )
                     elif isinstance(camera_replacement, detectors.camera.ScanLine):
@@ -815,9 +872,6 @@ class KatParser(BaseKatParser):
                                 x3axis["min"],
                                 x3axis["max"],
                                 x3axis["steps"],
-                                offset1=xaxis["offset"],
-                                offset2=x2axis["offset"],
-                                offset3=x3axis["offset"],
                             )
                         )
                     elif isinstance(camera_replacement, detectors.camera.ScanLine):
@@ -833,8 +887,6 @@ class KatParser(BaseKatParser):
                                 x3axis["min"],
                                 x3axis["max"],
                                 x3axis["steps"],
-                                offset1=x2axis["offset"],
-                                offset2=x3axis["offset"],
                             )
                         )
                     elif isinstance(camera_replacement, detectors.camera.Image):
@@ -906,9 +958,10 @@ class KatParser(BaseKatParser):
                                         component.name,
                                         component.node,
                                         npts,
-                                        camera_replacement.direction,
                                         camera_replacement.x,
                                         camera_replacement.y,
+                                        camera_replacement.xlim,
+                                        camera_replacement.ylim,
                                         component.f.value,
                                     )
                                 )
@@ -918,9 +971,10 @@ class KatParser(BaseKatParser):
                                         component.name,
                                         component.node,
                                         npts,
-                                        camera_replacement.direction,
                                         camera_replacement.x,
                                         camera_replacement.y,
+                                        camera_replacement.xlim,
+                                        camera_replacement.ylim,
                                     )
                                 )
 

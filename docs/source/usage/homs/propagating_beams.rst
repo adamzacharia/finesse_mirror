@@ -287,11 +287,11 @@ the ITM to BS:
 Symbolic beam propagation
 `````````````````````````
 
-The default behaviour of :func:`.propagate_beam` is to use the current values of each
-parameter, returning non-symbolic data in the :class:`.PropagationSolution` instance.
-Another way to use this function is to switch on the `symbolic` flag - resulting in
-symbolic expressions for all beam parameters, Gouy phases and ABCD matrices at each
-point in the solution.
+The default behaviour of :func:`~finesse.tracing.tools.propagate_beam` is to use the
+current values of each parameter, returning non-symbolic data in the
+:class:`.PropagationSolution` instance. Another way to use this function is to switch on
+the `symbolic` flag - resulting in symbolic expressions for all beam parameters, Gouy
+phases and ABCD matrices at each point in the solution.
 
 Using the example file from above again, we can simply call:
 

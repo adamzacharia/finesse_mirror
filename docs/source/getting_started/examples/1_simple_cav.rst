@@ -1,4 +1,4 @@
-.. include:: ../../defs.hrst
+.. include:: /defs.hrst
 .. _simple_example:
 
 Example 1 - Simple Cavity
@@ -66,10 +66,10 @@ code:
 
 Firstly, we call :func:`~.configure` with ``plotting=True``. This sets up some defaults
 for plotting styles, such as line colours and font size. Next, we create a new
-:class:`~.Model`, and then parse our KatScript (see :ref:`syntax` for more details on the
-syntax used). This creates a model of a Fabry-Perot cavity with a length of 1 metre and
-equal reflectivities on both the input mirror and end mirror. The input laser power is
-set to 1 W.
+:class:`~.Model`, and then parse our KatScript (see :ref:`syntax` for more details on
+the syntax used). This creates a model of a Fabry-Perot cavity with a length of 1 metre
+and equal reflectivities on both the input mirror and end mirror. The input laser power
+is set to 1 W.
 
 The last line isn't part of the model, but defines an :class:`~.Action` that will
 operate on the model. In this case it is an :class:`~.Xaxis`, which sweeps some
