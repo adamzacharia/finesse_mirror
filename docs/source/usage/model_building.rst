@@ -20,6 +20,8 @@ own tools or libraries around |Finesse|. Any feature in KatScript has an equival
 however not all features in |Finesse| are guaranteed to have an equivalent KatScript option. This will
 likely be true for newer or more complex features that users would only really use from a Python anyway. 
 
+The Python API section also details how you can interact with your model once it has been built. It allows
+you to easily amend and update the model and parameters.
 
 KatScript
 *********
