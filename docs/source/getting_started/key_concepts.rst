@@ -6,14 +6,14 @@
 Key Concepts
 ------------
 
-There are three distinct layers in the Finesse interaction that will be referred to
+There are three distinct layers in the |Finesse| interaction that will be referred to
 throughout this documentation:
 
 The Model
     a particular optical configuration or layout (see :mod:`finesse.model`)
 
 The Simulation
-    when a Finesse model is executed to generate a particular output (see
+    when a |Finesse| model is executed to generate a particular output (see
     :mod:`finesse.simulations`)
 
 The Solution

@@ -6,7 +6,7 @@
 |Finesse| 2 support
 ===================
 
-.. todo:: Guides on using Finesse 3 with legacy kat syntax via CLI and Python API
+.. todo:: Guides on using |Finesse| 3 with legacy kat syntax via CLI and Python API
 
 Supported legacy syntax
 =======================

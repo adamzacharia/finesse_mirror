@@ -1,3 +1,5 @@
+.. include:: ../../../defs.hrst
+
 Managing exceptions
 ~~~~~~~~~~~~~~~~~~~
 
@@ -17,7 +19,7 @@ destroyed all within the function scope. The function will then `return` the def
 return type value from the raised exception point - in this case, it would return a
 value of `0.0` if `x == 0.0`.
 
-There are two solutions to this problem, but in the Finesse Cython code we should only
+There are two solutions to this problem, but in the |Finesse| Cython code we should only
 use one of these solutions - this is detailed below. The other solution is to not
 declare a return type for any `cdef` function which can raise an exception, such that
 the return type is then `PyObject*`. This is not ideal, however, as it doesn't allow

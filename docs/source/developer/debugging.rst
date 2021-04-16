@@ -1,3 +1,5 @@
+.. include:: ../defs.hrst
+
 .. _debugging:
 
 Debugging Finesse
@@ -12,8 +14,8 @@ Compile Cython extensions with debug symbols
 --------------------------------------------
 
 Code is normally built without debug symbols. This provides a speed benefit but makes it
-harder to trace error locations. To build Finesse with debug symbols enabled, run ``make
-debug`` instead of just ``make`` in the root Finesse directory.
+harder to trace error locations. To build |Finesse| with debug symbols enabled, run
+``make debug`` instead of just ``make`` in the root |Finesse| directory.
 
 Run the code using a debugger
 -----------------------------

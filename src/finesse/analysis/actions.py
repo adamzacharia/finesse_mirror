@@ -1111,7 +1111,7 @@ class FrequencyResponse(Action):
             self.f = np.array(f.eval(), dtype=np.float64, copy=True)
 
         def process(x):
-            if type(x) is not str:
+            if not isinstance(x,(str, np.str_)):
                 return x.full_name
             return x
 

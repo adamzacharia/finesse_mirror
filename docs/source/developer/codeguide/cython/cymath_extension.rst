@@ -1,3 +1,5 @@
+.. include:: ../../../defs.hrst
+
 The ``finesse.cymath`` extension
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
@@ -7,7 +9,7 @@ Using fast mathematical routines
 The sub-module :mod:`.finesse.cymath` is a Cython extension containing external
 declarations from the C headers ``"math.h"`` and ``"complex.h"`` as well as C
 implemented functions defining common mathematical routines required for the various
-parts of Finesse. Where applicable, these methods are declared as ``cpdef`` such that
+parts of |Finesse|. Where applicable, these methods are declared as ``cpdef`` such that
 they can be used from other Cython extensions (as a fast C function call) and Python
 modules (as a slower Python function call). Note that it is only the function call
 overhead that is different for any ``cpdef`` function - the code inside is implemented

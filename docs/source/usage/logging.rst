@@ -19,8 +19,8 @@ give scripts maximum flexibility over how log messages are handled.
 
 In any case, you may still wish to control the *level* of the messages made visible by
 the logging system, such as to show `INFO` and/or `DEBUG` messages in addition to
-`WARNING` and `ERROR` messages. If you use Finesse via a script or notebook or terminal,
-you have three options:
+`WARNING` and `ERROR` messages. If you use |Finesse| via a script or notebook or
+terminal, you have three options:
 
 Option 1: use command line interface option
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
