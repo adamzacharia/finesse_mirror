@@ -10,21 +10,48 @@
     .wy-table-responsive {
         overflow: visible !important;
     }
-    
-    code.literal {
-        font-size: 100%;
-        color: #101010 !important;
-        color: #c01919 !important;
-        background-color: #f8f8f8 !important;
-        font-family: Consolas, "Andale Mono WT", "Andale Mono", "Lucida Console", "Lucida Sans Typewriter", "DejaVu Sans Mono", "Bitstream Vera Sans Mono", "Liberation Mono", "Nimbus Mono L", Monaco, "Courier New", Courier, monospace;
-        /*font-family: "Courier New", Courier, monospace;*/
-        font-style: initial !important;
-        font-weight: 500 !important;
-    }
-
-    /*
-    .wy-nav-content {
-    max-width: 1200px !important;
-    }
-    */
 }
+code.literal {
+    font-size: 100%;
+    color: #c01919 !important;
+    background-color: #f8f8f8 !important;
+    font-family: Consolas, "Andale Mono WT", "Andale Mono", "Lucida Console", "Lucida Sans Typewriter", "DejaVu Sans Mono", "Bitstream Vera Sans Mono", "Liberation Mono", "Nimbus Mono L", Monaco, "Courier New", Courier, monospace;
+    /*font-family: "Courier New", Courier, monospace;*/
+    font-style: initial !important;
+    font-weight: 500 !important;
+    white-space: normal !important;
+}
+
+.rst-content h1, h2, h3 {
+    margin-top: 8px !important;
+    margin-bottom: 8px !important;
+}
+
+.rst-content p {
+    margin-top: 0px !important;
+    margin-bottom: 8px !important;
+}
+
+.section ul, li {
+    margin-top: 2px !important;
+    margin-bottom: 2px !important;
+}
+
+.wy-menu-vertical li {
+    padding-top: 0px !important;
+    padding-bottom: 0px !important;
+}
+
+#search-results li {
+    margin-top: 2px;
+    margin-bottom: 2px;
+    padding-top: 2px !important;
+    padding-bottom: 2px !important;
+}
+
+/*
+.wy-nav-content {
+max-width: 1200px !important;
+}
+*/
+

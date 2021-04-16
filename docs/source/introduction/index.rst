@@ -2,8 +2,8 @@
 
 .. _intro:
 
-Introduction to |Finesse|
-=========================
+Introduction to Finesse
+=======================
 
 |Finesse| is a simulation program for interferometers.  The user can build any kind of
 virtual laser interferometer using the following components:

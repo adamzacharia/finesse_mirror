@@ -32,8 +32,8 @@ mentioned above. They allow a user to build custom analyses from simpler blocks 
 would have taken many lines of code in Pykat and |Finesse| 2. This page aims to
 introduce the basics of actions and how to start composing more complicated analyses.
 
-The ``xaxis`` and ``noxaxis`` action
-************************************
+The 'xaxis' and 'noxaxis' action
+********************************
 
 In |Finesse| 3 we have introduced the concept of an `analysis` that is to be performed
 on a model. An analysis can be simple or very complex. They are composed of single or
@@ -106,8 +106,8 @@ worthwhile referring to the documentation of each action and its solution to det
 how to use it. Broadly those solutions that generate data also contain helper functions
 such as `plot()` to quickly make standard plots.
 
-Analysis with multiple actions - ``series``
-*******************************************
+Analysis with multiple actions - 'series'
+*****************************************
 
 The real power now comes from being able to chain together multiple actions to perform
 in a single analysis. This enables us to run more complex simulations without having to
@@ -260,8 +260,8 @@ used. For example, running locks, optimising parameters, or finding the correcti
 operating point of an interferometer. Overall reducing the amount of times a model is
 copied is ideal as it is computationally expensive for larger models.
 
-Analysis with multiple actions - ``parallel``
-*********************************************
+Analysis with multiple actions - 'parallel'
+*******************************************
 
 .. note::
 

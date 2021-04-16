@@ -14,8 +14,8 @@ The primary function recommended for most beam propagation analyses is
 :func:`~finesse.tracing.tools.propagate_beam`, also callable from a model via
 :meth:`.Model.propagate_beam`.
 
-The :func:`~finesse.tracing.tools.propagate_beam` function
-``````````````````````````````````````````````````````````
+The 'finesse.tracing.tools.propagate_beam' function
+```````````````````````````````````````````````````
 
 As noted in the API documentation linked above, this function can take any optical path
 of a defined model and propagate an arbitrary beam from the start node to the end node
