@@ -242,12 +242,16 @@ cdef class TraceForest:
 
         # Make a flattened list of the overlapping tree combinations
         merged = list(chain.from_iterable(overlaps))
+        # and merge the column slices of these combinations to get
+        # the correct ordering before the operations below
+        merged = merged[::2] + merged[1::2]
+
         # From this, create a list of these unique trees with the order
         # reversed such that trees which were added first from the cavity
         # trace order will overwrite the branches of the later trees which
         # intersect with them. This then guarantees that the trace_order given
         # to TraceForest.plant will be preserved for overlapping cavities.
-        new_inner_order = list(reversed(dict.fromkeys(merged)))
+        new_inner_order = list(dict.fromkeys(reversed(merged)))
 
         # Remove the internal cavity trees which are present in this
         # overlapping trees container...
