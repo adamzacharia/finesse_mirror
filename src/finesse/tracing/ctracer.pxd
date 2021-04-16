@@ -18,6 +18,7 @@ cdef class TraceForest:
     cpdef void clear(self)
 
     cdef int _add_internal_cavity_trees(self, list cavities) except -1
+    cdef int _handle_overlapping_cavities(self) except -1
     cdef int _add_external_cavity_tree(self, object cav) except -1
     cdef int _add_gauss_tree(self, object gauss) except -1
 
@@ -133,6 +134,7 @@ cdef class TraceTree:
     cdef _get_last_input_nodes(self, list last_nodes)
     cpdef list get_last_input_nodes(self)
 
+    cpdef bint contains_node(self, object node)
     cpdef bint contains_space(self, object space)
 
     cdef __append_mirror_refl_coupling(self, list couplings)
@@ -148,8 +150,6 @@ cdef class TraceTree:
 
     cpdef trace_beam(self, dict trace, double lambda0, bint symmetric)
 
-
-cpdef bint any_node_in_subtrees(TraceTree tree, list nodes, bint include_opposite=?)
 
 cpdef TraceTree get_last_left_branch(TraceTree tree)
 

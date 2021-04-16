@@ -23,8 +23,9 @@ from finesse.cymath.math cimport float_eq
 cimport numpy as np
 import numpy as np
 
-import logging
 from copy import copy
+from itertools import chain
+import logging
 
 import networkx as nx
 
@@ -102,6 +103,10 @@ cdef class TraceForest:
         cavities = list(filter(lambda x: isinstance(x, Cavity), self.dependencies))
         self._add_internal_cavity_trees(cavities)
         LOGGER.debug("TraceForest with internal Cavity trees: %s", self)
+
+        # Handle ordering of internal cavity trees which overlap
+        self._handle_overlapping_cavities()
+        LOGGER.debug("TraceForest after overlapping cavities handled: %s", self)
 
         # Iterate through all dependencies by tracing order
         # and generate their associated trees
@@ -208,6 +213,48 @@ cdef class TraceForest:
             self.node_coverage.extend(cav.path.nodes_only)
             self.internal_cavity_nodes.extend(cav.path.nodes_only)
             self.N_trees += 1
+
+        return 0
+
+    cdef int _handle_overlapping_cavities(self) except -1:
+        cdef:
+            Py_ssize_t i, j
+            TraceTree tree1, tree2
+
+            list tree1_nodes = []
+            list overlaps = []
+
+        # Gather all the overlapping cavity combinations
+        for i in range(self.N_trees):
+            tree1 = self.forest[i]
+            tree1_nodes = []
+            _gather_nodes(tree1, tree1_nodes)
+            for j in range(i + 1, self.N_trees):
+                tree2 = self.forest[j]
+                for node in tree1_nodes:
+                    if tree2.contains_node(node):
+                        overlaps.append((tree1, tree2))
+                        break
+
+        # If there are no overlaps then nothing to do here
+        if not overlaps:
+            return 0
+
+        # Make a flattened list of the overlapping tree combinations
+        merged = list(chain.from_iterable(overlaps))
+        # From this, create a list of these unique trees with the order
+        # reversed such that trees which were added first from the cavity
+        # trace order will overwrite the branches of the later trees which
+        # intersect with them. This then guarantees that the trace_order given
+        # to TraceForest.plant will be preserved for overlapping cavities.
+        new_inner_order = list(reversed(dict.fromkeys(merged)))
+
+        # Remove the internal cavity trees which are present in this
+        # overlapping trees container...
+        self.forest = [tree for tree in self.forest if tree not in new_inner_order]
+        # ... and then add them back in the order as outlined above
+        for tree in new_inner_order:
+            self.forest.append(tree)
 
         return 0
 
@@ -893,46 +940,34 @@ cdef class TraceForest:
     cdef void trim(self):
         cdef:
             Py_ssize_t i, j
-            TraceTree itree, jtree
+            TraceTree tree1, tree2
 
-            list itree_nodes = []
+            list tree1_nodes = []
             set trees_to_remove = set()
 
-            list swaps = []
+        from finesse.components import Gauss
 
         for i in range(self.N_trees):
-            itree = self.forest[i]
-            itree_nodes.clear()
-            _gather_nodes(itree, itree_nodes)
+            tree1 = self.forest[i]
+            tree1_nodes = []
+            _gather_nodes(tree1, tree1_nodes)
 
             for j in range(i + 1, self.N_trees):
-                jtree = self.forest[j]
-                # jree is a cavity / gauss source ...
-                if jtree.is_source and type(itree.dependency) == type(jtree.dependency):
-                    # ... and starts from same node as itree
-                    # ... or contains a sub-tree of itree
-                    if (
-                        jtree.node == itree_nodes[0]
-                        or any_node_in_subtrees(jtree, itree_nodes, self.symmetric)
-                    ):
-                        # so don't trim anything, instead swap the tree
-                        # positions so that itree trace overwrites jtree
-                        # trace later on
-                        swaps.append((i, j))
+                tree2 = self.forest[j]
+                # Don't attempt to trim common nodes for internal cavity trees
+                if not tree2.is_source or isinstance(tree2.dependency, Gauss):
+                    # If any parts of tree2 overlap with tree1 then trim off
+                    # these branches of tree2 to ensure uniqueness of trees
+                    tree2.trim_at_nodes(tree1_nodes, self.symmetric)
 
-                else:
-                    jtree.trim_at_nodes(itree_nodes, self.symmetric)
-
-                    if not jtree.is_source:
-                        if jtree.left is None and jtree.right is None:
-                            trees_to_remove.add(jtree)
+                    if not tree2.is_source:
+                        # Tree has no branches left so can be removed entirely
+                        if tree2.left is None and tree2.right is None:
+                            trees_to_remove.add(tree2)
 
         for tree in trees_to_remove:
             self.forest.remove(tree)
             self.N_trees -= 1
-
-        for i, j in swaps:
-            self.forest[j], self.forest[i] = self.forest[i], self.forest[j]
 
     cpdef draw_by_dependency(self):
         """Draws the forest as a string representation.
@@ -1488,6 +1523,9 @@ cdef class TraceTree:
 
         return last_nodes
 
+    cpdef bint contains_node(self, object node):
+        return self.find_tree_at_node(node) is not None
+
     cpdef bint contains_space(self, object space):
         if not self.node.is_input:
             tspace = self.node.space
@@ -1657,22 +1695,6 @@ cdef void _gather_changing_sub_trees(TraceTree tree, list changing_trees):
         _gather_changing_sub_trees(ltree, changing_trees)
     if rtree is not None:
         _gather_changing_sub_trees(rtree, changing_trees)
-
-
-cpdef bint any_node_in_subtrees(TraceTree tree, list nodes, bint include_opposite=False):
-    if tree.left is not None:
-        if tree.left.node in nodes or (include_opposite and tree.left.node.opposite in nodes):
-            return True
-        else:
-            return any_node_in_subtrees(tree.left, nodes, include_opposite)
-
-    if tree.right is not None:
-        if tree.right.node in nodes or (include_opposite and tree.right.node.opposite in nodes):
-            return True
-        else:
-            return any_node_in_subtrees(tree.right, nodes, include_opposite)
-
-    return False
 
 
 cpdef TraceTree get_last_left_branch(TraceTree tree):
