@@ -41,7 +41,7 @@ class InstructionDirective(ObjectDescription, metaclass=abc.ABCMeta):
     required_arguments = 1
 
     # Compatibility setting with numpydoc's numpydoc_use_blockquotes.
-    USE_BLOCKQUOTES = True
+    USE_BLOCKQUOTES = False
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -100,14 +100,14 @@ class InstructionDirective(ObjectDescription, metaclass=abc.ABCMeta):
             add_text("\n")
 
             for pname, pdoc in params:
-                add_text(f"  **{pname}**")
-                add_text("\n")
+                add_text(f" ``{pname}``")
+                add_text(" :")
 
                 if pdoc:
                     if self.USE_BLOCKQUOTES:
                         add_text("\n")
 
-                    add_text(f"    {pdoc}")
+                    add_text(f" {pdoc}")
                     add_text("\n")
                 elif not pdoc:
                     # Empty definition.
@@ -139,20 +139,23 @@ class InstructionDirective(ObjectDescription, metaclass=abc.ABCMeta):
         add_text("\n\n")
 
         # Add syntax.
-        add_text(f":Syntax: `{kat_syntax(self.adapter)}`")
-        add_text("\n\n")
-
-        # Add parameters.
-        if required_params:
-            add_param_text("Required Parameters", required_params)
-        if optional_params:
-            add_param_text("Optional Parameters", optional_params)
+        add_text(f":Syntax: ``{kat_syntax(self.adapter)}``")
+        #add_text("\n\n")
 
         # Add aliases.
         if other_aliases:
-            alias_list = ", ".join([f"`{alias}`" for alias in other_aliases])
+            alias_list = ", ".join([f"``{alias}``" for alias in other_aliases])
             add_text(f":Aliases: {alias_list}")
-            add_text("\n\n")
+            #add_text("\n\n")
+
+        # Add parameters.
+        #if required_params or optional_params:
+        #    add_text("**Parameters**:\n\n")
+        if required_params:
+            add_param_text("Required", required_params)
+        if optional_params:
+            add_param_text("Optional", optional_params)
+
 
         return lines, items
 
@@ -185,6 +188,9 @@ class InstructionDirective(ObjectDescription, metaclass=abc.ABCMeta):
         # that was written directly into the directive body.
         self.content = view_list + self.content
 
+        if ":Aliases: `ad`" in view_list:        
+            print("-------------------------------------------------")
+            print(view_list)
         return super().run()
 
 
