@@ -1,8 +1,3 @@
-# """
-# Sub-module consisting of the :class:`.Simulation` for
-# performing specific executions of a :class:`.Model`.
-# """
-
 # import logging
 # import numpy as np
 # import re

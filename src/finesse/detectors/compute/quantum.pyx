@@ -898,15 +898,6 @@ cdef class QuantumNoiseDetectorWorkspace(DetectorWorkspace):
     cdef c_qnoised_output(self):
         """Computes the output of the quantum noise detector.
 
-        Parameters
-        ----------
-        sim : :class:`.Simulation`
-            The simulation object to probe.
-
-        carrier : :class:`.Simulation`, optional
-            The associated carrier object, if this is an audio
-            simulation.
-
         Returns
         -------
         np.complex128

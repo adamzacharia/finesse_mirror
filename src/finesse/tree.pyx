@@ -36,8 +36,9 @@ cdef class TreeNode:
 
         Notes
         -----
-        Cyclic networks are handled by :func:`networkx.dfs_tree`, so this method does
-        not need to detect and avoid such cycles.
+        Cyclic networks are handled by
+        :func:`networkx.algorithms.traversal.depth_first_search.dfs_tree`, so this method does not
+        need to detect and avoid such cycles.
 
         Parameters
         ----------
@@ -144,7 +145,7 @@ cdef class TreeNode:
         ----------
         fn_name : callable, optional
             Function to return the name of a :class:`.TreeNode` given the :class:`.TreeNode` itself.
-            Defaults to using :meth:`.TreeNode.name`.
+            Defaults to using :attr:`.TreeNode.name`.
 
         title : str, optional
             The tree title. If not specified, no title is printed.

@@ -64,7 +64,7 @@ def plot_nx_graph(
     Other Parameters
     ----------------
     kwargs
-        Anything else supported by :func:`networkx.draw`.
+        Anything else supported by :func:`networkx.drawing.nx_pylab.draw`.
 
     Raises
     ------

@@ -1,18 +1,20 @@
+.. include:: ../defs.hrst
+
 .. _migration:
 
 Migrating from Pykat + Finesse 2
 --------------------------------
 
-Many of the features from Pykat have been integrated directly into Finesse 3 and in some
-cases, expanded. This leads to some important difference in the usual recipes to produce
-an interferometer and start modelling, which are summarized below.
+Many of the features from Pykat have been integrated directly into |Finesse| 3 and in
+some cases, expanded. This leads to some important difference in the usual recipes to
+produce an interferometer and start modelling, which are summarized below.
 
 Creating a model
 ****************
 
 The ``pykat.finesse.Kat`` class has been replaced with the ``finesse.Model``. Since
-Finesse 2 style KatScript is not the primary way to build new models now, you also have
-to call ``parse_legacy`` to parse Finesse 2 style scripts. For example:
+|Finesse| 2 style KatScript is not the primary way to build new models now, you also
+have to call ``parse_legacy`` to parse |Finesse| 2 style scripts. For example:
 
 .. jupyter-execute::
 
@@ -33,10 +35,10 @@ to call ``parse_legacy`` to parse Finesse 2 style scripts. For example:
         """
     )
 
-There are two available functions for parsing Finesse 2 style KatScript:
+There are two available functions for parsing |Finesse| 2 style KatScript:
 :meth:`.Model.parse_legacy` and :meth:`.Model.parse_legacy_file`. There are also two
-similar functions for parsing the newer Finesse 3 style script :meth:`.Model.parse` and
-:meth:`.Model.parse_file`.
+similar functions for parsing the newer |Finesse| 3 style script :meth:`.Model.parse`
+and :meth:`.Model.parse_file`.
 
 .. warning::
 
@@ -46,11 +48,11 @@ similar functions for parsing the newer Finesse 3 style script :meth:`.Model.par
 Major syntax changes
 ********************
 
-There have been a number of syntax changes and improvements in Finesse 3. Instead of an
-object's optional attributes being defined via the ``attr`` command, it is now possible
-to define all attributes on the object definition line. This also means the numbered
-component types like ``m1``, ``bs2``, etc. are no longer needed. These changes mean the
-following code::
+There have been a number of syntax changes and improvements in |Finesse| 3. Instead of
+an object's optional attributes being defined via the ``attr`` command, it is now
+possible to define all attributes on the object definition line. This also means the
+numbered component types like ``m1``, ``bs2``, etc. are no longer needed. These changes
+mean the following code::
 
     m1 ETM 5e-06 5e-05 0.0 nETM1 nETM2
     attr EMAx Rcx 25
@@ -60,11 +62,11 @@ can be replaced with::
 
     m ETM T=1e-5 L=1e-6 Rc=10
 
-Another new feature of Finesse 3 syntax is that it allows the use of arbitrary symbolic
-expressions with references to other parameters. This removes the need for the Finesse 2
-``set``, ``func`` and ``put`` commands. An example of this syntax in the Finesse 2
-(Section 3.5 of :cite:finesse2_manual) is shown in Finesse 3 form in :ref:`this example
-<example_locking>`.
+Another new feature of |Finesse| 3 syntax is that it allows the use of arbitrary
+symbolic expressions with references to other parameters. This removes the need for the
+|Finesse| 2 ``set``, ``func`` and ``put`` commands. An example of this syntax in the
+|Finesse| 2 (Section 3.5 of :cite:finesse2_manual) is shown in |Finesse| 3 form in
+:ref:`this example <example_locking>`.
 
 .. seealso:: See :ref:`syntax` for more details.
 
@@ -73,11 +75,11 @@ expressions with references to other parameters. This removes the need for the F
 The port and node system
 ************************
 
-In Finesse 2, each node needs to be uniquely and explicitly named. This requirement has
-been overcome in Finesse 3. Components now have one or more ports. For example, a mirror
-has two optical ports, corresponding to each surface. Each port then has multiple nodes.
-In the case of a mirror, each optical port has two nodes, corresponding to the input and
-output field at each side of the mirror.
+In |Finesse| 2, each node needs to be uniquely and explicitly named. This requirement
+has been overcome in |Finesse| 3. Components now have one or more ports. For example, a
+mirror has two optical ports, corresponding to each surface. Each port then has multiple
+nodes. In the case of a mirror, each optical port has two nodes, corresponding to the
+input and output field at each side of the mirror.
 
 .. jupyter-execute::
 

@@ -63,7 +63,7 @@ def configure(
 
     See Also
     --------
-    :func:`finesse.plotting.init`
+    :func:`finesse.plotting.tools.init`
     """
     # NOTE: Before modifying this function, note that it may be called multiple times
     # during the execution of Finesse and should therefore remain idempotent.

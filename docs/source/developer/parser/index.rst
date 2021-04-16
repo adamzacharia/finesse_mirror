@@ -93,8 +93,11 @@ lines. They take the form ``myfunction(1, 2, 3, d=4, e=5)``.
 
 .. productionlist:: kat-grammar
     function: `NAME` "(" `function_params`? ")"
-    function_params: `function_value_list` `empty`*
-                   : ("," `empty`* `function_key_value_list`)?
+    function_params: `function_value_list` `empty`* ","
+                   : `empty`* `function_key_value_list`
+                   : (`empty`* ',')?
+                   : | `function_value_list` (`empty`* ",")?
+                   : | `function_key_value_list` (`empty`* ",")?
     function_value_list: `positional_value` `empty`*
                        : ("," `empty`* `function_value_list`)*
     function_key_value_list: `key_value` `empty`*
@@ -142,7 +145,7 @@ or :token:`arrays <kat-grammar:array>` contained within brackets (``[...]``).
 
 .. productionlist:: kat-grammar
     array: "[" `empty`* `array_values`? `empty`* "]"
-    array_values: `array_value` (`empty`* "," `empty`* `array_values`)*
+    array_values: `array_value` (`empty`* "," `empty`* `array_values`)* (`empty`* ",")?
     array_value: `expr` | `array` | `NONE` | `NUMBER` | `NAME` | `BOOLEAN`
                : | `REFERENCE` | `STRING`
 

@@ -15,8 +15,7 @@ If you are new to Cython, or need a refresher on some key language concepts, the
     :maxdepth: 1
 
     extension_structure
-    cmath_extension
-    note_on_class_pxd
+    cymath_extension
     optimising
     exceptions
     annotations

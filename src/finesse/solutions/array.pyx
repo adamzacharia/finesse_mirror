@@ -470,7 +470,7 @@ cdef class ArraySolution(BaseSolution):
 
         See Also
         --------
-        :meth:`.prep_legacy_output`
+        :meth:`.get_legacy_data`
 
         Parameters
         ----------

@@ -1,8 +1,3 @@
-"""
-Sub-module consisting of the :class:`.Simulation` for
-performing specific executions of a :class:`.Model`.
-"""
-
 import logging
 import weakref
 import numpy as np
@@ -39,14 +34,12 @@ class DenseMatrix:
     """
 
     class SubMatrixView:
-        """
-        This class represents a sub-matrix view of a CCS sparse matrix. This allows
-        code to access and set values without worrying about the underlying
-        sparse compression being used. Although so far this is just for CCS
-        formats.
+        """This class represents a sub-matrix view of a CCS sparse matrix. This allows
+        code to access and set values without worrying about the underlying sparse
+        compression being used. Although so far this is just for CCS formats.
 
-        This object will get a view of a n-by-m sub-matrix starting at index (i,j).
-        The values of his matrix will be set initially to the coordinates.
+        This object will get a view of a n-by-m sub-matrix starting at index (i,j). The
+        values of his matrix will be set initially to the coordinates.
         """
 
         def __init__(self, Matrix, _from, _to, name, mtype):
@@ -97,11 +90,10 @@ class DenseMatrix:
         return DenseMatrix.SubMatrixView(self, from_node, to_node, name, "d")
 
     def add_diagonal_elements(self, Neqs, index, name):
-        """
-        Adds a submatrix to the matrix along its diagonal. This defines what equations exist
-        in the matrix, the submatrix values cannot be changed after this, they are always `1`
-        Before other submatrices can be added to the matrix the diagonal must be specfied and
-        how many equations it represents.
+        """Adds a submatrix to the matrix along its diagonal. This defines what
+        equations exist in the matrix, the submatrix values cannot be changed after
+        this, they are always `1` Before other submatrices can be added to the matrix
+        the diagonal must be specfied and how many equations it represents.
 
         Parameters
         ----------
@@ -150,11 +142,10 @@ class DenseMatrix:
         self.num_eqs += Neqs
 
     def add_submatrix(self, _from, _to, name, callback=None, type_="m"):
-        """
-        Adds a submatrix to the matrix. The nomenclature of `_from` and `_to` refer to the variable
-        dependency of the equations this submatrix represents, i.e. the equations in submatrix
-        `_to` depends on the values in `-from`. Therefore `_from` is the subcolumn index and `_to`
-        is the subrow index.
+        """Adds a submatrix to the matrix. The nomenclature of `_from` and `_to` refer
+        to the variable dependency of the equations this submatrix represents, i.e. the
+        equations in submatrix `_to` depends on the values in `-from`. Therefore `_from`
+        is the subcolumn index and `_to` is the subrow index.
 
         Parameters
         ----------
@@ -193,10 +184,11 @@ class DenseMatrix:
             self.__callbacks.append(callback)
 
     def construct(self):
-        """
-        Constructing the matrix involves taking the metadata submatrix positions
-        throughout the matrix and allocating the memory and building the various
-        CCS matrix structures. After this the matrix can be populated and sovled.
+        """Constructing the matrix involves taking the metadata submatrix positions
+        throughout the matrix and allocating the memory and building the various CCS
+        matrix structures.
+
+        After this the matrix can be populated and sovled.
         """
         self.M = -np.eye(self.num_eqs, dtype=complex)
         self.rhs = np.zeros((self.num_eqs, 1), dtype=complex)
@@ -252,8 +244,7 @@ class DenseMatrix:
         self.rhs[:] = 0
 
     def solve(self, transpose=False, conjugate=False):
-        """
-        solve(self, transpose, conjugate)
+        """solve(self, transpose, conjugate)
 
         Solve the matrix with options for transposing and conjugating.
 

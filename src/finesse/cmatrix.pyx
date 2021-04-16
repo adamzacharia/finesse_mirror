@@ -1,7 +1,6 @@
 # cython profile=True
 """
-Sparse matrix objects with factorisation and solving routines performed
-via KLU.
+Sparse matrix objects with factorisation and solving routines performed via KLU.
 """
 import weakref
 
@@ -174,7 +173,7 @@ cdef class CCSMatrix:
             Name used to indentify this coupling in the matrix for debugging
         callback : function()
             A callback function that will be called once the matrix has been constructed
-        type_ : char (optional)
+        type_ : char, optional
             Either 'm' for a full submatrix or 'd' for a diagonal element only submatrix
         """
         if _from not in self.sub_columns:
@@ -190,6 +189,19 @@ cdef class CCSMatrix:
         if callback: self.__callbacks.append(callback)
 
     cpdef void set_rhs(self, SuiteSparse_long index, complex_t value, unsigned rhs_index=0):
+        """
+        Sets the value of the entry at position `index` of the `rhs_index`th right-hand-side vector
+        to `value`.
+
+        Parameters
+        ----------
+        index : long
+            The index in the rhs vector to set
+        value : complex_t
+            The value to set
+        rhs_index : unsigned, optional
+            Which rhs vector to change; defaults to 0
+        """
         if rhs_index >= self.num_rhs:
             raise ValueError(f"Invalid rhs index {rhs_index}")
         self.rhs[rhs_index * self.num_eqs + index] = value
@@ -199,6 +211,11 @@ cdef class CCSMatrix:
         Constructing the matrix involves taking the metadata submatrix positions
         throughout the matrix and allocating the memory and building the various
         CCS matrix structures. After this the matrix can be populated and solved.
+
+        Parameters
+        ----------
+        diagonal_fill : complex_t, optional
+            Value to fill the diagonal of the matrix with; defaults to 1+0j
         """
 
         cdef:
@@ -291,6 +308,8 @@ cdef class CCSMatrix:
         the coupling between blocks at different nodes. Blocks can have different
         shapes.
 
+        .. todo:: What does `from_rhs_index` do?
+
         Parameters
         ----------
         _from : int
@@ -362,18 +381,26 @@ cdef class CCSMatrix:
             return rtnD
 
     cdef complex_t[::1] get_rhs_view(self, unsigned index):
-        """Returns a view of the rhs vector corresponding to `rhs_key`."""
+        """
+        Returns a view of the rhs vector corresponding to `index`.
+
+        Parameters
+        ----------
+        index : unsigned
+            The rhs vector to return a view of
+        """
         if index >= self.num_rhs:
             raise ValueError(f"Invalid rhs index {index}")
         return self.rhs_view[index]
 
     @property
     def num_equations(self):
-        """ Returns the number of equations (rows) in this matrix."""
+        """Returns the number of equations (rows) in this matrix."""
         return self.num_eqs
 
     def get_matrix_elements(self):
-        """ Returns the sparse CCS format for the current state of this matrix.
+        """
+        Returns the sparse CCS format for the current state of this matrix.
 
         Returns
         -------
@@ -390,6 +417,7 @@ cdef class CCSMatrix:
         return vals
 
     def print_matrix(self):
+        """Print a view of the non-zero elements in this matrix."""
         cidx = {}
         C = 0
 
@@ -433,6 +461,14 @@ cdef class CCSMatrix:
             print(f"    {idx:{longest[0]}} = {value:{longest[1]}} : {cidx[ccol] if ccol in cidx else ''} -> {cidx[self.row_idx[i]] if self.row_idx[i] in cidx else ''}")
 
     def print_rhs(self, unsigned rhs_index=0):
+        """
+        Print a view of the rhs vector corresponding to `rhs_index`.
+
+        Parameters
+        ----------
+        rhs_index : unsigned, optional
+            The rhs vector to print; defaults to 0
+        """
         cdef int i
         cdef const complex_t[::1] rhs
         cidx = {}
@@ -464,6 +500,14 @@ cdef class CCSMatrix:
 
 
     cpdef clear_rhs(self, unsigned rhs_index=0):
+        """
+        Zero all elements in the rhs vector corresponding to `rhs_index`.
+
+        Parameters
+        ----------
+        rhs_index : unsigned, optional
+            The rhs vector to clear; defaults to 0
+        """
         if rhs_index >= self.num_rhs:
             raise ValueError(f"Invalid rhs index {rhs_index}")
         memset(&self.rhs[rhs_index * self.num_eqs], 0, self.num_eqs*sizeof(complex_t))
@@ -1220,8 +1264,6 @@ cdef class KLUMatrix(CCSMatrix):
 
     cpdef const complex_t[::1] solve(self, int transpose=False, bint conjugate=False, unsigned rhs_index=0):
         """
-        solve(self, transpose, conjugate)
-
         Solve the matrix with options for transposing and conjugating.
 
         If `transpose` is False, solves the linear system :math:`Ax = b` using the
@@ -1239,7 +1281,7 @@ cdef class KLUMatrix(CCSMatrix):
             Flag determining whether to solve :math:`A^T x =b` or :math:`A^H x = b`
             for the transposed linear system.
 
-        rhs_key : str, optional
+        rhs_index : unsigned, optional
             Which rhs vector to solve for. If unset, the default rhs vector is used.
 
         Returns
@@ -1263,8 +1305,6 @@ cdef class KLUMatrix(CCSMatrix):
 
     cpdef void solve_extra_rhs(self, int transpose=False, bint conjugate=False):
         """
-        solve(self, transpose, conjugate)
-
         Solve the matrix for all present rhs vectors except the main one, with options for
         transposing and conjugating.
 
@@ -1329,10 +1369,10 @@ cdef class KLUMatrix(CCSMatrix):
     cpdef double rcond(self):
         """ klu_rcond: compute min(abs(diag(U))) / max(abs(diag(U)))
 
-        This function returns the smallest diagonal entry of U divided by the largest, which is a very
-        crude estimate of the reciprocal of the condition number of the matrix A. It is very cheap to
-        compute, however. In MATLAB notation, rcond = min(abs(diag(U))) / max(abs(diag(U))).
-        If the matrix is singular, rcond will be zero.
+        This function returns the smallest diagonal entry of U divided by the largest, which is a
+        very crude estimate of the reciprocal of the condition number of the matrix A. It is very
+        cheap to compute, however. In MATLAB notation, rcond = min(abs(diag(U))) /
+        max(abs(diag(U))). If the matrix is singular, rcond will be zero.
         """
         cdef SuiteSparse_long ok
 
@@ -1370,6 +1410,19 @@ cdef class KLUMatrix(CCSMatrix):
         return self.Common.condest
 
     cpdef void zgemv(self, complex_t[::1] out, unsigned rhs_index=0):
+        """
+        Multiply this matrix with the rhs vector corresponding to `rhs_index`, and store the result
+        in `out`.
+
+        Performs the operation :math:`y = A x`.
+
+        Parameters
+        ----------
+        out : complex_t[::1]
+            The vector to store the result in.
+        rhs_index : unsigned, optional
+            The rhs vector to multiply this matrix with; defaults to 0.
+        """
         cdef:
             int ccol
             int crow

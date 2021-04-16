@@ -162,8 +162,7 @@ surface, :math:`m_{11}`, the equation,
     m_{11} = r K_{11} \exp{\left(i\varphi\right)},
 
 is applied, where :math:`r = \sqrt{R}` with :math:`R` as the refectivity of the mirror
-and :math:`\varphi` is the phase (see :func:`finesse.components.matrixfill.mirror_fill`
-for more details).
+and :math:`\varphi` is the phase.
 
 API for coupling coefficient calculations
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
