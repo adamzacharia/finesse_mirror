@@ -1,5 +1,4 @@
 cimport cython
-
 from copy import deepcopy
 import logging
 import numbers
@@ -681,7 +680,7 @@ cdef class GeometricParameter(Parameter):
         self.update_abcd_matrices()
 
 
-class _parameter:
+class parameterproperty(property):
     """
     Descriptor class for declaring a simulation parameter. A simulation parameter
     is one that can be changed during a simulation and affect the resulting outputs.
@@ -695,13 +694,12 @@ class _parameter:
     """
 
     def __init__(self, fget, fset, flocked, doc=None):
-        self.fget = fget
-        self.fset = fset
-        self.flocked = flocked
+        super().__init__(fget, fset, doc=doc)
 
-        if doc is None and fget is not None:
-            doc = fget.__doc__
-        self.__doc__ = doc
+        self.fget.__doc__ = ":getter: " + doc
+        self.fset.__doc__ = ":setter: " + doc
+        self.flocked = flocked
+        self.flocked.__doc__ = "Parameter locking function for " + doc
 
     def __get__(self, obj, objtype=None):
         if obj is None:
@@ -755,13 +753,13 @@ def model_parameter(
         ps = lambda x: getattr(x, post_set)
 
     def func(cls):
-        p = _parameter(
+        p = parameterproperty(
             lambda x: getattr(x, f"__param_{name}"),
             lambda x, v: getattr(x, f"__param_{name}")._set(v),
             lambda x: getattr(x, f"__param_{name}").locked,
             doc=description
         )
-
+        
         cls._param_dict[cls].append((name, description, default_value, units, rebuild_flag, is_geometric))
         cls._validators[cls][name] = vld
         cls._setters[cls][name] = st
