@@ -1,3 +1,5 @@
+.. include:: ../defs.hrst
+
 .. _code_style:
 
 Finesse code style
@@ -18,14 +20,14 @@ explicitly listed in ``__all__`` as *strings*.
 Absolute and relative imports
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-Relative imports like ``from .script import parse`` are preferred in Finesse 3 to
+Relative imports like ``from .script import parse`` are preferred in |Finesse| to
 absolute imports like ``from finesse.script import parse`` in order to take advantage of
 a few minor benefits:
 
 * The import is guaranteed to get the intended sibling module. With absolute imports
-  it's possible a different version of Finesse installed on the PATH with higher
+  it's possible a different version of |Finesse| installed on the PATH with higher
   priority can be imported and wreak havoc.
-* They allow you to install multiple versions of Finesse in your environment if you so
+* They allow you to install multiple versions of |Finesse| in your environment if you so
   wish, and have them all "just work".
 * You often don't need to rename imports if you move subpackages around, e.g. an
   ``__init__.py`` with ``from .parser import KatParser`` will import from ``.parser``
@@ -75,7 +77,7 @@ indents, the following would work for the above example::
 Singletons
 ~~~~~~~~~~
 
-The direct use of singletons (single-instance classes) in Finesse is discouraged because
+The direct use of singletons (single-instance classes) in |Finesse| is discouraged because
 they create and modify global state in a way that is difficult to automatically reset.
 Improperly reset global state can cause problems for unit testing since tests may
 implicitly rely on a certain default global state. One solution would be for each test
@@ -87,7 +89,7 @@ state. Improperly reset state can also lead to so-called *flaky* tests, i.e. tes
 sometimes but don't always fail, depending on the order in which tests are run.
 
 The single-instance class pattern is nevertheless sometimes useful and can still be
-employed using a safer mechanism. Some Finesse objects makes use of a single, global
+employed using a safer mechanism. Some |Finesse| objects makes use of a single, global
 "datastore" that stores references to single instances of what would otherwise have been
 singletons. This single datastore is then reset between unit tests by a single tear-down
 function shared by all tests, ensuring the state is returned to the default for the next

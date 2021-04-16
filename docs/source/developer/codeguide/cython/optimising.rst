@@ -1,3 +1,5 @@
+.. include:: ../../../defs.hrst
+
 Optimising Cython code
 ~~~~~~~~~~~~~~~~~~~~~~
 
@@ -38,7 +40,7 @@ variables can be declared inside function bodies::
         # ...
 
 And as arguments to any function (*note: passing arrays in this way is generally not the
-preferred method for Finesse Cython code - typed memory views are preferred, see*
+preferred method for |Finesse| Cython code - typed memory views are preferred, see*
 :ref:`cython_memoryviews`)::
 
     cimport numpy as np
@@ -78,7 +80,7 @@ Typed memory-views
 ``````````````````
 
 Typed memoryviews are the preferred objects for interacting with NumPy arrays in the
-Finesse Cython extensions. They provide efficient access to the memory buffers
+|Finesse| Cython extensions. They provide efficient access to the memory buffers
 underlying NumPy arrays without incurring any Python overhead, and have more features
 and a cleaner syntax than using ``ndarray[Ty, ndim=n]`` the style syntax we saw above.
 For more information, and a full feature list, see the `Typed memoryview documentation
@@ -121,7 +123,7 @@ Multi-threading
 Cython has support for OpenMP via the sub-module ``cython.parallel``, which contains
 convenient wrappers such as the function `prange
 <https://cython.readthedocs.io/en/latest/src/userguide/parallelism.html#cython.parallel.prange>`_.
-Since we perform a lot of elementwise operations in Finesse, we can make use of this
+Since we perform a lot of elementwise operations in |Finesse|, we can make use of this
 feature of Cython to distribute the work among multiple threads.
 
 A simple example of using Cython parallelism is shown here, this silly example was
@@ -164,13 +166,13 @@ behaviour of certain parts of the code. Some of the available options (`listed h
 <https://cython.readthedocs.io/en/latest/src/userguide/source_files_and_compilation.html#compiler-directives>`_)
 can be used to improve performance.
 
-One of the key directives which we apply by default to all Cython extensions in Finesse
-is the `cdivision` directive. This has the effect of translating all division operations
-in the Cython code to C style divisions - most importantly, this means that no
-zero-checking is performed on the denominator.
+One of the key directives which we apply by default to all Cython extensions in
+|Finesse| is the `cdivision` directive. This has the effect of translating all division
+operations in the Cython code to C style divisions - most importantly, this means that
+no zero-checking is performed on the denominator.
 
 Other performance improving directives, which are used in certain extensions or as
-decorators to specific functions in Finesse, are listed here for convenience:
+decorators to specific functions in |Finesse|, are listed here for convenience:
 
 - `boundscheck = False`: no checks on indices being out of bounds are carried out on
   arrays or memory-views.
@@ -233,5 +235,5 @@ And, finally, to all extensions (globally) via `setup.py`::
               })
 
 Note that this is not recommended for arbitrary directives unless it is agreed upon by
-the Finesse development team as a whole. Only directives which improve performance
+the |Finesse| development team as a whole. Only directives which improve performance
 without having unexpected side-effects should be applied globally (e.g. `cdivision`).

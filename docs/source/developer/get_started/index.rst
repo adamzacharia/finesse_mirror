@@ -32,9 +32,9 @@ When reporting a bug, please include the following:
     print(platform.python_version())
     print(finesse.__version__)
 
-If the bug is Physics-related (e.g. an unexpected discrepancy in results between |Finesse|
-and another method) then you should also provide details of the method(s) used to
-compute the result - in particular the equations used.
+If the bug is Physics-related (e.g. an unexpected discrepancy in results between
+|Finesse| and another method) then you should also provide details of the method(s) used
+to compute the result - in particular the equations used.
 
 .. _how_to_contribute:
 

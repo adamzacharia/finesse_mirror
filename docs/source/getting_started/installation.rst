@@ -80,7 +80,7 @@ Windows
 
 2. Again, if you have not already done so, install `Git for Windows
    <https://gitforwindows.org/>`_. You can either use the tools this provides directly
-   to clone the Finesse 3 repository (see step 5 below) or add the path to your git
+   to clone the |Finesse| repository (see step 5 below) or add the path to your git
    executable to the Windows environment variables - details on how to do this are shown
    in the next step, but you can skip this if you intend to use the *git bash/gui here*
    feature(s) of Git for Windows.
