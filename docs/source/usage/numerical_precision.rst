@@ -1,3 +1,5 @@
+.. include:: ../defs.hrst
+
 .. _numerical_precision:
 
 Numerical precision
@@ -12,7 +14,7 @@ floats are usually limited to 53 bits of precision, equivalent to about 16 or 17
 (a good discussion can be found `here
 <https://docs.python.org/3/tutorial/floatingpoint.html>`_).
 
-Numerical arrays in Finesse elements, e.g. for the computation of ABCD matrices, are
+Numerical arrays in |Finesse| elements, e.g. for the computation of ABCD matrices, are
 represented internally using Numpy data structures. Most integers are stored using
 ``int64`` representation. Larger numbers use ``uint64`` then default back to Python
 ``int`` objects.
@@ -47,12 +49,12 @@ As an example, the following shows the switch from ``uint64`` to ``object`` in N
     print(repr(np.array(18446744073709551616)))
 
 **Only** numbers that can be represented by Numpy data types (either as scalars or
-arrays) are fully supported in Finesse. Finesse needs access to certain Numpy functions
-(e.g. :data:`numpy.cos`) and these are only implemented for Numpy data types. *This
-effectively places a limit on the minimum and maximum numbers in Finesse to those of
-Numpy.*
+arrays) are fully supported in |Finesse|. |Finesse| needs access to certain Numpy
+functions (e.g. :data:`numpy.cos`) and these are only implemented for Numpy data types.
+*This effectively places a limit on the minimum and maximum numbers in |Finesse| to
+those of Numpy.*
 
 In simulations
 --------------
 
-.. todo:: describe numerical precision in Finesse simulations (KLU etc.).
+.. todo:: describe numerical precision in |Finesse| simulations (KLU etc.).

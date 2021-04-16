@@ -1,3 +1,5 @@
+.. include:: ../../defs.hrst
+
 .. _testing:
 
 Running and writing tests
@@ -5,7 +7,7 @@ Running and writing tests
 
 .. todo:: Finish documenting the procedure for running and writing tests.
 
-Finesse 3 contains a large suite of tests. These are run automatically when changes are
+|Finesse| contains a large suite of tests. These are run automatically when changes are
 made to the code and pushed to the git repository, but can also be run manually with
 `pytest`.
 
@@ -16,14 +18,14 @@ Pytest
 number of useful features over the standard library's ``unittest``. Pytest strongly
 encourages the use of `"fixtures" <https://docs.pytest.org/en/latest/fixture.html>`__
 with tests, which are functions which set up test resources to be provided to tests
-themselves. Fixtures are often used in Finesse 3 testing to set up models, which
+themselves. Fixtures are often used in |Finesse| testing to set up models, which
 individual test functions then check. For more information, refer to the `Pytest
 documentation <https://docs.pytest.org/en/latest/contents.html>`__.
 
-Pytest is installed as part of the development dependencies for Finesse 3.
+Pytest is installed as part of the development dependencies for |Finesse|.
 
-Running the tests provided with Finesse 3
-*****************************************
+Running the tests provided with Finesse
+***************************************
 
 Pytest provides a command-line interface (CLI) for executing tests. To run all of the
 tests, run the following command from the project root directory:
@@ -59,7 +61,7 @@ Functional tests
 ~~~~~~~~~~~~~~~~
 
 These tests check the behaviour of individual parts of the code, such as functions,
-classes and modules. They do not check the physical predictions of Finesse, just that
+classes and modules. They do not check the physical predictions of |Finesse|, just that
 the building blocks are doing what they are supposed to do.
 
 Functional tests may check the behaviour of atomic pieces of of code like functions,
@@ -71,10 +73,10 @@ the code runs, such as the network, user input, or databases.
 Validation tests
 ~~~~~~~~~~~~~~~~
 
-Validation tests are to test the correctness of the high level outputs from Finesse,
+Validation tests are to test the correctness of the high level outputs from |Finesse|,
 such as its predicted interferometer behaviour. It may be useful to use validation tests
-to e.g. compare scripts using Finesse to analytical models, or to compare the results of
-two separate Finesse scripts, or to other simulation tools.
+to e.g. compare scripts using |Finesse| to analytical models, or to compare the results
+of two separate |Finesse| scripts, or to other simulation tools.
 
 The validation test directory also contains IPython notebooks. These define more complex
 validation tests which check behaviour against analytical models. Every notebook in the

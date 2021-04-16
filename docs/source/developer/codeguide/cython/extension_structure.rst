@@ -1,7 +1,9 @@
+.. include:: ../../../defs.hrst
+
 Structure
 ~~~~~~~~~
 
-All Cython extensions in Finesse must be structured in the same way as the Python
+All Cython extensions in |Finesse| must be structured in the same way as the Python
 sub-modules. This means that if your extension requires a definition file (`.pxd`) then
 it should exist in its own directory / sub-package within the code, where this directory
 then contains a `__init__.pxd` file if other Cython extensions need to interact with it

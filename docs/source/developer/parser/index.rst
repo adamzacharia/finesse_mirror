@@ -4,8 +4,8 @@ The KatScript parser
 --------------------
 
 The KatScript parser converts KatScript from text files or the user's shell into
-Finesse objects like models, components and detectors. It is a large and somewhat
-complicated subpackage of |Finesse| 3. This section outlines its main functions and
+|Finesse| objects like models, components and detectors. It is a large and somewhat
+complicated subpackage of |Finesse|. This section outlines its main functions and
 organisation.
 
 Introduction
@@ -29,7 +29,7 @@ results; yet, because it has to create objects in Python - an `imperative
 figure out the correct order in which to create commands and expressions that might rely
 on those defined elsewhere. Another issue to handle arises from the requirement to be
 able to regenerate KatScript from a parsed model in a similar form to the original
-script that built the model. This need arises from the way that Finesse is typically
+script that built the model. This need arises from the way that |Finesse| is typically
 used when building "base" scripts to represent gravitational wave detectors. The process
 of constructing such scripts involves optimising particular aspects of the script
 sequentially, where the outputs from analyses are used to update the script before
@@ -199,13 +199,13 @@ The parsing toolchain
     While the process of converting some script into machine code is typically called
     "parsing", parsing is strictly just one part of the toolchain. A typical "parser"
     system is actually made up of a `tokeniser`, a `parser` and a `compiler`. The
-    |Finesse| 3 parser is no different.
+    |Finesse| parser is no different.
 
 Parsing starts with the tokeniser, which converts raw characters into particular token
 types such as `NAME`, `STRING`, `NUMBER`, `COMMENT`, etc.
 
 Because it must be possible to regenerate KatScript including comments and whitespace
-from a parsed Finesse model, the parsing process produces a `concrete` syntax tree
+from a parsed |Finesse| model, the parsing process produces a `concrete` syntax tree
 rather than an abstract syntax tree as is more typical. The tokeniser therefore does not
 ignore any token types, and the parser produces productions containing whitespace and
 comment tokens.
@@ -297,7 +297,7 @@ conditions, which can then trigger more useful error messages.
 
 Handled errors usually raise a :class:`.KatScriptError`, which uses the provided error
 item (a token or container) and the original script to figure out where to determine
-where in the script the error(s) ocurred. Depending on how Finesse is being run, these
+where in the script the error(s) ocurred. Depending on how |Finesse| is being run, these
 error locations may be shown with markers or in a special colour. Here is an example of
 an error message:
 
@@ -356,7 +356,7 @@ arguments recursively filled as well, and edges of type ``ARGUMENT`` are drawn t
 from the owning node.
 
 As mentioned in the introduction, a *concrete* syntax tree is constructed because
-Finesse cannot ignore (and therefore must parse) whitespace, comments and other
+|Finesse| cannot ignore (and therefore must parse) whitespace, comments and other
 meta-tokens so that it can still reconstruct something resembling the original kat
 script later. In practice, the tokens stored in the container parsed from a particular
 part of the KatScript are stored as node attributes. All containers have a primary
@@ -451,9 +451,9 @@ which, if evaluated (e.g. by code running in an element's ``__init__``), will th
 error. Once a component gets built, any parameters with :class:`.Resolving` symbols then
 are fully resolved by calling the relevant build routine once again. This time, because
 the target parameters now exist (because the element was since created), it is possible
-to make real references to them using Finesse symbols.
+to make real references to them using |Finesse| symbols.
 
-The conversion between parsed, resolved arguments and Finesse objects is handled by
+The conversion between parsed, resolved arguments and |Finesse| objects is handled by
 :class:`.KatSpec`, which contains a series of :class:`.BaseAdapter` instances
 representing the available statements. This way, only the language constructs need to be
 hard-coded into the parser stack and the available commands, elements and analyses can

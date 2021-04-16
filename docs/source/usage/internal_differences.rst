@@ -1,3 +1,5 @@
+.. include:: ../defs.hrst
+
 .. _internal_differences:
 
 Internal differences from Finesse 2
@@ -6,13 +8,12 @@ Internal differences from Finesse 2
 Modulator sideband amplitudes
 -----------------------------
 
-Finesse 2 uses a Bessel function routine optimised for speed of calculation.
-This causes modulator field amplitudes to be incorrect by a small amount only
-for extreme values of modulation depth when more than one modulation is
-performed. Finesse 3 uses a correct implementation, and so will differ from
-Finesse 2 slightly.
+|Finesse| 2 uses a Bessel function routine optimised for speed of calculation. This
+causes modulator field amplitudes to be incorrect by a small amount only for extreme
+values of modulation depth when more than one modulation is performed. |Finesse| 3 uses
+a correct implementation, and so will differ from |Finesse| 2 slightly.
 
-The following table lists the modulation indices for which Finesse 2's error is
+The following table lists the modulation indices for which |Finesse| 2's error is
 distinguishable from numerical noise (greater than :math:`10^{-14}`):
 
 ================  ===========================
