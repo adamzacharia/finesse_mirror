@@ -727,7 +727,7 @@ class _parameter:
 
 def model_parameter(
     name, description, default_value, rebuild_flag, units=None, validate=None, setter=None,
-    post_set=None, is_default=False, is_geometric=False,
+    post_set=None, is_default=False, is_geometric=False, doc=None,
 ):
     """Decorator to register a model parameter field in the class.
 
@@ -759,6 +759,7 @@ def model_parameter(
             lambda x: getattr(x, f"__param_{name}"),
             lambda x, v: getattr(x, f"__param_{name}")._set(v),
             lambda x: getattr(x, f"__param_{name}").locked,
+            doc=description
         )
 
         cls._param_dict[cls].append((name, description, default_value, units, rebuild_flag, is_geometric))

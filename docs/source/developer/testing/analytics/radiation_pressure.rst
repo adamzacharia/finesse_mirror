@@ -587,9 +587,13 @@ The analytics above are compared to the sidebands produced by the following simp
 
     xaxis fsig.f log 0.1 1e7 400
 
-The results are shown in
+The results are shown in :numref:`fig_04_beamsplitter_single_side_free_mass`.
 
-.. todo:: Insert plot once beamsplitter tests pass
+.. _fig_04_beamsplitter_single_side_free_mass:
+.. figure:: images/radiation_pressure/04_beamsplitter_single_side_free_mass_result.*
+   :align: center
+
+   Comparison of the upper and lower output sidebands from |Finesse| with analytics.
 
 Double-Sided Free Mass, One Modulation
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -650,9 +654,13 @@ file:
 
     xaxis fsig.f log 0.1 1e7 400
 
-The results are shown in
+The results are shown in :numref:`fig_05_beamsplitter_two_sides_one_mod_free_mass`
 
-.. todo:: Insert plot once beamsplitter tests pass
+.. _fig_05_beamsplitter_two_sides_one_mod_free_mass:
+.. figure:: images/radiation_pressure/05_beamsplitter_two_sides_one_mod_free_mass_result.*
+   :align: center
+
+   Comparison of the upper and lower output sidebands from |Finesse| with analytics.
 
 Double-Sided Free Mass, Two Modulations
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -732,5 +740,20 @@ analytical results, we must also include an extra factor of :math:`e^{\pm i\psi}
 upper / lower sidebands respectively when looking at the right hand side field. This is
 because |Finesse| measures phase relative to the first laser in the file, which in this
 case is the left hand side laser. The results are shown in
+:numref:`fig_06_beamsplitter_two_sides_two_mod_free_mass_left` &
+:numref:`fig_06_beamsplitter_two_sides_two_mod_free_mass_right`.
 
-.. todo:: Insert plots once beamsplitter tests pass
+
+.. _fig_06_beamsplitter_two_sides_two_mod_free_mass_left:
+.. figure:: images/radiation_pressure/06_beamsplitter_two_sides_two_mod_free_mass_result_left.*
+   :align: center
+
+   Comparison of the upper and lower output sidebands from |Finesse| and analytics for
+   the reflected field on the left of the beamsplitter.
+
+.. _fig_06_beamsplitter_two_sides_two_mod_free_mass_right:
+.. figure:: images/radiation_pressure/06_beamsplitter_two_sides_two_mod_free_mass_result_right.*
+   :align: center
+
+   Comparison of the upper and lower output sidebands from |Finesse| and analytics for
+   the reflected field on the right of the beamsplitter.
