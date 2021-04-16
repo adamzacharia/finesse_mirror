@@ -12,7 +12,7 @@ advanced usage via the new script syntax and Python API.
 .. toctree::
     :maxdepth: 3
 
-    kat_script
+    model_building
     elements/index
     nodesystem/index
     commands/index

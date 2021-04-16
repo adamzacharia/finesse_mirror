@@ -2,9 +2,6 @@
 
 .. _syntax:
 
-KatScript
-=========
-
 |Finesse| includes a built-in definition language called KatScript that provides an
 alternative way to build models without using the Python :term:`API`. It is concise,
 simple, and easy to use.
@@ -21,7 +18,7 @@ Supported :ref:`elements <elements>`, :ref:`commands <commands>` and :ref:`analy
     is also a :ref:`migration guide <migration>`.
 
 Components and detectors
-------------------------
+========================
 
 Component and detector definitions, collectively referred to as `elements`, mirror their
 Python API signatures for the most part. Both positional and keyword arguments are
@@ -48,7 +45,7 @@ Element definitions cannot span multiple lines.
 .. _function_syntax:
 
 Commands and analyses
----------------------
+=====================
 
 Commands set some special behaviour in the model. Analyses define one or more procedures
 to perform on the model defined in the script. Both commands and analyses are defined
@@ -88,7 +85,7 @@ nested procedures to perform on the model::
     )
 
 Ports and nodes
----------------
+===============
 
 Some components define `ports` which act as reference points in the model to which
 detectors and other components may be connected or certain properties such as beam sizes
@@ -108,8 +105,9 @@ below::
     pd circ m2.p1.i  # Incoming beam at port p1
     pd trans m2.p2.o  # Outgoing beam at port p2
 
+
 Paths
------
+=====
 
 Elements and their attributes and parameters can be addressed elsewhere in models using
 their `path`. Elements are simply referred to by their name; for example, a
@@ -143,7 +141,7 @@ Certain :ref:`analyses <analyses>` can sweep model parameters::
     xaxis(l1.P, lin, 0, 10, 100)  # Sweep l1's power from 0 to 10 W over 100 points.
 
 Expressions and references
---------------------------
+==========================
 
 Parameter values can contain expressions::
 
@@ -163,7 +161,7 @@ parentheses::
     l l2 P=cos(&l1.P / 10)
 
 Supported operators
-~~~~~~~~~~~~~~~~~~~
+*******************
 
 The following operators are supported:
 
@@ -179,7 +177,7 @@ Operator  Description
 ========  ==============
 
 Supported expression functions
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+******************************
 
 The following mathematical functions are supported:
 
@@ -210,7 +208,7 @@ arguments separated by a comma::
     arctan2(1, 0)
 
 References
-~~~~~~~~~~
+**********
 
 Expressions in KatScript can make references to model parameters by prefixing the
 parameter's address with an ampersand (``&``). This allows the value of the target model
@@ -235,7 +233,7 @@ parameters indirectly. This is a powerful feature of KatScript, allowing for com
 descriptions of complex models.
 
 Keywords
---------
+********
 
 The following keywords exist in KatScript and serve special purposes. These do not need
 to be specified in quotes when used as element or function arguments::
