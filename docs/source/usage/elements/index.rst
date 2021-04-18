@@ -11,14 +11,15 @@ provided that match the expressions used within the code itself.
 
 
 .. toctree::
+    :maxdepth: 2
 
+    optics
+    detectors
+    readouts
+    variables
     sources
     signals
     connectors
     gaussian_beams
-    optics
     noise_sources
-    readouts
-    detectors
     control_and_filtering
-    variables

@@ -2,6 +2,11 @@
 Optics
 ======
 
+.. toctree::
+    :maxdepth: 2
+
+    optics/mirror.rst
+
 .. kat:element:: beam_splitter
 
     :See Also:
@@ -13,12 +18,6 @@ Optics
 .. kat:element:: isolator
 
 .. kat:element:: lens
-
-.. kat:element:: mirror
-
-    :See Also:
-
-        :kat:element:`beam_splitter`
 
 .. kat:element:: modulator
 

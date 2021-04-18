@@ -24,7 +24,7 @@ LOGGER = logging.getLogger(__name__)
 @model_parameter(
     "L", "Loss", 0.0, Rebuild.PlaneWave, validate="_check_L", setter="set_RTL"
 )
-@model_parameter("phi", "Phase", 0, Rebuild.PlaneWave, units="degrees")
+@model_parameter("phi", "Microscopic tuning (360 degrees = 1 default wavelength)", 0, Rebuild.PlaneWave, units="degrees")
 @model_parameter(
     "Rcx",
     "Radius of curvature (x)",
@@ -43,12 +43,17 @@ LOGGER = logging.getLogger(__name__)
     validate="_check_Rc",
     is_geometric=True,
 )
-@model_parameter("xbeta", "Misalignment (x)", 0.0, Rebuild.HOM, units="radians")
-@model_parameter("ybeta", "Misalignment (y)", 0.0, Rebuild.HOM, units="radians")
+@model_parameter("xbeta", "Yaw misalignment", 0.0, Rebuild.HOM, units="radians")
+@model_parameter("ybeta", "Pitch misalignment", 0.0, Rebuild.HOM, units="radians")
 @model_parameter("misaligned", "Misaligned: 1 = True, 0 = False", 0.0, Rebuild.PlaneWave, units="bool")
 class Mirror(Surface):
-    """Represents a mirror optical component with associated properties such as
-    reflectivity, tuning and radius of curvature.
+    """The mirror component represents a thin dielectric surface with associated properties such as
+    reflectivity, tuning, and radius of curvature. It has two optical ports `p1` and `p2` which 
+    decsribe the two beams incident on either side of this surface. It also has a mechanical port
+    `mech` which has nodes for longitudinal, yaw, and pitch motions. These mechanical nodes are purely
+    for exciting small signal oscillations of the mirror. Static offsets in longitudinal displacements are set
+    by the `phi` parameter (in units of degrees), yaw by the `xbeta` parameter, and pitch the `ybeta`
+    parameter.        
 
     Parameters
     ----------
@@ -70,6 +75,9 @@ class Mirror(Surface):
     Rc : float or container of two floats, optional
         The radius of curvature of the mirror (in metres); defaults to a flat mirror (`Rc=np.inf`).
         Astigmatic mirrors can also be set with `Rc=(Rcx, Rcy)`.
+    
+    xbeta, ybeta : float, optional
+        Misalignment of the mirror in yaw and pitch in units of radians
     """
 
     def __init__(
