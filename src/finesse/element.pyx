@@ -50,12 +50,12 @@ class ModelElement:
         # Loop through each of the parameters that have been defined
         # in the class and instantiate an object to represent them
         # for this instance of the object
-        for name, description, val, unit, flag, is_geometric in instance._param_dict[cls]:
-            if is_geometric:
-                p = GeometricParameter(name, description, val, unit, flag, instance)
+        for pinfo in instance._param_dict[cls]:
+            if pinfo.is_geometric:
+                p = GeometricParameter(pinfo.name, pinfo.description, pinfo.default_value, pinfo.units, pinfo.rebuild_flag, instance)
             else:
-                p = Parameter(name, description, val, unit, flag, instance)
-            setattr(instance, f"__param_{name}", p)
+                p = Parameter(pinfo.name, pinfo.description, pinfo.default_value, pinfo.units, pinfo.rebuild_flag, instance)
+            setattr(instance, f"__param_{pinfo.name}", p)
             instance._params.append(p)
 
         return instance
@@ -191,6 +191,7 @@ class ModelElement:
 
     @property
     def parameters(self):
+        """Returns a list of the parameters available for this element"""
         return self._params.copy()
 
     @property
@@ -258,6 +259,7 @@ class ModelElement:
 
     @property
     def has_model(self):
+        """Returns true if this element has been associated with a Model."""
         return self.__model is not None
 
     def _set_model(self, model):
@@ -285,9 +287,17 @@ class ModelElement:
         self.__model = weakref.ref(model)
 
     def _reset_model(self, new_model):
+        """Resets the model that this element is associated with. Note, this should
+        not be used in normal coding situations. It should only be used when writing
+        new elements that override the `__deepcopy__` method.
+        """
         self.__model = weakref.ref(new_model)
 
     def _setup_changing_params(self):
+        """For any parameter that has been set to be changing during a simulation
+        this method will store them and their evaluated values in the set `self._params_changing`
+        and the dict `self._params_evald`.
+        """
         # N.B. Decorators are evaluated from inside - out, so to make the order returned here match
         # the order defined, we must reverse self.parameters
         self._params_changing = set(
@@ -299,6 +309,8 @@ class ModelElement:
         }
 
     def _clear_changing_params(self):
+        """Sets the set `self._params_changing` and the dict `self._params_evald` to None
+        after a simulation has completed."""
         self._params_changing = None
         self._params_evald = None
 
@@ -346,6 +358,30 @@ cdef class BaseCValues:
         self.N = 0
 
     cdef setup(self, tuple params, Py_ssize_t data_size, double** data_start):
+        """Allocates the memory needed to store double values for the requested parameters.
+
+        Example
+        -------
+        An array of pointers to the double variables where each parameter should be copied across
+        to.
+
+        ctypedef (double*, double*) ptr_tuple_2 # data type of double points
+
+        cdef class OpticalBandpassValues(BaseCValues):
+            def __init__(self):
+                cdef ptr_tuple_2 ptr = (&self.fc, &self.bandwidth) # array of ptrs to store parameter values at
+                cdef tuple params = ("fc", "bandwidth") # names that match up in order with pointers
+                self.setup(params, sizeof(ptr), <double**>&ptr) # call setup
+
+        Parameters
+        ----------
+        params : tuple
+            Tuple of Parameter names (case-sensitive) that an element has and needs to be stored in C values
+        data_size : unsigned long
+            number of double* pointers (or number of parameters)
+        data_start : double**
+            Pointer to array of double pointers where each parameter value should be stored
+        """
         if self.ptr != NULL:
             raise ValueError("Memory already allocated")
         if data_start == NULL:

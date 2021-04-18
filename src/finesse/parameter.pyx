@@ -4,7 +4,7 @@ import logging
 import numbers
 import re
 import weakref
-
+from collections import namedtuple
 #from finesse.element import ModelElement
 from finesse.exceptions import (
     ComponentNotConnected, ParameterLocked, ModelParameterSelfReferenceError
@@ -14,6 +14,13 @@ from finesse.symbols import FUNCTIONS, Symbol, Resolving
 
 LOGGER = logging.getLogger(__name__)
 c_reference = re.compile(r"([a-zA-Z][a-zA-Z0-9_]*).([a-zA-Z][a-zA-Z0-9_]*)")
+
+
+# struct for storing model_parameter information on each element
+ParameterInfo = namedtuple(
+    "ParameterInfo", ("name", "description", "default_value",
+    "units", "rebuild_flag", "is_geometric")
+)
 
 
 class ParameterRef(Symbol):
@@ -760,7 +767,9 @@ def model_parameter(
             doc=description
         )
         
-        cls._param_dict[cls].append((name, description, default_value, units, rebuild_flag, is_geometric))
+        cls._param_dict[cls].append(
+            ParameterInfo(name, description, default_value, units, rebuild_flag, is_geometric)
+        )
         cls._validators[cls][name] = vld
         cls._setters[cls][name] = st
         cls._post_setters[cls][name] = ps
