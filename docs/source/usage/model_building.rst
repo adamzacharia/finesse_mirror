@@ -14,11 +14,9 @@ offer a full Python application programming interface (API) that can also be use
 model for those wishing to use a more programatic object-orientated interface.
 
 Neither is better or worse, however most of the examples in the documentation will be shown using
-KatScript. This is because it is less verbose and keeps things focused on the physics of the model
-rather than Python programming. The Python API is typically used by users who want to develop their
-own tools or libraries around |Finesse|. Any feature in KatScript has an equivalent in the Python API,
+KatScript. Any feature in KatScript has an equivalent in the Python API,
 however not all features in |Finesse| are guaranteed to have an equivalent KatScript option. This will
-likely be true for newer or more complex features that users would only really use from a Python anyway. 
+likely be true for newer or more complex features that users would only really use from a Python interface. 
 
 The Python API section also details how you can interact with your model once it has been built. It allows
 you to easily amend and update the model and parameters.
