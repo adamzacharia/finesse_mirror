@@ -4,14 +4,12 @@
     --content-wrap-background-color: #efefef;
     --content-background-color: #fcfcfc;
     --logo-opacity: 1.0;
-    --logo-background-color: #aa3d01;
-    --logo-background-color: #5b8c91;
-    --logo-background-color: #474747;
-    --navbar-background-color: #474747;
-    --navbar-background-color-hover: #707070;
+    --logo-background-color: #d0d0d0;
+    --navbar-background-color: #d0d0d0;
+    --navbar-background-color-hover: #bfbfbf;
     --navbar-background-color-active: #c9ffc9;
     --navbar-current-background-color: #e0e0e0;
-    --navbar-current-background-color-hover: #b0b0b0;
+    --navbar-current-background-color-hover: #bfbfbf;
     --navbar-current-background-color-active: #a0a0a0;
     --navbar-level-1-color: #fcfcfc;
     --navbar-level-2-color: #414141;
@@ -927,6 +925,10 @@ a code.docutils.literal {
 
 a:hover code.docutils.literal {
     background-color: var(--navbar-current-background-color-hover) !important;
+}
+
+.wy-menu-vertical dl {
+    color:#ffffff !important;
 }
 
 
