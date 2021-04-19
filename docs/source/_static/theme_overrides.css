@@ -980,6 +980,10 @@ code:not(.docutils).literal {
     white-space: normal !important;
 }
 
+code.literal {
+    white-space: normal !important;
+}
+
 
 a code.docutils.literal {
     background-color: var(--navbar-current-background-color) !important;
