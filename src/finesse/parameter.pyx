@@ -19,7 +19,7 @@ c_reference = re.compile(r"([a-zA-Z][a-zA-Z0-9_]*).([a-zA-Z][a-zA-Z0-9_]*)")
 # struct for storing model_parameter information on each element
 ParameterInfo = namedtuple(
     "ParameterInfo", ("name", "description", "default_value",
-    "units", "rebuild_flag", "is_geometric", "is_tunable")
+    "units", "rebuild_flag", "is_geometric")
 )
 
 
