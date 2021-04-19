@@ -232,22 +232,30 @@ def opened_file(fobj, mode):
 
 
 @contextmanager
-def logs(logger=None, level=None, handler=None, jupyter_tracebacks=None):
-    """Print log messages issued in the encapsulated context.
+def logs(level=None, exclude=None, fmt=None, datefmt=None, jupyter_tracebacks=None):
+    """Change the default Finesse log stream handler behaviour in the encapsulated
+    context.
 
     Parameters
     ----------
-    logger : :py:class:`logging.Logger`, optional
-        The logger to print log messages for; defaults to the root Finesse logger.
-
     level : str or int, optional
         The minimum log levels to print. The standard log levels "debug", "info",
         "warning", "error" and "critical" are supported, as are their corresponding
         level numbers (see :py:mod:`logging`).
 
-    handler : :py:class:`logging.Handler`, optional
-        The log handler to use. If not specified, defaults to a
-        :py:class:`logging.StreamHandler` printing to `stderr`.
+    exclude : str or list of str, optional
+        Log channel(s) to exclude. Simple wildcards are supported:
+
+        - ``*`` matches 0 or more characters
+        - ``?`` matches any single character
+        - ``[abc]`` matches any characters in abc
+        - ``[!abc]`` matches any characters not in abc
+
+    fmt, datefmt : str, optional
+        The stream format to use. The string specified for `fmt` should use "{" style
+        parameters as supported by :class:`logging.Formatter`. The `datefmt` string
+        should be a :func:`time.strftime` compatible format. Defaults to the existing
+        builtin stream handler's default format.
 
     jupyter_tracebacks : bool, optional
         Whether to show full Jupyter tracebacks for :class:`parsing errors
@@ -255,22 +263,31 @@ def logs(logger=None, level=None, handler=None, jupyter_tracebacks=None):
         which leaves the current value (which is by default determined by the
         environment in which Finesse is running) unchanged.
 
+    Raises
+    ------
+    :class:`.ExistingLogHandlerError`
+        If the current :mod:`finesse` root logger's first handler was not the one
+        autoconfigured by Finesse upon first import. This function does not handle cases
+        where the user has configured their own logging.
+
     Examples
     --------
+    Print debug logs during parsing.
 
-        >>> from finesse import Model
-        >>> from finesse.utilities import logs
-        >>> model = Model()
-        >>> with logs(level="debug"):
-        >>>     model.parse("laser l1 P=1")
+    >>> from finesse import Model
+    >>> from finesse.utilities import logs
+    >>> model = Model()
+    >>> with logs(level="debug"):
+    >>>     model.parse("laser l1 P=1")
     """
     from .. import show_tracebacks, PROGRAM
-    from ..config import config_instance
+    from ..config import log_handler_instance
 
-    if logger is None:
-        logger = logging.getLogger(PROGRAM)
-
+    logger = logging.getLogger(PROGRAM)
+    handler = log_handler_instance()
     old_level = None
+    old_excludes = None
+    old_formatter = None
     old_tracebacks = None
 
     if level is not None:
@@ -285,28 +302,44 @@ def logs(logger=None, level=None, handler=None, jupyter_tracebacks=None):
 
         logger.setLevel(level)
 
+    if exclude is not None:
+        if isinstance(exclude, str):
+            exclude = [exclude]
+
+        old_excludes = handler.reset_exclude_patterns()
+        for pattern in exclude:
+            handler.exclude(pattern)
+
+    if fmt is not None or datefmt is not None:
+        # We can't copy the format string out of the formatter, so we replace the object
+        # instead and restore it later.
+        old_formatter = handler.formatter
+
+        if datefmt is None:
+            # Use the default date format from the old handler.
+            datefmt = old_formatter.datefmt
+
+        handler.setFormatter(logging.Formatter(fmt, datefmt, style="{"))
+
     if jupyter_tracebacks is not None:
         old_tracebacks = show_tracebacks(jupyter_tracebacks)
-
-    log_format = config_instance()["logging"]["log_format"]
-
-    if handler is None:
-        handler = logging.StreamHandler()
-
-    handler.setFormatter(logging.Formatter(log_format))
-    logger.addHandler(handler)
 
     # Run the code in the context.
     yield
 
-    if level is not None:
+    if old_level is not None:
         logger.setLevel(old_level)
+
+    if old_excludes is not None:
+        handler.reset_exclude_patterns()
+        for pattern in old_excludes:
+            handler.exclude(pattern)
+
+    if old_formatter is not None:
+        handler.setFormatter(old_formatter)
 
     if old_tracebacks is not None:
         show_tracebacks(old_tracebacks)
-
-    logger.removeHandler(handler)
-    handler.close()
 
 
 def graph_layouts():

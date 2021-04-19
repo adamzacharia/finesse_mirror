@@ -182,10 +182,18 @@ class _FinesseStreamHandler(logging.StreamHandler):
 
     def __init__(self):
         super().__init__()
-        self.__excluded_channels = set()
+        self.__excluded_channels = None
+        self.reset_exclude_patterns()
 
     def exclude(self, pattern):
         self.__excluded_channels.add(pattern)
+
+    def reset_exclude_patterns(self):
+        """Empty the configured log channel exclude patterns, and return what was
+        there."""
+        old_excludes = set(self.__excluded_channels or [])
+        self.__excluded_channels = set()
+        return old_excludes
 
     def filter(self, record):
         for pattern in self.__excluded_channels:
