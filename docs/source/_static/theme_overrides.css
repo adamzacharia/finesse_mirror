@@ -15,15 +15,15 @@
     --navbar-level-2-color: #414141;
     --navbar-level-3-color: #414141;
     --navbar-heading-color: #8080ff;
-    --navbar-scrollbar-color: #d45a66;
-    --navbar-scrollbar-hover-color: #b14550;
-    --navbar-scrollbar-active-color: #72383e;
-    --navbar-scrollbar-background: #131e2b;
+    --navbar-scrollbar-color: #f2f2f2;
+    --navbar-scrollbar-hover-color: #707070;
+    --navbar-scrollbar-active-color: #707070;
+    --navbar-scrollbar-background: #C0C0C0;
 
     --link-color: #2980b9;
     --link-color-hover: #3091d1;
     --link-color-active: #105078;
-    --link-color-visited: #9b59b6;
+    --link-color-visited: #298093;
     --classref-badge-text-color: hsl(0, 0%, 45%);
 
     --hr-color: #e1e4e5;
@@ -123,8 +123,7 @@
         --link-color: #8cf;
         --link-color-hover: #9df;
         --link-color-active: #6ad;
-/*        --link-color-visited: #cb99f6;*/
-        --link-color-visited: #DF9AFF;
+        --link-color-visited: #3097AD;
         --classref-badge-text-color: hsl(0, 0%, 70%);
 
         --hr-color: #555;
@@ -707,7 +706,7 @@ code,
 }
 
 /* Fixed size to prevent reflows and support hiDPI displays */
-/* A 5 pixel margin is added on each side. The logo itself displays at 200×200 at 100% scaling. */
+/* A 5 pixel margin is added on each side. The logo itself displays at 200px width at 100% scaling. */
 
 .wy-side-nav-search > a img.logo {
     width: 250px;
@@ -723,7 +722,22 @@ code,
     position: fixed;
 }
 
-/* adf drop shadow from search bar removed */
+/* adf is this used? */
+
+@media only screen and (min-width: 769px) {
+    /* Simulate a drop shadow that only affects the bottom edge */
+    /* This is used to indicate the search bar is fixed */
+    .wy-side-nav-search.fixed-and-scrolled::after {
+        content: '';
+        position: absolute;
+        left: 0;
+        bottom: -8px;
+        width: 300px;
+        height: 8px;
+        pointer-events: none;
+        background: linear-gradient(hsla(0, 0%, 0%, 0.2), transparent);
+    }
+}
 
 .wy-side-nav-search > a:hover,
 .wy-side-nav-search .wy-dropdown > a:hover {
@@ -873,13 +887,61 @@ code,
 
 /* adf: version selector removed */
 
-
 /* Hide the obnoxious automatic highlight in search results */
 .rst-content .highlighted {
     background-color: transparent;
     font-weight: inherit;
     padding: 0;
 }
+
+/* Allows the scrollbar to be shown in the sidebar */
+@media only screen and (min-width: 769px) {
+    .wy-side-scroll {
+        overflow: hidden;
+        position: fixed !important;
+    }
+
+    .wy-nav-side .wy-side-scroll .ethical-rtd {
+        width: calc(300px - 1.25em);
+        padding: 0 0 0 1em;
+    }
+}
+.wy-menu.wy-menu-vertical {
+    overflow-y: auto;
+    overflow-x: hidden;
+    max-height: calc(100% - 200px);
+}
+@media screen and (max-width: 768px) {
+    .wy-nav-side {
+        padding-bottom: 44px;
+    }
+    .wy-menu.wy-menu-vertical {
+        overflow-y: initial;
+        max-height: initial;
+    }
+}
+
+/* Scrollbar styling */
+.wy-menu.wy-menu-vertical {
+    scrollbar-color: var(--navbar-scrollbar-color) var(--navbar-scrollbar-background);
+}
+.wy-menu.wy-menu-vertical::-webkit-scrollbar {
+    width: .75rem;
+}
+.wy-menu.wy-menu-vertical::-webkit-scrollbar-track {
+    background-color: var(--navbar-scrollbar-background);
+}
+.wy-menu.wy-menu-vertical::-webkit-scrollbar-thumb {
+    background-color: var(--navbar-scrollbar-color);
+}
+/* Firefox does the dimming on hover automatically. We emulate it for Webkit-based browsers. */
+.wy-menu.wy-menu-vertical::-webkit-scrollbar-thumb:hover {
+    background-color: var(--navbar-scrollbar-hover-color);
+}
+.wy-menu.wy-menu-vertical::-webkit-scrollbar-thumb:active {
+    background-color: var(--navbar-scrollbar-active-color);
+}
+
 
 /* table rows */
 
