@@ -5,7 +5,7 @@ import types
 import numpy as np
 
 from finesse.cymath.complex import crotate
-from finesse.parameter import model_parameter, Rebuild
+from finesse.parameter import float_parameter, Rebuild
 
 from finesse.components.general import (
     Connector,
@@ -18,9 +18,9 @@ from finesse.components.node import NodeType, NodeDirection
 LOGGER = logging.getLogger(__name__)
 
 
-@model_parameter("P", "Power", 1, Rebuild.PlaneWave, units="W")
-@model_parameter("phase", "Phase", 0, Rebuild.PlaneWave, units="degrees")
-@model_parameter(
+@float_parameter("P", "Power", 1, Rebuild.PlaneWave, units="W")
+@float_parameter("phase", "Phase", 0, Rebuild.PlaneWave, units="degrees")
+@float_parameter(
     "f", "Frequency", 0, Rebuild.Frequencies & Rebuild.PlaneWave, units="Hz"
 )
 class Laser(Connector, FrequencyGenerator):

@@ -3,13 +3,13 @@ import numpy as np
 
 from finesse.exceptions import ParameterLocked
 from finesse.element import ModelElement
-from finesse.parameter import model_parameter
+from finesse.parameter import float_parameter
 from finesse.solutions.base import BaseSolution
 from finesse.analysis.actions import Action
 from finesse.analysis.runners import run_fsig_sweep
 
 
-@model_parameter("ASD", "Amplitude spectral density", 0, 0)
+@float_parameter("ASD", "Amplitude spectral density", 0, 0)
 class ClassicalNoise(ModelElement):
     def __init__(self, name, node, ASD):
         super().__init__(name)

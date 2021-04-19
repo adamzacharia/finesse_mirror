@@ -16,7 +16,7 @@ LOGGER = logging.getLogger(__name__)
 c_reference = re.compile(r"([a-zA-Z][a-zA-Z0-9_]*).([a-zA-Z][a-zA-Z0-9_]*)")
 
 
-# struct for storing model_parameter information on each element
+# struct for storing float_parameter information on each element
 ParameterInfo = namedtuple(
     "ParameterInfo", ("name", "description", "default_value",
     "units", "rebuild_flag", "is_geometric")
@@ -734,13 +734,11 @@ class parameterproperty(property):
         return type(self)(self.fget, fset, self.fdel, self.__doc__)
 
 
-def model_parameter(
+def float_parameter(
     name, description, default_value, rebuild_flag, units=None, validate=None, setter=None,
     post_set=None, is_default=False, is_geometric=False, doc=None, is_tunable=True,
 ):
-    """Decorator to register a model parameter field in the class.
-
-    Model parameters are optimised to be varied during an axis scan.
+    """Decorator to register a model parameter with a double datatype field in the class.
     """
     if validate is None:
         vld = None

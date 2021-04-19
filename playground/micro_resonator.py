@@ -3,7 +3,7 @@ import finesse
 finesse.configure(plotting=True)
 import numpy as np
 from finesse.components.matrixfill import ConnectorWorkspace
-from finesse.element import model_parameter
+from finesse.element import float_parameter
 from finesse.components import Connector, NodeType
 
 
@@ -11,9 +11,9 @@ class MicroResonatorWorkspace(ConnectorWorkspace):
     pass
 
 
-@model_parameter("mass", "Mass", 1, 0, "kg")
-@model_parameter("f", "Frequency", 1, 0, "Hz")
-@model_parameter("Q", "Q-factor", 1, 0)
+@float_parameter("mass", "Mass", 1, 0, "kg")
+@float_parameter("f", "Frequency", 1, 0, "Hz")
+@float_parameter("Q", "Q-factor", 1, 0)
 class MicroResonator(Connector):
     """A micro resonator mechanical object.
 

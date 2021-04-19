@@ -11,14 +11,14 @@ LOGGER = logging.getLogger(__name__)
 
 from finesse.components.workspace import ConnectorWorkspace
 from finesse.components.node import NodeType, NodeDirection
-from finesse.parameter import model_parameter
+from finesse.parameter import float_parameter
 
 
 class WireWorkspace(ConnectorWorkspace):
     pass
 
 
-@model_parameter("delay", "Delay", 0.0, 0, validate="_check_delay", units="s")
+@float_parameter("delay", "Delay", 0.0, 0, validate="_check_delay", units="s")
 @borrows_nodes()
 class Wire(Connector):
     """Represents a wire between two electrical components in the interferometer configuration.
