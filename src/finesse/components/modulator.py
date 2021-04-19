@@ -11,12 +11,10 @@ from finesse.parameter import model_parameter, info_parameter, Rebuild
 LOGGER = logging.getLogger(__name__)
 
 
-@model_parameter(
-    "f", "Frequency", None, Rebuild.Frequencies & Rebuild.PlaneWave, units="Hz"
-)
+@model_parameter("f", "Frequency", None, Rebuild.Frequencies & Rebuild.PlaneWave, units="Hz")
 @model_parameter("midx", "Index", None, Rebuild.PlaneWave)
 @model_parameter("phase", "Phase", None, Rebuild.PlaneWave, units="degrees")
-@info_parameter("order", "Order")
+@info_parameter("order", "Maximum modulation order")
 @info_parameter("mod_type", "Modulation type")
 @info_parameter("positive_only", "Positive only")
 class Modulator(Connector, FrequencyGenerator):
@@ -41,7 +39,7 @@ class Modulator(Connector, FrequencyGenerator):
     mod_type : str, optional
         Modulation type, either 'am' (:ref:`amplitude
         modulation<amp_mod>`) or 'pm' (:ref:`phase
-        modulation<phase_mod>`). Defaults to 'am'.
+        modulation<phase_mod>`). Defaults to 'pm'.
 
     phase : float, optional
         Relative phase of modulation (in degrees). Defaults to 0.
