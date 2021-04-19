@@ -45,7 +45,12 @@ class InstructionDirective(ObjectDescription, metaclass=abc.ABCMeta):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.adapter = _SPEC.directives[self.arguments[0]]
+
+        directive = self.arguments[0]
+        try:
+            self.adapter = _SPEC.directives[directive]
+        except KeyError:
+            raise ValueError(f"directive {directive} doesn't exist")
 
     @property
     def doc_obj(self):
@@ -140,22 +145,21 @@ class InstructionDirective(ObjectDescription, metaclass=abc.ABCMeta):
 
         # Add syntax.
         add_text(f":Syntax: ``{kat_syntax(self.adapter)}``")
-        #add_text("\n\n")
+        # add_text("\n\n")
 
         # Add aliases.
         if other_aliases:
             alias_list = ", ".join([f"``{alias}``" for alias in other_aliases])
             add_text(f":Aliases: {alias_list}")
-            #add_text("\n\n")
+            # add_text("\n\n")
 
         # Add parameters.
-        #if required_params or optional_params:
+        # if required_params or optional_params:
         #    add_text("**Parameters**:\n\n")
         if required_params:
             add_param_text("Required", required_params)
         if optional_params:
             add_param_text("Optional", optional_params)
-
 
         return lines, items
 
@@ -188,7 +192,7 @@ class InstructionDirective(ObjectDescription, metaclass=abc.ABCMeta):
         # that was written directly into the directive body.
         self.content = view_list + self.content
 
-        if ":Aliases: `ad`" in view_list:        
+        if ":Aliases: `ad`" in view_list:
             print("-------------------------------------------------")
             print(view_list)
         return super().run()

@@ -1,7 +1,7 @@
 Beamsplitter
 ~~~~~~~~~~~~
 
-.. kat:element:: beamsplitter
+.. kat:element:: beam_splitter
 
 Tunable Parameters
 ******************
