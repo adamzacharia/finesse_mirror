@@ -22,6 +22,4 @@ Axes
 
         :kat:analysis:`xaxis`, :kat:analysis:`x2axis`
 
-.. kat:analysis:: step
-
 .. kat:analysis:: freqresp
