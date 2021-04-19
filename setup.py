@@ -355,6 +355,9 @@ setup(
     # CLI
     entry_points={
         "console_scripts": ["kat3 = finesse.__main__:cli"],
-        "pygments.lexers": ["finesse = finesse.script.highlighter:FinesseLexer"],
+        "pygments.lexers": [
+            "KatScript = finesse.script.highlighter:KatScriptPygmentsLexer",
+            "KatScriptInPython = finesse.script.highlighter:KatScriptSubstringPygmentsLexer",
+            ],
     },
 )
