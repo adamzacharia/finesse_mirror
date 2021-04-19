@@ -447,10 +447,13 @@ class Sweep(Action):
         self.reset_parameter = reset_parameter
 
         def process_input_parameter(p):
+            if isinstance(p, ModelElement):
+                p = getattr(p, p.default_model_parameter)
+
             if isinstance(p, Parameter):
+                if not p.changeable_during_simulation:
+                    raise Exception(f"Parameter {p.full_name} cannot be changed during a simulation")
                 return p.full_name
-            elif isinstance(p, ModelElement):
-                return getattr(p, p.default_model_parameter).full_name
             else:
                 return p
 
@@ -461,14 +464,17 @@ class Sweep(Action):
         self.out_shape = tuple(np.size(_) for _ in self.axes)
 
     def _requests(self, model, memo, first=True):
+        params = tuple(get_param(model, _) for _ in self.parameters)
         if self.reset_parameter:
             # Get the actual parameter for this xaxis
-            params = tuple(get_param(model, _) for _ in self.parameters)
             for p in params:
                 if p.value is None:
                     raise ValueError(
                         f"Parameters being changed in a simulation must start with a float value not None. Change {repr(p)} to a float value."
                     )
+
+        if any((not p.changeable_during_simulation for p in params)): 
+            raise Exception(f"The property {repr(p)} cannot be changed during a simulation")
 
         memo["changing_parameters"].extend(self.parameters)
         if self.pre_step:

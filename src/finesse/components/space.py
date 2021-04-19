@@ -5,7 +5,7 @@ Space-type objects representing physical distances between components.
 import logging
 import numpy as np
 import types
-from finesse.parameter import model_parameter, Rebuild
+from finesse.parameter import float_parameter, Rebuild
 from finesse.components.general import (
     Connector,
     InteractionType,
@@ -20,7 +20,7 @@ LOGGER = logging.getLogger(__name__)
 
 
 @borrows_nodes()
-@model_parameter(
+@float_parameter(
     "L",
     "Length",
     0.0,
@@ -29,16 +29,17 @@ LOGGER = logging.getLogger(__name__)
     units="m",
     is_geometric=True,
 )
-@model_parameter(
+@float_parameter(
     "nr",
     "Refractive index",
     1.0,
     Rebuild.PlaneWave,
     validate="_check_nr",
     is_geometric=True,
+    changeable_during_simulation=False,
 )
-@model_parameter("gouy_x", "Gouy phase (x)", 0, Rebuild.HOM, units="Deg")
-@model_parameter("gouy_y", "Gouy phase (y)", 0, Rebuild.HOM, units="Deg")
+@float_parameter("gouy_x", "Gouy phase (x)", 0, Rebuild.HOM, units="Degrees")
+@float_parameter("gouy_y", "Gouy phase (y)", 0, Rebuild.HOM, units="Degrees")
 class Space(Connector):
     """Represents a space between two components in the interferometer configuration, with a given \
     length and index of refraction.

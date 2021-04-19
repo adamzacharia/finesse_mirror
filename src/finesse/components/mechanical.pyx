@@ -10,7 +10,7 @@ from finesse.components.workspace cimport ConnectorWorkspace, FillFuncWrapper
 from finesse.components.workspace import Connections
 from finesse.cymath cimport complex_t
 from finesse.components import Connector, NodeType, NodeDirection
-from finesse.parameter import model_parameter
+from finesse.parameter import float_parameter
 from finesse.components.general import DOFDefinition
 
 from cpython.ref cimport PyObject, Py_XINCREF, Py_XDECREF
@@ -110,7 +110,7 @@ cdef class MIMOTFWorkspace(ConnectorWorkspace):
 @cython.wraparound(False)
 @cython.boundscheck(False)
 @cython.initializedcheck(False)
-cdef inline complex_t eval_tf_term(complex_t s, double* coeffs, int N):
+cdef inline complex_t eval_tf_term(complex_t s, const double* coeffs, int N):
     cdef:
         int i
         complex res = 0
@@ -123,7 +123,7 @@ cdef inline complex_t eval_tf_term(complex_t s, double* coeffs, int N):
 @cython.wraparound(False)
 @cython.boundscheck(False)
 @cython.initializedcheck(False)
-cdef inline complex_t eval_tf(complex_t s, double* num, int N, complex_t den):
+cdef inline complex_t eval_tf(complex_t s, const double* num, int N, complex_t den):
     return eval_tf_term(s, num, N)/den
 
 
@@ -270,9 +270,9 @@ class FreeMassWorkspace(ConnectorWorkspace):
     pass
 
 
-@model_parameter("mass", "Mass", 1, 0, "kg")
-@model_parameter("I_pitch", "Moment of inertia (pitch)", 1, 0, "kg·m^2")
-@model_parameter("I_yaw", "Moment of inertia (yaw)", 1, 0, "kg·m^2")
+@float_parameter("mass", "Mass", 1, 0, "kg")
+@float_parameter("I_pitch", "Moment of inertia (pitch)", 1, 0, "kg·m^2")
+@float_parameter("I_yaw", "Moment of inertia (yaw)", 1, 0, "kg·m^2")
 class FreeMass(Connector):
     """Simple free mass suspension of an object.
 
@@ -350,15 +350,15 @@ class PendulumMassWorkspace(ConnectorWorkspace):
     pass
 
 
-@model_parameter("mass", "Mass", 1, 0, "kg")
-@model_parameter("Qz", "Qz", 1, 0, "")
-@model_parameter("fz", "fz", 1, 0, "Hz")
-@model_parameter("I_pitch", "Moment of inertia (pitch)", 1, 0, "kg·m^2")
-@model_parameter("Qyaw", "Qyaw", 1, 0, "")
-@model_parameter("fyaw", "fyaw", 1, 0, "Hz")
-@model_parameter("I_yaw", "Moment of inertia (yaw)", 1, 0, "kg·m^2")
-@model_parameter("Qpitch", "Qpitch", 1, 0, "")
-@model_parameter("fpitch", "fpitch", 1, 0, "Hz")
+@float_parameter("mass", "Mass", 1, 0, "kg")
+@float_parameter("Qz", "Qz", 1, 0, "")
+@float_parameter("fz", "fz", 1, 0, "Hz")
+@float_parameter("I_pitch", "Moment of inertia (pitch)", 1, 0, "kg·m^2")
+@float_parameter("Qyaw", "Qyaw", 1, 0, "")
+@float_parameter("fyaw", "fyaw", 1, 0, "Hz")
+@float_parameter("I_yaw", "Moment of inertia (yaw)", 1, 0, "kg·m^2")
+@float_parameter("Qpitch", "Qpitch", 1, 0, "")
+@float_parameter("fpitch", "fpitch", 1, 0, "Hz")
 class Pendulum(Connector):
     """Simple pendulum suspension of an object.
 
