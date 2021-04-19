@@ -30,6 +30,7 @@ cdef class Parameter:
         readonly bint is_geometric
         object __validator
         bint __resolving
+        bint __changeable_during_simulation
 
     cdef __cdeepcopy__(self, Parameter new, dict memo)
     cdef __update_state(self)

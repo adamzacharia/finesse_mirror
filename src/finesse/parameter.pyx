@@ -5,7 +5,7 @@ import numbers
 import re
 import weakref
 from collections import namedtuple
-#from finesse.element import ModelElement
+from finesse.element import ModelElement
 from finesse.exceptions import (
     ComponentNotConnected, ParameterLocked, ModelParameterSelfReferenceError
 )
@@ -118,7 +118,7 @@ class ParameterRef(Symbol):
 
 
 cdef class Parameter:
-    def __init__(self, name, description, value, units, flag, component):
+    def __init__(self, name, description, value, units, flag, component, changeable_during_simulation):
         from finesse.element import ModelElement
 
         self.__value = value
@@ -133,6 +133,7 @@ cdef class Parameter:
         self.__description = description
         self.__component = weakref.ref(component)
         self.__component_type = type(component)
+        self.__changeable_during_simulation = changeable_during_simulation
         self._locked = False
         self.external_setters = []
         self.__rebuild_flag = flag
@@ -222,6 +223,11 @@ cdef class Parameter:
         return self._locked
 
     @property
+    def changeable_during_simulation(self):
+        """True if this parameter cannot be changed during a simulation"""
+        return self.__changeable_during_simulation
+
+    @property
     def _model(self):
         """
         Returns the model that this component is connected to. Raises an exception if
@@ -281,6 +287,8 @@ cdef class Parameter:
 
     @is_tunable.setter
     def is_tunable(self, bint value):
+        if not self.changeable_during_simulation:
+            raise Exception(f"The property {repr(self)} cannot be changed during a simulation")
         if self._locked:
             raise ParameterLocked()
         if len(self.external_setters) > 0:
@@ -586,8 +594,8 @@ cdef class GeometricParameter(Parameter):
     the ABCD matrix elements are updated in a much more efficient way via the connector
     workspaces.
     """
-    def __init__(self, name, description, value, units, flag, component):
-        super().__init__(name, description, value, units, flag, component)
+    def __init__(self, name, description, value, units, flag, component, changeable_during_simulation):
+        super().__init__(name, description, value, units, flag, component, changeable_during_simulation)
         self.is_geometric = True
 
         self.is_nr = name == "nr"
