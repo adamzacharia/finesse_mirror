@@ -948,6 +948,16 @@ a:hover code.docutils.literal {
     margin-bottom: 4px !important;
 }
 
+/* adding white background to images by default */
+.wy-nav-content div:not(.nobg) > img {
+    background-color: white;
+    padding: 5px;
+}
+
+.rst-content div.figure:not(.nobg) img {
+    background-color: white;
+    padding: 5px;
+}
 
 
 /*

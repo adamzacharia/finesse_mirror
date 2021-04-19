@@ -66,7 +66,7 @@ transform our well tested and established tool with a large active user base int
 modern software package and to  make |Finesse| ready for the next 20 years of active
 research in laser interferometry.
 
-
+.. cssclass:: nobg
 .. figure:: /images/geo600_birds_eye.jpg
     :align: center
 

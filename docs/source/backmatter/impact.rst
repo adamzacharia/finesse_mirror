@@ -13,6 +13,7 @@ has on this research field.
 
 Accumulated unique downloads of the |Finesse| binary over an example period.
 
+.. cssclass:: nobg
 .. image:: /images/finesse_globe2014.jpg
 
 Locations of |Finesse| downloads (program and manual) for the same period as shown
