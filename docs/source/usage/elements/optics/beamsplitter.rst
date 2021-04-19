@@ -13,4 +13,4 @@ These can be used by actions such as ``xaxis`` or ``change``.
     :hide-code:
 
     import finesse
-    finesse.utilities.misc.doc_element_parameter_table(finesse.components.Mirror)
+    finesse.utilities.misc.doc_element_parameter_table(finesse.components.Beamsplitter)
