@@ -1,0 +1,41 @@
+# https://computing.docs.ligo.org/conda/packaging/
+
+package:
+  name: finesse
+  version: {{ environ['CONDA_FINESSE_VERSION'] }}
+
+source:
+  git_rev: {{ environ['CONDA_FINESSE_GIT_VERSION'] }}
+  git_url: ../../
+
+requirements:
+  host:
+    - python >=3.8
+    - make
+    - suitesparse
+    - numpy >=1.11.0
+    - pip
+    - cython
+
+  run:
+    - python
+    - numpy >=1.11.0
+    - scipy >=1.4.0
+    - matplotlib >=3.0.0
+    - networkx
+    - click
+    - tabulate
+
+build:
+  script: |
+    echo "version = '{{ environ['CONDA_FINESSE_GIT_VERSION'] }}'" > src/finesse/version.py
+    {{ PYTHON }} -m pip install . --no-deps --ignore-installed --no-cache-dir -vvv
+
+test:
+  imports:
+    - finesse
+
+about:
+  home: http://www.gwoptics.org/finesse/
+  license: GPL
+  license_file: LICENSES.md
