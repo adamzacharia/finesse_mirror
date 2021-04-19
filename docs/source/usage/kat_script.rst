@@ -2,12 +2,10 @@
 
 .. _syntax:
 
-KatScript
-=========
-
 |Finesse| includes a built-in definition language called KatScript that provides an
 alternative way to build models without using the Python :term:`API`. It is concise,
-simple, and easy to use.
+simple, and easy to use. The following contains a brief introduction to KatScript syntax
+and the available instructions.
 
 Supported :ref:`elements <elements>`, :ref:`commands <commands>` and :ref:`analyses
 <analyses>` are described in their corresponding sections. There are also :ref:`command
@@ -20,8 +18,84 @@ Supported :ref:`elements <elements>`, :ref:`commands <commands>` and :ref:`analy
     common syntax <legacy_syntax>` is also supported via a separate legacy parser. There
     is also a :ref:`migration guide <migration>`.
 
+A quick example
+===============
+
+KatScript models are built by specifying components, detectors, commands and other types
+of statement on separate lines::
+
+    # Example of 10 W of laser power incident upon a Fabry-Perot cavity.
+    l l1 P=10
+    s s1 l1.p1 m1.p1
+    m m1 R=0.99 T=0.01
+    s s2 m1.p2 m2.p1
+    m m2 R=0.99 T=0.01
+    pd pd1 m2.p1.i
+    modes(even, maxtem=10)
+
+Each line above specifies a component, detector or command. Most of the statements are
+formed from a series of space-delimited values; these represent `elements` of the model.
+Elements always have unique names, which must be specified after the element type, which
+is often, but not always, represented by a short one or two character name. The last
+line is a `command` which sets some properties of the model or simulation. In this case,
+it's setting the higher order modes to simulate. The arguments following the
+element names are used to customise the element, such as to set the reflectivity and
+transmissivity in the case of the mirrors. The comma-delimited parameters inside the
+parentheses of the ``modes`` command serve a similar purpose.
+
+Language fundamentals
+=====================
+
+Whitespace and comments
+***********************
+
+Whitespace can be simple spaces, tabs and newlines. Comments start with ``#``.
+Everything including and after ``#`` on the same line is ignored by the parser.
+
+::
+
+    # This is a comment!
+
+Whitespace is sometimes important in KatScript, for instance between parameters of
+:ref:`elements <element_definitions>`.
+
+Types, names and keywords
+*************************
+
+Component types (like :kat:element:`mirror`), names (like `m1`) and keywords (like
+`lin`) are written directly, without quotation marks::
+
+    mirror m1  # A mirror named 'm1'.
+
+User-defined names have to start with a letter, but can otherwise contain integer
+numbers and underscores.
+
+Numbers
+*******
+
+Numbers can use integer, floating point, scientific and complex notation. The imaginary
+unit is ``j``. SI prefices are also supported, but cannot be combined with scientific
+notation. For example::
+
+    # Typical number forms.
+    1
+    1.
+    1.2
+    -3.141
+    6.5+2.0j
+
+    # Scientific notation.
+    1.1e7
+    7.6e-2.1
+
+    # SI prefices. Any of p, n, u, m, k, M, G, and T are supported.
+    1m  # equivalent to 1e-3
+    1k  # equivalent to 1e3
+
+.. _element_definitions:
+
 Components and detectors
-------------------------
+========================
 
 Component and detector definitions, collectively referred to as `elements`, mirror their
 Python API signatures for the most part. Both positional and keyword arguments are
@@ -31,7 +105,7 @@ arg3=val3 ...``::
 
     # Definition with positional arguments (Finesse 2 style): a mirror named "m1" with
     # reflectivity R=0.99 and transmissivity T=0.01.
-    m m1 0.99 0.01
+    mirror m1 0.99 0.01
 
     # Definition with keyword arguments.
     # Note that only two of "R", "T" and "L" are required, and the third is calculated
@@ -41,14 +115,17 @@ arg3=val3 ...``::
 
     # You can mix positional and keyword arguments as long as they make sense. Like in
     # Python, positional arguments must always come before keyword arguments.
-    m m4 1 0 Rc=[1, 1.1]  # Rcx and Rcy defined together.
+    mirror m4 1 0 Rc=[1, 1.1]  # Rcx and Rcy defined together.
 
-Element definitions cannot span multiple lines.
+Element definitions cannot span multiple lines. 
+
+Most components and detectors will have alias' that can be used instead of longer names.
+For example, ``m`` can be used instead of ``mirror``, or ``bs`` instead of ``beamsplitter``.
 
 .. _function_syntax:
 
 Commands and analyses
----------------------
+=====================
 
 Commands set some special behaviour in the model. Analyses define one or more procedures
 to perform on the model defined in the script. Both commands and analyses are defined
@@ -62,13 +139,13 @@ using syntax in the form ``command(arg1, arg2, ...)``::
     modes([[1, 0], [0, 1], [2, 0]])
 
     # ...or odd modes up to 9.
-    modes("odd", maxtem=9)
+    modes(odd, maxtem=9)
 
 The arguments inside the parentheses in command and analysis definitions can span across
 multiple lines, and may contain comments::
 
     modes(
-        "even",
+        even,
         # Set maximum mode.
         maxtem=10
     )
@@ -88,7 +165,7 @@ nested procedures to perform on the model::
     )
 
 Ports and nodes
----------------
+===============
 
 Some components define `ports` which act as reference points in the model to which
 detectors and other components may be connected or certain properties such as beam sizes
@@ -108,8 +185,9 @@ below::
     pd circ m2.p1.i  # Incoming beam at port p1
     pd trans m2.p2.o  # Outgoing beam at port p2
 
+
 Paths
------
+=====
 
 Elements and their attributes and parameters can be addressed elsewhere in models using
 their `path`. Elements are simply referred to by their name; for example, a
@@ -132,7 +210,15 @@ Detectors can "look at" a particular port or node in a model::
     l l1 P=10
     m m1 R=0.99 T=0.01
     s s1 l1.p1 m1.p1
-    pd pd1 m1.p1.i  # Look at the power incident on m1.
+    pd pd1 m1.p1.i  # Look at the power incident on m1 on the port 1 side
+    pd pd2 m1.p2.o  # Look at the power outgoing from m1 on the port 2 side
+    ad a m1.p2.o f=0
+    
+.. note::
+    The syntax of |Finesse| 3 detector code has changed the order of arguments compared to version 2. The nodes are now
+    specified after the name of the detector, rather than at the end of the command. This
+    is because we can now allow keyword-arguments and other optional parameters which 
+    are easier to parse when all the required arguments are first.
 
 Certain :ref:`analyses <analyses>` can sweep model parameters::
 
@@ -143,7 +229,7 @@ Certain :ref:`analyses <analyses>` can sweep model parameters::
     xaxis(l1.P, lin, 0, 10, 100)  # Sweep l1's power from 0 to 10 W over 100 points.
 
 Expressions and references
---------------------------
+==========================
 
 Parameter values can contain expressions::
 
@@ -163,7 +249,7 @@ parentheses::
     l l2 P=cos(&l1.P / 10)
 
 Supported operators
-~~~~~~~~~~~~~~~~~~~
+*******************
 
 The following operators are supported:
 
@@ -179,7 +265,7 @@ Operator  Description
 ========  ==============
 
 Supported expression functions
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+******************************
 
 The following mathematical functions are supported:
 
@@ -210,7 +296,7 @@ arguments separated by a comma::
     arctan2(1, 0)
 
 References
-~~~~~~~~~~
+**********
 
 Expressions in KatScript can make references to model parameters by prefixing the
 parameter's address with an ampersand (``&``). This allows the value of the target model
@@ -235,7 +321,7 @@ parameters indirectly. This is a powerful feature of KatScript, allowing for com
 descriptions of complex models.
 
 Keywords
---------
+********
 
 The following keywords exist in KatScript and serve special purposes. These do not need
 to be specified in quotes when used as element or function arguments::
@@ -257,3 +343,22 @@ to be specified in quotes when used as element or function arguments::
 
     div, gouy, l, length, loss, finesse, fsr, fwhm, pole, modesep, q, g, rc, stability, s, resolution, w, w0, z, r, tau
         Cavity and beam properties.
+
+Arrays
+======
+
+Some parameters, like the ``Rc`` parameter of a :kat:element:`mirror` or the
+:kat:command:`modes` command support arrays as inputs. Arrays in KatScript are defined
+using comma-delimited lists of values contained within square brackets::
+
+    m m1 R=1 T=0 Rc=[1, 1.1]  # Radius of curvature in tangential (x) and sagittal (y) planes.
+
+Arrays can also contain expressions::
+
+    m m1 R=1 T=0 Rc=[1, 1.1]
+    m m2 R=1 T=0 Rc=[&m1.Rcx, 1.2]
+
+Arrays can also contain other arrays. This can be useful for defining the modes to
+simulate::
+
+    modes([[1, 0], [0, 1], [2, 0]])  # Simulate only these higher order modes.

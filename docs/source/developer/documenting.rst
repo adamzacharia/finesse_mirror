@@ -6,7 +6,7 @@
 Contributing to the Documentation
 =================================
 
-Here we describe the procedure through which to contribute to these Finesse
+Here we describe the procedure through which to contribute to these |Finesse|
 documentation pages and guidelines for conventions and styles to use. The documentation
 is built with `Sphinx <http://sphinx-doc.org/>`_ and uses reStructured Text (reST) for
 formatting and markdown support.
@@ -38,7 +38,7 @@ documentation::
     An introduction to Finesse
     ==========================
 
-    This section contains information regarding the key concepts of Finesse and how to
+    This section contains information regarding the key concepts of |Finesse| and how to
     use them to produce accurate frequency-domain models of any interferometer
     configuration you are considering.
 
@@ -57,6 +57,10 @@ which links the listed reST files to the index page for the introduction. As des
 earlier, if you wanted to link a new reST file for a different topic within the
 introduction then you would simply add the name of this file to the toctree directive
 list.
+
+Titles of sections should not use any styling such as the `|Finesse|` or backtick for 
+code blocks "``", because such styling does not always carry over correctly or as intended 
+in cross-references.
 
 .. note::
 
@@ -87,8 +91,8 @@ simple comment can be used, for example: `.. Todo: fix this later`.
 Writing Sphinx compatible docstrings
 ====================================
 
-To produce well formatted API documentation for Finesse, all module, class and function
-docstrings will be written in the `numpydoc
+To produce well formatted API documentation for |Finesse|, all module, class and
+function docstrings will be written in the `numpydoc
 <https://numpydoc.readthedocs.io/en/latest/format.html>`_ style (follow the link for the
 style guide).
 
@@ -137,7 +141,7 @@ attribute, method etc.) simply use the following directives:
 - `:attr:\`.internal_class_name.internal_attribute_name\`` to create a link to an
   internal class attribute.
 
-The Finesse documentation tooling provides additional cross-reference support for
+The |Finesse| documentation tooling provides additional cross-reference support for
 KatScript instructions:
 
 - `:kat:command:\`command_name\`` to create a link to a kat-script command,
@@ -241,7 +245,7 @@ scripts on the file system, etc. See `the jupyter-sphinx documentation
 Style guide
 ===========
 
-Finesse 3 is developed by many people and maintaining consistency across the
+|Finesse| is developed by many people and maintaining consistency across the
 documentation is essential. The following subsections describe some style aspects to be
 conformed to when writing documentation.
 
@@ -279,7 +283,7 @@ Section titles should use sentence case, e.g. `Showing output from inline script
 `Showing Output from Inline Scripts`.
 
 There are particular characters assigned to heading levels in reST; the structure is
-determined from the succession of headings as defined in each ``.rst`` file. Finesse 3
+determined from the succession of headings as defined in each ``.rst`` file. |Finesse|
 documentation should nevertheless ideally follow this convention:
 
 * ``=`` with overline, for page titles
@@ -312,8 +316,8 @@ brief "see also" directives in |Finesse| 3 documentation pointing to such discus
 Capitalisation
 --------------
 
-Various Finesse-related terms have particular capitalisation conventions. Some are also
-defined as macros which format the text appropriately:
+Various |Finesse|-related terms have particular capitalisation conventions. Some are
+also defined as macros which format the text appropriately:
 
 * `|Finesse|`, not e.g. `FINESSE`
 * `Pykat`, not e.g. `PyKat`

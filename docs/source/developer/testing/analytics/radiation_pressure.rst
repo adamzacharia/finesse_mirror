@@ -1,3 +1,5 @@
+.. include:: ../../../defs.hrst
+
 .. _radiation_pressure_testing:
 
 Plane-wave Radiation Pressure Effects
@@ -6,7 +8,7 @@ Plane-wave Radiation Pressure Effects
 This section contains derivations of analytical formulas for radiation pressure induced
 modulation of a plane-wave laser beam, in various setups. Test cases simulating these
 setups can be found in the file ``plane_wave/test_radiation_pressure.py``, in the
-Finesse 3 validation tests folder.
+|Finesse| validation tests folder.
 
 
 .. contents::
@@ -33,7 +35,7 @@ Analytics
 
 We start with an amplitude modulated input field, such as produced by connecting a
 :class:`~finesse.components.signal.SignalGenerator` to a
-:class:`~finesse.components.laser.Laser`'s ``amp`` port in Finesse,
+:class:`~finesse.components.laser.Laser`'s ``amp`` port in |Finesse|,
 
 .. math::
    E_\mathrm{i} = E_0 \cos(\omega_0 t)
@@ -43,7 +45,7 @@ We start with an amplitude modulated input field, such as produced by connecting
    :label: eq_amp_mod_cos
 
 where :math:`A` is the modulation index. Writing this in the complex notation used in
-Finesse gives
+|Finesse| gives
 
 .. math::
    \begin{aligned}
@@ -229,7 +231,7 @@ sideband. The full expression for the reflected field can then be written as
 Finesse
 #######
 
-The analytics above are compared to the sidebands produced by the following Finesse
+The analytics above are compared to the sidebands produced by the following |Finesse|
 file:
 
 ::
@@ -253,7 +255,7 @@ The results are shown in :numref:`fig_01_single_side_free_mass`.
 .. figure:: images/radiation_pressure/01_single_side_free_mass_result.*
    :align: center
 
-   Comparison of the upper and lower output sidebands from Finesse with analytics.
+   Comparison of the upper and lower output sidebands from |Finesse| with analytics.
 
 .. _mirror_two_sides_one_mod:
 
@@ -293,7 +295,7 @@ we therefore have
 Finesse
 #######
 
-The analytics above are compared to the sidebands produced by the following Finesse
+The analytics above are compared to the sidebands produced by the following |Finesse|
 file:
 
 ::
@@ -320,7 +322,7 @@ The results are shown in :numref:`fig_02_two_sides_one_mod_free_mass`.
 .. figure:: images/radiation_pressure/02_two_sides_one_mod_free_mass_result.*
    :align: center
 
-   Comparison of the upper and lower output sidebands from Finesse with analytics.
+   Comparison of the upper and lower output sidebands from |Finesse| with analytics.
 
 .. _mirror_two_sides_two_mod:
 
@@ -439,7 +441,7 @@ To get the field on the right hand side of the mirror, we can apply the followin
 Finesse
 #######
 
-The analytics above are compared to the sidebands produced by the following Finesse
+The analytics above are compared to the sidebands produced by the following |Finesse|
 file:
 
 ::
@@ -466,7 +468,7 @@ file:
 
 For comparison with the analytical results, we must also include an extra factor of
 :math:`e^{\pm i\psi}` in the upper / lower sidebands respectively when looking at the
-right hand side field. This is because Finesse measures phase relative to the first
+right hand side field. This is because |Finesse| measures phase relative to the first
 laser in the file, which in this case is the left hand side laser. The results are shown
 in :numref:`fig_03_two_sides_two_mod_free_mass_left` &
 :numref:`fig_03_two_sides_two_mod_free_mass_right`.
@@ -476,15 +478,15 @@ in :numref:`fig_03_two_sides_two_mod_free_mass_left` &
 .. figure:: images/radiation_pressure/03_two_sides_two_mod_free_mass_result_left.*
    :align: center
 
-   Comparison of the upper and lower output sidebands from Finesse and analytics for the
-   reflected field on the left of the mirror.
+   Comparison of the upper and lower output sidebands from |Finesse| and analytics for
+   the reflected field on the left of the mirror.
 
 .. _fig_03_two_sides_two_mod_free_mass_right:
 .. figure:: images/radiation_pressure/03_two_sides_two_mod_free_mass_result_right.*
    :align: center
 
-   Comparison of the upper and lower output sidebands from Finesse and analytics for the
-   reflected field on the right of the mirror.
+   Comparison of the upper and lower output sidebands from |Finesse| and analytics for
+   the reflected field on the right of the mirror.
 
 Beamsplitters
 -------------
@@ -565,7 +567,7 @@ Finesse
 #######
 
 The analytics above are compared to the sidebands produced by the following simple
-Finesse file:
+|Finesse| file:
 
 ::
 
@@ -585,9 +587,13 @@ Finesse file:
 
     xaxis fsig.f log 0.1 1e7 400
 
-The results are shown in
+The results are shown in :numref:`fig_04_beamsplitter_single_side_free_mass`.
 
-.. todo:: Insert plot once beamsplitter tests pass
+.. _fig_04_beamsplitter_single_side_free_mass:
+.. figure:: images/radiation_pressure/04_beamsplitter_single_side_free_mass_result.*
+   :align: center
+
+   Comparison of the upper and lower output sidebands from |Finesse| with analytics.
 
 Double-Sided Free Mass, One Modulation
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -623,7 +629,7 @@ we therefore have
 Finesse
 #######
 
-The analytics above are compared to the sidebands produced by the following Finesse
+The analytics above are compared to the sidebands produced by the following |Finesse|
 file:
 
 ::
@@ -648,9 +654,13 @@ file:
 
     xaxis fsig.f log 0.1 1e7 400
 
-The results are shown in
+The results are shown in :numref:`fig_05_beamsplitter_two_sides_one_mod_free_mass`
 
-.. todo:: Insert plot once beamsplitter tests pass
+.. _fig_05_beamsplitter_two_sides_one_mod_free_mass:
+.. figure:: images/radiation_pressure/05_beamsplitter_two_sides_one_mod_free_mass_result.*
+   :align: center
+
+   Comparison of the upper and lower output sidebands from |Finesse| with analytics.
 
 Double-Sided Free Mass, Two Modulations
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -692,7 +702,7 @@ results for the right detector can be obtained with the same transformations as 
 Finesse
 #######
 
-The analytics above were compared to the sidebands produced by the following Finesse
+The analytics above were compared to the sidebands produced by the following |Finesse|
 file:
 
 ::
@@ -728,7 +738,22 @@ file:
 As in :ref:`the mirror case <mirror_two_sides_two_mod>`, for comparison with the
 analytical results, we must also include an extra factor of :math:`e^{\pm i\psi}` in the
 upper / lower sidebands respectively when looking at the right hand side field. This is
-because Finesse measures phase relative to the first laser in the file, which in this
+because |Finesse| measures phase relative to the first laser in the file, which in this
 case is the left hand side laser. The results are shown in
+:numref:`fig_06_beamsplitter_two_sides_two_mod_free_mass_left` &
+:numref:`fig_06_beamsplitter_two_sides_two_mod_free_mass_right`.
 
-.. todo:: Insert plots once beamsplitter tests pass
+
+.. _fig_06_beamsplitter_two_sides_two_mod_free_mass_left:
+.. figure:: images/radiation_pressure/06_beamsplitter_two_sides_two_mod_free_mass_result_left.*
+   :align: center
+
+   Comparison of the upper and lower output sidebands from |Finesse| and analytics for
+   the reflected field on the left of the beamsplitter.
+
+.. _fig_06_beamsplitter_two_sides_two_mod_free_mass_right:
+.. figure:: images/radiation_pressure/06_beamsplitter_two_sides_two_mod_free_mass_result_right.*
+   :align: center
+
+   Comparison of the upper and lower output sidebands from |Finesse| and analytics for
+   the reflected field on the right of the beamsplitter.

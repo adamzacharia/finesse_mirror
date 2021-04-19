@@ -1,11 +1,13 @@
+.. include:: ../defs.hrst
+
 .. _packaging:
 
 Packaging Finesse
 -----------------
 
-Finesse is currently packaged for `pip <https://pypi.org/>`_ and `conda
-<https://conda.io/>`_. Finesse requires the following system dependencies in addition to
-those for pip found in ``requirements.txt``:
+|Finesse| is currently packaged for `pip <https://pypi.org/>`_ and `conda
+<https://conda.io/>`_. |Finesse| requires the following system dependencies in addition
+to those for pip found in ``requirements.txt``:
 
 - Python 3.8 or higher
 - SuiteSparse 4.0 or higher
@@ -21,7 +23,7 @@ Python wheels are built for most Linux platforms (so-called `manylinux` wheels).
 procedure is automated as part of the CI pipeline (see ``.gitlab-ci.yml`` in the
 source), but it is quite simple. The Red Hat based Docker image ``manylinux2014``
 provided by PyPA is used. The only upstream dependency is currently
-``suitesparse-devel`` which provides the KLU C headers used by Finesse's simulation
+``suitesparse-devel`` which provides the KLU C headers used by |Finesse|'s simulation
 module.
 
 The procedure for building a `bdist_wheel` for the `manylinux` target is::

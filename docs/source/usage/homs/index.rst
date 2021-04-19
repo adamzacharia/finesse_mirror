@@ -2,7 +2,7 @@
 
 .. _homs_usage:
 
-Modelling with Higher Order Modes
+Modelling with higher-order modes
 *********************************
 
 If you are not familiar with spatial Higher Order Modes (HOMs) then

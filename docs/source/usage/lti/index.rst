@@ -33,3 +33,4 @@ to more advanced features.
 
     signals
     readouts
+    loops

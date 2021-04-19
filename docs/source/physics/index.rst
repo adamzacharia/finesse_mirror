@@ -2,11 +2,11 @@
 
 .. _physics:
 
-Physics of |Finesse|
---------------------
+Physics of Finesse
+------------------
 
 The following sections provide information about how the various aspects of an
-interferometer simulation are coded within the Finesse source code. The analysis of
+interferometer simulation are coded within the |Finesse| source code. The analysis of
 optical systems described here is based on the principle of superposition of light
 fields: a laser beam can be described as the sum of different light fields. The possible
 degrees of freedom are:

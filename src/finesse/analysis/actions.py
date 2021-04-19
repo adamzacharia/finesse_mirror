@@ -1101,10 +1101,8 @@ class FrequencyResponse(Action):
 
     def __init__(self, f, inputs, outputs, *, open_loop=False, name="inject"):
         super().__init__(name)
-        if isinstance(inputs, str):
-            inputs = (inputs,)
-        if isinstance(outputs, str):
-            outputs = (outputs,)
+        inputs = np.atleast_1d(inputs)
+        outputs = np.atleast_1d(outputs)
 
         try:
             self.f = np.array(f, dtype=np.float64, copy=True)
@@ -1113,7 +1111,7 @@ class FrequencyResponse(Action):
             self.f = np.array(f.eval(), dtype=np.float64, copy=True)
 
         def process(x):
-            if type(x) is not str:
+            if not isinstance(x,(str, np.str_)):
                 return x.full_name
             return x
 

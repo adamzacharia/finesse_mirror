@@ -568,7 +568,7 @@ class KatSpec(BaseSpec):
         ("step", {"setter": actions.StepParamND, "getter": actions.StepParamND}),
         ("change", {"setter": actions.Change, "getter": actions.Change}),
         (
-            "freqresp",
+            ("freqresp", "frequency_response"),
             {"setter": actions.FrequencyResponse, "getter": actions.FrequencyResponse},
         ),
         (

@@ -1,11 +1,10 @@
 cimport cython
-
 from copy import deepcopy
 import logging
 import numbers
 import re
 import weakref
-
+from collections import namedtuple
 #from finesse.element import ModelElement
 from finesse.exceptions import (
     ComponentNotConnected, ParameterLocked, ModelParameterSelfReferenceError
@@ -15,6 +14,13 @@ from finesse.symbols import FUNCTIONS, Symbol, Resolving
 
 LOGGER = logging.getLogger(__name__)
 c_reference = re.compile(r"([a-zA-Z][a-zA-Z0-9_]*).([a-zA-Z][a-zA-Z0-9_]*)")
+
+
+# struct for storing model_parameter information on each element
+ParameterInfo = namedtuple(
+    "ParameterInfo", ("name", "description", "default_value",
+    "units", "rebuild_flag", "is_geometric")
+)
 
 
 class ParameterRef(Symbol):
@@ -681,7 +687,7 @@ cdef class GeometricParameter(Parameter):
         self.update_abcd_matrices()
 
 
-class _parameter:
+class parameterproperty(property):
     """
     Descriptor class for declaring a simulation parameter. A simulation parameter
     is one that can be changed during a simulation and affect the resulting outputs.
@@ -695,13 +701,12 @@ class _parameter:
     """
 
     def __init__(self, fget, fset, flocked, doc=None):
-        self.fget = fget
-        self.fset = fset
-        self.flocked = flocked
+        super().__init__(fget, fset, doc=doc)
 
-        if doc is None and fget is not None:
-            doc = fget.__doc__
-        self.__doc__ = doc
+        self.fget.__doc__ = ":getter: " + doc
+        self.fset.__doc__ = ":setter: " + doc
+        self.flocked = flocked
+        self.flocked.__doc__ = "Parameter locking function for " + doc
 
     def __get__(self, obj, objtype=None):
         if obj is None:
@@ -727,7 +732,7 @@ class _parameter:
 
 def model_parameter(
     name, description, default_value, rebuild_flag, units=None, validate=None, setter=None,
-    post_set=None, is_default=False, is_geometric=False,
+    post_set=None, is_default=False, is_geometric=False, doc=None,
 ):
     """Decorator to register a model parameter field in the class.
 
@@ -755,13 +760,16 @@ def model_parameter(
         ps = lambda x: getattr(x, post_set)
 
     def func(cls):
-        p = _parameter(
+        p = parameterproperty(
             lambda x: getattr(x, f"__param_{name}"),
             lambda x, v: getattr(x, f"__param_{name}")._set(v),
             lambda x: getattr(x, f"__param_{name}").locked,
+            doc=description
         )
-
-        cls._param_dict[cls].append((name, description, default_value, units, rebuild_flag, is_geometric))
+        
+        cls._param_dict[cls].append(
+            ParameterInfo(name, description, default_value, units, rebuild_flag, is_geometric)
+        )
         cls._validators[cls][name] = vld
         cls._setters[cls][name] = st
         cls._post_setters[cls][name] = ps

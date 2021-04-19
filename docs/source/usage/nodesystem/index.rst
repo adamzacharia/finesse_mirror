@@ -1,7 +1,7 @@
 .. include:: /defs.hrst
 .. _ports:
 
-The Port and Node System
+The port and node system
 ************************
 
 One of the key structural improvements made to |Finesse| is the introduction of a
