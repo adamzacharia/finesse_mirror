@@ -114,7 +114,7 @@ complex value which absolute value of 1 and a small phase component. So what is 
 complex value? It is a single point of a transfer function, it tells us the relationship
 between a 1Hz oscillation applied at the laser amplitude input relative to the optical
 power fluctuation at the power detector. 1V applied at the laser amplitude node gives 1W
-of power flucutation. Therefore our transfer function has units of W/V.
+of power fluctuation. Therefore our transfer function has units of W/V.
 
 The absolute value tells us how much signal is generated, 1W/V, nothing particularly
 exciting, but all we are doing is reflecting the laser from the mirror. If the mirror

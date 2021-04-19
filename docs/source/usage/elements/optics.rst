@@ -2,26 +2,30 @@
 Optics
 ======
 
-.. kat:element:: beam_splitter
+Common optical building blocks are provided for building up an optical system and listed below.
 
-    :See Also:
+.. toctree::
+    :maxdepth: 2
 
-        :kat:element:`mirror`
+    optics/mirror.rst
+    optics/beamsplitter.rst
 
+Directional Beamsplitter
+************************
 .. kat:element:: directional_beam_splitter
 
+Isolator
+********
 .. kat:element:: isolator
 
+Lens
+****
 .. kat:element:: lens
 
-.. kat:element:: mirror
-
-    :See Also:
-
-        :kat:element:`beam_splitter`
-
+Modulator
+*********
 .. kat:element:: modulator
 
+Optical Bandpass
+****************
 .. kat:element:: optical_bandpass
-
-.. kat:element:: squeezer

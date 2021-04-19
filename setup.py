@@ -80,7 +80,7 @@ def make_extension(relpath, **kwargs):
         include_dirs.append(conda_include)
         ext_args.get("library_dirs").append(conda_lib)
 
-    define_macros = ext_args.get("define_macros")
+    # define_macros = ext_args.get("define_macros")
     # define_macros.extend(
     #     [
     #         # Stops numpy version warning, cython uses an older API on purpose
@@ -296,7 +296,8 @@ def parallelise_build():
         num_jobs = os.cpu_count()
         try:
             with ProcessPoolExecutor(max_workers=num_jobs) as pool:
-                results = pool.map(self.build_extension, self.extensions)
+                # results = pool.map(self.build_extension, self.extensions)
+                pool.map(self.build_extension, self.extensions)
         # TODO [adf] check which exception could be used to start sequential build
         except BrokenProcessPool:
             for ex in self.extensions:
@@ -352,5 +353,8 @@ setup(
     license="GPL",
     classifiers=CLASSIFIERS,
     # CLI
-    entry_points={"console_scripts": ["kat3 = finesse.__main__:cli"]},
+    entry_points={
+        "console_scripts": ["kat3 = finesse.__main__:cli"],
+        "pygments.lexers": ["finesse = finesse.script.highlighter:FinesseLexer"],
+    },
 )

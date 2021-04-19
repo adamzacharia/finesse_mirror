@@ -1,7 +1,7 @@
 .. include:: ../../../defs.hrst
 
-The ``finesse.cymath`` extension
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+The 'finesse.cymath' extension
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 Using fast mathematical routines
 ````````````````````````````````

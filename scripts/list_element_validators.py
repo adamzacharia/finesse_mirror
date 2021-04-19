@@ -9,9 +9,9 @@ from list_elements import MODEL_ELEMENT_CHILDREN
 def model_element_validators(klass):
     """Dict of parameter names to validator callables."""
     # Reverse param dict since it's defined in reverse.
-    for name, default_value, units, rebuild_flag in reversed(klass._param_dict[klass]):
+    for pinfo in reversed(klass._param_dict[klass]):
         try:
-            validator = klass._validators[klass][name]
+            validator = klass._validators[klass][pinfo.name]
         except KeyError:
             validator = None
 

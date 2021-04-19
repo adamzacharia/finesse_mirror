@@ -58,6 +58,10 @@ earlier, if you wanted to link a new reST file for a different topic within the
 introduction then you would simply add the name of this file to the toctree directive
 list.
 
+Titles of sections should not use any styling such as the `|Finesse|` or backtick for 
+code blocks "``", because such styling does not always carry over correctly or as intended 
+in cross-references.
+
 .. note::
 
     References to labels can be written in the form `:ref:`intro`` only if the `intro`

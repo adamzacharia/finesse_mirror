@@ -1,7 +1,7 @@
 .. include:: /defs.hrst
 
-The ``frequency_response`` action for modelling transfer functions
-******************************************************************
+The 'frequency_response' action for modelling transfer functions
+****************************************************************
 
 As seen in the previous section we can manually compute single input to multiple output (SIMO) transfer functions
 with a few lines of KatScript. If we wanted to inject multiple signals separately from one another to

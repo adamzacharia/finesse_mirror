@@ -105,7 +105,7 @@ arg3=val3 ...``::
 
     # Definition with positional arguments (Finesse 2 style): a mirror named "m1" with
     # reflectivity R=0.99 and transmissivity T=0.01.
-    m m1 0.99 0.01
+    mirror m1 0.99 0.01
 
     # Definition with keyword arguments.
     # Note that only two of "R", "T" and "L" are required, and the third is calculated
@@ -115,9 +115,12 @@ arg3=val3 ...``::
 
     # You can mix positional and keyword arguments as long as they make sense. Like in
     # Python, positional arguments must always come before keyword arguments.
-    m m4 1 0 Rc=[1, 1.1]  # Rcx and Rcy defined together.
+    mirror m4 1 0 Rc=[1, 1.1]  # Rcx and Rcy defined together.
 
-Element definitions cannot span multiple lines.
+Element definitions cannot span multiple lines. 
+
+Most components and detectors will have alias' that can be used instead of longer names.
+For example, ``m`` can be used instead of ``mirror``, or ``bs`` instead of ``beamsplitter``.
 
 .. _function_syntax:
 
@@ -207,7 +210,15 @@ Detectors can "look at" a particular port or node in a model::
     l l1 P=10
     m m1 R=0.99 T=0.01
     s s1 l1.p1 m1.p1
-    pd pd1 m1.p1.i  # Look at the power incident on m1.
+    pd pd1 m1.p1.i  # Look at the power incident on m1 on the port 1 side
+    pd pd2 m1.p2.o  # Look at the power outgoing from m1 on the port 2 side
+    ad a m1.p2.o f=0
+    
+.. note::
+    The syntax of |Finesse| 3 detector code has changed the order of arguments compared to version 2. The nodes are now
+    specified after the name of the detector, rather than at the end of the command. This
+    is because we can now allow keyword-arguments and other optional parameters which 
+    are easier to parse when all the required arguments are first.
 
 Certain :ref:`analyses <analyses>` can sweep model parameters::
 

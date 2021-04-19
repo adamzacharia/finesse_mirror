@@ -397,3 +397,38 @@ def graphviz_layouts():
             )
 
     return layouts
+
+def doc_element_parameter_table(cls):
+    """Prints table for a particular element class"""
+    import finesse
+    import tabulate
+    from IPython.core.display import HTML
+    from functools import partial
+    
+    def my_html_row_with_attrs(celltag, cell_values, colwidths, colaligns):
+        alignment = { "left":    '',
+                      "right":   ' style="text-align: right;"',
+                      "center":  ' style="text-align: center;"',
+                      "decimal": ' style="text-align: right;"' }
+        values_with_attrs =\
+            ["<{0}{1} class=\"my-cell\">{2}</{0}>"
+                .format(celltag, alignment.get(a, ''), c)
+             for c, a in zip(cell_values, colaligns)]
+        return "<tr class=\"my-row\">" + \
+                "".join(values_with_attrs).rstrip() + \
+                "</tr>"
+    
+    SphinxTable = tabulate.TableFormat(
+        lineabove=tabulate.Line("<table class=\"docutils align-default\">", "", "", ""),
+        linebelowheader=None,
+        linebetweenrows=None,
+        linebelow=tabulate.Line("</table>", "", "", ""),
+        headerrow=partial(my_html_row_with_attrs, "th"),
+        datarow=partial(my_html_row_with_attrs, "td"),
+        padding=0,
+        with_header_hide=None
+    )
+    
+    tbl = [(p.name, p.description, p.units) for p in finesse.element.ModelElement._param_dict[cls][::-1] ]
+    a = tabulate.tabulate(tbl, tablefmt=SphinxTable, headers=("Name", "Description", "Units"))
+    return HTML(a)

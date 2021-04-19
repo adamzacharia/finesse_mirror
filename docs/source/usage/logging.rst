@@ -28,10 +28,10 @@ Option 1: use command line interface option
 The command line interface (CLI) supports changing the log verbosity via option flags.
 See the :ref:`CLI docs <cli>` for more information.
 
-Option 2: call :func:`finesse.configure <finesse.config.configure>`
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+Option 2: call 'finesse.config.configure'
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-The function :func:`~finesse.config.configure` can be imported from :mod:`finesse` and
+The function :func:`finesse.config.configure` can be imported from :mod:`finesse` and
 used to set the printed log level::
 
     from finesse import configure
@@ -43,8 +43,8 @@ used to set the printed log level::
 Logs with level at or above that which you specify will from this point onwards be
 displayed.
 
-Option 3: wrap your code in a :func:`logs <finesse.utilities.misc.logs>` context
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+Option 3: wrap your code in a 'finesse.utilities.misc.logs' context
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 The context manager :func:`~finesse.utilities.misc.logs` provides a quick way to turn on
 verbose logging for a small block of code::
@@ -58,12 +58,12 @@ verbose logging for a small block of code::
         # Info messages emitted by the following call get printed to stderr.
         model.parse("laser l1 P=1")
 
-Option 4: configure via the Python :py:mod:`logging` module
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+Option 4: configure via the Python 'logging' module
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-This approach is useful if you use |Finesse| as part of a collection of other Python
-programs or libraries, where you wish to configure logging for all of these tools
-together in one place::
+This approach with the :py:mod:`logging` module is useful if you use |Finesse| as part 
+of a collection of other Python programs or libraries, where you wish to configure 
+logging for all of these tools together in one place::
 
     import logging
 
