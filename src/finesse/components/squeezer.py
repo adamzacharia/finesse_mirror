@@ -1,7 +1,7 @@
 """
 Squeezer-type optical components for producing squeezed light inputs.
 """
-from finesse.parameter import model_parameter, Rebuild
+from finesse.parameter import float_parameter, Rebuild
 
 from finesse.components.general import (
     Connector,
@@ -17,11 +17,11 @@ from finesse.components.modal.squeezer import (
 from finesse.components.node import NodeType, NodeDirection
 
 
-@model_parameter("db", "dB", 0, Rebuild.PlaneWave, units="dB")
-@model_parameter(
+@float_parameter("db", "dB", 0, Rebuild.PlaneWave, units="dB")
+@float_parameter(
     "f", "Frequency", 0, Rebuild.Frequencies & Rebuild.PlaneWave, units="Hz"
 )
-@model_parameter("angle", "Angle", 0, Rebuild.PlaneWave, units="degrees")
+@float_parameter("angle", "Angle", 0, Rebuild.PlaneWave, units="degrees")
 class Squeezer(Connector, FrequencyGenerator, NoiseGenerator):
     """
     Represents a squeezer producing a squeezed-light beam with

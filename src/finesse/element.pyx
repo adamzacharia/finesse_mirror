@@ -35,7 +35,6 @@ class ModelElement:
     _param_dict = defaultdict(list)
     _validators = defaultdict(dict)
     _setters = defaultdict(dict)
-    _post_setters = defaultdict(dict)
     _default_model_parameter = dict()
 
     # Info parameters.
