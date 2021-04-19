@@ -80,6 +80,7 @@ class Gauss(TraceDependency):
                     )
             # Astigmatic beam parameters
             else:
+                astig_params = [tuple(sorted(comb)) for comb in astig_params]
                 if tuple(sorted(kwargs)) not in astig_params:
                     raise ValueError(
                         "Invalid arguments for astigmatic Gauss. Expected one of:\n - "

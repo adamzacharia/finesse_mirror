@@ -70,7 +70,7 @@ cdef void knm_bh_ws_init(
 ) nogil
 cdef void knm_bh_ws_free(knm_bh_workspace* kws) nogil
 
-cdef bint knm_bh_ws_is_changing(knm_bh_workspace* kws) nogil
+cdef bint knm_bh_ws_is_changing(const knm_bh_workspace* kws) nogil
 cdef void knm_bh_ws_recompute(knm_bh_workspace* kws, complex_t q1, complex_t q2, double beta) nogil
 cdef void knm_bh_ws_recompute_mismatch(knm_bh_workspace* kws, complex_t q1, complex_t q2) nogil
 cdef void knm_bh_ws_recompute_misalignment(knm_bh_workspace* kws, double beta) nogil
@@ -80,28 +80,28 @@ cdef void knm_bh_ws_recompute_misalignment(knm_bh_workspace* kws, double beta) n
 ###  function of KnmConnectorWorkspace, each is optimised to the extreme  ###
 
 cdef void fast_compute_refl_knm_matrix_bh__k00_zeroed(
-    knm_bh_workspace* kws_x, knm_bh_workspace* kws_y,
+    const knm_bh_workspace* kws_x, const knm_bh_workspace* kws_y,
     const int* homs,
     complex_t* out,
     Py_ssize_t Nhoms,
 )
 
 cdef void fast_compute_trns_knm_matrix_bh__k00_zeroed(
-    knm_bh_workspace* kws_x, knm_bh_workspace* kws_y,
+    const knm_bh_workspace* kws_x, const knm_bh_workspace* kws_y,
     const int* homs,
     complex_t* out,
     Py_ssize_t Nhoms,
 )
 
 cdef void fast_compute_refl_knm_matrix_bh(
-    knm_bh_workspace* kws_x, knm_bh_workspace* kws_y,
+    const knm_bh_workspace* kws_x, const knm_bh_workspace* kws_y,
     const int* homs,
     complex_t* out,
     Py_ssize_t Nhoms,
 )
 
 cdef void fast_compute_trns_knm_matrix_bh(
-    knm_bh_workspace* kws_x, knm_bh_workspace* kws_y,
+    const knm_bh_workspace* kws_x, const knm_bh_workspace* kws_y,
     const int* homs,
     complex_t* out,
     Py_ssize_t Nhoms,
@@ -111,7 +111,7 @@ cdef void fast_compute_trns_knm_matrix_bh(
 ### The modification functions are defined separately here. ###
 
 cdef void compute_knm_matrix_bh(
-    knm_bh_workspace* kws_x, knm_bh_workspace* kws_y,
+    const knm_bh_workspace* kws_x, const knm_bh_workspace* kws_y,
     const int[:, ::1] homs,
     complex_t[:, ::1] out,
     int parallel=?
@@ -129,8 +129,8 @@ cdef void flip_odd_horizontal(
 ) nogil
 
 cdef void reverse_gouy_phases(
+    const knm_bh_workspace* kws_x, const knm_bh_workspace* kws_y,
     const complex_t[:, ::1] knm_mat,
     const int[:, ::1] homs,
-    knm_bh_workspace* kws_x, knm_bh_workspace* kws_y,
     complex_t[:, ::1] out
 ) nogil

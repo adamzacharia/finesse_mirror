@@ -110,7 +110,7 @@ cdef class MIMOTFWorkspace(ConnectorWorkspace):
 @cython.wraparound(False)
 @cython.boundscheck(False)
 @cython.initializedcheck(False)
-cdef inline complex_t eval_tf_term(complex_t s, double* coeffs, int N):
+cdef inline complex_t eval_tf_term(complex_t s, const double* coeffs, int N):
     cdef:
         int i
         complex res = 0
@@ -123,7 +123,7 @@ cdef inline complex_t eval_tf_term(complex_t s, double* coeffs, int N):
 @cython.wraparound(False)
 @cython.boundscheck(False)
 @cython.initializedcheck(False)
-cdef inline complex_t eval_tf(complex_t s, double* num, int N, complex_t den):
+cdef inline complex_t eval_tf(complex_t s, const double* num, int N, complex_t den):
     return eval_tf_term(s, num, N)/den
 
 

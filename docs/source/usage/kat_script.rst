@@ -117,7 +117,7 @@ arg3=val3 ...``::
     # Python, positional arguments must always come before keyword arguments.
     mirror m4 1 0 Rc=[1, 1.1]  # Rcx and Rcy defined together.
 
-Element definitions cannot span multiple lines. 
+Element definitions cannot span multiple lines.
 
 Most components and detectors will have alias' that can be used instead of longer names.
 For example, ``m`` can be used instead of ``mirror``, or ``bs`` instead of ``beamsplitter``.
@@ -213,11 +213,11 @@ Detectors can "look at" a particular port or node in a model::
     pd pd1 m1.p1.i  # Look at the power incident on m1 on the port 1 side
     pd pd2 m1.p2.o  # Look at the power outgoing from m1 on the port 2 side
     ad a m1.p2.o f=0
-    
+
 .. note::
     The syntax of |Finesse| 3 detector code has changed the order of arguments compared to version 2. The nodes are now
     specified after the name of the detector, rather than at the end of the command. This
-    is because we can now allow keyword-arguments and other optional parameters which 
+    is because we can now allow keyword-arguments and other optional parameters which
     are easier to parse when all the required arguments are first.
 
 Certain :ref:`analyses <analyses>` can sweep model parameters::
@@ -362,3 +362,42 @@ Arrays can also contain other arrays. This can be useful for defining the modes 
 simulate::
 
     modes([[1, 0], [0, 1], [2, 0]])  # Simulate only these higher order modes.
+
+Generating KatScript from a model
+=================================
+
+Once you've parsed a script into a model, you can continue to make changes using the
+:ref:`python_api`. If you wish to then regenerate KatScript for the updated model, you
+can use :meth:`.Model.unparse` or :meth:`.Model.unparse_file`. Note that this does not
+(yet) preserve the original parse order.
+
+.. jupyter-execute::
+
+    from finesse import Model
+
+    model = Model()
+
+    # Parse a simple model.
+    model.parse(
+        """
+        l l1 P=10
+        s s1 l1.p1 m1.p1
+        m m1 R=0.995 T=1-&m1.R
+        s s2 m1.p2 m2.p1 L=10
+        m m2 R=0.9999 T=1-&m2.R
+        pd pd1 m2.p1.i
+        pd pd2 m2.p2.o
+        """
+    )
+
+    # Change the cavity length.
+    model.spaces.s2.L = 9
+
+    # Unparse the model.
+    print(model.unparse())
+
+.. warning::
+
+    KatScript generation is an experimental feature and likely contains bugs. It is not
+    (yet!) guaranteed to generate KatScript that parses back to the same model state.
+    Use it with care!
