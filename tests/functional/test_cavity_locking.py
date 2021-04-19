@@ -3,7 +3,7 @@ scanning ETM detuning."""
 
 import pytest
 import finesse
-from finesse.analysis.actions import RunLocks, StepParamND
+from finesse.analysis.actions import RunLocks, Sweep
 
 finesse.plotting.init()
 
@@ -48,7 +48,7 @@ def test_xaxis_lock(fabry_perot_with_length_lock):
 def test_pre_step_action(fabry_perot_with_length_lock):
     kat = fabry_perot_with_length_lock.deepcopy()
     lock = RunLocks(kat.lock_length)
-    step = StepParamND("axis", "ITM.phi", (0.0, 1.0, 2.0), False, pre_step=lock)
+    step = Sweep("axis", "ITM.phi", (0.0, 1.0, 2.0), False, pre_step=lock)
     step.run(kat)
     # If lock works then ETM phi tracks ITM phi
     assert abs(kat.ITM.phi - kat.ETM.phi) <= kat.lock_length.accuracy

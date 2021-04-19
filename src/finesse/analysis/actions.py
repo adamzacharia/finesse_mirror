@@ -407,9 +407,9 @@ class LogModelAttribute(Action):
         LOGGER.info(*(f"{_}={state.model.reduce_get_attr(str(_))}" for _ in self.attrs))
 
 
-class StepParamND(Action):
-    """An action that a parameter through the values in an array. Any number of
-    parameters/array pairs can be specfied.
+class Sweep(Action):
+    """An action that sweeps N number of parameters through the values in N
+    arrays.
 
     Parameters
     ----------
@@ -439,7 +439,7 @@ class StepParamND(Action):
         super().__init__(name)
         if len(args) % 3 != 0:
             raise Exception(
-                f"StepParamND requires triplet of input arguments parameter, array, relative_change not {args}"
+                f"Sweep requires triplet of input arguments: parameter, array, relative_change. Not {args}"
             )
         self.args = args
         self.pre_step = pre_step
@@ -542,12 +542,12 @@ class StepParamND(Action):
         return sol
 
 
-class Noxaxis(StepParamND):
+class Noxaxis(Sweep):
     def __init__(self, pre_step=None, post_step=None, name="noxaxis"):
         super().__init__(name=name, pre_step=None, post_step=None)
 
 
-class XNaxis(StepParamND):
+class XNaxis(Sweep):
     def __init__(
         self, *args, relative=False, pre_step=None, post_step=None, name="XNaxis"
     ):
@@ -560,7 +560,7 @@ class XNaxis(StepParamND):
 
         if self.N == 0:
             raise Exception("XNaxis requires at least one axis to be specified")
-        # Here we map the XNaxis arguments to the StepParamND inputs
+        # Here we map the XNaxis arguments to the Sweep inputs
         self.__set_args = args
         new_args = []
 

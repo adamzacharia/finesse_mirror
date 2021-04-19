@@ -46,11 +46,22 @@ LOGGER = logging.getLogger(__name__)
     validate="_check_Rc",
     is_geometric=True,
 )
-@model_parameter("xbeta", "Misalignment (x)", 0.0, Rebuild.HOM, units="radians")
-@model_parameter("ybeta", "Misalignment (y)", 0.0, Rebuild.HOM, units="radians")
+@model_parameter("xbeta", "Yaw misalignment", 0.0, Rebuild.HOM, units="radians")
+@model_parameter("ybeta", "Pitch misalignment", 0.0, Rebuild.HOM, units="radians")
 class Beamsplitter(Surface):
-    """Represents a beamsplitter optical component with associated properties such as
-    reflectivity, tuning and angle of incidence.
+    """The beamsplitter component represents a thin dielectric surface with associated properties such as
+    reflectivity, tuning, and radius of curvature. It has four optical ports `p1`, `p2`, `p3`, and `p4` which 
+    decsribe the four beams incident on either side of this surface. `p1` and `p2` are on side 1 and
+    `p3` and `p4` are on side 2.
+
+    It also has a mechanical port `mech` which has nodes for longitudinal, yaw, and pitch motions.
+    These mechanical nodes are purely for exciting small signal oscillations of the mirror.
+    Static offsets in longitudinal displacements are set by the `phi` parameter (in units of degrees),
+    misalignments in yaw by the `xbeta` parameter, and pitch the `ybeta` parameter. Macroscopic angle
+    of incidence of the beamsplitter is set by the ``alpha`` parameter. 
+
+    Beamsplitters physically operate the same as mirror components, except for the non-normal angle of incidence
+    option.
 
     Parameters
     ----------
@@ -73,11 +84,12 @@ class Beamsplitter(Surface):
         Angle of incidence (in degrees)
 
     Rc : float, optional
-        Radius of curvature (in metres); defaults to ``numpy.inf`` to indicate a planar surface.
+        Radius of curvature (in metres); defaults to ``numpy.inf``
+        to indicate a planar surface.
 
     xbeta, ybeta : float, optional
-        Angle of mis-alignment in the interferometer plane (xbeta) and perpendicular to the
-        interferometer plane (ybeta), respectively (in radians); defaults to `0`.
+        Angle of misalignment in the yaw plane (xbeta) and pitch
+        (ybeta), respectively (in radians); defaults to `0`.
     """
 
     def __init__(

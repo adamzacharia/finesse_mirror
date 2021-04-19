@@ -13,37 +13,7 @@ These can be used by actions such as ``xaxis`` or ``change``.
     :hide-code:
 
     import finesse
-    import tabulate
-    from IPython.core.display import display, HTML
-    from functools import partial
-    
-    def my_html_row_with_attrs(celltag, cell_values, colwidths, colaligns):
-        alignment = { "left":    '',
-                      "right":   ' style="text-align: right;"',
-                      "center":  ' style="text-align: center;"',
-                      "decimal": ' style="text-align: right;"' }
-        values_with_attrs =\
-            ["<{0}{1} class=\"my-cell\">{2}</{0}>"
-                .format(celltag, alignment.get(a, ''), c)
-             for c, a in zip(cell_values, colaligns)]
-        return "<tr class=\"my-row\">" + \
-                "".join(values_with_attrs).rstrip() + \
-                "</tr>"
-    
-    SphinxTable = tabulate.TableFormat(
-        lineabove=tabulate.Line("<table class=\"docutils align-default\">", "", "", ""),
-        linebelowheader=None,
-        linebetweenrows=None,
-        linebelow=tabulate.Line("</table>", "", "", ""),
-        headerrow=partial(my_html_row_with_attrs, "th"),
-        datarow=partial(my_html_row_with_attrs, "td"),
-        padding=0,
-        with_header_hide=None
-    )
-    
-    tbl = [(p.name, p.description, p.units) for p in finesse.element.ModelElement._param_dict[finesse.components.Mirror][::-1] ]
-    a = tabulate.tabulate(tbl, tablefmt=SphinxTable, headers=("Name", "Description", "Units"))
-    HTML(a)
+    finesse.utilities.misc.doc_element_parameter_table(finesse.components.Mirror)
 
 
 Coordinate systems
@@ -86,11 +56,11 @@ or lower sideband generated at the outgoing node of port 1 will be
 
 .. math::
 
-    \hat{a}_{\pm} = -\I k_{\pm} r z^{\pm} \hat{E}_{c}^{i} \exp\left(\I\frac{k_\pm-k_c}{k_0}\phi\right) 
+    \hat{a}_{\pm} = -\I k_{\pm} r z^{\pm} \hat{E}_{c}^{i} \exp\left(\I\frac{f_{\mathrm{sig}}}{f_0}\phi\right) 
 
-Where :math:`\hat{E}_{c}^{i}` is a vector of carrier higher order modes, :math:`r` the mirror reflectivity, and
+Where  :math:`k_{\pm}` is the sideband wavenumber, :math:`f_0` is the default optical frequency, :math:`\hat{E}_{c}^{i}`
+is a vector of carrier higher order modes, :math:`r` the mirror reflectivity, and
 :math:`\phi` the mirror tuning in radians. :math:`z^{\pm}` is defined as :math:`z^+ \equiv z` and :math:`z^- \equiv z^\ast`. 
-The wavenumbers :math:`k_{\pm}`, :math:`k_{c}`, and :math:`k_{0}` are for the sideband, carrier, and the default wavelength.
 Sidebands generated from reflection on the port 2 side will have a 180 degree phase shift relative to the port 1.
 
 Yaw and pitch rotations
@@ -105,7 +75,7 @@ to its wavefront, thus tilting it.
 
 .. math::
 
-    \hat{a}_{\pm} = -\I k_{\pm} r \beta^{\pm} \mathbf{K}_{y/p} \hat{E}_{c}^{i} \exp\left(\I\frac{k_\pm-k_c}{k_0}\phi\right) 
+    \hat{a}_{\pm} = -\I k_{\pm} r \beta^{\pm} \mathbf{K}_{y/p} \hat{E}_{c}^{i}  \exp\left(\I\frac{f_{\mathrm{sig}}}{f_0}\phi\right) 
 
 The terms are the same as for the longitudinal equation except for :math:`\beta^\pm` which is the misalignment
 equivalent of :math:`z^\pm` for either pitch or yaw, and :math:`\mathbf{K}_{y/p}` which is the mode scattering matrix

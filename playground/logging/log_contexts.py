@@ -15,6 +15,10 @@ print("Parsing without printed log messages...")
 print(parse(script))
 print()
 
-with logs(level="info"):
+with logs(
+    level="info",
+    fmt="[{levelname} / {name} / {asctime}] {message}",
+    datefmt="%Y-%m-%d %H:%M",
+):
     print("Parsing with printed log messages...")
     print(parse(script))
