@@ -26,7 +26,8 @@ LOGGER = logging.getLogger(__name__)
 )
 @float_parameter("phi", "Phase", 0, Rebuild.PlaneWave, units="degrees")
 @float_parameter(
-    "alpha", "Angle of incidence", 0.0, Rebuild.HOM, units="degrees", is_geometric=True
+    "alpha", "Angle of incidence (-90 <= alpha <= 90)", 0.0, Rebuild.HOM, units="degrees", is_geometric=True,
+    changeable_during_simulation=False
 )
 @float_parameter(
     "Rcx",
