@@ -27,7 +27,7 @@ autoconfigure()
 # Import a bunch of useful functions and classes into the top-level package.
 from .environment import is_interactive, show_tracebacks, tb
 from .constants import values as constants
-from .parameter import Parameter, Rebuild, model_parameter
+from .parameter import Parameter, Rebuild, float_parameter
 from .gaussian import BeamParam
 from .model import Model
 from .enums import SpatialType

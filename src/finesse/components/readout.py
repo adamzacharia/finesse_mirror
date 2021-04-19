@@ -10,7 +10,7 @@ import finesse.detectors._pdtypes as pdtypes
 from finesse.components.general import Connector, borrows_nodes
 from finesse.components.node import NodeDirection, NodeType, Port
 from finesse.components.workspace import ConnectorWorkspace
-from finesse.parameter import model_parameter
+from finesse.parameter import float_parameter
 from finesse.detectors.compute.power import PD0Workspace, PD1Workspace, PD2Workspace
 from finesse.element import ModelElement
 
@@ -254,8 +254,8 @@ class ReadoutDCQPD(Readout):
 
 
 @borrows_nodes()
-@model_parameter("f", "Frequency", None, 0)
-@model_parameter("phase", "Phase", 0, 0)
+@float_parameter("f", "Frequency", None, 0)
+@float_parameter("phase", "Phase", 0, 0)
 class ReadoutRF(Readout):
     def __init__(self, name, optical_node=None, *, f=None, phase=0, output_detectors=False):
         super().__init__(name, optical_node, output_detectors=output_detectors)

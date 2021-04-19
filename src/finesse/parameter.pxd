@@ -29,7 +29,6 @@ cdef class Parameter:
         readonly ParameterState state
         readonly bint is_geometric
         object __validator
-        object __post_setter
         bint __resolving
 
     cdef __cdeepcopy__(self, Parameter new, dict memo)

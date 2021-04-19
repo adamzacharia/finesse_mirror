@@ -88,7 +88,7 @@ def compute_bayerhelms_coeff(
     knm_bh_ws_init(&kws_x, qx1, qx2, xgamma, 1.0, nr, wavelength, maxtem)
     knm_bh_ws_init(&kws_y, qy1, qy2, ygamma, 1.0, nr, wavelength, maxtem)
 
-    cdef complex_t coeff = k_nmnm(n1, m1, n2, m2, &kws_x, &kws_y)
+    cdef complex_t coeff = k_nmnm(&kws_x, &kws_y, n1, m1, n2, m2)
 
     knm_bh_ws_free(&kws_x)
     knm_bh_ws_free(&kws_y)
@@ -259,7 +259,7 @@ cdef void knm_ws_reset_alignment_cpow_caches(knm_bh_workspace* kws) nogil:
             kws.X_pow_cache[i] = kws.X * kws.X_pow_cache[i - 1]
             kws.XS_pow_cache[i] = kws.XS * kws.XS_pow_cache[i - 1]
 
-cdef inline bint knm_bh_ws_is_changing(knm_bh_workspace* kws) nogil:
+cdef inline bint knm_bh_ws_is_changing(const knm_bh_workspace* kws) nogil:
     return kws.is_mm_changing or kws.is_alignment_changing
 
 cdef void knm_bh_ws_recompute(knm_bh_workspace* kws, complex_t q1, complex_t q2, double beta) nogil:
@@ -356,7 +356,7 @@ cdef void knm_bh_ws_recompute_misalignment(knm_bh_workspace* kws, double beta) n
 
 
 cdef void fast_compute_refl_knm_matrix_bh(
-    knm_bh_workspace* kws_x, knm_bh_workspace* kws_y,
+    const knm_bh_workspace* kws_x, const knm_bh_workspace* kws_y,
     const int* homs,
     complex_t* out,
     Py_ssize_t Nhoms,
@@ -384,16 +384,16 @@ cdef void fast_compute_refl_knm_matrix_bh(
             m2 = homs[2 * j + 1]
 
             # Compute the coefficent per BH
-            coeff = k_nmnm(n1, m1, n2, m2, kws_x, kws_y)
+            coeff = k_nmnm(kws_x, kws_y, n1, m1, n2, m2)
             # Reverse the Gouy phase in-place
-            coeff_rg = rev_gouy(coeff, n1, m1, n2, m2, kws_x, kws_y)
+            coeff_rg = rev_gouy(kws_x, kws_y, coeff, n1, m1, n2, m2)
             # Flip sign of odd-order tangential modes
             coeff_y_refl = msign(n2) * coeff_rg
 
             out[j*Nhoms + i] = coeff_y_refl
 
 cdef void fast_compute_trns_knm_matrix_bh(
-    knm_bh_workspace* kws_x, knm_bh_workspace* kws_y,
+    const knm_bh_workspace* kws_x, const knm_bh_workspace* kws_y,
     const int* homs,
     complex_t* out,
     Py_ssize_t Nhoms,
@@ -420,14 +420,14 @@ cdef void fast_compute_trns_knm_matrix_bh(
             m2 = homs[2 * j + 1]
 
             # Compute the coefficent per BH
-            coeff = k_nmnm(n1, m1, n2, m2, kws_x, kws_y)
+            coeff = k_nmnm(kws_x, kws_y, n1, m1, n2, m2)
             # Reverse the Gouy phase in-place
-            coeff_rg = rev_gouy(coeff, n1, m1, n2, m2, kws_x, kws_y)
+            coeff_rg = rev_gouy(kws_x, kws_y, coeff, n1, m1, n2, m2)
 
             out[j*Nhoms + i] = coeff_rg
 
 cdef void fast_compute_refl_knm_matrix_bh__k00_zeroed(
-    knm_bh_workspace* kws_x, knm_bh_workspace* kws_y,
+    const knm_bh_workspace* kws_x, const knm_bh_workspace* kws_y,
     const int* homs,
     complex_t* out,
     Py_ssize_t Nhoms,
@@ -448,8 +448,8 @@ cdef void fast_compute_refl_knm_matrix_bh__k00_zeroed(
         int n1, m1, n2, m2
         complex_t coeff, coeff_rg, coeff_rotate, coeff_y_refl
 
-        complex_t k00 = k_nmnm(0, 0, 0, 0, kws_x, kws_y)
-        double phase_k00 = carg(rev_gouy(k00, 0, 0, 0, 0, kws_x, kws_y))
+        complex_t k00 = k_nmnm(kws_x, kws_y, 0, 0, 0, 0)
+        double phase_k00 = carg(rev_gouy(kws_x, kws_y, k00, 0, 0, 0, 0))
         double cph = cos(phase_k00)
         double sph = -sin(phase_k00)
 
@@ -461,9 +461,9 @@ cdef void fast_compute_refl_knm_matrix_bh__k00_zeroed(
             m2 = homs[2 * j + 1]
 
             # Compute the coefficent per BH
-            coeff = k_nmnm(n1, m1, n2, m2, kws_x, kws_y)
+            coeff = k_nmnm(kws_x, kws_y, n1, m1, n2, m2)
             # Reverse the Gouy phase in-place
-            coeff_rg = rev_gouy(coeff, n1, m1, n2, m2, kws_x, kws_y)
+            coeff_rg = rev_gouy(kws_x, kws_y, coeff, n1, m1, n2, m2)
             # Rotate the coefficient by the negative phase of k0000
             coeff_rotate = crotate2(coeff_rg, cph, sph)
             # Flip sign of odd-order tangential modes
@@ -472,7 +472,7 @@ cdef void fast_compute_refl_knm_matrix_bh__k00_zeroed(
             out[j*Nhoms + i] = coeff_y_refl
 
 cdef void fast_compute_trns_knm_matrix_bh__k00_zeroed(
-    knm_bh_workspace* kws_x, knm_bh_workspace* kws_y,
+    const knm_bh_workspace* kws_x, const knm_bh_workspace* kws_y,
     const int* homs,
     complex_t* out,
     Py_ssize_t Nhoms,
@@ -492,8 +492,8 @@ cdef void fast_compute_trns_knm_matrix_bh__k00_zeroed(
         int n1, m1, n2, m2
         complex_t coeff, coeff_rg, coeff_rotate
 
-        complex_t k00 = k_nmnm(0, 0, 0, 0, kws_x, kws_y)
-        double phase_k00 = carg(rev_gouy(k00, 0, 0, 0, 0, kws_x, kws_y))
+        complex_t k00 = k_nmnm(kws_x, kws_y, 0, 0, 0, 0)
+        double phase_k00 = carg(rev_gouy(kws_x, kws_y, k00, 0, 0, 0, 0))
         double cph = cos(phase_k00)
         double sph = -sin(phase_k00)
 
@@ -505,9 +505,9 @@ cdef void fast_compute_trns_knm_matrix_bh__k00_zeroed(
             m2 = homs[2 * j + 1]
 
             # Compute the coefficent per BH
-            coeff = k_nmnm(n1, m1, n2, m2, kws_x, kws_y)
+            coeff = k_nmnm(kws_x, kws_y, n1, m1, n2, m2)
             # Reverse the Gouy phase in-place
-            coeff_rg = rev_gouy(coeff, n1, m1, n2, m2, kws_x, kws_y)
+            coeff_rg = rev_gouy(kws_x, kws_y, coeff, n1, m1, n2, m2)
             # Rotate the coefficient by the negative phase of k0000
             coeff_rotate = crotate2(coeff_rg, cph, sph)
 
@@ -519,7 +519,7 @@ cdef void fast_compute_trns_knm_matrix_bh__k00_zeroed(
 
 
 cdef void compute_knm_matrix_bh(
-    knm_bh_workspace* kws_x, knm_bh_workspace* kws_y,
+    const knm_bh_workspace* kws_x, const knm_bh_workspace* kws_y,
     const int[:, ::1] homs,
     complex_t[:, ::1] out,
     int parallel=0,
@@ -534,20 +534,20 @@ cdef void compute_knm_matrix_bh(
     # threshold if running in auto-parallel mode
     if parallel == -1 or (not parallel and N < 50):
         for i in range(N):
-            _bayer_helms_outer_loop(out, homs, kws_x, kws_y, i, N)
+            _bayer_helms_outer_loop(kws_x, kws_y, homs, i, N, out)
     # And multi-threaded if parallelisation explicitly
     # switched on or number of modes is greater than threshold
     # if running in auto-parallel mode
     else:
         for i in prange(N, nogil=True, schedule="static"):
-            _bayer_helms_outer_loop(out, homs, kws_x, kws_y, i, N)
+            _bayer_helms_outer_loop(kws_x, kws_y, homs, i, N, out)
 
 cdef void _bayer_helms_outer_loop(
-    complex_t[:, ::1] out,
+    const knm_bh_workspace* kws_x, const knm_bh_workspace* kws_y,
     const int[:, ::1] homs,
-    knm_bh_workspace* kws_x, knm_bh_workspace* kws_y,
     Py_ssize_t outer_index,
-    Py_ssize_t N
+    Py_ssize_t N,
+    complex_t[:, ::1] out,
 ) nogil:
     cdef:
         int n1, m1, n2, m2
@@ -559,9 +559,7 @@ cdef void _bayer_helms_outer_loop(
     for j in range(N):
         n2 = homs[j][0]
         m2 = homs[j][1]
-        out[j][i] = k_nmnm(
-            n1, m1, n2, m2, kws_x, kws_y
-        )
+        out[j][i] = k_nmnm(kws_x, kws_y, n1, m1, n2, m2)
 
 cdef void zero_tem00_phase(
     const complex_t[:, ::1] knm_mat,
@@ -606,9 +604,9 @@ cdef void flip_odd_horizontal(
 
 
 cdef void reverse_gouy_phases(
+    const knm_bh_workspace* kws_x, const knm_bh_workspace* kws_y,
     const complex_t[:, ::1] knm_mat,
     const int[:, ::1] homs,
-    knm_bh_workspace* kws_x, knm_bh_workspace* kws_y,
     complex_t[:, ::1] out
 ) nogil:
     """
@@ -633,15 +631,15 @@ cdef void reverse_gouy_phases(
             m2 = homs[j][1]
 
             out[j][i] = rev_gouy(
+                kws_x, kws_y,
                 knm_mat[j][i],
                 n1, m1, n2, m2,
-                kws_x, kws_y,
             )
 
 cdef complex_t rev_gouy(
+    const knm_bh_workspace* kws_x, const knm_bh_workspace* kws_y,
     complex_t k,
     int n1, int m1, int n2, int m2,
-    knm_bh_workspace* kws_x, knm_bh_workspace* kws_y,
 ) nogil:
     cdef:
         double phase1, phase2
@@ -655,9 +653,9 @@ cdef complex_t rev_gouy(
 ### The functions for computing the coefficients themselves ###
 
 cdef complex_t k_nmnm(
+    const knm_bh_workspace* kws_x, const knm_bh_workspace* kws_y,
     int n1, int m1,
     int n2, int m2,
-    knm_bh_workspace* kws_x, knm_bh_workspace* kws_y,
 ) nogil:
     cdef:
         complex_t z1, z2
@@ -669,14 +667,14 @@ cdef complex_t k_nmnm(
             else:
                 return 0.0 + 0.0j
 
-    z1 = k_mm(n1, n2, kws_x)
-    z2 = k_mm(m1, m2, kws_y)
+    z1 = k_mm(kws_x, n1, n2)
+    z2 = k_mm(kws_y, m1, m2)
 
     return z1 * z2
 
 cdef complex_t k_mm(
+    const knm_bh_workspace* kws,
     int m1, int m2,
-    knm_bh_workspace* kws,
 ) nogil:
     cdef:
         double out1
@@ -708,7 +706,7 @@ cdef complex_t k_mm(
         out2 * (sg - su), kws.ex_cos_phase, kws.ex_sin_phase
     )
 
-cdef complex_t S_g(knm_bh_workspace* kws, int m1, int m2) nogil:
+cdef complex_t S_g(const knm_bh_workspace* kws, int m1, int m2) nogil:
     cdef:
         int s1, s2
         complex_t z, z1, z2
@@ -761,7 +759,7 @@ cdef complex_t S_g(knm_bh_workspace* kws, int m1, int m2) nogil:
 
     return z
 
-cdef complex_t S_u(knm_bh_workspace* kws, int m1, int m2) nogil:
+cdef complex_t S_u(const knm_bh_workspace* kws, int m1, int m2) nogil:
     cdef:
         int s3, s4
         complex_t z, z1, z2

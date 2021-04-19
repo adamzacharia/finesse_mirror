@@ -16,10 +16,10 @@ LOGGER = logging.getLogger(__name__)
 c_reference = re.compile(r"([a-zA-Z][a-zA-Z0-9_]*).([a-zA-Z][a-zA-Z0-9_]*)")
 
 
-# struct for storing model_parameter information on each element
+# struct for storing float_parameter information on each element
 ParameterInfo = namedtuple(
-    "ParameterInfo", ("name", "description", "default_value",
-    "units", "rebuild_flag", "is_geometric")
+    "ParameterInfo", ("name", "description", "default_value", "data_type",
+    "units", "rebuild_flag", "is_geometric", "changeable_during_simulation")
 )
 
 
@@ -140,7 +140,6 @@ cdef class Parameter:
         self.__update_state()
         self.is_geometric = False
         self.__validator = fn = ModelElement._validators[self.__component_type][self.name]
-        self.__post_setter = ModelElement._post_setters[self.__component_type][self.name]
         self.__resolving = False
 
     cdef __cdeepcopy__(self, Parameter new, dict memo):
@@ -157,7 +156,6 @@ cdef class Parameter:
         new.__cvalue = self.__cvalue
         new.__component_type = self.__component_type
         new.__validator = self.__validator
-        new.__post_setter = self.__post_setter
 
     def __deepcopy__(self, memo):
         new = Parameter.__new__(Parameter)
@@ -450,9 +448,6 @@ cdef class Parameter:
 
         self.__update_state()
 
-        if self.__post_setter is not None:
-            self.__post_setter(self.owner)()
-
     @value.setter
     def value(self, value):
         if len(self.external_setters) > 0:
@@ -475,8 +470,6 @@ cdef class Parameter:
             self.__value = self.__validator(self.owner, value)
 
         self.__cvalue = value
-        if self.__post_setter is not None:
-            self.__post_setter(self.owner)()
 
         return 0
 
@@ -734,13 +727,23 @@ class parameterproperty(property):
         return type(self)(self.fget, fset, self.fdel, self.__doc__)
 
 
-def model_parameter(
+def float_parameter(
     name, description, default_value, rebuild_flag, units=None, validate=None, setter=None,
-    post_set=None, is_default=False, is_geometric=False, doc=None, is_tunable=True,
+    is_default=False, is_geometric=False, doc=None, changeable_during_simulation=True
 ):
-    """Decorator to register a model parameter field in the class.
+    return model_parameter(
+        name, description, float, default_value, rebuild_flag,
+        units=units, validate=validate, setter=setter,
+        is_default=is_default, is_geometric=is_geometric, doc=doc,
+        changeable_during_simulation=changeable_during_simulation
+    )
 
-    Model parameters are optimised to be varied during an axis scan.
+
+def model_parameter(
+    name, description, data_type, default_value, rebuild_flag, units=None, validate=None, setter=None,
+    is_default=False, is_geometric=False, doc=None, changeable_during_simulation=True
+):
+    """Decorator to register a model parameter with a double datatype field in the class.
     """
     if validate is None:
         vld = None
@@ -754,15 +757,6 @@ def model_parameter(
     else:
         st = lambda x: getattr(x, setter)
 
-    # NOTE (sjr) This doesn't actually get used anymore now that ABCDs are
-    #            updated via GeometricParameter, but leaving here anyway
-    #            in case some other post-setter is ever needed
-    # method which will get called after setting the value
-    if post_set is None:
-        ps = None
-    else:
-        ps = lambda x: getattr(x, post_set)
-
     def func(cls):
         p = parameterproperty(
             lambda x: getattr(x, f"__param_{name}"),
@@ -772,11 +766,11 @@ def model_parameter(
         )
         
         cls._param_dict[cls].append(
-            ParameterInfo(name, description, default_value, units, rebuild_flag, is_geometric)
+            ParameterInfo(
+                name, description, default_value, data_type, units, rebuild_flag, is_geometric, changeable_during_simulation)
         )
         cls._validators[cls][name] = vld
         cls._setters[cls][name] = st
-        cls._post_setters[cls][name] = ps
 
         if is_default:
             if cls in cls._default_model_parameter:

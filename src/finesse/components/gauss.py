@@ -3,21 +3,21 @@
 from itertools import chain
 
 from ..config import config_instance
-from ..parameter import Rebuild, model_parameter
+from ..parameter import Rebuild, float_parameter
 from ..gaussian import BeamParam
 from .trace_dependency import TraceDependency
 
 
-@model_parameter(
+@float_parameter(
     "w0x", "Waist size (x)", None, Rebuild.HOM, units="m", validate="_validate_w0x"
 )
-@model_parameter(
+@float_parameter(
     "w0y", "Waist size (y)", None, Rebuild.HOM, units="m", validate="_validate_w0y"
 )
-@model_parameter(
+@float_parameter(
     "zx", "Distance to waist (x)", None, Rebuild.HOM, units="m", validate="_validate_zx"
 )
-@model_parameter(
+@float_parameter(
     "zy", "Distance to waist (y)", None, Rebuild.HOM, units="m", validate="_validate_zy"
 )
 class Gauss(TraceDependency):
@@ -80,6 +80,7 @@ class Gauss(TraceDependency):
                     )
             # Astigmatic beam parameters
             else:
+                astig_params = [tuple(sorted(comb)) for comb in astig_params]
                 if tuple(sorted(kwargs)) not in astig_params:
                     raise ValueError(
                         "Invalid arguments for astigmatic Gauss. Expected one of:\n - "

@@ -14,7 +14,7 @@ import numpy as np
 from finesse.components.node import NodeType, Port
 from finesse.components.modal.variable import VariableWorkspace
 from finesse.exceptions import ComponentNotConnected
-from finesse.parameter import model_parameter, Rebuild
+from finesse.parameter import float_parameter, Rebuild
 from finesse.utilities import check_name, is_iterable
 from finesse.element import ModelElement
 
@@ -707,7 +707,7 @@ def _conn_abcd_return(M_sym, M_num, symbolic: bool, copy: bool, retboth: bool):
     return Mn
 
 
-@model_parameter("value", "Value", 1, Rebuild.NA, is_default=True)
+@float_parameter("value", "Value", 1, Rebuild.NA, is_default=True)
 class Variable(ModelElement):
     def __init__(self, name, value):
         super().__init__(name)

@@ -5,15 +5,15 @@ import numpy as np
 
 from finesse.components.general import InteractionType, Connector, FrequencyGenerator
 from finesse.components.node import NodeType, NodeDirection
-from finesse.parameter import model_parameter, info_parameter, Rebuild
+from finesse.parameter import float_parameter, info_parameter, Rebuild
 
 
 LOGGER = logging.getLogger(__name__)
 
 
-@model_parameter("f", "Frequency", None, Rebuild.Frequencies & Rebuild.PlaneWave, units="Hz")
-@model_parameter("midx", "Index", None, Rebuild.PlaneWave)
-@model_parameter("phase", "Phase", None, Rebuild.PlaneWave, units="degrees")
+@float_parameter("f", "Frequency", None, Rebuild.Frequencies & Rebuild.PlaneWave, units="Hz")
+@float_parameter("midx", "Index", None, Rebuild.PlaneWave)
+@float_parameter("phase", "Phase", None, Rebuild.PlaneWave, units="degrees")
 @info_parameter("order", "Maximum modulation order")
 @info_parameter("mod_type", "Modulation type")
 @info_parameter("positive_only", "Positive only")
