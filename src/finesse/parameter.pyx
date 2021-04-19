@@ -18,8 +18,8 @@ c_reference = re.compile(r"([a-zA-Z][a-zA-Z0-9_]*).([a-zA-Z][a-zA-Z0-9_]*)")
 
 # struct for storing float_parameter information on each element
 ParameterInfo = namedtuple(
-    "ParameterInfo", ("name", "description", "default_value",
-    "units", "rebuild_flag", "is_geometric")
+    "ParameterInfo", ("name", "description", "default_value", "data_type",
+    "units", "rebuild_flag", "is_geometric", "changeable_during_simulation")
 )
 
 
@@ -727,9 +727,21 @@ class parameterproperty(property):
         return type(self)(self.fget, fset, self.fdel, self.__doc__)
 
 
-def model_parameter(
+def float_parameter(
     name, description, default_value, rebuild_flag, units=None, validate=None, setter=None,
-    is_default=False, is_geometric=False, doc=None, is_tunable=True,
+    is_default=False, is_geometric=False, doc=None, changeable_during_simulation=True
+):
+    return model_parameter(
+        name, description, float, default_value, rebuild_flag,
+        units=units, validate=validate, setter=setter,
+        is_default=is_default, is_geometric=is_geometric, doc=doc,
+        changeable_during_simulation=changeable_during_simulation
+    )
+
+
+def model_parameter(
+    name, description, data_type, default_value, rebuild_flag, units=None, validate=None, setter=None,
+    is_default=False, is_geometric=False, doc=None, changeable_during_simulation=True
 ):
     """Decorator to register a model parameter with a double datatype field in the class.
     """
@@ -754,7 +766,8 @@ def model_parameter(
         )
         
         cls._param_dict[cls].append(
-            ParameterInfo(name, description, default_value, units, rebuild_flag, is_geometric)
+            ParameterInfo(
+                name, description, default_value, data_type, units, rebuild_flag, is_geometric, changeable_during_simulation)
         )
         cls._validators[cls][name] = vld
         cls._setters[cls][name] = st

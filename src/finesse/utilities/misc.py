@@ -428,7 +428,6 @@ def doc_element_parameter_table(cls):
         padding=0,
         with_header_hide=None
     )
-    
-    tbl = [(p.name, p.description, p.units) for p in finesse.element.ModelElement._param_dict[cls][::-1] ]
-    a = tabulate.tabulate(tbl, tablefmt=SphinxTable, headers=("Name", "Description", "Units"))
+    tbl = [(p.name, p.data_type.__name__, p.description, p.units) for p in finesse.element.ModelElement._param_dict[cls][::-1] ]
+    a = tabulate.tabulate(tbl, tablefmt=SphinxTable, headers=("Name", "Data type", "Description", "Units"))
     return HTML(a)
