@@ -19,7 +19,7 @@ c_reference = re.compile(r"([a-zA-Z][a-zA-Z0-9_]*).([a-zA-Z][a-zA-Z0-9_]*)")
 # struct for storing model_parameter information on each element
 ParameterInfo = namedtuple(
     "ParameterInfo", ("name", "description", "default_value",
-    "units", "rebuild_flag", "is_geometric")
+    "units", "rebuild_flag", "is_geometric", "is_tunable")
 )
 
 
@@ -199,6 +199,51 @@ cdef class Parameter:
             raise Exception(f"Unexpected input '{self.__value}'")
 
     @property
+    def units(self):
+        if self.__units is None:
+            return ""
+        return self.__units
+
+    @property
+    def name(self):
+        return self.__name
+
+    @property
+    def component(self):
+        """The component/element this parameter is associated with"""
+        return self.__component()
+
+    @property
+    def owner(self):
+        """The component/element this parameter is associated with"""
+        return self.__component()
+
+    @property
+    def locked(self):
+        """If locked, this parameters value cannot be changed"""
+        return self._locked
+
+    @property
+    def _model(self):
+        """
+        Returns the model that this component is connected to. Raises an exception if
+        it is not connected to anything to stop code accidently using unconnected
+        components by accident.
+
+        Returns
+        -------
+        :class:`.model.Model`
+
+        Raises
+        ------
+        :class:`.exceptions.ComponentNotConnected`
+        """
+        if self.__component() is None:
+            raise ComponentNotConnected("Lost weak reference")
+        else:
+            return self.__component()._model
+
+    @property
     def rebuild(self):
         return self.__rebuild_flag
 
@@ -212,6 +257,7 @@ cdef class Parameter:
 
     @property
     def ref(self):
+        """Returns a reference to this parameter's value to be used in symbolic expressions."""
         return ParameterRef(self)
 
     cdef bint _is_changing(self):
@@ -222,14 +268,17 @@ cdef class Parameter:
 
     @property
     def is_changing(self):
+        """True if this parameter will be changing during a simulation"""
         return self._is_changing()
 
     @property
     def is_tunable(self):
+        """True if this parameter will be directly changed during a simulation"""
         return self.__is_tunable
 
     @property
     def is_symbolic(self):
+        """True if this parameter's value is symbolic"""
         return self.state == ParameterState.Symbolic
 
     @is_tunable.setter
@@ -246,6 +295,10 @@ cdef class Parameter:
         self.__is_tunable = value
 
     def resolve(self):
+        """When this parameters value has some dependency whose value has not yet been set,
+        like during parsing, its value will be a callable object. This method will call this
+        function to return the value.
+        """
         self.__resolving = True
 
         if callable(self.value):
@@ -426,55 +479,6 @@ cdef class Parameter:
             self.__post_setter(self.owner)()
 
         return 0
-
-    @property
-    def units(self):
-        if self.__units is None:
-            return ""
-        return self.__units
-
-    @property
-    def name(self):
-        return self.__name
-
-    @property
-    def full_name(self):
-        """
-        :getter: The full name of the parameter: {component name}.{parameter name}.
-        """
-        return f"{self.component.name}.{self.name}"
-
-    @property
-    def component(self):
-        return self.__component()
-
-    @property
-    def owner(self):
-        return self.__component()
-
-    @property
-    def locked(self):
-        return self._locked
-
-    @property
-    def _model(self):
-        """
-        Returns the model that this component is connected to. Raises an exception if
-        it is not connected to anything to stop code accidently using unconnected
-        components by accident.
-
-        Returns
-        -------
-        :class:`.model.Model`
-
-        Raises
-        ------
-        :class:`.exceptions.ComponentNotConnected`
-        """
-        if self.__component() is None:
-            raise ComponentNotConnected("Lost weak reference")
-        else:
-            return self.__component()._model
 
     def _set(self, value):
         self.value = value
@@ -732,7 +736,7 @@ class parameterproperty(property):
 
 def model_parameter(
     name, description, default_value, rebuild_flag, units=None, validate=None, setter=None,
-    post_set=None, is_default=False, is_geometric=False, doc=None,
+    post_set=None, is_default=False, is_geometric=False, doc=None, is_tunable=True,
 ):
     """Decorator to register a model parameter field in the class.
 
