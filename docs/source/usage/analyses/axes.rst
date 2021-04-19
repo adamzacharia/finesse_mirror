@@ -22,4 +22,6 @@ Axes
 
         :kat:analysis:`xaxis`, :kat:analysis:`x2axis`
 
+.. kat:analysis:: sweep
+
 .. kat:analysis:: freqresp
