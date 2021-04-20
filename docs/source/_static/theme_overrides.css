@@ -365,7 +365,6 @@ footer,
     border-radius: 10px;
     background-color: var(--hr-color);
 }
-
 /* Search input */
 .wy-body-for-nav .search__outer__input {
     background-color: var(--search-input-background-color);
@@ -495,8 +494,8 @@ code,
 .rst-content div[class^="highlight"] pre,
 .rst-content .linenodiv pre {
     /* Increase the font size and line height in code blocks */
-    font-size: 14px;
-    line-height: 1.5;
+    /*font-size: 14px;*/
+    /*line-height: 1.5;*/
 }
 
 /* Code tab display tweaks */
@@ -922,6 +921,7 @@ code,
 }
 
 /* Scrollbar styling */
+/*
 .wy-menu.wy-menu-vertical {
     scrollbar-color: var(--navbar-scrollbar-color) var(--navbar-scrollbar-background);
 }
@@ -934,11 +934,36 @@ code,
 .wy-menu.wy-menu-vertical::-webkit-scrollbar-thumb {
     background-color: var(--navbar-scrollbar-color);
 }
+*/
 /* Firefox does the dimming on hover automatically. We emulate it for Webkit-based browsers. */
+/*
 .wy-menu.wy-menu-vertical::-webkit-scrollbar-thumb:hover {
     background-color: var(--navbar-scrollbar-hover-color);
 }
 .wy-menu.wy-menu-vertical::-webkit-scrollbar-thumb:active {
+    background-color: var(--navbar-scrollbar-active-color);
+}
+*/
+
+.wy-body-for-nav {
+    scrollbar-color: var(--navbar-scrollbar-color) var(--navbar-scrollbar-background);
+}
+.wy-body-for-nav::-webkit-scrollbar {
+    width: .75rem;
+    height: .75rem;
+}
+.wy-body-for-nav::-webkit-scrollbar-track {
+    background-color: var(--navbar-scrollbar-background);
+}
+.wy-body-for-nav::-webkit-scrollbar-thumb {
+    background-color: var(--navbar-scrollbar-color);
+}
+*/
+/* Firefox does the dimming on hover automatically. We emulate it for Webkit-based browsers. */
+.wy-body-for-nav::-webkit-scrollbar-thumb:hover {
+    background-color: var(--navbar-scrollbar-hover-color);
+}
+.wy-body-for-nav::-webkit-scrollbar-thumb:active {
     background-color: var(--navbar-scrollbar-active-color);
 }
 
