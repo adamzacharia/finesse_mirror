@@ -726,7 +726,7 @@ cdef void single_yaw_mechanical_frequency_signal_calc (
         NodeBeamParam *q_P3i
         NodeBeamParam *q_P4o
         NodeBeamParam *q_P4i
-        complex_t a_2_o_factor
+        complex_t a1_2_o_factor, a2_2_o_factor
         complex_t phase_shift = cexp(1j*phi * freq.f / ws.sim.model_data.f0)
         DenseZVector c_p1_i, c_p2_i, c_p1_o, c_p2_o
         DenseZVector c_p3_i, c_p4_i, c_p3_o, c_p4_o
@@ -741,7 +741,7 @@ cdef void single_yaw_mechanical_frequency_signal_calc (
     # k0 scaling with nr is done in code jsut below, along with spot size
     # TODO ddb - these matrix multiplications would be more efficient with a sparse matrix
     # format, CSR maybe? As dense product scales badly with maxtem
-    if ws.sim.trace: # ignore filling this if doing plane-wave
+    if ws.sim.is_modal: # ignore filling this if doing plane-wave
         a1_2_o_factor = 1j * ws.cos_alpha * ws.sim.model_data.k0 * ws.sim.model_data.x_scale * (1 + freq.f_car[0]/ws.sim.model_data.f0)
         a2_2_o_factor = 1j * ws.cos_alpha_2 * ws.sim.model_data.k0 * ws.sim.model_data.x_scale * (1 + freq.f_car[0]/ws.sim.model_data.f0)
         q_P1o = &ws.sim.trace[ws.P1o_id]
@@ -759,13 +759,13 @@ cdef void single_yaw_mechanical_frequency_signal_calc (
             (<SubCCSView>conn.yaw_P1o[yaw_freq_idx][freq.index]).fill_prop_za_zm (
                 # factor of 2 because misalignment is 2 * x/ybeta, but 0.5 factor from upper/lower SB gain
                 (<SubCCSView>car_conn.P2i_P1o[carrier_index]), 0,
-                -2/2*ws.nr1 * wx1o * a_2_o_factor * phase_shift,
+                -2/2*ws.nr1 * wx1o * a1_2_o_factor * phase_shift,
                 ws.K_yaw_sig.data_view, False
             )
             # Transmission
             (<SubCCSView>conn.yaw_P1o[yaw_freq_idx][freq.index]).fill_prop_za_zm (
                 (<SubCCSView>car_conn.P3i_P1o[carrier_index]), 0,
-                -0.5 * (ws.nr1 - ws.nr2) * wx1o * a_2_o_factor,
+                -0.5 * (ws.nr1 - ws.nr2) * wx1o * a1_2_o_factor,
                 ws.K_yaw_sig.data_view, True
             )
 
@@ -775,13 +775,13 @@ cdef void single_yaw_mechanical_frequency_signal_calc (
             (<SubCCSView>conn.yaw_P2o[yaw_freq_idx][freq.index]).fill_prop_za_zm (
                 # factor of 2 because misalignment is 2 * x/ybeta, but 0.5 factor from upper/lower SB gain
                 (<SubCCSView>car_conn.P1i_P2o[carrier_index]), 0,
-                -2/2*ws.nr1 * wx2o * a_2_o_factor * phase_shift,
+                -2/2*ws.nr1 * wx2o * a1_2_o_factor * phase_shift,
                 ws.K_yaw_sig.data_view, False
             )
             # Transmission
             (<SubCCSView>conn.yaw_P2o[yaw_freq_idx][freq.index]).fill_prop_za_zm (
                 (<SubCCSView>car_conn.P1i_P2o[carrier_index]), 0,
-                -0.5 * (ws.nr1 - ws.nr2) * wx2o * a_2_o_factor,
+                -0.5 * (ws.nr1 - ws.nr2) * wx2o * a1_2_o_factor,
                 ws.K_yaw_sig.data_view, True
             )
 
@@ -791,13 +791,13 @@ cdef void single_yaw_mechanical_frequency_signal_calc (
             (<SubCCSView>conn.yaw_P3o[yaw_freq_idx][freq.index]).fill_prop_za_zm (
                 # factor of 2 because misalignment is 2 * x/ybeta, but 0.5 factor from upper/lower SB gain
                 (<SubCCSView>car_conn.P4i_P3o[carrier_index]), 0,
-                -2/2*ws.nr2 * wx3o * a_2_o_factor * conj(phase_shift),
+                -2/2*ws.nr2 * wx3o * a2_2_o_factor * conj(phase_shift),
                 ws.K_yaw_sig.data_view, False
             )
             # Transmission coupling
             (<SubCCSView>conn.yaw_P3o[yaw_freq_idx][freq.index]).fill_prop_za_zm (
                 (<SubCCSView>car_conn.P1i_P3o[carrier_index]), 0,
-                -0.5 * (ws.nr1 - ws.nr2) * wx3o * a_2_o_factor,
+                -0.5 * (ws.nr1 - ws.nr2) * wx3o * a2_2_o_factor,
                 ws.K_yaw_sig.data_view, True
             )
 
@@ -807,13 +807,13 @@ cdef void single_yaw_mechanical_frequency_signal_calc (
             (<SubCCSView>conn.yaw_P4o[yaw_freq_idx][freq.index]).fill_prop_za_zm (
                 # factor of 2 because misalignment is 2 * x/ybeta, but 0.5 factor from upper/lower SB gain
                 (<SubCCSView>car_conn.P3i_P4o[carrier_index]), 0,
-                -2/2*ws.nr2 * wx4o * a_2_o_factor * conj(phase_shift),
+                -2/2*ws.nr2 * wx4o * a2_2_o_factor * conj(phase_shift),
                 ws.K_yaw_sig.data_view, False
             )
             # Transmission coupling
             (<SubCCSView>conn.yaw_P4o[yaw_freq_idx][freq.index]).fill_prop_za_zm (
                 (<SubCCSView>car_conn.P2i_P4o[carrier_index]), 0,
-                -0.5 * (ws.nr1 - ws.nr2) * wx4o * a_2_o_factor,
+                -0.5 * (ws.nr1 - ws.nr2) * wx4o * a2_2_o_factor,
                 ws.K_yaw_sig.data_view, True
             )
 
@@ -889,7 +889,7 @@ cdef void single_pitch_mechanical_frequency_signal_calc (
         NodeBeamParam *q_P3i
         NodeBeamParam *q_P4o
         NodeBeamParam *q_P4i
-        complex_t a_2_o_factor = 0
+        complex_t a1_2_o_factor, a2_2_o_factor
         complex_t phase_shift = cexp(1j*phi * freq.f / ws.sim.model_data.f0)
         DenseZVector c_p1_i, c_p2_i, c_p1_o, c_p2_o
         DenseZVector c_p3_i, c_p4_i, c_p3_o, c_p4_o
@@ -899,7 +899,7 @@ cdef void single_pitch_mechanical_frequency_signal_calc (
         &c_p1_o, &c_p2_o, &c_p3_o, &c_p4_o,
     )
 
-    if ws.sim.trace: # ignore filling this if doing plane-wave
+    if ws.sim.is_modal: # ignore filling this if doing plane-wave
         a1_2_o_factor = 1j * ws.cos_alpha * ws.sim.model_data.k0 * ws.sim.model_data.x_scale * (1 + freq.f_car[0]/ws.sim.model_data.f0)
         a2_2_o_factor = 1j * ws.cos_alpha_2 * ws.sim.model_data.k0 * ws.sim.model_data.x_scale * (1 + freq.f_car[0]/ws.sim.model_data.f0)
         q_P1o = &ws.sim.trace[ws.P1o_id]
@@ -917,13 +917,13 @@ cdef void single_pitch_mechanical_frequency_signal_calc (
             (<SubCCSView>conn.pitch_P1o[pitch_freq_idx][freq.index]).fill_prop_za_zm (
                 # factor of 2 because misalignment is 2 * x/ybeta, but 0.5 factor from upper/lower SB gain
                 (<SubCCSView>car_conn.P2i_P1o[carrier_index]), 0,
-                -2/2*ws.nr1 * wy1o * a_2_o_factor * phase_shift,
+                -2/2*ws.nr1 * wy1o * a1_2_o_factor * phase_shift,
                 ws.K_pitch_sig.data_view, False
             )
             # Transmission
             (<SubCCSView>conn.pitch_P1o[pitch_freq_idx][freq.index]).fill_prop_za_zm (
                 (<SubCCSView>car_conn.P3i_P1o[carrier_index]), 0,
-                -0.5 * (ws.nr1 - ws.nr2) * wy1o * a_2_o_factor,
+                -0.5 * (ws.nr1 - ws.nr2) * wy1o * a1_2_o_factor,
                 ws.K_pitch_sig.data_view, True
             )
 
@@ -933,13 +933,13 @@ cdef void single_pitch_mechanical_frequency_signal_calc (
             (<SubCCSView>conn.pitch_P2o[pitch_freq_idx][freq.index]).fill_prop_za_zm (
                 # factor of 2 because misalignment is 2 * x/ybeta, but 0.5 factor from upper/lower SB gain
                 (<SubCCSView>car_conn.P1i_P2o[carrier_index]), 0,
-                -2/2*ws.nr1 * wy2o * a_2_o_factor * phase_shift,
+                -2/2*ws.nr1 * wy2o * a1_2_o_factor * phase_shift,
                 ws.K_pitch_sig.data_view, False
             )
             # Transmission
             (<SubCCSView>conn.pitch_P2o[pitch_freq_idx][freq.index]).fill_prop_za_zm (
                 (<SubCCSView>car_conn.P1i_P2o[carrier_index]), 0,
-                -0.5 * (ws.nr1 - ws.nr2) * wy2o * a_2_o_factor,
+                -0.5 * (ws.nr1 - ws.nr2) * wy2o * a1_2_o_factor,
                 ws.K_pitch_sig.data_view, True
             )
 
@@ -949,13 +949,13 @@ cdef void single_pitch_mechanical_frequency_signal_calc (
             (<SubCCSView>conn.pitch_P3o[pitch_freq_idx][freq.index]).fill_prop_za_zm (
                 # factor of 2 because misalignment is 2 * x/ybeta, but 0.5 factor from upper/lower SB gain
                 (<SubCCSView>car_conn.P4i_P3o[carrier_index]), 0,
-                2/2*ws.nr2 * wy3o * a_2_o_factor * conj(phase_shift),
+                2/2*ws.nr2 * wy3o * a2_2_o_factor * conj(phase_shift),
                 ws.K_pitch_sig.data_view, False
             )
             # Transmission coupling
             (<SubCCSView>conn.pitch_P3o[pitch_freq_idx][freq.index]).fill_prop_za_zm (
                 (<SubCCSView>car_conn.P1i_P3o[carrier_index]), 0,
-                0.5 * (ws.nr1 - ws.nr2) * wy3o * a_2_o_factor,
+                0.5 * (ws.nr1 - ws.nr2) * wy3o * a2_2_o_factor,
                 ws.K_pitch_sig.data_view, True
             )
 
@@ -965,13 +965,13 @@ cdef void single_pitch_mechanical_frequency_signal_calc (
             (<SubCCSView>conn.pitch_P4o[pitch_freq_idx][freq.index]).fill_prop_za_zm (
                 # factor of 2 because misalignment is 2 * x/ybeta, but 0.5 factor from upper/lower SB gain
                 (<SubCCSView>car_conn.P3i_P4o[carrier_index]), 0,
-                2/2*ws.nr2 * wy4o * a_2_o_factor * conj(phase_shift),
+                2/2*ws.nr2 * wy4o * a2_2_o_factor * conj(phase_shift),
                 ws.K_pitch_sig.data_view, False
             )
             # Transmission coupling
             (<SubCCSView>conn.pitch_P4o[pitch_freq_idx][freq.index]).fill_prop_za_zm (
                 (<SubCCSView>car_conn.P2i_P4o[carrier_index]), 0,
-                0.5 * (ws.nr1 - ws.nr2) * wy4o * a_2_o_factor,
+                0.5 * (ws.nr1 - ws.nr2) * wy4o * a2_2_o_factor,
                 ws.K_pitch_sig.data_view, True
             )
 
