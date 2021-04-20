@@ -245,7 +245,7 @@ cdef inline void mirror_fill_optical_2_optical(
         _r1 = r * cexp(1j * phi_r1)
         _r2 = r * cexp(1j * phi_r2)
         _t0 = t * cexp(1j * phi_t)
-    
+
     # Reflections
     if conn.P1i_P1o[freq.index]:
         (<SubCCSView>conn.P1i_P1o[freq.index]).fill_negative_za_zm_2(
@@ -447,7 +447,7 @@ cdef void single_yaw_mechanical_frequency_signal_calc (
     # k0 scaling with nr is done in code jsut below, along with spot size
     # TODO ddb - these matrix multiplications would be more efficient with a sparse matrix
     # format, CSR maybe? As dense product scales badly with maxtem
-    if ws.sim.trace: # ignore filling this if doing plane-wave
+    if ws.sim.is_modal: # ignore filling this if doing plane-wave
         a_2_o_factor = 1j * ws.sim.model_data.k0 * ws.sim.model_data.x_scale * (1 + freq.f_car[0]/ws.sim.model_data.f0)
         q_P1o = &ws.sim.trace[ws.P1o_id]
         q_P2o = &ws.sim.trace[ws.P2o_id]
@@ -533,7 +533,7 @@ cdef void single_pitch_mechanical_frequency_signal_calc (
     # TODO ddb - these matrix multiplications would be more efficient with a sparse matrix
     # format, CSR maybe? As dense product scales badly with maxtem
     cdef complex_t a_2_o_factor = 1j * ws.sim.model_data.k0 * ws.sim.model_data.x_scale * (1 + freq.f_car[0]/ws.sim.model_data.f0)
-    if ws.sim.trace:
+    if ws.sim.is_modal:
         q_P1o = &ws.sim.trace[ws.P1o_id]
         q_P2o = &ws.sim.trace[ws.P2o_id]
 

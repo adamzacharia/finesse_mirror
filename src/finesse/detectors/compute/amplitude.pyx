@@ -1,5 +1,8 @@
 #cython: boundscheck=False, wraparound=False, initializedcheck=False
 
+cimport numpy as np
+import numpy as np
+
 from finesse.cymath cimport complex_t
 from finesse.cymath.complex cimport conj, cexp, carg
 from finesse.cymath.complex cimport cnorm
@@ -211,13 +214,33 @@ cdef c_ad_conj_multi_field_output_masked(DetectorWorkspace dws):
 
 cdef class KnmDetectorWorkspace(DetectorWorkspace):
     cdef public:
-        int n1, m1, n2, m2
+        Py_ssize_t from_idx, to_idx
+
         KnmMatrix knm_matrix
 
     def __init__(self, owner, sim):
         super().__init__(owner, sim)
 
-knm_detector_output = OutputFuncWrapper.make_from_ptr(c_knm_detector_output)
-cdef c_knm_detector_output(DetectorWorkspace dws):
+knm_detector_scalar_output = OutputFuncWrapper.make_from_ptr(c_knm_detector_scalar_output)
+cdef c_knm_detector_scalar_output(DetectorWorkspace dws):
+    """Outputs single coefficient of (n1, m1) -> (n2, m2)."""
     cdef KnmDetectorWorkspace kdws = <KnmDetectorWorkspace> dws
-    return kdws.knm_matrix.coupling(kdws.n1, kdws.m1, kdws.n2, kdws.m2)
+    return kdws.knm_matrix.data_view[kdws.to_idx][kdws.from_idx]
+
+knm_detector_mode1_output = OutputFuncWrapper.make_from_ptr(c_knm_detector_mode1_output)
+cdef c_knm_detector_mode1_output(DetectorWorkspace dws):
+    """Outputs coefficient vector of (n1, m1) -> (n, m) for each n, m."""
+    cdef KnmDetectorWorkspace kdws = <KnmDetectorWorkspace> dws
+    return np.asarray(kdws.knm_matrix.data_view[:,kdws.from_idx].copy())
+
+knm_detector_mode2_output = OutputFuncWrapper.make_from_ptr(c_knm_detector_mode2_output)
+cdef c_knm_detector_mode2_output(DetectorWorkspace dws):
+    """Outputs coefficient vector of (n, m) -> (n2, m2) for each n, m."""
+    cdef KnmDetectorWorkspace kdws = <KnmDetectorWorkspace> dws
+    return np.asarray(kdws.knm_matrix.data_view[kdws.to_idx].copy())
+
+knm_detector_matrix_output = OutputFuncWrapper.make_from_ptr(c_knm_detector_matrix_output)
+cdef c_knm_detector_matrix_output(DetectorWorkspace dws):
+    """Outputs full matrix of coupling coefficients."""
+    cdef KnmDetectorWorkspace kdws = <KnmDetectorWorkspace> dws
+    return kdws.knm_matrix.data.copy()
