@@ -14,7 +14,8 @@ parsing is available either via the :ref:`cli` (using :option:`kat3 run --legacy
 Python using :meth:`.Model.parse_legacy` or :meth:`.Model.parse_legacy_file`.
 
 The |Finesse| 2 syntax supported by the legacy parser is listed below. Directives not
-listed below are not supported.
+listed below are not supported. The supported parameters for each directive can be found
+in the |Finesse| 2 `manual <http://www.gwoptics.org/finesse/download/manual.pdf>`__.
 
 .. warning::
 
@@ -22,52 +23,134 @@ listed below are not supported.
     in transitioning to |Finesse| 3. New scripts should always be written in |Finesse| 3
     script.
 
-.. todo::
-
-    Finish documenting supported legacy kat syntax.
-
 Components
 ----------
 
-:laser:
+``bs``, ``bs1``, ``bs2``, ``beamsplitter``
+    Beam splitter.
 
+``cav``, ``cavity``
+    Cavity.
+
+``dbs``
+    Directional beam splitter.
+
+``gauss``, ``gauss*``
+    Gaussian beam parameter.
+
+``gouy``
+    Gouy phase.
+
+``isol``, ``diode``
+    Isolator.
+
+``l``, ``laser``, ``light``
     Laser (input light).
 
-    :Parameters:
+``lens``
+    Lens.
 
-        **P**
+``lock``, ``lock*``
+    Lock.
 
-            Light power in watts.
+``mask``
+    Mask.
 
-        **f**
+``mod``
+    Modulator.
 
-            Frequency offset to the default frequency.
+``m``, ``m1``, ``m2``, ``mirror``
+    Mirror.
 
-        **phase**
+``sq``
+    Squeezer.
 
-            Phase offset in degrees.
+``s``
+    Space.
 
-:mirror:
+``tem``
+    Input power mode coefficients.
 
-:beam_splitter:
-
-:directional_beam_splitter:
-
-:isolator:
-
-:modulator:
-
-:lens:
+``variable``
+    Variable.
 
 Detectors
 ---------
 
-:amplitude_detector:
+``ad``
+    Amplitude detector.
 
-:beam_detector:
+``beam``
+    Beam detector.
 
-:beam_property_detector:
+``bp``
+    Beam property detector.
 
-:power_detector:
+``xd``
+    Motion detector.
 
-:quantum_noise_detector:
+``pd``, ``pd*``, ``pd1`` ... ``pd9``
+    Power detector, with optional demodulation.
+
+``qnoised``, ``qnoisedS``
+    Quantum noise detector.
+
+``qshot``, ``qshotS``
+    Quantum shot noise detector.
+
+Commands
+--------
+
+``attr``
+    Attribute.
+
+``const``
+    Constant.
+
+``freq``
+    Source frequency.
+
+``fsig``
+    Signal frequency.
+
+``func``
+    Function.
+
+``lambda``, ``lambda0``
+    Carrier wavelength.
+
+``maxtem``
+    Maximum TEM.
+
+``pdtype``
+    Photodetector type.
+
+``phase``
+    Gouy phase mode.
+
+``put``, ``put*``
+    Update component parameter.
+
+``retrace``
+    Retrace.
+
+``startnode``
+    Tracing start node.
+
+``scale``
+    Scale output.
+
+``set``
+    Variable definition.
+
+Axes
+----
+
+``noxaxis``
+    Ignore xaxis commands.
+
+``xaxis``, ``x2axis``, ``x3axis``
+    Single, double or triple parameter simulation axis.
+
+``yaxis``
+    Y-axis scaling.
