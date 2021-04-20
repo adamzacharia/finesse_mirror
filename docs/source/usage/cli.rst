@@ -110,3 +110,42 @@ wildcards are supported: use ``*`` for zero or more characters, ``?`` to match z
 one of the previous character, ``[seq]`` to match any character in `seq`, and ``[!seq]``
 to match any character *not* in `seq`. For example, to exclude channels containing
 `script`, specify ``--log-exclude *script*``.
+
+Keeping multiple plots open using job control
+---------------------------------------------
+
+You may wish to keep the plot results from a simulation open while performing another,
+e.g. to be able to compare them. This is possible to do using features provided in
+command shells on most platforms. Guidance for specific shells is provided below.
+
+.. seealso::
+
+   Another way to keep old plots "open" is to use an interactive notebook such as
+   `JupyterLab <https://jupyter.org/>`__.
+
+Bourne-compatible shells (e.g. 'bash')
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+The ampersand (``&``) operator can be appended to the end of a command to execute it in
+a background process, which has the effect of running the command but freeing up the
+shell for subsequent commands rather than blocking it:
+
+.. code-block:: bash
+
+   $ kat3 run myscript.kat &
+
+A command started in the foreground (that is to say, without an ``&``) can be moved to
+the background to free up the shell for another command by first suspending its
+execution using :kbd:`Ctrl` + :kbd:`Z` then executing the command ``bg``. To return the
+job to the foreground again, the command ``fg`` can be used. When there are multiple
+commands running in the background, they can be listed with ``jobs``, and the job number
+`N` can be brought to the foreground with ``%N``.
+
+Windows command prompt
+~~~~~~~~~~~~~~~~~~~~~~
+
+Jobs can be started in the background by prepending the command with ``START /B``:
+
+.. code-block::
+
+   C:\> START /B kat3 run myscript.kat
