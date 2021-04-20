@@ -5,7 +5,7 @@ import types
 import numpy as np
 
 from finesse.exceptions import TotalReflectionError
-from finesse.parameter import model_parameter, Rebuild
+from finesse.parameter import float_parameter, Rebuild
 from finesse.utilities import refractive_index
 
 from finesse.components.general import InteractionType, DOFDefinition, NoiseType
@@ -15,20 +15,21 @@ from finesse.components.node import NodeDirection, NodeType, Node
 LOGGER = logging.getLogger(__name__)
 
 
-@model_parameter(
+@float_parameter(
     "R", "Reflectivity", 0.5, Rebuild.PlaneWave, validate="_check_R", setter="set_RTL"
 )
-@model_parameter(
+@float_parameter(
     "T", "Transmission", 0.5, Rebuild.PlaneWave, validate="_check_T", setter="set_RTL"
 )
-@model_parameter(
+@float_parameter(
     "L", "Loss", 0.0, Rebuild.PlaneWave, validate="_check_L", setter="set_RTL"
 )
-@model_parameter("phi", "Phase", 0, Rebuild.PlaneWave, units="degrees")
-@model_parameter(
-    "alpha", "Angle of incidence", 0.0, Rebuild.HOM, units="degrees", is_geometric=True
+@float_parameter("phi", "Phase", 0, Rebuild.PlaneWave, units="degrees")
+@float_parameter(
+    "alpha", "Angle of incidence (-90 <= alpha <= 90)", 0.0, Rebuild.HOM, units="degrees", is_geometric=True,
+    changeable_during_simulation=False
 )
-@model_parameter(
+@float_parameter(
     "Rcx",
     "Radius of curvature (x)",
     np.inf,
@@ -37,7 +38,7 @@ LOGGER = logging.getLogger(__name__)
     validate="_check_Rc",
     is_geometric=True,
 )
-@model_parameter(
+@float_parameter(
     "Rcy",
     "Radius of curvature (y)",
     np.inf,
@@ -46,11 +47,22 @@ LOGGER = logging.getLogger(__name__)
     validate="_check_Rc",
     is_geometric=True,
 )
-@model_parameter("xbeta", "Misalignment (x)", 0.0, Rebuild.HOM, units="radians")
-@model_parameter("ybeta", "Misalignment (y)", 0.0, Rebuild.HOM, units="radians")
+@float_parameter("xbeta", "Yaw misalignment", 0.0, Rebuild.HOM, units="radians")
+@float_parameter("ybeta", "Pitch misalignment", 0.0, Rebuild.HOM, units="radians")
 class Beamsplitter(Surface):
-    """Represents a beamsplitter optical component with associated properties such as
-    reflectivity, tuning and angle of incidence.
+    """The beamsplitter component represents a thin dielectric surface with associated properties such as
+    reflectivity, tuning, and radius of curvature. It has four optical ports `p1`, `p2`, `p3`, and `p4` which 
+    decsribe the four beams incident on either side of this surface. `p1` and `p2` are on side 1 and
+    `p3` and `p4` are on side 2.
+
+    It also has a mechanical port `mech` which has nodes for longitudinal, yaw, and pitch motions.
+    These mechanical nodes are purely for exciting small signal oscillations of the mirror.
+    Static offsets in longitudinal displacements are set by the `phi` parameter (in units of degrees),
+    misalignments in yaw by the `xbeta` parameter, and pitch the `ybeta` parameter. Macroscopic angle
+    of incidence of the beamsplitter is set by the ``alpha`` parameter. 
+
+    Beamsplitters physically operate the same as mirror components, except for the non-normal angle of incidence
+    option.
 
     Parameters
     ----------
@@ -73,11 +85,12 @@ class Beamsplitter(Surface):
         Angle of incidence (in degrees)
 
     Rc : float, optional
-        Radius of curvature (in metres); defaults to ``numpy.inf`` to indicate a planar surface.
+        Radius of curvature (in metres); defaults to ``numpy.inf``
+        to indicate a planar surface.
 
     xbeta, ybeta : float, optional
-        Angle of mis-alignment in the interferometer plane (xbeta) and perpendicular to the
-        interferometer plane (ybeta), respectively (in radians); defaults to `0`.
+        Angle of misalignment in the yaw plane (xbeta) and pitch
+        (ybeta), respectively (in radians); defaults to `0`.
     """
 
     def __init__(

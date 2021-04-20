@@ -5,7 +5,7 @@ import numbers
 import re
 import weakref
 from collections import namedtuple
-#from finesse.element import ModelElement
+from finesse.element import ModelElement
 from finesse.exceptions import (
     ComponentNotConnected, ParameterLocked, ModelParameterSelfReferenceError
 )
@@ -16,10 +16,10 @@ LOGGER = logging.getLogger(__name__)
 c_reference = re.compile(r"([a-zA-Z][a-zA-Z0-9_]*).([a-zA-Z][a-zA-Z0-9_]*)")
 
 
-# struct for storing model_parameter information on each element
+# struct for storing float_parameter information on each element
 ParameterInfo = namedtuple(
-    "ParameterInfo", ("name", "description", "default_value",
-    "units", "rebuild_flag", "is_geometric")
+    "ParameterInfo", ("name", "description", "default_value", "data_type",
+    "units", "rebuild_flag", "is_geometric", "changeable_during_simulation")
 )
 
 
@@ -118,7 +118,7 @@ class ParameterRef(Symbol):
 
 
 cdef class Parameter:
-    def __init__(self, name, description, value, units, flag, component):
+    def __init__(self, name, description, value, units, flag, component, changeable_during_simulation):
         from finesse.element import ModelElement
 
         self.__value = value
@@ -133,6 +133,7 @@ cdef class Parameter:
         self.__description = description
         self.__component = weakref.ref(component)
         self.__component_type = type(component)
+        self.__changeable_during_simulation = changeable_during_simulation
         self._locked = False
         self.external_setters = []
         self.__rebuild_flag = flag
@@ -140,7 +141,6 @@ cdef class Parameter:
         self.__update_state()
         self.is_geometric = False
         self.__validator = fn = ModelElement._validators[self.__component_type][self.name]
-        self.__post_setter = ModelElement._post_setters[self.__component_type][self.name]
         self.__resolving = False
 
     cdef __cdeepcopy__(self, Parameter new, dict memo):
@@ -157,7 +157,6 @@ cdef class Parameter:
         new.__cvalue = self.__cvalue
         new.__component_type = self.__component_type
         new.__validator = self.__validator
-        new.__post_setter = self.__post_setter
 
     def __deepcopy__(self, memo):
         new = Parameter.__new__(Parameter)
@@ -199,6 +198,56 @@ cdef class Parameter:
             raise Exception(f"Unexpected input '{self.__value}'")
 
     @property
+    def units(self):
+        if self.__units is None:
+            return ""
+        return self.__units
+
+    @property
+    def name(self):
+        return self.__name
+
+    @property
+    def component(self):
+        """The component/element this parameter is associated with"""
+        return self.__component()
+
+    @property
+    def owner(self):
+        """The component/element this parameter is associated with"""
+        return self.__component()
+
+    @property
+    def locked(self):
+        """If locked, this parameters value cannot be changed"""
+        return self._locked
+
+    @property
+    def changeable_during_simulation(self):
+        """True if this parameter cannot be changed during a simulation"""
+        return self.__changeable_during_simulation
+
+    @property
+    def _model(self):
+        """
+        Returns the model that this component is connected to. Raises an exception if
+        it is not connected to anything to stop code accidently using unconnected
+        components by accident.
+
+        Returns
+        -------
+        :class:`.model.Model`
+
+        Raises
+        ------
+        :class:`.exceptions.ComponentNotConnected`
+        """
+        if self.__component() is None:
+            raise ComponentNotConnected("Lost weak reference")
+        else:
+            return self.__component()._model
+
+    @property
     def rebuild(self):
         return self.__rebuild_flag
 
@@ -212,6 +261,7 @@ cdef class Parameter:
 
     @property
     def ref(self):
+        """Returns a reference to this parameter's value to be used in symbolic expressions."""
         return ParameterRef(self)
 
     cdef bint _is_changing(self):
@@ -222,18 +272,23 @@ cdef class Parameter:
 
     @property
     def is_changing(self):
+        """True if this parameter will be changing during a simulation"""
         return self._is_changing()
 
     @property
     def is_tunable(self):
+        """True if this parameter will be directly changed during a simulation"""
         return self.__is_tunable
 
     @property
     def is_symbolic(self):
+        """True if this parameter's value is symbolic"""
         return self.state == ParameterState.Symbolic
 
     @is_tunable.setter
     def is_tunable(self, bint value):
+        if not self.changeable_during_simulation:
+            raise Exception(f"The property {repr(self)} cannot be changed during a simulation")
         if self._locked:
             raise ParameterLocked()
         if len(self.external_setters) > 0:
@@ -246,6 +301,10 @@ cdef class Parameter:
         self.__is_tunable = value
 
     def resolve(self):
+        """When this parameters value has some dependency whose value has not yet been set,
+        like during parsing, its value will be a callable object. This method will call this
+        function to return the value.
+        """
         self.__resolving = True
 
         if callable(self.value):
@@ -397,9 +456,6 @@ cdef class Parameter:
 
         self.__update_state()
 
-        if self.__post_setter is not None:
-            self.__post_setter(self.owner)()
-
     @value.setter
     def value(self, value):
         if len(self.external_setters) > 0:
@@ -422,59 +478,8 @@ cdef class Parameter:
             self.__value = self.__validator(self.owner, value)
 
         self.__cvalue = value
-        if self.__post_setter is not None:
-            self.__post_setter(self.owner)()
 
         return 0
-
-    @property
-    def units(self):
-        if self.__units is None:
-            return ""
-        return self.__units
-
-    @property
-    def name(self):
-        return self.__name
-
-    @property
-    def full_name(self):
-        """
-        :getter: The full name of the parameter: {component name}.{parameter name}.
-        """
-        return f"{self.component.name}.{self.name}"
-
-    @property
-    def component(self):
-        return self.__component()
-
-    @property
-    def owner(self):
-        return self.__component()
-
-    @property
-    def locked(self):
-        return self._locked
-
-    @property
-    def _model(self):
-        """
-        Returns the model that this component is connected to. Raises an exception if
-        it is not connected to anything to stop code accidently using unconnected
-        components by accident.
-
-        Returns
-        -------
-        :class:`.model.Model`
-
-        Raises
-        ------
-        :class:`.exceptions.ComponentNotConnected`
-        """
-        if self.__component() is None:
-            raise ComponentNotConnected("Lost weak reference")
-        else:
-            return self.__component()._model
 
     def _set(self, value):
         self.value = value
@@ -589,8 +594,8 @@ cdef class GeometricParameter(Parameter):
     the ABCD matrix elements are updated in a much more efficient way via the connector
     workspaces.
     """
-    def __init__(self, name, description, value, units, flag, component):
-        super().__init__(name, description, value, units, flag, component)
+    def __init__(self, name, description, value, units, flag, component, changeable_during_simulation):
+        super().__init__(name, description, value, units, flag, component, changeable_during_simulation)
         self.is_geometric = True
 
         self.is_nr = name == "nr"
@@ -730,13 +735,23 @@ class parameterproperty(property):
         return type(self)(self.fget, fset, self.fdel, self.__doc__)
 
 
-def model_parameter(
+def float_parameter(
     name, description, default_value, rebuild_flag, units=None, validate=None, setter=None,
-    post_set=None, is_default=False, is_geometric=False, doc=None,
+    is_default=False, is_geometric=False, doc=None, changeable_during_simulation=True
 ):
-    """Decorator to register a model parameter field in the class.
+    return model_parameter(
+        name, description, float, default_value, rebuild_flag,
+        units=units, validate=validate, setter=setter,
+        is_default=is_default, is_geometric=is_geometric, doc=doc,
+        changeable_during_simulation=changeable_during_simulation
+    )
 
-    Model parameters are optimised to be varied during an axis scan.
+
+def model_parameter(
+    name, description, data_type, default_value, rebuild_flag, units=None, validate=None, setter=None,
+    is_default=False, is_geometric=False, doc=None, changeable_during_simulation=True
+):
+    """Decorator to register a model parameter with a double datatype field in the class.
     """
     if validate is None:
         vld = None
@@ -750,15 +765,6 @@ def model_parameter(
     else:
         st = lambda x: getattr(x, setter)
 
-    # NOTE (sjr) This doesn't actually get used anymore now that ABCDs are
-    #            updated via GeometricParameter, but leaving here anyway
-    #            in case some other post-setter is ever needed
-    # method which will get called after setting the value
-    if post_set is None:
-        ps = None
-    else:
-        ps = lambda x: getattr(x, post_set)
-
     def func(cls):
         p = parameterproperty(
             lambda x: getattr(x, f"__param_{name}"),
@@ -768,11 +774,11 @@ def model_parameter(
         )
         
         cls._param_dict[cls].append(
-            ParameterInfo(name, description, default_value, units, rebuild_flag, is_geometric)
+            ParameterInfo(
+                name, description, default_value, data_type, units, rebuild_flag, is_geometric, changeable_during_simulation)
         )
         cls._validators[cls][name] = vld
         cls._setters[cls][name] = st
-        cls._post_setters[cls][name] = ps
 
         if is_default:
             if cls in cls._default_model_parameter:

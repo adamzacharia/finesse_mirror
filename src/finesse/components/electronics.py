@@ -3,14 +3,14 @@ import numpy as np
 from finesse.components.general import Connector
 from finesse.components.workspace import ConnectorWorkspace
 from finesse.components.node import NodeDirection, NodeType
-from finesse.parameter import model_parameter
+from finesse.parameter import float_parameter
 
 
 class FilterWorkspace(ConnectorWorkspace):
     pass
 
 
-@model_parameter("gain", "Gain", 1, 0)
+@float_parameter("gain", "Gain", 1, 0)
 class ZPKNodeActuator(Connector):
     def __init__(self, name, mechanical_node, gain=1, z=[], p=[], k=1):
         super().__init__(name)
@@ -55,7 +55,7 @@ class ZPKNodeActuator(Connector):
                     mat[:] = ws.values.gain
 
 
-@model_parameter("gain", "Gain", 1, 0)
+@float_parameter("gain", "Gain", 1, 0)
 class Amplifier(Connector):
     def __init__(self, name, gain=1):
         super().__init__(name)
@@ -95,7 +95,7 @@ class Amplifier(Connector):
         return float(self.gain)
 
 
-@model_parameter("gain", "Gain", 1, 0)
+@float_parameter("gain", "Gain", 1, 0)
 class Filter(Connector):
     def __init__(self, name, gain=1):
         super().__init__(name)
@@ -169,7 +169,7 @@ class Filter(Connector):
             return axs
 
 
-@model_parameter("gain", "Gain", 1, 0)
+@float_parameter("gain", "Gain", 1, 0)
 class ZPKFilter(Filter):
     def __init__(self, name, z, p, k, *, fQ=False, gain=1):
         super().__init__(name, gain)
@@ -205,7 +205,7 @@ class ZPKFilter(Filter):
         )
 
 
-@model_parameter("gain", "Gain", 1, 0)
+@float_parameter("gain", "Gain", 1, 0)
 class ButterFilter(ZPKFilter):
     def __init__(self, name, order, btype, frequency, *, gain=1, analog=True):
         super().__init__(name, [],[],[], gain=gain)
@@ -266,7 +266,7 @@ class ButterFilter(ZPKFilter):
 
 
 
-@model_parameter("gain", "Gain", 1, 0)
+@float_parameter("gain", "Gain", 1, 0)
 class Cheby1Filter(ZPKFilter):
     def __init__(self, name, order, rp, btype, frequency, *, gain=1, analog=True):
         import scipy.signal as signal

@@ -1,5 +1,6 @@
 .. include:: /defs.hrst
 
+.. cssclass:: nobg
 .. figure:: images/ascii_rider_finesse_3.png
     :align: center
 

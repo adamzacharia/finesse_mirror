@@ -407,9 +407,9 @@ class LogModelAttribute(Action):
         LOGGER.info(*(f"{_}={state.model.reduce_get_attr(str(_))}" for _ in self.attrs))
 
 
-class StepParamND(Action):
-    """An action that a parameter through the values in an array. Any number of
-    parameters/array pairs can be specfied.
+class Sweep(Action):
+    """An action that sweeps N number of parameters through the values in N
+    arrays.
 
     Parameters
     ----------
@@ -439,7 +439,7 @@ class StepParamND(Action):
         super().__init__(name)
         if len(args) % 3 != 0:
             raise Exception(
-                f"StepParamND requires triplet of input arguments parameter, array, relative_change not {args}"
+                f"Sweep requires triplet of input arguments: parameter, array, relative_change. Not {args}"
             )
         self.args = args
         self.pre_step = pre_step
@@ -447,10 +447,13 @@ class StepParamND(Action):
         self.reset_parameter = reset_parameter
 
         def process_input_parameter(p):
+            if isinstance(p, ModelElement):
+                p = getattr(p, p.default_model_parameter)
+
             if isinstance(p, Parameter):
+                if not p.changeable_during_simulation:
+                    raise Exception(f"Parameter {p.full_name} cannot be changed during a simulation")
                 return p.full_name
-            elif isinstance(p, ModelElement):
-                return getattr(p, p.default_model_parameter).full_name
             else:
                 return p
 
@@ -461,14 +464,17 @@ class StepParamND(Action):
         self.out_shape = tuple(np.size(_) for _ in self.axes)
 
     def _requests(self, model, memo, first=True):
+        params = tuple(get_param(model, _) for _ in self.parameters)
         if self.reset_parameter:
             # Get the actual parameter for this xaxis
-            params = tuple(get_param(model, _) for _ in self.parameters)
             for p in params:
                 if p.value is None:
                     raise ValueError(
                         f"Parameters being changed in a simulation must start with a float value not None. Change {repr(p)} to a float value."
                     )
+
+        if any((not p.changeable_during_simulation for p in params)): 
+            raise Exception(f"The property {repr(p)} cannot be changed during a simulation")
 
         memo["changing_parameters"].extend(self.parameters)
         if self.pre_step:
@@ -542,12 +548,12 @@ class StepParamND(Action):
         return sol
 
 
-class Noxaxis(StepParamND):
+class Noxaxis(Sweep):
     def __init__(self, pre_step=None, post_step=None, name="noxaxis"):
         super().__init__(name=name, pre_step=None, post_step=None)
 
 
-class XNaxis(StepParamND):
+class XNaxis(Sweep):
     def __init__(
         self, *args, relative=False, pre_step=None, post_step=None, name="XNaxis"
     ):
@@ -560,7 +566,7 @@ class XNaxis(StepParamND):
 
         if self.N == 0:
             raise Exception("XNaxis requires at least one axis to be specified")
-        # Here we map the XNaxis arguments to the StepParamND inputs
+        # Here we map the XNaxis arguments to the Sweep inputs
         self.__set_args = args
         new_args = []
 

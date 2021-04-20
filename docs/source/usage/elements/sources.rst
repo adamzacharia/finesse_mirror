@@ -15,6 +15,10 @@ Laser
 
         ``laser l1 P=10 f=0 phase=0``
 
+Squeezer
+********
+.. kat:element:: squeezer
+
 
 Signal generator
 ****************

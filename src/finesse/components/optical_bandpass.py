@@ -5,19 +5,19 @@ import numpy as np
 from finesse.components.modal.lens import LensWorkspace
 from finesse.components.general import Connector, InteractionType
 from finesse.components.node import NodeDirection, NodeType
-from finesse.parameter import model_parameter, Rebuild
+from finesse.parameter import float_parameter, Rebuild
 from finesse.utilities import refractive_index
 from finesse.components.modal.workspace import KnmConnectorWorkspace
 
         
-@model_parameter(
+@float_parameter(
     "fc",
     "Central frequency",
     0,
     Rebuild.PlaneWave,
     units="Hz"
 )
-@model_parameter(
+@float_parameter(
     "bandwidth",
     "Bandpass bandwidth",
     1000,

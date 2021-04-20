@@ -1,13 +1,15 @@
-"""Finesse lexer for syntax highlighting of KatScript with pygments."""
+"""KatScript lexer for syntax highlighting with Pygments."""
 
 
-from pygments.lexer import Lexer
+from pygments.lexer import Lexer, RegexLexer, using, bygroups
+import pygments
 import pygments.token as token
+import re
 
 
-class FinesseLexer(Lexer):
-    name = "Finesse"
-    aliases = ["finesse", "kat"]
+class KatScriptPygmentsLexer(Lexer):
+    name = "KatScript"
+    aliases = ["katscript", "kat"]
     filenames = ["*.kat"]
 
     # Default map of KatToken types to pygments.token types
@@ -45,22 +47,24 @@ class FinesseLexer(Lexer):
                 arg.directive._syntax_highlight_type = token.Name.Function.Magic
             elif type(arg) == containers.KatElement:
                 arg.directive._syntax_highlight_type = token.Keyword.Type
-                arg.name._syntax_highlight_type = token.Name.Variable
+                arg.name._syntax_highlight_type = token.Text
 
         for tok in script.sorted_tokens:
-            if hasattr(tok, "_syntax_highlight_type"):
+            if type(tok) == containers.KatMetaToken:
+                continue
+            elif hasattr(tok, "_syntax_highlight_type"):
                 # If we've already tagged this token, just use the tagged type
                 yield tok.start_index, tok._syntax_highlight_type, tok.raw_value
             elif tok.type == "NAME" and "." in tok.raw_value:
                 # Assume any "foo.bar" style tokens are variables
                 split = tok.raw_value.split(".")
-                yield tok.start_index, token.Name.Variable, split[0]
+                yield tok.start_index, token.Text, split[0]
 
                 pos = tok.start_index + len(split[0])
                 for s in split[1:]:
                     yield pos, token.Punctuation, "."
                     pos += 1
-                    yield pos, token.Name.Variable.Instance, s
+                    yield pos, token.Text, s
                     pos += len(s)
             elif tok.type == "REFERENCE":
                 # Don't highlight the initial "&" in a reference, as it's really an operator
@@ -68,3 +72,31 @@ class FinesseLexer(Lexer):
                 yield tok.start_index + 1, self.token_map[tok.type], tok.raw_value[1:]
             else:
                 yield tok.start_index, self.token_map[tok.type], tok.raw_value
+
+
+class KatScriptSubstringPygmentsLexer(RegexLexer):
+    name = "KatScriptInPython"
+    aliases = ["katscriptinpython"]
+
+    flags = re.DOTALL
+
+    tokens = {
+        "root": [
+            (
+                r'(.+?""")([\s\n]*#kat)',
+                bygroups(using(pygments.lexers.python.PythonLexer), None),
+                "katscript",
+            ),
+            (".+", using(pygments.lexers.python.PythonLexer)),
+        ],
+        "katscript": [
+            (
+                '(.*?)(""")',
+                bygroups(
+                    using(KatScriptPygmentsLexer),
+                    using(pygments.lexers.python.PythonLexer),
+                ),
+                "#pop",
+            ),
+        ],
+    }
