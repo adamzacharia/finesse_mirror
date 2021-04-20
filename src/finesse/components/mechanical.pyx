@@ -270,9 +270,9 @@ class FreeMassWorkspace(ConnectorWorkspace):
     pass
 
 
-@float_parameter("mass", "Mass", 1, 0, "kg")
-@float_parameter("I_pitch", "Moment of inertia (pitch)", 1, 0, "kg·m^2")
-@float_parameter("I_yaw", "Moment of inertia (yaw)", 1, 0, "kg·m^2")
+@float_parameter("mass", "Mass", units="kg")
+@float_parameter("I_pitch", "Moment of inertia (pitch)", units="kg·m^2")
+@float_parameter("I_yaw", "Moment of inertia (yaw)", units="kg·m^2")
 class FreeMass(Connector):
     """Simple free mass suspension of an object.
 
@@ -350,15 +350,15 @@ class PendulumMassWorkspace(ConnectorWorkspace):
     pass
 
 
-@float_parameter("mass", "Mass", 1, 0, "kg")
-@float_parameter("Qz", "Qz", 1, 0, "")
-@float_parameter("fz", "fz", 1, 0, "Hz")
-@float_parameter("I_pitch", "Moment of inertia (pitch)", 1, 0, "kg·m^2")
-@float_parameter("Qyaw", "Qyaw", 1, 0, "")
-@float_parameter("fyaw", "fyaw", 1, 0, "Hz")
-@float_parameter("I_yaw", "Moment of inertia (yaw)", 1, 0, "kg·m^2")
-@float_parameter("Qpitch", "Qpitch", 1, 0, "")
-@float_parameter("fpitch", "fpitch", 1, 0, "Hz")
+@float_parameter("mass", "Mass", units="kg")
+@float_parameter("Qz", "Qz", units="")
+@float_parameter("fz", "fz", units="Hz")
+@float_parameter("I_pitch", "Moment of inertia (pitch)", units="kg·m^2")
+@float_parameter("Qyaw", "Qyaw", units="")
+@float_parameter("fyaw", "fyaw", units="Hz")
+@float_parameter("I_yaw", "Moment of inertia (yaw)", units="kg·m^2")
+@float_parameter("Qpitch", "Qpitch", units="")
+@float_parameter("fpitch", "fpitch", units="Hz")
 class Pendulum(Connector):
     """Simple pendulum suspension of an object.
 

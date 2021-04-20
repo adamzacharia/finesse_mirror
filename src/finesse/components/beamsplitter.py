@@ -5,7 +5,7 @@ import types
 import numpy as np
 
 from finesse.exceptions import TotalReflectionError
-from finesse.parameter import float_parameter, Rebuild
+from finesse.parameter import float_parameter
 from finesse.utilities import refractive_index
 
 from finesse.components.general import InteractionType, DOFDefinition, NoiseType
@@ -16,24 +16,22 @@ LOGGER = logging.getLogger(__name__)
 
 
 @float_parameter(
-    "R", "Reflectivity", 0.5, Rebuild.PlaneWave, validate="_check_R", setter="set_RTL"
+    "R", "Reflectivity", validate="_check_R", setter="set_RTL"
 )
 @float_parameter(
-    "T", "Transmission", 0.5, Rebuild.PlaneWave, validate="_check_T", setter="set_RTL"
+    "T", "Transmission", validate="_check_T", setter="set_RTL"
 )
 @float_parameter(
-    "L", "Loss", 0.0, Rebuild.PlaneWave, validate="_check_L", setter="set_RTL"
+    "L", "Loss", validate="_check_L", setter="set_RTL"
 )
-@float_parameter("phi", "Phase", 0, Rebuild.PlaneWave, units="degrees")
+@float_parameter("phi", "Phase", units="degrees")
 @float_parameter(
-    "alpha", "Angle of incidence (-90 <= alpha <= 90)", 0.0, Rebuild.HOM, units="degrees", is_geometric=True,
+    "alpha", "Angle of incidence (-90 <= alpha <= 90)", units="degrees", is_geometric=True,
     changeable_during_simulation=False
 )
 @float_parameter(
     "Rcx",
     "Radius of curvature (x)",
-    np.inf,
-    Rebuild.HOM,
     units="m",
     validate="_check_Rc",
     is_geometric=True,
@@ -41,14 +39,12 @@ LOGGER = logging.getLogger(__name__)
 @float_parameter(
     "Rcy",
     "Radius of curvature (y)",
-    np.inf,
-    Rebuild.HOM,
     units="m",
     validate="_check_Rc",
     is_geometric=True,
 )
-@float_parameter("xbeta", "Yaw misalignment", 0.0, Rebuild.HOM, units="radians")
-@float_parameter("ybeta", "Pitch misalignment", 0.0, Rebuild.HOM, units="radians")
+@float_parameter("xbeta", "Yaw misalignment", units="radians")
+@float_parameter("ybeta", "Pitch misalignment", units="radians")
 class Beamsplitter(Surface):
     """The beamsplitter component represents a thin dielectric surface with associated properties such as
     reflectivity, tuning, and radius of curvature. It has four optical ports `p1`, `p2`, `p3`, and `p4` which 

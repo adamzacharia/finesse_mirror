@@ -3,23 +3,15 @@
 from itertools import chain
 
 from ..config import config_instance
-from ..parameter import Rebuild, float_parameter
+from ..parameter import float_parameter
 from ..gaussian import BeamParam
 from .trace_dependency import TraceDependency
 
 
-@float_parameter(
-    "w0x", "Waist size (x)", None, Rebuild.HOM, units="m", validate="_validate_w0x"
-)
-@float_parameter(
-    "w0y", "Waist size (y)", None, Rebuild.HOM, units="m", validate="_validate_w0y"
-)
-@float_parameter(
-    "zx", "Distance to waist (x)", None, Rebuild.HOM, units="m", validate="_validate_zx"
-)
-@float_parameter(
-    "zy", "Distance to waist (y)", None, Rebuild.HOM, units="m", validate="_validate_zy"
-)
+@float_parameter("w0x", "Waist size (x)", units="m", validate="_validate_w0x")
+@float_parameter("w0y", "Waist size (y)", units="m", validate="_validate_w0y")
+@float_parameter("zx", "Distance to waist (x)", units="m", validate="_validate_zx")
+@float_parameter("zy", "Distance to waist (y)", units="m", validate="_validate_zy")
 class Gauss(TraceDependency):
     """Beam parameter at a specific node of a model.
 

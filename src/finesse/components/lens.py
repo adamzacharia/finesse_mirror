@@ -9,7 +9,7 @@ import numpy as np
 from finesse.components.modal.lens import LensWorkspace
 from finesse.components.general import Connector, InteractionType
 from finesse.components.node import NodeDirection, NodeType
-from finesse.parameter import float_parameter, Rebuild
+from finesse.parameter import float_parameter
 from finesse.utilities import refractive_index
 
 LOGGER = logging.getLogger(__name__)
@@ -18,8 +18,6 @@ LOGGER = logging.getLogger(__name__)
 @float_parameter(
     "f",
     "Focal length",
-    np.inf,
-    Rebuild.HOM,
     validate="_check_f",
     units="m",
     is_geometric=True,

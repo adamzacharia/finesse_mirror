@@ -2,7 +2,7 @@ from finesse.components.node import NodeType, NodeDirection, Node
 from finesse.components.general import Connector, ModelElement, DOFDefinition
 from finesse.components.workspace import ConnectorWorkspace, Connections, ConnectionSetting
 import numpy as np
-from finesse.parameter import float_parameter, Rebuild
+from finesse.parameter import float_parameter
 
 
 class DOFWorkspace(ConnectorWorkspace):
@@ -12,9 +12,7 @@ class DOFWorkspace(ConnectorWorkspace):
         self.amplitudes = None
 
 
-@float_parameter(
-    "DC", "DC state of degree of freedom", 0, Rebuild.PlaneWave,
-)
+@float_parameter("DC", "DC state of degree of freedom")
 class DegreeOfFreedom(Connector):
     def __init__(self, name, node, amplitude=1, *node_amp_pairs, DC=0):
         Connector.__init__(self, name)

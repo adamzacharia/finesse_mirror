@@ -9,13 +9,13 @@ import numpy as np
 from finesse.components.modal.isolator import IsolatorWorkspace
 from finesse.components.general import Connector, InteractionType
 from finesse.components.node import NodeDirection, NodeType
-from finesse.parameter import float_parameter, Rebuild
+from finesse.parameter import float_parameter
 from finesse.utilities import refractive_index
 
 LOGGER = logging.getLogger(__name__)
 
 
-@float_parameter("S", "Power suppression", 0.0, Rebuild.PlaneWave)
+@float_parameter("S", "Power suppression")
 class Isolator(Connector):
     """Represents an isolator optical component with a suppression factor.
 

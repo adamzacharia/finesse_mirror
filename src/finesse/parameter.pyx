@@ -1,4 +1,7 @@
 cimport cython
+import numpy as np
+cimport numpy as np
+
 from copy import deepcopy
 import logging
 import numbers
@@ -18,8 +21,8 @@ c_reference = re.compile(r"([a-zA-Z][a-zA-Z0-9_]*).([a-zA-Z][a-zA-Z0-9_]*)")
 
 # struct for storing float_parameter information on each element
 ParameterInfo = namedtuple(
-    "ParameterInfo", ("name", "description", "default_value", "data_type",
-    "units", "rebuild_flag", "is_geometric", "changeable_during_simulation")
+    "ParameterInfo", (
+        "name", "description", "dtype", "units", "is_geometric", "changeable_during_simulation")
 )
 
 
@@ -118,14 +121,11 @@ class ParameterRef(Symbol):
 
 
 cdef class Parameter:
-    def __init__(self, name, description, value, units, flag, component, changeable_during_simulation):
+    def __init__(self, name, description, units, component, changeable_during_simulation):
         from finesse.element import ModelElement
 
-        self.__value = value
-        if value is not None:
-            self.__cvalue = float(value)
-        else:
-            self.__cvalue = 0.0
+        self.__value = None
+        self.__cvalue = 0.0
 
         self.__units = units
         self.__name = name
@@ -136,11 +136,10 @@ cdef class Parameter:
         self.__changeable_during_simulation = changeable_during_simulation
         self._locked = False
         self.external_setters = []
-        self.__rebuild_flag = flag
         self.__is_tunable = False
         self.__update_state()
         self.is_geometric = False
-        self.__validator = fn = ModelElement._validators[self.__component_type][self.name]
+        self.__validator = ModelElement._validators[self.__component_type][self.name]
         self.__resolving = False
 
     cdef __cdeepcopy__(self, Parameter new, dict memo):
@@ -152,7 +151,6 @@ cdef class Parameter:
         new.external_setters = deepcopy(self.external_setters, memo)
         new.__is_tunable = self.__is_tunable
         new.state = self.state
-        new.__rebuild_flag = self.__rebuild_flag
         new.__value = deepcopy(self.__value, memo)
         new.__cvalue = self.__cvalue
         new.__component_type = self.__component_type
@@ -247,10 +245,6 @@ cdef class Parameter:
             raise ComponentNotConnected("Lost weak reference")
         else:
             return self.__component()._model
-
-    @property
-    def rebuild(self):
-        return self.__rebuild_flag
 
     @property
     def full_name(self):
@@ -595,8 +589,8 @@ cdef class GeometricParameter(Parameter):
     the ABCD matrix elements are updated in a much more efficient way via the connector
     workspaces.
     """
-    def __init__(self, name, description, value, units, flag, component, changeable_during_simulation):
-        super().__init__(name, description, value, units, flag, component, changeable_during_simulation)
+    def __init__(self, name, description, units, component, changeable_during_simulation):
+        super().__init__(name, description, units, component, changeable_during_simulation)
         self.is_geometric = True
 
         self.is_nr = name == "nr"
@@ -737,32 +731,44 @@ class parameterproperty(property):
 
 
 def float_parameter(
-    name, description, default_value, rebuild_flag, units=None, validate=None, setter=None,
-    is_default=False, is_geometric=False, doc=None, changeable_during_simulation=True
+    name, description, units=None, validate=None, setter=None,
+    is_default=False, is_geometric=False, changeable_during_simulation=True
 ):
     return model_parameter(
-        name, description, float, default_value, rebuild_flag,
+        name, description, np.dtype(float),
         units=units, validate=validate, setter=setter,
-        is_default=is_default, is_geometric=is_geometric, doc=doc,
+        is_default=is_default, is_geometric=is_geometric, 
         changeable_during_simulation=changeable_during_simulation
     )
 
 
 def int_parameter(
-    name, description, default_value, rebuild_flag, units=None, validate=None, setter=None,
-    is_default=False, is_geometric=False, doc=None, changeable_during_simulation=True
+    name, description, units=None, validate=None, setter=None,
+    is_default=False, is_geometric=False, changeable_during_simulation=True
 ):
     return model_parameter(
-        name, description, int, default_value, rebuild_flag,
+        name, description, np.dtype(int),
         units=units, validate=validate, setter=setter,
-        is_default=is_default, is_geometric=is_geometric, doc=doc,
+        is_default=is_default, is_geometric=is_geometric, 
         changeable_during_simulation=changeable_during_simulation
     )
 
 
-def model_parameter(
-    name, description, data_type, default_value, rebuild_flag, units=None, validate=None, setter=None,
-    is_default=False, is_geometric=False, doc=None, changeable_during_simulation=True
+def str_parameter(
+    name, description, max_length, units=None, validate=None, setter=None,
+    is_default=False, is_geometric=False, changeable_during_simulation=True
+):
+    return model_parameter(
+        name, description, np.dtype(f"<U{max_length}"),
+        units=units, validate=validate, setter=setter,
+        is_default=is_default, is_geometric=is_geometric,
+        changeable_during_simulation=changeable_during_simulation
+    )
+
+
+cdef object model_parameter(
+    name, description, dtype, units, validate, setter,
+    is_default, is_geometric, changeable_during_simulation
 ):
     """Decorator to register a model parameter with a double datatype field in the class.
     """
@@ -788,7 +794,7 @@ def model_parameter(
         
         cls._param_dict[cls].append(
             ParameterInfo(
-                name, description, default_value, data_type, units, rebuild_flag, is_geometric, changeable_during_simulation)
+                name, description, dtype, units, is_geometric, changeable_during_simulation)
         )
         cls._validators[cls][name] = vld
         cls._setters[cls][name] = st

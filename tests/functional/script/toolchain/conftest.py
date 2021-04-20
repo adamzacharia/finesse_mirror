@@ -4,7 +4,7 @@ from finesse.components.general import Connector
 from finesse.components.node import NodeDirection, NodeType
 from finesse.detectors.general import Detector
 from finesse.analysis.actions import Action
-from finesse.parameter import float_parameter, Rebuild
+from finesse.parameter import float_parameter
 from finesse.script.spec import BaseSpec
 
 
@@ -31,8 +31,8 @@ def model():
 
 @pytest.fixture
 def fake_element_cls():
-    @float_parameter("a", "Fake Parameter A", None, Rebuild.PlaneWave)
-    @float_parameter("b", "Fake Parameter B", None, Rebuild.PlaneWave)
+    @float_parameter("a", "Fake Parameter A")
+    @float_parameter("b", "Fake Parameter B")
     class FakeElement(Connector):
         """A fake 2-port element."""
 

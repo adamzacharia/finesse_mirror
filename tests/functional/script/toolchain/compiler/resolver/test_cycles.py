@@ -1,12 +1,12 @@
 import re
 import pytest
 from finesse.element import ModelElement
-from finesse.parameter import float_parameter, Rebuild
+from finesse.parameter import float_parameter
 from finesse.script.exceptions import KatScriptError
 from ....util import dedent_multiline
 
 
-@float_parameter("fake_param", "Fake parameter", 0, Rebuild.PlaneWave)
+@float_parameter("fake_param", "Fake parameter")
 class FakeElement(ModelElement):
     def __init__(self, name, fake_param=0.0):
         super().__init__(name)

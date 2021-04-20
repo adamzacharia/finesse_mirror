@@ -11,9 +11,9 @@ class MicroResonatorWorkspace(ConnectorWorkspace):
     pass
 
 
-@float_parameter("mass", "Mass", 1, 0, "kg")
-@float_parameter("f", "Frequency", 1, 0, "Hz")
-@float_parameter("Q", "Q-factor", 1, 0)
+@float_parameter("mass", "Mass", units="kg")
+@float_parameter("f", "Frequency", units="Hz")
+@float_parameter("Q", "Q-factor")
 class MicroResonator(Connector):
     """A micro resonator mechanical object.
 

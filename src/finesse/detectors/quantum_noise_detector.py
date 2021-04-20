@@ -12,7 +12,7 @@ from finesse.detectors.compute.quantum import (
 )
 from finesse.detectors.general import Detector, NoiseDetector
 from finesse.components.general import NoiseType
-from finesse.parameter import float_parameter, Rebuild
+from finesse.parameter import float_parameter
 
 
 class QuantumNoiseDetector(Detector, NoiseDetector):
@@ -62,8 +62,8 @@ class QuantumNoiseDetector(Detector, NoiseDetector):
         return ws
 
 
-@float_parameter("f", "Frequency", None, Rebuild.Frequencies)
-@float_parameter("phase", "Phase", None, Rebuild.NA)
+@float_parameter("f", "Frequency")
+@float_parameter("phase", "Phase")
 class QuantumNoiseDetectorDemod1(Detector, NoiseDetector):
     """
     Represents a quantum noise detector with 1 RF demodulation.
@@ -117,10 +117,10 @@ class QuantumNoiseDetectorDemod1(Detector, NoiseDetector):
         return ws
 
 
-@float_parameter("f1", "Frequency", None, Rebuild.Frequencies)
-@float_parameter("f2", "Frequency", None, Rebuild.Frequencies)
-@float_parameter("phase1", "Phase", None, Rebuild.NA)
-@float_parameter("phase2", "Phase", None, Rebuild.NA)
+@float_parameter("f1", "Frequency")
+@float_parameter("f2", "Frequency")
+@float_parameter("phase1", "Phase")
+@float_parameter("phase2", "Phase")
 class QuantumNoiseDetectorDemod2(Detector, NoiseDetector):
     """
     Represents a quantum noise detector with 2 RF demodulations.
@@ -225,8 +225,8 @@ class QuantumShotNoiseDetector(Detector):
         return ws
 
 
-@float_parameter("f", "Frequency", None, Rebuild.Frequencies)
-@float_parameter("phase", "Phase", None, Rebuild.NA)
+@float_parameter("f", "Frequency")
+@float_parameter("phase", "Phase")
 class QuantumShotNoiseDetectorDemod1(Detector):
     """
     Represents a quantum shot noise detector with 1 RF demodulation.
@@ -269,10 +269,10 @@ class QuantumShotNoiseDetectorDemod1(Detector):
         return ws
 
 
-@float_parameter("f1", "Frequency", None, Rebuild.Frequencies)
-@float_parameter("f2", "Frequency", None, Rebuild.Frequencies)
-@float_parameter("phase1", "Phase", None, Rebuild.NA)
-@float_parameter("phase2", "Phase", None, Rebuild.NA)
+@float_parameter("f1", "Frequency")
+@float_parameter("f2", "Frequency")
+@float_parameter("phase1", "Phase")
+@float_parameter("phase2", "Phase")
 class QuantumShotNoiseDetectorDemod2(Detector):
     """
     Represents a quantum shot noise detector with 2 RF demodulations.

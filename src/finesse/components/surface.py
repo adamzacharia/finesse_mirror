@@ -3,27 +3,25 @@ from math import isclose
 
 import numpy as np
 
-from ..parameter import float_parameter, Rebuild
+from ..parameter import float_parameter
 from ..symbols import Resolving
 from ..utilities.misc import calltracker
 from .general import Connector
 
 
 @float_parameter(
-    "R", "Reflectivity", 0.5, Rebuild.PlaneWave, validate="_check_R", setter="set_RTL"
+    "R", "Reflectivity", validate="_check_R", setter="set_RTL"
 )
 @float_parameter(
-    "T", "Transmission", 0.5, Rebuild.PlaneWave, validate="_check_T", setter="set_RTL"
+    "T", "Transmission", validate="_check_T", setter="set_RTL"
 )
 @float_parameter(
-    "L", "Loss", 0.0, Rebuild.PlaneWave, validate="_check_L", setter="set_RTL"
+    "L", "Loss", validate="_check_L", setter="set_RTL"
 )
-@float_parameter("phi", "Phase", 0, Rebuild.PlaneWave, units="degrees")
+@float_parameter("phi", "Phase", units="degrees")
 @float_parameter(
     "Rcx",
     "Radius of curvature (x)",
-    np.inf,
-    Rebuild.HOM,
     units="m",
     validate="_check_Rc",
     is_geometric=True,
@@ -31,14 +29,12 @@ from .general import Connector
 @float_parameter(
     "Rcy",
     "Radius of curvature (y)",
-    np.inf,
-    Rebuild.HOM,
     units="m",
     validate="_check_Rc",
     is_geometric=True,
 )
-@float_parameter("xbeta", "Misalignment (x)", 0.0, Rebuild.HOM, units="radians")
-@float_parameter("ybeta", "Misalignment (y)", 0.0, Rebuild.HOM, units="radians")
+@float_parameter("xbeta", "Misalignment (x)", units="radians")
+@float_parameter("ybeta", "Misalignment (y)", units="radians")
 class Surface(ABC, Connector):
     """Abstract optical surface interface providing an object with common properties for
     :class:`.Mirror` and :class:`.Beamsplitter` to inherit from.
@@ -71,8 +67,8 @@ class Surface(ABC, Connector):
         # only in constructor allow setting of none of R, T, L
         # -> default to equally reflective and tranmissive with no loss
         if R is None and T is None and L is None:
-            # set RTL using defaults given in float_parameter decorators
-            self.set_RTL(R=self.R.value, T=self.T.value, L=self.L.value)
+            # Use some default
+            self.set_RTL(0.5, T=0.5, L=0)
         else:
             self.set_RTL(R, T, L)
 
