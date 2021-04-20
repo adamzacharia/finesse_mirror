@@ -157,6 +157,7 @@ cdef class Parameter:
         new.__cvalue = self.__cvalue
         new.__component_type = self.__component_type
         new.__validator = self.__validator
+        new.__changeable_during_simulation = self.__changeable_during_simulation
 
     def __deepcopy__(self, memo):
         new = Parameter.__new__(Parameter)
@@ -741,6 +742,18 @@ def float_parameter(
 ):
     return model_parameter(
         name, description, float, default_value, rebuild_flag,
+        units=units, validate=validate, setter=setter,
+        is_default=is_default, is_geometric=is_geometric, doc=doc,
+        changeable_during_simulation=changeable_during_simulation
+    )
+
+
+def int_parameter(
+    name, description, default_value, rebuild_flag, units=None, validate=None, setter=None,
+    is_default=False, is_geometric=False, doc=None, changeable_during_simulation=True
+):
+    return model_parameter(
+        name, description, int, default_value, rebuild_flag,
         units=units, validate=validate, setter=setter,
         is_default=is_default, is_geometric=is_geometric, doc=doc,
         changeable_during_simulation=changeable_during_simulation
