@@ -1,4 +1,4 @@
-.. include:: ../../defs.hrst
+.. include:: /defs.hrst
 
 .. _analyses:
 

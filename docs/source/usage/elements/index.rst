@@ -1,4 +1,4 @@
-.. include:: ../../defs.hrst
+.. include:: /defs.hrst
 
 .. _elements:
 
@@ -8,7 +8,7 @@ Model elements
 A model in |Finesse| is built up of multiple elements. Each element represents some
 real-world components such as mirrors, lenses, photiodes, suspensions, control filters, etc.
 This section contains descriptions of each element the physics behind |Finesse|, with equations
-provided that match the expressions used within the code itself. 
+provided that match the expressions used within the code itself.
 
 Every model element has a `name` given to it. These can all be referenced in KatScript and through
 the Model Python object.
@@ -39,4 +39,3 @@ in a model.
 
     variables
     gaussian_beams
-    

@@ -1,4 +1,5 @@
 .. include:: /defs.hrst
+
 .. _analyses_introduction:
 
 Introduction
@@ -41,7 +42,7 @@ multiple atomic simulation tasks we call ``actions``. For example, :kat:analysis
 is now an action. Its task is to sweep some parameter and computes all the detector
 outputs and returns a solution object with its result, and finally reset all the values
 it has changed during the sweep. Take the following simple example consisting of a laser
-beam incident on a photodiode reading out the power measured as we vary the power:
+beam incident on a photodetector reading out the power measured as we vary the power:
 
 .. jupyter-kernel:: python3
     :id: ex1

@@ -1,8 +1,11 @@
+.. include:: /defs.hrst
+
 ======
 Optics
 ======
 
-Common optical building blocks are provided for building up an optical system and listed below.
+Common optical building blocks are provided for building up an optical system and listed
+below.
 
 .. toctree::
     :maxdepth: 2

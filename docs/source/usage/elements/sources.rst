@@ -1,9 +1,12 @@
+.. include:: /defs.hrst
+
 =======
 Sources
 =======
 
-Sources are components which generate some kind of input, such as a laser which generates some optical field,
-or a signal generator which produces some electronic signal.
+Sources are components which generate some kind of input, such as a laser which
+generates some optical field, or a signal generator which produces some electronic
+signal.
 
 Laser
 *****
