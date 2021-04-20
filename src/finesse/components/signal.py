@@ -3,12 +3,12 @@ Signal-type electrical component for producing signal inputs.
 """
 from finesse.components.node import NodeType, Node, Port
 from finesse.components.general import Connector
-from finesse.parameter import float_parameter, info_parameter, Rebuild
+from finesse.parameter import float_parameter, info_parameter
 from finesse.components.modal.signal import siggen_fill_rhs, SignalGeneratorWorkspace
 from finesse.components.dof import DegreeOfFreedom
 
-@float_parameter("amplitude", "Amplitude", 1, Rebuild.NA, units="arb")
-@float_parameter("phase", "Phase", 0, Rebuild.NA, units="degrees")
+@float_parameter("amplitude", "Amplitude", units="arb")
+@float_parameter("phase", "Phase", units="degrees")
 @info_parameter("f", "Frequency", units="Hz")
 class SignalGenerator(Connector):
     """Represents a signal generator which produces a signal with a given amplitude and phase.

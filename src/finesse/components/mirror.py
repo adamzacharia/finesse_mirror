@@ -5,7 +5,7 @@ import types
 
 import numpy as np
 
-from finesse.parameter import float_parameter, Rebuild
+from finesse.parameter import float_parameter, int_parameter
 from finesse.utilities import refractive_index
 
 from finesse.components.general import InteractionType, NoiseType, DOFDefinition
@@ -15,21 +15,13 @@ from finesse.components.node import NodeDirection, NodeType
 LOGGER = logging.getLogger(__name__)
 
 
-@float_parameter(
-    "R", "Reflectivity", 0.5, Rebuild.PlaneWave, validate="_check_R", setter="set_RTL"
-)
-@float_parameter(
-    "T", "Transmission", 0.5, Rebuild.PlaneWave, validate="_check_T", setter="set_RTL"
-)
-@float_parameter(
-    "L", "Loss", 0.0, Rebuild.PlaneWave, validate="_check_L", setter="set_RTL"
-)
-@float_parameter("phi", "Microscopic tuning (360 degrees = 1 default wavelength)", 0, Rebuild.PlaneWave, units="degrees")
+@float_parameter("R", "Reflectivity", validate="_check_R", setter="set_RTL")
+@float_parameter("T", "Transmission", validate="_check_T", setter="set_RTL")
+@float_parameter("L", "Loss", validate="_check_L", setter="set_RTL")
+@float_parameter("phi", "Microscopic tuning (360 degrees = 1 default wavelength)", units="degrees")
 @float_parameter(
     "Rcx",
     "Radius of curvature (x)",
-    np.inf,
-    Rebuild.HOM,
     units="m",
     validate="_check_Rc",
     is_geometric=True,
@@ -37,15 +29,13 @@ LOGGER = logging.getLogger(__name__)
 @float_parameter(
     "Rcy",
     "Radius of curvature (y)",
-    np.inf,
-    Rebuild.HOM,
     units="m",
     validate="_check_Rc",
     is_geometric=True,
 )
-@float_parameter("xbeta", "Yaw misalignment", 0.0, Rebuild.HOM, units="radians")
-@float_parameter("ybeta", "Pitch misalignment", 0.0, Rebuild.HOM, units="radians")
-@float_parameter("misaligned", "Misaligned: 1 = True, 0 = False", 0.0, Rebuild.PlaneWave, units="bool")
+@float_parameter("xbeta", "Yaw misalignment", units="radians")
+@float_parameter("ybeta", "Pitch misalignment", units="radians")
+@int_parameter("misaligned", "Misaligned: 1 = True, 0 = False")
 class Mirror(Surface):
     """The mirror component represents a thin dielectric surface with associated properties such as
     reflectivity, tuning, and radius of curvature. It has two optical ports `p1` and `p2` which 

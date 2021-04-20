@@ -10,7 +10,7 @@ import numbers
 import numpy as np
 import logging
 
-from finesse.parameter import float_parameter, Rebuild
+from finesse.parameter import float_parameter
 
 from finesse.detectors.general import MaskedDetector
 from finesse.detectors.compute.camera import (
@@ -758,7 +758,7 @@ class CCDPixel(CCDCamera, Pixel):
         return ws
 
 
-@float_parameter("f", "Frequency", 0, Rebuild.Frequencies, units="Hz")
+@float_parameter("f", "Frequency", units="Hz")
 class ComplexCamera(Camera, ABC):
     """Abstract type for cameras which detect pixel amplitude and phase.
 
@@ -801,7 +801,7 @@ class ComplexCamera(Camera, ABC):
         self._changing_check = set((self.f,))
 
 
-@float_parameter("f", "Frequency", 0, Rebuild.Frequencies, units="Hz")
+@float_parameter("f", "Frequency", units="Hz")
 class FieldCamera(ComplexCamera, Image):
     r"""Camera for detecting the full image of the beam in terms of amplitude and phase.
 
@@ -855,7 +855,7 @@ class FieldCamera(ComplexCamera, Image):
         return ws
 
 
-@float_parameter("f", "Frequency", 0, Rebuild.Frequencies, units="Hz")
+@float_parameter("f", "Frequency", units="Hz")
 class FieldScanLine(ComplexCamera, ScanLine):
     r"""Camera for detecting a slice of the beam in terms of amplitude and phase.
 
@@ -937,7 +937,7 @@ class FieldScanLine(ComplexCamera, ScanLine):
         return ws
 
 
-@float_parameter("f", "Frequency", 0, Rebuild.Frequencies, units="Hz")
+@float_parameter("f", "Frequency", units="Hz")
 class FieldPixel(ComplexCamera, Pixel):
     """Camera for detecting a single pixel of the beam in terms of the amplitude and
     phase.

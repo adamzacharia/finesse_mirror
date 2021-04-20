@@ -254,8 +254,8 @@ class ReadoutDCQPD(Readout):
 
 
 @borrows_nodes()
-@float_parameter("f", "Frequency", None, 0)
-@float_parameter("phase", "Phase", 0, 0)
+@float_parameter("f", "Frequency")
+@float_parameter("phase", "Phase")
 class ReadoutRF(Readout):
     def __init__(self, name, optical_node=None, *, f=None, phase=0, output_detectors=False):
         super().__init__(name, optical_node, output_detectors=output_detectors)

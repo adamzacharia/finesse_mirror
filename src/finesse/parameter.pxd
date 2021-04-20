@@ -1,9 +1,3 @@
-cpdef enum Rebuild:
-    NA = 1,
-    PlaneWave = 2,
-    Frequencies = 4,
-    HOM = 8
-
 cpdef enum ParameterState:
     Numeric = 1,
     Unresolved = 2,
@@ -19,7 +13,6 @@ cdef class Parameter:
         str __name
         str __full_name
         str __description
-        Rebuild __rebuild_flag
         bint __is_tunable
         object __weakref__
         type __component_type

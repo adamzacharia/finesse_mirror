@@ -10,7 +10,7 @@ class FilterWorkspace(ConnectorWorkspace):
     pass
 
 
-@float_parameter("gain", "Gain", 1, 0)
+@float_parameter("gain", "Gain")
 class ZPKNodeActuator(Connector):
     def __init__(self, name, mechanical_node, gain=1, z=[], p=[], k=1):
         super().__init__(name)
@@ -55,7 +55,7 @@ class ZPKNodeActuator(Connector):
                     mat[:] = ws.values.gain
 
 
-@float_parameter("gain", "Gain", 1, 0)
+@float_parameter("gain", "Gain")
 class Amplifier(Connector):
     def __init__(self, name, gain=1):
         super().__init__(name)
@@ -95,7 +95,7 @@ class Amplifier(Connector):
         return float(self.gain)
 
 
-@float_parameter("gain", "Gain", 1, 0)
+@float_parameter("gain", "Gain")
 class Filter(Connector):
     def __init__(self, name, gain=1):
         super().__init__(name)
@@ -169,7 +169,7 @@ class Filter(Connector):
             return axs
 
 
-@float_parameter("gain", "Gain", 1, 0)
+@float_parameter("gain", "Gain")
 class ZPKFilter(Filter):
     def __init__(self, name, z, p, k, *, fQ=False, gain=1):
         super().__init__(name, gain)
@@ -205,7 +205,7 @@ class ZPKFilter(Filter):
         )
 
 
-@float_parameter("gain", "Gain", 1, 0)
+@float_parameter("gain", "Gain")
 class ButterFilter(ZPKFilter):
     def __init__(self, name, order, btype, frequency, *, gain=1, analog=True):
         super().__init__(name, [],[],[], gain=gain)
@@ -266,7 +266,7 @@ class ButterFilter(ZPKFilter):
 
 
 
-@float_parameter("gain", "Gain", 1, 0)
+@float_parameter("gain", "Gain")
 class Cheby1Filter(ZPKFilter):
     def __init__(self, name, order, rp, btype, frequency, *, gain=1, analog=True):
         import scipy.signal as signal
