@@ -44,7 +44,7 @@
     --search-credits-link-color: #4392c5; /* derived from --link-color */
 
     --highlight-background-color: #f0f0f0;
-    --highlight-background-emph-color: #dbe6c3;
+    --highlight-background-emph-color: #F3E2CE;
     --highlight-default-color: #404040;
     --highlight-comment-color: #408090;
     --highlight-keyword-color: #007020;
@@ -128,9 +128,9 @@
 
         --hr-color: #555;
         --table-row-odd-background-color: #3b3e41;
-        --code-background-color: #202531;
+        --code-background-color: #292C30;
         --code-border-color: #505356;
-        --code-literal-background-color: #24272A !important;
+        --code-literal-background-color: #292C30 !important;
         --code-literal-color: #fcc !important;
         --input-background-color: #333537;
         --input-focus-border-color: #5f8cff;
@@ -145,7 +145,7 @@
 
         /* Colors taken from the Godot script editor with the Adaptive theme */
         --highlight-background-color: #202531;
-        --highlight-background-emph-color: #2d3444;
+        --highlight-background-emph-color: #38416C;
         --highlight-default-color: rgba(255, 255, 255, 0.85);
         --highlight-comment-color: rgba(204, 206, 211, 0.5);
         --highlight-keyword-color: #ff7085;
@@ -229,9 +229,10 @@ hr,
 }
 
 
-/* code documentation directives adf TODO remove uneeded */
+/* code documentation directives adf TODO remove what is not needed */
 
-/* adf kat element titles  TODO change to variables */
+/* adf kat element titles */
+.rst-content dl:not(.field-list).py.class > dt,
 .rst-content dl:not(.field-list).kat.element > dt {
     background: var(--kat-element-background) !important;
     border-top: 3px solid var(--kat-element-border-color) !important;
@@ -306,8 +307,8 @@ hr,
 .rst-content dl:not(.docutils) .optional {
     font-style: italic;
 }
-.rst-content dl:not(.docutils) .sig-param,
-.rst-content dl:not(.docutils).class dt > em,
+.rst-content dl:not(.docutils):not(.py.class) .sig-param,
+.rst-content dl:not(.docutils):not(.py).class dt > em,
 .rst-content dl:not(.docutils).function dt > em,
 .rst-content dl:not(.docutils).method dt > em {
     color: var(--code-literal-color);
@@ -957,7 +958,7 @@ code,
 /* override table width restrictions as found on https://github.com/getpelican/pelican/issues/1311 */
 /* !important prevents the common CSS stylesheets from
 overriding this as on RTD they are loaded after this stylesheet */
-/*
+
 @media screen and (min-width: 767px) {
 
     .wy-table-responsive table td, .wy-table-responsive table th {
@@ -968,9 +969,9 @@ overriding this as on RTD they are loaded after this stylesheet */
         overflow: visible !important;
     }
 }
-*/
 
 
+.wy-breadcrumbs code.literal,
 code:not(.docutils).literal {
     font-size: 100%;
     color: var(--code-literal-color) !important;
@@ -986,11 +987,11 @@ code.literal {
 }
 
 
-a code.docutils.literal {
+.wy-nav-side a code.docutils.literal {
     background-color: var(--navbar-current-background-color) !important;
 }
 
-a:hover code.docutils.literal {
+.wy-nav-side a:hover code.docutils.literal {
     background-color: var(--navbar-current-background-color-hover) !important;
 }
 
