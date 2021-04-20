@@ -921,30 +921,6 @@ code,
 }
 
 /* Scrollbar styling */
-/*
-.wy-menu.wy-menu-vertical {
-    scrollbar-color: var(--navbar-scrollbar-color) var(--navbar-scrollbar-background);
-}
-.wy-menu.wy-menu-vertical::-webkit-scrollbar {
-    width: .75rem;
-}
-.wy-menu.wy-menu-vertical::-webkit-scrollbar-track {
-    background-color: var(--navbar-scrollbar-background);
-}
-.wy-menu.wy-menu-vertical::-webkit-scrollbar-thumb {
-    background-color: var(--navbar-scrollbar-color);
-}
-*/
-/* Firefox does the dimming on hover automatically. We emulate it for Webkit-based browsers. */
-/*
-.wy-menu.wy-menu-vertical::-webkit-scrollbar-thumb:hover {
-    background-color: var(--navbar-scrollbar-hover-color);
-}
-.wy-menu.wy-menu-vertical::-webkit-scrollbar-thumb:active {
-    background-color: var(--navbar-scrollbar-active-color);
-}
-*/
-
 .wy-body-for-nav {
     scrollbar-color: var(--navbar-scrollbar-color) var(--navbar-scrollbar-background);
 }
@@ -958,7 +934,7 @@ code,
 .wy-body-for-nav::-webkit-scrollbar-thumb {
     background-color: var(--navbar-scrollbar-color);
 }
-*/
+
 /* Firefox does the dimming on hover automatically. We emulate it for Webkit-based browsers. */
 .wy-body-for-nav::-webkit-scrollbar-thumb:hover {
     background-color: var(--navbar-scrollbar-hover-color);
