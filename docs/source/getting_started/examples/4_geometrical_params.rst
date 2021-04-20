@@ -7,6 +7,11 @@ LIGO document `DCC-T1900708 Cavity Tilts & Shifts
 differences between the
 geometrical model and the modal model used by |Finesse|. This example replicates this work in |Finesse3| and discusses how to extract these geometrical parameters.
 
+.. seealso::
+
+    See also `tests/validation/hom/test_geometric_model.py` which
+    contains this code, reworked into a unit test.
+
 Geometrical Parameters
 ***********************
 Chapter 19 of :cite:`siegman` provides the following relations for the cavity
