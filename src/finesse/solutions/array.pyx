@@ -264,6 +264,9 @@ cdef class ArraySolution(BaseSolution):
                 if mask and not dws.ignore_sim_mask:
                     dws.flatiter[block_i : block_f] = np.nan
                 else:
+                    # TODO (sjr) This relies on get_output returning a ndarray currently,
+                    #            it would be good to change this a bit so that a memoryview
+                    #            is also accepted (and flattened automatically).
                     dws.flatiter[block_i : block_f] = dws.get_output().flat[:]
 
             else:
