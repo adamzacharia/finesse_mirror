@@ -6,16 +6,17 @@
 Finesse 2 support
 =================
 
-.. todo:: Guides on using |Finesse| 3 with legacy kat syntax via CLI and Python API
-
 Supported legacy syntax
 =======================
 
-|Finesse| 3 supports most common |Finesse| 2 syntax via its legacy parsing mode. This
-page lists the supported syntax. Assume that any command not listed on this page is not
-currently supported.
+|Finesse| 3 supports most common |Finesse| 2 syntax via its legacy parsing mode. Legacy
+parsing is available either via the :ref:`cli` (using :option:`kat3 run --legacy`) or in
+Python using :meth:`.Model.parse_legacy` or :meth:`.Model.parse_legacy_file`.
 
-.. note::
+The |Finesse| 2 syntax supported by the legacy parser is listed below. Directives not
+listed below are not supported.
+
+.. warning::
 
     Support for |Finesse| 2 script support is only provided as a convenience to assist
     in transitioning to |Finesse| 3. New scripts should always be written in |Finesse| 3
