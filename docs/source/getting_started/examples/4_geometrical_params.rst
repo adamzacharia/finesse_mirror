@@ -1,3 +1,5 @@
+.. include:: /defs.hrst
+
 .. _example4:
 
 Example 4 - Extracting Geometrical Parameters
@@ -5,7 +7,7 @@ Example 4 - Extracting Geometrical Parameters
 LIGO document `DCC-T1900708 Cavity Tilts & Shifts
 <https://dcc.ligo.org/LIGO-T1900708>`_ :cite:`T1900708` discusses the
 differences between the
-geometrical model and the modal model used by |Finesse|. This example replicates this work in |Finesse3| and discusses how to extract these geometrical parameters.
+geometrical model and the modal model used by |Finesse| 2. This example replicates this work in |Finesse| 3 and discusses how to extract these geometrical parameters.
 
 .. seealso::
 

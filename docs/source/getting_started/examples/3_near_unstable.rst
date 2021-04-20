@@ -1,3 +1,5 @@
+.. include:: /defs.hrst
+
 .. _example3:
 
 Example 3 - Near Unstable Cavities
