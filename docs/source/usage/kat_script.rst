@@ -2,6 +2,10 @@
 
 .. _syntax:
 
+=========
+KatScript
+=========
+
 |Finesse| includes a built-in definition language called KatScript that provides an
 alternative way to build models without using the Python :term:`API`. It is concise,
 simple, and easy to use. The following contains a brief introduction to KatScript syntax
