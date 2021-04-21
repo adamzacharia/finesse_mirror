@@ -31,11 +31,9 @@ axis tilt and shift as a function of the mirror alignments.
 
 where the nomenclature follows :cite:`T1900708` and :cite:`LivingReview`. As
 in :cite:`T1900708`, we consider the case of a hemispherical cavity, where the
-input coupler is the flat mirror and the output coupler is the curved mirror. The possible combinations are shown below:
+input coupler is the flat mirror and the output coupler is the curved mirror. A graphical representation of the possible combinations is shown in :cite:`T1900708`.
 
-.. image:: images/misalignment_diagram.*
-
-As shown above, when the curved mirror rotates, the cavity axis shifts, but remains parallel to the input beam. When the flat mirror rotates, the cavity axis rotates.
+When the curved mirror rotates, the cavity axis shifts, but remains parallel to the input beam. When the flat mirror rotates, the cavity axis rotates.
 
 The cavity axis rotation can be expressed in terms of the difference in spot
 positions,
@@ -175,7 +173,6 @@ which takes the :class:`~.solutions.array.ArraySolution` object and extracts
 the geometric parameters, using the above relations, from our
 :kat:element:`amplitude_detector` and :kat:element:`beam_property_detector`.
 See :cite:`T1900708` for a precise derivation.
-
 
 .. jupyter-execute::
 
@@ -357,6 +354,8 @@ reducing the mirror reflectivity.
     ax.legend()
 
 As shown, when the mirror transmission is very low, the spot position
-is accurately predicted up to a noise floor, which we assume to be numerical
-noise. When the mirrors are infinitely transmissive the geometric model fails
+is accurately predicted up to a noise floor. This noise floor could either
+be numerical noise, or, the limitations of the approximations used in the
+modal model.
+When the mirrors are infinitely transmissive the geometric model fails
 completely, predicting a spot shift where none should occur.
