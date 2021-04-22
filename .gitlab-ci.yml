@@ -1,4 +1,10 @@
 ## GitLab CI configuration.
+#
+# Notes:
+#  - OpenMP is disabled via OMP_NUM_THREADS because we found it caused tests and doc
+#    builds to almost grind to a halt without it. We should decide whether to remove
+#    OpenMP altogether later. See
+#    https://chat.ligo.org/ligo/pl/o1mzgdsbo7bnzg6qh1q4spcy9c.
 
 stages:
   - build
@@ -129,7 +135,7 @@ test/debian/3.8:
     - build/manylinux/3.8
   image: python:3.8
   script:
-    # Disable OpenMP multiprocessing, which seems to make tests get really slow.
+    # Disable OpenMP - see top of file.
     - export OMP_NUM_THREADS=1
     - pip3 install -r requirements-test.txt
     - pip3 install wheelhouse/finesse-*-cp38-cp38-manylinux2014_x86_64.whl
@@ -141,7 +147,7 @@ test/debian/3.9:
     - build/manylinux/3.9
   image: python:3.9
   script:
-    # Disable OpenMP multiprocessing, which seems to make tests get really slow.
+    # Disable OpenMP - see top of file.
     - export OMP_NUM_THREADS=1
     - pip3 install -r requirements-test.txt
     - pip3 install wheelhouse/finesse-*-cp39-cp39-manylinux2014_x86_64.whl
@@ -192,7 +198,7 @@ test/coverage:
     - build/debug
   image: python:3.9
   script:
-    # Disable OpenMP multiprocessing, which seems to make tests get really slow.
+    # Disable OpenMP - see top of file.
     - export OMP_NUM_THREADS=1
     # Dependencies for the wheel provided by the debug build.
     - apt update
@@ -220,6 +226,8 @@ docs/html:
     - build/manylinux/3.9
   image: python:3.9
   script:
+    # Disable OpenMP - see top of file.
+    - export OMP_NUM_THREADS=1
     - pip install -r requirements-doc.txt
     # Sphinx autodoc needs to be able to import finesse and finesse_sphinx.
     - pip install wheelhouse/finesse-*-cp39-cp39-manylinux2014_x86_64.whl
@@ -249,6 +257,8 @@ docs/pdf:
   image: sphinxdoc/sphinx-latexpdf
   allow_failure: true
   script:
+    # Disable OpenMP - see top of file.
+    - export OMP_NUM_THREADS=1
     - apt update
     # NOTE: can remove `xindy` once Sphinx is updated beyond 3.5.1 (see https://github.com/sphinx-doc/sphinx/issues/8941).
     - apt install -y texlive-latex-base librsvg2-bin xindy
