@@ -129,6 +129,8 @@ test/debian/3.8:
     - build/manylinux/3.8
   image: python:3.8
   script:
+    # Disable OpenMP multiprocessing, which seems to make tests get really slow.
+    - export OMP_NUM_THREADS=1
     - pip3 install -r requirements-test.txt
     - pip3 install wheelhouse/finesse-*-cp38-cp38-manylinux2014_x86_64.whl
     - pytest tests
@@ -139,6 +141,8 @@ test/debian/3.9:
     - build/manylinux/3.9
   image: python:3.9
   script:
+    # Disable OpenMP multiprocessing, which seems to make tests get really slow.
+    - export OMP_NUM_THREADS=1
     - pip3 install -r requirements-test.txt
     - pip3 install wheelhouse/finesse-*-cp39-cp39-manylinux2014_x86_64.whl
     - pytest tests
@@ -182,27 +186,29 @@ test/debian/3.9:
 # Test coverage report generation. The report is used to show coverage details in merge
 # request diff views. See
 # https://docs.gitlab.com/ee/user/project/merge_requests/test_coverage_visualization.html.
-# test/coverage:
-#   stage: test
-#   needs:
-#     - build/debug
-#   image: python:3.9
-#   script:
-#     # Dependencies for the wheel provided by the debug build.
-#     - apt update
-#     - apt install -y libsuitesparse-dev
-#     # Dependencies for running the tests.
-#     - pip3 install -r requirements-test.txt
-#     - pip3 install wheelhouse/finesse-*.whl
-#     # Run all tests and generate Cobertura XML formatted coverage report.
-#     - pytest --cov=finesse --cov-config=setup.cfg --cov-report=xml tests
-#     # Generate human readable coverage report.
-#     - pycobertura show coverage.xml  # Necessary so the GitLab CI regex picks up the total.
-#   coverage: '/^TOTAL\s+.*\s+(\d+\.?\d*)%/'  # Regex to allow GitLab to extract and display coverage.
-#   artifacts:
-#     reports:
-#       # Displays coverage in MR diffs.
-#       cobertura: coverage.xml
+test/coverage:
+  stage: test
+  needs:
+    - build/debug
+  image: python:3.9
+  script:
+    # Disable OpenMP multiprocessing, which seems to make tests get really slow.
+    - export OMP_NUM_THREADS=1
+    # Dependencies for the wheel provided by the debug build.
+    - apt update
+    - apt install -y libsuitesparse-dev
+    # Dependencies for running the tests.
+    - pip3 install -r requirements-test.txt
+    - pip3 install wheelhouse/finesse-*.whl
+    # Run all tests and generate Cobertura XML formatted coverage report.
+    - pytest --cov=finesse --cov-config=setup.cfg --cov-report=xml tests
+    # Generate human readable coverage report.
+    - pycobertura show coverage.xml  # Necessary so the GitLab CI regex picks up the total.
+  coverage: '/^TOTAL\s+.*\s+(\d+\.?\d*)%/'  # Regex to allow GitLab to extract and display coverage.
+  artifacts:
+    reports:
+      # Displays coverage in MR diffs.
+      cobertura: coverage.xml
 
 ##############
 # Docs stage #
