@@ -75,7 +75,7 @@ from a mirror whilst tilting the mirror in the x-direction.
     fpx refl_px ITM.p1.o
 
     modes(maxtem=2)
-    xaxis(ITM.xbeta, lin, 0, 100u, 400)
+    xaxis(ITM.xbeta, lin, 0, 100u, 100)
     """
     )
 
@@ -105,7 +105,7 @@ x-axis of a beam image, in terms of the intensity, is computed and plotted using
     gauss gL0 L0.p1.o q=(-2+3j)
 
     # A CCDScanLine detecting x in [-3, 3] with y = 0 by default
-    ccdline refl_x ITM.p1.o xlim=3 npts=300
+    ccdline refl_x ITM.p1.o xlim=3 npts=100
 
     modes(maxtem=2)
     """
@@ -134,7 +134,7 @@ of the intensity with a :class:`.CCD` detector.
 
     # Add a CCD with x in [-1, 1] and y in [-1, 1] with 300 pixels per axis
     IFO.parse("""
-    ccd refl_im ITM.p1.o xlim=1 ylim=1 npts=300
+    ccd refl_im ITM.p1.o xlim=1 ylim=1 npts=80
     """)
 
     out = IFO.run()
@@ -175,10 +175,10 @@ mirror detuning, to produce a mode scan animation.
     tem(L0, n=1, m=1, factor=0.4)
     tem(L0, n=2, m=0, factor=0.5)
 
-    ccd trns ETM.p2.o xlim=3 ylim=3 npts=300
+    ccd trns ETM.p2.o xlim=2.5 ylim=2.5 npts=80
 
     modes(maxtem=2)
-    xaxis(ITM.phi, lin, 0, 180, 90)
+    xaxis(ITM.phi, lin, 0, 180, 60)
     """
     )
 

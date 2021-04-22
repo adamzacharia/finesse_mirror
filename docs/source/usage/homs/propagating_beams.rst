@@ -332,7 +332,7 @@ change as we scan over the telescope length via:
     import numpy as np
 
     # Vary telescope length from 20 m to 70 m
-    tel_zs = np.linspace(20, 70, 100)
+    tel_zs = np.linspace(20, 70, 60)
     fig, axes, anim = ps_sym.animate(
         {IFO.elements['lZM1_ZM2'].L: tel_zs}, interval=50,
     )
@@ -381,7 +381,7 @@ ZM1 over a range of ITM lens focal lengths and plot the results:
 
     import matplotlib.pyplot as plt
 
-    fs = np.linspace(50, 90, 200)
+    fs = np.linspace(50, 90, 100)
     w_zm1s = w_zm1_sym.eval(subs={IFO.ITM_lens.f: fs}) / 1e-3 # scale to mm
 
     plt.plot(fs, w_zm1s)
