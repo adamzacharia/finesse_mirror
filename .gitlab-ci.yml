@@ -103,7 +103,7 @@ build/linux/conda:
 # A build with special flags set on Cython extensions to enable debugging.
 build/debug:
   stage: build
-  image: python:3.9
+  image: python:3.9-slim
   needs: []
   script:
     - apt update
@@ -127,7 +127,7 @@ test/debian/3.8:
   stage: test
   needs:
     - build/manylinux/3.8
-  image: python:3.8
+  image: python:3.8-slim
   script:
     - pip3 install -r requirements-test.txt
     - pip3 install wheelhouse/finesse-*-cp38-cp38-manylinux2014_x86_64.whl
@@ -137,7 +137,7 @@ test/debian/3.9:
   stage: test
   needs:
     - build/manylinux/3.9
-  image: python:3.9
+  image: python:3.9-slim
   script:
     - pip3 install -r requirements-test.txt
     - pip3 install wheelhouse/finesse-*-cp39-cp39-manylinux2014_x86_64.whl
@@ -186,7 +186,7 @@ test/coverage:
   stage: test
   needs:
     - build/debug
-  image: python:3.9
+  image: python:3.9-slim
   script:
     # Dependencies for the wheel provided by the debug build.
     - apt update
@@ -212,7 +212,7 @@ docs/html:
   stage: docs
   needs:
     - build/manylinux/3.9
-  image: python:3.9
+  image: python:3.9-slim
   script:
     - pip install -r requirements-doc.txt
     # Sphinx autodoc needs to be able to import finesse and finesse_sphinx.
