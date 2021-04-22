@@ -15,10 +15,10 @@
     --navbar-level-2-color: #414141;
     --navbar-level-3-color: #414141;
     --navbar-heading-color: #8080ff;
-    --navbar-scrollbar-color: #f2f2f2;
+    --navbar-scrollbar-color: #C0C0C0;
     --navbar-scrollbar-hover-color: #707070;
     --navbar-scrollbar-active-color: #707070;
-    --navbar-scrollbar-background: #C0C0C0;
+    --navbar-scrollbar-background: #f2f2f2;
 
     --link-color: #2980b9;
     --link-color-hover: #3091d1;
@@ -61,21 +61,20 @@
     --admonition-note-color: #404040;
     --admonition-note-title-background-color: #519EA0;
     --admonition-note-title-color: #fff;
-/*    --admonition-attention-background-color: #ffedcc;*/
-    --admonition-attention-background-color: #00edcc;
+    --admonition-attention-background-color: #FEE4E2;
     --admonition-attention-color: #404040;
-    --admonition-attention-title-background-color: #f0b37e;
+    --admonition-attention-title-background-color: #F36F63;
     --admonition-attention-title-color: #fff;
     --admonition-danger-background-color: #fcf3f2;
     --admonition-danger-color: #404040;
     --admonition-danger-title-background-color: #e9a499;
     --admonition-danger-title-color: #fff;
-    --admonition-tip-background-color: #FEE4E2;
+    --admonition-tip-background-color: #FFEDD4;
     --admonition-tip-color: #404040;
-    --admonition-tip-title-background-color: #F36F63;
+    --admonition-tip-title-background-color: #f0b37e;
     --admonition-tip-title-color: #fff;
 
-    --kat-element-color: #F36F63;
+    --kat-element-color: #c01919;
     --kat-element-background: #EBEBEB;
     --kat-element-border-color: #F36F63;
     --kat-element-left-color:  #000000;
@@ -162,21 +161,26 @@
         --admonition-note-color: #bfeeff;
         --admonition-note-title-background-color: #0E6F71;
         --admonition-note-title-color: #bfefff;
-        --admonition-attention-background-color: #444033;
+/*        --admonition-attention-background-color: #444033;
         --admonition-attention-color: #ffeeaf;
         --admonition-attention-title-background-color: #665022;
         --admonition-attention-title-color: #ffeeaf;
+*/
+        --admonition-attention-background-color: #433;
+        --admonition-attention-color: #fcc;
+        --admonition-attention-title-background-color: #633;
+        --admonition-attention-title-color: #fcc;
         --admonition-danger-background-color: #433;
         --admonition-danger-color: #fcc;
         --admonition-danger-title-background-color: #633;
         --admonition-danger-title-color: #fcc;
-        --admonition-tip-background-color: #382422;
-        --admonition-tip-color: #dfd;
-        --admonition-tip-title-background-color: #612C27;
-        --admonition-tip-title-color: #dfd;
+        --admonition-tip-background-color: #444033;
+        --admonition-tip-color: #ffeeaf;
+        --admonition-tip-title-background-color: #665022;
+        --admonition-tip-title-color: #ffeeaf;
 
-        --kat-element-color: #F36F63;
-        --kat-element-background: #393E43;
+        --kat-element-color: #FF8074;
+        --kat-element-background: #252525;
         --kat-element-border-color: #F36F63;
         --kat-element-left-color:  #9CDAD9;
         --kat-element-left-background:  #393E43;
@@ -262,7 +266,7 @@ hr,
 
 
 .rst-content dl:not(.docutils) dt {
-    background-color: var(--admonition-note-background-color);
+/*    background-color: var(--admonition-note-background-color); */
     border-color: var(--admonition-note-title-background-color);
     color: var(--admonition-note-color);
 }
@@ -478,6 +482,7 @@ code,
 .rst-content tt,
 .rst-content code {
     font-size: 14px;
+    font-weight: normal !important;
     background-color: var(--code-background-color) !important;
     border: 1px solid var(--code-border-color);
 }
@@ -827,7 +832,7 @@ code,
 
 .wy-side-nav-search, .wy-menu-vertical a, .wy-menu-vertical a span.toctree-expand,
 .wy-menu-vertical li.toctree-l2 a span.toctree-expand {
-    color: var(--navbar-level-3-color);
+    color: var(--navbar-level-3-color) !important;
     opacity: 0.9;
     margin-right: 8px;
 }
