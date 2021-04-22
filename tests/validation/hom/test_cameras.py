@@ -85,7 +85,7 @@ def test_scanline_tem00_circ(
                 IFO.ITM.p2.o,
                 xlim=3,
                 y=other_ax_offset,
-                npts=299,
+                npts=100,
                 w0_scaled=w0_scaled,
             )
         )
@@ -96,7 +96,7 @@ def test_scanline_tem00_circ(
                 IFO.ITM.p2.o,
                 x=other_ax_offset,
                 ylim=3,
-                npts=299,
+                npts=100,
                 w0_scaled=w0_scaled,
             )
         )
@@ -137,7 +137,7 @@ def test_image_tem00_circ(fp_cavity_model: Model, ltype, w0_scaled):
     IFO = fp_cavity_model
     IFO.select_modes(maxtem=2)
     IFO.parse(
-        f"{ltype} image ITM.p2.o xlim=5 ylim=5 npts=299 w0_scaled={int(w0_scaled)}"
+        f"{ltype} image ITM.p2.o xlim=5 ylim=5 npts=60 w0_scaled={int(w0_scaled)}"
     )
 
     IFO.parse("ad ad00 ITM.p2.o f=0 n=0 m=0")

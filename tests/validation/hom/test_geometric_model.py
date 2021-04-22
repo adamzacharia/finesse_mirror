@@ -180,7 +180,7 @@ def proccess_sim(kat):
 def test(L, RcM2, T, mirror):
 
     # Mirror Tilt:
-    npoints = 100
+    npoints = 40
     theta_low = -1e-6
     theta_high = 1e-6
 
