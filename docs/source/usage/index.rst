@@ -23,4 +23,3 @@ advanced usage via the new script syntax and Python API.
     logging
     cli
     numerical_precision
-    internal_differences
