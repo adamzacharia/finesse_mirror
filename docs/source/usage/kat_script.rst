@@ -26,7 +26,9 @@ A quick example
 ===============
 
 KatScript models are built by specifying components, detectors, commands and other types
-of statement on separate lines::
+of statement on separate lines:
+
+.. code-block:: katscript
 
     # Example of 10 W of laser power incident upon a Fabry-Perot cavity.
     l l1 P=10
@@ -56,7 +58,7 @@ Whitespace and comments
 Whitespace can be simple spaces, tabs and newlines. Comments start with ``#``.
 Everything including and after ``#`` on the same line is ignored by the parser.
 
-::
+.. code-block:: katscript
 
     # This is a comment!
 
@@ -66,8 +68,10 @@ Whitespace is sometimes important in KatScript, for instance between parameters 
 Types, names and keywords
 *************************
 
-Component types (like :kat:element:`mirror`), names (like `m1`) and keywords (like
-`lin`) are written directly, without quotation marks::
+Component types (like :kat:element:`mirror`), names (like ``m1``) and keywords (like
+``lin``) are written directly, without quotation marks:
+
+.. code-block:: katscript
 
     mirror m1  # A mirror named 'm1'.
 
@@ -105,7 +109,9 @@ Component and detector definitions, collectively referred to as `elements`, mirr
 Python API signatures for the most part. Both positional and keyword arguments are
 supported. Elements can be referred to using either their full name or an abbreviated
 short form. They are defined using syntax of the form ``element name arg1 arg2
-arg3=val3 ...``::
+arg3=val3 ...``:
+
+.. code-block:: katscript
 
     # Definition with positional arguments (Finesse 2 style): a mirror named "m1" with
     # reflectivity R=0.99 and transmissivity T=0.01.
@@ -119,12 +125,13 @@ arg3=val3 ...``::
 
     # You can mix positional and keyword arguments as long as they make sense. Like in
     # Python, positional arguments must always come before keyword arguments.
-    mirror m4 1 0 Rc=[1, 1.1]  # Rcx and Rcy defined together.
+    mirror m3 1 0 Rc=[1, 1.1]  # Rcx and Rcy defined together.
 
 Element definitions cannot span multiple lines.
 
 Most components and detectors will have alias' that can be used instead of longer names.
-For example, ``m`` can be used instead of ``mirror``, or ``bs`` instead of ``beamsplitter``.
+For example, ``m`` can be used instead of ``mirror``, or ``bs`` instead of
+``beamsplitter``.
 
 .. _function_syntax:
 
@@ -133,7 +140,9 @@ Commands and analyses
 
 Commands set some special behaviour in the model. Analyses define one or more procedures
 to perform on the model defined in the script. Both commands and analyses are defined
-using syntax in the form ``command(arg1, arg2, ...)``::
+using syntax in the form ``command(arg1, arg2, ...)``:
+
+.. code-block:: katscript
 
     # Command used to set the higher order modes to simulate.
     modes(maxtem=3)
@@ -146,7 +155,9 @@ using syntax in the form ``command(arg1, arg2, ...)``::
     modes(odd, maxtem=9)
 
 The arguments inside the parentheses in command and analysis definitions can span across
-multiple lines, and may contain comments::
+multiple lines, and may contain comments:
+
+.. code-block:: katscript
 
     modes(
         even,
@@ -155,7 +166,9 @@ multiple lines, and may contain comments::
     )
 
 Some analyses can contain other analyses; this is used for example to build a set of
-nested procedures to perform on the model::
+nested procedures to perform on the model:
+
+.. code-block:: katscript
 
     # Xaxis function to perform a linear sweep over the value of m1.phi.
     xaxis(m1.phi, lin, 0, 10k, 500)
@@ -175,7 +188,9 @@ Some components define `ports` which act as reference points in the model to whi
 detectors and other components may be connected or certain properties such as beam sizes
 may be defined. Ports themselves contain `nodes` which provide access to the underlying
 directions. For a full explanation, see :ref:`ports`. Some brief examples are shown
-below::
+below:
+
+.. code-block:: katscript
 
     # Spaces connect directly to component's ports.
     l l1 P=1
@@ -188,7 +203,6 @@ below::
     # be specified.
     pd circ m2.p1.i  # Incoming beam at port p1
     pd trans m2.p2.o  # Outgoing beam at port p2
-
 
 Paths
 =====
@@ -203,13 +217,17 @@ incoming node of that port has path ``m1.p1.i``. Commands and analyses do not ha
 and can thus not be addressed this way.
 
 Paths are mainly useful when specifying spaces, detectors and analyses. Spaces can be
-used to connect components by referring to the paths of their ports::
+used to connect components by referring to the paths of their ports:
+
+.. code-block:: katscript
 
     m m1 R=0.99 T=0.01
     m m2 R=0.99 T=0.01
     s s1 m1.p2 m2.p1 L=10  # Connect port 2 of m1 to port 1 of m2.
 
-Detectors can "look at" a particular port or node in a model::
+Detectors can "look at" a particular port or node in a model:
+
+.. code-block:: katscript
 
     l l1 P=10
     m m1 R=0.99 T=0.01
@@ -224,7 +242,9 @@ Detectors can "look at" a particular port or node in a model::
     is because we can now allow keyword-arguments and other optional parameters which
     are easier to parse when all the required arguments are first.
 
-Certain :ref:`analyses <analyses>` can sweep model parameters::
+Certain :ref:`analyses <analyses>` can sweep model parameters:
+
+.. code-block:: katscript
 
     l l1 P=1
     m m1 R=0.99 T=0.01
@@ -235,22 +255,26 @@ Certain :ref:`analyses <analyses>` can sweep model parameters::
 Expressions and references
 ==========================
 
-Parameter values can contain expressions::
+Parameter values can contain expressions:
+
+.. code-block:: katscript
 
     m m2 R=0.5 T=0.5 phi=cos(2*pi)
 
 When used in element definitions, expressions cannot contain spaces. Spaces are allowed
 when the expression is enclosed in parentheses, either inside a function or
-parentheses::
+parentheses:
 
-    # NOT allowed:
-    l l2 P=&l1.P / 10
+.. code-block:: katscript
 
     # Allowed:
     l l2 P=(&l1.P / 10)
 
     # Functions also work:
     l l2 P=cos(&l1.P / 10)
+
+    # NOT allowed:
+    # l l2 P=&l1.P / 10
 
 Supported operators
 *******************
@@ -294,7 +318,7 @@ Function     Description
 ``degrees``  Radians to degrees
 ===========  =========================
 
-Functions that require multiple arguments (currently only `arctan2`) should have those
+Functions that require multiple arguments (currently only ``arctan2``) should have those
 arguments separated by a comma::
 
     arctan2(1, 0)
@@ -305,17 +329,23 @@ References
 Expressions in KatScript can make references to model parameters by prefixing the
 parameter's address with an ampersand (``&``). This allows the value of the target model
 parameter to be used inside expressions. Since expressions can themselves be the value
-of other model parameters, this lets model parameters be linked::
+of other model parameters, this lets model parameters be linked:
+
+.. code-block:: katscript
 
     m m1 0.99 0.01
     m m2 R=&m1.R T=&m1.T  # m2's R and T parameters take their values from those of m1.
 
-References can be included within larger expressions::
+References can be included within larger expressions:
+
+.. code-block:: katscript
 
     l l1 P=1
     l l2 P=2*&l1.P  # Set l2's power to twice that of l1.
 
-References can also refer to other parameters within the same element::
+References can also refer to other parameters within the same element:
+
+.. code-block:: katscript
 
     m m1 R=1-&m1.T T=0.01  # Set R to ensure R + T = 1.
 
@@ -328,42 +358,48 @@ Keywords
 ********
 
 The following keywords exist in KatScript and serve special purposes. These do not need
-to be specified in quotes when used as element or function arguments::
+to be specified in quotes when used as element or function arguments:
 
-    none
-        Used to represent null.
+``none``
+    Used to represent null.
 
-    even, odd, x, y, off
-        Used to represent higher order mode sets.
+``even``, ``odd``, ``x``, ``y``, ``off``
+    Used to represent higher order mode sets.
 
-    lin, log
-        Used to represent scales.
+``lin``, ``log``
+    Used to represent scales.
 
-    am, pm
-        Used to represent modulation types.
+``am``, ``pm``
+    Used to represent modulation types.
 
-    lowpass, highpass, bandpass, bandstop
-        Used to represent filter types.
+``lowpass``, ``highpass``, ``bandpass``, ``bandstop``
+    Used to represent filter types.
 
-    div, gouy, l, length, loss, finesse, fsr, fwhm, pole, modesep, q, g, rc, stability, s, resolution, w, w0, z, r, tau
-        Cavity and beam properties.
+``div``, ``gouy``, ``l``, ``length``, ``loss``, ``finesse``, ``fsr``, ``fwhm``, ``pole``, ``modesep``, ``q``, ``g``, ``rc``, ``stability``, ``s``, ``resolution``, ``w``, ``w0``, ``z``, ``r``, ``tau``
+    Cavity and beam properties.
 
 Arrays
 ======
 
 Some parameters, like the ``Rc`` parameter of a :kat:element:`mirror` or the
 :kat:command:`modes` command support arrays as inputs. Arrays in KatScript are defined
-using comma-delimited lists of values contained within square brackets::
+using comma-delimited lists of values contained within square brackets:
+
+.. code-block:: katscript
 
     m m1 R=1 T=0 Rc=[1, 1.1]  # Radius of curvature in tangential (x) and sagittal (y) planes.
 
-Arrays can also contain expressions::
+Arrays can also contain expressions:
+
+.. code-block:: katscript
 
     m m1 R=1 T=0 Rc=[1, 1.1]
     m m2 R=1 T=0 Rc=[&m1.Rcx, 1.2]
 
 Arrays can also contain other arrays. This can be useful for defining the modes to
-simulate::
+simulate:
+
+.. code-block:: katscript
 
     modes([[1, 0], [0, 1], [2, 0]])  # Simulate only these higher order modes.
 

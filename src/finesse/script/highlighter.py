@@ -26,6 +26,8 @@ class KatScriptPygmentsLexer(Lexer):
         "COMMA": token.Punctuation,
         "LPAREN": token.Punctuation,
         "RPAREN": token.Punctuation,
+        "LBRACKET": token.Punctuation,
+        "RBRACKET": token.Punctuation,
         "STRING": token.String,
         "NAME": token.Text,
         "NEWLINE": token.Text,

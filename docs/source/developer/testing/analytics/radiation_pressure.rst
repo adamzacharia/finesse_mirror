@@ -234,7 +234,7 @@ Finesse
 The analytics above are compared to the sidebands produced by the following |Finesse|
 file:
 
-::
+.. code-block:: katscript
 
     l l1 P=3
     s s1 l1.p1 m1.p1 L=5
@@ -244,10 +244,10 @@ file:
     ad upper s1.p1.o &fsig.f
     ad lower s1.p1.o -&fsig.f
 
-    fsig 0.1
     sgen sig l1.amp.i 0.1
+    fsig(0.1)
 
-    xaxis sig.f log 0.1 1e7 400
+    xaxis(sig.f, log, 0.1, 1e7, 400)
 
 The results are shown in :numref:`fig_01_single_side_free_mass`.
 
@@ -298,7 +298,7 @@ Finesse
 The analytics above are compared to the sidebands produced by the following |Finesse|
 file:
 
-::
+.. code-block:: katscript
 
     l l1 P=3
     s s1 l1.p1 m1.p1 L=5
@@ -311,10 +311,10 @@ file:
     ad upper s2.p2.o &fsig.f
     ad lower s2.p2.o -&fsig.f
 
-    fsig 0.1
     sgen sig l1.amp.i 0.1
+    fsig(0.1)
 
-    xaxis sig.f log 0.1 1e7 400
+    xaxis(sig.f, log, 0.1, 1e7, 400)
 
 The results are shown in :numref:`fig_02_two_sides_one_mod_free_mass`.
 
@@ -444,7 +444,7 @@ Finesse
 The analytics above are compared to the sidebands produced by the following |Finesse|
 file:
 
-::
+.. code-block:: katscript
 
     l l1 P=3
     s s1 l1.p1 m1.p1 L=5
@@ -460,11 +460,11 @@ file:
     ad upper_right s2.p2.o &fsig.f
     ad lower_right s2.p2.o -&fsig.f
 
-    fsig 0.1
+    fsig(0.1)
     sgen sig1 l1.amp.i 0.1
     sgen sig2 l2.amp.i 0.1 phase=29
 
-    xaxis fsig.f log 0.1 1e7 400
+    xaxis(fsig.f, log, 0.1, 1e7, 400)
 
 For comparison with the analytical results, we must also include an extra factor of
 :math:`e^{\pm i\psi}` in the upper / lower sidebands respectively when looking at the
@@ -569,7 +569,7 @@ Finesse
 The analytics above are compared to the sidebands produced by the following simple
 |Finesse| file:
 
-::
+.. code-block:: katscript
 
     l l1 P=3
     s s1 l1.p1 bs1.p1 L=5
@@ -582,10 +582,10 @@ The analytics above are compared to the sidebands produced by the following simp
     ad upper s2.p2.o &fsig.f
     ad lower s2.p2.o -&fsig.f
 
-    fsig 0.1
+    fsig(0.1)
     sgen sig l1.amp.i 0.1
 
-    xaxis fsig.f log 0.1 1e7 400
+    xaxis(fsig.f, log, 0.1, 1e7, 400)
 
 The results are shown in :numref:`fig_04_beamsplitter_single_side_free_mass`.
 
@@ -632,7 +632,7 @@ Finesse
 The analytics above are compared to the sidebands produced by the following |Finesse|
 file:
 
-::
+.. code-block:: katscript
 
     l l1 P=3
     s s1 l1.p1 bs1.p1 L=5
@@ -649,10 +649,10 @@ file:
     ad upper sout.p2.o &fsig.f
     ad lower sout.p2.o -&fsig.f
 
-    fsig 0.1
+    fsig(0.1)
     sgen sig l1.amp.i 0.1
 
-    xaxis fsig.f log 0.1 1e7 400
+    xaxis(fsig.f, log, 0.1, 1e7, 400)
 
 The results are shown in :numref:`fig_05_beamsplitter_two_sides_one_mod_free_mass`
 
@@ -705,7 +705,7 @@ Finesse
 The analytics above were compared to the sidebands produced by the following |Finesse|
 file:
 
-::
+.. code-block:: katscript
 
     l l1 P=3
     s s1 l1.p1 bs1.p1 L=5
@@ -729,11 +729,11 @@ file:
     ad upper_right sout_right.p2.o &fsig.f
     ad lower_right sout_right.p2.o -&fsig.f
 
-    fsig 0.1
+    fsig(0.1)
     sgen sig1 l1.amp.i 0.1
     sgen sig2 l2.amp.i 0.1 phase=29
 
-    xaxis fsig.f log 0.1 1e7 400
+    xaxis(fsig.f, log, 0.1, 1e7, 400)
 
 As in :ref:`the mirror case <mirror_two_sides_two_mod>`, for comparison with the
 analytical results, we must also include an extra factor of :math:`e^{\pm i\psi}` in the
