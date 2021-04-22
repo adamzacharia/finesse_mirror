@@ -157,15 +157,19 @@ html_theme_options = {
 # explicitly include __init__ method in documentation
 # -> alternative to autoclass_content='both' below which
 #    produced duplicate autosummaries in some cases
-def skip(app, what, name, obj, skip, options):
-    if name == "__init__":
-        return False
+def skip_member_handler(app, what, name, obj, skip, options):
+    # FIXME (sjr) KatGraph inherits from nx.Digraph which sphinx
+    #             apparently wants to document in its entirety here
+    exclude = ["__init__", "KatGraph"]
+    if name in exclude:
+        return True
+
     return skip
 
 
 def setup(app):
     app.add_css_file("theme_overrides.css")
-    app.connect("autodoc-skip-member", skip)
+    app.connect("autodoc-skip-member", skip_member_handler)
 
 
 # Add any paths that contain custom static files (such as style sheets) here,
@@ -518,6 +522,13 @@ autosummary_generate = True
 # Indicate that we do not want the autosummary generator to generate and overwrite existing stub
 # files.
 autosummary_generate_overwrite = False
+
+# FIXME (sjr) Even with this option, the autosummary directives seem to grab every single
+#             member of any object and puts them in the table. This is strange as the *default*
+#             behaviour, according to sphinx docs, is only to use *public* members.
+autodoc_default_options = {
+    "private-members": False,
+}
 
 # -- Options for numpydoc extension ------------------------------------------
 

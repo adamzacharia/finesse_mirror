@@ -11,6 +11,8 @@ how they work. More in-depth coverage of the physics behind the code can be foun
 For learning how to get started with using |Finesse|, see also :ref:`getting_started`.
 
 .. autosummary::
-    :toctree: .
+    :toctree: _generated
+    :template: custom-module-template.rst
+    :recursive:
 
     finesse
