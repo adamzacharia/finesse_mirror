@@ -35,11 +35,13 @@
 
 .. toctree::
     :maxdepth: 1
+    :name: sec-appendix
+
+    appendix.rst
+
+.. toctree::
+    :maxdepth: 1
     :name: sec-back
 
-    backmatter/contributors
-    backmatter/impact
-    backmatter/todo
     zglossary/index
-    zbiblio/index
     indices.rst

@@ -55,7 +55,7 @@ using the following python code,
     print('g1g2 =', g1*g2)         # Stability check
 
     # Mirror Tilt:
-    npoints = 10000
+    npoints = 200
     theta_low = -1e-6
     theta_high = 1e-6
 
