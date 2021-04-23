@@ -1,8 +1,9 @@
-Working with Finesse source code
+Guide to the Finesse source code
 --------------------------------
 
 .. toctree::
     :maxdepth: 1
 
     cython/index
+    parser
     requirements
