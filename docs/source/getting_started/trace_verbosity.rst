@@ -61,10 +61,10 @@ Michelson interferometer with aLIGO-like geometrical parameters for the arm cavi
     IFO.ITMX.Rcy = IFO.ITMX.Rcx.ref
     IFO.ETMX.Rcy = IFO.ETMX.Rcx.ref
 
-*Each section heading here describes the task with the old ``trace`` command equivalent in parentheses.*
+*Each section heading here describes the task with the old 'trace' command equivalent in parentheses.*
 
-Listing TEM modes used (``trace 1``)
-************************************
+Listing TEM modes used ('trace 1')
+**********************************
 
 One can simply query the modes included in a model with the :attr:`.Model.homs` property. In the case
 of our example above, we have:
@@ -89,8 +89,8 @@ will see this reflected in the output:
     :ref:`selecting_modes` for a comprehensive guide on mode selection.
 
 
-Accessing cavity parameters (``trace 2``)
-*****************************************
+Accessing cavity parameters ('trace 2')
+***************************************
 
 There are several ways to obtain properties of :class:`.Cavity` objects. To display a verbose
 table of all the parameters (in their current state) associated with a cavity:
@@ -121,8 +121,8 @@ can do:
     To obtain any of the parameters of the cavity during a simulation, use the :class:`.CavityPropertyDetector`.
 
 
-Current mode mismatch parameters (``trace 4``)
-**********************************************
+Current mode mismatch parameters ('trace 4')
+********************************************
 
 Printing the current mode mismatch state (see :meth:`.BeamParam.mismatch` for a description
 of the figure-of-merit mismatch quantity used) of a model is simple:
@@ -157,8 +157,8 @@ As you can see, this returns a dictionary of the mismatch values for this node c
 and sagittal (y) planes.
 
 
-Beam parameters for every node (``trace 8``)
-********************************************
+Beam parameters for every node ('trace 8')
+******************************************
 
 Displaying the values for the beam parameters at each node can be done via printing the :class:`.BeamTraceSolution`
 object --- which is returned when performing a :meth:`.Model.beam_trace` and is also stored in the :attr:`.Model.last_trace`
@@ -194,8 +194,8 @@ such values is simple. For example, if we want the beam parameter at the laser o
     print(qx)
 
 
-Access Gouy phases for all spaces (``trace 16``)
-************************************************
+Access Gouy phases for all spaces ('trace 16')
+**********************************************
 
 .. todo::
 
@@ -207,8 +207,8 @@ Access Gouy phases for all spaces (``trace 16``)
     For tracking the accumulated Gouy phase over an arbitrary length sequence of spaces during
     a simulation, use the :class:`.Gouy` detector.
 
-Coupling coefficients of components (``trace 32``)
-**************************************************
+Coupling coefficients of components ('trace 32')
+************************************************
 
 The simplest way to obtain the values of coupling coefficients, for couplings at any component,
 is to add corresponding :class:`.KnmDetector` instances to a model.
@@ -243,8 +243,8 @@ for the specified coupling. We can wrap this up neatly using a :class:`.KnmMatri
 The displayed output here gives the coupling coefficients for the modes ``n m -> n' m'`` as shown.
 
 
-Mode mismatches during a simulation (``trace 64``)
-**************************************************
+Mode mismatches during a simulation ('trace 64')
+************************************************
 
 Obtaining mode mismatch values during a simulation can be achieved via the use of :class:`.ModeMismatchDetector`
 objects. Using our interferometer above, we can, for example, scan over the RoC of ITMX during a simulation
@@ -269,8 +269,8 @@ The resulting plot shows the requested mode mismatch quantity as a function of t
 the plane to detect in via the ``direction`` argument of this detector, as described in :class:`.ModeMismatchDetector`.
 
 
-Nodes found during the beam tracing (``trace 128``)
-***************************************************
+Nodes found during the beam tracing ('trace 128')
+*************************************************
 
 This option was already essentially covered by the beam trace solution printing section earlier, however
 one can also access the underlying :class:`.TraceForest` structure of a model itself via the
