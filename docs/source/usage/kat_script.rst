@@ -252,6 +252,8 @@ Certain :ref:`analyses <analyses>` can sweep model parameters:
     s s1 m1.p2 m2.p1 L=10
     xaxis(l1.P, lin, 0, 10, 100)  # Sweep l1's power from 0 to 10 W over 100 points.
 
+.. _expressions:
+
 Expressions and references
 ==========================
 

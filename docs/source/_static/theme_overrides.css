@@ -1059,6 +1059,23 @@ img.avatar,
     font-weight: 500;
 }
 
+/* booktabs-style tables */
+table, th, td {
+  border-left: none !important;
+  border-right: none !important;
+}
+
+th {
+  border-top-width: 2px !important;
+  border-bottom-width: 2px !important;
+}
+
+/* Remove margin below line-blocks in tables */
+td > .line-block {
+  margin-bottom: 0px !important;
+}
+
+
 
 /*
 .rst-content dl:not(.docutils):not(.option-list):not(.field-list):not(.footnote):not(.glossary):not(.simple) dt {

@@ -13,9 +13,10 @@ Supported legacy syntax
 parsing is available either via the :ref:`cli` (using :option:`kat3 run --legacy`) or in
 Python using :meth:`.Model.parse_legacy` or :meth:`.Model.parse_legacy_file`.
 
-The |Finesse| 2 syntax supported by the legacy parser is listed below. Directives not
-listed below are not supported. The supported parameters for each directive can be found
-in the |Finesse| 2 `manual <http://www.gwoptics.org/finesse/download/manual.pdf>`__.
+The |Finesse| 2 syntax supported by the legacy parser is listed below, along with links
+to the relevent |Finesse| 3 KatScript syntax and Python API. Directives not listed below
+are not supported. The supported parameters for each directive can be found in the
+|Finesse| 2 `manual <http://www.gwoptics.org/finesse/download/manual.pdf>`__.
 
 .. warning::
 
@@ -26,134 +27,261 @@ in the |Finesse| 2 `manual <http://www.gwoptics.org/finesse/download/manual.pdf>
 Components
 ----------
 
-``bs``, ``bs1``, ``bs2``, ``beamsplitter``
-    Beam splitter.
+.. list-table::
+    :header-rows: 1
 
-``cav``, ``cavity``
-    Cavity.
+    * - Legacy name(s)
+      - New name(s)
+      - Python API
 
-``dbs``
-    Directional beam splitter.
+    * - | ``bs``
+        | ``bs1``
+        | ``bs2``
+        | ``beamsplitter``
+      - | :kat:element:`bs`
+      - | :class:`~.Beamsplitter`
 
-``gauss``, ``gauss*``
-    Gaussian beam parameter.
+    * - | ``cav``
+        | ``cavity``
+      - | :kat:element:`cav`
+        | :kat:element:`cavity`
+      - | :class:`~.Cavity`
 
-``gouy``
-    Gouy phase.
+    * - | ``dbs``
+      - | :kat:element:`dbs`
+      - | :class:`~.DirectionalBeamsplitter`
 
-``isol``, ``diode``
-    Isolator.
+    * - | ``gauss``
+        | ``gauss*``
+        | ``gauss**``
+      - | :kat:element:`gauss`
+      - | :class:`~.Gauss`
 
-``l``, ``laser``, ``light``
-    Laser (input light).
+    * - | ``gouy``
+      - | :kat:element:`gouy`
+      - | :class:`~.Gouy`
 
-``lens``
-    Lens.
+    * - | ``isol``
+        | ``diode``
+      - | :kat:element:`isol`
+        | :kat:element:`isolator`
+      - | :class:`~.Isolator`
 
-``lock``, ``lock*``
-    Lock.
+    * - | ``l``
+        | ``laser``
+        | ``light``
+      - | :kat:element:`l`
+        | :kat:element:`laser`
+      - | :class:`~.Laser`
 
-``mask``
-    Mask.
+    * - | ``lens``
+        | ``lens*``
+        | ``lens**``
+        | ``lens***``
+      - | :kat:element:`lens`
+      - | :class:`~.Lens`
 
-``mod``
-    Modulator.
+    * - | ``m``
+        | ``m1``
+        | ``m2``
+        | ``mirror``
+      - | :kat:element:`m`
+        | :kat:element:`mirror`
+      - | :class:`~.Mirror`
 
-``m``, ``m1``, ``m2``, ``mirror``
-    Mirror.
+    * - | ``mod``
+      - | :kat:element:`mod`
+        | :kat:element:`modulator`
+      - | :class:`~.Modulator`
 
-``sq``
-    Squeezer.
+    * - | ``sq``
+        | ``squeezer``
+      - | :kat:element:`sq`
+        | :kat:element:`squeezer`
+      - | :class:`~.Squeezer`
 
-``s``
-    Space.
-
-``tem``
-    Input power mode coefficients.
-
-``variable``
-    Variable.
+    * - | ``s``
+        | ``space``
+      - | :kat:element:`s`
+        | :kat:element:`space`
+      - | :class:`~.Space`
 
 Detectors
 ---------
 
-``ad``
-    Amplitude detector.
+.. list-table::
+    :header-rows: 1
 
-``beam``
-    Beam detector.
+    * - Legacy name(s)
+      - New name(s)
+      - Python API
 
-``bp``
-    Beam property detector.
+    * - | ``ad``
+      - | :kat:element:`ad`
+      - | :class:`~.AmplitudeDetector`
 
-``xd``
-    Motion detector.
+    * - | ``beam``
+      - | :kat:element:`ccd`
+        | :kat:element:`ccdline`
+        | :kat:element:`ccdpx`
+      - | :class:`~.CCD`
+        | :class:`~.CCDScanLine`
+        | :class:`~.CCDPixel`
 
-``pd``, ``pd*``, ``pd1`` ... ``pd9``
-    Power detector, with optional demodulation.
+    * - | ``bp``
+      - | :kat:element:`bp`
+      - | :class:`~.BeamPropertyDetector`
 
-``qnoised``, ``qnoisedS``
-    Quantum noise detector.
+    * - | ``xd``
+      - | :kat:element:`xd`
+      - | :class:`~.MotionDetector`
 
-``qshot``, ``qshotS``
-    Quantum shot noise detector.
+    * - | ``pd[n]``
+      - | :kat:element:`pd`
+        | :kat:element:`pd1`
+        | :kat:element:`pd2`
+      - | :class:`~.PowerDetector`
+        | :class:`~.PowerDetectorDemod1`
+        | :class:`~.PowerDetectorDemod2`
+
+    * - | ``qnoised[S/N]``
+      - | :kat:element:`qnoised`
+        | :kat:element:`qnoised1`
+        | :kat:element:`qnoised2`
+      - | :class:`~.QuantumNoiseDetector`
+        | :class:`~.QuantumNoiseDetectorDemod1`
+        | :class:`~.QuantumNoiseDetectorDemod2`
+
+    * - | ``qshot[S/N]``
+      - | :kat:element:`qshot`
+        | :kat:element:`qshot1`
+        | :kat:element:`qshot2`
+      - | :class:`~.QuantumShotNoiseDetector`
+        | :class:`~.QuantumShotNoiseDetectorDemod1`
+        | :class:`~.QuantumShotNoiseDetectorDemod2`
 
 Commands
 --------
 
-``attr``
-    Attribute.
+.. list-table::
+    :header-rows: 1
 
-``const``
-    Constant.
+    * - Legacy name(s)
+      - New name(s)
+      - Python API
 
-``freq``
-    Source frequency.
+    * - | ``attr``
+      - | Replaced with arguments to the relevent components.
+      - | See relevent component constructors.
 
-``fsig``
-    Signal frequency.
+    * - | ``attr mass``
+        | ``attr tf``
+      - | Replaced with dedicated mechanics components e.g. :kat:element:`pendulum`, :kat:element:`free_mass`.
+      - | See components under :mod:`components.mechanical<finesse.components.mechanical>`.
 
-``func``
-    Function.
+    * - | ``fadd``
+        | (Implemented in |Finesse| 3 as
+        | ``freq name frequency``)
+      - | Not implemented.
+      - | :meth:`Model.add_frequency<finesse.model.Model.add_frequency>`
 
-``lambda``, ``lambda0``
-    Carrier wavelength.
+    * - | ``fsig name f``
+        | (Setting the frequency)
+      - | :kat:command:`fsig`
+      - | ``Model.fsig``
 
-``maxtem``
-    Maximum TEM.
+    * - | ``fsig name comp ...``
+        | (Applying a signal)
+      - | :kat:element:`sgen`
+        | :kat:element:`signal_generator`
+      - | :class:`~.SignalGenerator`
 
-``pdtype``
-    Photodetector type.
+    * - | ``func``
+        | ``set``
+        | ``put``
+        | ``put*``
+      - | Replaced with KatScript :ref:`expressions`.
+      - | :class:`~.Symbol`
+        | :attr:`Parameter.ref<finesse.parameter.Parameter.ref>`
 
-``phase``
-    Gouy phase mode.
+    * - | ``lambda``
+        | ``lambda0``
+      - | :kat:command:`lambda`
+      - | :attr:`Model.lambda0<finesse.model.Model.lambda0>`
 
-``put``, ``put*``
-    Update component parameter.
+    * - | ``lock``
+        | ``lock*``
+      - | :kat:element:`lock`
+      - | :class:`~.Lock`
 
-``retrace``
-    Retrace.
+    * - | ``mask``
+      - | Replaced by ``mask`` property of the relevent detector.
+      - | :attr:`MaskedDetector.mask<finesse.detectors.general.MaskedDetector.mask>`
 
-``startnode``
-    Tracing start node.
+    * - | ``maxtem``
+      - | :kat:command:`modes`
+      - | :meth:`Model.select_modes<finesse.model.Model.select_modes>`
 
-``scale``
-    Scale output.
+    * - | ``pdtype``
+      - | :kat:element:`splitpd`
+      - | :class:`~.SplitPD`
 
-``set``
-    Variable definition.
+    * - | ``phase``
+      - | Not implemented.
+      - | :meth:`Model.phase_level<finesse.model.Model.phase_level>`
+        | ``Model.phase_config``
+
+    * - | ``retrace``
+      - | Not implemented.
+      - | :attr:`Model.retrace<finesse.model.Model.retrace>`
+
+    * - | ``startnode``
+      - | Replaced by `priority` argument to :kat:element:`gauss` / :kat:element:`cav`.
+      - | :attr:`TraceDependency.priority<finesse.components.trace_dependency.TraceDependency.priority>`
+
+    * - | ``tem``
+      - | :kat:command:`tem`
+      - | :meth:`Laser.tem<finesse.components.laser.Laser.tem>`
+
+    * - | ``var``
+        | ``variable``
+        | ``const``
+      - | :kat:element:`var`
+        | :kat:element:`variable`
+      - | :class:`Variable<finesse.components.general.Variable>`
 
 Axes
 ----
 
-``noxaxis``
-    Ignore xaxis commands.
+.. list-table::
+    :header-rows: 1
 
-``xaxis``, ``x2axis``, ``x3axis``
-    Single, double or triple parameter simulation axis.
+    * - Legacy name(s)
+      - New name(s)
+      - Python API
 
-``yaxis``
-    Y-axis scaling.
+    * - | ``noxaxis``
+      - | :kat:analysis:`noxaxis`
+        | `N.B.` This is now the default when no analyses are specified.
+      - | :class:`~.Noxaxis`
+
+    * - | ``xaxis``
+        | ``x2axis``
+        | ``x3axis``
+      - | :kat:analysis:`xaxis`
+        | :kat:analysis:`x2axis`
+        | :kat:analysis:`x3axis`
+      - | :class:`~.Xaxis`
+        | :class:`~.X2axis`
+        | :class:`~.X3axis`
+
+    * - | ``yaxis``
+      - | Not implemented.
+      - | ``Model.yaxis``
+
+    * - | ``scale``
+      - | Not implemented.
+      - | Not implemented.
 
 .. _internal_differences:
 
