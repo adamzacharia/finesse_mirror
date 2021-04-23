@@ -1,12 +1,12 @@
 .. include:: /defs.hrst
 .. _example7:
 
-Example 7 - Squeezing and Homodyne Detection
+Example 7 - squeezing and homodyne detection
 --------------------------------------------
 
 This example shows a simple example of modelling squeezed light with |Finesse|.
 
-The Optical Configuration
+The optical configuration
 *************************
 
 .. figure:: images/homodyne.*
@@ -22,35 +22,39 @@ measuring the correct quantum noise. We mix a 10dB squeezed source and a 1W lase
 beamsplitter and measure the result at the photodiode, varying the phase of the laser
 field.
 
-The |Finesse| Model
+The |Finesse| model
 *******************
+
 .. jupyter-execute::
 
     import finesse
     finesse.configure(plotting=True)
 
     kat = finesse.Model()
-    kat.parse("""
-    l l1 P=1
-    s s1 l1.p1 bs1.p4 L=1
-    sq sq1 db=10
-    s s2 sq1.p1 bs1.p1
-    bs bs1 R=0.5 L=0 alpha=45
+    kat.parse(
+        """
+        l l1 P=1
+        s s1 l1.p1 bs1.p4 L=1
+        sq sq1 db=10
+        s s2 sq1.p1 bs1.p1
+        bs bs1 R=0.5 L=0 alpha=45
 
-    # Set a signal frequency to activate the signal simulation
-    # (needed for squeezing effects to be observed)
-    fsig(1)
+        # Set a signal frequency to activate the signal simulation
+        # (needed for squeezing effects to be observed)
+        fsig(1)
 
-    # Output the pure shot noise along with the qnoised detector
-    # measuring the effects of the squeezing
-    qnoised sqzd_noise bs1.p2.o
-    qshot shot_noise bs1.p2.o
+        # Output the pure shot noise along with the qnoised detector
+        # measuring the effects of the squeezing
+        qnoised sqzd_noise bs1.p2.o
+        qshot shot_noise bs1.p2.o
 
-    xaxis(l1.phase, lin, -90, 90, 360)
-    """)
+        xaxis(l1.phase, lin, -90, 90, 360)
+        """
+    )
 
-Output Plots
+Output plots
 ************
+
 .. jupyter-execute::
 
     out = kat.run()

@@ -1,8 +1,8 @@
 .. include:: /defs.hrst
 .. _simple_example:
 
-Example 1 - Simple Cavity
---------------------------
+Example 1 - simple cavity
+-------------------------
 
 The best way to familiarise yourself with |Finesse| is with example models. In this
 section we will cover the simple case of modelling resonances in a Fabry-Perot cavity as

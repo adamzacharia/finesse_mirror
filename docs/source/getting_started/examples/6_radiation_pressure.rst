@@ -1,12 +1,13 @@
 .. include:: /defs.hrst
 .. _example6:
 
-Example 6 - Radiation Pressure
+Example 6 - radiation pressure
 ------------------------------
+
 This example shows a simple example for a |Finesse| simulation of radiation pressure
 causing a mirror to move.
 
-The Optical Configuration
+The optical configuration
 *************************
 
 .. figure:: images/radiation_pressure.*
@@ -20,8 +21,7 @@ suspended on a :class:`~.components.mechanical.Pendulum`. A
 :class:`~.detectors.motion_detector.MotionDetector` is then used to plot the transfer
 function from laser amplitude fluctuations to the mirror's longitudinal motion.
 
-
-The |Finesse| Model
+The |Finesse| model
 *******************
 .. jupyter-execute::
 
@@ -29,29 +29,31 @@ The |Finesse| Model
     finesse.configure(plotting=True)
 
     kat = finesse.Model()
-    kat.parse("""
-    # Optical setup: laser, space and mirror:
-    l l1 P=1
-    s s1 l1.p1 m1.p1
-    m m1 R=1 T=0
+    kat.parse(
+        """
+        # Optical setup: laser, space and mirror:
+        l l1 P=1
+        s s1 l1.p1 m1.p1
+        m m1 R=1 T=0
 
-    # Define a pendulum for our mirror, with a z-motion resonance at 10Hz
-    # and Q factor of 1000
-    pendulum sus1 m1.mech mass=1 fz=10 Qz=1000
+        # Define a pendulum for our mirror, with a z-motion resonance at 10Hz
+        # and Q factor of 1000
+        pendulum sus1 m1.mech mass=1 fz=10 Qz=1000
 
-    # Measure the mirror's longitudinal motion
-    xd m1_z m1.mech.z
+        # Measure the mirror's longitudinal motion
+        xd m1_z m1.mech.z
 
-    # Set a signal frequency to activate the signal simulation
-    # (needed for radiation pressure effects to be observed)
-    fsig(1)
+        # Set a signal frequency to activate the signal simulation
+        # (needed for radiation pressure effects to be observed)
+        fsig(1)
 
-    # Generate amplitude modulation at the laser
-    sgen sig l1.amp
+        # Generate amplitude modulation at the laser
+        sgen sig l1.amp
 
-    # Sweep the frequency of the amplitude modulation
-    xaxis(fsig.f, log, 1, 100, 400)
-    """)
+        # Sweep the frequency of the amplitude modulation
+        xaxis(fsig.f, log, 1, 100, 400)
+        """
+    )
 
 The are also two new commands in this script. :kat:command:`fsig` sets the "signal
 frequency" of the model; this is the frequency at which effects such as field amplitude
@@ -61,8 +63,9 @@ inject a signal at the model's signal frequency into the
 :class:`~.components.laser.Laser`'s ``amp`` port, which causes a small amplitude
 modulation to be generated.
 
-Output Plots
+Output plots
 ************
+
 .. jupyter-execute::
 
     out = kat.run()

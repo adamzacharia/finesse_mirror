@@ -1,22 +1,20 @@
 .. include:: ../defs.hrst
 .. _getting_started:
 
-Getting Started
+Getting started
 ===============
 
-Start here if you are new to |Finesse| (or interferometer simulations in general). The
-pages below will guide you through the |Finesse| installation process, briefly detail
-the main concepts required for running a |Finesse| model, and show a number of worked
+Start here if you are new to |Finesse| or interferometer simulations in general. The
+pages below will guide you through the installation process, briefly detail the main
+concepts required for running a simulation, and walk you through a number of worked
 examples to help you get used to using |Finesse|.
 
-More advanced users will find the :ref:`usage` section a good starting point. The
-:ref:`Physics<physics>` section provides a detailed introduction to the underlying
-physics.
+Users coming from |Finesse| 2 may wish to also read the :ref:`migration guide
+<migration>` to understand what's different and new.
 
-More worked examples can be found in the `examples directory
-<https://git.ligo.org/finesse/finesse3/-/tree/master/examples>`_. Lastly, a collection
-of validation tests demonstrate useful features, these can be found in the `validation
-directory <https://git.ligo.org/finesse/finesse3/-/tree/master/tests/validation>`_
+More advanced users will find the :ref:`usage` section a good starting point, and those
+looking for a deeper understanding of the approach used by |Finesse| to simulate
+interferometers will find the :ref:`physics` section useful.
 
 .. toctree::
     :maxdepth: 1

@@ -2,7 +2,7 @@
 
 .. _example_locking:
 
-Example 2 - A Pound-Drever-Hall Lock
+Example 2 - a Pound-Drever-Hall lock
 ------------------------------------
 
 In order to maintain the resonance condition, optical resonators are often locked.
