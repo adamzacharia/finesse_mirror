@@ -28,8 +28,8 @@ From source
 Follow the steps below to install the latest state of |Finesse|. Make sure to follow the
 guide corresponding to the system you are installing to.
 
-Linux / MacOS (Unix) / WSL
-~~~~~~~~~~~~~~~~~~~~~~~~~~~
+Linux / Mac OSX / WSL
+~~~~~~~~~~~~~~~~~~~~~
 
 1. If you have not already done so, install the `Conda package manager
    <https://docs.conda.io/en/latest/miniconda.html>`_.

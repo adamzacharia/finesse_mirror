@@ -1,12 +1,13 @@
 .. include:: /defs.hrst
 .. _example5:
 
-Example 5 - Modulation and Bessel Functions
+Example 5 - modulation and Bessel functions
 -------------------------------------------
+
 This example demonstrates the basic use of modulators and amplitude detectors for
 detecting specific frequency components of the light field.
 
-The Optical Configuration
+The optical configuration
 *************************
 
 .. figure:: images/bessel.*
@@ -19,7 +20,7 @@ The optical layout simply consists of a laser, an electro-optical
 detectors are connected to the same node and thus probe the same field amplitude.
 
 
-The |Finesse| Model
+The |Finesse| model
 *******************
 
 .. jupyter-execute::
@@ -28,23 +29,25 @@ The |Finesse| Model
     finesse.configure(plotting=True)
 
     kat = finesse.Model()
-    kat.parse("""
-    # Laser with power 1W
-    laser L0 P=1
-    s s0 L0.p1 eom1.p1
+    kat.parse(
+        """
+        # Laser with power 1W
+        laser L0 P=1
+        s s0 L0.p1 eom1.p1
 
-    # Phase modulator at 40kHz, with a modulation index of 0.05
-    mod eom1 f=40k midx=.05 order=5 mod_type=pm
+        # Phase modulator at 40kHz, with a modulation index of 0.05
+        mod eom1 f=40k midx=.05 order=5 mod_type=pm
 
-    # Three amplitude detectors, looking at the first three positive modulation
-    # sidebands
-    ad bessel1 eom1.p2.o f=40k
-    ad bessel2 eom1.p2.o f=80k
-    ad bessel3 eom1.p2.o f=120k
+        # Three amplitude detectors, looking at the first three positive modulation
+        # sidebands
+        ad bessel1 eom1.p2.o f=40k
+        ad bessel2 eom1.p2.o f=80k
+        ad bessel3 eom1.p2.o f=120k
 
-    # Sweep the modulation index of the modulator from 0 to 10
-    xaxis(eom1.midx, lin, 0, 10, 300)
-    """)
+        # Sweep the modulation index of the modulator from 0 to 10
+        xaxis(eom1.midx, lin, 0, 10, 300)
+        """
+    )
 
 A laser beam is passed through an electro-optical modulator (EOM) which applies a phase
 modulation with a frequency of 40 kHz and a modulation index of 0.05. The modulator is
@@ -54,7 +57,7 @@ detectors, each of which is set to a particular frequency. This means, for examp
 the detector ``bessel2`` can only 'see' the sideband at +80 kHz and no other part of the
 beam.
 
-Output Plots
+Output plots
 ************
 
 .. jupyter-execute::
