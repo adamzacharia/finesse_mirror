@@ -33,6 +33,7 @@ Michelson interferometer with aLIGO-like geometrical parameters for the arm cavi
 .. jupyter-execute::
 
     import finesse
+    finesse.configure(plotting=True)
 
     IFO = finesse.Model()
     IFO.parse("""
@@ -175,3 +176,134 @@ Again, using our example:
 The order in which these solution trees are displayed corresponds exactly to the order in which the beam traces
 were performed on the model. The :class:`.TraceDependency` object associated with each trace tree is printed
 above the tree.
+
+The :class:`.BeamTraceSolution` provides a dict-like interface for accessing beam parameters, and so obtaining
+such values is simple. For example, if we want the beam parameter at the laser output from our above ``trace``:
+
+.. jupyter-execute::
+
+    # Get the beam parameters in both planes
+    qx, qy = trace[IFO.L0.p1.o]
+
+    # Equivalent but alternative syntax:
+    qx = trace[IFO.L0.p1.o].qx
+    qy = trace[IFO.L0.p1.o].qy
+
+    # As both qx and qy are BeamParam instances we can then access any
+    # beam parameter property of these or just print them, e.g:
+    print(qx)
+
+
+Access Gouy phases for all spaces (``trace 16``)
+************************************************
+
+.. todo::
+
+    Add a method to either the model or the BeamTraceSolution class for doing this, should
+    be pretty easy really.
+
+.. seealso::
+
+    For tracking the accumulated Gouy phase over an arbitrary length sequence of spaces during
+    a simulation, use the :class:`.Gouy` detector.
+
+Coupling coefficients of components (``trace 32``)
+**************************************************
+
+The simplest way to obtain the values of coupling coefficients, for couplings at any component,
+is to add corresponding :class:`.KnmDetector` instances to a model.
+
+For example, let's misalign ITMX in our interferometer by rotating it by 0.5% of the cavity divergence
+angle in the yaw degree of freedom. Then we will add a :class:`.KnmDetector` for probing the scattering
+matrix on reflection from this mirror at the inner-surface:
+
+.. jupyter-execute::
+
+    # Misalign ITM.xbeta by 0.5% of the cavXARM divergence angle
+    IFO.ITMX.xbeta = IFO.cavXARM.qx.divergence * 0.5 / 100
+
+    # Add a KnmDetector for K22 matrix of ITMX
+    IFO.parse("knmd K22_itmx ITMX 22")
+
+    # Run the model with no parameter sweep
+    out = IFO.run()
+
+Our ``out`` object now contains an entry ``"K22_itmx"`` which consists of the mode scattering matrix data
+for the specified coupling. We can wrap this up neatly using a :class:`.KnmMatrix` and print it, for example:
+
+.. jupyter-execute::
+
+    from finesse.knm.matrix import KnmMatrix
+
+    # The from_buffer method needs to know what HOMs were used so pass this as second arg
+    K22_itmx = KnmMatrix.from_buffer(out["K22_itmx"], IFO.homs)
+
+    print(K22_itmx)
+
+The displayed output here gives the coupling coefficients for the modes ``n m -> n' m'`` as shown.
+
+
+Mode mismatches during a simulation (``trace 64``)
+**************************************************
+
+Obtaining mode mismatch values during a simulation can be achieved via the use of :class:`.ModeMismatchDetector`
+objects. Using our interferometer above, we can, for example, scan over the RoC of ITMX during a simulation
+and detect the corresponding mode mismatch which occurs from port 2 to port 4 of the beam splitter (due to
+the intersecting trace trees from ``cavXARM`` and ``cavYARM`` as this component):
+
+.. jupyter-execute::
+
+    IFO.parse("""
+    # This will detect mode mismatch from BS.p2.i -> BS.p4.o
+    # in the tangential plane
+    mmd mm_bs BS.p2.i BS.p4.o
+
+    # Sweep the RoC of the ITM in the x-arm
+    xaxis(ITMX.Rcx, lin, -1900, -2100, 100)
+    """)
+
+    out = IFO.run()
+    out.plot(detectors=["mm_bs"]);
+
+The resulting plot shows the requested mode mismatch quantity as a function of the swept parameter. One can specify
+the plane to detect in via the ``direction`` argument of this detector, as described in :class:`.ModeMismatchDetector`.
+
+
+Nodes found during the beam tracing (``trace 128``)
+***************************************************
+
+This option was already essentially covered by the beam trace solution printing section earlier, however
+one can also access the underlying :class:`.TraceForest` structure of a model itself via the
+:attr:`.Model.trace_forest` attribute. You can print this to get a representation of how the beam traces
+are structured in the current model state:
+
+.. jupyter-execute::
+
+    print(IFO.trace_forest)
+
+This gives all of the trace trees (with the associated optical nodes) in the order in which beam traces
+will traverse them during the beam tracing algorithms.
+
+One can easily change the priority of :class:`.TraceDependency` instances of the model and see how this
+is reflected in the new forest structure. For example, here we set ``cavYARM`` as the highest priority
+now such that this will be traced before ``cavXARM``:
+
+.. jupyter-execute::
+
+    # Gives cavYARM the highest priority (one can also set
+    # priority manually via IFO.cavYARM.priority = value)
+    IFO.cavYARM.take_priority()
+
+    # We can check the tracing order via this method call
+    print("Trace order = ", IFO.trace_order_names)
+
+    # Perform a new beam trace so that trace_forest gets re-planted
+    IFO.beam_trace()
+
+    print(IFO.trace_forest)
+
+And now we can see that the ordering has changed as expected.
+
+.. todo::
+
+    Link to a separate page covering trace ordering in more details once written.
