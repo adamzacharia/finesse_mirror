@@ -9,6 +9,11 @@ Many of the features from Pykat have been integrated directly into |Finesse| 3 a
 some cases, expanded. This leads to some important difference in the usual recipes to
 produce an interferometer and start modelling, which are summarized below.
 
+.. toctree::
+    :maxdepth: 1
+
+    trace_verbosity
+
 Creating a model
 ****************
 
