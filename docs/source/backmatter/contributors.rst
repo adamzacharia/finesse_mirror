@@ -1,8 +1,10 @@
 .. include:: /defs.hrst
 .. _contributors:
 
-Contributors (the |Finesse| team)
-=================================
+About us
+========
+
+|Finesse| has been developed with the help of many people over more than 20 years. Thanks to everyone who has improved |Finesse| by contributing code, bug reports, documentation, training and support for students and input on the design, features, and the future development of the software.
 
 |Finesse| 3
 -----------
@@ -16,23 +18,60 @@ hackable object based design, and to add some cool new features in the process!
 This process continued with a growing number of key contributors and we expect to
 attract many more along the way:
 
-Contributors to the |Finesse| 3 development are:
+Core |Finesse| 3 development:
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-* Andreas Freise, VU Amsterdam and Nikhef: project lead
-* Daniel Brown, University of Adelaide: project lead and programming lead
-* Samuel Rowlinson, University of Birmingham: developer with key contributions to the
-  beam tracing, higher-order modes features, the sphinx documentation and ...
-* Philip Jones, University of Birmingham: developer with key contributions to
-  implementing quantum noise and signal and noise features, the legacy parser and ...
-* Sean Leavey, Albert-Einstein-Institute Hannover: developer with key contributions to
-  the parser, the new kat script syntax, test suite, continuous integration tooling, the
-  code structure and design and ...
-* Aaron Jones, University of Western Australia: developer with key contributions to the
-  test suite, documentation and ...
-* Mischa Salle
-* Jan Just Keijser, ...
-* Alexei Ciobanu, ...
-* Lee McCuller, ...
+.. only:: html
+
+  .. cssclass:: avatar
+  .. figure:: /images/andreas.jpg
+
+.. cssclass:: avatar-text
+**Andreas Freise**, VU Amsterdam and Nikhef: project lead
+
+.. only:: html
+
+  .. cssclass:: avatar
+  .. figure:: /images/daniel.jpg 
+  
+.. cssclass:: avatar-text
+**Daniel Brown**, University of Adelaide: project lead and programming lead
+
+
+.. only:: html
+
+  .. cssclass:: avatar
+  .. figure:: /images/sam.jpg 
+
+.. cssclass:: avatar-text
+**Samuel Rowlinson**, University of Birmingham: developer with key contributions to the beam tracing, higher-order modes features, the sphinx documentation and ...
+
+
+.. only:: html
+
+  .. cssclass:: avatar
+  .. figure:: /images/philip.jpg 
+
+.. cssclass:: avatar-text
+**Philip Jones**, University of Birmingham: developer with key contributions to implementing quantum noise and signal and noise features, the legacy parser and ...
+
+.. only:: html
+
+  .. cssclass:: avatar
+  .. figure:: /images/sean.jpg 
+
+.. cssclass:: avatar-text
+**Sean Leavey**, Albert-Einstein-Institute Hannover: developer with key contributions to the parser, the new kat script syntax, test suite, continuous integration tooling, the code structure and design and ...
+
+
+Contributors to the |Finesse| 3 development:
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+* **Aaron Jones**, University of Western Australia: developer with key contributions to the test suite, documentation and ...
+* **Mischa Salle**
+* **Jan Just Keijser**, ...
+* **Alexei Ciobanu**, ...
+* **Lee McCuller**, ...
 * ...
 
 Testing, documenting and training

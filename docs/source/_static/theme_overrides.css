@@ -198,6 +198,10 @@
     }
 }
 
+body {
+    font-family: Lato,proxima-nova,Helvetica Neue,Arial,sans-serif;
+}
+
 body,
 .rst-content table.docutils thead {
     color: var(--body-color);
@@ -1022,14 +1026,37 @@ code.literal {
 }
 
 /* adding white background to images by default */
-.wy-nav-content div:not(.nobg) > img {
+.wy-nav-content div:not(.nobg):not(.avatar) > img {
     background-color: white;
     padding: 5px;
 }
 
-.rst-content div.figure:not(.nobg) img {
+.rst-content div.figure:not(.nobg):not(.avatar) img {
     background-color: white;
     padding: 5px;
+}
+
+img.avatar,
+.avatar img {
+  height: 60px;
+  width: 60px;
+  -webkit-border-radius: 60px;
+  -moz-border-radius: 60px;
+  border-radius: 60px;
+  -webkit-background-clip: padding-box;
+  -moz-background-clip: padding;
+  background-clip: padding-box;
+}
+
+.avatar-text {
+    margin-top: -90px;
+    margin-left: 80px;
+    min-height: 60px;
+    padding: 10px;
+}
+
+.rst-content .toctree-wrapper > p.caption, h1, h2, h3, h4, h5, h6, legend {
+    font-weight: 500;
 }
 
 
