@@ -1,8 +1,8 @@
 .. include:: /defs.hrst
 .. _impact:
 
-Impact of |Finesse|
-===================
+Impact of Finesse
+=================
 
 |Finesse| has been widely used in several projects; most dominantly by the gravitational
 wave groups all over the world. This section provides an incomplete list of documents
