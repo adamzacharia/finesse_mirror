@@ -77,6 +77,34 @@ class Camera(MaskedDetector, ABC):
         """
         return self.__w0_scaled
 
+    @property
+    def scaled_xdata(self):
+        """Coordinate data in the x-axis scaled to metres.
+
+        Equivalent to ``xdata`` if :attr:`.Camera.w0_scaled` is False. Otherwise this is
+        ``xdata`` multiplied by the tangential waist size as measured at the node.
+        """
+        x = self.xdata
+        if not self.w0_scaled:
+            return x
+
+        qx = self._model.beam_trace()[self.node].qx
+        return x * qx.w0
+
+    @property
+    def scaled_ydata(self):
+        """Coordinate data in the y-axis scaled to metres.
+
+        Equivalent to ``ydata`` if :attr:`.Camera.w0_scaled` is False. Otherwise this is
+        ``ydata`` multiplied by the sagittal waist size as measured at the node.
+        """
+        y = self.ydata
+        if not self.w0_scaled:
+            return y
+
+        qy = self._model.beam_trace()[self.node].qy
+        return y * qy.w0
+
 
 class Image:
     r"""Data structure representation of an image.

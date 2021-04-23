@@ -40,6 +40,29 @@ CP_KEYWORDS = {
 class CavityPropertyDetector(Detector):
     """Probe for detecting the properties of a cavity.
 
+    The valid values for `prop` are:
+
+      * ``"length"`` or ``"l"``: round-trip cavity length [metres],
+      * ``"loss"``: round-trip loss as a fraction,
+      * ``"finesse"``: the cavity finesse,
+      * ``"fsr"``: free spectral range [Hz],
+      * ``"fwhm"``: full-width at half-maximum (i.e. linewidth) [Hz],
+      * ``"pole"``: cavity pole frequency [Hz],
+      * ``"tau"``: photon storage time [s],
+      * ``"abcd"``: round-trip ABCD matrix,
+      * ``"g"`` or ``"stability"``: stability as g-factor,
+      * ``"gouy"``: round-trip Gouy phase [deg],
+      * ``"modesep"``: mode-separation frequency [Hz],
+      * ``"resolution"``: cavity resolution [Hz],
+      * ``"q"``: eigenmode,
+      * ``"w"``: beam size at the cavity source node [metres],
+      * ``"w0"``: waist size [metres],
+      * ``"z"``: distance to the waist from the cavity source node [metres],
+      * ``"zr"``: the Rayleigh range of the eigenmode [metres],
+      * ``"div"``: divergence angle of cavity mode [radians],
+      * ``"rc"``: radius of curvature of wavefront at cavity source node [metres],
+      * ``"s"``: curvature of wavefront at cavity source node [1 / metres].
+
     Parameters
     ----------
     name : str
@@ -52,7 +75,7 @@ class CavityPropertyDetector(Detector):
         this detector to a :class:`.Model` instance.
 
     prop : str or :class:`.CavityProperty`
-        Property of the cavity to probe.
+        Property of the cavity to probe. See above for options.
 
     direction : str, optional; default: 'x'
         Plane to detect in.

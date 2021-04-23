@@ -19,7 +19,31 @@ BP_KEYWORDS = {
 
 
 class BeamPropertyDetector(Detector):
-    """Probe for detecting the properties of a beam at a given node.
+    r"""Probe for detecting the properties of a beam at a given node.
+
+    The valid values for `prop` are:
+
+      * ``"w"``: beam size at `node` [metres],
+      * ``"w0"``: waist size as measured at `node` [metres],
+      * ``"z"``: distance to the waist from `node` [metres],
+      * ``"zr"``: the Rayleigh range [metres],
+      * ``"gouy"``: the Gouy phase of the beam at `node` [radians],
+      * ``"div"``: divergence angle of the beam at `node`  [radians],
+      * ``"rc"``: radius of curvature of wavefront at `node` [metres],
+      * ``"s"``: curvature of wavefront at `node` [1 / metres],
+      * ``"q"``: beam parameter at `node`.
+
+    .. note::
+
+        The ``"gouy"`` target property here detects the Gouy phase as derived
+        from the beam parameter :math:`q` at the specified node, i.e:
+
+        .. math::
+
+            \psi = \arctan{\left(\frac{\myRe{q}}{\myIm{q}}\right)}.
+
+        It does **not** compute any Gouy phase accumulation. Use :class:`.Gouy`
+        to detect the accumulated Gouy phase over a path.
 
     Parameters
     ----------
@@ -27,7 +51,7 @@ class BeamPropertyDetector(Detector):
         Name of newly created detector.
 
     prop : str or :class:`.BeamProperty`
-        The property of the beam to detect.
+        The property of the beam to detect. See above for options.
 
     node : :class:`.OpticalNode`
         Node to read output from.
