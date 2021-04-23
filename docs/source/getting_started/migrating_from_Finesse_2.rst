@@ -9,6 +9,11 @@ Many of the features from Pykat have been integrated directly into |Finesse| 3 a
 some cases, expanded. This leads to some important difference in the usual recipes to
 produce an interferometer and start modelling, which are summarized below.
 
+.. toctree::
+    :maxdepth: 1
+
+    trace_verbosity
+
 Creating a model
 ****************
 
@@ -122,7 +127,9 @@ combination of `set` and `put` commands would have to be used::
     put m2 T $trans
 
 In |Finesse| 3, we can take references to a parameter by prefixing it with an ampersand
-(`&`), transforming the above into::
+(`&`), transforming the above into
+
+.. code-block:: katscript
 
     m m1 0.99 0.01
     m m2 R=&m1.R T=&m1.T
