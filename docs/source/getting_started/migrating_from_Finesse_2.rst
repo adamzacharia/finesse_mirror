@@ -122,7 +122,9 @@ combination of `set` and `put` commands would have to be used::
     put m2 T $trans
 
 In |Finesse| 3, we can take references to a parameter by prefixing it with an ampersand
-(`&`), transforming the above into::
+(`&`), transforming the above into
+
+.. code-block:: katscript
 
     m m1 0.99 0.01
     m m2 R=&m1.R T=&m1.T
