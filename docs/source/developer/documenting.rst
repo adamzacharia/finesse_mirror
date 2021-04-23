@@ -3,7 +3,7 @@
 .. _documenting:
 
 =================================
-Contributing to the Documentation
+Contributing to the documentation
 =================================
 
 Here we describe the procedure through which to contribute to these |Finesse|
@@ -58,8 +58,8 @@ earlier, if you wanted to link a new reST file for a different topic within the
 introduction then you would simply add the name of this file to the toctree directive
 list.
 
-Titles of sections should not use any styling such as the `|Finesse|` or backtick for 
-code blocks "``", because such styling does not always carry over correctly or as intended 
+Titles of sections should not use any styling such as the `|Finesse|` or backtick for
+code blocks "``", because such styling does not always carry over correctly or as intended
 in cross-references.
 
 .. note::
@@ -282,6 +282,10 @@ the top four levels; use common sense.
 Section titles should use sentence case, e.g. `Showing output from inline scripts`, not
 `Showing Output from Inline Scripts`.
 
+Do not use backtick-style formatting in titles as these do not render nicely in the
+sidebar. Instead you can consider using single quotes, e.g. "Logging via the Python
+'logging' module".
+
 There are particular characters assigned to heading levels in reST; the structure is
 determined from the succession of headings as defined in each ``.rst`` file. |Finesse|
 documentation should nevertheless ideally follow this convention:
@@ -322,6 +326,12 @@ also defined as macros which format the text appropriately:
 * `|Finesse|`, not e.g. `FINESSE`
 * `Pykat`, not e.g. `PyKat`
 * `KatScript`, not e.g. `kat script`, `katscript`, or `kat-script`
+
+Code examples
+-------------
+
+Write code examples using the :ref:`same formatting rules <code_style>` as Finesse
+source code.
 
 Building the documentation
 ==========================
