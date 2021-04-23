@@ -1,4 +1,4 @@
-Developer Guide
+Developer guide
 ===============
 
 .. toctree::
@@ -11,5 +11,3 @@ Developer Guide
     code_style
     testing/index
     debugging
-    testing/analytics/index
-    parser/index

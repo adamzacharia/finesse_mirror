@@ -5,13 +5,14 @@
 Trace verbosity
 ---------------
 
-The ``trace`` command in |Finesse| 2 provided options for printing various beam tracing and
-coupling coefficient information associated with a file. On this page we will detail the
-replacements (and improvements) for these options.
+The ``trace`` command in |Finesse| 2 provided options for printing various beam tracing
+and coupling coefficient information associated with a file. On this page we will detail
+the replacements (and improvements) for these options.
 
-For a brief summary of the |Finesse| 2 ``trace`` options and how these translate into the
-new features, see the table below. The descriptions of each integer, n, in terms of the
-|Finesse| 2 behaviour can be found in `the old syntax reference <http://www.gwoptics.org/finesse/reference/>`_.
+For a brief summary of the |Finesse| 2 ``trace`` options and how these translate into
+the new features, see the table below. The descriptions of each integer, n, in terms of
+the |Finesse| 2 behaviour can be found in `the old syntax reference
+<http://www.gwoptics.org/finesse/reference/>`_.
 
 =======================  ========================
 Old ``trace`` option, n  New |Finesse| equivalent
@@ -26,9 +27,10 @@ Old ``trace`` option, n  New |Finesse| equivalent
 128                      Draw the :class:`.TraceForest` via printing :attr:`.Model.trace_forest`.
 =======================  ========================
 
-We will now go into a bit more detail on each of these options, in terms of the recommended
-ways to use them. For all of the following sections we will employ the example of a Fabry-Perot
-Michelson interferometer with aLIGO-like geometrical parameters for the arm cavities:
+We will now go into a bit more detail on each of these options, in terms of the
+recommended ways to use them. For all of the following sections we will employ the
+example of a Fabry-Perot Michelson interferometer with aLIGO-like geometrical parameters
+for the arm cavities:
 
 .. jupyter-execute::
 
@@ -61,23 +63,24 @@ Michelson interferometer with aLIGO-like geometrical parameters for the arm cavi
     IFO.ITMX.Rcy = IFO.ITMX.Rcx.ref
     IFO.ETMX.Rcy = IFO.ETMX.Rcx.ref
 
-*Each section heading here describes the task with the old ``trace`` command equivalent in parentheses.*
+*Each section heading here describes the task with the old 'trace' command equivalent
+in parentheses.*
 
-Listing TEM modes used (``trace 1``)
-************************************
+Listing TEM modes used ('trace 1')
+**********************************
 
-One can simply query the modes included in a model with the :attr:`.Model.homs` property. In the case
-of our example above, we have:
+One can simply query the modes included in a model with the :attr:`.Model.homs`
+property. In the case of our example above, we have:
 
 .. jupyter-execute::
 
     print(IFO.homs)
 
-Note that the existence of the :class:`.Cavity` objects here automatically switches on the modal basis
-with only the fundamental (pure Gaussian) mode modelled.
+Note that the existence of the :class:`.Cavity` objects here automatically switches on
+the modal basis with only the fundamental (pure Gaussian) mode modelled.
 
-If we select additional modes via :meth:`.Model.select_modes` and print the attribute again then we
-will see this reflected in the output:
+If we select additional modes via :meth:`.Model.select_modes` and print the attribute
+again then we will see this reflected in the output:
 
 .. jupyter-execute::
 
@@ -89,11 +92,11 @@ will see this reflected in the output:
     :ref:`selecting_modes` for a comprehensive guide on mode selection.
 
 
-Accessing cavity parameters (``trace 2``)
-*****************************************
+Accessing cavity parameters ('trace 2')
+***************************************
 
-There are several ways to obtain properties of :class:`.Cavity` objects. To display a verbose
-table of all the parameters (in their current state) associated with a cavity:
+There are several ways to obtain properties of :class:`.Cavity` objects. To display a
+verbose table of all the parameters (in their current state) associated with a cavity:
 
 .. jupyter-execute::
 
@@ -101,13 +104,14 @@ table of all the parameters (in their current state) associated with a cavity:
 
 In this case this displays the parameters associated with our ``cavXARM`` cavity.
 
-For those parameters which have two values, e.g. the "waist size", the first value represents
-the quantity in the *tangential* plane whilst the second value is for the *sagittal* plane.
+For those parameters which have two values, e.g. the "waist size", the first value
+represents the quantity in the *tangential* plane whilst the second value is for the
+*sagittal* plane.
 
-Accessing the actual values, rather than displaying them, is as simple as "calling" the relevant
-property of the :class:`.Cavity` class. For example, if we want to get the eigenmode of ``cavYARM`` in
-the tangential plane and do something with the value (e.g. access the wavefront RoC of this mode), we
-can do:
+Accessing the actual values, rather than displaying them, is as simple as "calling" the
+relevant property of the :class:`.Cavity` class. For example, if we want to get the
+eigenmode of ``cavYARM`` in the tangential plane and do something with the value (e.g.
+access the wavefront RoC of this mode), we can do:
 
 .. jupyter-execute::
 
@@ -118,23 +122,25 @@ can do:
 
 .. note::
 
-    To obtain any of the parameters of the cavity during a simulation, use the :class:`.CavityPropertyDetector`.
+    To obtain any of the parameters of the cavity during a simulation, use the
+    :class:`.CavityPropertyDetector`.
 
 
-Current mode mismatch parameters (``trace 4``)
-**********************************************
+Current mode mismatch parameters ('trace 4')
+********************************************
 
-Printing the current mode mismatch state (see :meth:`.BeamParam.mismatch` for a description
-of the figure-of-merit mismatch quantity used) of a model is simple:
+Printing the current mode mismatch state (see :meth:`.BeamParam.mismatch` for a
+description of the figure-of-merit mismatch quantity used) of a model is simple:
 
 .. jupyter-execute::
 
     IFO.print_mismatches()
 
 Of course, this gives an empty table for this example currently as both arm cavities are
-equivalent in terms of geometric parameters and the interferometer is symmetric. For illustration,
-we can alter one of these cavities temporarily to show the resulting mode mismatch that then occurs
-at the central beam splitter (where the trace trees intersect):
+equivalent in terms of geometric parameters and the interferometer is symmetric. For
+illustration, we can alter one of these cavities temporarily to show the resulting mode
+mismatch that then occurs at the central beam splitter (where the trace trees
+intersect):
 
 .. jupyter-execute::
 
@@ -144,8 +150,9 @@ at the central beam splitter (where the trace trees intersect):
     with changed_params({IFO.ITMY.Rcx: -2000}):
         IFO.print_mismatches()
 
-If you want to access the actual mismatch values themselves, you can use :meth:`.Model.detect_mismatches`.
-For example, we can access just the mismatch for the coupling ``BS.p1.i -> BS.p2.o`` with:
+If you want to access the actual mismatch values themselves, you can use
+:meth:`.Model.detect_mismatches`. For example, we can access just the mismatch for the
+coupling ``BS.p1.i -> BS.p2.o`` with:
 
 .. jupyter-execute::
 
@@ -153,16 +160,16 @@ For example, we can access just the mismatch for the coupling ``BS.p1.i -> BS.p2
         mismatches = IFO.detect_mismatches()
         print(mismatches[(IFO.BS.p1.i, IFO.BS.p2.o)])
 
-As you can see, this returns a dictionary of the mismatch values for this node coupling in both the tangential (x)
-and sagittal (y) planes.
+As you can see, this returns a dictionary of the mismatch values for this node coupling
+in both the tangential (x) and sagittal (y) planes.
 
 
-Beam parameters for every node (``trace 8``)
-********************************************
+Beam parameters for every node ('trace 8')
+******************************************
 
-Displaying the values for the beam parameters at each node can be done via printing the :class:`.BeamTraceSolution`
-object --- which is returned when performing a :meth:`.Model.beam_trace` and is also stored in the :attr:`.Model.last_trace`
-attribute.
+Displaying the values for the beam parameters at each node can be done via printing the
+:class:`.BeamTraceSolution` object --- which is returned when performing a
+:meth:`.Model.beam_trace` and is also stored in the :attr:`.Model.last_trace` attribute.
 
 Again, using our example:
 
@@ -173,12 +180,13 @@ Again, using our example:
     # Draw the trace solution in a forest format
     print(trace)
 
-The order in which these solution trees are displayed corresponds exactly to the order in which the beam traces
-were performed on the model. The :class:`.TraceDependency` object associated with each trace tree is printed
-above the tree.
+The order in which these solution trees are displayed corresponds exactly to the order
+in which the beam traces were performed on the model. The :class:`.TraceDependency`
+object associated with each trace tree is printed above the tree.
 
-The :class:`.BeamTraceSolution` provides a dict-like interface for accessing beam parameters, and so obtaining
-such values is simple. For example, if we want the beam parameter at the laser output from our above ``trace``:
+The :class:`.BeamTraceSolution` provides a dict-like interface for accessing beam
+parameters, and so obtaining such values is simple. For example, if we want the beam
+parameter at the laser output from our above ``trace``:
 
 .. jupyter-execute::
 
@@ -194,28 +202,29 @@ such values is simple. For example, if we want the beam parameter at the laser o
     print(qx)
 
 
-Access Gouy phases for all spaces (``trace 16``)
-************************************************
+Access Gouy phases for all spaces ('trace 16')
+**********************************************
 
 .. todo::
 
-    Add a method to either the model or the BeamTraceSolution class for doing this, should
-    be pretty easy really.
+    Add a method to either the model or the BeamTraceSolution class for doing this,
+    should be pretty easy really.
 
 .. seealso::
 
-    For tracking the accumulated Gouy phase over an arbitrary length sequence of spaces during
-    a simulation, use the :class:`.Gouy` detector.
+    For tracking the accumulated Gouy phase over an arbitrary length sequence of spaces
+    during a simulation, use the :class:`.Gouy` detector.
 
-Coupling coefficients of components (``trace 32``)
-**************************************************
+Coupling coefficients of components ('trace 32')
+************************************************
 
-The simplest way to obtain the values of coupling coefficients, for couplings at any component,
-is to add corresponding :class:`.KnmDetector` instances to a model.
+The simplest way to obtain the values of coupling coefficients, for couplings at any
+component, is to add corresponding :class:`.KnmDetector` instances to a model.
 
-For example, let's misalign ITMX in our interferometer by rotating it by 0.5% of the cavity divergence
-angle in the yaw degree of freedom. Then we will add a :class:`.KnmDetector` for probing the scattering
-matrix on reflection from this mirror at the inner-surface:
+For example, let's misalign ITMX in our interferometer by rotating it by 0.5% of the
+cavity divergence angle in the yaw degree of freedom. Then we will add a
+:class:`.KnmDetector` for probing the scattering matrix on reflection from this mirror
+at the inner-surface:
 
 .. jupyter-execute::
 
@@ -228,8 +237,9 @@ matrix on reflection from this mirror at the inner-surface:
     # Run the model with no parameter sweep
     out = IFO.run()
 
-Our ``out`` object now contains an entry ``"K22_itmx"`` which consists of the mode scattering matrix data
-for the specified coupling. We can wrap this up neatly using a :class:`.KnmMatrix` and print it, for example:
+Our ``out`` object now contains an entry ``"K22_itmx"`` which consists of the mode
+scattering matrix data for the specified coupling. We can wrap this up neatly using a
+:class:`.KnmMatrix` and print it, for example:
 
 .. jupyter-execute::
 
@@ -240,16 +250,18 @@ for the specified coupling. We can wrap this up neatly using a :class:`.KnmMatri
 
     print(K22_itmx)
 
-The displayed output here gives the coupling coefficients for the modes ``n m -> n' m'`` as shown.
+The displayed output here gives the coupling coefficients for the modes ``n m -> n' m'``
+as shown.
 
 
-Mode mismatches during a simulation (``trace 64``)
-**************************************************
+Mode mismatches during a simulation ('trace 64')
+************************************************
 
-Obtaining mode mismatch values during a simulation can be achieved via the use of :class:`.ModeMismatchDetector`
-objects. Using our interferometer above, we can, for example, scan over the RoC of ITMX during a simulation
-and detect the corresponding mode mismatch which occurs from port 2 to port 4 of the beam splitter (due to
-the intersecting trace trees from ``cavXARM`` and ``cavYARM`` as this component):
+Obtaining mode mismatch values during a simulation can be achieved via the use of
+:class:`.ModeMismatchDetector` objects. Using our interferometer above, we can, for
+example, scan over the RoC of ITMX during a simulation and detect the corresponding mode
+mismatch which occurs from port 2 to port 4 of the beam splitter (due to the
+intersecting trace trees from ``cavXARM`` and ``cavYARM`` as this component):
 
 .. jupyter-execute::
 
@@ -265,28 +277,30 @@ the intersecting trace trees from ``cavXARM`` and ``cavYARM`` as this component)
     out = IFO.run()
     out.plot(detectors=["mm_bs"]);
 
-The resulting plot shows the requested mode mismatch quantity as a function of the swept parameter. One can specify
-the plane to detect in via the ``direction`` argument of this detector, as described in :class:`.ModeMismatchDetector`.
+The resulting plot shows the requested mode mismatch quantity as a function of the swept
+parameter. One can specify the plane to detect in via the ``direction`` argument of this
+detector, as described in :class:`.ModeMismatchDetector`.
 
 
-Nodes found during the beam tracing (``trace 128``)
-***************************************************
+Nodes found during the beam tracing ('trace 128')
+*************************************************
 
-This option was already essentially covered by the beam trace solution printing section earlier, however
-one can also access the underlying :class:`.TraceForest` structure of a model itself via the
-:attr:`.Model.trace_forest` attribute. You can print this to get a representation of how the beam traces
-are structured in the current model state:
+This option was already essentially covered by the beam trace solution printing section
+earlier, however one can also access the underlying :class:`.TraceForest` structure of a
+model itself via the :attr:`.Model.trace_forest` attribute. You can print this to get a
+representation of how the beam traces are structured in the current model state:
 
 .. jupyter-execute::
 
     print(IFO.trace_forest)
 
-This gives all of the trace trees (with the associated optical nodes) in the order in which beam traces
-will traverse them during the beam tracing algorithms.
+This gives all of the trace trees (with the associated optical nodes) in the order in
+which beam traces will traverse them during the beam tracing algorithms.
 
-One can easily change the priority of :class:`.TraceDependency` instances of the model and see how this
-is reflected in the new forest structure. For example, here we set ``cavYARM`` as the highest priority
-now such that this will be traced before ``cavXARM``:
+One can easily change the priority of :class:`.TraceDependency` instances of the model
+and see how this is reflected in the new forest structure. For example, here we set
+``cavYARM`` as the highest priority now such that this will be traced before
+``cavXARM``:
 
 .. jupyter-execute::
 
