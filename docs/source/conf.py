@@ -496,6 +496,7 @@ intersphinx_mapping = {
     "scipy": ("https://docs.scipy.org/doc/scipy/reference/", None),
     "matplotlib": ("https://matplotlib.org/", None),
     "networkx": ("https://networkx.org/documentation/stable/", None),
+    "pygments": ("https://pygments.org/", None),
 }
 
 # -- Options for todo extension ----------------------------------------------
