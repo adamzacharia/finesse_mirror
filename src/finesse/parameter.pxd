@@ -1,3 +1,5 @@
+cimport numpy as np
+
 cpdef enum ParameterState:
     Numeric = 1,
     Unresolved = 2,
@@ -9,6 +11,7 @@ cdef class Parameter:
     cdef:
         object __value
         double __cvalue
+        np.dtype __datatype
         str __units
         str __name
         str __full_name
