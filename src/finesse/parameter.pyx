@@ -444,7 +444,7 @@ cdef class Parameter:
             )
             self.__is_tunable = False
 
-        if is_symbol or is_callable:
+        if is_symbol or value is None or is_callable:
             self.__value = value # don't cast symbolics as we don't know what it will be
         elif self.__validator is None:
             # TODO: ddb this doesn't cast strings to right size
