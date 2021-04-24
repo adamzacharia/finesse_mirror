@@ -404,30 +404,33 @@ def doc_element_parameter_table(cls):
     import tabulate
     from IPython.core.display import HTML
     from functools import partial
+    from types import SimpleNamespace
+    # object counter to keep track of odd and even rows
+    i = SimpleNamespace()
+    i.current = -1
     
-    def my_html_row_with_attrs(celltag, cell_values, colwidths, colaligns):
+    def my_html_row_with_attrs(celltag, cell_values, colwidths, colaligns, **kwargs):
         alignment = { "left":    '',
                       "right":   ' style="text-align: right;"',
                       "center":  ' style="text-align: center;"',
                       "decimal": ' style="text-align: right;"' }
         values_with_attrs =\
-            ["<{0}{1} class=\"my-cell\">{2}</{0}>"
-                .format(celltag, alignment.get(a, ''), c)
-             for c, a in zip(cell_values, colaligns)]
-        return "<tr class=\"my-row\">" + \
+            ["<{0}{1}>{2}</{0}>".format(celltag, alignment.get(a, ''), c) for c, a in zip(cell_values, colaligns)]
+        kwargs['i'].current += 1
+        return f"<tr style=\"vertical-align: middle;\" class=\"row-{'even' if kwargs['i'].current % 2 else 'odd'}\">" + \
                 "".join(values_with_attrs).rstrip() + \
                 "</tr>"
     
     SphinxTable = tabulate.TableFormat(
-        lineabove=tabulate.Line("<table class=\"docutils align-default\">", "", "", ""),
-        linebelowheader=None,
+        lineabove=tabulate.Line("<table class=\"docutils align-default\"><thead>", "", "", ""),
+        linebelowheader=tabulate.Line("</thead>", "", "", ""),
         linebetweenrows=None,
         linebelow=tabulate.Line("</table>", "", "", ""),
-        headerrow=partial(my_html_row_with_attrs, "th"),
-        datarow=partial(my_html_row_with_attrs, "td"),
+        headerrow=partial(my_html_row_with_attrs, "th", i=i),
+        datarow=partial(my_html_row_with_attrs, "td", i=i),
         padding=0,
         with_header_hide=None
     )
     tbl = [(p.name, p.description, p.units, p.dtype.name, p.changeable_during_simulation) for p in finesse.element.ModelElement._param_dict[cls][::-1] ]
-    a = tabulate.tabulate(tbl, tablefmt=SphinxTable, headers=("Name", "Description", "Units", "Data type", "Changeable\nduring simualation"))
+    a = tabulate.tabulate(tbl, tablefmt=SphinxTable, headers=("Name", "Description", "Units", "Data type", "Changeable during simualation"))
     return HTML(a)
