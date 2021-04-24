@@ -290,7 +290,7 @@ cdef class Parameter:
     @is_tunable.setter
     def is_tunable(self, bint value):
         if not self.changeable_during_simulation:
-            raise Exception(f"The property {repr(self)} cannot be changed during a simulation")
+            raise Exception(f"The property {self.full_name} cannot be changed during a simulation")
         if self._locked:
             raise ParameterLocked()
         if len(self.external_setters) > 0:
