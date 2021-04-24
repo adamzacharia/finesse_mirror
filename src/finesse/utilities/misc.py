@@ -410,7 +410,7 @@ def doc_element_parameter_table(cls):
     i.current = -1
     
     def my_html_row_with_attrs(celltag, cell_values, colwidths, colaligns, **kwargs):
-        alignment = { "left":    '',
+        alignment = { "left":    ' style="text-align: left;"',
                       "right":   ' style="text-align: right;"',
                       "center":  ' style="text-align: center;"',
                       "decimal": ' style="text-align: right;"' }
@@ -421,6 +421,12 @@ def doc_element_parameter_table(cls):
                 "".join(values_with_attrs).rstrip() + \
                 "</tr>"
     
+    def process_changeable(pinfo):
+        if pinfo.changeable_during_simulation:
+            return "<div style='color:green;'>✓</div>"
+        else:
+            return "<div style='color:red;'>✗</div>"
+
     SphinxTable = tabulate.TableFormat(
         lineabove=tabulate.Line("<table class=\"docutils align-default\"><thead>", "", "", ""),
         linebelowheader=tabulate.Line("</thead>", "", "", ""),
@@ -431,6 +437,11 @@ def doc_element_parameter_table(cls):
         padding=0,
         with_header_hide=None
     )
-    tbl = [(p.name, p.description, p.units, p.dtype.name, p.changeable_during_simulation) for p in finesse.element.ModelElement._param_dict[cls][::-1] ]
-    a = tabulate.tabulate(tbl, tablefmt=SphinxTable, headers=("Name", "Description", "Units", "Data type", "Changeable during simualation"))
+    tbl = [(p.name, p.description, p.units, p.dtype.name, process_changeable(p)) for p in finesse.element.ModelElement._param_dict[cls][::-1]]
+    a = tabulate.tabulate(
+        tbl,
+        tablefmt=SphinxTable,
+        colalign=("left", "left", "center", "center", "center"),
+        headers=("Name", "Description", "Units", "Data type", "Can change during simualation")
+    )
     return HTML(a)
