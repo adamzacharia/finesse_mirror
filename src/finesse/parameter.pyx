@@ -20,7 +20,7 @@ c_reference = re.compile(r"([a-zA-Z][a-zA-Z0-9_]*).([a-zA-Z][a-zA-Z0-9_]*)")
 
 
 # Allowed datatypes for parameters
-allowed_datatypes = (np.float64, np.int64, np.str, np.bool_)
+allowed_datatypes = (np.float64, np.int64, np.str, np.bool_, float, int)
 
 
 # struct for storing float_parameter information on each element
@@ -199,7 +199,7 @@ cdef class Parameter:
         elif callable(self.__value):
             self.state = ParameterState.Unresolved
         else:
-            raise Exception(f"Unexpected parameter value '{self.__value}'")
+            raise Exception(f"Unexpected parameter value '{self.__value}' ({type(self.__value))}")
 
     @property
     def units(self):
@@ -411,6 +411,7 @@ cdef class Parameter:
         from finesse.element import ModelElement
         setting_fn = ModelElement._setters[type(self.owner)].get(self.name)
         cdef bint is_symbol = isinstance(value, Symbol)
+        cdef bint is_callable = isinstance(value, Resolving)
 
         if setting_fn is not None and not self.__resolving and not is_symbol:
             handle = setting_fn(self.owner)
@@ -443,14 +444,17 @@ cdef class Parameter:
             )
             self.__is_tunable = False
 
-        if self.__validator is None or not isinstance(value, numbers.Number):
+        if is_symbol or is_callable:
+            self.__value = value # don't cast symbolics as we don't know what it will be
+        elif self.__validator is None:
+            # TODO: ddb this doesn't cast strings to right size
             self.__value = self.datatype.type(value)
         else:
             self.__value = self.datatype.type(self.__validator(self.owner, value))
 
         # Correspondingly set the low-level __cvalue as long as value
         # is valid and not in an unresolved state
-        if value is not None and not isinstance(value, Resolving):
+        if value is not None and not is_callable:
             try:
                 self.__cvalue = self.datatype.type(value)
             # Return of self.eval is allowed to be None, unfortunately, so
