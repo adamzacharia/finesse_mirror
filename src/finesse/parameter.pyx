@@ -19,6 +19,10 @@ LOGGER = logging.getLogger(__name__)
 c_reference = re.compile(r"([a-zA-Z][a-zA-Z0-9_]*).([a-zA-Z][a-zA-Z0-9_]*)")
 
 
+# Allowed datatypes for parameters
+allowed_datatypes = (np.float64, np.int64, np.str, np.bool_)
+
+
 # struct for storing float_parameter information on each element
 ParameterInfo = namedtuple(
     "ParameterInfo", (
@@ -123,7 +127,6 @@ class ParameterRef(Symbol):
 cdef class Parameter:
     def __init__(self, parameter_info, component):
         from finesse.element import ModelElement
-
         self.__value = None
         self.__cvalue = 0.0
 
@@ -187,7 +190,7 @@ cdef class Parameter:
         return new
 
     cdef __update_state(self):
-        if isinstance(self.__value, (float, int)):
+        if isinstance(self.__value, allowed_datatypes):
             self.state = ParameterState.Numeric
         elif self.__value is None:
             self.state = ParameterState.NONE
@@ -196,7 +199,7 @@ cdef class Parameter:
         elif callable(self.__value):
             self.state = ParameterState.Unresolved
         else:
-            raise Exception(f"Unexpected input '{self.__value}'")
+            raise Exception(f"Unexpected parameter value '{self.__value}'")
 
     @property
     def units(self):
@@ -402,7 +405,7 @@ cdef class Parameter:
 
     def _reset_cvalue(self):
         """Resets the C-level value. To be used in clean-up stage of an action."""
-        self.__cvalue = self.eval()
+        self.__cvalue = self.datatype.type(self.eval()) # cast to correct datatype
 
     cdef _set_value(self, value):
         from finesse.element import ModelElement
@@ -441,15 +444,15 @@ cdef class Parameter:
             self.__is_tunable = False
 
         if self.__validator is None or not isinstance(value, numbers.Number):
-            self.__value = value
+            self.__value = self.datatype.type(value)
         else:
-            self.__value = self.__validator(self.owner, value)
+            self.__value = self.datatype.type(self.__validator(self.owner, value))
 
         # Correspondingly set the low-level __cvalue as long as value
         # is valid and not in an unresolved state
         if value is not None and not isinstance(value, Resolving):
             try:
-                self.__cvalue = float(value)
+                self.__cvalue = self.datatype.type(value)
             # Return of self.eval is allowed to be None, unfortunately, so
             # take care of that here (any other type error would invariably
             # show up earlier than this anyway)
@@ -791,6 +794,9 @@ cdef object model_parameter(
     """Decorator to register a model parameter with a double datatype field in the class.
     This shouldn't be called by users. Use the [type]_parameter functions above instead.
     """
+    if dtype.type not in allowed_datatypes:
+        raise Exception(f"Data type {dtype.type} not allowed ({allowed_datatypes})")
+        
     if validate is None:
         vld = None
     else:
