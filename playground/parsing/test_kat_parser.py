@@ -101,12 +101,12 @@ class MirrorTestCase(KatParserTestCase):
 
 
 class BeamSplitterTestCase(KatParserTestCase):
-    def test_beam_splitter(self):
+    def test_beamsplitter(self):
         # R / T.
         self.reset()
         self.parser.parse("bs bs1 0.99 0.01 0 45 n1 n2 n3 n4")
         self.assertDictEqual(
-            self.parser.blocks[None]["beam_splitters"][0],
+            self.parser.blocks[None]["beamsplitters"][0],
             {
                 "name": "bs1",
                 "R": 0.99,
@@ -124,7 +124,7 @@ class BeamSplitterTestCase(KatParserTestCase):
         self.reset()
         self.parser.parse("bs1 bs1 0.01 0 0 45 n1 n2 n3 n4")
         self.assertDictEqual(
-            self.parser.blocks[None]["beam_splitters"][0],
+            self.parser.blocks[None]["beamsplitters"][0],
             {
                 "name": "bs1",
                 "R": None,
@@ -142,7 +142,7 @@ class BeamSplitterTestCase(KatParserTestCase):
         self.reset()
         self.parser.parse("bs2 bs1 0.99 0 0 45 n1 n2 n3 n4")
         self.assertDictEqual(
-            self.parser.blocks[None]["beam_splitters"][0],
+            self.parser.blocks[None]["beamsplitters"][0],
             {
                 "name": "bs1",
                 "R": 0.99,
@@ -159,11 +159,11 @@ class BeamSplitterTestCase(KatParserTestCase):
 
 
 class DirectionalBeamSplitterTestCase(KatParserTestCase):
-    def test_directional_beam_splitter(self):
+    def test_directional_beamsplitter(self):
         self.reset()
         self.parser.parse("dbs dbs1 n1 n2 n3 n4")
         self.assertDictEqual(
-            self.parser.blocks[None]["directional_beam_splitters"][0],
+            self.parser.blocks[None]["directional_beamsplitters"][0],
             {
                 "name": "dbs1",
                 "node1": "n1",

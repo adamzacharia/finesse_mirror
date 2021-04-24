@@ -291,7 +291,7 @@ class KatSpec(BaseSpec):
             {"setter": electronics.Amplifier, "getter": electronics.Amplifier},
         ),
         (
-            ("beam_splitter", "bs"),
+            ("beamsplitter", "bs"),
             {"setter": components.Beamsplitter, "getter": components.Beamsplitter},
         ),
         # Cavity's `build_last` flag is set because it implicitly depends on any nodes
@@ -315,7 +315,7 @@ class KatSpec(BaseSpec):
             },
         ),
         (
-            ("directional_beam_splitter", "dbs"),
+            ("directional_beamsplitter", "dbs"),
             {
                 "setter": components.DirectionalBeamsplitter,
                 "getter": components.DirectionalBeamsplitter,

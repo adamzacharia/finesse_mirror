@@ -15,7 +15,7 @@ below.
 
 Directional Beamsplitter
 ************************
-.. kat:element:: directional_beam_splitter
+.. kat:element:: directional_beamsplitter
 
 Isolator
 ********
