@@ -69,7 +69,9 @@ cdef class KnmMatrix:
         """Construct a KnmMatrix object from a pre-existing 2D array buffer.
 
         This method is useful for creating KnmMatrix objects from scattering matrix
-        data which have been computed externally (i.e. not via Finesse).
+        data which have been computed elsewhere. One of the most common use-cases
+        is when using :class:`.KnmDetector` objects in "matrix-mode"; see the documentation
+        of this class for an example.
 
         Parameters
         ----------

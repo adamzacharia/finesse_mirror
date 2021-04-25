@@ -4,6 +4,7 @@ used for building and manipulating interferometer systems."""
 from collections import OrderedDict, defaultdict
 from copy import deepcopy
 from dataclasses import dataclass
+import math
 from numbers import Number
 import weakref
 import numpy as np
@@ -58,11 +59,13 @@ def locked_when_built(func):
     @wraps(func)
     def wrapper(self, *args, **kwargs):
         if self.is_built:
-            raise Exception(f"Model has been built for a simulation, cannot use {func} here")
+            raise Exception(
+                f"Model has been built for a simulation, cannot use {func} here"
+            )
         return func(self, *args, **kwargs)
 
     return wrapper
-    
+
 
 LOGGER = logging.getLogger(__name__)
 
@@ -796,7 +799,7 @@ class Model:
             ads.append(ad)
 
         return ads
-    
+
     @property
     def phase_level(self):
         """An integer corresponding to the phase level given to the phase command of a
@@ -1974,11 +1977,10 @@ class Model:
             between."""
             items = []
             between = []
-            first_port_type = None
 
             for i, x in enumerate(args):
                 if type(x) is str:
-                    x = model.elements[x]
+                    x = self.elements[x]
 
                 if predicate(x):
                     items.append(x)
@@ -2705,6 +2707,9 @@ class Model:
         ----------
         table_fmt : str, optional
             Table format option to pass to tabulate.
+
+        kwargs : Keyword arguments
+            Arguments to pass to :meth:`Model.beam_trace`.
         """
         from tabulate import tabulate
 
@@ -2720,6 +2725,75 @@ class Model:
 
         tb = tabulate(table, headers, tablefmt=table_fmt)
         print(tb)
+
+    def compute_space_gouys(self, deg=True, **kwargs):
+        """Calculate the Gouy phases accumulated over each space.
+
+        If you want to display these phases in a nicely formatted
+        table then use :meth:`Model.print_space_gouys`.
+
+        Parameters
+        ----------
+        deg : bool, optional; default = True
+            Whether to convert each phase to degrees.
+
+        kwargs : Keyword arguments
+            Arguments to pass to :meth:`Model.beam_trace`.
+
+        Returns
+        -------
+        gouys : dict
+            A dictionary of `space: gouy` where `space` is a :class:`.Space`
+            object and `gouy` is another dict consisting of ``"x"`` and ``"y"``
+            keys mapping to the Gouy phase values for the tangential and
+            sagittal planes, respectively.
+        """
+        trace = self.beam_trace(store=False, **kwargs)
+
+        unity_scale = lambda x: x
+        scale_func = math.degrees if deg else unity_scale
+
+        gouys = {}
+        for space in self.spaces:
+            qx_p1o, qy_p1o = trace[space.p1.i]
+            qx_p2i, qy_p2i = trace[space.p2.o]
+
+            gouys[space] = {
+                "x": scale_func(abs(qx_p2i.gouy() - qx_p1o.gouy())),
+                "y": scale_func(abs(qy_p2i.gouy() - qy_p1o.gouy())),
+            }
+
+        return gouys
+
+    def print_space_gouys(self, table_fmt="fancy_grid", deg=True, **kwargs):
+        """Prints the space Gouy phases, as computed by
+        :meth:`Model.compute_space_gouys`, to an easily readable table.
+
+        Parameters
+        ----------
+        table_fmt : str, optional
+            Table format option to pass to tabulate.
+
+        deg : bool, optional; default = True
+            Whether to convert each phase to degrees.
+
+        kwargs : Keyword arguments
+            Arguments to pass to :meth:`Model.beam_trace`.
+        """
+        from tabulate import tabulate
+
+        units = "deg" if deg else "rad"
+        headers = ["Space", f"Gouy (x) [{units}]", f"Gouy (y) [{units}]"]
+        table = []
+
+        gouys = self.compute_space_gouys(deg=deg, **kwargs)
+        for space, gouy_d in gouys.items():
+            gouy_x = gouy_d.get("x", 0)
+            gouy_y = gouy_d.get("y", 0)
+
+            table.append([f"{space.name}", gouy_x, gouy_y])
+
+        print(tabulate(table, headers, tablefmt=table_fmt))
 
     @locked_when_built
     def create_mismatch(self, node, w0_mm=0, z_mm=0):

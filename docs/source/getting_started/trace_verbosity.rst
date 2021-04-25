@@ -21,7 +21,7 @@ Old ``trace`` option, n  New |Finesse| equivalent
 2                        Print the :meth:`.ModelElement.info_parameter_table` of :class:`.Cavity` objects.
 4                        See :meth:`.Model.print_mismatches`.
 8                        Display the :class:`.BeamTraceSolution` via printing return of :meth:`.Model.beam_trace`.
-16                       No direct equivalent yet.
+16                       See :meth:`.Model.print_space_gouys`.
 32                       Use :class:`.KnmDetector` objects.
 64                       Use :class:`.ModeMismatchDetector` objects.
 128                      Draw the :class:`.TraceForest` via printing :attr:`.Model.trace_forest`.
@@ -212,14 +212,36 @@ parameter at the laser output from our above ``trace``:
 Access Gouy phases for all spaces ('trace 16')
 **********************************************
 
-.. todo::
+One can print all the Gouy phases accumulated over each individual space, using
+the current state of the model, via:
 
-    Add a method to either the model for doing this, should be pretty easy really.
+.. jupyter-execute::
+
+    IFO.print_space_gouys()
+
+This shows each space in the model with the corresponding Gouy phases in both the
+tangential (x) and sagittal (y) planes. The values are in degrees by default, but
+can be switched to radians as shown by the parameter list of :meth:`.Model.print_space_gouys`.
+
+If you want to access the actual Gouy phase values themselves, you can use
+:meth:`.Model.compute_space_gouys`. For example, we can access just the Gouy phase
+accumulated over the space ``sy`` with:
+
+.. jupyter-execute::
+
+    gouys = IFO.compute_space_gouys()
+    print(gouys[IFO.spaces.sy])
 
 .. seealso::
 
     For tracking the accumulated Gouy phase over an arbitrary length sequence of spaces
     during a simulation, use the :class:`.Gouy` detector.
+
+    And for outside of a simulation, you can use :meth:`.Model.acc_gouy` to calculate
+    the Gouy phase accumulated over a given path. Another recommended method for doing
+    this (and much more at the same time) is :meth:`.Model.propagate_beam` which returns
+    a :class:`.PropagationSolution` containing methods and attributes for obtaining Gouy
+    phases accumulated over paths and sub-paths; along with many more useful features.
 
 Coupling coefficients of components ('trace 32')
 ************************************************
