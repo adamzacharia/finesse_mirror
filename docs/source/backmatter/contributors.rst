@@ -32,8 +32,8 @@ Core Finesse 3 development:
 .. only:: html
 
   .. cssclass:: avatar
-  .. figure:: /images/daniel.jpg 
-  
+  .. figure:: /images/daniel.jpg
+
 .. cssclass:: avatar-text
 **Daniel Brown**, University of Adelaide: project lead and programming lead
 
@@ -41,16 +41,16 @@ Core Finesse 3 development:
 .. only:: html
 
   .. cssclass:: avatar
-  .. figure:: /images/sam.jpg 
+  .. figure:: /images/sam.jpg
 
 .. cssclass:: avatar-text
-**Samuel Rowlinson**, University of Birmingham: developer with key contributions to the beam tracing, higher-order modes features, the sphinx documentation and ...
+**Samuel Rowlinson**, University of Birmingham: developer with key contributions to the beam tracing, higher-order modes features, integration with Cython, the code structure and design, and the sphinx documentation.
 
 
 .. only:: html
 
   .. cssclass:: avatar
-  .. figure:: /images/philip.jpg 
+  .. figure:: /images/philip.jpg
 
 .. cssclass:: avatar-text
 **Philip Jones**, University of Birmingham: developer with key contributions to implementing quantum noise and signal and noise features, the legacy parser and ...
@@ -58,7 +58,7 @@ Core Finesse 3 development:
 .. only:: html
 
   .. cssclass:: avatar
-  .. figure:: /images/sean.jpg 
+  .. figure:: /images/sean.jpg
 
 .. cssclass:: avatar-text
 **Sean Leavey**, Albert-Einstein-Institute Hannover: developer with key contributions to the parser, the new kat script syntax, test suite, continuous integration tooling, the code structure and design and ...
