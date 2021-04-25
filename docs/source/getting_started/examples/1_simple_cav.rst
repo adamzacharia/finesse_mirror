@@ -52,7 +52,7 @@ code:
         s CAV m1.p2 m2.p1 L=1
 
         # End mirror of cavity.
-        m m2 R=0.99 T=0.01
+        m m2 R=0.991 T=0.009
 
         # Power detectors on reflection, circulation and transmission.
         pd refl m1.p1.o
@@ -68,7 +68,7 @@ Firstly, we call :func:`~.configure` with ``plotting=True``. This sets up some d
 for plotting styles, such as line colours and font size. Next, we create a new
 :class:`~.Model`, and then parse our KatScript (see :ref:`syntax` for more details on
 the syntax used). This creates a model of a Fabry-Perot cavity with a length of 1 metre
-and equal reflectivities on both the input mirror and end mirror. The input laser power
+and nerly equal reflectivities on both the input mirror and end mirror. The input laser power
 is set to 1 W.
 
 The last line isn't part of the model, but defines an :class:`~.Action` that will
