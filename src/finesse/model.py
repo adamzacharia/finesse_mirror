@@ -1175,9 +1175,6 @@ class Model:
             LOGGER.info("Looking up {}".format(obj))
             obj = self.elements[obj]
         if isinstance(obj, ModelElement):
-            if self.is_built:
-                raise Exception("Matrix has been built")
-
             if obj in self.__components:
                 if isinstance(obj, Space):
                     raise NotImplementedError()
@@ -1372,9 +1369,6 @@ class Model:
                 self.add(o)
             return
 
-        if self.is_built:
-            raise Exception("Matrix has been built")
-
         try:
             if obj._model is not None:
                 raise Exception(
@@ -1568,8 +1562,6 @@ class Model:
 
     @locked_when_built
     def __add_node_to_graph(self, node, owner):
-        if self.is_built:
-            raise Exception("Matrix has been built")
 
         if not self.network.has_node(node.full_name):
             ref = node.full_name
@@ -1591,8 +1583,6 @@ class Model:
 
     @locked_when_built
     def __add_connection_to_graph(self, name, From, To, owner):
-        if self.is_built:
-            raise Exception("Matrix has been built")
 
         for _ in [From, To]:
             if not self.network.has_node(_.full_name):
@@ -2039,11 +2029,6 @@ class Model:
             `portB` are already connected or either of `portA` or
             `portB` are not valid options at the specified component(s).
         """
-        if self.is_built:
-            raise Exception(
-                "Matrix has already been built, you must finish"
-                "the simulation before altering its layout."
-            )
         ports = [None, None]
 
         for item in [A, B]:
@@ -2362,6 +2347,7 @@ class Model:
                     "coupling coefficients but the HG00 mode is not included!"
                 )
 
+    @locked_when_built
     def _build(self, frequencies=None):
         """
         NOTE: Consider using :function:`finesse.model.Model.built()`
@@ -2402,9 +2388,6 @@ class Model:
             If the model is in a built state already. It must be destroyed
             first before it can be built again.
         """
-        if self.is_built:
-            raise Exception("Model has already been built")
-
         if frequencies:
             raise NotImplementedError("Custom frequencies not implemented yet")
 
@@ -2431,11 +2414,9 @@ class Model:
 
         return CarrierSignalMatrixSimulation(self, "sim", needs_matrix=needs_matrix)
 
+    @locked_when_built
     @contextmanager
     def built(self):
-        if self.is_built:
-            raise Exception("Model has already been built")
-
         sim = self._build()
 
         try:
