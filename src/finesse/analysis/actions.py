@@ -474,7 +474,7 @@ class Sweep(Action):
                     )
 
         if any((not p.changeable_during_simulation for p in params)): 
-            raise Exception(f"The property {repr(p)} cannot be changed during a simulation")
+            raise Exception(f"The property {p.full_name} cannot be changed during a simulation")
 
         memo["changing_parameters"].extend(self.parameters)
         if self.pre_step:

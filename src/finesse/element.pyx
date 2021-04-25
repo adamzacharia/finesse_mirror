@@ -51,16 +51,9 @@ class ModelElement:
         # for this instance of the object
         for pinfo in instance._param_dict[cls]:
             if pinfo.is_geometric:
-                p = GeometricParameter(
-                    pinfo.name, pinfo.description,
-                    pinfo.units, instance,
-                    pinfo.changeable_during_simulation
-                )
+                p = GeometricParameter(pinfo, instance)
             else:
-                p = Parameter(pinfo.name, pinfo.description,
-                        pinfo.units, instance,
-                        pinfo.changeable_during_simulation
-                    )
+                p = Parameter(pinfo, instance)
             setattr(instance, f"__param_{pinfo.name}", p)
             instance._params.append(p)
 

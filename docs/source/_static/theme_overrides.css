@@ -26,14 +26,14 @@
     --link-color-visited: #298093;
     --classref-badge-text-color: hsl(0, 0%, 45%);
 
-    --hr-color: #e1e4e5;
-    --table-row-odd-background-color: #f3f6f6;
-    --code-background-color: #f0f0f0;
-    --code-border-color: #e1e4e5;
+    --hr-color: #e1e4e5 !important;
+    --table-row-odd-background-color: #efefef !important;
+    --code-background-color: #f0f0f0 !important;
+    --code-border-color: #e1e4e5 !important;
     --code-literal-background-color: #f8f8f8 !important;
     --code-literal-color: #c01919 !important;
-    --input-background-color: #fcfcfc;
-    --input-focus-border-color: #5f8cff;
+    --input-background-color: #fcfcfc !important;
+    --input-focus-border-color: #5f8cff !important;
 
     --search-input-background-color: #e6eef3; /* derived from --input-background-color */
     --search-match-color: #2c6b96; /* derived from --link-color */
@@ -80,8 +80,6 @@
     --kat-element-left-color:  #000000;
     --kat-element-left-background:  #393E43;
 
-    --table-odd-background: #f3f6f6;
-
     --kbd-background-color: #fafbfc;
     --kbd-outline-color: #d1d5da;
     --kbd-shadow-color: #b0b7bf;
@@ -125,14 +123,14 @@
         --link-color-visited: #3097AD;
         --classref-badge-text-color: hsl(0, 0%, 70%);
 
-        --hr-color: #555;
-        --table-row-odd-background-color: #3b3e41;
-        --code-background-color: #292C30;
-        --code-border-color: #505356;
+        --hr-color: #555 !important;
+        --table-row-odd-background-color: #393E43 !important;
+        --code-background-color: #292C30 !important;
+        --code-border-color: #505356 !important;
         --code-literal-background-color: #292C30 !important;
         --code-literal-color: #fcc !important;
-        --input-background-color: #333537;
-        --input-focus-border-color: #5f8cff;
+        --input-background-color: #333537 !important;
+        --input-focus-border-color: #5f8cff !important;
 
         --search-input-background-color: #43464a; /* derived from --input-background-color */
         --search-match-color: #52b4ff; /* derived from --link-color */
@@ -184,8 +182,6 @@
         --kat-element-border-color: #F36F63;
         --kat-element-left-color:  #9CDAD9;
         --kat-element-left-background:  #393E43;
-
-        --table-odd-background: #393E43;
 
         --kbd-background-color: #595b5d;
         --kbd-outline-color: #3d4144;
@@ -470,7 +466,29 @@ footer,
     }
 }
 
-/* table display tweaks removed */
+/* Table display tweaks */
+
+.rst-content table.docutils,
+.wy-table-bordered-all td,
+.rst-content table.docutils td,
+.wy-table thead th,
+.rst-content table.docutils thead th,
+.rst-content table.field-list thead th {
+    border-color: var(--code-border-color);
+}
+
+.wy-table-odd td,
+.wy-table-striped tr:nth-child(2n-1) td,
+.rst-content table.docutils:not(.field-list) tr:nth-child(2n-1) td {
+    background-color: var(--table-row-odd-background-color);
+}
+
+/* Override table no-wrap */
+/* The first column cells are not verbose, no need to wrap them */
+.wy-table-responsive table td:not(:nth-child(1)),
+.wy-table-responsive table th:not(:nth-child(1)) {
+    white-space: normal;
+}
 
 /* Code display tweaks */
 
@@ -480,7 +498,6 @@ footer,
     background-color: var(--code-background-color) !important;
 /*    border: 1px solid var(--code-border-color);*/
 }
-
 
 code,
 .rst-content tt,
@@ -953,17 +970,6 @@ code,
     background-color: var(--navbar-scrollbar-active-color);
 }
 
-
-/* table rows */
-
-.rst-content table.docutils:not(.field-list) tr:nth-child(2n-1) td, 
-.wy-table-backed, 
-.wy-table-odd td, 
-.wy-table-striped tr:nth-child(2n-1) td {
-    background-color: var( --table-odd-background);
-}
-
-
 /* override table width restrictions as found on https://github.com/getpelican/pelican/issues/1311 */
 /* !important prevents the common CSS stylesheets from
 overriding this as on RTD they are loaded after this stylesheet */
@@ -978,7 +984,6 @@ overriding this as on RTD they are loaded after this stylesheet */
         overflow: visible !important;
     }
 }
-
 
 .wy-breadcrumbs code.literal,
 code:not(.docutils).literal {
@@ -1027,12 +1032,12 @@ code.literal {
 
 /* adding white background to images by default */
 .wy-nav-content div:not(.nobg):not(.avatar) > img {
-    background-color: white;
+    background-color: white !important;
     padding: 5px;
 }
 
 .rst-content div.figure:not(.nobg):not(.avatar) img {
-    background-color: white;
+    background-color: white !important;
     padding: 5px;
 }
 

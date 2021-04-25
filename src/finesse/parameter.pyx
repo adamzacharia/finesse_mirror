@@ -19,6 +19,10 @@ LOGGER = logging.getLogger(__name__)
 c_reference = re.compile(r"([a-zA-Z][a-zA-Z0-9_]*).([a-zA-Z][a-zA-Z0-9_]*)")
 
 
+# Allowed datatypes for parameters
+allowed_datatypes = (np.float64, np.int64, np.str, np.bool_, float, int)
+
+
 # struct for storing float_parameter information on each element
 ParameterInfo = namedtuple(
     "ParameterInfo", (
@@ -121,19 +125,19 @@ class ParameterRef(Symbol):
 
 
 cdef class Parameter:
-    def __init__(self, name, description, units, component, changeable_during_simulation):
+    def __init__(self, parameter_info, component):
         from finesse.element import ModelElement
-
         self.__value = None
         self.__cvalue = 0.0
 
-        self.__units = units
-        self.__name = name
-        self.__full_name = f"{component.name}.{name}"
-        self.__description = description
+        self.__units = parameter_info.units
+        self.__name = parameter_info.name
+        self.__datatype = parameter_info.dtype
+        self.__full_name = f"{component.name}.{parameter_info.name}"
+        self.__description = parameter_info.description
         self.__component = weakref.ref(component)
         self.__component_type = type(component)
-        self.__changeable_during_simulation = changeable_during_simulation
+        self.__changeable_during_simulation = parameter_info.changeable_during_simulation
         self._locked = False
         self.external_setters = []
         self.__is_tunable = False
@@ -145,6 +149,7 @@ cdef class Parameter:
     cdef __cdeepcopy__(self, Parameter new, dict memo):
         new.__units = self.__units
         new.__name = self.__name
+        new.__datatype = self.__datatype
         new.__full_name = self.__full_name
         new.__description = self.__description
         new._locked = self._locked
@@ -185,7 +190,7 @@ cdef class Parameter:
         return new
 
     cdef __update_state(self):
-        if isinstance(self.__value, (float, int)):
+        if isinstance(self.__value, allowed_datatypes):
             self.state = ParameterState.Numeric
         elif self.__value is None:
             self.state = ParameterState.NONE
@@ -194,7 +199,7 @@ cdef class Parameter:
         elif callable(self.__value):
             self.state = ParameterState.Unresolved
         else:
-            raise Exception(f"Unexpected input '{self.__value}'")
+            raise Exception(f"Unexpected parameter value '{self.__value}' ({type(self.__value))}")
 
     @property
     def units(self):
@@ -205,6 +210,11 @@ cdef class Parameter:
     @property
     def name(self):
         return self.__name
+
+    @property
+    def datatype(self):
+        """The underlying C datatype of this parameter"""
+        return self.__datatype
 
     @property
     def component(self):
@@ -283,7 +293,7 @@ cdef class Parameter:
     @is_tunable.setter
     def is_tunable(self, bint value):
         if not self.changeable_during_simulation:
-            raise Exception(f"The property {repr(self)} cannot be changed during a simulation")
+            raise Exception(f"The property {self.full_name} cannot be changed during a simulation")
         if self._locked:
             raise ParameterLocked()
         if len(self.external_setters) > 0:
@@ -395,12 +405,13 @@ cdef class Parameter:
 
     def _reset_cvalue(self):
         """Resets the C-level value. To be used in clean-up stage of an action."""
-        self.__cvalue = self.eval()
+        self.__cvalue = self.datatype.type(self.eval()) # cast to correct datatype
 
     cdef _set_value(self, value):
         from finesse.element import ModelElement
         setting_fn = ModelElement._setters[type(self.owner)].get(self.name)
         cdef bint is_symbol = isinstance(value, Symbol)
+        cdef bint is_callable = isinstance(value, Resolving)
 
         if setting_fn is not None and not self.__resolving and not is_symbol:
             handle = setting_fn(self.owner)
@@ -433,16 +444,19 @@ cdef class Parameter:
             )
             self.__is_tunable = False
 
-        if self.__validator is None or not isinstance(value, numbers.Number):
-            self.__value = value
+        if is_symbol or value is None or is_callable:
+            self.__value = value # don't cast symbolics as we don't know what it will be
+        elif self.__validator is None:
+            # TODO: ddb this doesn't cast strings to right size
+            self.__value = self.datatype.type(value)
         else:
-            self.__value = self.__validator(self.owner, value)
+            self.__value = self.datatype.type(self.__validator(self.owner, value))
 
         # Correspondingly set the low-level __cvalue as long as value
         # is valid and not in an unresolved state
-        if value is not None and not isinstance(value, Resolving):
+        if value is not None and not is_callable:
             try:
-                self.__cvalue = float(value)
+                self.__cvalue = self.datatype.type(value)
             # Return of self.eval is allowed to be None, unfortunately, so
             # take care of that here (any other type error would invariably
             # show up earlier than this anyway)
@@ -589,11 +603,10 @@ cdef class GeometricParameter(Parameter):
     the ABCD matrix elements are updated in a much more efficient way via the connector
     workspaces.
     """
-    def __init__(self, name, description, units, component, changeable_during_simulation):
-        super().__init__(name, description, units, component, changeable_during_simulation)
+    def __init__(self, parameter_info, component):
+        super().__init__(parameter_info, component)
         self.is_geometric = True
-
-        self.is_nr = name == "nr"
+        self.is_nr = self.name == "nr"
 
     def __deepcopy__(self, memo):
         new = GeometricParameter.__new__(GeometricParameter)
@@ -766,12 +779,28 @@ def str_parameter(
     )
 
 
+def bool_parameter(
+    name, description, units=None, validate=None, setter=None,
+    is_default=False, is_geometric=False, changeable_during_simulation=True
+):
+    return model_parameter(
+        name, description, np.dtype(bool),
+        units=units, validate=validate, setter=setter,
+        is_default=is_default, is_geometric=is_geometric,
+        changeable_during_simulation=changeable_during_simulation
+    )
+
+
 cdef object model_parameter(
     name, description, dtype, units, validate, setter,
     is_default, is_geometric, changeable_during_simulation
 ):
     """Decorator to register a model parameter with a double datatype field in the class.
+    This shouldn't be called by users. Use the [type]_parameter functions above instead.
     """
+    if dtype.type not in allowed_datatypes:
+        raise Exception(f"Data type {dtype.type} not allowed ({allowed_datatypes})")
+        
     if validate is None:
         vld = None
     else:
@@ -791,10 +820,10 @@ cdef object model_parameter(
             lambda x: getattr(x, f"__param_{name}").locked,
             doc=description
         )
-        
         cls._param_dict[cls].append(
             ParameterInfo(
-                name, description, dtype, units, is_geometric, changeable_during_simulation)
+                name, description, dtype, units, is_geometric, changeable_during_simulation
+            )
         )
         cls._validators[cls][name] = vld
         cls._setters[cls][name] = st
