@@ -10,6 +10,7 @@ import numpy as np
 import networkx as nx
 import logging
 from contextlib import contextmanager
+from functools import wraps
 
 from finesse.config import config_instance
 from finesse.constants import values as constants
@@ -52,6 +53,16 @@ from finesse.utilities.components import refractive_index
 from finesse.utilities.homs import make_modes, insert_modes, remove_modes
 from finesse.frequency import Fsig
 
+
+def locked_when_built(func):
+    @wraps(func)
+    def wrapper(self, *args, **kwargs):
+        if self.is_built:
+            raise Exception(f"Model has been built for a simulation, cannot use {func} here")
+        return func(self, *args, **kwargs)
+
+    return wrapper
+    
 
 LOGGER = logging.getLogger(__name__)
 
@@ -401,6 +412,7 @@ class Model:
         return self.__analysis
 
     @analysis.setter
+    @locked_when_built
     def analysis(self, action):
         self.__analysis = action
 
@@ -530,6 +542,7 @@ class Model:
         return self.__lambda0
 
     @lambda0.setter
+    @locked_when_built
     def lambda0(self, value):
         self.__lambda0 = float(value)
 
@@ -556,6 +569,7 @@ class Model:
         return self.__epsilon
 
     @epsilon.setter
+    @locked_when_built
     def epsilon(self, value):
         self.__epsilon = value
 
@@ -587,6 +601,7 @@ class Model:
         return self.__homs.copy()
 
     @homs.setter
+    @locked_when_built
     def homs(self, value):
         self.select_modes(value)
 
@@ -603,6 +618,7 @@ class Model:
         """
         return self.__homs_map
 
+    @locked_when_built
     def __update_homs_map(self):
         self.__homs_map.clear()
         for i, (n, m) in enumerate(self.__homs):
@@ -614,6 +630,7 @@ class Model:
             if isinstance(det, detectors.CustomPD):
                 det.construct_beats()
 
+    @locked_when_built
     def include_modes(self, modes):
         """Inserts the mode indices in `modes` into the :attr:`.Model.homs` array at the
         correct (sorted) position(s).
@@ -633,6 +650,7 @@ class Model:
         self.__update_homs_map()
         self.__mode_setting["include"] = modes
 
+    @locked_when_built
     def remove_modes(self, modes):
         """Removes the mode indices in `modes` from the :attr:`.Model.homs` array.
 
@@ -646,12 +664,14 @@ class Model:
         self.__update_homs_map()
         self.__mode_setting["remove"] = modes
 
+    @locked_when_built
     def switch_off_homs(self):
         """Turns off HOMs, switching the model to a plane wave basis."""
         LOGGER.info("Turning off HOMs --> switching model to plane wave.")
         self.__homs = np.zeros(1, dtype=(np.intc, 2))
         self.__spatial_type = SpatialType.PLANE
 
+    @locked_when_built
     def select_modes(self, modes=None, maxtem=None, include=None, remove=None):
         """Select the HOM indices to include in the model.
 
@@ -747,6 +767,7 @@ class Model:
             self.__mode_setting["include"] = include
             self.__mode_setting["remove"] = remove
 
+    @locked_when_built
     def add_all_ad(self, node, f=0):
         """Adds amplitude detectors at the specified `node` and frequency `f` for all
         Higher Order Modes in the model.
@@ -775,7 +796,7 @@ class Model:
             ads.append(ad)
 
         return ads
-
+    
     @property
     def phase_level(self):
         """An integer corresponding to the phase level given to the phase command of a
@@ -792,6 +813,7 @@ class Model:
             lvl += 2
         return lvl
 
+    @locked_when_built
     @phase_level.setter
     def phase_level(self, value):
         if value == 0:
@@ -1074,6 +1096,7 @@ class Model:
         return self.__sim_retrace
 
     @retrace.setter
+    @locked_when_built
     def retrace(self, value):
         self.__sim_retrace = bool(value)
 
@@ -1101,6 +1124,7 @@ class Model:
         """
         return self.__last_trace
 
+    @locked_when_built
     def tag_node(self, node, tag):
         """Tag a node with a unique name.
 
@@ -1127,6 +1151,7 @@ class Model:
         setattr(self, tag, node)
         self._freeze()
 
+    @locked_when_built
     def remove(self, obj):
         """Removes an object from the model.
 
@@ -1322,6 +1347,7 @@ class Model:
 
         raise ModelAttributeError(attrs)
 
+    @locked_when_built
     def add(self, obj):
         """Adds an element (or sequence of elements) to the model - these can be
         :class:`.ModelElement` sub-class instances.
@@ -1540,6 +1566,7 @@ class Model:
         # when adding an object which can change the forest structure
         self._rebuild_trace_forest = isinstance(obj, (Connector, TraceDependency))
 
+    @locked_when_built
     def __add_node_to_graph(self, node, owner):
         if self.is_built:
             raise Exception("Matrix has been built")
@@ -1562,6 +1589,7 @@ class Model:
         elif not owner._borrows_nodes and node.type == NodeType.OPTICAL:
             raise Exception("Node {} already added".format(node))
 
+    @locked_when_built
     def __add_connection_to_graph(self, name, From, To, owner):
         if self.is_built:
             raise Exception("Matrix has been built")
@@ -1581,6 +1609,7 @@ class Model:
             coupling_type=owner.coupling_type(From, To),
         )
 
+    @locked_when_built
     def parse(self, text, spec=None):
         """Parses kat script and adds the resulting objects to the model.
 
@@ -1602,6 +1631,7 @@ class Model:
 
         parse(text, model=self, spec=spec)
 
+    @locked_when_built
     def parse_file(self, path, spec=None):
         """Parses kat script from a file and adds the resulting objects to the model.
 
@@ -1626,6 +1656,7 @@ class Model:
 
         parse_file(path, model=self, spec=spec)
 
+    @locked_when_built
     def parse_legacy(self, text):
         """Parses legacy (Finesse 2) kat script and adds the resulting objects to the
         model.
@@ -1645,6 +1676,7 @@ class Model:
 
         parse_legacy(text, model=self)
 
+    @locked_when_built
     def parse_legacy_file(self, path):
         """Parses legacy (Finesse 2) kat script from a file and adds the resulting
         objects to the model.
@@ -1692,6 +1724,7 @@ class Model:
 
         return unparse_file(path, self)
 
+    @locked_when_built
     def merge(
         self, other, from_comp, from_port, to_comp, to_port, name=None, L=0, nr=1
     ):
@@ -1756,6 +1789,7 @@ class Model:
         self.connect(from_comp, from_port, to_comp, to_port, name=name, L=L, nr=nr)
         self._freeze()
 
+    @locked_when_built
     def add_frequency(self, freq):
         """Add a source frequency to the model description.
 
@@ -1775,6 +1809,7 @@ class Model:
         else:
             return None
 
+    @locked_when_built
     def chain(self, *args, start=None, port=None):
         """Utility function for connecting multiple connectable objects in a sequential
         list together. Between each item the connection details can be specified, such
@@ -1932,6 +1967,7 @@ class Model:
         else:
             return connectors[1:]
 
+    @locked_when_built
     def link(self, *args):
         def grab_between(predicate, args):
             """Yields a pair of objects with any objects matching the predicate in
@@ -1959,6 +1995,7 @@ class Model:
         ):
             self.connect(*ports, *details)
 
+    @locked_when_built
     def connect(self, A, B, L=0, nr=1, *, delay=None, name=None, connector=None):
         """Connects two ports in a model together. The ports should be of the same type,
         e.g. both optical ports.
@@ -2208,6 +2245,7 @@ class Model:
         self.__is_built = False
         self._on_unbuild()  # fire event
 
+    @locked_when_built
     def run(self, return_state=False):
         """Runs the current analysis set for this model.
 
@@ -2683,6 +2721,7 @@ class Model:
         tb = tabulate(table, headers, tablefmt=table_fmt)
         print(tb)
 
+    @locked_when_built
     def create_mismatch(self, node, w0_mm=0, z_mm=0):
         """Sets the beam parameters such that a mismatch of the specified percentage
         magnitude (in terms of :math:`w_0` and :math:`z`) exists at the given `node`.
@@ -2741,6 +2780,7 @@ class Model:
 
         return self.__gauss_commands.get(node)
 
+    @locked_when_built
     def add_matched_gauss(self, node, name=None, priority=0, matched_to=None):
         """Adds a :class:`.Gauss` object mode matched to the model at the specified
         `node`. If `matched_to` is given then the Gauss object will be matched to this,
