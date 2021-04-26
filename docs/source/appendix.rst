@@ -6,9 +6,10 @@ Appendix
 ========
 
 .. toctree::
-    :maxdepth: 1
+    :titlesonly:
 
-    backmatter/contributors
+    backmatter/about
     backmatter/impact
+    backmatter/history
     backmatter/todo
     zbiblio/index

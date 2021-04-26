@@ -17,11 +17,11 @@ Mirror
 
 The coupling of light field amplitudes with a mirror under normal incidence can be described as follows: there are two coherent input fields, :math:`a_{1}` impinging on the mirror on the front and :math:`a_{2}` on the back surface. Two output fields leave the mirror, :math:`b_{1}` and :math:`b_{2}`.
 
-.. _fig_flat_surface_tuning:
-.. figure:: images/flat_surface_tuning.*
+.. _fig_flat_surface:
+.. figure:: images/flat_surface.*
    :align: center
 
-   Tuning of a mirror under normal incidence. The solid line is the reference untuned mirror, the dashed one is tuned mirror.
+   Schematic for two coherent beams falling on the front and back surface of a mirror, :math:`a_{1}` and :math:`a_{2}`,  along with the outcoming beams reflected off either surface, :math:`b_{1}` and :math:`b_{2}`.
 
 The following linear equations can be used to describe the coupling:
 
@@ -55,15 +55,15 @@ Phase jumps at the surface
 For a loss-less surface we can compute conditions for :math:`\rho` and :math:`\tau` from energy conservation:
 
 .. math::
-    |b_1|^{2} + |b_2|^{2} = |a_1|^{2} + |a_2|^{2}
+    |b_1|^{2} + |b_2|^{2} = a_1^{2} + a_2^{2}
 
 each term in the equation above is defined as:
 
 .. math::
-    |b_{1}|^{2} = r^{2} a_{1}^{2} + t^{2} a_{2}^{2} + 2rt a_{1} a_{2}
+    |b_{1}|^{2} = r^{2} a_{1}^{2} + t^{2} a_{2}^{2} + 2rt\, a_{1} a_{2}\,
     \cos(\tau-\rho_{1})\\
 
-    |b_{2}|^{2} = t^{2} a_{1}^{2} + r^{2} a_{2}^{2} + 2rt a_{1} a_{2}
+    |b_{2}|^{2} = t^{2} a_{1}^{2} + r^{2} a_{2}^{2} + 2rt\, a_{1} a_{2}\,
     \cos(\tau-\rho_{2})
 
 Energy conservation requires:
@@ -81,7 +81,7 @@ where :math:`N` is an integer. After some simple algebraic steps, we obtain:
 .. math::
     \tau = (2N+1)\frac{\pi}{2} + \frac{(\rho_{1}+\rho_{2})}{2}
 
-We arbitrarily set :math:`\rho_{1}=\rho_{2}=0` and :math:`N=0` and we follow this convention throughout this modelling. Thus:
+We arbitrarily set :math:`\rho_{1}=\rho_{2}=0` and :math:`N=0` and we will follow this convention throughout this modelling. Thus:
 
 .. math::
     \tau =\frac{\pi}{2}
@@ -103,6 +103,12 @@ A certain displacement results in different changes in the optical path for ligh
 .. math::
     \phi = \phi_{0} \frac{\omega}{\omega_{0}}
 
+.. _fig_flat_surface_tuning:
+.. figure:: images/flat_surface_tuning.*
+   :align: center
+
+   Tuning of a mirror under normal incidence. The solid line is the reference untuned mirror, the dashed one is tuned mirror.
+
 To account for the effect of tuning the mirror, we re-define the coupling coefficients as:
 
 .. math::
@@ -111,20 +117,20 @@ To account for the effect of tuning the mirror, we re-define the coupling coeffi
     M_{12} = M_{21} = te^{i(\tau+(n_{1}-n_{2})\phi)}
 
 
-Where :math:`n_{1}` and :math:`n_{2}` are the indices of refraction of the media on either side of the surface. The tuning of the mirror also induces a change in the optical path for a beam transmitted by the mirror.
+Where :math:`n_{1}` and :math:`n_{2}` are the indices of refraction of the media of either side of the surface. The tuning of the mirror also induces a change in the optical path for a beam transmitted by the mirror.
 
 Along the line of the previous derivation, we compute the conditions for :math:`\tau` from energy conservation:
 
 .. math::
-    |b_1|^{2} + |b_2|^{2} = |a_1|^{2} + |a_2|^{2}
+    |b_1|^{2} + |b_2|^{2} = a_1^{2} + a_2^{2}
 
 each term in the equation above is defined as:
 
 .. math::
-    |b_{1}|^{2} = r^{2} a_{1}^{2} + t^{2} a_{2}^{2} + 2rt a_{1} a_{2}
+    |b_{1}|^{2} = r^{2} a_{1}^{2} + t^{2} a_{2}^{2} + 2rt\, a_{1} a_{2}\,
     \cos(\tau-\rho_{1}-2n_{1}\phi+(n_{1}-n_{2})\phi)\\
 
-    |b_{2}|^{2} = t^{2} a_{1}^{2} + r^{2} a_{2}^{2} + 2rt a_{1} a_{2}
+    |b_{2}|^{2} = t^{2} a_{1}^{2} + r^{2} a_{2}^{2} + 2rt\, a_{1} a_{2}\,
     \cos(\tau-\rho_{2}+2n_{2}\phi+(n_{1}-n_{2})\phi)
 
 
@@ -147,43 +153,56 @@ After some simple algebraic steps, we obtain:
 Thus, the total phase gain for a beam transmitted by the mirror in the case of tuning is given by:
 
 .. math::
-    \arg(M_{12}) = \arg(M_{21}) = \frac{\pi}{2}+(n_{1}-n_{2})\phi = \frac{\pi}{2}+(n_{1}-n_{2}) \phi_{0}\frac{\omega}{\omega_{0}}
+    \arg(M_{12}) = \arg(M_{21}) = \frac{\pi}{2}+(n_{1}-n_{2})\phi
 
 which is a function of tuning.
 
 Beam splitter
 #############
 
-A beam splitter is similar to a mirror except for the extra parameter :math:`\alpha` which indicates the tilt angle relative to the incoming beams. We assume that :math:`n_{1}>n_{2}`.
+A beam splitter is similar to a mirror except for the extra parameter :math:`\alpha` which indicates the tilt angle relative to the incoming beams.
 
-Transmitted beams
-*****************
+Reflection
+**********
 
-.. _fig_flat_surface_tilted_tuning:
-.. figure:: images/flat_surface_tilted_ReflLeft2Right.*
-.. figure:: images/flat_surface_tilted_ReflRight2Left.*
+.. _fig_flat_surface_tilted_Refl:
+.. figure:: images/flat_surface_tilted_Refl.*
    :align: center
 
    Beams reflected off the front surface (left) and back surface (right) of beam splitter. The solid lines schematise the untuned case, the dashed ones are for the tuned case.
 
+We define the following geometrical quantities as:
+
+.. math::
+    a = \frac{x}{\cos(\alpha)}\\[10pt]
+    
+    b = a\cos(2\alpha)
+
 The change in the optical path due to tuning for a beam reflected off the beam splitter is:
 
 .. math::
-    |a + b| = 2 n_{i}\phi \cos{\alpha}
+    \left(\frac{\omega}{\omega_{0}}k_{0}\right)\, n_{i}|a + b| = 2 n_{i}\phi \cos{\alpha}
 
 Front to back transmission
 **************************
 
-.. _fig_flat_surface_tilted_tuning:
+.. _fig_flat_surface_tilted_TrasLeft2Right:
 .. figure:: images/flat_surface_tilted_TrasLeft2Right.*
    :align: center
 
    Beams transmitted from the front to back surface of a beam splitter. The solid lines schematise the untuned case, the dashed ones are for the tuned case.
 
-The change in the optical path for a beam transmitted from the front to back surface is:
+We define the following geometrical quantities as:
 
 .. math::
-     \varphi = a - b = n_{1}\frac{\phi}{\cos(\alpha)} - n_{2}\frac{\phi}{\cos(\alpha-\beta)}
+    b = \frac{x}{\cos(\alpha)}\\[10pt]
+
+    a = b\cos(\alpha-\beta) = \frac{x}{\cos(\alpha)}\cos(\alpha-\beta)
+
+Thus, the change in the optical path for a beam transmitted from the front to back surface is:
+
+.. math::
+     \varphi = \left(\frac{\omega}{\omega_{0}}k_{0}\right)\, [n_{1}b - n_{2}a] = \frac{\phi}{\cos(\alpha)}[n_{1}-n_{2}\cos(\alpha-\beta)]
 
 where :math:`\beta` is given by the Snell's law:
 
@@ -193,17 +212,23 @@ where :math:`\beta` is given by the Snell's law:
 Back to front transmission
 **************************
 
-.. _fig_flat_surface_tilted_tuning:
+.. _flat_surface_tilted_TrasRight2Left:
 .. figure:: images/flat_surface_tilted_TrasRight2Left.*
    :align: center
 
    Beams transmitted from the back to front surface of a beam splitter. The solid lines schematise the untuned case, the dashed ones are for the tuned case.
 
+We define the following geometrical quantities as:
+
+.. math::
+    a = \frac{x}{\cos(\alpha)}\\[10pt]
+
+    b = a\cos(\alpha-\beta') = \frac{x}{\cos(\alpha)}\cos(\alpha-\beta')
+
 The change in the optical path for a beam transmitted from the back to front surface is:
 
 .. math::
-     \varphi'= a - b - c = n_{1}\frac{\phi}{\cos(\beta')} - n_{2}\frac{\phi}{\cos(\alpha)} - n_{1}(a\sin(\beta')-b\sin(\alpha))\sin(\beta')\\
-      = n_{1}\frac{\phi}{\cos(\beta')} - n_{2}\frac{\phi}{\cos(\alpha)} - n_{1}\phi\sin(\beta')(\tan(\beta')-\tan(\alpha))
+     \varphi' = \left(\frac{\omega}{\omega_{0}}k_{0}\right)\, [n_{1}b - n_{2}a] = \frac{\phi}{\cos(\alpha)}[n_{1}\cos(\alpha-\beta') - n_{2}]
 
 where :math:`\beta'` is given by:
 
@@ -212,29 +237,29 @@ where :math:`\beta'` is given by:
 
 **********
 
-As for the previous section we describe the coupling of light field amplitudes with a beam splitter using two coherent input fields, :math:`a_{1}` impinging on the mirror on the front and :math:`a_{2}` on the back surface. Two output fields leave the beam splitter, :math:`b_{1}` and :math:`b_{2}`.
+As in the previous section, we describe the coupling of light field amplitudes with a beam splitter using two coherent input fields, :math:`a_{1}` impinging on the mirror on the front and :math:`a_{2}` on the back surface. Two output fields leave the beam splitter, :math:`b_{1}` and :math:`b_{2}`.
 
 We define the coupling coefficients as:
 
 .. math::
     M_{11} = r e^{2in_{1}\phi\cos{\alpha}}\\
     M_{22} = r e^{-2in_{2}\phi\cos{\alpha}}\\
-    M_{12} = te^{i(\tau+\varphi)}
+    M_{12} = te^{i(\tau+\varphi)}\\
     M_{21} = te^{i(\tau+\varphi')}
 
 As energy must be conserved:
 
 .. math::
-    |b_{1}|^{2} + |b_{2}|^{2} = |a_{1}|^{2} + |a_{2}|^{2}
+    |b_{1}|^{2} + |b_{2}|^{2} = a_{1}^{2} + a_{2}^{2}
 
 each term in the equation up above is defined as:
 
 .. math::
-    |b_{1}|^{2} = r^{2}a_{1}^{2} + t^{2}a_{2}^{2} + 2rt a_{1}
-    a_{2}\cos(\tau+\varphi - 2n_{1}\phi\cos{\alpha})\\
+    |b_{1}|^{2} = r^{2}a_{1}^{2} + t^{2}a_{2}^{2} + 2rt\, a_{1}
+    a_{2} \,\cos(\tau+\varphi-2n_{1}\phi\cos{\alpha})\\
 
-    |b_{2}|^{2} = t^{2} a_{1}^{2} + r^{2} a_{2}^{2} + 2rt a_{1} a_{2}
-    \cos(\tau+\varphi' + 2n_{2}\phi\cos{\alpha})
+    |b_{2}|^{2} = t^{2} a_{1}^{2} + r^{2} a_{2}^{2} + 2rt\, a_{1} a_{2}\,
+    \cos(\tau+\varphi'+2n_{2}\phi\cos{\alpha})
 
 Conservation of energy requires the following:
 
@@ -259,8 +284,7 @@ Thus, the total phase gain for a beam transmitted by the mirror in the case of t
 
     \arg(M_{21}) = \frac{\pi}{2} - \frac{\varphi-\varphi'}{2} + \phi\cos(\alpha)(n_{1}-n_{2})\\
 
-In the case that :math:`n_{1}<n_{2}`:
+where:
 
 .. math::
-    \arg(M_{12}) \rightarrow \arg(M_{21}) \\
-    \arg(M_{21}) \rightarrow \arg(M_{12})
+    \frac{\varphi-\varphi'}{2} = \frac{1}{2} \frac{\phi}{\cos(\alpha)}[n_{1}(1-\cos(\alpha-\beta)) + n_{2}(1-\cos(\alpha-\beta'))]
