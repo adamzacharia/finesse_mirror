@@ -158,7 +158,12 @@ class BaseSpec(metaclass=abc.ABCMeta):
 
     @property
     def directives(self):
-        """All top level parser directives."""
+        """All top level parser directives.
+
+        :getter: Returns a mapping of top level parser directive aliases to
+                 :class:`adapters <.BaseAdapter>`.
+        :type: :class:`~collections.ChainMap`
+        """
         # ChainMap yields in LIFO order so key order becomes elements, then commands,
         # then analyses. This order is relied upon by :func:`.syntax`.
         return ChainMap(self.analyses, self.commands, self.elements)
@@ -168,6 +173,9 @@ class BaseSpec(metaclass=abc.ABCMeta):
         """All reserved names.
 
         This is primarily useful for tests.
+
+        :getter: Returns the names reserved in the parser as special production types.
+        :type: :class:`list`
         """
         return list(self.keywords) + list(self.constants)
 
@@ -240,7 +248,23 @@ class BaseSpec(metaclass=abc.ABCMeta):
         self._register_adapter(AnalysisAdapter, self.analyses, *args, **kwargs)
 
     def adapter_by_setter(self, setter):
-        """Get adapter given its Python setter."""
+        """Get adapter given its Python setter.
+
+        Parameters
+        ----------
+        setter : type
+            The setter to look up the adapter for.
+
+        Returns
+        -------
+        :class:`.BaseAdapter`
+            The adapter corresponding to `setter`.
+
+        Raises
+        ------
+        ValueError
+            If no adapter corresponding to `setter` could be found.
+        """
         for adapter in self.directives.values():
             if adapter.setter == setter:
                 return adapter

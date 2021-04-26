@@ -27,7 +27,8 @@ def is_interactive():
     Returns
     -------
     bool
-        `True` if a Jupyter notebook, Qt console or IPython shell is in use, `False` otherwise.
+        `True` if a Jupyter notebook, Qt console or IPython shell is in use, `False`
+        otherwise.
     """
     try:
         shell = get_ipython().__class__.__name__
@@ -47,12 +48,14 @@ def show_tracebacks(show_tb=None):
 
     Parameters
     ----------
-    show_tb : bool, optional Set whether to show tracebacks; defaults to None, which
-        doesn't change the current setting.
+    show_tb : bool, optional
+        Set whether to show tracebacks; defaults to None, which doesn't change the
+        current setting.
 
     Returns
     -------
-    bool The current setting value (if `show_tb` was not set) or the previous setting
+    bool
+        The current setting value (if `show_tb` was not set) or the previous setting
         value (if `show_tb` was set).
     """
     tb = traceback_handler_instance()
@@ -70,6 +73,11 @@ def tb():
 
 def has_pygraphviz():
     """Determine if pygraphviz and graphviz are available on the current path.
+
+    Returns
+    -------
+    bool
+        `True` if pygraphviz and graphviz are available, `False` otherwise.
 
     Notes
     -----

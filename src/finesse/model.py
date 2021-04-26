@@ -58,11 +58,13 @@ def locked_when_built(func):
     @wraps(func)
     def wrapper(self, *args, **kwargs):
         if self.is_built:
-            raise Exception(f"Model has been built for a simulation, cannot use {func} here")
+            raise Exception(
+                f"Model has been built for a simulation, cannot use {func} here"
+            )
         return func(self, *args, **kwargs)
 
     return wrapper
-    
+
 
 LOGGER = logging.getLogger(__name__)
 
@@ -796,7 +798,7 @@ class Model:
             ads.append(ad)
 
         return ads
-    
+
     @property
     def phase_level(self):
         """An integer corresponding to the phase level given to the phase command of a
@@ -1722,7 +1724,7 @@ class Model:
         """
         from .script import unparse_file
 
-        return unparse_file(path, self)
+        unparse_file(path, self)
 
     @locked_when_built
     def merge(
