@@ -59,11 +59,20 @@ several decades.
 |Finesse| has been used to support the research on laser interferometers for
 gravitational wave detection since 1999 :cite:`Finesse04`, and since 2013 |Finesse| is
 continuously
-developed as an open source project :cite:`phdBrown`. |Finesse| version 3 is a complete
+developed as an open source project :cite:`phdBrown`. More about the background
+and the early years of |Finesse| (and Pykat) are available in the :ref:`History <history>` 
+section.
+
+|Finesse| has become an important tool for the commissioning of Advanced LIGO :cite:`AdvancedLIGO`, 
+Advanced Virgo :cite:`AdvancedVirgo` and KAGRA :cite:`KAGRA` and is used for the design of future
+detectors such as the Einstein Telescope :cite:`ET2010`. The :ref:`Impact <impact>`
+section lists more than 100 documents citing |Finesse|.
+
+|Finesse| version 3 is a complete
 re-development, started in 2017, of both the original software, and its eventual wrapper
-and utility code Pykat :cite:`Pykat,Brown2020`. The main aim of the redevelopment is to
+and utility code Pykat :cite:`Pykat,Brown2020`. The main aim of the redevelopment was to
 transform our well tested and established tool with a large active user base into a
-modern software package and to  make |Finesse| ready for the next 20 years of active
+modern software package and to make |Finesse| ready for the next 20 years of active
 research in laser interferometry.
 
 .. cssclass:: nobg
@@ -93,24 +102,10 @@ gravitational waves. We have shown that the models describing the optical system
 very complex even though they are based on simple principles. Consequently, computer
 programs have been developed to automate the computational part of the analysis. To
 date, several custom-made programs for analysing optical systems are available to the
-gravitational wave community.
+gravitational wave community, and |Finesse| is one of the most widely used 
+tools in this field.
 
-The idea for |Finesse| was first raised in 1997, when I (Andreas) was visiting the
-Max-Planck-Institute for Quantum Optics in Garching, to assist Gerhard Heinzel with his
-work on Dual Recycling at the 30 m prototype interferometer :cite:`Freise00`.  We were
-using optical simulations which were rather slow and not very flexible. At the same time
-Gerhard Heinzel had developed a linear circuit simulation Liso that used a numerical
-algorithm to solve the set of linear equations representing an electronic circuit. The
-similarities of the two computational tasks and the outstanding performance of Liso lead
-to the idea to use the same methods for an optical simulation. Gerhard Heinzel kindly
-allowed me to copy the Liso source code which saved me much time and trouble in the
-beginning.
 
-In the following years |Finesse| was continually developed at the University in Hannover
-within the GEO project :cite:`geo2010,geo_proposal`. |Finesse| has been frequently
-utilised during the commissioning of |GEO600|
-:cite:`amaldi03_lueck,amaldi03_grote,phdFreise`. More recently |Finesse| has been used
-during the commissioning of Advanced LIGO :cite:`AdvancedLIGO`, Advanced Virgo
-:cite:`AdvancedVirgo` and KAGRA :cite:`KAGRA` and is used for the design of future
-detectors such as the Einstein Telescope :cite:`ET2010`. The :ref:`impact <impact>`
-section lists more than 100 documents citing |Finesse|.
+
+
+
