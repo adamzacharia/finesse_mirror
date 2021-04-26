@@ -1725,7 +1725,7 @@ class Model:
         """
         from .script import unparse_file
 
-        return unparse_file(path, self)
+        unparse_file(path, self)
 
     @locked_when_built
     def merge(

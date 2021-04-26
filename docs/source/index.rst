@@ -34,7 +34,9 @@
     api/index
 
 .. toctree::
+    :titlesonly:
     :maxdepth: 1
+
     :name: sec-appendix
 
     appendix.rst

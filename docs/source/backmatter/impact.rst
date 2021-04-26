@@ -1,8 +1,8 @@
 .. include:: /defs.hrst
 .. _impact:
 
-Impact of Finesse
-=================
+Impact
+======
 
 |Finesse| has been widely used in several projects; most dominantly by the gravitational
 wave groups all over the world. This section provides an incomplete list of documents
@@ -24,6 +24,8 @@ also appreciate if you acknowledge |Finesse| in publications that make use of |F
 results.
 
 .. todo:: add preferred citation method
+
+.. todo:: update list below
 
 
 107. `Multi-spatial-mode effects in squeezed-light-enhanced interferometric
