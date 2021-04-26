@@ -224,8 +224,8 @@ class KatParser:
             "lasers": components.Laser,
             "squeezers": components.Squeezer,
             "mirrors": components.Mirror,
-            "beam_splitters": components.Beamsplitter,
-            "directional_beam_splitters": components.DirectionalBeamsplitter,
+            "beamsplitters": components.Beamsplitter,
+            "directional_beamsplitters": components.DirectionalBeamsplitter,
             "isolators": components.Isolator,
             "modulators": components.Modulator,
             "lenses": components.Lens,
@@ -1605,8 +1605,8 @@ class _KatYACC(Parser):
             "lasers": [],
             "spaces": [],
             "mirrors": [],
-            "beam_splitters": [],
-            "directional_beam_splitters": [],
+            "beamsplitters": [],
+            "directional_beamsplitters": [],
             "isolators": [],
             "modulators": [],
             "lenses": [],
@@ -1806,7 +1806,7 @@ class _KatYACC(Parser):
             values.insert(3, None)
 
         block = self.block
-        self.blocks[block]["beam_splitters"].append(dict(zip(params, values)))
+        self.blocks[block]["beamsplitters"].append(dict(zip(params, values)))
 
     @_("DIRECTIONAL_BEAM_SPLITTER STRING STRING STRING STRING STRING")
     def instruction(self, p):
@@ -1814,7 +1814,7 @@ class _KatYACC(Parser):
         values = [p[i] for i in range(1, len(p))]
 
         block = self.block
-        self.blocks[block]["directional_beam_splitters"].append(
+        self.blocks[block]["directional_beamsplitters"].append(
             dict(zip(params, values))
         )
 

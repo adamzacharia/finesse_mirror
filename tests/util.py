@@ -215,8 +215,8 @@ def kat_mirror(draw):
 
 
 @composite
-def kat_beam_splitter(draw):
-    directive = draw(sampled_from(_SPEC.elements["beam_splitter"].aliases))
+def kat_beamsplitter(draw):
+    directive = draw(sampled_from(_SPEC.elements["beamsplitter"].aliases))
     name = draw(kat_name())
     R, T, L = draw(kat_rtl())
     return f"{directive} {name} R={R} T={T} L={L}"
@@ -224,7 +224,7 @@ def kat_beam_splitter(draw):
 
 @composite
 def kat_element(draw):
-    return draw(one_of(kat_laser(), kat_mirror(), kat_beam_splitter()))
+    return draw(one_of(kat_laser(), kat_mirror(), kat_beamsplitter()))
 
 
 @composite

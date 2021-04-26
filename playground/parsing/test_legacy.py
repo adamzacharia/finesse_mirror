@@ -93,10 +93,10 @@ def test_mirror_transmissivity_loss(legacy_parser):
     }
 
 
-def test_beam_splitter_reflectivity_transmissivity(legacy_parser):
+def test_beamsplitter_reflectivity_transmissivity(legacy_parser):
     """Test beam splitter parsing with R & T specified."""
     legacy_parser.parse("bs bs1 0.99 0.01 0 45 n1 n2 n3 n4")
-    assert legacy_parser.blocks[None]["beam_splitters"][0] == {
+    assert legacy_parser.blocks[None]["beamsplitters"][0] == {
         "name": "bs1",
         "R": 0.99,
         "T": 0.01,
@@ -110,10 +110,10 @@ def test_beam_splitter_reflectivity_transmissivity(legacy_parser):
     }
 
 
-def test_beam_splitter_reflectivity_loss(legacy_parser):
+def test_beamsplitter_reflectivity_loss(legacy_parser):
     """Test beam splitter parsing with R & L specified."""
     legacy_parser.parse("bs2 bs1 0.99 0 0 45 n1 n2 n3 n4")
-    assert legacy_parser.blocks[None]["beam_splitters"][0] == {
+    assert legacy_parser.blocks[None]["beamsplitters"][0] == {
         "name": "bs1",
         "R": 0.99,
         "T": None,
@@ -127,10 +127,10 @@ def test_beam_splitter_reflectivity_loss(legacy_parser):
     }
 
 
-def test_beam_splitter_transmissivity_loss(legacy_parser):
+def test_beamsplitter_transmissivity_loss(legacy_parser):
     """Test beam splitter parsing with T & L specified."""
     legacy_parser.parse("bs1 bs1 0.01 0 0 45 n1 n2 n3 n4")
-    assert legacy_parser.blocks[None]["beam_splitters"][0] == {
+    assert legacy_parser.blocks[None]["beam_plitters"][0] == {
         "name": "bs1",
         "R": None,
         "T": 0.01,
@@ -144,10 +144,10 @@ def test_beam_splitter_transmissivity_loss(legacy_parser):
     }
 
 
-def test_directional_beam_splitter(legacy_parser):
+def test_directional_beamsplitter(legacy_parser):
     """Test directional beam splitter parsing."""
     legacy_parser.parse("dbs dbs1 n1 n2 n3 n4")
-    assert legacy_parser.blocks[None]["directional_beam_splitters"][0] == {
+    assert legacy_parser.blocks[None]["directional_beamsplitters"][0] == {
         "name": "dbs1",
         "node1": "n1",
         "node2": "n2",

@@ -5,7 +5,7 @@ import types
 
 import numpy as np
 
-from finesse.parameter import float_parameter, int_parameter
+from finesse.parameter import float_parameter, bool_parameter, int_parameter
 from finesse.utilities import refractive_index
 
 from finesse.components.general import InteractionType, NoiseType, DOFDefinition
@@ -35,7 +35,7 @@ LOGGER = logging.getLogger(__name__)
 )
 @float_parameter("xbeta", "Yaw misalignment", units="radians")
 @float_parameter("ybeta", "Pitch misalignment", units="radians")
-@int_parameter("misaligned", "Misaligned: 1 = True, 0 = False")
+@bool_parameter("misaligned", "Misaligns mirror reflection (R=0 when True)")
 class Mirror(Surface):
     """The mirror component represents a thin dielectric surface with associated properties such as
     reflectivity, tuning, and radius of curvature. It has two optical ports `p1` and `p2` which 
@@ -71,9 +71,10 @@ class Mirror(Surface):
     """
 
     def __init__(
-        self, name, R=None, T=None, L=None, phi=0, Rc=np.inf, xbeta=0, ybeta=0
+        self, name, R=None, T=None, L=None, phi=0, Rc=np.inf, xbeta=0, ybeta=0, misaligned=False
     ):
         super().__init__(name, R, T, L, phi, Rc, xbeta, ybeta)
+        self.misaligned = misaligned
 
         self._add_port("p1", NodeType.OPTICAL)
         self.p1._add_node("i", NodeDirection.INPUT)

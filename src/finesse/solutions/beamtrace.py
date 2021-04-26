@@ -8,6 +8,7 @@ import numpy as np
 from finesse.components import Cavity, Space
 from finesse.components.general import Connector
 from finesse.components.node import Port, OpticalNode
+from finesse.environment import is_interactive
 from finesse.gaussian import BeamParam
 from finesse.symbols import evaluate, Symbol
 from finesse.solutions.base import BaseSolution
@@ -2258,6 +2259,11 @@ class BeamTraceSolution(BaseSolution):
         self.__forest = forest
         self.empty = False  # tree drawing fill circle
 
+        # TODO (sjr) Temporary workaround for #328, need better output colouring
+        interactive = is_interactive()
+        self.__start_highlight = ": \x1b[0;32;40m[" if not interactive else ": ["
+        self.__end_highlight = "]\x1b[0m" if not interactive else "]"
+
     def items(self):
         """A view on the underlying dict items."""
         return self._data.items()
@@ -2423,9 +2429,9 @@ class BeamTraceSolution(BaseSolution):
                 + "o"
                 + " "
                 + ltree.node.full_name
-                + ": \x1b[0;32;40m["
+                + self.__start_highlight
                 + self.__str_q(node=ltree.node)
-                + "]\x1b[0m"
+                + self.__end_highlight
             )
             self.__draw_tree(ltree, lpad + pad, lines)
 
@@ -2438,9 +2444,9 @@ class BeamTraceSolution(BaseSolution):
                 + "o"
                 + " "
                 + rtree.node.full_name
-                + ": \x1b[0;32;40m["
+                + self.__start_highlight
                 + self.__str_q(node=rtree.node)
-                + "]\x1b[0m"
+                + self.__end_highlight
             )
             self.__draw_tree(rtree, lpad + pad, lines)
 
@@ -2467,9 +2473,9 @@ class BeamTraceSolution(BaseSolution):
                 + "o"
                 + " "
                 + tree.node.full_name
-                + ": \x1b[0;32;40m["
+                + self.__start_highlight
                 + self.__str_q(node=tree.node)
-                + "]\x1b[0m"
+                + self.__end_highlight
             ]
             self.__draw_tree(tree, "", lines)
             tree_s = "\n    ".join(lines)

@@ -150,6 +150,10 @@ def run_axes_scan(
     if(not (Np == No == Na == Nos)):
         raise Exception("Param, offsets, axes, and out_shape lengths are not the same")
 
+    for p in params:
+        if p.datatype.type is not np.float64:
+            raise Exception(f"Can only vary parameters with datatype float64, not {p.full_name} with {p.datatype.type}")
+
     try:
         # Can't have a memory view of typed ndarray apparently.
         # So here we check the axes are double c-continuous and
