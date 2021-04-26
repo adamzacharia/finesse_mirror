@@ -33,6 +33,8 @@ cdef class CameraWorkspace(MaskedDetectorWorkspace):
         Py_ssize_t ypts
         ScanningAxis scan_ax
 
+        int nthreads
+
         const NodeBeamParam* q
 
     cpdef cache(self, bint initial=?)

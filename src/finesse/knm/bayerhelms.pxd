@@ -84,6 +84,7 @@ cdef void fast_compute_refl_knm_matrix_bh__k00_zeroed(
     const int* homs,
     complex_t* out,
     Py_ssize_t Nhoms,
+    int nthreads,
 )
 
 cdef void fast_compute_trns_knm_matrix_bh__k00_zeroed(
@@ -91,6 +92,7 @@ cdef void fast_compute_trns_knm_matrix_bh__k00_zeroed(
     const int* homs,
     complex_t* out,
     Py_ssize_t Nhoms,
+    int nthreads,
 )
 
 cdef void fast_compute_refl_knm_matrix_bh(
@@ -98,6 +100,7 @@ cdef void fast_compute_refl_knm_matrix_bh(
     const int* homs,
     complex_t* out,
     Py_ssize_t Nhoms,
+    int nthreads,
 )
 
 cdef void fast_compute_trns_knm_matrix_bh(
@@ -105,6 +108,7 @@ cdef void fast_compute_trns_knm_matrix_bh(
     const int* homs,
     complex_t* out,
     Py_ssize_t Nhoms,
+    int nthreads,
 )
 
 ### Function for computing BH matrix with no modifications. ###
@@ -114,7 +118,7 @@ cdef void compute_knm_matrix_bh(
     const knm_bh_workspace* kws_x, const knm_bh_workspace* kws_y,
     const int[:, ::1] homs,
     complex_t[:, ::1] out,
-    int parallel=?
+    bint parallel=?
 )
 
 cdef void zero_tem00_phase(

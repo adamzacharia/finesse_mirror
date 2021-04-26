@@ -40,6 +40,7 @@ given. The output is a real number computed as:
 
 import logging
 
+cimport openmp
 from cython.parallel import prange
 cimport numpy as np
 import numpy as np
@@ -48,8 +49,8 @@ from finesse.cymath cimport complex_t
 from finesse.cymath.complex cimport conj, creal
 from finesse.cymath.complex cimport crotate2
 from finesse.cymath.gaussbeam cimport bp_waistsize
-from finesse.cymath.math cimport cos, sin
-from finesse.cymath.math cimport float_eq
+from finesse.cymath.math cimport cos, sin, ceil, floor
+from finesse.cymath.math cimport float_eq, nmin, nmax
 from finesse.cymath.homs cimport (
     unm_ws_init_from_bp,
     unm_factor_store_init,
@@ -100,6 +101,21 @@ cdef class CameraWorkspace(MaskedDetectorWorkspace):
 
         self.xpts = self.x_view.shape[0]
         self.ypts = self.y_view.shape[0]
+
+        cdef int outer_pts = nmax(self.xpts, self.ypts)
+        # Nominal number of threads will be outer pixel loop size // 100
+        cdef int nthreads = int(ceil(outer_pts / 100.0))
+        # Ensure nthreads is either even or unity
+        if nthreads != 1:
+            nthreads = int(2 * floor(nthreads / 2.0))
+        # Set nthreads_homs to minimum of above or max. threads from OMP
+        self.nthreads = nmin(nthreads, openmp.omp_get_max_threads())
+
+        LOGGER.info(
+            "Using %d threads for %s outer pixel loop.",
+            self.nthreads,
+            self.owner.name,
+        )
 
         self.unm_cache = None
         # No point in keeping a unm cache if q is changing
@@ -162,7 +178,7 @@ cdef class CameraWorkspace(MaskedDetectorWorkspace):
             m0 = 0.5
 
         if self.unm_cache is not None:
-            for i in prange(self.xpts, nogil=True):
+            for i in prange(self.xpts, nogil=True, num_threads=self.nthreads, schedule="static"):
                 xval = self.x_view[i]
                 for j in range(self.ypts):
                     yval = self.y_view[j]
@@ -369,6 +385,8 @@ cdef c_field_line_output(DetectorWorkspace dws):
         FieldLineWorkspace ws = <CameraWorkspace> dws
         Py_ssize_t i, Npts
 
+        int nthreads = ws.nthreads
+
     if ws.q.is_changing:
         ws.cache()
 
@@ -378,10 +396,10 @@ cdef c_field_line_output(DetectorWorkspace dws):
         Npts = ws.ypts
 
     if ws.scan_ax == XAXIS:
-        for i in prange(Npts, nogil=True):
+        for i in prange(Npts, nogil=True, num_threads=nthreads, schedule="static"):
             ws.out[i] = field_beam_pixel(ws, i, 0)
     else:
-        for i in prange(Npts, nogil=True):
+        for i in prange(Npts, nogil=True, num_threads=nthreads, schedule="static"):
             ws.out[i] = field_beam_pixel(ws, 0, i)
 
     return ws.out.base.copy()
@@ -392,6 +410,8 @@ cdef c_ccd_line_output(DetectorWorkspace dws):
         CCDLineWorkspace ws = <CameraWorkspace> dws
         Py_ssize_t i, Npts
 
+        int nthreads = ws.nthreads
+
     if ws.q.is_changing:
         ws.cache()
 
@@ -401,10 +421,10 @@ cdef c_ccd_line_output(DetectorWorkspace dws):
         Npts = ws.ypts
 
     if ws.scan_ax == XAXIS:
-        for i in prange(Npts, nogil=True):
+        for i in prange(Npts, nogil=True, num_threads=nthreads, schedule="static"):
             ws.out[i] = ccd_beam_pixel(ws, i, 0)
     else:
-        for i in prange(Npts, nogil=True):
+        for i in prange(Npts, nogil=True, num_threads=nthreads, schedule="static"):
             ws.out[i] = ccd_beam_pixel(ws, 0, i)
 
     return ws.out.base.copy()
@@ -415,10 +435,12 @@ cdef c_field_camera_output(DetectorWorkspace dws):
         FieldCameraWorkspace ws = <CameraWorkspace> dws
         Py_ssize_t i, j
 
+        int nthreads = ws.nthreads
+
     if ws.q.is_changing:
         ws.cache()
 
-    for i in prange(ws.xpts, nogil=True):
+    for i in prange(ws.xpts, nogil=True, num_threads=nthreads, schedule="static"):
         for j in range(ws.ypts):
             ws.out[i][j] = field_beam_pixel(ws, i, j)
 
@@ -430,10 +452,12 @@ cdef c_ccd_output(DetectorWorkspace dws):
         CCDWorkspace ws = <CameraWorkspace> dws
         Py_ssize_t i, j
 
+        int nthreads = ws.nthreads
+
     if ws.q.is_changing:
         ws.cache()
 
-    for i in prange(ws.xpts, nogil=True):
+    for i in prange(ws.xpts, nogil=True, num_threads=nthreads, schedule="static"):
         for j in range(ws.ypts):
             ws.out[i][j] = ccd_beam_pixel(ws, i, j)
 

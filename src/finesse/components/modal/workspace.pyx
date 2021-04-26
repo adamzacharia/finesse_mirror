@@ -308,7 +308,8 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
                     info.K_ws_y,
                     self.sim.model_data.homs_ptr,
                     info.mtx.ptr,
-                    self.sim.model_data.num_HOMs
+                    self.sim.model_data.num_HOMs,
+                    self.sim.config_data.nthreads_homs,
                 )
 
     @cython.boundscheck(False)

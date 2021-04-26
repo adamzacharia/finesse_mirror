@@ -1,7 +1,7 @@
 from finesse.cmatrix cimport CCSMatrix
 from finesse.cymath cimport complex_t
 from finesse.tracing.ctracer cimport TraceForest, TraceTree
-from finesse.simulations.base cimport ModelData, NodeBeamParam, NodeInfoEntry
+from finesse.simulations.base cimport ModelData, NodeBeamParam, NodeInfoEntry, SimConfigData
 from finesse.frequency cimport frequency_info_t, FrequencyContainer, Frequency
 from cpython.ref cimport PyObject
 from finesse.components.workspace cimport ConnectorWorkspace
@@ -150,7 +150,11 @@ cdef class CarrierSignalMatrixSimulation:
         readonly ModelData model_data
         object __weakref__
 
+        SimConfigData config_data
+
     cdef initialise_model_data(self)
+    cdef initialise_sim_config_data(self)
+
     cpdef initialise_workspaces(self)
     cpdef initialise_noise_matrices(self)
     cpdef initialise_noise_sources(self)

@@ -2,6 +2,7 @@
 
 import contextlib
 import logging
+import math
 import weakref
 import re
 import numpy as np
@@ -10,6 +11,7 @@ cimport numpy as np
 from libc.stdlib cimport free, malloc, calloc
 
 cimport cython
+cimport openmp
 
 from finesse.cmatrix cimport CCSMatrix, SubCCSView
 from finesse.detectors.general import NoiseDetector
@@ -936,6 +938,7 @@ cdef class CarrierSignalMatrixSimulation:
         self.compute_signals = self.model.fsig.f.value is not None
         self.is_modal = self.model.is_modal
         self.initialise_model_data()
+        self.initialise_sim_config_data()
 
         # First we sort out the two matrix simulations as required by the model
         cf = self.generate_carrier_frequencies()
@@ -1569,6 +1572,21 @@ cdef class CarrierSignalMatrixSimulation:
         self.model_data.zero_K00 = self.model.phase_config.ZERO_K00
         self.model_data.zero_tem00_gouy = self.model.phase_config.ZERO_TEM00_GOUY
         self.model_data.v2_transmission_phase = self.model.phase_config.V2_TRANSMISSION_PHASE
+
+    cdef initialise_sim_config_data(self):
+        # Note that if OMP_NUM_THREADS is set then
+        # max_threads will be equal to this value
+        cdef int max_threads = openmp.omp_get_max_threads()
+
+        # Approximate number of threads to use by Nhoms / 12
+        cdef int Nthreads = math.ceil(self.model_data.num_HOMs / 12.0)
+        # Adjust Nthreads to ensure that it's even or unity
+        if Nthreads != 1:
+            Nthreads = 2 * math.floor(Nthreads / 2.0)
+        # Set nthreads_homs to minimum of above or max. threads from OMP
+        self.config_data.nthreads_homs = min(Nthreads, max_threads)
+
+        LOGGER.info("Using %d threads for HOM parallel loops.", self.config_data.nthreads_homs)
 
     def generate_carrier_frequencies(self):
         """Returns a list of Frequency objects that the model has requested"""
