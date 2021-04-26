@@ -509,7 +509,12 @@ class BeamParam:
         :attr:`BeamParam.nr`) and :math:`z_R` is the Rayleigh range (given by
         :attr:`BeamParam.zr`, or :attr:`BeamParam.imag`).
 
-        :getter: Returns the radius, often denoted as "beam-size", of the beam (read-only).
+        .. hint::
+
+            Use :meth:`.BeamParam.beamsize` to compute the beam size as a function of
+            any of the above dependent arguments.
+
+        :getter: Returns the radius, often denoted as "beam-size", of the beam. Read-only.
         """
         return np.abs(self.__q) * np.sqrt(
             self.__lambda / (self.__nr * math.pi * self.zr)
@@ -528,7 +533,7 @@ class BeamParam:
         where :math:`\lambda` is the wavelength and :math:`w_0`
         is the waist size of the beam.
 
-        :getter: Returns the beam divergence (read-only).
+        :getter: Returns the beam divergence. Read-only.
         """
         return self.wavelength / (self.w0 * np.pi)
 
@@ -575,9 +580,14 @@ class BeamParam:
         :attr:`BeamParam.z`, or :attr:`BeamParam.real`) and :math:`z_R` is
         the Rayleigh range (given by :attr:`BeamParam.zr`, or :attr:`BeamParam.imag`).
 
-        Note that if :math:`z = 0` then this will return inf.
+        Note that if :math:`z = 0` then this will return ``np.inf``.
 
-        :getter: Returns the beams' radius of curvature (read-only).
+        .. hint::
+
+            Use :meth:`.BeamParam.roc` to compute the radius of curvature as a
+            function of any of the above dependent arguments.
+
+        :getter: Returns the beams' radius of curvature. Read-only.
         """
         if not self.z:
             return np.inf
@@ -599,9 +609,42 @@ class BeamParam:
         :attr:`BeamParam.z`, or :attr:`BeamParam.real`) and :math:`z_R` is
         the Rayleigh range (given by :attr:`BeamParam.zr`, or :attr:`BeamParam.imag`).
 
-        :getter: Returns the defocus of the beam parameter (read-only).
+        .. hint::
+
+            Use :meth:`.BeamParam.curvature` to compute the curvature as a function of
+            any of the above dependent arguments.
+
+        :getter: Returns the defocus of the beam parameter. Read-only.
         """
         return self.z / (self.z * self.z + self.zr * self.zr)
+
+    @property
+    def psi(self):
+        r"""Gouy phase, :math:`\psi`, of the Gaussian beam.
+
+        Computed as,
+
+        .. math::
+
+            \psi = \arctan{\left(\frac{z}{z_R}\right)},
+
+        where :math:`z` is the distance to the waist position (given by
+        :attr:`BeamParam.z`, or :attr:`BeamParam.real`) and :math:`z_R` is
+        the Rayleigh range (given by :attr:`BeamParam.zr`, or :attr:`BeamParam.imag`).
+
+        .. hint::
+
+            Use :meth:`.BeamParam.gouy` to compute the Gouy phase as a function of
+            any of the above dependent arguments.
+
+        :getter: Returns the Gouy phase (in radians) of the beam parameter. Read-only.
+        """
+        if self.symbolic:
+            atan2 = FUNCTIONS["arctan2"]
+        else:
+            atan2 = np.arctan2
+
+        return atan2(self.z, self.zr)
 
     def __make_q_from_args(
         self, z=None, wavelength=None, nr=None, w0=None, return_modified_args=False

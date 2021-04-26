@@ -2750,8 +2750,7 @@ class Model:
         """
         trace = self.beam_trace(store=False, **kwargs)
 
-        unity_scale = lambda x: x
-        scale_func = math.degrees if deg else unity_scale
+        scale_func = math.degrees if deg else lambda x: x
 
         gouys = {}
         for space in self.spaces:
@@ -2759,8 +2758,8 @@ class Model:
             qx_p2i, qy_p2i = trace[space.p2.o]
 
             gouys[space] = {
-                "x": scale_func(abs(qx_p2i.gouy() - qx_p1o.gouy())),
-                "y": scale_func(abs(qy_p2i.gouy() - qy_p1o.gouy())),
+                "x": scale_func(abs(qx_p2i.psi - qx_p1o.psi)),
+                "y": scale_func(abs(qy_p2i.psi - qy_p1o.psi)),
             }
 
         return gouys
