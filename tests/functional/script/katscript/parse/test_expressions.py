@@ -52,7 +52,7 @@ def test_expressions_lazy(expression, expected):
             dedent_multiline(
                 """
                 var order 2
-                modulator mod1 10M 0.1 1+&order.value
+                modulator mod1 10M 0.1 1+&order
                 """
             ),
             "mod1.order",
@@ -66,4 +66,4 @@ def test_expressions_with_info_parameter_arguments(script, attr, expected):
     See #130 and !57.
     """
     model = parse(script)
-    assert model.reduce_get_attr(attr) == expected
+    assert model.reduce_get_attr(attr).eval() == expected
