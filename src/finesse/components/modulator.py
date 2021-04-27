@@ -29,7 +29,7 @@ LOGGER = logging.getLogger(__name__)
 )
 @str_parameter(
     "mod_type",
-    "Modulation type ('am' or 'pm')",
+    f"Modulation type {tuple(_ for _ in ModulatorType.__members__.keys())}",
     max_length=2,
     changeable_during_simulation=False,
     validate="_check_mod_type",
