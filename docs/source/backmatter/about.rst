@@ -78,7 +78,7 @@ versions are described in the :ref:`History <history>` section.
 
 * **Aaron Jones**, University of Western Australia: developer with key contributions to
   the test suite, |Finesse| validation, documentation and continous integration. Primary
-  developer of the BrumSoftTest validation tool which was developed for |Finesse| validation.
+  developer of the BrumSoftTest validation tool, which was developed for |Finesse| validation.
 * **Mischa Sallé**, Nikhef
 * **Jan Just Keijser**, Nikhef
 * **Alexei Ciobanu**, ...
