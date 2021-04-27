@@ -1,7 +1,7 @@
 cimport cython
 import numpy as np
 cimport numpy as np
-
+from enum import Enum
 from copy import deepcopy
 import logging
 import numbers
@@ -20,13 +20,13 @@ c_reference = re.compile(r"([a-zA-Z][a-zA-Z0-9_]*).([a-zA-Z][a-zA-Z0-9_]*)")
 
 
 # Allowed datatypes for parameters
-allowed_datatypes = (np.float64, np.int64, np.bool_, np.str_)
+allowed_datatypes = (int, float, bool, Enum, np.int64, np.float64, np.bool_)
 
 
 # struct for storing float_parameter information on each element
 ParameterInfo = namedtuple(
     "ParameterInfo", (
-        "name", "description", "dtype", "units", "is_geometric", "changeable_during_simulation")
+        "name", "description", "dtype", "dtype_cast", "units", "is_geometric", "changeable_during_simulation")
 )
 
 
@@ -133,6 +133,7 @@ cdef class Parameter:
         self.__units = parameter_info.units
         self.__name = parameter_info.name
         self.__datatype = parameter_info.dtype
+        self.__datatype_cast = parameter_info.dtype_cast
         self.__full_name = f"{component.name}.{parameter_info.name}"
         self.__description = parameter_info.description
         self.__component = weakref.ref(component)
@@ -190,7 +191,7 @@ cdef class Parameter:
         return new
 
     cdef __update_state(self):
-        if isinstance(self.__value, allowed_datatypes):
+        if issubclass(type(self.__value), allowed_datatypes):
             self.state = ParameterState.Numeric
         elif self.__value is None:
             self.state = ParameterState.NONE
@@ -199,7 +200,7 @@ cdef class Parameter:
         elif callable(self.__value):
             self.state = ParameterState.Unresolved
         else:
-            raise Exception(f"Unexpected parameter value '{self.__value}' ({type(self.__value))}")
+            raise Exception(f"Unexpected parameter value '{self.__value}' ({type(self.__value))})")
 
     @property
     def units(self):
@@ -446,22 +447,22 @@ cdef class Parameter:
 
         if is_symbol or value is None or is_callable:
             self.__value = value # don't cast symbolics as we don't know what it will be
-        elif self.__validator is None:
-            # TODO: ddb this doesn't cast strings to right size
-            self.__value = self.datatype.type(value)
         else:
-            self.__value = self.datatype.type(self.__validator(self.owner, value))
+            if self.__validator is None:
+                self.__value = self.__datatype_cast(value)
+            else:
+                self.__value = self.__datatype_cast(self.__validator(self.owner, value))
 
-        # Correspondingly set the low-level __cvalue as long as value
-        # is valid and not in an unresolved state
-        if value is not None and not is_callable:
-            try:
-                self.__cvalue = self.datatype.type(value)
-            # Return of self.eval is allowed to be None, unfortunately, so
-            # take care of that here (any other type error would invariably
-            # show up earlier than this anyway)
-            except TypeError:
-                pass
+            # Correspondingly set the low-level __cvalue as long as value
+            # is valid and not in an unresolved state
+            if value is not None and not is_callable:
+                try:
+                    self.__cvalue = self.__value # already casted value
+                # Return of self.eval is allowed to be None, unfortunately, so
+                # take care of that here (any other type error would invariably
+                # show up earlier than this anyway)
+                except TypeError:
+                    pass
 
         self.__update_state()
 
@@ -501,9 +502,9 @@ cdef class Parameter:
 
     def __repr__(self):
         if self.__component() is None:
-            return f"<LOST WEAKREF.{self.name}={self.value}>"
+            return f"<LOST WEAKREF.{self.name}={str(self.value)}>"
         else:
-            return f"<{self.__component().name}.{self.name}={self.value} @ {hex(id(self))}>"
+            return f"<{self.__component().name}.{self.name}={str(self.value)} @ {hex(id(self))}>"
 
     def __pow__(self, power, order):
         return self.value ** power
@@ -749,9 +750,9 @@ def float_parameter(
 ):
     """A parameter of an element whose value is decribed by a 64-bit floating point number"""
     return model_parameter(
-        name, description, np.dtype(float),
+        name, description, float, float,
         units=units, validate=validate, setter=setter,
-        is_default=is_default, is_geometric=is_geometric, 
+        is_default=is_default, is_geometric=is_geometric,
         changeable_during_simulation=changeable_during_simulation
     )
 
@@ -762,20 +763,39 @@ def int_parameter(
 ):
     """A parameter of an element whose value is decribed by a 64-bit integer number"""
     return model_parameter(
-        name, description, np.dtype(int),
+        name, description, int, int,
         units=units, validate=validate, setter=setter,
-        is_default=is_default, is_geometric=is_geometric, 
+        is_default=is_default, is_geometric=is_geometric,
         changeable_during_simulation=changeable_during_simulation
     )
 
 
-def str_parameter(
-    name, description, max_length, units=None, validate=None, setter=None,
+def enum_parameter(
+    name, description, enum, units=None, validate=None, setter=None,
     is_default=False, is_geometric=False, changeable_during_simulation=True
 ):
-    """A parameter of an element whose value is decribed by a string value"""
+    """A parameter of an element whose value is decribed by a Enum definition.
+    Enum must only use integer values to describe its members. Unlike a general
+    python Enum which can use strings.
+    """
+    if not issubclass(enum, Enum):
+        raise Exception("enum argument should be an enum.Enum type object")
+
+    for _ in enum.__members__.values():
+        if type(_.value) is not int:
+            raise Exception(f"Value for item {repr(_)} in {enum} must be an integer")
+
+    # enums are irritating as they don't act like normal types. You need
+    # to getitem to go from value to key. They also don't cast themselves
+    # back to themselves as float(1.0) would.
+    def enum_cast(value):
+        if type(value) is enum:
+            return value
+        else:
+            return enum[value]
+
     return model_parameter(
-        name, description, np.dtype(f"<U{max_length}"),
+        name, description, int, enum_cast,
         units=units, validate=validate, setter=setter,
         is_default=is_default, is_geometric=is_geometric,
         changeable_during_simulation=changeable_during_simulation
@@ -788,7 +808,7 @@ def bool_parameter(
 ):
     """A parameter of an element whose value is decribed by a True or False value"""
     return model_parameter(
-        name, description, np.dtype(bool),
+        name, description, bool, bool,
         units=units, validate=validate, setter=setter,
         is_default=is_default, is_geometric=is_geometric,
         changeable_during_simulation=changeable_during_simulation
@@ -796,15 +816,15 @@ def bool_parameter(
 
 
 cdef object model_parameter(
-    name, description, dtype, units, validate, setter,
-    is_default, is_geometric, changeable_during_simulation
+    str name, str description, type _type, object _type_cast, str units, str validate, str setter,
+    bint is_default, bint is_geometric, bint changeable_during_simulation
 ):
     """Decorator to register a model parameter with a double datatype field in the class.
     This shouldn't be called by users. Use the [type]_parameter functions above instead.
     """
-    if dtype.type not in allowed_datatypes:
-        raise Exception(f"Data type {dtype.type} not allowed ({allowed_datatypes})")
-        
+    if not issubclass(_type, allowed_datatypes):
+        raise Exception(f"Data type {_type} not allowed ({allowed_datatypes})")
+
     if validate is None:
         vld = None
     else:
@@ -826,7 +846,7 @@ cdef object model_parameter(
         )
         cls._param_dict[cls].append(
             ParameterInfo(
-                name, description, dtype, units, is_geometric, changeable_during_simulation
+                name, description, _type, _type_cast, units, is_geometric, changeable_during_simulation
             )
         )
         cls._validators[cls][name] = vld

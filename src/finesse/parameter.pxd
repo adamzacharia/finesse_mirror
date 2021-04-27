@@ -11,7 +11,8 @@ cdef class Parameter:
     cdef:
         object __value
         double __cvalue
-        np.dtype __datatype
+        type __datatype
+        object __datatype_cast # function to cast value into __datatype
         str __units
         str __name
         str __full_name

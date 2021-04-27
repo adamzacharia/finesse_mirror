@@ -9,7 +9,7 @@ from finesse.parameter import (
     float_parameter,
     int_parameter,
     bool_parameter,
-    str_parameter,
+    enum_parameter,
     ParameterState,
 )
 
@@ -27,10 +27,10 @@ LOGGER = logging.getLogger(__name__)
     changeable_during_simulation=False,
     validate="_check_order",
 )
-@str_parameter(
+@enum_parameter(
     "mod_type",
     f"Modulation type {tuple(_ for _ in ModulatorType.__members__.keys())}",
-    max_length=2,
+    ModulatorType,
     changeable_during_simulation=False,
     validate="_check_mod_type",
 )
@@ -138,16 +138,21 @@ class Modulator(Connector, FrequencyGenerator):
 
     def _check_order(self, value):
         if self.mod_type == ModulatorType.am and int(value) != 1:
-            raise ValueError("Modulation order must be 1")
+            raise ValueError(
+                "Modulation order must be 1 when using amplitude modulation"
+            )
         return value
 
     def _check_mod_type(self, value):
         try:
-            value = ModulatorType[value]  # cast input into enum
-        except KeyError:
-            raise ValueError(
-                f"'{value}' is not a valid Modulator type, options are {tuple(_ for _ in ModulatorType.__members__.keys())}"
-            )
+            value = ModulatorType(value)
+        except ValueError:
+            try:
+                value = ModulatorType[value]  # cast input into enum
+            except KeyError:
+                raise ValueError(
+                    f"'{value}' is not a valid Modulator type, options are {tuple(_ for _ in ModulatorType.__members__.keys())}"
+                )
 
         if self.order.state == ParameterState.Numeric:
             if value == ModulatorType.am and self.order > 1:
