@@ -11,6 +11,8 @@ cdef extern from "math.h" nogil:
     double acos(double arg)
     double cosh(double arg)
     double sinh(double arg)
+    double ceil(double arg)
+    double floor(double arg)
     int isfinite(float arg)
     float NAN
     float INF

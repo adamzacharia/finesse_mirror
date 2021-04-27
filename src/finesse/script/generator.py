@@ -292,12 +292,6 @@ class KatUnbuilder:
         return {"token": value, "type": KatNodeType.VALUE}
 
     @_item_node_attributes.register(bool)
-    def _(self, value, path):
-        return {
-            "token": self._name_token("true" if value else "false"),
-            "type": KatNodeType.VALUE,
-        }
-
     @_item_node_attributes.register(np.bool_)
     def _(self, value, path):
         return {

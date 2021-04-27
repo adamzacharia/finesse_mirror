@@ -162,7 +162,7 @@ def ext_modules():
         ("knm/matrix.pyx", default_ext_args),
         ("knm/bayerhelms.pyx", {**default_ext_args, **open_mp_args}),
         ("simulations/base.pyx", default_ext_args),
-        ("simulations/basematrix.pyx", default_ext_args),
+        ("simulations/basematrix.pyx", {**default_ext_args, **open_mp_args}),
         ("simulations/KLU.pyx", default_ext_args),
         ("components/workspace.pyx", default_ext_args),
         ("components/mechanical.pyx", default_ext_args),
@@ -358,6 +358,6 @@ setup(
         "pygments.lexers": [
             "KatScript = finesse.script.highlighter:KatScriptPygmentsLexer",
             "KatScriptInPython = finesse.script.highlighter:KatScriptSubstringPygmentsLexer",
-            ],
+        ],
     },
 )

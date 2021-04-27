@@ -3,28 +3,33 @@
 This provides the `kat:command`, `kat:element` and `kat:analysis` directives and indices
 for use in the documentation to document and cross-reference KatScript instructions.
 
-Loosely based on https://www.sphinx-doc.org/en/master/development/tutorials/recipe.html.
+Loosely based on https://www.sphinx-doc.org/en/master/development/tutorials/recipe.html
+and https://github.com/click-contrib/sphinx-click/blob/master/sphinx_click/ext.py.
 
 Author: Sean Leavey
 """
 
 import abc
+from functools import partial
 from collections import defaultdict
 from inspect import getabsfile
-from docutils.statemachine import ViewList
+from docutils import nodes
+from docutils.statemachine import string2lines, ViewList
 from sphinx import addnodes
-from sphinx.directives import ObjectDescription
 from sphinx.domains import Domain, Index
 from sphinx.roles import XRefRole
-from sphinx.util.nodes import make_refnode
+from sphinx.util.docutils import SphinxDirective
+from sphinx.util.nodes import make_refnode, nested_parse_with_titles
 from numpydoc.docscrape_sphinx import get_doc_object
 from finesse.script.spec import KatSpec
 from finesse.script.generator import KatSyntaxUnparser
 
-__version__ = "0.6.0"
+__version__ = "0.7.0"
 
 _SPEC = KatSpec()
 _SYNTAXGEN = KatSyntaxUnparser()
+
+_lines = partial(string2lines, tab_width=4, convert_whitespace=True)
 
 
 def kat_syntax(adapter):
@@ -32,16 +37,12 @@ def kat_syntax(adapter):
     return _SYNTAXGEN.syntax(adapter)
 
 
-class InstructionDirective(ObjectDescription, metaclass=abc.ABCMeta):
-    """A custom directive that describes a KatScript instruction."""
+class InstructionDirective(SphinxDirective, metaclass=abc.ABCMeta):
+    """A custom Sphinx directive that describes a KatScript instruction."""
 
     description = "Instruction"
-
     has_content = True
     required_arguments = 1
-
-    # Compatibility setting with numpydoc's numpydoc_use_blockquotes.
-    USE_BLOCKQUOTES = False
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -50,76 +51,107 @@ class InstructionDirective(ObjectDescription, metaclass=abc.ABCMeta):
         try:
             self.adapter = _SPEC.directives[directive]
         except KeyError:
-            raise ValueError(f"directive {directive} doesn't exist")
+            raise ValueError(
+                f"directive {directive} doesn't exist in KatScript language spec"
+            )
 
     @property
     def doc_obj(self):
+        """The numpydoc object."""
         return get_doc_object(self.adapter.docobj_type)
 
-    @property
-    def other_aliases(self):
-        aliases = set(self.adapter.aliases)
-        aliases.remove(self.adapter.full_name)
-        return aliases
+    def _description_slug(self):
+        """Description type, usable as HTML attribute."""
+        return nodes.fully_normalize_name(self.description)
 
-    def generate_docstring(self):
-        """Generate the docstring for the object.
+    def _alias_slug(self, alias):
+        return nodes.make_id(f"kat-{self._description_slug()}-{alias}")
 
-        We could use numpydoc's mangle_docstrings for this, but that prints all sorts of
-        extra stuff that we don't want like class method signatures, so instead we do it
-        manually.
+    def _format_summary(self):
+        yield from _lines(" ".join(self.doc_obj["Summary"]))
+        yield ""
 
-        We also have to build a list of source lines required by docutils' ViewList
-        class manually, so that error messages reported by Sphinx can reference the
-        correct bad lines. In reality, we don't bother finding the exact source lines
-        for the parameters and instead just mark the file and line 1. This results in
-        error messages like:
+    def _format_syntax(self):
+        yield f":Syntax: ``{kat_syntax(self.adapter)}``"
+        yield ""
 
-            thing.py:1: WARNING: py:class reference target not found: finesse.thing.MissingThing
+    def _format_param_text(self, name, params):
+        yield f":{name}:"
+        yield ""
 
-        When in reality the reference to `finesse.thing.MissingThing` probably occurs on
-        a later line of `locks.py`, not line 1. Figuring out source lines to match to
-        generated reStructuredText would be tricky and probably not worth it for such a
-        minor aspect of the documentation tooling.
+        for pnames, pdoc in params:
+            pnames = [f"``{pname.strip()}``" for pname in pnames.split(",")]
+            # Indent the line so we get an inner definition list.
+            line = f"  {', '.join(pnames)}"
+
+            if pdoc:
+                line += f": {pdoc}"
+
+            yield line
+            yield ""
+
+        yield ""
+
+    def run(self):
+        """Main entry function, called by docutils upon encountering the directive.
+
+        This generates the signature line (directive aliases), description, parameter
+        lists and any other content specified in the restructuredText document.
         """
-        # The source file and line mapping (used to report errors with the source text).
-        source = getabsfile(self.adapter.call_signature_type)
-        lines = []
-        items = []
+        try:
+            source = getabsfile(self.adapter.call_signature_type)
+        except TypeError:
+            # This may be a Cythonised target. Use the string name instead.
+            source = self.adapter.call_signature_type.__name__
 
-        def add_text(text, lineno=None):
-            for i, line in enumerate(text.splitlines()):
-                lines.append(line)
+        kat = self.env.get_domain("kat")
 
-                if lineno is not None:
-                    this_lineno = lineno + i
-                else:
-                    # The line number was not provided, so assume it's at the top of the
-                    # file (not so nice, but meh).
-                    this_lineno = 0
+        if ":" not in self.name:
+            raise ValueError(
+                f"incorrect name format '{self.name}'; must be of the form 'kat:thing'"
+            )
 
-                items.append((source, this_lineno))
+        self.domain, self.objtype = self.name.split(":", 1)
 
-        def add_param_text(name, params):
-            add_text(f":{name}:")
-            add_text("\n")
+        # Index entry.
+        indexnode = addnodes.index(entries=[])
 
-            for pname, pdoc in params:
-                add_text(f" ``{pname}``")
-                add_text(" :")
+        node = addnodes.desc()
+        node.document = self.state.document
+        node["domain"] = self.domain
+        node["objtype"] = self.objtype
+        node["noindex"] = noindex = "noindex" in self.options
+        node["classes"].append(self.domain)
+        node["classes"].append(node["objtype"])
 
-                if pdoc:
-                    if self.USE_BLOCKQUOTES:
-                        add_text("\n")
+        # Add each alias to the signature.
+        signode = addnodes.desc_signature("", "", is_multiline=True)
+        self.set_source_info(signode)
+        node.append(signode)
 
-                    add_text(f" {pdoc}")
-                    add_text("\n")
-                elif not pdoc:
-                    # Empty definition.
-                    add_text("..\n")
+        for i, alias in enumerate(self.adapter.aliases):
+            is_primary = alias == self.adapter.full_name
 
-                add_text("\n")
+            # All signatures have anchors due to the signode["ids"] line below, but
+            # add_permalink shows a "#" next to the signature that users can copy.
+            sigline = addnodes.desc_signature_line("", add_permalink=is_primary)
+            sigline += addnodes.desc_name(text=alias)
+            signode += sigline
 
+            # Map index entry.
+            if not noindex:
+                anchor = self._alias_slug(alias)
+
+                # Register an anchor for this alias.
+                signode["ids"].append(anchor)
+
+                kat.add_instruction(anchor, self, alias)
+
+                if "noindexentry" not in self.options:
+                    indextext = f"{alias} (KatScript {self.description})"
+                    indexnode["entries"].append(("single", indextext, anchor, "", None))
+
+        # The parameters.
         required_params = []
         optional_params = []
 
@@ -137,65 +169,38 @@ class InstructionDirective(ObjectDescription, metaclass=abc.ABCMeta):
             else:
                 required_params.append(param)
 
-        other_aliases = sorted(self.other_aliases, key=lambda cmp: (len(cmp), cmp))
+        contentnode = addnodes.desc_content()
+        self.set_source_info(contentnode)
+        node.append(contentnode)
 
-        # Add description.
-        add_text(" ".join(self.doc_obj["Summary"]))
-        add_text("\n\n")
+        content = ViewList()
 
-        # Add syntax.
-        add_text(f":Syntax: ``{kat_syntax(self.adapter)}``")
-        # add_text("\n\n")
+        # The summary.
+        for line in self._format_summary():
+            content.append(line, source)
+        content.append("", source)
 
-        # Add aliases.
-        if other_aliases:
-            alias_list = ", ".join([f"``{alias}``" for alias in other_aliases])
-            add_text(f":Aliases: {alias_list}")
-            # add_text("\n\n")
+        # The syntax.
+        for line in self._format_syntax():
+            content.append(line, source)
+        content.append("", source)
 
         # Add parameters.
-        # if required_params or optional_params:
-        #    add_text("**Parameters**:\n\n")
         if required_params:
-            add_param_text("Required", required_params)
+            for line in self._format_param_text("Required", required_params):
+                content.append(line, source)
         if optional_params:
-            add_param_text("Optional", optional_params)
+            for line in self._format_param_text("Optional", optional_params):
+                content.append(line, source)
 
-        return lines, items
+        # Any extra content specified in the rST file.
+        for line in self.content:
+            content.append(line, source)
+        content.append("", source)
 
-    def handle_signature(self, sig, signode):
-        """Use the instruction name as the signature instead of what was written in
-        directive."""
-        sig = self.adapter.full_name
-        signode += addnodes.desc_name(text=sig)
-        return sig
+        nested_parse_with_titles(self.state, content, contentnode)
 
-    def add_target_and_index(self, name_cls, sig, signode):
-        signode["ids"].append("instruction-" + sig)
-
-        if "noindex" not in self.options:
-            kat = self.env.get_domain("kat")
-            # Add index entries for all aliases.
-            for alias in self.adapter.aliases:
-                kat.add_instruction(self, alias)
-
-    def run(self):
-        """Main content population method, called by docutils upon encountering the
-        directive.
-
-        Based on `ObjectDescription.run`.
-        """
-        lines, items = self.generate_docstring()
-        view_list = ViewList(lines, items=items, parent=self.content.parent)
-
-        # Prepend the generated documentation to the existing content, i.e. the content
-        # that was written directly into the directive body.
-        self.content = view_list + self.content
-
-        if ":Aliases: `ad`" in view_list:
-            print("-------------------------------------------------")
-            print(view_list)
-        return super().run()
+        return [indexnode, node]
 
 
 class CommandDirective(InstructionDirective):
@@ -341,10 +346,9 @@ class KatDomain(Domain):
             print(f"Did not find kat script instruction for xref '{target}'")
             return None
 
-    def add_instruction(self, instruction, signature):
+    def add_instruction(self, anchor, instruction, signature):
         """Add a new instruction to the domain."""
         name = "{}.{}".format("instruction", signature)
-        anchor = "instruction-{}".format(signature)
 
         # name, dispname, type, docname, anchor, priority
         self.data["instructions"].append(

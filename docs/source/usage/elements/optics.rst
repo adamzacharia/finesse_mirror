@@ -4,8 +4,8 @@
 Optics
 ======
 
-Common optical building blocks are provided for building up an optical system.
-Some have more detailed pages which are listed in the table of contents below.
+Common optical building blocks are provided for building up an optical system. Some have
+more detailed pages which are listed in the table of contents below.
 
 .. toctree::
     :maxdepth: 2
@@ -23,47 +23,55 @@ Isolator
 ********
 .. kat:element:: isolator
 
-Parameters
-^^^^^^^^^^
-.. jupyter-execute::
-    :hide-code:
+    Parameters
+    ----------
 
-    import finesse
-    finesse.utilities.misc.doc_element_parameter_table(finesse.components.Isolator)
+    .. jupyter-execute::
+        :hide-code:
+
+        from finesse.utilities.misc import doc_element_parameter_table
+        from finesse.components import Isolator
+        doc_element_parameter_table(Isolator)
 
 Lens
 ****
 .. kat:element:: lens
 
-Parameters
-^^^^^^^^^^
-.. jupyter-execute::
-    :hide-code:
+    Parameters
+    ----------
 
-    import finesse
-    finesse.utilities.misc.doc_element_parameter_table(finesse.components.Lens)
+    .. jupyter-execute::
+        :hide-code:
+
+        from finesse.utilities.misc import doc_element_parameter_table
+        from finesse.components import Lens
+        doc_element_parameter_table(Lens)
 
 
 Modulator
 *********
 .. kat:element:: modulator
 
-Parameters
-^^^^^^^^^^
-.. jupyter-execute::
-    :hide-code:
+    Parameters
+    ----------
 
-    import finesse
-    finesse.utilities.misc.doc_element_parameter_table(finesse.components.Modulator)
+    .. jupyter-execute::
+        :hide-code:
+
+        from finesse.utilities.misc import doc_element_parameter_table
+        from finesse.components import Modulator
+        doc_element_parameter_table(Modulator)
 
 Optical Bandpass
 ****************
 .. kat:element:: optical_bandpass
 
-Parameters
-^^^^^^^^^^
-.. jupyter-execute::
-    :hide-code:
+    Parameters
+    ----------
 
-    import finesse
-    finesse.utilities.misc.doc_element_parameter_table(finesse.components.OpticalBandpassFilter)
+    .. jupyter-execute::
+        :hide-code:
+
+        from finesse.utilities.misc import doc_element_parameter_table
+        from finesse.components import OpticalBandpassFilter
+        doc_element_parameter_table(OpticalBandpassFilter)

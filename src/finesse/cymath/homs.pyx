@@ -17,11 +17,13 @@ from libc.stdlib cimport calloc, free
 cimport numpy as np
 import numpy as np
 
+cimport openmp
 from cython.parallel import prange
 
 from finesse.cymath.complex cimport complex_t, inverse_unsafe, ceq, cpow_re, cexp
 from finesse.cymath.gaussbeam cimport waist_size, beam_size, gouy
-from finesse.cymath.math cimport factorial, sqrt_factorial, hermite
+from finesse.cymath.math cimport ceil, floor
+from finesse.cymath.math cimport factorial, sqrt_factorial, hermite, nmin
 
 cdef extern from "complex.h" nogil:
     double cimag(double complex z)
@@ -316,8 +318,13 @@ cdef class HGModeWorkspace:
             out_arr = np.zeros(N, dtype=np.complex128)
             out = out_arr
 
+        cdef int nthreads = int(2 * floor(ceil(N / 100.0) / 2.0))
+        nthreads = nmin(nthreads, openmp.omp_get_max_threads())
+        if not nthreads:
+            nthreads = 1
+
         cdef Py_ssize_t i
-        for i in prange(N, nogil=True):
+        for i in prange(N, nogil=True, num_threads=nthreads):
             out[i] = u_nconst(&self.uws, xs[i])
 
         return out.base
@@ -336,8 +343,13 @@ cdef class HGModeWorkspace:
             out_arr = np.zeros(N, dtype=np.complex128)
             out = out_arr
 
+        cdef int nthreads = int(2 * floor(ceil(N / 100.0) / 2.0))
+        nthreads = nmin(nthreads, openmp.omp_get_max_threads())
+        if not nthreads:
+            nthreads = 1
+
         cdef Py_ssize_t i
-        for i in prange(N, nogil=True):
+        for i in prange(N, nogil=True, num_threads=nthreads):
             out[i] = u_mconst(&self.uws, ys[i])
 
         return out.base

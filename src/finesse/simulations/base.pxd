@@ -33,7 +33,15 @@ cdef class ModelData:
         double x_scale
         bint zero_K00 # should phase of k0000 coefficients be zeroed
         bint zero_tem00_gouy # should Gouy phase of TEM00 be zeroed
-        bint v2_transmission_phase 
+        bint v2_transmission_phase
     cdef:
         # Flat contiguous ptr to homs_view
         int* homs_ptr
+
+
+# Contains non-physical configuration data, as low-level values, to be
+# used during a simulation
+cdef struct SimConfigData:
+    # Number of threads to use for prange loops whose
+    # size is proportional to the number of modes
+    int nthreads_homs

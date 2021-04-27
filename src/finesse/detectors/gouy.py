@@ -12,11 +12,15 @@ LOGGER = logging.getLogger(__name__)
 class Gouy(Detector):
     """Detector to measure the accumulated gouy phase across a sequence of spaces.
 
-    To automatically determine the spaces through an arbitrary path, specify the
-    `from_node` and `to_node` arguments.
+    This detector can operate in one of two modes, depending upon args given:
 
-    To use a pre-determined sequence of spaces, simply pass the space names or
-    space instances themselves as positional arguments.
+      * automatically determine the spaces through an arbitrary path by specifying the
+        `from_node` and `to_node` arguments,
+      * OR provide a pre-determined sequence of spaces (or their names) as positional
+        arguments.
+
+    Whichever option is chosen, this detector will compute the same fundamental quantity;
+    that is the sum of the Gouy phases accumulated over each space (in degrees).
 
     Parameters
     ----------

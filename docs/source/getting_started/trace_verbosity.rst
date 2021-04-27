@@ -21,7 +21,7 @@ Old ``trace`` option, n  New |Finesse| equivalent
 2                        Print the :meth:`.ModelElement.info_parameter_table` of :class:`.Cavity` objects.
 4                        See :meth:`.Model.print_mismatches`.
 8                        Display the :class:`.BeamTraceSolution` via printing return of :meth:`.Model.beam_trace`.
-16                       No direct equivalent yet.
+16                       See :meth:`.Model.print_space_gouys`.
 32                       Use :class:`.KnmDetector` objects.
 64                       Use :class:`.ModeMismatchDetector` objects.
 128                      Draw the :class:`.TraceForest` via printing :attr:`.Model.trace_forest`.
@@ -39,31 +39,38 @@ for the arm cavities:
 
     IFO = finesse.Model()
     IFO.parse("""
+    # Radii of curvature of arm cavity mirrors
+    var XROC1 -1934
+    var XROC2 2245
+    var YROC1 -1934
+    var YROC2 2245
+
     l L0 P=1
     link(L0, BS)
     bs BS
 
     s sy BS.p2 ITMY.p1 L=10
-    m ITMY R=0.99 T=0.01 Rc=-1934
+    m ITMY R=0.99 T=0.01 Rc=[&YROC1, &YROC1]
     s LY ITMY.p2 ETMY.p1 L=4k
-    m ETMY R=0.99 T=0.01 Rc=2245
+    m ETMY R=0.99 T=0.01 Rc=[&YROC2, &YROC2]
 
     s sx BS.p3 ITMX.p1 L=10
-    m ITMX R=0.99 T=0.01 Rc=-1934
+    m ITMX R=0.99 T=0.01 Rc=[&XROC1, &XROC1]
     s LX ITMX.p2 ETMX.p1 L=4k
-    m ETMX R=0.99 T=0.01 Rc=2245
+    m ETMX R=0.99 T=0.01 Rc=[&XROC2, &XROC2]
 
     cav cavXARM ITMX.p2
     cav cavYARM ITMY.p2
     """)
 
-    # Ensure non-astigmatic mirrors
-    IFO.ITMY.Rcy = IFO.ITMY.Rcx.ref
-    IFO.ETMY.Rcy = IFO.ETMY.Rcx.ref
-    IFO.ITMX.Rcy = IFO.ITMX.Rcx.ref
-    IFO.ETMX.Rcy = IFO.ETMX.Rcx.ref
+Note that the use of variables here for the radii of curvature of the mirrors
+allows us to ensure that these mirrors remain non-astigmatic; as the references
+will update for both planes whenever these variables change. We also separate
+these into X-arm and Y-arm variables such that updating one set doesn't affect
+the other arm cavity. If it was useful to do so, we could simply have a single
+pair of RoC values instead --- thereby ensuring both arm cavities remain equivalent.
 
-*Each section heading here describes the task with the old 'trace' command equivalent
+*Each section heading below describes the task with the old 'trace' command equivalent
 in parentheses.*
 
 Listing TEM modes used ('trace 1')
@@ -147,7 +154,7 @@ intersect):
     from finesse.utilities import changed_params
 
     # Temporarily change the RoC of ITMY using a context manager
-    with changed_params({IFO.ITMY.Rcx: -2000}):
+    with changed_params({IFO.YROC1: -2000}):
         IFO.print_mismatches()
 
 If you want to access the actual mismatch values themselves, you can use
@@ -205,15 +212,36 @@ parameter at the laser output from our above ``trace``:
 Access Gouy phases for all spaces ('trace 16')
 **********************************************
 
-.. todo::
+One can print all the Gouy phases accumulated over each individual space, using
+the current state of the model, via:
 
-    Add a method to either the model or the BeamTraceSolution class for doing this,
-    should be pretty easy really.
+.. jupyter-execute::
+
+    IFO.print_space_gouys()
+
+This shows each space in the model with the corresponding Gouy phases in both the
+tangential (x) and sagittal (y) planes. The values are in degrees by default, but
+can be switched to radians as shown by the parameter list of :meth:`.Model.print_space_gouys`.
+
+If you want to access the actual Gouy phase values themselves, you can use
+:meth:`.Model.compute_space_gouys`. For example, we can access just the Gouy phase
+accumulated over the space ``sy`` with:
+
+.. jupyter-execute::
+
+    gouys = IFO.compute_space_gouys()
+    print(gouys[IFO.spaces.sy])
 
 .. seealso::
 
     For tracking the accumulated Gouy phase over an arbitrary length sequence of spaces
     during a simulation, use the :class:`.Gouy` detector.
+
+    And for outside of a simulation, you can use :meth:`.Model.acc_gouy` to calculate
+    the Gouy phase accumulated over a given path. Another recommended method for doing
+    this (and much more at the same time) is :meth:`.Model.propagate_beam` which returns
+    a :class:`.PropagationSolution` containing methods and attributes for obtaining Gouy
+    phases accumulated over paths and sub-paths; along with many more useful features.
 
 Coupling coefficients of components ('trace 32')
 ************************************************
@@ -228,14 +256,13 @@ at the inner-surface:
 
 .. jupyter-execute::
 
-    # Misalign ITM.xbeta by 0.5% of the cavXARM divergence angle
-    IFO.ITMX.xbeta = IFO.cavXARM.qx.divergence * 0.5 / 100
+    # Temporarily misalign ITM.xbeta by 0.5% of the cavXARM divergence angle
+    with changed_params({IFO.ITMX.xbeta: IFO.cavXARM.qx.divergence * 0.5 / 100}):
+        # Add a KnmDetector for K22 matrix of ITMX
+        IFO.parse("knmd K22_itmx ITMX 22")
 
-    # Add a KnmDetector for K22 matrix of ITMX
-    IFO.parse("knmd K22_itmx ITMX 22")
-
-    # Run the model with no parameter sweep
-    out = IFO.run()
+        # Run the model with no parameter sweep
+        out = IFO.run()
 
 Our ``out`` object now contains an entry ``"K22_itmx"`` which consists of the mode
 scattering matrix data for the specified coupling. We can wrap this up neatly using a
@@ -261,25 +288,27 @@ Obtaining mode mismatch values during a simulation can be achieved via the use o
 :class:`.ModeMismatchDetector` objects. Using our interferometer above, we can, for
 example, scan over the RoC of ITMX during a simulation and detect the corresponding mode
 mismatch which occurs from port 2 to port 4 of the beam splitter (due to the
-intersecting trace trees from ``cavXARM`` and ``cavYARM`` as this component):
+intersecting trace trees from ``cavXARM`` and ``cavYARM`` at this component):
 
 .. jupyter-execute::
 
     IFO.parse("""
     # This will detect mode mismatch from BS.p2.i -> BS.p4.o
-    # in the tangential plane
-    mmd mm_bs BS.p2.i BS.p4.o
+    mmd mm_bs_x BS.p2.i BS.p4.o direction=x
+    mmd mm_bs_y BS.p2.i BS.p4.o direction=y
 
     # Sweep the RoC of the ITM in the x-arm
-    xaxis(ITMX.Rcx, lin, -1900, -2100, 100)
+    xaxis(XROC1, lin, -1900, -2000, 100)
     """)
 
     out = IFO.run()
-    out.plot(detectors=["mm_bs"]);
+    out.plot(detectors=["mm_bs_x", "mm_bs_y"]);
 
 The resulting plot shows the requested mode mismatch quantity as a function of the swept
 parameter. One can specify the plane to detect in via the ``direction`` argument of this
-detector, as described in :class:`.ModeMismatchDetector`.
+detector, as described in :class:`.ModeMismatchDetector`. The mismatch quantities are the
+same in both planes in this case as scanning ``XROC1`` changes both the tangential
+and sagittal planes of the RoC of the ITM in the X-arm.
 
 
 Nodes found during the beam tracing ('trace 128')

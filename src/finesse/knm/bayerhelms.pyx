@@ -6,6 +6,7 @@ analytic formalism."""
 from libc.stdlib cimport calloc, free
 from libc.string cimport memset
 
+cimport openmp
 from cython.parallel import prange
 
 cimport numpy as np
@@ -13,7 +14,7 @@ import numpy as np
 
 from finesse.cymath.complex cimport carg, conj, creal, cimag, csqrt # Standard complex.h functions
 from finesse.cymath.complex cimport ceq, inverse_unsafe, crotate, crotate2, cpow_re, cnorm
-from finesse.cymath.math cimport exp, sqrt, cos, sin # Standard math.h functions
+from finesse.cymath.math cimport exp, sqrt, cos, sin, ceil, floor # Standard math.h functions
 from finesse.cymath.math cimport factorial, sqrt_factorial, msign, nmin, nmax
 from finesse.cymath.gaussbeam cimport gouy, waist_size
 
@@ -28,6 +29,7 @@ def compute_bayerhelms_coeff(
     double xgamma, double ygamma,
     int n1, int m1, int n2, int m2,
     double nr=1.0, double wavelength=1064e-9,
+    bint reverse_gouy=False,
 ):
     """Computes the coupling coefficient, via Bayer-Helms :cite:`BayerHelms`,
     from mode (n1, m1) -> mode (n2, m2).
@@ -89,6 +91,8 @@ def compute_bayerhelms_coeff(
     knm_bh_ws_init(&kws_y, qy1, qy2, ygamma, 1.0, nr, wavelength, maxtem)
 
     cdef complex_t coeff = k_nmnm(&kws_x, &kws_y, n1, m1, n2, m2)
+    if reverse_gouy:
+        coeff = rev_gouy(&kws_x, &kws_y, coeff, n1, m1, n2, m2)
 
     knm_bh_ws_free(&kws_x)
     knm_bh_ws_free(&kws_y)
@@ -100,7 +104,8 @@ def make_bayerhelms_matrix(
     qx1, qx2, qy1, qy2,
     double xgamma, double ygamma,
     double nr=1.0, double wavelength=1064e-9,
-    parallel="auto",
+    bint reverse_gouy=False,
+    bint parallel=True,
     **mode_selection_kwargs,
 ):
     """Constructs and computes a coupling coefficient scattering
@@ -136,15 +141,11 @@ def make_bayerhelms_matrix(
     wavelength : float, optional; default: 1064 nm
         Wavelength of the beam (in metres).
 
-    parallel : str, optional; default: "auto"
-        Whether to enable multi-threaded execution via OpenMP. Defaults
-        to "auto" so that parallel execution occurs only when the number
-        of modes is high enough. Options are "auto", "on" or "off". Any
-        other value will result in falling back to default of "auto".
-
-        Passing "on" means multi-threading is switched on regardless of
-        the number of modes, whilst "off" enables only single-threaded
-        execution.
+    parallel : bool, optional; default: True
+        Whether to enable multi-threaded execution via OpenMP. The
+        number of threads used scales with the number of modes;
+        bounded by the maximum thread count as given by
+        ``omp_get_max_threads``.
 
     mode_selection_kwargs : keyword arguments
         See :func:`.make_modes`.
@@ -173,15 +174,9 @@ def make_bayerhelms_matrix(
     knm_bh_ws_init(&kws_x, qx1, qx2, xgamma, 1.0, nr, wavelength, maxtem)
     knm_bh_ws_init(&kws_y, qy1, qy2, ygamma, 1.0, nr, wavelength, maxtem)
 
-    cdef int parallel_opt
-    if parallel == "on":
-        parallel_opt = 1
-    elif parallel == "off":
-        parallel_opt = -1
-    else:
-        parallel_opt = 0
-
-    compute_knm_matrix_bh(&kws_x, &kws_y, modes_view, kmat.data_view, parallel_opt)
+    compute_knm_matrix_bh(&kws_x, &kws_y, modes_view, kmat.data_view, parallel)
+    if reverse_gouy:
+        reverse_gouy_phases(&kws_x, &kws_y, kmat.data_view, modes_view, kmat.data_view)
 
     knm_bh_ws_free(&kws_x)
     knm_bh_ws_free(&kws_y)
@@ -360,6 +355,7 @@ cdef void fast_compute_refl_knm_matrix_bh(
     const int* homs,
     complex_t* out,
     Py_ssize_t Nhoms,
+    int nthreads,
 ):
     """Compute a reflection Bayer-Helms scattering matrix in a very highly
     optimised way. Does a single pass over the matrix: computing
@@ -376,7 +372,7 @@ cdef void fast_compute_refl_knm_matrix_bh(
         int n1, m1, n2, m2
         complex_t coeff, coeff_rg, coeff_y_refl
 
-    for i in prange(Nhoms, nogil=True, schedule="static"):
+    for i in prange(Nhoms, nogil=True, num_threads=nthreads, schedule="static"):
         n1 = homs[2 * i]
         m1 = homs[2 * i + 1]
         for j in range(Nhoms):
@@ -397,6 +393,7 @@ cdef void fast_compute_trns_knm_matrix_bh(
     const int* homs,
     complex_t* out,
     Py_ssize_t Nhoms,
+    int nthreads,
 ):
     """Compute a transmission Bayer-Helms scattering matrix in a very highly
     optimised way. Does a single pass over the matrix: computing
@@ -412,7 +409,7 @@ cdef void fast_compute_trns_knm_matrix_bh(
         int n1, m1, n2, m2
         complex_t coeff, coeff_rg
 
-    for i in prange(Nhoms, nogil=True, schedule="static"):
+    for i in prange(Nhoms, nogil=True, num_threads=nthreads, schedule="static"):
         n1 = homs[2 * i]
         m1 = homs[2 * i + 1]
         for j in range(Nhoms):
@@ -431,6 +428,7 @@ cdef void fast_compute_refl_knm_matrix_bh__k00_zeroed(
     const int* homs,
     complex_t* out,
     Py_ssize_t Nhoms,
+    int nthreads,
 ):
     """Compute a reflection Bayer-Helms scattering matrix in a very highly
     optimised way. Does a single pass over the matrix: computing
@@ -453,7 +451,7 @@ cdef void fast_compute_refl_knm_matrix_bh__k00_zeroed(
         double cph = cos(phase_k00)
         double sph = -sin(phase_k00)
 
-    for i in prange(Nhoms, nogil=True, schedule="static"):
+    for i in prange(Nhoms, nogil=True, num_threads=nthreads, schedule="static"):
         n1 = homs[2 * i]
         m1 = homs[2 * i + 1]
         for j in range(Nhoms):
@@ -476,6 +474,7 @@ cdef void fast_compute_trns_knm_matrix_bh__k00_zeroed(
     const int* homs,
     complex_t* out,
     Py_ssize_t Nhoms,
+    int nthreads,
 ):
     """Compute a transmission Bayer-Helms scattering matrix in a very highly
     optimised way. Does a single pass over the matrix: computing
@@ -497,7 +496,7 @@ cdef void fast_compute_trns_knm_matrix_bh__k00_zeroed(
         double cph = cos(phase_k00)
         double sph = -sin(phase_k00)
 
-    for i in prange(Nhoms, nogil=True, schedule="static"):
+    for i in prange(Nhoms, nogil=True, num_threads=nthreads, schedule="static"):
         n1 = homs[2 * i]
         m1 = homs[2 * i + 1]
         for j in range(Nhoms):
@@ -522,44 +521,39 @@ cdef void compute_knm_matrix_bh(
     const knm_bh_workspace* kws_x, const knm_bh_workspace* kws_y,
     const int[:, ::1] homs,
     complex_t[:, ::1] out,
-    int parallel=0,
+    bint parallel=True,
 ):
-    """Compute a Bayer-Helms scattering matrix."""
+    """Compute a Bayer-Helms scattering matrix.
+
+    This is used only for the Python utility function `make_bayerhelms_matrix`. The
+    heavily optimised versions, which get used by KnmConnectorWorkspaces during
+    simulations, are above.
+    """
     cdef:
         Py_ssize_t N = homs.shape[0]
-        Py_ssize_t i
+        Py_ssize_t i, j
 
-    # Single-threaded execution when parallelisation is
-    # explicitly turned off or number of modes less than
-    # threshold if running in auto-parallel mode
-    if parallel == -1 or (not parallel and N < 50):
-        for i in range(N):
-            _bayer_helms_outer_loop(kws_x, kws_y, homs, i, N, out)
-    # And multi-threaded if parallelisation explicitly
-    # switched on or number of modes is greater than threshold
-    # if running in auto-parallel mode
-    else:
-        for i in prange(N, nogil=True, schedule="static"):
-            _bayer_helms_outer_loop(kws_x, kws_y, homs, i, N, out)
-
-cdef void _bayer_helms_outer_loop(
-    const knm_bh_workspace* kws_x, const knm_bh_workspace* kws_y,
-    const int[:, ::1] homs,
-    Py_ssize_t outer_index,
-    Py_ssize_t N,
-    complex_t[:, ::1] out,
-) nogil:
-    cdef:
         int n1, m1, n2, m2
-        Py_ssize_t i = outer_index
-        Py_ssize_t j
 
-    n1 = homs[i][0]
-    m1 = homs[i][1]
-    for j in range(N):
-        n2 = homs[j][0]
-        m2 = homs[j][1]
-        out[j][i] = k_nmnm(kws_x, kws_y, n1, m1, n2, m2)
+        int nthreads = 0
+
+    if parallel:
+        # See CarrierSignalMatrixSimulation.initialise_sim_config_data
+        # for details on the thread count setting logic used here
+        nthreads = int(2 * floor(ceil(N / 12.0) / 2.0))
+        nthreads = nmin(nthreads, openmp.omp_get_max_threads())
+
+    if not nthreads:
+        nthreads = 1
+
+    for i in prange(N, nogil=True, num_threads=nthreads, schedule="static"):
+        n1 = homs[i][0]
+        m1 = homs[i][1]
+        for j in range(N):
+            n2 = homs[j][0]
+            m2 = homs[j][1]
+            out[j][i] = k_nmnm(kws_x, kws_y, n1, m1, n2, m2)
+
 
 cdef void zero_tem00_phase(
     const complex_t[:, ::1] knm_mat,

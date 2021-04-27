@@ -1,11 +1,12 @@
 .. include:: /defs.hrst
 .. _example8:
 
-Example 8 - Optical Spring
---------------------------------------------
+Example 8 - optical spring
+--------------------------
+
 This example shows a simple example for a |Finesse| simulation of an optical spring.
 
-The Optical Configuration
+The optical configuration
 *************************
 
 .. figure:: images/optical_spring.*
@@ -17,40 +18,44 @@ want to model here is how both of the mirrors move if we apply a force to only o
 them. In this example, a force is applied the end cavity mirror. Note that the cavity
 must be tuned slightly away from resonance for the optical spring to occur.
 
-The |Finesse| Model
+The |Finesse| model
 *******************
+
 .. jupyter-execute::
 
     import finesse
     finesse.configure(plotting=True)
 
     kat = finesse.Model()
-    kat.parse("""
-    l l1 P=3
-    s s1 l1.p1 Min.p1 L=1
+    kat.parse(
+        """
+        l l1 P=3
+        s s1 l1.p1 Min.p1 L=1
 
-    # The cavity
-    m Min R=0.9937 L=0
-    s scav Min.p2 Mend.p1 L=1
-    m Mend R=1 L=0 phi=-0.048  # Roughly 40kHz detuning
+        # The cavity
+        m Min R=0.9937 L=0
+        s scav Min.p2 Mend.p1 L=1
+        m Mend R=1 L=0 phi=-0.048  # Roughly 40kHz detuning
 
-    # Suspend mirrors on pendula
-    pendulum sus1 Min.mech mass=0.25 fz=1 Qz=1000
-    pendulum sus2 Mend.mech mass=0.25 fz=1 Qz=1000
+        # Suspend mirrors on pendula
+        pendulum sus1 Min.mech mass=0.25 fz=1 Qz=1000
+        pendulum sus2 Mend.mech mass=0.25 fz=1 Qz=1000
 
-    # Apply a `force signal' to the end mirror
-    fsig(1)
-    sgen force Mend.mech.F_z
+        # Apply a `force signal' to the end mirror
+        fsig(1)
+        sgen force Mend.mech.F_z
 
-    # we want to measure the longitudinal motion signal of both mirrors
-    xd Mend_z Mend.mech.z
-    xd Min_z Min.mech.z
+        # we want to measure the longitudinal motion signal of both mirrors
+        xd Mend_z Mend.mech.z
+        xd Min_z Min.mech.z
 
-    xaxis(fsig.f, log, 0.1, 1k, 300)
-    """)
+        xaxis(fsig.f, log, 0.1, 1k, 300)
+        """
+    )
 
-Output Plots
+Output plots
 ************
+
 .. jupyter-execute::
 
     out = kat.run()

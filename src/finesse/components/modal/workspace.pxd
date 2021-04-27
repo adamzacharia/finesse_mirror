@@ -40,7 +40,8 @@ cdef struct KnmInfo:
         const knm_bh_workspace*,
         const int*,
         complex_t*,
-        Py_ssize_t
+        Py_ssize_t,
+        int,
     )
     # Pointer to buffer of knm loss data
     double* loss

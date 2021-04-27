@@ -1,5 +1,6 @@
 """Miscellaneous utility functions for any part of Finesse."""
 
+import copy
 import logging
 import functools
 import re
@@ -169,9 +170,8 @@ def changed_params(subs: dict):
         print(f"Final FP.g = {IFO.FP.g}")
         print(f"Final FP.gouy = {IFO.FP.gouy}")
     """
-    # Get the current values of the parameters
-    # being changed
-    initial_values = {p: p.value for p in subs}
+    # Get the current values of the parameters being changed
+    initial_values = {p: copy.copy(p.value) for p in subs}
     # Set the parameters to their temp values
     for p, tval in subs.items():
         p.value = tval
@@ -398,29 +398,37 @@ def graphviz_layouts():
 
     return layouts
 
+
 def doc_element_parameter_table(cls):
-    """Prints table for a particular element class"""
+    """Prints table for a particular element class."""
     import finesse
     import tabulate
     from IPython.core.display import HTML
     from functools import partial
     from types import SimpleNamespace
+
     # object counter to keep track of odd and even rows
     i = SimpleNamespace()
     i.current = -1
-    
+
     def my_html_row_with_attrs(celltag, cell_values, colwidths, colaligns, **kwargs):
-        alignment = { "left":    ' style="text-align: left;"',
-                      "right":   ' style="text-align: right;"',
-                      "center":  ' style="text-align: center;"',
-                      "decimal": ' style="text-align: right;"' }
-        values_with_attrs =\
-            ["<{0}{1}>{2}</{0}>".format(celltag, alignment.get(a, ''), c) for c, a in zip(cell_values, colaligns)]
-        kwargs['i'].current += 1
-        return f"<tr style=\"vertical-align: middle;\" class=\"row-{'even' if kwargs['i'].current % 2 else 'odd'}\">" + \
-                "".join(values_with_attrs).rstrip() + \
-                "</tr>"
-    
+        alignment = {
+            "left": ' style="text-align: left;"',
+            "right": ' style="text-align: right;"',
+            "center": ' style="text-align: center;"',
+            "decimal": ' style="text-align: right;"',
+        }
+        values_with_attrs = [
+            "<{0}{1}>{2}</{0}>".format(celltag, alignment.get(a, ""), c)
+            for c, a in zip(cell_values, colaligns)
+        ]
+        kwargs["i"].current += 1
+        return (
+            f"<tr style=\"vertical-align: middle;\" class=\"row-{'even' if kwargs['i'].current % 2 else 'odd'}\">"
+            + "".join(values_with_attrs).rstrip()
+            + "</tr>"
+        )
+
     def process_changeable(pinfo):
         if pinfo.changeable_during_simulation:
             return "<div style='color:green;'>✓</div>"
@@ -428,20 +436,31 @@ def doc_element_parameter_table(cls):
             return "<div style='color:red;'>✗</div>"
 
     SphinxTable = tabulate.TableFormat(
-        lineabove=tabulate.Line("<table class=\"docutils align-default\"><thead>", "", "", ""),
+        lineabove=tabulate.Line(
+            '<table class="docutils align-default"><thead>', "", "", ""
+        ),
         linebelowheader=tabulate.Line("</thead>", "", "", ""),
         linebetweenrows=None,
         linebelow=tabulate.Line("</table>", "", "", ""),
         headerrow=partial(my_html_row_with_attrs, "th", i=i),
         datarow=partial(my_html_row_with_attrs, "td", i=i),
         padding=0,
-        with_header_hide=None
+        with_header_hide=None,
     )
-    tbl = [(p.name, p.description, p.units, p.dtype.name, process_changeable(p)) for p in finesse.element.ModelElement._param_dict[cls][::-1]]
+    tbl = [
+        (p.name, p.description, p.units, p.dtype.name, process_changeable(p))
+        for p in finesse.element.ModelElement._param_dict[cls][::-1]
+    ]
     a = tabulate.tabulate(
         tbl,
         tablefmt=SphinxTable,
         colalign=("left", "left", "center", "center", "center"),
-        headers=("Name", "Description", "Units", "Data type", "Can change during simualation")
+        headers=(
+            "Name",
+            "Description",
+            "Units",
+            "Data type",
+            "Can change during simualation",
+        ),
     )
     return HTML(a)
