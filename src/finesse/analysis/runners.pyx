@@ -52,7 +52,7 @@ cpdef run_fsig_sweep(
         bint cast_out = False
         DetectorWorkspace dws
         dict other_outputs = None
-        
+
     if out is None:
         out = np.zeros((Na, Ni, No), dtype=np.complex128)
         cast_out = True
@@ -104,7 +104,7 @@ cpdef run_fsig_sweep(
     sim.signal.manual_rhs = False
     sim.model_data.fsig = ifsig
     f.set_double_value(ifsig)
-    
+
     if other_outputs is not None:
         if cast_out:
             return np.array(out), other_outputs
@@ -151,8 +151,8 @@ def run_axes_scan(
         raise Exception("Param, offsets, axes, and out_shape lengths are not the same")
 
     for p in params:
-        if p.datatype.type is not np.float64:
-            raise Exception(f"Can only vary parameters with datatype float64, not {p.full_name} with {p.datatype.type}")
+        if p.datatype is not float:
+            raise Exception(f"Can only vary parameters with datatype float, not {p.full_name} with {p.datatype}")
 
     try:
         # Can't have a memory view of typed ndarray apparently.
@@ -194,7 +194,7 @@ def run_axes_scan(
             # ------------------------------------------------------
             if pre_step is not None:
                 pre_step._do(state)
-                
+
             for i in range(Np):
                 (<Parameter>ptr_params[i]).set_double_value(ptr_axes[i][IDX[i]] + offsets[i])
             # ------------------------------------------------------

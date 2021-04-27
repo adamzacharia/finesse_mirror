@@ -114,6 +114,11 @@ class Modulator(Connector, FrequencyGenerator):
 
     def _modulation_frequencies(self):
         order = self.order.eval()
+        if order - int(order) != 0:
+            raise ValueError(
+                f"Modulation order for {self.name} must be an integer not {order}"
+            )
+        order = int(order)
         orders = list(range(-order, 1 + order))
         orders.pop(order)  # remove 0
         fm = np.dot(self.f.ref, orders)

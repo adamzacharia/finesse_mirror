@@ -406,7 +406,7 @@ cdef class Parameter:
 
     def _reset_cvalue(self):
         """Resets the C-level value. To be used in clean-up stage of an action."""
-        self.__cvalue = self.datatype.type(self.eval()) # cast to correct datatype
+        self.__cvalue =  self.__datatype_cast(self.eval()) # cast to correct datatype
 
     cdef _set_value(self, value):
         from finesse.element import ModelElement

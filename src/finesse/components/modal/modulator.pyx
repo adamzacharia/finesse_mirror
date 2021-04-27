@@ -115,6 +115,7 @@ cdef class ModulatorWorkspace(KnmConnectorWorkspace):
 
         self.mv = self.values
         self.mcc = self.carrier.connections
+
         if sim.signal:
             self.mcs = self.signal.connections
             self.amp_signal_enabled = owner.amp.i.full_name in sim.signal.nodes
@@ -130,31 +131,23 @@ cdef class ModulatorWorkspace(KnmConnectorWorkspace):
                 "P2i_P1o", abcd_x=abcd_unity, abcd_y=abcd_unity, nr_from=self.nr2, nr_to=self.nr1, is_transmission=True
             )
 
-        self.positive_only = owner.positive_only
-        self.order = owner.order
-        self.N_orders = 2 * self.order + 1
-
+        order = int(owner.order.eval())
+        self.N_orders = 2 * order + 1
         self.orders = np.zeros(self.N_orders, dtype=np.int32)
         self.phases = np.zeros(self.N_orders, dtype=np.complex128)
         self.amps = np.zeros(self.N_orders, dtype=np.float64)
 
-        for i in range(-self.order, self.order + 1):
+        for i in range(-order, order + 1):
             if i < 0:
                 self.orders[self.N_orders + i] = i
             else:
                 self.orders[i] = i
 
-        if owner.mod_type == "am":
-            assert(self.order == 1)
+        if self.values.mod_type == ModulatorType.am:
             if self.amp_signal_enabled:
                 raise NotImplementedError("amplitude signal injection not supported yet with amplitude modulators")
             if self.phs_signal_enabled:
                 raise NotImplementedError("phase signal injection not supported yet with amplitude modulators")
-            self.mod_type = ModulatorType.am
-        elif owner.mod_type == "pm":
-            self.mod_type = ModulatorType.pm
-        else:
-            raise Exception()
 
         self.factors_12 = np.zeros((self.N_orders, sim.model_data.num_HOMs, sim.model_data.num_HOMs), dtype=np.complex128)
         self.factors_21 = np.zeros((self.N_orders, sim.model_data.num_HOMs, sim.model_data.num_HOMs), dtype=np.complex128)
@@ -165,7 +158,7 @@ cdef class ModulatorWorkspace(KnmConnectorWorkspace):
         # need to free this memory later
         set_coupling_orders(
             self.orders,
-            self.order, owner.f,
+            order, owner.f,
             sim.carrier, &self.car_coupling_orders,
             &self.N_car_coupling_orders,
             self.carrier_frequency_couplings
@@ -173,7 +166,7 @@ cdef class ModulatorWorkspace(KnmConnectorWorkspace):
         if sim.signal:
             set_coupling_orders(
                 self.orders,
-                self.order, owner.f, sim.signal, &self.sig_coupling_orders,
+                order, owner.f, sim.signal, &self.sig_coupling_orders,
                 &self.N_sig_coupling_orders,
                 self.signal_frequency_couplings
             )
@@ -215,23 +208,23 @@ cdef object compute_factors(ModulatorWorkspace ws):
     This function still needs optimising, plenty of Python calls still
     """
     cdef:
-        double phi = radians(ws.mv.phase)
-        double midx = ws.mv.midx
+        double phi = radians(ws.cvalues.phase)
+        double midx = ws.cvalues.midx
         Py_ssize_t i
 
-    if ws.mod_type == ModulatorType.am:
+    if ws.cvalues.mod_type == ModulatorType.am:
         ws.amps[:] = 0.25 * midx
         ws.amps[0] = 1.0 - 0.5 * midx
-    elif ws.mod_type == ModulatorType.pm:
+    elif ws.cvalues.mod_type == ModulatorType.pm:
         ws.amps[:] = jn(ws.orders, midx)
         phi += 0.5 * PI
 
     np.exp(1j * phi * ws.orders, out=ws.phases)
 
-    if ws.positive_only:
+    if ws.cvalues.positive_only:
         ws.amps[0] = 1.0 - 0.5 * (1.0 - ws.amps_view[0])
 
-        for i in range(-ws.order, 0):
+        for i in range(-ws.cvalues.order, 0):
             ws.amps[ws.N_orders + i] = 0.0
 
     # TODO ddb can use a faster outer product here probably
@@ -296,7 +289,7 @@ cdef object fill_phase_mod_phs_2_optical_signals(
     """Fills the phase noise to output optical field coupling for a phase modulator
     """
     cdef:
-        double midx = ws.mv.midx
+        double midx = ws.cvalues.midx
         modulator_coupling_order* mco = NULL
         Py_ssize_t i = 0
         int car_cpl_index
@@ -348,7 +341,7 @@ cdef object fill_phase_mod_amp_2_optical_signals(
         \\delta \\left(\\left(\\frac{m J_{k - 1}\\left(m\\right)}{4} - \\frac{m J_{k + 1}\\left(m\\right)}{4}\\right) e^{i \\Omega t} + \\left(\\frac{m J_{k - 1}\\left(m\\right)}{4} - \\frac{m J_{k + 1}\\left(m\\right)}{4}\\right) e^{- i \\Omega t}\\right) + J_{k}\\left(m\\right)
     """
     cdef:
-        double midx = ws.mv.midx
+        double midx = ws.cvalues.midx
         modulator_coupling_order* mco = NULL
         Py_ssize_t i = 0
         int car_cpl_index

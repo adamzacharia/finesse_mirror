@@ -25,7 +25,7 @@ cdef class ModulatorValues(BaseCValues):
         double f
         double midx
         double phase
-        unicode mod_type
+        int mod_type
         int order
         bint positive_only
 
@@ -89,9 +89,6 @@ cdef class ModulatorWorkspace(KnmConnectorWorkspace):
         bint amp_signal_enabled
         bint phs_signal_enabled
     cdef:
-        ModulatorType mod_type
-        bint positive_only
-        int order
         int N_orders
         ndarray orders
         ndarray amps
@@ -103,7 +100,7 @@ cdef class ModulatorWorkspace(KnmConnectorWorkspace):
         Py_ssize_t N_sig_coupling_orders
         Py_ssize_t N_car_coupling_orders
         bint* increment_sig
-        ModulatorValues mv
+        ModulatorValues cvalues
         ModulatorOpticalConnections mcc
         ModulatorSignalConnections mcs
         complex_t[:, ::1] eye  # nhom x nhom diagonal matrix for noise coupling filling
