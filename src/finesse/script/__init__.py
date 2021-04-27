@@ -195,33 +195,18 @@ def syntax(directive, spec=None, **kwargs):
 
     Other Parameters
     ----------------
-    kwargs
+    kwargs : dict, optional
         Keyword arguments supported by :meth:`.KatSyntaxUnparser.syntax`.
 
     Returns
     -------
     str
         The syntax for `directive`.
-
-    Raises
-    ------
-    ValueError
-        If `directive` is not recognised as a valid KatScript directive in `spec`.
     """
-    from .spec import KatSpec
     from .generator import KatSyntaxUnparser
 
-    if spec is None:
-        spec = KatSpec()
-
     unparser = KatSyntaxUnparser(spec=spec)
-
-    try:
-        adapter = spec.directives[directive]
-    except KeyError as e:
-        raise ValueError(f"directive '{directive}' not recognised") from e
-
-    return unparser.syntax(adapter, **kwargs)
+    return unparser.syntax(directive, **kwargs)
 
 
 __all__ = (

@@ -563,7 +563,7 @@ class KatCompiler:
                 value = adapter.compile(args, kwargs)
             except Exception as e:
                 raise KatDirectiveCompilationError(
-                    e, self.script, node, adapter, self.graph
+                    e, self.script, node, adapter, self.graph, self.spec
                 ) from e
         elif nodetype == KatNodeType.FUNCTION:
             function_name = data["token"].value
@@ -601,7 +601,7 @@ class KatCompiler:
                         value = adapter.compile(args, kwargs)
                     except Exception as e:
                         raise KatDirectiveCompilationError(
-                            e, self.script, node, adapter, self.graph
+                            e, self.script, node, adapter, self.graph, self.spec
                         ) from e
                 else:
                     LOGGER.debug(f"function {node} has arguments {args}, {kwargs}")
@@ -623,7 +623,7 @@ class KatCompiler:
                     adapter.apply(model, item)
                 except Exception as e:
                     raise KatDirectiveCompilationError(
-                        e, self.script, argument_node, adapter, self.graph
+                        e, self.script, argument_node, adapter, self.graph, self.spec
                     ) from e
 
                 # Get all nodes connected to this argument node by a DEPENDENCY edge,
@@ -837,7 +837,7 @@ class KatCycleError(KatBuildError):
 
 
 class KatDirectiveCompilationError(KatBuildError):
-    def __init__(self, msg, script, statement_node, adapter, graph):
+    def __init__(self, msg, script, statement_node, adapter, graph, spec):
         data = graph.nodes[statement_node]
         show_item = data["token"]
         error_items = [show_item]
@@ -865,6 +865,10 @@ class KatDirectiveCompilationError(KatBuildError):
                 item = production(kwarg_node, graph)
                 # Mark the key.
                 error_items = [item.key]
+
+                # Add suggested syntax.
+                expected = syntax(directive, spec=spec)
+                msg = f"{msg} (expected syntax: {expected})"
 
         super().__init__(msg, script, [error_items])
 

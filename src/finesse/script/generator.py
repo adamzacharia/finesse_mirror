@@ -545,14 +545,39 @@ class KatSyntaxUnparser:
     def __init__(self, spec=None):
         self.unbuilder = KatUnbuilder(spec=spec)
 
-    def syntax(self, adapter, name_field="full_name", optional_as_positional=False):
+    def syntax(self, directive, optional_as_positional=False):
+        """Get syntax for `directive`.
+
+        Parameters
+        ----------
+        directive : str
+            The directive to generate syntax for.
+
+        optional_as_positional : bool, optional
+            Show optional parameters in positional form rather than keyword form.
+            Defaults to False.
+
+        Returns
+        -------
+        str
+            The syntax for `directive`.
+
+        Raises
+        ------
+        ValueError
+            If `directive` is not recognised as a valid KatScript directive in `spec`.
+        """
         from finesse.script.adapter import (
             ElementAdapter,
             CommandAdapter,
             AnalysisAdapter,
         )
 
-        name = getattr(adapter, name_field)
+        try:
+            adapter = self.spec.directives[directive]
+        except KeyError as e:
+            raise ValueError(f"directive '{directive}' not recognised") from e
+
         args, has_var_positional, has_var_keyword = self._arguments(
             adapter, optional_as_positional
         )
@@ -563,14 +588,14 @@ class KatSyntaxUnparser:
             if has_var_keyword:
                 args.append("{kwarg1=value{ kwarg2=value{ ...}}}")
 
-            return f"{name} {' '.join(arg for arg in args)}"
+            return f"{directive} {' '.join(arg for arg in args)}"
         elif isinstance(adapter, (CommandAdapter, AnalysisAdapter)):
             if has_var_positional:
                 args.append("{arg1{, arg2{, ...}}}")
             if has_var_keyword:
                 args.append("{kwarg1=value{, kwarg2=value{, ...}}}")
 
-            return f"{name}({', '.join(arg for arg in args)})"
+            return f"{directive}({', '.join(arg for arg in args)})"
         else:
             raise ValueError(f"unrecognised adapter type '{type(adapter)}'")
 
@@ -610,3 +635,7 @@ class KatSyntaxUnparser:
                         args.append(key_value)
 
         return args, has_var_positional, has_var_keyword
+
+    @property
+    def spec(self):
+        return self.unbuilder.spec

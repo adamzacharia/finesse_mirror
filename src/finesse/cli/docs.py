@@ -87,9 +87,7 @@ def syntax(ctx, query, elements, commands, analyses, verbose):
     for adapter in sorted(
         adapters, key=lambda adapter: order.index(adapter.short_name)
     ):
-        syntax_form = syntax(adapter.short_name, name_field="short_name")
-        syntax_form = click.style(syntax_form)
-
+        syntax_form = click.style(syntax(adapter.short_name))
         directive = " / ".join(sorted(adapter.aliases, key=lambda alias: len(alias)))
         fg = colors[type(adapter)]
 
