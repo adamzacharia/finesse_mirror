@@ -202,6 +202,11 @@ def syntax(directive, spec=None, **kwargs):
     -------
     str
         The syntax for `directive`.
+
+    Raises
+    ------
+    ValueError
+        If `directive` is not recognised as a valid KatScript directive in `spec`.
     """
     from .spec import KatSpec
     from .generator import KatSyntaxUnparser
@@ -210,7 +215,12 @@ def syntax(directive, spec=None, **kwargs):
         spec = KatSpec()
 
     unparser = KatSyntaxUnparser(spec=spec)
-    adapter = spec.directives[directive]
+
+    try:
+        adapter = spec.directives[directive]
+    except KeyError as e:
+        raise ValueError(f"directive '{directive}' not recognised") from e
+
     return unparser.syntax(adapter, **kwargs)
 
 
