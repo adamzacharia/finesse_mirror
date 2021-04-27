@@ -142,11 +142,6 @@ In |Finesse| 3, we can take references to a parameter by prefixing it with an am
     m m1 0.99 0.01
     m m2 R=&m1.R T=&m1.T
 
-.. seealso::
-
-    See :ref:`example_locking` an example of locking a Fabry-Perot cavity in |Finesse|
-    3.
-
 Running a model
 ***************
 
@@ -156,5 +151,3 @@ model object. As before, this produces an output object, which can be plotted.
 .. jupyter-execute::
 
     out = ifo.run()
-
-.. seealso:: See :ref:`simple_example` for more details.
