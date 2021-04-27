@@ -250,7 +250,7 @@ EXTRAS = {
         "sphinxcontrib-bibtex < 2.0.0",
         "sphinxcontrib-katex",
         "sphinxcontrib-svg2pdfconverter",
-        "sphinx-click",
+        "sphinxcontrib-programoutput",
         "jupyter-sphinx",
         "numpydoc",
         "pytest",

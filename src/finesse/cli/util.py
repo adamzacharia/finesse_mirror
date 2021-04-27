@@ -227,6 +227,7 @@ legacy_option = click.option(
     "--legacy",
     is_flag=True,
     default=False,
+    show_default=True,
     help="Specify that the input file uses Finesse 2 syntax.",
 )
 verbose_option = click.option(
@@ -252,6 +253,7 @@ fancy_error_option = click.option(
     default=True,
     callback=set_fancy_error_formatting,
     expose_value=False,
+    show_default=True,
     help="Highlight script error locations in red rather than marking them on the following line.",
 )
 debug_option = click.option(
@@ -260,6 +262,7 @@ debug_option = click.option(
     default=False,
     callback=set_debug,
     expose_value=False,
+    show_default=True,
     help="Enable debug mode (print tracebacks).",
 )
 log_exclude_option = click.option(
@@ -365,9 +368,7 @@ class KatState:
         """Exclude records from loggers with names matching the specified pattern."""
         log_handler_instance().exclude(pattern)
 
-    def print(
-        self, text="", indent=0, error=False, exit_=False, exit_code=False, **kwargs
-    ):
+    def print(self, text="", indent=0, error=False, exit_=False, exit_code=0, **kwargs):
         text = str(text)
 
         if indent > 0:
@@ -376,7 +377,7 @@ class KatState:
         click.secho(text, err=error, **kwargs)
 
         if exit_:
-            sys.exit(exit_code)
+            self.exit(exit_code)
 
     def print_error(
         self, exception_or_msg, title=None, exit_=True, exit_code=1, **kwargs
@@ -403,9 +404,10 @@ class KatState:
             msg = str(exception_or_msg)
             fg = "red"
 
-        self.print(
-            msg, error=True, fg=fg, exit_=exit_, exit_code=exit_code, **kwargs,
-        )
+        self.print(msg, error=True, fg=fg, **kwargs)
+
+        if exit_:
+            self.exit(exit_code)
 
     def print_banner(self, kat_file=None, **kwargs):
         """Print the Finesse banner."""
@@ -429,3 +431,7 @@ class KatState:
             """
 
         self.print(textwrap.dedent(banner).strip(), **kwargs)
+
+    def exit(self, code=0):
+        """Stop execution."""
+        sys.exit(code)

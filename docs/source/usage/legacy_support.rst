@@ -10,8 +10,8 @@ Supported legacy syntax
 =======================
 
 |Finesse| 3 supports most common |Finesse| 2 syntax via its legacy parsing mode. Legacy
-parsing is available either via the :ref:`cli` (using :option:`kat3 run --legacy`) or in
-Python using :meth:`.Model.parse_legacy` or :meth:`.Model.parse_legacy_file`.
+parsing is available either via the :ref:`cli` (using :option:`--legacy`) or in Python
+using :meth:`.Model.parse_legacy` or :meth:`.Model.parse_legacy_file`.
 
 The |Finesse| 2 syntax supported by the legacy parser is listed below, along with links
 to the relevent |Finesse| 3 KatScript syntax and Python API. Directives not listed below

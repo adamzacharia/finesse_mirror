@@ -67,7 +67,11 @@ def run(
 @click.command()
 @input_file_argument
 @click.option(
-    "--summary/--no-summary", is_flag=True, default=True, help="Show summary."
+    "--summary/--no-summary",
+    is_flag=True,
+    default=True,
+    show_default=True,
+    help="Show summary.",
 )
 @click.option("--graph/--no-graph", is_flag=True, default=False, help="Show graph.")
 @network_type_argument
@@ -292,3 +296,15 @@ def trace_animation(
 
     parameters = dict(parse_param_sweep(*param) for param in params)
     trace_solution.animate(parameters, *props, interval=interval, filename=save_figure)
+
+
+if __name__ == "__main__":
+
+    @click.group()
+    def entry_point():
+        pass
+
+    for command in (run, info, path, mismatches, trace, trace_animation):
+        entry_point.add_command(command)
+
+    entry_point()

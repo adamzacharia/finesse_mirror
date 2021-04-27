@@ -77,6 +77,14 @@ symbolic expressions with references to other parameters. This removes the need 
 
 .. todo:: Expand documentation to include free_mass
 
+.. seealso::
+
+    The :program:`kat3 convert` :ref:`command line program <cli>` bundled with |Finesse|
+    provides the ability to convert |Finesse| 2 style KatScript to |Finesse| 3 style.
+    Note however that this is an **experimental** feature and does not support all forms
+    of syntax yet. See :ref:`the documentation <cli_convert_command>` for more
+    information.
+
 The port and node system
 ************************
 

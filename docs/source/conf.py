@@ -73,7 +73,7 @@ extensions = [
     "sphinxcontrib.bibtex",
     "sphinxcontrib.katex",
     "sphinxcontrib.rsvgconverter",
-    "sphinx_click",
+    "sphinxcontrib.programoutput",
     "finesse_sphinx",
     "numpydoc",
     "jupyter_sphinx",
@@ -497,6 +497,7 @@ intersphinx_mapping = {
     "matplotlib": ("https://matplotlib.org/", None),
     "networkx": ("https://networkx.org/documentation/stable/", None),
     "pygments": ("https://pygments.org/", None),
+    "pygraphviz": ("https://pygraphviz.github.io/documentation/stable/", None),
 }
 
 # -- Options for todo extension ----------------------------------------------
