@@ -5,7 +5,7 @@ import numpy as np
 
 from finesse.components.general import InteractionType, Connector, FrequencyGenerator
 from finesse.components.node import NodeType, NodeDirection
-from finesse.parameter import float_parameter, info_parameter, int_parameter, bool_parameter, str_parameter
+from finesse.parameter import float_parameter, info_parameter, int_parameter, bool_parameter, str_parameter, ParameterState
 
 
 LOGGER = logging.getLogger(__name__)
@@ -14,8 +14,8 @@ LOGGER = logging.getLogger(__name__)
 @float_parameter("f", "Frequency", units="Hz")
 @float_parameter("midx", "Modulation index")
 @float_parameter("phase", "Phase", units="degrees")
-@int_parameter("order", "Maximum modulation order", changeable_during_simulation=False)
-@str_parameter("mod_type", "Modulation type ('am' or 'pm')", max_length=2, changeable_during_simulation=False)
+@int_parameter("order", "Maximum modulation order", changeable_during_simulation=False, validate="_check_order")
+@str_parameter("mod_type", "Modulation type ('am' or 'pm')", max_length=2, changeable_during_simulation=False, validate="_check_mod_type")
 @bool_parameter("positive_only", "Positive only", changeable_during_simulation=False)
 class Modulator(Connector, FrequencyGenerator):
     """Represents a modulator optical component with associated properties such as
@@ -53,9 +53,6 @@ class Modulator(Connector, FrequencyGenerator):
     ):
         Connector.__init__(self, name)
         FrequencyGenerator.__init__(self)
-
-        if mod_type == "am" and order > 1:
-            raise ValueError("Amplitude modulation can only have order 1")
 
         self.f = f
         self.midx = midx
@@ -119,6 +116,17 @@ class Modulator(Connector, FrequencyGenerator):
                 return False
         else:  # any other signal connection
             return True
+
+    def _check_order(self, value):
+        if self.mod_type == "am" and int(value) != 1:
+            raise ValueError("Modulation order must be 1")
+        return value
+
+    def _check_mod_type(self, value):
+        if self.order.state == ParameterState.Numeric:
+            if value == "am" and self.order > 1:
+                raise ValueError("Amplitude modulation can only be used with order 1")
+        return value
 
     @property
     def f(self):
@@ -187,20 +195,3 @@ class Modulator(Connector, FrequencyGenerator):
                     self.midx.is_changing or self.phase.is_changing,
                 )
         return ws
-
-    # TODO ddb this doesn't get called by anything, probably should
-    # def _update_source_frequency(self, sim, freq):
-    #     ws = sim.ws[self]
-    #     for f2 in self._frequencies():
-    #         if (freq, f2) not in ws.coupling_orders:
-    #             continue
-    #         df = f2.f - freq.f
-    #         order = df / self.f.f.eval()
-    #         if hasattr(order, "eval"):
-    #             order = order.eval()
-    #         if not order.is_integer():
-    #             continue
-    #         order = int(round(order))
-    #         if abs(order) <= self.order:
-    #             ws.coupling_orders[freq, f2] = order
-    #             ws.coupling_orders[f2, freq] = -order
