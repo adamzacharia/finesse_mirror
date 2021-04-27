@@ -37,3 +37,7 @@ def convert(ctx, input_file, output_file, legacy):
 
     model = parse_path(state, input_file, legacy=legacy)
     model.unparse_file(output_file)
+
+
+if __name__ == "__main__":
+    convert()

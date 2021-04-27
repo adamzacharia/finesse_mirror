@@ -66,8 +66,8 @@ implementing quantum noise and signal and noise features, the legacy parser and 
 
 .. cssclass:: avatar-text
 **Sean Leavey**, Albert-Einstein-Institute Hannover: developer with key contributions to
-the new KatScript syntax and parser, test suite, continuous integration tooling, the
-code structure and design, and the documentation.
+the new KatScript syntax, parser and command line interface, test suite, continuous
+integration tooling, the code structure and design, and the documentation.
 
 
 Contributors to the Finesse development

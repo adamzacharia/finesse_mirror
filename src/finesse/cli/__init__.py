@@ -1,8 +1,7 @@
-from .model import run, info, path, mismatches, trace, trace_animation
+from .model import run, info
 from .docs import syntax
-from .config import config, config_edit, config_reset
+from .config import config
 from .script import convert
-from .debug import debug
 from .util import (
     print_banner,
     plot_graph,
@@ -19,16 +18,9 @@ from .util import (
 __all__ = (
     "run",
     "info",
-    "path",
-    "mismatches",
-    "trace",
-    "trace_animation",
     "syntax",
     "config",
-    "config_edit",
-    "config_reset",
     "convert",
-    "debug",
     "print_banner",
     "plot_graph",
     "input_file_argument",
