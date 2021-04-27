@@ -6,14 +6,15 @@ About us
 
 |Finesse| has been developed with the help of many people over more than 20 years.
 Thanks to everyone who has improved |Finesse| by contributing code, bug reports,
-documentation, training and support for students and input on the design, features,
-and the future development of the software.
+documentation, training and support for students and input on the design, features, and
+the future development of the software.
 
 In late 2017 Daniel Brown and Andreas Freise started |Finesse| 3, a re-implementation of
-|Finesse| in Python, with the idea to provide a modern and clean code base that makes further
-developing and extending the software simpler, especially for external contributors. The
-aim is to merge the established features and reliability of |Finesse| with a modular and
-hackable object based design, and to add some cool new features in the process!
+|Finesse| in Python, with the idea to provide a modern and clean code base that makes
+further developing and extending the software simpler, especially for external
+contributors. The aim is to merge the established features and reliability of |Finesse|
+with a modular and hackable object based design, and to add some cool new features in
+the process!
 
 This process continued with a growing number of key contributors and we expect to
 attract many more along the way:
@@ -44,7 +45,9 @@ Core Finesse development:
   .. figure:: /images/sam.jpg
 
 .. cssclass:: avatar-text
-**Samuel Rowlinson**, University of Birmingham: developer with key contributions to the beam tracing, higher-order modes features, integration with Cython, the code structure and design, and the Sphinx documentation.
+**Samuel Rowlinson**, University of Birmingham: developer with key contributions to the
+beam tracing, higher-order modes features, integration with Cython, the code structure
+and design, and the Sphinx documentation.
 
 
 .. only:: html
@@ -53,7 +56,8 @@ Core Finesse development:
   .. figure:: /images/philip.jpg
 
 .. cssclass:: avatar-text
-**Philip Jones**, University of Birmingham: developer with key contributions to implementing quantum noise and signal and noise features, the legacy parser and ...
+**Philip Jones**, University of Birmingham: developer with key contributions to
+implementing quantum noise and signal and noise features, the legacy parser and ...
 
 .. only:: html
 
@@ -61,16 +65,19 @@ Core Finesse development:
   .. figure:: /images/sean.jpg
 
 .. cssclass:: avatar-text
-**Sean Leavey**, Albert-Einstein-Institute Hannover: developer with key contributions to the parser, the new kat script syntax, test suite, continuous integration tooling, the code structure and design and ...
+**Sean Leavey**, Albert-Einstein-Institute Hannover: developer with key contributions to
+the new KatScript syntax and parser, test suite, continuous integration tooling, the
+code structure and design, and the documentation.
 
 
 Contributors to the Finesse development
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-Contributors to the |Finesse| 3 code are listed below. Other contributions to earlier versions are described
-in the :ref:`History <history>` section.
+Contributors to the |Finesse| 3 code are listed below. Other contributions to earlier
+versions are described in the :ref:`History <history>` section.
 
-* **Aaron Jones**, University of Western Australia: developer with key contributions to the test suite, documentation and ...
+* **Aaron Jones**, University of Western Australia: developer with key contributions to
+  the test suite, documentation and ...
 * **Mischa Sallé**, Nikhef
 * **Jan Just Keijser**, Nikhef
 * **Alexei Ciobanu**, ...
