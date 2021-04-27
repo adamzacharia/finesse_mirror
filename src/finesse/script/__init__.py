@@ -182,6 +182,33 @@ def unparse_file(path, model):
         return unbuilder.unbuild_file(fobj, model)
 
 
+def syntax(directive, spec=None, **kwargs):
+    """Get the syntax for `directive`.
+
+    Parameters
+    ----------
+    directive : str
+        The directive to retrieve syntax for.
+
+    spec : :class:`.KatSpec`, optional
+        The kat script specification to use. Defaults to :class:`.KatSpec`.
+
+    Other Parameters
+    ----------------
+    kwargs : dict, optional
+        Keyword arguments supported by :meth:`.KatSyntaxUnparser.syntax`.
+
+    Returns
+    -------
+    str
+        The syntax for `directive`.
+    """
+    from .generator import KatSyntaxUnparser
+
+    unparser = KatSyntaxUnparser(spec=spec)
+    return unparser.syntax(directive, **kwargs)
+
+
 __all__ = (
     "KatParserError",
     "KatReferenceError",
@@ -191,4 +218,5 @@ __all__ = (
     "parse_legacy_file",
     "unparse",
     "unparse_file",
+    "syntax",
 )

@@ -34,7 +34,7 @@ _lines = partial(string2lines, tab_width=4, convert_whitespace=True)
 
 def kat_syntax(adapter):
     """Build kat syntax string for `adapter`."""
-    return _SYNTAXGEN.syntax(adapter)
+    return _SYNTAXGEN.syntax(adapter.short_name)
 
 
 class InstructionDirective(SphinxDirective, metaclass=abc.ABCMeta):

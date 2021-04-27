@@ -34,10 +34,11 @@ def compiler(compiler, fake_element_cls, fake_binop_cls, fake_unop_cls):
 def test_invalid_keyword_argument(compiler, value):
     """Test keyword arguments that don't exist in the Python constructor cause an error.
 
-    Error handler uses the parsed value object so we have to check different types of value.
+    Error handler uses the parsed value object so we have to check different types of
+    value.
     """
     error = (
-        f"\nline 1: 'fake_element' got an unexpected keyword argument 'c'\n"
+        f"\nline 1: 'fake_element' got an unexpected keyword argument 'c' (expected syntax: fake_element name a=none b=none)\n"
         f"-->1: fake_element myelement c={value}\n"
         f"                             ^"
     )
