@@ -1080,7 +1080,23 @@ td > .line-block {
   margin-bottom: 0px !important;
 }
 
+/* remove some whitespace in element syntax */
 
+.rst-content dl.field-list > dt, 
+.rst-content dl.footnote > dt {
+    padding-left: 0 !important;
+}
+
+.rst-content dl dd {
+    margin: 0 0 12px 16px;
+}
+
+.rst-content dl ol, 
+.rst-content dl p, 
+.rst-content dl table, 
+.rst-content dl ul {
+    margin-bottom: 10px;
+}
 
 /*
 .rst-content dl:not(.docutils):not(.option-list):not(.field-list):not(.footnote):not(.glossary):not(.simple) dt {
