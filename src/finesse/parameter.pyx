@@ -20,7 +20,7 @@ c_reference = re.compile(r"([a-zA-Z][a-zA-Z0-9_]*).([a-zA-Z][a-zA-Z0-9_]*)")
 
 
 # Allowed datatypes for parameters
-allowed_datatypes = (np.float64, np.int64, np.str, np.bool_, np.str_)
+allowed_datatypes = (np.float64, np.int64, np.bool_, np.str_)
 
 
 # struct for storing float_parameter information on each element
