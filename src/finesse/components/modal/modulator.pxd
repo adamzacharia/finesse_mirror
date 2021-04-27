@@ -10,11 +10,7 @@ from cpython.ref cimport PyObject
 from numpy cimport ndarray
 import numpy as np
 cimport numpy as np
-
-cdef enum ModulatorType:
-    PHASE = 0
-    AMPLITUDE = 1
-    # TODO ddb need to add in alignment and mode-matching modulator
+from finesse.enums cimport ModulatorType
 
 
 cdef struct modulator_coupling_order:
@@ -29,6 +25,9 @@ cdef class ModulatorValues(BaseCValues):
         double f
         double midx
         double phase
+        unicode mod_type
+        int order
+        bint positive_only
 
 cdef struct modulator_optical_connections:
     # Couples frequencies

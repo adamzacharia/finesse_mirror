@@ -5,8 +5,15 @@ import numpy as np
 
 from finesse.components.general import InteractionType, Connector, FrequencyGenerator
 from finesse.components.node import NodeType, NodeDirection
-from finesse.parameter import float_parameter, info_parameter, int_parameter, bool_parameter, str_parameter, ParameterState
+from finesse.parameter import (
+    float_parameter,
+    int_parameter,
+    bool_parameter,
+    str_parameter,
+    ParameterState,
+)
 
+from finesse.enums import ModulatorType
 
 LOGGER = logging.getLogger(__name__)
 
@@ -14,8 +21,19 @@ LOGGER = logging.getLogger(__name__)
 @float_parameter("f", "Frequency", units="Hz")
 @float_parameter("midx", "Modulation index")
 @float_parameter("phase", "Phase", units="degrees")
-@int_parameter("order", "Maximum modulation order", changeable_during_simulation=False, validate="_check_order")
-@str_parameter("mod_type", "Modulation type ('am' or 'pm')", max_length=2, changeable_during_simulation=False, validate="_check_mod_type")
+@int_parameter(
+    "order",
+    "Maximum modulation order",
+    changeable_during_simulation=False,
+    validate="_check_order",
+)
+@str_parameter(
+    "mod_type",
+    "Modulation type ('am' or 'pm')",
+    max_length=2,
+    changeable_during_simulation=False,
+    validate="_check_mod_type",
+)
 @bool_parameter("positive_only", "Positive only", changeable_during_simulation=False)
 class Modulator(Connector, FrequencyGenerator):
     """Represents a modulator optical component with associated properties such as
@@ -95,8 +113,9 @@ class Modulator(Connector, FrequencyGenerator):
         self.__changing_check = set((self.midx, self.phase))
 
     def _modulation_frequencies(self):
-        orders = list(range(-self.order, 1 + self.order))
-        orders.pop(self.order)  # remove 0
+        order = self.order.eval()
+        orders = list(range(-order, 1 + order))
+        orders.pop(order)  # remove 0
         fm = np.dot(self.f.ref, orders)
         return fm
 
@@ -118,13 +137,20 @@ class Modulator(Connector, FrequencyGenerator):
             return True
 
     def _check_order(self, value):
-        if self.mod_type == "am" and int(value) != 1:
+        if self.mod_type == ModulatorType.am and int(value) != 1:
             raise ValueError("Modulation order must be 1")
         return value
 
     def _check_mod_type(self, value):
+        try:
+            value = ModulatorType[value]  # cast input into enum
+        except KeyError:
+            raise ValueError(
+                f"'{value}' is not a valid Modulator type, options are {tuple(_ for _ in ModulatorType.__members__.keys())}"
+            )
+
         if self.order.state == ParameterState.Numeric:
-            if value == "am" and self.order > 1:
+            if value == ModulatorType.am and self.order > 1:
                 raise ValueError("Amplitude modulation can only be used with order 1")
         return value
 

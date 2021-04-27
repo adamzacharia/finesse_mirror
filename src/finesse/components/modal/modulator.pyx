@@ -150,9 +150,9 @@ cdef class ModulatorWorkspace(KnmConnectorWorkspace):
                 raise NotImplementedError("amplitude signal injection not supported yet with amplitude modulators")
             if self.phs_signal_enabled:
                 raise NotImplementedError("phase signal injection not supported yet with amplitude modulators")
-            self.mod_type = ModulatorType.AMPLITUDE
+            self.mod_type = ModulatorType.am
         elif owner.mod_type == "pm":
-            self.mod_type = ModulatorType.PHASE
+            self.mod_type = ModulatorType.pm
         else:
             raise Exception()
 
@@ -219,10 +219,10 @@ cdef object compute_factors(ModulatorWorkspace ws):
         double midx = ws.mv.midx
         Py_ssize_t i
 
-    if ws.mod_type == ModulatorType.AMPLITUDE:
+    if ws.mod_type == ModulatorType.am:
         ws.amps[:] = 0.25 * midx
         ws.amps[0] = 1.0 - 0.5 * midx
-    elif ws.mod_type == ModulatorType.PHASE:
+    elif ws.mod_type == ModulatorType.pm:
         ws.amps[:] = jn(ws.orders, midx)
         phi += 0.5 * PI
 
@@ -279,14 +279,14 @@ cdef object c_modulator_signal_optical_fill(ConnectorWorkspace cws):
 modulator_signal_phase_fill = FillFuncWrapper.make_from_ptr(c_modulator_signal_phase_fill)
 cdef object c_modulator_signal_phase_fill(ConnectorWorkspace cws):
     cdef ModulatorWorkspace ws = <ModulatorWorkspace>cws
-    if ws.mod_type == ModulatorType.PHASE:
+    if ws.mod_type == ModulatorType.pm:
         fill_phase_mod_amp_2_optical_signals(ws)
 
 
 modulator_signal_amp_fill = FillFuncWrapper.make_from_ptr(c_modulator_signal_amp_fill)
 cdef object c_modulator_signal_amp_fill(ConnectorWorkspace cws):
     cdef ModulatorWorkspace ws = <ModulatorWorkspace>cws
-    if ws.mod_type == ModulatorType.PHASE:
+    if ws.mod_type == ModulatorType.pm:
         fill_phase_mod_phs_2_optical_signals(ws)
 
 

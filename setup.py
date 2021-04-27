@@ -147,6 +147,7 @@ def ext_modules():
     #            dict of the arg names: values here. See ext_args in make_extension
     #            function above for the options.
     ext_args = [
+        ("enums.pyx", default_ext_args),
         ("cymath/complex.pyx", default_ext_args),
         ("cymath/math.pyx", default_ext_args),
         ("cymath/gaussbeam.pyx", default_ext_args),
