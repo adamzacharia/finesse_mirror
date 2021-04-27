@@ -18,13 +18,13 @@ cdef struct unm_workspace:
     complex_t z1y # sqrt(i Im{qy} / qy)
     complex_t z2x # sqrt(i Im(qx) qx* / (-i Im(qx) qx))
     complex_t z2y # sqrt(i Im(qy) qy* / (-i Im(qy) qy))
-    # Used when n, m specified in unm_ws_init so that more
+    # Used when n, m specified in unm_ws_recache so that more
     # optimised fixed mode index calculations can be performed
     int n, m
     complex_t xpre_factor
     complex_t ypre_factor
 
-cdef void unm_ws_init_from_bp(
+cdef void unm_ws_recache_from_bp(
     unm_workspace* uws,
     const beam_param* qx,
     const beam_param* qy,
@@ -32,7 +32,7 @@ cdef void unm_ws_init_from_bp(
     int* m=?,
 )
 
-cdef void unm_ws_init(
+cdef void unm_ws_recache(
     unm_workspace* uws,
     complex_t qx,
     complex_t qy,

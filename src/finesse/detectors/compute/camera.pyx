@@ -52,7 +52,7 @@ from finesse.cymath.gaussbeam cimport bp_waistsize
 from finesse.cymath.math cimport cos, sin, ceil, floor
 from finesse.cymath.math cimport float_eq, nmin, nmax
 from finesse.cymath.homs cimport (
-    unm_ws_init_from_bp,
+    unm_ws_recache_from_bp,
     unm_factor_store_init,
     unm_factor_store_recache,
     unm_factor_store_free,
@@ -75,8 +75,6 @@ cdef class CameraWorkspace(MaskedDetectorWorkspace):
 
     def __init__(self, owner, sim, values=None):
         super().__init__(owner, sim, values)
-
-        cdef int unm_cache_size
 
         self.node_id = self.sim.carrier.node_id(owner.node)
         self.q = &self.sim.trace[self.node_id]
@@ -103,8 +101,8 @@ cdef class CameraWorkspace(MaskedDetectorWorkspace):
         self.ypts = self.y_view.shape[0]
 
         cdef int outer_pts = nmax(self.xpts, self.ypts)
-        # Nominal number of threads will be outer pixel loop size // 100
-        cdef int nthreads = int(ceil(outer_pts / 100.0))
+        # Nominal number of threads will be outer pixel loop size // 50
+        cdef int nthreads = int(ceil(outer_pts / 50.0))
         # Ensure nthreads is either even or unity
         if nthreads != 1:
             nthreads = int(2 * floor(nthreads / 2.0))
@@ -117,32 +115,6 @@ cdef class CameraWorkspace(MaskedDetectorWorkspace):
             self.owner.name,
         )
 
-        self.unm_cache = None
-        # No point in keeping a unm cache if q is changing
-        if not self.q.is_changing:
-            # TODO (sjr) This is all quite memory-inefficient and can result
-            #            in v. high memory consumption for a simulation with
-            #            lots of cameras (especially if they are high-res and
-            #            the model has lots of modes). Need an alternative
-            #            solution which compromises between speed + memory, as
-            #            this current implementation is incredibly fast but at
-            #            a cost. Note that the phase_cache can stay though, as
-            #            this has a tiny memory footprint.
-            unm_cache_size = self.xpts * self.ypts * self.num_unmasked_HOMs
-            # limit the size of unm_cache -> if beyond this limit
-            # then unm data is computed at each point instead
-            if unm_cache_size < 10e6:
-                self.unm_cache = np.zeros(
-                    (self.xpts, self.ypts, self.num_unmasked_HOMs),
-                    dtype=np.complex128,
-                )
-            else:
-                LOGGER.warning(
-                    "Npixels * Nhoms = %d is larger than allowed limit, "
-                    "switching off caching of unm data for this camera.",
-                    unm_cache_size
-                )
-
         self.phase_cache = np.zeros((self.num_unmasked_HOMs, 2))
 
         self.cache(initial=True)
@@ -151,12 +123,11 @@ cdef class CameraWorkspace(MaskedDetectorWorkspace):
         unm_factor_store_free(&self.ufs)
 
     cpdef cache(self, bint initial=False):
-        """Cache, or re-cache, the u_nm distribution and Gouy phase data."""
+        """Cache, or re-cache, the u_nm variables and Gouy phase data."""
         cdef:
-            Py_ssize_t i, j, k
+            Py_ssize_t i
             Py_ssize_t p # mode index
             int n, m
-            double xval, yval
 
             double n0 = 0.0
             double m0 = 0.0
@@ -164,33 +135,17 @@ cdef class CameraWorkspace(MaskedDetectorWorkspace):
 
             int max_n, max_m
 
-        unm_ws_init_from_bp(&self.uws, &self.q.qx, &self.q.qy)
+        unm_ws_recache_from_bp(&self.uws, &self.q.qx, &self.q.qy)
         if initial:
-            max_n = np.max(self.sim.model.homs[:,0])
-            max_m = np.max(self.sim.model.homs[:,1])
+            max_n = self.sim.model_data.max_n
+            max_m = self.sim.model_data.max_m
             unm_factor_store_init(&self.ufs, &self.uws, max_n, max_m)
         else:
             unm_factor_store_recache(&self.ufs, &self.uws)
 
-
         if not self.sim.model_data.zero_tem00_gouy:
             n0 = 0.5
             m0 = 0.5
-
-        if self.unm_cache is not None:
-            for i in prange(self.xpts, nogil=True, num_threads=self.nthreads, schedule="static"):
-                xval = self.x_view[i]
-                for j in range(self.ypts):
-                    yval = self.y_view[j]
-
-                    for k in range(self.num_unmasked_HOMs):
-                        p = self.unmasked_mode_indices[k]
-                        n = self.sim.model_data.homs_view[p][0]
-                        m = self.sim.model_data.homs_view[p][1]
-
-                        self.unm_cache[i][j][k] = u_nm__fast(
-                            &self.uws, &self.ufs, n, m, xval, yval
-                        )
 
         for i in range(self.num_unmasked_HOMs):
             p = self.unmasked_mode_indices[i]
@@ -243,11 +198,7 @@ cdef class FieldLineWorkspace(ComplexCameraWorkspace):
         self.out = out
 
 
-cdef complex_t field_beam_pixel(
-    ComplexCameraWorkspace cws,
-    Py_ssize_t i,
-    Py_ssize_t j,
-) nogil:
+cdef complex_t field_beam_pixel(ComplexCameraWorkspace cws, double x, double y) nogil:
     cdef:
         Py_ssize_t freq_idx, k, field_idx
         int n, m
@@ -272,7 +223,7 @@ cdef complex_t field_beam_pixel(
 
                 cph = cws.phase_cache[k][0]
                 sph = cws.phase_cache[k][1]
-                unm = get_unm(cws, n, m, i, j, k)
+                unm = u_nm__fast(&cws.uws, &cws.ufs, n, m, x, y)
                 at += (
                     unm
                     * crotate2(
@@ -288,7 +239,7 @@ cdef complex_t field_beam_pixel(
     return z_ij
 
 
-cdef double ccd_beam_pixel(CameraWorkspace cws, Py_ssize_t i, Py_ssize_t j) nogil:
+cdef double ccd_beam_pixel(CameraWorkspace cws, double x, double y) nogil:
     cdef:
         Py_ssize_t freq_idx_outer, freq_idx_inner, k, field_idx
         int n, m
@@ -318,7 +269,7 @@ cdef double ccd_beam_pixel(CameraWorkspace cws, Py_ssize_t i, Py_ssize_t j) nogi
 
                 cph = cws.phase_cache[k][0]
                 sph = cws.phase_cache[k][1]
-                unm = get_unm(cws, n, m, i, j, k)
+                unm = u_nm__fast(&cws.uws, &cws.ufs, n, m, x, y)
                 at1 += (
                     unm
                     * crotate2(
@@ -343,20 +294,6 @@ cdef double ccd_beam_pixel(CameraWorkspace cws, Py_ssize_t i, Py_ssize_t j) nogi
     return creal(z_ij)
 
 
-cdef complex_t get_unm(
-    CameraWorkspace cws,
-    int n,
-    int m,
-    Py_ssize_t i,
-    Py_ssize_t j,
-    Py_ssize_t k
-) nogil:
-    if cws.unm_cache is not None:
-        return cws.unm_cache[i][j][k]
-
-    return u_nm__fast(&cws.uws, &cws.ufs, n, m, cws.x_view[i], cws.y_view[j])
-
-
 field_pixel_output = OutputFuncWrapper.make_from_ptr(c_field_pixel_output)
 cdef c_field_pixel_output(DetectorWorkspace dws):
     cdef:
@@ -365,7 +302,7 @@ cdef c_field_pixel_output(DetectorWorkspace dws):
     if ws.q.is_changing:
         ws.cache()
 
-    return field_beam_pixel(ws, 0, 0)
+    return field_beam_pixel(ws, ws.x_view[0], ws.y_view[0])
 
 
 ccd_pixel_output = OutputFuncWrapper.make_from_ptr(c_ccd_pixel_output)
@@ -376,7 +313,7 @@ cdef c_ccd_pixel_output(DetectorWorkspace dws):
     if ws.q.is_changing:
         ws.cache()
 
-    return ccd_beam_pixel(ws, 0, 0)
+    return ccd_beam_pixel(ws, ws.x_view[0], ws.y_view[0])
 
 
 field_line_output = OutputFuncWrapper.make_from_ptr(c_field_line_output)
@@ -384,8 +321,10 @@ cdef c_field_line_output(DetectorWorkspace dws):
     cdef:
         FieldLineWorkspace ws = <CameraWorkspace> dws
         Py_ssize_t i, Npts
+        double x, y
 
         int nthreads = ws.nthreads
+
 
     if ws.q.is_changing:
         ws.cache()
@@ -396,11 +335,13 @@ cdef c_field_line_output(DetectorWorkspace dws):
         Npts = ws.ypts
 
     if ws.scan_ax == XAXIS:
+        y = ws.y_view[0]
         for i in prange(Npts, nogil=True, num_threads=nthreads, schedule="static"):
-            ws.out[i] = field_beam_pixel(ws, i, 0)
+            ws.out[i] = field_beam_pixel(ws, ws.x_view[i], y)
     else:
+        x = ws.x_view[0]
         for i in prange(Npts, nogil=True, num_threads=nthreads, schedule="static"):
-            ws.out[i] = field_beam_pixel(ws, 0, i)
+            ws.out[i] = field_beam_pixel(ws, x, ws.y_view[i])
 
     return ws.out.base.copy()
 
@@ -409,6 +350,7 @@ cdef c_ccd_line_output(DetectorWorkspace dws):
     cdef:
         CCDLineWorkspace ws = <CameraWorkspace> dws
         Py_ssize_t i, Npts
+        double x, y
 
         int nthreads = ws.nthreads
 
@@ -421,11 +363,13 @@ cdef c_ccd_line_output(DetectorWorkspace dws):
         Npts = ws.ypts
 
     if ws.scan_ax == XAXIS:
+        y = ws.y_view[0]
         for i in prange(Npts, nogil=True, num_threads=nthreads, schedule="static"):
-            ws.out[i] = ccd_beam_pixel(ws, i, 0)
+            ws.out[i] = ccd_beam_pixel(ws, ws.x_view[i], y)
     else:
+        x = ws.x_view[0]
         for i in prange(Npts, nogil=True, num_threads=nthreads, schedule="static"):
-            ws.out[i] = ccd_beam_pixel(ws, 0, i)
+            ws.out[i] = ccd_beam_pixel(ws, x, ws.y_view[i])
 
     return ws.out.base.copy()
 
@@ -442,7 +386,7 @@ cdef c_field_camera_output(DetectorWorkspace dws):
 
     for i in prange(ws.xpts, nogil=True, num_threads=nthreads, schedule="static"):
         for j in range(ws.ypts):
-            ws.out[i][j] = field_beam_pixel(ws, i, j)
+            ws.out[i][j] = field_beam_pixel(ws, ws.x_view[i], ws.y_view[j])
 
     return ws.out.base.copy()
 
@@ -459,6 +403,6 @@ cdef c_ccd_output(DetectorWorkspace dws):
 
     for i in prange(ws.xpts, nogil=True, num_threads=nthreads, schedule="static"):
         for j in range(ws.ypts):
-            ws.out[i][j] = ccd_beam_pixel(ws, i, j)
+            ws.out[i][j] = ccd_beam_pixel(ws, ws.x_view[i], ws.y_view[j])
 
     return ws.out.base.copy()

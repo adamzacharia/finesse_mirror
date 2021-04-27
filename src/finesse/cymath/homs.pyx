@@ -49,16 +49,16 @@ cdef extern from "constants.h":
 
 ## General workspace struct for u_nm calculations ##
 
-cdef void unm_ws_init_from_bp(
+cdef void unm_ws_recache_from_bp(
     unm_workspace* uws,
     const beam_param* qx,
     const beam_param* qy,
     int* n=NULL,
     int* m=NULL,
 ): # Initialise uws from beam_param constructs
-    unm_ws_init(uws, qx.q, qy.q, qx.nr, qx.wavelength, n, m)
+    unm_ws_recache(uws, qx.q, qy.q, qx.nr, qx.wavelength, n, m)
 
-cdef void unm_ws_init(
+cdef void unm_ws_recache(
     unm_workspace* uws,
     complex_t qx,
     complex_t qy,
@@ -302,7 +302,7 @@ cdef class HGModeWorkspace:
         if lambda0 is not None:
             self.lambda0 = float(lambda0)
 
-        unm_ws_init(&self.uws, self.qx, self.qy, self.nr, self.lambda0, &self.n, &self.m)
+        unm_ws_recache(&self.uws, self.qx, self.qy, self.nr, self.lambda0, &self.n, &self.m)
 
     cpdef u_n(self, x, complex_t[::1] out=None):
         from finesse.utilities.misc import is_iterable

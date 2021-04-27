@@ -24,7 +24,6 @@ cdef class CameraWorkspace(MaskedDetectorWorkspace):
         unm_workspace uws
         unm_factor_store ufs
 
-        complex_t[:, :, ::1] unm_cache
         double[:, ::1] phase_cache
 
         const double[::1] x_view
