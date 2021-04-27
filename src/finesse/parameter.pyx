@@ -20,7 +20,7 @@ c_reference = re.compile(r"([a-zA-Z][a-zA-Z0-9_]*).([a-zA-Z][a-zA-Z0-9_]*)")
 
 
 # Allowed datatypes for parameters
-allowed_datatypes = (np.float64, np.int64, np.str, np.bool_, float, int)
+allowed_datatypes = (np.float64, np.int64, np.str, np.bool_, np.str_)
 
 
 # struct for storing float_parameter information on each element
@@ -747,6 +747,7 @@ def float_parameter(
     name, description, units=None, validate=None, setter=None,
     is_default=False, is_geometric=False, changeable_during_simulation=True
 ):
+    """A parameter of an element whose value is decribed by a 64-bit floating point number"""
     return model_parameter(
         name, description, np.dtype(float),
         units=units, validate=validate, setter=setter,
@@ -759,6 +760,7 @@ def int_parameter(
     name, description, units=None, validate=None, setter=None,
     is_default=False, is_geometric=False, changeable_during_simulation=True
 ):
+    """A parameter of an element whose value is decribed by a 64-bit integer number"""
     return model_parameter(
         name, description, np.dtype(int),
         units=units, validate=validate, setter=setter,
@@ -771,6 +773,7 @@ def str_parameter(
     name, description, max_length, units=None, validate=None, setter=None,
     is_default=False, is_geometric=False, changeable_during_simulation=True
 ):
+    """A parameter of an element whose value is decribed by a string value"""
     return model_parameter(
         name, description, np.dtype(f"<U{max_length}"),
         units=units, validate=validate, setter=setter,
@@ -783,6 +786,7 @@ def bool_parameter(
     name, description, units=None, validate=None, setter=None,
     is_default=False, is_geometric=False, changeable_during_simulation=True
 ):
+    """A parameter of an element whose value is decribed by a True or False value"""
     return model_parameter(
         name, description, np.dtype(bool),
         units=units, validate=validate, setter=setter,
