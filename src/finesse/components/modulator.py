@@ -5,7 +5,7 @@ import numpy as np
 
 from finesse.components.general import InteractionType, Connector, FrequencyGenerator
 from finesse.components.node import NodeType, NodeDirection
-from finesse.parameter import float_parameter, info_parameter
+from finesse.parameter import float_parameter, info_parameter, int_parameter, bool_parameter, str_parameter
 
 
 LOGGER = logging.getLogger(__name__)
@@ -14,9 +14,9 @@ LOGGER = logging.getLogger(__name__)
 @float_parameter("f", "Frequency", units="Hz")
 @float_parameter("midx", "Modulation index")
 @float_parameter("phase", "Phase", units="degrees")
-@info_parameter("order", "Maximum modulation order")
-@info_parameter("mod_type", "Modulation type")
-@info_parameter("positive_only", "Positive only")
+@int_parameter("order", "Maximum modulation order", changeable_during_simulation=False)
+@str_parameter("mod_type", "Modulation type ('am' or 'pm')", max_length=2, changeable_during_simulation=False)
+@bool_parameter("positive_only", "Positive only", changeable_during_simulation=False)
 class Modulator(Connector, FrequencyGenerator):
     """Represents a modulator optical component with associated properties such as
     modulation frequency, index and order.
@@ -60,10 +60,9 @@ class Modulator(Connector, FrequencyGenerator):
         self.f = f
         self.midx = midx
         self.phase = phase
-
         self.order = order
         self.mod_type = mod_type
-        self.positive_only = bool(positive_only)
+        self.positive_only = positive_only
 
         self._add_port("p1", NodeType.OPTICAL)
         self.p1._add_node("i", NodeDirection.INPUT)
