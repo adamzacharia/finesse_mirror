@@ -432,8 +432,9 @@ latex_show_pagerefs = True
 
 # -- add KaTeX math macros ----------------------
 
-file = open("math_macros.sty", "r")
-latex_macros = file.read()
+with open("math_macros.sty", "r") as fobj:
+    latex_macros = fobj.read()
+
 # Translate LaTeX macros to KaTeX and add to options for HTML builder
 katex_macros = katex.latex_defs_to_katex_macros(latex_macros)
 katex_options = "macros: {" + katex_macros + "}"
