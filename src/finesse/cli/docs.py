@@ -49,13 +49,12 @@ def syntax(ctx, query, elements, commands, analyses, verbose):
 
     Specify zero or more QUERY terms. By default, all syntax is shown.
     """
+    from ..script import syntax
     from ..script.spec import KatSpec
     from ..script.adapter import ElementAdapter, CommandAdapter, AnalysisAdapter
-    from ..script.generator import KatSyntaxUnparser
 
     state = ctx.ensure_object(KatState)
     spec = KatSpec()
-    syntax_unparser = KatSyntaxUnparser()
 
     if not elements and not commands and not analyses:
         directives = spec.directives
@@ -88,8 +87,8 @@ def syntax(ctx, query, elements, commands, analyses, verbose):
     for adapter in sorted(
         adapters, key=lambda adapter: order.index(adapter.short_name)
     ):
-        syntax = syntax_unparser.syntax(adapter, name_field="short_name")
-        syntax = click.style(syntax)
+        syntax_form = syntax(adapter.short_name, name_field="short_name")
+        syntax_form = click.style(syntax_form)
 
         directive = " / ".join(sorted(adapter.aliases, key=lambda alias: len(alias)))
         fg = colors[type(adapter)]
@@ -105,7 +104,7 @@ def syntax(ctx, query, elements, commands, analyses, verbose):
             state.print("=" * len(directive), fg=fg)
             state.print(doc)
             state.print()
-            state.print(syntax)
+            state.print(syntax_form)
             state.print()
         else:
-            state.print(f"{click.style(directive, fg=fg)}: {syntax}")
+            state.print(f"{click.style(directive, fg=fg)}: {syntax_form}")

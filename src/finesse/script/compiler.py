@@ -28,6 +28,7 @@ from ..exceptions import (
     ModelParameterDefaultValueError,
     ModelParameterSelfReferenceError,
 )
+from . import syntax
 from .graph import KatGraph, KatNodeType, KatEdgeType
 from .containers import (
     KatToken,
@@ -813,13 +814,10 @@ class KatWrongSyntaxError(KatSyntaxError):
     """Error representing an element, command or analysis that uses the wrong syntax."""
 
     def __init__(self, directive, script, spec):
-        from finesse.script.generator import KatSyntaxUnparser
+        form = syntax(directive.raw_value, spec=spec, optional_as_positional=True)
 
-        unparser = KatSyntaxUnparser()
-        adapter = spec.directives[directive.raw_value]
-        syntax = unparser.syntax(adapter, optional_as_positional=True)
         super().__init__(
-            f"'{directive.raw_value}' should be written in the form '{syntax}'",
+            f"'{directive.raw_value}' should be written in the form '{form}'",
             script,
             directive,
         )

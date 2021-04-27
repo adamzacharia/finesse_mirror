@@ -542,8 +542,8 @@ class KatUntokenizer:
 class KatSyntaxUnparser:
     """Unparser for kat script meta-language."""
 
-    def __init__(self):
-        self.unbuilder = KatUnbuilder()
+    def __init__(self, spec=None):
+        self.unbuilder = KatUnbuilder(spec=spec)
 
     def syntax(self, adapter, name_field="full_name", optional_as_positional=False):
         from finesse.script.adapter import (
