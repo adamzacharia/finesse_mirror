@@ -1098,6 +1098,18 @@ td > .line-block {
     margin-bottom: 10px;
 }
 
+/* fixing color in index */
+.rst-content code.xref, 
+.rst-content tt.xref {
+    color: var(--link-color);
+}
+
+a .rst-content code, 
+a .rst-content tt {
+    color: var(--link-color);
+}
+
+
 /*
 .rst-content dl:not(.docutils):not(.option-list):not(.field-list):not(.footnote):not(.glossary):not(.simple) dt {
   display: table;
