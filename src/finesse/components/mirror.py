@@ -5,7 +5,7 @@ import types
 
 import numpy as np
 
-from finesse.parameter import float_parameter, bool_parameter, int_parameter
+from finesse.parameter import float_parameter, bool_parameter
 from finesse.utilities import refractive_index
 
 from finesse.components.general import InteractionType, NoiseType, DOFDefinition
@@ -18,7 +18,9 @@ LOGGER = logging.getLogger(__name__)
 @float_parameter("R", "Reflectivity", validate="_check_R", setter="set_RTL")
 @float_parameter("T", "Transmission", validate="_check_T", setter="set_RTL")
 @float_parameter("L", "Loss", validate="_check_L", setter="set_RTL")
-@float_parameter("phi", "Microscopic tuning (360 degrees = 1 default wavelength)", units="degrees")
+@float_parameter(
+    "phi", "Microscopic tuning (360 degrees = 1 default wavelength)", units="degrees"
+)
 @float_parameter(
     "Rcx",
     "Radius of curvature (x)",
@@ -37,13 +39,14 @@ LOGGER = logging.getLogger(__name__)
 @float_parameter("ybeta", "Pitch misalignment", units="radians")
 @bool_parameter("misaligned", "Misaligns mirror reflection (R=0 when True)")
 class Mirror(Surface):
-    """The mirror component represents a thin dielectric surface with associated properties such as
-    reflectivity, tuning, and radius of curvature. It has two optical ports `p1` and `p2` which 
-    decsribe the two beams incident on either side of this surface. It also has a mechanical port
-    `mech` which has nodes for longitudinal, yaw, and pitch motions. These mechanical nodes are purely
-    for exciting small signal oscillations of the mirror. Static offsets in longitudinal displacements are set
-    by the `phi` parameter (in units of degrees), yaw by the `xbeta` parameter, and pitch the `ybeta`
-    parameter.        
+    """The mirror component represents a thin dielectric surface with associated
+    properties such as reflectivity, tuning, and radius of curvature. It has two optical
+    ports `p1` and `p2` which decsribe the two beams incident on either side of this
+    surface. It also has a mechanical port `mech` which has nodes for longitudinal, yaw,
+    and pitch motions. These mechanical nodes are purely for exciting small signal
+    oscillations of the mirror. Static offsets in longitudinal displacements are set by
+    the `phi` parameter (in units of degrees), yaw by the `xbeta` parameter, and pitch
+    the `ybeta` parameter.
 
     Parameters
     ----------
@@ -65,13 +68,22 @@ class Mirror(Surface):
     Rc : float or container of two floats, optional
         The radius of curvature of the mirror (in metres); defaults to a flat mirror (`Rc=np.inf`).
         Astigmatic mirrors can also be set with `Rc=(Rcx, Rcy)`.
-    
+
     xbeta, ybeta : float, optional
         Misalignment of the mirror in yaw and pitch in units of radians
     """
 
     def __init__(
-        self, name, R=None, T=None, L=None, phi=0, Rc=np.inf, xbeta=0, ybeta=0, misaligned=False
+        self,
+        name,
+        R=None,
+        T=None,
+        L=None,
+        phi=0,
+        Rc=np.inf,
+        xbeta=0,
+        ybeta=0,
+        misaligned=False,
     ):
         super().__init__(name, R, T, L, phi, Rc, xbeta, ybeta)
         self.misaligned = misaligned
@@ -349,8 +361,10 @@ class Mirror(Surface):
 
             _, is_changing = self._eval_parameters()
 
+            misaligned = self.xbeta.value != 0 or self.ybeta.value != 0
             refill = (
                 sim.is_component_in_mismatch_couplings(self)
+                or (misaligned and sim.trace_forest.contains_comp(self))
                 or sim.carrier.any_frequencies_changing
                 or (sim.signal.any_frequencies_changing if sim.signal else False)
                 or len(is_changing)

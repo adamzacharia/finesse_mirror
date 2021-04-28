@@ -15,19 +15,16 @@ from finesse.components.node import NodeDirection, NodeType, Node
 LOGGER = logging.getLogger(__name__)
 
 
-@float_parameter(
-    "R", "Reflectivity", validate="_check_R", setter="set_RTL"
-)
-@float_parameter(
-    "T", "Transmission", validate="_check_T", setter="set_RTL"
-)
-@float_parameter(
-    "L", "Loss", validate="_check_L", setter="set_RTL"
-)
+@float_parameter("R", "Reflectivity", validate="_check_R", setter="set_RTL")
+@float_parameter("T", "Transmission", validate="_check_T", setter="set_RTL")
+@float_parameter("L", "Loss", validate="_check_L", setter="set_RTL")
 @float_parameter("phi", "Phase", units="degrees")
 @float_parameter(
-    "alpha", "Angle of incidence (-90 <= alpha <= 90)", units="degrees", is_geometric=True,
-    changeable_during_simulation=False
+    "alpha",
+    "Angle of incidence (-90 <= alpha <= 90)",
+    units="degrees",
+    is_geometric=True,
+    changeable_during_simulation=False,
 )
 @float_parameter(
     "Rcx",
@@ -46,16 +43,17 @@ LOGGER = logging.getLogger(__name__)
 @float_parameter("xbeta", "Yaw misalignment", units="radians")
 @float_parameter("ybeta", "Pitch misalignment", units="radians")
 class Beamsplitter(Surface):
-    """The beamsplitter component represents a thin dielectric surface with associated properties such as
-    reflectivity, tuning, and radius of curvature. It has four optical ports `p1`, `p2`, `p3`, and `p4` which 
-    decsribe the four beams incident on either side of this surface. `p1` and `p2` are on side 1 and
-    `p3` and `p4` are on side 2.
+    """The beamsplitter component represents a thin dielectric surface with associated
+    properties such as reflectivity, tuning, and radius of curvature. It has four
+    optical ports `p1`, `p2`, `p3`, and `p4` which decsribe the four beams incident on
+    either side of this surface. `p1` and `p2` are on side 1 and `p3` and `p4` are on
+    side 2.
 
     It also has a mechanical port `mech` which has nodes for longitudinal, yaw, and pitch motions.
     These mechanical nodes are purely for exciting small signal oscillations of the mirror.
     Static offsets in longitudinal displacements are set by the `phi` parameter (in units of degrees),
     misalignments in yaw by the `xbeta` parameter, and pitch the `ybeta` parameter. Macroscopic angle
-    of incidence of the beamsplitter is set by the ``alpha`` parameter. 
+    of incidence of the beamsplitter is set by the ``alpha`` parameter.
 
     Beamsplitters physically operate the same as mirror components, except for the non-normal angle of incidence
     option.
@@ -573,9 +571,11 @@ class Beamsplitter(Surface):
 
         _, is_changing = self._eval_parameters()
 
+        misaligned = self.xbeta.value != 0 or self.ybeta.value != 0
         refill = (
             (sim.signal and sim.model.fsig.f.is_changing)
             or sim.is_component_in_mismatch_couplings(self)
+            or (misaligned and sim.trace_forest.contains_comp(self))
             or sim.carrier.any_frequencies_changing
             or (len(is_changing) and is_changing.issubset(self.__changing_check))
         )
