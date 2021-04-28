@@ -6,7 +6,6 @@ analytic formalism."""
 from libc.stdlib cimport calloc, free
 from libc.string cimport memset
 
-cimport openmp
 from cython.parallel import prange
 
 cimport numpy as np
@@ -17,6 +16,9 @@ from finesse.cymath.complex cimport ceq, inverse_unsafe, crotate, crotate2, cpow
 from finesse.cymath.math cimport exp, sqrt, cos, sin, ceil, floor # Standard math.h functions
 from finesse.cymath.math cimport factorial, sqrt_factorial, msign, nmin, nmax
 from finesse.cymath.gaussbeam cimport gouy, waist_size
+
+from finesse.utilities.cyomp cimport determine_nthreads_even
+
 
 from finesse.knm.matrix cimport KnmMatrix
 
@@ -540,8 +542,7 @@ cdef void compute_knm_matrix_bh(
     if parallel:
         # See CarrierSignalMatrixSimulation.initialise_sim_config_data
         # for details on the thread count setting logic used here
-        nthreads = int(2 * floor(ceil(N / 12.0) / 2.0))
-        nthreads = nmin(nthreads, openmp.omp_get_max_threads())
+        nthreads = determine_nthreads_even(N, 10)
 
     if not nthreads:
         nthreads = 1

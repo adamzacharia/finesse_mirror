@@ -40,7 +40,6 @@ given. The output is a real number computed as:
 
 import logging
 
-cimport openmp
 from cython.parallel import prange
 cimport numpy as np
 import numpy as np
@@ -59,6 +58,7 @@ from finesse.cymath.homs cimport (
     u_nm__fast
 )
 
+from finesse.utilities.cyomp cimport determine_nthreads_even
 
 ctypedef (double*,) ptr_tuple_1
 
@@ -102,12 +102,7 @@ cdef class CameraWorkspace(MaskedDetectorWorkspace):
 
         cdef int outer_pts = nmax(self.xpts, self.ypts)
         # Nominal number of threads will be outer pixel loop size // 50
-        cdef int nthreads = int(ceil(outer_pts / 50.0))
-        # Ensure nthreads is either even or unity
-        if nthreads != 1:
-            nthreads = int(2 * floor(nthreads / 2.0))
-        # Set nthreads_homs to minimum of above or max. threads from OMP
-        self.nthreads = nmin(nthreads, openmp.omp_get_max_threads())
+        self.nthreads = determine_nthreads_even(outer_pts, 50)
 
         LOGGER.info(
             "Using %d threads for %s outer pixel loop.",
