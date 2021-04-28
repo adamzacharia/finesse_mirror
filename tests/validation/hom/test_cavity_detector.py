@@ -26,8 +26,8 @@ def fp_cavity_script():
     "L, Rc", ((1, 1), (1, 2), (1, np.inf), (4e3, 2090), (10e3, 5580), (2, 0.2)),
 )
 def test_symm_fp_cav_stability(model: Model, fp_cavity_script, L, Rc):
-    """Test detecting of g-factor for a symmetric Fabry-Perot cavity, using
-    analytics to compare results."""
+    """Test detecting of g-factor for a symmetric Fabry-Perot cavity, using analytics to
+    compare results."""
     model.parse(fp_cavity_script)
     # Add a mode matched gauss at laser so that unstable cavity
     # values still run the file
@@ -58,8 +58,8 @@ def test_symm_fp_cav_stability(model: Model, fp_cavity_script, L, Rc):
     ),
 )
 def test_asymm_fp_cav_stability(model: Model, fp_cavity_script, L, Rc1, Rc2):
-    """Test detecting of g-factor for an asymmetric Fabry-Perot cavity, using
-    analytics to compare results."""
+    """Test detecting of g-factor for an asymmetric Fabry-Perot cavity, using analytics
+    to compare results."""
     model.parse(fp_cavity_script)
     # Add a mode matched gauss at laser so that unstable cavity
     # values still run the file
@@ -159,8 +159,8 @@ def test_symm_fp_cav_rtgouy(model: Model, fp_cavity_script, L, Rc):
     ),
 )
 def test_asymm_fp_cav_rtgouy(model: Model, fp_cavity_script, L, Rc1, Rc2):
-    """Test detecting of round-trip Gouy phase for an asymmetric Fabry-Perot cavity, using
-    analytics to compare results."""
+    """Test detecting of round-trip Gouy phase for an asymmetric Fabry-Perot cavity,
+    using analytics to compare results."""
     model.parse(fp_cavity_script)
     # Add a mode matched gauss at laser so that unstable cavity
     # values still run the file
@@ -187,8 +187,8 @@ def test_asymm_fp_cav_rtgouy(model: Model, fp_cavity_script, L, Rc1, Rc2):
     "L, Rc", ((1, 1), (1, 2), (1, np.inf), (4e3, 2090), (10e3, 5580),),
 )
 def test_symm_fp_cav_modeseparation(model: Model, fp_cavity_script, L, Rc):
-    """Test detecting of mode separation frequency for a symmetric Fabry-Perot cavity, using
-    analytics to compare results."""
+    """Test detecting of mode separation frequency for a symmetric Fabry-Perot cavity,
+    using analytics to compare results."""
     model.parse(fp_cavity_script)
     # Add a mode matched gauss at laser so that unstable cavity
     # values still run the file
@@ -254,13 +254,13 @@ def test_symm_fp_cav_beamsize(model: Model, fp_cavity_script, L, Rc):
     ),
 )
 def test_asymm_fp_cav_beamsizes(model: Model, fp_cavity_script, L, Rc1, Rc2):
-    """Test detecting of beam-sizes at mirrors for an asymmetric Fabry-Perot cavity, using
-    analytics to compare results."""
+    """Test detecting of beam-sizes at mirrors for an asymmetric Fabry-Perot cavity,
+    using analytics to compare results."""
     model.parse(fp_cavity_script)
     model.parse("cp wx1 FP w x")
     model.parse("cp wy1 FP w y")
-    model.parse("bp wx2 w ETM.p1.i x")
-    model.parse("bp wy2 w ETM.p1.i y")
+    model.parse("bp wx2 ETM.p1.i w x")
+    model.parse("bp wy2 ETM.p1.i w y")
     model.ITM.Rc = -1 * Rc1
     model.ETM.Rc = Rc2
     model.elements["sc"].L = L
@@ -291,8 +291,8 @@ def test_asymm_fp_cav_beamsizes(model: Model, fp_cavity_script, L, Rc1, Rc2):
     "L, Rc", ((1, 2), (4e3, 2090), (10e3, 5580),),
 )
 def test_symm_fp_cav_waistsize(model: Model, fp_cavity_script, L, Rc):
-    """Test detecting of waist-size for a symmetric Fabry-Perot cavity, using
-    analytics to compare results."""
+    """Test detecting of waist-size for a symmetric Fabry-Perot cavity, using analytics
+    to compare results."""
     model.parse(fp_cavity_script)
     model.parse("cp w0x FP w0 x")
     model.parse("cp w0y FP w0 y")

@@ -50,11 +50,11 @@ class BeamPropertyDetector(Detector):
     name : str
         Name of newly created detector.
 
-    prop : str or :class:`.BeamProperty`
-        The property of the beam to detect. See above for options.
-
     node : :class:`.OpticalNode`
         Node to read output from.
+
+    prop : str or :class:`.BeamProperty`
+        The property of the beam to detect. See above for options.
 
     direction : str, optional; default: 'x'
         Plane to detect in - 'x' for tangential, 'y' for sagittal.
@@ -64,7 +64,7 @@ class BeamPropertyDetector(Detector):
         object instead of just a complex number.
     """
 
-    def __init__(self, name, prop, node, direction="x", q_as_bp=False):
+    def __init__(self, name, node, prop, direction="x", q_as_bp=False):
         if isinstance(prop, str):
             if prop.casefold() not in BP_KEYWORDS:
                 raise ValueError(
