@@ -857,7 +857,7 @@ code,
 .wy-menu-vertical li.toctree-l2 a span.toctree-expand {
     color: var(--navbar-level-3-color) !important;
     opacity: 0.9;
-    margin-right: 8px;
+    margin-right: 5px;
 }
 
 .wy-side-nav-search, .wy-menu-vertical a, .wy-menu-vertical a:hover span.toctree-expand,

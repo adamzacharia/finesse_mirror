@@ -17,12 +17,13 @@ sensing and control` in :cite:`LivingReview` --- much of this section of the man
 assume physics knowledge from this chapter.
 
 .. note::
+
     Those with previous experience in modelling LTI responses in |Finesse| 2 will be
-    familiar with the ``fsig`` command that was used to inject a signals. |Finesse| 3
-    still keeps the same name ``fsig`` but this is now purely the frequency of the small
-    signal excitation ``model.fsig.f`` which globally sets what signal frequency is
-    used. Injecting signals is now done using signal generator components or special
-    analyses like ``frequency_response``.
+    familiar with the :kat:command:`fsig` command that was used to inject a signals.
+    |Finesse| 3 still keeps the same name :kat:command:`fsig` but this is now purely the
+    frequency of the small signal excitation ``Model.fsig.f`` which globally sets what
+    signal frequency is used. Injecting signals is now done using signal generator
+    components or special analyses like :kat:analysis:`frequency_response`.
 
 |Finesse| 3 introduces a significantly changed interface from |Finesse| 2 for modelling
 transfer functions. In this section we will cover these modelling tasks from the basic
