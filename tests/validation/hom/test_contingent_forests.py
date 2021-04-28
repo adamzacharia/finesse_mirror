@@ -1,6 +1,6 @@
-"""Tests ensuring that data points of a simulation scan where cavities
-become unstable correctly transition to a contingent forest mode if
-any other stable dependency is in the model."""
+"""Tests ensuring that data points of a simulation scan where cavities become unstable
+correctly transition to a contingent forest mode if any other stable dependency is in
+the model."""
 
 import numpy as np
 import pytest
@@ -24,9 +24,9 @@ def fp_cavity_model_with_gauss():
 
     cp cav_q FP q
     # Add a detector relying on internal FP trace tree
-    bp fp_q q ITM.p2.o
+    bp fp_q ITM.p2.o q
     # and another relying on an external FP trace tree
-    bp in_w w L0.p1.o
+    bp in_w L0.p1.o w
 
     # Add a detector for the g-factor, the outputs of
     # this should never be masked

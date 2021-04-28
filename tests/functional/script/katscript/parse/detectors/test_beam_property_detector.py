@@ -11,7 +11,7 @@ def test_beam_property_detector(keyword, expected):
     model = parse(
         f"""
         m m1 R=0.99 T=0.01
-        bp m1_w {keyword} m1.p2.o
+        bp m1_w m1.p2.o {keyword}
         """
     )
 

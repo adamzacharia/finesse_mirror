@@ -1,5 +1,5 @@
-"""Tests ensuring that data points of a simulation scan get masked
-correctly when no stable cavities nor gauss objects are present."""
+"""Tests ensuring that data points of a simulation scan get masked correctly when no
+stable cavities nor gauss objects are present."""
 
 import numpy as np
 import pytest
@@ -22,7 +22,7 @@ def fp_cavity_model():
         # Add a detector relying on internal FP trace tree
         cp fp_q FP q
         # and another relying on an external FP trace tree
-        bp in_w w L0.p1.o
+        bp in_w L0.p1.o w
 
         # Add a detector for the g-factor, the outputs of
         # this should never be masked
@@ -82,8 +82,8 @@ def test_masked_unstable_fp(fp_cavity_model: Model):
 
 
 def test_allpoints_masked_unstable_fp(fp_cavity_model: Model):
-    """Test data points with unstable FP for all points with g > 1
-    masked for the relevant detectors."""
+    """Test data points with unstable FP for all points with g > 1 masked for the
+    relevant detectors."""
     IFO = fp_cavity_model
 
     # Scan lengths in [5, 6] -> all should give g > 1
@@ -118,7 +118,7 @@ def fp_cavity_model_with_disabled_gauss():
     # Add a detector relying on internal FP trace tree
     cp fp_q FP q
     # and another relying on an external FP trace tree
-    bp in_w w L0.p1.o
+    bp in_w L0.p1.o w
 
     # Add a detector for the g-factor, the outputs of
     # this should never be masked
@@ -189,9 +189,9 @@ def test_masked_unstable_fp_disabled_gauss(fp_cavity_model_with_disabled_gauss: 
 def test_allpoints_masked_unstable_fp_disabled_gauss(
     fp_cavity_model_with_disabled_gauss: Model,
 ):
-    """Test data points with unstable FP for all points with g > 1
-    masked for the relevant detectors; when the additional Gauss object
-    is disabled via sim_trace_config."""
+    """Test data points with unstable FP for all points with g > 1 masked for the
+    relevant detectors; when the additional Gauss object is disabled via
+    sim_trace_config."""
     IFO = fp_cavity_model_with_disabled_gauss
 
     # Scan lengths in [5, 6] -> all should give g > 1
