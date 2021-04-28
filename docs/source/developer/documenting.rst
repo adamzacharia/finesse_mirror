@@ -343,6 +343,17 @@ html``. Note that in order to compile the documentation certain extra dependenci
 required. These are automatically installed when the project is installed in ``dev``
 mode, e.g. using ``pip install -e .[dev]``.
 
+In order to build the PDF docs (using ``make latexpdf``), you must ensure that a
+comprehensive LaTeX package (such as ``texlive``) and a program that provides the
+``rsvg-convert`` tool are available on the system path.
+
+.. note::
+
+    There are some alternatives to ``rsvg-convert`` if this tool is not available,
+    through they involve making some manual edits to the documentation's settings in
+    ``conf.py`` - see the documentation for `sphinxcontrib-svg2pdfconverter
+    <https://pypi.org/project/sphinxcontrib-svg2pdfconverter/>`__ for more information.
+
 Linting tools
 =============
 
