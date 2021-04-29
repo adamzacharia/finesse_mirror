@@ -448,7 +448,7 @@ def doc_element_parameter_table(cls):
         with_header_hide=None,
     )
     tbl = [
-        (p.name, p.description, p.units, p.dtype.name, process_changeable(p))
+        (p.name, p.description, p.units, p.dtype.__name__, process_changeable(p))
         for p in finesse.element.ModelElement._param_dict[cls][::-1]
     ]
     a = tabulate.tabulate(
