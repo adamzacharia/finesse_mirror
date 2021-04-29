@@ -331,8 +331,6 @@ setup(
     description=("Finesse is a simulation program for laser interferometers"),
     long_description=read("README.md"),
     long_description_content_type="text/markdown",
-    # versioning
-    use_scm_version={"write_to": "src/finesse/version.py"},
     # packages and extensions
     packages=find_packages("src"),
     package_dir={"": "src"},
