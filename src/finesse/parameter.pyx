@@ -218,6 +218,19 @@ cdef class Parameter:
         """The underlying C datatype of this parameter"""
         return self.__datatype
 
+    def datatype_cast(self, value, ignore_failure=False):
+        """Casts a value into the datatype of this parameter.
+        If ignore_failure is True then if this value cannot
+        be cast it is just returned.
+        """
+        try:
+            return self.__datatype_cast(value)
+        except (ValueError, TypeError) as ex:
+            if ignore_failure:
+                return value
+            else:
+                raise ex
+
     @property
     def component(self):
         """The component/element this parameter is associated with"""
