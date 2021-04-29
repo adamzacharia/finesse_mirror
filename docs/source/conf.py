@@ -42,11 +42,17 @@ copyright = u"1999 to {} by {}".format(
 #    ligo_dcc_no
 # )
 
-# The short X.Y version
-version = "3.0"
-# The full version, including alpha/beta/rc tags
-release = "3.0-alpha"
 
+# import os, re
+# The full version, including alpha/beta/rc tags.
+# release = re.sub('^v', '', os.popen('git describe --tags').read().strip())
+# The short X.Y version.
+# version = release
+
+# The short X.Y version
+version = "3.0a1"
+# The full version, including alpha/beta/rc tags
+release = "3.0a1"
 
 # -- General configuration ---------------------------------------------------
 
