@@ -136,9 +136,12 @@ class Surface(ABC, Connector):
         # the usual datatype casting doesn't happen until much later
         # with this setter, and it is used to R/T/L in the contructor
         # not self.R = R, etc.
-        R = self.R.datatype_cast(R, ignore_failure=True)
-        T = self.T.datatype_cast(T, ignore_failure=True)
-        L = self.L.datatype_cast(L, ignore_failure=True)
+        if not isinstance(R, Resolving):
+            R = self.R.datatype_cast(R, ignore_failure=True)
+        if not isinstance(T, Resolving):
+            T = self.T.datatype_cast(T, ignore_failure=True)
+        if not isinstance(L, Resolving):
+            L = self.L.datatype_cast(L, ignore_failure=True)
 
         # if any of R, T, L set with parameter refs in kat file
         # syntax then just set each attribute directly here and
