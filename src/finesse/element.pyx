@@ -35,7 +35,7 @@ class ModelElement:
     _param_dict = defaultdict(list)
     _validators = defaultdict(dict)
     _setters = defaultdict(dict)
-    _default_model_parameter = dict()
+    _default_parameter_name = dict()
 
     # Info parameters.
     _info_param_dict = defaultdict(dict)
@@ -194,7 +194,7 @@ class ModelElement:
         return self._params.copy()
 
     @property
-    def default_model_parameter(self):
+    def default_parameter_name(self):
         """The default parameter to assume when the component is directly referenced.
 
         This is used for example in kat script when the component is directly referenced in an
@@ -208,7 +208,7 @@ class ModelElement:
         None
             If there is no default.
         """
-        return self._default_model_parameter.get(self.__class__)
+        return self._default_parameter_name.get(self.__class__)
 
     @property
     def name(self):
@@ -235,10 +235,10 @@ class ModelElement:
         ValueError
             If there is no default model parameter set for this element.
         """
-        if self.default_model_parameter is None:
+        if self.default_parameter_name is None:
             raise ModelParameterDefaultValueError(self)
 
-        return getattr(self, self.default_model_parameter).ref
+        return getattr(self, self.default_parameter_name).ref
 
     @property
     def _model(self):

@@ -245,7 +245,7 @@ cdef inline void mirror_fill_optical_2_optical(
         _r1 = r * cexp(1j * phi_r1)
         _r2 = r * cexp(1j * phi_r2)
         _t0 = t * cexp(1j * phi_t)
-    print('!', ws.K11.data)
+
     # Reflections
     if conn.P1i_P1o[freq.index]:
         (<SubCCSView>conn.P1i_P1o[freq.index]).fill_negative_za_zm_2(

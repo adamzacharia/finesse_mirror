@@ -44,7 +44,7 @@ def convert_str_to_parameter(model, attr: str):
     if "." in attr:
         return obj
     else:
-        return getattr(obj, obj.default_model_parameter)
+        return getattr(obj, obj.default_parameter_name)
 
 
 def get_sweep_array(start: float, stop: float, steps: int, mode="lin"):
@@ -458,7 +458,7 @@ class Sweep(Action):
 
         def process_input_parameter(p):
             if isinstance(p, ModelElement):
-                p = getattr(p, p.default_model_parameter)
+                p = getattr(p, p.default_parameter_name)
 
             if isinstance(p, Parameter):
                 if not p.changeable_during_simulation:

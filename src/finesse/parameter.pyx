@@ -853,12 +853,12 @@ cdef object model_parameter(
         cls._setters[cls][name] = st
 
         if is_default:
-            if cls in cls._default_model_parameter:
+            if cls in cls._default_parameter_name:
                 raise ValueError(
                     f"is_default cannot be set for more than one model parameter on {cls!r}"
                 )
 
-            cls._default_model_parameter[cls] = name
+            cls._default_parameter_name[cls] = name
 
         setattr(cls, name, p)
         return cls
