@@ -38,8 +38,8 @@ def run_debug(
 ):
     """Run a Finesse script with Python fault handler enabled.
 
-    If the file extension is 'py', it is interpreted as Python code; otherwise it is parsed assuming
-    it to be kat script.
+    If the file extension is 'py', it is interpreted as Python code; otherwise it is
+    parsed assuming it to be kat script.
     """
     import os
     import faulthandler
@@ -53,3 +53,7 @@ def run_debug(
     else:
         # Forward arguments to normal "run" command.
         ctx.forward(run)
+
+
+if __name__ == "__main__":
+    run_debug()

@@ -11,6 +11,41 @@ from .util import (
 from ..config import config_instance
 
 
+def config_edit(ctx, option, value):
+    """Open the user configuration in the system default editor."""
+    if not value or ctx.resilient_parsing:  # Keep this check as-is!
+        return
+
+    state = ctx.ensure_object(KatState)
+
+    state.print("Opening user configuration in system editor...", fg="green", bold=True)
+    click.edit(filename=config_instance().user_config_path(), extension=".ini")
+    state.exit()
+
+
+def config_reset(ctx, option, value):
+    """Reset the user configuration to the default."""
+    if not value or ctx.resilient_parsing:  # Keep this check as-is!
+        return
+
+    state = ctx.ensure_object(KatState)
+
+    click.confirm(
+        f"Are you sure you wish to reset the user configuration at "
+        f"{config_instance().user_config_path()}?",
+        abort=True,
+    )
+
+    try:
+        config_instance().write_user_config(force=True)
+    except Exception as e:
+        state.print_error(e, title="ERROR:")
+
+    state.print(
+        "Successfully reset user configuration.", fg="green", bold=True, exit_=True
+    )
+
+
 @click.command()
 @click.option(
     "--paths/--no-paths",
@@ -25,6 +60,22 @@ from ..config import config_instance
     default=False,
     show_default=True,
     help="Show the current configuration in a table.",
+)
+@click.option(
+    "--edit",
+    is_flag=True,
+    callback=config_edit,
+    expose_value=False,
+    is_eager=True,
+    help="Open the user configuration in the system default editor.",
+)
+@click.option(
+    "--reset",
+    is_flag=True,
+    callback=config_reset,
+    expose_value=False,
+    is_eager=True,
+    help="Reset the user configuration to the default.",
 )
 @table_format_argument
 @verbose_option
@@ -62,39 +113,5 @@ def config(ctx, paths, dump, table_format):
         state.print(tabulate.tabulate(rows, tablefmt=table_format))
 
 
-@click.command()
-@verbose_option
-@quiet_option
-@debug_option
-@log_exclude_option
-@click.pass_context
-def config_edit(ctx):
-    """Open the user configuration in the system default editor."""
-    state = ctx.ensure_object(KatState)
-
-    state.print("Opening user configuration in system editor...", fg="green", bold=True)
-    click.edit(filename=config_instance().user_config_path(), extension=".ini")
-
-
-@click.command()
-@click.confirmation_option(
-    prompt=(
-        f"Are you sure you wish to reset the user configuration at "
-        f"{config_instance().user_config_path()}?"
-    )
-)
-@verbose_option
-@quiet_option
-@debug_option
-@log_exclude_option
-@click.pass_context
-def config_reset(ctx):
-    """Reset the user configuration."""
-    state = ctx.ensure_object(KatState)
-
-    try:
-        config_instance().write_user_config(force=True)
-    except Exception as e:
-        state.print_error(e, title="ERROR:")
-
-    state.print("Successfully reset user configuration.", fg="green", bold=True)
+if __name__ == "__main__":
+    config()

@@ -106,3 +106,7 @@ def syntax(ctx, query, elements, commands, analyses, verbose):
             state.print()
         else:
             state.print(f"{click.style(directive, fg=fg)}: {syntax_form}")
+
+
+if __name__ == "__main__":
+    syntax()

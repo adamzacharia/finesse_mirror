@@ -17,13 +17,15 @@ from libc.stdlib cimport calloc, free
 cimport numpy as np
 import numpy as np
 
-cimport openmp
 from cython.parallel import prange
 
 from finesse.cymath.complex cimport complex_t, inverse_unsafe, ceq, cpow_re, cexp
 from finesse.cymath.gaussbeam cimport waist_size, beam_size, gouy
 from finesse.cymath.math cimport ceil, floor
 from finesse.cymath.math cimport factorial, sqrt_factorial, hermite, nmin
+
+from finesse.utilities.cyomp cimport determine_nthreads_even
+
 
 cdef extern from "complex.h" nogil:
     double cimag(double complex z)
@@ -49,16 +51,16 @@ cdef extern from "constants.h":
 
 ## General workspace struct for u_nm calculations ##
 
-cdef void unm_ws_init_from_bp(
+cdef void unm_ws_recache_from_bp(
     unm_workspace* uws,
     const beam_param* qx,
     const beam_param* qy,
     int* n=NULL,
     int* m=NULL,
 ): # Initialise uws from beam_param constructs
-    unm_ws_init(uws, qx.q, qy.q, qx.nr, qx.wavelength, n, m)
+    unm_ws_recache(uws, qx.q, qy.q, qx.nr, qx.wavelength, n, m)
 
-cdef void unm_ws_init(
+cdef void unm_ws_recache(
     unm_workspace* uws,
     complex_t qx,
     complex_t qy,
@@ -302,7 +304,7 @@ cdef class HGModeWorkspace:
         if lambda0 is not None:
             self.lambda0 = float(lambda0)
 
-        unm_ws_init(&self.uws, self.qx, self.qy, self.nr, self.lambda0, &self.n, &self.m)
+        unm_ws_recache(&self.uws, self.qx, self.qy, self.nr, self.lambda0, &self.n, &self.m)
 
     cpdef u_n(self, x, complex_t[::1] out=None):
         from finesse.utilities.misc import is_iterable
@@ -318,10 +320,7 @@ cdef class HGModeWorkspace:
             out_arr = np.zeros(N, dtype=np.complex128)
             out = out_arr
 
-        cdef int nthreads = int(2 * floor(ceil(N / 100.0) / 2.0))
-        nthreads = nmin(nthreads, openmp.omp_get_max_threads())
-        if not nthreads:
-            nthreads = 1
+        cdef int nthreads = determine_nthreads_even(N, 50)
 
         cdef Py_ssize_t i
         for i in prange(N, nogil=True, num_threads=nthreads):
@@ -343,10 +342,7 @@ cdef class HGModeWorkspace:
             out_arr = np.zeros(N, dtype=np.complex128)
             out = out_arr
 
-        cdef int nthreads = int(2 * floor(ceil(N / 100.0) / 2.0))
-        nthreads = nmin(nthreads, openmp.omp_get_max_threads())
-        if not nthreads:
-            nthreads = 1
+        cdef int nthreads = determine_nthreads_even(N, 50)
 
         cdef Py_ssize_t i
         for i in prange(N, nogil=True, num_threads=nthreads):

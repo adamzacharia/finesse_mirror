@@ -30,6 +30,8 @@ cdef class ModelData:
         int num_HOMs
         int[:, ::1] homs_view
         int maxtem
+        int max_n # Maximum mode index in tangential plane
+        int max_m # Maximum mode index in sagittal plane
         double x_scale
         bint zero_K00 # should phase of k0000 coefficients be zeroed
         bint zero_tem00_gouy # should Gouy phase of TEM00 be zeroed

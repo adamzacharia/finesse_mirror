@@ -267,8 +267,8 @@ hr,
 
 .rst-content dl:not(.docutils) dt {
 /*    background-color: var(--admonition-note-background-color); */
-    border-color: var(--admonition-note-title-background-color);
-    color: var(--admonition-note-color);
+    border-color: var(--admonition-note-title-background-color) ;
+    color: var(--admonition-note-color) ;
 }
 
 /* syntax aliases option ... */
@@ -291,6 +291,8 @@ hr,
     font-weight: normal;
     margin-bottom: 16px;
     padding: 6px 8px;
+    background: var(--kat-element-background) !important;
+    border-top: 3px solid var(--kat-element-border-color) !important;
 }
 .rst-content dl:not(.docutils) tt.descclassname,
 .rst-content dl:not(.docutils) code.descclassname {
@@ -855,7 +857,7 @@ code,
 .wy-menu-vertical li.toctree-l2 a span.toctree-expand {
     color: var(--navbar-level-3-color) !important;
     opacity: 0.9;
-    margin-right: 8px;
+    margin-right: 5px;
 }
 
 .wy-side-nav-search, .wy-menu-vertical a, .wy-menu-vertical a:hover span.toctree-expand,
@@ -1097,6 +1099,18 @@ td > .line-block {
 .rst-content dl ul {
     margin-bottom: 10px;
 }
+
+/* fixing color in index */
+.rst-content code.xref, 
+.rst-content tt.xref {
+    color: var(--link-color);
+}
+
+a .rst-content code, 
+a .rst-content tt {
+    color: var(--link-color);
+}
+
 
 /*
 .rst-content dl:not(.docutils):not(.option-list):not(.field-list):not(.footnote):not(.glossary):not(.simple) dt {

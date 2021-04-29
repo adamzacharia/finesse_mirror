@@ -163,7 +163,7 @@ def ext_modules():
         ("knm/matrix.pyx", default_ext_args),
         ("knm/bayerhelms.pyx", {**default_ext_args, **open_mp_args}),
         ("simulations/base.pyx", default_ext_args),
-        ("simulations/basematrix.pyx", {**default_ext_args, **open_mp_args}),
+        ("simulations/basematrix.pyx", default_ext_args),
         ("simulations/KLU.pyx", default_ext_args),
         ("components/workspace.pyx", default_ext_args),
         ("components/mechanical.pyx", default_ext_args),
@@ -179,6 +179,7 @@ def ext_modules():
         ("analysis/runners.pyx", default_ext_args),
         ("solutions/base.pyx", default_ext_args),
         ("solutions/array.pyx", default_ext_args),
+        ("utilities/cyomp.pyx", {**default_ext_args, **open_mp_args}),
     ]
 
     exts = []
@@ -251,7 +252,7 @@ EXTRAS = {
         "sphinxcontrib-bibtex < 2.0.0",
         "sphinxcontrib-katex",
         "sphinxcontrib-svg2pdfconverter",
-        "sphinx-click",
+        "sphinxcontrib-programoutput",
         "jupyter-sphinx",
         "numpydoc",
         "pytest",

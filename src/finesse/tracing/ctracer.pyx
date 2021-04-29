@@ -713,6 +713,19 @@ cdef class TraceForest:
 
         return False
 
+    cpdef bint contains_comp(self, object comp):
+        cdef:
+            Py_ssize_t tree_idx
+            TraceTree tree
+
+        for tree_idx in range(self.N_trees):
+            tree = self.forest[tree_idx]
+
+            if tree.contains_comp(comp):
+                return True
+
+        return False
+
     cpdef tuple find_potential_mismatch_couplings(self, TraceForest other=None):
         """Retrieves the node couplings which are potentially mode mismatched. If
         `other` is not given then the couplings which are local to this forest only
@@ -1545,6 +1558,13 @@ cdef class TraceTree:
             right_contains_space = self.right.contains_space(space)
 
         return left_contains_space or right_contains_space
+
+    cpdef bint contains_comp(self, object comp):
+        for node in comp.optical_nodes:
+            if self.contains_node(node):
+                return True
+
+        return False
 
     cdef __append_mirror_refl_coupling(self, list couplings):
         from finesse.components.surface import Surface

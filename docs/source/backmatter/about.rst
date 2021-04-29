@@ -66,8 +66,8 @@ implementing quantum noise and signal and noise features, the legacy parser and 
 
 .. cssclass:: avatar-text
 **Sean Leavey**, Albert-Einstein-Institute Hannover: developer with key contributions to
-the new KatScript syntax and parser, test suite, continuous integration tooling, the
-code structure and design, and the documentation.
+the new KatScript syntax, parser and command line interface, test suite, continuous
+integration tooling, the code structure and design, and the documentation.
 
 
 Contributors to the Finesse development
@@ -77,7 +77,8 @@ Contributors to the |Finesse| 3 code are listed below. Other contributions to ea
 versions are described in the :ref:`History <history>` section.
 
 * **Aaron Jones**, University of Western Australia: developer with key contributions to
-  the test suite, documentation and ...
+  the test suite, |Finesse| validation, documentation and continous integration. Primary
+  developer of the BrumSoftTest validation tool, which was developed for |Finesse| validation.
 * **Mischa Sallé**, Nikhef
 * **Jan Just Keijser**, Nikhef
 * **Alexei Ciobanu**, ...

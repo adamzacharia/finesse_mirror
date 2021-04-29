@@ -210,9 +210,7 @@ class Model:
 
         # HOM related attributes
         self.__homs = np.zeros(1, dtype=(np.intc, 2))  # [(0, 0)]
-        self.__homs_map = OrderedDict()
         self.__spatial_type = SpatialType.PLANE
-        self.__update_homs_map()
         self.__mode_setting = {}
 
         self.alternate_name_map = {}
@@ -619,13 +617,7 @@ class Model:
 
         :getter: Returns the map of modes to indices (read-only).
         """
-        return self.__homs_map
-
-    @locked_when_built
-    def __update_homs_map(self):
-        self.__homs_map.clear()
-        for i, (n, m) in enumerate(self.__homs):
-            self.__homs_map[(n, m)] = i
+        return {(n, m): i for i, (n, m) in enumerate(self.__homs)}
 
     # FIXME (sjr) this should be moved to _get_workspace method of CustomPD detectors
     def __update_custom_diode_beats(self):
@@ -650,7 +642,6 @@ class Model:
             self.__spatial_type = SpatialType.MODAL
             LOGGER.info(f"Turning on HOMs --> switching model: {self!r} to modal.")
 
-        self.__update_homs_map()
         self.__mode_setting["include"] = modes
 
     @locked_when_built
@@ -664,7 +655,6 @@ class Model:
             element must unpack to two integer convertible values.
         """
         self.__homs = remove_modes(self.__homs, modes)
-        self.__update_homs_map()
         self.__mode_setting["remove"] = modes
 
     @locked_when_built
@@ -757,7 +747,6 @@ class Model:
         if remove is not None:
             self.remove_modes(remove)
 
-        self.__update_homs_map()
         # FIXME (sjr) this should be moved to _get_workspace method of CustomPD detectors
         self.__update_custom_diode_beats()
 

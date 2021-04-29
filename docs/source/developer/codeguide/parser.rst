@@ -15,10 +15,11 @@ Starting from a text file or string, the parser has to create corresponding
 :mod:`finesse` and Python objects.
 
 KatScript is used to define the items for a single model. The commands within the script
-can represent elements such as ``mirror``, detectors such as ``pd``, functions such as
-``maxtem``, analyses such as ``xaxis``, or comments and whitespace. Commands themselves
-may also contain expressions, and expressions may contain symbols. The parser has to
-handle all of these types of syntax.
+can represent elements such as :kat:element:`mirror`, detectors such as
+:kat:element:`pd`, functions such as :kat:command:`modes`, analyses such as
+:kat:analysis:`xaxis`, or comments and whitespace. Commands themselves may also contain
+expressions, and expressions may contain symbols. The parser has to handle all of these
+types of syntax.
 
 Parsing KatScript is more complicated than many other typical small application-specific
 languages due to the nature of the script and the way in which it is typically used.
@@ -202,7 +203,8 @@ The parsing toolchain
     |Finesse| parser is no different.
 
 Parsing starts with the tokeniser, which converts raw characters into particular token
-types such as `NAME`, `STRING`, `NUMBER`, `COMMENT`, etc.
+types such as :token:`~kat-grammar:NAME`, :token:`~kat-grammar:STRING`,
+:token:`~kat-grammar:NUMBER`, :token:`~kat-grammar:COMMENT`, etc.
 
 Because it must be possible to regenerate KatScript including comments and whitespace
 from a parsed |Finesse| model, the parsing process produces a `concrete` syntax tree
@@ -211,8 +213,8 @@ ignore any token types, and the parser produces productions containing whitespac
 comment tokens.
 
 In the documentation below, tokens of a particular type are referred to using uppercase,
-such as ``NUMBER`` to distinguish them from parsed productions such as ``expr``
-(expression).
+such as :token:`~kat-grammar:NUMBER` to distinguish them from parsed productions such as
+:token:`~kat-grammar:expr` (expression).
 
 Tokeniser
 =========
@@ -236,16 +238,18 @@ script size and KatScript grammar, which are both typically small with respect t
 available memory on modern computers. Packrat parsers also provide other advantages over
 LALR(1) such as the ability to handle left-recursive rules.
 
-The first parser rule searches for *all* tokens followed by an ``ENDMARKER``. The
-``ENDMARKER`` is a special token yielded by the tokeniser to indicate the end of the
-file, and there should only be one, which indicates the parsing should stop. Within the
-tokens it sees, the parser then looks for *lines* (groups of tokens ending with a
-``NEWLINE``) containing ``statement`` productions, which can themselves be either
-``element`` or ``function`` productions that accept one or more arguments. These
-productions accept the same types of arguments but differ in the way they require them
-to be delimited: in the case of ``element`` arguments, the delimiters are spaces (on a
-single line), whereas for function arguments the delimiters are ``COMMA`` (and
-whitespace and newlines are optional).
+The first parser rule searches for *all* tokens followed by an
+:token:`~kat-grammar:ENDMARKER`. The :token:`~kat-grammar:ENDMARKER` is a special token
+yielded by the tokeniser to indicate the end of the file, and there should only be one,
+which indicates the parsing should stop. Within the tokens it sees, the parser then
+looks for *lines* (groups of tokens ending with a :token:`~kat-grammar:NEWLINE`)
+containing :token:`~kat-grammar:statement` productions, which can themselves be either
+:token:`~kat-grammar:element` or :token:`~kat-grammar:function` productions that accept
+one or more arguments. These productions accept the same types of arguments but differ
+in the way they require them to be delimited: in the case of
+:token:`~kat-grammar:element` arguments, the delimiters are spaces (on a single line),
+whereas for function arguments the delimiters are commas (and whitespace and newlines
+are optional).
 
 Arguments can be numbers, null, booleans, expressions, references and strings.
 Expressions can be arbitrarily nested and take more care to parse in a way that obeys
@@ -271,17 +275,17 @@ Arrays
 Arrays are sequences of numbers, expressions, strings, or other arrays. This data
 structure is provided to allow such sequences to be passed to elements and commands.
 There can be some special behaviour depending on the location in which the array
-appears. Stand-alone array arguments are passed as :py:class:`lists <list>`, but arrays
-embedded inside expressions are converted to :class:`ndarrays <numpy.ndarray>` so as to
-support element-wise operations such as ``2 * [1, 2]``. This context-specific behaviour
-is employed so that lists of strings can be passed to e.g. plot commands in KatScript
-without having these converted to ``ndarray``, which are most suited to containing
-numbers.
+appears. Stand-alone array arguments are passed as :class:`lists <list>`, but arrays
+embedded inside expressions are converted to :class:`~numpy.ndarray` so as to support
+element-wise operations such as ``2 * [1, 2]``. This context-specific behaviour is
+employed so that lists of strings can be passed to e.g. plot commands in KatScript
+without having these converted to :class:`~numpy.ndarray`, which are most suited to
+containing numbers.
 
-Note that in order to support the default ``list`` type behaviour for arrays not used in
-expressions, the ``array`` rule has to come before ``expr`` in rules that can match both
-productions (otherwise all arrays regardless of contents will be converted to
-:class:`numpy.ndarray`).
+Note that in order to support the default :class:`list` type behaviour for arrays not
+used in expressions, the :token:`~kat-grammar:array` rule has to come before
+:token:`~kat-grammar:expr` in rules that can match both productions (otherwise all
+arrays regardless of contents would be converted to :class:`~numpy.ndarray`).
 
 Error handling
 ~~~~~~~~~~~~~~
@@ -297,20 +301,16 @@ conditions, which can then trigger more useful error messages.
 
 Handled errors usually raise a :class:`.KatScriptError`, which uses the provided error
 item (a token or container) and the original script to figure out where to determine
-where in the script the error(s) ocurred. Depending on how |Finesse| is being run, these
-error locations may be shown with markers or in a special colour. Here is an example of
-an error message:
+where in the script the error(s) occurred. Depending on how |Finesse| is being run,
+these error locations may be shown with markers or in a special colour. Here is an
+example of an error message:
 
 .. jupyter-execute::
+    :raises: KatDirectiveCompilationError
 
     from finesse.script import parse
 
-    # NOTE: we have to catch the error thrown by the parser here so that the
-    # documentation builds. In practice, the try/catch below is not needed.
-    try:
-        parse("laser l1 P=1 freq=1M")  # "freq" is not a valid argument.
-    except Exception as err:
-        print(err)
+    parse("laser l1 P=1 freq=1M")  # "freq" is not a valid argument.
 
 Compiler
 ========
@@ -385,10 +385,11 @@ Resolving
 ~~~~~~~~~
 
 The resolver takes the graph and draws edges between dependencies created by references,
-i.e. arguments containing tokens of type ``NAME`` or ``REFERENCE``. It also performs
-some sanity checks on the graph, such as to check for invalid components, duplicate
-commands, and cycles between references (i.e. that which would be created by e.g. ``m m1
-R=&m2.R T=0`` and ``m m2 R=&m1.R T=0``).
+i.e. arguments containing tokens of type :token:`~kat-grammar:NAME` or
+:token:`~kat-grammar:REFERENCE`. It also performs some sanity checks on the graph, such
+as to check for invalid components, duplicate commands, and cycles between references
+(i.e. that which would be created by e.g. ``m m1 R=&m2.R T=0`` and ``m m2 R=&m1.R
+T=0``).
 
 After resolving, the graph looks something like this:
 
@@ -474,7 +475,6 @@ to the user.
         l l2 P=1
         """
     )
-    repr(model)
 
 The :class:`.Model` contains the relevant items:
 

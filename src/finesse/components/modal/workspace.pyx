@@ -239,15 +239,27 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
             KnmInfo *info
             bint is_mm_changing
             Py_ssize_t ni_idx, no_idx
+            const NodeBeamParam* q_from
+            const NodeBeamParam* q_to
 
         for i in range(self.N_opt_conns):
             info = &self.oconn_info[i]
             ni_idx = self.onode_ids[2*info.from_port_idx]
             no_idx = self.onode_ids[2*info.to_port_idx+1]
+            q_from = &self.sim.trace[ni_idx]
+            q_to = &self.sim.trace[no_idx]
 
             # Mode mismatch is only changing if this node coupling is
             # in the pre-determined mismatched_node_couplings of the sim
-            is_mm_changing = list(self.o2o.values())[i] in self.sim.mismatched_node_couplings
+            is_mm_changing = (
+                list(self.o2o.values())[i] in self.sim.mismatched_node_couplings
+                # Or if the component is misaligned and we have changing beam parameters
+                # at this coupling then also need to recompute scatter matrix
+                or (
+                    (not info.K_ws_x.aligned or not info.K_ws_y.aligned)
+                    and (q_from.is_changing or q_to.is_changing)
+                )
+            )
             info.K_ws_x.is_mm_changing = is_mm_changing
             info.K_ws_y.is_mm_changing = is_mm_changing
             info.K_ws_x.is_alignment_changing = info.beta_x_is_changing

@@ -9,16 +9,9 @@ from . import __version__, PROGRAM, DESCRIPTION
 from .cli import (
     run,
     info,
-    path,
-    mismatches,
-    trace,
-    trace_animation,
     syntax,
     config,
-    config_edit,
-    config_reset,
     convert,
-    debug,
     print_banner,
 )
 
@@ -39,20 +32,8 @@ def cli(ctx):
     pass
 
 
-# Model commands.
 cli.add_command(run)
 cli.add_command(info)
-cli.add_command(path)
-cli.add_command(mismatches)
-cli.add_command(trace)
-cli.add_command(trace_animation)
-# Docs commands.
 cli.add_command(syntax)
-# Config commands.
 cli.add_command(config)
-cli.add_command(config_edit)
-cli.add_command(config_reset)
-# Script commands.
 cli.add_command(convert)
-# Debug commands.
-cli.add_command(debug)

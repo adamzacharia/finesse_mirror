@@ -36,6 +36,7 @@ cdef class TraceForest:
     cdef TraceForest make_changing_forest(self)
 
     cpdef bint contains_space(self, object space)
+    cpdef bint contains_comp(self, object comp)
 
     cpdef tuple find_potential_mismatch_couplings(self, TraceForest other=?)
     cpdef tuple find_intersection_couplings(self, TraceForest other=?)
@@ -136,6 +137,7 @@ cdef class TraceTree:
 
     cpdef bint contains_node(self, object node)
     cpdef bint contains_space(self, object space)
+    cpdef bint contains_comp(self, object comp)
 
     cdef __append_mirror_refl_coupling(self, list couplings)
     cdef _get_mirror_refl_couplings(self, list couplings)

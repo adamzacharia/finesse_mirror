@@ -6,7 +6,6 @@ analytic formalism."""
 from libc.stdlib cimport calloc, free
 from libc.string cimport memset
 
-cimport openmp
 from cython.parallel import prange
 
 cimport numpy as np
@@ -17,6 +16,9 @@ from finesse.cymath.complex cimport ceq, inverse_unsafe, crotate, crotate2, cpow
 from finesse.cymath.math cimport exp, sqrt, cos, sin, ceil, floor # Standard math.h functions
 from finesse.cymath.math cimport factorial, sqrt_factorial, msign, nmin, nmax
 from finesse.cymath.gaussbeam cimport gouy, waist_size
+
+from finesse.utilities.cyomp cimport determine_nthreads_even
+
 
 from finesse.knm.matrix cimport KnmMatrix
 
@@ -223,7 +225,7 @@ cdef void knm_bh_ws_free(knm_bh_workspace* kws) nogil:
     if kws.XS_pow_cache != NULL: free(kws.XS_pow_cache)
     if kws.K0_plus1_pow_cache != NULL: free(kws.K0_plus1_pow_cache)
 
-cdef void knm_ws_reset_mm_cpow_caches(knm_bh_workspace* kws) nogil:
+cdef void knm_bh_ws_reset_mm_cpow_caches(knm_bh_workspace* kws) nogil:
     cdef Py_ssize_t i
 
     memset(kws.F_pow_cache, 0, kws.pow_cache_size * sizeof(complex_t))
@@ -241,7 +243,7 @@ cdef void knm_ws_reset_mm_cpow_caches(knm_bh_workspace* kws) nogil:
             kws.FS_pow_cache[i] = kws.FS * kws.FS_pow_cache[i - 1]
             kws.K0_plus1_pow_cache[i] = root_K0_plus1 * kws.K0_plus1_pow_cache[i - 1]
 
-cdef void knm_ws_reset_alignment_cpow_caches(knm_bh_workspace* kws) nogil:
+cdef void knm_bh_ws_reset_alignment_cpow_caches(knm_bh_workspace* kws) nogil:
     cdef Py_ssize_t i
 
     memset(kws.X_pow_cache, 0, kws.pow_cache_size * sizeof(complex_t))
@@ -293,7 +295,7 @@ cdef void knm_bh_ws_recompute_mismatch(knm_bh_workspace* kws, complex_t q1, comp
         kws.F = 0.5 * kws.K_conj
         kws.FS = 0.5 * K / (1.0 + kws.K0)
 
-    knm_ws_reset_mm_cpow_caches(kws)
+    knm_bh_ws_reset_mm_cpow_caches(kws)
 
 cdef void knm_bh_ws_recompute_misalignment(knm_bh_workspace* kws, double beta) nogil:
     cdef:
@@ -343,7 +345,7 @@ cdef void knm_bh_ws_recompute_misalignment(knm_bh_workspace* kws, double beta) n
         kws.ex_cos_phase = cos(cimag(exponent))
         kws.ex_sin_phase = -sin(cimag(exponent))
 
-    knm_ws_reset_alignment_cpow_caches(kws)
+    knm_bh_ws_reset_alignment_cpow_caches(kws)
 
 
 ### Below are the functions to be used in the compute_scattering_matrices ###
@@ -540,8 +542,7 @@ cdef void compute_knm_matrix_bh(
     if parallel:
         # See CarrierSignalMatrixSimulation.initialise_sim_config_data
         # for details on the thread count setting logic used here
-        nthreads = int(2 * floor(ceil(N / 12.0) / 2.0))
-        nthreads = nmin(nthreads, openmp.omp_get_max_threads())
+        nthreads = determine_nthreads_even(N, 10)
 
     if not nthreads:
         nthreads = 1

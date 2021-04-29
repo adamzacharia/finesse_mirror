@@ -11,7 +11,6 @@ cimport numpy as np
 from libc.stdlib cimport free, malloc, calloc
 
 cimport cython
-cimport openmp
 
 from finesse.cmatrix cimport CCSMatrix, SubCCSView
 from finesse.detectors.general import NoiseDetector
@@ -31,6 +30,8 @@ from finesse.components.workspace cimport ConnectorWorkspace, FillFuncWrapper, C
 from finesse.components.modal.workspace cimport KnmConnectorWorkspace
 from finesse.components.workspace cimport ConnectorCallbacks, fill_list_t
 from finesse.components.modal.cavity cimport CavityWorkspace
+
+from finesse.utilities.cyomp cimport determine_nthreads_even
 
 LOGGER = logging.getLogger(__name__)
 
@@ -1563,6 +1564,8 @@ cdef class CarrierSignalMatrixSimulation:
         self.model_data.homs_view = self.model.homs
         self.model_data.homs_ptr = <int*>&self.model_data.homs_view[0, 0]
         self.model_data.maxtem = np.max(self.model.homs[:, 0] + self.model.homs[:, 1])
+        self.model_data.max_n = np.max(self.model.homs[:,0])
+        self.model_data.max_m = np.max(self.model.homs[:,1])
         self.model_data.num_HOMs = len(self.model.homs)
         self.model_data.x_scale = self.model._x_scale
         if self.model.fsig.f.value is None:
@@ -1574,17 +1577,8 @@ cdef class CarrierSignalMatrixSimulation:
         self.model_data.v2_transmission_phase = self.model.phase_config.V2_TRANSMISSION_PHASE
 
     cdef initialise_sim_config_data(self):
-        # Note that if OMP_NUM_THREADS is set then
-        # max_threads will be equal to this value
-        cdef int max_threads = openmp.omp_get_max_threads()
-
-        # Approximate number of threads to use by Nhoms / 12
-        cdef int Nthreads = math.ceil(self.model_data.num_HOMs / 12.0)
-        # Adjust Nthreads to ensure that it's even or unity
-        if Nthreads != 1:
-            Nthreads = 2 * math.floor(Nthreads / 2.0)
-        # Set nthreads_homs to minimum of above or max. threads from OMP
-        self.config_data.nthreads_homs = min(Nthreads, max_threads)
+        # Nominal number of threads will be Nhoms / 10
+        self.config_data.nthreads_homs = determine_nthreads_even(self.model_data.num_HOMs, 10)
 
         LOGGER.info("Using %d threads for HOM parallel loops.", self.config_data.nthreads_homs)
 

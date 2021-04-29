@@ -1,7 +1,7 @@
 """CLI config command tests."""
 
 import pytest
-from finesse.__main__ import config, config_reset
+from finesse.__main__ import config
 from finesse.config import config_instance
 from .util import sanitized_output
 
@@ -37,6 +37,7 @@ def test_dump(dumped_config, key, value):
     assert value in dumped_config
 
 
+@pytest.mark.xfail(reason="The --yes noninteractive option is currently not supported")
 def test_user_config_reset(monkeypatch, tmp_path, cli):
     """Test user config reset."""
     config = config_instance()
@@ -56,7 +57,7 @@ def test_user_config_reset(monkeypatch, tmp_path, cli):
     assert test_message in lines
 
     # Reset the config and verify the test message is gone.
-    cli_result = cli.invoke(config_reset, ["--yes"])
+    cli_result = cli.invoke(config, ["--reset", "--yes"])
     assert cli_result.exit_code == 0
     with config.user_config_path().open("r") as fobj:
         lines = fobj.readlines()

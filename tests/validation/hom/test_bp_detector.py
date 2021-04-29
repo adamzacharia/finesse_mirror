@@ -36,15 +36,15 @@ def test_beam_properties_with_gauss_scan(
     IFO = simple_laser_model
     IFO.lambda0 = lambda0
     if direction == "xy":
-        IFO.parse(f"bp L0_{target}x {target} L0.p1.o x")
-        IFO.parse(f"bp L0_{target}y {target} L0.p1.o y")
+        IFO.parse(f"bp L0_{target}x L0.p1.o {target} x")
+        IFO.parse(f"bp L0_{target}y L0.p1.o {target} y")
 
         # Set up sagittal plane w0, z to track tangential plane
         IFO.gL0.w0y = IFO.gL0.w0x.ref
         IFO.gL0.zy = IFO.gL0.zx.ref
         d = "x"
     else:
-        IFO.parse(f"bp L0_{target} {target} L0.p1.o {direction}")
+        IFO.parse(f"bp L0_{target} L0.p1.o {target} {direction}")
         d = direction
 
     # Don't want to go through z = 0 to avoid runtime warnings in analytics
