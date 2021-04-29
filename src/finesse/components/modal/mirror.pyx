@@ -245,7 +245,7 @@ cdef inline void mirror_fill_optical_2_optical(
         _r1 = r * cexp(1j * phi_r1)
         _r2 = r * cexp(1j * phi_r2)
         _t0 = t * cexp(1j * phi_t)
-
+    print('!', ws.K11.data)
     # Reflections
     if conn.P1i_P1o[freq.index]:
         (<SubCCSView>conn.P1i_P1o[freq.index]).fill_negative_za_zm_2(
@@ -264,6 +264,7 @@ cdef inline void mirror_fill_optical_2_optical(
         (<SubCCSView>conn.P2i_P1o[freq.index]).fill_negative_za_zm_2(
             _t0, ws.K21.mtx.ptr, ws.K21.mtx.stride1, ws.K21.mtx.stride2
         )
+
 
 mirror_carrier_fill = FillFuncWrapper.make_from_ptr(c_mirror_carrier_fill)
 cdef object c_mirror_carrier_fill(ConnectorWorkspace cws):

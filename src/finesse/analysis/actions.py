@@ -1,26 +1,19 @@
 """Actions."""
-import sys
+
 import abc
-import weakref
-from copy import deepcopy
 import re
 import logging
 import textwrap
-from functools import reduce
 from collections import defaultdict
 import numpy as np
 from tabulate import tabulate
 
 import finesse
-from finesse.exceptions import ParameterLocked
-from finesse.analysis.runners import run_axes_scan
 from finesse.solutions import ArraySolution
 from finesse.parameter import Parameter
-from finesse.solutions.base import ParameterChangingTreeNode
 from finesse.analysis.runners import run_axes_scan, run_fsig_sweep
 from finesse.tree import TreeNode
 from finesse.solutions import BaseSolution
-from finesse.model import Model
 from finesse.parameter import GeometricParameter
 from finesse.element import ModelElement
 from finesse.components import Port, Node, NodeType, DegreeOfFreedom
@@ -29,14 +22,29 @@ from finesse.detectors.compute.quantum import QShot0Workspace, QShotNWorkspace
 LOGGER = logging.getLogger(__name__)
 
 
-def get_param(model, attr):
-    param = model.reduce_get_attr(attr)
-    # If this is an element with a default parameter (e.g. variables), grab it.
-    try:
-        param = getattr(param, param.default_model_parameter)
-    except AttributeError:
-        pass
-    return param
+def convert_str_to_parameter(model, attr: str):
+    """Converts names `component.parameter` or `component` to a parameter object. Will
+    return default parameter when component name is given.
+
+    Parameters
+    ----------
+    model : Model
+        Model object to look for parameter in
+    attr : str
+        String value for the name of an element or a parameters full name
+
+    Returns
+    -------
+    parameter
+        The equivalent Parameter object for the attr provided
+    """
+    obj = model.reduce_get_attr(attr)
+    # If this attr string has no period in it, assume it is an element name
+    # and try and get it
+    if "." in attr:
+        return obj
+    else:
+        return getattr(obj, obj.default_model_parameter)
 
 
 def get_sweep_array(start: float, stop: float, steps: int, mode="lin"):
@@ -335,7 +343,8 @@ class Parallel(Action):
                 # so that it can work with it.
                 rq = action.get_requests(newstate.model)
                 params = tuple(
-                    get_param(newstate.model, _) for _ in rq["changing_parameters"]
+                    convert_str_to_parameter(newstate.model, _)
+                    for _ in rq["changing_parameters"]
                 )
                 newstate._build_model(params, rq["keep_nodes"])
             sols.append(newstate.apply(action))
@@ -365,7 +374,9 @@ class Series(Action):
             state = state._split()
 
         rq = self.get_requests(state.model)
-        params = tuple(get_param(state.model, _) for _ in rq["changing_parameters"])
+        params = tuple(
+            convert_str_to_parameter(state.model, _) for _ in rq["changing_parameters"]
+        )
         state._build_model(params, rq["keep_nodes"])
 
         if self.flatten:
@@ -408,8 +419,7 @@ class LogModelAttribute(Action):
 
 
 class Sweep(Action):
-    """An action that sweeps N number of parameters through the values in N
-    arrays.
+    """An action that sweeps N number of parameters through the values in N arrays.
 
     Parameters
     ----------
@@ -452,7 +462,9 @@ class Sweep(Action):
 
             if isinstance(p, Parameter):
                 if not p.changeable_during_simulation:
-                    raise Exception(f"Parameter {p.full_name} cannot be changed during a simulation")
+                    raise Exception(
+                        f"Parameter {p.full_name} cannot be changed during a simulation"
+                    )
                 return p.full_name
             else:
                 return p
@@ -464,7 +476,7 @@ class Sweep(Action):
         self.out_shape = tuple(np.size(_) for _ in self.axes)
 
     def _requests(self, model, memo, first=True):
-        params = tuple(get_param(model, _) for _ in self.parameters)
+        params = tuple(convert_str_to_parameter(model, _) for _ in self.parameters)
         if self.reset_parameter:
             # Get the actual parameter for this xaxis
             for p in params:
@@ -473,14 +485,16 @@ class Sweep(Action):
                         f"Parameters being changed in a simulation must start with a float value not None. Change {repr(p)} to a float value."
                     )
 
-        if any((not p.changeable_during_simulation for p in params)): 
-            raise Exception(f"The property {p.full_name} cannot be changed during a simulation")
+        if any((not p.changeable_during_simulation for p in params)):
+            raise Exception(
+                f"The property {p.full_name} cannot be changed during a simulation"
+            )
 
         memo["changing_parameters"].extend(self.parameters)
         if self.pre_step:
-            rq = self.pre_step._requests(model, memo)
+            self.pre_step._requests(model, memo)
         if self.post_step:
-            rq = self.post_step._requests(model, memo)
+            self.post_step._requests(model, memo)
 
     def _do(self, state):
         if state.model is None:
@@ -491,9 +505,13 @@ class Sweep(Action):
         # Get all the parameters that need to be tuned in this action and
         # any of its pre/post steps
         rq = self.get_requests(state.model)
-        all_params = tuple(get_param(state.model, _) for _ in rq["changing_parameters"])
+        all_params = tuple(
+            convert_str_to_parameter(state.model, _) for _ in rq["changing_parameters"]
+        )
         # Get the actual parameter for this xaxis
-        params = tuple(get_param(state.model, _) for _ in self.parameters)
+        params = tuple(
+            convert_str_to_parameter(state.model, _) for _ in self.parameters
+        )
 
         if not all((p.is_tunable for p in all_params)):
             raise Exception(
@@ -1112,12 +1130,12 @@ class FrequencyResponse(Action):
 
         try:
             self.f = np.array(f, dtype=np.float64, copy=True)
-        except:
+        except Exception:
             # If the f is a symbol...
             self.f = np.array(f.eval(), dtype=np.float64, copy=True)
 
         def process(x):
-            if not isinstance(x,(str, np.str_)):
+            if not isinstance(x, (str, np.str_)):
                 return x.full_name
             return x
 
@@ -1294,7 +1312,7 @@ class SensingMatrixDCSolution(BaseSolution):
         readouts : iterable[str], optional
             Names of readouts to show, defaults to all if None
         """
-        from tabulate import tabulate
+        from IPython import display
 
         B, dofs, readouts = self.matrix_data(dofs, readouts)
         if tablefmt == "html":
@@ -1340,17 +1358,15 @@ class SensingMatrixDCSolution(BaseSolution):
         dofs : list of :class:`str`
         readouts: list of :class:`str`
         """
-        from tabulate import tabulate
-
         dofs = dofs or self.dofs
         readouts = readouts or self.readouts
         dofs = np.atleast_1d(dofs)
         readouts = np.atleast_1d(readouts)
         hdrs = tuple(rd + iq for rd in readouts for iq in ("_I", "_Q"))
-        sl1 = tuple(sol.dofs.index(_) for _ in dofs)
-        sl2 = tuple(sol.readouts.index(_) for _ in readouts)
+        sl1 = tuple(dofs.index(_) for _ in dofs)
+        sl2 = tuple(readouts.index(_) for _ in readouts)
         # Reshaping so that we have extra columns with I and Q signals
-        A = sol.out[sl1, :][:, sl2]
+        A = self.out[sl1, :][:, sl2]
         Nr, Nc = A.shape
         B = np.zeros(2 * Nr * Nc)
         B[0::2] = A.real.flat
@@ -1493,15 +1509,17 @@ class Change(Action):
         from finesse import Parameter
 
         for el in self.kwargs.keys():
-            p = model.reduce_get_attr(el)
+            p = convert_str_to_parameter(model, el)
             if isinstance(p, Parameter):
                 memo["changing_parameters"].append(el)
             else:
-                raise TypeError(f"{el} is not a Parameter")
+                raise TypeError(
+                    f"{el} is not a name of a Parameter or Component in the model"
+                )
 
     def _do(self, state):
         for el, val in self.kwargs.items():
-            p = state.model.reduce_get_attr(el)
+            p = convert_str_to_parameter(state.model, el)
             if self.relative:
                 p.value += val
             else:
@@ -1529,7 +1547,7 @@ class NoiseProjectionSolution(BaseSolution):
         ax.legend((*np.array(self.noises)[noises_to_plot], "Total"))
         ax.set_ylim(*rng)
         ax.set_ylabel(
-            f"ASD [{output_node if not self.scaling else self.scaling}/$\sqrt{{\mathrm{{Hz}}}}$]"
+            f"ASD [{output_node if not self.scaling else self.scaling}/$\\sqrt{{\\mathrm{{Hz}}}}$]"
         )
         ax.set_xlabel("Frequency [Hz]")
 
