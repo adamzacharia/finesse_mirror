@@ -42,7 +42,7 @@ def test_invalid_keyword_argument(compiler, value):
         f"-->1: fake_element myelement c={value}\n"
         f"                             ^"
     )
-    with pytest.raises(KatScriptError, match=re.escape(error)):
+    with pytest.raises(KatScriptError, match="^" + re.escape(error) + "$"):
         compiler.compile(f"fake_element myelement c={value}")
 
 
@@ -53,30 +53,30 @@ def test_invalid_keyword_argument(compiler, value):
             "fake_command()",
             "\nline 1: 'fake_command' missing 4 required positional arguments: 'a', 'b', 'c', and 'd'\n"
             "-->1: fake_command()\n"
-            "      ^^^^^^^^^^^^",
+            "      ^^^^^^^^^^^^^^",
         ),
         (
             "fake_command(1)",
             "\nline 1: 'fake_command' missing 3 required positional arguments: 'b', 'c', and 'd'\n"
             "-->1: fake_command(1)\n"
-            "      ^^^^^^^^^^^^",
+            "      ^^^^^^^^^^^^^^^",
         ),
         (
             "fake_command(1, 2)",
             "\nline 1: 'fake_command' missing 2 required positional arguments: 'c' and 'd'\n"
             "-->1: fake_command(1, 2)\n"
-            "      ^^^^^^^^^^^^",
+            "      ^^^^^^^^^^^^^^^^^^",
         ),
         (
             "fake_command(1, 2, 3)",
             "\nline 1: 'fake_command' missing 1 required positional argument: 'd'\n"
             "-->1: fake_command(1, 2, 3)\n"
-            "      ^^^^^^^^^^^^",
+            "      ^^^^^^^^^^^^^^^^^^^^^",
         ),
     ),
 )
 def test_not_enough_positional_arguments(compiler, script, error):
-    with pytest.raises(KatScriptError, match=re.escape(error)):
+    with pytest.raises(KatScriptError, match="^" + re.escape(error) + "$"):
         compiler.compile(script)
 
 
@@ -87,18 +87,18 @@ def test_not_enough_positional_arguments(compiler, script, error):
             "fake_command(1, 2, 3, 4, 5)",
             "\nline 1: 'fake_command' takes 4 positional arguments but 5 were given\n"
             "-->1: fake_command(1, 2, 3, 4, 5)\n"
-            "      ^^^^^^^^^^^^",
+            "      ^^^^^^^^^^^^^^^^^^^^^^^^^^^",
         ),
         (
             "fake_command(1, 2, 3, 4, 5, 6)",
             "\nline 1: 'fake_command' takes 4 positional arguments but 6 were given\n"
             "-->1: fake_command(1, 2, 3, 4, 5, 6)\n"
-            "      ^^^^^^^^^^^^",
+            "      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^",
         ),
     ),
 )
 def test_too_many_positional_arguments(compiler, script, error):
-    with pytest.raises(KatScriptError, match=re.escape(error)):
+    with pytest.raises(KatScriptError, match="^" + re.escape(error) + "$"):
         compiler.compile(script)
 
 
@@ -109,10 +109,10 @@ def test_too_many_positional_arguments(compiler, script, error):
             "fake_command(1, 2, 3, 4, 5, 6, a=1)",
             "\nline 1: 'fake_command' got multiple values for argument 'a'\n"
             "-->1: fake_command(1, 2, 3, 4, 5, 6, a=1)\n"
-            "      ^^^^^^^^^^^^",
+            "      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^",
         ),
     ),
 )
 def test_duplicate_keyword_arguments(compiler, script, error):
-    with pytest.raises(KatScriptError, match=re.escape(error)):
+    with pytest.raises(KatScriptError, match="^" + re.escape(error) + "$"):
         compiler.compile(script)
