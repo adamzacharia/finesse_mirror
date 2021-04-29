@@ -1,4 +1,5 @@
 .. include:: /defs.hrst
+.. _modal_basis:
 
 Defining the modal basis
 ~~~~~~~~~~~~~~~~~~~~~~~~

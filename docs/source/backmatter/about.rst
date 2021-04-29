@@ -57,7 +57,8 @@ and design, and the Sphinx documentation.
 
 .. cssclass:: avatar-text
 **Philip Jones**, University of Birmingham: developer with key contributions to
-implementing quantum noise and signal and noise features, the legacy parser and ...
+the quantum noise implementation, signal and noise features, the legacy parser, and the
+external Jupyter and Pygments extensions.
 
 .. only:: html
 

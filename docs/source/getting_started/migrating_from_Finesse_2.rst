@@ -13,6 +13,7 @@ produce an interferometer and start modelling, which are summarized below.
     :maxdepth: 1
 
     trace_verbosity
+    migration_example
 
 Creating a model
 ****************
