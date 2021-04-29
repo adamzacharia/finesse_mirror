@@ -606,7 +606,7 @@ class XNaxis(Sweep):
         super().__init__(*new_args, pre_step=pre_step, post_step=post_step, name=name)
 
     def __getattr__(self, key):
-        res = re.match("(parameter|mode|start|stop|steps|offset)([0-9]*)", key)
+        res = re.match("(parameter|mode|start|stop|steps)([0-9]*)", key)
         if res is None:
             super().__getattribute__(key)
         else:
@@ -616,7 +616,7 @@ class XNaxis(Sweep):
                 raise Exception("Specify an axes greater than 0")
             if N > self.N:
                 raise Exception(f"This xaxis does not have {N} axes")
-            idx = 6 * (N - 1)
+            idx = 5 * (N - 1)
             if grp[0] == "parameter":
                 return self.__set_args[idx + 0]
             elif grp[0] == "mode":
@@ -627,8 +627,6 @@ class XNaxis(Sweep):
                 return self.__set_args[idx + 3]
             elif grp[0] == "steps":
                 return self.__set_args[idx + 4]
-            elif grp[0] == "offset":
-                return self.__set_args[idx + 5]
 
 
 class Xaxis(XNaxis):
