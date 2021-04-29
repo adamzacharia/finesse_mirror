@@ -332,7 +332,7 @@ if __name__ == "__main__" and SYS_NAME == "Linux":
 setup(
     # package descriptions
     name="finesse",
-    description=("Finesse is a simulation tool for modelling laser interferometers."),
+    description=("A simulation tool for modelling laser interferometers"),
     long_description=read("README.md"),
     long_description_content_type="text/markdown",
     url="https://www.gwoptics.org/finesse",
