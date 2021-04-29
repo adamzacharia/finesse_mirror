@@ -44,6 +44,10 @@ def convert_str_to_parameter(model, attr: str):
     if "." in attr:
         return obj
     else:
+        if obj.default_parameter_name is None:
+            raise ValueError(
+                f"{repr(obj)} does not have a default parameter, please specify one to use"
+            )
         return getattr(obj, obj.default_parameter_name)
 
 
@@ -458,6 +462,10 @@ class Sweep(Action):
 
         def process_input_parameter(p):
             if isinstance(p, ModelElement):
+                if p.default_parameter_name is None:
+                    raise ValueError(
+                        f"{repr(p)} does not have a default parameter, please specify one to use"
+                    )
                 p = getattr(p, p.default_parameter_name)
 
             if isinstance(p, Parameter):
