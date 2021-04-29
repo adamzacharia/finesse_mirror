@@ -1,10 +1,9 @@
 from abc import ABC
 from math import isclose
-
 import numpy as np
 
 from ..parameter import float_parameter
-from ..symbols import Resolving
+from ..symbols import Resolving, Symbol
 from ..utilities.misc import calltracker
 from .general import Connector
 
@@ -136,12 +135,12 @@ class Surface(ABC, Connector):
         # the usual datatype casting doesn't happen until much later
         # with this setter, and it is used to R/T/L in the contructor
         # not self.R = R, etc.
-        if not isinstance(R, Resolving):
-            R = self.R.datatype_cast(R, ignore_failure=True)
-        if not isinstance(T, Resolving):
-            T = self.T.datatype_cast(T, ignore_failure=True)
-        if not isinstance(L, Resolving):
-            L = self.L.datatype_cast(L, ignore_failure=True)
+        if R is not None and not isinstance(R, Symbol):
+            R = self.R.datatype_cast(R)
+        if T is not None and not isinstance(T, Symbol):
+            T = self.T.datatype_cast(T)
+        if L is not None and not isinstance(L, Symbol):
+            L = self.L.datatype_cast(L)
 
         # if any of R, T, L set with parameter refs in kat file
         # syntax then just set each attribute directly here and
