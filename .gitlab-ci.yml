@@ -37,52 +37,50 @@ build/manylinux/3.9:
     PYBIN: /opt/python/cp39-cp39/bin
 
 # Mac OSX Sierra on Python 3.8 (shell executor).
-# build/macosx/3.8:
-#   stage: build
-#   tags:
-#     - macos_sierra
-#   allow_failure: true  # Only while Mac builds are being tested...
-#   script:
-#     - curl https://repo.anaconda.com/miniconda/Miniconda3-latest-MacOSX-x86_64.sh -o miniconda.sh
-#     - bash miniconda.sh -b -p .miniconda
-#     - source .miniconda/bin/activate
-#     # Replace Python requirement in conda environment file.
-#     # OSX weirdness with sed: https://stackoverflow.com/a/19457213/2251982
-#     - sed -i '' -e 's/python >= 3.8/python == 3.8/g' environment.yml
-#     - conda env create -f environment.yml -p .finesse-env
-#     - conda activate ./.finesse-env
-#     - python --version
-#     - pip install delocate
-#     - pip install -r requirements-build.txt
-#     - pip wheel . --no-deps -w wheelhouse
-#     - delocate-wheel -v wheelhouse/*.whl
-#   artifacts:
-#     paths:
-#       - wheelhouse
+build/macosx/3.8:
+  stage: build
+  tags:
+    - macos_sierra
+  script:
+    - curl https://repo.anaconda.com/miniconda/Miniconda3-latest-MacOSX-x86_64.sh -o miniconda.sh
+    - bash miniconda.sh -b -p .miniconda
+    - source .miniconda/bin/activate
+    # Replace Python requirement in conda environment file.
+    # OSX weirdness with sed: https://stackoverflow.com/a/19457213/2251982
+    - sed -i '' -e 's/python >= 3.8/python == 3.8/g' environment.yml
+    - conda env create -f environment.yml -p .finesse-env
+    - conda activate ./.finesse-env
+    - python --version
+    - pip install delocate
+    - pip install -r requirements-build.txt
+    - pip wheel . --no-deps -w wheelhouse
+    - delocate-wheel -v wheelhouse/*.whl
+  artifacts:
+    paths:
+      - wheelhouse
 
 # Mac OSX Sierra on Python 3.9 (shell executor).
-# build/macosx/3.9:
-#   stage: build
-#   tags:
-#     - macos_sierra
-#   allow_failure: true  # Only while Mac builds are being tested...
-#   script:
-#     - curl https://repo.anaconda.com/miniconda/Miniconda3-latest-MacOSX-x86_64.sh -o miniconda.sh
-#     - bash miniconda.sh -b -p .miniconda
-#     - source .miniconda/bin/activate
-#     # Replace Python requirement in conda environment file.
-#     # OSX weirdness with sed: https://stackoverflow.com/a/19457213/2251982
-#     - sed -i '' -e 's/python >= 3.8/python == 3.9/g' environment.yml
-#     - conda env create -f environment.yml -p .finesse-env
-#     - conda activate ./.finesse-env
-#     - python --version
-#     - pip install delocate
-#     - pip install -r requirements-build.txt
-#     - pip wheel . --no-deps -w wheelhouse
-#     - delocate-wheel -v wheelhouse/*.whl
-#   artifacts:
-#     paths:
-#       - wheelhouse
+build/macosx/3.9:
+  stage: build
+  tags:
+    - macos_sierra
+  script:
+    - curl https://repo.anaconda.com/miniconda/Miniconda3-latest-MacOSX-x86_64.sh -o miniconda.sh
+    - bash miniconda.sh -b -p .miniconda
+    - source .miniconda/bin/activate
+    # Replace Python requirement in conda environment file.
+    # OSX weirdness with sed: https://stackoverflow.com/a/19457213/2251982
+    - sed -i '' -e 's/python >= 3.8/python == 3.9/g' environment.yml
+    - conda env create -f environment.yml -p .finesse-env
+    - conda activate ./.finesse-env
+    - python --version
+    - pip install delocate
+    - pip install -r requirements-build.txt
+    - pip wheel . --no-deps -w wheelhouse
+    - delocate-wheel -v wheelhouse/*.whl
+  artifacts:
+    paths:
+      - wheelhouse
 
 # Check the project builds with conda on Linux (currently no tests get run).
 build/linux/conda:
@@ -143,41 +141,39 @@ test/debian/3.9:
     - pip3 install wheelhouse/finesse-*-cp39-cp39-manylinux2014_x86_64.whl
     - pytest tests
 
-# test/macosx/3.8:
-#   stage: test
-#   tags:
-#     - macos_sierra
-#   needs:
-#     - build/macosx/3.8
-#   allow_failure: true  # Only while Mac builds are being tested...
-#   script:
-#     - curl https://repo.anaconda.com/miniconda/Miniconda3-latest-MacOSX-x86_64.sh -o miniconda.sh
-#     - bash miniconda.sh -b -p .miniconda
-#     - source .miniconda/bin/activate
-#     - conda create -p .finesse-env python=3.8
-#     - conda activate ./.finesse-env
-#     - python --version
-#     - pip install -r requirements-test.txt
-#     - pip install wheelhouse/finesse-*-cp38-cp38-macosx_10_9_x86_64.whl
-#     - pytest tests
+test/macosx/3.8:
+  stage: test
+  tags:
+    - macos_sierra
+  needs:
+    - build/macosx/3.8
+  script:
+    - curl https://repo.anaconda.com/miniconda/Miniconda3-latest-MacOSX-x86_64.sh -o miniconda.sh
+    - bash miniconda.sh -b -p .miniconda
+    - source .miniconda/bin/activate
+    - conda create -p .finesse-env python=3.8
+    - conda activate ./.finesse-env
+    - python --version
+    - pip install -r requirements-test.txt
+    - pip install wheelhouse/finesse-*-cp38-cp38-macosx_10_9_x86_64.whl
+    - pytest tests
 
-# test/macosx/3.9:
-#   stage: test
-#   tags:
-#     - macos_sierra
-#   needs:
-#     - build/macosx/3.9
-#   allow_failure: true  # Only while Mac builds are being tested...
-#   script:
-#     - curl https://repo.anaconda.com/miniconda/Miniconda3-latest-MacOSX-x86_64.sh -o miniconda.sh
-#     - bash miniconda.sh -b -p .miniconda
-#     - source .miniconda/bin/activate
-#     - conda create -p .finesse-env python=3.9
-#     - conda activate ./.finesse-env
-#     - python --version
-#     - pip install -r requirements-test.txt
-#     - pip install wheelhouse/finesse-*-cp39-cp39-macosx_10_9_x86_64.whl
-#     - pytest tests
+test/macosx/3.9:
+  stage: test
+  tags:
+    - macos_sierra
+  needs:
+    - build/macosx/3.9
+  script:
+    - curl https://repo.anaconda.com/miniconda/Miniconda3-latest-MacOSX-x86_64.sh -o miniconda.sh
+    - bash miniconda.sh -b -p .miniconda
+    - source .miniconda/bin/activate
+    - conda create -p .finesse-env python=3.9
+    - conda activate ./.finesse-env
+    - python --version
+    - pip install -r requirements-test.txt
+    - pip install wheelhouse/finesse-*-cp39-cp39-macosx_10_9_x86_64.whl
+    - pytest tests
 
 # Test coverage report generation. The report is used to show coverage details in merge
 # request diff views. See
