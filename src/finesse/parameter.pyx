@@ -151,6 +151,7 @@ cdef class Parameter:
         new.__units = self.__units
         new.__name = self.__name
         new.__datatype = self.__datatype
+        new.__datatype_cast = self.__datatype_cast
         new.__full_name = self.__full_name
         new.__description = self.__description
         new._locked = self._locked
@@ -446,23 +447,23 @@ cdef class Parameter:
             self.__is_tunable = False
 
         if is_symbol or value is None or is_callable:
-            self.__value = value # don't cast symbolics as we don't know what it will be
+            # Don't cast here as need to keep original object
+            self.__value = value
+        elif self.__validator is None:
+            self.__value = self.__datatype_cast(value)
         else:
-            if self.__validator is None:
-                self.__value = self.__datatype_cast(value)
-            else:
-                self.__value = self.__datatype_cast(self.__validator(self.owner, value))
+            self.__value = self.__datatype_cast(self.__validator(self.owner, value))
 
-            # Correspondingly set the low-level __cvalue as long as value
-            # is valid and not in an unresolved state
-            if value is not None and not is_callable:
-                try:
-                    self.__cvalue = self.__value # already casted value
-                # Return of self.eval is allowed to be None, unfortunately, so
-                # take care of that here (any other type error would invariably
-                # show up earlier than this anyway)
-                except TypeError:
-                    pass
+        # Correspondingly set the low-level __cvalue as long as value
+        # is valid and not in an unresolved state
+        if value is not None and not is_callable:
+            try:
+                self.__cvalue = self.__value # already casted value
+            # Return of self.eval is allowed to be None, unfortunately, so
+            # take care of that here (any other type error would invariably
+            # show up earlier than this anyway)
+            except TypeError:
+                pass
 
         self.__update_state()
 
