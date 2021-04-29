@@ -328,9 +328,16 @@ if __name__ == "__main__" and SYS_NAME == "Linux":
 setup(
     # package descriptions
     name="finesse",
-    description=("Finesse is a simulation program for laser interferometers"),
+    description=("Finesse is a simulation tool for modelling laser interferometers."),
     long_description=read("README.md"),
     long_description_content_type="text/markdown",
+    url="https://www.gwoptics.org/finesse",
+    author_email="finesse-support@nikhef.nl",
+    project_urls={
+        "Bug Tracker": "https://git.ligo.org/finesse/finesse3/issues",
+        "Documentation": "https://finesse.docs.ligo.org/finesse3",
+        "Source Code": "https://git.ligo.org/finesse/finesse3",
+    },
     # packages and extensions
     packages=find_packages("src"),
     package_dir={"": "src"},
