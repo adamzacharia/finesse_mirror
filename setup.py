@@ -342,6 +342,8 @@ setup(
         "Documentation": "https://finesse.docs.ligo.org/finesse3",
         "Source Code": "https://git.ligo.org/finesse/finesse3",
     },
+    # versioning
+    use_scm_version={"write_to": "src/finesse/version.py"},
     # packages and extensions
     packages=find_packages("src"),
     package_dir={"": "src"},
