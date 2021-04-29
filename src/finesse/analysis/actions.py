@@ -1535,7 +1535,7 @@ class Change(Action):
 
 
 class NoiseProjectionSolution(BaseSolution):
-    def plot(self, output_node=None, lower=0.1, upper=3, *, ax=None):
+    def plot(self, output_node=None, lower=0.1, upper=3, *, ax=None, **kwargs):
         import matplotlib.pyplot as plt
 
         if output_node is None:
