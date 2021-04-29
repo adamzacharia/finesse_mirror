@@ -7,7 +7,7 @@ Mirror and beamsplitter
 
 As from Fresnel equations, passive optical components, such as mirrors, beam splitters and lenses, can be described as flat thin layers linearly coupling with the incident light. When light impinges on that surface, both reflection and refraction of the light may occur. A coupling coefficient is the ratio of the reflected, or transmitted, light to the incident light. These ratios are generally complex, describing not only the relative amplitudes but also the phase shifts at the interface.
 
-We define a mirror as the contact plane between two media. We derive the coupling coefficients under normal incidence for the generic case where the densities of the media are different. To do that, we calculate the phase jump for the transmitted and reflected beam. Finally, we obtain the phase for the transmitted beam as a function pf the position of the mirror.
+We define a mirror as the contact plane between two media. We derive the coupling coefficients under normal incidence. To do that, we calculate the phase jump for the transmitted and reflected beam. Finally, we obtain the phase for the transmitted beam as a function pf the position of the mirror.
 We repeat this study for a beam splitter, which is similar to a mirror except for an inclination angle.
 
 
@@ -47,7 +47,7 @@ Where :math:`M_{ij}` is a coupling coefficent. We define te coupling coefficient
     M_{22} = r e^{i\rho_{2}}\\
     M_{12} = M_{21} = t e^{i\tau}
 
-where :math:`r` is the amplitude reflectance of the mirror, :math:`t` the mirror transmittance, :math:`\rho_{1}`, :math:`\rho_{2}` and :math:`\tau` are constant phase jumps for a beam reflected off the front surfece, reflected off the back surface and transmitted through the mirror, respectively. We assume  :math:`\tau` to be the same for a front-to-back and for a back-to-front transmission not to introduce a preferred direction of propagation. 
+where :math:`r` is the amplitude reflectance of the mirror, :math:`t` the mirror transmittance, :math:`\rho_{1}`, :math:`\rho_{2}` and :math:`\tau` are constant phase jumps for a beam reflected off the front surfece, reflected off the back surface and transmitted through the mirror, respectively. We assume  :math:`\tau` to be the same both for :math:`M_{12}` and :math:`M_{21}` not to introduce a preferred direction of propagation. 
 
 Phase jumps at the surface
 **************************
@@ -109,17 +109,21 @@ A certain displacement results in different changes in the optical path for ligh
 
    Tuning of a mirror under normal incidence. The solid line is the reference untuned mirror, the dashed one is tuned mirror.
 
-To account for the effect of tuning the mirror, we re-define the coupling coefficients as:
+To account for the effect of tuning, we re-define the coupling coefficients as:
 
 .. math::
     M_{11} = r e^{2in_{1}\phi}\\
     M_{22} = r e^{-2in_{2}\phi}\\
-    M_{12} = M_{21} = te^{i(\tau+(n_{1}-n_{2})\phi)}
+    M_{12} = M_{21} = te^{i(\tau+\varphi)}
 
 
-Where :math:`n_{1}` and :math:`n_{2}` are the indices of refraction of the media of either side of the surface. The tuning of the mirror also induces a change in the optical path for a beam transmitted by the mirror.
+.. With the change of the optical path for the transmitted beam :math:`\varphi` given as:
 
-Along the line of the previous derivation, we compute the conditions for :math:`\tau` from energy conservation:
+.. .. math::
+..     \varphi = (n_{1}-n_{2})\phi
+
+where :math:`\varphi` is the chenge in the optical path for a beam transmitted through the mirror, :math:`n_{1}` and :math:`n_{2}` are the indices of refraction of the media on either side of the surface.
+As was done in the previous section, we compute the conditions for :math:`\tau` from energy conservation:
 
 .. math::
     |b_1|^{2} + |b_2|^{2} = a_1^{2} + a_2^{2}
@@ -128,29 +132,34 @@ each term in the equation above is defined as:
 
 .. math::
     |b_{1}|^{2} = r^{2} a_{1}^{2} + t^{2} a_{2}^{2} + 2rt\, a_{1} a_{2}\,
-    \cos(\tau-\rho_{1}-2n_{1}\phi+(n_{1}-n_{2})\phi)\\
+    \cos(\tau-\rho_{1}-2n_{1}\phi+\varphi)\\
 
     |b_{2}|^{2} = t^{2} a_{1}^{2} + r^{2} a_{2}^{2} + 2rt\, a_{1} a_{2}\,
-    \cos(\tau-\rho_{2}+2n_{2}\phi+(n_{1}-n_{2})\phi)
+    \cos(\tau-\rho_{2}+2n_{2}\phi+\varphi)
 
 
 Conservation of energy requires:
 
 .. math::
-    \cos(\tau-\rho_{1}-2n_{1}\phi+(n_{1}-n_{2})\phi) =
-    -\cos(\tau-\rho_{2}+2n_{2}\phi+(n_{1}-n_{2})\phi)
+    \cos(\tau-\rho_{1}-2n_{1}\phi+\varphi) =
+    -\cos(\tau-\rho_{2}+2n_{2}\phi+\varphi)
 
 Which in turn requires:
 
 .. math::
-    \tau-2n_{1}\phi+(n_{1}-n_{2})\phi = \pi - (\tau+2n_{2}\phi+(n_{1}-n_{2})\phi)
+    \tau-2n_{1}\phi+\varphi = \pi - (\tau+2n_{2}\phi+\varphi)
 
 After some simple algebraic steps, we obtain:
 
 .. math::
-    \tau = \frac{\pi}{2}
+    \tau = \frac{\pi}{2} -\varphi + (n_{1}-n_{2})\phi
 
-Thus, the total phase gain for a beam transmitted by the mirror in the case of tuning is given by:
+.. Substituting :math:`\varphi` in the equation above we obtain:
+
+.. .. math:: 
+..     \tau = \frac{\pi}{2}
+
+Therefore, the total phase gain for a beam transmitted by a mirror in the case of tuning is given by:
 
 .. math::
     \arg(M_{12}) = \arg(M_{21}) = \frac{\pi}{2}+(n_{1}-n_{2})\phi
@@ -169,122 +178,101 @@ Reflection
 .. figure:: images/flat_surface_tilted_Refl.*
    :align: center
 
-   Beams reflected off the front surface (left) and back surface (right) of beam splitter. The solid lines schematise the untuned case, the dashed ones are for the tuned case.
+   Schematic for the beam reflected off a beam splitter in the reference (solid lines) and tuned case (dashed lines).
 
-We define the following geometrical quantities as:
+Referring to the figure above, we define the following geometrical paths as:
 
 .. math::
     a = \frac{x}{\cos(\alpha)}\\[10pt]
     
     b = a\cos(2\alpha)
 
-The change in the optical path due to tuning for a beam reflected off the beam splitter is:
+The change in the optical path due to tuning for a reflected beam is:
 
 .. math::
     \left(\frac{\omega}{\omega_{0}}k_{0}\right)\, n_{i}|a + b| = 2 n_{i}\phi \cos{\alpha}
 
-Front to back transmission
-**************************
+.. Transmission
+.. ************
 
-.. _fig_flat_surface_tilted_TrasLeft2Right:
-.. figure:: images/flat_surface_tilted_TrasLeft2Right.*
-   :align: center
+.. .. _fig_flat_surface_tilted_TrasLeft2Right:
+.. .. figure:: images/flat_surface_tilted_TrasLeft2Right.*
+..    :align: center
 
-   Beams transmitted from the front to back surface of a beam splitter. The solid lines schematise the untuned case, the dashed ones are for the tuned case.
+..    Schematic for the beams transmitted through a beam splitter in the reference (solid lines) and tuned case (dashed lines).
 
-We define the following geometrical quantities as:
+.. Referring to the figure above, we define the geometrical path for a transmitted beam in the tuned and reference case respectively as:
 
-.. math::
-    b = \frac{x}{\cos(\alpha)}\\[10pt]
+.. .. math::
+..     b = \frac{x}{\cos(\alpha)}\\[10pt]
 
-    a = b\cos(\alpha-\beta) = \frac{x}{\cos(\alpha)}\cos(\alpha-\beta)
+..     a = b\cos(\alpha-\beta) = \frac{x}{\cos(\alpha)}\cos(\alpha-\beta)
 
-Thus, the change in the optical path for a beam transmitted from the front to back surface is:
+.. The change in the optical path for a beam transmitted by the beam splitter is:
 
-.. math::
-     \varphi = \left(\frac{\omega}{\omega_{0}}k_{0}\right)\, [n_{1}b - n_{2}a] = \frac{\phi}{\cos(\alpha)}[n_{1}-n_{2}\cos(\alpha-\beta)]
+.. .. math::
+..      \varphi = \left(\frac{\omega}{\omega_{0}}k_{0}\right)\, [n_{1}b - n_{2}a] = \frac{\phi}{\cos(\alpha)}[n_{1}-n_{2}\cos(\alpha-\beta)]
 
-where :math:`\beta` is given by the Snell's law:
+.. where :math:`\beta` is the refraction angle given by the Snell's law:
 
-.. math::
-    n_{1}\sin(\alpha) = n_{2}\sin(\beta)
-
-Back to front transmission
-**************************
-
-.. _flat_surface_tilted_TrasRight2Left:
-.. figure:: images/flat_surface_tilted_TrasRight2Left.*
-   :align: center
-
-   Beams transmitted from the back to front surface of a beam splitter. The solid lines schematise the untuned case, the dashed ones are for the tuned case.
-
-We define the following geometrical quantities as:
-
-.. math::
-    a = \frac{x}{\cos(\alpha)}\\[10pt]
-
-    b = a\cos(\alpha-\beta') = \frac{x}{\cos(\alpha)}\cos(\alpha-\beta')
-
-The change in the optical path for a beam transmitted from the back to front surface is:
-
-.. math::
-     \varphi' = \left(\frac{\omega}{\omega_{0}}k_{0}\right)\, [n_{1}b - n_{2}a] = \frac{\phi}{\cos(\alpha)}[n_{1}\cos(\alpha-\beta') - n_{2}]
-
-where :math:`\beta'` is given by:
-
-.. math::
-    n_{1}\sin(\beta') = n_{2}\sin(\alpha)
+.. .. math::
+..     n_{1}\sin(\alpha) = n_{2}\sin(\beta)
 
 **********
 
-As in the previous section, we describe the coupling of light field amplitudes with a beam splitter using two coherent input fields, :math:`a_{1}` impinging on the mirror on the front and :math:`a_{2}` on the back surface. Two output fields leave the beam splitter, :math:`b_{1}` and :math:`b_{2}`.
-
-We define the coupling coefficients as:
+We define the coupling coefficients for a beam splitter as:
 
 .. math::
     M_{11} = r e^{2in_{1}\phi\cos{\alpha}}\\
     M_{22} = r e^{-2in_{2}\phi\cos{\alpha}}\\
-    M_{12} = te^{i(\tau+\varphi)}\\
-    M_{21} = te^{i(\tau+\varphi')}
+    M_{12} = M_{21} = te^{i(\tau+\varphi)}
 
-As energy must be conserved:
+.. As energy must be conserved:
 
-.. math::
-    |b_{1}|^{2} + |b_{2}|^{2} = a_{1}^{2} + a_{2}^{2}
+.. .. math::
+..     |b_{1}|^{2} + |b_{2}|^{2} = a_{1}^{2} + a_{2}^{2}
 
-each term in the equation up above is defined as:
+.. each term in the equation up above is defined as:
 
-.. math::
-    |b_{1}|^{2} = r^{2}a_{1}^{2} + t^{2}a_{2}^{2} + 2rt\, a_{1}
-    a_{2} \,\cos(\tau+\varphi-2n_{1}\phi\cos{\alpha})\\
+.. .. math::
+..     |b_{1}|^{2} = r^{2}a_{1}^{2} + t^{2}a_{2}^{2} + 2rt\, a_{1}
+..     a_{2} \,\cos(\tau+\varphi-2n_{1}\phi\cos{\alpha})\\
 
-    |b_{2}|^{2} = t^{2} a_{1}^{2} + r^{2} a_{2}^{2} + 2rt\, a_{1} a_{2}\,
-    \cos(\tau+\varphi'+2n_{2}\phi\cos{\alpha})
+..     |b_{2}|^{2} = t^{2} a_{1}^{2} + r^{2} a_{2}^{2} + 2rt\, a_{1} a_{2}\,
+..     \cos(\tau+\varphi'+2n_{2}\phi\cos{\alpha})
 
-Conservation of energy requires the following:
+.. Conservation of energy requires the following:
 
-.. math::
-    \cos(\tau+\varphi - 2n_{1}\phi\cos{\alpha}) =
-    -\cos(\tau+\varphi' + 2n_{2}\phi\cos{\alpha})
+.. .. math::
+..     \cos(\tau+\varphi - 2n_{1}\phi\cos{\alpha}) =
+..     -\cos(\tau+\varphi' + 2n_{2}\phi\cos{\alpha})
 
-Therefore:
+.. Therefore:
 
-.. math::
-    \tau+\varphi - 2n_{1}\phi\cos{\alpha} = \pi - (\tau+\varphi' + 2n_{2}\phi\cos{\alpha})
+.. .. math::
+..     \tau+\varphi - 2n_{1}\phi\cos{\alpha} = \pi - (\tau+\varphi' + 2n_{2}\phi\cos{\alpha})
 
-After some simple algebraic steps, we obtain:
+.. After some simple algebraic steps, we obtain:
 
-.. math::
-    \tau = \frac{\pi}{2} - \frac{\varphi+\varphi'}{2} + \phi\cos(\alpha)(n_{1}-n_{2})
+.. .. math::
+..     \tau = \frac{\pi}{2} - \frac{\varphi+\varphi'}{2} + \phi\cos(\alpha)(n_{1}-n_{2})
 
-Thus, the total phase gain for a beam transmitted by the mirror in the case of tuning is given by:
-
-.. math::
-    \arg(M_{12}) = \frac{\pi}{2} + \frac{\varphi-\varphi'}{2} + \phi\cos(\alpha)(n_{1}-n_{2})\\
-
-    \arg(M_{21}) = \frac{\pi}{2} - \frac{\varphi-\varphi'}{2} + \phi\cos(\alpha)(n_{1}-n_{2})\\
-
-where:
+The only difference relative to the mirror case is the following replacement:
 
 .. math::
-    \frac{\varphi-\varphi'}{2} = \frac{1}{2} \frac{\phi}{\cos(\alpha)}[n_{1}(1-\cos(\alpha-\beta)) + n_{2}(1-\cos(\alpha-\beta'))]
+    \phi \rightarrow \phi\cos(\alpha)
+
+In a similar way to what was done for the mirror component in the case of tuning, the conditions for :math:`\tau` are given as:
+
+.. math::
+     \tau = \frac{\pi}{2} - \varphi + (n_{1}-n_{2})\phi\cos(\alpha)
+
+.. Substituting in the equation above the change in the optical path for a beam transmitted through a beam splitter :math:`\phi`, we obtain:
+
+.. .. math::
+..     \tau = \frac{\pi}{2} -\frac{\phi}{\cos(\alpha)}[n_{1}-n_{2}\cos(\alpha-\beta)] + (n_{1}-n_{2})\phi\cos(\alpha)
+
+Therefore, the total phase gain for a beam transmitted by the beam splitter in the case of tuning is given by:
+
+.. math::
+    \arg(M_{12}) = \arg(M_{21}) = \frac{\pi}{2} + (n_{1}-n_{2})\phi\cos(\alpha)
