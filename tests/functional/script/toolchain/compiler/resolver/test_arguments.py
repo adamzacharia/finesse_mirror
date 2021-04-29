@@ -1,6 +1,6 @@
-import re
 import pytest
 from finesse.script.exceptions import KatScriptError
+from ......util import escape_full
 
 
 @pytest.fixture
@@ -46,5 +46,5 @@ def compiler(compiler):
     ),
 )
 def test_duplicate_argument_error(compiler, script, error):
-    with pytest.raises(KatScriptError, match=re.escape(error)):
+    with pytest.raises(KatScriptError, match=escape_full(error)):
         compiler.compile(script)

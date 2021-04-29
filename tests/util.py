@@ -3,6 +3,8 @@
 Put any misc functionality shared by multiple tests here.
 """
 
+import re
+from textwrap import dedent
 import numpy as np
 import networkx as nx
 from hypothesis import assume
@@ -43,6 +45,25 @@ BINARY_OPERATIONS = (
     "__floordiv__",
     "__pow__",
 )
+
+
+def dedent_multiline(text):
+    """Dedent multiline text, stripping preceding and succeeding newlines.
+
+    This is useful for specifying multiline strings in tests without having to
+    compensate for the indentation.
+    """
+    return dedent(text).strip()
+
+
+def escape_full(pattern):
+    """Escape regex `pattern`, adding start (`^`) and end (`$`) markers.
+
+    This is useful in combination with the `match` argument to pytest's `raises` context
+    manager. It can be used to escape error messages that are intended to be matched
+    exactly.
+    """
+    return "^" + re.escape(pattern) + "$"
 
 
 @composite

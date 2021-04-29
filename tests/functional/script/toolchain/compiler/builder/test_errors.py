@@ -1,7 +1,7 @@
-import re
 import pytest
 from finesse.script.exceptions import KatScriptError
 from finesse.symbols import OPERATORS, FUNCTIONS
+from ......util import escape_full
 
 
 @pytest.fixture
@@ -42,7 +42,7 @@ def test_invalid_keyword_argument(compiler, value):
         f"-->1: fake_element myelement c={value}\n"
         f"                             ^"
     )
-    with pytest.raises(KatScriptError, match="^" + re.escape(error) + "$"):
+    with pytest.raises(KatScriptError, match=escape_full(error)):
         compiler.compile(f"fake_element myelement c={value}")
 
 
@@ -76,7 +76,7 @@ def test_invalid_keyword_argument(compiler, value):
     ),
 )
 def test_not_enough_positional_arguments(compiler, script, error):
-    with pytest.raises(KatScriptError, match="^" + re.escape(error) + "$"):
+    with pytest.raises(KatScriptError, match=escape_full(error)):
         compiler.compile(script)
 
 
@@ -98,7 +98,7 @@ def test_not_enough_positional_arguments(compiler, script, error):
     ),
 )
 def test_too_many_positional_arguments(compiler, script, error):
-    with pytest.raises(KatScriptError, match="^" + re.escape(error) + "$"):
+    with pytest.raises(KatScriptError, match=escape_full(error)):
         compiler.compile(script)
 
 
@@ -114,5 +114,5 @@ def test_too_many_positional_arguments(compiler, script, error):
     ),
 )
 def test_duplicate_keyword_arguments(compiler, script, error):
-    with pytest.raises(KatScriptError, match="^" + re.escape(error) + "$"):
+    with pytest.raises(KatScriptError, match=escape_full(error)):
         compiler.compile(script)

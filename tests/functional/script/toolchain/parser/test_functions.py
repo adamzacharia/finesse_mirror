@@ -1,6 +1,6 @@
 import pytest
 from finesse.script.containers import KatScript, KatFunction, KatKwarg
-from ...util import dedent_multiline
+from .....util import dedent_multiline
 from ..util import (
     SPACE,
     COMMA,

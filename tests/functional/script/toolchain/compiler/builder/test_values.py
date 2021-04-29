@@ -9,7 +9,7 @@ constructs are required; in such cases the tests should go here.
 import pytest
 import numpy as np
 from finesse.symbols import OPERATORS, FUNCTIONS, Constant
-from ....util import dedent_multiline
+from ......util import dedent_multiline
 
 
 @pytest.fixture

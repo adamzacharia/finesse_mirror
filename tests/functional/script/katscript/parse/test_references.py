@@ -1,10 +1,9 @@
 """Kat file parser reference syntax tests."""
 
-import re
 import pytest
 from finesse.script import parse
 from finesse.script.exceptions import KatScriptError
-from ...util import dedent_multiline
+from .....util import dedent_multiline, escape_full
 
 
 @pytest.fixture
@@ -42,7 +41,8 @@ def test_reference():
 
 
 def test_default_reference():
-    """Test that references to elements (and not their model parameters) return their default."""
+    """Test that references to elements (and not their model parameters) return their
+    default."""
     model = parse(
         """
         var myvar 180
@@ -102,7 +102,7 @@ def test_default_reference():
     ),
 )
 def test_invalid_reference(script, error):
-    with pytest.raises(KatScriptError, match=re.escape(error)):
+    with pytest.raises(KatScriptError, match=escape_full(error)):
         parse(script)
 
 
@@ -120,7 +120,8 @@ def test_second_parse_run(model_with_references_second_parse):
 
 
 def test_geometric_parameters_as_references():
-    """Test a model containing a geometric model parameter referencing another element's value.
+    """Test a model containing a geometric model parameter referencing another element's
+    value.
 
     See #172.
     """

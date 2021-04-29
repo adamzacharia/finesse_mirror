@@ -1,8 +1,7 @@
-import re
 import pytest
 from finesse.script.exceptions import KatParsingError
 from finesse.symbols import OPERATORS
-from ....util import dedent_multiline
+from ......util import dedent_multiline, escape_full
 
 
 @pytest.fixture
@@ -90,7 +89,7 @@ def test_argument_reference(model_matcher, fake_element_cls, script, element_def
     ),
 )
 def test_directly_self_referencing_parameter_invalid(compiler, script, error):
-    with pytest.raises(KatParsingError, match=re.escape(error)):
+    with pytest.raises(KatParsingError, match=escape_full(error)):
         compiler.compile(script)
 
 

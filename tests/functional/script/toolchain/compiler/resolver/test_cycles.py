@@ -1,9 +1,8 @@
-import re
 import pytest
 from finesse.element import ModelElement
 from finesse.parameter import float_parameter
 from finesse.script.exceptions import KatScriptError
-from ....util import dedent_multiline
+from ......util import dedent_multiline, escape_full
 
 
 @float_parameter("fake_param", "Fake parameter")
@@ -99,5 +98,5 @@ def compiler(compiler, fake_binop_cls):
     ),
 )
 def test_cycles_invalid(compiler, script, error):
-    with pytest.raises(KatScriptError, match=re.escape(error)):
+    with pytest.raises(KatScriptError, match=escape_full(error)):
         compiler.compile(script)

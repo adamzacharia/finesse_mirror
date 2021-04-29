@@ -1,8 +1,8 @@
 """Tests for the tokenizer without any normalization."""
 
-import re
 import pytest
 from finesse.script.exceptions import KatScriptError
+from .....util import escape_full
 
 
 @pytest.mark.parametrize(
@@ -15,5 +15,5 @@ from finesse.script.exceptions import KatScriptError
     ),
 )
 def test_invalid_delimiter_nesting(tokenizer, string, error):
-    with pytest.raises(KatScriptError, match=re.escape(error)):
+    with pytest.raises(KatScriptError, match=escape_full(error)):
         list(tokenizer.tokenize(string))

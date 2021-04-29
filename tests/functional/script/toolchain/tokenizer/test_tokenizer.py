@@ -1,7 +1,7 @@
 """Tests for the tokenizer without any normalization."""
 
 import pytest
-from ...util import dedent_multiline
+from .....util import dedent_multiline
 from ..util import (
     NAME,
     NUMBER,
@@ -29,7 +29,8 @@ def test_implicit_newline(tokenizer):
 
 
 def test_explicit_newline(tokenizer):
-    """If there is a newline at the end of the script, an implicit newline is NOT added."""
+    """If there is a newline at the end of the script, an implicit newline is NOT
+    added."""
     assert list(tokenizer.tokenize("a\n")) == [
         NAME(1, 1, "a"),
         NEWLINE(1, 2),

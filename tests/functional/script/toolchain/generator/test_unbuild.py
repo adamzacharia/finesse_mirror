@@ -1,7 +1,7 @@
 import pytest
 from finesse.symbols import OPERATORS, FUNCTIONS
 from finesse.script.generator import ElementContainer
-from ...util import dedent_multiline
+from .....util import dedent_multiline
 from ..data import NONE, BOOLEANS, STRINGS, INTEGERS, FLOATS, IMAGINARIES, ARRAYS
 
 

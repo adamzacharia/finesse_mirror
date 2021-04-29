@@ -2,8 +2,7 @@
 
 from hypothesis import given, assume, settings
 from finesse.script import parse
-from ......util import kat_name
-from ....util import dedent_multiline
+from ......util import dedent_multiline, kat_name
 
 
 @given(name=kat_name())

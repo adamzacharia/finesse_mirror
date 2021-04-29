@@ -1,6 +1,6 @@
-import re
 import pytest
 from finesse.script.exceptions import KatScriptError
+from .....util import escape_full
 
 
 @pytest.mark.parametrize(
@@ -21,7 +21,7 @@ from finesse.script.exceptions import KatScriptError
     ),
 )
 def test_positional_arg_after_keyword_arg_invalid(parser, script, error):
-    with pytest.raises(KatScriptError, match=re.escape(error)):
+    with pytest.raises(KatScriptError, match=escape_full(error)):
         parser.parse(script)
 
 
@@ -43,5 +43,5 @@ def test_positional_arg_after_keyword_arg_invalid(parser, script, error):
     ),
 )
 def test_hanging_equals_kwarg_invalid(parser, script, error):
-    with pytest.raises(KatScriptError, match=re.escape(error)):
+    with pytest.raises(KatScriptError, match=escape_full(error)):
         parser.parse(script)
