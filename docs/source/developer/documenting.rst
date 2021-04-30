@@ -59,8 +59,8 @@ introduction then you would simply add the name of this file to the toctree dire
 list.
 
 Titles of sections should not use any styling such as the `|Finesse|` or backtick for
-code blocks "``", because such styling does not always carry over correctly or as intended
-in cross-references.
+code blocks "``", because such styling does not always carry over correctly or as
+intended in cross-references.
 
 .. note::
 
@@ -126,8 +126,8 @@ style guide).
     The above docstrings result in the :attr:`finesse.gaussian.BeamParam.nr`
     documentation page.
 
-Linking to internal and external module objects
-===============================================
+Linking to internal and external objects
+========================================
 
 Sphinx enables you to cross-reference modules, classes, functions and attributes both
 internal to the project and external to it. To cross-reference an internal object (or
@@ -253,8 +253,7 @@ Where style guidance is undefined, conform first to the rules enforced by `doc8
 <https://github.com/PyCQA/doc8>`_ then the `Python documentation style guide
 <https://devguide.python.org/documenting/#style-guide>`_.
 
-Line length
------------
+.. rubric:: Line length
 
 Try to stick to a maximum of 88 characters. This is consistent with the rules for Python
 code, set by Black. This limit isn't just for aesthetics in your IDE: code blocks in
@@ -270,21 +269,7 @@ You may wish to create a ruler in your IDE to give a visual cue for this limit.
     might wish to install the `Rewrap` extension to enable this shortcut, and set a
     ruler in ``.vscode/settings.json`` using e.g. ``"editor.rulers": [88],``.
 
-Sections
---------
-
-Try not to write documentation with many nested subsections; documentation should be
-mostly prose. Only the first four section levels are displayed in the sidebar of the
-HTML documentation, and each level beyond the top level is hidden until its parent is
-navigated to. If a section makes sense to appear in the sidebar then it should be within
-the top four levels; use common sense.
-
-Section titles should use sentence case, e.g. `Showing output from inline scripts`, not
-`Showing Output from Inline Scripts`.
-
-Do not use backtick-style formatting in titles as these do not render nicely in the
-sidebar. Instead you can consider using single quotes, e.g. "Logging via the Python
-'logging' module".
+.. rubric:: Sections
 
 There are particular characters assigned to heading levels in reST; the structure is
 determined from the succession of headings as defined in each ``.rst`` file. |Finesse|
@@ -296,17 +281,40 @@ documentation should nevertheless ideally follow this convention:
 * ``^``, for subsubsections
 * ``"``, for paragraphs
 
+.. rubric:: Style
+
+Try not to write documentation with many nested subsections; documentation should be
+mostly prose. Only the first four section levels are displayed in the sidebar of the
+HTML documentation, and each level beyond the top level is hidden until its parent is
+navigated to. If a section makes sense to appear in the sidebar then it should be within
+the top four levels; use common sense.
+
+.. rubric:: Titles
+
+Section titles should use sentence case, e.g. `Showing output from inline scripts`, not
+`Showing Output from Inline Scripts`.
+
+Do not use backtick-style (````thing````) or replacement (e.g. ``|Finesse|``) formatting
+in titles as these do not render nicely in the sidebar. Instead you could consider using
+single quotes, e.g. "Logging via the Python 'logging' module".
+
 Grammar
 -------
+
+.. rubric:: Tone
 
 Use an affirmative, succinct tone. Concise is better than verbose. Users typically don't
 read whole pages of documentation but rather arrive at particular sections via links or
 search results.
 
+.. rubric:: English
+
 Use of US English is preferred, for consistency with the Python documentation; however,
 refactoring existing text just for the sake of changing English forms is discouraged -
 focus your efforts on something more fruitful. As with the Python documentation,
 consistency within a page or section is more important than global consistency.
+
+.. rubric:: References to Finesse
 
 |Finesse| 3 should be referred to in the documentation simply as |Finesse|. Explicit
 inclusion of version numbers should only be made when referring to or comparing

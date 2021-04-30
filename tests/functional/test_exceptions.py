@@ -1,7 +1,7 @@
-import re
 import pytest
 from finesse.environment import show_tracebacks
 from finesse.exceptions import FinesseException
+from ..util import escape_full
 
 
 @pytest.fixture
@@ -28,5 +28,5 @@ def test_show_traceback(finesse_exception, tracebacks, error):
     # exception where the traceback is suppressed is ignored. This test is therefore not
     # technically testing the intended behaviour, but only a proxy.
     show_tracebacks(tracebacks)
-    with pytest.raises(FinesseException, match=re.escape(error)):
+    with pytest.raises(FinesseException, match=escape_full(error)):
         finesse_exception()

@@ -49,7 +49,7 @@ from .util import duplicates, merge_attributes
 LOGGER = logging.getLogger(__name__)
 
 
-def production(node, graph):
+def _production(node, graph):
     from .generator import KatUnfiller
 
     unfiller = KatUnfiller()
@@ -837,22 +837,23 @@ class KatCycleError(KatBuildError):
 
 
 class KatDirectiveCompilationError(KatBuildError):
-    def __init__(self, msg, script, statement_node, adapter, graph, spec):
+    def __init__(self, error, script, statement_node, adapter, graph, spec):
         data = graph.nodes[statement_node]
         show_item = data["token"]
-        error_items = [show_item]
         directive = show_item.value
+        # By default, mark the whole line as the cause of the error.
+        error_items = [_production(statement_node, graph)]
 
-        if msg:
-            # Convert exceptions.
-            msg = str(msg)
+        if error:
+            # Convert exception to string if necessary.
+            error = str(error)
 
             # Replace the called Finesse Python API function name, if present, with the
             # directive name.
-            msg = re.sub(r"(\<lambda\>|\w+)\(\)", f"'{directive}'", msg,)
+            error = re.sub(r"(\<lambda\>|\w+)\(\)", f"'{directive}'", error)
 
             # Handle specific error messages.
-            if matches := re.search(r"unexpected keyword argument '(\w+)'", msg):
+            if matches := re.search(r"unexpected keyword argument '(\w+)'", error):
 
                 def keyfunc(_, data):
                     try:
@@ -861,16 +862,15 @@ class KatDirectiveCompilationError(KatBuildError):
                         return False
 
                 kwarg_node = next(graph.filter_argument_nodes(statement_node, keyfunc))
-                # Mark the matching kwarg.
-                item = production(kwarg_node, graph)
-                # Mark the key.
+                # Mark the matching kwarg key in the error.
+                item = _production(kwarg_node, graph)
                 error_items = [item.key]
 
                 # Add suggested syntax.
                 expected = syntax(directive, spec=spec)
-                msg = f"{msg} (expected syntax: {expected})"
+                error = f"{error} (expected syntax: {expected})"
 
-        super().__init__(msg, script, [error_items])
+        super().__init__(error, script, [error_items])
 
 
 class KatParameterCompilationError(KatBuildError):
@@ -898,7 +898,7 @@ class KatParameterCompilationError(KatBuildError):
             show_items = [value_token]
         elif isinstance(error, ModelParameterSelfReferenceError):
             # Grab the production.
-            item = production(param_node, graph)
+            item = _production(param_node, graph)
             # Mark the key and the value.
             show_items = item.sorted_tokens
 

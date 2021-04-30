@@ -1,7 +1,7 @@
 import pytest
 from finesse.script.containers import KatFile, KatElement, KatKwarg
 from finesse.script.exceptions import KatScriptError
-from ...util import dedent_multiline
+from .....util import dedent_multiline
 from ..util import NAME, NUMBER, SPACE, EQUALS
 
 

@@ -1,10 +1,10 @@
 """Kat file parser mode selection syntax tests."""
 
-import re
 import pytest
 import numpy as np
 from finesse.script import parse
 from finesse.script.exceptions import KatScriptError
+from .....util import escape_full
 
 
 @pytest.mark.parametrize(
@@ -24,6 +24,8 @@ def test_modes(modes, expected):
     assert np.all(model.homs == expected)
 
 
+# NOTE: these errors should ideally mark only the relevant parameters, not the full
+# line; see #246.
 @pytest.mark.parametrize(
     "modes,error",
     (
@@ -31,7 +33,7 @@ def test_modes(modes, expected):
             "[3, 2]",
             "\nline 1: Expected mode list to be a two-dimensional list\n"
             "-->1: modes([3, 2])\n"
-            "      ^^^^^",
+            "      ^^^^^^^^^^^^^",
             id="[3, 2]",
         ),
         pytest.param(
@@ -39,25 +41,25 @@ def test_modes(modes, expected):
             "\nline 1: Expected n (= [0, 1]) and m (= [1, 0]) of element [[0, 1], [1, 0]] of mode "
             "list to be convertible to non-negative integers.\n"
             "-->1: modes([[[0, 1], [1, 0]], [1, 2], [3, 4], [5, 6]])\n"
-            "      ^^^^^",
+            "      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^",
             id=">2D nested list",
         ),
         pytest.param(
             "maxtem=-1",
             "\nline 1: Argument maxtem must be a non-negative integer.\n"
             "-->1: modes(maxtem=-1)\n"
-            "      ^^^^^",
+            "      ^^^^^^^^^^^^^^^^",
             id="negative integer",
         ),
         pytest.param(
             "maxtem=3.141",
             "\nline 1: Argument maxtem must be a non-negative integer.\n"
             "-->1: modes(maxtem=3.141)\n"
-            "      ^^^^^",
+            "      ^^^^^^^^^^^^^^^^^^^",
             id="non integer",
         ),
     ),
 )
 def test_invalid_modes(modes, error):
-    with pytest.raises(KatScriptError, match=re.escape(error)):
+    with pytest.raises(KatScriptError, match=escape_full(error)):
         parse(f"modes({modes})")

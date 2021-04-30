@@ -1,8 +1,7 @@
-import re
 import pytest
 from finesse.script import parse
 from finesse.script.exceptions import KatScriptError
-from ...util import dedent_multiline
+from .....util import dedent_multiline, escape_full
 
 
 @pytest.mark.parametrize(
@@ -54,7 +53,7 @@ def test_trailing_comma(script):
     ),
 )
 def test_duplicate_singular_functions_invalid(script, error):
-    with pytest.raises(KatScriptError, match=re.escape(error)):
+    with pytest.raises(KatScriptError, match=escape_full(error)):
         parse(script)
 
 

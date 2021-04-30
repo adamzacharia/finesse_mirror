@@ -2,7 +2,7 @@
 
 import pytest
 from finesse.script import parse
-from ...util import dedent_multiline
+from .....util import dedent_multiline
 from ..data import (
     EAGER_EXPRESSIONS,
     EAGER_EXPRESSIONS_COMPLEX as _EAGER_EXPRESSIONS_COMPLEX,

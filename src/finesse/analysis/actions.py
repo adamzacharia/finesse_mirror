@@ -1,10 +1,15 @@
 """Actions."""
 
+# Allow generics in type hints (PEP 585). This can be removed once Finesse requires at
+# least Python 3.9.
+from __future__ import annotations
+
 import abc
 import re
 import logging
 import textwrap
 from collections import defaultdict
+from typing import Union
 import numpy as np
 from tabulate import tabulate
 
@@ -632,7 +637,7 @@ class XNaxis(Sweep):
 class Xaxis(XNaxis):
     def __init__(
         self,
-        parameter,
+        parameter: Union[str, Parameter],
         mode,
         start,
         stop,
@@ -658,12 +663,12 @@ class Xaxis(XNaxis):
 class X2axis(XNaxis):
     def __init__(
         self,
-        parameter1,
+        parameter1: Union[str, Parameter],
         mode1,
         start1,
         stop1,
         steps1,
-        parameter2,
+        parameter2: Union[str, Parameter],
         mode2,
         start2,
         stop2,
@@ -694,17 +699,17 @@ class X2axis(XNaxis):
 class X3axis(XNaxis):
     def __init__(
         self,
-        parameter1,
+        parameter1: Union[str, Parameter],
         mode1,
         start1,
         stop1,
         steps1,
-        parameter2,
+        parameter2: Union[str, Parameter],
         mode2,
         start2,
         stop2,
         steps2,
-        parameter3,
+        parameter3: Union[str, Parameter],
         mode3,
         start3,
         stop3,
@@ -1512,8 +1517,6 @@ class Change(Action):
         self.relative = relative
 
     def _requests(self, model, memo, first=True):
-        from finesse import Parameter
-
         for el in self.kwargs.keys():
             p = convert_str_to_parameter(model, el)
             if isinstance(p, Parameter):

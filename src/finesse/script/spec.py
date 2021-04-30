@@ -12,8 +12,7 @@ from .. import components, detectors, locks, symbols
 from ..model import Model
 from ..components import mechanical, electronics
 from ..components.ligo import suspensions as ligo
-from ..analysis import actions
-from ..analysis import noise
+from ..analysis import actions, noise
 from .adapter import ElementAdapter, CommandAdapter, AnalysisAdapter, GetterProxy
 
 
@@ -24,7 +23,7 @@ class _GuassGetterProxy(GetterProxy):
     def __call__(self, gauss):
         # Use the :attr:`.Gauss._specified_params` attribute to dump the `kwargs`
         # signature argument.
-        return [], {"name": gauss.name, "node": gauss.node, **gauss._specified_params}
+        return {"name": gauss.name, "node": gauss.node, **gauss._specified_params}
 
 
 class _FsigGetterProxy(GetterProxy):
@@ -32,7 +31,7 @@ class _FsigGetterProxy(GetterProxy):
         if model.fsig.f.value is None:
             return
 
-        return [model.fsig.f], {}
+        return {"f": model.fsig.f}
 
 
 def _set_fsig(model, f):
@@ -48,7 +47,7 @@ def _set_fsig(model, f):
 
 class _LambdaGetterProxy(GetterProxy):
     def __call__(self, model):
-        return [model.lambda0], {}
+        return {"value": model.lambda0}
 
 
 def _set_lambda0(model, lambda0):
@@ -72,7 +71,7 @@ class _ModesGetterProxy(GetterProxy):
         if not modes:
             return
 
-        return [], modes
+        return modes
 
 
 def _set_link(model, *args, **kwargs):
@@ -108,7 +107,7 @@ class _TEMGetterProxy(GetterProxy):
         for laser in model.get_elements_of_type(components.Laser):
             for (n, m), (factor, phase) in laser.non_default_power_coeffs.items():
                 tems.append(
-                    ([laser], {"n": n, "m": m, "factor": factor, "phase": phase})
+                    {"laser": laser, "n": n, "m": m, "factor": factor, "phase": phase}
                 )
 
         if not tems:

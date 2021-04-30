@@ -3,7 +3,6 @@
 Note that expression arrays are tested in `test_expressions.py`.
 """
 
-import re
 import pytest
 from finesse.script.containers import KatScript, KatElement, KatArray
 from finesse.script.exceptions import KatScriptError
@@ -19,6 +18,7 @@ from ..util import (
     RBRACKET,
 )
 from ..data import SI_PREFICES, INTEGERS, FLOATS, IMAGINARIES, STRINGS, BOOLEANS
+from .....util import escape_full
 
 
 @pytest.mark.parametrize(
@@ -382,5 +382,5 @@ def test_array_boolean_values(parser, value, _a, _b):
     ),
 )
 def test_invalid_syntax(parser, expression, error):
-    with pytest.raises(KatScriptError, match=re.escape(error)):
+    with pytest.raises(KatScriptError, match=escape_full(error)):
         parser.parse(f"fake_element el1 {expression}")

@@ -7,6 +7,8 @@ objects, and vice versa for the kat script generator.
 import abc
 import inspect
 import logging
+from dataclasses import dataclass
+from typing import get_type_hints, Any
 
 LOGGER = logging.getLogger(__name__)
 
@@ -28,6 +30,15 @@ def _remove_signature_parameters(signature, remove_first=True, remove_extra=None
             continue
         parameters.append(parameter)
     return signature.replace(parameters=parameters)
+
+
+@dataclass
+class DumpParameter:
+    """A parameter name, its current value and annotation."""
+
+    name: str
+    value: Any
+    annotation: Any = None
 
 
 class BaseAdapter(metaclass=abc.ABCMeta):
@@ -106,7 +117,10 @@ class BaseAdapter(metaclass=abc.ABCMeta):
         raise NotImplementedError
 
     def get(self, container):
-        """Get ordered mapping of argument names to values from `container`.
+        """Get parameter names, values and annotations from `container`.
+
+        This is similar to :func:`inspect.signature`, but returns resolved annotations
+        and detects when there is a getter proxy defined.
 
         Parameters
         ----------
@@ -115,11 +129,8 @@ class BaseAdapter(metaclass=abc.ABCMeta):
 
         Returns
         -------
-        :class:`list`
-            Positional argument values.
-
         :class:`dict`
-            Mapping of keyword argument names to values.
+            Mapping of keyword argument names to :class:`.DumpParameter` objects
 
         Raises
         ------
@@ -136,14 +147,23 @@ class BaseAdapter(metaclass=abc.ABCMeta):
 
             if params is None:
                 LOGGER.debug(
-                    f"skipping serialisation of empty {self!r} parameters (returned "
-                    f"from a GetterProxy)"
+                    f"skipping serialisation of empty {repr(self)} parameters "
+                    f"(returned from a {GetterProxy.__name__})"
                 )
                 return
 
             return params
         else:
-            kwargs = {}
+            # Get type hints for the dump signature type.
+            #
+            # NOTE: this information is also included in the :class:`inspect.Parameter`
+            # objects returned by :func:`inspect.signature` below, but these are
+            # potentially unresolved due to Python 3.9+'s lazily evaluation of
+            # annotations (see PEP 563). Instead we use the typing module to grab the
+            # resolved type, which is the way recommended by the Python docs.
+            hints = get_type_hints(self.dump_signature_type)
+            params = {}
+
             for arg, param in self.dump_signature().parameters.items():
                 name = param.name
                 try:
@@ -159,11 +179,9 @@ class BaseAdapter(metaclass=abc.ABCMeta):
                         f"`GetterProxy` object (see BaseAdapter docstring)."
                     ) from e
 
-                kwargs[name] = value
+                params[name] = DumpParameter(name, value, hints.get(name))
 
-        # FIXME: in the future, this should support being able to return parameters in
-        # different modes, like positional or keyword-only.
-        return [], kwargs
+        return params
 
     @property
     def docobj_type(self):
@@ -312,10 +330,10 @@ class ElementAdapter(ModelObject, BaseAdapter):
         model.add(item)
 
     def get(self, item):
-        # Split the name argument onto its own.
-        args, kwargs = super().get(item)
-        element_name = kwargs.pop("name")
-        return element_name, args, kwargs
+        # Split the element name onto its own.
+        params = super().get(item)
+        element_param = params.pop("name")
+        return element_param.value, params
 
 
 class CommandAdapter(BaseAdapter):

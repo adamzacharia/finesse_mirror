@@ -1,7 +1,6 @@
-import re
 import pytest
 from finesse.script.exceptions import KatParsingError
-from ....util import dedent_multiline
+from ......util import dedent_multiline, escape_full
 
 
 @pytest.fixture
@@ -33,5 +32,5 @@ def compiler(compiler):
     ),
 )
 def test_multiple_analyses_invalid(compiler, script, error):
-    with pytest.raises(KatParsingError, match=re.escape(error)):
+    with pytest.raises(KatParsingError, match=escape_full(error)):
         compiler.compile(script)

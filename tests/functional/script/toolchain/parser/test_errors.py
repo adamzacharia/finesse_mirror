@@ -1,7 +1,6 @@
-import re
 import pytest
 from finesse.script.exceptions import KatSyntaxError
-from ...util import dedent_multiline
+from .....util import dedent_multiline, escape_full
 
 
 @pytest.mark.parametrize(
@@ -132,5 +131,5 @@ from ...util import dedent_multiline
     ),
 )
 def test_syntax_error(parser, script, error):
-    with pytest.raises(KatSyntaxError, match=re.escape(error)):
+    with pytest.raises(KatSyntaxError, match=escape_full(error)):
         parser.parse(script)

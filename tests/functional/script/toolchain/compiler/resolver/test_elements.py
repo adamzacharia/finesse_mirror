@@ -1,8 +1,7 @@
-import re
 import logging
 import pytest
 from finesse.script.exceptions import KatScriptError
-from ....util import dedent_multiline
+from ......util import dedent_multiline, escape_full
 
 
 @pytest.fixture
@@ -57,7 +56,7 @@ def compiler(compiler):
     ),
 )
 def test_unknown_directive_error(compiler, script, error):
-    with pytest.raises(KatScriptError, match=re.escape(error)):
+    with pytest.raises(KatScriptError, match=escape_full(error)):
         compiler.compile(script)
 
 
@@ -83,7 +82,7 @@ def test_unknown_directive_error(compiler, script, error):
     ),
 )
 def test_duplicate_name_error(compiler, script, error):
-    with pytest.raises(KatScriptError, match=re.escape(error)):
+    with pytest.raises(KatScriptError, match=escape_full(error)):
         compiler.compile(script)
 
 
@@ -102,7 +101,7 @@ def test_duplicate_name_error(compiler, script, error):
     ),
 )
 def test_invalid_name_error(compiler, script, error):
-    with pytest.raises(KatScriptError, match=re.escape(error)):
+    with pytest.raises(KatScriptError, match=escape_full(error)):
         compiler.compile(script)
 
 

@@ -2,8 +2,8 @@
 
 import pytest
 from finesse.script import parse, parse_file
+from .....util import dedent_multiline
 from ....diff import assert_models_equivalent
-from ...util import dedent_multiline
 
 
 @pytest.fixture

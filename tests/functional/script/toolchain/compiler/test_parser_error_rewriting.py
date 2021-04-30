@@ -1,9 +1,9 @@
 """Test `reraise_in_spec_context` which rewrites parsing errors with more spec-specific
 information."""
 
-import re
 import pytest
 from finesse.script.exceptions import KatScriptError
+from .....util import escape_full
 
 
 @pytest.fixture
@@ -59,7 +59,7 @@ def compiler(compiler):
             "fake_analysis myparam=1",
             "\nline 1: 'fake_analysis' should be written in the form 'fake_analysis(a)'\n"
             "-->1: fake_analysis myparam=1\n"
-            "      ^^^^^^^^^^^^",
+            "      ^^^^^^^^^^^^^",
             id="analysis-without-opening-parenthesis",
         ),
         # Even though a name or '(' is missing, the earlier error is thrown.
@@ -73,5 +73,5 @@ def compiler(compiler):
     ),
 )
 def test_directive_missing_name_or_parenthesis_syntax_error(compiler, script, error):
-    with pytest.raises(KatScriptError, match=re.escape(error)):
+    with pytest.raises(KatScriptError, match=escape_full(error)):
         compiler.compile(script)
