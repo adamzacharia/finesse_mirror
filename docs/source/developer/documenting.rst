@@ -142,11 +142,14 @@ attribute, method etc.) simply use the following directives:
   internal class attribute.
 
 The |Finesse| documentation tooling provides additional cross-reference support for
-KatScript instructions:
+various situations:
 
 - `:kat:command:\`command_name\`` to create a link to a kat-script command,
 - `:kat:element:\`element_name\`` to create a link to a kat-script element,
-- `:kat:analysis:\`analysis_name\`` to create a link to a kat-script analysis.
+- `:kat:analysis:\`analysis_name\`` to create a link to a kat-script analysis,
+- `:issue:`123`` to create a link to an issue on the tracker,
+- `:source:`script/compiler.py`` to create a link to a source code file (relative to
+  ``/src/finesse/``).
 
 An example of cross-referencing is shown below for the :meth:`.Model.path` method::
 
