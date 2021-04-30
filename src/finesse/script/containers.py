@@ -1,6 +1,7 @@
 """Token and production containers for use in the tokenizer and parser."""
 
-# Can remove once Finesse requires at least Python 3.9.
+# Enable postponed type hint evaluation (PEP 563). This can be removed once Finesse
+# requires at least Python 3.9.
 from __future__ import annotations
 
 from typing import Any, Union

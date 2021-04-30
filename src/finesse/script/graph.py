@@ -1,8 +1,5 @@
 """Graph represening a parsed kat script file."""
 
-# Can remove once Finesse requires at least Python 3.9.
-from __future__ import annotations
-
 from enum import auto, Flag
 import networkx as nx
 

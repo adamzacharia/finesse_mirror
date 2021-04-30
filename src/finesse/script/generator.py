@@ -13,6 +13,7 @@ from ..parameter import Parameter, ParameterRef
 from ..symbols import OPERATORS, FUNCTIONS, Operation, Constant
 from ..components import Port, Node
 from ..analysis.actions import Action
+from ..utilities.types import issubtype
 from .containers import (
     KatToken,
     KatNumberToken,
@@ -30,6 +31,7 @@ from .containers import (
 from .tokens import LITERALS
 from .spec import KatSpec
 from .graph import KatNodeType, KatEdgeType, KatGraph
+from .adapter import DumpParameter
 from .util import scriptsorted, merge_attributes
 
 
@@ -40,7 +42,6 @@ class ElementContainer:
     """Container for top level model elements, used by the generator."""
 
     def __init__(self, element):
-        super().__init__()
         self.element = element
 
     def __repr__(self):
@@ -50,22 +51,44 @@ class ElementContainer:
 class CommandContainer:
     """Container for top level commands, used by the generator."""
 
-    def __init__(self, adapter, *args, **kwargs):
-        super().__init__()
+    def __init__(self, adapter, params):
         self.adapter = adapter
-        self.args = args
-        self.kwargs = kwargs
+        self.params = params
 
     def __repr__(self):
         return f"CommandContainer({self.adapter.full_name})"
 
 
 class KatUnbuilder:
-    """Model to kat script."""
+    """Model to KatScript converter.
+
+    This class defines single-dispatch methods to recursively fill Finesse objects into
+    a :class:`.KatGraph`. The graph is then serialised to KatScript via
+    :class:`.KatUnfiller`.
+
+    The single-dispatch uses the type of the object to create appropriate nodes and
+    edges in the :class:`.KatGraph`.
+
+    Typically unbuilding starts with the passing of a :class:`.Model` to
+    :meth:`~.KatUnbuilder.unbuild` or :meth:`~.KatUnbuilder.unbuild_file`. The
+    single-dispatch method that handles models then extracts the elements, commands and
+    analyses and passes them recursively to the same single-dispatch, whereupon matching
+    fill methods further handle them. The underlying tokens that form Finesse objects
+    are eventually reached by recursively calling the fill method, and these are added
+    as terminal nodes in the graph and connected to their parents by edges.
+
+    Special behaviour applies in some cases. One such case is the handling of objects
+    from containers with corresponding type annotations specifying that they are
+    :class:`.Parameter` objects. These are assumed to have *name* KatScript
+    representation, rather than value. This is used for example in the dumping of axis
+    parameters, which must be written as e.g. `xaxis(m1.phi, ...)` rather than `xaxis(0,
+    ...)` (in the case that `m1.phi` has value `0`).
+    """
 
     # Model element types not dumped.
     IGNORED_ELEMENTS = [
-        "Fsig",  # Models always contain an Fsig. The actual value is dumped as a command.
+        # Models always contain an Fsig. The actual value is dumped as a command.
+        "Fsig",
     ]
 
     # FIXME: move to KatSpec.
@@ -155,15 +178,15 @@ class KatUnbuilder:
                 continue
 
             if adapter.singular:
-                # The getter should return a single args, kwargs tuple.
+                # The getter should return a single kwargs dict.
                 command_params = [command_params]
 
             # There are command(s) to dump for this adapter.
-            for args, kwargs in command_params:
+            for params in command_params:
                 if order > 0:
                     extra_tokens.append(self._newline_token())
 
-                proxy = CommandContainer(adapter, *args, **kwargs)
+                proxy = CommandContainer(adapter, params)
                 command_path = self.graph.item_node_name(order, path)
                 if self._fill(proxy, command_path):
                     self.graph.add_edge(
@@ -196,14 +219,14 @@ class KatUnbuilder:
         if not params:
             return
 
-        name, args, kwargs = params
+        name, kwargs = params
 
         extra_tokens = []
         token = self._name_token(adapter.full_name)
         extra_tokens.append(self._space_token())
         name_token = self._name_token(name)
         extra_tokens.append(self._space_token())
-        extra_tokens.extend(self._fill_element_args(args, kwargs, path))
+        extra_tokens.extend(self._fill_element_args(kwargs, path))
 
         return {
             "token": token,
@@ -215,7 +238,7 @@ class KatUnbuilder:
     @_item_node_attributes.register(CommandContainer)
     def _(self, proxy, path):
         """Command definitions."""
-        return self._fill_function(proxy.adapter, proxy.args, proxy.kwargs, path)
+        return self._fill_function(proxy.adapter, proxy.params, path)
 
     @_item_node_attributes.register(Action)
     def _(self, action, path):
@@ -223,7 +246,32 @@ class KatUnbuilder:
         params = adapter.get(action)
         if not params:
             return
-        return self._fill_function(adapter, *params, path)
+        return self._fill_function(adapter, params, path)
+
+    @_item_node_attributes.register(DumpParameter)
+    def _(self, parameter, path):
+        """Dump parameters are created by :meth:`.BaseAdapter.get` and wrap the
+        attributes of Finesse objects' names, values and type annotations in one object.
+
+        For most dump parameters, the contained value is extracted and passed again to
+        the fill method but in the case of :class:`.Parameter` objects annotated as
+        such, the parameter is dumped as a name token. This behaviour is required to
+        dump :class:`.Parameter` objects contained within axes and detectors that would
+        otherwise be dumped by value.
+        """
+        if parameter.annotation and issubtype(Parameter, parameter.annotation):
+            # The type hint for this parameter specifies that it is a
+            # :class:`.Parameter`. Dump it in name form (see #317).
+            assert isinstance(parameter.value, Parameter)
+            LOGGER.debug(
+                f"filling {parameter.value} as a name token as it represents a target"
+            )
+            return {
+                "token": self._name_token(parameter.value.full_name),
+                "type": KatNodeType.VALUE,
+            }
+
+        return self._fill(parameter.value, path)
 
     @_item_node_attributes.register(Parameter)
     def _(self, parameter, path):
@@ -416,11 +464,11 @@ class KatUnbuilder:
 
         return extra_tokens
 
-    def _fill_element_args(self, args, kwargs, path):
+    def _fill_element_args(self, kwargs, path):
         def delim():
             return [self._space_token()]
 
-        return self._fill_args(args, kwargs, path, delim)
+        return self._fill_args([], kwargs, path, delim)
 
     def _fill_function_args(self, args, kwargs, path):
         def delim():
@@ -428,11 +476,11 @@ class KatUnbuilder:
 
         return self._fill_args(args, kwargs, path, delim)
 
-    def _fill_function(self, adapter, args, kwargs, path):
+    def _fill_function(self, adapter, kwargs, path):
         extra_tokens = []
         token = self._name_token(adapter.full_name)
         extra_tokens.append(self._literal_token("("))
-        extra_tokens.extend(self._fill_function_args(args, kwargs, path))
+        extra_tokens.extend(self._fill_function_args([], kwargs, path))
         extra_tokens.append(self._literal_token(")"))
 
         return {

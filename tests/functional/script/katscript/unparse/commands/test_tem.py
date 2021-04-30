@@ -29,7 +29,9 @@ def test_tem(laser_model, tems):
     expected_script = []
     for n, m, factor, phase in tems:
         laser_model.l1.tem(n, m, factor, phase)
-        expected_script.append(f"tem(l1, n={n}, m={m}, factor={factor}, phase={phase})")
+        expected_script.append(
+            f"tem(laser=l1, n={n}, m={m}, factor={factor}, phase={phase})"
+        )
 
     script = unparse(laser_model)
     temlines = filter(lambda line: line.startswith("tem("), script.splitlines())
