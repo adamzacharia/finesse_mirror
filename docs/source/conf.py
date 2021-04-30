@@ -582,3 +582,15 @@ jupyter_execute_data_priority = [
     "text/plain",
     "application/vnd.jupyter.widget-view+json",
 ]
+
+# -- Options for Finesse Sphinx extension ---------------------------------
+
+# The URL template to use for links to the issue tracker.
+finesse_issue_uri = "https://git.ligo.org/finesse/finesse3/-/issues/%d"
+
+# The URL template to use for links to Finesse source code.
+# FIXME: figure out the current branch and insert it here instead of 'master', then the
+# built links in the docs will link to the corresponding version's source code.
+finesse_source_uri = (
+    "https://git.ligo.org/finesse/finesse3/-/tree/master/src/finesse/%s"
+)
