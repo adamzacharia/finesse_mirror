@@ -18,13 +18,13 @@ from docutils.statemachine import string2lines, ViewList
 from sphinx import addnodes
 from sphinx.domains import Domain, Index
 from sphinx.roles import XRefRole
-from sphinx.util.docutils import SphinxDirective
+from sphinx.util.docutils import SphinxDirective, ReferenceRole
 from sphinx.util.nodes import make_refnode, nested_parse_with_titles
 from numpydoc.docscrape_sphinx import get_doc_object
 from finesse.script.spec import KatSpec
 from finesse.script.generator import KatSyntaxUnparser
 
-__version__ = "0.7.0"
+__version__ = "0.8.0"
 
 _SPEC = KatSpec()
 _SYNTAXGEN = KatSyntaxUnparser()
@@ -35,6 +35,80 @@ _lines = partial(string2lines, tab_width=4, convert_whitespace=True)
 def kat_syntax(adapter):
     """Build kat syntax string for `adapter`."""
     return _SYNTAXGEN.syntax(adapter.short_name)
+
+
+class IssueRole(ReferenceRole):
+    """Support for referencing issues in the Finesse source repository.
+
+    Based on Sphinx's PEP role.
+    """
+
+    def run(self):
+        # Add an index entry.
+        target_id = "index-%s" % self.env.new_serialno("index")
+        entries = [("single", f"Finesse issues; #{self.target}", target_id, "", None)]
+
+        index = addnodes.index(entries=entries)
+        target = nodes.target("", "", ids=[target_id])
+        self.inliner.document.note_explicit_target(target)
+
+        try:
+            refuri = self.build_uri()
+            reference = nodes.reference(
+                "", "", internal=False, refuri=refuri, classes=["finesse-issue"]
+            )
+            if self.has_explicit_title:
+                reference += nodes.strong(self.title, self.title)
+            else:
+                title = f"#{self.title}"
+                reference += nodes.strong(title, title)
+        except ValueError:
+            msg = self.inliner.reporter.error(
+                f"invalid Finesse issue {self.target}", line=self.lineno
+            )
+            prb = self.inliner.problematic(self.rawtext, self.rawtext, msg)
+            return [prb], [msg]
+
+        return [index, target, reference], []
+
+    def build_uri(self):
+        return self.config.finesse_issue_uri % int(self.target)
+
+
+class SourceRole(ReferenceRole):
+    """Support for referencing source code in the Finesse source repository.
+
+    Based on Sphinx's PEP role.
+    """
+
+    def run(self):
+        # Add an index entry.
+        target_id = "index-%s" % self.env.new_serialno("index")
+        entries = [
+            ("single", f"Finesse source code; {self.target}", target_id, "", None)
+        ]
+
+        index = addnodes.index(entries=entries)
+        target = nodes.target("", "", ids=[target_id])
+        self.inliner.document.note_explicit_target(target)
+
+        try:
+            refuri = self.build_uri()
+            reference = nodes.reference(
+                "", "", internal=False, refuri=refuri, classes=["finesse-source-code"]
+            )
+            reference += nodes.strong(self.title, self.title)
+        except ValueError:
+            msg = self.inliner.reporter.error(
+                f"invalid Finesse source code path {self.target}", line=self.lineno
+            )
+            prb = self.inliner.problematic(self.rawtext, self.rawtext, msg)
+            return [prb], [msg]
+
+        return [index, target, reference], []
+
+    def build_uri(self):
+        return self.config.finesse_source_uri % self.target
 
 
 class InstructionDirective(SphinxDirective, metaclass=abc.ABCMeta):
@@ -357,6 +431,16 @@ class KatDomain(Domain):
 
 
 def setup(app):
+    app.add_config_value(
+        "finesse_issue_uri", "https://git.ligo.org/finesse/finesse3/-/issues/%d", "html"
+    )
+    app.add_config_value(
+        "finesse_source_uri",
+        "https://git.ligo.org/finesse/finesse3/-/tree/master/src/finesse/%s",
+        "html",
+    )
+    app.add_role("issue", IssueRole())
+    app.add_role("source", SourceRole())
     app.add_domain(KatDomain)
 
     return {
