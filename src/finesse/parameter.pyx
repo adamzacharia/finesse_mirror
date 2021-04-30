@@ -218,6 +218,19 @@ cdef class Parameter:
         """The underlying C datatype of this parameter"""
         return self.__datatype
 
+    def datatype_cast(self, value, ignore_failure=False):
+        """Casts a value into the datatype of this parameter.
+        If ignore_failure is True then if this value cannot
+        be cast it is just returned.
+        """
+        try:
+            return self.__datatype_cast(value)
+        except (ValueError, TypeError) as ex:
+            if ignore_failure:
+                return value
+            else:
+                raise ex
+
     @property
     def component(self):
         """The component/element this parameter is associated with"""
@@ -452,13 +465,13 @@ cdef class Parameter:
         elif self.__validator is None:
             self.__value = self.__datatype_cast(value)
         else:
-            self.__value = self.__datatype_cast(self.__validator(self.owner, value))
+            self.__value = self.__validator(self.owner, self.__datatype_cast(value))
 
         # Correspondingly set the low-level __cvalue as long as value
         # is valid and not in an unresolved state
         if value is not None and not is_callable:
             try:
-                self.__cvalue = self.__value # already casted value
+                self.__cvalue =  self.__datatype_cast(self.__value)
             # Return of self.eval is allowed to be None, unfortunately, so
             # take care of that here (any other type error would invariably
             # show up earlier than this anyway)

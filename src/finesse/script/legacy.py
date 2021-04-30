@@ -300,12 +300,18 @@ class KatParser:
                 for comp in d[name]:
                     args = []
                     ns = []
-                    for k in comp:
-                        if k in node_names:
-                            ns.append(comp[k])
+                    lineno = None
+                    for k, v in comp.items():
+                        if k == "lineno":
+                            lineno = v
+                        elif k in node_names:
+                            ns.append(v)
                         else:
-                            args.append(comp[k])
-                    model.add(constructor(*args))
+                            args.append(v)
+                    el = constructor(*args)
+                    if lineno:
+                        el._legacy_script_line_number = lineno
+                    model.add(el)
                     for i, n in enumerate(ns):
                         if n in nodes and n != "dump":
                             raise ValueError(
@@ -350,11 +356,17 @@ class KatParser:
                     node2 = comp2.p1
                     nodes[space["node2"]] = (name, 1)
                 kwargs = {}
+                lineno = None
                 for k, v in space.items():
-                    if k not in node_names:
+                    if k == "lineno":
+                        lineno = v
+                    elif k not in node_names:
                         kwargs[k] = v
 
-                model.connect(node1, node2, **kwargs)
+                el = components.Space(**kwargs, portA=node1, portB=node2)
+                model.add(el)
+                if lineno:
+                    el._legacy_script_line_number = lineno
 
         # Create fsigs
         for block, d in blocks.items():
@@ -409,16 +421,15 @@ class KatParser:
                     model.add(signal)
 
         # Create detectors
-        # Finesse 2 creates detectors in the order they are defined, regardless of detector type.
-        # To mimic this, we add all detectors to an extra all_detectors field of the block, and
-        # then use this to order the detectors once constructed.
         for block, d in blocks.items():
-            constructed_detectors = {}
             for name, constructor in detector_constructors.items():
                 for det in d[name]:
                     args = {}
+                    lineno = None
                     for k, v in det.items():
-                        if k not in node_names:
+                        if k == "lineno":
+                            lineno = v
+                        elif k not in node_names:
                             if isinstance(v, list):
                                 args[k] = [parse_parameter(x) for x in v]
                             else:
@@ -450,9 +461,8 @@ class KatParser:
                             constructor = constructor[1]
 
                     comp = constructor(**args)
-                    constructed_detectors[comp.name] = comp
-            for det in d["all_detectors"]:
-                model.add(constructed_detectors[det["name"]])
+                    comp._legacy_script_line_number = lineno
+                    model.add(comp)
 
         # Gouy detector
         for block, d in blocks.items():
@@ -460,7 +470,9 @@ class KatParser:
                 args = [det["name"]]
                 for space in det["space_list"]:
                     args.append(get_model_element(model, space))
-                model.add(detectors.Gouy(*args, direction=det["direction"]))
+                el = detectors.Gouy(*args, direction=det["direction"])
+                el._legacy_script_line_number = det["lineno"]
+                model.add(el)
 
         # Motion detector
         for block, d in blocks.items():
@@ -469,7 +481,9 @@ class KatParser:
                 node = getattr(
                     get_model_element(model, det["component"]).mech, det["motion"]
                 )
-                model.add(detectors.MotionDetector(name, node))
+                el = detectors.MotionDetector(name, node)
+                el._legacy_script_line_number = det["lineno"]
+                model.add(el)
 
         # Apply attributes
         for block, d in blocks.items():
@@ -500,12 +514,13 @@ class KatParser:
                 node2 = getattr(get_model_element(model, comp2[0]), f"p{comp2[1]}")
 
                 if comp1[0] != comp2[0]:
-                    cav = components.Cavity(cav["name"], node1.o, node2.i)
+                    el = components.Cavity(cav["name"], node1.o, node2.i)
                 else:
-                    cav = components.Cavity(cav["name"], node1.o)
+                    el = components.Cavity(cav["name"], node1.o)
 
-                model.add(cav)
-                cavities.append(cav)
+                el._legacy_script_line_number = cav["lineno"]
+                model.add(el)
+                cavities.append(el)
 
         gausses = []
         # Gauss commands
@@ -1061,6 +1076,15 @@ class KatParser:
             analyses.append(analysis.actions.Noxaxis())
 
         model.analysis = analyses[0]
+
+        def sort(item):
+            has = hasattr(item[1], "_legacy_script_line_number")
+            return (not has, item[1]._legacy_script_line_number if has else None)
+
+        model._Model__elements = dict(sorted(model.elements.items(), key=sort))
+        for el in model.elements.values():
+            if hasattr(el, "_legacy_script_line_number"):
+                del el._legacy_script_line_number
         return model
 
 
@@ -1643,7 +1667,6 @@ class _KatYACC(Parser):
             "x3axis": None,
             "yaxis": [],
             "lambda": None,
-            "all_detectors": [],
         }
 
     @_("instruction", "statement instruction")
@@ -1734,6 +1757,7 @@ class _KatYACC(Parser):
 
         block = self.block
         self.blocks[block]["lasers"].append(dict(zip(params, values)))
+        self.blocks[block]["lasers"][-1]["lineno"] = p.lineno
 
     @_("SQUEEZER STRING freq_num NUMBER NUMBER STRING")
     def instruction(self, p):
@@ -1746,6 +1770,7 @@ class _KatYACC(Parser):
 
         block = self.block
         self.blocks[block]["squeezers"].append(dict(zip(params, values)))
+        self.blocks[block]["squeezers"][-1]["lineno"] = p.lineno
 
     @_("SPACE STRING NUMBER optnum STRING STRING")
     def instruction(self, p):
@@ -1760,6 +1785,7 @@ class _KatYACC(Parser):
 
         block = self.block
         self.blocks[block]["spaces"].append(dict(zip(params, values)))
+        self.blocks[block]["spaces"][-1]["lineno"] = p.lineno
 
     @_("MIRROR STRING NUMBER NUMBER NUMBER STRING STRING")
     def instruction(self, p):
@@ -1778,6 +1804,7 @@ class _KatYACC(Parser):
 
         block = self.block
         self.blocks[block]["mirrors"].append(dict(zip(params, values)))
+        self.blocks[block]["mirrors"][-1]["lineno"] = p.lineno
 
     @_("BEAM_SPLITTER STRING NUMBER NUMBER NUMBER NUMBER STRING STRING STRING STRING")
     def instruction(self, p):
@@ -1807,6 +1834,7 @@ class _KatYACC(Parser):
 
         block = self.block
         self.blocks[block]["beamsplitters"].append(dict(zip(params, values)))
+        self.blocks[block]["beamsplitters"][-1]["lineno"] = p.lineno
 
     @_("DIRECTIONAL_BEAM_SPLITTER STRING STRING STRING STRING STRING")
     def instruction(self, p):
@@ -1817,6 +1845,7 @@ class _KatYACC(Parser):
         self.blocks[block]["directional_beamsplitters"].append(
             dict(zip(params, values))
         )
+        self.blocks[block]["directional_beamsplitters"][-1]["lineno"] = p.lineno
 
     @_("ISOLATOR STRING NUMBER STRING STRING")
     def instruction(self, p):
@@ -1825,6 +1854,7 @@ class _KatYACC(Parser):
 
         block = self.block
         self.blocks[block]["isolators"].append(dict(zip(params, values)))
+        self.blocks[block]["isolators"][-1]["lineno"] = p.lineno
 
     @_(
         "MODULATOR STRING freq_num NUMBER NUMBER STRING optnum STRING STRING",
@@ -1845,6 +1875,7 @@ class _KatYACC(Parser):
 
         block = self.block
         self.blocks[block]["modulators"].append(dict(zip(params, values)))
+        self.blocks[block]["modulators"][-1]["lineno"] = p.lineno
 
     @_("LENS STRING NUMBER STRING STRING")
     def instruction(self, p):
@@ -1853,6 +1884,7 @@ class _KatYACC(Parser):
 
         block = self.block
         self.blocks[block]["lenses"].append(dict(zip(params, values)))
+        self.blocks[block]["lenses"][-1]["lineno"] = p.lineno
 
     @_(
         "AMPLITUDE_DETECTOR STRING NUMBER NUMBER freq_num STRING",
@@ -1869,7 +1901,7 @@ class _KatYACC(Parser):
 
         block = self.block
         self.blocks[block]["amplitude_detectors"].append(dict(zip(params, values)))
-        self.blocks[block]["all_detectors"].append(dict(zip(params, values)))
+        self.blocks[block]["amplitude_detectors"][-1]["lineno"] = p.lineno
 
     @_("BEAM_DETECTOR STRING optnum STRING")
     def instruction(self, p):
@@ -1878,7 +1910,7 @@ class _KatYACC(Parser):
 
         block = self.block
         self.blocks[block]["beam_detectors"].append(dict(zip(params, values)))
-        self.blocks[block]["all_detectors"].append(dict(zip(params, values)))
+        self.blocks[block]["beam_detectors"][-1]["lineno"] = p.lineno
 
     @_("BEAM_PROPERTY_DETECTOR STRING STRING STRING STRING")
     def instruction(self, p):
@@ -1887,7 +1919,7 @@ class _KatYACC(Parser):
 
         block = self.block
         self.blocks[block]["beam_property_detectors"].append(dict(zip(params, values)))
-        self.blocks[block]["all_detectors"].append(dict(zip(params, values)))
+        self.blocks[block]["beam_property_detectors"][-1]["lineno"] = p.lineno
 
     @_("GOUY STRING STRING string_list")
     def instruction(self, p):
@@ -1896,6 +1928,7 @@ class _KatYACC(Parser):
 
         block = self.block
         self.blocks[block]["gouy"].append(dict(zip(params, values)))
+        self.blocks[block]["gouy"][-1]["lineno"] = p.lineno
 
     @_("MOTION_DETECTOR STRING STRING STRING")
     def instruction(self, p):
@@ -1904,6 +1937,7 @@ class _KatYACC(Parser):
 
         block = self.block
         self.blocks[block]["motion_detectors"].append(dict(zip(params, values)))
+        self.blocks[block]["motion_detectors"][-1]["lineno"] = p.lineno
 
     @_(
         "POWER_DETECTOR STRING STRING",
@@ -1938,7 +1972,7 @@ class _KatYACC(Parser):
 
         block = self.block
         self.blocks[block]["power_detectors"].append(dict(zip(params, values)))
-        self.blocks[block]["all_detectors"].append(dict(zip(params, values)))
+        self.blocks[block]["power_detectors"][-1]["lineno"] = p.lineno
 
     @_("QUANTUM_NOISE_DETECTOR STRING number_list STRING",)
     def instruction(self, p):
@@ -1961,7 +1995,7 @@ class _KatYACC(Parser):
 
         block = self.block
         self.blocks[block]["quantum_noise_detectors"].append(dict(zip(params, values)))
-        self.blocks[block]["all_detectors"].append(dict(zip(params, values)))
+        self.blocks[block]["quantum_noise_detectors"][-1]["lineno"] = p.lineno
 
     @_("QUANTUM_SHOT_NOISE_DETECTOR STRING number_list STRING",)
     def instruction(self, p):
@@ -1984,7 +2018,7 @@ class _KatYACC(Parser):
 
         block = self.block
         self.blocks[block]["quantum_noise_detectors"].append(dict(zip(params, values)))
-        self.blocks[block]["all_detectors"].append(dict(zip(params, values)))
+        self.blocks[block]["quantum_noise_detectors"][-1]["lineno"] = p.lineno
 
     @_("CAVITY STRING STRING STRING STRING STRING")
     def instruction(self, p):
@@ -1993,6 +2027,7 @@ class _KatYACC(Parser):
 
         block = self.block
         self.blocks[block]["cavities"].append(dict(zip(params, values)))
+        self.blocks[block]["cavities"][-1]["lineno"] = p.lineno
 
     @_("CONSTANT STRING NUMBER", "CONSTANT STRING STRING")
     def instruction(self, p):

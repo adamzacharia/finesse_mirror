@@ -1,23 +1,16 @@
 from abc import ABC
 from math import isclose
-
 import numpy as np
 
 from ..parameter import float_parameter
-from ..symbols import Resolving
+from ..symbols import Resolving, Symbol
 from ..utilities.misc import calltracker
 from .general import Connector
 
 
-@float_parameter(
-    "R", "Reflectivity", validate="_check_R", setter="set_RTL"
-)
-@float_parameter(
-    "T", "Transmission", validate="_check_T", setter="set_RTL"
-)
-@float_parameter(
-    "L", "Loss", validate="_check_L", setter="set_RTL"
-)
+@float_parameter("R", "Reflectivity", validate="_check_R", setter="set_RTL")
+@float_parameter("T", "Transmission", validate="_check_T", setter="set_RTL")
+@float_parameter("L", "Loss", validate="_check_L", setter="set_RTL")
 @float_parameter("phi", "Phase", units="degrees")
 @float_parameter(
     "Rcx",
@@ -136,6 +129,19 @@ class Surface(ABC, Connector):
 
             Or if R, T and L are all given but they sum to anything other than one.
         """
+        # Try and cast the input into a float, the datatype of the
+        # R/T/L parameters. If it can't just ignore it, as it could be
+        # None or some callable, or something else. Need this because
+        # the usual datatype casting doesn't happen until much later
+        # with this setter, and it is used to R/T/L in the contructor
+        # not self.R = R, etc.
+        if R is not None and not isinstance(R, Symbol):
+            R = self.R.datatype_cast(R)
+        if T is not None and not isinstance(T, Symbol):
+            T = self.T.datatype_cast(T)
+        if L is not None and not isinstance(L, Symbol):
+            L = self.L.datatype_cast(L)
+
         # if any of R, T, L set with parameter refs in kat file
         # syntax then just set each attribute directly here and
         # skip completion of third argument / checking of RTL sum
