@@ -1,25 +1,22 @@
 .. include:: /defs.hrst
 
-The KatScript parser
---------------------
+=======================================
+KatScript grammar, parser and generator
+=======================================
 
-The KatScript parser converts KatScript from text files or the user's shell into
-|Finesse| objects like models, components and detectors. It is a large and somewhat
-complicated subpackage of |Finesse|. This section outlines its main functions and
-organisation.
+**Source code:** :source:`script`
 
-Introduction
-************
+KatScript is an application-specific, declarative language used to build |Finesse|
+models as an alternative interface to the Python API. The KatScript parser converts
+KatScript from text files or the user's shell into |Finesse| objects like models,
+components and detectors. The KatScript generator does the opposite, taking a
+:class:`.Model` and unparsing it back to KatScript.
 
-Starting from a text file or string, the parser has to create corresponding
-:mod:`finesse` and Python objects.
-
-KatScript is used to define the items for a single model. The commands within the script
-can represent elements such as :kat:element:`mirror`, detectors such as
-:kat:element:`pd`, functions such as :kat:command:`modes`, analyses such as
-:kat:analysis:`xaxis`, or comments and whitespace. Commands themselves may also contain
-expressions, and expressions may contain symbols. The parser has to handle all of these
-types of syntax.
+Collections of tokens within KatScript represent elements such as :kat:element:`mirror`,
+detectors such as :kat:element:`pd`, functions such as :kat:command:`modes`, analyses
+such as :kat:analysis:`xaxis`, or comments and whitespace. Commands themselves may also
+contain expressions, and expressions may contain symbols. The parser has to handle all
+of these types of syntax.
 
 Parsing KatScript is more complicated than many other typical small application-specific
 languages due to the nature of the script and the way in which it is typically used.
@@ -38,8 +35,22 @@ another aspect is optimised. The final script is then the form that is shared wi
 others who can then use the optimised script to study a particular behaviour of the
 interferometer at the operating point.
 
+This page describes the formal KatScript grammar, and how the parsing and unparsing
+toolchains work on a high level.
+
+.. note::
+
+    While the process of converting some script into machine code is typically called
+    "parsing", parsing is strictly just one part of the toolchain. As is typical, the
+    |Finesse| "parser" system is actually made up of a "tokeniser", a "parser" and a
+    "compiler". Similarly, "unparsing" collectively refers to the process of converting
+    a :class:`.Model` to KatScript, containing an "uncompiler" (itself containing an
+    "unbuilder" and "unfiller"), an "unparser", and an "untokenizer".
+
 Grammar
-*******
+=======
+
+**Source code:** :source:`script/parser.py`
 
 KatScript is a declarative grammar supporting statements and arguments. The following
 sections contain a close approximation of the grammar rules in `EBNF notation
@@ -54,7 +65,7 @@ until finished, backtracking if necessary.
     sufficient however for the purpose of outlining the key rules.
 
 Script
-======
+------
 
 Scripts contain zero or more :token:`~kat-grammar:script_line` productions followed by
 an :token:`~kat-grammar:ENDMARKER` token.
@@ -64,7 +75,7 @@ an :token:`~kat-grammar:ENDMARKER` token.
     script_line: (`statement`)? `NEWLINE`
 
 Statements
-==========
+----------
 
 Statements are either element-like (space delimited) or function-like (comma delimited).
 Both have types but only elements have names.
@@ -73,7 +84,7 @@ Both have types but only elements have names.
     statement: `element` | `function`
 
 Elements
-========
+--------
 
 Element statements are space-delimited and may not span multiple lines. They take the
 form ``myelement myname 1 2 3 d=4 e=5``.
@@ -87,7 +98,7 @@ form ``myelement myname 1 2 3 d=4 e=5``.
     element_key_value_list: `key_value` (`empty`+ `element_key_value_list`)?
 
 Functions
-=========
+---------
 
 Function statements are comma-delimited, enclosed in brackets and may span multiple
 lines. They take the form ``myfunction(1, 2, 3, d=4, e=5)``.
@@ -105,7 +116,7 @@ lines. They take the form ``myfunction(1, 2, 3, d=4, e=5)``.
                            : ("," `empty`* `function_key_value_list`)?
 
 Parameters
-==========
+----------
 
 Parameters can be positional (simply a value) or keyword (a key, an equals sign, and a
 value).
@@ -116,7 +127,7 @@ value).
     key_value: `NAME` "=" `value`
 
 Expressions
-===========
+-----------
 
 Expressions can be unary (e.g. ``-1``) or binary (e.g. ``1+2``). Standard `operator
 precedence <https://en.wikipedia.org/wiki/Order_of_operations>`__ is baked in to the
@@ -137,7 +148,7 @@ rules by the way in which they are separated and referenced by each other.
     expr4: "(" `expr` ")" | `function` | `array` | `NUMBER` | `NAME` | `REFERENCE`
 
 Arrays
-======
+------
 
 Arrays are comma-delimited :class:`lists <list>` of :token:`values <kat-grammar:value>`
 or :token:`arrays <kat-grammar:array>` contained within brackets (``[...]``).
@@ -151,7 +162,7 @@ or :token:`arrays <kat-grammar:array>` contained within brackets (``[...]``).
                : | `REFERENCE` | `STRING`
 
 Empty
-=====
+-----
 
 Emptiness can be represented by whitespace, comments or newlines. Emptiness is sometimes
 important (e.g. between parameters of an :token:`~kat-grammar:element`), sometimes not
@@ -161,7 +172,7 @@ important (e.g. between parameters of an :token:`~kat-grammar:element`), sometim
     empty: `WHITESPACE` | `COMMENT` | `NEWLINE`
 
 Tokens
-======
+------
 
 Tokens are matched using regular expressions, as shown below. The matching is pretty
 simple except for :token:`numbers <kat-grammar:NUMBER>`. Numbers may be integer, float,
@@ -191,16 +202,8 @@ functions. The number matching regular expression is particularly huge; see
     NEWLINE: \r?\n+
     ENDMARKER: (see note)
 
-
-The parsing toolchain
-*********************
-
-.. note::
-
-    While the process of converting some script into machine code is typically called
-    "parsing", parsing is strictly just one part of the toolchain. A typical "parser"
-    system is actually made up of a `tokeniser`, a `parser` and a `compiler`. The
-    |Finesse| parser is no different.
+Parsing
+=======
 
 Parsing starts with the tokeniser, which converts raw characters into particular token
 types such as :token:`~kat-grammar:NAME`, :token:`~kat-grammar:STRING`,
@@ -217,7 +220,9 @@ such as :token:`~kat-grammar:NUMBER` to distinguish them from parsed productions
 :token:`~kat-grammar:expr` (expression).
 
 Tokeniser
-=========
+---------
+
+**Source code:** :source:`script/tokenizer.py`
 
 The available KatScript token types are defined in ``src/finesse/script/tokens.py``
 using regular expressions. Text may match multiple token types, but the order in which
@@ -225,7 +230,9 @@ they are defined in the overall regular expression that is built from the indivi
 token expressions in ``src/finesse/script/tokens.py`` determines the matching priority.
 
 Parser
-======
+------
+
+**Source code:** :source:`script/parser.py`
 
 The parser reads the token stream until exhausted and attempts to reduce them to
 `productions`, which are containers representing particular rules in KatScript grammar.
@@ -255,22 +262,21 @@ Arguments can be numbers, null, booleans, expressions, references and strings.
 Expressions can be arbitrarily nested and take more care to parse in a way that obeys
 operator precedence; multiple rules are therefore required.
 
-Containers
-~~~~~~~~~~
+.. rubric:: Containers
 
-Some grammar rules in the parser have equivalent `containers`, which are objects that
-hold the tokens that represent the relevant production. Rules without equivalent
-containers usually provide data to a higher order rule that has a container. These
-containers are primarily used by the compiler but also for error handling, so they
-inherit from :class:`.TokenContainer` which defines some useful attributes and
-properties for figuring out where in the input the production appears. There are also
-:class:`.ArgumentContainer` and :class:`.ExtraTokenContainer` mixins which containers
-can inherit to conveniently add support for additional types of data. The attributes
-these mixins define are also recognised and supported by the compiler, so
-container-specific rules in the compiler are mostly not needed.
+Some grammar rules in the parser have equivalent :source:`containers
+<script/containers.py>`, which are objects that hold the tokens that represent the
+relevant production. Rules without equivalent containers usually provide data to a
+higher order rule that has a container. These containers are primarily used by the
+compiler but also for error handling, so they inherit from :class:`.TokenContainer`
+which defines some useful attributes and properties for figuring out where in the input
+the production appears. There are also :class:`.ArgumentContainer` and
+:class:`.ExtraTokenContainer` mixins which containers can inherit to conveniently add
+support for additional types of data. The attributes these mixins define are also
+recognised and supported by the compiler, so container-specific rules in the compiler
+are mostly not needed.
 
-Arrays
-~~~~~~
+.. rubric:: Arrays
 
 Arrays are sequences of numbers, expressions, strings, or other arrays. This data
 structure is provided to allow such sequences to be passed to elements and commands.
@@ -287,8 +293,9 @@ used in expressions, the :token:`~kat-grammar:array` rule has to come before
 :token:`~kat-grammar:expr` in rules that can match both productions (otherwise all
 arrays regardless of contents would be converted to :class:`~numpy.ndarray`).
 
-Error handling
-~~~~~~~~~~~~~~
+.. rubric:: Error handling
+
+**Source code:** :source:`script/exceptions.py`
 
 Error handling in the parser is not "free". Due to the nature of the recursive descent
 algorithm, if the syntax is incorrect the parser will back-track to the last successful
@@ -313,7 +320,9 @@ example of an error message:
     parse("laser l1 P=1 freq=1M")  # "freq" is not a valid argument.
 
 Compiler
-========
+--------
+
+**Source code:** :source:`script/compiler.py`
 
 *This section frequently shows the results of building KatScript into graphs, so we'll
 define a convenience function to let us see them:*
@@ -347,8 +356,7 @@ and references. There are three sub-steps to compilation: *filling*, *resolving*
 *building*. These all involve writing to or reading from a graph that gets constructed
 to represent the KatScript's syntax.
 
-Filling
-~~~~~~~
+.. rubric:: Filling
 
 The filler matches different types of production yielded from the parsing step and
 creates corresponding nodes in the graph. Productions that support arguments have these
@@ -381,8 +389,7 @@ the ``ROOT`` node, which represents the model:
         build=False,
     )
 
-Resolving
-~~~~~~~~~
+.. rubric:: Resolving
 
 The resolver takes the graph and draws edges between dependencies created by references,
 i.e. arguments containing tokens of type :token:`~kat-grammar:NAME` or
@@ -420,8 +427,7 @@ edges from the root node, you will see that the ``order`` attribute has changed 
 the filling step. This is because ``l1`` depends on ``l2`` (via its ``P=0.5*&l2.P``
 argument) even though ``l1`` was defined earlier in the script.
 
-Building
-~~~~~~~~
+.. rubric:: Building
 
 The builder starts at the root of the resolved graph and recursively follows each
 argument in order, building everything into relevant objects. It's in this step that the
@@ -481,3 +487,77 @@ The :class:`.Model` contains the relevant items:
 .. jupyter-execute::
 
     print(model.info())
+
+Unparsing
+=========
+
+**Source code:** :source:`script/generator.py`
+
+The job of the unparser is to transform a |Finesse| :class:`.Model` and other objects
+into KatScript. Currently this is an experimental feature, though it is already quite
+powerful - for example, combined with the legacy parser it is capable of converting
+|Finesse| 2 style KatScript to that of |Finesse| 3.
+
+The unparser can be used on models originally built with KatScript or via the Python
+API; it does not matter. The original KatScript form is currently not retained during
+model compilation, so unparsing does not retain the original form: script order may be
+different, comments are lost and whitespace is normalised. Future improvements to the
+unparser are planned to allow the original parsed form of a model to be retained as much
+as practical (see :issue:`200`).
+
+The unparser is a toolchain containing an *uncompiler* (itself containing an *unbuilder*
+and *unfiller*), an *unparser*, and an *untokenizer*. The majority of the computation
+takes place in the uncompiler stage, with unparsing and untokenizing relatively trivial
+operations. These are explained in the sections below.
+
+Uncompiler
+----------
+
+The uncompiler transforms a :class:`.Model` or other |Finesse| object into KatScript by
+first building a :class:`.KatGraph` and then tokenising it. The graph filling is
+performed by the *unbuilder* and the tokenising is performed by the *unfiller*.
+
+.. rubric:: Unbuilder
+
+The graph is built using a functional programming dynamic dispatch paradigm, applying
+polymorphic behaviour depending on type (using :func:`functools.singledispatch`). The
+dispatcher is called recursively, with the code for each matched type extracting and
+dispatching contained objects, adding nodes for each intermediate step, until types that
+have direct :class:`.KatToken` analogues are reached. Edges are drawn connecting related
+nodes, such as the name, parentheses, delimiters and parameters of :token:`functions
+<kat-grammar:function>`.
+
+For example, a model gets built by passing it to the dispatcher. The dispatcher matches
+and runs the code for :class:`.Model`, which extracts its elements, commands and
+analysis, further calling the dispatcher on each. In the case of the model's elements,
+the dispatcher matches and runs the code for :class:`.ModelElement`, which extracts,
+among other things, the :class:`model parameters <.Parameter>` and once more passes
+these to the dispatcher. Parameters containing terminal types such as numbers are again
+dispatched, with the dispatcher this time matching code that creates a
+:class:`.KatNumberToken`. The graph filled by this sequence is a tree (unlike the graph
+built by the parser, where references create edges between branches), with each branch
+(representing elements, commands and analyses and their constituents therein) ultimately
+terminating with nodes corresponding to :class:`tokens <.KatToken>`.
+
+.. rubric:: Unfiller
+
+The graph created by the unbuilder is converted into a series of :class:`production
+<.TokenContainer>` objects by using the type attribute defined for each node to
+determine which production constructor to call. Connected nodes are themselves
+recursively converted to appropriate productions.
+
+The productions are added to a :class:`.KatScript` object. This is then passed to the
+*unparser*.
+
+Unparser
+--------
+
+The unparser receives a :class:`.KatScript` object, loops through its productions,
+extracts its tokens in order and calls the *untokenizer*.
+
+Untokenizer
+-----------
+
+The untokenizer takes :class:`.KatToken` objects as input and converts them to their
+corresponding KatScript string forms. In practice, the token's raw value is simply
+extracted and returned.
