@@ -1,6 +1,4 @@
-"""
-Space-type objects representing physical distances between components.
-"""
+"""Space-type objects representing physical distances between components."""
 
 import logging
 import numpy as np
@@ -21,11 +19,7 @@ LOGGER = logging.getLogger(__name__)
 
 @borrows_nodes()
 @float_parameter(
-    "L",
-    "Length",
-    validate="_check_L",
-    units="m",
-    is_geometric=True,
+    "L", "Length", validate="_check_L", units="m", is_geometric=True,
 )
 @float_parameter(
     "nr",
@@ -37,13 +31,13 @@ LOGGER = logging.getLogger(__name__)
 @float_parameter("gouy_x", "Gouy phase (x)", units="Degrees")
 @float_parameter("gouy_y", "Gouy phase (y)", units="Degrees")
 class Space(Connector):
-    """Represents a space between two components in the interferometer configuration, with a given \
-    length and index of refraction.
+    """Represents a space between two components in the interferometer configuration,
+    with a given \\ length and index of refraction.
 
     Parameters
     ----------
-    name : str, optional
-        Name of newly created space.
+    name : str
+        Name of newly created space. Can be set to None and an automated name is generated
 
     portA, portB : :class:`.Port`, optional
         Ports to connect.
@@ -55,7 +49,7 @@ class Space(Connector):
         Index of refraction of newly created :class:`.Space` instance; defaults to 1.0.
     """
 
-    def __init__(self, name=None, portA=None, portB=None, L=0, nr=1.0, gouy_x=0, gouy_y=0):
+    def __init__(self, name, portA=None, portB=None, L=0, nr=1.0, gouy_x=0, gouy_y=0):
         if (portA is None) != (portB is None):
             LOGGER.warn(
                 "Can't construct a space with only one port connected; ignoring ports."
@@ -99,7 +93,7 @@ class Space(Connector):
         self.gouy_y.is_tunable = True
         self.gouy_x = gouy_x
         self.gouy_y = gouy_y
-        
+
         self._add_port("p1", NodeType.OPTICAL)
         self._add_port("p2", NodeType.OPTICAL)
 
@@ -132,8 +126,7 @@ class Space(Connector):
         return self.__portB
 
     def connect(self, portA, portB):
-        """
-        Sets the ports of this `Space`.
+        """Sets the ports of this `Space`.
 
         Parameters
         ----------
@@ -184,7 +177,9 @@ class Space(Connector):
 
         _, is_changing = self._eval_parameters()
 
-        carrier_refill = sim.carrier.any_frequencies_changing and (float(self.L.value) > 0 or self.L.is_changing)
+        carrier_refill = sim.carrier.any_frequencies_changing and (
+            float(self.L.value) > 0 or self.L.is_changing
+        )
         carrier_refill |= len(is_changing)
         carrier_refill |= sim.trace_forest.contains_space(self)
 
@@ -196,12 +191,14 @@ class Space(Connector):
         ws.carrier.connection_settings["P2i_P1o"] = ConnectionSetting.DIAGONAL
 
         if sim.signal:
-            signal_refill = sim.signal.any_frequencies_changing and (float(self.L.value) > 0 or self.L.is_changing)
+            signal_refill = sim.signal.any_frequencies_changing and (
+                float(self.L.value) > 0 or self.L.is_changing
+            )
             signal_refill |= len(is_changing)
             signal_refill |= sim.trace_forest.contains_space(self)
-            
+
             ws.signal.add_fill_function(space_signal_fill, signal_refill)
-            
+
             ws.signal.connection_settings["P1i_P2o"] = ConnectionSetting.DIAGONAL
             ws.signal.connection_settings["P2i_P1o"] = ConnectionSetting.DIAGONAL
             ws.signal.connection_settings["SIGPHS_P1o"] = ConnectionSetting.DIAGONAL
