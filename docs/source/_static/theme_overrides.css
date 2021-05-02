@@ -267,8 +267,8 @@ hr,
 
 .rst-content dl:not(.docutils) dt {
 /*    background-color: var(--admonition-note-background-color); */
-    border-color: var(--admonition-note-title-background-color) ;
-    color: var(--admonition-note-color) ;
+    border-color: var(--admonition-note-title-background-color);
+    color: var(--admonition-note-color);
 }
 
 /* syntax aliases option ... */
@@ -285,6 +285,7 @@ hr,
 }
 .rst-content dl:not(.docutils).class > dt,
 .rst-content dl:not(.docutils).function > dt,
+.rst-content dl:not(.docutils).data > dt,
 .rst-content dl:not(.docutils).method > dt,
 .rst-content dl:not(.docutils).attribute > dt {
     font-size: 100%;

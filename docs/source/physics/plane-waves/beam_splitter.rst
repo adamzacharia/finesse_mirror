@@ -185,12 +185,27 @@ Referring to the figure above, we define the following geometrical paths as:
 .. math::
     a = \frac{x}{\cos(\alpha)}\\[10pt]
     
-    b = a\cos(2\alpha)
+    b = a\cos(2\alpha)\\[10pt]
 
-The change in the optical path due to tuning for a reflected beam is:
+    c = \frac{x}{\cos(\beta)}\\[10pt]
+
+    d = c\cos(2\beta)\\[10pt]
+
+where :math:`\beta` is the refraction angle given by the Snell's law:
 
 .. math::
-    \left(\frac{\omega}{\omega_{0}}k_{0}\right)\, n_{i}|a + b| = 2 n_{i}\phi \cos{\alpha}
+    n_{1}\sin(\alpha) = n_{2}\sin(\beta)
+
+The change in the optical path due to tuning for a beam reflected on one side of a beam splitter is:
+
+.. math::
+    \left(\frac{\omega}{\omega_{0}}k_{0}\right)\, n_{1}|a + b| = 2 n_{1}\phi \cos{\alpha}\\[10pt]
+
+As for a beam reflected on the other side, the change in the optical path is:
+
+.. math::
+
+    \left(\frac{\omega}{\omega_{0}}k_{0}\right)\, n_{2}|c + d| = 2 n_{2}\phi \cos{\beta}\\[10pt]
 
 .. Transmission
 .. ************
@@ -224,55 +239,46 @@ We define the coupling coefficients for a beam splitter as:
 
 .. math::
     M_{11} = r e^{2in_{1}\phi\cos{\alpha}}\\
-    M_{22} = r e^{-2in_{2}\phi\cos{\alpha}}\\
+    M_{22} = r e^{-2in_{2}\phi\cos{\beta}}\\
     M_{12} = M_{21} = te^{i(\tau+\varphi)}
 
-.. As energy must be conserved:
-
-.. .. math::
-..     |b_{1}|^{2} + |b_{2}|^{2} = a_{1}^{2} + a_{2}^{2}
-
-.. each term in the equation up above is defined as:
-
-.. .. math::
-..     |b_{1}|^{2} = r^{2}a_{1}^{2} + t^{2}a_{2}^{2} + 2rt\, a_{1}
-..     a_{2} \,\cos(\tau+\varphi-2n_{1}\phi\cos{\alpha})\\
-
-..     |b_{2}|^{2} = t^{2} a_{1}^{2} + r^{2} a_{2}^{2} + 2rt\, a_{1} a_{2}\,
-..     \cos(\tau+\varphi'+2n_{2}\phi\cos{\alpha})
-
-.. Conservation of energy requires the following:
-
-.. .. math::
-..     \cos(\tau+\varphi - 2n_{1}\phi\cos{\alpha}) =
-..     -\cos(\tau+\varphi' + 2n_{2}\phi\cos{\alpha})
-
-.. Therefore:
-
-.. .. math::
-..     \tau+\varphi - 2n_{1}\phi\cos{\alpha} = \pi - (\tau+\varphi' + 2n_{2}\phi\cos{\alpha})
-
-.. After some simple algebraic steps, we obtain:
-
-.. .. math::
-..     \tau = \frac{\pi}{2} - \frac{\varphi+\varphi'}{2} + \phi\cos(\alpha)(n_{1}-n_{2})
-
-The only difference relative to the mirror case is the following replacement:
+Where :math:`\varphi` is the chenge in the optical path for a beam transmitted through the beamsplitter due to tuning.
+In a similar way to what was done before, we derive conditions for :math:`\tau` from energy conservation:
 
 .. math::
-    \phi \rightarrow \phi\cos(\alpha)
+    |b_{1}|^{2} + |b_{2}|^{2} = a_{1}^{2} + a_{2}^{2}
 
-In a similar way to what was done for the mirror component in the case of tuning, the conditions for :math:`\tau` are given as:
+each term in the equation up above is defined as:
 
 .. math::
-     \tau = \frac{\pi}{2} - \varphi + (n_{1}-n_{2})\phi\cos(\alpha)
+    |b_{1}|^{2} = r^{2}a_{1}^{2} + t^{2}a_{2}^{2} + 2rt\, a_{1}
+    a_{2} \,\cos(\tau+\varphi-2n_{1}\phi\cos{\alpha})\\
+
+    |b_{2}|^{2} = t^{2} a_{1}^{2} + r^{2} a_{2}^{2} + 2rt\, a_{1} a_{2}\,
+    \cos(\tau+\varphi+2n_{2}\phi\cos{\beta})
+
+Conservation of energy requires the following:
+
+.. math::
+    \cos(\tau+\varphi - 2n_{1}\phi\cos{\alpha}) =
+    -\cos(\tau+\varphi + 2n_{2}\phi\cos{\beta})
+
+Therefore:
+
+.. math::
+    \tau+\varphi - 2n_{1}\phi\cos{\alpha} = \pi - (\tau+\varphi + 2n_{2}\phi\cos{\beta})
+
+After some simple algebraic steps, we obtain:
+
+.. math::
+    \tau = \frac{\pi}{2} - \varphi + (n_{1}\cos(\alpha)-n_{2}\cos(\beta))\phi
 
 .. Substituting in the equation above the change in the optical path for a beam transmitted through a beam splitter :math:`\phi`, we obtain:
 
 .. .. math::
 ..     \tau = \frac{\pi}{2} -\frac{\phi}{\cos(\alpha)}[n_{1}-n_{2}\cos(\alpha-\beta)] + (n_{1}-n_{2})\phi\cos(\alpha)
 
-Therefore, the total phase gain for a beam transmitted by the beam splitter in the case of tuning is given by:
+Substituting :math:`\tau` in the argument of :math:`M_{12}` and :math:`M_{21}`, we obtain the total phase gain for a transmitted beam as:
 
 .. math::
-    \arg(M_{12}) = \arg(M_{21}) = \frac{\pi}{2} + (n_{1}-n_{2})\phi\cos(\alpha)
+    \arg(M_{12}) = \arg(M_{21}) = \frac{\pi}{2} + (n_{1}\cos(\alpha)-n_{2}\cos(\beta))\phi

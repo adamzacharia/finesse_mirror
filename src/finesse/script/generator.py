@@ -11,6 +11,7 @@ from ..model import Model
 from ..element import ModelElement
 from ..parameter import Parameter, ParameterRef
 from ..symbols import OPERATORS, FUNCTIONS, Operation, Constant
+from ..enums import ModulatorType
 from ..components import Port, Node
 from ..analysis.actions import Action
 from ..utilities.types import issubtype
@@ -294,6 +295,10 @@ class KatUnbuilder:
     @_item_node_attributes.register(Node)
     def _(self, value, path):
         return {"token": self._name_token(value.full_name), "type": KatNodeType.VALUE}
+
+    @_item_node_attributes.register(ModulatorType)
+    def _(self, mod_type, path):
+        return {"token": self._name_token(mod_type.name), "type": KatNodeType.VALUE}
 
     @_item_node_attributes.register(int)
     @_item_node_attributes.register(np.integer)
