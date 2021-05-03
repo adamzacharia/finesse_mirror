@@ -1,3 +1,5 @@
+import math
+import cmath
 import pytest
 from finesse.components.general import Connector
 from finesse.script.spec import KatSpec
@@ -37,6 +39,24 @@ def fuzz_value_parse_compare():
         model = compiler.compile(f"fuzz fuzzer {value}")
         value = resolve(model.fuzzer.a)
         expected = resolve(expected)
+
+        # Some special conditions first.
+        if (
+            isinstance(value, complex)
+            and isinstance(expected, complex)
+            and cmath.isnan(value)
+            and cmath.isnan(expected)
+        ):
+            # Both nan.
+            return
+        if (
+            isinstance(value, float)
+            and isinstance(expected, float)
+            and math.isnan(value)
+            and math.isnan(expected)
+        ):
+            # Both nan.
+            return
 
         if exact:
             assert value == expected
