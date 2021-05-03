@@ -46,18 +46,20 @@ modes should beat and what scaling factor should be applied.
 
 Printing the first few entries to XSPLIT
 
-```
-(0, 'x', 1, 'x'): 0.797884560802865,
-(0, 'x', 3, 'x'): -0.32573500793528,
-(0, 'x', 5, 'x'): 0.218509686118416,
-...
-```
+.. code-block::
+
+    >>> pdtypes.XSPLIT
+
+    { (0, 'x', 1, 'x'): 0.797884560802865,
+    (0, 'x', 3, 'x'): -0.32573500793528,
+    (0, 'x', 5, 'x'): 0.218509686118416,
+    ...
 
 The key of the dictionary is a tuple `(0, 'x', 1, 'x')` where the first two indicies are the n-th and m-th
 input mode and the latter two the output mode indices. The `'x'` is a wildcard. The value of this entry is
 scaling factor to use for mode beats that match this condition. There we can read the first entry as
 saying the 0th order mode beats with the 1st order with an extra scaling factor of 0.797. Due to the wildcard
-the the m index must be the same, e.g. 01 beats with 11, 04 and 14, etc. all with the same scaling factor.
+the the m index must be the same, e.g. HG01 beats with HG11, HG04 and HG14, etc. all with the same scaling factor.
 
 These beats are often limited to order 40 or so as it becomes computational expensive to compute larger beats
-but also the practicality of using this many orders in a simulation.
+but also the practicality of using this many orders in a simulation is questionable.
