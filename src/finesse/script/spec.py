@@ -74,10 +74,6 @@ class _ModesGetterProxy(GetterProxy):
         return modes
 
 
-def _set_link(model, *args, **kwargs):
-    model.link(*args, **kwargs)
-
-
 class _IntrixGetterProxy(GetterProxy):
     def __call__(self, model):
         if not model.input_matrix_dc:
@@ -571,7 +567,7 @@ class KatSpec(BaseSpec):
                 "singular": True,
             },
         ),
-        ("link", {"setter": _set_link, "singular": False},),
+        ("link", {"setter": Model.link, "singular": False},),
         (
             "intrix",
             {"setter": _set_intrix, "getter": _IntrixGetterProxy(), "singular": False},
