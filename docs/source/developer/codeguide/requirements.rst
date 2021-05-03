@@ -2,16 +2,33 @@
 
 .. _requirements_guide:
 
+=================================
 Adding and modifying dependencies
-*********************************
+=================================
 
-|Finesse| manages its dependencies via `pip <https://pip.pypa.io/en/stable/>`_ using
-``requirements`` files. These files work in conjunction with the Conda ``environment``
-file to allow ease-of-use through Conda environments, with a single set of requirements
-held in the requirements files to allow other package management tools to be used if you
-so wish.
+|Finesse| makes use of various other software and libraries to build, test and run.
+These are mainly Python dependencies, i.e. other Python libraries that |Finesse| imports
+at run or test time, but a few are system dependencies: software that must exist on the
+platform that builds and/or runs Finesse, not necessarily Python-based. The procedure
+for adding, modifying and removing dependencies varies depending on where in the
+software stack the dependency sits. This page describes the instructions for each case.
 
-There are four requirements files in total:
+.. note::
+
+    Normally end users should not need to worry about installing dependencies
+    themselves, since the plan for |Finesse| is to build and distribute packages that
+    bundle and/or automate the installation of such dependencies (bdist wheels for Linux
+    and OSX, and conda packages for Windows); however, these dependencies are required
+    in order to build *those* wheels/packages (by the continuous integration pipeline,
+    for example).
+
+Python package dependencies
+===========================
+
+The Python dependencies for |Finesse| are defined in `pip <https://pip.pypa.io//>`_
+``requirements`` files. These files are platform independent.
+
+There are four ``pip`` requirements files in total, used in various situations:
 
 - `requirements.txt
   <https://git.ligo.org/finesse/finesse3/-/blob/master/requirements.txt>`_ --- core
@@ -39,7 +56,7 @@ Adding a package to the requirements
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 The process outlined below should be adhered to when adding a package to any of the
-requirements categories.
+Python requirements categories.
 
 1. Identify the package needed and consider why it is needed in addition to the current
    requirements. If it is a large package or involves many source code changes to
@@ -68,8 +85,8 @@ requirements categories.
       |Finesse| OR
    b. the ``EXTRAS`` dict in ``setup.py`` if it is any other type of package.
 
-Changing the pinned version of a requirement
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+Changing the pinned version of a dependency
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 Follow the process below to modify the version of an existing requirement.
 
@@ -123,3 +140,38 @@ removing the package.
 
 5. Verify that the test suites pass with the package removed from your local machine -
    see :ref:`testing` - before attempting to merge the changes.
+
+Upstream dependencies
+=====================
+
+Some dependencies are required in order to build |Finesse| on various platforms.
+Building takes place on the project's GitLab continuous integration (CI) pipeline. Since
+upstream dependencies don't change very often, some of the pipeline jobs run using
+prepared Docker images with the dependencies pre-installed. Others use conda environment
+files. These are explained below.
+
+Docker
+~~~~~~
+
+The Docker images defining upstream dependencies for various CI jobs are hosted on the
+`GitLab container registry <https://git.ligo.org/finesse/docker/container_registry>`__.
+Changing upstream dependencies therefore usually requires changing and rebuilding the
+Docker definition files hosted in the `Finesse Docker repository
+<https://git.ligo.org/finesse/docker/>`__.
+
+To add or modify a dependency for a Docker image, edit the relevant ``Dockerfile``.
+This typically involves using each image's relevant package manager, usually ``apt`` or
+``yum``.
+
+Changes pushed to the Finesse Docker repository will trigger a rebuild of the Docker
+images used by the |Finesse| repository's pipeline.
+
+Conda
+~~~~~
+
+Conda dependencies are defined in ``environment.yml`` for Linux/OSX and
+``environment-win.yml`` for Windows, both in the |Finesse| repository root directory.
+
+.. todo::
+
+   Document procedure for adding Conda dependencies.
