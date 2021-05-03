@@ -13,7 +13,7 @@ stages:
 
 .template/build/manylinux: &template-build-manylinux
   stage: build
-  image: quay.io/pypa/manylinux2014_x86_64
+  image: containers.ligo.org/finesse/finesse3/build-manylinux:latest
   script:
     - yum install -y suitesparse-devel
     - ${PYBIN}/pip install -r requirements-build.txt
