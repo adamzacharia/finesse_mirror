@@ -63,3 +63,32 @@ the the m index must be the same, e.g. HG01 beats with HG11, HG04 and HG14, etc.
 
 These beats are often limited to order 40 or so as it becomes computational expensive to compute larger beats
 but also the practicality of using this many orders in a simulation is questionable.
+
+
+Photodiode type example
+~~~~~~~~~~~~~~~~~~~~~~~~
+
+Using KatScript we can specify the pdtype directly. Here we just vary the
+pointing of a beam by misaligning a component and seeing the output on a
+a horizontal and vertical split photoiode.
+
+.. jupyter-execute::
+
+    import finesse
+    finesse.init_plotting()
+    model = finesse.Model()
+    model.parse("""
+    l l1
+    bs bs1 R=1 T=0
+    nothing n1
+    pd qpdx n1.p1.i pdtype=xsplit
+    pd qpdy n1.p1.i pdtype=ysplit
+    link(l1, bs1, 10, n1)
+
+    modes(maxtem=1)
+    gauss g1 bs1.p2.o w0=1m z=0
+    xaxis(bs1.xbeta, lin, -10u, 10u, 10)
+    """)
+
+    out = model.run()
+    out.plot()
