@@ -287,11 +287,8 @@ pages:
   image: docker:20
   stage: docker
   script:
-    # debug
-    - echo ${CI_REGISTRY}
-    - echo ${CI_REGISTRY_IMAGE}
     # Build container and push to registry.
-    - docker login -u gitlab-ci-token -p ${CI_BUILD_TOKEN} ${CI_REGISTRY}
+    - echo ${CI_BUILD_TOKEN} | docker login -u gitlab-ci-token --password-stdin ${CI_REGISTRY}
     - docker build --tag ${CI_REGISTRY_IMAGE}/${DOCKER_IMAGE_NAME} --file ${DOCKER_FILE} .
     - docker push ${CI_REGISTRY_IMAGE}/${DOCKER_IMAGE_NAME}
   when: manual  # Only run this job when manually requested.
@@ -300,5 +297,5 @@ pages:
 docker/manylinux:
   <<: *template-docker
   variables:
-    DOCKER_IMAGE_NAME: finesse/build-manylinux
+    DOCKER_IMAGE_NAME: build-manylinux
     DOCKER_FILE: docker/build-manylinux.Dockerfile
