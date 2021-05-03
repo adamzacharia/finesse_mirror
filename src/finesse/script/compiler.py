@@ -246,7 +246,7 @@ class KatCompiler:
         if element_type not in self.spec.elements:
             if element_type in self.spec.commands or element_type in self.spec.analyses:
                 # Syntax error was on an command or analysis definition.
-                raise KatWrongSyntaxError(directive_token, self.script, self.spec)
+                raise KatIncorrectFormError(directive_token, self.script, self.spec)
             else:
                 raise KatUnrecognisedElementError(element, self.script)
         return {
@@ -613,7 +613,7 @@ class KatCompiler:
             else:
                 LOGGER.debug(f"building into existing model {model!r}")
 
-            for argument_node in self._sorted_arguments(node):
+            for argument_node in self.graph.sorted_dependent_argument_nodes(node):
                 item = self._build(argument_node, model)
                 directive = self.graph.nodes[argument_node]["token"].value
                 adapter = self._directive_adapter(directive)
@@ -697,17 +697,11 @@ class KatCompiler:
         LOGGER.debug(f"compiled {nodetype} {node} to {type(value)}")
         return value
 
-    def _sorted_arguments(self, node):
-        return sorted(
-            self.graph.dependent_argument_nodes(node),
-            key=self.graph.argument_node_order,
-        )
-
     def _built_arguments(self, node, model):
         """Get built dependent arguments of the current node."""
         return [
             self._build(argument_node, model)
-            for argument_node in self._sorted_arguments(node)
+            for argument_node in self.graph.sorted_dependent_argument_nodes(node)
         ]
 
     def _built_directive_params(self, node, model):
@@ -718,7 +712,7 @@ class KatCompiler:
         """
         args = []
         kwargs = {}
-        for argument_node in self._sorted_arguments(node):
+        for argument_node in self.graph.sorted_dependent_argument_nodes(node):
             try:
                 item = self._build(argument_node, model)
             except KatParameterSelfReferenceException:
@@ -771,7 +765,7 @@ class KatCompiler:
             # Use the spec to figure out whether the user might have missed a
             # parenthesis or a name.
             if error.directive.value in self.spec.directives:
-                raise KatWrongSyntaxError(error.directive, self.script, self.spec)
+                raise KatIncorrectFormError(error.directive, self.script, self.spec)
             else:
                 # Unrecognised directive type. Since that's the earlier error, throw
                 # that.
@@ -810,8 +804,13 @@ class KatUnrecognisedFunctionError(KatUnrecognisedTypeError):
         super().__init__(f"unknown function '{self.function_type}'", script, directive)
 
 
-class KatWrongSyntaxError(KatSyntaxError):
-    """Error representing an element, command or analysis that uses the wrong syntax."""
+class KatIncorrectFormError(KatSyntaxError):
+    """Error representing an element, command or analysis that uses the wrong syntax
+    form.
+
+    For example, this is thrown when a command is written in "element" KatScript form,
+    and vice versa.
+    """
 
     def __init__(self, directive, script, spec):
         form = syntax(directive.raw_value, spec=spec, optional_as_positional=True)
@@ -842,7 +841,7 @@ class KatDirectiveCompilationError(KatBuildError):
         show_item = data["token"]
         directive = show_item.value
         # By default, mark the whole line as the cause of the error.
-        error_items = [_production(statement_node, graph)]
+        error_items = [[_production(statement_node, graph)]]
 
         if error:
             # Convert exception to string if necessary.
@@ -864,13 +863,58 @@ class KatDirectiveCompilationError(KatBuildError):
                 kwarg_node = next(graph.filter_argument_nodes(statement_node, keyfunc))
                 # Mark the matching kwarg key in the error.
                 item = _production(kwarg_node, graph)
-                error_items = [item.key]
+                error_items = [[item.key]]
 
                 # Add suggested syntax.
-                expected = syntax(directive, spec=spec)
-                error = f"{error} (expected syntax: {expected})"
+                # expected = syntax(directive, spec=spec)
+                # error = f"{error} (expected syntax: {expected})"
+            elif matches := re.search(
+                r"missing (\d+) required positional arguments?:", error
+            ):
+                # Add a marker at the end of the arguments.
+                item = _production(statement_node, graph)
+                error_items = [[item.missing_argument_meta_token()]]
+            elif matches := re.search(
+                r"takes (\d+) positional arguments but (\d+) were given", error
+            ):
+                # Fix the number of arguments.
+                has_name = "name_token" in data
+                params = adapter.call_signature_positional_args(exclude_name=has_name)
+                nsub = int(matches.group(1)) - len(params)
+                assert nsub > 0
+                nnew = [int(n) - nsub for n in matches.groups()]
+                nmax = nnew[0]
 
-        super().__init__(error, script, [error_items])
+                error = (
+                    f"'{directive}' takes {nnew[0]} positional arguments but {nnew[1]} "
+                    f"were given"
+                )
+
+                # Mark the extra arguments.
+                arguments = graph.sorted_dependent_argument_nodes(statement_node)
+                error_items = [[_production(node, graph)] for node in arguments[nmax:]]
+            elif matches := re.search(
+                r"takes from (\d+) to (\d+) positional arguments but (\d+) were given",
+                error,
+            ):
+                # Fix the number of arguments.
+                has_name = "name_token" in data
+                params = adapter.call_signature_positional_args(exclude_name=has_name)
+                nsub = int(matches.group(2)) - len(params)
+                assert nsub > 0
+                nnew = [int(n) - nsub for n in matches.groups()]
+                nmax = nnew[1]
+
+                error = (
+                    f"'{directive}' takes from {nnew[0]} to {nnew[1]} positional "
+                    f"arguments but {nnew[2]} were given"
+                )
+
+                # Mark the extra arguments.
+                arguments = graph.sorted_dependent_argument_nodes(statement_node)
+                error_items = [[_production(node, graph)] for node in arguments[nmax:]]
+
+        super().__init__(error, script, error_items)
 
 
 class KatParameterCompilationError(KatBuildError):

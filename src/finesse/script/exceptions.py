@@ -28,15 +28,15 @@ class KatScriptError(KatParsingError):
     error : str or :py:class:`Exception`
         The error or error message.
 
-    container : :class:`.KatAddressable`
+    container : :class:`.Addressable`
         The kat script container, used to show lines before/after error lines if
         requested.
 
-    error_items : sequence of sequences of :class:`.ScriptLocation`
+    error_items : sequence of sequences of :class:`.Addressable`
         The error(s) to show. Each item of the topmost sequence should itself be an
-        ordered sequence of :class:`.ScriptLocation` objects in increasing order of
-        depth. The last item is considered to be where the error occurred, but the start
-        and end lines (plus optional buffer) of each of the other items are also shown.
+        ordered sequence of :class:`.Addressable` objects in increasing order of depth.
+        The last item is considered to be where the error occurred, but the start and
+        end lines (plus optional buffer) of each of the other items are also shown.
     """
 
     # Maximum number of unrelated lines to show before and after show items.
