@@ -5,7 +5,6 @@ stages:
   - test
   - docs
   - deploy
-  - docker  # Create CI docker images (only triggered manually).
 
 ###############
 # Build stage #
@@ -13,9 +12,8 @@ stages:
 
 .template/build/manylinux: &template-build-manylinux
   stage: build
-  image: containers.ligo.org/finesse/finesse3/build-manylinux:latest
+  image: containers.ligo.org/finesse/docker/build-manylinux:latest
   script:
-    - yum install -y suitesparse-devel
     - ${PYBIN}/pip install -r requirements-build.txt
     - ${PYBIN}/pip wheel . --no-deps -w wheelhouse
     - auditwheel repair wheelhouse/*.whl
@@ -86,12 +84,10 @@ build/manylinux/3.9:
 #       - wheelhouse
 
 # Check the project builds with conda on Linux (currently no tests get run).
-build/linux/conda:
+build/debian/conda:
   stage: build
-  image: igwn/base:conda
+  image: containers.ligo.org/finesse/docker/build-debian-conda:latest
   script:
-    - apt update
-    - apt install -y build-essential
     # Create the environment using the definition file and store it locally so we can
     # pass it to other jobs.
     - conda env create -f environment.yml -p .finesse-env
@@ -102,13 +98,11 @@ build/linux/conda:
     - python -c "import finesse"
 
 # A build with special flags set on Cython extensions to enable debugging.
-build/debug:
+build/debian/debug:
   stage: build
-  image: python:3.9
+  image: containers.ligo.org/finesse/docker/build-debian-debug:latest
   needs: []
   script:
-    - apt update
-    - apt install -y libsuitesparse-dev
     - pip3 install -r requirements-build.txt
     # Install editable mode so in-place pyx files are picked up by coverage.
     - pip3 install -e .
@@ -181,17 +175,15 @@ test/debian/3.9:
 #     - pytest tests
 
 # Test coverage report generation. The report is used to show coverage details in merge
-# request diff views. See
-# https://docs.gitlab.com/ee/user/project/merge_requests/test_coverage_visualization.html.
+# request diff views.
+# This uses the debug build so that line tracking works for Cythonised code as well as
+# Python.
 test/coverage:
   stage: test
   needs:
-    - build/debug
-  image: python:3.9
+    - build/debian/debug
+  image: containers.ligo.org/finesse/docker/build-debian-debug:latest
   script:
-    # Dependencies for the wheel provided by the debug build.
-    - apt update
-    - apt install -y libsuitesparse-dev
     # Dependencies for running the tests.
     - pip3 install -r requirements-test.txt
     - pip3 install wheelhouse/finesse-*.whl
@@ -223,15 +215,15 @@ docs/html:
     # EOFError is fixed in Sphinx. See #270.
     - make htmlsingleproc
     - cd ..
-  # Temporary, see #270
+  # Store the error logs, if present.
   after_script:
-    - mkdir sphinxlogs
-    - mv /tmp/sphinx-*.log sphinxlogs
+    - mkdir sphinx-logs
+    - mv /tmp/sphinx-*.log sphinx-logs
   artifacts:
     when: always
     paths:
       - docs/build/html
-      - sphinxlogs  # Temporary, see #270
+      - sphinx-logs
 
 # This is allowed to fail because we don't want to force people to fix random LaTeX
 # issues that appear from time to time (we can periodically fix them all at once
@@ -241,12 +233,9 @@ docs/pdf:
   stage: docs
   needs:
     - build/manylinux/3.9
-  image: sphinxdoc/sphinx-latexpdf
+  image: containers.ligo.org/finesse/docker/docs-pdf:latest
   allow_failure: true
   script:
-    - apt update
-    # NOTE: can remove `xindy` once Sphinx is updated beyond 3.5.1 (see https://github.com/sphinx-doc/sphinx/issues/8941).
-    - apt install -y texlive-latex-base librsvg2-bin xindy
     - pip install -r requirements-doc.txt
     # Sphinx autodoc needs to be able to import finesse and finesse_sphinx.
     - pip install wheelhouse/finesse-*-cp39-cp39-manylinux2014_x86_64.whl
@@ -278,24 +267,3 @@ pages:
   artifacts:
     paths:
       - public
-
-################
-# Docker stage #
-################
-
-.template/docker: &template-docker
-  image: docker:20
-  stage: docker
-  script:
-    # Build container and push to registry.
-    - echo ${CI_BUILD_TOKEN} | docker login -u gitlab-ci-token --password-stdin ${CI_REGISTRY}
-    - docker build --tag ${CI_REGISTRY_IMAGE}/${DOCKER_IMAGE_NAME} --file ${DOCKER_FILE} .
-    - docker push ${CI_REGISTRY_IMAGE}/${DOCKER_IMAGE_NAME}
-  when: manual  # Only run this job when manually requested.
-
-# Various Linux flavours.
-docker/manylinux:
-  <<: *template-docker
-  variables:
-    DOCKER_IMAGE_NAME: build-manylinux
-    DOCKER_FILE: docker/build-manylinux.Dockerfile
