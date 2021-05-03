@@ -56,7 +56,15 @@ def _production(node, graph):
     return unfiller.production(node, graph)
 
 
-def argument_signature_parameter(argument_node, adapter, graph):
+def _argument_signature_parameter(argument_node, adapter, graph):
+    """Get the signature parameter corresponding to `argument_node` for the directive
+    represented by `adapter`.
+
+    Raises
+    ------
+    TypeError
+        When `argument_node` corresponds to a parameter that doesn't exist in `adapter`.
+    """
     data = graph.nodes[argument_node]
     parameters = adapter.call_signature(exclude_name=True).parameters
 
@@ -64,8 +72,47 @@ def argument_signature_parameter(argument_node, adapter, graph):
         # It's a keyword argument: just look up the key.
         return parameters[key_token.value]
 
-    # It's a positional argument: look up the correct index.
-    return list(parameters.values())[graph.argument_node_order(argument_node)]
+    # It's maybe a positional argument: look up the correct index.
+    try:
+        return list(parameters.values())[graph.argument_node_order(argument_node)]
+    except IndexError as e:
+        # There are more arguments than the signature allows.
+        raise TypeError(
+            f"argument node '{argument_node}' has no corresponding parameter in "
+            f"the call signature for {adapter}"
+        ) from e
+
+
+def _find_duplicate_arg_items(duplicate_name, statement_node, adapter, graph):
+    """Get duplicate arguments with name `duplicate_name` in the arguments corresponding
+    to `statement_node` and `adapter` in `graph`.
+
+    Yields
+    ------
+    :class:`.TokenContainer`
+    """
+    for node in graph.sorted_dependent_argument_nodes(statement_node):
+        arg_item = _production(node, graph)
+
+        if hasattr(arg_item, "key"):
+            # This is a kwarg.
+            if arg_item.key.raw_value != duplicate_name:
+                continue
+
+            arg_item = arg_item.key
+        else:
+            # This is a positional argument, but does it correspond to one
+            # with the same name as the duplicate?
+            try:
+                arg_param = _argument_signature_parameter(node, adapter, graph)
+            except TypeError:
+                # This is an additional, unsupported argument.
+                continue
+
+            if arg_param.name != duplicate_name:
+                continue
+
+        yield arg_item
 
 
 class KatCompiler:
@@ -248,7 +295,11 @@ class KatCompiler:
                 # Syntax error was on an command or analysis definition.
                 raise KatIncorrectFormError(directive_token, self.script, self.spec)
             else:
-                raise KatUnrecognisedElementError(element, self.script)
+                raise KatSyntaxError(
+                    f"unknown element '{directive_token.raw_value}'",
+                    self.script,
+                    directive_token,
+                )
         return {
             "token": element.directive,
             "name_token": element.name,
@@ -260,7 +311,11 @@ class KatCompiler:
     def _(self, function, path):
         directive_token = function.directive
         if directive_token.value not in self._available_functions:
-            raise KatUnrecognisedFunctionError(function, self.script)
+            raise KatSyntaxError(
+                f"unknown function '{directive_token.raw_value}'",
+                self.script,
+                directive_token,
+            )
         return {
             "token": directive_token,
             "type": KatNodeType.FUNCTION,
@@ -278,7 +333,7 @@ class KatCompiler:
     def _(self, expression, path):
         operator_token = expression.operator
         if operator_token.value not in self.spec.binary_operators:
-            raise KatUnrecognisedTypeError(
+            raise KatSyntaxError(
                 f"unknown expression operator '{operator_token.raw_value}'",
                 self.script,
                 expression.operator,
@@ -370,7 +425,14 @@ class KatCompiler:
                     error_tokens = [
                         [token] for tokens in dupetokens for token in tokens
                     ]
-                    raise KatScriptError(msg, self.script, error_tokens)
+                    raise KatDirectiveError(
+                        directive,
+                        msg,
+                        self.script,
+                        error_tokens,
+                        self.spec,
+                        add_syntax_hint=True,
+                    )
 
         for directive, nodes in singular_directives.items():
             if len(nodes) > 1:
@@ -523,9 +585,7 @@ class KatCompiler:
                 value = model.reduce_get_attr(target).ref
             except FinesseException as e:
                 # There was an error getting a reference to the target.
-                raise KatParameterCompilationError(
-                    e, self.script, node, self.graph
-                ) from e
+                raise KatParameterBuildError(e, self.script, node, self.graph) from e
             LOGGER.debug(f"parameter {node} targets {target} by reference")
         elif nodetype == KatNodeType.EXPRESSION:
             operator = self.spec.binary_operators[data["token"].value]
@@ -562,8 +622,14 @@ class KatCompiler:
             try:
                 value = adapter.compile(args, kwargs)
             except Exception as e:
-                raise KatDirectiveCompilationError(
-                    e, self.script, node, adapter, self.graph, self.spec
+                raise KatDirectiveBuildError(
+                    data["token"].value,
+                    e,
+                    self.script,
+                    node,
+                    adapter,
+                    self.graph,
+                    self.spec,
                 ) from e
         elif nodetype == KatNodeType.FUNCTION:
             function_name = data["token"].value
@@ -600,8 +666,14 @@ class KatCompiler:
                     try:
                         value = adapter.compile(args, kwargs)
                     except Exception as e:
-                        raise KatDirectiveCompilationError(
-                            e, self.script, node, adapter, self.graph, self.spec
+                        raise KatDirectiveBuildError(
+                            data["token"].value,
+                            e,
+                            self.script,
+                            node,
+                            adapter,
+                            self.graph,
+                            self.spec,
                         ) from e
                 else:
                     LOGGER.debug(f"function {node} has arguments {args}, {kwargs}")
@@ -622,8 +694,14 @@ class KatCompiler:
                 try:
                     adapter.apply(model, item)
                 except Exception as e:
-                    raise KatDirectiveCompilationError(
-                        e, self.script, argument_node, adapter, self.graph, self.spec
+                    raise KatDirectiveBuildError(
+                        directive,
+                        e,
+                        self.script,
+                        argument_node,
+                        adapter,
+                        self.graph,
+                        self.spec,
                     ) from e
 
                 # Get all nodes connected to this argument node by a DEPENDENCY edge,
@@ -653,7 +731,7 @@ class KatCompiler:
                         # the corresponding element's parameter. We have to do it this
                         # way because element parameters are unordered, and we might be
                         # dealing with positional arguments.
-                        sigparam = argument_signature_parameter(
+                        sigparam = _argument_signature_parameter(
                             self_ref_param_path, adapter, self.graph
                         )
                         param = next(
@@ -666,7 +744,7 @@ class KatCompiler:
                         try:
                             value = self._build(self_ref_param_path, model)
                         except Exception as e:
-                            raise KatParameterCompilationError(
+                            raise KatParameterBuildError(
                                 e, self.script, self_ref_param_path, self.graph
                             ) from e
 
@@ -680,7 +758,7 @@ class KatCompiler:
                         try:
                             param.value = value
                         except Exception as e:
-                            raise KatParameterCompilationError(
+                            raise KatParameterBuildError(
                                 e, self.script, self_ref_param_path, self.graph
                             ) from e
 
@@ -779,37 +857,15 @@ class KatCompiler:
         raise error
 
 
-class KatUnrecognisedTypeError(KatScriptError):
-    """Error representing an unrecognised type."""
-
-    def __init__(self, message, script, item):
-        super().__init__(message, script, [[item]])
-
-
-class KatUnrecognisedElementError(KatUnrecognisedTypeError):
-    """Error representing an unrecognised element."""
-
-    def __init__(self, element, script):
-        directive = element.directive
-        self.element_type = directive.raw_value
-        super().__init__(f"unknown element '{self.element_type}'", script, directive)
-
-
-class KatUnrecognisedFunctionError(KatUnrecognisedTypeError):
-    """Error representing an unrecognised function."""
-
-    def __init__(self, function, script):
-        directive = function.directive
-        self.function_type = directive.raw_value
-        super().__init__(f"unknown function '{self.function_type}'", script, directive)
-
-
 class KatIncorrectFormError(KatSyntaxError):
     """Error representing an element, command or analysis that uses the wrong syntax
     form.
 
     For example, this is thrown when a command is written in "element" KatScript form,
     and vice versa.
+
+    This is technically a syntax error, but it is not caught there because it doesn't
+    know which directives use which type of syntax.
     """
 
     def __init__(self, directive, script, spec):
@@ -822,11 +878,7 @@ class KatIncorrectFormError(KatSyntaxError):
         )
 
 
-class KatBuildError(KatScriptError):
-    """Error during the parser build step."""
-
-
-class KatCycleError(KatBuildError):
+class KatCycleError(KatScriptError):
     """Cyclic parameters."""
 
     def __init__(self, script, cyclic_nodes):
@@ -835,16 +887,30 @@ class KatCycleError(KatBuildError):
         super().__init__("cyclic parameters", script, items)
 
 
-class KatDirectiveCompilationError(KatBuildError):
-    def __init__(self, error, script, statement_node, adapter, graph, spec):
+class KatDirectiveError(KatScriptError):
+    """Error compiling a directive (either resolving or building)."""
+
+    def __init__(
+        self, directive, error, script, error_items, spec, add_syntax_hint=False
+    ):
+        extra = None
+        if add_syntax_hint:
+            expected = syntax(directive, spec=spec)
+            extra = [f"Syntax: {expected}"]
+
+        super().__init__(error, script, error_items, extra=extra)
+
+
+class KatDirectiveBuildError(KatDirectiveError):
+    """Error during the building of a directive (i.e. the call to the Finesse Python
+    object)."""
+
+    def __init__(self, directive, error, script, statement_node, adapter, graph, spec):
         data = graph.nodes[statement_node]
-        show_item = data["token"]
-        directive = show_item.value
         # By default, mark the whole line as the cause of the error.
         error_items = [[_production(statement_node, graph)]]
 
         # It doesn't make sense to show a syntax hint for all errors.
-        extra = None
         add_syntax_hint = False
 
         if error:
@@ -921,15 +987,27 @@ class KatDirectiveCompilationError(KatBuildError):
                 error_items = [[_production(node, graph)] for node in arguments[nmax:]]
 
                 add_syntax_hint = True
+            elif matches := re.search(
+                r"got multiple values for argument '(\w+)'", error
+            ):
+                # Mark the duplicate arguments.
+                error_items = [
+                    [duplicate]
+                    for duplicate in _find_duplicate_arg_items(
+                        matches.group(1), statement_node, adapter, graph
+                    )
+                ]
 
-        if add_syntax_hint:
-            expected = syntax(directive, spec=spec)
-            extra = [f"Syntax: {expected}"]
+                add_syntax_hint = True
 
-        super().__init__(error, script, error_items, extra=extra)
+        super().__init__(
+            directive, error, script, error_items, spec, add_syntax_hint=add_syntax_hint
+        )
 
 
-class KatParameterCompilationError(KatBuildError):
+class KatParameterBuildError(KatScriptError):
+    """Error during the building of a directive parameter."""
+
     def __init__(self, error, script, param_node, graph):
         data = graph.nodes[param_node]
         value_token = data["token"]
