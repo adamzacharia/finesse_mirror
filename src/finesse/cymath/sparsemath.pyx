@@ -1,0 +1,129 @@
+"""Sparse matrix math tools
+"""
+
+import numpy as np
+cimport numpy as np
+from libc.stdlib cimport free, malloc
+
+
+cdef class CSRMatrix:
+    """A complex value Compressed Sparse Row (CSR) matrix
+
+    Parameters
+    ----------
+    A : np.ndarray[complex, ndim=2]
+        A dense matrix to convert into a sparse format
+    """
+    def __init__(self, np.ndarray[complex, ndim=2] A):
+        self.M.rows = A.shape[0]
+        self.M.cols = A.shape[1]
+        rows, cols = np.nonzero(A)
+        self.M.nnz = len(rows)
+        self.M.row_ptr = <unsigned int*> malloc(sizeof(unsigned int) * (self.M.rows+1))
+        self.M.col_index = <unsigned int*> malloc(sizeof(unsigned int) * self.M.nnz)
+        self.M.values = <complex*> malloc(sizeof(complex) * self.M.nnz)
+
+        cdef Py_ssize_t i, j = 0
+        for i in range(self.M.nnz):
+            self.M.col_index[i] = cols[i]
+            self.M.values[i] = A[rows[i], cols[i]]
+
+        self.M.row_ptr[self.M.rows] = self.M.nnz
+        for i in range(self.M.rows):
+            # what does i-th row start?
+            self.row_ptr[i] = j
+            if i == self.M.rows-1:
+                break
+            while rows[j] <= i:
+                j += 1
+
+    def __dealloc__(self):
+        if self.M.row_ptr:
+            free(self.M.row_ptr)
+        if self.M.col_index:
+            free(self.M.col_index)
+        if self.M.values:
+            free(self.M.values)
+
+    @property
+    def nnz(self):
+        """Number of non-zero elements"""
+        return self.M.nnz
+
+    @property
+    def rows(self):
+        """Number of rows in matrix"""
+        return self.M.rows
+
+    @property
+    def cols(self):
+        """Number of columns in matrix"""
+        return self.M.cols
+
+    @property
+    def row_ptr(self):
+        """Index in values and col_index where each row starts"""
+        return np.asarray(<unsigned int[:(self.M.rows+1)]>self.M.row_ptr)
+
+    @property
+    def col_index(self):
+        """Column index for each non-zero element"""
+        return np.asarray(<unsigned int[:(self.M.nnz)]>self.M.col_index)
+
+    @property
+    def values(self):
+        """Sparse matrix non-zero values"""
+        return np.asarray(<np.complex128_t[:(self.M.nnz)]>self.M.values)
+
+    def multiply(self, np.ndarray x):
+        """Compute y = M @ x"""
+        cdef complex[::1] _x = np.ascontiguousarray(x, dtype=complex)
+        cdef complex[::1] y = np.zeros_like(_x)
+        rtn = zcsrgemv(&self.M, &_x[0], &y[0], _x.shape[0])
+        if rtn != 0:
+            raise Exception(f"zcsrgemv error {rtn}")
+        return np.asarray(y)
+
+
+cdef inline int zcsrgemv(csr_matrix *M, complex *x, complex *y, Py_ssize_t n) nogil:
+    """Complex valued CSR matrix vector product.
+
+    ..math:
+        y  = \\mathbf{M} x
+
+    Parameters
+    ----------
+    M : csr_matrix struct
+        CSR matrix
+    x : complex*
+        Contiguous memory input vector
+    y : complex*
+        Contiguous memory output vector
+    n : integer
+        Size of x and y arrays - length of input vector
+
+    Returns
+    -------
+    0 on success
+    -1 on wrong vector size or M, x, or y are NULL
+    """
+    cdef Py_ssize_t i, j, nr, row
+
+    if n != M.rows or M == NULL or x == NULL or y == NULL:
+        return -1 # wrong size
+
+    for i in range(n):
+        y[i] = 0 # zero output array
+
+    row = 0
+    j = 0
+    nr = 0 # number of elements in row
+
+    for row in range(M.rows):
+        nr = M.row_ptr[row+1]-M.row_ptr[row]
+        # iterate over the number of elements in this row
+        for i in range(nr):
+            # multiply the matrix value by the colum
+            y[row] += x[M.col_index[j+i]] * M.values[j+i]
+        j += nr
+    return 0
