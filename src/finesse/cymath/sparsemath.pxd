@@ -11,4 +11,4 @@ cdef class CSRMatrix:
     cdef:
         csr_matrix M
 
-cdef int zcsrgemv(csr_matrix *M, complex *x, complex *y, Py_ssize_t n) nogil
+cdef int zcsrgemv(csr_matrix *M, complex *x, Py_ssize_t nx, complex *y, Py_ssize_t ny) nogil

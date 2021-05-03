@@ -34,8 +34,9 @@ cdef class CSRMatrix:
             self.row_ptr[i] = j
             if i == self.M.rows-1:
                 break
-            while rows[j] <= i:
+            while j < self.M.nnz and rows[j] <= i:
                 j += 1
+
 
     def __dealloc__(self):
         if self.M.row_ptr:
@@ -78,14 +79,14 @@ cdef class CSRMatrix:
     def multiply(self, np.ndarray x):
         """Compute y = M @ x"""
         cdef complex[::1] _x = np.ascontiguousarray(x, dtype=complex)
-        cdef complex[::1] y = np.zeros_like(_x)
-        rtn = zcsrgemv(&self.M, &_x[0], &y[0], _x.shape[0])
+        cdef complex[::1] y = np.zeros(self.M.rows, dtype=complex)
+        rtn = zcsrgemv(&self.M, &_x[0], len(x), &y[0], len(y))
         if rtn != 0:
             raise Exception(f"zcsrgemv error {rtn}")
         return np.asarray(y)
 
 
-cdef inline int zcsrgemv(csr_matrix *M, complex *x, complex *y, Py_ssize_t n) nogil:
+cdef inline int zcsrgemv(csr_matrix *M, complex *x, Py_ssize_t nx, complex *y, Py_ssize_t ny) nogil:
     """Complex valued CSR matrix vector product.
 
     ..math:
@@ -97,10 +98,12 @@ cdef inline int zcsrgemv(csr_matrix *M, complex *x, complex *y, Py_ssize_t n) no
         CSR matrix
     x : complex*
         Contiguous memory input vector
+    nx : integer
+        Size of x array - length of input vector, should equal cols
     y : complex*
         Contiguous memory output vector
-    n : integer
-        Size of x and y arrays - length of input vector
+    ny : integer
+        Size of y arrays - length of output vector, should equals rows
 
     Returns
     -------
@@ -109,10 +112,10 @@ cdef inline int zcsrgemv(csr_matrix *M, complex *x, complex *y, Py_ssize_t n) no
     """
     cdef Py_ssize_t i, j, nr, row
 
-    if n != M.rows or M == NULL or x == NULL or y == NULL:
+    if nx != M.cols or ny != M.rows or M == NULL or x == NULL or y == NULL:
         return -1 # wrong size
 
-    for i in range(n):
+    for i in range(ny):
         y[i] = 0 # zero output array
 
     row = 0
