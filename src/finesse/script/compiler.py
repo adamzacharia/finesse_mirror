@@ -843,6 +843,10 @@ class KatDirectiveCompilationError(KatBuildError):
         # By default, mark the whole line as the cause of the error.
         error_items = [[_production(statement_node, graph)]]
 
+        # It doesn't make sense to show a syntax hint for all errors.
+        extra = None
+        add_syntax_hint = False
+
         if error:
             # Convert exception to string if necessary.
             error = str(error)
@@ -865,15 +869,15 @@ class KatDirectiveCompilationError(KatBuildError):
                 item = _production(kwarg_node, graph)
                 error_items = [[item.key]]
 
-                # Add suggested syntax.
-                # expected = syntax(directive, spec=spec)
-                # error = f"{error} (expected syntax: {expected})"
+                add_syntax_hint = True
             elif matches := re.search(
                 r"missing (\d+) required positional arguments?:", error
             ):
                 # Add a marker at the end of the arguments.
                 item = _production(statement_node, graph)
                 error_items = [[item.missing_argument_meta_token()]]
+
+                add_syntax_hint = True
             elif matches := re.search(
                 r"takes (\d+) positional arguments but (\d+) were given", error
             ):
@@ -893,6 +897,8 @@ class KatDirectiveCompilationError(KatBuildError):
                 # Mark the extra arguments.
                 arguments = graph.sorted_dependent_argument_nodes(statement_node)
                 error_items = [[_production(node, graph)] for node in arguments[nmax:]]
+
+                add_syntax_hint = True
             elif matches := re.search(
                 r"takes from (\d+) to (\d+) positional arguments but (\d+) were given",
                 error,
@@ -914,7 +920,13 @@ class KatDirectiveCompilationError(KatBuildError):
                 arguments = graph.sorted_dependent_argument_nodes(statement_node)
                 error_items = [[_production(node, graph)] for node in arguments[nmax:]]
 
-        super().__init__(error, script, error_items)
+                add_syntax_hint = True
+
+        if add_syntax_hint:
+            expected = syntax(directive, spec=spec)
+            extra = [f"Syntax: {expected}"]
+
+        super().__init__(error, script, error_items, extra=extra)
 
 
 class KatParameterCompilationError(KatBuildError):

@@ -94,41 +94,47 @@ def compiler(compiler, fake_element_cls, fake_binop_cls, fake_unop_cls):
             "fake_element_with_args myelement",
             "\nline 1: 'fake_element_with_args' missing 2 required positional arguments: 'a' and 'b'\n"
             "-->1: fake_element_with_args myelement\n"
-            "                                       ^",
+            "                                       ^\n"
+            "Syntax: fake_element_with_args name a b",
         ),
         (
             "fake_element_with_args myelement 1",
             "\nline 1: 'fake_element_with_args' missing 1 required positional argument: 'b'\n"
             "-->1: fake_element_with_args myelement 1\n"
-            "                                         ^",
+            "                                         ^\n"
+            "Syntax: fake_element_with_args name a b",
         ),
         # Element with positional and keyword arguments - no arguments.
         (
             "fake_element_mixed myelement",
             "\nline 1: 'fake_element_mixed' missing 3 required positional arguments: 'a', 'b', and 'c'\n"
             "-->1: fake_element_mixed myelement\n"
-            "                                   ^",
+            "                                   ^\n"
+            "Syntax: fake_element_mixed name a b c d=none",
         ),
         # Element with positional and keyword arguments - called by position.
         (
             "fake_element_mixed myelement 1",
             "\nline 1: 'fake_element_mixed' missing 2 required positional arguments: 'b' and 'c'\n"
             "-->1: fake_element_mixed myelement 1\n"
-            "                                     ^",
+            "                                     ^\n"
+            "Syntax: fake_element_mixed name a b c d=none",
         ),
         # Element with positional and keyword arguments - called by keyword.
         (
             "fake_element_mixed myelement a=1",
             "\nline 1: 'fake_element_mixed' missing 2 required positional arguments: 'b' and 'c'\n"
             "-->1: fake_element_mixed myelement a=1\n"
-            "                                       ^",
+            "                                       ^\n"
+            "Syntax: fake_element_mixed name a b c d=none",
         ),
         # Element with positional and keyword arguments - mixed call.
         (
             "fake_element_mixed myelement 1 b=2",
             "\nline 1: 'fake_element_mixed' missing 1 required positional argument: 'c'\n"
             "-->1: fake_element_mixed myelement 1 b=2\n"
-            "                                         ^",
+            "                                         ^\n"
+            "Syntax: fake_element_mixed name a b c d=none",
         ),
         # Element with a setter proxy. There is no `self`, but there is still a `name`.
         # The error handler has to subtract only 1 from the numbers in the Python
@@ -137,13 +143,15 @@ def compiler(compiler, fake_element_cls, fake_binop_cls, fake_unop_cls):
             "fake_element_setterproxy myelement",
             "\nline 1: 'fake_element_setterproxy' missing 2 required positional arguments: 'a' and 'b'\n"
             "-->1: fake_element_setterproxy myelement\n"
-            "                                         ^",
+            "                                         ^\n"
+            "Syntax: fake_element_setterproxy a b",
         ),
         (
             "fake_element_setterproxy myelement 1",
             "\nline 1: 'fake_element_setterproxy' missing 1 required positional argument: 'b'\n"
             "-->1: fake_element_setterproxy myelement 1\n"
-            "                                           ^",
+            "                                           ^\n"
+            "Syntax: fake_element_setterproxy a b",
         ),
         ## Commands
         # The error handler should compensate for the `self` (for direct setters) or
@@ -154,59 +162,68 @@ def compiler(compiler, fake_element_cls, fake_binop_cls, fake_unop_cls):
             "fake_command_with_args()",
             "\nline 1: 'fake_command_with_args' missing 3 required positional arguments: 'a', 'b', and 'c'\n"
             "-->1: fake_command_with_args()\n"
-            "                             ^",
+            "                             ^\n"
+            "Syntax: fake_command_with_args(a, b, c)",
         ),
         (
             "fake_command_with_args(1)",
             "\nline 1: 'fake_command_with_args' missing 2 required positional arguments: 'b' and 'c'\n"
             "-->1: fake_command_with_args(1)\n"
-            "                              ^",
+            "                              ^\n"
+            "Syntax: fake_command_with_args(a, b, c)",
         ),
         (
             "fake_command_with_args(1, 2)",
             "\nline 1: 'fake_command_with_args' missing 1 required positional argument: 'c'\n"
             "-->1: fake_command_with_args(1, 2)\n"
-            "                                 ^",
+            "                                 ^\n"
+            "Syntax: fake_command_with_args(a, b, c)",
         ),
         # Command with positional and keyword arguments - no arguments.
         (
             "fake_command_mixed()",
             "\nline 1: 'fake_command_mixed' missing 3 required positional arguments: 'a', 'b', and 'c'\n"
             "-->1: fake_command_mixed()\n"
-            "                         ^",
+            "                         ^\n"
+            "Syntax: fake_command_mixed(a, b, c, d=none)",
         ),
         # Command with positional and keyword arguments - called by position.
         (
             "fake_command_mixed(1)",
             "\nline 1: 'fake_command_mixed' missing 2 required positional arguments: 'b' and 'c'\n"
             "-->1: fake_command_mixed(1)\n"
-            "                          ^",
+            "                          ^\n"
+            "Syntax: fake_command_mixed(a, b, c, d=none)",
         ),
         (
             "fake_command_mixed(1, 2)",
             "\nline 1: 'fake_command_mixed' missing 1 required positional argument: 'c'\n"
             "-->1: fake_command_mixed(1, 2)\n"
-            "                             ^",
+            "                             ^\n"
+            "Syntax: fake_command_mixed(a, b, c, d=none)",
         ),
         # Command with positional and keyword arguments - called by keyword.
         (
             "fake_command_mixed(a=1)",
             "\nline 1: 'fake_command_mixed' missing 2 required positional arguments: 'b' and 'c'\n"
             "-->1: fake_command_mixed(a=1)\n"
-            "                            ^",
+            "                            ^\n"
+            "Syntax: fake_command_mixed(a, b, c, d=none)",
         ),
         (
             "fake_command_mixed(a=1, b=2)",
             "\nline 1: 'fake_command_mixed' missing 1 required positional argument: 'c'\n"
             "-->1: fake_command_mixed(a=1, b=2)\n"
-            "                                 ^",
+            "                                 ^\n"
+            "Syntax: fake_command_mixed(a, b, c, d=none)",
         ),
         # Command with positional and keyword arguments - mixed call.
         (
             "fake_command_mixed(1, b=2)",
             "\nline 1: 'fake_command_mixed' missing 1 required positional argument: 'c'\n"
             "-->1: fake_command_mixed(1, b=2)\n"
-            "                               ^",
+            "                               ^\n"
+            "Syntax: fake_command_mixed(a, b, c, d=none)",
         ),
     ),
 )
@@ -224,78 +241,90 @@ def test_not_enough_arguments(compiler, script, error):
             "fake_element_with_args myelement 1 2 3",
             "\nline 1: 'fake_element_with_args' takes 2 positional arguments but 3 were given\n"
             "-->1: fake_element_with_args myelement 1 2 3\n"
-            "                                           ^",
+            "                                           ^\n"
+            "Syntax: fake_element_with_args name a b",
         ),
         (
             "fake_element_with_args myelement 1 2 3 4",
             "\nline 1: 'fake_element_with_args' takes 2 positional arguments but 4 were given\n"
             "-->1: fake_element_with_args myelement 1 2 3 4\n"
-            "                                           ^ ^",
+            "                                           ^ ^\n"
+            "Syntax: fake_element_with_args name a b",
         ),
         # Element with keyword arguments.
         (
             "fake_element_with_kwargs myelement 1 2 3",
             "\nline 1: 'fake_element_with_kwargs' takes from 0 to 2 positional arguments but 3 were given\n"
             "-->1: fake_element_with_kwargs myelement 1 2 3\n"
-            "                                             ^",
+            "                                             ^\n"
+            "Syntax: fake_element_with_kwargs name a=none b=none",
         ),
         (
             "fake_element_with_kwargs myelement 1 2 3 4",
             "\nline 1: 'fake_element_with_kwargs' takes from 0 to 2 positional arguments but 4 were given\n"
             "-->1: fake_element_with_kwargs myelement 1 2 3 4\n"
-            "                                             ^ ^",
+            "                                             ^ ^\n"
+            "Syntax: fake_element_with_kwargs name a=none b=none",
         ),
         # Element with positional and keyword arguments - called by position.
         (
             "fake_element_mixed myelement 1 2 3 4 5",
             "\nline 1: 'fake_element_mixed' takes from 3 to 4 positional arguments but 5 were given\n"
             "-->1: fake_element_mixed myelement 1 2 3 4 5\n"
-            "                                           ^",
+            "                                           ^\n"
+            "Syntax: fake_element_mixed name a b c d=none",
         ),
         (
             "fake_element_mixed myelement 1 2 3 4 5 6",
             "\nline 1: 'fake_element_mixed' takes from 3 to 4 positional arguments but 6 were given\n"
             "-->1: fake_element_mixed myelement 1 2 3 4 5 6\n"
-            "                                           ^ ^",
+            "                                           ^ ^\n"
+            "Syntax: fake_element_mixed name a b c d=none",
         ),
         # Element with positional and keyword arguments - called by keyword.
         (
             "fake_element_mixed myelement a=1 b=2 c=3 d=4 e=5",
             "\nline 1: 'fake_element_mixed' got an unexpected keyword argument 'e'\n"
             "-->1: fake_element_mixed myelement a=1 b=2 c=3 d=4 e=5\n"
-            "                                                   ^",
+            "                                                   ^\n"
+            "Syntax: fake_element_mixed name a b c d=none",
         ),
         (
             "fake_element_mixed myelement a=1 b=2 c=3 d=4 e=5 f=6",
             "\nline 1: 'fake_element_mixed' got an unexpected keyword argument 'e'\n"
             "-->1: fake_element_mixed myelement a=1 b=2 c=3 d=4 e=5 f=6\n"
-            "                                                   ^",
+            "                                                   ^\n"
+            "Syntax: fake_element_mixed name a b c d=none",
         ),
         # Element with positional and keyword arguments - mixed call.
         (
             "fake_element_mixed myelement 1 2 3 d=4 e=5",
             "\nline 1: 'fake_element_mixed' got an unexpected keyword argument 'e'\n"
             "-->1: fake_element_mixed myelement 1 2 3 d=4 e=5\n"
-            "                                             ^",
+            "                                             ^\n"
+            "Syntax: fake_element_mixed name a b c d=none",
         ),
         (
             "fake_element_mixed myelement 1 2 3 d=4 e=5 f=6",
             "\nline 1: 'fake_element_mixed' got an unexpected keyword argument 'e'\n"
             "-->1: fake_element_mixed myelement 1 2 3 d=4 e=5 f=6\n"
-            "                                             ^",
+            "                                             ^\n"
+            "Syntax: fake_element_mixed name a b c d=none",
         ),
         # Element with a setter proxy.
         (
             "fake_element_setterproxy myelement 1 2 3",
             "\nline 1: 'fake_element_setterproxy' takes 2 positional arguments but 3 were given\n"
             "-->1: fake_element_setterproxy myelement 1 2 3\n"
-            "                                             ^",
+            "                                             ^\n"
+            "Syntax: fake_element_setterproxy a b",
         ),
         (
             "fake_element_setterproxy myelement 1 2 3 4",
             "\nline 1: 'fake_element_setterproxy' takes 2 positional arguments but 4 were given\n"
             "-->1: fake_element_setterproxy myelement 1 2 3 4\n"
-            "                                             ^ ^",
+            "                                             ^ ^\n"
+            "Syntax: fake_element_setterproxy a b",
         ),
         ## Commands
         # Command with positional arguments.
@@ -303,52 +332,60 @@ def test_not_enough_arguments(compiler, script, error):
             "fake_command_with_args(1, 2, 3, 4)",
             "\nline 1: 'fake_command_with_args' takes 3 positional arguments but 4 were given\n"
             "-->1: fake_command_with_args(1, 2, 3, 4)\n"
-            "                                      ^",
+            "                                      ^\n"
+            "Syntax: fake_command_with_args(a, b, c)",
         ),
         (
             "fake_command_with_args(1, 2, 3, 4, 5)",
             "\nline 1: 'fake_command_with_args' takes 3 positional arguments but 5 were given\n"
             "-->1: fake_command_with_args(1, 2, 3, 4, 5)\n"
-            "                                      ^  ^",
+            "                                      ^  ^\n"
+            "Syntax: fake_command_with_args(a, b, c)",
         ),
         # Command with keyword arguments.
         (
             "fake_command_with_kwargs(1, 2, 3, 4)",
             "\nline 1: 'fake_command_with_kwargs' takes from 0 to 3 positional arguments but 4 were given\n"
             "-->1: fake_command_with_kwargs(1, 2, 3, 4)\n"
-            "                                        ^",
+            "                                        ^\n"
+            "Syntax: fake_command_with_kwargs(a=none, b=none, c=none)",
         ),
         (
             "fake_command_with_kwargs(1, 2, 3, 4, 5)",
             "\nline 1: 'fake_command_with_kwargs' takes from 0 to 3 positional arguments but 5 were given\n"
             "-->1: fake_command_with_kwargs(1, 2, 3, 4, 5)\n"
-            "                                        ^  ^",
+            "                                        ^  ^\n"
+            "Syntax: fake_command_with_kwargs(a=none, b=none, c=none)",
         ),
         # Command with positional and keyword arguments - called by position.
         (
             "fake_command_mixed(1, 2, 3, 4, 5)",
             "\nline 1: 'fake_command_mixed' takes from 3 to 4 positional arguments but 5 were given\n"
             "-->1: fake_command_mixed(1, 2, 3, 4, 5)\n"
-            "                                     ^",
+            "                                     ^\n"
+            "Syntax: fake_command_mixed(a, b, c, d=none)",
         ),
         (
             "fake_command_mixed(1, 2, 3, 4, 5, 6)",
             "\nline 1: 'fake_command_mixed' takes from 3 to 4 positional arguments but 6 were given\n"
             "-->1: fake_command_mixed(1, 2, 3, 4, 5, 6)\n"
-            "                                     ^  ^",
+            "                                     ^  ^\n"
+            "Syntax: fake_command_mixed(a, b, c, d=none)",
         ),
         # Command with positional and keyword arguments - called by keyword.
         (
             "fake_command_mixed(a=1, b=2, c=3, d=4, e=5)",
             "\nline 1: 'fake_command_mixed' got an unexpected keyword argument 'e'\n"
             "-->1: fake_command_mixed(a=1, b=2, c=3, d=4, e=5)\n"
-            "                                             ^",
+            "                                             ^\n"
+            "Syntax: fake_command_mixed(a, b, c, d=none)",
         ),
         (
             "fake_command_mixed(a=1, b=2, c=3, d=4, e=5, f=6)",
             "\nline 1: 'fake_command_mixed' got an unexpected keyword argument 'e'\n"
             "-->1: fake_command_mixed(a=1, b=2, c=3, d=4, e=5, f=6)\n"
-            "                                             ^",
+            "                                             ^\n"
+            "Syntax: fake_command_mixed(a, b, c, d=none)",
         ),
     ),
 )
