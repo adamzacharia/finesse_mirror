@@ -1,25 +1,25 @@
-"""Dictionaries storing the generic beat-coefficients for
-custom power detectors."""
+"""Dictionaries storing the generic beat-coefficients for custom power detectors."""
 import numpy as np
 import numbers
 
+
 def construct_segment_beat_matrix(mode_index_map, beats_dict):
-    """Takes a pdtype definition and converts it into a matrix suitable
-    to use with a KnmMatrix.
-    
+    """Takes a pdtype definition and converts it into a matrix suitable to use with a
+    KnmMatrix.
+
     Parameters
     ----------
     mode_index_map : dict[(n,m), index]
         Dictionary of mode indices and index
-        
+
     beats_dict : pdtype style dict
         A dictionary in the pdtype style describing a particular segmentation
         type for a sensor
-    
+
     Returns
     -------
     2D Complex matrix of size (N, N) with N=len(mode_index_map)
-    
+
     Example
     -------
     >>> pdtype.construct_segment_beat_matrix(model.mode_index_map, pdtype.YSPLIT)
@@ -30,7 +30,7 @@ def construct_segment_beat_matrix(mode_index_map, beats_dict):
     N = len(mode_index_map)
     _beats = np.zeros((N, N), dtype=complex)
     maxtem = max(max(mode_index_map, key=lambda x: max(x)))
-    
+
     for (n1, m1, n2, m2), factor in beats_dict.items():
         if all(isinstance(k, numbers.Number) for k in (n1, m1, n2, m2)):
             idx = mode_index_map.get((n1, m1), -1)
@@ -49,7 +49,7 @@ def construct_segment_beat_matrix(mode_index_map, beats_dict):
                     _beats[jdx, idx] = factor
         elif all(k == "x" for k in (n1, n2)) and all(
             isinstance(k, numbers.Number) for k in (m1, m2)
-        ):  
+        ):
             for n in range(maxtem):
                 idx = mode_index_map.get((n, m1), -1)
                 jdx = mode_index_map.get((n, m2), -1)
@@ -58,7 +58,7 @@ def construct_segment_beat_matrix(mode_index_map, beats_dict):
                     _beats[jdx, idx] = factor
         else:
             raise NotImplementedError()
-            
+
     return _beats
 
 

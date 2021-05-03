@@ -6,7 +6,7 @@ import logging
 import numbers
 
 import numpy as np
-import finesse.detectors._pdtypes as pdtypes
+import finesse.detectors.pdtypes as pdtypes
 from finesse.detectors.compute import (
     pd0_DC_output,
     pd0_DC_output_segmented,
@@ -239,7 +239,7 @@ class PowerDetector(MaskedDetector):
             ws.set_output_fn(pd0_DC_output_masked)
         else:
             if self.pdtype:
-                import finesse.detectors._pdtypes as pdtype
+                import finesse.detectors.pdtypes as pdtype
                 ws.tmp = np.zeros(ws.size, dtype=complex)
                 ws.K = pdtype.construct_segment_beat_matrix(sim.model.mode_index_map, self.pdtype)
                 ws.set_output_fn(pd0_DC_output_segmented)
