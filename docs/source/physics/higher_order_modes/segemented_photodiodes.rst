@@ -91,4 +91,4 @@ a horizontal and vertical split photoiode.
     """)
 
     out = model.run()
-    out.plot()
+    out.plot();
