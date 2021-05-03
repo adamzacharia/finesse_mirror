@@ -417,8 +417,8 @@ class Resolving(Symbol):
     """
     def eval(self, **kwargs):
         raise RuntimeError(
-            "an attempt has been made to read the value of a resolving symbol (hint: symbols "
-            "should not evaluated until parsing has fully finished)"
+            "an attempt has been made to read the value of a resolving symbol (hint: "
+            "symbols should not be evaluated until parsing has fully finished)"
         )
 
     @property
