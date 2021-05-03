@@ -26,10 +26,38 @@ segmentation as breaking modal degeneracies to ensure certain modes generate a s
 A more detailed description of this process and how to mathematically generate
 the matrix is given in :cite:`T1600189`.
 
-Given that we have a vector of modal amplitudes :math:`\hat{E}` we can compute
-two inner products,
+Given that we have a discrete vector of modal amplitudes, :math:`\hat{E}`,
+we can compute two inner products to generate a single value output,
 
 .. math::
-    S = \hat{E}^{\ast} \cdot (\mathbf{K} \cdot \hat{E})
+    S = \hat{E}^{\ast} \cdot (\mathbf{K} \cdot \hat{E}).
 
-to generate a single value output.
+
+Photodiode types - pdtype
+~~~~~~~~~~~~~~~~~~~~~~~~~
+
+The `pdtype` module has some common segemented photodiode types you can use.
+
+ * `pdtypes.XSPLIT` : splits the photoiode into left and right segments for measuring horizontal displacements.
+ * `pdtypes.YSPLIT` : splits the photoiode into up and down segments for measuring vertical displacements.
+
+Each of the `pdtype` objects are a dictionary which contain a general statement about how different
+modes should beat and what scaling factor should be applied.
+
+Printing the first few entries to XSPLIT
+
+```
+(0, 'x', 1, 'x'): 0.797884560802865,
+(0, 'x', 3, 'x'): -0.32573500793528,
+(0, 'x', 5, 'x'): 0.218509686118416,
+...
+```
+
+The key of the dictionary is a tuple `(0, 'x', 1, 'x')` where the first two indicies are the n-th and m-th
+input mode and the latter two the output mode indices. The `'x'` is a wildcard. The value of this entry is
+scaling factor to use for mode beats that match this condition. There we can read the first entry as
+saying the 0th order mode beats with the 1st order with an extra scaling factor of 0.797. Due to the wildcard
+the the m index must be the same, e.g. 01 beats with 11, 04 and 14, etc. all with the same scaling factor.
+
+These beats are often limited to order 40 or so as it becomes computational expensive to compute larger beats
+but also the practicality of using this many orders in a simulation.
