@@ -6,6 +6,10 @@ cimport numpy as np
 from libc.stdlib cimport free, malloc
 
 
+cdef extern from "complex.h" nogil:
+    double complex conj(double complex z)
+
+
 cdef class CSRMatrix:
     """A complex value Compressed Sparse Row (CSR) matrix
 
@@ -85,6 +89,16 @@ cdef class CSRMatrix:
             raise Exception(f"zcsrgemv error {rtn}")
         return np.asarray(y)
 
+    def zcsrgecmv(self, np.ndarray x, np.ndarray y):
+        """Compute y = M @ x"""
+        cdef complex[::1] _x = np.ascontiguousarray(x, dtype=complex)
+        cdef complex[::1] _y = np.ascontiguousarray(y, dtype=complex)
+        cdef complex z
+        rtn = zcsrgecmv(&self.M, &_x[0], len(_x), &_y[0], len(_y), &z)
+        if rtn != 0:
+            raise Exception(f"zcsrgecmv error {rtn}")
+        return z
+
 
 cdef inline int zcsrgemv(csr_matrix *M, complex *x, Py_ssize_t nx, complex *y, Py_ssize_t ny) nogil:
     """Complex valued CSR matrix vector product.
@@ -128,5 +142,54 @@ cdef inline int zcsrgemv(csr_matrix *M, complex *x, Py_ssize_t nx, complex *y, P
         for i in range(nr):
             # multiply the matrix value by the colum
             y[row] += x[M.col_index[j+i]] * M.values[j+i]
+        j += nr
+    return 0
+
+
+cdef inline int zcsrgecmv(csr_matrix *M, complex *x, Py_ssize_t nx, complex *y, Py_ssize_t ny, complex *z) nogil:
+    """Complex (z) valued CSR (csr) general (ge) conjugate-vector (c) matrix (m) vector (v) product.
+
+    ..math:
+        z = y^\\dagger \\cdot \\mathbf{M} \\cdot x
+
+    Parameters
+    ----------
+    M : csr_matrix struct
+        CSR matrix
+    x : complex*
+        Contiguous memory input vector
+    nx : integer
+        Size of x array - length of input vector, should equal cols
+    y : complex*
+        Contiguous memory input vector
+    ny : integer
+        Size of y arrays - length of intput vector, should equals rows
+    z : complex*
+        Output complex value
+
+    Returns
+    -------
+    0 on success
+    -1 on wrong vector size or M, x, or y are NULL
+    """
+    cdef Py_ssize_t i, j, nr, row
+    cdef complex a
+
+    if nx != M.cols or ny != M.rows or M == NULL or x == NULL or y == NULL or z == NULL:
+        return -1 # wrong size
+
+    z[0] = 0 # initialise output to zero
+    row = 0
+    j = 0
+    nr = 0 # number of elements in row
+
+    for row in range(M.rows):
+        nr = M.row_ptr[row+1]-M.row_ptr[row]
+        a = 0
+        # iterate over the number of elements in this row
+        for i in range(nr):
+            # multiply the matrix value by the colum
+            a += x[M.col_index[j+i]] * M.values[j+i]
+        z[0] += a * conj(y[row])
         j += nr
     return 0
