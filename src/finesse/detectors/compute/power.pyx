@@ -226,30 +226,32 @@ cdef object c_pd1_AC_output(DetectorWorkspace dws):
         frequency_info_t *f2
         Py_ssize_t i, j, k
         Py_ssize_t m # mode index
-        complex_t tmp
+        complex_t tmp, z
+        complex_t *Ec
+        complex_t *Es
         Py_ssize_t Nf = ws.sim.carrier.optical_frequencies.size
+        Py_ssize_t N = ws.sim.model_data.num_HOMs
         double demod_phase = (ws.phase_offset + ws.v.phase) * finesse.constants._DEG2RAD
     ws.Aij = 0
-
     if ws.is_segmented:
         for i in range(Nf):
             f1 = &ws.sim.carrier.optical_frequencies.frequency_info[i]
             # get indicies pointing to start of particular frequency
             i = ws.sim.carrier.field_fast(ws.dc_node_id, f1.index, 0)
             # Get optical carrier field vector pointers
-            E1 = &ws.sim.carrier.out_view[i]
+            Ec = &ws.sim.carrier.out_view[i]
             # Next compute vector matrix vector to compute segmentation effects.
             # use hermitian conjugate option to conjugate carrier to multiple with
             # upper signal sideband
-            j = ws.sim.carrier.field_fast(ws.ac_node_id, f1.audio_upper_index, 0)
-            E2 = &ws.sim.signal.out_view[j]
-            zcsrgecmv(&ws.K.M, E1, N, E2, N, &z)
+            j = ws.sim.signal.field_fast(ws.ac_node_id, f1.audio_upper_index, 0)
+            Es = &ws.sim.signal.out_view[j]
+            zcsrgecmv(&ws.K.M, Ec, N, Es, N, &z)
             ws.Aij += z
             # lower sideband needs unconjugated carrier, as we compute
             # the conjugated lower sideband propagation
-            j = ws.sim.carrier.field_fast(ws.ac_node_id, f1.audio_lower_index, 0)
-            E2 = &ws.sim.signal.out_view[j]
-            zcsrgevmv(&ws.K.M, E1, N, E2, N, &z)
+            j = ws.sim.signal.field_fast(ws.ac_node_id, f1.audio_lower_index, 0)
+            Es = &ws.sim.signal.out_view[j]
+            zcsrgevmv(&ws.K.M, Ec, N, Es, N, &z)
             ws.Aij += z
     else:
         for i in range(Nf):

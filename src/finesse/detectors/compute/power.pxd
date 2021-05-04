@@ -47,6 +47,8 @@ cdef class PD2Workspace(MaskedDetectorWorkspace):
         complex_t z1
         complex_t z2
         PD2Values v
+        bint is_segmented
+        CSRMatrix K # segmentation scatter matrix
 
 cdef class PD2Values(BaseCValues):
     cdef public:
