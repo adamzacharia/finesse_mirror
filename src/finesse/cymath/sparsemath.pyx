@@ -210,7 +210,7 @@ cdef inline int zcsrgecmv(csr_matrix *M, complex *x, Py_ssize_t nx, complex *y, 
     return 0
 
 
-cdef inline int zcsrgecmv(csr_matrix *M, complex *x, Py_ssize_t nx, complex *y, Py_ssize_t ny, complex *z) nogil:
+cdef inline int zcsrgevmv(csr_matrix *M, complex *x, Py_ssize_t nx, complex *y, Py_ssize_t ny, complex *z) nogil:
     """Complex (z) valued CSR (csr) general (ge) transpose vector (v) matrix (m) vector (v) product.
 
     .. math::
