@@ -1,6 +1,5 @@
-"""
-Computes the laser power in an interferometer output or the power from an electrical signal.
-"""
+"""Computes the laser power in an interferometer output or the power from an electrical
+signal."""
 
 import logging
 import numbers
@@ -33,11 +32,15 @@ def check_is_audio(ws, f: Parameter):
         return f.value is ws.sim.model.fsig.f.value
 
 
+def get_pdtype(pdtype):
+    return getattr(pdtypes, pdtype.upper()) if isinstance(pdtype, str) else pdtype
+
+
 @float_parameter("f", "Frequency")
 @float_parameter("phase", "Phase")
 class PowerDetectorDemod1(MaskedDetector):
-    """Represents a power detector with one RF demodulation.
-    It calculates the RF beat power at a node in Watts of optical power.
+    """Represents a power detector with one RF demodulation. It calculates the RF beat
+    power at a node in Watts of optical power.
 
     If no demodulation phase is specified then this detector outputs a
     complex value `I+1j*Q`.
@@ -57,7 +60,9 @@ class PowerDetectorDemod1(MaskedDetector):
         Demodulation phase in degrees
     """
 
-    def __init__(self, name, node, f, phase=None):
+    def __init__(self, name, node, f, phase=None, pdtype=None):
+        self.pdtype = get_pdtype(pdtype)
+
         if f is None:
             raise ValueError("A demodulation frequency must be provided")
 
@@ -96,6 +101,14 @@ class PowerDetectorDemod1(MaskedDetector):
 
         # Would there be any weird situation where AC and DC homs are different?
         ws.homs = ws.sim.model_data.homs_view
+        ws.is_segmented = self.pdtype is not None
+
+        if ws.is_segmented:
+            if ws.has_mask:
+                raise NotImplementedError()
+            ws.K = pdtypes.construct_segment_beat_matrix(
+                sim.model.mode_index_map, self.pdtype, sparse_output=True
+            )
 
         if ws.is_audio_mixing:
             ws.set_output_fn(pd1_AC_output)
@@ -105,7 +118,6 @@ class PowerDetectorDemod1(MaskedDetector):
         if not ws.is_f_changing and not ws.is_audio_mixing:
             # Sidebands beating together are known apriori if frequency bins are not
             # changing, or if this is just an audio mixer.
-            ws.update_parameter_values()
             # If frequency is fixed then we just precompute the beats
             ws.update_beats()
 
@@ -117,8 +129,8 @@ class PowerDetectorDemod1(MaskedDetector):
 @float_parameter("f2", "Frequency 2")
 @float_parameter("phase2", "Phase 2")
 class PowerDetectorDemod2(MaskedDetector):
-    """Represents a power detector with two RF demodulation.
-    It calculates the RF beat power at a node in Watts of optical power.
+    """Represents a power detector with two RF demodulation. It calculates the RF beat
+    power at a node in Watts of optical power.
 
     If no demodulation phase is specified for the final demodulation
     this detector outputs a complex value `I+1j*Q` where I and Q are
@@ -207,8 +219,8 @@ class PowerDetectorDemod2(MaskedDetector):
 
 
 class PowerDetector(MaskedDetector):
-    """Represents a power detector with no RF demodulations.
-    It calculates the DC laser power at a node in Watts of optical power.
+    """Represents a power detector with no RF demodulations. It calculates the DC laser
+    power at a node in Watts of optical power.
 
     Parameters
     ----------
@@ -223,7 +235,7 @@ class PowerDetector(MaskedDetector):
         MaskedDetector.__init__(
             self, name, node, dtype=np.float64, unit="W", label="Power"
         )
-        self.pdtype = getattr(pdtypes, pdtype.upper()) if isinstance(pdtype, str) else pdtype
+        self.pdtype = get_pdtype(pdtype)
 
     def _get_workspace(self, sim):
         ws = PD0Workspace(self, sim)
@@ -234,14 +246,14 @@ class PowerDetector(MaskedDetector):
         ws.dc_node_id = sim.carrier.node_id(self.node)
 
         if ws.has_mask:
-            if self.pdtype: # not supported yet
+            if self.pdtype:  # not supported yet
                 raise NotImplementedError()
             ws.set_output_fn(pd0_DC_output_masked)
         else:
             if self.pdtype:
-                import finesse.detectors.pdtypes as pdtype
-                ws.tmp = np.zeros(ws.size, dtype=complex)
-                ws.K = pdtype.construct_segment_beat_matrix(sim.model.mode_index_map, self.pdtype)
+                ws.K = pdtypes.construct_segment_beat_matrix(
+                    sim.model.mode_index_map, self.pdtype, sparse_output=True
+                )
                 ws.set_output_fn(pd0_DC_output_segmented)
             else:
                 ws.set_output_fn(pd0_DC_output)
@@ -267,7 +279,8 @@ class PowerDetector(MaskedDetector):
 @float_parameter("phase8", "Phase 8")
 @float_parameter("phase9", "Phase 9")
 class CustomPD(PowerDetector):
-    """A custom power detector with beat coefficients describing the coupling of modes."""
+    """A custom power detector with beat coefficients describing the coupling of
+    modes."""
 
     def __init__(self, name, node, beats, **kwargs):
         PowerDetector.__init__(self, name, node, **kwargs)
@@ -284,8 +297,8 @@ class CustomPD(PowerDetector):
             self._beats_dict = beats
 
     def construct_beats(self, maxtem=None):
-        """Constructs, or re-constructs, the beat coefficients matrix
-        based on the value of `maxtem`.
+        """Constructs, or re-constructs, the beat coefficients matrix based on the value
+        of `maxtem`.
 
         The underlying generic beats dictionary passed during construction
         is used to generate the beat factor matrix. If a beats matrix was
