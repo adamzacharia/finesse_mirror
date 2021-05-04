@@ -13,7 +13,7 @@ from finesse.cymath.homs cimport in_mask, field_index
 
 from finesse.knm cimport KnmMatrix
 from finesse.cymath.sparsemath import CSRMatrix
-from finesse.cymath.sparsemath cimport zcsrgecmv
+from finesse.cymath.sparsemath cimport zcsrgecmv, zcsrgevmv
 from finesse.simulations.basematrix cimport CarrierSignalMatrixSimulation
 from finesse.frequency cimport frequency_info_t
 from finesse.detectors.workspace cimport (
@@ -202,7 +202,24 @@ cdef class PD1Workspace(MaskedDetectorWorkspace):
 
 pd1_AC_output = OutputFuncWrapper.make_from_ptr(c_pd1_AC_output)
 cdef object c_pd1_AC_output(DetectorWorkspace dws):
-    """This expects a `PD1Workspace` input"""
+    """Computes a single signal frequency demodulation of some power output.
+    This single function will handle:
+        - masks
+        - segmentation
+        - neither
+
+    Masks and segmentation are not supported at the same time.
+
+    Parameters
+    ----------
+    dws : DetectorWorkspace
+        Expects a `PD1Workspace` type
+
+    Returns
+    -------
+    value : float or complex
+        Demodulated power of signal frequency
+    """
     cdef:
         PD1Workspace ws = <PD1Workspace> dws
         frequency_info_t *f1,
@@ -214,42 +231,42 @@ cdef object c_pd1_AC_output(DetectorWorkspace dws):
         double demod_phase = (ws.phase_offset + ws.v.phase) * finesse.constants._DEG2RAD
     ws.Aij = 0
 
-    for i in range(Nf):
-        f1 = &ws.sim.carrier.optical_frequencies.frequency_info[i]
-        for k in range(ws.num_unmasked_HOMs):
-            m = ws.unmasked_mode_indices[k]
-            tmp = ws.sim.carrier.get_out_fast(ws.dc_node_id, f1.index, m)
-            ws.Aij += conj(tmp) * ws.sim.signal.get_out_fast(ws.ac_node_id, f1.audio_upper_index, m)
-            # lower sideband conjugate is modelled
-            ws.Aij += tmp * ws.sim.signal.get_out_fast(ws.ac_node_id, f1.audio_lower_index, m)
+    if ws.is_segmented:
+        for i in range(Nf):
+            f1 = &ws.sim.carrier.optical_frequencies.frequency_info[i]
+            # get indicies pointing to start of particular frequency
+            i = ws.sim.carrier.field_fast(ws.dc_node_id, f1.index, 0)
+            # Get optical carrier field vector pointers
+            E1 = &ws.sim.carrier.out_view[i]
+            # Next compute vector matrix vector to compute segmentation effects.
+            # use hermitian conjugate option to conjugate carrier to multiple with
+            # upper signal sideband
+            j = ws.sim.carrier.field_fast(ws.ac_node_id, f1.audio_upper_index, 0)
+            E2 = &ws.sim.signal.out_view[j]
+            zcsrgecmv(&ws.K.M, E1, N, E2, N, &z)
+            ws.Aij += z
+            # lower sideband needs unconjugated carrier, as we compute
+            # the conjugated lower sideband propagation
+            j = ws.sim.carrier.field_fast(ws.ac_node_id, f1.audio_lower_index, 0)
+            E2 = &ws.sim.signal.out_view[j]
+            zcsrgevmv(&ws.K.M, E1, N, E2, N, &z)
+            ws.Aij += z
+    else:
+        for i in range(Nf):
+            f1 = &ws.sim.carrier.optical_frequencies.frequency_info[i]
+            for k in range(ws.num_unmasked_HOMs):
+                m = ws.unmasked_mode_indices[k]
+                tmp = ws.sim.carrier.get_out_fast(ws.dc_node_id, f1.index, m)
+                ws.Aij += conj(tmp) * ws.sim.signal.get_out_fast(ws.ac_node_id, f1.audio_upper_index, m)
+                # lower sideband conjugate is modelled
+                ws.Aij += tmp * ws.sim.signal.get_out_fast(ws.ac_node_id, f1.audio_lower_index, m)
 
-    # Factor of two because of signal scaling
+    # Factor of two to undo 0.5 demodulation gain
     if ws.output_real:
         tmp = ws.Aij*cexp(-1j * demod_phase)
         return 2 * tmp.real * ws.sim.model_data.EPSILON0_C * 0.5
     else:
         return 2 * ws.Aij * ws.sim.model_data.EPSILON0_C * 0.5
-
-
-    # cdef:
-    #     PD0Workspace ws = <PD0Workspace> dws
-    #     Py_ssize_t i
-    #     complex_t res = 0
-    #     const complex_t[::1] E
-    #     frequency_info_t *f1
-    #     Py_ssize_t Nf = ws.sim.carrier.optical_frequencies.size
-    # for i in range(Nf):
-    #     f1 = &ws.sim.carrier.optical_frequencies.frequency_info[i]
-    #     rhs_idx = ws.sim.carrier.field_fast(ws.dc_node_id, f1.index, 0)
-    #     E = ws.sim.carrier.out_view[rhs_idx:(rhs_idx + ws.sim.model_data.num_HOMs)]
-    #     # TODO ddb, convert these into cython calls rather than numpy
-    #     # segmented Knm multiply by the array of fields
-    #     tmp = np.dot(ws.K, E)
-    #     # inner product with conjugate
-    #     res += np.vdot(tmp, E)
-    # # Only select the real part of this
-    # return res.real * ws.sim.model_data.EPSILON0_C * 0.5
-
 
 
 pd1_DC_output = OutputFuncWrapper.make_from_ptr(c_pd1_DC_output)
