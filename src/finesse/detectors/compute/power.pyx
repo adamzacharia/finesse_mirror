@@ -254,7 +254,24 @@ cdef object c_pd1_AC_output(DetectorWorkspace dws):
 
 pd1_DC_output = OutputFuncWrapper.make_from_ptr(c_pd1_DC_output)
 cdef object c_pd1_DC_output(DetectorWorkspace dws):
-    """This expects a `PD1Workspace` input"""
+    """Computes a single RF demodulation of a power output.
+    This single function will handle:
+        - masks
+        - segmentation
+        - neither
+
+    Masks and segmentation are not supported at the same time.
+
+    Parameters
+    ----------
+    dws : DetectorWorkspace
+        Expects a `PD1Workspace` type
+
+    Returns
+    -------
+    value : float or complex
+        Demodulated power
+    """
     cdef:
         PD1Workspace ws = <PD1Workspace> dws
         frequency_info_t *f1
@@ -272,14 +289,14 @@ cdef object c_pd1_DC_output(DetectorWorkspace dws):
 
     if ws.num_pre_set_beats > 0:
         if ws.is_segmented:
-
             for n in range(ws.num_pre_set_beats):
                 # Get the RHS view indices
                 i = ws.pre_set_beats[0][n]
                 j = ws.pre_set_beats[1][n]
                 E1 = &ws.sim.carrier.out_view[i]
                 E2 = &ws.sim.carrier.out_view[j]
-                # Compute vector matrix vector
+                # Compute vector matrix vector to compute
+                # segmentation effects
                 zcsrgecmv(&ws.K.M, E1, N, E2, N, &z)
                 ws.Aij += z
         else:
@@ -297,10 +314,22 @@ cdef object c_pd1_DC_output(DetectorWorkspace dws):
             for j in range(ws.sim.carrier.optical_frequencies.size):
                 f2 = &ws.sim.carrier.optical_frequencies.frequency_info[j]
                 if float_eq(f1.f - f2.f, ws.v.f):
-                    for k in range(ws.num_unmasked_HOMs):
-                        m = ws.unmasked_mode_indices[k]
-                        ws.Aij += (ws.sim.carrier.get_out_fast(ws.dc_node_id, f1.index, m) *
-                            conj(ws.sim.carrier.get_out_fast(ws.dc_node_id, f2.index, m)))
+                    if ws.is_segmented:
+                        # get indicies pointing to start of particular frequency
+                        i = ws.sim.carrier.field_fast(ws.dc_node_id, f1.index, 0)
+                        j = ws.sim.carrier.field_fast(ws.dc_node_id, f2.index, 0)
+                        # Get optical field vector pointers
+                        E1 = &ws.sim.carrier.out_view[i]
+                        E2 = &ws.sim.carrier.out_view[j]
+                        # Compute vector matrix vector to compute
+                        # segmentation effects
+                        zcsrgecmv(&ws.K.M, E1, N, E2, N, &z)
+                        ws.Aij += z
+                    else:
+                        for k in range(ws.num_unmasked_HOMs):
+                            m = ws.unmasked_mode_indices[k]
+                            ws.Aij += (ws.sim.carrier.get_out_fast(ws.dc_node_id, f1.index, m) *
+                                conj(ws.sim.carrier.get_out_fast(ws.dc_node_id, f2.index, m)))
 
     if demod_phase:
         tmp = ws.Aij*cexp(-1j * demod_phase)
