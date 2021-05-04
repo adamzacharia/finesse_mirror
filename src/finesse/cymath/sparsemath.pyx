@@ -1,4 +1,4 @@
-"""Sparse matrix math tools
+"""Sparse matrix math tools.
 """
 
 import numpy as np
@@ -11,7 +11,12 @@ cdef extern from "complex.h" nogil:
 
 
 cdef class CSRMatrix:
-    """A complex value Compressed Sparse Row (CSR) matrix
+    """A complex value Compressed Sparse Row (CSR) matrix.
+    This is a useful format for storing a sparse matrix for
+    fast matrix vector products.
+
+    This class wraps the `csr_matrix` structure which is pure C
+    and so can be passed to functions that do not need the GIL.
 
     Parameters
     ----------
@@ -40,7 +45,6 @@ cdef class CSRMatrix:
                 break
             while j < self.M.nnz and rows[j] <= i:
                 j += 1
-
 
     def __dealloc__(self):
         if self.M.row_ptr:
@@ -90,7 +94,18 @@ cdef class CSRMatrix:
         return np.asarray(y)
 
     def zcsrgecmv(self, np.ndarray x, np.ndarray y):
-        """Compute y = M @ x"""
+        """Compute the vector (hermitian conjugate) matrix vector product to compute a single complex value.
+
+        ..math:
+            z = y^{\\mathrm{H}} \\cdot M \\cdot x
+
+        Parameters
+        ----------
+        x : array
+            1D, size self.cols
+        x : array
+            1D, size self.rows
+        """
         cdef complex[::1] _x = np.ascontiguousarray(x, dtype=complex)
         cdef complex[::1] _y = np.ascontiguousarray(y, dtype=complex)
         cdef complex z
@@ -101,7 +116,7 @@ cdef class CSRMatrix:
 
 
 cdef inline int zcsrgemv(csr_matrix *M, complex *x, Py_ssize_t nx, complex *y, Py_ssize_t ny) nogil:
-    """Complex valued CSR matrix vector product.
+    """Complex (z) valued CSR (csr) general (ge) matrix (m) vector (v) product.
 
     ..math:
         y  = \\mathbf{M} x
@@ -147,10 +162,10 @@ cdef inline int zcsrgemv(csr_matrix *M, complex *x, Py_ssize_t nx, complex *y, P
 
 
 cdef inline int zcsrgecmv(csr_matrix *M, complex *x, Py_ssize_t nx, complex *y, Py_ssize_t ny, complex *z) nogil:
-    """Complex (z) valued CSR (csr) general (ge) conjugate-vector (c) matrix (m) vector (v) product.
+    """Complex (z) valued CSR (csr) general (ge) hermitiain conjugate vector (c) matrix (m) vector (v) product.
 
     ..math:
-        z = y^\\dagger \\cdot \\mathbf{M} \\cdot x
+        z = y^{\mathrm{H}} \\cdot \\mathbf{M} \\cdot x
 
     Parameters
     ----------
