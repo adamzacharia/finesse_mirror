@@ -96,7 +96,7 @@ cdef class CSRMatrix:
     def zcsrgecmv(self, np.ndarray x, np.ndarray y):
         """Compute the vector (hermitian conjugate) matrix vector product to compute a single complex value.
 
-        ..math:
+        .. math::
             z = y^{\\mathrm{H}} \\cdot M \\cdot x
 
         Parameters
@@ -118,7 +118,7 @@ cdef class CSRMatrix:
 cdef inline int zcsrgemv(csr_matrix *M, complex *x, Py_ssize_t nx, complex *y, Py_ssize_t ny) nogil:
     """Complex (z) valued CSR (csr) general (ge) matrix (m) vector (v) product.
 
-    ..math:
+    .. math::
         y  = \\mathbf{M} x
 
     Parameters
@@ -164,7 +164,7 @@ cdef inline int zcsrgemv(csr_matrix *M, complex *x, Py_ssize_t nx, complex *y, P
 cdef inline int zcsrgecmv(csr_matrix *M, complex *x, Py_ssize_t nx, complex *y, Py_ssize_t ny, complex *z) nogil:
     """Complex (z) valued CSR (csr) general (ge) hermitiain conjugate vector (c) matrix (m) vector (v) product.
 
-    ..math:
+    .. math::
         z = y^{\mathrm{H}} \\cdot \\mathbf{M} \\cdot x
 
     Parameters
