@@ -208,3 +208,52 @@ cdef inline int zcsrgecmv(csr_matrix *M, complex *x, Py_ssize_t nx, complex *y, 
         z[0] += a * conj(y[row])
         j += nr
     return 0
+
+
+cdef inline int zcsrgecmv(csr_matrix *M, complex *x, Py_ssize_t nx, complex *y, Py_ssize_t ny, complex *z) nogil:
+    """Complex (z) valued CSR (csr) general (ge) transpose vector (v) matrix (m) vector (v) product.
+
+    .. math::
+        z = y^{\mathrm{T}} \\cdot \\mathbf{M} \\cdot x
+
+    Parameters
+    ----------
+    M : csr_matrix struct
+        CSR matrix
+    x : complex*
+        Contiguous memory input vector
+    nx : integer
+        Size of x array - length of input vector, should equal cols
+    y : complex*
+        Contiguous memory input vector
+    ny : integer
+        Size of y arrays - length of intput vector, should equals rows
+    z : complex*
+        Output complex value
+
+    Returns
+    -------
+    0 on success
+    -1 on wrong vector size or M, x, or y are NULL
+    """
+    cdef Py_ssize_t i, j, nr, row
+    cdef complex a
+
+    if nx != M.cols or ny != M.rows or M == NULL or x == NULL or y == NULL or z == NULL:
+        return -1 # wrong size
+
+    z[0] = 0 # initialise output to zero
+    row = 0
+    j = 0
+    nr = 0 # number of elements in row
+
+    for row in range(M.rows):
+        nr = M.row_ptr[row+1]-M.row_ptr[row]
+        a = 0
+        # iterate over the number of elements in this row
+        for i in range(nr):
+            # multiply the matrix value by the colum
+            a += x[M.col_index[j+i]] * M.values[j+i]
+        z[0] += a * y[row]
+        j += nr
+    return 0
