@@ -23,10 +23,8 @@ from finesse.parameter import float_parameter, ParameterState, Parameter
 LOGGER = logging.getLogger(__name__)
 
 
-def check_is_audio(ws, f: Parameter):
-    if ws.sim.signal is None:
-        return False
-    elif f.state == ParameterState.Symbolic:
+def check_is_fsig(ws, f: Parameter):
+    if f.state == ParameterState.Symbolic:
         return f.value.owner is ws.sim.model.fsig
     else:
         return f.value is ws.sim.model.fsig.f.value
@@ -97,7 +95,12 @@ class PowerDetectorDemod1(MaskedDetector):
         ws.dc_node_id = sim.carrier.node_id(self.node)
         if sim.signal:
             ws.ac_node_id = sim.signal.node_id(self.node)
-            ws.is_audio_mixing = check_is_audio(ws, self.f)
+            ws.is_audio_mixing = check_is_fsig(ws, self.f)
+        else:
+            if check_is_fsig(ws, self.f):
+                raise Exception(
+                    f"Powerdetector {self} is demodulating at the signal frequency, but fsig is set to None"
+                )
 
         # Would there be any weird situation where AC and DC homs are different?
         ws.homs = ws.sim.model_data.homs_view
@@ -194,11 +197,11 @@ class PowerDetectorDemod2(MaskedDetector):
 
         if sim.signal:
             ws.ac_node_id = sim.signal.node_id(self.node)
-            if check_is_audio(ws, self.f1):
+            if check_is_fsig(ws, self.f1):
                 raise Exception(
                     f"pd2 {self.name} f1 cannot be an audio frequency, use f2 for audio demodulation"
                 )
-            ws.is_audio_mixing = check_is_audio(ws, self.f2)
+            ws.is_audio_mixing = check_is_fsig(ws, self.f2)
 
         # Would there be any weird situation where AC and DC homs are different?
         ws.homs = ws.sim.model_data.homs_view
