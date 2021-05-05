@@ -22,6 +22,9 @@ def test_expression_fuzzing(fuzz_value_parse_compare, value):
         # There are infinitely many zero division errors so we catch them before the
         # general catch-all exception below.
         assume(False)
+    except OverflowError:
+        # Nothing we can do about this.
+        assume(False)
     except Exception as e:
         if str(e) in ALLOWED_ERRORS:
             assume(False)
