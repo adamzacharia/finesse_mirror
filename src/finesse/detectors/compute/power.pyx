@@ -1,6 +1,5 @@
 #cython: boundscheck=False, wraparound=False, initializedcheck=False
 
-cimport scipy.linalg.cython_blas as blas
 cimport numpy as np
 import numpy as np
 import cython
