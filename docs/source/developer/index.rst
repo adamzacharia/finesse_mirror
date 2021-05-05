@@ -8,6 +8,7 @@ Developer guide
     codeguide/index
     packaging
     documenting
+    extensions
     code_style
     testing/index
     debugging
