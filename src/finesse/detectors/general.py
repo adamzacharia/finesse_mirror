@@ -1,6 +1,4 @@
-"""
-Top-level objects which specific detectors should inherit from.
-"""
+"""Top-level objects which specific detectors should inherit from."""
 
 from abc import ABC
 
@@ -22,8 +20,9 @@ class Detector(ABC, ModelElement):
     name : str
         Name of newly created detector.
 
-    node : :class:`.Node`
-        Node to read output from.
+    node : :class:`.Node` or :class:`.Port`
+        Node to read output from. If a port is given, it must have one node, so that
+        is is unambiguous which node to use.
 
     dtype : type, optional
         The numpy datatype for which this output result will be stored in.
@@ -52,7 +51,10 @@ class Detector(ABC, ModelElement):
                 "Expected argument 'node' to be None or of type Node but "
                 f"got argument of type {type(node)}"
             )
-            raise TypeError(msg)
+            try:  # try and grab a node
+                node = node.nodes[0]
+            except Exception:
+                raise TypeError(msg)
 
         if node:
             node.used_in_detector_output.append(self)
@@ -73,9 +75,8 @@ class Detector(ABC, ModelElement):
 
     @property
     def needs_fields(self):
-        """Flag indicating whether the detector requires light fields (i.e. solving
-        of the interferometer matrix).
-        """
+        """Flag indicating whether the detector requires light fields (i.e. solving of
+        the interferometer matrix)."""
         return self.__output_information.needs_fields
 
     @property
@@ -100,8 +101,8 @@ class Detector(ABC, ModelElement):
         return self.__output_information.dtype_shape
 
     def _update_dtype_shape(self, shape):
-        """Only to be used internally by detectors like Cameras
-        for updating the shape if resolution is changed."""
+        """Only to be used internally by detectors like Cameras for updating the shape
+        if resolution is changed."""
         self.__output_information._update_dtype_shape(shape)
 
     @property
@@ -127,11 +128,10 @@ class Detector(ABC, ModelElement):
 class MaskedDetector(Detector, ABC):
     """An abstract class from which detector types which can have mode masks derive.
 
-    Any detector object which calculates quantities involving loops over the
-    modes of a model should inherit from this --- allowing masks to be applied
-    to mode patterns via the methods of this class. Examples of detectors which
-    should derive from `MaskedDetector` are power-detectors, amplitude-detectors
-    and cameras.
+    Any detector object which calculates quantities involving loops over the modes of a
+    model should inherit from this --- allowing masks to be applied to mode patterns via
+    the methods of this class. Examples of detectors which should derive from
+    `MaskedDetector` are power-detectors, amplitude-detectors and cameras.
     """
 
     def __init__(self, *args, **kwargs):
@@ -145,15 +145,14 @@ class MaskedDetector(Detector, ABC):
     def has_mask(self):
         """Whether the detector has a mask applied to it.
 
-        Simply checks to see if the :attr:`.MaskedDetector.mask`
-        length is non-zero.
+        Simply checks to see if the :attr:`.MaskedDetector.mask` length is non-zero.
         """
         return len(self.mask)
 
     @property
     def mask(self):
-        """An array of HOMs to mask from the output. Any contributions from these
-        modes will be zeroed when calculating the detector output.
+        """An array of HOMs to mask from the output. Any contributions from these modes
+        will be zeroed when calculating the detector output.
 
         :getter: Returns the array of masked indices.
         :setter: Sets the masked indices. See :meth:`.MaskedDetector.select_mask` for

@@ -11,6 +11,8 @@ from finesse.cymath.math cimport sqrt, sin, cos, float_eq
 from finesse.cymath.homs cimport in_mask, field_index
 
 from finesse.knm cimport KnmMatrix
+from finesse.cymath.sparsemath import CSRMatrix
+from finesse.cymath.sparsemath cimport zcsrgecmv, zcsrgevmv
 from finesse.simulations.basematrix cimport CarrierSignalMatrixSimulation
 from finesse.frequency cimport frequency_info_t
 from finesse.detectors.workspace cimport (
@@ -51,9 +53,7 @@ cdef class PD0Workspace(MaskedDetectorWorkspace):
         int dc_node_id
         Py_ssize_t rhs_index
         Py_ssize_t size
-        const complex_t[:,::1] K
-        np.ndarray tmp
-
+        CSRMatrix K
 
 pd0_DC_output = OutputFuncWrapper.make_from_ptr(c_pd0_DC_output)
 cdef c_pd0_DC_output(DetectorWorkspace dws):
@@ -73,8 +73,8 @@ pd0_DC_output_segmented = OutputFuncWrapper.make_from_ptr(c_pd0_DC_output_segmen
 cdef c_pd0_DC_output_segmented(DetectorWorkspace dws):
     """This expects a `PD0Workspace` input. Fast computation of DC power at a node
     with segmentation assumed in the photodiode. Where :math:`E` is the vector of
-    complex fields, and :math:`K` is a Knm matrix describing the segementation of
-    a detector, the output is:
+    complex fields, and :math:`K` is a modal scattering Knm matrix describing the
+    segmentation of a detector, the output is:
     .. math::
         E^{\ast} \cdot (K \cdot E)
     """
@@ -82,17 +82,19 @@ cdef c_pd0_DC_output_segmented(DetectorWorkspace dws):
         PD0Workspace ws = <PD0Workspace> dws
         Py_ssize_t i
         complex_t res = 0
-        const complex_t[::1] E
+        complex_t z = 0
+        const complex_t* E
         frequency_info_t *f1
         Py_ssize_t Nf = ws.sim.carrier.optical_frequencies.size
+        Py_ssize_t N = ws.sim.model_data.num_HOMs
+
     for i in range(Nf):
         f1 = &ws.sim.carrier.optical_frequencies.frequency_info[i]
         rhs_idx = ws.sim.carrier.field_fast(ws.dc_node_id, f1.index, 0)
-        E = ws.sim.carrier.out_view[rhs_idx:(rhs_idx + ws.sim.model_data.num_HOMs)]
-        # segmented Knm multiply by the array of fields
-        tmp = np.dot(ws.K, E)
-        # inner product with conjugate
-        res += np.vdot(tmp, E)
+        E = &ws.sim.carrier.out_view[rhs_idx]
+        # Compute vector matrix vector
+        zcsrgecmv(&ws.K.M, E, N, E, N, &z)
+        res += z
     # Only select the real part of this
     return res.real * ws.sim.model_data.EPSILON0_C * 0.5
 
@@ -148,6 +150,7 @@ cdef class PD1Workspace(MaskedDetectorWorkspace):
             Py_ssize_t i, j, n, prev_num_beats
             Py_ssize_t Nf = self.sim.carrier.optical_frequencies.size
 
+        self.update_parameter_values() # update values we might need
         prev_num_beats = self.num_pre_set_beats
 
         for i in range(Nf):
@@ -167,20 +170,20 @@ cdef class PD1Workspace(MaskedDetectorWorkspace):
                 self.pre_set_beats[0] = <Py_ssize_t*>realloc(
                     self.pre_set_beats[0],
                     self.num_pre_set_beats
-                    )
+                )
                 self.pre_set_beats[1] = <Py_ssize_t*>realloc(
                     self.pre_set_beats[1],
                     self.num_pre_set_beats
-                    )
+                )
             else:
                 self.pre_set_beats[0] = <Py_ssize_t*>calloc(
                     self.num_pre_set_beats,
                     sizeof(Py_ssize_t)
-                    )
+                )
                 self.pre_set_beats[1] = <Py_ssize_t*>calloc(
                     self.num_pre_set_beats,
                     sizeof(Py_ssize_t)
-                    )
+                )
 
             for n in range(self.num_pre_set_beats):
                 self.pre_set_beats[0][n] = beats[n][0]
@@ -198,28 +201,68 @@ cdef class PD1Workspace(MaskedDetectorWorkspace):
 
 pd1_AC_output = OutputFuncWrapper.make_from_ptr(c_pd1_AC_output)
 cdef object c_pd1_AC_output(DetectorWorkspace dws):
-    """This expects a `PD1Workspace` input"""
+    """Computes a single signal frequency demodulation of some power output.
+    This single function will handle:
+        - masks
+        - segmentation
+        - neither
+
+    Masks and segmentation are not supported at the same time.
+
+    Parameters
+    ----------
+    dws : DetectorWorkspace
+        Expects a `PD1Workspace` type
+
+    Returns
+    -------
+    value : float or complex
+        Demodulated power of signal frequency
+    """
     cdef:
         PD1Workspace ws = <PD1Workspace> dws
         frequency_info_t *f1,
         frequency_info_t *f2
         Py_ssize_t i, j, k
         Py_ssize_t m # mode index
-        complex_t tmp
+        complex_t tmp, z
+        complex_t *Ec
+        complex_t *Es
         Py_ssize_t Nf = ws.sim.carrier.optical_frequencies.size
+        Py_ssize_t N = ws.sim.model_data.num_HOMs
         double demod_phase = (ws.phase_offset + ws.v.phase) * finesse.constants._DEG2RAD
     ws.Aij = 0
+    if ws.is_segmented:
+        for i in range(Nf):
+            f1 = &ws.sim.carrier.optical_frequencies.frequency_info[i]
+            # get indicies pointing to start of particular frequency
+            i = ws.sim.carrier.field_fast(ws.dc_node_id, f1.index, 0)
+            # Get optical carrier field vector pointers
+            Ec = &ws.sim.carrier.out_view[i]
+            # Next compute vector matrix vector to compute segmentation effects.
+            # use hermitian conjugate option to conjugate carrier to multiple with
+            # upper signal sideband
+            j = ws.sim.signal.field_fast(ws.ac_node_id, f1.audio_upper_index, 0)
+            Es = &ws.sim.signal.out_view[j]
+            zcsrgecmv(&ws.K.M, Ec, N, Es, N, &z)
+            ws.Aij += z
+            # lower sideband needs unconjugated carrier, as we compute
+            # the conjugated lower sideband propagation
+            j = ws.sim.signal.field_fast(ws.ac_node_id, f1.audio_lower_index, 0)
+            Es = &ws.sim.signal.out_view[j]
+            zcsrgevmv(&ws.K.M, Ec, N, Es, N, &z)
+            ws.Aij += z
+    else:
+        for i in range(Nf):
+            f1 = &ws.sim.carrier.optical_frequencies.frequency_info[i]
+            for k in range(ws.num_unmasked_HOMs):
+                m = ws.unmasked_mode_indices[k]
+                tmp = ws.sim.carrier.get_out_fast(ws.dc_node_id, f1.index, m)
+                ws.Aij += conj(tmp) * ws.sim.signal.get_out_fast(ws.ac_node_id, f1.audio_upper_index, m)
+                # lower sideband conjugate is modelled
+                ws.Aij += tmp * ws.sim.signal.get_out_fast(ws.ac_node_id, f1.audio_lower_index, m)
 
-    for i in range(Nf):
-        f1 = &ws.sim.carrier.optical_frequencies.frequency_info[i]
-        for k in range(ws.num_unmasked_HOMs):
-            m = ws.unmasked_mode_indices[k]
-            tmp = ws.sim.carrier.get_out_fast(ws.dc_node_id, f1.index, m)
-            ws.Aij += conj(tmp) * ws.sim.signal.get_out_fast(ws.ac_node_id, f1.audio_upper_index, m)
-            # lower sideband conjugate is modelled
-            ws.Aij += tmp * ws.sim.signal.get_out_fast(ws.ac_node_id, f1.audio_lower_index, m)
-
-    # Factor of two because of signal scaling
+    # Factor of two to undo 0.5 demodulation gain
     if ws.output_real:
         tmp = ws.Aij*cexp(-1j * demod_phase)
         return 2 * tmp.real * ws.sim.model_data.EPSILON0_C * 0.5
@@ -229,27 +272,59 @@ cdef object c_pd1_AC_output(DetectorWorkspace dws):
 
 pd1_DC_output = OutputFuncWrapper.make_from_ptr(c_pd1_DC_output)
 cdef object c_pd1_DC_output(DetectorWorkspace dws):
-    """This expects a `PD1Workspace` input"""
+    """Computes a single RF demodulation of a power output.
+    This single function will handle:
+        - masks
+        - segmentation
+        - neither
+
+    Masks and segmentation are not supported at the same time.
+
+    Parameters
+    ----------
+    dws : DetectorWorkspace
+        Expects a `PD1Workspace` type
+
+    Returns
+    -------
+    value : float or complex
+        Demodulated power
+    """
     cdef:
         PD1Workspace ws = <PD1Workspace> dws
         frequency_info_t *f1
         frequency_info_t *f2
         Py_ssize_t i, j, k, n
+        Py_ssize_t N = ws.sim.model_data.num_HOMs
         Py_ssize_t m # mode index
-        complex_t tmp
+        complex_t tmp, z
+        complex_t* E1
+        complex_t* E2
         Py_ssize_t Nf = ws.sim.carrier.optical_frequencies.size
         double demod_phase = (ws.phase_offset + ws.v.phase) * finesse.constants._DEG2RAD
 
     ws.Aij = 0
 
     if ws.num_pre_set_beats > 0:
-        for n in range(ws.num_pre_set_beats):
-            # Get the RHS view indices
-            i = ws.pre_set_beats[0][n]
-            j = ws.pre_set_beats[1][n]
-            for k in range(ws.num_unmasked_HOMs):
-                m = ws.unmasked_mode_indices[k]
-                ws.Aij += ws.sim.carrier.out_view[i+m] * conj(ws.sim.carrier.out_view[j+m])
+        if ws.is_segmented:
+            for n in range(ws.num_pre_set_beats):
+                # Get the RHS view indices
+                i = ws.pre_set_beats[0][n]
+                j = ws.pre_set_beats[1][n]
+                E1 = &ws.sim.carrier.out_view[i]
+                E2 = &ws.sim.carrier.out_view[j]
+                # Compute vector matrix vector to compute
+                # segmentation effects
+                zcsrgecmv(&ws.K.M, E1, N, E2, N, &z)
+                ws.Aij += z
+        else:
+            for n in range(ws.num_pre_set_beats):
+                # Get the RHS view indices
+                i = ws.pre_set_beats[0][n]
+                j = ws.pre_set_beats[1][n]
+                for k in range(ws.num_unmasked_HOMs):
+                    m = ws.unmasked_mode_indices[k]
+                    ws.Aij += ws.sim.carrier.out_view[i+m] * conj(ws.sim.carrier.out_view[j+m])
     else:
         # Do dumb thing and check everything if we have/can not optimise
         for i in range(ws.sim.carrier.optical_frequencies.size):
@@ -257,10 +332,22 @@ cdef object c_pd1_DC_output(DetectorWorkspace dws):
             for j in range(ws.sim.carrier.optical_frequencies.size):
                 f2 = &ws.sim.carrier.optical_frequencies.frequency_info[j]
                 if float_eq(f1.f - f2.f, ws.v.f):
-                    for k in range(ws.num_unmasked_HOMs):
-                        m = ws.unmasked_mode_indices[k]
-                        ws.Aij += (ws.sim.carrier.get_out_fast(ws.dc_node_id, f1.index, m) *
-                            conj(ws.sim.carrier.get_out_fast(ws.dc_node_id, f2.index, m)))
+                    if ws.is_segmented:
+                        # get indicies pointing to start of particular frequency
+                        i = ws.sim.carrier.field_fast(ws.dc_node_id, f1.index, 0)
+                        j = ws.sim.carrier.field_fast(ws.dc_node_id, f2.index, 0)
+                        # Get optical field vector pointers
+                        E1 = &ws.sim.carrier.out_view[i]
+                        E2 = &ws.sim.carrier.out_view[j]
+                        # Compute vector matrix vector to compute
+                        # segmentation effects
+                        zcsrgecmv(&ws.K.M, E1, N, E2, N, &z)
+                        ws.Aij += z
+                    else:
+                        for k in range(ws.num_unmasked_HOMs):
+                            m = ws.unmasked_mode_indices[k]
+                            ws.Aij += (ws.sim.carrier.get_out_fast(ws.dc_node_id, f1.index, m) *
+                                conj(ws.sim.carrier.get_out_fast(ws.dc_node_id, f2.index, m)))
 
     if demod_phase:
         tmp = ws.Aij*cexp(-1j * demod_phase)
@@ -273,7 +360,9 @@ cdef object c_pd1_DC_output(DetectorWorkspace dws):
         return tmp * ws.sim.model_data.EPSILON0_C * 0.5
 
 
+
 ### PD2 workspace & output funcs ###
+
 
 cdef class PD2Values(BaseCValues):
     def __init__(self):

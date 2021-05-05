@@ -10,3 +10,4 @@ Higher-order spatial modes
     cavity_eigenmode
     beam_tracing
     coupling
+    segemented_photodiodes
