@@ -12,13 +12,13 @@ from .....util import dedent_multiline, escape_full
             dedent_multiline(
                 """
                 m m1
-                pd pd1 m1.p1
+                pd pd1 m1
                 """
             ),
-            "\nline 2: invalid type for 'pd' argument 'node': expected node, got port\n"
+            "\nline 2: invalid type for 'pd' argument 'node': expected node, got Mirror\n"
             "   1: m m1\n"
-            "-->2: pd pd1 m1.p1\n"
-            "             ^^^^^\n"
+            "-->2: pd pd1 m1\n"
+            "             ^^\n"
             "Syntax: pd name node pdtype=none",
             id="pd-node-as-port",
         ),
@@ -26,13 +26,13 @@ from .....util import dedent_multiline, escape_full
             dedent_multiline(
                 """
                 m m1
-                pd pd1 "m1.p1"
+                pd pd1 "m1.p1.o"
                 """
             ),
             "\nline 2: invalid type for 'pd' argument 'node': expected node, got string\n"
             "   1: m m1\n"
-            '-->2: pd pd1 "m1.p1"\n'
-            "             ^^^^^^^\n"
+            '-->2: pd pd1 "m1.p1.o"\n'
+            "             ^^^^^^^^^\n"
             "Syntax: pd name node pdtype=none",
             id="pd-node-as-string",
         ),

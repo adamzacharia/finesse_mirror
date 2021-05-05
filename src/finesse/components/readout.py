@@ -6,7 +6,7 @@ a physical point in a configuration.
 import numpy as np
 import types
 import finesse
-import finesse.detectors._pdtypes as pdtypes
+#import finesse.detectors.pdtypes as pdtypes
 from finesse.components.general import Connector, borrows_nodes
 from finesse.components.node import NodeDirection, NodeType, Port
 from finesse.components.workspace import ConnectorWorkspace

@@ -1,5 +1,5 @@
 from finesse.cymath cimport complex_t
-
+from finesse.cymath.sparsemath cimport CSRMatrix
 from finesse.detectors.workspace cimport (
         DetectorWorkspace,
         MaskedDetectorWorkspace,
@@ -17,6 +17,8 @@ cdef class PD1Workspace(MaskedDetectorWorkspace):
         bint is_audio_mixing
         complex_t Aij
         PD1Values v
+        bint is_segmented
+        CSRMatrix K # segmentation scatter matrix
     cdef:
         double phase_offset
         Py_ssize_t num_pre_set_beats
@@ -45,6 +47,8 @@ cdef class PD2Workspace(MaskedDetectorWorkspace):
         complex_t z1
         complex_t z2
         PD2Values v
+        bint is_segmented
+        CSRMatrix K # segmentation scatter matrix
 
 cdef class PD2Values(BaseCValues):
     cdef public:

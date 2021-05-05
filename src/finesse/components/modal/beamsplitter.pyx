@@ -759,13 +759,13 @@ cdef void single_yaw_mechanical_frequency_signal_calc (
             (<SubCCSView>conn.yaw_P1o[yaw_freq_idx][freq.index]).fill_prop_za_zm (
                 # factor of 2 because misalignment is 2 * x/ybeta, but 0.5 factor from upper/lower SB gain
                 (<SubCCSView>car_conn.P2i_P1o[carrier_index]), 0,
-                -2/2*ws.nr1 * wx1o * a1_2_o_factor * phase_shift,
+                2/2*ws.nr1 * wx1o * a1_2_o_factor * phase_shift,
                 ws.K_yaw_sig.data_view, False
             )
             # Transmission
             (<SubCCSView>conn.yaw_P1o[yaw_freq_idx][freq.index]).fill_prop_za_zm (
                 (<SubCCSView>car_conn.P3i_P1o[carrier_index]), 0,
-                -0.5 * (ws.nr1 - ws.nr2) * wx1o * a1_2_o_factor,
+                0.5 * (ws.nr1 - ws.nr2) * wx1o * a1_2_o_factor,
                 ws.K_yaw_sig.data_view, True
             )
 
@@ -775,13 +775,13 @@ cdef void single_yaw_mechanical_frequency_signal_calc (
             (<SubCCSView>conn.yaw_P2o[yaw_freq_idx][freq.index]).fill_prop_za_zm (
                 # factor of 2 because misalignment is 2 * x/ybeta, but 0.5 factor from upper/lower SB gain
                 (<SubCCSView>car_conn.P1i_P2o[carrier_index]), 0,
-                -2/2*ws.nr1 * wx2o * a1_2_o_factor * phase_shift,
+                2/2*ws.nr1 * wx2o * a1_2_o_factor * phase_shift,
                 ws.K_yaw_sig.data_view, False
             )
             # Transmission
             (<SubCCSView>conn.yaw_P2o[yaw_freq_idx][freq.index]).fill_prop_za_zm (
                 (<SubCCSView>car_conn.P1i_P2o[carrier_index]), 0,
-                -0.5 * (ws.nr1 - ws.nr2) * wx2o * a1_2_o_factor,
+                0.5 * (ws.nr1 - ws.nr2) * wx2o * a1_2_o_factor,
                 ws.K_yaw_sig.data_view, True
             )
 
@@ -791,13 +791,13 @@ cdef void single_yaw_mechanical_frequency_signal_calc (
             (<SubCCSView>conn.yaw_P3o[yaw_freq_idx][freq.index]).fill_prop_za_zm (
                 # factor of 2 because misalignment is 2 * x/ybeta, but 0.5 factor from upper/lower SB gain
                 (<SubCCSView>car_conn.P4i_P3o[carrier_index]), 0,
-                -2/2*ws.nr2 * wx3o * a2_2_o_factor * conj(phase_shift),
+                2/2*ws.nr2 * wx3o * a2_2_o_factor * conj(phase_shift),
                 ws.K_yaw_sig.data_view, False
             )
             # Transmission coupling
             (<SubCCSView>conn.yaw_P3o[yaw_freq_idx][freq.index]).fill_prop_za_zm (
                 (<SubCCSView>car_conn.P1i_P3o[carrier_index]), 0,
-                -0.5 * (ws.nr1 - ws.nr2) * wx3o * a2_2_o_factor,
+                0.5 * (ws.nr1 - ws.nr2) * wx3o * a2_2_o_factor,
                 ws.K_yaw_sig.data_view, True
             )
 

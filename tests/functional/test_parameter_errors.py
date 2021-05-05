@@ -21,12 +21,6 @@ def test_type_error(model):
     ):
         model.add(PowerDetector("pd", laser))
 
-    with pytest.raises(
-        ContextualTypeError,
-        match=escape_full("\nnode: invalid type (expected 'Node', got 'Port')"),
-    ):
-        model.add(PowerDetector("pd", laser.p1))
-
 
 def test_value_error(model):
     laser = Laser("l1")

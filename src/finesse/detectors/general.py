@@ -21,8 +21,9 @@ class Detector(ABC, ModelElement):
     name : str
         Name of newly created detector.
 
-    node : :class:`.Node`
-        Node to read output from.
+    node : :class:`.Node` or :class:`.Port`
+        Node to read output from. If a port is given, it must have one node, so that
+        is is unambiguous which node to use.
 
     dtype : type, optional
         The numpy datatype for which this output result will be stored in.
@@ -47,7 +48,10 @@ class Detector(ABC, ModelElement):
         ModelElement.__init__(self, name)
 
         if not isinstance(node, (Node, type(None))):
-            raise ContextualTypeError("node", node, allowed_types=(Node,))
+            try:  # try and grab a node
+                node = node.nodes[0]
+            except Exception:
+                raise ContextualTypeError("node", node, allowed_types=(Node,))
 
         if node:
             node.used_in_detector_output.append(self)
