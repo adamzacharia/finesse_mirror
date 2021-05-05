@@ -40,6 +40,7 @@ from finesse.exceptions import (
     ComponentNotConnected,
     BeamTraceException,
     ModelAttributeError,
+    ContextualMultiValueError,
 )
 from finesse.freeze import canFreeze, Freezable
 from finesse.gaussian import BeamParam, transform_beam_param
@@ -737,7 +738,12 @@ class Model:
                         f"modes argument of {modes}"
                     )
 
-                self.__homs = make_modes(modes, maxtem)
+                try:
+                    self.__homs = make_modes(modes, maxtem)
+                except ContextualMultiValueError as e:
+                    # Rewrite params.
+                    e.params["modes"] = e.params.pop("select")
+                    raise
         else:  # iterable of mode indices
             self.__homs = make_modes(modes)
 

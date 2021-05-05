@@ -1,11 +1,11 @@
-"""
-Functions for manipulating Higher Order Modes.
-"""
+"""Functions for manipulating Higher Order Modes."""
 
 import logging
 import numbers
 
 import numpy as np
+
+from ..exceptions import ContextualMultiValueError
 
 
 LOGGER = logging.getLogger(__name__)
@@ -64,12 +64,14 @@ def make_modes(select=None, maxtem=None):
 
     >>> make_modes(["00", "11", "22"])
     array([[0, 0], [1, 1], [2, 2]], dtype=int32)
-
     """
     if select is None and maxtem is None:
-        raise ValueError(
-            f"Error in make_modes:\n"
-            f"    arguments select and maxtem cannot both be None"
+        raise ContextualMultiValueError(
+            {
+                "select": ContextualMultiValueError.empty,
+                "maxtem": ContextualMultiValueError.empty,
+            },
+            "cannot both be empty",
         )
 
     if select is None:
@@ -188,8 +190,8 @@ def _make_sagittal_modes(maxtem):
 
 
 def insert_modes(modes, new_modes):
-    """Inserts the mode indices in `new_modes` into the `modes` array
-    at the correct (sorted) position(s).
+    """Inserts the mode indices in `new_modes` into the `modes` array at the correct
+    (sorted) position(s).
 
     Parameters
     ----------
@@ -224,7 +226,6 @@ def insert_modes(modes, new_modes):
     array([[0, 0], [0, 2], [2, 0]], dtype=int32)
     >>> insert_modes(modes, ["11", "32"])
     array([[0, 0], [0, 2], [1, 1], [2, 0], [3, 2]], dtype=int32)
-
     """
     if not hasattr(new_modes, "__getitem__"):
         raise ValueError(

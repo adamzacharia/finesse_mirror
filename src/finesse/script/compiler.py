@@ -27,6 +27,9 @@ from ..exceptions import (
     ModelAttributeError,
     ModelParameterDefaultValueError,
     ModelParameterSelfReferenceError,
+    ContextualTypeError,
+    ContextualValueError,
+    ContextualMultiValueError,
 )
 from . import syntax
 from .graph import KatGraph, KatNodeType, KatEdgeType
@@ -72,7 +75,7 @@ def _argument_signature_parameter(argument_node, adapter, graph):
         # It's a keyword argument: just look up the key.
         return parameters[key_token.value]
 
-    # It's maybe a positional argument: look up the correct index.
+    # It's probably a positional argument: look up the correct index.
     try:
         return list(parameters.values())[graph.argument_node_order(argument_node)]
     except IndexError as e:
@@ -83,13 +86,32 @@ def _argument_signature_parameter(argument_node, adapter, graph):
         ) from e
 
 
-def _find_duplicate_arg_items(duplicate_name, statement_node, adapter, graph):
+def _argument_paths_by_name(name, statement_node, adapter, graph):
+    signature = adapter.call_signature(exclude_name=True)
+    for index, parameter in enumerate(signature.parameters.values()):
+        if parameter.name == name:
+            yield graph.item_node_name(index, statement_node)
+
+
+def _argument_productions_by_name(name, statement_node, adapter, graph):
+    for path in _argument_paths_by_name(name, statement_node, adapter, graph):
+        yield _production(path, graph)
+
+
+def _argument_production_by_name(name, statement_node, adapter, graph):
+    try:
+        return next(_argument_productions_by_name(name, statement_node, adapter, graph))
+    except StopIteration:
+        raise ValueError(f"argument '{name}' not found")
+
+
+def _duplicate_arg_items(duplicate_name, statement_node, adapter, graph):
     """Get duplicate arguments with name `duplicate_name` in the arguments corresponding
     to `statement_node` and `adapter` in `graph`.
 
-    Yields
-    ------
-    :class:`.TokenContainer`
+    This differs from e.g. :func:`_argument_productions_by_name` in that it finds
+    arguments that aren't necessarily compatible with the signature defined in
+    `adapter`, and can therefore be used in some error handling.
     """
     for node in graph.sorted_dependent_argument_nodes(statement_node):
         arg_item = _production(node, graph)
@@ -426,8 +448,8 @@ class KatCompiler:
                         [token] for tokens in dupetokens for token in tokens
                     ]
                     raise KatDirectiveError(
-                        directive,
                         msg,
+                        directive,
                         self.script,
                         error_tokens,
                         self.spec,
@@ -623,8 +645,8 @@ class KatCompiler:
                 value = adapter.compile(args, kwargs)
             except Exception as e:
                 raise KatDirectiveBuildError(
-                    data["token"].value,
                     e,
+                    data["token"].value,
                     self.script,
                     node,
                     adapter,
@@ -667,8 +689,8 @@ class KatCompiler:
                         value = adapter.compile(args, kwargs)
                     except Exception as e:
                         raise KatDirectiveBuildError(
-                            data["token"].value,
                             e,
+                            data["token"].value,
                             self.script,
                             node,
                             adapter,
@@ -695,8 +717,8 @@ class KatCompiler:
                     adapter.apply(model, item)
                 except Exception as e:
                     raise KatDirectiveBuildError(
-                        directive,
                         e,
+                        directive,
                         self.script,
                         argument_node,
                         adapter,
@@ -891,7 +913,7 @@ class KatDirectiveError(KatScriptError):
     """Error compiling a directive (either resolving or building)."""
 
     def __init__(
-        self, directive, error, script, error_items, spec, add_syntax_hint=False
+        self, error, directive, script, error_items, spec, add_syntax_hint=False
     ):
         extra = None
         if add_syntax_hint:
@@ -905,104 +927,181 @@ class KatDirectiveBuildError(KatDirectiveError):
     """Error during the building of a directive (i.e. the call to the Finesse Python
     object)."""
 
-    def __init__(self, directive, error, script, statement_node, adapter, graph, spec):
-        data = graph.nodes[statement_node]
+    def __init__(self, error, directive, script, statement_node, adapter, graph, spec):
+        if error:
+            # Rewrite the error message to provide additional context to the user about
+            # what went wrong.
+            error, error_items, add_syntax_hint = self._rewrite(
+                error, directive, script, statement_node, adapter, graph, spec
+            )
+        else:
+            # Mark the whole line as the cause of the error.
+            error_items = [[_production(statement_node, graph)]]
+            add_syntax_hint = False
+
+        super().__init__(
+            error, directive, script, error_items, spec, add_syntax_hint=add_syntax_hint
+        )
+
+    @singledispatchmethod
+    def _rewrite(self, error, directive, script, statement_node, adapter, graph, spec):
+        # This performs the default rewrite behaviour when no matching type is found in
+        # the dispatch.
+
         # By default, mark the whole line as the cause of the error.
         error_items = [[_production(statement_node, graph)]]
 
-        # It doesn't make sense to show a syntax hint for all errors.
-        add_syntax_hint = False
+        return str(error), error_items, False
 
-        if error:
-            # Convert exception to string if necessary.
-            error = str(error)
+    @_rewrite.register(TypeError)
+    def _(self, error, directive, script, statement_node, adapter, graph, spec):
+        data = graph.nodes[statement_node]
 
-            # Replace the called Finesse Python API function name, if present, with the
-            # directive name.
-            error = re.sub(r"(\<lambda\>|\w+)\(\)", f"'{directive}'", error)
+        # Replace the called Finesse Python API function name, if present, with the
+        # directive name.
+        msg = re.sub(r"(\<lambda\>|\w+)\(\)", f"'{directive}'", str(error))
 
-            # Handle specific error messages.
-            if matches := re.search(r"unexpected keyword argument '(\w+)'", error):
+        # Match specific error messages.
+        if matches := re.search(r"unexpected keyword argument '(\w+)'", msg):
 
-                def keyfunc(_, data):
-                    try:
-                        return data["key_token"].value == matches.group(1)
-                    except KeyError:
-                        return False
+            def keyfunc(_, nodedata):
+                try:
+                    return nodedata["key_token"].value == matches.group(1)
+                except KeyError:
+                    return False
 
-                kwarg_node = next(graph.filter_argument_nodes(statement_node, keyfunc))
-                # Mark the matching kwarg key in the error.
-                item = _production(kwarg_node, graph)
-                error_items = [[item.key]]
+            kwarg_node = next(graph.filter_argument_nodes(statement_node, keyfunc))
+            # Mark the matching kwarg key in the error.
+            item = _production(kwarg_node, graph)
+            error_items = [[item.key]]
+        elif matches := re.search(
+            r"missing (\d+) required positional arguments?:", msg
+        ):
+            # Add a marker at the end of the arguments.
+            item = _production(statement_node, graph)
+            error_items = [[item.missing_argument_meta_token()]]
+        elif matches := re.search(
+            r"takes (\d+) positional arguments but (\d+) were given", msg
+        ):
+            # Fix the number of arguments.
+            has_name = "name_token" in data
+            params = adapter.call_signature_positional_args(exclude_name=has_name)
+            nsub = int(matches.group(1)) - len(params)
+            assert nsub > 0
+            nnew = [int(n) - nsub for n in matches.groups()]
+            nmax = nnew[0]
 
-                add_syntax_hint = True
-            elif matches := re.search(
-                r"missing (\d+) required positional arguments?:", error
-            ):
-                # Add a marker at the end of the arguments.
-                item = _production(statement_node, graph)
-                error_items = [[item.missing_argument_meta_token()]]
+            msg = (
+                f"'{directive}' takes {nnew[0]} positional arguments but {nnew[1]} "
+                f"were given"
+            )
 
-                add_syntax_hint = True
-            elif matches := re.search(
-                r"takes (\d+) positional arguments but (\d+) were given", error
-            ):
-                # Fix the number of arguments.
-                has_name = "name_token" in data
-                params = adapter.call_signature_positional_args(exclude_name=has_name)
-                nsub = int(matches.group(1)) - len(params)
-                assert nsub > 0
-                nnew = [int(n) - nsub for n in matches.groups()]
-                nmax = nnew[0]
+            # Mark the extra arguments.
+            arguments = graph.sorted_dependent_argument_nodes(statement_node)
+            error_items = [[_production(node, graph)] for node in arguments[nmax:]]
+        elif matches := re.search(
+            r"takes from (\d+) to (\d+) positional arguments but (\d+) were given", msg,
+        ):
+            # Fix the number of arguments.
+            has_name = "name_token" in data
+            params = adapter.call_signature_positional_args(exclude_name=has_name)
+            nsub = int(matches.group(2)) - len(params)
+            assert nsub > 0
+            nnew = [int(n) - nsub for n in matches.groups()]
+            nmax = nnew[1]
 
-                error = (
-                    f"'{directive}' takes {nnew[0]} positional arguments but {nnew[1]} "
-                    f"were given"
+            msg = (
+                f"'{directive}' takes from {nnew[0]} to {nnew[1]} positional "
+                f"arguments but {nnew[2]} were given"
+            )
+
+            # Mark the extra arguments.
+            arguments = graph.sorted_dependent_argument_nodes(statement_node)
+            error_items = [[_production(node, graph)] for node in arguments[nmax:]]
+        elif matches := re.search(r"got multiple values for argument '(\w+)'", msg):
+            # Mark the duplicate arguments. We can't use the signature here because by
+            # definition this error happens when the signature is not followed. Instead
+            # we use the graph to see what was actually parsed.
+            error_items = [
+                [production]
+                for production in _duplicate_arg_items(
+                    matches.group(1), statement_node, adapter, graph
                 )
+            ]
+        else:
+            # By default, mark the whole line as the cause of the error.
+            error_items = [[_production(statement_node, graph)]]
 
-                # Mark the extra arguments.
-                arguments = graph.sorted_dependent_argument_nodes(statement_node)
-                error_items = [[_production(node, graph)] for node in arguments[nmax:]]
+        return msg, error_items, True
 
-                add_syntax_hint = True
-            elif matches := re.search(
-                r"takes from (\d+) to (\d+) positional arguments but (\d+) were given",
-                error,
-            ):
-                # Fix the number of arguments.
-                has_name = "name_token" in data
-                params = adapter.call_signature_positional_args(exclude_name=has_name)
-                nsub = int(matches.group(2)) - len(params)
-                assert nsub > 0
-                nnew = [int(n) - nsub for n in matches.groups()]
-                nmax = nnew[1]
+    @_rewrite.register(ContextualTypeError)
+    def _(self, error, directive, script, statement_node, adapter, graph, spec):
+        error_items = [
+            [_argument_production_by_name(error.param, statement_node, adapter, graph)]
+        ]
 
-                error = (
-                    f"'{directive}' takes from {nnew[0]} to {nnew[1]} positional "
-                    f"arguments but {nnew[2]} were given"
-                )
-
-                # Mark the extra arguments.
-                arguments = graph.sorted_dependent_argument_nodes(statement_node)
-                error_items = [[_production(node, graph)] for node in arguments[nmax:]]
-
-                add_syntax_hint = True
-            elif matches := re.search(
-                r"got multiple values for argument '(\w+)'", error
-            ):
-                # Mark the duplicate arguments.
-                error_items = [
-                    [duplicate]
-                    for duplicate in _find_duplicate_arg_items(
-                        matches.group(1), statement_node, adapter, graph
-                    )
-                ]
-
-                add_syntax_hint = True
-
-        super().__init__(
-            directive, error, script, error_items, spec, add_syntax_hint=add_syntax_hint
+        # Substitute known types with descriptive equivalents (shield the user from
+        # Finesse internals).
+        allowedstr = option_list(
+            [spec.type_descriptor(t, t.__name__) for t in error.allowed_types]
         )
+        gotstr = spec.type_descriptor(type(error.value), type(error.value).__name__)
+
+        msg = (
+            f"invalid type for '{directive}' argument '{error.param}': expected "
+            f"{allowedstr}, got {gotstr}"
+        )
+
+        return msg, error_items, True
+
+    @_rewrite.register(ContextualValueError)
+    def _(self, error, directive, script, statement_node, adapter, graph, spec):
+        item = _argument_production_by_name(error.param, statement_node, adapter, graph)
+
+        if hasattr(item, "key"):
+            # Mark the value when it's a kwarg.
+            item = item.value
+
+        error_items = [[item]]
+        extra = f": {error.extra_info}" if error.extra_info else ""
+        msg = f"invalid value for '{directive}' argument '{error.param}'{extra}"
+
+        return msg, error_items, True
+
+    @_rewrite.register(ContextualMultiValueError)
+    def _(self, error, directive, script, statement_node, adapter, graph, spec):
+        error_items = []
+
+        for param, value in error.params.items():
+            if value == ContextualMultiValueError.empty:
+                continue
+
+            item = _argument_production_by_name(param, statement_node, adapter, graph)
+            if hasattr(item, "key"):
+                # Mark the value when it's a kwarg.
+                item = item.value
+            error_items.append(item)
+
+        if not error_items:
+            if all(
+                [
+                    value == ContextualMultiValueError.empty
+                    for value in error.params.values()
+                ]
+            ):
+                # There are missing parameters. Add a marker at the end of the
+                # arguments.
+                statement = _production(statement_node, graph)
+                error_items = [[statement.missing_argument_meta_token()]]
+            else:
+                # By default, mark the whole line as the cause of the error.
+                error_items = [[_production(statement_node, graph)]]
+
+        extra = f": {error.extra_info}" if error.extra_info else ""
+        args = option_list(error.params, final_sep="and", quotechar="'")
+        msg = f"invalid values for '{directive}' arguments {args}{extra}"
+
+        return msg, error_items, True
 
 
 class KatParameterBuildError(KatScriptError):

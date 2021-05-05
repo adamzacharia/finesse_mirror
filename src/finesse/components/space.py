@@ -3,15 +3,16 @@
 import logging
 import numpy as np
 import types
-from finesse.parameter import float_parameter
-from finesse.components.general import (
+from ..parameter import float_parameter
+from ..exceptions import ContextualTypeError, ContextualValueError
+from ..components.general import (
     Connector,
     InteractionType,
     borrows_nodes,
     DOFDefinition,
 )
-from finesse.components.workspace import ConnectionSetting
-from finesse.components.node import NodeDirection, NodeType, Port
+from ..components.workspace import ConnectionSetting
+from ..components.node import NodeDirection, NodeType, Port
 
 
 LOGGER = logging.getLogger(__name__)
@@ -32,12 +33,13 @@ LOGGER = logging.getLogger(__name__)
 @float_parameter("gouy_y", "Gouy phase (y)", units="Degrees")
 class Space(Connector):
     """Represents a space between two components in the interferometer configuration,
-    with a given \\ length and index of refraction.
+    with a given length and index of refraction.
 
     Parameters
     ----------
-    name : str
-        Name of newly created space. Can be set to None and an automated name is generated
+    name : str, optional
+        Name of newly created space. If not specified, a name is automatically
+        generated.
 
     portA, portB : :class:`.Port`, optional
         Ports to connect.
@@ -58,18 +60,18 @@ class Space(Connector):
             portB = None
 
         if portA is not None and not isinstance(portA, Port):
-            raise Exception("PortA is not a Port")
+            raise ContextualTypeError("portA", portA, allowed_types=(Port,))
         if portA is not None and not isinstance(portB, Port):
-            raise Exception("PortB is not a Port")
+            raise ContextualTypeError("portB", portB, allowed_types=(Port,))
 
         if portA is not None and portA.type != NodeType.OPTICAL:
-            raise Exception("PortA is not an optical port")
+            raise ContextualValueError("portA", portA, "must be an optical port")
         if portB is not None and portB.type != NodeType.OPTICAL:
-            raise Exception("PortB is not an optical port")
+            raise ContextualValueError("portB", portB, "must be an optical port")
 
         if portA is not None and portB is not None:
             if portA.component._model is not portB.component._model:
-                raise Exception("Port A and B are not part of the same model")
+                raise ValueError("Port A and B are not part of the same model")
 
         if name is None:
             if portA is not None and portB is not None:
