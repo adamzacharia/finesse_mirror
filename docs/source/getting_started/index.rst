@@ -20,6 +20,7 @@ interferometers will find the :ref:`physics` section useful.
     :maxdepth: 1
 
     installation
+    extensions
     key_concepts
     migrating_from_Finesse_2
     examples/1_simple_cav
