@@ -148,8 +148,8 @@ class Gauss(TraceDependency):
             qy = value
 
         self.__qy = qy
-        self.w0y = self.__qx.w0
-        self.zx = self.__qx.z
+        self.w0y = self.__qy.w0
+        self.zy = self.__qy.z
 
     @property
     def node(self):
