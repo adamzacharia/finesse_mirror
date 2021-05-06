@@ -5,7 +5,7 @@ import numbers
 
 import numpy as np
 
-from ..exceptions import ContextualMultiValueError
+from ..exceptions import ContextualValueError
 
 
 LOGGER = logging.getLogger(__name__)
@@ -66,10 +66,10 @@ def make_modes(select=None, maxtem=None):
     array([[0, 0], [1, 1], [2, 2]], dtype=int32)
     """
     if select is None and maxtem is None:
-        raise ContextualMultiValueError(
+        raise ContextualValueError(
             {
-                "select": ContextualMultiValueError.empty,
-                "maxtem": ContextualMultiValueError.empty,
+                "select": ContextualValueError.empty,
+                "maxtem": ContextualValueError.empty,
             },
             "cannot both be empty",
         )

@@ -65,9 +65,9 @@ class Space(Connector):
             raise ContextualTypeError("portB", portB, allowed_types=(Port,))
 
         if portA is not None and portA.type != NodeType.OPTICAL:
-            raise ContextualValueError("portA", portA, "must be an optical port")
+            raise ContextualValueError({"portA": portA}, "must be an optical port")
         if portB is not None and portB.type != NodeType.OPTICAL:
-            raise ContextualValueError("portB", portB, "must be an optical port")
+            raise ContextualValueError({"portB": portB}, "must be an optical port")
 
         if portA is not None and portB is not None:
             if portA.component._model is not portB.component._model:

@@ -401,28 +401,28 @@ def test_too_many_arguments(compiler, script, error):
             "fake_command_with_args(1, 2, 3, a=1)",
             "\nline 1: 'fake_command_with_args' got multiple values for argument 'a'\n"
             "-->1: fake_command_with_args(1, 2, 3, a=1)\n"
-            "                             ^        ^\n"
+            "                             ^          ^\n"
             "Syntax: fake_command_with_args(a, b, c)",
         ),
         (
             "fake_command_with_args(1, 2, 3, 4, a=1)",
             "\nline 1: 'fake_command_with_args' got multiple values for argument 'a'\n"
             "-->1: fake_command_with_args(1, 2, 3, 4, a=1)\n"
-            "                             ^           ^\n"
+            "                             ^             ^\n"
             "Syntax: fake_command_with_args(a, b, c)",
         ),
         (
             "fake_command_with_args(1, 2, 3, 4, 5, a=1)",
             "\nline 1: 'fake_command_with_args' got multiple values for argument 'a'\n"
             "-->1: fake_command_with_args(1, 2, 3, 4, 5, a=1)\n"
-            "                             ^              ^\n"
+            "                             ^                ^\n"
             "Syntax: fake_command_with_args(a, b, c)",
         ),
         (
             "fake_command_with_args(1, 2, 3, a=1, b=2)",
             "\nline 1: 'fake_command_with_args' got multiple values for argument 'a'\n"
             "-->1: fake_command_with_args(1, 2, 3, a=1, b=2)\n"
-            "                             ^        ^\n"
+            "                             ^          ^\n"
             "Syntax: fake_command_with_args(a, b, c)",
         ),
     ),

@@ -158,22 +158,7 @@ class ContextualArgumentError(FinesseException, metaclass=abc.ABCMeta):
 
 
 class ContextualValueError(ContextualArgumentError):
-    """A value error with additional information about a value that caused an error."""
-
-    def __init__(self, param, value, extra_info=None):
-        self.param = param
-        self.value = value
-        self.extra_info = extra_info
-
-        super().__init__(self.message())
-
-    def message(self):
-        extra = f" ({self.extra_info})" if self.extra_info else ""
-        return f"'{self.param}': invalid value {repr(self.value)}{extra}"
-
-
-class ContextualMultiValueError(ContextualArgumentError):
-    """A value error with additional information about values that caused an error."""
+    """A value error with additional information about value(s) that caused an error."""
 
     def __init__(self, params, extra_info=None):
         self.params = params

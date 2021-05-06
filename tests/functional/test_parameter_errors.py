@@ -6,7 +6,6 @@ from finesse.detectors import PowerDetector
 from finesse.exceptions import (
     ContextualTypeError,
     ContextualValueError,
-    ContextualMultiValueError,
 )
 from ..util import escape_full
 
@@ -40,7 +39,7 @@ def test_value_error(model):
 
 def test_multi_value_error(model):
     with pytest.raises(
-        ContextualMultiValueError,
+        ContextualValueError,
         match=escape_full(
             "\n'select' and 'maxtem': invalid values (cannot both be empty)"
         ),

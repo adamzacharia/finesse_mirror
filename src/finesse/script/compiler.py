@@ -29,7 +29,6 @@ from ..exceptions import (
     ModelParameterSelfReferenceError,
     ContextualTypeError,
     ContextualValueError,
-    ContextualMultiValueError,
 )
 from . import syntax
 from .graph import KatGraph, KatNodeType, KatEdgeType
@@ -100,8 +99,6 @@ def _user_arg_items(name, statement_node, adapter, graph):
             # This is a kwarg.
             if arg_item.key.raw_value != name:
                 continue
-
-            arg_item = arg_item.key
         else:
             # This is a positional argument, but does it correspond to one
             # with the same name as the duplicate?
@@ -1002,12 +999,13 @@ class KatDirectiveBuildError(KatDirectiveError):
             # Mark the duplicate arguments. We can't use the signature here because by
             # definition this error happens when the signature is not followed. Instead
             # we use the graph to see what was actually parsed.
-            error_items = [
-                [production]
-                for production in _user_arg_items(
-                    matches.group(1), statement_node, adapter, graph
-                )
-            ]
+            error_items = []
+            items = _user_arg_items(matches.group(1), statement_node, adapter, graph)
+            for item in items:
+                if hasattr(item, "key"):
+                    # This is a kwarg - mark the value.
+                    item = item.value
+                error_items.append([item])
         else:
             # By default, mark the whole line as the cause of the error.
             error_items = [[_production(statement_node, graph)]]
@@ -1036,27 +1034,13 @@ class KatDirectiveBuildError(KatDirectiveError):
 
     @_rewrite.register(ContextualValueError)
     def _(self, error, directive, script, statement_node, adapter, graph, spec):
-        item = next(_user_arg_items(error.param, statement_node, adapter, graph))
-
-        if hasattr(item, "key"):
-            # Mark the value when it's a kwarg.
-            item = item.value
-
-        error_items = [[item]]
-        extra = f": {error.extra_info}" if error.extra_info else ""
-        msg = f"invalid value for '{directive}' argument '{error.param}'{extra}"
-
-        return msg, error_items, True
-
-    @_rewrite.register(ContextualMultiValueError)
-    def _(self, error, directive, script, statement_node, adapter, graph, spec):
         error_items = []
 
         for param, value in error.params.items():
             try:
                 item = next(_user_arg_items(param, statement_node, adapter, graph))
             except StopIteration:
-                if value == ContextualMultiValueError.empty:
+                if value == ContextualValueError.empty:
                     # The value was empty because it wasn't specified.
                     continue
                 # Something went wrong...
@@ -1073,10 +1057,7 @@ class KatDirectiveBuildError(KatDirectiveError):
 
         if not error_items:
             if any(
-                [
-                    value == ContextualMultiValueError.empty
-                    for value in error.params.values()
-                ]
+                [value == ContextualValueError.empty for value in error.params.values()]
             ):
                 # There are missing parameters. Add a marker at the end of the
                 # arguments.
@@ -1086,9 +1067,16 @@ class KatDirectiveBuildError(KatDirectiveError):
                 # By default, mark the whole line as the cause of the error.
                 error_items = [[_production(statement_node, graph)]]
 
+        problem = ngettext(
+            len(error.params),
+            f"invalid value for '{directive}' argument",
+            f"invalid values for '{directive}' arguments",
+            sub=False,
+        )
+
         extra = f": {error.extra_info}" if error.extra_info else ""
         args = option_list(error.params, final_sep="and", quotechar="'")
-        msg = f"invalid values for '{directive}' arguments {args}{extra}"
+        msg = f"{problem} {args}{extra}"
 
         return msg, error_items, True
 
