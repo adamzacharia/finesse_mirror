@@ -40,6 +40,7 @@ from finesse.exceptions import (
     ComponentNotConnected,
     BeamTraceException,
     ModelAttributeError,
+    ContextualValueError,
 )
 from finesse.freeze import canFreeze, Freezable
 from finesse.gaussian import BeamParam, transform_beam_param
@@ -718,13 +719,26 @@ class Model:
             #    "Call Model.select_modes to add modes."
             # )
 
+        def do_make_modes(*args, **kwargs):
+            try:
+                return make_modes(*args, **kwargs)
+            except ContextualValueError as e:
+                # make_modes uses different parameters to this method so we need to
+                # rewrite the parameters.
+                if "select" in e.params:
+                    # Note: ensure the signature order is retained!
+                    params = {"modes": e.params["select"], **e.params}
+                    params.pop("select")
+                    e.params = params
+                raise e
+
         clear_modes_setting = False
         if modes is None:  # maxtem
             if maxtem is None:
                 self.switch_off_homs()
                 clear_modes_setting = True
 
-            self.__homs = make_modes(maxtem=maxtem)
+            self.__homs = do_make_modes(maxtem=maxtem)
 
         elif isinstance(modes, str):  # identifier
             if modes.casefold() == "off":
@@ -737,9 +751,9 @@ class Model:
                         f"modes argument of {modes}"
                     )
 
-                self.__homs = make_modes(modes, maxtem)
+                self.__homs = do_make_modes(modes, maxtem)
         else:  # iterable of mode indices
-            self.__homs = make_modes(modes)
+            self.__homs = do_make_modes(modes)
 
         if include is not None:
             self.include_modes(include)

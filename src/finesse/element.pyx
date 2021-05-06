@@ -12,7 +12,7 @@ from .parameter cimport (
     ParameterState,
     GeometricParameter,
 )
-from .exceptions import ModelParameterDefaultValueError
+from .exceptions import ModelParameterDefaultValueError, ContextualValueError
 
 
 LOGGER = logging.getLogger(__name__)
@@ -63,7 +63,15 @@ class ModelElement:
         from finesse.utilities import check_name
 
         self.__model = None
-        self.__name = check_name(name)
+
+        try:
+            self.__name = check_name(name)
+        except ValueError as e:
+            raise ContextualValueError(
+                {"name": name},
+                "can only contain alphanumeric and underscore characters"
+            )
+
         self._add_to_model_namespace = True
         self._namespace = "."
 

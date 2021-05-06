@@ -61,7 +61,7 @@ def check_name(name):
     """
     if not valid_name(name):
         raise ValueError(
-            f"The component name `{name}` is not valid. Alphanumeric and underscores only."
+            f"'{name}' can only contain alphanumeric and underscore characters"
         )
     return name
 

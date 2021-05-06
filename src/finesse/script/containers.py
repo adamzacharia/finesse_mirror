@@ -381,7 +381,8 @@ class KatMetaToken(TokenContainer):
     parser rules.
 
     By definition, the value of a meta token does not matter so the class doesn't
-    support having one.
+    support having one. Similarly, to help prevent bugs, an exception is raised if the
+    token is attempted to be displayed.
     """
 
     lineno: int
@@ -399,9 +400,6 @@ class KatMetaToken(TokenContainer):
             KatCoordinate(self.lineno, self.start_index),
             KatCoordinate(self.lineno, self.stop_index),
         )
-
-    def __str__(self):
-        return f"__{self.type}__"
 
 
 @dataclass(eq=True)
@@ -442,6 +440,16 @@ class KatToken(KatMetaToken):
             type=new_type,
             raw_value=tok.raw_value,
         )
+
+    def to_meta(self):
+        """Convert token to a meta token.
+
+        Returns
+        -------
+        :class:`.KatMetaToken`
+            The current token, as a meta token.
+        """
+        return KatMetaToken(self.lineno, self.start_index, self.stop_index, self.type)
 
     def __str__(self):
         return repr(self.display_value)
@@ -606,6 +614,15 @@ class KatScriptItem(TokenContainer, metaclass=abc.ABCMeta):
     def tokens(self):
         return super().tokens + [self.directive]
 
+    @abc.abstractmethod
+    def missing_argument_meta_token(self):
+        """A meta token at one position after that of the last argument token.
+
+        This is used to create error markers pointing to the location of missing
+        parameters.
+        """
+        raise NotImplementedError
+
 
 @dataclass(eq=True)
 class KatElement(ArgumentContainer, ExtraTokenContainer, KatScriptItem):
@@ -624,6 +641,16 @@ class KatElement(ArgumentContainer, ExtraTokenContainer, KatScriptItem):
     @property
     def unique_name_token(self):
         return self.name
+
+    def missing_argument_meta_token(self):
+        if not self.arguments:
+            # Put the meta token one space after the name.
+            token = self.sorted_tokens[-1].to_meta()
+        else:
+            token = self.arguments[-1].last_token.to_meta()
+        token.start_index = token.stop_index + 1
+        token.stop_index = token.start_index + 1
+        return token
 
     def __str__(self):
         name = f"{self.directive.display_value} {self.name.display_value}"
@@ -650,6 +677,16 @@ class KatFunction(ArgumentContainer, ExtraTokenContainer, KatScriptItem):
     @property
     def unique_name_token(self):
         return self.directive
+
+    def missing_argument_meta_token(self):
+        if not self.arguments:
+            # Put the meta token at the last token (which should be the closing ")").
+            token = self.sorted_tokens[-1].to_meta()
+        else:
+            token = self.arguments[-1].last_token.to_meta()
+            token.start_index = token.stop_index
+        token.stop_index = token.start_index + 1
+        return token
 
     def __str__(self):
         return f"{self.directive}({', '.join([str(argument) for argument in self.arguments])})"

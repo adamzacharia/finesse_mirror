@@ -22,9 +22,24 @@ def ngettext(n, fsingle, fplural, sub=True):
     return fplural % n if sub else fplural
 
 
-def option_list(sequence, final_sep="or"):
-    """Build a list from `sequence` with commas and a final "or"."""
+def option_list(sequence, final_sep="or", quotechar=None):
+    """Build a list from `sequence` with commas and a final "or".
+
+    Parameters
+    ----------
+    sequence : sequence
+        The options to create a list with.
+
+    final_sep : str, optional
+        The final separator when `sequence` has more than one item. Defaults to `or`.
+
+    quotechar : str, optional
+        Quote the items in `sequence` with this character. Defaults to no quotes.
+    """
     sequence = list(sequence)
+
+    if quotechar:
+        sequence = [f"{quotechar}{item}{quotechar}" for item in sequence]
 
     if len(sequence) <= 1:
         return "".join(sequence)
