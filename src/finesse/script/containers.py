@@ -401,9 +401,6 @@ class KatMetaToken(TokenContainer):
             KatCoordinate(self.lineno, self.stop_index),
         )
 
-    def __str__(self):
-        raise NotImplementedError
-
 
 @dataclass(eq=True)
 class KatToken(KatMetaToken):
