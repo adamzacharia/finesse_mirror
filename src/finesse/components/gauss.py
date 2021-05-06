@@ -53,7 +53,7 @@ class Gauss(TraceDependency):
             if isinstance(kwargs["q"], BeamTraceSolution.NodeData):
                 qx, qy = kwargs["q"]
             else:
-                qx = qy = complex(kwargs["q"])
+                qx = qy = BeamParam(wavelength=wl, nr=nr, q=kwargs["q"])
         else:
             astig_params = [
                 ("qx", "qy"),
@@ -86,15 +86,8 @@ class Gauss(TraceDependency):
                 qx = BeamParam(wavelength=wl, nr=nr, **xargs)
                 qy = BeamParam(wavelength=wl, nr=nr, **yargs)
 
-        if not isinstance(qx, BeamParam):
-            self.__qx = BeamParam(q=qx, wavelength=wl, nr=nr)
-        else:
-            self.__qx = qx
-
-        if not isinstance(qy, BeamParam):
-            self.__qy = BeamParam(q=qy, wavelength=wl, nr=nr)
-        else:
-            self.__qy = qy
+        self.__qx = qx
+        self.__qy = qy
 
         self._specified_params = kwargs
 
@@ -130,14 +123,13 @@ class Gauss(TraceDependency):
     @qx.setter
     def qx(self, value):
         if not isinstance(value, BeamParam):
-            qx = complex(value)
-            wl, nr = self.__get_lambda0_nr()
-
-            qx = BeamParam(q=qx, wavelength=wl, nr=nr)
+            qx = BeamParam(*self.__get_lambda0_nr(), q=value)
         else:
             qx = value
 
         self.__qx = qx
+        self.w0x = self.__qx.w0
+        self.zx = self.__qx.z
 
     @property
     def qy(self):
@@ -151,14 +143,13 @@ class Gauss(TraceDependency):
     @qy.setter
     def qy(self, value):
         if not isinstance(value, BeamParam):
-            qy = complex(value)
-            wl, nr = self.__get_lambda0_nr()
-
-            qy = BeamParam(q=qy, wavelength=wl, nr=nr)
+            qy = BeamParam(*self.__get_lambda0_nr(), q=value)
         else:
             qy = value
 
         self.__qy = qy
+        self.w0y = self.__qx.w0
+        self.zx = self.__qx.z
 
     @property
     def node(self):
