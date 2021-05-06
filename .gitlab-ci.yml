@@ -130,7 +130,7 @@ test/debian/3.8:
   image: python:3.8
   script:
     - pip3 install -r requirements-test.txt
-    - pip3 install wheelhouse/finesse-*.whl
+    - pip3 install wheelhouse/finesse-*-cp38-cp38-*.manylinux2014_x86_64.whl
     - pytest tests
 
 test/debian/3.9:
@@ -140,7 +140,7 @@ test/debian/3.9:
   image: python:3.9
   script:
     - pip3 install -r requirements-test.txt
-    - pip3 install wheelhouse/finesse-*.whl
+    - pip3 install wheelhouse/finesse-*-cp39-cp39-*.manylinux2014_x86_64.whl
     - pytest tests
 
 # test/macosx/3.8:
@@ -193,7 +193,7 @@ test/coverage:
     - apt install -y libsuitesparse-dev
     # Dependencies for running the tests.
     - pip3 install -r requirements-test.txt
-    - pip3 install wheelhouse/finesse-*.whl
+    - pip3 install wheelhouse/finesse-*-cp39-cp39-linux_x86_64.whl
     # Run all tests and generate Cobertura XML formatted coverage report.
     - pytest --cov=finesse --cov-config=setup.cfg --cov-report=xml tests
     # Generate human readable coverage report.
@@ -216,7 +216,7 @@ docs/html:
   script:
     - pip install -r requirements-doc.txt
     # Sphinx autodoc needs to be able to import finesse and finesse_sphinx.
-    - pip install wheelhouse/finesse-*.whl
+    - pip install wheelhouse/finesse-*-cp39-cp39-*.manylinux2014_x86_64.whl
     - cd docs
     # Build HTML docs in single process mode. Can go back to "make html" when the
     # EOFError is fixed in Sphinx. See #270.
@@ -248,7 +248,7 @@ docs/pdf:
     - apt install -y texlive-latex-base librsvg2-bin xindy
     - pip install -r requirements-doc.txt
     # Sphinx autodoc needs to be able to import finesse and finesse_sphinx.
-    - pip install wheelhouse/finesse-*.whl
+    - pip install wheelhouse/finesse-*-cp39-cp39-*.manylinux2014_x86_64.whl
     - cd docs
     - make latexpdf
     - cd ..
