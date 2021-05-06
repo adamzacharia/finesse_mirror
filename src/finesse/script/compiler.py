@@ -86,39 +86,19 @@ def _argument_signature_parameter(argument_node, adapter, graph):
         ) from e
 
 
-def _argument_paths_by_name(name, statement_node, adapter, graph):
-    signature = adapter.call_signature(exclude_name=True)
-    for index, parameter in enumerate(signature.parameters.values()):
-        if parameter.name == name:
-            yield graph.item_node_name(index, statement_node)
+def _user_arg_items(name, statement_node, adapter, graph):
+    """Get argument(s) with name `name` in the arguments corresponding to
+    `statement_node` and `adapter` in `graph`.
 
-
-def _argument_productions_by_name(name, statement_node, adapter, graph):
-    for path in _argument_paths_by_name(name, statement_node, adapter, graph):
-        yield _production(path, graph)
-
-
-def _argument_production_by_name(name, statement_node, adapter, graph):
-    try:
-        return next(_argument_productions_by_name(name, statement_node, adapter, graph))
-    except StopIteration:
-        raise ValueError(f"argument '{name}' not found")
-
-
-def _duplicate_arg_items(duplicate_name, statement_node, adapter, graph):
-    """Get duplicate arguments with name `duplicate_name` in the arguments corresponding
-    to `statement_node` and `adapter` in `graph`.
-
-    This differs from e.g. :func:`_argument_productions_by_name` in that it finds
-    arguments that aren't necessarily compatible with the signature defined in
-    `adapter`, and can therefore be used in some error handling.
+    This looks at the user's specified arguments, not the signature defined in
+    `adapter`, so this can be used to match invalid arguments.
     """
     for node in graph.sorted_dependent_argument_nodes(statement_node):
         arg_item = _production(node, graph)
 
         if hasattr(arg_item, "key"):
             # This is a kwarg.
-            if arg_item.key.raw_value != duplicate_name:
+            if arg_item.key.raw_value != name:
                 continue
 
             arg_item = arg_item.key
@@ -131,7 +111,7 @@ def _duplicate_arg_items(duplicate_name, statement_node, adapter, graph):
                 # This is an additional, unsupported argument.
                 continue
 
-            if arg_param.name != duplicate_name:
+            if arg_param.name != name:
                 continue
 
         yield arg_item
@@ -1024,7 +1004,7 @@ class KatDirectiveBuildError(KatDirectiveError):
             # we use the graph to see what was actually parsed.
             error_items = [
                 [production]
-                for production in _duplicate_arg_items(
+                for production in _user_arg_items(
                     matches.group(1), statement_node, adapter, graph
                 )
             ]
@@ -1037,7 +1017,7 @@ class KatDirectiveBuildError(KatDirectiveError):
     @_rewrite.register(ContextualTypeError)
     def _(self, error, directive, script, statement_node, adapter, graph, spec):
         error_items = [
-            [_argument_production_by_name(error.param, statement_node, adapter, graph)]
+            [next(_user_arg_items(error.param, statement_node, adapter, graph))]
         ]
 
         # Substitute known types with descriptive equivalents (shield the user from
@@ -1056,7 +1036,7 @@ class KatDirectiveBuildError(KatDirectiveError):
 
     @_rewrite.register(ContextualValueError)
     def _(self, error, directive, script, statement_node, adapter, graph, spec):
-        item = _argument_production_by_name(error.param, statement_node, adapter, graph)
+        item = next(_user_arg_items(error.param, statement_node, adapter, graph))
 
         if hasattr(item, "key"):
             # Mark the value when it's a kwarg.
@@ -1073,17 +1053,26 @@ class KatDirectiveBuildError(KatDirectiveError):
         error_items = []
 
         for param, value in error.params.items():
-            if value == ContextualMultiValueError.empty:
-                continue
+            try:
+                item = next(_user_arg_items(param, statement_node, adapter, graph))
+            except StopIteration:
+                if value == ContextualMultiValueError.empty:
+                    # The value was empty because it wasn't specified.
+                    continue
+                # Something went wrong...
+                raise RuntimeError(
+                    f"'{directive}' build signalled an error with argument '{param}' "
+                    f"but no matching argument of graph node {statement_node} was found"
+                )
 
-            item = _argument_production_by_name(param, statement_node, adapter, graph)
             if hasattr(item, "key"):
                 # Mark the value when it's a kwarg.
                 item = item.value
-            error_items.append(item)
+
+            error_items.append([item])
 
         if not error_items:
-            if all(
+            if any(
                 [
                     value == ContextualMultiValueError.empty
                     for value in error.params.values()
