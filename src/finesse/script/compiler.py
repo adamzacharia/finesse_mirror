@@ -967,9 +967,10 @@ class KatDirectiveBuildError(KatDirectiveError):
             assert nsub > 0
             nnew = [int(n) - nsub for n in matches.groups()]
             nmax = nnew[0]
+            arg = ngettext(nnew[0], "argument", "arguments", sub=False)
 
             msg = (
-                f"'{directive}' takes {nnew[0]} positional arguments but {nnew[1]} "
+                f"'{directive}' takes {nnew[0]} positional {arg} but {nnew[1]} "
                 f"were given"
             )
 
@@ -1034,6 +1035,7 @@ class KatDirectiveBuildError(KatDirectiveError):
 
     @_rewrite.register(ContextualValueError)
     def _(self, error, directive, script, statement_node, adapter, graph, spec):
+        data = graph.nodes[statement_node]
         error_items = []
 
         for param, value in error.params.items():
@@ -1043,11 +1045,17 @@ class KatDirectiveBuildError(KatDirectiveError):
                 if value == ContextualValueError.empty:
                     # The value was empty because it wasn't specified.
                     continue
-                # Something went wrong...
-                raise RuntimeError(
-                    f"'{directive}' build signalled an error with argument '{param}' "
-                    f"but no matching argument of graph node {statement_node} was found"
-                )
+
+                # Names are arguments to Python but aren't to the parser.
+                if param == "name" and "name_token" in data:
+                    # This is an element and the issue was with the name.
+                    item = data["name_token"]
+                else:
+                    # Something went wrong...
+                    raise RuntimeError(
+                        f"'{directive}' build signalled an error with argument '{param}' "
+                        f"but no matching argument of graph node {statement_node} was found"
+                    )
 
             if hasattr(item, "key"):
                 # Mark the value when it's a kwarg.
