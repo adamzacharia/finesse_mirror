@@ -41,7 +41,7 @@ cdef class PD1Values(BaseCValues):
 cdef object c_pd1_AC_output(DetectorWorkspace dws)
 
 cdef class PD2Workspace(MaskedDetectorWorkspace):
-    cdef public:
+    cdef readonly:
         bint output_real
         int dc_node_id
         int ac_node_id

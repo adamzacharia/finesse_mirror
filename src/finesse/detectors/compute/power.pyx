@@ -558,9 +558,42 @@ cdef class PD2Values(BaseCValues):
 
 
 cdef class PD2Workspace(MaskedDetectorWorkspace):
-    def __init__(self, owner, sim):
-        super().__init__(owner, sim, PD2Values())
+    def __init__(self, owner, sim, f1, phase1, f2, phase2, *, phase1_offset=0, oinfo=None, pdtype=None):
+        super().__init__(owner, sim, PD2Values(), oinfo=oinfo)
         self.v = <PD2Values>self.values
+        oinfo = self.oinfo
+        self.homs = sim.model_data.homs_view
+        self.dc_node_id = sim.carrier.node_id(oinfo.nodes[0])
+
+        if self.is_phase2_changing or phase2.value is not None:
+            # We might change from None to some actual value
+            self.output_real = True
+            oinfo._set_dtype(np.float64)
+        else:
+            # If no phase defined output complex power
+            self.output_real = False
+            oinfo._set_dtype(np.complex128)
+
+        if sim.signal:
+            self.ac_node_id = sim.signal.node_id(oinfo.nodes[0])
+            if check_is_fsig(self, f1):
+                raise Exception(
+                    f"pd2 {self.name} f1 cannot be an audio frequency, use f2 for audio demodulation"
+                )
+            self.is_audio_mixing = check_is_fsig(self, f2)
+
+        if self.is_audio_mixing:
+            self.set_output_fn(pd2_AC_output)
+        else:
+            self.set_output_fn(pd2_DC_output)
+
+        # if not ws.is_f1_changing and not (ws.is_f2_changing and ws.is_audio_mixing):
+        #     # Sidebands beating together are known apriori if frequency bins are not
+        #     # changing, or if this is just an audio mixer.
+        #     ws.update_parameter_values()
+        #     # If frequency is fixed then we just precompute the beats
+        #     ws.update_beats()
+
 
 pd2_DC_output = OutputFuncWrapper.make_from_ptr(c_pd2_DC_output)
 cdef object c_pd2_DC_output(DetectorWorkspace dws):
