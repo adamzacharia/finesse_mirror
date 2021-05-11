@@ -516,7 +516,6 @@ class KatSpec(BaseSpec):
                 "getter": components.SignalGenerator,
             },
         ),
-        ("splitpd", {"setter": detectors.SplitPD, "getter": detectors.SplitPD}),
         (
             ("zpk_actuator", "actuator"),
             {

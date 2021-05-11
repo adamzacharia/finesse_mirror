@@ -12,8 +12,8 @@ from finesse.cymath.homs cimport in_mask, field_index
 
 from finesse.knm cimport KnmMatrix
 from finesse.cymath.sparsemath import CSRMatrix
-from finesse.cymath.sparsemath cimport zcsrgecmv, zcsrgevmv
-from finesse.simulations.basematrix cimport CarrierSignalMatrixSimulation
+from finesse.cymath.sparsemath cimport zcsrgecmv, zcsrgevmv, csr_matrix
+from finesse.simulations.basematrix cimport CarrierSignalMatrixSimulation, MatrixSystemSolver
 from finesse.frequency cimport frequency_info_t
 from finesse.detectors.workspace cimport (
     DetectorWorkspace,
@@ -21,6 +21,7 @@ from finesse.detectors.workspace cimport (
     OutputFuncWrapper,
 )
 from finesse.element cimport BaseCValues
+from finesse.detectors import pdtypes
 
 cimport finesse.constants
 
@@ -39,6 +40,7 @@ ctypedef (double*, double*, double*, double*, double*, double*, double*, double*
 ctypedef (double*, double*, double*, double*, double*, double*, double*, double*, double*, double*) ptr_tuple_10
 ctypedef (double*, double*, double*, double*, double*, double*, double*, double*, double*, double*, double*) ptr_tuple_11
 
+
 cdef extern from "constants.h":
     double complex COMPLEX_0
 
@@ -46,7 +48,113 @@ cdef:
     double NAN = 0.0/0.0
 
 
+cdef inline void do_zcsrgecmv(
+        MatrixSystemSolver mtx, csr_matrix *M,
+        int node_id, int f1_index, int f2_index,
+        int N, complex *result
+    ):
+    """Wrapper for computing:
+
+    .. math::
+        v1^H M v2
+
+    where M is a CSR matrix and the v1 and v2 are HOM vectors
+    extraced from mtx solution at a given node between two different
+    frequencies. The result pointer value is incremented by the product.
+
+    Note
+    ----
+    v1 is conjugated for the product.
+    """
+    cdef complex z
+    # get indicies pointing to start of particular frequency
+    cdef int i = mtx.field_fast(node_id, f1_index, 0)
+    cdef int j = mtx.field_fast(node_id, f2_index, 0)
+    # Get optical field vector pointers
+    cdef complex *E1 = &mtx.out_view[i]
+    cdef complex *E2 = &mtx.out_view[j]
+    # Compute vector matrix vector to compute
+    # segmentation effects
+    zcsrgecmv(M, E1, N, E2, N, &z)
+    result[0] += z
+
+
+cdef inline void do_zcsrgecmv2(
+        MatrixSystemSolver mtx1,
+        MatrixSystemSolver mtx2,
+        csr_matrix *M,
+        int node1_id,
+        int node2_id,
+        int f1_index,
+        int f2_index,
+        int N,
+        complex *result
+    ):
+    """Wrapper for computing:
+
+    .. math::
+        v1^H M v2
+
+    where M is a CSR matrix and the v1 and v2 are HOM vectors
+    extraced from different mtx solutions at a given node between two different
+    frequencies. The result pointer value is incremented by the product.
+
+    Note
+    ----
+    v1 is conjugated for the product.
+    """
+    cdef complex z
+    # get indicies pointing to start of particular frequency
+    cdef int i = mtx1.field_fast(node1_id, f1_index, 0)
+    cdef int j = mtx2.field_fast(node2_id, f2_index, 0)
+    # Get optical field vector pointers
+    cdef complex *E1 = &mtx1.out_view[i]
+    cdef complex *E2 = &mtx2.out_view[j]
+    # Compute vector matrix vector to compute
+    # segmentation effects
+    zcsrgecmv(M, E1, N, E2, N, &z)
+    result[0] += z
+
+
+cdef inline void do_zcsrgevmv2(
+        MatrixSystemSolver mtx1,
+        MatrixSystemSolver mtx2,
+        csr_matrix *M,
+        int node1_id,
+        int node2_id,
+        int f1_index,
+        int f2_index,
+        int N,
+        complex *result
+    ):
+    """Wrapper for computing:
+
+    .. math::
+        v1^H M v2
+
+    where M is a CSR matrix and the v1 and v2 are HOM vectors
+    extraced from different mtx solutions at a given node between two different
+    frequencies. The result pointer value is incremented by the product.
+
+    Note
+    ----
+    v1 is *NOT* conjugated for the product.
+    """
+    cdef complex z
+    # get indicies pointing to start of particular frequency
+    cdef int i = mtx1.field_fast(node1_id, f1_index, 0)
+    cdef int j = mtx2.field_fast(node2_id, f2_index, 0)
+    # Get optical field vector pointers
+    cdef complex *E1 = &mtx1.out_view[i]
+    cdef complex *E2 = &mtx2.out_view[j]
+    # Compute vector matrix vector to compute
+    # segmentation effects, no conjugation
+    zcsrgevmv(M, E1, N, E2, N, &z)
+    result[0] += z
+
+
 ### PD0 workspace & output funcs ###
+
 
 cdef class PD0Workspace(MaskedDetectorWorkspace):
     cdef public:
@@ -54,6 +162,39 @@ cdef class PD0Workspace(MaskedDetectorWorkspace):
         Py_ssize_t rhs_index
         Py_ssize_t size
         CSRMatrix K
+
+    def __init__(
+            self,
+            owner,
+            CarrierSignalMatrixSimulation sim,
+            values=None,
+            *,
+            oinfo=None,
+            pdtype : dict = None,
+            mask=None
+        ):
+        super().__init__(owner, sim, values, oinfo=oinfo)
+
+        ni = sim.carrier.get_node_info(oinfo.nodes[0])
+        self.rhs_index = ni["rhs_index"]
+        self.size = ni["nfreqs"] * ni["nhoms"]
+        self.dc_node_id = sim.carrier.node_id(oinfo.nodes[0])
+
+        if mask:
+            if self.pdtype:  # not supported yet
+                raise NotImplementedError()
+            else:
+                self.set_output_fn(pd0_DC_output_masked)
+        else:
+            if pdtype is not None:
+                self.tmp = np.zeros(self.size, dtype=complex)
+                self.K = pdtypes.construct_segment_beat_matrix(
+                    sim.model.mode_index_map, pdtype, sparse_output=True
+                )
+                self.set_output_fn(pd0_DC_output_segmented)
+            else:
+                self.set_output_fn(pd0_DC_output)
+
 
 pd0_DC_output = OutputFuncWrapper.make_from_ptr(c_pd0_DC_output)
 cdef c_pd0_DC_output(DetectorWorkspace dws):
@@ -389,6 +530,7 @@ cdef object c_pd2_DC_output(DetectorWorkspace dws):
         double f_plus = ws.v.f1 + ws.v.f2
         double f_minus = ws.v.f2 - ws.v.f1
         Py_ssize_t Nf = ws.sim.carrier.optical_frequencies.size
+        int N = ws.sim.model_data.num_HOMs
 
     ws.z1 = 0
     ws.z2 = 0
@@ -398,16 +540,22 @@ cdef object c_pd2_DC_output(DetectorWorkspace dws):
         for j in range(Nf):
             f2 = &ws.sim.carrier.optical_frequencies.frequency_info[j]
             if f1.f - f2.f == f_plus:
-                for k in range(ws.num_unmasked_HOMs):
-                    m = ws.unmasked_mode_indices[k]
-                    ws.z1 += (ws.sim.carrier.get_out_fast(ws.dc_node_id, f1.index, m) *
-                        conj(ws.sim.carrier.get_out_fast(ws.dc_node_id, f2.index, m)))
+                if ws.is_segmented:
+                    do_zcsrgecmv(ws.sim.carrier, &ws.K.M, ws.dc_node_id, f2.index, f1.index, N, &ws.z1)
+                else:
+                    for k in range(ws.num_unmasked_HOMs):
+                        m = ws.unmasked_mode_indices[k]
+                        ws.z1 += (ws.sim.carrier.get_out_fast(ws.dc_node_id, f1.index, m) *
+                            conj(ws.sim.carrier.get_out_fast(ws.dc_node_id, f2.index, m)))
 
             if f1.f - f2.f == f_minus:
-                for k in range(ws.num_unmasked_HOMs):
-                    m = ws.unmasked_mode_indices[k]
-                    ws.z2 += (ws.sim.carrier.get_out_fast(ws.dc_node_id, f1.index, m) *
-                        conj(ws.sim.carrier.get_out_fast(ws.dc_node_id, f2.index, m)))
+                if ws.is_segmented:
+                    do_zcsrgecmv(ws.sim.carrier, &ws.K.M, ws.dc_node_id, f2.index, f1.index, N, &ws.z1)
+                else:
+                    for k in range(ws.num_unmasked_HOMs):
+                        m = ws.unmasked_mode_indices[k]
+                        ws.z2 += (ws.sim.carrier.get_out_fast(ws.dc_node_id, f1.index, m) *
+                            conj(ws.sim.carrier.get_out_fast(ws.dc_node_id, f2.index, m)))
 
     if ws.v.phase1:
         phs = cexp(-1j * ws.v.phase1 * finesse.constants._DEG2RAD)
@@ -440,6 +588,7 @@ cdef object c_pd2_AC_output(DetectorWorkspace dws):
         double f_plus = ws.v.f1 + ws.v.f2
         double f_minus = ws.v.f2 - ws.v.f1
         Py_ssize_t Nf = ws.sim.carrier.optical_frequencies.size
+        int N = ws.sim.model_data.num_HOMs
 
     ws.z1 = 0
     ws.z2 = 0
@@ -453,22 +602,48 @@ cdef object c_pd2_AC_output(DetectorWorkspace dws):
             f2 = &ws.sim.carrier.optical_frequencies.frequency_info[j]
             df = f1.f - f2.f
             if float_eq(df, -ws.v.f1):
-                for k in range(ws.num_unmasked_HOMs):
-                    m = ws.unmasked_mode_indices[k]
-                    car1 = ws.sim.carrier.get_out_fast(ws.dc_node_id, f1.index, m)
-                    ws.z2 += car1 * ws.sim.signal.get_out_fast(ws.ac_node_id, f2.audio_lower_index, m)
+                if ws.is_segmented:
+                    do_zcsrgevmv2(
+                        ws.sim.carrier, ws.sim.signal, &ws.K.M,
+                        ws.dc_node_id, ws.ac_node_id,
+                        f1.index, f2.audio_lower_index, N, &ws.z2
+                    )
+                    # use conjugating version to conj carrier
+                    do_zcsrgecmv2(
+                        ws.sim.carrier, ws.sim.signal, &ws.K.M,
+                        ws.dc_node_id, ws.ac_node_id,
+                        f1.index, f2.audio_upper_index, N, &ws.z2
+                    )
+                else:
+                    for k in range(ws.num_unmasked_HOMs):
+                        m = ws.unmasked_mode_indices[k]
+                        car1 = ws.sim.carrier.get_out_fast(ws.dc_node_id, f1.index, m)
+                        ws.z2 += car1 * ws.sim.signal.get_out_fast(ws.ac_node_id, f2.audio_lower_index, m)
 
-                    car2 = ws.sim.carrier.get_out_fast(ws.dc_node_id, f2.index, m)
-                    ws.z2 += ws.sim.signal.get_out_fast(ws.ac_node_id, f1.audio_upper_index, m) * conj(car2)
+                        car2 = ws.sim.carrier.get_out_fast(ws.dc_node_id, f2.index, m)
+                        ws.z2 += ws.sim.signal.get_out_fast(ws.ac_node_id, f1.audio_upper_index, m) * conj(car2)
 
             elif float_eq(df, ws.v.f1):
-                for k in range(ws.num_unmasked_HOMs):
-                    m = ws.unmasked_mode_indices[k]
-                    car1 = ws.sim.carrier.get_out_fast(ws.dc_node_id, f1.index, m)
-                    ws.z1 += car1 * ws.sim.signal.get_out_fast(ws.ac_node_id, f2.audio_lower_index, m)
+                if ws.is_segmented:
+                    do_zcsrgevmv2(
+                        ws.sim.carrier, ws.sim.signal, &ws.K.M,
+                        ws.dc_node_id, ws.ac_node_id,
+                        f1.index, f2.audio_lower_index, N, &ws.z1
+                    )
+                    # use conjugating version to conj carrier
+                    do_zcsrgecmv2(
+                        ws.sim.carrier, ws.sim.signal, &ws.K.M,
+                        ws.dc_node_id, ws.ac_node_id,
+                        f1.index, f2.audio_upper_index, N, &ws.z1
+                    )
+                else:
+                    for k in range(ws.num_unmasked_HOMs):
+                        m = ws.unmasked_mode_indices[k]
+                        car1 = ws.sim.carrier.get_out_fast(ws.dc_node_id, f1.index, m)
+                        ws.z1 += car1 * ws.sim.signal.get_out_fast(ws.ac_node_id, f2.audio_lower_index, m)
 
-                    car2 = ws.sim.carrier.get_out_fast(ws.dc_node_id, f2.index, m)
-                    ws.z1 += ws.sim.signal.get_out_fast(ws.ac_node_id, f1.audio_upper_index, m) * conj(car2)
+                        car2 = ws.sim.carrier.get_out_fast(ws.dc_node_id, f2.index, m)
+                        ws.z1 += ws.sim.signal.get_out_fast(ws.ac_node_id, f1.audio_upper_index, m) * conj(car2)
 
     phs = cexp(-1j * ws.v.phase1 * finesse.constants._DEG2RAD)
     # 1/2 from cos(X)*cos(Y) = 1/2(cos(X+Y)+cos(X-Y)) expansion

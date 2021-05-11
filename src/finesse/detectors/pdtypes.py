@@ -4,9 +4,14 @@ import numbers
 from finesse.cymath.sparsemath import CSRMatrix
 
 
+def get_pdtype(pdtype: str) -> dict:
+    """Returns a pdtype dictionary definition in this module for a given string name."""
+    return globals()[pdtype.upper()] if isinstance(pdtype, str) else pdtype
+
+
 def construct_segment_beat_matrix(mode_index_map, beats_dict, sparse_output=False):
-    """Takes a pdtype definition and converts it into a matrix suitable to use with a
-    KnmMatrix.
+    """Takes a pdtype definition dict and converts it into a matrix suitable to use with
+    a KnmMatrix.
 
     Parameters
     ----------
@@ -32,6 +37,10 @@ def construct_segment_beat_matrix(mode_index_map, beats_dict, sparse_output=Fals
            [0.79788456+0.j, 0.        +0.j, 0.        +0.j],
            [0.        +0.j, 0.        +0.j, 0.        +0.j]])
     """
+    # TODO ddb - don't need to generate the dense matrix first to then
+    # convert it into a sparse representation, would be more efficient
+    # to go straight to sparse.
+
     N = len(mode_index_map)
     _beats = np.zeros((N, N), dtype=complex)
     maxtem = max(max(mode_index_map, key=lambda x: max(x)))

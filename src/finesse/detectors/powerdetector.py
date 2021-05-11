@@ -2,14 +2,11 @@
 signal."""
 
 import logging
-import numbers
 
 import numpy as np
-import finesse.detectors.pdtypes as pdtypes
+from finesse.components.node import Node
+from finesse.detectors import pdtypes
 from finesse.detectors.compute import (
-    pd0_DC_output,
-    pd0_DC_output_segmented,
-    pd0_DC_output_masked,
     pd1_DC_output,
     pd1_AC_output,
     pd2_DC_output,
@@ -28,10 +25,6 @@ def check_is_fsig(ws, f: Parameter):
         return f.value.owner is ws.sim.model.fsig
     else:
         return f.value is ws.sim.model.fsig.f.value
-
-
-def get_pdtype(pdtype):
-    return getattr(pdtypes, pdtype.upper()) if isinstance(pdtype, str) else pdtype
 
 
 @float_parameter("f", "Frequency")
@@ -58,8 +51,8 @@ class PowerDetectorDemod1(MaskedDetector):
         Demodulation phase in degrees
     """
 
-    def __init__(self, name, node, f, phase=None, pdtype=None):
-        self.pdtype = get_pdtype(pdtype)
+    def __init__(self, name: str, node: Node, f, phase=None, pdtype=None):
+        self.pdtype = pdtypes.get_pdtype(pdtype)
 
         if f is None:
             raise ValueError("A demodulation frequency must be provided")
@@ -160,7 +153,9 @@ class PowerDetectorDemod2(MaskedDetector):
         Second demodulation phase in degrees
     """
 
-    def __init__(self, name, node, f1, phase1, f2, phase2=None):
+    def __init__(self, name: str, node: Node, f1, phase1, f2, phase2=None, pdtype=None):
+        self.pdtype = pdtypes.get_pdtype(pdtype)
+
         if phase2 is not None:
             self.__mode = "mixer_real"
             dtype = np.float64
@@ -234,151 +229,11 @@ class PowerDetector(MaskedDetector):
         Node to read output from.
     """
 
-    def __init__(self, name, node, *, pdtype=None):
+    def __init__(self, name: str, node: Node, *, pdtype=None):
         MaskedDetector.__init__(
             self, name, node, dtype=np.float64, unit="W", label="Power"
         )
-        self.pdtype = get_pdtype(pdtype)
+        self.pdtype = pdtypes.get_pdtype(pdtype)
 
     def _get_workspace(self, sim):
-        ws = PD0Workspace(self, sim)
-
-        ni = sim.carrier.get_node_info(self.node)
-        ws.rhs_index = ni["rhs_index"]
-        ws.size = ni["nfreqs"] * ni["nhoms"]
-        ws.dc_node_id = sim.carrier.node_id(self.node)
-
-        if ws.has_mask:
-            if self.pdtype:  # not supported yet
-                raise NotImplementedError()
-            ws.set_output_fn(pd0_DC_output_masked)
-        else:
-            if self.pdtype:
-                ws.K = pdtypes.construct_segment_beat_matrix(
-                    sim.model.mode_index_map, self.pdtype, sparse_output=True
-                )
-                ws.set_output_fn(pd0_DC_output_segmented)
-            else:
-                ws.set_output_fn(pd0_DC_output)
-        return ws
-
-
-@float_parameter("f1", "Frequency 1")
-@float_parameter("f2", "Frequency 2")
-@float_parameter("f3", "Frequency 3")
-@float_parameter("f4", "Frequency 4")
-@float_parameter("f5", "Frequency 5")
-@float_parameter("f6", "Frequency 6")
-@float_parameter("f7", "Frequency 7")
-@float_parameter("f8", "Frequency 8")
-@float_parameter("f9", "Frequency 9")
-@float_parameter("phase1", "Phase 1")
-@float_parameter("phase2", "Phase 2")
-@float_parameter("phase3", "Phase 3")
-@float_parameter("phase4", "Phase 4")
-@float_parameter("phase5", "Phase 5")
-@float_parameter("phase6", "Phase 6")
-@float_parameter("phase7", "Phase 7")
-@float_parameter("phase8", "Phase 8")
-@float_parameter("phase9", "Phase 9")
-class CustomPD(PowerDetector):
-    """A custom power detector with beat coefficients describing the coupling of
-    modes."""
-
-    def __init__(self, name, node, beats, **kwargs):
-        PowerDetector.__init__(self, name, node, **kwargs)
-
-        if isinstance(beats, np.ndarray):
-            self._beats = beats
-            self._beats_dict = None
-        elif isinstance(beats, dict):
-            # the field _beats will be replaced by a np array once
-            # construct beats is called (this happens automatically
-            # when adding a CustomPD object to a model and / or
-            # changing the maxtem value of the model)
-            self._beats = None
-            self._beats_dict = beats
-
-    def construct_beats(self, maxtem=None):
-        """Constructs, or re-constructs, the beat coefficients matrix based on the value
-        of `maxtem`.
-
-        The underlying generic beats dictionary passed during construction
-        is used to generate the beat factor matrix. If a beats matrix was
-        passed directly during construction of the CustomPD, then this
-        method has no effect.
-
-        Parameters
-        ----------
-        maxtem : int, optional
-            The maximum TEM order to generate the beat coefficients up
-            to. Defaults to `None` such that this value is taken from
-            the model associated with this detector.
-        """
-        if self._beats_dict is None:
-            return
-
-        if maxtem is None:
-            maxtem = self._model.modes_setting["maxtem"]
-
-            if maxtem is None:
-                return
-
-        self._beats = np.zeros((1 + maxtem, 1 + maxtem, 1 + maxtem, 1 + maxtem))
-
-        for (n1, m1, n2, m2), factor in self._beats_dict.items():
-            if all(isinstance(k, numbers.Number) for k in (n1, m1, n2, m2)):
-                self._beats[int(n1)][int(m1)][int(n2)][int(m2)] = factor
-            else:
-                if all(k == "x" for k in (m1, m2)) and all(
-                    isinstance(k, numbers.Number) for k in (n1, n2)
-                ):
-                    n1 = int(n1)
-                    n2 = int(n2)
-                    if n1 > maxtem or n2 > maxtem:
-                        continue
-
-                    for i in range(maxtem):
-                        self._beats[n1][i][n2][i] = factor
-                        self._beats[n2][i][n1][i] = factor
-                elif all(k == "x" for k in (n1, n2)) and all(
-                    isinstance(k, numbers.Number) for k in (m1, m2)
-                ):
-                    m1 = int(m1)
-                    m2 = int(m2)
-                    if m1 > maxtem or m2 > maxtem:
-                        continue
-
-                    for i in range(maxtem):
-                        self._beats[i][m1][i][m2] = factor
-                        self._beats[i][m2][i][m1] = factor
-
-
-@float_parameter("f1", "Frequency 1")
-@float_parameter("f2", "Frequency 2")
-@float_parameter("f3", "Frequency 3")
-@float_parameter("f4", "Frequency 4")
-@float_parameter("f5", "Frequency 5")
-@float_parameter("f6", "Frequency 6")
-@float_parameter("f7", "Frequency 7")
-@float_parameter("f8", "Frequency 8")
-@float_parameter("f9", "Frequency 9")
-@float_parameter("phase1", "Phase 1")
-@float_parameter("phase2", "Phase 2")
-@float_parameter("phase3", "Phase 3")
-@float_parameter("phase4", "Phase 4")
-@float_parameter("phase5", "Phase 5")
-@float_parameter("phase6", "Phase 6")
-@float_parameter("phase7", "Phase 7")
-@float_parameter("phase8", "Phase 8")
-@float_parameter("phase9", "Phase 9")
-class SplitPD(CustomPD):
-    def __init__(self, name, node, direction, **kwargs):
-        if direction == "x":
-            beats = pdtypes.XSPLIT
-        else:
-            beats = pdtypes.YSPLIT
-
-        CustomPD.__init__(self, name, node, beats, **kwargs)
-
-        self.__direction = direction
+        return PD0Workspace(self, sim)

@@ -624,6 +624,7 @@ class KatParser:
         # Photo-detector types
         for block, d in blocks.items():
             for pdtype in d["pdtypes"]:
+                raise NotImplementedError("This needs fixing to not rely on SplitPD")
                 args = dict(pdtype)
                 detector = get_model_element(model, args.pop("detector"))
 

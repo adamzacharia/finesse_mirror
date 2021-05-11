@@ -619,12 +619,6 @@ class Model:
         """
         return {(n, m): i for i, (n, m) in enumerate(self.__homs)}
 
-    # FIXME (sjr) this should be moved to _get_workspace method of CustomPD detectors
-    def __update_custom_diode_beats(self):
-        for det in self.__detectors:
-            if isinstance(det, detectors.CustomPD):
-                det.construct_beats()
-
     @locked_when_built
     def include_modes(self, modes):
         """Inserts the mode indices in `modes` into the :attr:`.Model.homs` array at the
@@ -746,9 +740,6 @@ class Model:
 
         if remove is not None:
             self.remove_modes(remove)
-
-        # FIXME (sjr) this should be moved to _get_workspace method of CustomPD detectors
-        self.__update_custom_diode_beats()
 
         # remember the modes setting for use in the unparser
         if clear_modes_setting:
@@ -1417,11 +1408,6 @@ class Model:
                 raise Exception(
                     f"The node of detector {obj.name}, {obj.node}, is not part of {self!r}"
                 )
-
-            # TODO (sjr) Don't do this here, beats for custom / split PDs should be set
-            #            up in a new CustomPDWorkspace class as per current detector pattern
-            if isinstance(obj, detectors.CustomPD):
-                obj.construct_beats()
 
             elif isinstance(obj, detectors.CavityPropertyDetector):
                 obj._set_cavity()
