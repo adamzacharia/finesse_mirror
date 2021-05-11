@@ -26,8 +26,8 @@ from finesse.components import (
     Wire,
     Joint,
     Gauss,
-    Readout,
 )
+from finesse.components.readout import _Readout
 from finesse.components.dof import DegreeOfFreedom
 from finesse.components.general import CouplingType
 from finesse.components.node import NodeType, OpticalNode
@@ -115,7 +115,7 @@ class IOMatrix:
 
 class OutputMatrix(IOMatrix):
     def _check_key(self, a, b):
-        if not isinstance(a, Readout):
+        if not isinstance(a, _Readout):
             raise Exception(f"First index should be a Readout element name not `{a}`")
         if not isinstance(b, DegreeOfFreedom):
             raise Exception(
@@ -129,7 +129,7 @@ class InputMatrix(IOMatrix):
             raise Exception(
                 f"First index should be a DegreeOfFreedom element name not `{a}`"
             )
-        if not isinstance(b, Readout):
+        if not isinstance(b, _Readout):
             raise Exception(f"Second index should be a Readout element name not `{a}`")
 
 
@@ -2381,7 +2381,7 @@ class Model:
 
         needs_matrix = (
             any(d.needs_fields for d in self.detectors)
-            or len(tuple(self.get_elements_of_type(Readout))) > 0
+            or len(tuple(self.get_elements_of_type(_Readout))) > 0
             or self.fsig.f.value is not None
         )
         # so far the only simulation we can build is a carrier+signal matrix type

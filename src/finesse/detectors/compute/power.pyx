@@ -22,6 +22,7 @@ from finesse.detectors.workspace cimport (
 )
 from finesse.element cimport BaseCValues
 from finesse.detectors import pdtypes
+from finesse.parameter import Parameter, ParameterState
 
 cimport finesse.constants
 
@@ -46,6 +47,13 @@ cdef extern from "constants.h":
 
 cdef:
     double NAN = 0.0/0.0
+
+
+def check_is_fsig(ws, f: Parameter):
+    if f.state == ParameterState.Symbolic:
+        return f.value.owner is ws.sim.model.fsig
+    else:
+        return f.value is ws.sim.model.fsig.f.value
 
 
 cdef inline void do_zcsrgecmv(
@@ -157,12 +165,6 @@ cdef inline void do_zcsrgevmv2(
 
 
 cdef class PD0Workspace(MaskedDetectorWorkspace):
-    cdef public:
-        int dc_node_id
-        Py_ssize_t rhs_index
-        Py_ssize_t size
-        CSRMatrix K
-
     def __init__(
             self,
             owner,
@@ -174,7 +176,7 @@ cdef class PD0Workspace(MaskedDetectorWorkspace):
             mask=None
         ):
         super().__init__(owner, sim, values, oinfo=oinfo)
-
+        oinfo = self.oinfo
         ni = sim.carrier.get_node_info(oinfo.nodes[0])
         self.rhs_index = ni["rhs_index"]
         self.size = ni["nfreqs"] * ni["nhoms"]
@@ -274,10 +276,53 @@ cdef class PD1Workspace(MaskedDetectorWorkspace):
         self.pre_set_beats[0] = NULL
         self.pre_set_beats[1] = NULL
 
-    def __init__(self, owner, sim, *, phase_offset=0, oinfo=None):
+    def __init__(self, owner, sim, frequency : Parameter, phase : Parameter, *, phase_offset=0, oinfo=None, pdtype=None):
         super().__init__(owner, sim, PD1Values(), oinfo=oinfo)
+        oinfo = self.oinfo
         self.v = <PD1Values>self.values
+        self.is_f_changing = frequency.is_changing
+        self.is_phase_changing = phase.is_changing
         self.phase_offset = phase_offset
+        self.homs = sim.model_data.homs_view
+        # store the node information for faster accesses
+        self.dc_node_id = sim.carrier.node_id(oinfo.nodes[0])
+        if sim.signal:
+            self.ac_node_id = sim.signal.node_id(oinfo.nodes[0])
+            self.is_audio_mixing = check_is_fsig(self, frequency)
+        else:
+            if check_is_fsig(self, frequency):
+                raise Exception(
+                    f"Powerdetector {self} is demodulating at the signal frequency, but fsig is set to None"
+                )
+        # depeding on what the phase value is determines whether we
+        # are doing a real or complex demodulation
+        if self.is_phase_changing or phase.value is not None:
+            # We might change from None to some actual value
+            self.output_real = True
+            self.oinfo._set_dtype(np.float64)
+        else:
+            # If no phase defined output complex power
+            self.output_real = False
+            self.oinfo._set_dtype(np.complex128)
+        # Determine if we are setting this workspace to be computing
+        # some segmented photodiode
+        self.is_segmented = pdtype is not None
+        if self.is_segmented:
+            if self.has_mask:
+                raise NotImplementedError()
+            else:
+                self.K = pdtypes.construct_segment_beat_matrix(
+                    sim.model.mode_index_map, pdtype, sparse_output=True
+                )
+        # Determine which fill function we need to use
+        if self.is_audio_mixing:
+            self.set_output_fn(pd1_AC_output)
+        else:
+            self.set_output_fn(pd1_DC_output)
+        # precompute these things if nothing is changing
+        if not self.is_f_changing:
+            self.update_parameter_values()
+            self.update_beats()
 
     cpdef update_beats(self):
         """

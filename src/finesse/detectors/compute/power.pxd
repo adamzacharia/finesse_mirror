@@ -6,8 +6,15 @@ from finesse.detectors.workspace cimport (
 )
 from finesse.element cimport BaseCValues
 
+cdef class PD0Workspace(MaskedDetectorWorkspace):
+    cdef readonly:
+        int dc_node_id
+        Py_ssize_t rhs_index
+        Py_ssize_t size
+        CSRMatrix K
+
 cdef class PD1Workspace(MaskedDetectorWorkspace):
-    cdef public:
+    cdef readonly:
         bint output_real
         int dc_node_id
         int ac_node_id

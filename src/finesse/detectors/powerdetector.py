@@ -6,13 +6,6 @@ import logging
 import numpy as np
 from finesse.components.node import Node
 from finesse.detectors import pdtypes
-from finesse.detectors.compute import (
-    pd1_DC_output,
-    pd1_AC_output,
-    pd2_DC_output,
-    pd2_AC_output,
-)
-from finesse.detectors.compute.power import PD0Workspace, PD1Workspace, PD2Workspace
 from finesse.detectors.general import MaskedDetector
 from finesse.parameter import float_parameter, ParameterState, Parameter
 
@@ -71,53 +64,9 @@ class PowerDetectorDemod1(MaskedDetector):
         self.phase = phase
 
     def _get_workspace(self, sim):
-        ws = PD1Workspace(self, sim)
+        from finesse.detectors.compute.power import PD1Workspace
 
-        ws.is_f_changing = self.f.is_changing
-        ws.is_phase_changing = self.phase.is_changing
-
-        if ws.is_phase_changing or self.phase.value is not None:
-            # We might change from None to some actual value
-            ws.output_real = True
-            self._set_dtype(np.float64)
-        else:
-            # If no phase defined output complex power
-            ws.output_real = False
-            self._set_dtype(np.complex128)
-
-        ws.dc_node_id = sim.carrier.node_id(self.node)
-        if sim.signal:
-            ws.ac_node_id = sim.signal.node_id(self.node)
-            ws.is_audio_mixing = check_is_fsig(ws, self.f)
-        else:
-            if check_is_fsig(ws, self.f):
-                raise Exception(
-                    f"Powerdetector {self} is demodulating at the signal frequency, but fsig is set to None"
-                )
-
-        # Would there be any weird situation where AC and DC homs are different?
-        ws.homs = ws.sim.model_data.homs_view
-        ws.is_segmented = self.pdtype is not None
-
-        if ws.is_segmented:
-            if ws.has_mask:
-                raise NotImplementedError()
-            ws.K = pdtypes.construct_segment_beat_matrix(
-                sim.model.mode_index_map, self.pdtype, sparse_output=True
-            )
-
-        if ws.is_audio_mixing:
-            ws.set_output_fn(pd1_AC_output)
-        else:
-            ws.set_output_fn(pd1_DC_output)
-
-        if not ws.is_f_changing and not ws.is_audio_mixing:
-            # Sidebands beating together are known apriori if frequency bins are not
-            # changing, or if this is just an audio mixer.
-            # If frequency is fixed then we just precompute the beats
-            ws.update_beats()
-
-        return ws
+        return PD1Workspace(self, sim, self.f, self.phase)
 
 
 @float_parameter("f1", "Frequency 1")
@@ -172,6 +121,12 @@ class PowerDetectorDemod2(MaskedDetector):
         self.phase2 = phase2
 
     def _get_workspace(self, sim):
+        from finesse.detectors.compute.power import PD2Workspace
+        from finesse.detectors.compute import (
+            pd2_DC_output,
+            pd2_AC_output,
+        )
+
         ws = PD2Workspace(self, sim)
 
         ws.is_f1_changing = self.f1.is_changing
@@ -236,4 +191,6 @@ class PowerDetector(MaskedDetector):
         self.pdtype = pdtypes.get_pdtype(pdtype)
 
     def _get_workspace(self, sim):
+        from finesse.detectors.compute.power import PD0Workspace
+
         return PD0Workspace(self, sim)
