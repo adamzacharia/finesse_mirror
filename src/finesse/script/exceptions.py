@@ -28,25 +28,29 @@ class KatScriptError(KatParsingError):
     error : str or :py:class:`Exception`
         The error or error message.
 
-    container : :class:`.KatAddressable`
+    container : :class:`.Addressable`
         The kat script container, used to show lines before/after error lines if
         requested.
 
-    error_items : sequence of sequences of :class:`.ScriptLocation`
+    error_items : sequence of sequences of :class:`.Addressable`
         The error(s) to show. Each item of the topmost sequence should itself be an
-        ordered sequence of :class:`.ScriptLocation` objects in increasing order of
-        depth. The last item is considered to be where the error occurred, but the start
-        and end lines (plus optional buffer) of each of the other items are also shown.
+        ordered sequence of :class:`.Addressable` objects in increasing order of depth.
+        The last item is considered to be where the error occurred, but the start and
+        end lines (plus optional buffer) of each of the other items are also shown.
+
+    extra : sequence of :class:`str`, optional
+        Extra lines to append to the end of the error, after the printed syntax error.
     """
 
     # Maximum number of unrelated lines to show before and after show items.
     MAX_BUFFER_LINES = 1
 
-    def __init__(self, error, container, error_items):
+    def __init__(self, error, container, error_items, extra=None):
         # Store passed data as attributes in case another exception wants to grab it.
         self.error_msg = error
         self.container = container
         self.error_items = error_items
+        self.extra = extra
         super().__init__(self.message())
 
     def _dedup_bounds(self, bounds):
@@ -198,6 +202,9 @@ class KatScriptError(KatParsingError):
                 lastlineno = lineno
 
         lines.insert(0, self.rubric())
+
+        if self.extra:
+            lines.extend(self.extra)
 
         return "\n".join(lines)
 

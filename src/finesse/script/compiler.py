@@ -27,6 +27,8 @@ from ..exceptions import (
     ModelAttributeError,
     ModelParameterDefaultValueError,
     ModelParameterSelfReferenceError,
+    ContextualTypeError,
+    ContextualValueError,
 )
 from . import syntax
 from .graph import KatGraph, KatNodeType, KatEdgeType
@@ -56,7 +58,15 @@ def _production(node, graph):
     return unfiller.production(node, graph)
 
 
-def argument_signature_parameter(argument_node, adapter, graph):
+def _argument_signature_parameter(argument_node, adapter, graph):
+    """Get the signature parameter corresponding to `argument_node` for the directive
+    represented by `adapter`.
+
+    Raises
+    ------
+    TypeError
+        When `argument_node` corresponds to a parameter that doesn't exist in `adapter`.
+    """
     data = graph.nodes[argument_node]
     parameters = adapter.call_signature(exclude_name=True).parameters
 
@@ -64,8 +74,44 @@ def argument_signature_parameter(argument_node, adapter, graph):
         # It's a keyword argument: just look up the key.
         return parameters[key_token.value]
 
-    # It's a positional argument: look up the correct index.
-    return list(parameters.values())[graph.argument_node_order(argument_node)]
+    # It's probably a positional argument: look up the correct index.
+    try:
+        return list(parameters.values())[graph.argument_node_order(argument_node)]
+    except IndexError as e:
+        # There are more arguments than the signature allows.
+        raise TypeError(
+            f"argument node '{argument_node}' has no corresponding parameter in "
+            f"the call signature for {adapter}"
+        ) from e
+
+
+def _user_arg_items(name, statement_node, adapter, graph):
+    """Get argument(s) with name `name` in the arguments corresponding to
+    `statement_node` and `adapter` in `graph`.
+
+    This looks at the user's specified arguments, not the signature defined in
+    `adapter`, so this can be used to match invalid arguments.
+    """
+    for node in graph.sorted_dependent_argument_nodes(statement_node):
+        arg_item = _production(node, graph)
+
+        if hasattr(arg_item, "key"):
+            # This is a kwarg.
+            if arg_item.key.raw_value != name:
+                continue
+        else:
+            # This is a positional argument, but does it correspond to one
+            # with the same name as the duplicate?
+            try:
+                arg_param = _argument_signature_parameter(node, adapter, graph)
+            except TypeError:
+                # This is an additional, unsupported argument.
+                continue
+
+            if arg_param.name != name:
+                continue
+
+        yield arg_item
 
 
 class KatCompiler:
@@ -246,9 +292,13 @@ class KatCompiler:
         if element_type not in self.spec.elements:
             if element_type in self.spec.commands or element_type in self.spec.analyses:
                 # Syntax error was on an command or analysis definition.
-                raise KatWrongSyntaxError(directive_token, self.script, self.spec)
+                raise KatIncorrectFormError(directive_token, self.script, self.spec)
             else:
-                raise KatUnrecognisedElementError(element, self.script)
+                raise KatSyntaxError(
+                    f"unknown element '{directive_token.raw_value}'",
+                    self.script,
+                    directive_token,
+                )
         return {
             "token": element.directive,
             "name_token": element.name,
@@ -260,7 +310,11 @@ class KatCompiler:
     def _(self, function, path):
         directive_token = function.directive
         if directive_token.value not in self._available_functions:
-            raise KatUnrecognisedFunctionError(function, self.script)
+            raise KatSyntaxError(
+                f"unknown function '{directive_token.raw_value}'",
+                self.script,
+                directive_token,
+            )
         return {
             "token": directive_token,
             "type": KatNodeType.FUNCTION,
@@ -278,7 +332,7 @@ class KatCompiler:
     def _(self, expression, path):
         operator_token = expression.operator
         if operator_token.value not in self.spec.binary_operators:
-            raise KatUnrecognisedTypeError(
+            raise KatSyntaxError(
                 f"unknown expression operator '{operator_token.raw_value}'",
                 self.script,
                 expression.operator,
@@ -370,7 +424,14 @@ class KatCompiler:
                     error_tokens = [
                         [token] for tokens in dupetokens for token in tokens
                     ]
-                    raise KatScriptError(msg, self.script, error_tokens)
+                    raise KatDirectiveError(
+                        msg,
+                        directive,
+                        self.script,
+                        error_tokens,
+                        self.spec,
+                        add_syntax_hint=True,
+                    )
 
         for directive, nodes in singular_directives.items():
             if len(nodes) > 1:
@@ -523,9 +584,7 @@ class KatCompiler:
                 value = model.reduce_get_attr(target).ref
             except FinesseException as e:
                 # There was an error getting a reference to the target.
-                raise KatParameterCompilationError(
-                    e, self.script, node, self.graph
-                ) from e
+                raise KatParameterBuildError(e, self.script, node, self.graph) from e
             LOGGER.debug(f"parameter {node} targets {target} by reference")
         elif nodetype == KatNodeType.EXPRESSION:
             operator = self.spec.binary_operators[data["token"].value]
@@ -562,8 +621,14 @@ class KatCompiler:
             try:
                 value = adapter.compile(args, kwargs)
             except Exception as e:
-                raise KatDirectiveCompilationError(
-                    e, self.script, node, adapter, self.graph, self.spec
+                raise KatDirectiveBuildError(
+                    e,
+                    data["token"].value,
+                    self.script,
+                    node,
+                    adapter,
+                    self.graph,
+                    self.spec,
                 ) from e
         elif nodetype == KatNodeType.FUNCTION:
             function_name = data["token"].value
@@ -600,8 +665,14 @@ class KatCompiler:
                     try:
                         value = adapter.compile(args, kwargs)
                     except Exception as e:
-                        raise KatDirectiveCompilationError(
-                            e, self.script, node, adapter, self.graph, self.spec
+                        raise KatDirectiveBuildError(
+                            e,
+                            data["token"].value,
+                            self.script,
+                            node,
+                            adapter,
+                            self.graph,
+                            self.spec,
                         ) from e
                 else:
                     LOGGER.debug(f"function {node} has arguments {args}, {kwargs}")
@@ -613,7 +684,7 @@ class KatCompiler:
             else:
                 LOGGER.debug(f"building into existing model {model!r}")
 
-            for argument_node in self._sorted_arguments(node):
+            for argument_node in self.graph.sorted_dependent_argument_nodes(node):
                 item = self._build(argument_node, model)
                 directive = self.graph.nodes[argument_node]["token"].value
                 adapter = self._directive_adapter(directive)
@@ -622,8 +693,14 @@ class KatCompiler:
                 try:
                     adapter.apply(model, item)
                 except Exception as e:
-                    raise KatDirectiveCompilationError(
-                        e, self.script, argument_node, adapter, self.graph, self.spec
+                    raise KatDirectiveBuildError(
+                        e,
+                        directive,
+                        self.script,
+                        argument_node,
+                        adapter,
+                        self.graph,
+                        self.spec,
                     ) from e
 
                 # Get all nodes connected to this argument node by a DEPENDENCY edge,
@@ -653,7 +730,7 @@ class KatCompiler:
                         # the corresponding element's parameter. We have to do it this
                         # way because element parameters are unordered, and we might be
                         # dealing with positional arguments.
-                        sigparam = argument_signature_parameter(
+                        sigparam = _argument_signature_parameter(
                             self_ref_param_path, adapter, self.graph
                         )
                         param = next(
@@ -666,7 +743,7 @@ class KatCompiler:
                         try:
                             value = self._build(self_ref_param_path, model)
                         except Exception as e:
-                            raise KatParameterCompilationError(
+                            raise KatParameterBuildError(
                                 e, self.script, self_ref_param_path, self.graph
                             ) from e
 
@@ -680,7 +757,7 @@ class KatCompiler:
                         try:
                             param.value = value
                         except Exception as e:
-                            raise KatParameterCompilationError(
+                            raise KatParameterBuildError(
                                 e, self.script, self_ref_param_path, self.graph
                             ) from e
 
@@ -697,17 +774,11 @@ class KatCompiler:
         LOGGER.debug(f"compiled {nodetype} {node} to {type(value)}")
         return value
 
-    def _sorted_arguments(self, node):
-        return sorted(
-            self.graph.dependent_argument_nodes(node),
-            key=self.graph.argument_node_order,
-        )
-
     def _built_arguments(self, node, model):
         """Get built dependent arguments of the current node."""
         return [
             self._build(argument_node, model)
-            for argument_node in self._sorted_arguments(node)
+            for argument_node in self.graph.sorted_dependent_argument_nodes(node)
         ]
 
     def _built_directive_params(self, node, model):
@@ -718,7 +789,7 @@ class KatCompiler:
         """
         args = []
         kwargs = {}
-        for argument_node in self._sorted_arguments(node):
+        for argument_node in self.graph.sorted_dependent_argument_nodes(node):
             try:
                 item = self._build(argument_node, model)
             except KatParameterSelfReferenceException:
@@ -771,7 +842,7 @@ class KatCompiler:
             # Use the spec to figure out whether the user might have missed a
             # parenthesis or a name.
             if error.directive.value in self.spec.directives:
-                raise KatWrongSyntaxError(error.directive, self.script, self.spec)
+                raise KatIncorrectFormError(error.directive, self.script, self.spec)
             else:
                 # Unrecognised directive type. Since that's the earlier error, throw
                 # that.
@@ -785,33 +856,16 @@ class KatCompiler:
         raise error
 
 
-class KatUnrecognisedTypeError(KatScriptError):
-    """Error representing an unrecognised type."""
+class KatIncorrectFormError(KatSyntaxError):
+    """Error representing an element, command or analysis that uses the wrong syntax
+    form.
 
-    def __init__(self, message, script, item):
-        super().__init__(message, script, [[item]])
+    For example, this is thrown when a command is written in "element" KatScript form,
+    and vice versa.
 
-
-class KatUnrecognisedElementError(KatUnrecognisedTypeError):
-    """Error representing an unrecognised element."""
-
-    def __init__(self, element, script):
-        directive = element.directive
-        self.element_type = directive.raw_value
-        super().__init__(f"unknown element '{self.element_type}'", script, directive)
-
-
-class KatUnrecognisedFunctionError(KatUnrecognisedTypeError):
-    """Error representing an unrecognised function."""
-
-    def __init__(self, function, script):
-        directive = function.directive
-        self.function_type = directive.raw_value
-        super().__init__(f"unknown function '{self.function_type}'", script, directive)
-
-
-class KatWrongSyntaxError(KatSyntaxError):
-    """Error representing an element, command or analysis that uses the wrong syntax."""
+    This is technically a syntax error, but it is not caught there because it doesn't
+    know which directives use which type of syntax.
+    """
 
     def __init__(self, directive, script, spec):
         form = syntax(directive.raw_value, spec=spec, optional_as_positional=True)
@@ -823,11 +877,7 @@ class KatWrongSyntaxError(KatSyntaxError):
         )
 
 
-class KatBuildError(KatScriptError):
-    """Error during the parser build step."""
-
-
-class KatCycleError(KatBuildError):
+class KatCycleError(KatScriptError):
     """Cyclic parameters."""
 
     def __init__(self, script, cyclic_nodes):
@@ -836,44 +886,212 @@ class KatCycleError(KatBuildError):
         super().__init__("cyclic parameters", script, items)
 
 
-class KatDirectiveCompilationError(KatBuildError):
-    def __init__(self, error, script, statement_node, adapter, graph, spec):
-        data = graph.nodes[statement_node]
-        show_item = data["token"]
-        directive = show_item.value
-        # By default, mark the whole line as the cause of the error.
-        error_items = [_production(statement_node, graph)]
+class KatDirectiveError(KatScriptError):
+    """Error compiling a directive (either resolving or building)."""
 
+    def __init__(
+        self, error, directive, script, error_items, spec, add_syntax_hint=False
+    ):
+        extra = None
+        if add_syntax_hint:
+            expected = syntax(directive, spec=spec)
+            extra = [f"Syntax: {expected}"]
+
+        super().__init__(error, script, error_items, extra=extra)
+
+
+class KatDirectiveBuildError(KatDirectiveError):
+    """Error during the building of a directive (i.e. the call to the Finesse Python
+    object)."""
+
+    def __init__(self, error, directive, script, statement_node, adapter, graph, spec):
         if error:
-            # Convert exception to string if necessary.
-            error = str(error)
+            # Rewrite the error message to provide additional context to the user about
+            # what went wrong.
+            error, error_items, add_syntax_hint = self._rewrite(
+                error, directive, script, statement_node, adapter, graph, spec
+            )
+        else:
+            # Mark the whole line as the cause of the error.
+            error_items = [[_production(statement_node, graph)]]
+            add_syntax_hint = False
 
-            # Replace the called Finesse Python API function name, if present, with the
-            # directive name.
-            error = re.sub(r"(\<lambda\>|\w+)\(\)", f"'{directive}'", error)
+        super().__init__(
+            error, directive, script, error_items, spec, add_syntax_hint=add_syntax_hint
+        )
 
-            # Handle specific error messages.
-            if matches := re.search(r"unexpected keyword argument '(\w+)'", error):
+    @singledispatchmethod
+    def _rewrite(self, error, directive, script, statement_node, adapter, graph, spec):
+        # This performs the default rewrite behaviour when no matching type is found in
+        # the dispatch.
 
-                def keyfunc(_, data):
-                    try:
-                        return data["key_token"].value == matches.group(1)
-                    except KeyError:
-                        return False
+        # By default, mark the whole line as the cause of the error.
+        error_items = [[_production(statement_node, graph)]]
 
-                kwarg_node = next(graph.filter_argument_nodes(statement_node, keyfunc))
-                # Mark the matching kwarg key in the error.
-                item = _production(kwarg_node, graph)
-                error_items = [item.key]
+        return str(error), error_items, False
 
-                # Add suggested syntax.
-                expected = syntax(directive, spec=spec)
-                error = f"{error} (expected syntax: {expected})"
+    @_rewrite.register(TypeError)
+    def _(self, error, directive, script, statement_node, adapter, graph, spec):
+        data = graph.nodes[statement_node]
 
-        super().__init__(error, script, [error_items])
+        # Replace the called Finesse Python API function name, if present, with the
+        # directive name.
+        msg = re.sub(r"(\<lambda\>|\w+)\(\)", f"'{directive}'", str(error))
+
+        # Match specific error messages.
+        if matches := re.search(r"unexpected keyword argument '(\w+)'", msg):
+
+            def keyfunc(_, nodedata):
+                try:
+                    return nodedata["key_token"].value == matches.group(1)
+                except KeyError:
+                    return False
+
+            kwarg_node = next(graph.filter_argument_nodes(statement_node, keyfunc))
+            # Mark the matching kwarg key in the error.
+            item = _production(kwarg_node, graph)
+            error_items = [[item.key]]
+        elif matches := re.search(
+            r"missing (\d+) required positional arguments?:", msg
+        ):
+            # Add a marker at the end of the arguments.
+            item = _production(statement_node, graph)
+            error_items = [[item.missing_argument_meta_token()]]
+        elif matches := re.search(
+            r"takes (\d+) positional arguments but (\d+) were given", msg
+        ):
+            # Fix the number of arguments.
+            has_name = "name_token" in data
+            params = adapter.call_signature_positional_args(exclude_name=has_name)
+            nsub = int(matches.group(1)) - len(params)
+            assert nsub > 0
+            nnew = [int(n) - nsub for n in matches.groups()]
+            nmax = nnew[0]
+            arg = ngettext(nnew[0], "argument", "arguments", sub=False)
+
+            msg = (
+                f"'{directive}' takes {nnew[0]} positional {arg} but {nnew[1]} "
+                f"were given"
+            )
+
+            # Mark the extra arguments.
+            arguments = graph.sorted_dependent_argument_nodes(statement_node)
+            error_items = [[_production(node, graph)] for node in arguments[nmax:]]
+        elif matches := re.search(
+            r"takes from (\d+) to (\d+) positional arguments but (\d+) were given", msg,
+        ):
+            # Fix the number of arguments.
+            has_name = "name_token" in data
+            params = adapter.call_signature_positional_args(exclude_name=has_name)
+            nsub = int(matches.group(2)) - len(params)
+            assert nsub > 0
+            nnew = [int(n) - nsub for n in matches.groups()]
+            nmax = nnew[1]
+
+            msg = (
+                f"'{directive}' takes from {nnew[0]} to {nnew[1]} positional "
+                f"arguments but {nnew[2]} were given"
+            )
+
+            # Mark the extra arguments.
+            arguments = graph.sorted_dependent_argument_nodes(statement_node)
+            error_items = [[_production(node, graph)] for node in arguments[nmax:]]
+        elif matches := re.search(r"got multiple values for argument '(\w+)'", msg):
+            # Mark the duplicate arguments. We can't use the signature here because by
+            # definition this error happens when the signature is not followed. Instead
+            # we use the graph to see what was actually parsed.
+            error_items = []
+            items = _user_arg_items(matches.group(1), statement_node, adapter, graph)
+            for item in items:
+                if hasattr(item, "key"):
+                    # This is a kwarg - mark the value.
+                    item = item.value
+                error_items.append([item])
+        else:
+            # By default, mark the whole line as the cause of the error.
+            error_items = [[_production(statement_node, graph)]]
+
+        return msg, error_items, True
+
+    @_rewrite.register(ContextualTypeError)
+    def _(self, error, directive, script, statement_node, adapter, graph, spec):
+        error_items = [
+            [next(_user_arg_items(error.param, statement_node, adapter, graph))]
+        ]
+
+        # Substitute known types with descriptive equivalents (shield the user from
+        # Finesse internals).
+        allowedstr = option_list(
+            [spec.type_descriptor(t, t.__name__) for t in error.allowed_types]
+        )
+        gotstr = spec.type_descriptor(type(error.value), type(error.value).__name__)
+
+        msg = (
+            f"invalid type for '{directive}' argument '{error.param}': expected "
+            f"{allowedstr}, got {gotstr}"
+        )
+
+        return msg, error_items, True
+
+    @_rewrite.register(ContextualValueError)
+    def _(self, error, directive, script, statement_node, adapter, graph, spec):
+        data = graph.nodes[statement_node]
+        error_items = []
+
+        for param, value in error.params.items():
+            try:
+                item = next(_user_arg_items(param, statement_node, adapter, graph))
+            except StopIteration:
+                if value == ContextualValueError.empty:
+                    # The value was empty because it wasn't specified.
+                    continue
+
+                # Names are arguments to Python but aren't to the parser.
+                if param == "name" and "name_token" in data:
+                    # This is an element and the issue was with the name.
+                    item = data["name_token"]
+                else:
+                    # Something went wrong...
+                    raise RuntimeError(
+                        f"'{directive}' build signalled an error with argument '{param}' "
+                        f"but no matching argument of graph node {statement_node} was found"
+                    )
+
+            if hasattr(item, "key"):
+                # Mark the value when it's a kwarg.
+                item = item.value
+
+            error_items.append([item])
+
+        if not error_items:
+            if any(
+                [value == ContextualValueError.empty for value in error.params.values()]
+            ):
+                # There are missing parameters. Add a marker at the end of the
+                # arguments.
+                statement = _production(statement_node, graph)
+                error_items = [[statement.missing_argument_meta_token()]]
+            else:
+                # By default, mark the whole line as the cause of the error.
+                error_items = [[_production(statement_node, graph)]]
+
+        problem = ngettext(
+            len(error.params),
+            f"invalid value for '{directive}' argument",
+            f"invalid values for '{directive}' arguments",
+            sub=False,
+        )
+
+        extra = f": {error.extra_info}" if error.extra_info else ""
+        args = option_list(error.params, final_sep="and", quotechar="'")
+        msg = f"{problem} {args}{extra}"
+
+        return msg, error_items, True
 
 
-class KatParameterCompilationError(KatBuildError):
+class KatParameterBuildError(KatScriptError):
+    """Error during the building of a directive parameter."""
+
     def __init__(self, error, script, param_node, graph):
         data = graph.nodes[param_node]
         value_token = data["token"]

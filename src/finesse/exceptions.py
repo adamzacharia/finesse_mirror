@@ -1,5 +1,6 @@
 """Custom exception types raised by different Finesse functions and class methods."""
 
+import abc
 from .environment import traceback_handler_instance
 
 
@@ -38,8 +39,8 @@ class ParameterLocked(FinesseException):
 class NodeException(FinesseException):
     """Exception associated with :class:`.Node` related run-time errors.
 
-    Objects of type `NodeException` store the error message as well as an optional reference to the
-    node(s) which caused the exception to be raised.
+    Objects of type `NodeException` store the error message as well as an optional
+    reference to the node(s) which caused the exception to be raised.
 
     Parameters
     ----------
@@ -47,8 +48,8 @@ class NodeException(FinesseException):
         The error message.
 
     node : :class:`.Node`, optional
-        A reference to the offending node(s), defaults to `None`. This can be a single node or a
-        sequence of nodes.
+        A reference to the offending node(s), defaults to `None`. This can be a single
+        node or a sequence of nodes.
     """
 
     def __init__(self, message, node=None):
@@ -126,8 +127,8 @@ class ModelParameterDefaultValueError(FinesseException):
 
     def __init__(self, element):
         super().__init__(
-            f"{element.name} cannot be referenced because type '{element.__class__.__name__}' has "
-            f"no default model parameter"
+            f"{element.name} cannot be referenced because type "
+            f"'{element.__class__.__name__}' has no default model parameter"
         )
 
 
@@ -140,3 +141,71 @@ class ModelParameterSelfReferenceError(FinesseException):
         )
         self.value = value
         self.parameter = parameter
+
+
+class _empty:
+    """Marker object for ContextualArgumentError.empty."""
+
+
+class ContextualArgumentError(FinesseException, metaclass=abc.ABCMeta):
+    """An argument error with additional context.
+
+    This allows Finesse objects to provide additional information to the user when
+    invalid values are passed to functions and methods.
+    """
+
+    empty = _empty
+
+
+class ContextualValueError(ContextualArgumentError):
+    """A value error with additional information about value(s) that caused an error."""
+
+    def __init__(self, params, extra_info=None):
+        self.params = params
+        self.extra_info = extra_info
+
+        super().__init__(self.message())
+
+    def message(self):
+        from .utilities import ngettext, option_list
+
+        pathstrs = option_list(self.params, final_sep="and", quotechar="'")
+        problem = ngettext(
+            len(self.params), "invalid value", "invalid values", sub=False
+        )
+
+        # Only print the values if there aren't empty ones.
+        if any([v == self.empty for v in self.params.values()]):
+            valuestrs = ""
+        else:
+            valuestrs = option_list(
+                [repr(value) for value in self.params.values()], final_sep="and"
+            )
+            valuestrs = f" {valuestrs}"
+
+        extra = f" ({self.extra_info})" if self.extra_info else ""
+        return f"{pathstrs}: {problem}{valuestrs}{extra}"
+
+
+class ContextualTypeError(ContextualArgumentError):
+    """A type error with additional information about the available types."""
+
+    def __init__(self, param, value, allowed_types=None):
+        self.param = param
+        self.value = value
+        self.allowed_types = allowed_types
+
+        super().__init__(self.message())
+
+    def message(self):
+        from .utilities import option_list
+
+        if self.allowed_types:
+            allowedtypes = [t.__name__ for t in self.allowed_types]
+            allowedstr = option_list(allowedtypes, quotechar="'")
+            gotstr = f"'{type(self.value).__name__}'"
+            problem = f" (expected {allowedstr}, got {gotstr})"
+        else:
+            problem = ""
+
+        return f"{self.param}: invalid type{problem}"

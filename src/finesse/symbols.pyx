@@ -532,6 +532,23 @@ class Operation(Symbol):
         """
         return self.op(*(_.eval(**kwargs) for _ in self.args))
 
+    @property
+    def contains_unresolved_symbol(self):
+        """Whether the operation contains any unresolved symbols.
+
+        :getter: Returns true if any symbol in the operation is an instance
+                 of :class:`.Resolving`, false otherwise. Read-only.
+        """
+        for arg in self.args:
+            if isinstance(arg, Resolving):
+                return True
+
+            if isinstance(arg, Operation):
+                return arg.contains_unresolved_symbol
+
+        return False
+
+
     def __eq__(self, obj):
         if isinstance(obj, Operation):
             if self.op == obj.op:

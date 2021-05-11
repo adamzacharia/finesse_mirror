@@ -5,7 +5,6 @@ adapters.
 """
 
 import abc
-from difflib import get_close_matches
 import logging
 from collections import ChainMap
 from .. import components, detectors, locks, symbols
@@ -287,7 +286,20 @@ class BaseSpec(metaclass=abc.ABCMeta):
         list
             Up to `limit` closest matches.
         """
+        from difflib import get_close_matches
+
         return get_close_matches(search, self.directives, n=limit, cutoff=cutoff)
+
+    def type_descriptor(self, *args, **kwargs):
+        """Get a descriptor for a type that's suitable for use in user feedback.
+
+        This allows something other than Python class names to be displayed to the user
+        inside error messages.
+
+        Supports the same parameters as :meth:`dict.get`.
+        """
+        descriptors = {}
+        return descriptors.get(*args, **kwargs)
 
 
 class KatSpec(BaseSpec):
@@ -680,3 +692,19 @@ class KatSpec(BaseSpec):
 
     # Built-in functions.
     _SUPPORTED_EXPRESSION_FUNCTIONS = symbols.FUNCTIONS
+
+    def type_descriptor(self, _type, default=None):
+        # This function is typically only needed by error handling code, so import
+        # required types on first call.
+        from ..components.node import Node, Port
+
+        descriptors = {
+            str: "string",
+            int: "integer",
+            float: "floating point",
+            complex: "complex",
+            Node: "node",
+            Port: "port",
+        }
+
+        return descriptors.get(_type, default)

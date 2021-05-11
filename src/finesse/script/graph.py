@@ -150,6 +150,11 @@ class KatGraph(nx.DiGraph):
             node, KatEdgeType.ARGUMENT, **kwargs
         )
 
+    def sorted_dependent_argument_nodes(self, node):
+        return sorted(
+            self.dependent_argument_nodes(node), key=self.argument_node_order,
+        )
+
     def argument_node_order(self, node):
         edges = self.out_edges_by_edge_type(node, KatEdgeType.ARGUMENT, data="order")
         if (nedges := len(edges)) != 1:

@@ -4,9 +4,10 @@ from abc import ABC
 
 import numpy as np
 
-from finesse.element import ModelElement
-from finesse.components import Node
-from finesse.utilities.homs import make_modes, insert_modes, remove_modes
+from ..element import ModelElement
+from ..components import Node
+from ..exceptions import ContextualTypeError
+from ..utilities.homs import make_modes, insert_modes, remove_modes
 
 
 class Detector(ABC, ModelElement):
@@ -46,15 +47,11 @@ class Detector(ABC, ModelElement):
 
         ModelElement.__init__(self, name)
 
-        if node is not None and not isinstance(node, Node):
-            msg = (
-                "Expected argument 'node' to be None or of type Node but "
-                f"got argument of type {type(node)}"
-            )
+        if not isinstance(node, (Node, type(None))):
             try:  # try and grab a node
                 node = node.nodes[0]
             except Exception:
-                raise TypeError(msg)
+                raise ContextualTypeError("node", node, allowed_types=(Node,))
 
         if node:
             node.used_in_detector_output.append(self)

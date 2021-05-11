@@ -426,7 +426,10 @@ cdef class Parameter:
         from finesse.element import ModelElement
         setting_fn = ModelElement._setters[type(self.owner)].get(self.name)
         cdef bint is_symbol = isinstance(value, Symbol)
-        cdef bint is_callable = isinstance(value, Resolving)
+        cdef bint is_callable = (
+            isinstance(value, Resolving)
+            or getattr(value, "contains_unresolved_symbol", False)
+        )
 
         if setting_fn is not None and not self.__resolving and not is_symbol:
             handle = setting_fn(self.owner)

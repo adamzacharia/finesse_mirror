@@ -313,7 +313,7 @@ these error locations may be shown with markers or in a special colour. Here is 
 example of an error message:
 
 .. jupyter-execute::
-    :raises: KatDirectiveCompilationError
+    :raises: KatDirectiveBuildError
 
     from finesse.script import parse
 

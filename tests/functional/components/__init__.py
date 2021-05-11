@@ -6,6 +6,7 @@ import abc
 import pytest
 import numpy as np
 from ... import Faker
+from finesse.exceptions import ContextualValueError
 
 FAKE = Faker()
 
@@ -24,13 +25,13 @@ class TestComponent(metaclass=abc.ABCMeta):
 
     def test_name__empty_invalid(self, component):
         """Test that empty strings as names are invalid."""
-        with pytest.raises(ValueError):
+        with pytest.raises(ContextualValueError):
             component(name="")
 
     @pytest.mark.parametrize("invalid_name", NON_ASCII_INVALID)
     def test_name__non_ascii_invalid(self, component, invalid_name):
         """Test that non-ASCII characters are invalid."""
-        with pytest.raises(ValueError):
+        with pytest.raises(ContextualValueError):
             component(name=invalid_name)
 
 
@@ -108,7 +109,8 @@ class TestSurface(TestComponent, metaclass=abc.ABCMeta):
             component(name="cmp1", R=0.5, T=0.5, Rc=0)
 
     def test_rc_sets_rcx_and_rcy__single(self, component):
-        """Test that setting a surface's Rc to a single value sets Rcx and Rcy to that value."""
+        """Test that setting a surface's Rc to a single value sets Rcx and Rcy to that
+        value."""
         obj = component(name="cmp1")
         obj.Rc = 3.141
         assert np.all(obj.Rc == 3.141)
@@ -116,8 +118,8 @@ class TestSurface(TestComponent, metaclass=abc.ABCMeta):
         assert float(obj.Rcy) == 3.141
 
     def test_rc_sets_rcx_and_rcy__separate(self, component):
-        """Test that setting a surface's Rc to a two-valued sequence sets Rcx and Rcy to those \
-        respective values."""
+        """Test that setting a surface's Rc to a two-valued sequence sets Rcx and Rcy to
+        those respective values."""
         obj = component(name="cmp1")
         obj.Rc = (3.141, 6.282)
         part_a, part_b = obj.Rc
