@@ -32,7 +32,7 @@ In the case of just free space propagation the two preceeding equations produce 
 However this is not true for propagation through a thin lens or reflecting off of a curved mirror.
 In both cases encoding the Gouy phase with the q-parameter leads to a discontinuous change in phase when comparing the beam before and after the lens or mirror.
 This is because Gouy phase is an accumulated effect that can't be computed from an instantaneous description of a beam such as the q-parameter.
-This can be treated by introducing a convention of undoing this instantaneous Gouy phase whenever a lens or curved mirror is encountered.
+This can be treated by introducing a convention of only accumulating Gouy phase across a space and neglecting any Gouy phase across a mirror or a lens.
 Alternatively one could use the accumulated Gouy phase formulas.
 
 .. math::
@@ -47,7 +47,8 @@ This can be avoided by only using the accumulated Gouy phase formula for simple 
 Parity transformations on reflection
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-Mirrors have an additional level of complexity when compared to lenses since they also flip the beam left to right on reflection. If we consider a perfectly reflective flat mirror then the reflected and incident electric field are related by
+Mirrors have an additional level of complexity when compared to lenses since they also flip the beam left to right on reflection.
+If we consider a perfectly reflective flat mirror then the reflected and incident electric field are related by the following coordinate transformation
 
 .. math::
     \begin{aligned}
@@ -95,7 +96,7 @@ For :math:`\mathbf{M}_{\mathcal{P},x}` one can use the standard q-parameter prop
 and so :math:`\mathbf{M}_{\mathcal{P},x}` has no effect on q-parameter propagation.
 Higher order scattering matrices also remain uneffected since encoding the parity transformation with ABCD matrices has no effect on q-parameters.
 
-For Gouy phase
+So now if we calculate the accumulated Gouy phase using :eq:`eq_accum_gouy` we get the following
 
 .. math::
     \begin{aligned}
@@ -107,6 +108,3 @@ For Gouy phase
     \end{aligned}
 
 which produces a minus sign difference between odd and even modes as desired.
-One unintentional side effect is that there is that there is an overall factor of :math:`i` or 90 degrees of phase applied unconditionally to all modes on reflection.
-This can be undesirable for established phase conventions between reflected and transmitted fields.
-Though this can be trivially accounted for by defining all scalar mirror reflectivities to have a :math:`-i` or -90 degrees of phase to counteract the phase from the ABCD parity transformation.
