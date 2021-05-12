@@ -10,4 +10,5 @@ Higher-order spatial modes
     cavity_eigenmode
     beam_tracing
     coupling
+    accumulated_gouy_phase
     segemented_photodiodes
