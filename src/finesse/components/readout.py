@@ -66,14 +66,6 @@ class _Readout(Connector):
         return None
 
     @property
-    def pdtype(self):
-        self.__pdtype
-
-    @pdtype.setter
-    def pdtype(self, value: str):
-        self.__pdtype = pdtypes.get_pdtype(value) if value is not None else None
-
-    @property
     def optical_node(self):
         if self.p1.i.component != self:
             return self.p1.i
@@ -128,7 +120,7 @@ class ReadoutDC(_Readout):
         output_detectors: bool = False,
     ):
         super().__init__(
-            name, optical_node, pdtype=None, output_detectors=output_detectors
+            name, optical_node, pdtype=pdtype, output_detectors=output_detectors
         )
 
         self._add_port("DC", NodeType.ELECTRICAL)
@@ -309,9 +301,18 @@ class ReadoutDCQPD(_Readout):
 @float_parameter("phase", "Phase")
 class ReadoutRF(_Readout):
     def __init__(
-        self, name, optical_node=None, *, f=None, phase=0, output_detectors=False
+        self,
+        name,
+        optical_node=None,
+        *,
+        f=None,
+        phase=0,
+        output_detectors=False,
+        pdtype=None,
     ):
-        super().__init__(name, optical_node, output_detectors=output_detectors)
+        super().__init__(
+            name, optical_node, pdtype=pdtype, output_detectors=output_detectors
+        )
 
         self.f = f
         self.phase = phase
@@ -375,7 +376,13 @@ class ReadoutRF(_Readout):
             )
             poff = 90 if quadrature == "Q" else 0
             ws = PD1Workspace(
-                self, sim, self.f, self.phase, phase_offset=poff, oinfo=oinfo
+                self,
+                sim,
+                self.f,
+                self.phase,
+                phase_offset=poff,
+                oinfo=oinfo,
+                pdtype=self.pdtype,
             )
             wss.append(ws)
 

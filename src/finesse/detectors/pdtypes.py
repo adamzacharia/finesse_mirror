@@ -18,9 +18,10 @@ def construct_segment_beat_matrix(mode_index_map, beats_dict, sparse_output=Fals
     mode_index_map : dict[(n,m), index]
         Dictionary of mode indices and index
 
-    beats_dict : pdtype style dict
+    beats_dict : str, pdtype style dict
         A dictionary in the pdtype style describing a particular segmentation
-        type for a sensor
+        type for a sensor. If a string is given it will try and get a builtin
+        pdtype dict
 
     sparse_output : bool, optional
         Return a sparse CSR matrix object rather than a dense one
@@ -40,6 +41,9 @@ def construct_segment_beat_matrix(mode_index_map, beats_dict, sparse_output=Fals
     # TODO ddb - don't need to generate the dense matrix first to then
     # convert it into a sparse representation, would be more efficient
     # to go straight to sparse.
+
+    if isinstance(beats_dict, str):
+        beats_dict = get_pdtype(beats_dict)
 
     N = len(mode_index_map)
     _beats = np.zeros((N, N), dtype=complex)
