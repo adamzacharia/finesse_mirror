@@ -96,6 +96,7 @@ def compute_abcd(
     # due to co-ordinate system transformation on reflection
     if (
         comp1 is comp2
+        and direction == "x"
         and comp1.is_valid_coupling(fn, tn)
         and comp1.interaction_type(fn, tn) == InteractionType.REFLECTION
     ):
