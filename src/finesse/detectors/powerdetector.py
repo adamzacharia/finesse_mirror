@@ -66,7 +66,7 @@ class PowerDetectorDemod1(MaskedDetector):
     def _get_workspace(self, sim):
         from finesse.detectors.compute.power import PD1Workspace
 
-        return PD1Workspace(self, sim, self.f, self.phase)
+        return PD1Workspace(self, sim, self.f, self.phase, pdtype=self.pdtype)
 
 
 @float_parameter("f1", "Frequency 1")
