@@ -574,7 +574,16 @@ cdef class PD2Workspace(MaskedDetectorWorkspace):
             # If no phase defined output complex power
             self.output_real = False
             oinfo._set_dtype(np.complex128)
-
+        # Determine if we are setting this workspace to be computing
+        # some segmented photodiode
+        self.is_segmented = pdtype is not None
+        if self.is_segmented:
+            if self.has_mask:
+                raise NotImplementedError()
+            else:
+                self.K = pdtypes.construct_segment_beat_matrix(
+                    sim.model.mode_index_map, pdtype, sparse_output=True
+                )
         if sim.signal:
             self.ac_node_id = sim.signal.node_id(oinfo.nodes[0])
             if check_is_fsig(self, f1):
