@@ -277,11 +277,12 @@ cdef class PD1Workspace(MaskedDetectorWorkspace):
         self.pre_set_beats[1] = NULL
 
     def __init__(self, owner, sim, frequency : Parameter, phase : Parameter, *, phase_offset=0, oinfo=None, pdtype=None):
+        assert(frequency is not None)
         super().__init__(owner, sim, PD1Values(), oinfo=oinfo)
         oinfo = self.oinfo
         self.v = <PD1Values>self.values
         self.is_f_changing = frequency.is_changing
-        self.is_phase_changing = phase.is_changing
+        self.is_phase_changing = phase.is_changing if phase is not None else False
         self.phase_offset = phase_offset
         self.homs = sim.model_data.homs_view
         # store the node information for faster accesses
@@ -296,7 +297,7 @@ cdef class PD1Workspace(MaskedDetectorWorkspace):
                 )
         # depeding on what the phase value is determines whether we
         # are doing a real or complex demodulation
-        if self.is_phase_changing or phase.value is not None:
+        if phase is None or self.is_phase_changing or phase.value is not None:
             # We might change from None to some actual value
             self.output_real = True
             self.oinfo._set_dtype(np.float64)
