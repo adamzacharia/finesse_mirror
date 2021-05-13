@@ -391,10 +391,6 @@ class KatSpec(BaseSpec):
             {"setter": components.ReadoutDC, "getter": components.ReadoutDC},
         ),
         (
-            "readout_dc_qpd",
-            {"setter": components.ReadoutDCQPD, "getter": components.ReadoutDCQPD},
-        ),
-        (
             "readout_rf",
             {"setter": components.ReadoutRF, "getter": components.ReadoutRF},
         ),

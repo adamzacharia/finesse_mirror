@@ -184,90 +184,6 @@ class ReadoutDC(_Readout):
         """
         for freq in ws.sim.signal.optical_frequencies.frequencies:
             # Get the carrier HOMs for this frequency
-            E = ws.sim.carrier.get_out(self.p1.i, freq.audio_carrier_index)
-            # is_lower_sb = freq.audio_order < 0
-            for efreq in ws.frequencies:
-                with ws.sim.signal.component_edge_fill3(
-                    ws.owner_id,
-                    ws.signal.connections.P1i_DC_idx,
-                    freq.index,
-                    efreq.index,
-                ) as mat:
-                    mat[:] = E.conjugate()
-
-
-@borrows_nodes()
-class ReadoutDCQPD(_Readout):
-    def __init__(
-        self, name: str, optical_node: Node = None, output_detectors: bool = False
-    ):
-        super().__init__(name, optical_node, output_detectors=output_detectors)
-
-        self._add_port("x", NodeType.ELECTRICAL)
-        self.x._add_node("o", NodeDirection.OUTPUT)
-
-        self._add_port("y", NodeType.ELECTRICAL)
-        self.y._add_node("o", NodeDirection.OUTPUT)
-
-        self._register_node_coupling("P1i_x", self.p1.i, self.x.o)
-        self._register_node_coupling("P1i_y", self.p1.i, self.y.o)
-
-        self.outputs = types.SimpleNamespace()
-        self.outputs.x = f"{self.name}_X"
-        self.outputs.y = f"{self.name}_Y"
-
-    def _on_add(self, model):
-        model.add(ReadoutDetectorOutput(self.name + "_X", self))
-        model.add(ReadoutDetectorOutput(self.name + "_Y", self))
-
-    def _get_workspace(self, sim):
-        if sim.signal:
-            has_x_node = self.x.o.full_name in sim.signal.nodes
-            has_y_node = self.y.o.full_name in sim.signal.nodes
-
-            if not (has_x_node or has_y_node):
-                return None  # Don't do anything if no nodes included
-
-            ws = ReadoutWorkspace(self, sim, True, True)
-            ws.signal.add_fill_function(self._fill_matrix, True)
-            ws.frequencies = sim.signal.electrical_frequencies[self.y.o].frequencies
-            ws.Kx = pdtypes.construct_segment_beat_matrix(
-                sim.model.mode_index_map, pdtypes.XSPLIT
-            )
-            ws.Ky = pdtypes.construct_segment_beat_matrix(
-                sim.model.mode_index_map, pdtypes.YSPLIT
-            )
-            ws.node_car_id = sim.carrier.node_id(self.p1.i)
-            return ws
-        else:
-            return None
-
-    def _get_output_workspaces(self, sim):
-        from finesse.detectors.workspace import OutputInformation
-        from finesse.detectors.compute.power import PD0Workspace
-
-        wss = []
-        for dof, split in (("X", pdtypes.XSPLIT), ("Y", pdtypes.YSPLIT)):
-            # Setup a single demodulation photodiode detector for
-            # using for outputs
-            oinfo = OutputInformation(
-                self.name + "_" + dof,
-                (self.p1.i,),
-                np.float64,
-                "W",
-                None,
-                "W",
-                True,
-                False,
-            )
-            ws = PD0Workspace(self, sim, oinfo=oinfo)
-            wss.append(ws)
-
-        return wss
-
-    def _fill_matrix(self, ws):
-        for freq in ws.sim.signal.optical_frequencies.frequencies:
-            # Get the carrier HOMs for this frequency
             cidx = freq.audio_carrier_index
             rhs_idx = ws.sim.carrier.field(self.p1.i, cidx, 0)
             Ec = np.conjugate(
@@ -275,25 +191,18 @@ class ReadoutDCQPD(_Readout):
                     rhs_idx : (rhs_idx + ws.sim.model_data.num_HOMs)
                 ]
             )
-            # is_lower_sb = freq.audio_order < 0
             for efreq in ws.frequencies:
-                if ws.signal.connections.P1i_x_idx > -1:
+                if ws.signal.connections.P1i_DC_idx > -1:
                     with ws.sim.signal.component_edge_fill3(
                         ws.owner_id,
-                        ws.signal.connections.P1i_x_idx,
+                        ws.signal.connections.P1i_DC_idx,
                         freq.index,
                         efreq.index,
                     ) as mat:
-                        mat[:] = np.dot(ws.Kx, Ec)
-
-                if ws.signal.connections.P1i_y_idx > -1:
-                    with ws.sim.signal.component_edge_fill3(
-                        ws.owner_id,
-                        ws.signal.connections.P1i_y_idx,
-                        freq.index,
-                        efreq.index,
-                    ) as mat:
-                        mat[:] = np.dot(ws.Ky, Ec)
+                        if ws.is_segmented:
+                            mat[:] = np.dot(ws.K, Ec)
+                        else:
+                            mat[:] = Ec
 
 
 @borrows_nodes()
@@ -352,6 +261,11 @@ class ReadoutRF(_Readout):
                 self.I.o if has_I_node else self.Q.o
             ].frequencies
             ws.dc_node_id = sim.carrier.node_id(self.p1.i)
+            ws.is_segmented = self.pdtype is not None
+            if ws.is_segmented:
+                ws.K = pdtypes.construct_segment_beat_matrix(
+                    sim.model.mode_index_map, self.pdtype  # , sparse_output=True
+                )
             return ws
         else:
             return None
@@ -483,7 +397,10 @@ class ReadoutRF(_Readout):
                         ) as mat:
                             # This will apply a conjugation internally as it's
                             # a lower SB connection
-                            mat[:] += factorI.conjugate() * E1
+                            if ws.is_segmented:
+                                mat[:] += np.dot(ws.K, factorI.conjugate() * E1)
+                            else:
+                                mat[:] += factorI.conjugate() * E1
 
                         with ws.sim.signal.component_edge_fill3(
                             ws.owner_id,
@@ -493,7 +410,10 @@ class ReadoutRF(_Readout):
                             ],
                             0,
                         ) as mat:
-                            mat[:] += factorI.conjugate() * E2c
+                            if ws.is_segmented:
+                                mat[:] += np.dot(ws.K, factorI.conjugate() * E2c)
+                            else:
+                                mat[:] += factorI.conjugate() * E2c
 
                     if ws.signal.connections.P1i_Q_idx >= 0:
                         with ws.sim.signal.component_edge_fill3(
@@ -506,7 +426,10 @@ class ReadoutRF(_Readout):
                         ) as mat:
                             # This will apply a conjugation internally as it's
                             # a lower SB connection
-                            mat[:] += factorQ.conjugate() * E1
+                            if ws.is_segmented:
+                                mat[:] += np.dot(ws.K, factorQ.conjugate() * E1)
+                            else:
+                                mat[:] += factorQ.conjugate() * E1
 
                         with ws.sim.signal.component_edge_fill3(
                             ws.owner_id,
@@ -516,7 +439,10 @@ class ReadoutRF(_Readout):
                             ],
                             0,
                         ) as mat:
-                            mat[:] += factorQ.conjugate() * E2c
+                            if ws.is_segmented:
+                                mat[:] += np.dot(ws.K, factorQ.conjugate() * E2c)
+                            else:
+                                mat[:] += factorQ.conjugate() * E2c
 
                 if df == ws.values.f:
                     if ws.signal.connections.P1i_I_idx >= 0:
@@ -528,7 +454,10 @@ class ReadoutRF(_Readout):
                             ],
                             0,
                         ) as mat:
-                            mat[:] += factorI * E1
+                            if ws.is_segmented:
+                                mat[:] += np.dot(ws.K, factorI * E1)
+                            else:
+                                mat[:] += factorI * E1
 
                         with ws.sim.signal.component_edge_fill3(
                             ws.owner_id,
@@ -538,7 +467,10 @@ class ReadoutRF(_Readout):
                             ],
                             0,
                         ) as mat:
-                            mat[:] += factorI * E2c
+                            if ws.is_segmented:
+                                mat[:] += np.dot(ws.K, factorI * E2c)
+                            else:
+                                mat[:] += factorI * E2c
 
                     if ws.signal.connections.P1i_Q_idx >= 0:
                         with ws.sim.signal.component_edge_fill3(
@@ -549,7 +481,10 @@ class ReadoutRF(_Readout):
                             ],
                             0,
                         ) as mat:
-                            mat[:] += factorQ * E1
+                            if ws.is_segmented:
+                                mat[:] += np.dot(ws.K, factorQ * E1)
+                            else:
+                                mat[:] += factorQ * E1
 
                         with ws.sim.signal.component_edge_fill3(
                             ws.owner_id,
@@ -559,4 +494,7 @@ class ReadoutRF(_Readout):
                             ],
                             0,
                         ) as mat:
-                            mat[:] += factorQ * E2c
+                            if ws.is_segmented:
+                                mat[:] += np.dot(ws.K, factorQ * E2c)
+                            else:
+                                mat[:] += factorQ * E2c

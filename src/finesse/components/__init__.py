@@ -20,7 +20,7 @@ from .lens import Lens
 from .mirror import Mirror
 from .modulator import Modulator
 from .nothing import Nothing
-from .readout import ReadoutDC, ReadoutRF, ReadoutDCQPD
+from .readout import ReadoutDC, ReadoutRF
 from .signal import SignalGenerator
 from .space import Space
 from .squeezer import Squeezer
@@ -57,7 +57,6 @@ __all__ = (
     "Modulator",
     "Nothing",
     "ReadoutDC",
-    "ReadoutDCQPD",
     "ReadoutRF",
     "SignalGenerator",
     "Space",
