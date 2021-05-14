@@ -560,13 +560,22 @@ cdef class PD2Values(BaseCValues):
 
 cdef class PD2Workspace(MaskedDetectorWorkspace):
     def __init__(self, owner, sim, f1, phase1, f2, phase2, *, phase1_offset=0, oinfo=None, pdtype=None):
+        assert(phase1 is not None)
+        assert(f1 is not None)
+        assert(f2 is not None)
         super().__init__(owner, sim, PD2Values(), oinfo=oinfo)
         self.v = <PD2Values>self.values
         oinfo = self.oinfo
         self.homs = sim.model_data.homs_view
         self.dc_node_id = sim.carrier.node_id(oinfo.nodes[0])
-
-        if self.is_phase2_changing or phase2.value is not None:
+        if sim.signal:
+            self.ac_node_id = sim.signal.node_id(oinfo.nodes[0])
+            if check_is_fsig(self, f1):
+                raise Exception(
+                    f"pd2 {self.name} f1 cannot be an audio frequency, use f2 for audio demodulation"
+                )
+            self.is_audio_mixing = check_is_fsig(self, f2)
+        if phase2 is None or self.is_phase2_changing or phase2.value is not None:
             # We might change from None to some actual value
             self.output_real = True
             oinfo._set_dtype(np.float64)
@@ -584,14 +593,7 @@ cdef class PD2Workspace(MaskedDetectorWorkspace):
                 self.K = pdtypes.construct_segment_beat_matrix(
                     sim.model.mode_index_map, pdtype, sparse_output=True
                 )
-        if sim.signal:
-            self.ac_node_id = sim.signal.node_id(oinfo.nodes[0])
-            if check_is_fsig(self, f1):
-                raise Exception(
-                    f"pd2 {self.name} f1 cannot be an audio frequency, use f2 for audio demodulation"
-                )
-            self.is_audio_mixing = check_is_fsig(self, f2)
-
+        # Choose the appropriate output function
         if self.is_audio_mixing:
             self.set_output_fn(pd2_AC_output)
         else:
@@ -680,6 +682,7 @@ cdef object c_pd2_AC_output(DetectorWorkspace dws):
 
     ws.z1 = 0
     ws.z2 = 0
+    phs = cexp(-1j * ws.v.phase1 * finesse.constants._DEG2RAD)
 
     # Here we loop over each of the carrier beats and apply the relevant signal sideband
     # beats. This should be the equivalent code in readout elements but they fill the maxtrix
@@ -711,7 +714,7 @@ cdef object c_pd2_AC_output(DetectorWorkspace dws):
                         car2 = ws.sim.carrier.get_out_fast(ws.dc_node_id, f2.index, m)
                         ws.z2 += ws.sim.signal.get_out_fast(ws.ac_node_id, f1.audio_upper_index, m) * conj(car2)
 
-            elif float_eq(df, ws.v.f1):
+            if float_eq(df, ws.v.f1):
                 if ws.is_segmented:
                     do_zcsrgevmv2(
                         ws.sim.carrier, ws.sim.signal, &ws.K.M,
@@ -733,12 +736,11 @@ cdef object c_pd2_AC_output(DetectorWorkspace dws):
                         car2 = ws.sim.carrier.get_out_fast(ws.dc_node_id, f2.index, m)
                         ws.z1 += ws.sim.signal.get_out_fast(ws.ac_node_id, f1.audio_upper_index, m) * conj(car2)
 
-    phs = cexp(-1j * ws.v.phase1 * finesse.constants._DEG2RAD)
     # 1/2 from cos(X)*cos(Y) = 1/2(cos(X+Y)+cos(X-Y)) expansion
     tmp = (ws.z1 * phs + ws.z2 * conj(phs)) * 0.5
 
     if ws.v.phase2:
-        tmp *= cexp(-1j * ws.v.phase2 * finesse.constants._DEG2RAD)
+       tmp *= cexp(-1j * ws.v.phase2 * finesse.constants._DEG2RAD)
 
     # Factor of two because of signal scaling
     if ws.output_real:
