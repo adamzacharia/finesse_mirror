@@ -145,6 +145,11 @@ class ReadoutDC(_Readout):
             ws.I = np.eye(sim.model_data.num_HOMs, dtype=np.complex128)
             ws.signal.add_fill_function(self._fill_matrix, True)
             ws.frequencies = sim.signal.electrical_frequencies[self.DC.o].frequencies
+            ws.is_segmented = self.pdtype is not None
+            if ws.is_segmented:
+                ws.K = pdtypes.construct_segment_beat_matrix(
+                    sim.model.mode_index_map, self.pdtype  # , sparse_output=True
+                )
             return ws
         else:
             return None
