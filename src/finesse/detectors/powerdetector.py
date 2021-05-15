@@ -7,17 +7,9 @@ import numpy as np
 from finesse.components.node import Node
 from finesse.detectors import pdtypes
 from finesse.detectors.general import MaskedDetector
-from finesse.parameter import float_parameter, ParameterState, Parameter
-
+from finesse.parameter import float_parameter
 
 LOGGER = logging.getLogger(__name__)
-
-
-def check_is_fsig(ws, f: Parameter):
-    if f.state == ParameterState.Symbolic:
-        return f.value.owner is ws.sim.model.fsig
-    else:
-        return f.value is ws.sim.model.fsig.f.value
 
 
 @float_parameter("f", "Frequency")

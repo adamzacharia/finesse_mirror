@@ -53,7 +53,7 @@ cdef class PD2Workspace(MaskedDetectorWorkspace):
         bint is_audio_mixing
         complex_t z1
         complex_t z2
-        PD2Values v
+        PD2Values cvalues
         bint is_segmented
         CSRMatrix K # segmentation scatter matrix
 

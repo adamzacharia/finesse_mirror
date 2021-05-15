@@ -7,6 +7,7 @@ DC and RF demodulated photodiodes typically used in optical experiments.
 
 import numpy as np
 import types
+from collections import defaultdict
 import finesse
 
 from finesse.components.general import Connector, borrows_nodes
@@ -320,58 +321,18 @@ class ReadoutRF(_Readout):
         return wss
 
     def _fill_matrix(self, ws):
-        factorI = ws.sim.model_data.EPSILON0_C * np.exp(
-            -1j * ws.values.phase * finesse.constants.DEG2RAD
+        # extra factor of two we do not apply here as we work
+        # directly with amplitudes from the matrix solution
+        # need one half gain from demod
+        factorI = (
+            0.5
+            * ws.sim.model_data.EPSILON0_C
+            * np.exp(-1j * ws.values.phase * finesse.constants.DEG2RAD)
         )
         # factorQ = 1j * factorI
+        terms = defaultdict(list)
 
-        # Need to zero everything first
         for f1 in ws.sim.carrier.optical_frequencies.frequencies:
-            for f2 in ws.sim.carrier.optical_frequencies.frequencies:
-                df = f1.f - f2.f
-                if df == ws.values.f or df == -ws.values.f:
-                    if ws.signal.connections.P1i_I_idx >= 0:
-                        with ws.sim.signal.component_edge_fill3(
-                            ws.owner_id,
-                            ws.signal.connections.P1i_I_idx,
-                            ws.sim.carrier.optical_frequencies.get_info(f2.index)[
-                                "audio_lower_index"
-                            ],
-                            0,
-                        ) as mat:
-                            mat[:] = 0
-                        with ws.sim.signal.component_edge_fill3(
-                            ws.owner_id,
-                            ws.signal.connections.P1i_I_idx,
-                            ws.sim.carrier.optical_frequencies.get_info(f1.index)[
-                                "audio_upper_index"
-                            ],
-                            0,
-                        ) as mat:
-                            mat[:] = 0
-
-                    if ws.signal.connections.P1i_Q_idx >= 0:
-                        with ws.sim.signal.component_edge_fill3(
-                            ws.owner_id,
-                            ws.signal.connections.P1i_Q_idx,
-                            ws.sim.carrier.optical_frequencies.get_info(f2.index)[
-                                "audio_lower_index"
-                            ],
-                            0,
-                        ) as mat:
-                            mat[:] = 0
-
-                        with ws.sim.signal.component_edge_fill3(
-                            ws.owner_id,
-                            ws.signal.connections.P1i_Q_idx,
-                            ws.sim.carrier.optical_frequencies.get_info(f1.index)[
-                                "audio_upper_index"
-                            ],
-                            0,
-                        ) as mat:
-                            mat[:] = 0
-
-        for f1 in ws.sim.carrier.optical_frequencies.frequencies[::-1]:
             for f2 in ws.sim.carrier.optical_frequencies.frequencies:
                 df = f1.f - f2.f
                 # Get the carrier HOMs for this frequency
@@ -388,114 +349,49 @@ class ReadoutRF(_Readout):
 
                 if df == -ws.values.f:
                     if ws.signal.connections.P1i_I_idx >= 0:
-                        with ws.sim.signal.component_edge_fill3(
+                        key = (
                             ws.owner_id,
                             ws.signal.connections.P1i_I_idx,
                             ws.sim.carrier.optical_frequencies.get_info(f2.index)[
                                 "audio_lower_index"
                             ],
-                            0,
-                        ) as mat:
-                            # This will apply a conjugation internally as it's
-                            # a lower SB connection
-                            if ws.is_segmented:
-                                mat[:] += np.dot(ws.K, factorI * E1c)
-                            else:
-                                mat[:] += factorI * E1c
+                        )
+                        terms[key].append(factorI * E1c)
 
-                        with ws.sim.signal.component_edge_fill3(
+                        key = (
                             ws.owner_id,
                             ws.signal.connections.P1i_I_idx,
                             ws.sim.carrier.optical_frequencies.get_info(f1.index)[
                                 "audio_upper_index"
                             ],
-                            0,
-                        ) as mat:
-                            if ws.is_segmented:
-                                mat[:] += np.dot(ws.K, factorI.conjugate() * E2c)
-                            else:
-                                mat[:] += factorI.conjugate() * E2c
-
-                    # if ws.signal.connections.P1i_Q_idx >= 0:
-                    #     with ws.sim.signal.component_edge_fill3(
-                    #         ws.owner_id,
-                    #         ws.signal.connections.P1i_Q_idx,
-                    #         ws.sim.carrier.optical_frequencies.get_info(f2.index)[
-                    #             "audio_lower_index"
-                    #         ],
-                    #         0,
-                    #     ) as mat:
-                    #         # This will apply a conjugation internally as it's
-                    #         # a lower SB connection
-                    #         if ws.is_segmented:
-                    #             mat[:] += np.dot(ws.K, factorQ.conjugate() * E1)
-                    #         else:
-                    #             mat[:] += factorQ.conjugate() * E1
-
-                    #     with ws.sim.signal.component_edge_fill3(
-                    #         ws.owner_id,
-                    #         ws.signal.connections.P1i_Q_idx,
-                    #         ws.sim.carrier.optical_frequencies.get_info(f1.index)[
-                    #             "audio_upper_index"
-                    #         ],
-                    #         0,
-                    #     ) as mat:
-                    #         if ws.is_segmented:
-                    #             mat[:] += np.dot(ws.K, factorQ.conjugate() * E2c)
-                    #         else:
-                    #             mat[:] += factorQ.conjugate() * E2c
+                        )
+                        terms[key].append(factorI.conjugate() * E2c)
 
                 if df == ws.values.f:
                     if ws.signal.connections.P1i_I_idx >= 0:
-                        with ws.sim.signal.component_edge_fill3(
+                        key = (
                             ws.owner_id,
                             ws.signal.connections.P1i_I_idx,
                             ws.sim.carrier.optical_frequencies.get_info(f2.index)[
                                 "audio_lower_index"
                             ],
-                            0,
-                        ) as mat:
-                            if ws.is_segmented:
-                                mat[:] += np.dot(ws.K, factorI * E1c)
-                            else:
-                                mat[:] += factorI * E1c
+                        )
+                        terms[key].append(factorI * E1c)
 
-                        with ws.sim.signal.component_edge_fill3(
+                        key = (
                             ws.owner_id,
                             ws.signal.connections.P1i_I_idx,
                             ws.sim.carrier.optical_frequencies.get_info(f1.index)[
                                 "audio_upper_index"
                             ],
-                            0,
-                        ) as mat:
-                            if ws.is_segmented:
-                                mat[:] += np.dot(ws.K, factorI.conjugate() * E2c)
-                            else:
-                                mat[:] += factorI.conjugate() * E2c
+                        )
 
-                    # if ws.signal.connections.P1i_Q_idx >= 0:
-                    #     with ws.sim.signal.component_edge_fill3(
-                    #         ws.owner_id,
-                    #         ws.signal.connections.P1i_Q_idx,
-                    #         ws.sim.carrier.optical_frequencies.get_info(f2.index)[
-                    #             "audio_lower_index"
-                    #         ],
-                    #         0,
-                    #     ) as mat:
-                    #         if ws.is_segmented:
-                    #             mat[:] += np.dot(ws.K, factorQ * E1)
-                    #         else:
-                    #             mat[:] += factorQ * E1
+                        terms[key].append(factorI.conjugate() * E2c)
 
-                    #     with ws.sim.signal.component_edge_fill3(
-                    #         ws.owner_id,
-                    #         ws.signal.connections.P1i_Q_idx,
-                    #         ws.sim.carrier.optical_frequencies.get_info(f1.index)[
-                    #             "audio_upper_index"
-                    #         ],
-                    #         0,
-                    #     ) as mat:
-                    #         if ws.is_segmented:
-                    #             mat[:] += np.dot(ws.K, factorQ * E2c)
-                    #         else:
-                    #             mat[:] += factorQ * E2c
+        for key, values in terms.items():
+            total = sum(values)
+            if ws.is_segmented:
+                total = np.dot(ws.K, total)
+
+            with ws.sim.signal.component_edge_fill3(*key, 0) as mat:
+                mat[:] = total

@@ -50,8 +50,11 @@ cdef:
 
 
 def check_is_fsig(ws, f: Parameter):
+    """Checks if a frequency parameter `f` is dependant or the same value as
+    the current model signal frequency.
+    """
     if f.state == ParameterState.Symbolic:
-        return f.value.owner is ws.sim.model.fsig
+        return any(p.owner is ws.sim.model.fsig for p in f.value.parameters())
     else:
         return f.value is ws.sim.model.fsig.f.value
 
@@ -564,7 +567,7 @@ cdef class PD2Workspace(MaskedDetectorWorkspace):
         assert(f1 is not None)
         assert(f2 is not None)
         super().__init__(owner, sim, PD2Values(), oinfo=oinfo)
-        self.v = <PD2Values>self.values
+        self.cvalues = <PD2Values>self.values
         oinfo = self.oinfo
         self.homs = sim.model_data.homs_view
         self.dc_node_id = sim.carrier.node_id(oinfo.nodes[0])
@@ -675,14 +678,14 @@ cdef object c_pd2_AC_output(DetectorWorkspace dws):
         Py_ssize_t m # mode index
         complex_t tmp, phs, car1, car2
         double df
-        double f_plus = ws.v.f1 + ws.v.f2
-        double f_minus = ws.v.f2 - ws.v.f1
+        double f_plus = ws.cvalues.f1 + ws.cvalues.f2
+        double f_minus = ws.cvalues.f2 - ws.cvalues.f1
         Py_ssize_t Nf = ws.sim.carrier.optical_frequencies.size
         int N = ws.sim.model_data.num_HOMs
-
+    print(ws.cvalues.phase1, ws.owner.phase1.is_changing)
     ws.z1 = 0
     ws.z2 = 0
-    phs = cexp(-1j * ws.v.phase1 * finesse.constants._DEG2RAD)
+    phs = cexp(-1j * ws.cvalues.phase1 * finesse.constants._DEG2RAD)
 
     # Here we loop over each of the carrier beats and apply the relevant signal sideband
     # beats. This should be the equivalent code in readout elements but they fill the maxtrix
@@ -692,7 +695,7 @@ cdef object c_pd2_AC_output(DetectorWorkspace dws):
         for j in range(Nf):
             f2 = &ws.sim.carrier.optical_frequencies.frequency_info[j]
             df = f1.f - f2.f
-            if float_eq(df, -ws.v.f1):
+            if float_eq(df, -ws.cvalues.f1):
                 if ws.is_segmented:
                     do_zcsrgevmv2(
                         ws.sim.carrier, ws.sim.signal, &ws.K.M,
@@ -714,7 +717,7 @@ cdef object c_pd2_AC_output(DetectorWorkspace dws):
                         car2 = ws.sim.carrier.get_out_fast(ws.dc_node_id, f2.index, m)
                         ws.z2 += ws.sim.signal.get_out_fast(ws.ac_node_id, f1.audio_upper_index, m) * conj(car2)
 
-            if float_eq(df, ws.v.f1):
+            if float_eq(df, ws.cvalues.f1):
                 if ws.is_segmented:
                     do_zcsrgevmv2(
                         ws.sim.carrier, ws.sim.signal, &ws.K.M,
@@ -739,8 +742,8 @@ cdef object c_pd2_AC_output(DetectorWorkspace dws):
     # 1/2 from cos(X)*cos(Y) = 1/2(cos(X+Y)+cos(X-Y)) expansion
     tmp = (ws.z1 * phs + ws.z2 * conj(phs)) * 0.5
 
-    if ws.v.phase2:
-       tmp *= cexp(-1j * ws.v.phase2 * finesse.constants._DEG2RAD)
+    if ws.cvalues.phase2:
+       tmp *= cexp(-1j * ws.cvalues.phase2 * finesse.constants._DEG2RAD)
 
     # Factor of two because of signal scaling
     if ws.output_real:
