@@ -1459,6 +1459,9 @@ cdef class CarrierSignalMatrixSimulation:
             if self.signal and isinstance(ws.owner, NoiseDetector):
                 self.signal.workspaces.noise_detectors.append(ws)
 
+        for _ in self.detector_workspaces:
+            _.compile_cy_exprs()
+
         if self.signal:
             self.signal.workspaces.detector_list_to_C()
 

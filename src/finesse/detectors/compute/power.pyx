@@ -682,7 +682,7 @@ cdef object c_pd2_AC_output(DetectorWorkspace dws):
         double f_minus = ws.cvalues.f2 - ws.cvalues.f1
         Py_ssize_t Nf = ws.sim.carrier.optical_frequencies.size
         int N = ws.sim.model_data.num_HOMs
-    print(ws.cvalues.phase1, ws.owner.phase1.is_changing)
+
     ws.z1 = 0
     ws.z2 = 0
     phs = cexp(-1j * ws.cvalues.phase1 * finesse.constants._DEG2RAD)
