@@ -376,7 +376,7 @@ class ReadoutRF(_Readout):
                                 "audio_lower_index"
                             ],
                         )
-                        terms[key].append(factorI * E1c)
+                        terms[key].append(factorI.conjugate() * E1c)
 
                         key = (
                             ws.owner_id,
@@ -386,7 +386,7 @@ class ReadoutRF(_Readout):
                             ],
                         )
 
-                        terms[key].append(factorI.conjugate() * E2c)
+                        terms[key].append(factorI * E2c)
 
         for key, values in terms.items():
             total = sum(values)
