@@ -56,24 +56,40 @@ def construct_segment_beat_matrix(mode_index_map, beats_dict, sparse_output=Fals
             if idx >= 0 and jdx >= 0:
                 _beats[idx, jdx] = factor
                 _beats[jdx, idx] = factor
-        elif all(k == "x" for k in (m1, m2)) and all(
+        elif all(k in ("x", "y") for k in (m1, m2)) and all(
             isinstance(k, numbers.Number) for k in (n1, n2)
         ):
-            for m in range(maxtem):
+            for m in range(maxtem + 1):
                 idx = mode_index_map.get((n1, m), -1)
                 jdx = mode_index_map.get((n2, m), -1)
                 if idx >= 0 and jdx >= 0:
                     _beats[idx, jdx] = factor
                     _beats[jdx, idx] = factor
-        elif all(k == "x" for k in (n1, n2)) and all(
+        elif all(k in ("x", "y") for k in (n1, n2)) and all(
             isinstance(k, numbers.Number) for k in (m1, m2)
         ):
-            for n in range(maxtem):
+            for n in range(maxtem + 1):
                 idx = mode_index_map.get((n, m1), -1)
                 jdx = mode_index_map.get((n, m2), -1)
                 if idx >= 0 and jdx >= 0:
                     _beats[idx, jdx] = factor
                     _beats[jdx, idx] = factor
+        elif n1 == n2 and m1 == m2:
+            for n in range(maxtem + 1):
+                for m in range(maxtem + 1):
+                    idx = mode_index_map.get((n, m), -1)
+                    jdx = mode_index_map.get((n, m), -1)
+                    if idx >= 0 and jdx >= 0:
+                        _beats[idx, jdx] = factor
+                        _beats[jdx, idx] = factor
+        elif n1 == m2 and m1 == n2:
+            for n in range(maxtem + 1):
+                for m in range(maxtem + 1):
+                    idx = mode_index_map.get((n, m), -1)
+                    jdx = mode_index_map.get((m, n), -1)
+                    if idx >= 0 and jdx >= 0:
+                        _beats[idx, jdx] = factor
+                        _beats[jdx, idx] = factor
         else:
             raise NotImplementedError()
 
@@ -82,6 +98,10 @@ def construct_segment_beat_matrix(mode_index_map, beats_dict, sparse_output=Fals
     else:
         return _beats
 
+
+SINGLE = {
+    ("y", "x", "x", "y"): 1,
+}
 
 # split detector in x-direction, for up to TEM-order 40
 XSPLIT = {

@@ -662,6 +662,7 @@ class KatSpec(BaseSpec):
         "highpass",
         "bandpass",
         "bandstop",
+        "single",
         "xsplit",
         "ysplit",
         # Beam properties (see :class:`finesse.detectors.compute.gaussian.BeamProperty`).

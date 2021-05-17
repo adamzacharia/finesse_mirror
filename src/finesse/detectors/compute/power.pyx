@@ -706,7 +706,7 @@ cdef object c_pd2_AC_output(DetectorWorkspace dws):
                     do_zcsrgecmv2(
                         ws.sim.carrier, ws.sim.signal, &ws.K.M,
                         ws.dc_node_id, ws.ac_node_id,
-                        f1.index, f2.audio_upper_index, N, &ws.z2
+                        f2.index, f1.audio_upper_index, N, &ws.z2
                     )
                 else:
                     for k in range(ws.num_unmasked_HOMs):
@@ -728,7 +728,7 @@ cdef object c_pd2_AC_output(DetectorWorkspace dws):
                     do_zcsrgecmv2(
                         ws.sim.carrier, ws.sim.signal, &ws.K.M,
                         ws.dc_node_id, ws.ac_node_id,
-                        f1.index, f2.audio_upper_index, N, &ws.z1
+                        f2.index, f1.audio_upper_index, N, &ws.z1
                     )
                 else:
                     for k in range(ws.num_unmasked_HOMs):
