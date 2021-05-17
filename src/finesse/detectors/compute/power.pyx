@@ -60,14 +60,14 @@ def check_is_fsig(ws, f: Parameter):
 
 
 cdef inline void do_zcsrgecmv(
-        MatrixSystemSolver mtx, csr_matrix *M,
+        csr_matrix *M, MatrixSystemSolver mtx,
         int node_id, int f1_index, int f2_index,
         int N, complex *result
     ):
     """Wrapper for computing:
 
     .. math::
-        v1^H M v2
+        v2^H M v1
 
     where M is a CSR matrix and the v1 and v2 are HOM vectors
     extraced from mtx solution at a given node between two different
@@ -75,7 +75,22 @@ cdef inline void do_zcsrgecmv(
 
     Note
     ----
-    v1 is conjugated for the product.
+    v2 is conjugated for the product.
+
+    Parameters
+    ----------
+    M : csr_matrix pointer
+        Photodiode segementation matrix, should be Hermitian
+    N : int
+        Size of HOM matrix to extract from solvers
+    mtx : MatrixSystemSolver
+        Matrix system solution to extract HOM vectors for
+    node_id : int
+        Node ID to extract vector information for
+    f1_index, f2_index : int
+        Frequency index to extract vector information for
+    increment_ptr : complex*
+        Pointer to incredment result of operation to
     """
     cdef complex z
     # get indicies pointing to start of particular frequency
@@ -91,20 +106,21 @@ cdef inline void do_zcsrgecmv(
 
 
 cdef inline void do_zcsrgecmv2(
-        MatrixSystemSolver mtx1,
-        MatrixSystemSolver mtx2,
         csr_matrix *M,
-        int node1_id,
-        int node2_id,
-        int f1_index,
-        int f2_index,
         int N,
-        complex *result
+        MatrixSystemSolver mtx1,
+        int node1_id,
+        int f1_index,
+        MatrixSystemSolver mtx2,
+        int node2_id,
+        int f2_index,
+        bint conjugate_result,
+        complex *increment_ptr
     ):
     """Wrapper for computing:
 
     .. math::
-        v1^H M v2
+        v2^H M v1
 
     where M is a CSR matrix and the v1 and v2 are HOM vectors
     extraced from different mtx solutions at a given node between two different
@@ -112,7 +128,24 @@ cdef inline void do_zcsrgecmv2(
 
     Note
     ----
-    v1 is conjugated for the product.
+    v2 is conjugated for the product.
+
+    Parameters
+    ----------
+    M : csr_matrix pointer
+        Photodiode segementation matrix, should be Hermitian
+    N : int
+        Size of HOM matrix to extract from solvers
+    mtx1, mtx2 : MatrixSystemSolver
+        Matrix system solution to extract HOM vectors for
+    node1_id, node2_id : int
+        Node ID to extract vector information for
+    f1_index, f2_index : int
+        Frequency index to extract vector information for
+    conjugate_result : bool
+        Whether to conjugate result before summing to result pointer
+    increment_ptr : complex*
+        Pointer to incredment result of operation to
     """
     cdef complex z
     # get indicies pointing to start of particular frequency
@@ -124,24 +157,28 @@ cdef inline void do_zcsrgecmv2(
     # Compute vector matrix vector to compute
     # segmentation effects
     zcsrgecmv(M, E1, N, E2, N, &z)
-    result[0] += z
+    if conjugate_result:
+        increment_ptr[0] += conj(z)
+    else:
+        increment_ptr[0] += z
 
 
 cdef inline void do_zcsrgevmv2(
-        MatrixSystemSolver mtx1,
-        MatrixSystemSolver mtx2,
         csr_matrix *M,
-        int node1_id,
-        int node2_id,
-        int f1_index,
-        int f2_index,
         int N,
-        complex *result
+        MatrixSystemSolver mtx1,
+        int node1_id,
+        int f1_index,
+        MatrixSystemSolver mtx2,
+        int node2_id,
+        int f2_index,
+        bint conjugate_result,
+        complex *increment_ptr
     ):
     """Wrapper for computing:
 
     .. math::
-        v1^H M v2
+        v2^H M v1
 
     where M is a CSR matrix and the v1 and v2 are HOM vectors
     extraced from different mtx solutions at a given node between two different
@@ -149,7 +186,24 @@ cdef inline void do_zcsrgevmv2(
 
     Note
     ----
-    v1 is *NOT* conjugated for the product.
+    v2 is *NOT* conjugated for the product.
+
+    Parameters
+    ----------
+    M : csr_matrix pointer
+        Photodiode segementation matrix, should be Hermitian
+    N : int
+        Size of HOM matrix to extract from solvers
+    mtx1, mtx2 : MatrixSystemSolver
+        Matrix system solution to extract HOM vectors for
+    node1_id, node2_id : int
+        Node ID to extract vector information for
+    f1_index, f2_index : int
+        Frequency index to extract vector information for
+    conjugate_result : bool
+        Whether to conjugate result before summing to result pointer
+    increment_ptr : complex*
+        Pointer to incredment result of operation to
     """
     cdef complex z
     # get indicies pointing to start of particular frequency
@@ -161,7 +215,10 @@ cdef inline void do_zcsrgevmv2(
     # Compute vector matrix vector to compute
     # segmentation effects, no conjugation
     zcsrgevmv(M, E1, N, E2, N, &z)
-    result[0] += z
+    if conjugate_result:
+        increment_ptr[0] += conj(z)
+    else:
+        increment_ptr[0] += z
 
 
 ### PD0 workspace & output funcs ###
@@ -634,7 +691,7 @@ cdef object c_pd2_DC_output(DetectorWorkspace dws):
             f2 = &ws.sim.carrier.optical_frequencies.frequency_info[j]
             if f1.f - f2.f == f_plus:
                 if ws.is_segmented:
-                    do_zcsrgecmv(ws.sim.carrier, &ws.K.M, ws.dc_node_id, f2.index, f1.index, N, &ws.z1)
+                    do_zcsrgecmv(&ws.K.M, ws.sim.carrier, ws.dc_node_id, f2.index, f1.index, N, &ws.z1)
                 else:
                     for k in range(ws.num_unmasked_HOMs):
                         m = ws.unmasked_mode_indices[k]
@@ -643,7 +700,7 @@ cdef object c_pd2_DC_output(DetectorWorkspace dws):
 
             if f1.f - f2.f == f_minus:
                 if ws.is_segmented:
-                    do_zcsrgecmv(ws.sim.carrier, &ws.K.M, ws.dc_node_id, f2.index, f1.index, N, &ws.z1)
+                    do_zcsrgecmv(&ws.K.M, ws.sim.carrier, ws.dc_node_id, f2.index, f1.index, N, &ws.z1)
                 else:
                     for k in range(ws.num_unmasked_HOMs):
                         m = ws.unmasked_mode_indices[k]
@@ -696,17 +753,21 @@ cdef object c_pd2_AC_output(DetectorWorkspace dws):
             f2 = &ws.sim.carrier.optical_frequencies.frequency_info[j]
             df = f1.f - f2.f
             if float_eq(df, -ws.cvalues.f1):
+                # negative beats get negative demod phase
                 if ws.is_segmented:
+                    # Compute E(carrier)^T @ K @ E(lower)^*
                     do_zcsrgevmv2(
-                        ws.sim.carrier, ws.sim.signal, &ws.K.M,
-                        ws.dc_node_id, ws.ac_node_id,
-                        f1.index, f2.audio_lower_index, N, &ws.z2
+                        &ws.K.M, N,
+                        ws.sim.signal, ws.ac_node_id, f2.audio_lower_index,
+                        ws.sim.carrier, ws.dc_node_id, f1.index,
+                        False, &ws.z2
                     )
-                    # use conjugating version to conj carrier
+                    # Compute E(carrier)^H @ K @ E(upper)
                     do_zcsrgecmv2(
-                        ws.sim.carrier, ws.sim.signal, &ws.K.M,
-                        ws.dc_node_id, ws.ac_node_id,
-                        f2.index, f1.audio_upper_index, N, &ws.z2
+                        &ws.K.M, N,
+                        ws.sim.signal, ws.ac_node_id, f1.audio_upper_index,
+                        ws.sim.carrier, ws.dc_node_id, f2.index,
+                        False, &ws.z2
                     )
                 else:
                     for k in range(ws.num_unmasked_HOMs):
@@ -718,17 +779,21 @@ cdef object c_pd2_AC_output(DetectorWorkspace dws):
                         ws.z2 += ws.sim.signal.get_out_fast(ws.ac_node_id, f1.audio_upper_index, m) * conj(car2)
 
             if float_eq(df, ws.cvalues.f1):
+                # positive beats get positive demod phase
                 if ws.is_segmented:
+                    # Compute E(carrier)^T @ K @ E(lower)^*
                     do_zcsrgevmv2(
-                        ws.sim.carrier, ws.sim.signal, &ws.K.M,
-                        ws.dc_node_id, ws.ac_node_id,
-                        f1.index, f2.audio_lower_index, N, &ws.z1
+                        &ws.K.M, N,
+                        ws.sim.signal, ws.ac_node_id, f2.audio_lower_index,
+                        ws.sim.carrier, ws.dc_node_id, f1.index,
+                        False, &ws.z1
                     )
-                    # use conjugating version to conj carrier
+                    # Compute E(carrier)^H @ K @ E(upper)
                     do_zcsrgecmv2(
-                        ws.sim.carrier, ws.sim.signal, &ws.K.M,
-                        ws.dc_node_id, ws.ac_node_id,
-                        f2.index, f1.audio_upper_index, N, &ws.z1
+                        &ws.K.M, N,
+                        ws.sim.signal, ws.ac_node_id, f1.audio_upper_index,
+                        ws.sim.carrier, ws.dc_node_id, f2.index,
+                        False, &ws.z1
                     )
                 else:
                     for k in range(ws.num_unmasked_HOMs):
