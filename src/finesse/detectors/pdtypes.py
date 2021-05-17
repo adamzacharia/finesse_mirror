@@ -1,4 +1,14 @@
-"""Dictionaries storing the generic beat-coefficients for custom power detectors."""
+"""Dictionaries storing the generic beat-coefficients for simulating segmented
+photoiodes.
+
+Builtin pdtypes:
+* SINGLE - single element photodiode
+* XSPLIT - measuring horizontal/yaw motions
+* YSPLIT - measuring vertical/pitch motions
+
+Use the function `construct_segment_beat_matrix` to convert these dictionary definitions
+into a dense or sparse CSR matrix for using in calculations.
+"""
 import numpy as np
 import numbers
 from finesse.cymath.sparsemath import CSRMatrix
