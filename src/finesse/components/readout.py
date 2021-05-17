@@ -323,7 +323,8 @@ class ReadoutRF(_Readout):
     def _fill_matrix(self, ws):
         # extra factor of two we do not apply here as we work
         # directly with amplitudes from the matrix solution
-        # need one half gain from demod
+        # need one half gain from demod. Other factor of two from
+        # signal scaling and 0.5 from second demod cancel out
         factorI = (
             0.5
             * ws.sim.model_data.EPSILON0_C
