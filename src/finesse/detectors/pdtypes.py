@@ -119,7 +119,7 @@ def construct_segment_beat_matrix(
 
 
 SINGLE = {
-    ("y", "x", "x", "y"): 1,
+    ("x", "y", "x", "y"): 1,
 }
 
 # split detector in x-direction, for up to TEM-order 40

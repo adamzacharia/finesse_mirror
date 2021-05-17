@@ -92,13 +92,15 @@ def test_rf_readout_vs_pd2_cavity_length_tilt_single_element(R, f, phase):
     modes(maxtem=1)
     readout_rf REFL9_X m1.p1.o f=&mod1.f phase={phase} output_detectors=True pdtype=single
     ad REFL9_X_I_signal REFL9_X.I f=&fsig
+    readout_rf REFL9_X2 m1.p1.o f=&mod1.f phase={phase} output_detectors=True
+    ad REFL9_X2_I_signal REFL9_X2.I f=&fsig
     pd2 REFL9_X_I_signal_pd m1.p1.o f1=&mod1.f phase1=&REFL9_X.phase f2=&fsig pdtype=single
     pd2 REFL9_X_I_signal_pd2 m1.p1.o f1=&mod1.f phase1=&REFL9_X.phase f2=&fsig
 
     fsig(1M)
     sgen sig m2.mech.yaw
 
-    xaxis(m2.xbeta, lin, -10u, 10u, 1000)
+    xaxis(m2.xbeta, lin, -1u, 1u, 10)
     """
     )
 
@@ -107,10 +109,13 @@ def test_rf_readout_vs_pd2_cavity_length_tilt_single_element(R, f, phase):
     pd2 = out3["REFL9_X_I_signal_pd"]
     pd22 = out3["REFL9_X_I_signal_pd2"]
     rout = out3["REFL9_X_I_signal"]
+    rout2 = out3["REFL9_X_I_signal"]
     assert max(abs(rout.real - pd2.real)) < 1e-10
     assert max(abs(rout.imag - pd2.imag)) < 1e-10
     assert max(abs(rout.real - pd22.real)) < 1e-10
     assert max(abs(rout.imag - pd22.imag)) < 1e-10
+    assert max(abs(rout.real - rout2.real)) < 1e-10
+    assert max(abs(rout.imag - rout2.imag)) < 1e-10
 
     # this tends to zero error if steps -> inf
     dx = out3.x1[1] - out3.x1[0]
