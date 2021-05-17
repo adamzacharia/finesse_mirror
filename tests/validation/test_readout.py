@@ -122,3 +122,44 @@ def test_rf_readout_vs_pd2_cavity_length_tilt_single_element(R, f, phase):
     grad = np.gradient(out3["REFL9_X_I"], dx)
     assert max(abs(grad - pd2.real)) < 900000
     assert max(abs(grad - pd22.real)) < 900000
+
+
+@pytest.mark.parametrize(
+    ("pdtype", "node", "beta"),
+    [("xsplit", "yaw", "xbeta"), ("ysplit", "pitch", "ybeta"),],
+)
+@pytest.mark.parametrize("phase", (0, 33.4123, 90))
+def test_rf_readout_vs_pd2_cavity_tilt(pdtype, node, beta, phase):
+    """Tests that readout gives the same error signal slopes as pd2 and DC response on
+    reflection from a cavity when tilting mirrors."""
+    model = finesse.Model()
+    model.parse(
+        f"""
+    l l1
+    mod mod1 f=1M midx=0.1 order=1 mod_type=pm
+    m m1 R=0.99 T=0.01 Rc=-100
+    m m2 R=1 T=0 Rc=100
+    link(l1, mod1, m1, 10, m2)
+    cav c m2.p1
+    modes(maxtem=1)
+    readout_rf REFL9_X m1.p1.o f=&mod1.f phase={phase} output_detectors=True pdtype={pdtype}
+    ad REFL9_X_I_signal REFL9_X.I f=&fsig
+    pd2 REFL9_X_I_signal_pd m1.p1.o f1=&mod1.f phase1=&REFL9_X.phase f2=&fsig pdtype={pdtype}
+
+    fsig(1M)
+    sgen sig m2.mech.{node}
+
+    xaxis(m2.{beta}, lin, -10u, 10u, 100)
+    """
+    )
+
+    out3 = model.run()
+    pd2 = out3["REFL9_X_I_signal_pd"]
+    rout1 = out3["REFL9_X_I_signal"]
+    assert max(abs(rout1.real - pd2.real)) < 1e-10
+    assert max(abs(rout1.imag - pd2.imag)) < 1e-10
+
+    # this tends to zero error if steps -> inf
+    dx = out3.x1[1] - out3.x1[0]
+    grad = np.gradient(out3["REFL9_X_I"], dx)
+    assert max(abs(grad - pd2.real)) < 900000
