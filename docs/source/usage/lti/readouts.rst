@@ -69,9 +69,3 @@ array (or singular in this case) output node.
     In cases where a port only has a single node you can just write the port for
     shorthand ``REFL.DC.o`` is equivalent to ``REFL.DC`` when some element or command
     expects a node.
-
-.. seealso::
-    Along with ``readout_dc`` there is also variety of others, such as ``readout_rf``
-    which does radio-frequency demodulation of optical beats then outputs the electrical
-    signals to an ``I`` and ``Q`` port. Then there is also ``readout_dc_qpd`` for
-    modelling quadrant-photodiodes which have ``X`` and ``Y`` output ports.
