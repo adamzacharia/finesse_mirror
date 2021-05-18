@@ -232,8 +232,7 @@ cdef class PD0Workspace(MaskedDetectorWorkspace):
             values=None,
             *,
             oinfo=None,
-            pdtype : dict = None,
-            mask=None
+            pdtype : dict = None
         ):
         super().__init__(owner, sim, values, oinfo=oinfo)
         oinfo = self.oinfo
@@ -242,8 +241,8 @@ cdef class PD0Workspace(MaskedDetectorWorkspace):
         self.size = ni["nfreqs"] * ni["nhoms"]
         self.dc_node_id = sim.carrier.node_id(oinfo.nodes[0])
 
-        if mask:
-            if self.pdtype:  # not supported yet
+        if self.has_mask:
+            if pdtype is not None:  # not supported yet
                 raise NotImplementedError()
             else:
                 self.set_output_fn(pd0_DC_output_masked)
