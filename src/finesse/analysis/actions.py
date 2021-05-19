@@ -1511,13 +1511,19 @@ class Change(Action):
 
     def __init__(self, change_dict=None, *, relative=False, **kwargs):
         super().__init__(None)
-        self.kwargs = kwargs or {}
-        if change_dict:
-            self.kwargs.update(change_dict)
+        self.change_dict = change_dict
+        self.kwargs = kwargs
         self.relative = relative
 
+    @property
+    def change_kwargs(self):
+        kwargs = self.kwargs or {}
+        if self.change_dict:
+            kwargs.update(self.change_dict)
+        return kwargs
+
     def _requests(self, model, memo, first=True):
-        for el in self.kwargs.keys():
+        for el in self.change_kwargs.keys():
             p = convert_str_to_parameter(model, el)
             if isinstance(p, Parameter):
                 memo["changing_parameters"].append(el)
@@ -1527,7 +1533,7 @@ class Change(Action):
                 )
 
     def _do(self, state):
-        for el, val in self.kwargs.items():
+        for el, val in self.change_kwargs.items():
             p = convert_str_to_parameter(state.model, el)
             if self.relative:
                 p.value += val
