@@ -3,6 +3,7 @@
 import pytest
 from finesse.script import parse
 from finesse.script.exceptions import KatScriptError
+from finesse.symbols import Constant
 from .....util import dedent_multiline, escape_full
 
 
@@ -30,14 +31,44 @@ def model_with_references_second_parse(model_with_references):
     return model_with_references
 
 
+def test_first_run(model_with_references):
+    model_with_references.run()
+
+
+def test_second_parse_run(model_with_references_second_parse):
+    model_with_references_second_parse.run()
+
+
+def test_symbolic_references(model_with_references):
+    assert model_with_references.ITM.R.eval() == 1 - model_with_references.ETM.T.eval()
+    assert model_with_references.spaces.sCAV.L.eval() == 1
+
+
 def test_reference():
-    """Test parameter reference syntax."""
-    parse(
+    model = parse(
         """
         l l1
         l l2 P=&l1.P
         """
     )
+    assert model.l2.P.value == model.l1.P.ref
+
+
+def test_self_reference__mirror():
+    model = parse("m m1 R=1-&m1.T T=0.5")
+    assert model.m1.T.value == 0.5
+    assert model.m1.R.value == Constant(1) - model.m1.T.ref
+
+
+def test_self_reference__gauss():
+    model = parse(
+        """
+        l l1
+        gauss g1 l1.p1.o w0x=0.01 w0y=&g1.w0x zx=100 zy=&g1.zx
+        """
+    )
+    assert model.g1.w0y.value == model.g1.w0x.ref
+    assert model.g1.zy.value == model.g1.zx.ref
 
 
 def test_default_reference():
@@ -99,24 +130,20 @@ def test_default_reference():
             ),
             id="ref-to-self",
         ),
+        pytest.param(
+            "l l1 P=&l1.A",
+            (
+                "\nline 1: model has no attribute 'l1.A'\n"
+                "-->1: l l1 P=&l1.A\n"
+                "             ^^^^^"
+            ),
+            id="ref-to-nonexistent-same-element-arg",
+        ),
     ),
 )
 def test_invalid_reference(script, error):
     with pytest.raises(KatScriptError, match=escape_full(error)):
         parse(script)
-
-
-def test_references(model_with_references):
-    assert model_with_references.ITM.R.eval() == 1 - model_with_references.ETM.T.eval()
-    assert model_with_references.spaces.sCAV.L.eval() == 1
-
-
-def test_first_run(model_with_references):
-    model_with_references.run()
-
-
-def test_second_parse_run(model_with_references_second_parse):
-    model_with_references_second_parse.run()
 
 
 def test_geometric_parameters_as_references():
