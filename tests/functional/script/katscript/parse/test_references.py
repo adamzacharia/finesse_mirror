@@ -139,6 +139,22 @@ def test_default_reference():
             ),
             id="ref-to-nonexistent-same-element-arg",
         ),
+        # Components with constructors that contain **kwargs should also be handled.
+        pytest.param(
+            dedent_multiline(
+                """
+                l l1
+                gauss g1 l1.p1.o w0x=0.01 w0y=0.01 zx=100 zy=&g1.zz
+                """
+            ),
+            (
+                "\nline 2: model has no attribute 'g1.zz'\n"
+                "   1: l l1\n"
+                "-->2: gauss g1 l1.p1.o w0x=0.01 w0y=0.01 zx=100 zy=&g1.zz\n"
+                "                                                   ^^^^^^"
+            ),
+            id="ref-to-nonexistent-same-element-arg--component-with-kwargs",
+        ),
     ),
 )
 def test_invalid_reference(script, error):
