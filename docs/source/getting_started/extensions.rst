@@ -58,6 +58,22 @@ You can install the Visual Studio Code extension from the built in extension man
     :width: 50%
 
 
+Vim
+===
+
+The Vim extension provides syntax highlighting of KatScript in ``.kat``
+files. It defaults to |Finesse| 3 style KatScript; to highlight |Finesse| 2 style
+KatScript, start the file with the comment ``#kat2``.
+
+.. cssclass:: nobg
+.. figure:: images/katscript-vim-example.*
+    :align: center
+    :width: 80%
+
+You can install the Vim extension using your preferred method of managing extensions
+from the `git repository <https://git.ligo.org/finesse/katscript-vim>`_.
+
+
 Pygments
 ========
 

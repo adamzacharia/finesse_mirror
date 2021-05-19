@@ -6,8 +6,15 @@ from finesse.detectors.workspace cimport (
 )
 from finesse.element cimport BaseCValues
 
+cdef class PD0Workspace(MaskedDetectorWorkspace):
+    cdef readonly:
+        int dc_node_id
+        Py_ssize_t rhs_index
+        Py_ssize_t size
+        CSRMatrix K
+
 cdef class PD1Workspace(MaskedDetectorWorkspace):
-    cdef public:
+    cdef readonly:
         bint output_real
         int dc_node_id
         int ac_node_id
@@ -34,7 +41,7 @@ cdef class PD1Values(BaseCValues):
 cdef object c_pd1_AC_output(DetectorWorkspace dws)
 
 cdef class PD2Workspace(MaskedDetectorWorkspace):
-    cdef public:
+    cdef readonly:
         bint output_real
         int dc_node_id
         int ac_node_id
@@ -46,7 +53,7 @@ cdef class PD2Workspace(MaskedDetectorWorkspace):
         bint is_audio_mixing
         complex_t z1
         complex_t z2
-        PD2Values v
+        PD2Values cvalues
         bint is_segmented
         CSRMatrix K # segmentation scatter matrix
 

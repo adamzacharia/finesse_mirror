@@ -1,9 +1,9 @@
-"""
-The ``components`` module contains all the component type of an interferometer configuration
-including the general objects required to connect them and register node connections.
+"""The ``components`` module contains all the component type of an interferometer
+configuration including the general objects required to connect them and register node
+connections.
 
-These include not only optical components such as mirrors and lasers but also electrical and
-mechanical component types found in physical interferometers.
+These include not only optical components such as mirrors and lasers but also electrical
+and mechanical component types found in physical interferometers.
 """
 
 from .general import Connector, FrequencyGenerator, Variable
@@ -20,7 +20,7 @@ from .lens import Lens
 from .mirror import Mirror
 from .modulator import Modulator
 from .nothing import Nothing
-from .readout import Readout, ReadoutDC, ReadoutRF, ReadoutDCQPD
+from .readout import ReadoutDC, ReadoutRF
 from .signal import SignalGenerator
 from .space import Space
 from .squeezer import Squeezer
@@ -56,9 +56,7 @@ __all__ = (
     "Mirror",
     "Modulator",
     "Nothing",
-    "Readout",
     "ReadoutDC",
-    "ReadoutDCQPD",
     "ReadoutRF",
     "SignalGenerator",
     "Space",
@@ -72,5 +70,4 @@ __all__ = (
     "ButterFilter",
     "Cheby1Filter",
     "DegreeOfFreedom",
-    "Readout",
 )

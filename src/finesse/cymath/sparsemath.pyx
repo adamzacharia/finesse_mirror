@@ -94,7 +94,7 @@ cdef class CSRMatrix:
         return np.asarray(y)
 
     def zcsrgecmv(self, np.ndarray x, np.ndarray y):
-        """Compute the vector (hermitian conjugate) matrix vector product to compute a single complex value.
+        """Complex (z) valued CSR (csr) general (ge) hermitiain conjugate vector (c) matrix (m) vector (v) product.
 
         .. math::
             z = y^{\\mathrm{H}} \\cdot M \\cdot x
@@ -103,7 +103,7 @@ cdef class CSRMatrix:
         ----------
         x : array
             1D, size self.cols
-        x : array
+        y : array
             1D, size self.rows
         """
         cdef complex[::1] _x = np.ascontiguousarray(x, dtype=complex)
@@ -112,6 +112,27 @@ cdef class CSRMatrix:
         rtn = zcsrgecmv(&self.M, &_x[0], len(_x), &_y[0], len(_y), &z)
         if rtn != 0:
             raise Exception(f"zcsrgecmv error {rtn}")
+        return z
+
+    def zcsrgevmv(self, np.ndarray x, np.ndarray y):
+        """Complex (z) valued CSR (csr) general (ge) transpose vector (v) matrix (m) vector (v) product.
+
+        .. math::
+            z = y^{\\mathrm{T}} \\cdot M \\cdot x
+
+        Parameters
+        ----------
+        x : array
+            1D, size self.cols
+        y : array
+            1D, size self.rows
+        """
+        cdef complex[::1] _x = np.ascontiguousarray(x, dtype=complex)
+        cdef complex[::1] _y = np.ascontiguousarray(y, dtype=complex)
+        cdef complex z
+        rtn = zcsrgevmv(&self.M, &_x[0], len(_x), &_y[0], len(_y), &z)
+        if rtn != 0:
+            raise Exception(f"zcsrgevmv error {rtn}")
         return z
 
 

@@ -224,8 +224,8 @@ Commands
       - | :meth:`Model.select_modes<finesse.model.Model.select_modes>`
 
     * - | ``pdtype``
-      - | :kat:element:`splitpd`
-      - | :class:`~.SplitPD`
+      - | Use `pdtype` keyword argument for detectors
+      - | Use `pdtype` keyword argument for detectors
 
     * - | ``phase``
       - | Not implemented.

@@ -12,8 +12,8 @@ from finesse.cymath.homs cimport in_mask, field_index
 
 from finesse.knm cimport KnmMatrix
 from finesse.cymath.sparsemath import CSRMatrix
-from finesse.cymath.sparsemath cimport zcsrgecmv, zcsrgevmv
-from finesse.simulations.basematrix cimport CarrierSignalMatrixSimulation
+from finesse.cymath.sparsemath cimport zcsrgecmv, zcsrgevmv, csr_matrix
+from finesse.simulations.basematrix cimport CarrierSignalMatrixSimulation, MatrixSystemSolver
 from finesse.frequency cimport frequency_info_t
 from finesse.detectors.workspace cimport (
     DetectorWorkspace,
@@ -21,6 +21,8 @@ from finesse.detectors.workspace cimport (
     OutputFuncWrapper,
 )
 from finesse.element cimport BaseCValues
+from finesse.detectors import pdtypes
+from finesse.parameter import Parameter, ParameterState
 
 cimport finesse.constants
 
@@ -39,6 +41,7 @@ ctypedef (double*, double*, double*, double*, double*, double*, double*, double*
 ctypedef (double*, double*, double*, double*, double*, double*, double*, double*, double*, double*) ptr_tuple_10
 ctypedef (double*, double*, double*, double*, double*, double*, double*, double*, double*, double*, double*) ptr_tuple_11
 
+
 cdef extern from "constants.h":
     double complex COMPLEX_0
 
@@ -46,14 +49,213 @@ cdef:
     double NAN = 0.0/0.0
 
 
+def check_is_fsig(ws, f: Parameter):
+    """Checks if a frequency parameter `f` is dependant or the same value as
+    the current model signal frequency.
+    """
+    if f.state == ParameterState.Symbolic:
+        return any(p.owner is ws.sim.model.fsig for p in f.value.parameters())
+    else:
+        return f.value is ws.sim.model.fsig.f.value
+
+
+cdef inline void do_zcsrgecmv(
+        csr_matrix *M, MatrixSystemSolver mtx,
+        int node_id, int f1_index, int f2_index,
+        int N, complex *result
+    ):
+    """Wrapper for computing:
+
+    .. math::
+        v2^H M v1
+
+    where M is a CSR matrix and the v1 and v2 are HOM vectors
+    extraced from mtx solution at a given node between two different
+    frequencies. The result pointer value is incremented by the product.
+
+    Note
+    ----
+    v2 is conjugated for the product.
+
+    Parameters
+    ----------
+    M : csr_matrix pointer
+        Photodiode segementation matrix, should be Hermitian
+    N : int
+        Size of HOM matrix to extract from solvers
+    mtx : MatrixSystemSolver
+        Matrix system solution to extract HOM vectors for
+    node_id : int
+        Node ID to extract vector information for
+    f1_index, f2_index : int
+        Frequency index to extract vector information for
+    increment_ptr : complex*
+        Pointer to incredment result of operation to
+    """
+    cdef complex z
+    # get indicies pointing to start of particular frequency
+    cdef int i = mtx.field_fast(node_id, f1_index, 0)
+    cdef int j = mtx.field_fast(node_id, f2_index, 0)
+    # Get optical field vector pointers
+    cdef complex *E1 = &mtx.out_view[i]
+    cdef complex *E2 = &mtx.out_view[j]
+    # Compute vector matrix vector to compute
+    # segmentation effects
+    zcsrgecmv(M, E1, N, E2, N, &z)
+    result[0] += z
+
+
+cdef inline void do_zcsrgecmv2(
+        csr_matrix *M,
+        int N,
+        MatrixSystemSolver mtx1,
+        int node1_id,
+        int f1_index,
+        MatrixSystemSolver mtx2,
+        int node2_id,
+        int f2_index,
+        bint conjugate_result,
+        complex *increment_ptr
+    ):
+    """Wrapper for computing:
+
+    .. math::
+        v2^H M v1
+
+    where M is a CSR matrix and the v1 and v2 are HOM vectors
+    extraced from different mtx solutions at a given node between two different
+    frequencies. The result pointer value is incremented by the product.
+
+    Note
+    ----
+    v2 is conjugated for the product.
+
+    Parameters
+    ----------
+    M : csr_matrix pointer
+        Photodiode segementation matrix, should be Hermitian
+    N : int
+        Size of HOM matrix to extract from solvers
+    mtx1, mtx2 : MatrixSystemSolver
+        Matrix system solution to extract HOM vectors for
+    node1_id, node2_id : int
+        Node ID to extract vector information for
+    f1_index, f2_index : int
+        Frequency index to extract vector information for
+    conjugate_result : bool
+        Whether to conjugate result before summing to result pointer
+    increment_ptr : complex*
+        Pointer to incredment result of operation to
+    """
+    cdef complex z
+    # get indicies pointing to start of particular frequency
+    cdef int i = mtx1.field_fast(node1_id, f1_index, 0)
+    cdef int j = mtx2.field_fast(node2_id, f2_index, 0)
+    # Get optical field vector pointers
+    cdef complex *E1 = &mtx1.out_view[i]
+    cdef complex *E2 = &mtx2.out_view[j]
+    # Compute vector matrix vector to compute
+    # segmentation effects
+    zcsrgecmv(M, E1, N, E2, N, &z)
+    if conjugate_result:
+        increment_ptr[0] += conj(z)
+    else:
+        increment_ptr[0] += z
+
+
+cdef inline void do_zcsrgevmv2(
+        csr_matrix *M,
+        int N,
+        MatrixSystemSolver mtx1,
+        int node1_id,
+        int f1_index,
+        MatrixSystemSolver mtx2,
+        int node2_id,
+        int f2_index,
+        bint conjugate_result,
+        complex *increment_ptr
+    ):
+    """Wrapper for computing:
+
+    .. math::
+        v2^H M v1
+
+    where M is a CSR matrix and the v1 and v2 are HOM vectors
+    extraced from different mtx solutions at a given node between two different
+    frequencies. The result pointer value is incremented by the product.
+
+    Note
+    ----
+    v2 is *NOT* conjugated for the product.
+
+    Parameters
+    ----------
+    M : csr_matrix pointer
+        Photodiode segementation matrix, should be Hermitian
+    N : int
+        Size of HOM matrix to extract from solvers
+    mtx1, mtx2 : MatrixSystemSolver
+        Matrix system solution to extract HOM vectors for
+    node1_id, node2_id : int
+        Node ID to extract vector information for
+    f1_index, f2_index : int
+        Frequency index to extract vector information for
+    conjugate_result : bool
+        Whether to conjugate result before summing to result pointer
+    increment_ptr : complex*
+        Pointer to incredment result of operation to
+    """
+    cdef complex z
+    # get indicies pointing to start of particular frequency
+    cdef int i = mtx1.field_fast(node1_id, f1_index, 0)
+    cdef int j = mtx2.field_fast(node2_id, f2_index, 0)
+    # Get optical field vector pointers
+    cdef complex *E1 = &mtx1.out_view[i]
+    cdef complex *E2 = &mtx2.out_view[j]
+    # Compute vector matrix vector to compute
+    # segmentation effects, no conjugation
+    zcsrgevmv(M, E1, N, E2, N, &z)
+    if conjugate_result:
+        increment_ptr[0] += conj(z)
+    else:
+        increment_ptr[0] += z
+
+
 ### PD0 workspace & output funcs ###
 
+
 cdef class PD0Workspace(MaskedDetectorWorkspace):
-    cdef public:
-        int dc_node_id
-        Py_ssize_t rhs_index
-        Py_ssize_t size
-        CSRMatrix K
+    def __init__(
+            self,
+            owner,
+            CarrierSignalMatrixSimulation sim,
+            values=None,
+            *,
+            oinfo=None,
+            pdtype : dict = None
+        ):
+        super().__init__(owner, sim, values, oinfo=oinfo)
+        oinfo = self.oinfo
+        ni = sim.carrier.get_node_info(oinfo.nodes[0])
+        self.rhs_index = ni["rhs_index"]
+        self.size = ni["nfreqs"] * ni["nhoms"]
+        self.dc_node_id = sim.carrier.node_id(oinfo.nodes[0])
+
+        if self.has_mask:
+            if pdtype is not None:  # not supported yet
+                raise NotImplementedError()
+            else:
+                self.set_output_fn(pd0_DC_output_masked)
+        else:
+            if pdtype is not None:
+                self.tmp = np.zeros(self.size, dtype=complex)
+                self.K = pdtypes.construct_segment_beat_matrix(
+                    sim.model.mode_index_map, pdtype, sparse_output=True
+                )
+                self.set_output_fn(pd0_DC_output_segmented)
+            else:
+                self.set_output_fn(pd0_DC_output)
+
 
 pd0_DC_output = OutputFuncWrapper.make_from_ptr(c_pd0_DC_output)
 cdef c_pd0_DC_output(DetectorWorkspace dws):
@@ -133,10 +335,54 @@ cdef class PD1Workspace(MaskedDetectorWorkspace):
         self.pre_set_beats[0] = NULL
         self.pre_set_beats[1] = NULL
 
-    def __init__(self, owner, sim, *, phase_offset=0, oinfo=None):
+    def __init__(self, owner, sim, frequency : Parameter, phase : Parameter, *, phase_offset=0, oinfo=None, pdtype=None):
+        assert(frequency is not None)
         super().__init__(owner, sim, PD1Values(), oinfo=oinfo)
+        oinfo = self.oinfo
         self.v = <PD1Values>self.values
+        self.is_f_changing = frequency.is_changing
+        self.is_phase_changing = phase.is_changing if phase is not None else False
         self.phase_offset = phase_offset
+        self.homs = sim.model_data.homs_view
+        # store the node information for faster accesses
+        self.dc_node_id = sim.carrier.node_id(oinfo.nodes[0])
+        if sim.signal:
+            self.ac_node_id = sim.signal.node_id(oinfo.nodes[0])
+            self.is_audio_mixing = check_is_fsig(self, frequency)
+        else:
+            if check_is_fsig(self, frequency):
+                raise Exception(
+                    f"Powerdetector {self} is demodulating at the signal frequency, but fsig is set to None"
+                )
+        # depeding on what the phase value is determines whether we
+        # are doing a real or complex demodulation
+        if phase is None or self.is_phase_changing or phase.value is not None:
+            # We might change from None to some actual value
+            self.output_real = True
+            self.oinfo._set_dtype(np.float64)
+        else:
+            # If no phase defined output complex power
+            self.output_real = False
+            self.oinfo._set_dtype(np.complex128)
+        # Determine if we are setting this workspace to be computing
+        # some segmented photodiode
+        self.is_segmented = pdtype is not None
+        if self.is_segmented:
+            if self.has_mask:
+                raise NotImplementedError()
+            else:
+                self.K = pdtypes.construct_segment_beat_matrix(
+                    sim.model.mode_index_map, pdtype, sparse_output=True
+                )
+        # Determine which fill function we need to use
+        if self.is_audio_mixing:
+            self.set_output_fn(pd1_AC_output)
+        else:
+            self.set_output_fn(pd1_DC_output)
+        # precompute these things if nothing is changing
+        if not self.is_f_changing:
+            self.update_parameter_values()
+            self.update_beats()
 
     cpdef update_beats(self):
         """
@@ -372,9 +618,53 @@ cdef class PD2Values(BaseCValues):
 
 
 cdef class PD2Workspace(MaskedDetectorWorkspace):
-    def __init__(self, owner, sim):
-        super().__init__(owner, sim, PD2Values())
-        self.v = <PD2Values>self.values
+    def __init__(self, owner, sim, f1, phase1, f2, phase2, *, phase1_offset=0, oinfo=None, pdtype=None):
+        assert(phase1 is not None)
+        assert(f1 is not None)
+        assert(f2 is not None)
+        super().__init__(owner, sim, PD2Values(), oinfo=oinfo)
+        self.cvalues = <PD2Values>self.values
+        oinfo = self.oinfo
+        self.homs = sim.model_data.homs_view
+        self.dc_node_id = sim.carrier.node_id(oinfo.nodes[0])
+        if sim.signal:
+            self.ac_node_id = sim.signal.node_id(oinfo.nodes[0])
+            if check_is_fsig(self, f1):
+                raise Exception(
+                    f"pd2 {self.name} f1 cannot be an audio frequency, use f2 for audio demodulation"
+                )
+            self.is_audio_mixing = check_is_fsig(self, f2)
+        if phase2 is None or self.is_phase2_changing or phase2.value is not None:
+            # We might change from None to some actual value
+            self.output_real = True
+            oinfo._set_dtype(np.float64)
+        else:
+            # If no phase defined output complex power
+            self.output_real = False
+            oinfo._set_dtype(np.complex128)
+        # Determine if we are setting this workspace to be computing
+        # some segmented photodiode
+        self.is_segmented = pdtype is not None
+        if self.is_segmented:
+            if self.has_mask:
+                raise NotImplementedError()
+            else:
+                self.K = pdtypes.construct_segment_beat_matrix(
+                    sim.model.mode_index_map, pdtype, sparse_output=True
+                )
+        # Choose the appropriate output function
+        if self.is_audio_mixing:
+            self.set_output_fn(pd2_AC_output)
+        else:
+            self.set_output_fn(pd2_DC_output)
+
+        # if not ws.is_f1_changing and not (ws.is_f2_changing and ws.is_audio_mixing):
+        #     # Sidebands beating together are known apriori if frequency bins are not
+        #     # changing, or if this is just an audio mixer.
+        #     ws.update_parameter_values()
+        #     # If frequency is fixed then we just precompute the beats
+        #     ws.update_beats()
+
 
 pd2_DC_output = OutputFuncWrapper.make_from_ptr(c_pd2_DC_output)
 cdef object c_pd2_DC_output(DetectorWorkspace dws):
@@ -389,6 +679,7 @@ cdef object c_pd2_DC_output(DetectorWorkspace dws):
         double f_plus = ws.v.f1 + ws.v.f2
         double f_minus = ws.v.f2 - ws.v.f1
         Py_ssize_t Nf = ws.sim.carrier.optical_frequencies.size
+        int N = ws.sim.model_data.num_HOMs
 
     ws.z1 = 0
     ws.z2 = 0
@@ -398,16 +689,22 @@ cdef object c_pd2_DC_output(DetectorWorkspace dws):
         for j in range(Nf):
             f2 = &ws.sim.carrier.optical_frequencies.frequency_info[j]
             if f1.f - f2.f == f_plus:
-                for k in range(ws.num_unmasked_HOMs):
-                    m = ws.unmasked_mode_indices[k]
-                    ws.z1 += (ws.sim.carrier.get_out_fast(ws.dc_node_id, f1.index, m) *
-                        conj(ws.sim.carrier.get_out_fast(ws.dc_node_id, f2.index, m)))
+                if ws.is_segmented:
+                    do_zcsrgecmv(&ws.K.M, ws.sim.carrier, ws.dc_node_id, f2.index, f1.index, N, &ws.z1)
+                else:
+                    for k in range(ws.num_unmasked_HOMs):
+                        m = ws.unmasked_mode_indices[k]
+                        ws.z1 += (ws.sim.carrier.get_out_fast(ws.dc_node_id, f1.index, m) *
+                            conj(ws.sim.carrier.get_out_fast(ws.dc_node_id, f2.index, m)))
 
             if f1.f - f2.f == f_minus:
-                for k in range(ws.num_unmasked_HOMs):
-                    m = ws.unmasked_mode_indices[k]
-                    ws.z2 += (ws.sim.carrier.get_out_fast(ws.dc_node_id, f1.index, m) *
-                        conj(ws.sim.carrier.get_out_fast(ws.dc_node_id, f2.index, m)))
+                if ws.is_segmented:
+                    do_zcsrgecmv(&ws.K.M, ws.sim.carrier, ws.dc_node_id, f2.index, f1.index, N, &ws.z1)
+                else:
+                    for k in range(ws.num_unmasked_HOMs):
+                        m = ws.unmasked_mode_indices[k]
+                        ws.z2 += (ws.sim.carrier.get_out_fast(ws.dc_node_id, f1.index, m) *
+                            conj(ws.sim.carrier.get_out_fast(ws.dc_node_id, f2.index, m)))
 
     if ws.v.phase1:
         phs = cexp(-1j * ws.v.phase1 * finesse.constants._DEG2RAD)
@@ -437,12 +734,14 @@ cdef object c_pd2_AC_output(DetectorWorkspace dws):
         Py_ssize_t m # mode index
         complex_t tmp, phs, car1, car2
         double df
-        double f_plus = ws.v.f1 + ws.v.f2
-        double f_minus = ws.v.f2 - ws.v.f1
+        double f_plus = ws.cvalues.f1 + ws.cvalues.f2
+        double f_minus = ws.cvalues.f2 - ws.cvalues.f1
         Py_ssize_t Nf = ws.sim.carrier.optical_frequencies.size
+        int N = ws.sim.model_data.num_HOMs
 
     ws.z1 = 0
     ws.z2 = 0
+    phs = cexp(-1j * ws.cvalues.phase1 * finesse.constants._DEG2RAD)
 
     # Here we loop over each of the carrier beats and apply the relevant signal sideband
     # beats. This should be the equivalent code in readout elements but they fill the maxtrix
@@ -452,30 +751,63 @@ cdef object c_pd2_AC_output(DetectorWorkspace dws):
         for j in range(Nf):
             f2 = &ws.sim.carrier.optical_frequencies.frequency_info[j]
             df = f1.f - f2.f
-            if float_eq(df, -ws.v.f1):
-                for k in range(ws.num_unmasked_HOMs):
-                    m = ws.unmasked_mode_indices[k]
-                    car1 = ws.sim.carrier.get_out_fast(ws.dc_node_id, f1.index, m)
-                    ws.z2 += car1 * ws.sim.signal.get_out_fast(ws.ac_node_id, f2.audio_lower_index, m)
+            if float_eq(df, -ws.cvalues.f1):
+                # negative beats get negative demod phase
+                if ws.is_segmented:
+                    # Compute E(carrier)^T @ K @ E(lower)^*
+                    do_zcsrgevmv2(
+                        &ws.K.M, N,
+                        ws.sim.signal, ws.ac_node_id, f2.audio_lower_index,
+                        ws.sim.carrier, ws.dc_node_id, f1.index,
+                        False, &ws.z2
+                    )
+                    # Compute E(carrier)^H @ K @ E(upper)
+                    do_zcsrgecmv2(
+                        &ws.K.M, N,
+                        ws.sim.signal, ws.ac_node_id, f1.audio_upper_index,
+                        ws.sim.carrier, ws.dc_node_id, f2.index,
+                        False, &ws.z2
+                    )
+                else:
+                    for k in range(ws.num_unmasked_HOMs):
+                        m = ws.unmasked_mode_indices[k]
+                        car1 = ws.sim.carrier.get_out_fast(ws.dc_node_id, f1.index, m)
+                        ws.z2 += car1 * ws.sim.signal.get_out_fast(ws.ac_node_id, f2.audio_lower_index, m)
 
-                    car2 = ws.sim.carrier.get_out_fast(ws.dc_node_id, f2.index, m)
-                    ws.z2 += ws.sim.signal.get_out_fast(ws.ac_node_id, f1.audio_upper_index, m) * conj(car2)
+                        car2 = ws.sim.carrier.get_out_fast(ws.dc_node_id, f2.index, m)
+                        ws.z2 += ws.sim.signal.get_out_fast(ws.ac_node_id, f1.audio_upper_index, m) * conj(car2)
 
-            elif float_eq(df, ws.v.f1):
-                for k in range(ws.num_unmasked_HOMs):
-                    m = ws.unmasked_mode_indices[k]
-                    car1 = ws.sim.carrier.get_out_fast(ws.dc_node_id, f1.index, m)
-                    ws.z1 += car1 * ws.sim.signal.get_out_fast(ws.ac_node_id, f2.audio_lower_index, m)
+            if float_eq(df, ws.cvalues.f1):
+                # positive beats get positive demod phase
+                if ws.is_segmented:
+                    # Compute E(carrier)^T @ K @ E(lower)^*
+                    do_zcsrgevmv2(
+                        &ws.K.M, N,
+                        ws.sim.signal, ws.ac_node_id, f2.audio_lower_index,
+                        ws.sim.carrier, ws.dc_node_id, f1.index,
+                        False, &ws.z1
+                    )
+                    # Compute E(carrier)^H @ K @ E(upper)
+                    do_zcsrgecmv2(
+                        &ws.K.M, N,
+                        ws.sim.signal, ws.ac_node_id, f1.audio_upper_index,
+                        ws.sim.carrier, ws.dc_node_id, f2.index,
+                        False, &ws.z1
+                    )
+                else:
+                    for k in range(ws.num_unmasked_HOMs):
+                        m = ws.unmasked_mode_indices[k]
+                        car1 = ws.sim.carrier.get_out_fast(ws.dc_node_id, f1.index, m)
+                        ws.z1 += car1 * ws.sim.signal.get_out_fast(ws.ac_node_id, f2.audio_lower_index, m)
 
-                    car2 = ws.sim.carrier.get_out_fast(ws.dc_node_id, f2.index, m)
-                    ws.z1 += ws.sim.signal.get_out_fast(ws.ac_node_id, f1.audio_upper_index, m) * conj(car2)
+                        car2 = ws.sim.carrier.get_out_fast(ws.dc_node_id, f2.index, m)
+                        ws.z1 += ws.sim.signal.get_out_fast(ws.ac_node_id, f1.audio_upper_index, m) * conj(car2)
 
-    phs = cexp(-1j * ws.v.phase1 * finesse.constants._DEG2RAD)
     # 1/2 from cos(X)*cos(Y) = 1/2(cos(X+Y)+cos(X-Y)) expansion
     tmp = (ws.z1 * phs + ws.z2 * conj(phs)) * 0.5
 
-    if ws.v.phase2:
-        tmp *= cexp(-1j * ws.v.phase2 * finesse.constants._DEG2RAD)
+    if ws.cvalues.phase2:
+       tmp *= cexp(-1j * ws.cvalues.phase2 * finesse.constants._DEG2RAD)
 
     # Factor of two because of signal scaling
     if ws.output_real:

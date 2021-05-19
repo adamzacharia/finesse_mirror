@@ -391,10 +391,6 @@ class KatSpec(BaseSpec):
             {"setter": components.ReadoutDC, "getter": components.ReadoutDC},
         ),
         (
-            "readout_dc_qpd",
-            {"setter": components.ReadoutDCQPD, "getter": components.ReadoutDCQPD},
-        ),
-        (
             "readout_rf",
             {"setter": components.ReadoutRF, "getter": components.ReadoutRF},
         ),
@@ -528,7 +524,6 @@ class KatSpec(BaseSpec):
                 "getter": components.SignalGenerator,
             },
         ),
-        ("splitpd", {"setter": detectors.SplitPD, "getter": detectors.SplitPD}),
         (
             ("zpk_actuator", "actuator"),
             {
@@ -667,6 +662,7 @@ class KatSpec(BaseSpec):
         "highpass",
         "bandpass",
         "bandstop",
+        "single",
         "xsplit",
         "ysplit",
         # Beam properties (see :class:`finesse.detectors.compute.gaussian.BeamProperty`).

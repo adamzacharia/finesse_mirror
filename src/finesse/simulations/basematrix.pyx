@@ -15,7 +15,7 @@ cimport cython
 from finesse.cmatrix cimport CCSMatrix, SubCCSView
 from finesse.detectors.general import NoiseDetector
 from finesse.components.general import NoiseType
-from finesse.components.readout import Readout
+from finesse.components.readout import _Readout
 from finesse.components.node import NodeType
 from finesse.simulations.base cimport NodeInfoEntry
 from finesse.frequency cimport Frequency, frequency_info_t, FrequencyContainer
@@ -1436,7 +1436,7 @@ cdef class CarrierSignalMatrixSimulation:
         self.detector_workspaces = []
         self.readout_workspaces = []
 
-        for rd in self.model.get_elements_of_type(Readout):
+        for rd in self.model.get_elements_of_type(_Readout):
             # Readouts can emulate multiple detectors, so here we
             # get a collection of them depending on what the readout
             # is doing and add them to the list
@@ -1458,6 +1458,9 @@ cdef class CarrierSignalMatrixSimulation:
             self.detector_workspaces.append(ws)
             if self.signal and isinstance(ws.owner, NoiseDetector):
                 self.signal.workspaces.noise_detectors.append(ws)
+
+        for _ in self.detector_workspaces:
+            _.compile_cy_exprs()
 
         if self.signal:
             self.signal.workspaces.detector_list_to_C()

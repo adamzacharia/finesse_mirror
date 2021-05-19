@@ -1,9 +1,8 @@
-"""
-The ``detectors`` sub-module contains various non-physical detectors
-that can be used to probe to simulation at any point.
+"""The ``detectors`` sub-module contains various non-physical detectors that can be used
+to probe to simulation at any point.
 
-Listed below are all the sub-modules within ``detectors`` with brief
-descriptions of what is contained in each.
+Listed below are all the sub-modules within ``detectors`` with brief descriptions of
+what is contained in each.
 """
 
 from finesse.detectors.general import (
@@ -35,8 +34,6 @@ from finesse.detectors.powerdetector import (
     PowerDetector,
     PowerDetectorDemod1,
     PowerDetectorDemod2,
-    CustomPD,
-    SplitPD,
 )
 from finesse.detectors.quantum_noise_detector import (
     QuantumNoiseDetector,
@@ -76,8 +73,6 @@ __all__ = (
     "PowerDetector",
     "PowerDetectorDemod1",
     "PowerDetectorDemod2",
-    "CustomPD",
-    "SplitPD",
     "QuantumNoiseDetector",
     "QuantumNoiseDetectorDemod1",
     "QuantumNoiseDetectorDemod2",

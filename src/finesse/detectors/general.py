@@ -63,9 +63,6 @@ class Detector(ABC, ModelElement):
     def _on_remove(self):
         self.node.used_in_detector_output.remove(self)
 
-    def _set_dtype(self, dtype):
-        self.__dtype = dtype
-
     @property
     def output_information(self):
         return self.__output_information

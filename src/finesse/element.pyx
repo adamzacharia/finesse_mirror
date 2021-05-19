@@ -528,7 +528,6 @@ cdef class ElementWorkspace:
                     setattr(self.values, p, vals[p])
                 else:
                     setattr(self.values, p, 0)
-
             self.first = False
 
         elif self.num_changing_parameters > 0:

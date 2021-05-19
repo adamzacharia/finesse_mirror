@@ -1,16 +1,14 @@
 import finesse
 import numpy as np
-from finesse.analysis.actions import Action, Series, RunLocks, OptimiseRFReadoutPhaseDC
+from finesse.analysis.actions import Action, RunLocks, OptimiseRFReadoutPhaseDC
+
 
 def make_aligo(RF_AS_readout=False, verbose=False):
     base = finesse.Model()
     base.parse(aligo_katscript)
 
     OptimiseRFReadoutPhaseDC(
-        "CARM", "REFL9",
-        "PRCL", "POP9",
-        "SRCL", "POP45",
-        "DARM", "AS45",
+        "CARM", "REFL9", "PRCL", "POP9", "SRCL", "POP45", "DARM", "AS45",
     ).run(base)
 
     set_lock_gains(base, verbose=verbose)
@@ -20,105 +18,117 @@ def make_aligo(RF_AS_readout=False, verbose=False):
 
     return base
 
+
 class DARM_RF_to_DC(Action):
-    """Locks a model using DARM RF readout then transitions the model into
-    using a DC readout and locks.
-    """
+    """Locks a model using DARM RF readout then transitions the model into using a DC
+    readout and locks."""
+
     def __init__(self, name="DarmRF2DC"):
         super().__init__(name)
-        self.__lock_rf = RunLocks('DARM_rf_lock')
-        self.__lock_dc = RunLocks('DARM_dc_lock')
-        
+        self.__lock_rf = RunLocks("DARM_rf_lock")
+        self.__lock_dc = RunLocks("DARM_dc_lock")
+
     def _do(self, state):
         self.__lock_rf._do(state)
         state.model.DARM_rf_lock.disabled = True
         # kick lock away from zero tuning for DC lock to grab with
-        state.model.DARM.DC += 0.5e-3 
+        state.model.DARM.DC += 0.5e-3
         # take a guess at the gain
-        state.model.DARM_dc_lock.gain = -0.01 
+        state.model.DARM_dc_lock.gain = -0.01
         state.model.DARM_dc_lock.disabled = False
         self.__lock_dc._do(state)
         return None
-        
+
     def _requests(self, model, memo, first=True):
         self.__lock_rf._requests(model, memo)
         self.__lock_dc._requests(model, memo)
         return memo
-    
+
 
 class DRFPMI_state(Action):
-    """Assumes a mode has a PRM, SRM, ITMX, ETMX, ITMY, and ETMY mirror elements
-    in. This action will change the alignment state of these. The options are:
-    
+    """Assumes a mode has a PRM, SRM, ITMX, ETMX, ITMY, and ETMY mirror elements in.
+    This action will change the alignment state of these. The options are:
+
     'PRMI', 'SRMI', 'MI', 'FPMI', 'PRFPMI', 'SRFPMI', 'DRFPMI', 'XARM', 'YARM'
-    
+
     This action will change the state of the model.
     """
-    def __init__(self, state : str, name="drfpmi_state"):
+
+    def __init__(self, state: str, name="drfpmi_state"):
         super().__init__(name)
-        states = ('PRMI', 'SRMI', 'MI', 'FPMI', 'PRFPMI', 'SRFPMI', 'DRFPMI', 'XARM', 'YARM')
+        states = (
+            "PRMI",
+            "SRMI",
+            "MI",
+            "FPMI",
+            "PRFPMI",
+            "SRFPMI",
+            "DRFPMI",
+            "XARM",
+            "YARM",
+        )
         if state not in states:
             raise ValueError(f"State '{state}' is not a valid option: {states}")
         self.state = state
-        
+
     def _do(self, state):
-        if self.state == 'PRMI':
+        if self.state == "PRMI":
             state.model.PRM.misaligned = 0
             state.model.SRM.misaligned = 1
             state.model.ETMX.misaligned = 1
             state.model.ITMX.misaligned = 0
             state.model.ETMY.misaligned = 1
             state.model.ITMY.misaligned = 0
-        elif self.state == 'SRMI':
+        elif self.state == "SRMI":
             state.model.PRM.misaligned = 1
             state.model.SRM.misaligned = 0
             state.model.ETMX.misaligned = 1
             state.model.ITMX.misaligned = 0
             state.model.ETMY.misaligned = 1
             state.model.ITMY.misaligned = 0
-        elif self.state == 'MI':
+        elif self.state == "MI":
             state.model.PRM.misaligned = 1
             state.model.SRM.misaligned = 1
             state.model.ETMX.misaligned = 1
             state.model.ITMX.misaligned = 0
             state.model.ETMY.misaligned = 1
             state.model.ITMY.misaligned = 0
-        elif self.state == 'FPMI':
+        elif self.state == "FPMI":
             state.model.PRM.misaligned = 1
             state.model.SRM.misaligned = 1
             state.model.ETMX.misaligned = 0
             state.model.ITMX.misaligned = 0
             state.model.ETMY.misaligned = 0
             state.model.ITMY.misaligned = 0
-        elif self.state == 'PRFPMI':
+        elif self.state == "PRFPMI":
             state.model.PRM.misaligned = 0
             state.model.SRM.misaligned = 1
             state.model.ETMX.misaligned = 0
             state.model.ITMX.misaligned = 0
             state.model.ETMY.misaligned = 0
             state.model.ITMY.misaligned = 0
-        elif self.state == 'SRFPMI':
+        elif self.state == "SRFPMI":
             state.model.PRM.misaligned = 1
             state.model.SRM.misaligned = 0
             state.model.ETMX.misaligned = 0
             state.model.ITMX.misaligned = 0
             state.model.ETMY.misaligned = 0
             state.model.ITMY.misaligned = 0
-        elif self.state == 'DRFPMI':
+        elif self.state == "DRFPMI":
             state.model.PRM.misaligned = 0
             state.model.SRM.misaligned = 0
             state.model.ETMX.misaligned = 0
             state.model.ITMX.misaligned = 0
             state.model.ETMY.misaligned = 0
             state.model.ITMY.misaligned = 0
-        elif self.state == 'YARM':
+        elif self.state == "YARM":
             state.model.PRM.misaligned = 1
             state.model.SRM.misaligned = 1
             state.model.ETMX.misaligned = 1
             state.model.ITMX.misaligned = 1
             state.model.ETMY.misaligned = 0
             state.model.ITMY.misaligned = 0
-        elif self.state == 'XARM':
+        elif self.state == "XARM":
             state.model.PRM.misaligned = 1
             state.model.SRM.misaligned = 1
             state.model.ETMX.misaligned = 0
@@ -127,30 +137,31 @@ class DRFPMI_state(Action):
             state.model.ITMY.misaligned = 1
         else:
             raise Exception(f"{self.state} not implemented")
-        
+
     def _requests(self, model, memo, first=True):
         # changing the mirror misaligned parameter is essentially
         # changing the mirror reflectivity model parameter
-        memo['changing_parameters'].extend((
-            "PRM.misaligned",
-            "SRM.misaligned",
-            "ETMX.misaligned",
-            "ITMX.misaligned",
-            "ETMY.misaligned",
-            "ITMY.misaligned")
+        memo["changing_parameters"].extend(
+            (
+                "PRM.misaligned",
+                "SRM.misaligned",
+                "ETMX.misaligned",
+                "ITMX.misaligned",
+                "ETMY.misaligned",
+                "ITMY.misaligned",
+            )
         )
         return memo
 
 
 def set_lock_gains(model, d_dof=1e-6, gain_scale=1, verbose=False):
-    """For the current state of the model each lock will have its
-    gain computed. This is done by computing the gradient of the
-    error signal with respect to the set feedback.
-    
+    """For the current state of the model each lock will have its gain computed. This is
+    done by computing the gradient of the error signal with respect to the set feedback.
+
     The optical gain is then computed as -1/(slope).
-    
+
     This function alters the state of the provided model.
-    
+
     Parameters
     ----------
     model : Model
@@ -161,51 +172,63 @@ def set_lock_gains(model, d_dof=1e-6, gain_scale=1, verbose=False):
         Prints information when true
     """
     from finesse.analysis.actions import Xaxis, Series
-    from finesse.components.readout import ReadoutOutput
-    
+    from finesse.components.readout import ReadoutDetectorOutput
+
     for lock in model.locks:
         # Make sure readouts being used have their outputs enabled
-        if type(lock.error_signal) is ReadoutOutput:
+        if type(lock.error_signal) is ReadoutDetectorOutput:
             lock.error_signal.readout.output_detectors = True
-            
+
     # Use a flattened series analysis as it only creates one model
     # and xaxis resets all the parameters each time
-    analysis = Series(*(
-            Xaxis(lock.feedback, 'lin', -d_dof, d_dof, 1, relative=True, name=lock.name) for lock in model.locks
+    analysis = Series(
+        *(
+            Xaxis(lock.feedback, "lin", -d_dof, d_dof, 1, relative=True, name=lock.name)
+            for lock in model.locks
         ),
-        flatten=True 
+        flatten=True,
     )
     sol = analysis.run(model)
-    N = len(model.locks)
+
     for lock in model.locks:
         lock_sol = sol[lock.name]
         x = lock_sol.x1
         error = lock_sol[lock.error_signal.name] + lock.offset
-        grad = np.gradient(error, x[1]-x[0]).mean()
+        grad = np.gradient(error, x[1] - x[0]).mean()
         if grad == 0:
             lock.gain = np.NaN
         else:
-            lock.gain = -1/grad * gain_scale
-    
+            lock.gain = -1 / grad * gain_scale
+
         if verbose:
             print(lock, lock.error_signal.name, lock.gain)
 
 
 def get_lock_error_signals(model, dof_range, steps=1000, verbose=False):
     from finesse.analysis.actions import Xaxis, Series
-    from finesse.components.readout import ReadoutOutput
-    
+    from finesse.components.readout import ReadoutDetectorOutput
+
     for lock in model.locks:
         # Make sure readouts being used have their outputs enabled
-        if type(lock.error_signal) is ReadoutOutput:
+        if type(lock.error_signal) is ReadoutDetectorOutput:
             lock.error_signal.readout.output_detectors = True
-            
+
     # Use a flattened series analysis as it only creates one model
     # and xaxis resets all the parameters each time
-    analysis = Series(*(
-            Xaxis(lock.feedback, 'lin', -dof_range, dof_range, steps, relative=True, name=lock.feedback.owner.name) for lock in model.locks
+    analysis = Series(
+        *(
+            Xaxis(
+                lock.feedback,
+                "lin",
+                -dof_range,
+                dof_range,
+                steps,
+                relative=True,
+                name=lock.feedback.owner.name,
+            )
+            for lock in model.locks
         ),
-        flatten=True 
+        flatten=True,
     )
     sol = analysis.run(model)
     return sol
@@ -293,7 +316,7 @@ s ls3 BSAR2.p4 SR3.p1 L=&LSR3BS
 bs SR3 T=0 L=&Mloss alpha=0.785 Rc=35.972841
 s ls2 SR3.p2 SR2.p1 L=&LSR23
 bs SR2 T=0 L=&Mloss alpha=-0.87 Rc=-6.406
-s ls1 SR2.p2 SRM.p1 L=&lSRC-&LSR3BS-&LSR23-&BSsub2.L*&BSsub2.nr-&lmich  
+s ls1 SR2.p2 SRM.p1 L=&lSRC-&LSR3BS-&LSR23-&BSsub2.L*&BSsub2.nr-&lmich
 m SRM T=0.32 L=8.7u Rc=-5.6938
 s SRMsub SRM.p2 SRMAR.p1 L=0.0749 nr=&nsilica
 m SRMAR R=0 L=50n
@@ -311,7 +334,7 @@ dof XARM ETMX.dofs.z
 dof YARM ETMY.dofs.z
 dof CARM ETMX.dofs.z +1 ETMY.dofs.z +1
 dof DARM ETMX.dofs.z +1 ETMY.dofs.z -1
-dof PRCL PRM.dofs.z +1 
+dof PRCL PRM.dofs.z +1
 dof SRCL SRM.dofs.z +1 DC=90
 dof MICH BS.dofs.z +1
 dof MICH2 ITMY.dofs.z +1 ETMY.dofs.z +1 ITMX.dofs.z -1 ETMX.dofs.z -1
@@ -327,19 +350,19 @@ readout_rf POP45 PR2.p3.o   f=&f2
 readout_rf AS45  SRMAR.p2.o f=&f2
 readout_dc AS    OMC.p2.o
 
-lock CARM_lock REFL9.outputs.I CARM.DC -0.1 1e-6 
+lock CARM_lock REFL9.outputs.I CARM.DC -0.1 1e-6
 lock MICH_lock POP45.outputs.Q MICH.DC -15 1e-6
-lock PRCL_lock POP9.outputs.I PRCL.DC 2.8 1e-6   
-lock SRCL_lock POP45.outputs.I SRCL.DC 42 1e-6 
+lock PRCL_lock POP9.outputs.I PRCL.DC 2.8 1e-6
+lock SRCL_lock POP45.outputs.I SRCL.DC 42 1e-6
 lock DARM_rf_lock AS45.outputs.I DARM.DC -0.003 1e-6
 lock DARM_dc_lock AS.outputs.DC DARM.DC -0.003 1e-6 offset=20m disabled=true
 ###############################################################################
 ### DC power measurements
 ###############################################################################
-pd Px ETMX.p1.i   
-pd Py ETMX.p1.i   
-pd Pprc PRM.p2.o  
-pd Psrc SRM.p1.i  
+pd Px ETMX.p1.i
+pd Py ETMX.p1.i
+pd Pprc PRM.p2.o
+pd Psrc SRM.p1.i
 pd Prefl ETMX.p1.i
 pd Pas OMC.p2.o
 """

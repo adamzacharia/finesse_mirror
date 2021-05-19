@@ -26,8 +26,8 @@ from finesse.components import (
     Wire,
     Joint,
     Gauss,
-    Readout,
 )
+from finesse.components.readout import _Readout
 from finesse.components.dof import DegreeOfFreedom
 from finesse.components.general import CouplingType
 from finesse.components.node import NodeType, OpticalNode
@@ -116,7 +116,7 @@ class IOMatrix:
 
 class OutputMatrix(IOMatrix):
     def _check_key(self, a, b):
-        if not isinstance(a, Readout):
+        if not isinstance(a, _Readout):
             raise Exception(f"First index should be a Readout element name not `{a}`")
         if not isinstance(b, DegreeOfFreedom):
             raise Exception(
@@ -130,7 +130,7 @@ class InputMatrix(IOMatrix):
             raise Exception(
                 f"First index should be a DegreeOfFreedom element name not `{a}`"
             )
-        if not isinstance(b, Readout):
+        if not isinstance(b, _Readout):
             raise Exception(f"Second index should be a Readout element name not `{a}`")
 
 
@@ -620,12 +620,6 @@ class Model:
         """
         return {(n, m): i for i, (n, m) in enumerate(self.__homs)}
 
-    # FIXME (sjr) this should be moved to _get_workspace method of CustomPD detectors
-    def __update_custom_diode_beats(self):
-        for det in self.__detectors:
-            if isinstance(det, detectors.CustomPD):
-                det.construct_beats()
-
     @locked_when_built
     def include_modes(self, modes):
         """Inserts the mode indices in `modes` into the :attr:`.Model.homs` array at the
@@ -760,9 +754,6 @@ class Model:
 
         if remove is not None:
             self.remove_modes(remove)
-
-        # FIXME (sjr) this should be moved to _get_workspace method of CustomPD detectors
-        self.__update_custom_diode_beats()
 
         # remember the modes setting for use in the unparser
         if clear_modes_setting:
@@ -1431,11 +1422,6 @@ class Model:
                 raise Exception(
                     f"The node of detector {obj.name}, {obj.node}, is not part of {self!r}"
                 )
-
-            # TODO (sjr) Don't do this here, beats for custom / split PDs should be set
-            #            up in a new CustomPDWorkspace class as per current detector pattern
-            if isinstance(obj, detectors.CustomPD):
-                obj.construct_beats()
 
             elif isinstance(obj, detectors.CavityPropertyDetector):
                 obj._set_cavity()
@@ -2409,7 +2395,7 @@ class Model:
 
         needs_matrix = (
             any(d.needs_fields for d in self.detectors)
-            or len(tuple(self.get_elements_of_type(Readout))) > 0
+            or len(tuple(self.get_elements_of_type(_Readout))) > 0
             or self.fsig.f.value is not None
         )
         # so far the only simulation we can build is a carrier+signal matrix type

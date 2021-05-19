@@ -14,6 +14,23 @@ from ..utilities import opened_file
 
 LOGGER = logging.getLogger(__name__)
 
+# Mapping of some alternate legacy attribute names to finesse 3 versions
+attribute_map = {
+    "M": "mass",
+    "m": "mass",
+    "Mass": "mass",
+    "Rx": "Rcx",
+    "rx": "Rcx",
+    "rcx": "Rcx",
+    "rocx": "Rcx",
+    "ROCx": "Rcx",
+    "Ry": "Rcy",
+    "ry": "Rcy",
+    "rcy": "Rcy",
+    "rocy": "Rcy",
+    "ROCy": "Rcy",
+}
+
 
 def select_powerdetector(*args, **kwargs):
     if len(args) + len(kwargs) <= 2:
@@ -490,6 +507,8 @@ class KatParser:
             for k, v in d["attributes"].items():
                 component = get_model_element(model, k)
                 for attr, val in v:
+                    if attr in attribute_map:
+                        attr = attribute_map[attr]
                     if attr == "mass":
                         name = component.name + "_free_mass"
                         model.add(
@@ -624,6 +643,7 @@ class KatParser:
         # Photo-detector types
         for block, d in blocks.items():
             for pdtype in d["pdtypes"]:
+                raise NotImplementedError("This needs fixing to not rely on SplitPD")
                 args = dict(pdtype)
                 detector = get_model_element(model, args.pop("detector"))
 

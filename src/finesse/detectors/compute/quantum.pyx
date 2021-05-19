@@ -82,9 +82,7 @@ cdef class QND0Workspace(DetectorWorkspace):
 
         self.nsr = nsr
         if self.nsr:
-            self.pd_ws = PD1Workspace(owner, sim)
-            self.pd_ws.dc_node_id = self.dc_node_id
-            self.pd_ws.ac_node_id = self.ac_node_id
+            self.pd_ws = PD1Workspace(owner, sim, sim.model.fsig.f, None)
 
         if sources:
             self.source_s[:] = 0
@@ -207,13 +205,13 @@ cdef class QNDNWorkspace(DetectorWorkspace):
         double[::1] phases
         int neq
 
-    def __init__(self, owner, sims, num_demod, nsr, sources, exclude_sources):
-        assert(sims.signal is not None)
+    def __init__(self, owner, sim, num_demod, nsr, sources, exclude_sources):
+        assert(sim.signal is not None)
         if num_demod == 1:
             values = QND1Values()
         else:
             values = QNDNValues()
-        super().__init__(owner, sims, values)
+        super().__init__(owner, sim, values)
         self.v = <QNDNValues>self.values
 
         self.dc_node_id = self.sim.carrier.node_id(owner.node)
@@ -243,7 +241,7 @@ cdef class QNDNWorkspace(DetectorWorkspace):
         self.nsr = nsr
         if self.nsr:
             if self.num_demod == 2:
-                self.pd_ws = PD2Workspace(owner, sims)
+                self.pd_ws = PD2Workspace(owner, sim)
                 (<PD2Workspace>self.pd_ws).sim.carrier = self.sim.carrier
                 (<PD2Workspace>self.pd_ws).sim.signal = self.sim.signal
                 (<PD2Workspace>self.pd_ws).dc_node_id = self.dc_node_id
@@ -466,9 +464,9 @@ cdef class QShot0Workspace(DetectorWorkspace):
         double[::1] demod_f
         bint nsr
 
-    def __init__(self, owner, sims, nsr, *, output_info=None):
-        assert(sims.signal is not None)
-        super().__init__(owner, sims, oinfo=output_info)
+    def __init__(self, owner, sim, nsr, *, output_info=None):
+        assert(sim.signal is not None)
+        super().__init__(owner, sim, oinfo=output_info)
 
         self.dc_node_id = self.sim.carrier.node_id(self.oinfo.nodes[0])
         self.ac_node_id = self.sim.signal.node_id(self.oinfo.nodes[0])
@@ -483,11 +481,7 @@ cdef class QShot0Workspace(DetectorWorkspace):
 
         self.nsr = nsr
         if self.nsr:
-            self.pd_ws = PD1Workspace(owner, sims)
-            self.pd_ws.sim.carrier = self.sim.carrier
-            self.pd_ws.sim.signal = self.sim.signal
-            self.pd_ws.dc_node_id = self.dc_node_id
-            self.pd_ws.ac_node_id = self.ac_node_id
+            self.pd_ws = PD1Workspace(owner, sim, sim.model.fsig.f, None)
 
     cdef fill_carrier_qnoise_contributions(self):
         cdef:
@@ -591,13 +585,13 @@ cdef class QShotNWorkspace(DetectorWorkspace):
         double[::1] phases
         double[::1] tmp_fs
 
-    def __init__(self, owner, sims, num_demod, nsr, *, output_info=None):
-        assert(sims.signal is not None)
+    def __init__(self, owner, sim, num_demod, nsr, *, output_info=None):
+        assert(sim.signal is not None)
         if num_demod == 1:
             values = QND1Values()
         else:
             values = QNDNValues()
-        super().__init__(owner, sims, values, oinfo=output_info)
+        super().__init__(owner, sim, values, oinfo=output_info)
         self.v = <QNDNValues>self.values
 
         self.dc_node_id = self.sim.carrier.node_id(output_info.nodes[0])
@@ -622,7 +616,7 @@ cdef class QShotNWorkspace(DetectorWorkspace):
         self.nsr = nsr
         if self.nsr:
             if self.num_demod == 2:
-                self.pd_ws = PD2Workspace(owner, sims)
+                self.pd_ws = PD2Workspace(owner, sim)
                 (<PD2Workspace>self.pd_ws).sim.carrier = self.sim.carrier
                 (<PD2Workspace>self.pd_ws).sim.signal = self.sim.signal
                 (<PD2Workspace>self.pd_ws).dc_node_id = self.dc_node_id
@@ -757,10 +751,10 @@ cdef class QuantumNoiseDetectorWorkspace(DetectorWorkspace):
         int Ndm
         int neq
 
-    def __init__(self, owner, sims):
-        assert(sims.signal is not None)
-        super().__init__(owner, sims)
-        for sim in sims:
+    def __init__(self, owner, sim):
+        assert(sim.signal is not None)
+        super().__init__(owner, sim)
+        for sim in sim:
             if sim.is_audio:
                 self.sim.carrier = sim.sim.carrier
                 self.sim.signal = sim
