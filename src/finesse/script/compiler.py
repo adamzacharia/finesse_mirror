@@ -707,16 +707,16 @@ class KatCompiler:
 
                 # Get all nodes connected to this argument node by a DEPENDENCY edge,
                 # where the node is a subbranch of the argument node.
-                self_references = self.graph.filter_dependent_nodes(
-                    argument_node,
-                    key=lambda refnode, _: self.graph.branch_base(refnode)
-                    == argument_node,
+                # Convert to a list because we'll iterate multiple times.
+                self_references = list(
+                    self.graph.filter_dependent_nodes(
+                        argument_node,
+                        key=lambda refnode, _: self.graph.branch_base(refnode)
+                        == argument_node,
+                    )
                 )
 
                 if self_references:
-                    # Convert to a list because we'll iterate multiple times.
-                    self_references = list(self_references)
-
                     # Delete graph dependencies so that references resolve when we build
                     # again.
                     for target in self_references:
