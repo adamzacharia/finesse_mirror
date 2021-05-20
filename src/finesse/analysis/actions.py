@@ -1323,7 +1323,7 @@ class SensingMatrixDCSolution(BaseSolution):
         readouts : iterable[str], optional
             Names of readouts to show, defaults to all if None
         """
-        from IPython import display
+        from IPython.display import display
 
         B, dofs, readouts = self.matrix_data(dofs, readouts)
         if tablefmt == "html":
@@ -1371,8 +1371,6 @@ class SensingMatrixDCSolution(BaseSolution):
         """
         dofs = dofs or self.dofs
         readouts = readouts or self.readouts
-        dofs = np.atleast_1d(dofs)
-        readouts = np.atleast_1d(readouts)
         hdrs = tuple(rd + iq for rd in readouts for iq in ("_I", "_Q"))
         sl1 = tuple(dofs.index(_) for _ in dofs)
         sl2 = tuple(readouts.index(_) for _ in readouts)
@@ -1383,7 +1381,7 @@ class SensingMatrixDCSolution(BaseSolution):
         B[0::2] = A.real.flat
         B[1::2] = A.imag.flat
         B = B.reshape(Nr, 2 * Nc)
-        return B, dofs.tolist(), hdrs
+        return B, dofs, hdrs
 
     def plot(self, Nrows, Ncols, figsize=(6, 5), *, dofs=None, readouts=None):
         import matplotlib.pyplot as plt
@@ -1496,8 +1494,8 @@ class SensingMatrixDC(Action):
             # reset value
             dcs[i].value -= self.d_dof
         # Compute the gradients in both I and Q
-        sol.Igradients = (sol.Ivals[:, :, 1] - sol.Ivals[:, :, 0]) / 2e-6
-        sol.Qgradients = (sol.Qvals[:, :, 1] - sol.Qvals[:, :, 0]) / 2e-6
+        sol.Igradients = (sol.Ivals[:, :, 1] - sol.Ivals[:, :, 0]) / (2 * self.d_dof)
+        sol.Qgradients = (sol.Qvals[:, :, 1] - sol.Qvals[:, :, 0]) / (2 * self.d_dof)
         sol.out = sol.Igradients + 1j * sol.Qgradients
         return sol
 
