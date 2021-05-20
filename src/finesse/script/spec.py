@@ -12,7 +12,13 @@ from ..model import Model
 from ..components import mechanical, electronics
 from ..components.ligo import suspensions as ligo
 from ..analysis import actions, noise
-from .adapter import ElementAdapter, CommandAdapter, AnalysisAdapter, GetterProxy
+from .adapter import (
+    ElementAdapter,
+    CommandAdapter,
+    AnalysisAdapter,
+    GetterProxy,
+    DumpParameter,
+)
 
 
 LOGGER = logging.getLogger(__name__)
@@ -22,7 +28,11 @@ class _GuassGetterProxy(GetterProxy):
     def __call__(self, gauss):
         # Use the :attr:`.Gauss._specified_params` attribute to dump the `kwargs`
         # signature argument.
-        return {"name": gauss.name, "node": gauss.node, **gauss._specified_params}
+        return {
+            "name": DumpParameter("name", gauss.name),
+            "node": DumpParameter("node", gauss.node),
+            **{k: DumpParameter(k, v) for k, v in gauss._specified_params.items()},
+        }
 
 
 class _FsigGetterProxy(GetterProxy):

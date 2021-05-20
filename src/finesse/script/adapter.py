@@ -171,9 +171,9 @@ class BaseAdapter(metaclass=abc.ABCMeta):
                     value = getattr(container, name)
                 except AttributeError as e:
                     raise NotImplementedError(
-                        f"The dump signature (getter) for '{self!r}' defines parameter "
-                        f"'{name}' but there is no corresponding attribute or property "
-                        f"present in '{repr(container)}'. Either define "
+                        f"The dump signature (getter) for '{repr(self)}' defines "
+                        f"parameter '{name}' but there is no corresponding attribute "
+                        f"or property present in '{repr(container)}'. Either define "
                         f"'{container.__class__.__name__}.{name}' as an attribute or "
                         f"property or set {self.full_name}'s `getter` to a "
                         f"`GetterProxy` object (see BaseAdapter docstring)."
