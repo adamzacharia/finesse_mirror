@@ -59,7 +59,7 @@ lambda 1550n
 """
 )
 
-IFO.select_modes(maxtem=0)
+IFO.modes(maxtem=0)
 IFO.add(
     finesse.detectors.Gouy(
         "gsrc",

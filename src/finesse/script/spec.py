@@ -579,7 +579,7 @@ class KatSpec(BaseSpec):
         (
             "modes",
             {
-                "setter": Model.select_modes,
+                "setter": Model.modes,
                 "getter": _ModesGetterProxy(),
                 "singular": True,
             },

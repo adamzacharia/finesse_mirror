@@ -24,11 +24,11 @@ def non_whole_floats(draw):
 def test_negative_integer_maxtem_is_invalid(model, maxtem):
     """Test that maxtem cannot be negative integer."""
     with pytest.raises(ValueError):
-        model.select_modes(maxtem=maxtem)
+        model.modes(maxtem=maxtem)
 
 
 @given(maxtem=one_of(non_whole_floats(), complex_numbers()))
 def test_non_integer_maxtem_is_invalid(model, maxtem):
     """Test that maxtem cannot be non-integer."""
     with pytest.raises((ValueError, TypeError)):
-        model.select_modes(maxtem=maxtem)
+        model.modes(maxtem=maxtem)

@@ -605,7 +605,7 @@ class Model:
     @homs.setter
     @locked_when_built
     def homs(self, value):
-        self.select_modes(value)
+        self.modes(value)
 
     @property
     def modes_setting(self):
@@ -660,7 +660,7 @@ class Model:
         self.__spatial_type = SpatialType.PLANE
 
     @locked_when_built
-    def select_modes(self, modes=None, maxtem=None, include=None, remove=None):
+    def modes(self, modes=None, maxtem=None, include=None, remove=None):
         """Select the HOM indices to include in the model.
 
         See :ref:`selecting_modes` for examples on using this method.
@@ -699,6 +699,12 @@ class Model:
 
         See :ref:`selecting_modes`.
         """
+        if (modes is None) and (maxtem is None) and (include is None) and (remove is None):
+            if self.spatial_type == SpatialType.MODAL:
+                return self.homs
+            else:
+                return None
+
         if self.__spatial_type == SpatialType.PLANE:
             self.__spatial_type = SpatialType.MODAL
             LOGGER.info("Turning on HOMs --> switching model to modal.")
@@ -710,7 +716,7 @@ class Model:
             # if modes is None and maxtem == 0 and include is None and remove is None:
             # LOGGER.warning(
             #    "Modal model enabled with only HG00. "
-            #    "Call Model.select_modes to add modes."
+            #    "Call Model.modes to add modes."
             # )
 
         def do_make_modes(*args, **kwargs):
@@ -731,8 +737,12 @@ class Model:
             if maxtem is None:
                 self.switch_off_homs()
                 clear_modes_setting = True
-
-            self.__homs = do_make_modes(maxtem=maxtem)
+            elif isinstance(maxtem, str):  # identifier
+                if maxtem.casefold() == "off":
+                    self.switch_off_homs()
+                    clear_modes_setting = True
+            else:            
+                self.__homs = do_make_modes(maxtem=maxtem)
 
         elif isinstance(modes, str):  # identifier
             if modes.casefold() == "off":
@@ -1435,7 +1445,7 @@ class Model:
             # switch on modes if not modal already
             if obj.needs_trace:
                 if not self.is_modal:
-                    self.select_modes(maxtem=0)
+                    self.modes(maxtem=0)
 
         elif isinstance(obj, Cavity):
             if obj.name in self.__cavities:
@@ -1455,7 +1465,7 @@ class Model:
 
             # Turn on HOMs if model is still plane-wave
             if not self.is_modal:
-                self.select_modes(maxtem=0)
+                self.modes(maxtem=0)
 
         elif isinstance(obj, Connector):
             if obj.name in self.__components:
@@ -1505,7 +1515,7 @@ class Model:
 
             # Turn on HOMs if model is still plane-wave
             if not self.is_modal:
-                self.select_modes(maxtem=0)
+                self.modes(maxtem=0)
 
         elif isinstance(obj, ModelElement):
             # Model elements come in a variety of forms, which are dealt with above
@@ -2329,7 +2339,7 @@ class Model:
                     "the following detectors which require a modal basis: %s",
                     [d.name for d in dets_req_trace],
                 )
-                self.select_modes(maxtem=0)
+                self.modes(maxtem=0)
 
         if self.phase_config.ZERO_K00:
             if not np.all(self.homs[0] == [0, 0]):

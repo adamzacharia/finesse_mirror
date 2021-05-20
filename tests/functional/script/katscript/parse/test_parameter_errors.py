@@ -149,31 +149,6 @@ def test_call_value_error(model, script, error):
             "Syntax: s name portA=none portB=none L=0 nr=1.0 gouy_x=0 gouy_y=0",
             id="element-name",
         ),
-        # Multiple values. See #338.
-        pytest.param(
-            "modes()",
-            "\nline 1: invalid values for 'modes' arguments 'modes' and 'maxtem': cannot both be empty\n"
-            "-->1: modes()\n"
-            "            ^\n"
-            "Syntax: modes(modes=none, maxtem=none, include=none, remove=none)",
-            id="empty-modes",
-        ),
-        pytest.param(
-            "modes(modes=none, maxtem=none)",
-            "\nline 1: invalid values for 'modes' arguments 'modes' and 'maxtem': cannot both be empty\n"
-            "-->1: modes(modes=none, maxtem=none)\n"
-            "                  ^^^^         ^^^^\n"
-            "Syntax: modes(modes=none, maxtem=none, include=none, remove=none)",
-            id="modes-with-none",
-        ),
-        pytest.param(
-            "modes(maxtem=none, modes=none)",
-            "\nline 1: invalid values for 'modes' arguments 'modes' and 'maxtem': cannot both be empty\n"
-            "-->1: modes(maxtem=none, modes=none)\n"
-            "                   ^^^^        ^^^^\n"
-            "Syntax: modes(modes=none, maxtem=none, include=none, remove=none)",
-            id="modes-with-none-reversed-order",
-        ),
     ),
 )
 def test_init_value_error(model, script, error):
