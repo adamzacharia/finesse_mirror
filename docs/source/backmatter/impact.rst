@@ -84,7 +84,7 @@ results.
 
 105. `Higher-order Laguerre–Gauss modes in (non-) planar four-mirror cavities for future
      gravitational wave detectors
-     <https://www.osapublishing.org/ol/abstract.cfm?uri=ol-42-4-751>`__,, A. Noack, C.
+     <https://www.osapublishing.org/ol/abstract.cfm?uri=ol-42-4-751>`__, A. Noack, C.
      Bogan, and B. Willke, Optics Letters Vol. 42, Issue 4, pp. 751-754 (2017)
 
 104. `The influence of dual-recycling on parametric instabilities at Advanced LIGO

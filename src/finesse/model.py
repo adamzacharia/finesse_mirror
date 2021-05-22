@@ -597,7 +597,7 @@ class Model:
         """An array of higher-order modes (HOMs) included in the model.
 
         :getter: Returns a copy of the array of the HOMs in the model.
-        :setter: Sets the HOMs to be included in the model. See :meth:`Model.select_modes`
+        :setter: Sets the HOMs to be included in the model. See :meth:`Model.modes`
                  for the options available.
         """
         return self.__homs.copy()
@@ -673,8 +673,8 @@ class Model:
             - An iterable of mode indices, where each element in the iterable must unpack to two
               integer convertible values.
 
-            - A string identifying the type of modes to include, must be one of "even", "odd",
-              "tangential" (or "x") or "sagittal" (or "y").
+            - A string identifying the type of modes to include, must be one of "off", "even",
+              "odd", "tangential" (or "x") or "sagittal" (or "y").
 
         maxtem : int, optional; default: None
             Optional maximum mode order.
