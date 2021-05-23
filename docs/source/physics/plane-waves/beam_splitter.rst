@@ -191,5 +191,3 @@ Substituting :math:`\varphi_{11}(\phi)` and :math:`\varphi_{22}(\phi)`: in the e
 
 .. math::
     \varphi_{12}(\phi) = \varphi_{21}(\phi) = \frac{\pi}{2} + (n_{1}\cos\alpha-n_{2}\cos\beta)\phi
-
-codde
