@@ -1,10 +1,12 @@
 from finesse.components import Connector, NodeType, NodeDirection
 from finesse.components.general import DOFDefinition
-from finesse.components.mechanical import MIMOTFWorkspace, mimo_fill, get_mechanical_port
+from finesse.components.mechanical import (
+    MIMOTFWorkspace,
+    get_mechanical_port,
+)
 from finesse.components.workspace import ConnectorWorkspace
 import importlib.resources as pkg_resources
 import numpy as np
-from finesse.components import NodeType
 
 TRIPLE_DATA = (
     None  # Global for storing the triple pendulum data so we don't keep reloading it
@@ -14,10 +16,10 @@ QUAD_DATA = (
     None  # Global for storing the triple pendulum data so we don't keep reloading it
 )
 
+
 def node_2_ligo_node(io, node, name_map={}):
-    """Maps a Finesse node to a LIGO suspension model
-    degree of freedom string, i.e. in.gnd.disp.L
-    """
+    """Maps a Finesse node to a LIGO suspension model degree of freedom string, i.e.
+    in.gnd.disp.L."""
     if node.name.startswith("F_"):
         _type = "drive"
         dof = node.name[2:]
@@ -31,6 +33,23 @@ def node_2_ligo_node(io, node, name_map={}):
         _type=_type,
         dof=mapp[dof.lower()],
     )
+
+
+def quad_scipy_statespace():
+    from scipy.signal import StateSpace
+    import bz2
+    import pickle
+    from . import data
+
+    # Load some data in and process it
+    ss = pickle.loads(
+        bz2.decompress(pkg_resources.read_binary(data, "quad_damped_ss.pbz2"))
+    )
+
+    SS = StateSpace(ss["A"], ss["B"], ss["C"], ss["D"])
+    SS.input_names = ss["inputs"]
+    SS.output_names = ss["outputs"]
+    return SS
 
 
 class LIGOQuadSuspension(Connector):
@@ -57,18 +76,18 @@ class LIGOQuadSuspension(Connector):
     >>> from scipy.io import loadmat
     >>> import bz2
     >>> import pickle
-    >>> 
+    >>>
     >>> SS = loadmat('/Users/ddb/quad_ss.mat')
-    >>> 
+    >>>
     >>> A = SS['ss'][0][0][0]
     >>> B = SS['ss'][0][0][1]
     >>> C = SS['ss'][0][0][2]
     >>> D = SS['ss'][0][0][3]
     >>> inputs = {_[0]: i for i, _ in enumerate(SS['ss'][0][0][15].squeeze())}
     >>> outputs = {_[0]: i for i, _ in enumerate(SS['ss'][0][0][18].squeeze())}
-    >>> 
+    >>>
     >>> tfs = control.ss2tf(A, B, C, D)
-    >>> 
+    >>>
     >>> with bz2.BZ2File("/Users/ddb/git/finesse3/src/finesse/components/ligo/data/quad_damped_ss.pbz2", 'w') as f:
     >>>     pickle.dump({
     >>>         "A": A,
@@ -118,12 +137,15 @@ class LIGOQuadSuspension(Connector):
 
             # Load some data in and process it
             ss = pickle.loads(
-                bz2.decompress(
-                    pkg_resources.read_binary(data, "quad_damped_ss.pbz2")
-                )
+                bz2.decompress(pkg_resources.read_binary(data, "quad_damped_ss.pbz2"))
             )
             tfs = control.ss2tf(ss["A"], ss["B"], ss["C"], ss["D"],)
-            QUAD_DATA = (tfs, ss["inputs"], ss["outputs"], control.ss(ss["A"], ss["B"], ss["C"], ss["D"]))
+            QUAD_DATA = (
+                tfs,
+                ss["inputs"],
+                ss["outputs"],
+                control.ss(ss["A"], ss["B"], ss["C"], ss["D"]),
+            )
 
         self.tfs, self.inputs, self.outputs, self._ss = QUAD_DATA
 
@@ -148,12 +170,13 @@ class LIGOQuadSuspension(Connector):
 
         # Define typical degrees of freedom for this component
         import types
+
         self.dofs = types.SimpleNamespace()
         self.dofs.tst_z = DOFDefinition(None, self.tst.z, 1)
         self.dofs.tst_F_z = DOFDefinition(None, self.tst.F_z, 1)
         self.dofs.pum_F_z = DOFDefinition(None, self.pum.F_z, 1)
         self.dofs.gnd_z = DOFDefinition(None, self.gnd.z, 1)
-        
+
     @property
     def ss(self):
         return self._ss
@@ -166,18 +189,20 @@ class LIGOQuadSuspension(Connector):
 
     def bode_plot(self, input_node, output_node, omega=None, Hz=True, **kwargs):
         import control
-        i,o = self.input_output_indices(input_node, output_node)
+
+        i, o = self.input_output_indices(input_node, output_node)
         # Reduce numberof inputs/outputs in SS
         A = self.ss.A
-        B = self.ss.B[:,i]
-        C = self.ss.C[o,:]
-        D = self.ss.D[o,i]
-        ss = control.ss(A,B,C,D)
+        B = self.ss.B[:, i]
+        C = self.ss.C[o, :]
+        D = self.ss.D[o, i]
+        ss = control.ss(A, B, C, D)
         return control.bode_plot(ss, omega=omega, Hz=Hz, **kwargs)
 
     def _get_workspace(self, sim):
         if sim.signal:
             import control
+
             refill = sim.model.fsig.f.is_changing  # Need to recompute H(f)
             idxs = []
             odxs = []
@@ -193,21 +218,17 @@ class LIGOQuadSuspension(Connector):
 
             if N > 0:
                 ws = MIMOSSWorkspace(self, sim, refill, refill)
-                ws.signal.add_fill_function(self._signal_fill)
+                ws.signal.add_fill_function(self._signal_fill, refill)
                 ws.N = N
                 ws.iselect = tuple(set(idxs))
                 ws.oselect = tuple(set(odxs))
-                A = self.ss.A
-                B = self.ss.B[:, ws.iselect]
-                C = self.ss.C[ws.oselect, :]
-                D = self.ss.D[np.ix_(ws.oselect, ws.iselect)]
                 ws.idxs = tuple((ws.iselect.index(_) for _ in idxs))
                 ws.odxs = tuple((ws.oselect.index(_) for _ in odxs))
                 ws.ss = control.ss(
                     self.ss.A,
                     self.ss.B[:, ws.iselect],
                     self.ss.C[ws.oselect, :],
-                    self.ss.D[np.ix_(ws.oselect, ws.iselect)]
+                    self.ss.D[np.ix_(ws.oselect, ws.iselect)],
                 )
                 return ws
             else:
@@ -216,16 +237,16 @@ class LIGOQuadSuspension(Connector):
             return None
 
     def _signal_fill(self, ws):
-        """
-        There might be smarter more efficient ways to calcuate this:
-            A note on shifted Hessenberg systems and frequency response computation
-                https://dl.acm.org/doi/10.1145/2049673.2049676
-                In this article, we propose a numerical algorithm for efficient
-                and robust solution of a sequence of shifted Hessenberg linear systems.
-                In particular, we show how the frequency response 𝒢(σ) = d-C(A-σ I)-1b in
-                the single input case can be computed more efficiently than with other
-                state-of-the-art methods. We also provide a backward stability analysis
-                of the proposed algorithm. 
+        """There might be smarter more efficient ways to calcuate this:
+
+        A note on shifted Hessenberg systems and frequency response computation
+            https://dl.acm.org/doi/10.1145/2049673.2049676
+            In this article, we propose a numerical algorithm for efficient
+            and robust solution of a sequence of shifted Hessenberg linear systems.
+            In particular, we show how the frequency response 𝒢(σ) = d-C(A-σ I)-1b in
+            the single input case can be computed more efficiently than with other
+            state-of-the-art methods. We also provide a backward stability analysis
+            of the proposed algorithm.
         """
         s = 2j * np.pi * ws.sim.model_data.fsig
         H = ws.ss(s)
@@ -323,12 +344,13 @@ class LIGOTripleSuspension(Connector):
 
         # Define typical degrees of freedom for this component
         import types
+
         self.dofs = types.SimpleNamespace()
         self.dofs.tst_z = DOFDefinition(None, self.tst.z, 1)
         self.dofs.tst_F_z = DOFDefinition(None, self.tst.F_z, 1)
         self.dofs.pum_F_z = DOFDefinition(None, self.pum.F_z, 1)
         self.dofs.gnd_z = DOFDefinition(None, self.gnd.z, 1)
-        
+
     def _get_workspace(self, sim):
         if sim.signal:
             refill = sim.model.fsig.f.is_changing  # Need to recompute H(f)
@@ -344,7 +366,7 @@ class LIGOTripleSuspension(Connector):
                 idx = self.inputs[node_2_ligo_node("in", i, name_map)]
                 odx = self.outputs[node_2_ligo_node("out", o, name_map)]
                 ws.add_numerator(self.tfs.num[odx][idx])
-                
+
             return ws
         else:
             return None
