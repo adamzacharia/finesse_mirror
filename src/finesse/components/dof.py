@@ -1,6 +1,9 @@
-from finesse.components.node import NodeType, NodeDirection, Node
-from finesse.components.general import Connector, ModelElement, DOFDefinition
-from finesse.components.workspace import ConnectorWorkspace, Connections, ConnectionSetting
+from finesse.components.node import NodeType, NodeDirection
+from finesse.components.general import Connector, DOFDefinition
+from finesse.components.workspace import (
+    ConnectorWorkspace,
+    Connections,
+)
 import numpy as np
 from finesse.parameter import float_parameter
 
@@ -32,12 +35,17 @@ class DegreeOfFreedom(Connector):
                 raise Exception(
                     f"Degree of freedom ({name}) input `{node}` should be a {DOFDefinition}"
                 )
-            if not (node.AC.type == NodeType.ELECTRICAL or node.AC.type == NodeType.MECHANICAL):
+            if not (
+                node.AC.type == NodeType.ELECTRICAL
+                or node.AC.type == NodeType.MECHANICAL
+            ):
                 raise Exception(
                     f"Degree of freedom ({name}) input `{node}` should be an electrical or mechanical node"
                 )
             if AC_type and AC_type != node.AC.type:
-                raise Exception(f"Degree of freedom ({name}) input `{node}` should be the same type as other nodes, {AC_type}")
+                raise Exception(
+                    f"Degree of freedom ({name}) input `{node}` should be the same type as other nodes, {AC_type}"
+                )
             else:
                 AC_type = node.AC.type
 
@@ -51,11 +59,13 @@ class DegreeOfFreedom(Connector):
             # Only add an AC port if there are some AC drives
             self._add_port("AC", NodeType.ELECTRICAL)
             self.AC._add_node("i", NodeDirection.INPUT)
+            self.AC._add_node("o", NodeDirection.INPUT)
             self._add_port("out", AC_type)
 
             for i, node in enumerate(self.drives):
                 self.out._add_node(f"o{i}", None, node=self.drives[i].AC)
                 self._register_node_coupling(f"AC_out{i}", self.AC.i, self.drives[i].AC)
+                self._register_node_coupling(f"out{i}_AC", self.drives[i].AC, self.AC.o)
 
     def _on_add(self, model):
         # Setup this DOf to set itself as an external
@@ -74,7 +84,7 @@ class DegreeOfFreedom(Connector):
                 node.DC.set_external_setter(self, amp * self.DC.ref)
 
     def _on_unbuild(self):
-        # need to remove our 
+        # need to remove our
         for node, amp in zip(self.drives, self.amplitudes):
             dc_param = node.DC
             if dc_param is not None:
@@ -117,9 +127,13 @@ class DegreeOfFreedom(Connector):
         for idx in range(len(ws.drives)):
             # Need to loop and determine if our connections have
             # been allocated or not
-            mat_views = getattr(ws.signal.connections, "AC_out"+str(idx))
+            mat_views = getattr(ws.signal.connections, "AC_out" + str(idx))
             if mat_views:
                 # All connections are just their amplitude value
                 # assumes no HOM couplings or anything between elec
                 # and mechanical nodes
+                mat_views[0][:] = ws.amplitudes[idx]
+            # fill drives to AC output node
+            mat_views = getattr(ws.signal.connections, "out" + str(idx) + "_AC")
+            if mat_views:
                 mat_views[0][:] = ws.amplitudes[idx]
