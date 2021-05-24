@@ -22,6 +22,26 @@ Supported :ref:`elements <elements>`, :ref:`commands <commands>` and :ref:`analy
     common syntax <legacy_syntax>` is also supported via a separate legacy parser. There
     is also a :ref:`migration guide <migration>`.
 
+
+Syntax reference
+================
+
+You can get syntax help in an interactive Python environment by calling the ``finesse.syntax``
+function
+
+.. jupyter-execute::
+
+    import finesse
+    finesse.syntax("mirror")
+
+From the commandline you can also use
+
+.. code-block::
+
+    kat3 syntax mirror
+    kat3 syntax pd* # or use wildcards
+
+
 A quick example
 ===============
 
