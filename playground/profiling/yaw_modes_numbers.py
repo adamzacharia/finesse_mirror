@@ -43,7 +43,7 @@ yaxis abs
 model = finesse.Model()
 model.parse_legacy(CODE)
 
-model.select_modes("x", maxtem=9)
+model.modes("x", maxtem=9)
 # out = model.run()
 # out.plot()
 profile()

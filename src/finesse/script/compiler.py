@@ -58,60 +58,62 @@ def _production(node, graph):
     return unfiller.production(node, graph)
 
 
-def _argument_signature_parameter(argument_node, adapter, graph):
-    """Get the signature parameter corresponding to `argument_node` for the directive
-    represented by `adapter`.
+def _user_arg_name(argument_node, adapter, graph):
+    """Get the argument name specified or meant by the user corresponding to the `graph`
+    node `argument_node`.
+
+    If `argument_node` corresponds to a keyword argument, the name specified by the
+    user is simply returned. If `argument_node` corresponds to a positional argument,
+    the argument name is retrieved by looking up the setter signature via `adapter`.
 
     Raises
     ------
     TypeError
-        When `argument_node` corresponds to a parameter that doesn't exist in `adapter`.
+        When `argument_node` corresponds to a positional argument that doesn't exist in
+        the setter signature defined in `adapter`.
     """
     data = graph.nodes[argument_node]
-    parameters = adapter.call_signature(exclude_name=True).parameters
 
     if key_token := data.get("key_token"):
-        # It's a keyword argument: just look up the key.
-        return parameters[key_token.value]
+        # This is a keyword argument, so return the specified name.
+        return key_token.raw_value
 
-    # It's probably a positional argument: look up the correct index.
+    # It's probably a positional argument: look up the setter signature to get the name.
+    sig_values = list(adapter.call_signature(exclude_name=True).parameters.values())
+    arg_index = graph.argument_node_order(argument_node)
+
     try:
-        return list(parameters.values())[graph.argument_node_order(argument_node)]
+        return sig_values[arg_index].name
     except IndexError as e:
         # There are more arguments than the signature allows.
         raise TypeError(
-            f"argument node '{argument_node}' has no corresponding parameter in "
-            f"the call signature for {adapter}"
+            f"argument node '{argument_node}' has no corresponding parameter in the "
+            f"call signature for {adapter}"
         ) from e
 
 
-def _user_arg_items(name, statement_node, adapter, graph):
-    """Get argument(s) with name `name` in the arguments corresponding to
-    `statement_node` and `adapter` in `graph`.
+def _user_arg_productions_by_name(name, statement_node, adapter, graph):
+    """Get arguments with name `name` specified by the user corresponding to the `graph`
+    node `statement_node`.
 
-    This looks at the user's specified arguments, not the signature defined in
-    `adapter`, so this can be used to match invalid arguments.
+    This searches the arguments specified by the user, so it can therefore be used to
+    find invalid or duplicate arguments. Any positional arguments specified by the user
+    are still matched by looking up the setter signature via `adapter`.
+
+    Yields
+    ------
+    :class:`.TokenContainer`
+        Production matching `name`.
     """
     for node in graph.sorted_dependent_argument_nodes(statement_node):
-        arg_item = _production(node, graph)
+        try:
+            arg_name = _user_arg_name(node, adapter, graph)
+        except TypeError:
+            # This is an additional, unsupported positional argument.
+            continue
 
-        if hasattr(arg_item, "key"):
-            # This is a kwarg.
-            if arg_item.key.raw_value != name:
-                continue
-        else:
-            # This is a positional argument, but does it correspond to one
-            # with the same name as the duplicate?
-            try:
-                arg_param = _argument_signature_parameter(node, adapter, graph)
-            except TypeError:
-                # This is an additional, unsupported argument.
-                continue
-
-            if arg_param.name != name:
-                continue
-
-        yield arg_item
+        if arg_name == name:
+            yield _production(node, graph)
 
 
 class KatCompiler:
@@ -705,16 +707,16 @@ class KatCompiler:
 
                 # Get all nodes connected to this argument node by a DEPENDENCY edge,
                 # where the node is a subbranch of the argument node.
-                self_references = self.graph.filter_dependent_nodes(
-                    argument_node,
-                    key=lambda refnode, _: self.graph.branch_base(refnode)
-                    == argument_node,
+                # Convert to a list because we'll iterate multiple times.
+                self_references = list(
+                    self.graph.filter_dependent_nodes(
+                        argument_node,
+                        key=lambda refnode, _: self.graph.branch_base(refnode)
+                        == argument_node,
+                    )
                 )
 
                 if self_references:
-                    # Convert to a list because we'll iterate multiple times.
-                    self_references = list(self_references)
-
                     # Delete graph dependencies so that references resolve when we build
                     # again.
                     for target in self_references:
@@ -727,25 +729,18 @@ class KatCompiler:
                         )
 
                         # Figure out the signature parameter's name and use it to grab
-                        # the corresponding element's parameter. We have to do it this
-                        # way because element parameters are unordered, and we might be
-                        # dealing with positional arguments.
-                        sigparam = _argument_signature_parameter(
+                        # the corresponding element's parameter.
+                        reference_param_name = _user_arg_name(
                             self_ref_param_path, adapter, self.graph
                         )
                         param = next(
                             param
                             for param in item.parameters
-                            if param.name == sigparam.name
+                            if param.name == reference_param_name
                         )
 
                         LOGGER.debug(f"resolving self-referencing {param.full_name}")
-                        try:
-                            value = self._build(self_ref_param_path, model)
-                        except Exception as e:
-                            raise KatParameterBuildError(
-                                e, self.script, self_ref_param_path, self.graph
-                            ) from e
+                        value = self._build(self_ref_param_path, model)
 
                         # Get rid of keys.
                         if isinstance(value, dict):
@@ -1001,7 +996,9 @@ class KatDirectiveBuildError(KatDirectiveError):
             # definition this error happens when the signature is not followed. Instead
             # we use the graph to see what was actually parsed.
             error_items = []
-            items = _user_arg_items(matches.group(1), statement_node, adapter, graph)
+            items = _user_arg_productions_by_name(
+                matches.group(1), statement_node, adapter, graph
+            )
             for item in items:
                 if hasattr(item, "key"):
                     # This is a kwarg - mark the value.
@@ -1015,9 +1012,10 @@ class KatDirectiveBuildError(KatDirectiveError):
 
     @_rewrite.register(ContextualTypeError)
     def _(self, error, directive, script, statement_node, adapter, graph, spec):
-        error_items = [
-            [next(_user_arg_items(error.param, statement_node, adapter, graph))]
-        ]
+        arg_item = next(
+            _user_arg_productions_by_name(error.param, statement_node, adapter, graph)
+        )
+        error_items = [[arg_item]]
 
         # Substitute known types with descriptive equivalents (shield the user from
         # Finesse internals).
@@ -1040,7 +1038,9 @@ class KatDirectiveBuildError(KatDirectiveError):
 
         for param, value in error.params.items():
             try:
-                item = next(_user_arg_items(param, statement_node, adapter, graph))
+                item = next(
+                    _user_arg_productions_by_name(param, statement_node, adapter, graph)
+                )
             except StopIteration:
                 if value == ContextualValueError.empty:
                     # The value was empty because it wasn't specified.
@@ -1053,8 +1053,9 @@ class KatDirectiveBuildError(KatDirectiveError):
                 else:
                     # Something went wrong...
                     raise RuntimeError(
-                        f"'{directive}' build signalled an error with argument '{param}' "
-                        f"but no matching argument of graph node {statement_node} was found"
+                        f"'{directive}' build signalled an error with argument "
+                        f"'{param}' but no matching argument of graph node "
+                        f"{statement_node} was found"
                     )
 
             if hasattr(item, "key"):

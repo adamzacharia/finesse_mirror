@@ -1323,7 +1323,7 @@ class SensingMatrixDCSolution(BaseSolution):
         readouts : iterable[str], optional
             Names of readouts to show, defaults to all if None
         """
-        from IPython import display
+        from IPython.display import display
 
         B, dofs, readouts = self.matrix_data(dofs, readouts)
         if tablefmt == "html":
@@ -1371,8 +1371,6 @@ class SensingMatrixDCSolution(BaseSolution):
         """
         dofs = dofs or self.dofs
         readouts = readouts or self.readouts
-        dofs = np.atleast_1d(dofs)
-        readouts = np.atleast_1d(readouts)
         hdrs = tuple(rd + iq for rd in readouts for iq in ("_I", "_Q"))
         sl1 = tuple(dofs.index(_) for _ in dofs)
         sl2 = tuple(readouts.index(_) for _ in readouts)
@@ -1383,7 +1381,7 @@ class SensingMatrixDCSolution(BaseSolution):
         B[0::2] = A.real.flat
         B[1::2] = A.imag.flat
         B = B.reshape(Nr, 2 * Nc)
-        return B, dofs.tolist(), hdrs
+        return B, dofs, hdrs
 
     def plot(self, Nrows, Ncols, figsize=(6, 5), *, dofs=None, readouts=None):
         import matplotlib.pyplot as plt
@@ -1496,8 +1494,8 @@ class SensingMatrixDC(Action):
             # reset value
             dcs[i].value -= self.d_dof
         # Compute the gradients in both I and Q
-        sol.Igradients = (sol.Ivals[:, :, 1] - sol.Ivals[:, :, 0]) / 2e-6
-        sol.Qgradients = (sol.Qvals[:, :, 1] - sol.Qvals[:, :, 0]) / 2e-6
+        sol.Igradients = (sol.Ivals[:, :, 1] - sol.Ivals[:, :, 0]) / (2 * self.d_dof)
+        sol.Qgradients = (sol.Qvals[:, :, 1] - sol.Qvals[:, :, 0]) / (2 * self.d_dof)
         sol.out = sol.Igradients + 1j * sol.Qgradients
         return sol
 
@@ -1511,13 +1509,19 @@ class Change(Action):
 
     def __init__(self, change_dict=None, *, relative=False, **kwargs):
         super().__init__(None)
-        self.kwargs = kwargs or {}
-        if change_dict:
-            self.kwargs.update(change_dict)
+        self.change_dict = change_dict
+        self.kwargs = kwargs
         self.relative = relative
 
+    @property
+    def change_kwargs(self):
+        kwargs = self.kwargs or {}
+        if self.change_dict:
+            kwargs.update(self.change_dict)
+        return kwargs
+
     def _requests(self, model, memo, first=True):
-        for el in self.kwargs.keys():
+        for el in self.change_kwargs.keys():
             p = convert_str_to_parameter(model, el)
             if isinstance(p, Parameter):
                 memo["changing_parameters"].append(el)
@@ -1527,7 +1531,7 @@ class Change(Action):
                 )
 
     def _do(self, state):
-        for el, val in self.kwargs.items():
+        for el, val in self.change_kwargs.items():
             p = convert_str_to_parameter(state.model, el)
             if self.relative:
                 p.value += val

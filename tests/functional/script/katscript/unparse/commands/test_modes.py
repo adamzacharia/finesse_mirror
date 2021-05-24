@@ -12,7 +12,7 @@ from finesse.script import unparse
     ),
 )
 def test_modes(model, args, kwargs, expected):
-    model.select_modes(*args, **kwargs)
+    model.modes(*args, **kwargs)
     script = unparse(model)
     modelines = filter(lambda line: line.startswith("modes("), script.splitlines())
 

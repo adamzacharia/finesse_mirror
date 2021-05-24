@@ -98,7 +98,7 @@ def test_scan_single_param__one_subplot(
     on the x-axis."""
     IFO = fp_cavity_model
     IFO.parse("pd P ETM.p2.o")
-    IFO.select_modes(maxtem=2)
+    IFO.modes(maxtem=2)
 
     change_name, start, stop = change
 
@@ -133,7 +133,7 @@ def test_scan_single_param__amplitude_phase_subplots(
     the correct label on the x-axis."""
     IFO = fp_cavity_model
     IFO.parse("ad ad00 ETM.p2.o f=0 n=0 m=0")
-    IFO.select_modes(maxtem=2)
+    IFO.modes(maxtem=2)
 
     change_name, start, stop = change
 

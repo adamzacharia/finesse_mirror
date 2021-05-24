@@ -65,7 +65,7 @@ class BaseAdapter(metaclass=abc.ABCMeta):
     getter : type or callable, optional
         The Python getter type for this instruction. This is used to retrieve the
         object's current parameter values to generate its kat script representation. If
-        `getter` is not specified, it is assumed that this instruction should not be
+        `getter` is not specified, it is assumed that this instruction cannot be
         regenerated in kat script. This may be the same as `setter` or alternatively a
         class that inherts :class:`.GetterProxy`. In the latter case the object should
         implement a `__call__` method that accepts the containing object and returns
@@ -170,12 +170,12 @@ class BaseAdapter(metaclass=abc.ABCMeta):
                     # Try to get the attribute value.
                     value = getattr(container, name)
                 except AttributeError as e:
-                    raise RuntimeError(
-                        f"The dump signature (getter) for '{self!r}' defines parameter "
-                        f"'{name}' that is not a property or attribute of "
-                        f"'{container!r}'. Either define "
-                        f"'{container.__class__.__name__}.{name}' as a property or "
-                        f"attribute or set {self.full_name}'s `getter` to a "
+                    raise NotImplementedError(
+                        f"The dump signature (getter) for '{repr(self)}' defines "
+                        f"parameter '{name}' but there is no corresponding attribute "
+                        f"or property present in '{repr(container)}'. Either define "
+                        f"'{container.__class__.__name__}.{name}' as an attribute or "
+                        f"property or set {self.full_name}'s `getter` to a "
                         f"`GetterProxy` object (see BaseAdapter docstring)."
                     ) from e
 

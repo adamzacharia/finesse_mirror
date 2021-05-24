@@ -37,7 +37,7 @@ def test_masked_tem00_gives_null(fp_cavity_model: Model):
     gives zero response in the masked power detector."""
     IFO = fp_cavity_model
 
-    IFO.select_modes("even", maxtem=4)
+    IFO.modes("even", maxtem=4)
 
     # Mask the 00 mode
     IFO.P_masked.mask = ["00"]
@@ -61,7 +61,7 @@ def test_masked_tem00_gives_null_ccd_image(fp_cavity_model: Model):
     IFO = fp_cavity_model
 
     Npts = 100
-    IFO.select_modes("even", maxtem=4)
+    IFO.modes("even", maxtem=4)
     IFO.parse(f"ccd CCD ETM.p2.o xlim=5 ylim=5 npts={Npts}")
 
     # Mask the 00 mode
@@ -83,7 +83,7 @@ def test_masked_tem00_gives_null_field_image(fp_cavity_model: Model):
     IFO = fp_cavity_model
 
     Npts = 100
-    IFO.select_modes("even", maxtem=4)
+    IFO.modes("even", maxtem=4)
     IFO.parse(f"fcam FCAM ETM.p2.o f=0 xlim=5 ylim=5 npts={Npts}")
 
     # Mask the 00 mode
@@ -104,7 +104,7 @@ def test_masked_even_order_tem_mismatched_file_gives_null(fp_cavity_model: Model
     in the masked power detector."""
     IFO = fp_cavity_model
 
-    IFO.select_modes("even", maxtem=4)
+    IFO.modes("even", maxtem=4)
     # Add another mode so that size of P_masked.mask is
     # not same as number of HOMs in the model
     IFO.include_modes("01")
@@ -132,7 +132,7 @@ def test_masked_x_modes_itmyaw_file_gives_null(fp_cavity_model: Model):
     # Apply a yaw misalignment to ITM of 1% of the cavity divergence angle
     IFO.ITM.xbeta = IFO.FP.qx.divergence / 100
 
-    IFO.select_modes("x", maxtem=4)
+    IFO.modes("x", maxtem=4)
     # Add another mode so that size of P_masked.mask is
     # not same as number of HOMs in the model
     IFO.include_modes("02")
@@ -157,7 +157,7 @@ def test_masked_y_modes_itmpitch_file_gives_null(fp_cavity_model: Model):
     # Apply a pitch misalignment to ITM of 1% of the cavity divergence angle
     IFO.ITM.ybeta = IFO.FP.qx.divergence / 100
 
-    IFO.select_modes("y", maxtem=4)
+    IFO.modes("y", maxtem=4)
     # Add another mode so that size of P_masked.mask is
     # not same as number of HOMs in the model
     IFO.include_modes("20")
@@ -179,7 +179,7 @@ def test_masked_tem00_mismatched_file(fp_cavity_model: Model):
     sum sqd of HOM field amplitudes."""
     IFO = fp_cavity_model
 
-    IFO.select_modes("even", maxtem=4)
+    IFO.modes("even", maxtem=4)
     for n, m in IFO.homs:
         IFO.parse(f"ad ad{n}{m} ETM.p2.o 0 n={n} m={m}")
 
@@ -214,7 +214,7 @@ def test_masked_even_modes_mismatched_file_detect_tem00(fp_cavity_model: Model):
     abs sqd of a00 field."""
     IFO = fp_cavity_model
 
-    IFO.select_modes("even", maxtem=4)
+    IFO.modes("even", maxtem=4)
     IFO.parse("ad ad00 ETM.p2.o 0 n=0 m=0")
 
     # Create mismatch originating at L0 of 5% in w0, 5% in z
@@ -238,7 +238,7 @@ def test_masking_all_modes_raises_exception(fp_cavity_model: Model):
     """Test that masking all modes on a detector raises a RuntimeError."""
     IFO = fp_cavity_model
 
-    IFO.select_modes("even", maxtem=4)
+    IFO.modes("even", maxtem=4)
 
     # Mask all modes...
     IFO.P_masked.select_mask("even")
@@ -253,7 +253,7 @@ def test_masking_non_existent_mode_raises_exception(fp_cavity_model: Model):
     RuntimeError."""
     IFO = fp_cavity_model
 
-    IFO.select_modes("even", maxtem=4)
+    IFO.modes("even", maxtem=4)
 
     # Mask modes which aren't in the model...
     IFO.P_masked.select_mask(["01", "33"])
@@ -268,7 +268,7 @@ def test_masking_ad_single_field_mode_logs_warning(fp_cavity_model: Model, caplo
     a warning and outputs complex zero."""
     IFO = fp_cavity_model
 
-    IFO.select_modes(maxtem=2)
+    IFO.modes(maxtem=2)
     IFO.parse("ad ad00 ETM.p2.o f=0 n=0 m=0")
 
     IFO.ad00.mask = ["00"]
@@ -288,7 +288,7 @@ def test_masking_ad_single_field_mode_not_detected_logs_warning(
     logs a warning."""
     IFO = fp_cavity_model
 
-    IFO.select_modes(maxtem=2)
+    IFO.modes(maxtem=2)
     IFO.parse("ad ad00 ETM.p2.o f=0 n=0 m=0")
 
     IFO.ad00.mask = ["01"]

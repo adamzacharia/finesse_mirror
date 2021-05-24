@@ -126,7 +126,9 @@ class KatUnbuilder:
         unfiller.unfill_file(fobj, self.graph.ROOT_NODE_NAME, self.graph)
 
     def _fill(self, value, path, **attributes):
-        LOGGER.debug(f"filling {value!r} ({type(value)}) into graph at {path}")
+        LOGGER.debug(
+            f"filling {repr(value)} ({type(value).__name__}) into graph at {path}"
+        )
 
         assert path not in self.graph
 
@@ -334,7 +336,7 @@ class KatUnbuilder:
             if real < 0:
                 real = FUNCTIONS["neg"](abs(real))
             binop = OPERATORS["__add__"] if imag >= 0 else OPERATORS["__sub__"]
-            return self._fill(binop(real, self._number_token(f"{abs(imag)}j")), path)
+            return self._fill(binop(real, complex(f"{abs(imag)}j")), path)
 
     @_item_node_attributes.register(str)
     def _(self, value, path):
