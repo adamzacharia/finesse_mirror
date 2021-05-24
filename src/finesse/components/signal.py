@@ -1,17 +1,17 @@
-"""
-Signal-type electrical component for producing signal inputs.
-"""
+"""Signal-type electrical component for producing signal inputs."""
 from finesse.components.node import NodeType, Node, Port
 from finesse.components.general import Connector
 from finesse.parameter import float_parameter, info_parameter
 from finesse.components.modal.signal import siggen_fill_rhs, SignalGeneratorWorkspace
 from finesse.components.dof import DegreeOfFreedom
 
+
 @float_parameter("amplitude", "Amplitude", units="arb")
 @float_parameter("phase", "Phase", units="degrees")
 @info_parameter("f", "Frequency", units="Hz")
 class SignalGenerator(Connector):
-    """Represents a signal generator which produces a signal with a given amplitude and phase.
+    """Represents a signal generator which produces a signal with a given amplitude and
+    phase.
 
     Parameters
     ----------
@@ -34,12 +34,20 @@ class SignalGenerator(Connector):
         if isinstance(node, DegreeOfFreedom):
             node = node.AC.i
         elif isinstance(node, Port):
-            if len(node.nodes) == 1:
-                node = node.nodes[0]
+            port = node
+            if len(port.nodes) == 1:
+                # single node ports, just use the only one we have
+                node = port.nodes[0]
             else:
-                raise Exception(
-                    f"Signal generator ({name}) input `{node}` should be a Node not a Port"
-                )
+                # Else try and get a singular input node.
+                is_input_node = tuple(_.is_input for _ in port.nodes)
+                if is_input_node.count(True) == 1:
+                    idx = is_input_node.index(True)
+                    node = port.nodes[idx]
+                else:
+                    raise Exception(
+                        f"Signal generator ({name}): Port `{port}` has more than 1 input node, please specify which to use."
+                    )
         elif not isinstance(node, Node):
             raise Exception(
                 f"Signal generator ({name}) input `{node}` should be a Node"
