@@ -64,7 +64,7 @@ class _Readout(Connector):
             self.p1._add_node("o", NodeDirection.OUTPUT)
 
     def _on_add(self, model):
-        if model is not self.optical_node._model:
+        if model is not self.p1._model:
             raise Exception(
                 f"{repr(self)} is using a node {self.node} from a different model"
             )

@@ -96,11 +96,11 @@ class Gauss(TraceDependency):
         self.w0y = self.__qy.w0
         self.zy = self.__qy.z
 
-    def _on_add(self, model):
-        if model is not self.node._model:
-            raise Exception(
-                f"{repr(self)} is using a node {self.node} from a different model"
-            )
+    # def _on_add(self, model):
+    #     if model is not self.node._model:
+    #         raise Exception(
+    #             f"{repr(self)} is using a node {self.node} from a different model"
+    #         )
 
     def __get_lambda0_nr(self):
         if self.__node.component.has_model:

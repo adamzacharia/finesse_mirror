@@ -692,18 +692,18 @@ class KatCompiler:
                 adapter = self._directive_adapter(directive)
 
                 LOGGER.debug(f"applying {item!r} to {model!r}")
-                try:
-                    adapter.apply(model, item)
-                except Exception as e:
-                    raise KatDirectiveBuildError(
-                        e,
-                        directive,
-                        self.script,
-                        argument_node,
-                        adapter,
-                        self.graph,
-                        self.spec,
-                    ) from e
+                # try:
+                adapter.apply(model, item)
+                # except Exception as e:
+                #     raise KatDirectiveBuildError(
+                #         e,
+                #         directive,
+                #         self.script,
+                #         argument_node,
+                #         adapter,
+                #         self.graph,
+                #         self.spec,
+                #     ) from e
 
                 # Get all nodes connected to this argument node by a DEPENDENCY edge,
                 # where the node is a subbranch of the argument node.

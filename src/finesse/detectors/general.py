@@ -62,7 +62,7 @@ class Detector(ABC, ModelElement):
 
     def _on_add(self, model):
         for node in self.__output_information.nodes:
-            if model is not node._model:
+            if node is not None and model is not node._model:
                 raise Exception(
                     f"{repr(self)} is using a node {node} from a different model"
                 )

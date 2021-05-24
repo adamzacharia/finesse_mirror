@@ -68,10 +68,11 @@ class DegreeOfFreedom(Connector):
                 self._register_node_coupling(f"out{i}_AC", self.drives[i].AC, self.AC.o)
 
     def _on_add(self, model):
-        if model is not self.node._model:
-            raise Exception(
-                f"{repr(self)} is using a node {self.node} from a different model"
-            )
+        for dof in self.drives:
+            if model is not dof.AC._model:
+                raise Exception(
+                    f"{repr(self)} is using a node {self.node} from a different model"
+                )
         # Setup this DOf to set itself as an external
         # setter for the DC parameters it injects into
         model._on_pre_build.append(self._pre_build)
@@ -93,11 +94,6 @@ class DegreeOfFreedom(Connector):
             dc_param = node.DC
             if dc_param is not None:
                 node.DC.remove_external_setter(self, amp * self.DC.ref)
-
-    @property
-    def node(self):
-        ":getter: Returns the node to be used for driving."
-        return self.p1.i
 
     @property
     def drives(self):
