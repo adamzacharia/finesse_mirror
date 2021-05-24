@@ -1,9 +1,9 @@
 """Utility functions related to component objects."""
+import os
 
 
 def refractive_index(port, symbolic=False):
-    """Obtains the refractive index of the space attached to
-    the port/node `port`.
+    """Obtains the refractive index of the space attached to the port/node `port`.
 
     Parameters
     ----------
@@ -41,3 +41,82 @@ def refractive_index(port, symbolic=False):
             nr = 1
 
     return nr
+
+
+def reduce_names_to_nodes(model, names, default_hints=()):
+    """Attempts to convert a list of node/dof/ports into electrical and/or mechanical
+    nodes. This is to provide a way for actions to convert string names into nodes for
+    simulation use. It attempts to provide useful default behaviours, and can accept
+    "hints" on how to select nodes.
+
+    Parameters
+    ==========
+    names : iterable[str|(str, iterable[str])]
+        A collection of names to convert. A (name, hint) pair can also be provided
+        where hint is an iterable of strings.
+
+    default_hints : iterable[str]
+        Default hint to use with particular set of names if no hints are provided.
+
+    Notes
+    =====
+    Posible hints when name is a Port or DOF:
+    - `input` : try and select a singular input node
+    - `output` : try and select a singular output node
+    """
+    from finesse.components import Port, Node, DegreeOfFreedom, NodeType
+
+    rtn = []
+    for name in names:
+        # Actions can provide hints on how to select nodes
+        try:
+            name, hints = name
+        except Exception:
+            hints = default_hints
+
+        obj = model.reduce_get_attr(name)
+        is_port = isinstance(obj, Port)
+        is_node = isinstance(obj, Node)
+        is_dof = isinstance(obj, DegreeOfFreedom)
+
+        # Grab the AC port by default for DOFs
+        if is_dof:
+            obj = obj.AC
+            is_port = True
+            is_dof = False
+
+        if is_port:
+            N = len(obj.nodes)
+            if "input" in hints:
+                is_input_node = tuple(_.is_input for _ in obj.nodes)
+                if is_input_node.count(True) == 1:
+                    idx = is_input_node.index(True)
+                    obj = obj.nodes[idx]
+                else:
+                    raise ValueError(
+                        f"Port {repr(obj)} does not have a single input node so you must specify which to use. It has \n{ os.linesep.join((repr(_) for _ in obj.nodes)) }"
+                    )
+            elif "output" in hints:
+                is_output_node = tuple(not _.is_input for _ in obj.nodes)
+                if is_output_node.count(True) == 1:
+                    idx = is_output_node.index(True)
+                    obj = obj.nodes[idx]
+                else:
+                    raise ValueError(
+                        f"Port {repr(obj)} does not have a single output node so you must specify which to use. It has \n{ os.linesep.join((repr(_) for _ in obj.nodes)) }"
+                    )
+            elif N == 1:
+                # select only single node from port
+                obj = obj.nodes[0]
+            else:
+                raise ValueError(
+                    f"Port {repr(obj)} does not have a single node to select from, so you must specify which to use. It has: \n{ os.linesep.join((repr(_) for _ in obj.nodes)) }"
+                )
+        elif not (is_node or is_port):
+            raise ValueError(f"Value {repr(obj)} was neither a Port nor a Node")
+        elif obj.type == NodeType.OPTICAL:
+            raise ValueError(
+                f"Optical nodes/ports {obj} cannot be used for excitations or outputs"
+            )
+        rtn.append(obj)
+    return rtn
