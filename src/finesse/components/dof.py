@@ -59,7 +59,7 @@ class DegreeOfFreedom(Connector):
             # Only add an AC port if there are some AC drives
             self._add_port("AC", NodeType.ELECTRICAL)
             self.AC._add_node("i", NodeDirection.INPUT)
-            self.AC._add_node("o", NodeDirection.INPUT)
+            self.AC._add_node("o", NodeDirection.OUTPUT)
             self._add_port("out", AC_type)
 
             for i, node in enumerate(self.drives):
