@@ -22,7 +22,7 @@ from finesse.solutions import BaseSolution
 from finesse.parameter import GeometricParameter
 from finesse.element import ModelElement
 from finesse.detectors.compute.quantum import QShot0Workspace, QShotNWorkspace
-from finesse.utilities.components import reduce_names_to_nodes
+from finesse.utilities.components import names_to_nodes
 
 LOGGER = logging.getLogger(__name__)
 
@@ -128,7 +128,7 @@ class AnalysisState(TreeNode):
         for p in changing_params:
             p.is_tunable = True
 
-        self.keep_nodes = tuple(reduce_names_to_nodes(self.model, keep_nodes))
+        self.keep_nodes = tuple(names_to_nodes(self.model, keep_nodes))
 
         # Tell node it is being used as some sort of output so it doesn't get removed
         # TODO ddb : could refactor the naming for more generic use instead of detector
@@ -1136,11 +1136,11 @@ class FrequencyResponse(Action):
         output_rhs_indices = np.zeros(len(self.outputs), dtype=int)
 
         for i, node in enumerate(
-            reduce_names_to_nodes(state.model, self.inputs, default_hints=("input",))
+            names_to_nodes(state.model, self.inputs, default_hints=("input",))
         ):
             input_rhs_indices[i] = state.sim.signal.field(node, 0, 0)
         for i, node in enumerate(
-            reduce_names_to_nodes(state.model, self.outputs, default_hints=("output",))
+            names_to_nodes(state.model, self.outputs, default_hints=("output",))
         ):
             output_rhs_indices[i] = state.sim.signal.field(node, 0, 0)
 

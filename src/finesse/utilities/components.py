@@ -43,7 +43,7 @@ def refractive_index(port, symbolic=False):
     return nr
 
 
-def reduce_names_to_nodes(model, names, default_hints=()):
+def names_to_nodes(model, names, default_hints=()):
     """Attempts to convert a list of node/dof/ports into electrical and/or mechanical
     nodes. This is to provide a way for actions to convert string names into nodes for
     simulation use. It attempts to provide useful default behaviours, and can accept
@@ -64,7 +64,7 @@ def reduce_names_to_nodes(model, names, default_hints=()):
     - `input` : try and select a singular input node
     - `output` : try and select a singular output node
     """
-    from finesse.components import Port, Node, DegreeOfFreedom, NodeType
+    from finesse.components import Port, Node, DegreeOfFreedom
 
     rtn = []
     for name in names:
@@ -114,9 +114,6 @@ def reduce_names_to_nodes(model, names, default_hints=()):
                 )
         elif not (is_node or is_port):
             raise ValueError(f"Value {repr(obj)} was neither a Port nor a Node")
-        elif obj.type == NodeType.OPTICAL:
-            raise ValueError(
-                f"Optical nodes/ports {obj} cannot be used for excitations or outputs"
-            )
+
         rtn.append(obj)
     return rtn
