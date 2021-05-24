@@ -60,6 +60,12 @@ class SignalGenerator(Connector):
         self.amplitude = amplitude
         self.phase = phase
 
+    def _on_add(self, model):
+        if model is not self.node._model:
+            raise Exception(
+                f"{repr(self)} is using a node {self.node} from a different model"
+            )
+
     @property
     def node(self):
         """The node the signal generator injects into.
