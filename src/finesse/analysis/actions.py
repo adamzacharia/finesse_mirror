@@ -21,8 +21,8 @@ from finesse.tree import TreeNode
 from finesse.solutions import BaseSolution
 from finesse.parameter import GeometricParameter
 from finesse.element import ModelElement
-from finesse.components import Port, Node, NodeType, DegreeOfFreedom
 from finesse.detectors.compute.quantum import QShot0Workspace, QShotNWorkspace
+from finesse.utilities.components import names_to_nodes
 
 LOGGER = logging.getLogger(__name__)
 
@@ -79,6 +79,38 @@ def request_dict_reduction(A, B):
     return dd
 
 
+def temporary(action):
+    """Converts an action into a temporary action.
+
+    This function takes a target action, and returns an action that
+    takes multiple actions as arguments. When the returned action is
+    run, it will first run the target action, then all actions passed to
+    it, then restore the changes made by the target action, e.g.
+
+        temporary(Change({'m1.phi': 10}))(
+            Xaxis(l1.P, 'lin', 0, 10, 100)
+        )
+
+    will first set the parameter `m1.phi` to 10, then run a sweep of
+    `l1.P`, then restore `m1.phi` to its previous value.
+
+    Parameters
+    ----------
+    action : Action
+        The action to make temporary.
+
+    Returns
+    -------
+    action
+        An action that temporarily applies the passed action when run.
+    """
+
+    def func(*args, **kwargs):
+        return Temporary(action, *args, **kwargs)
+
+    return func
+
+
 class AnalysisState(TreeNode):
     def __init__(self, model, name="AnalysisState", parent=None):
         super().__init__(f"{name} {model}", parent=parent)
@@ -110,34 +142,6 @@ class AnalysisState(TreeNode):
         state = AnalysisState(self.model.deepcopy(), parent=self)
         return state
 
-    def name_to_elec_mech_nodes(self, nodes):
-        rtn = []
-        for name in nodes:
-            obj = self.model.reduce_get_attr(name)
-            is_port = isinstance(obj, Port)
-            is_node = isinstance(obj, Node)
-            is_dof = isinstance(obj, DegreeOfFreedom)
-
-            if is_dof:
-                obj = obj.AC
-                is_port = True
-            elif is_port and len(obj.nodes) != 1:
-                raise ValueError(
-                    f"Port {repr(obj)} does not have a single node ({obj.nodes}) so you must specify which to use."
-                )
-            elif not (is_node or is_port):
-                raise ValueError(f"Value {repr(obj)} was neither a Port nor a Node")
-            elif obj.type == NodeType.OPTICAL:
-                raise ValueError(
-                    f"Optical nodes/ports {obj} cannot be used for excitations or outputs"
-                )
-
-            if is_port:  # select only single node from port
-                obj = obj.nodes[0]
-            obj.used_in_detector_output.append(self)
-            rtn.append(obj)
-        return rtn
-
     def _build_model(self, changing_params, keep_nodes):
         if not self.model_finished_with:
             raise Exception(
@@ -156,7 +160,12 @@ class AnalysisState(TreeNode):
         for p in changing_params:
             p.is_tunable = True
 
-        self.keep_nodes = tuple(self.name_to_elec_mech_nodes(keep_nodes))
+        self.keep_nodes = tuple(names_to_nodes(self.model, keep_nodes))
+
+        # Tell node it is being used as some sort of output so it doesn't get removed
+        # TODO ddb : could refactor the naming for more generic use instead of detector
+        for obj in self.keep_nodes:
+            obj.used_in_detector_output.append(self)
 
         self.__changing_params = changing_params
         self.__sim = self.model._build()
@@ -1158,9 +1167,13 @@ class FrequencyResponse(Action):
         input_rhs_indices = np.zeros(len(self.inputs), dtype=int)
         output_rhs_indices = np.zeros(len(self.outputs), dtype=int)
 
-        for i, node in enumerate(state.name_to_elec_mech_nodes(self.inputs)):
+        for i, node in enumerate(
+            names_to_nodes(state.model, self.inputs, default_hints=("input",))
+        ):
             input_rhs_indices[i] = state.sim.signal.field(node, 0, 0)
-        for i, node in enumerate(state.name_to_elec_mech_nodes(self.outputs)):
+        for i, node in enumerate(
+            names_to_nodes(state.model, self.outputs, default_hints=("output",))
+        ):
             output_rhs_indices[i] = state.sim.signal.field(node, 0, 0)
 
         sol = FrequencyResponseSolution(self.name)
@@ -1192,8 +1205,8 @@ class FrequencyResponse(Action):
 
     def _requests(self, model, memo, first=True):
         memo["changing_parameters"].append("fsig.f")
-        memo["keep_nodes"].extend(self.inputs)
-        memo["keep_nodes"].extend(self.outputs)
+        memo["keep_nodes"].extend((_, ("input",)) for _ in self.inputs)
+        memo["keep_nodes"].extend((_, ("output",)) for _ in self.outputs)
 
 
 class OptimiseRFReadoutPhaseDCSolution(BaseSolution):
@@ -1323,7 +1336,7 @@ class SensingMatrixDCSolution(BaseSolution):
         readouts : iterable[str], optional
             Names of readouts to show, defaults to all if None
         """
-        from IPython import display
+        from IPython.display import display
 
         B, dofs, readouts = self.matrix_data(dofs, readouts)
         if tablefmt == "html":
@@ -1371,8 +1384,6 @@ class SensingMatrixDCSolution(BaseSolution):
         """
         dofs = dofs or self.dofs
         readouts = readouts or self.readouts
-        dofs = np.atleast_1d(dofs)
-        readouts = np.atleast_1d(readouts)
         hdrs = tuple(rd + iq for rd in readouts for iq in ("_I", "_Q"))
         sl1 = tuple(dofs.index(_) for _ in dofs)
         sl2 = tuple(readouts.index(_) for _ in readouts)
@@ -1383,7 +1394,7 @@ class SensingMatrixDCSolution(BaseSolution):
         B[0::2] = A.real.flat
         B[1::2] = A.imag.flat
         B = B.reshape(Nr, 2 * Nc)
-        return B, dofs.tolist(), hdrs
+        return B, dofs, hdrs
 
     def plot(self, Nrows, Ncols, figsize=(6, 5), *, dofs=None, readouts=None):
         import matplotlib.pyplot as plt
@@ -1496,8 +1507,8 @@ class SensingMatrixDC(Action):
             # reset value
             dcs[i].value -= self.d_dof
         # Compute the gradients in both I and Q
-        sol.Igradients = (sol.Ivals[:, :, 1] - sol.Ivals[:, :, 0]) / 2e-6
-        sol.Qgradients = (sol.Qvals[:, :, 1] - sol.Qvals[:, :, 0]) / 2e-6
+        sol.Igradients = (sol.Ivals[:, :, 1] - sol.Ivals[:, :, 0]) / (2 * self.d_dof)
+        sol.Qgradients = (sol.Qvals[:, :, 1] - sol.Qvals[:, :, 0]) / (2 * self.d_dof)
         sol.out = sol.Igradients + 1j * sol.Qgradients
         return sol
 
@@ -1539,6 +1550,265 @@ class Change(Action):
                 p.value += val
             else:
                 p.value = val
+
+
+class Temporary(Action):
+    """Make the first action in a series of actions temporary, i.e. restore its
+    parameters after the rest of the actions are complete."""
+
+    def __init__(self, temp_action, *actions):
+        super().__init__("series", True)
+        self.temp_action = temp_action
+        self.actions = actions
+
+    def _do(self, state):
+        rq = self.temp_action.get_requests(state.model)
+        params = {
+            convert_str_to_parameter(state.model, p): convert_str_to_parameter(
+                state.model, p
+            ).value
+            for p in rq["changing_parameters"]
+        }
+
+        state.apply(self.temp_action)
+
+        curr_sol = None
+        for i, action in enumerate(self.actions):
+            next_sol = state.apply(action)
+            if next_sol and not curr_sol:
+                first = next_sol  # need to return the first one
+            if next_sol:
+                if curr_sol:
+                    curr_sol.add(next_sol)
+                curr_sol = next_sol
+
+        for param, value in params.items():
+            param.value = value
+            param._reset_cvalue()
+
+        return first
+
+    def _requests(self, model, memo, first=True):
+        self.temp_action._requests(model, memo, False)
+        for action in self.actions:
+            action._requests(model, memo, False)
+
+
+class Exec(Action):
+    """An action that will execute the function passed to it when it is run.
+
+    Parameters
+    ----------
+    name : str
+        The name to give this action.
+
+    do_fn : function
+        A function that takes an AnalysisState as its only argument
+
+    parameters : list, optional
+        A list of parameters that will be changed by do_fn, if any.
+    """
+
+    def __init__(self, name, do_fn, parameters=None):
+        super().__init__(name)
+        self.do_fn = do_fn
+        self.parameters = parameters
+
+    def _do(self, state):
+        self.do_fn(state)
+
+    def _requests(self, model, memo, first=True):
+        if self.parameters is not None:
+            memo["changing_parameters"].extend(self.parameters)
+
+
+class OptimizeSolution(BaseSolution):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.iters = 0
+        self.results = None
+        self.solution = None
+
+
+class Optimize(Action):
+    """An action that will optimize the value of `parameter` to either maximize or
+    minimize the output of `detector`.
+
+    Parameters
+    ----------
+    detector : str
+        The name of the detector output to maximize / minimize.
+
+    parameter : :class:`~.Parameter` or str
+        The parameter or name of the parameter to optimize.
+
+    bounds : list, optional
+        A pair of (lower, upper) bounds on the parameter value.
+
+    offset : float, optional
+        An offset applied to the detector output when optimizing, defaults to 0.
+
+    kind : str, optional
+        Either 'max' for maximization or 'min' for minimization, defaults to 'max'.
+
+    max_iterations : int, optional
+        Maximum number of solver iterations, defaults to 10000.
+
+    accuracy : float, optional
+        Tolerance to stop optimizing at, defaults to None.
+
+    name : str, optional
+        The name of this action, defaults to 'maximize'.
+    """
+
+    def __init__(
+        self,
+        detector,
+        parameter,
+        bounds=None,
+        offset=0,
+        kind="max",
+        max_iterations=10000,
+        accuracy=None,
+        name="maximize",
+    ):
+        super().__init__(name)
+        self.detector = detector
+        self.parameter = parameter
+        self.bounds = bounds
+        self.offset = offset
+        self.kind = kind
+        self.max_iterations = max_iterations
+        self.accuracy = accuracy
+
+    def _do(self, state):
+        from scipy.optimize import minimize
+
+        if state.sim is None:
+            raise Exception("Simulation has not been built")
+        if not isinstance(state.sim, finesse.simulations.CarrierSignalMatrixSimulation):
+            raise NotImplementedError()
+
+        out_wss = set(  # workspaces can be in both lists
+            (*state.sim.readout_workspaces, *state.sim.detector_workspaces)
+        )
+
+        dws = None
+        for ws in out_wss:
+            if ws.oinfo.name == self.detector:
+                dws = ws
+                break
+
+        param = convert_str_to_parameter(state.model, self.parameter)
+
+        sol = OptimizeSolution(self.name)
+        sol.iters = 0
+        sol.results = np.zeros(self.max_iterations + 1)
+        sol.results[0] = param.value
+
+        if self.kind == "max":
+
+            def func(x):
+                param.value = x[0]
+                state.sim.run_carrier()
+                return 1 / np.abs(np.abs(dws.get_output()) + self.offset)
+
+        else:
+
+            def func(x):
+                param.value = x[0]
+                state.sim.run_carrier()
+                return np.abs(np.abs(dws.get_output()) - self.offset)
+
+        def callback(xk):
+            sol.iters += 1
+            sol.results[sol.iters] = xk[0]
+
+        res = minimize(
+            func,
+            np.array([param.value]),
+            tol=self.accuracy,
+            bounds=[self.bounds],
+            options={"maxiter": self.max_iterations},
+            callback=callback,
+        )
+        if self.offset == 0:
+            print(
+                f"Optimized {self.detector} to {res.fun:.6g} at {self.parameter} = {res.x[0]:.6g}"
+            )
+        else:
+            print(
+                f"Optimized {self.detector} to {self.offset:g}{res.fun:+.6g} at {self.parameter} = {res.x[0]:.6g}"
+            )
+        sol.solution = res
+        return sol
+
+    def _requests(self, model, memo, first=True):
+        memo["changing_parameters"].append(self.parameter)
+
+
+class Minimize(Optimize):
+    """An action that will optimize the value of `parameter` to minimize the output of
+    `detector`.
+
+    Parameters
+    ----------
+    detector : str
+        The name of the detector output to minimize.
+
+    parameter : :class:`~.Parameter` or str
+        The parameter or name of the parameter to optimize.
+
+    bounds : list, optional
+        A pair of (lower, upper) bounds on the parameter value.
+
+    offset : float, optional
+        An offset applied to the detector output when optimizing, defaults to 0.
+
+    max_iterations : int, optional
+        Maximum number of solver iterations, defaults to 10000.
+
+    accuracy : float, optional
+        Tolerance to stop optimizing at, defaults to None.
+
+    name : str, optional
+        The name of this action, defaults to 'minimize'.
+    """
+
+    def __init__(self, detector, parameter, *args, **kwargs):
+        super().__init__(detector, parameter, *args, kind="min", **kwargs)
+
+
+class Maximize(Optimize):
+    """An action that will optimize the value of `parameter` to maximize the output of
+    `detector`.
+
+    Parameters
+    ----------
+    detector : str
+        The name of the detector output to maximize.
+
+    parameter : :class:`~.Parameter` or str
+        The parameter or name of the parameter to optimize.
+
+    bounds : list, optional
+        A pair of (lower, upper) bounds on the parameter value.
+
+    offset : float, optional
+        An offset applied to the detector output when optimizing, defaults to 0.
+
+    max_iterations : int, optional
+        Maximum number of solver iterations, defaults to 10000.
+
+    accuracy : float, optional
+        Tolerance to stop optimizing at, defaults to None.
+
+    name : str, optional
+        The name of this action, defaults to 'maximize'.
+    """
+
+    def __init__(self, detector, parameter, *args, **kwargs):
+        super().__init__(detector, parameter, *args, kind="max", **kwargs)
 
 
 class NoiseProjectionSolution(BaseSolution):

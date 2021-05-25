@@ -1,13 +1,15 @@
 from finesse.cymath cimport complex_t
 from finesse.cymath.complex cimport cexp, crotate
 from finesse.cymath.math cimport sqrt, radians
-from finesse.cymath.gaussbeam cimport bp_gouy
+from finesse.cymath.gaussbeam cimport bp_gouy, bp_beamsize
 from finesse.cmatrix cimport SubCCSView, SubCCSView1DArray
 from finesse.knm cimport KnmMatrix
 from finesse.simulations.base cimport NodeBeamParam
 from finesse.frequency cimport frequency_info_t
 from finesse.cymath.math cimport sgn
 from finesse.simulations.basematrix cimport MatrixSystemSolver, CarrierSignalMatrixSimulation
+from finesse.cymath.complex cimport DenseZVector
+from finesse.knm.matrix cimport make_unscaled_X_scatter_knm_matrix, make_unscaled_Y_scatter_knm_matrix
 
 import numpy as np
 cimport numpy as np
@@ -33,10 +35,21 @@ cdef class LaserConnections:
         self.SIGAMP_P1o = SubCCSView2DArray(1, Nfo)
         self.SIGFRQ_P1o = SubCCSView2DArray(1, Nfo)
         self.SIGPHS_P1o = SubCCSView2DArray(1, Nfo)
+        self.dz_P1o = SubCCSView2DArray(1, Nfo)
+        self.dx_P1o = SubCCSView2DArray(1, Nfo)
+        self.dy_P1o = SubCCSView2DArray(1, Nfo)
+        self.xbeta_P1o = SubCCSView2DArray(1, Nfo)
+        self.ybeta_P1o = SubCCSView2DArray(1, Nfo)
 
         self.ptrs.SIGAMP_P1o = <PyObject***>self.SIGAMP_P1o.views
         self.ptrs.SIGFRQ_P1o = <PyObject***>self.SIGFRQ_P1o.views
         self.ptrs.SIGPHS_P1o = <PyObject***>self.SIGPHS_P1o.views
+        self.ptrs.dz_P1o = <PyObject***>self.dz_P1o.views
+        self.ptrs.dx_P1o = <PyObject***>self.dx_P1o.views
+        self.ptrs.dy_P1o = <PyObject***>self.dy_P1o.views
+        self.ptrs.xbeta_P1o = <PyObject***>self.xbeta_P1o.views
+        self.ptrs.ybeta_P1o = <PyObject***>self.ybeta_P1o.views
+
 
 cdef class LaserValues(BaseCValues):
     def __init__(self):
@@ -56,12 +69,14 @@ cdef class LaserWorkspace(ConnectorWorkspace):
                 LaserConnections(sim.signal) if sim.signal else None,
                 LaserValues()
                 )
-        self.v = self.values
+        self.cvalues = self.values
         self.lc = self.signal.connections if sim.signal else None
         self.PIj_2 = PI*0.5j
 
         # indexes for beam tracing
         self.P1o_id = sim.carrier.node_id(owner.p1.o)
+        self.K_yaw_sig = make_unscaled_X_scatter_knm_matrix(sim.model_data.homs_view)
+        self.K_pitch_sig = make_unscaled_Y_scatter_knm_matrix(sim.model_data.homs_view)
 
 
 laser_carrier_fill_rhs = FillFuncWrapper.make_from_ptr(c_laser_carrier_fill_rhs)
@@ -96,7 +111,7 @@ cdef object c_laser_carrier_fill_rhs(ConnectorWorkspace cws):
         LaserWorkspace ws = <LaserWorkspace>cws
 
         # Carrier laser injection
-        complex_t Ein = sqrt(2 * ws.v.P / ws.sim.model_data.EPSILON0_C) * cexp(1.0j * radians(ws.v.phase))
+        complex_t Ein = sqrt(2 * ws.cvalues.P / ws.sim.model_data.EPSILON0_C) * cexp(1.0j * radians(ws.cvalues.phase))
 
         Py_ssize_t i
 
@@ -143,6 +158,14 @@ cdef object c_laser_fill_signal(ConnectorWorkspace cws):
 
         frequency_info_t *f
         complex_t* car
+        DenseZVector c_p1_o
+        NodeBeamParam *q_P1o
+        double w
+        double k = ws.sim.model_data.k0
+
+    # fixed definitions for vector
+    c_p1_o.size = ws.sim.model_data.num_HOMs
+    c_p1_o.stride = 1
 
     for i in range(2):
         f = &ws.sim.signal.optical_frequencies.frequency_info[ws.fcar_sig_sb_idx[i]]
@@ -151,7 +174,8 @@ cdef object c_laser_fill_signal(ConnectorWorkspace cws):
         # Update this so that frequency rhs idx is store in workspace
         j = ws.sim.carrier.field_fast(ws.node_car_id, f.audio_carrier_index, 0)
         car = <complex_t*>&(ws.sim.carrier.out_view[j])
-        # TODO ddb - these are all assuming a single electronic frequency here
+        c_p1_o.ptr = car
+        # TODO ddb - these are all assuming a single electronic frequency here, hence first 0 index
         if conns.SIGAMP_P1o[0][f.index]:
             (<SubCCSView>conns.SIGAMP_P1o[0][f.index]).fill_negative_za_zm_2(factor * 0.5 * 0.5, car, 1, 1)
 
@@ -162,6 +186,25 @@ cdef object c_laser_fill_signal(ConnectorWorkspace cws):
         if conns.SIGPHS_P1o[0][f.index]:
             phs_sig = 1j * 0.5
             (<SubCCSView>conns.SIGPHS_P1o[0][f.index]).fill_negative_za_zm_2(factor * phs_sig, car, 1, 1)
+
+        if conns.dz_P1o[0][f.index]:
+            (<SubCCSView>conns.dz_P1o[0][f.index]).fill_negative_za_zm_2(0.5j * k * factor, car, 1, 1)
+
+        if conns.dx_P1o[0][f.index] or conns.xbeta_P1o[0][f.index]:
+            q_P1o = &ws.sim.trace[ws.P1o_id]
+            w = bp_beamsize(&q_P1o.qx)
+            if conns.dx_P1o[0][f.index]:
+                (<SubCCSView>conns.dx_P1o[0][f.index]).fill_negative_za_zmv(0.5 * k *  factor * w, &ws.K_yaw_sig.mtx, &c_p1_o)
+            if conns.xbeta_P1o[0][f.index]:
+                (<SubCCSView>conns.xbeta_P1o[0][f.index]).fill_negative_za_zmv(0.5j * k * factor * w, &ws.K_yaw_sig.mtx, &c_p1_o)
+
+        if conns.dy_P1o[0][f.index] or conns.ybeta_P1o[0][f.index]:
+            q_P1o = &ws.sim.trace[ws.P1o_id]
+            w = bp_beamsize(&q_P1o.qy)
+            if conns.dy_P1o[0][f.index]:
+                (<SubCCSView>conns.dy_P1o[0][f.index]).fill_negative_za_zmv(0.5 * k * factor * w, &ws.K_pitch_sig.mtx, &c_p1_o)
+            if conns.ybeta_P1o[0][f.index]:
+                (<SubCCSView>conns.ybeta_P1o[0][f.index]).fill_negative_za_zmv(0.5j * k * factor * w, &ws.K_pitch_sig.mtx, &c_p1_o)
 
 
 laser_set_gouy = GouyFuncWrapper.make_from_ptr(set_tem_gouy_phases)

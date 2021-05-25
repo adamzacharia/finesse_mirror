@@ -216,12 +216,12 @@ Commands
       - | :class:`~.Lock`
 
     * - | ``mask``
-      - | Replaced by ``mask`` property of the relevent detector.
+      - | Replaced by ``mask`` property of the relevant detector.
       - | :attr:`MaskedDetector.mask<finesse.detectors.general.MaskedDetector.mask>`
 
     * - | ``maxtem``
       - | :kat:command:`modes`
-      - | :meth:`Model.select_modes<finesse.model.Model.select_modes>`
+      - | :meth:`Model.modes<finesse.model.Model.modes>`
 
     * - | ``pdtype``
       - | Use `pdtype` keyword argument for detectors

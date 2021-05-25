@@ -271,7 +271,7 @@ Performing the simulation is also very similar, with some more noticeable change
             fsig(1)
         """)
 
-        _kat.switch_off_homs()
+        _kat.modes("off")
 
         return xaxis(_kat.fsig.f, "log", *_xaxis)
 

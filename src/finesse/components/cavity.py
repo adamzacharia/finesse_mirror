@@ -132,6 +132,12 @@ class Cavity(TraceDependency):
         self.__tree = tmp
         return new
 
+    def _on_add(self, model):
+        if model is not self.source._model:
+            raise Exception(
+                f"Cavity {repr(self)} is using a source node {self.source} from a different model"
+            )
+
     def draw(self):
         """A string representation of the cavity route.
 

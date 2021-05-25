@@ -58,10 +58,31 @@ class Laser(Connector, FrequencyGenerator):
         self.phs._add_node("i", NodeDirection.INPUT)
         self._add_port("frq", NodeType.ELECTRICAL)
         self.frq._add_node("i", NodeDirection.INPUT)
+        self._add_port("dx", NodeType.ELECTRICAL)
+        self.dx._add_node("i", NodeDirection.INPUT)
+        self._add_port("dy", NodeType.ELECTRICAL)
+        self.dy._add_node("i", NodeDirection.INPUT)
+        self._add_port("yaw", NodeType.ELECTRICAL)
+        self.yaw._add_node("i", NodeDirection.INPUT)
+        self._add_port("pitch", NodeType.ELECTRICAL)
+        self.pitch._add_node("i", NodeDirection.INPUT)
 
         self._register_node_coupling("SIGAMP_P1o", self.amp.i, self.p1.o)
         self._register_node_coupling("SIGPHS_P1o", self.phs.i, self.p1.o)
         self._register_node_coupling("SIGFRQ_P1o", self.frq.i, self.p1.o)
+
+        self._add_port("mech", NodeType.MECHANICAL)
+        self.mech._add_node("z", NodeDirection.OUTPUT)
+        self.mech._add_node("x", NodeDirection.OUTPUT)
+        self.mech._add_node("y", NodeDirection.OUTPUT)
+        self.mech._add_node("yaw", NodeDirection.OUTPUT)
+        self.mech._add_node("pitch", NodeDirection.OUTPUT)
+
+        self._register_node_coupling("dz_P1o", self.mech.z, self.p1.o)
+        self._register_node_coupling("dx_P1o", self.mech.x, self.p1.o)
+        self._register_node_coupling("dy_P1o", self.mech.y, self.p1.o)
+        self._register_node_coupling("xbeta_P1o", self.mech.yaw, self.p1.o)
+        self._register_node_coupling("ybeta_P1o", self.mech.pitch, self.p1.o)
 
         self.f = f
         self.P = P
@@ -73,6 +94,11 @@ class Laser(Connector, FrequencyGenerator):
         self.dofs.amp = DOFDefinition(self.P, self.amp.i, 1)
         self.dofs.phs = DOFDefinition(self.phase, self.phs.i, 1)
         self.dofs.frq = DOFDefinition(self.f, self.frq.i, 1)
+        self.dofs.z = DOFDefinition(None, self.mech.z, 1)
+        self.dofs.x = DOFDefinition(None, self.mech.x, 1)
+        self.dofs.y = DOFDefinition(None, self.mech.y, 1)
+        self.dofs.yaw = DOFDefinition(None, self.mech.yaw, 1)
+        self.dofs.pitch = DOFDefinition(None, self.mech.pitch, 1)
 
     def _source_frequencies(self):
         return [self.f.ref]
@@ -203,7 +229,9 @@ class Laser(Connector, FrequencyGenerator):
             ws.node_sig_id = sim.signal.node_id(self.p1.o)
             # Audio sim requies matrix filling
             # for signal couplings
-            ws.signal.add_fill_function(laser_fill_signal, True) # TODO sort out refill flag here
+            ws.signal.add_fill_function(
+                laser_fill_signal, True
+            )  # TODO sort out refill flag here
             ws.signal.set_fill_noise_function(NoiseType.QUANTUM, laser_fill_qnoise)
             # Find the sideband frequencies
             sb = tuple(

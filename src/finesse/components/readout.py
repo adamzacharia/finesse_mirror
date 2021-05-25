@@ -63,6 +63,12 @@ class _Readout(Connector):
             self.p1._add_node("i", NodeDirection.INPUT)
             self.p1._add_node("o", NodeDirection.OUTPUT)
 
+    def _on_add(self, model):
+        if model is not self.p1._model:
+            raise Exception(
+                f"{repr(self)} is using a node {self.node} from a different model"
+            )
+
     def _get_output_workspaces(self, model):
         return None
 
@@ -133,6 +139,7 @@ class ReadoutDC(_Readout):
         self.outputs.DC = f"{self.name}_DC"
 
     def _on_add(self, model):
+        super()._on_add(model)
         model.add(ReadoutDetectorOutput(f"{self.name}_DC", self))
 
     def _get_workspace(self, sim):
@@ -250,6 +257,7 @@ class ReadoutRF(_Readout):
             return self.p1.i
 
     def _on_add(self, model):
+        super()._on_add(model)
         model.add(ReadoutDetectorOutput(self.name + "_I", self))
         model.add(ReadoutDetectorOutput(self.name + "_Q", self))
 

@@ -17,7 +17,7 @@ the |Finesse| 2 behaviour can be found in `the old syntax reference
 =======================  ========================
 Old ``trace`` option, n  New |Finesse| equivalent
 =======================  ========================
-1                        The :attr:`.Model.homs` attribute.
+1                        The :meth:`.Model.modes` method.
 2                        Print the :meth:`.ModelElement.info_parameter_table` of :class:`.Cavity` objects.
 4                        See :meth:`.Model.print_mismatches`.
 8                        Display the :class:`.BeamTraceSolution` via printing return of :meth:`.Model.beam_trace`.
@@ -76,23 +76,29 @@ in parentheses.*
 Listing TEM modes used ('trace 1')
 **********************************
 
-One can simply query the modes included in a model with the :attr:`.Model.homs`
-property. In the case of our example above, we have:
+One can simply query the modes included in a model with the :meth:`.Model.modes`
+function. In the case of our example above, we have:
 
 .. jupyter-execute::
 
-    print(IFO.homs)
+    print(IFO.modes())
 
 Note that the existence of the :class:`.Cavity` objects here automatically switches on
-the modal basis with only the fundamental (pure Gaussian) mode modelled.
+the modal basis with only the fundamental (pure Gaussian) mode modelled. The modal mode
+can be explicitly turned off also using :meth:`.Model.modes`:
 
-If we select additional modes via :meth:`.Model.select_modes` and print the attribute
+.. jupyter-execute::
+
+    print(IFO.modes("off"))
+
+
+If we select additional modes via :meth:`.Model.modes` and print the attribute
 again then we will see this reflected in the output:
 
 .. jupyter-execute::
 
-    IFO.select_modes(maxtem=2)
-    print(IFO.homs)
+    IFO.modes(maxtem=2)
+    print(IFO.modes())
 
 .. seealso::
 
@@ -272,8 +278,8 @@ scattering matrix data for the specified coupling. We can wrap this up neatly us
 
     from finesse.knm.matrix import KnmMatrix
 
-    # The from_buffer method needs to know what HOMs were used so pass this as second arg
-    K22_itmx = KnmMatrix.from_buffer(out["K22_itmx"], IFO.homs)
+    # The from_buffer method needs to know what higher-order modes were used so pass this as second arg
+    K22_itmx = KnmMatrix.from_buffer(out["K22_itmx"], IFO.modes())
 
     print(K22_itmx)
 

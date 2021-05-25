@@ -745,26 +745,37 @@ cdef class SubCCSMatrixView(SubCCSView):
     def test_za_zm_2(self, complex a, np.ndarray[complex, ndim=2, mode='c'] M):
         self.fill_za_zm_2(a, <complex_t*>&M[0,0], M[:].strides[0]//16, M[:].strides[1]//16)
 
-    # @cython.boundscheck(False)
-    # @cython.wraparound(False)
-    # @cython.initializedcheck(False)
-    # cdef void fill_za_zmv(self, complex_t a, DenseZMatrix* M, DenseZVector* V):
-    #     cdef int i, j, k
-    #     if self.conjugate_fill:
-    #         for i in range(self.size1): # row
-    #             for j in range(self.size2): # col
-    #                 self.ptr[i*self.stride1 + j*self.stride2] = 0 # reset for M@V
-    #                 for k in range(self.size1): # row
-    #                     self.ptr[i*self.stride1 + j*self.stride2] += M[i*s1 + k*s2] * V[k*sv]
-    #                 self.ptr[i*self.stride1 + j*self.stride2] *= a
-    #                 self.ptr[i*self.stride1 + j*self.stride2].imag *= -1 # conjugate
-    #     else:
-    #         for i in range(self.size1): # row
-    #             for j in range(self.size2): # col
-    #                 self.ptr[i*self.stride1 + j*self.stride2] = 0
-    #                 for k in range(self.size1): # row
-    #                     self.ptr[i*self.stride1 + j*self.stride2] += M[i*s1 + k*s2] * V[k*sv]
-    #                 self.ptr[i*self.stride1 + j*self.stride2] *= a
+    @cython.boundscheck(False)
+    @cython.wraparound(False)
+    @cython.initializedcheck(False)
+    cdef void fill_za_zmv(self, complex_t a, DenseZMatrix* M, DenseZVector* V):
+        """Sets view of submatrix to a * M @ V
+        """
+        cdef int i, k, stride
+        assert(self.size1 == 1 or self.size2 == 1) # This view must be some 1D array either col or row
+        assert(M.size1 == V.size) # Make sure size of matrix is correct for product
+        assert( # check we vector is right size for this input matrix
+            (self.size1 == 1 and self.size2 == V.size)
+            or (self.size2 == 1 and self.size1 == V.size)
+        )
+        if V.size == self.size1:
+            stride = self.stride1
+        else:
+            stride = self.stride2
+
+        for i in range(V.size): # for each output element
+            self.ptr[i*stride] = 0 # reset for M@V
+            # do the matrix product
+            for k in range(M.size2): # k-th col
+                self.ptr[i*stride] += M.ptr[i*M.stride1 + k*M.stride2] * V.ptr[k*V.stride]
+            self.ptr[i*stride] *= a
+
+        if self.conjugate_fill:
+            for i in range(V.size):
+                # Can't use .imag to just select the imaginary part otherwise
+                # cython injects python code... so do a bit of pointer math to get
+                # double* access to imaginary part
+                ((<double*>self.ptr) + 2*i*stride + 1)[0] *= -1
 
     def do_fill_za_zmvc(self, complex_t a, complex_t[:,::1] M, complex_t[::1] V):
         cdef DenseZVector v
@@ -786,7 +797,7 @@ cdef class SubCCSMatrixView(SubCCSView):
     @cython.wraparound(False)
     @cython.initializedcheck(False)
     cdef void fill_za_zmvc(self, complex_t a, DenseZMatrix* M, DenseZVector* V):
-        """Sets view of submatrix to a * M @ V
+        """Sets view of submatrix to a * M @ V^*
         """
         cdef int i, k, stride
         assert(self.size1 == 1 or self.size2 == 1) # This view must be some 1D array either col or row
@@ -804,7 +815,7 @@ cdef class SubCCSMatrixView(SubCCSView):
             self.ptr[i*stride] = 0 # reset for M@V
             # do the matrix product
             for k in range(M.size2): # k-th col
-                self.ptr[i*stride] += M.ptr[i*M.stride1 + k*M.stride2] * V.ptr[k*V.stride]
+                self.ptr[i*stride] += M.ptr[i*M.stride1 + k*M.stride2] * conj(V.ptr[k*V.stride])
             self.ptr[i*stride] *= a
 
         if self.conjugate_fill:
@@ -853,7 +864,7 @@ cdef class SubCCSMatrixView(SubCCSView):
             stride = max(self.stride1, self.stride2)
         else:
             # does a matrix vector product, so output must be a vector, or a 1x1
-            assert(self.size1 == 1 ^ self.size2 == 1, "self size wrong") 
+            assert(self.size1 == 1 ^ self.size2 == 1, "self size wrong")
             if self.size1 == 1:
                 N = self.size2
                 stride = self.stride2

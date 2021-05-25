@@ -578,11 +578,7 @@ class KatSpec(BaseSpec):
         ),
         (
             "modes",
-            {
-                "setter": Model.select_modes,
-                "getter": _ModesGetterProxy(),
-                "singular": True,
-            },
+            {"setter": Model.modes, "getter": _ModesGetterProxy(), "singular": True,},
         ),
         ("link", {"setter": Model.link, "singular": False},),
         (
@@ -619,10 +615,6 @@ class KatSpec(BaseSpec):
             {"setter": actions.SensingMatrixDC, "getter": actions.SensingMatrixDC},
         ),
         # Model physics.
-        (
-            "noise_analysis",
-            {"setter": noise.NoiseAnalysis, "getter": noise.NoiseAnalysis},
-        ),
         ("abcd", {"setter": actions.ABCD, "getter": actions.ABCD}),
         ("beam_trace", {"setter": actions.BeamTrace, "getter": actions.BeamTrace}),
         (

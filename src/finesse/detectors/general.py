@@ -60,6 +60,13 @@ class Detector(ABC, ModelElement):
             name, (node,), dtype, unit, shape, label, needs_fields, needs_trace
         )
 
+    def _on_add(self, model):
+        for node in self.__output_information.nodes:
+            if node is not None and model is not node._model:
+                raise Exception(
+                    f"{repr(self)} is using a node {node} from a different model"
+                )
+
     def _on_remove(self):
         self.node.used_in_detector_output.remove(self)
 

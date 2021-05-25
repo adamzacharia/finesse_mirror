@@ -596,7 +596,7 @@ class KatParser:
             if maxtem == "off" or maxtem is None:
                 model.switch_off_homs()
             else:
-                model.select_modes(maxtem=maxtem)
+                model.modes(maxtem=maxtem)
 
         # Phase command
         for block, d in blocks.items():
