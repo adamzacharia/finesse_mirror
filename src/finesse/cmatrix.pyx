@@ -804,7 +804,7 @@ cdef class SubCCSMatrixView(SubCCSView):
             self.ptr[i*stride] = 0 # reset for M@V
             # do the matrix product
             for k in range(M.size2): # k-th col
-                self.ptr[i*stride] += M.ptr[i*M.stride1 + k*M.stride2] * V.ptr[k*V.stride]
+                self.ptr[i*stride] += M.ptr[i*M.stride1 + k*M.stride2] * conj(V.ptr[k*V.stride])
             self.ptr[i*stride] *= a
 
         if self.conjugate_fill:
@@ -853,7 +853,7 @@ cdef class SubCCSMatrixView(SubCCSView):
             stride = max(self.stride1, self.stride2)
         else:
             # does a matrix vector product, so output must be a vector, or a 1x1
-            assert(self.size1 == 1 ^ self.size2 == 1, "self size wrong") 
+            assert(self.size1 == 1 ^ self.size2 == 1, "self size wrong")
             if self.size1 == 1:
                 N = self.size2
                 stride = self.stride2
