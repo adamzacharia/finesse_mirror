@@ -22,52 +22,21 @@ def compiler(compiler):
                     directed 1
                     node [
                         id 0
-                        label ".script"
-                        type "ROOT"
-                        extra_tokens "[]"
+                        label "kat"
+                        type "GRAPH_ROOT"
                     ]
                     node [
                         id 1
-                        label ".script.0"
-                        token "'fake_command'"
-                        type "FUNCTION"
-                        extra_tokens "['(', ')']"
-                    ]
-                    edge [
-                        source 1
-                        target 0
-                        type "ARGUMENT"
-                        order "0"
-                    ]
-                ]
-                """
-            ),
-            id="function with no arguments",
-        ),
-        pytest.param(
-            "fake_command(1)",
-            dedent_multiline(
-                """
-                graph [
-                    directed 1
-                    node [
-                        id 0
-                        label ".script"
-                        type "ROOT"
+                        label "kat.0"
+                        type "SCRIPT_ROOT"
                         extra_tokens "[]"
-                    ]
-                    node [
-                        id 1
-                        label ".script.0"
-                        token "'fake_command'"
-                        type "FUNCTION"
-                        extra_tokens "['(', ')']"
                     ]
                     node [
                         id 2
-                        label ".script.0.0"
-                        token "'1'"
-                        type "VALUE"
+                        label "kat.0.0"
+                        token "'fake_command'"
+                        type "FUNCTION"
+                        extra_tokens "['(', ')']"
                     ]
                     edge [
                         source 1
@@ -84,6 +53,59 @@ def compiler(compiler):
                 ]
                 """
             ),
+            id="function with no arguments",
+        ),
+        pytest.param(
+            "fake_command(1)",
+            dedent_multiline(
+                """
+                graph [
+                    directed 1
+                    node [
+                        id 0
+                        label "kat"
+                        type "GRAPH_ROOT"
+                    ]
+                    node [
+                        id 1
+                        label "kat.0"
+                        type "SCRIPT_ROOT"
+                        extra_tokens "[]"
+                    ]
+                    node [
+                        id 2
+                        label "kat.0.0"
+                        token "'fake_command'"
+                        type "FUNCTION"
+                        extra_tokens "['(', ')']"
+                    ]
+                    node [
+                        id 3
+                        label "kat.0.0.0"
+                        token "'1'"
+                        type "VALUE"
+                    ]
+                    edge [
+                        source 1
+                        target 0
+                        type "ARGUMENT"
+                        order "0"
+                    ]
+                    edge [
+                        source 2
+                        target 1
+                        type "ARGUMENT"
+                        order "0"
+                    ]
+                    edge [
+                        source 3
+                        target 2
+                        type "ARGUMENT"
+                        order "0"
+                    ]
+                ]
+                """
+            ),
             id="function with 1 argument",
         ),
         pytest.param(
@@ -94,26 +116,31 @@ def compiler(compiler):
                     directed 1
                     node [
                         id 0
-                        label ".script"
-                        type "ROOT"
-                        extra_tokens "[]"
+                        label "kat"
+                        type "GRAPH_ROOT"
                     ]
                     node [
                         id 1
-                        label ".script.0"
+                        label "kat.0"
+                        type "SCRIPT_ROOT"
+                        extra_tokens "[]"
+                    ]
+                    node [
+                        id 2
+                        label "kat.0.0"
                         token "'fake_command'"
                         type "FUNCTION"
                         extra_tokens "['(', ',', ' ', ')']"
                     ]
                     node [
-                        id 2
-                        label ".script.0.0"
+                        id 3
+                        label "kat.0.0.0"
                         token "'1'"
                         type "VALUE"
                     ]
                     node [
-                        id 3
-                        label ".script.0.1"
+                        id 4
+                        label "kat.0.0.1"
                         token "'2'"
                         type "VALUE"
                     ]
@@ -131,7 +158,13 @@ def compiler(compiler):
                     ]
                     edge [
                         source 3
-                        target 1
+                        target 2
+                        type "ARGUMENT"
+                        order "0"
+                    ]
+                    edge [
+                        source 4
+                        target 2
                         type "ARGUMENT"
                         order "1"
                     ]
@@ -148,27 +181,32 @@ def compiler(compiler):
                     directed 1
                     node [
                         id 0
-                        label ".script"
-                        type "ROOT"
-                        extra_tokens "[]"
+                        label "kat"
+                        type "GRAPH_ROOT"
                     ]
                     node [
                         id 1
-                        label ".script.0"
-                        token "'fake_command'"
-                        type "FUNCTION"
-                        extra_tokens "['(', ')']"
+                        label "kat.0"
+                        type "SCRIPT_ROOT"
+                        extra_tokens "[]"
                     ]
                     node [
                         id 2
-                        label ".script.0.0"
+                        label "kat.0.0"
                         token "'fake_command'"
                         type "FUNCTION"
                         extra_tokens "['(', ')']"
                     ]
                     node [
                         id 3
-                        label ".script.0.0.0"
+                        label "kat.0.0.0"
+                        token "'fake_command'"
+                        type "FUNCTION"
+                        extra_tokens "['(', ')']"
+                    ]
+                    node [
+                        id 4
+                        label "kat.0.0.0.0"
                         token "'3'"
                         type "VALUE"
                     ]
@@ -187,6 +225,12 @@ def compiler(compiler):
                     edge [
                         source 3
                         target 2
+                        type "ARGUMENT"
+                        order "0"
+                    ]
+                    edge [
+                        source 4
+                        target 3
                         type "ARGUMENT"
                         order "0"
                     ]
@@ -209,27 +253,32 @@ def compiler(compiler):
                     directed 1
                     node [
                         id 0
-                        label ".script"
-                        type "ROOT"
-                        extra_tokens "[]"
+                        label "kat"
+                        type "GRAPH_ROOT"
                     ]
                     node [
                         id 1
-                        label ".script.0"
+                        label "kat.0"
+                        type "SCRIPT_ROOT"
+                        extra_tokens "[]"
+                    ]
+                    node [
+                        id 2
+                        label "kat.0.0"
                         token "'fake_command'"
                         type "FUNCTION"
                         extra_tokens "['(', '\\n', '    ', '\\n', ')']"
                     ]
                     node [
-                        id 2
-                        label ".script.0.0"
+                        id 3
+                        label "kat.0.0.0"
                         token "'fake_command'"
                         type "FUNCTION"
                         extra_tokens "['(', ')']"
                     ]
                     node [
-                        id 3
-                        label ".script.0.0.0"
+                        id 4
+                        label "kat.0.0.0.0"
                         token "'3'"
                         type "VALUE"
                     ]
@@ -251,6 +300,12 @@ def compiler(compiler):
                         type "ARGUMENT"
                         order "0"
                     ]
+                    edge [
+                        source 4
+                        target 3
+                        type "ARGUMENT"
+                        order "0"
+                    ]
                 ]
                 """,
             ),
@@ -269,33 +324,38 @@ def compiler(compiler):
                     directed 1
                     node [
                         id 0
-                        label ".script"
-                        type "ROOT"
-                        extra_tokens "['\\n']"
+                        label "kat"
+                        type "GRAPH_ROOT"
                     ]
                     node [
                         id 1
-                        label ".script.0"
+                        label "kat.0"
+                        type "SCRIPT_ROOT"
+                        extra_tokens "['\\n']"
+                    ]
+                    node [
+                        id 2
+                        label "kat.0.0"
                         token "'fake_command'"
                         type "FUNCTION"
                         extra_tokens "['(', ')']"
                     ]
                     node [
-                        id 2
-                        label ".script.0.0"
+                        id 3
+                        label "kat.0.0.0"
                         token "'1'"
                         type "VALUE"
                     ]
                     node [
-                        id 3
-                        label ".script.1"
+                        id 4
+                        label "kat.0.1"
                         token "'fake_command'"
                         type "FUNCTION"
                         extra_tokens "['(', ')']"
                     ]
                     node [
-                        id 4
-                        label ".script.1.0"
+                        id 5
+                        label "kat.0.1.0"
                         token "'2'"
                         type "VALUE"
                     ]
@@ -313,13 +373,19 @@ def compiler(compiler):
                     ]
                     edge [
                         source 3
-                        target 0
+                        target 2
+                        type "ARGUMENT"
+                        order "0"
+                    ]
+                    edge [
+                        source 4
+                        target 1
                         type "ARGUMENT"
                         order "1"
                     ]
                     edge [
-                        source 4
-                        target 3
+                        source 5
+                        target 4
                         type "ARGUMENT"
                         order "0"
                     ]

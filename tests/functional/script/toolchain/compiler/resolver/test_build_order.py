@@ -33,7 +33,7 @@ def compiler(compiler, fake_binop_cls, fake_unop_cls):
                 fake_element el2
                 """
             ),
-            [".script.1", ".script.0"],
+            ["kat.0.1", "kat.0.0"],
             id="dependency to another element",
         ),
         pytest.param(
@@ -45,7 +45,7 @@ def compiler(compiler, fake_binop_cls, fake_unop_cls):
                 fake_element el2 &el1.a 1-&el2.a
                 """
             ),
-            [".script.0", ".script.1"],
+            ["kat.0.0", "kat.0.1"],
             id="dependency to another element and self",
         ),
         pytest.param(
@@ -55,7 +55,7 @@ def compiler(compiler, fake_binop_cls, fake_unop_cls):
                 fake_analysis(fake_analysis())
                 """
             ),
-            [".script.0"],
+            ["kat.0.0"],
             id="nested dependency",
         ),
         pytest.param(
@@ -65,7 +65,7 @@ def compiler(compiler, fake_binop_cls, fake_unop_cls):
                 fake_element el1 1e5
                 """
             ),
-            [".script.1", ".script.0"],
+            ["kat.0.1", "kat.0.0"],
             id="nested expression with dependency",
         ),
         pytest.param(
@@ -75,7 +75,7 @@ def compiler(compiler, fake_binop_cls, fake_unop_cls):
                 fake_element el2 1e5
                 """
             ),
-            [".script.1", ".script.0"],
+            ["kat.0.1", "kat.0.0"],
             id="directive with `build_last` flag",
         ),
     ),
@@ -83,7 +83,7 @@ def compiler(compiler, fake_binop_cls, fake_unop_cls):
 def test_build_order(compiler, script, expected):
     compiler.compile(script)
     build_order = sorted(
-        compiler.graph.dependent_argument_nodes(compiler.graph.ROOT_NODE_NAME),
+        compiler.graph.dependent_argument_nodes(compiler.script_root_node(0)),
         key=compiler.graph.argument_node_order,
     )
     assert build_order == expected

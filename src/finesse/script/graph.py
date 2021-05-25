@@ -4,8 +4,15 @@ from enum import auto, Flag
 import networkx as nx
 
 
+# All parsed nodes should descend from this root node. Each subsequent parsed file is
+# appended to a new branch. This node is added by the compiler; having it automatically
+# added in :meth:`.KatGraph.__init__` would interfere with generation of subgraphs.
+ROOT_NODE_NAME = "kat"
+
+
 class KatNodeType(Flag):
-    ROOT = auto()
+    GRAPH_ROOT = auto()
+    SCRIPT_ROOT = auto()
 
     # Containers.
     ELEMENT = auto()
@@ -51,20 +58,22 @@ class KatEdgeType(Flag):
 class KatGraph(nx.DiGraph):
     """Kat script graph."""
 
-    ROOT_NODE_NAME = ".script"
-
     def is_tree(self):
         return nx.is_tree(self)
 
-    def root_directive_graph(self):
-        graph = self.subgraph(self.root_directive_nodes()).copy()
+    def directive_graph(self, node):
+        directive_nodes = self.dependent_argument_nodes(node)
+
+        # Create a copy of the graph containing only the directive nodes and their
+        # attributes.
+        graph = self.subgraph(directive_nodes).copy()
 
         # Reassign parameter dependencies so the source is from the owning element.
         for target_directive, source_argument, data in self.edges(data=True):
             if data["type"] != KatEdgeType.DEPENDENCY:
                 continue
 
-            source_directive = self.branch_base(source_argument)
+            source_directive = self.branch_base(source_argument, node)
             graph.add_edge(target_directive, source_directive, **data)
 
         return graph
@@ -128,31 +137,14 @@ class KatGraph(nx.DiGraph):
         edges = self.out_edges_by_edge_type(node, edge_types)
         return self._node_view([edge[1] for edge in edges], **kwargs)
 
-    def root_argument_edges(self, **kwargs):
-        return self.in_edges_by_edge_type(
-            self.ROOT_NODE_NAME, KatEdgeType.ARGUMENT, **kwargs
-        )
-
-    def directive_nodes(self, **kwargs):
-        """All directive nodes."""
-        return self.nodes_by_node_type(KatNodeType.DIRECTIVE_NODES, **kwargs)
-
-    def root_directive_nodes(self, **kwargs):
-        # Return nodes that are a DIRECTIVE_NODES type but don't have outgoing edges
-        # (dependencies) of type ARGUMENT which would indicate they are not a root
-        # directive.
-        return self.in_edge_source_nodes_by_edge_type(
-            self.ROOT_NODE_NAME, KatEdgeType.ARGUMENT, **kwargs
-        )
-
     def dependent_argument_nodes(self, node, **kwargs):
         return self.in_edge_source_nodes_by_edge_type(
             node, KatEdgeType.ARGUMENT, **kwargs
         )
 
-    def sorted_dependent_argument_nodes(self, node):
+    def sorted_dependent_argument_nodes(self, node, **kwargs):
         return sorted(
-            self.dependent_argument_nodes(node), key=self.argument_node_order,
+            self.dependent_argument_nodes(node, **kwargs), key=self.argument_node_order,
         )
 
     def argument_node_order(self, node):
@@ -193,7 +185,7 @@ class KatGraph(nx.DiGraph):
         return f"{parent_path}.{name}"
 
     @classmethod
-    def branch_base(cls, path, reference=ROOT_NODE_NAME):
+    def branch_base(cls, path, reference):
         """The branch base node name for `path`, relative to `reference`."""
         prefix = f"{reference}."
         assert cls.is_subpath(path, prefix), f"{path} must start with {prefix}"
@@ -205,7 +197,7 @@ class KatGraph(nx.DiGraph):
         """Check if `path` is a subpath of `reference`."""
         return path.startswith(reference)
 
-    def param_target_element_path(self, target):
+    def param_target_element_path(self, target, root_node):
         """The owning element path for `target`.
 
         Target should be in the form "element_name{.param_name{.param_name {...}}}.
@@ -215,7 +207,11 @@ class KatGraph(nx.DiGraph):
         assert len(pieces) >= 1, f"{target} is an invalid param path"
         owner = pieces[0]
 
-        for path, name_token in self.root_directive_nodes(data="name_token"):
+        root_directive_nodes = self.dependent_argument_nodes(
+            root_node, data="name_token"
+        )
+
+        for path, name_token in root_directive_nodes:
             if not name_token:
                 # Not an element.
                 continue

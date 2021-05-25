@@ -23,33 +23,38 @@ def compiler(compiler, fake_binop_cls):
                     directed 1
                     node [
                         id 0
-                        label ".script"
-                        type "ROOT"
-                        extra_tokens "[]"
+                        label "kat"
+                        type "GRAPH_ROOT"
                     ]
                     node [
                         id 1
-                        label ".script.0"
+                        label "kat.0"
+                        type "SCRIPT_ROOT"
+                        extra_tokens "[]"
+                    ]
+                    node [
+                        id 2
+                        label "kat.0.0"
                         token "'fake_element'"
                         name_token "'el1'"
                         type "ELEMENT"
                         extra_tokens "[' ', ' ']"
                     ]
                     node [
-                        id 2
-                        label ".script.0.0"
+                        id 3
+                        label "kat.0.0.0"
                         token "'+'"
                         type "EXPRESSION"
                     ]
                     node [
-                        id 3
-                        label ".script.0.0.0"
+                        id 4
+                        label "kat.0.0.0.0"
                         token "'1'"
                         type "VALUE"
                     ]
                     node [
-                        id 4
-                        label ".script.0.0.1"
+                        id 5
+                        label "kat.0.0.0.1"
                         token "'2'"
                         type "VALUE"
                     ]
@@ -73,7 +78,13 @@ def compiler(compiler, fake_binop_cls):
                     ]
                     edge [
                         source 4
-                        target 2
+                        target 3
+                        type "ARGUMENT"
+                        order "0"
+                    ]
+                    edge [
+                        source 5
+                        target 3
                         type "ARGUMENT"
                         order "1"
                     ]
@@ -90,27 +101,32 @@ def compiler(compiler, fake_binop_cls):
                     directed 1
                     node [
                         id 0
-                        label ".script"
-                        type "ROOT"
-                        extra_tokens "[]"
+                        label "kat"
+                        type "GRAPH_ROOT"
                     ]
                     node [
                         id 1
-                        label ".script.0"
+                        label "kat.0"
+                        type "SCRIPT_ROOT"
+                        extra_tokens "[]"
+                    ]
+                    node [
+                        id 2
+                        label "kat.0.0"
                         token "'fake_element'"
                         name_token "'el1'"
                         type "ELEMENT"
                         extra_tokens "[' ', ' ']"
                     ]
                     node [
-                        id 2
-                        label ".script.0.0"
+                        id 3
+                        label "kat.0.0.0"
                         type "GROUPED_EXPRESSION"
                         extra_tokens "['(', ')']"
                     ]
                     node [
-                        id 3
-                        label ".script.0.0.0"
+                        id 4
+                        label "kat.0.0.0.0"
                         token "'1'"
                         type "VALUE"
                     ]
@@ -129,6 +145,12 @@ def compiler(compiler, fake_binop_cls):
                     edge [
                         source 3
                         target 2
+                        type "ARGUMENT"
+                        order "0"
+                    ]
+                    edge [
+                        source 4
+                        target 3
                         type "ARGUMENT"
                         order "0"
                     ]

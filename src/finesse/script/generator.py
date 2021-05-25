@@ -31,7 +31,7 @@ from .containers import (
 )
 from .tokens import LITERALS
 from .spec import KatSpec
-from .graph import KatNodeType, KatEdgeType, KatGraph
+from .graph import ROOT_NODE_NAME, KatNodeType, KatEdgeType, KatGraph
 from .adapter import DumpParameter
 from .util import scriptsorted, merge_attributes
 
@@ -120,10 +120,10 @@ class KatUnbuilder:
         self.graph = KatGraph()
         self._lineno = 1
         self._index = 1
-        self._fill(item, self.graph.ROOT_NODE_NAME)
+        self._fill(item, ROOT_NODE_NAME)
 
         unfiller = KatUnfiller()
-        unfiller.unfill_file(fobj, self.graph.ROOT_NODE_NAME, self.graph)
+        unfiller.unfill_file(fobj, ROOT_NODE_NAME, self.graph)
 
     def _fill(self, value, path, **attributes):
         LOGGER.debug(
@@ -211,7 +211,7 @@ class KatUnbuilder:
 
             order += 1
 
-        return {"type": KatNodeType.ROOT, "extra_tokens": extra_tokens}
+        return {"type": KatNodeType.SCRIPT_ROOT, "extra_tokens": extra_tokens}
 
     @_item_node_attributes.register(ElementContainer)
     def _(self, proxy, path):
@@ -535,7 +535,7 @@ class KatUnfiller:
 
         if nodetype in KatNodeType.GENERATOR_TERMINAL_NODES:
             value = data["token"]
-        elif nodetype == KatNodeType.ROOT:
+        elif nodetype == KatNodeType.SCRIPT_ROOT:
             value = KatScript(arguments=arguments, extra=extra)
         elif nodetype == KatNodeType.ELEMENT:
             value = KatElement(

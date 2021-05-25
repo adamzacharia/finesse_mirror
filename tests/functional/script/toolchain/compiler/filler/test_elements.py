@@ -23,13 +23,18 @@ def compiler(compiler):
                     directed 1
                     node [
                         id 0
-                        label ".script"
-                        type "ROOT"
-                        extra_tokens "[]"
+                        label "kat"
+                        type "GRAPH_ROOT"
                     ]
                     node [
                         id 1
-                        label ".script.0"
+                        label "kat.0"
+                        type "SCRIPT_ROOT"
+                        extra_tokens "[]"
+                    ]
+                    node [
+                        id 2
+                        label "kat.0.0"
                         token "'fake_element'"
                         name_token "'myelement'"
                         type "ELEMENT"
@@ -38,6 +43,12 @@ def compiler(compiler):
                     edge [
                         source 1
                         target 0
+                        type "ARGUMENT"
+                        order "0"
+                    ]
+                    edge [
+                        source 2
+                        target 1
                         type "ARGUMENT"
                         order "0"
                     ]
@@ -54,41 +65,46 @@ def compiler(compiler):
                     directed 1
                     node [
                         id 0
-                        label ".script"
-                        type "ROOT"
-                        extra_tokens "[]"
+                        label "kat"
+                        type "GRAPH_ROOT"
                     ]
                     node [
                         id 1
-                        label ".script.0"
+                        label "kat.0"
+                        type "SCRIPT_ROOT"
+                        extra_tokens "[]"
+                    ]
+                    node [
+                        id 2
+                        label "kat.0.0"
                         token "'fake_element'"
                         name_token "'myelement'"
                         type "ELEMENT"
                         extra_tokens "[' ', ' ', ' ', ' ', ' ']"
                     ]
                     node [
-                        id 2
-                        label ".script.0.0"
+                        id 3
+                        label "kat.0.0.0"
                         token "'1'"
                         type "VALUE"
                     ]
                     node [
-                        id 3
-                        label ".script.0.1"
+                        id 4
+                        label "kat.0.0.1"
                         token "'2'"
                         type "VALUE"
                     ]
                     node [
-                        id 4
-                        label ".script.0.2"
+                        id 5
+                        label "kat.0.0.2"
                         token "'3'"
                         key_token "'c'"
                         extra_tokens "['=']"
                         type "VALUE"
                     ]
                     node [
-                        id 5
-                        label ".script.0.3"
+                        id 6
+                        label "kat.0.0.3"
                         token "'4'"
                         key_token "'d'"
                         extra_tokens "['=']"
@@ -108,19 +124,25 @@ def compiler(compiler):
                     ]
                     edge [
                         source 3
-                        target 1
+                        target 2
+                        type "ARGUMENT"
+                        order "0"
+                    ]
+                    edge [
+                        source 4
+                        target 2
                         type "ARGUMENT"
                         order "1"
                     ]
                     edge [
-                        source 4
-                        target 1
+                        source 5
+                        target 2
                         type "ARGUMENT"
                         order "2"
                     ]
                     edge [
-                        source 5
-                        target 1
+                        source 6
+                        target 2
                         type "ARGUMENT"
                         order "3"
                     ]
@@ -142,21 +164,26 @@ def compiler(compiler):
                     directed 1
                     node [
                         id 0
-                        label ".script"
-                        type "ROOT"
-                        extra_tokens "['\\n']"
+                        label "kat"
+                        type "GRAPH_ROOT"
                     ]
                     node [
                         id 1
-                        label ".script.0"
+                        label "kat.0"
+                        type "SCRIPT_ROOT"
+                        extra_tokens "['\\n']"
+                    ]
+                    node [
+                        id 2
+                        label "kat.0.0"
                         token "'fake_element'"
                         name_token "'myelement1'"
                         type "ELEMENT"
                         extra_tokens "[' ']"
                     ]
                     node [
-                        id 2
-                        label ".script.1"
+                        id 3
+                        label "kat.0.1"
                         token "'fake_element'"
                         name_token "'myelement2'"
                         type "ELEMENT"
@@ -170,7 +197,13 @@ def compiler(compiler):
                     ]
                     edge [
                         source 2
-                        target 0
+                        target 1
+                        type "ARGUMENT"
+                        order "0"
+                    ]
+                    edge [
+                        source 3
+                        target 1
                         type "ARGUMENT"
                         order "1"
                     ]
