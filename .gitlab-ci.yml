@@ -99,6 +99,7 @@ build/linux/conda:
     - pip install .
     # Simply check it can be imported.
     - python -c "import finesse"
+  allow_failure: true
 
 # A build with special flags set on Cython extensions to enable debugging.
 build/debug:
