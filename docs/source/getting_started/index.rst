@@ -32,3 +32,4 @@ interferometers will find the :ref:`physics` section useful.
     examples/7_homodyne
     examples/8_optical_spring
     examples/9_aligo_sensitivity
+    examples/10_shifted_beam
