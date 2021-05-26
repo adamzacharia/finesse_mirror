@@ -1,6 +1,4 @@
-"""
-Objects for connecting and registering connections between components.
-"""
+"""Objects for connecting and registering connections between components."""
 
 import enum
 import logging
@@ -21,9 +19,7 @@ LOGGER = logging.getLogger(__name__)
 
 @enum.unique
 class NodeType(enum.Enum):
-    """
-    Enum describing the physical connection type of a :class:`.Node`
-    """
+    """Enum describing the physical connection type of a :class:`.Node`"""
 
     OPTICAL = 0
     ELECTRICAL = 1
@@ -32,9 +28,7 @@ class NodeType(enum.Enum):
 
 @enum.unique
 class NodeDirection(enum.Enum):
-    """
-    Enum describing the direction that information at a :class:`.Node`
-    flows.
+    """Enum describing the direction that information at a :class:`.Node` flows.
 
     This is largely a description to help understand how external information
     flows in and out of a component. Inside a component all nodes will
@@ -87,9 +81,7 @@ class Port(Freezable):
         return new
 
     def _add_node(self, name, direction=None, node=None, **kwargs):
-        """
-        Adds a new node to this port. Once called the new node
-        can be access with:
+        """Adds a new node to this port. Once called the new node can be access with:
 
             obj.port.name
 
@@ -121,7 +113,7 @@ class Port(Freezable):
             raise Exception("Cannot use kwargs when node is not None")
 
         assert node is not None
-        
+
         if node.type != self.type:
             raise Exception("Node and port type must be the same")
 
@@ -225,6 +217,29 @@ class Port(Freezable):
         """
         return tuple(self.__nodes.values())
 
+    def get_unique_node(self, predicate: callable):
+        """Returns the unique node at this port that satisfies the provided predicate.
+        If multiple nodes satisfy this predicate then a RuntimeError is raised.
+
+        Parameters
+        ----------
+        predicate : callable(finesse.components.Node) -> bool
+            A callable that accepts a Node and returns a boolean value
+
+        Example
+        -------
+        Selecting a unique output node:
+            port.get_unique_node(lambda node: not node.is_input)
+        """
+        is_node = tuple(predicate(_) for _ in self.nodes)
+        if is_node.count(True) == 1:
+            idx = is_node.index(True)
+            return self.nodes[idx]
+        else:
+            raise RuntimeError(
+                f"Port {repr(self)} does not have a single node that satisfies the predicate"
+            )
+
 
 class Node:
     """Represents a specific connection at a component.
@@ -290,8 +305,7 @@ class Node:
 
     @property
     def is_input(self):
-        """Flag indicating whether this node is an input to
-        the associated component.
+        """Flag indicating whether this node is an input to the associated component.
 
         :getter: Returns `True` if the field at this node
                  goes into `self.component` (read-only).
@@ -300,7 +314,7 @@ class Node:
 
     @property
     def full_name(self):
-        """Full name
+        """Full name.
 
         :getter: Returns a full name of the node: {component name}.{port name}.{node name}
         """
@@ -308,7 +322,7 @@ class Node:
 
     @property
     def port_name(self):
-        """Port name
+        """Port name.
 
         :getter: Returns a shortened name of the node: {port name}.{node name}
         """
@@ -411,8 +425,8 @@ class Node:
 
     @property
     def connection(self):
-        """A reference to the :class:`.Space`, :class:`.Wire`, or :class:`.Joint`
-        object attached to this node.
+        """A reference to the :class:`.Space`, :class:`.Wire`, or :class:`.Joint` object
+        attached to this node.
 
         :getter: Returns a reference to the :class:`.Space`, :class:`.Wire`, or :class:`.Joint`
                 object attached to the node (read-only).
@@ -693,8 +707,7 @@ class OpticalNode(Node):
 
     @property
     def space(self):
-        """A reference to the :class:`.Space`
-        object attached to this node.
+        """A reference to the :class:`.Space` object attached to this node.
 
         :getter: Returns a reference to the :class:`.Space`
                  object attached to the node (read-only).
