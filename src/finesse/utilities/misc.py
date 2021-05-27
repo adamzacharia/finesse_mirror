@@ -6,9 +6,32 @@ import functools
 import re
 from itertools import tee
 from contextlib import contextmanager
-from functools import partial
+from functools import partial, reduce
 
 import numpy as np
+
+
+def reduce_getattr(obj, key: str, delimiter: str = "."):
+    """Applies a nested getattr with reduce to select an attribute of a nested object
+    within `obj`.
+
+    Parameters
+    ----------
+    obj : object
+        Object to search
+
+    key : str
+        Delimited string of attributes
+
+    delimiter : str, optional
+        Delimiter character of key
+
+    Returns
+    -------
+    Attribute of object
+    """
+    attrs = key.strip().split(delimiter)
+    return reduce(getattr, attrs, obj)
 
 
 def calltracker(func):

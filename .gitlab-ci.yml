@@ -84,23 +84,6 @@ build/manylinux/3.9:
 #     paths:
 #       - wheelhouse
 
-# Check the project builds with conda on Linux (currently no tests get run).
-build/linux/conda:
-  stage: build
-  image: igwn/base:conda
-  script:
-    - apt update
-    - apt install -y build-essential
-    # Create the environment using the definition file and store it locally so we can
-    # pass it to other jobs.
-    - conda env create -f environment.yml -p .finesse-env
-    - source activate ./.finesse-env  # Needs to be "source", not "conda".
-    - python --version
-    - pip install .
-    # Simply check it can be imported.
-    - python -c "import finesse"
-  allow_failure: true
-
 # A build with special flags set on Cython extensions to enable debugging.
 build/debug:
   stage: build

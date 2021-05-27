@@ -1,6 +1,4 @@
-"""
-Wire-type objects representing electrical connections between components.
-"""
+"""Wire-type objects representing electrical connections between components."""
 
 import logging
 import numpy as np
@@ -21,7 +19,8 @@ class WireWorkspace(ConnectorWorkspace):
 @float_parameter("delay", "Delay", validate="_check_delay", units="s")
 @borrows_nodes()
 class Wire(Connector):
-    """Represents a wire between two electrical components in the interferometer configuration.
+    """Represents a wire between two electrical components in the interferometer
+    configuration.
 
     Parameters
     ----------
@@ -84,8 +83,7 @@ class Wire(Connector):
         return value
 
     def connect(self, portA, portB):
-        """
-        Sets the ports of this `Wire`.
+        """Sets the ports of this `Wire`.
 
         Parameters
         ----------
@@ -95,19 +93,27 @@ class Wire(Connector):
         portB : :class:`.Port`, optional
             Port to connect
         """
-        if portA.nodes[0].direction == portB.nodes[0].direction:
-            raise Exception(
-                f"Can not connect two {portA.nodes[0].direction} nodes, {portA.nodes[0]} to {portB.nodes[0]}."
-            )
+        if len(portA.nodes) == len(portB.nodes) == 1:
+            nodeA = portA.nodes[0]
+            nodeB = portB.nodes[0]
+            if nodeA.direction == nodeB.direction:
+                raise Exception(
+                    f"Can not connect two {portA.nodes[0].direction} nodes, {portA.nodes[0]} to {portB.nodes[0]}."
+                )
+        else:
+            # Get unique output node from first port
+            nodeA = portA.get_unique_node(lambda node: not node.is_input)
+            # Get unique intput node from second port
+            nodeB = portB.get_unique_node(lambda node: node.is_input)
 
         # From the Wire's perspective the input and output
         # nodes are swapped around for its ports
-        if portA.nodes[0].direction == NodeDirection.INPUT:
-            self.p1._add_node("i", None, portB.o)
-            self.p2._add_node("o", None, portA.i)
+        if nodeA.direction == NodeDirection.INPUT:
+            self.p1._add_node("i", None, nodeB)
+            self.p2._add_node("o", None, nodeA)
         else:
-            self.p1._add_node("i", None, portA.o)
-            self.p2._add_node("o", None, portB.i)
+            self.p1._add_node("i", None, nodeA)
+            self.p2._add_node("o", None, nodeB)
 
         self._register_node_coupling("P1i_P2o", self.p1.i, self.p2.o)
 

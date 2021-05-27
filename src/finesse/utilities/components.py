@@ -121,7 +121,10 @@ def names_to_nodes(model, names, default_hints=()):
 
         if is_port:
             N = len(obj.nodes)
-            if "input" in hints:
+            if N == 1:
+                # select only single node from port
+                obj = obj.nodes[0]
+            elif "input" in hints:
                 is_input_node = tuple(_.is_input for _ in obj.nodes)
                 if is_input_node.count(True) == 1:
                     idx = is_input_node.index(True)
@@ -139,9 +142,6 @@ def names_to_nodes(model, names, default_hints=()):
                     raise ValueError(
                         f"Port {repr(obj)} does not have a single output node so you must specify which to use. It has \n{ os.linesep.join((repr(_) for _ in obj.nodes)) }"
                     )
-            elif N == 1:
-                # select only single node from port
-                obj = obj.nodes[0]
             else:
                 raise ValueError(
                     f"Port {repr(obj)} does not have a single node to select from, so you must specify which to use. It has: \n{ os.linesep.join((repr(_) for _ in obj.nodes)) }"

@@ -7,6 +7,7 @@ from finesse.components.mechanical import (
 from finesse.components.workspace import ConnectorWorkspace
 import importlib.resources as pkg_resources
 import numpy as np
+from finesse.utilities.misc import reduce_getattr
 
 TRIPLE_DATA = (
     None  # Global for storing the triple pendulum data so we don't keep reloading it
@@ -189,6 +190,11 @@ class LIGOQuadSuspension(Connector):
 
     def bode_plot(self, input_node, output_node, omega=None, Hz=True, **kwargs):
         import control
+
+        if isinstance(input_node, str):
+            input_node = reduce_getattr(self, input_node)
+        if isinstance(output_node, str):
+            output_node = reduce_getattr(self, output_node)
 
         i, o = self.input_output_indices(input_node, output_node)
         # Reduce numberof inputs/outputs in SS

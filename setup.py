@@ -228,7 +228,6 @@ REQUIRES = [
     "numpy",
     "scipy",
     "matplotlib",
-    "cython",
     "sympy",
     "networkx",
     "sly",
@@ -236,11 +235,13 @@ REQUIRES = [
     "click",
     "click-default-group",
     "tabulate",
-    "deprecated",
 ]
 
 EXTRAS = {
     "dev": [
+        # Building.
+        "cython",
+        # Documentation.
         "sphinx",
         "sphinx_rtd_theme",
         # Can't use latest sphinxcontrib-bibtex version due to a dependency incompatibility as of
@@ -252,21 +253,23 @@ EXTRAS = {
         "sphinxcontrib-programoutput",
         "jupyter-sphinx",
         "numpydoc",
+        "reslate",
+        # Testing.
         "pytest",
         "pytest-cov",
         # Can't use latest coverage version due to Cython bug as of 2020-11-26
         # (https://github.com/cython/cython/issues/3515).
         "coverage == 4.5.4",
+        "hypothesis",
         "pycobertura",
         "Faker",
+        # Linting.
         "black",
         "pre-commit",
         "pylint",
         "flake8",
         "flake8-bugbear",
         "doc8",
-        "hypothesis",
-        "reslate",
     ],
     "graphviz": ["pygraphviz",],
 }
