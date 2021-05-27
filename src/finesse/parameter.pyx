@@ -5,18 +5,16 @@ from enum import Enum
 from copy import deepcopy
 import logging
 import numbers
-import re
 import weakref
 from collections import namedtuple
 from finesse.element import ModelElement
 from finesse.exceptions import (
     ComponentNotConnected, ParameterLocked, ModelParameterSelfReferenceError
 )
-from finesse.symbols import FUNCTIONS, Symbol, Resolving
+from finesse.symbols import PYFUNCTION_MAP, Symbol, Resolving
 
 
 LOGGER = logging.getLogger(__name__)
-c_reference = re.compile(r"([a-zA-Z][a-zA-Z0-9_]*).([a-zA-Z][a-zA-Z0-9_]*)")
 
 
 # Allowed datatypes for parameters
@@ -342,13 +340,12 @@ cdef class Parameter:
         call time.
         """
         if self.state == ParameterState.Symbolic:
-            refs = {**self.component._model.elements, **FUNCTIONS}
+            refs = {**self.component._model.elements, **PYFUNCTION_MAP}
             sym_str = str(self.value)
             ARGS = []
             for i, arg in enumerate(args):
-                ARGS.append(arg.full_name.replace('.','__'))
-                sym_str = c_reference.sub(ARGS[-1], sym_str)
-
+                ARGS.append(arg.full_name.replace('.', '__'))
+                sym_str = sym_str.replace(arg.full_name, ARGS[-1])
             return eval(f"lambda {','.join(ARGS)}: {sym_str}", refs)
         else:
             # if len(args) > 0:
