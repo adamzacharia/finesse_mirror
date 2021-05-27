@@ -12,3 +12,5 @@ Higher-order spatial modes
     coupling
     accumulated_gouy_phase
     segemented_photodiodes
+    shifted_beam_calculation
+    shifted_beam_convergence
