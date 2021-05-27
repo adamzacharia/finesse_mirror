@@ -31,11 +31,11 @@ def test_no_trace_flag(isolated_cli, input_file):
     assert cli_result.exit_code == 0
 
 
-def test_parse_error(isolated_cli):
+def test_parse_error(isolated_cli, tmp_path):
     """Test that parsing errors appear in the output."""
-    with NamedTemporaryFile("r+") as fobj:
+    tmp_file = str(tmp_path / "kat.tmp")
+    with open(tmp_file, "w") as fobj:
         fobj.write("laser l1 __fake_param__=1")
-        fobj.flush()
-        cli_result = isolated_cli.invoke(run, [fobj.name, "--no-plot"])
-        assert "ERROR:" in sanitized_output(cli_result)
-        assert cli_result.exit_code > 0
+    cli_result = isolated_cli.invoke(run, [tmp_file, "--no-plot"])
+    assert "ERROR:" in sanitized_output(cli_result)
+    assert cli_result.exit_code > 0
