@@ -18,6 +18,14 @@ MAKE_LOP = lambda name, opfn: lambda self, other: Operation(name, opfn, self, ot
 MAKE_ROP = lambda name, opfn: lambda self, other: Operation(name, opfn, other, self)
 
 
+# Constants.
+# NOTE: The keys here are used by the parser to recognise constants in kat script.
+CONSTANTS = {
+    "pi": Constant(constants.PI, name="π"),
+    "c0": Constant(constants.C_LIGHT, name="c"),
+}
+
+
 # Supported operators.
 OPERATORS = {
     "__add__": MAKE_LOP("+", operator.add),
@@ -34,7 +42,37 @@ OPERATORS = {
     "__matmul__": MAKE_LOP("@", operator.matmul),
 }
 
-# Built-in functions.
+
+# Maps function names to actual functions called,
+# this is used for lambdifying symbolics as you
+# can't grab the underlying function from the lambdas
+# stored in FUNCTIONS below
+PYFUNCTION_MAP = {
+    "abs": operator.abs,
+    "neg": operator.neg,
+    "pos": operator.pos,
+    "conj": np.conj,
+    "real": np.real,
+    "imag": np.imag,
+    "exp": np.exp,
+    "sin": np.sin,
+    "arcsin": np.arcsin,
+    "cos": np.cos,
+    "arccos": np.arccos,
+    "tan": np.tan,
+    "arctan2": np.arctan2,
+    "sqrt": np.sqrt,
+    "radians": np.radians,
+    "degrees": np.degrees,
+    "deg2rad": np.deg2rad,
+    "rad2deg": np.rad2deg,
+    "linspace": np.linspace,
+    "logspace": np.logspace,
+    "geomspace": np.geomspace,
+}
+
+
+# Built-in symbolic functions.
 FUNCTIONS = {
     "abs": lambda x: Operation("abs", operator.abs, x),
     "neg": lambda x: Operation("neg", operator.neg, x),
@@ -59,6 +97,7 @@ FUNCTIONS = {
     "geomspace": lambda a, b, c: Operation("geomspace", np.geomspace, a, b, c),
 }
 
+
 op_repr = {
     operator.add: "({}+{})",
     operator.sub: "({}-{})",
@@ -70,7 +109,7 @@ op_repr = {
     operator.matmul: "({}@{})",
     operator.neg: "-{}",
     operator.pos: "+{}",
-    operator.abs: "|{}|",
+    operator.abs: "abs({})",
     np.conj: "conj({})",
     np.sqrt: "sqrt({})",
 }
@@ -399,13 +438,6 @@ class Constant(Symbol):
 
     def eval(self, **kwargs):
         return self.__value
-
-# Constants.
-# NOTE: The keys here are used by the parser to recognise constants in kat script.
-CONSTANTS = {
-    "pi": Constant(constants.PI, name="π"),
-    "c0": Constant(constants.C_LIGHT, name="c"),
-}
 
 
 class Resolving(Symbol):
