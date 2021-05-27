@@ -94,7 +94,7 @@ build/debug:
     - apt install -y libsuitesparse-dev
     - pip3 install -r requirements-build.txt
     # Install editable mode so in-place pyx files are picked up by coverage.
-    - pip3 install -e .
+    - pip3 install -e .[dev]
     # Build Cython extensions with coverage support.
     - python3 setup.py --coverage build_ext --force --inplace
     # Make a platform-specific wheel.
