@@ -33,9 +33,9 @@ def isolated_cli(cli):
 
 
 @pytest.fixture
-def input_file():
+def input_file(tmp_path):
     """A temporary file containing valid kat script."""
-    with NamedTemporaryFile("r+") as fobj:
+    tmpfile = tmp_path / "kat.tmp"
+    with open(tmpfile, "w") as fobj:
         fobj.write(SCRIPT)
-        fobj.flush()
-        yield fobj
+    yield str(tmpfile)
