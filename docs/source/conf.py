@@ -43,16 +43,16 @@ copyright = u"1999 to {} by {}".format(
 # )
 
 
-# import os, re
+import os, re
 # The full version, including alpha/beta/rc tags.
-# release = re.sub('^v', '', os.popen('git describe --tags').read().strip())
+release = re.sub('^v', '', os.popen('git describe --tags').read().strip())
 # The short X.Y version.
-# version = release
+version = release
 
 # The short X.Y version
-version = "3.0a1"
+#version = "3.0a1"
 # The full version, including alpha/beta/rc tags
-release = "3.0a1"
+#release = "3.0a1"
 
 # -- General configuration ---------------------------------------------------
 
