@@ -18,14 +18,6 @@ MAKE_LOP = lambda name, opfn: lambda self, other: Operation(name, opfn, self, ot
 MAKE_ROP = lambda name, opfn: lambda self, other: Operation(name, opfn, other, self)
 
 
-# Constants.
-# NOTE: The keys here are used by the parser to recognise constants in kat script.
-CONSTANTS = {
-    "pi": Constant(constants.PI, name="π"),
-    "c0": Constant(constants.C_LIGHT, name="c"),
-}
-
-
 # Supported operators.
 OPERATORS = {
     "__add__": MAKE_LOP("+", operator.add),
@@ -438,6 +430,14 @@ class Constant(Symbol):
 
     def eval(self, **kwargs):
         return self.__value
+
+
+# Constants.
+# NOTE: The keys here are used by the parser to recognise constants in kat script.
+CONSTANTS = {
+    "pi": Constant(constants.PI, name="π"),
+    "c0": Constant(constants.C_LIGHT, name="c"),
+}
 
 
 class Resolving(Symbol):
