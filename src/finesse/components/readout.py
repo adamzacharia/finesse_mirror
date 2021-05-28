@@ -338,7 +338,11 @@ class ReadoutRF(_Readout):
             * ws.sim.model_data.EPSILON0_C
             * np.exp(-1j * ws.values.phase * finesse.constants.DEG2RAD)
         )
-        # factorQ = 1j * factorI
+        factorQ = (
+            0.5
+            * ws.sim.model_data.EPSILON0_C
+            * np.exp(-1j * (ws.values.phase + 90) * finesse.constants.DEG2RAD)
+        )
         terms = defaultdict(list)
 
         for f1 in ws.sim.carrier.optical_frequencies.frequencies:
@@ -376,6 +380,25 @@ class ReadoutRF(_Readout):
                         )
                         terms[key].append(factorI.conjugate() * E2c)
 
+                    if ws.signal.connections.P1i_Q_idx >= 0:
+                        key = (
+                            ws.owner_id,
+                            ws.signal.connections.P1i_Q_idx,
+                            ws.sim.carrier.optical_frequencies.get_info(f2.index)[
+                                "audio_lower_index"
+                            ],
+                        )
+                        terms[key].append(factorQ * E1c)
+
+                        key = (
+                            ws.owner_id,
+                            ws.signal.connections.P1i_Q_idx,
+                            ws.sim.carrier.optical_frequencies.get_info(f1.index)[
+                                "audio_upper_index"
+                            ],
+                        )
+                        terms[key].append(factorQ.conjugate() * E2c)
+
                 if df == ws.values.f:
                     if ws.signal.connections.P1i_I_idx >= 0:
                         key = (
@@ -396,6 +419,26 @@ class ReadoutRF(_Readout):
                         )
 
                         terms[key].append(factorI * E2c)
+
+                    if ws.signal.connections.P1i_Q_idx >= 0:
+                        key = (
+                            ws.owner_id,
+                            ws.signal.connections.P1i_Q_idx,
+                            ws.sim.carrier.optical_frequencies.get_info(f2.index)[
+                                "audio_lower_index"
+                            ],
+                        )
+                        terms[key].append(factorQ.conjugate() * E1c)
+
+                        key = (
+                            ws.owner_id,
+                            ws.signal.connections.P1i_Q_idx,
+                            ws.sim.carrier.optical_frequencies.get_info(f1.index)[
+                                "audio_upper_index"
+                            ],
+                        )
+
+                        terms[key].append(factorQ * E2c)
 
         for key, values in terms.items():
             total = sum(values)
