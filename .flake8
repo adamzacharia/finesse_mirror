@@ -1,7 +1,5 @@
-[tool:pytest]
-
-testpaths =
-    tests
+# NOTE: hopefully this file can eventually be merged into pyproject.toml, if/once flake8
+# ever supports it.
 
 [flake8]
 
@@ -25,13 +23,3 @@ exclude =
     src/docs/source/conf.py
     build
     dist
-
-[doc8]
-
-# Documentation line length consistent with Black, and roughly maximum to avoid
-# horizontal scrollbars appearing in code/preformatted blocks.
-max-line-length = 88
-
-[coverage:run]
-
-plugins = Cython.Coverage

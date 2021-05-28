@@ -1,4 +1,5 @@
 """Setup file."""
+
 from setuptools import setup, find_packages
 import os
 import sys
@@ -7,8 +8,7 @@ from pathlib import Path
 from Cython.Build import build_ext, cythonize
 from Cython.Distutils import Extension
 
-SYS_NAME = platform.system()
-NUM_JOBS = int(os.getenv('CPU_COUNT', os.cpu_count()))
+NUM_JOBS = int(os.getenv("CPU_COUNT", os.cpu_count()))
 
 
 def get_conda_paths():
@@ -25,7 +25,7 @@ def get_conda_paths():
 class finesse_build_ext(build_ext):
     def initialize_options(self):
         super().initialize_options()
-        # default to parallel build
+        # Default to parallel building.
         self.parallel = NUM_JOBS
 
 
@@ -42,7 +42,6 @@ def make_extension(relpath, **kwargs):
 
         while trailing != "":
             names.append(trailing)
-
             leading, trailing = os.path.split(leading)
 
         names.reverse()
@@ -68,6 +67,7 @@ def make_extension(relpath, **kwargs):
         "cython_include_dirs": [],
         "cython_directives": [],
     }
+
     ### Setting up some global options that need to be passed ###
     ###                   to all extensions                   ###
 
@@ -128,8 +128,8 @@ def make_extension(relpath, **kwargs):
 
 
 def ext_modules():
-    # Argument pattern for extensions requiring OpenMP
-    if SYS_NAME == "Darwin":
+    # Argument pattern for extensions requiring OpenMP.
+    if platform.system() == "Darwin":
         open_mp_args = {
             "extra_compile_args": ["-Xpreprocessor", "-fopenmp"],
             "extra_link_args": ["-liomp5"],
@@ -137,17 +137,16 @@ def ext_modules():
     else:
         open_mp_args = {"extra_compile_args": "-fopenmp", "extra_link_args": "-fopenmp"}
 
-    # Argument pattern for extensions using KLU
+    # Argument pattern for extensions using KLU.
     cmatrix_args = {"libraries": "klu"}
 
-    # The argument patterns that get passed to all extensions
+    # The argument patterns that get passed to all extensions.
     default_ext_args = {}
 
     COVERAGE_MODE = "--coverage" in sys.argv
     if COVERAGE_MODE:
-        # If we're in coverage report mode, then add the trace
-        # macros to all extensions so that proper line tracing
-        # is performed
+        # If we're in coverage report mode, then add the trace macros to all extensions
+        # so that proper line tracing is performed.
         default_ext_args["define_macros"] = [
             ("CYTHON_TRACE", "1"),
             ("CYTHON_TRACE_NOGIL", "1"),
@@ -196,20 +195,18 @@ def ext_modules():
     # See https://cython.readthedocs.io/en/latest/src/userguide/source_files_and_compilation.html#compiler-directives
     # for in-depth details on the options for compiler directives
     compiler_directives = {
-        # Embeds call signature in docstring of Python visible functions
+        # Embeds call signature in docstring of Python visible functions.
         "embedsignature": True,
-        # No checks are performed on division by zero (for big perfomance boost)
+        # No checks are performed on division by zero (for big perfomance boost).
         "cdivision": True,
     }
 
-    # If coverage mode is set the ensure line tracing
-    # is switched on for all extensions
+    # If coverage mode is set the ensure line tracing is switched on for all extensions.
     if COVERAGE_MODE:
         compiler_directives["linetrace"] = True
         sys.argv.remove("--coverage")
 
-    # If debug mode is set then ensure profiling
-    # is switched on for all extensions
+    # If debug mode is set then ensure profiling is switched on for all extensions.
     DEBUG_MODE = "--debug" in sys.argv
     if DEBUG_MODE:
         compiler_directives["profile"] = True
@@ -217,8 +214,8 @@ def ext_modules():
 
     return cythonize(
         exts,
-        # Produces HTML files showing level of CPython interaction
-        # per-line of each Cython extension (.pyx) file
+        # Produces HTML files showing level of CPython interaction per-line of each
+        # Cython extension (.pyx) file.
         annotate=True,
         language_level=3,
         nthreads=NUM_JOBS,
@@ -243,7 +240,6 @@ REQUIREMENTS = [
     "click-default-group",
     "tabulate",
 ]
-SETUP_REQUIREMENTS = ["setuptools_scm", "numpy", "Cython"]
 EXTRA_REQUIREMENTS = {
     "dev": [
         # Documentation.
@@ -291,9 +287,10 @@ CLASSIFIERS = [
 def read(fname):
     return open(os.path.join(os.path.dirname(__file__), fname)).read()
 
+
 if __name__ == "__main__":
     setup(
-        # package descriptions
+        # Package description.
         name="finesse",
         description=("A simulation tool for modelling laser interferometers"),
         long_description=read("README.md"),
@@ -305,9 +302,9 @@ if __name__ == "__main__":
             "Documentation": "https://finesse.docs.ligo.org/finesse3",
             "Source Code": "https://git.ligo.org/finesse/finesse3",
         },
-        # versioning
+        # Versioning.
         use_scm_version={"write_to": "src/finesse/version.py"},
-        # packages and extensions
+        # Packages and extensions.
         packages=find_packages("src"),
         package_dir={"": "src"},
         ext_modules=ext_modules(),
@@ -320,15 +317,13 @@ if __name__ == "__main__":
                 "usr.ini.dist",  # Barebone user config file.
             ]
         },
-        # requirements
+        # Requirements. See pyproject.toml for build system requirements.
         python_requires=">=3.8",
         install_requires=REQUIREMENTS,
-        setup_requires=SETUP_REQUIREMENTS,
         extras_require=EXTRA_REQUIREMENTS,
-        # other
+        # Other.
         license="GPL",
         classifiers=CLASSIFIERS,
-        # CLI
         entry_points={
             "console_scripts": ["kat3 = finesse.__main__:cli"],
             "pygments.lexers": [
