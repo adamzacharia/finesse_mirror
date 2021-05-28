@@ -3,12 +3,14 @@ channels:
 - conda
 - msys2
 dependencies:
+  # NOTE: these are the dependencies required only to be able to build Finesse. The pip
+  # call below takes care of installing Python dependencies.
   - m2w64-gcc
   - m2w64-suitesparse
   - libpython
-  - numpy >= 1.11.0
-  - scipy >= 1.4.0
-  - matplotlib >= 3.0.0
+  - cython  # Needed to allow calls to `make` after installation.
   - pip
   - pip:
-    - -r requirements-dev.txt
+    # Can run arbitrary pip commands here; see e.g.
+    # https://stackoverflow.com/a/59056234/2251982.
+    - -e .[dev]
