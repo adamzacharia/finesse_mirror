@@ -1,6 +1,6 @@
-### NOTE See https://finesse.readthedocs.io/en/latest/developer/codeguide/requirements.html
+### NOTE See https://finesse.docs.ligo.org/finesse3/developer/codeguide/requirements.html
 
 # Core
 -r requirements.txt
 
-cython == 0.29.22
+cython == 0.29.23
