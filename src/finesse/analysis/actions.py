@@ -1306,19 +1306,19 @@ class OptimiseRFReadoutPhaseDC(Action):
         return memo
 
 
-class SensingMatrixDCSolution(BaseSolution):
-    """Sensing matrix DC solution.
+class SensingMatrixSolution(BaseSolution):
+    """Sensing matrix solution.
 
     The raw sensing matrix information can be accessed using the
-    `SensingMatrixDCSolution.out` member. This is a complex-valued array with dimensions
-    (DOFs, Readouts), which are accessible via `SensingMatrixDCSolution.dofs` and
-    `SensingMatrixDCSolution.readouts`.
+    `SensingMatrixSolution.out` member. This is a complex-valued array with dimensions
+    (DOFs, Readouts), which are accessible via `SensingMatrixSolution.dofs` and
+    `SensingMatrixSolution.readouts`.
 
-    A table can be printed using :meth:`.SensingMatrixDCSolution.display`.
+    A table can be printed using :meth:`.SensingMatrixSolution.display`.
 
-    Polar plot can be generated using :meth:`.SensingMatrixDCSolution.plot`
+    Polar plot can be generated using :meth:`.SensingMatrixSolution.plot`
 
-    Printing :class:`.SensingMatrixDCSolution` will show an ASCII table of the data.
+    Printing :class:`.SensingMatrixSolution` will show an ASCII table of the data.
     """
 
     def display(self, dofs=None, readouts=None, tablefmt="html", floatfmt=".2G"):
@@ -1486,7 +1486,7 @@ class SensingMatrixDC(Action):
         Nd = len(self.dofs)
         Nr = len(self.readouts)
 
-        sol = SensingMatrixDCSolution(self.name)
+        sol = SensingMatrixSolution(self.name)
         sol.dofs = self.dofs
         sol.readouts = self.readouts
         sol.Ivals = np.zeros((Nd, Nr, 2), dtype=float)
@@ -1514,6 +1514,60 @@ class SensingMatrixDC(Action):
 
     def _requests(self, model, memo, first=True):
         memo["changing_parameters"].extend((f"{_}.DC" for _ in self.dofs))
+        return memo
+
+
+class SensingMatrixAC(Action):
+    """Computes the sensing matrix elements for various degrees of freedom and readouts
+    that should be present in the model. The solution object for this action then
+    contains all the information on the sensing matrix. This can be plotted in polar
+    coordinates, displayed in a table, or directly accessed.
+
+    The sensing gain is computed by calculating the gradient of each readout
+    signal, which means it is a DC measurement. This will not include any
+    suspension or radiation pressure effects.
+
+    This action does not modify the states model.
+
+    Parameters
+    ----------
+    dofs : iterable[str]
+        String names of degrees of freedom
+    readouts : iterable[str]
+        String names of readouts
+    f : float
+        Frequency to measure sensing matrix at
+    """
+
+    def __init__(self, dofs, readouts, f=1e-3, name="sensing_matrix_ac"):
+        super().__init__(name)
+        self.dofs = dofs
+        self.readouts = readouts
+        self.f = f
+
+        self.nodes = []
+        self.nodes.extend([readout + ".I" for readout in self.readouts])
+        self.nodes.extend([readout + ".Q" for readout in self.readouts])
+
+    def _do(self, state):
+        sol = SensingMatrixSolution(self.name)
+        sol.dofs = self.dofs
+        sol.readouts = self.readouts
+
+        sol.freqresp = FrequencyResponse((self.f,), self.dofs, self.nodes)._do(state)
+
+        sol.out = np.zeros((len(self.dofs), len(self.readouts)), dtype=np.complex128)
+        for i, dof in enumerate(self.dofs):
+            for j, readout in enumerate(self.readouts):
+                sol.out[i, j] = np.real(sol.freqresp[dof, readout + ".I"])
+                sol.out[i, j] += 1j * np.real(sol.freqresp[dof, readout + ".Q"])
+
+        return sol
+
+    def _requests(self, model, memo, first=True):
+        memo["changing_parameters"].append("fsig.f")
+        memo["keep_nodes"].extend((dof, ("input",)) for dof in self.dofs)
+        memo["keep_nodes"].extend((node, ("output",)) for node in self.nodes)
         return memo
 
 
