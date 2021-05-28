@@ -224,54 +224,6 @@ def ext_modules():
     )
 
 
-# Dependencies for runtime, setup/build and optional extras.
-# NOTE: these should not pin versions unless there are incompatibilities with the latest
-# releases, in which case leave a comment as to why (see
-# https://finesse.readthedocs.io/en/latest/developer/codeguide/requirements.html).
-REQUIREMENTS = [
-    "numpy",
-    "scipy",
-    "matplotlib",
-    "sympy",
-    "networkx",
-    "sly",
-    "h5py",
-    "click",
-    "click-default-group",
-    "tabulate",
-]
-EXTRA_REQUIREMENTS = {
-    "dev": [
-        # Documentation.
-        "sphinx",
-        "sphinx_rtd_theme",
-        "sphinxcontrib-bibtex",
-        "sphinxcontrib-katex",
-        "sphinxcontrib-svg2pdfconverter",
-        "sphinxcontrib-programoutput",
-        "jupyter-sphinx",
-        "numpydoc",
-        "reslate",
-        # Testing.
-        "pytest",
-        "pytest-cov",
-        # Can't use latest coverage version due to Cython bug as of 2020-11-26
-        # (https://github.com/cython/cython/issues/3515).
-        "coverage == 4.5.4",
-        "Faker",
-        "hypothesis",
-        "pycobertura",
-        # Linting.
-        "black",
-        "pre-commit",
-        "pylint",
-        "flake8",
-        "flake8-bugbear",
-        "doc8",
-    ],
-    "graphviz": ["pygraphviz",],
-}
-
 CLASSIFIERS = [
     "Development Status :: 3 - Alpha",
     "Topic :: Scientific/Engineering :: Physics",
@@ -317,10 +269,57 @@ if __name__ == "__main__":
                 "usr.ini.dist",  # Barebone user config file.
             ]
         },
-        # Requirements. See pyproject.toml for build system requirements.
+        # Requirements. See pyproject.toml for build system requirements and
+        # https://finesse.docs.ligo.org/finesse3/developer/codeguide/requirements.html
+        # for more information.
         python_requires=">=3.8",
-        install_requires=REQUIREMENTS,
-        extras_require=EXTRA_REQUIREMENTS,
+        install_requires=[
+            # Pin these to specific packages so updates don't break Finesse in the wild.
+            # Periodically update these to newer versions where possible.
+            "numpy==1.20.3",
+            "scipy==1.6.3",
+            "matplotlib==3.4.2",
+            "networkx==2.5.1",
+            "sly==0.4",
+            "click==8.0.1",
+            "click-default-group==1.2.2",
+            "tabulate==0.8.9",
+            "control==0.9.0",
+            "sympy==1.8.0",
+        ],
+        extras_require={
+            # Development extras. These should not be pinned to specific versions so
+            # that we can continuously test the latest versions. One exception would be
+            # for when there are incompatibilities with new versions, in which case
+            # pin to a working version and leave a comment as to why.
+            "dev": [
+                # Testing.
+                "pytest",
+                "pytest-cov",
+                "coverage == 4.5.4",  # Cython incompatibility with newer versions: https://github.com/cython/cython/issues/3515
+                "Faker",
+                "hypothesis",
+                "pycobertura",
+                # Documentation.
+                "sphinx",
+                "sphinx_rtd_theme",
+                "sphinxcontrib-bibtex",
+                "sphinxcontrib-katex",
+                "sphinxcontrib-svg2pdfconverter",
+                "sphinxcontrib-programoutput",
+                "jupyter-sphinx",
+                "numpydoc",
+                "reslate",
+                # Linting.
+                "black",
+                "pre-commit",
+                "pylint",
+                "flake8",
+                "flake8-bugbear",
+                "doc8",
+            ],
+            "graphviz": ["pygraphviz"],
+        },
         # Other.
         license="GPL",
         classifiers=CLASSIFIERS,

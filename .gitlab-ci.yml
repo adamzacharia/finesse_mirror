@@ -81,6 +81,23 @@ build/manylinux/3.9:
 #     paths:
 #       - wheelhouse
 
+# Check the project builds with Conda on Linux, since it's a common way to develop
+# Finesse (currently no tests get run).
+build/linux/conda:
+  stage: build
+  image: igwn/base:conda
+  script:
+    - apt update
+    - apt install -y build-essential
+    # Create the environment using the definition file and store it locally so we can
+    # pass it to other jobs.
+    - conda env create -f environment.yml -p .finesse-env
+    - source activate ./.finesse-env  # Needs to be "source", not "conda".
+    - python --version
+    # Simply check it can be imported.
+    - python -c "import finesse"
+
+
 # A build with special flags set on Cython extensions to enable debugging.
 build/debug:
   stage: build
@@ -91,10 +108,8 @@ build/debug:
     - apt install -y libsuitesparse-dev
     # Install editable mode so in-place pyx files are picked up by coverage.
     - pip3 install -e .[dev]
-    # Build Cython extensions with coverage support.
-    - python3 setup.py --coverage build_ext --force --inplace
-    # Make a platform-specific wheel.
-    - python3 setup.py bdist_wheel -d wheelhouse
+    # Make a platform-specific wheel (with Cython coverage support)
+    - pip3 wheel . --no-deps -w wheelhouse --build-option --coverage --debug
   artifacts:
     paths:
       - wheelhouse
@@ -110,7 +125,7 @@ test/debian/3.8:
   image: python:3.8
   script:
     - pip3 install -r requirements-test.txt
-    - pip3 install wheelhouse/finesse-*-cp38-cp38-*.manylinux2014_x86_64.whl
+    - pip3 install -f wheelhouse finesse
     - pytest tests
 
 test/debian/3.9:
@@ -120,7 +135,7 @@ test/debian/3.9:
   image: python:3.9
   script:
     - pip3 install -r requirements-test.txt
-    - pip3 install wheelhouse/finesse-*-cp39-cp39-*.manylinux2014_x86_64.whl
+    - pip3 install -f wheelhouse finesse
     - pytest tests
 
 # test/macosx/3.8:
@@ -138,7 +153,7 @@ test/debian/3.9:
 #     - conda activate ./.finesse-env
 #     - python --version
 #     - pip install -r requirements-test.txt
-#     - pip install wheelhouse/finesse-*-cp38-cp38-macosx_10_9_x86_64.whl
+#     - pip install -f wheelhouse finesse
 #     - pytest tests
 
 # test/macosx/3.9:
@@ -156,7 +171,7 @@ test/debian/3.9:
 #     - conda activate ./.finesse-env
 #     - python --version
 #     - pip install -r requirements-test.txt
-#     - pip install wheelhouse/finesse-*-cp39-cp39-macosx_10_9_x86_64.whl
+#     - pip install -f wheelhouse finesse
 #     - pytest tests
 
 # Test coverage report generation. The report is used to show coverage details in merge
@@ -174,9 +189,9 @@ test/coverage:
     # Dependencies for running the tests. Cython is also required from the build
     # dependencies for use by the pytest Cython coverage plugin.
     - pip3 install -r requirements-test.txt
-    - pip3 install wheelhouse/finesse-*-cp39-cp39-linux_x86_64.whl
+    - pip3 install -f wheelhouse finesse
     # Run all tests and generate Cobertura XML formatted coverage report.
-    - pytest --cov=finesse --cov-config=setup.cfg --cov-report=xml tests
+    - pytest --cov=finesse --cov-config=pyproject.toml --cov-report=xml tests
     # Generate human readable coverage report.
     - pycobertura show coverage.xml  # Necessary so the GitLab CI regex picks up the total.
   coverage: '/^TOTAL\s+.*\s+(\d+\.?\d*)%/'  # Regex to allow GitLab to extract and display coverage.
@@ -197,7 +212,7 @@ docs/html:
   script:
     - pip install -r requirements-doc.txt
     # Sphinx autodoc needs to be able to import finesse and finesse_sphinx.
-    - pip install wheelhouse/finesse-*-cp39-cp39-*.manylinux2014_x86_64.whl
+    - pip install -f wheelhouse finesse
     - cd docs
     # Build HTML docs in single process mode. Can go back to "make html" when the
     # EOFError is fixed in Sphinx. See #270.
@@ -229,7 +244,7 @@ docs/pdf:
     - apt install -y texlive-latex-base librsvg2-bin xindy
     - pip install -r requirements-doc.txt
     # Sphinx autodoc needs to be able to import finesse and finesse_sphinx.
-    - pip install wheelhouse/finesse-*-cp39-cp39-*.manylinux2014_x86_64.whl
+    - pip install -f wheelhouse finesse
     - cd docs
     - make latexpdf
     - cd ..

@@ -1,5 +1,5 @@
-# Requirements for running tests
-### NOTE See https://finesse.docs.ligo.org/finesse3/developer/codeguide/requirements.html
+# Requirements for test runners.
+# See https://finesse.docs.ligo.org/finesse3/developer/codeguide/requirements.html.
 
 pytest
 pytest-cov

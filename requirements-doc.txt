@@ -1,5 +1,5 @@
-# Requirements for building documentation
-### NOTE See https://finesse.docs.ligo.org/finesse3/developer/codeguide/requirements.html
+# Requirements for building documentation.
+# See https://finesse.docs.ligo.org/finesse3/developer/codeguide/requirements.html.
 
 sphinx
 sphinx_rtd_theme
