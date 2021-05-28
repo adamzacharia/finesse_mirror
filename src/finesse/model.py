@@ -182,34 +182,36 @@ class Model:
     """
 
     def __init__(self):
-        # graph storage
+        # The model graph.
         self.__network = nx.DiGraph()
-        # need to store optical network separately for tracing correct
-        # paths through optical-optical couplings only
+        # The optical graph. We need to store optical network separately for tracing
+        # correct paths through optical-optical couplings only.
         self.__opt_net_view = nx.subgraph_view(
             self.__network,
             filter_edge=lambda i, o: self.__network[i][o]["coupling_type"]
             == CouplingType.OPTICAL_TO_OPTICAL,
         )
+        # The syntax used to build the model, if parsed from KatScript.
+        self.syntax_graph = None
         self.__is_built = False
-        # Some simple Events that occur within the model that elements
-        # can register themselves with
-        self._on_pre_build = Event()  # Called just before a simulation is built
-        self._on_unbuild = Event()  # Called after unbuild() has been completed
+        # Some simple events that occur within the model that elements can register
+        # themselves with.
+        self._on_pre_build = Event()  # Called just before a simulation is built.
+        self._on_unbuild = Event()  # Called after unbuild() has been completed.
 
-        # components and detectors
+        # Components and detectors.
         self.__cavities = OrderedDict()
         self.__components = OrderedDict()
         self.__detectors = OrderedDict()
         self.__locks = OrderedDict()
 
-        # frequency storage
+        # Frequency storage.
         self.__frequencies = set()
         self.__frequency_change_callbacks = []
         self.__freq_map = None
         self._frequency_generators = []
 
-        # HOM related attributes
+        # Higher order mode related attributes.
         self.__homs = np.zeros(1, dtype=(np.intc, 2))  # [(0, 0)]
         self.__spatial_type = SpatialType.PLANE
         self.__mode_setting = {}
@@ -220,7 +222,7 @@ class Model:
             ZERO_K00=True, ZERO_TEM00_GOUY=True, V2_TRANSMISSION_PHASE=True
         )
 
-        # beam tracing attributes
+        # Beam tracing attributes.
         self.__trace_forest = ctracer.TraceForest(self)
         self._rebuild_trace_forest = True
         self.__gauss_commands = {}
@@ -234,27 +236,31 @@ class Model:
             "symmetric": True,
         }
         self.__sim_trace_config = self.__default_sim_trace_config.copy()
-        self.__analysis = None  # the root action
+
+        # The root action.
+        self.__analysis = None
         self.__inmtx_dc = InputMatrix(self)
         self.yaxis = None
 
-        # constants
+        # Constants.
         config_consts = config_instance()["constants"]
         self.__lambda0 = config_consts.getfloat("lambda0")
-        # Arbitrary factor epsilon, for conversion between e.g. mechanical
-        # motion and modulation at a mirror's surface.
+        # Arbitrary factor epsilon, for conversion between e.g. mechanical motion and
+        # modulation at a mirror's surface.
         self.__epsilon = self.__lambda0 / (2 * np.pi)
-        # ratio of epsilon_0/c, used in converting
-        # between power and optical fields. Typically
-        # use just renormalise and use 1, putting
-        # optical fields in units of sqrt{W}
+        # Ratio of epsilon_0/c, used in converting between power and optical fields.
+        # Typically use just renormalise and use 1, putting optical fields in units of
+        # sqrt{W}.
         self._EPSILON0_C = 1
         self._UNIT_VACUUM = 1
         self._x_scale = config_consts.getfloat("x_scale")
-        self.force_refill = False
-        self.__elements = OrderedDict()  # list of all model elements
 
-        # signal element
+        self.force_refill = False
+
+        # List of all model elements.
+        self.__elements = OrderedDict()
+
+        # Models always have a signal element.
         self.add(Fsig("fsig", None))
 
         self._freeze()
@@ -393,6 +399,18 @@ class Model:
         del new.after_deepcopy  # cleanup as this shouldn't be kept
 
         return new
+
+    def sort_elements(self, key):
+        """Sort the order of the elements in the model, as used for plotting etc.
+
+        Parameters
+        ----------
+        key : callable
+            Specifies a function that takes a single argument - a tuple containing the
+            element name and object - and returns a comparison key.
+        """
+        LOGGER.debug("sorting model elements")
+        self.__elements = dict(sorted(self.__elements.items(), key=key))
 
     @property
     def input_matrix_dc(self):
