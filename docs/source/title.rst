@@ -7,7 +7,7 @@
 ----
 
 .. note:: This is the documentation for |Finesse| 3, which is in a
-        pre-alpha stage of development. You can find the documentaton, executables and code
+        alpha stage of development. You can find the documentation, executables and code
         for the stable |Finesse| 2 at `<http://www.gwoptics.org/finesse>`_.
 
 Overview

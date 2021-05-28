@@ -429,6 +429,9 @@ class KatDomain(Domain):
             (name, signature, instruction.description, self.env.docname, anchor, 0)
         )
 
+    def merge_domaindata(self, docnames, otherdata):
+        self.data["instructions"].extend(otherdata["instructions"])
+
 
 def setup(app):
     app.add_config_value(
