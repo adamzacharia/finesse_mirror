@@ -145,6 +145,20 @@ def freq_resp_noxaxis_fp_cavity(fp_cavity_model):
 
 
 @pytest.fixture
+def freq_resp_noxaxis_fp_cavity_detuned(fp_cavity_model):
+    base = fp_cavity_model
+    base.ETMX.phi = 1
+    base.fsig.f = 1e-3
+
+    sol = Series(
+        FrequencyResponse((base.fsig.f,), "DARM", ["REFL9.I", "REFL9.Q"], name="tf"),
+        Xaxis("DARM.DC", "lin", -1e-8, 1e-8, 1, relative=True),
+        Noxaxis(),
+    ).run(base)
+    return sol, base
+
+
+@pytest.fixture
 def compute_fp_cavity_readout_pd1_slope_I(freq_resp_noxaxis_fp_cavity):
     sol, base = freq_resp_noxaxis_fp_cavity
     k = 2 * np.pi / base.lambda0
@@ -154,11 +168,6 @@ def compute_fp_cavity_readout_pd1_slope_I(freq_resp_noxaxis_fp_cavity):
     x = sol["xaxis"].x1
     # convert degree sweep into meters
     slope = np.gradient(error, x[1] - x[0]).mean() * (k * np.rad2deg(1))  # W/m
-
-    # print("pd1:       ", TF_gain1.real)  # units W/m
-    # print("readout:   ", TF_gain.real)  # units W/m
-    # print("dif errsig:", slope.real)
-
     return TF_gain1.real, TF_gain.real, slope.real
 
 
@@ -172,11 +181,32 @@ def compute_fp_cavity_readout_pd1_slope_Q(freq_resp_noxaxis_fp_cavity):
     x = sol["xaxis"].x1
     # convert degree sweep into meters
     slope = np.gradient(error, x[1] - x[0]).mean() * (k * np.rad2deg(1))  # W/m
+    return TF_gain1.real, TF_gain.real, slope.real
 
-    # print("pd1:       ", TF_gain1.real)  # units W/m
-    # print("readout:   ", TF_gain.real)  # units W/m
-    # print("dif errsig:", slope.real)
 
+@pytest.fixture
+def compute_fp_cavity_detuned_readout_pd1_slope_I(freq_resp_noxaxis_fp_cavity_detuned):
+    sol, base = freq_resp_noxaxis_fp_cavity_detuned
+    k = 2 * np.pi / base.lambda0
+    TF_gain1 = sol["noxaxis"]["TF_I"]
+    TF_gain = sol["tf"]["REFL9.I"].squeeze()
+    error = sol["xaxis"]["REFL9_I"]
+    x = sol["xaxis"].x1
+    # convert degree sweep into meters
+    slope = np.gradient(error, x[1] - x[0]).mean() * (k * np.rad2deg(1))  # W/m
+    return TF_gain1.real, TF_gain.real, slope.real
+
+
+@pytest.fixture
+def compute_fp_cavity_detuned_readout_pd1_slope_Q(freq_resp_noxaxis_fp_cavity_detuned):
+    sol, base = freq_resp_noxaxis_fp_cavity_detuned
+    k = 2 * np.pi / base.lambda0
+    TF_gain1 = sol["noxaxis"]["TF_Q"]
+    TF_gain = sol["tf"]["REFL9.Q"].squeeze()
+    error = sol["xaxis"]["REFL9_Q"]
+    x = sol["xaxis"].x1
+    # convert degree sweep into meters
+    slope = np.gradient(error, x[1] - x[0]).mean() * (k * np.rad2deg(1))  # W/m
     return TF_gain1.real, TF_gain.real, slope.real
 
 
@@ -197,37 +227,19 @@ def test_Q_signal_slope(compute_fp_cavity_readout_pd1_slope_Q):
     )  # Readout and pd1 should agree exactly
 
 
-@pytest.fixture
-def compute_detuned_fp_cavity_readout_pd1_slope(fp_cavity_model):
-    base = fp_cavity_model
-    base.ETMX.phi = 1
-    base.fsig.f = 1e-3
-
-    sol = Series(
-        FrequencyResponse((base.fsig.f,), "DARM", "REFL9.I", name="tf"),
-        Xaxis("DARM.DC", "lin", -1e-8, 1e-8, 1, relative=True),
-        Noxaxis(),
-    ).run(base)
-
-    k = 2 * np.pi / base.lambda0
-    TF_gain1 = sol["noxaxis"]["TF_I"]
-    TF_gain = sol["tf"].out.squeeze()
-    error = sol["xaxis"]["REFL9_I"]
-    x = sol["xaxis"].x1
-    # convert degree sweep into meters
-    slope = np.gradient(error, x[1] - x[0]).mean() * (k * np.rad2deg(1))  # W/m
-
-    print("pd1:       ", TF_gain1.real)  # units W/m
-    print("readout:   ", TF_gain.real)  # units W/m
-    print("dif errsig:", slope.real)
-
-    return TF_gain1.real, TF_gain.real, slope.real
+def test_detuned_I_signal_slope(compute_fp_cavity_detuned_readout_pd1_slope_I):
+    pd1, readout, slope = compute_fp_cavity_detuned_readout_pd1_slope_I
+    # No reference in the detuned case for Q
+    assert abs(readout - slope) / abs(slope) < 1e-6
+    assert abs(pd1 - slope) / abs(slope) < 1e-6
+    assert (
+        abs(pd1 - readout) / abs(readout) < 1e-14
+    )  # Readout and pd1 should agree exactly
 
 
-def test_error_detuned(compute_detuned_fp_cavity_readout_pd1_slope):
-    pd1, readout, slope = compute_detuned_fp_cavity_readout_pd1_slope
-
-    # No reference in the detuned case, just check that the 3 methods all agree
+def test_detuned_Q_signal_slope(compute_fp_cavity_detuned_readout_pd1_slope_Q):
+    pd1, readout, slope = compute_fp_cavity_detuned_readout_pd1_slope_Q
+    # No reference in the detuned case for Q
     assert abs(readout - slope) / abs(slope) < 1e-6
     assert abs(pd1 - slope) / abs(slope) < 1e-6
     assert (
