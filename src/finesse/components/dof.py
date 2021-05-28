@@ -116,9 +116,7 @@ class DegreeOfFreedom(Connector):
             ws.signal.add_fill_function(self.__fill, False)
             ws.drives = self.drives
             ws.amplitudes = np.array(self.amplitudes)
-            for i, drive in enumerate(self.drives):
-                if drive.AC.type == NodeType.MECHANICAL:
-                    ws.amplitudes[i] /= sim.model_data.x_scale
+
             return ws
         else:
             return None
@@ -132,8 +130,15 @@ class DegreeOfFreedom(Connector):
                 # All connections are just their amplitude value
                 # assumes no HOM couplings or anything between elec
                 # and mechanical nodes
-                mat_views[0][:] = ws.amplitudes[idx]
+                if ws.drives[idx].AC.type == NodeType.MECHANICAL:
+                    mat_views[0][:] = ws.amplitudes[idx] / ws.sim.model_data.x_scale
+                else:
+                    mat_views[0][:] = ws.amplitudes[idx]
+
             # fill drives to AC output node
             mat_views = getattr(ws.signal.connections, "out" + str(idx) + "_AC")
             if mat_views:
-                mat_views[0][:] = ws.amplitudes[idx]
+                if ws.drives[idx].AC.type == NodeType.MECHANICAL:
+                    mat_views[0][:] = ws.amplitudes[idx] * ws.sim.model_data.x_scale
+                else:
+                    mat_views[0][:] = ws.amplitudes[idx]
