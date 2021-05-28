@@ -291,49 +291,49 @@ CLASSIFIERS = [
 def read(fname):
     return open(os.path.join(os.path.dirname(__file__), fname)).read()
 
-
-setup(
-    # package descriptions
-    name="finesse",
-    description=("A simulation tool for modelling laser interferometers"),
-    long_description=read("README.md"),
-    long_description_content_type="text/markdown",
-    url="https://www.gwoptics.org/finesse",
-    author_email="finesse-support@nikhef.nl",
-    project_urls={
-        "Bug Tracker": "https://git.ligo.org/finesse/finesse3/issues",
-        "Documentation": "https://finesse.docs.ligo.org/finesse3",
-        "Source Code": "https://git.ligo.org/finesse/finesse3",
-    },
-    # versioning
-    use_scm_version={"write_to": "src/finesse/version.py"},
-    # packages and extensions
-    packages=find_packages("src"),
-    package_dir={"": "src"},
-    ext_modules=ext_modules(),
-    cmdclass={"build_ext": finesse_build_ext},
-    zip_safe=False,
-    package_data={
-        "finesse": [
-            "plotting/style/*.mplstyle",
-            "finesse.ini",  # Base config file.
-            "usr.ini.dist",  # Barebone user config file.
-        ]
-    },
-    # requirements
-    python_requires=">=3.8",
-    install_requires=REQUIREMENTS,
-    setup_requires=SETUP_REQUIREMENTS,
-    extras_require=EXTRA_REQUIREMENTS,
-    # other
-    license="GPL",
-    classifiers=CLASSIFIERS,
-    # CLI
-    entry_points={
-        "console_scripts": ["kat3 = finesse.__main__:cli"],
-        "pygments.lexers": [
-            "KatScript = finesse.script.highlighter:KatScriptPygmentsLexer",
-            "KatScriptInPython = finesse.script.highlighter:KatScriptSubstringPygmentsLexer",
-        ],
-    },
-)
+if __name__ == "__main__":
+    setup(
+        # package descriptions
+        name="finesse",
+        description=("A simulation tool for modelling laser interferometers"),
+        long_description=read("README.md"),
+        long_description_content_type="text/markdown",
+        url="https://www.gwoptics.org/finesse",
+        author_email="finesse-support@nikhef.nl",
+        project_urls={
+            "Bug Tracker": "https://git.ligo.org/finesse/finesse3/issues",
+            "Documentation": "https://finesse.docs.ligo.org/finesse3",
+            "Source Code": "https://git.ligo.org/finesse/finesse3",
+        },
+        # versioning
+        use_scm_version={"write_to": "src/finesse/version.py"},
+        # packages and extensions
+        packages=find_packages("src"),
+        package_dir={"": "src"},
+        ext_modules=ext_modules(),
+        cmdclass={"build_ext": finesse_build_ext},
+        zip_safe=False,
+        package_data={
+            "finesse": [
+                "plotting/style/*.mplstyle",
+                "finesse.ini",  # Base config file.
+                "usr.ini.dist",  # Barebone user config file.
+            ]
+        },
+        # requirements
+        python_requires=">=3.8",
+        install_requires=REQUIREMENTS,
+        setup_requires=SETUP_REQUIREMENTS,
+        extras_require=EXTRA_REQUIREMENTS,
+        # other
+        license="GPL",
+        classifiers=CLASSIFIERS,
+        # CLI
+        entry_points={
+            "console_scripts": ["kat3 = finesse.__main__:cli"],
+            "pygments.lexers": [
+                "KatScript = finesse.script.highlighter:KatScriptPygmentsLexer",
+                "KatScriptInPython = finesse.script.highlighter:KatScriptSubstringPygmentsLexer",
+            ],
+        },
+    )
