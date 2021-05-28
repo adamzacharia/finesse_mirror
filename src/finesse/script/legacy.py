@@ -1101,7 +1101,8 @@ class KatParser:
             has = hasattr(item[1], "_legacy_script_line_number")
             return (not has, item[1]._legacy_script_line_number if has else None)
 
-        model._Model__elements = dict(sorted(model.elements.items(), key=sort))
+        model.sort_elements(key=sort)
+
         for el in model.elements.values():
             if hasattr(el, "_legacy_script_line_number"):
                 del el._legacy_script_line_number
