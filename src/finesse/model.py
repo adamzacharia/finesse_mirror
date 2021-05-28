@@ -400,6 +400,18 @@ class Model:
 
         return new
 
+    def sort_elements(self, key):
+        """Sort the order of the elements in the model, as used for plotting etc.
+
+        Parameters
+        ----------
+        key : callable
+            Specifies a function that takes a single argument - a tuple containing the
+            element name and object - and returns a comparison key.
+        """
+        LOGGER.debug("sorting model elements")
+        self.__elements = dict(sorted(self.__elements.items(), key=key))
+
     @property
     def input_matrix_dc(self):
         """The DC input matrix is used to relate degrees of freedoms and readouts within
