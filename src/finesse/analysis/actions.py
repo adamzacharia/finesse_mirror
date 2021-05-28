@@ -1827,10 +1827,14 @@ class NoiseProjectionSolution(BaseSolution):
         total = np.sqrt((self.out[output_node] ** 2).sum(1))
         rng = lower * total.min(), upper * total.max()
         noises_to_plot = np.any(self.out[output_node] > rng[0], 0)
-        ax.loglog(self.f, self.out[output_node][:, noises_to_plot])
-        ax.loglog(self.f, total, c="k", ls="-.", lw=2)
-        ax.legend((*np.array(self.noises)[noises_to_plot], "Total"))
-        ax.set_ylim(*rng)
+        if any(noises_to_plot):
+            ax.loglog(self.f, self.out[output_node][:, noises_to_plot])
+            ax.loglog(self.f, total, c="k", ls="-.", lw=2)
+            ax.legend((*np.array(self.noises)[noises_to_plot], "Total"))
+            ax.set_ylim(*rng)
+        else:
+            LOGGER.warn("No noise data to plot in this solution")
+
         ax.set_ylabel(
             f"ASD [{output_node if not self.scaling else self.scaling}/$\\sqrt{{\\mathrm{{Hz}}}}$]"
         )
