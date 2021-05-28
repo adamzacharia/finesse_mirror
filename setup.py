@@ -224,9 +224,11 @@ def ext_modules():
     )
 
 
-### NOTE See https://finesse.readthedocs.io/en/latest/developer/codeguide/requirements.html
-
-REQUIRES = [
+# Dependencies for runtime, setup/build and optional extras.
+# NOTE: these should not pin versions unless there are incompatibilities with the latest
+# releases, in which case leave a comment as to why (see
+# https://finesse.readthedocs.io/en/latest/developer/codeguide/requirements.html).
+REQUIREMENTS = [
     "numpy",
     "scipy",
     "matplotlib",
@@ -238,11 +240,9 @@ REQUIRES = [
     "click-default-group",
     "tabulate",
 ]
-
-EXTRAS = {
+SETUP_REQUIREMENTS = ["setuptools_scm", "numpy", "Cython"]
+EXTRA_REQUIREMENTS = {
     "dev": [
-        # Building.
-        "cython",
         # Documentation.
         "sphinx",
         "sphinx_rtd_theme",
@@ -358,9 +358,9 @@ setup(
     },
     # requirements
     python_requires=">=3.8",
-    install_requires=REQUIRES,
-    setup_requires=["setuptools_scm", "numpy"],
-    extras_require=EXTRAS,
+    install_requires=REQUIREMENTS,
+    setup_requires=SETUP_REQUIREMENTS,
+    extras_require=EXTRA_REQUIREMENTS,
     # other
     license="GPL",
     classifiers=CLASSIFIERS,

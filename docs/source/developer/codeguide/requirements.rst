@@ -115,11 +115,14 @@ removing the package.
 
 3. Remove the line containing the package name from the relevant requirements file.
 
-4. Delete the line containing the package name from
+4. Delete the line containing the package name from one of the following data structures
+   in ``setup.py``:
 
-   a. the ``REQUIRES`` list in ``setup.py`` if it is a core package required to run
-      |Finesse| OR
-   b. the ``EXTRAS`` dict in ``setup.py`` if it is any other type of package.
+   a. ``REQUIREMENTS`` if it is a core package required to run |Finesse|,
+   b. ``SETUP_REQUIREMENTS`` if it is a requirement only to build or install |Finesse|,
+      OR
+   c. ``EXTRA_REQUIREMENTS`` if it is an optional extra that should not be installed by
+      default.
 
 5. Verify that the test suites pass with the package removed from your local machine -
    see :ref:`testing` - before attempting to merge the changes.
