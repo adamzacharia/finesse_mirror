@@ -1,6 +1,6 @@
-### NOTE See https://finesse.readthedocs.io/en/latest/developer/codeguide/requirements.html
+### NOTE See https://finesse.docs.ligo.org/finesse3/developer/codeguide/requirements.html
 
-numpy >= 1.20.0 #1.19 causes a seg fault, 1.20 is not available on conda so we must specify it here, see #306
+numpy >= 1.20.0 # 1.19 causes a segfault, 1.20 is not available on conda so we must specify it here, see #306
 scipy >= 1.4.0
 matplotlib >= 3.0.0
 networkx >= 2.4
