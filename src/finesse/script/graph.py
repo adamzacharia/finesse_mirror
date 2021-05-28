@@ -148,6 +148,8 @@ class KatGraph(nx.DiGraph):
         )
 
     def argument_node_order(self, node):
+        """Get the `order` attribute of the edge linking argument `node` to its
+        parent."""
         edges = self.out_edges_by_edge_type(node, KatEdgeType.ARGUMENT, data="order")
         if (nedges := len(edges)) != 1:
             raise RuntimeError(f"expected 1 argument edge, got {nedges}")
@@ -166,6 +168,14 @@ class KatGraph(nx.DiGraph):
         for dependent_node, data in nodes:
             if key(dependent_node, data):
                 yield dependent_node
+
+    def dependent_arguments_edge_data(self, parent, data):
+        """Get mapping of dependent argument nodes to the value of the `data` attribute
+        on the edge connecting them to `parent`."""
+        edges_and_data = self.in_edges_by_edge_type(
+            parent, KatEdgeType.ARGUMENT, data=data
+        )
+        return {target: d for target, _, d in edges_and_data}
 
     def is_independent(self, node):
         """Check if the node has no external dependencies.

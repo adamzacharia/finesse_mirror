@@ -130,7 +130,7 @@ class KatCompiler:
         self.build_graph = None
         self._parser = None
         self._parameter_dependencies = None
-        self._current_script_branch = None
+        self._branch_root = None
 
     @property
     def script(self):
@@ -156,7 +156,7 @@ class KatCompiler:
         """
         return self.compile_file(StringIO(string), **kwargs)
 
-    def compile_file(self, fobj, model=None, resolve=True, build=True, order=None):
+    def compile_file(self, fobj, model=None, resolve=True, build=True):
         """Compile the contents of the specified file.
 
         Parameters
@@ -178,14 +178,6 @@ class KatCompiler:
             Build the parsed script. If False, no Finesse objects will be added to the
             model and nothing will be returned. Defaults to True.
 
-        order : :class:`int`, optional
-            The sequence number for this compilation call. This indicates the relative
-            order of the script read from `fobj` with respect to other calls, and is
-            used to determine the order in which to generate script originating from
-            different calls to this method when a :class:`.Model` is unparsed. Defaults
-            to None, which indicates that the next unused sequence number should be
-            used (starting from 0).
-
         Returns
         -------
         :class:`.Model` or None
@@ -203,21 +195,30 @@ class KatCompiler:
         self.build_graph = None
         self._parameter_dependencies = []
 
-        if order is None:
-            # FIXME: automatically determine the next available sequence number.
-            order = 0
-        assert order >= 0
+        # Detect the current sequence number. This is the next highest unused order
+        # number for branches from the existing syntax graph's root, and indicates the
+        # sequence that this compilation call occurred in the model. This allows the
+        # original parse order to be retained when KatScript is regenerated from a
+        # model, even if the model was built using multple parses.
+        try:
+            root_argument_sequences = model.syntax_graph.dependent_arguments_edge_data(
+                ROOT_NODE_NAME, "order"
+            )
+            sequence = next(reversed(sorted(root_argument_sequences.values()))) + 1
+        except (AttributeError, StopIteration):
+            # Either the model doesn't have a syntax graph yet, or it's empty.
+            sequence = 0
 
         # This is the branch we'll add all parsed nodes to.
-        self._current_script_branch = self.script_root_node(order)
+        self._branch_root = self.script_root_node(sequence)
 
         # Add the root node and the script as a branch from the root note.
         self.graph.add_node(ROOT_NODE_NAME, type=KatNodeType.GRAPH_ROOT)
         self.graph.add_edge(
-            self._current_script_branch,
+            self._branch_root,
             ROOT_NODE_NAME,
             type=KatEdgeType.ARGUMENT,
-            order=order,
+            order=sequence,
         )
 
         try:
@@ -226,7 +227,7 @@ class KatCompiler:
             # There was a syntax error. Try to improve the error message using the spec.
             self._reraise_parser_error_in_spec_context(e)
 
-        self._fill(script, self._current_script_branch)
+        self._fill(script, self._branch_root)
 
         # At this stage there shouldn't be any dependencies between branches.
         assert self.graph.is_tree()
@@ -235,7 +236,16 @@ class KatCompiler:
             self._resolve()
 
             if build:
-                return self._build(self._current_script_branch, model)
+                model = self._build(self._branch_root, model)
+
+                # Merge the compiled syntax graph into the model.
+                if model.syntax_graph is None:
+                    model.syntax_graph = self.graph
+                else:
+                    LOGGER.debug("merging compiled syntax into existing syntax graph")
+                    model.syntax_graph.update(self.graph)
+
+                return model
 
     def script_root_node(self, order):
         """The root branch node for the script parsed in sequence `order`."""
@@ -402,7 +412,7 @@ class KatCompiler:
         analyses = []
 
         root_directive_nodes = self.graph.dependent_argument_nodes(
-            self._current_script_branch, data=True
+            self._branch_root, data=True
         )
 
         for node, data in root_directive_nodes:
@@ -500,7 +510,7 @@ class KatCompiler:
             # model prior to parsing.
             try:
                 target_directive_path = self.graph.param_target_element_path(
-                    source_token.value, self._current_script_branch
+                    source_token.value, self._branch_root
                 )
             except ValueError:
                 LOGGER.debug(
@@ -516,7 +526,7 @@ class KatCompiler:
 
         # Create graph with just the root directives (use a copy because it may be
         # modified during compilation).
-        self.build_graph = self.graph.directive_graph(self._current_script_branch)
+        self.build_graph = self.graph.directive_graph(self._branch_root)
 
         def node_build_order(source_graph):
             """Compute node topological order, or throw a cycle error."""
@@ -585,7 +595,7 @@ class KatCompiler:
 
         # Reorder the root edges topologically.
         root_edges = self.graph.in_edges_by_edge_type(
-            self._current_script_branch, KatEdgeType.ARGUMENT
+            self._branch_root, KatEdgeType.ARGUMENT
         )
         for source, target in root_edges:
             index = final_build_order.index(source)
@@ -608,9 +618,7 @@ class KatCompiler:
             value = model.reduce_get_attr(target)
             LOGGER.debug(f"parameter {node} targets {target} by value")
         elif nodetype == KatNodeType.PARAMETER_REFERENCE:
-            source_directive_path = self.graph.branch_base(
-                node, self._current_script_branch
-            )
+            source_directive_path = self.graph.branch_base(node, self._branch_root)
 
             if self.graph.has_edge(source_directive_path, node):
                 # This is a reference to another parameter in the same element. Throw an
@@ -724,14 +732,14 @@ class KatCompiler:
                 LOGGER.debug("creating new model")
                 model = Model()
             else:
-                LOGGER.debug(f"building into existing model {model!r}")
+                LOGGER.debug(f"compiling into existing model {repr(model)}")
 
             for argument_node in self.graph.sorted_dependent_argument_nodes(node):
                 item = self._build(argument_node, model)
                 directive = self.graph.nodes[argument_node]["token"].value
                 adapter = self._directive_adapter(directive)
 
-                LOGGER.debug(f"applying {item!r} to {model!r}")
+                LOGGER.debug(f"applying {repr(item)} ({argument_node}) to model")
                 try:
                     adapter.apply(model, item)
                 except Exception as e:
@@ -752,7 +760,7 @@ class KatCompiler:
                     self.graph.filter_dependent_nodes(
                         argument_node,
                         key=lambda refnode, _: self.graph.branch_base(
-                            refnode, self._current_script_branch
+                            refnode, self._branch_root
                         )
                         == argument_node,
                     )
