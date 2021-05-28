@@ -44,15 +44,16 @@ copyright = u"1999 to {} by {}".format(
 
 
 import os, re
+
 # The full version, including alpha/beta/rc tags.
-release = re.sub('^v', '', os.popen('git describe --tags').read().strip())
+release = re.sub("^v", "", os.popen("git describe --tags").read().strip())
 # The short X.Y version.
 version = release
 
 # The short X.Y version
-#version = "3.0a1"
+# version = "3.0a1"
 # The full version, including alpha/beta/rc tags
-#release = "3.0a1"
+# release = "3.0a1"
 
 # -- General configuration ---------------------------------------------------
 
@@ -527,6 +528,11 @@ autosummary_generate = True
 # Indicate that we do not want the autosummary generator to generate and overwrite existing stub
 # files.
 autosummary_generate_overwrite = False
+
+# -- Options for sphinxcontrib-bibtex extension ------------------------------
+
+bibtex_bibfiles = ["zbiblio/refs.bib"]
+bibtex_default_style = "unsrt"
 
 # -- Options for numpydoc extension ------------------------------------------
 

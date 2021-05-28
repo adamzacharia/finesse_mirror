@@ -246,10 +246,7 @@ EXTRAS = {
         # Documentation.
         "sphinx",
         "sphinx_rtd_theme",
-        # Can't use latest sphinxcontrib-bibtex version due to a dependency incompatibility as of
-        # 2020-12-14 (https://github.com/executablebooks/jupyter-book/issues/1137). The version
-        # pinning can be removed once Jupyter Book > 0.8.3 is released.
-        "sphinxcontrib-bibtex < 2.0.0",
+        "sphinxcontrib-bibtex",
         "sphinxcontrib-katex",
         "sphinxcontrib-svg2pdfconverter",
         "sphinxcontrib-programoutput",
