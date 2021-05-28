@@ -16,19 +16,12 @@ There are four requirements files in total:
 - `requirements.txt
   <https://git.ligo.org/finesse/finesse3/-/blob/master/requirements.txt>`_ --- core
   packages needed to run |Finesse|.
-- `requirements-build.txt
-  <https://git.ligo.org/finesse/finesse3/-/blob/master/requirements-build.txt>`_ ---
-  packages required to build |Finesse| C extensions.
 - `requirements-doc.txt
   <https://git.ligo.org/finesse/finesse3/-/blob/master/requirements-doc.txt>`_ ---
   packages required to build the documentation.
 - `requirements-test.txt
   <https://git.ligo.org/finesse/finesse3/-/blob/master/requirements-test.txt>`_ ---
   packages required to run the |Finesse| test suite.
-- `requirements-dev.txt
-  <https://git.ligo.org/finesse/finesse3/-/blob/master/requirements-dev.txt>`_ --- all
-  of the above plus some extra formatting and version control related packages for
-  working with |Finesse| source code.
 
 In addition to the above requirements files, |Finesse| uses separate
 ``install_requires`` and ``extras_require`` keyword arguments in ``setup.py``. This is

@@ -29,7 +29,6 @@ module.
 The procedure for building a `bdist_wheel` for the `manylinux` target is::
 
     $ yum install -y suitesparse-devel
-    $ /path/to/pip install -r requirements-build.txt
     $ /path/to/pip wheel . --no-deps -w wheelhouse
     $ auditwheel repair wheelhouse/*.whl
 

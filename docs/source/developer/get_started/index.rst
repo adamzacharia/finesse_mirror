@@ -82,7 +82,7 @@ sections later on.
 
 5. Install the developer dependencies via pip::
 
-    pip install -r requirements-dev.txt
+    pip install -e .[dev]
 
 6. Install the pre-commit hooks that will check your code for style errors when you
    commit::

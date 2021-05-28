@@ -15,7 +15,6 @@ stages:
   image: quay.io/pypa/manylinux2014_x86_64
   script:
     - yum install -y suitesparse-devel
-    - ${PYBIN}/pip install -r requirements-build.txt
     - ${PYBIN}/pip wheel . --no-deps -w wheelhouse
     - auditwheel repair wheelhouse/*.whl
   artifacts:
@@ -53,7 +52,6 @@ build/manylinux/3.9:
 #     - conda activate ./.finesse-env
 #     - python --version
 #     - pip install delocate
-#     - pip install -r requirements-build.txt
 #     - pip wheel . --no-deps -w wheelhouse
 #     - delocate-wheel -v wheelhouse/*.whl
 #   artifacts:
@@ -77,7 +75,6 @@ build/manylinux/3.9:
 #     - conda activate ./.finesse-env
 #     - python --version
 #     - pip install delocate
-#     - pip install -r requirements-build.txt
 #     - pip wheel . --no-deps -w wheelhouse
 #     - delocate-wheel -v wheelhouse/*.whl
 #   artifacts:
@@ -92,7 +89,6 @@ build/debug:
   script:
     - apt update
     - apt install -y libsuitesparse-dev
-    - pip3 install -r requirements-build.txt
     # Install editable mode so in-place pyx files are picked up by coverage.
     - pip3 install -e .[dev]
     # Build Cython extensions with coverage support.
@@ -178,7 +174,6 @@ test/coverage:
     # Dependencies for running the tests. Cython is also required from the build
     # dependencies for use by the pytest Cython coverage plugin.
     - pip3 install -r requirements-test.txt
-    - pip3 install -r requirements-build.txt
     - pip3 install wheelhouse/finesse-*-cp39-cp39-linux_x86_64.whl
     # Run all tests and generate Cobertura XML formatted coverage report.
     - pytest --cov=finesse --cov-config=setup.cfg --cov-report=xml tests

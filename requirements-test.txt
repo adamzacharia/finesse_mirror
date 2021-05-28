@@ -4,6 +4,6 @@
 pytest
 pytest-cov
 coverage == 4.5.4  # Can't use latest version due to Cython bug: https://github.com/cython/cython/issues/3515
-pycobertura
 Faker
 hypothesis
+pycobertura

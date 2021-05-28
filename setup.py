@@ -258,9 +258,9 @@ EXTRA_REQUIREMENTS = {
         # Can't use latest coverage version due to Cython bug as of 2020-11-26
         # (https://github.com/cython/cython/issues/3515).
         "coverage == 4.5.4",
+        "Faker",
         "hypothesis",
         "pycobertura",
-        "Faker",
         # Linting.
         "black",
         "pre-commit",
