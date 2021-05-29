@@ -188,10 +188,9 @@ cdef class CCSMatrix:
 
         if callback: self.__callbacks.append(callback)
 
-    cpdef void set_rhs(self, SuiteSparse_long index, complex_t value, unsigned rhs_index=0):
-        """
-        Sets the value of the entry at position `index` of the `rhs_index`th right-hand-side vector
-        to `value`.
+    cpdef set_rhs(self, SuiteSparse_long index, complex_t value, unsigned rhs_index=0):
+        """Sets the value of the entry at position `index` of the `rhs_index`th right-hand-side
+        vector to `value`.
 
         Parameters
         ----------
@@ -202,9 +201,37 @@ cdef class CCSMatrix:
         rhs_index : unsigned, optional
             Which rhs vector to change; defaults to 0
         """
-        if rhs_index >= self.num_rhs:
-            raise ValueError(f"Invalid rhs index {rhs_index}")
+        assert(self.rhs)
+        if rhs_index >= self.num_rhs or rhs_index < 0:
+            raise IndexError(f"Invalid rhs index {rhs_index}")
+        if index >= self.num_eqs or index < 0:
+            raise IndexError(f"Invalid index {index}")
         self.rhs[rhs_index * self.num_eqs + index] = value
+
+    cdef int c_set_rhs(self, SuiteSparse_long index, complex_t value, Py_ssize_t rhs_index) except -1:
+        """Sets the value of the entry at position `index` of the `rhs_index`th right-hand-side
+        vector to `value`.
+
+        Parameters
+        ----------
+        index : long
+            The index in the rhs vector to set
+        value : complex_t
+            The value to set
+        rhs_index : unsigned, optional
+            Which rhs vector to change; defaults to 0
+
+        Return
+        ------
+        Returns -1 on error
+        """
+        cdef SuiteSparse_long i = rhs_index * self.num_eqs + index
+        if not self.rhs:
+            raise Exception("RHS not initialised")
+        if index < 0 or i > self.num_eqs * self.num_rhs:
+            raise Exception("Index out of bounds")
+        self.rhs[i] = value
+        return 0
 
     cpdef construct(self, complex_t diagonal_fill=complex(1, 0)):
         """

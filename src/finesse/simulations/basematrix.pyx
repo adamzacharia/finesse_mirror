@@ -748,14 +748,14 @@ cdef class MatrixSystemSolver:
     def set_source(self, object node, int freq_idx, int hom_idx, complex value):
         self._M.set_rhs(self.field_fast(self.node_id(node), freq_idx, hom_idx), value)
 
-    cdef void set_source_fast(self, Py_ssize_t node_id, Py_ssize_t freq_idx, Py_ssize_t hom_idx, complex_t value, unsigned rhs_index=0):
-        self._M.set_rhs(self.field_fast(node_id, freq_idx, hom_idx), value, rhs_index)
+    cdef int set_source_fast(self, Py_ssize_t node_id, Py_ssize_t freq_idx, Py_ssize_t hom_idx, complex_t value, unsigned rhs_index=0) except -1:
+        return self._M.c_set_rhs(self.field_fast(node_id, freq_idx, hom_idx), value, rhs_index)
 
-    cdef void set_source_fast_2(self, Py_ssize_t rhs_idx, complex_t value):
-        self._M.set_rhs(rhs_idx, value, 0)
+    cdef int set_source_fast_2(self, Py_ssize_t rhs_idx, complex_t value) except -1:
+        return self._M.c_(rhs_idx, value, 0)
 
-    cdef void set_source_fast_3(self, Py_ssize_t rhs_idx, complex_t value, unsigned rhs_index):
-        self._M.set_rhs(rhs_idx, value, rhs_index)
+    cdef int set_source_fast_3(self, Py_ssize_t rhs_idx, complex_t value, unsigned rhs_index) except -1:
+        return self._M.c_set_rhs(rhs_idx, value, rhs_index)
 
     cpdef Py_ssize_t findex(self, object node, Py_ssize_t freq):
         """

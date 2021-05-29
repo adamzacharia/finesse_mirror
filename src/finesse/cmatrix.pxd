@@ -96,7 +96,8 @@ cdef class CCSMatrix:
     )
     cpdef add_submatrix(self, SuiteSparse_long _from, SuiteSparse_long _to,
                         unicode name, callback=?, type_=?)
-    cpdef void set_rhs(self, SuiteSparse_long index, complex_t value, unsigned rhs_index=?)
+    cpdef set_rhs(self, SuiteSparse_long index, complex_t value, unsigned rhs_index=?)
+    cdef int c_set_rhs(self, SuiteSparse_long index, complex_t value, Py_ssize_t rhs_index) except -1
     cdef unsigned request_rhs_view(self)
     cdef complex_t[::1] get_rhs_view(self, unsigned index)
     cpdef construct(self, complex_t diagonal_fill=?)

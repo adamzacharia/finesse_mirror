@@ -97,9 +97,9 @@ cdef class MatrixSystemSolver:
     cpdef complex_t get_out(self, object node, Py_ssize_t freq=?, Py_ssize_t hom=?)
     cdef complex_t get_out_fast(self, Py_ssize_t node_id, Py_ssize_t freq=?, Py_ssize_t hom=?) nogil
 
-    cdef void set_source_fast(self, Py_ssize_t node_id, Py_ssize_t freq_idx, Py_ssize_t hom_idx, complex_t value, unsigned rhs_index=?)
-    cdef void set_source_fast_2(self, Py_ssize_t rhs_idx, complex_t value)
-    cdef void set_source_fast_3(self, Py_ssize_t rhs_idx, complex_t value, unsigned rhs_index)
+    cdef int set_source_fast(self, Py_ssize_t node_id, Py_ssize_t freq_idx, Py_ssize_t hom_idx, complex_t value, unsigned rhs_index=?) except -1
+    cdef int set_source_fast_2(self, Py_ssize_t rhs_idx, complex_t value) except -1
+    cdef int set_source_fast_3(self, Py_ssize_t rhs_idx, complex_t value, unsigned rhs_index) except -1
 
     cpdef Py_ssize_t node_id(self, object node)
     cpdef get_node_info(self, name)
