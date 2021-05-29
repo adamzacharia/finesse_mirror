@@ -2433,11 +2433,13 @@ class Model:
         # some more refactoring to do with the simulations. Maybe
         #   BaseSimulation > TraceSimulation > CarrierSignalMatrixSimulation
 
-        needs_matrix = (
-            any(d.needs_fields for d in self.detectors)
-            or len(tuple(self.get_elements_of_type(_Readout))) > 0
-            or self.fsig.f.value is not None
-        )
+        # TODO ddb forcing this to be true, ends up making logic difficult throughout
+        # the simulation code with what is and is not allocated
+        needs_matrix = True  # (
+        #     any(d.needs_fields for d in self.detectors)
+        #     or len(tuple(self.get_elements_of_type(_Readout))) > 0
+        #     or self.fsig.f.value is not None
+        # )
         # so far the only simulation we can build is a carrier+signal matrix type
         # of simulation. Eventually here we need some logic to decide what to run
         # and return the relevant simulation object.
