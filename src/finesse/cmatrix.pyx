@@ -407,7 +407,7 @@ cdef class CCSMatrix:
         else:
             return rtnD
 
-    cdef complex_t[::1] get_rhs_view(self, unsigned index):
+    cpdef complex_t[::1] get_rhs_view(self, unsigned index):
         """
         Returns a view of the rhs vector corresponding to `index`.
 
@@ -431,17 +431,43 @@ cdef class CCSMatrix:
 
         Returns
         -------
-        sparse : list(tuple())
-            It is a list of (col, row, value)
+        data : list[complex]
+            Value of each non-zero element
+
+        rows : list[complex]
+            Row index of each non-zero element
+
+        cols : list[complex]
+            Column index of each non-zero element
         """
-        vals = []
+        data = []
+        rows = []
+        cols = []
+
         ccol = -1
         for i in range(self.__nnz):
             if self.col_ptr[ccol+1] == i:
                 ccol += 1
-            vals.append((ccol, self.row_idx[i], self.values[i]))
+            data.append(self.values[i])
+            cols.append(ccol)
+            rows.append(self.row_idx[i])
 
-        return vals
+        return data, rows, cols
+
+    def to_scipy_coo(self):
+        from scipy.sparse import coo_matrix
+        data, rows, cols = self.get_matrix_elements()
+        return coo_matrix((data, (rows, cols)), dtype=complex)
+
+    def to_scipy_csr(self):
+        from scipy.sparse import csr_matrix
+        data, rows, cols = self.get_matrix_elements()
+        return csr_matrix((data, (rows, cols)), dtype=complex)
+
+    def to_scipy_csc(self):
+        from scipy.sparse import csc_matrix
+        data, rows, cols = self.get_matrix_elements()
+        return csc_matrix((data, (rows, cols)), dtype=complex)
 
     def print_matrix(self):
         """Print a view of the non-zero elements in this matrix."""
