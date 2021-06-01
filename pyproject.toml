@@ -1,6 +1,9 @@
 [build-system]
-requires = ["setuptools", "setuptools_scm", "wheel", "Cython>=0.29", "numpy >= 1.20.0"]
+requires = ["setuptools", "wheel", "setuptools_scm[toml]", "Cython>=0.29", "numpy >= 1.20.0"]
 build-backend = "setuptools.build_meta"
+
+[tool.setuptools_scm]
+write_to = "src/finesse/version.py"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

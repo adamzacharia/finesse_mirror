@@ -12,4 +12,4 @@ dependencies:
   - pip:
     # Can run arbitrary pip commands here; see e.g.
     # https://stackoverflow.com/a/59056234/2251982.
-    - -e .[dev]
+    - -e .[test,docs,lint]

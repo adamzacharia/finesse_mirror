@@ -2,11 +2,11 @@ default:
 	python3 setup.py build_ext -j 4 --inplace
 
 debug:
-	python3 setup.py --debug build_ext -j 4 --inplace
+	CYTHON_DEBUG=1 python3 setup.py build_ext -j 4 --inplace
 
 # Build Cython extensions with the CYTHON_TRACE flag enabled to allow coverage tracking.
 coverage:
-	python3 setup.py --coverage build_ext -j 4 --force --inplace
+	CYTHON_COVERAGE=1 python3 setup.py build_ext -j 4 --force --inplace
 
 clean:
 	find . -name "*.so" -type f -delete

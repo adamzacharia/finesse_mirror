@@ -99,7 +99,7 @@ build/linux/conda:
 
 
 # A build with special flags set on Cython extensions to enable debugging.
-build/debug:
+build/linux/debug:
   stage: build
   image: python:3.9
   needs: []
@@ -107,9 +107,9 @@ build/debug:
     - apt update
     - apt install -y libsuitesparse-dev
     # Install editable mode so in-place pyx files are picked up by coverage.
-    - pip3 install -e .[dev]
+    - pip3 install -e .
     # Make a platform-specific wheel (with Cython coverage support)
-    - pip3 wheel . --no-deps -w wheelhouse --build-option --coverage --debug
+    - CYTHON_COVERAGE=1 CYTHON_DEBUG=1 pip3 wheel . --no-deps -w wheelhouse
   artifacts:
     paths:
       - wheelhouse
@@ -124,6 +124,7 @@ test/debian/3.8:
     - build/manylinux/3.8
   image: python:3.8
   script:
+    - python3 scripts/extract_extra_requirements.py setup.cfg test > requirements-test.txt
     - pip3 install -r requirements-test.txt
     - pip3 install -f wheelhouse finesse
     - pytest tests
@@ -134,6 +135,7 @@ test/debian/3.9:
     - build/manylinux/3.9
   image: python:3.9
   script:
+    - python3 scripts/extract_extra_requirements.py setup.cfg test > requirements-test.txt
     - pip3 install -r requirements-test.txt
     - pip3 install -f wheelhouse finesse
     - pytest tests
@@ -152,6 +154,7 @@ test/debian/3.9:
 #     - conda create -p .finesse-env python=3.8
 #     - conda activate ./.finesse-env
 #     - python --version
+#     - python scripts/extract_extra_requirements.py setup.cfg test > requirements-test.txt
 #     - pip install -r requirements-test.txt
 #     - pip install -f wheelhouse finesse
 #     - pytest tests
@@ -170,6 +173,7 @@ test/debian/3.9:
 #     - conda create -p .finesse-env python=3.9
 #     - conda activate ./.finesse-env
 #     - python --version
+#     - python scripts/extract_extra_requirements.py setup.cfg test > requirements-test.txt
 #     - pip install -r requirements-test.txt
 #     - pip install -f wheelhouse finesse
 #     - pytest tests
@@ -180,14 +184,13 @@ test/debian/3.9:
 test/coverage:
   stage: test
   needs:
-    - build/debug
+    - build/linux/debug
   image: python:3.9
   script:
-    # Dependencies for the wheel provided by the debug build.
     - apt update
     - apt install -y libsuitesparse-dev
-    # Dependencies for running the tests. Cython is also required from the build
-    # dependencies for use by the pytest Cython coverage plugin.
+    # Dependencies for running the tests.
+    - python3 scripts/extract_extra_requirements.py setup.cfg test > requirements-test.txt
     - pip3 install -r requirements-test.txt
     - pip3 install -f wheelhouse finesse
     # Run all tests and generate Cobertura XML formatted coverage report.
@@ -210,6 +213,7 @@ docs/html:
     - build/manylinux/3.9
   image: python:3.9
   script:
+    - python scripts/extract_extra_requirements.py setup.cfg docs > requirements-doc.txt
     - pip install -r requirements-doc.txt
     # Sphinx autodoc needs to be able to import finesse and finesse_sphinx.
     - pip install -f wheelhouse finesse
@@ -241,6 +245,7 @@ docs/pdf:
   script:
     - apt update
     - apt install -y texlive-latex-base librsvg2-bin
+    - python scripts/extract_extra_requirements.py setup.cfg docs > requirements-doc.txt
     - pip install -r requirements-doc.txt
     # Sphinx autodoc needs to be able to import finesse and finesse_sphinx.
     - pip install -f wheelhouse finesse
