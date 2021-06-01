@@ -240,8 +240,7 @@ docs/pdf:
   allow_failure: true
   script:
     - apt update
-    # NOTE: can remove `xindy` once Sphinx is updated beyond 3.5.1 (see https://github.com/sphinx-doc/sphinx/issues/8941).
-    - apt install -y texlive-latex-base librsvg2-bin xindy
+    - apt install -y texlive-latex-base librsvg2-bin
     - pip install -r requirements-doc.txt
     # Sphinx autodoc needs to be able to import finesse and finesse_sphinx.
     - pip install -f wheelhouse finesse
