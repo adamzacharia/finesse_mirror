@@ -22,7 +22,7 @@ of incidence of both beamsplitters (or mirrors).
 We will derive here the shift in the position of the beam as a function of
 (among others) this angle :math:`\beta`. In addition we will also derive the
 effect of this parameter on the phase of the beam, resulting from the changed
-pathlength between the laser and the detector. Both formulae will be verified
+path length between the laser and the detector. Both formulae will be verified
 using |Finesse| simulations in example :ref:`example10`.
 
 In the next section we will discuss the required number of higher order
@@ -185,7 +185,7 @@ We work out the numerator:
    &= 2 \sin\alpha \sin\beta ( 1 - \cos^2\beta) - 2 \cos\alpha \cos\beta \sin^2\beta \\
 
    &= 2 (\sin\alpha \sin\beta - \cos\alpha \cos\beta) \sin^2\beta \\
- 
+
    &= -2 \cos(\alpha + \beta) \sin^2 \beta
    \end{aligned}
 
@@ -219,8 +219,8 @@ Summary
   typically small but not per se compared to the wavelength :math:`\lambda`,
   leading to a significant phase shift.
 
-Effect finite size beam
-^^^^^^^^^^^^^^^^^^^^^^^
+Effect on a finite size beam
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 The above calculation was done for an infinitesimally narrow beam hitting the
 beamsplitter exactly in the midpoint (its rotation point). We show here that the
