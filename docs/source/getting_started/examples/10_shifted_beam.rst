@@ -65,7 +65,7 @@ Our basic setup consists of:
 - furthermore, the reference wavelength of |Finesse| is :math:`\lambda = 1064`
   nm.
 
-For these parameters Eq. :eq:`eq_ex10_Delta` gives the following value for
+For these parameters Eq. :eq:`eq_ex10_Delta` gives the following value for dimensionless
 :math:`\Delta`
 
 .. math::
@@ -135,7 +135,7 @@ respectively.
     # Set a 1-D CCD at n1, measure around peak at 0.8 at 600 and 1000m
     ccdline ccd1 node=n1.p1.i xlim=[0.5,1.0] npts=200
     # Also put a full 2-D CCD at the same position
-    ccd ccd2 node=n1.p1.i xlim=[-3,3] ylim=[-3,3] npts=200 
+    ccd ccd2 node=n1.p1.i xlim=[-3,3] ylim=[-3,3] npts=200
 
     series(
 	noxaxis(name="S600"),
@@ -161,8 +161,8 @@ Plotting the output from the two 1-dimensional :kat:element:`ccdline` detectors
 	ax[i].set_xlabel("x/w0")
 	ax[i].set_ylabel("intensity")
 
-we see that the Gaussian bundle over distance becomes lower and wider, but
-remains its peak at the expected position :math:`x/w0 = 0.8`, confirming we are
+we see that the Gaussian profile over distance becomes lower and wider, but
+retains its peak at the expected position :math:`x/w0 = 0.8`, confirming we are
 simulating a parallel but shifted beam.
 
 For reference we also plot the 2-dimensional beam cross section at 600 meters as
@@ -184,7 +184,7 @@ We next measure the phase shift of the outgoing beam resulting from the tilting
 of the beamsplitters. For this we use the following simulation script (again in
 addition to the :ref:`basic experimental setup <basic_setup>`), using a
 :kat:element:`fline` detector measuring the phase along the beam cross section
-at a distance 600 meter after the second beamsplitter. 
+at a distance 600 meter after the second beamsplitter.
 For reference, we also run the same simulation for :math:`\beta=0`.
 We expect the full result to be shifted over :math:`0.8 w_0` and to have a phase
 that is larger by about :math:`27.1^\circ`.
@@ -197,14 +197,14 @@ that is larger by about :math:`27.1^\circ`.
     # Calculate expected Delta and delta phi
     Delta = s2*np.sin(2*xbeta)/w0
     dphi = 2*s2*np.sin(xbeta)**2/basekat.lambda0*360
-   
+
     kat2 = finesse.Model()
     kat2.parse(basescript)
-    
+
     script2 = f"""
     fline fl1 node=n1.p1.i xlim=[{Delta}-{dx},{Delta}+{dx}] npts=200
     fline fl2 node=n1.p1.i xlim=[-{dx},{dx}] npts=40
-        
+
     series(
         noxaxis(name='full'),
         change(bs1.xbeta=0),
@@ -227,7 +227,7 @@ perfectly.
 .. jupyter-execute::
 
     f,ax = plt.subplots(ncols=1, figsize=(8, 5))
-    
+
     ax.plot(kat2.fl1.xdata,
 	    np.angle(out2['full']['fl1'], deg=True),
 	    'r', label="measured")
@@ -251,13 +251,13 @@ experimental setup <basic_setup>`)
 
     kat3 = finesse.Model()
     kat3.parse(basescript)
-    
+
     script3 = f"""
     # Note: important to specify n,m
     amplitude_detector ad1 node=n1.p1.i f=0 n=0 m=0
     xaxis(bs1.xbeta, lin, -1.5e-5, 1.5e-5, 40)
     """
-    
+
     kat3.parse(script3)
     out3 = kat3.run()
 
