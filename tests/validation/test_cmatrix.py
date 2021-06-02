@@ -35,8 +35,9 @@ def test_fill_za_zmvc():
 
 
 @pytest.mark.parametrize("conj", (True, False))
+@pytest.mark.parametrize("incr", (True, False))
 @pytest.mark.parametrize("rhs_value", (1, 4j + 3))
-def test_sparse_do_fill_prop_za_zm(conj, rhs_value):
+def test_sparse_do_fill_prop_za_zm(conj, incr, rhs_value):
     M = KLUMatrix("M")
     M.add_diagonal_elements(3, 0, "a")
     M.add_diagonal_elements(3, 1, "b")
@@ -68,12 +69,49 @@ def test_sparse_do_fill_prop_za_zm(conj, rhs_value):
         Vab[:] = random(3, 3, dtype=complex, density=1).todense()
         a = 3.1 + 1j
         m = random(3, 3, dtype=complex, density=1).todense()
-        Vca.do_fill_prop_za_zm(Vab, 0, a, m, False)
-        if conj:
-            assert np.all(
-                Vca[:] == np.conj(m @ (a * Vab[:] @ np.atleast_2d(Vab.from_rhs_view).T))
-            )
+
+        if incr:
+            Vca[:] = -np.atleast_2d(
+                m[:, 0]
+            ).T  # this does a negtive set behind the scenes
+
+        Vca.do_fill_prop_za_zm(Vab, 0, a, m, incr)
+
+        if incr:
+            if conj:
+                Vca[:] = np.conj(-np.atleast_2d(m[:, 0]))
+            else:
+                Vca[:] = -np.atleast_2d(
+                    m[:, 0]
+                )  # this does a negtive set behind the scenes
+
+        Vca.do_fill_prop_za_zm(Vab, 0, a, m, incr)
+
+        if incr:
+            if conj:
+                assert np.allclose(
+                    Vca[:],
+                    np.atleast_2d(m[:, 0])
+                    + np.conj(m @ (a * Vab[:] @ np.atleast_2d(Vab.from_rhs_view).T)),
+                    atol=1e-14,
+                )
+            else:
+                assert np.allclose(
+                    Vca[:],
+                    np.atleast_2d(m[:, 0])
+                    + m @ (a * Vab[:] @ np.atleast_2d(Vab.from_rhs_view).T),
+                    atol=1e-14,
+                )
         else:
-            assert np.all(
-                Vca[:] == m @ (a * Vab[:] @ np.atleast_2d(Vab.from_rhs_view).T)
-            )
+            if conj:
+                assert np.allclose(
+                    Vca[:],
+                    np.conj(m @ (a * Vab[:] @ np.atleast_2d(Vab.from_rhs_view).T)),
+                    atol=1e-14,
+                )
+            else:
+                assert np.allclose(
+                    Vca[:],
+                    m @ (a * Vab[:] @ np.atleast_2d(Vab.from_rhs_view).T),
+                    atol=1e-14,
+                )
