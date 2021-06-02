@@ -71,13 +71,6 @@ def test_sparse_do_fill_prop_za_zm(conj, incr, rhs_value):
         m = random(3, 3, dtype=complex, density=1).todense()
 
         if incr:
-            Vca[:] = -np.atleast_2d(
-                m[:, 0]
-            ).T  # this does a negtive set behind the scenes
-
-        Vca.do_fill_prop_za_zm(Vab, 0, a, m, incr)
-
-        if incr:
             if conj:
                 Vca[:] = np.conj(-np.atleast_2d(m[:, 0]))
             else:
