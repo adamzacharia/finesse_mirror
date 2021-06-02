@@ -83,7 +83,7 @@ sections later on.
 5. Install the project with developer dependencies using a Python packaging tool such as
    `pip <https://pip.pypa.io/en/stable/installing/>`__::
 
-    pip install -e .[test,docs,lint]
+    pip install -e .[test,docs,dev]
 
 6. Install the pre-commit hooks that will check your code for style errors when you
    commit::

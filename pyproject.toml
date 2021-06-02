@@ -1,5 +1,6 @@
 [build-system]
-# Numpy requirement should match that in setup.cfg install_requires.
+# Numpy and Cython requirements should match that in setup.cfg install_requires and
+# extra_requires, respectively.
 requires = ["setuptools", "wheel", "setuptools_scm[toml]", "Cython", "numpy == 1.20.3"]
 build-backend = "setuptools.build_meta"
 

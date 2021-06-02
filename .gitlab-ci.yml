@@ -87,10 +87,7 @@ build/linux/conda:
   stage: build
   image: igwn/base:conda
   script:
-    - apt update
-    - apt install -y build-essential
-    # Create the environment using the definition file and store it locally so we can
-    # pass it to other jobs.
+    # Create the environment using the definition file.
     - conda env create -f environment.yml -p .finesse-env
     - source activate ./.finesse-env  # Needs to be "source", not "conda".
     - python --version
