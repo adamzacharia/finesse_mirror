@@ -822,7 +822,7 @@ class RunLocks(Action):
             if self.exception_on_fail:
                 raise Exception("Locks failed: max iterations reached")
             else:
-                LOGGER.warn("Locks failed")
+                LOGGER.warning("Locks failed")
                 for lock, value in zip(locks, initial_parameters):
                     lock.feedback.value = value
         return sol
@@ -1940,7 +1940,7 @@ class NoiseProjectionSolution(BaseSolution):
             ax.legend((*np.array(self.noises)[noises_to_plot], "Total"))
             ax.set_ylim(*rng)
         else:
-            LOGGER.warn("No noise data to plot in this solution")
+            LOGGER.warning("No noise data to plot in this solution")
 
         ax.set_ylabel(
             f"ASD [{output_node if not self.scaling else self.scaling}/$\\sqrt{{\\mathrm{{Hz}}}}$]"

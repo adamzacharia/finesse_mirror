@@ -53,7 +53,7 @@ class Space(Connector):
 
     def __init__(self, name, portA=None, portB=None, L=0, nr=1.0, gouy_x=0, gouy_y=0):
         if (portA is None) != (portB is None):
-            LOGGER.warn(
+            LOGGER.warning(
                 "Can't construct a space with only one port connected; ignoring ports."
             )
             portA = None

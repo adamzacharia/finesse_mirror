@@ -453,7 +453,7 @@ cdef class Parameter:
                     raise ModelParameterSelfReferenceError(value, self)
 
         if self.__is_tunable and self.state == ParameterState.Symbolic:
-            LOGGER.warn(
+            LOGGER.warning(
                 f"{repr(self)}: Setting `is_tunable` to False as new "
                 "value is symbolic, is_tunable was previously True."
             )
