@@ -150,8 +150,9 @@ various situations:
 - `:kat:element:\`element_name\`` to create a link to a kat-script element,
 - `:kat:analysis:\`analysis_name\`` to create a link to a kat-script analysis,
 - `:issue:`123`` to create a link to an issue on the tracker,
-- `:source:`script/compiler.py`` to create a link to a source code file (relative to
-  ``/src/finesse/``).
+- `:source:`path/to/script.py`` to create a link to a source code file relative to
+  the |Finesse| package root (i.e. ``/src/finesse/``), or `:source:`/path/to/script.py``
+  to create a link to a source code file relative to the project root.
 
 An example of cross-referencing is shown below for the :meth:`.Model.path` method::
 

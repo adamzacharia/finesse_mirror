@@ -7,9 +7,9 @@ Running and writing tests
 
 **Source code:** :source:`tests </tests>`
 
-|Finesse| contains a :source:`large suite of tests </tests>`. These are run
-automatically when changes are made to the code and pushed to the git repository, but
-can also be run manually with `pytest`.
+|Finesse| contains a large suite of tests. These are run automatically when changes are
+made to the code and pushed to the git repository, but can also be run manually with
+`pytest`.
 
 .. note::
 
@@ -42,8 +42,8 @@ tests, simply run Pytest (you must have installed |Finesse| in :ref:`developer m
 
 .. note::
 
-    Pytest is configured in :source:`setup.cfg </setup.cfg>` to run tests in the
-    :source:`tests </tests>` directory by default.
+    Pytest is configured in :source:`pyproject.toml </pyproject.toml>` to run tests in
+    the :source:`tests </tests>` directory by default.
 
 Pytest's CLI can run individual or combinations of tests by specifying specific
 subdirectories, modules or even particular functions. For instance, `functional tests

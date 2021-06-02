@@ -38,7 +38,7 @@ Via Conda
 From source
 -----------
 
-.. see-also::
+.. seealso::
 
     If you want to contribute to the *development* of |Finesse| then you should rather
     read :ref:`dev_get_started`.
