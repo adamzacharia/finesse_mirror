@@ -226,8 +226,8 @@ class Port(Freezable):
         predicate : callable(finesse.components.Node) -> bool
             A callable that accepts a Node and returns a boolean value
 
-        Example
-        -------
+        Examples
+        --------
         Selecting a unique output node:
             port.get_unique_node(lambda node: not node.is_input)
         """
