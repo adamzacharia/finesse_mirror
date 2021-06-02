@@ -1739,7 +1739,8 @@ class OptimizeSolution(BaseSolution):
 
 class Optimize(Action):
     """An action that will optimize the value of `parameter` to either maximize or
-    minimize the output of `detector`.
+    minimize the output of `detector`. Extra keyword arguments are passed on to
+    `scipy.optimize.minimize`.
 
     Parameters
     ----------
@@ -1778,6 +1779,7 @@ class Optimize(Action):
         max_iterations=10000,
         accuracy=None,
         name="maximize",
+        **kwargs,
     ):
         super().__init__(name)
         self.detector = detector
@@ -1787,6 +1789,7 @@ class Optimize(Action):
         self.kind = kind
         self.max_iterations = max_iterations
         self.accuracy = accuracy
+        self.kwargs = kwargs
 
     def _do(self, state):
         from scipy.optimize import minimize
@@ -1835,9 +1838,10 @@ class Optimize(Action):
             func,
             np.array([param.value]),
             tol=self.accuracy,
-            bounds=[self.bounds],
+            bounds=[self.bounds] if self.bounds else None,
             options={"maxiter": self.max_iterations},
             callback=callback,
+            **self.kwargs,
         )
         if self.offset == 0:
             print(
@@ -1856,7 +1860,7 @@ class Optimize(Action):
 
 class Minimize(Optimize):
     """An action that will optimize the value of `parameter` to minimize the output of
-    `detector`.
+    `detector`. Extra keyword arguments are passed on to `scipy.optimize.minimize`.
 
     Parameters
     ----------
@@ -1888,7 +1892,7 @@ class Minimize(Optimize):
 
 class Maximize(Optimize):
     """An action that will optimize the value of `parameter` to maximize the output of
-    `detector`.
+    `detector`. Extra keyword arguments are passed on to `scipy.optimize.minimize`.
 
     Parameters
     ----------
