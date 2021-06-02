@@ -5,9 +5,11 @@
 Running and writing tests
 -------------------------
 
-|Finesse| contains a large suite of tests. These are run automatically when changes are
-made to the code and pushed to the git repository, but can also be run manually with
-`pytest`.
+**Source code:** :source:`tests </tests>`
+
+|Finesse| contains a :source:`large suite of tests </tests>`. These are run
+automatically when changes are made to the code and pushed to the git repository, but
+can also be run manually with `pytest`.
 
 .. note::
 
@@ -19,7 +21,7 @@ Pytest
 
 `Pytest <https://docs.pytest.org/>`__ is a framework for writing tests and provides a
 number of useful features over the standard library's ``unittest``. Pytest strongly
-encourages the use of `"fixtures" <https://docs.pytest.org/en/latest/fixture.html>`__
+encourages the use of "`fixtures <https://docs.pytest.org/en/latest/fixture.html>`__"
 with tests, which are functions which set up test resources to be provided to tests
 themselves. Fixtures are often used in |Finesse| testing to set up models, which
 individual test functions then check. For more information, refer to the `Pytest
@@ -31,7 +33,8 @@ Running the tests provided with Finesse
 ***************************************
 
 Pytest provides a command-line interface (CLI) for executing tests. To run all of the
-tests, simply run Pytest:
+tests, simply run Pytest (you must have installed |Finesse| in :ref:`developer mode
+<how_to_contribute>`):
 
 .. code:: bash
 
@@ -39,8 +42,8 @@ tests, simply run Pytest:
 
 .. note::
 
-    Pytest is configured in ``/setup.cfg`` to run tests in the ``/tests`` directory by
-    default.
+    Pytest is configured in :source:`setup.cfg </setup.cfg>` to run tests in the
+    :source:`tests </tests>` directory by default.
 
 Pytest's CLI can run individual or combinations of tests by specifying specific
 subdirectories, modules or even particular functions. For instance, `functional tests

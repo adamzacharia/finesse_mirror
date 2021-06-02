@@ -6,6 +6,8 @@
 Contributing to the documentation
 =================================
 
+**Source code:** :source:`docs </docs>`
+
 Here we describe the procedure through which to contribute to these |Finesse|
 documentation pages and guidelines for conventions and styles to use. The documentation
 is built with `Sphinx <http://sphinx-doc.org/>`_ and uses reStructured Text (reST) for
@@ -351,8 +353,9 @@ The documentation can be built using the Makefile provided within the ``docs``
 directory. Run ``make`` with no arguments to print a list of available output formats.
 The most common output format is HTML, which can be produced with the command ``make
 html``. Note that in order to compile the documentation certain extra dependencies are
-required. These are automatically installed when the project is installed in ``dev``
-mode, e.g. using ``pip install -e .[dev]``.
+required. These are automatically installed when the project is installed in
+:ref:`developer mode <how_to_contribute>`. If you wish to install just the dependencies
+required for building the documentation, you can use e.g. ``pip install -e .[docs]``.
 
 In order to build the PDF docs (using ``make latexpdf``), you must ensure that a
 comprehensive LaTeX package (such as ``texlive``) and a program that provides the

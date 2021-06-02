@@ -80,9 +80,10 @@ sections later on.
 
    Replacing `<username>` with your username on the LIGO GitLab server.
 
-5. Install the developer dependencies via pip::
+5. Install the project with developer dependencies using a Python packaging tool such as
+   `pip <https://pip.pypa.io/en/stable/installing/>`__::
 
-    pip install -e .[dev]
+    pip install -e .[test,docs,lint]
 
 6. Install the pre-commit hooks that will check your code for style errors when you
    commit::

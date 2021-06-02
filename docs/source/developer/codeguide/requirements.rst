@@ -2,34 +2,81 @@
 
 .. _requirements_guide:
 
-Adding and modifying dependencies
-*********************************
+Requirements for building, running and developing Finesse
+=========================================================
 
-|Finesse| manages its dependencies via `pip <https://pip.pypa.io/en/stable/>`_ using
-``requirements`` files. These files work in conjunction with the Conda ``environment``
-file to allow ease-of-use through Conda environments, with a single set of requirements
-held in the requirements files to allow other package management tools to be used if you
-so wish.
+**Source code:** :source:`setup.py </setup.py>`, :source:`setup.cfg </setup.cfg>`,
+:source:`pyproject.toml </pyproject.toml>`
 
-There are four requirements files in total:
+|Finesse|'s Python dependencies are specified following the approach defined by
+:pep:`517`. This allows for dependencies to be listed in a build system independent way,
+allowing users to use different frontends (such as `pip
+<https://pip.pypa.io/en/stable/>`__ or `poetry <https://python-poetry.org/>`__) without
+requiring changes to the |Finesse| configuration.
 
-- `requirements.txt
-  <https://git.ligo.org/finesse/finesse3/-/blob/master/requirements.txt>`_ --- core
-  packages needed to run |Finesse|.
-- `requirements-doc.txt
-  <https://git.ligo.org/finesse/finesse3/-/blob/master/requirements-doc.txt>`_ ---
-  packages required to build the documentation.
-- `requirements-test.txt
-  <https://git.ligo.org/finesse/finesse3/-/blob/master/requirements-test.txt>`_ ---
-  packages required to run the |Finesse| test suite.
+:pep:`517` specifies that *build* dependencies are defined in :source:`pyproject.toml
+</pyproject.toml>` and *runtime* and *extra* dependencies are defined in
+:source:`setup.cfg </setup.cfg>` and/or :source:`setup.py </setup.py>`. This way, build
+dependencies are kept separate and are known without having to execute any Python code,
+which makes it possible to build projects in isolation and prevents a few error classes
+(see :pep:`the PEP description <517>` for more information). It's not strictly necessary
+to use *both* :source:`setup.cfg </setup.cfg>` and/or :source:`setup.py </setup.py>` for
+specifying runtime and extra dependencies; it's recommended to use the declarative
+:source:`setup.cfg </setup.cfg>` if possible. In |Finesse|, however, the need to build
+Cython extensions requires some special logic that is not easily implemented in
+:source:`setup.cfg </setup.cfg>` and is therefore instead defined in :source:`setup.py
+</setup.py>`.
 
-In addition to the above requirements files, |Finesse| uses separate
-``install_requires`` and ``extras_require`` keyword arguments in ``setup.py``. This is
-based on following the best practices recommended in the `Python packaging guides
-<https://packaging.python.org/discussions/install-requires-vs-requirements/>`_.
+Settings for various development tools can also often be stored in their own sections in
+:source:`setup.cfg </setup.cfg>` or :source:`pyproject.toml </pyproject.toml>`. For
+|Finesse| it is preferable to use :source:`pyproject.toml </pyproject.toml>` for such
+settings, but not all tools support it (e.g. ``flake8``) so some settings are stored
+also in the former.
 
-Adding a package to the requirements
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+In addition to Python dependencies, |Finesse| requires some system dependencies in order
+to be built. These are not required for end users using an appropriate wheel. These are
+independent of Python and are therefore not specified in :source:`setup.cfg
+</setup.cfg>`.
+
+.. note::
+
+   :pep:`517` recommends (but does not strictly require) that build tools build projects
+   in isolation. This means that build dependencies (see below) are installed in a
+   temporary location, used only for the building of the package, then deleted when the
+   built package is installed in the user's environment. This is usually beneficial
+   because it means build dependencies (such as Cython) don't need to be available in
+   the local environment, but when debugging build issues it may be useful to switch
+   this behaviour off. In ``pip`` this can be done with the ``--no-build-isolation``
+   flag when running ``pip install``.
+
+Modifying dependencies
+----------------------
+
+Runtime dependencies, i.e. those required for running |Finesse| on a user's computer,
+are listed in the ``install_requires`` key of the ``[options]`` section of
+:source:`setup.cfg </setup.cfg>`. As |Finesse| is widely used on many different
+platforms, runtime dependencies should in general be minimised to mitigate the risk of
+`resolution issues <https://en.wikipedia.org/wiki/Dependency_hell>`__, and, where
+unavoidable, should ideally favour popular, widely used packages.
+
+It's important for runtime dependencies to be **pinned**, i.e. set to specific or
+narrowly defined ranges of versions. This reduces the risk that updates to dependencies
+break released versions of |Finesse|; this way, if the release is sufficiently well
+tested at release time, it should stay "working" for as long as its pinned dependencies
+are still available.
+
+Other project dependencies are required only for building |Finesse| into packages for
+distribution to users and to assist with the development:
+
+- *Build* dependencies are defined in the ``requires`` key within the ``[build-system]``
+  section of :source:`pyproject.toml </pyproject.toml>`.
+- *Extra* dependencies are defined in the ``[options.extras_require]`` section of
+  :source:`setup.cfg </setup.cfg>`. Listed here are keys and values representing groups
+  of extra dependencies of a certain topic. For example, the key ``docs`` lists
+  dependencies required for building the documentation.
+
+Adding a new required package
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 The process outlined below should be adhered to when adding a package to any of the
 requirements categories.
@@ -43,79 +90,43 @@ requirements categories.
    you are adding / changing. You should verify that tests pass with the additional
    package on your local machine - see :ref:`testing`.
 
-3. Ascertain the category that the requirement falls under - i.e. if it is a package
-   needed for a new documentation feature then it should be added to the
-   ``requirements-doc.txt`` file.
+3. Ascertain the category that the requirement falls under and the location that the
+   requirement must therefore be listed - i.e. if it is a package needed for a new
+   documentation feature then it should be added to the ``[options.extras_require]``
+   section of :source:`setup.cfg </setup.cfg>`.
 
-4. Add the package name *and pinned version* to the relevant requirements file. For
-   example, if the package is called ``foo`` and the version you want people to use is
-   ``v1.1.0`` then add the line::
-
-    foo == 1.1.0
-
-   to the associated requirements file.
-
-5. Add the package name *without the pinned version* to
-
-   a. the ``REQUIRES`` list in ``setup.py`` if it is a core package required to run
-      |Finesse| OR
-   b. the ``EXTRAS`` dict in ``setup.py`` if it is any other type of package.
-
-Changing the pinned version of a requirement
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-
-Follow the process below to modify the version of an existing requirement.
-
-1. Identify the package version to modify and consider why you need to change the
-   required version. If it is a core package used frequently (e.g. ``NumPy``) then
-   submit an issue to the `Issue Tracker
-   <https://git.ligo.org/finesse/finesse3/issues>`_ before continuing.
-
-2. Determine the version you want to change the requirement to. This can be a minimum
-   version, maximum version or pinned at some specific version number.
-
-3. Find the package name in the correct requirements file and modify the version number
-   and condition to the value determined from the previous step.  For example, if the
-   package is called ``foo`` and the current pinned version is ``v1.1.0`` then the line
-   in the requirements file will be::
+4. Add the package name (*and pinned version(s)*, if it's a runtime dependency) to the
+   relevant requirements file. The format is defined by :pep:`508`. For example, if the
+   package is called ``foo`` and the version you want people to use is ``v1.1.0`` then
+   add the line::
 
     foo == 1.1.0
 
-   If you want to change this to a minimum version of ``v1.3.0`` then this line should
-   be changed to::
+   to the associated file.
 
-    foo >= 1.3.0
+Changing the version of a requirement
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-5. Verify that the test suites pass with the package version changed on your local
-   machine - see :ref:`testing` - before attempting to merge the changes.
+It's generally good to make use of the latest versions of dependencies to benefit from
+new features and bug fixes, as long as they are compatible with |Finesse|. This of
+course only applies to pinned dependencies.
 
-Removing a required package
-~~~~~~~~~~~~~~~~~~~~~~~~~~~
+1. Follow the steps in the section above for adding new dependencies, but instead find
+   and modify the version of the existing dependency in the respective file.
+
+2. Verify that the :ref:`test suites <testing>` pass with the package version changed on
+   your local machine before attempting to merge the changes.
+
+Removing a requirement
+~~~~~~~~~~~~~~~~~~~~~~
 
 Occasionally, we may want to remove a package from the requirements if it is no longer
 used (typically when a better solution to some problem has been found using a new /
 existing package). In this case, the process outlined here should be followed for
 removing the package.
 
-1. Identify the package to remove and consider why it should be removed. If it is a
-   large package or involves many source code changes to accommodate it, then submit an
-   issue to the `Issue Tracker <https://git.ligo.org/finesse/finesse3/issues>`_ before
-   continuing.
+1. Follow the steps in the section above for adding new dependencies, but instead find
+   and delete the dependency in the respective file.
 
-2. Ascertain the category that the requirement falls under - i.e. if it was a package
-   needed for a feature of |Finesse| itself then it should be removed from the
-   ``requirements.txt`` file.
-
-3. Remove the line containing the package name from the relevant requirements file.
-
-4. Delete the line containing the package name from one of the following data structures
-   in ``setup.py``:
-
-   a. ``REQUIREMENTS`` if it is a core package required to run |Finesse|,
-   b. ``SETUP_REQUIREMENTS`` if it is a requirement only to build or install |Finesse|,
-      OR
-   c. ``EXTRA_REQUIREMENTS`` if it is an optional extra that should not be installed by
-      default.
-
-5. Verify that the test suites pass with the package removed from your local machine -
-   see :ref:`testing` - before attempting to merge the changes.
+2. Verify that the :ref:`test suites <testing>` pass with the package version changed on
+   your local machine before attempting to merge the changes.
