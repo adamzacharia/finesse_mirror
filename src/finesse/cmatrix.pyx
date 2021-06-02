@@ -628,10 +628,12 @@ cdef class SubCCSView:
             self.size2 = self.A.shape[1]
             self.stride2 = self.A.strides[1]//16
             self.from_rhs_view = m.rhs_view[:, self.from_rhs_index:(self.from_rhs_index+self.size2)]
+            self.from_rhs_view_size = self.size2
         else:
             self.size2 = 0
             self.stride2 = 0
             self.from_rhs_view = m.rhs_view[:, self.from_rhs_index:(self.from_rhs_index+self.size1)]
+            self.from_rhs_view_size = self.size1
 
     cdef void fill_za(self, complex_t a):
         raise NotImplementedError()
@@ -705,10 +707,10 @@ cdef class SubCCSView:
     cdef void fill_negative_zm(self, complex_t[:,::1] M):
         raise NotImplementedError()
 
-    cdef void fill_prop_za_zm(self, SubCCSView V, Py_ssize_t rhs_idx, complex_t a, complex_t[:,::1] M, bint increment):
+    cdef void fill_prop_za_zm(self, SubCCSView V, Py_ssize_t rhs_idx, complex_t a, DenseZMatrix* M, bint increment):
         raise NotImplementedError()
 
-    cdef void fill_neg_prop_za_zm(self, SubCCSView V, Py_ssize_t rhs_idx, complex_t a, complex_t[:,::1] M, bint increment):
+    cdef void fill_neg_prop_za_zm(self, SubCCSView V, Py_ssize_t rhs_idx, complex_t a, DenseZMatrix* M, bint increment):
         raise NotImplementedError()
 
     cdef void fill_prop_za(self, SubCCSView V, Py_ssize_t rhs_idx, complex_t a, bint increment):
@@ -744,6 +746,7 @@ cdef class SubCCSMatrixView(SubCCSView):
     @cython.wraparound(False)
     @cython.initializedcheck(False)
     cdef void fill_zm(self, complex_t[:,::1] M):
+        assert(M.shape[0] == self.size1 and M.shape[1] == self.size2)
         cdef Py_ssize_t i, j
         if self.conjugate_fill:
             for i in range(self.size1):
@@ -758,6 +761,7 @@ cdef class SubCCSMatrixView(SubCCSView):
     @cython.wraparound(False)
     @cython.initializedcheck(False)
     cdef void fill_za_zm(self, complex_t a, complex_t[:,::1] M):
+        assert(M.shape[0] == self.size1 and M.shape[1] == self.size2)
         cdef Py_ssize_t i, j
         if self.conjugate_fill:
             for i in range(self.size1):
@@ -852,15 +856,20 @@ cdef class SubCCSMatrixView(SubCCSView):
     @cython.wraparound(False)
     @cython.initializedcheck(False)
     cdef void fill_za_zmvc(self, complex_t a, DenseZMatrix* M, DenseZVector* V):
-        """Sets view of submatrix to a * M @ V^*
+        """Sets view of submatrix to
+
+        .. math::
+            a * (M @ V^*)
         """
         cdef int i, k, stride
         assert(self.size1 == 1 or self.size2 == 1) # This view must be some 1D array either col or row
         assert(M.size1 == V.size) # Make sure size of matrix is correct for product
-        assert( # check we vector is right size for this input matrix
+        assert( # check the vector is right size for this input matrix
             (self.size1 == 1 and self.size2 == V.size)
             or (self.size2 == 1 and self.size1 == V.size)
         )
+        # Not being too fussed about the shape of the input vector, can
+        # be either row or column vector
         if V.size == self.size1:
             stride = self.stride1
         else:
@@ -881,31 +890,122 @@ cdef class SubCCSMatrixView(SubCCSView):
                 ((<double*>self.ptr) + 2*i*stride + 1)[0] *= -1
 
     def do_fill_prop_za_zm(self, SubCCSView V, Py_ssize_t rhs_idx, complex_t a, complex_t[:,::1] M, bint increment):
-        self.fill_prop_za_zm(V, rhs_idx, a, M, increment)
+        cdef DenseZMatrix m
+        m.ptr = &M[0,0]
+        m.size1 = M.shape[0]
+        m.size2 = M.shape[1]
+        m.stride1 = M.strides[0]//16
+        m.stride2 = M.strides[1]//16
+        self.fill_prop_za_zm(V, rhs_idx, a, &m, increment)
+
+    # @cython.boundscheck(False)
+    # @cython.wraparound(False)
+    # @cython.initializedcheck(False)
+    # cdef void fill_prop_za_zm(self, SubCCSView V, Py_ssize_t rhs_idx, complex_t a, complex_t[:,::1] M, bint increment):
+    #     # TODO ddb this can be optimised later once I know it works properly
+    #     # For a given view of a matrix, propagate the current solved solution in it
+    #     # then multiply it by some factor and apply some matrix operator to it
+    #     V_rhs = np.atleast_2d(V.from_rhs_view[rhs_idx]).T
+    #     if self.conjugate_fill:
+    #         if increment:
+    #             self.view[:] += np.conj(M @ (a * V.view @ V_rhs))
+    #         else:
+    #             self.view[:] = np.conj(M @ (a * V.view @ V_rhs))
+    #     else:
+    #         if increment:
+    #             self.view[:] += M @ (a * V.view @ V_rhs)
+    #         else:
+    #             self.view[:] = M @ (a * V.view @ V_rhs)
 
     @cython.boundscheck(False)
     @cython.wraparound(False)
     @cython.initializedcheck(False)
-    cdef void fill_prop_za_zm(self, SubCCSView V, Py_ssize_t rhs_idx, complex_t a, complex_t[:,::1] M, bint increment):
-        # TODO ddb this can be optimised later once I know it works properly
-        # For a given view of a matrix, propagate the current solved solution in it
-        # then multiply it by some factor and apply some matrix operator to it
-        V_rhs = np.atleast_2d(V.from_rhs_view[rhs_idx]).T
-        if self.conjugate_fill:
-            if increment:
-                self.view[:] += np.conj(M @ (a * V.view @ V_rhs))
-            else:
-                self.view[:] = np.conj(M @ (a * V.view @ V_rhs))
+    cdef void fill_prop_za_zm(self, SubCCSView V, Py_ssize_t rhs_idx, complex_t a, DenseZMatrix* M, bint increment):
+        """Computes the product of SubCCSView with it's current incoming RHS value, then multiplies it with another matrix M
+        and a constant a. This method is primarily used when propagating a carrier field through a particular connection,
+        such as a mirror reflection, then multiplies it with a scattering matrix to compute how much signal field is
+        generated - such as from pitch/yaw signal injections.
+
+        .. math::
+            a M \cdot V \cdot v_{\mathrm{rhs}}
+
+        Notes
+        -----
+        This filled method can only be used on row or column vectors.
+
+        Parameters
+        ----------
+        V : SubCCSView
+            A view from this or another matrix. This is dot product with the RHS entries that correspond
+            to the fields going into this particular sub-matrix.
+
+        rhs_idx : unsigned int
+            Which RHS index to use, typically 0 unless using multiple RHS noise vectors
+
+        a : complex
+            Complex value
+
+        M : *DenseZMatrix
+            Pointer to dense matrix to left multiply with SubCCSView product
+
+        increment : boolean
+            When true, the result of the calculation is added to the pre-existing matrix values
+        """
+        cdef:
+            Py_ssize_t i, _i, j, k
+            complex_t tmp
+
+        assert(self.size1 == 1 or self.size2 == 1) # This view must be some 1D array either col or row
+        assert(M.size1 == self.size1)
+        assert(M.size2 == V.size1)
+        # this function needs some memory to store intermediate values.
+        # check if we need to allocate some memory, and if there is some, make sure we have enough
+        if self.prop_za_zm_workspace is None or self.prop_za_zm_workspace.shape[0] < V.from_rhs_view.shape[1]:
+            # GC should deal with any previous allocations here. In general this should not need to be
+            # called multiples times per simulation as it shouldn't change
+            self.prop_za_zm_workspace = np.zeros(V.from_rhs_view.shape[1], dtype=complex)
+        # Zero workspace for V.matrix @ V.rhs
+        for i in range(V.from_rhs_view.shape[1]):
+            self.prop_za_zm_workspace[i] = 0
+        # Remember that V is a CCS view, so we iterate over it
+        # per column, rather than per row
+        for j in range(V.size1):
+            for i in range(V.size2):
+                self.prop_za_zm_workspace[i] += V.from_rhs_view[0][i] * V.ptr[i*V.stride1 + j*V.stride2]
+
+        if increment:
+            # when incrementing we can't just conjugate after the fact
+            for i in range(M.size1):
+                _i = i*self.stride1
+                # do the matrix product
+                tmp = 0
+                for k in range(M.size2): # k-th col
+                    tmp += M.ptr[i*M.stride1 + k*M.stride2] * self.prop_za_zm_workspace[k]
+                if self.conjugate_fill:
+                    self.ptr[_i] += conj(a * tmp)
+                else:
+                    self.ptr[_i] += a * tmp
         else:
-            if increment:
-                self.view[:] += M @ (a * V.view @ V_rhs)
-            else:
-                self.view[:] = M @ (a * V.view @ V_rhs)
+            for i in range(M.size1):
+                _i = i*self.stride1
+                self.ptr[_i] = 0 # reset for M @ V
+                # do the matrix product
+                for k in range(M.size2): # k-th col
+                    self.ptr[_i] += M.ptr[i*M.stride1 + k*M.stride2] * self.prop_za_zm_workspace[k]
+                self.ptr[_i] *= a
+            # As we are overwriting the original submatrix values we can just
+            if self.conjugate_fill:
+                for i in range(self.size1):
+                    # Can't use .imag to just select the imaginary part otherwise
+                    # cython injects python code... so do a bit of pointer math to get
+                    # double* access to imaginary part
+                    ((<double*>self.ptr) + 2*i*self.stride1 + 1)[0] *= -1
+
 
     @cython.boundscheck(False)
     @cython.wraparound(False)
     @cython.initializedcheck(False)
-    cdef void fill_neg_prop_za_zm(self, SubCCSView V, Py_ssize_t rhs_idx, complex_t a, complex_t[:,::1] M, bint increment):
+    cdef void fill_neg_prop_za_zm(self, SubCCSView V, Py_ssize_t rhs_idx, complex_t a, DenseZMatrix* M, bint increment):
         self.fill_prop_za_zm(V, rhs_idx, -a, M, increment)
 
     @cython.boundscheck(False)
