@@ -8,7 +8,6 @@ dependencies:
   - m2w64-gcc
   - m2w64-suitesparse
   - libpython
-  - cython  # Needed to allow calls to `make` after installation.
   - pip
   - pip:
     # Can run arbitrary pip commands here; see e.g.
