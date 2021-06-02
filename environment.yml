@@ -4,6 +4,7 @@ channels:
 dependencies:
   # NOTE: these are the dependencies required only to be able to build Finesse. The pip
   # call below takes care of installing Python dependencies.
+  - gcc
   - python >= 3.8
   - make
   - suitesparse
