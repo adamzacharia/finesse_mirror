@@ -38,7 +38,7 @@ layout, providing the largest valid range of :math:`\beta`. Once we have found
 the optimal :math:`z_0`, we will use it to study the valid :math:`\beta` range
 as a function of the distance between the two beamsplitters, looking in
 particular at the scaling under changes of the waist size :math:`w_0` and
-linking it to the diffraction angle and Rayleigh range. 
+linking it to the diffraction angle and Rayleigh range.
 
 Base script for the different simulations
 """""""""""""""""""""""""""""""""""""""""
@@ -86,7 +86,7 @@ same as that used in :ref:`example10`.
     basekat = finesse.Model()
     basekat.parse(basescript)
 
-Tilt angle dependency for various maxtem 
+Tilt angle dependency for various maxtem
 """"""""""""""""""""""""""""""""""""""""
 
 We add an appropriate :kat:analysis:`xaxis` action to the model to measure the
@@ -103,7 +103,7 @@ total energy as a function :math:`\beta` for 4 different values of ``maxtem``:
     kat1 = finesse.Model()
     kat1.parse(basescript)
     kat1.parse("xaxis(bs1.xbeta, lin, 0, 4e-5, 40)")
-    
+
     out1a = []
     for maxtem_val in maxtem_vals:
         kat1.modes(maxtem=maxtem_val)
@@ -123,7 +123,7 @@ and 1000 meter:
 
     # Reset maxtem to its default
     kat1.modes(maxtem=maxtem)
-    
+
     out1b = []
     for s3_val in s3_vals:
         kat1.spaces.s3.L = s3_val
@@ -154,7 +154,7 @@ From the left figure, it is clear that we can simulate larger and larger
 :math:`\beta` if we include more and more higher order modes in the simulation,
 i.e. by increasing the ``maxtem`` value. The valid range of :math:`\beta` scales
 roughly linearly with ``maxtem``, meaning the number of modes to be includes
-roughly scales quadratically (note that for ``maxtem`` is :math:`N` there are
+roughly scales quadratically (note that for ``maxtem`` = :math:`N` there are
 :math:`\frac{1}{2}(N+1)(N+2)` modes).
 
 .. todo:: do we expect convergence to break down at very high beta?
@@ -192,7 +192,7 @@ reference to the other (see :ref:`expressions`).
 
     # Make sure zy equals zx
     kat2.g1.zy = kat2.g1.zx.ref
-   
+
     # vary beta and z0
     kat2.parse(f"""
     series(
@@ -220,8 +220,8 @@ plot the close-up range around the beamsplitters. We see that the optimal
 location for the waist is around 1 km right of the laser, i.e. at the location
 of the first beamsplitter.
 
-Effect waist size
-"""""""""""""""""
+Effect of waist size
+""""""""""""""""""""
 
 Now that we know the optimal location for the Gaussian waist, we will fix it
 that position and then study the effect of changing the distance between
@@ -244,23 +244,23 @@ both :math:`w_0` and :math:`z_0` are changing simultaneusly (see
     w0a = 10
     beta_a = (1e-5, 4e-5)
     La = 1000
-    
+
     # w0, beta-range and L for 12mm run
     w0b = 12
     beta_b = (1e-5/1.2, 4e-5/1.2)
     Lb = 1000*1.2**2
-   
+
     # Define model
     kat3 = finesse.Model()
     kat3.parse(basescript)
 
     # could set w0x and w0y separately, easier to use ref for y
     kat3.g1.w0y = kat3.g1.w0x.ref
-    
+
     # Position gauss at optimal z0: i.e. position bs1
     kat3.g1.zx = -1000
     kat3.g1.zy = kat3.g1.zx.ref
-    
+
     # run both subsimulations using series()
     kat3.parse(f"""
     series(
@@ -275,7 +275,7 @@ both :math:`w_0` and :math:`z_0` are changing simultaneusly (see
 And we plot the results
 
 .. jupyter-execute::
-    
+
     # Plot results for both waist sizes
     f,ax = plt.subplots(ncols=2, figsize=(11.8, 5))
     for (i, name, w0val) in ([0, 'a', w0a], [1, 'b', w0b]):
@@ -293,7 +293,7 @@ And we plot the results
 			 out3['a'].x[1].min()*1.2**2,out3['a'].x[1].max()*1.2**2)
     ax[1].contour(out3['a']['pd1'].T, colors='green', linestyles='dotted',
 		  extent = pxy_extent_scaled);
-    
+
 Looking first at the left picture, we see that the usable range of :math:`\beta`
 roughly remains constant till a distance of about 200-300 meter and then quickly
 decreases for larger distances. This distance of 200-300 meter corresponds
@@ -306,7 +306,7 @@ roughly to the Rayleigh range :math:`z_R`
 which for the parameters in the left plot (:math:`w_0 = 10\textrm{mm}, \lambda =
 1.064 \mu\textrm{m}`) is 295 meter. It would seem that our default value of 400
 meter is not ideal, but we will discuss this further below when looking at the
-maximum attainable shift :math:`\Delta`. 
+maximum attainable shift :math:`\Delta`.
 
 Although in general the largest usable :math:`\beta` increases as a function of
 ``maxtem`` we expect that it will be proportional to the diffraction angle
