@@ -230,6 +230,9 @@ class LIGOQuadSuspension(Connector):
                 ws.oselect = tuple(set(odxs))
                 ws.idxs = tuple((ws.iselect.index(_) for _ in idxs))
                 ws.odxs = tuple((ws.oselect.index(_) for _ in odxs))
+                # Here we select a subset of inputs/outputs that we need
+                # from the SS, otherwise we compute a frequency matrix with
+                # a bunch of information we do not need
                 ws.ss = control.ss(
                     self.ss.A,
                     self.ss.B[:, ws.iselect],

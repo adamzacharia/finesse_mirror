@@ -459,13 +459,13 @@ cdef void single_yaw_mechanical_frequency_signal_calc (
                 # factor of 2 because misalignment is 2 * x/ybeta, but 0.5 factor from upper/lower SB gain
                 (<SubCCSView>car_conn.P1i_P1o[carrier_index]), 0,
                 2/2*ws.nr1 * wx * a_2_o_factor * phase_shift,
-                ws.K_yaw_sig.data_view, False
+                &ws.K_yaw_sig.mtx, False
             )
             # Transmission
             (<SubCCSView>conn.yaw_P1o[yaw_freq_idx][freq.index]).fill_prop_za_zm (
                 (<SubCCSView>car_conn.P2i_P1o[carrier_index]), 0,
                 0.5 * (ws.nr1 - ws.nr2) * wx * a_2_o_factor,
-                ws.K_yaw_sig.data_view, True
+                &ws.K_yaw_sig.mtx, True
             )
 
         if conn.yaw_P2o[yaw_freq_idx][freq.index]:
@@ -475,13 +475,13 @@ cdef void single_yaw_mechanical_frequency_signal_calc (
                 # factor of 2 because misalignment is 2 * x/ybeta, but 0.5 factor from upper/lower SB gain
                 (<SubCCSView>car_conn.P2i_P2o[carrier_index]), 0,
                 2/2*ws.nr2 * wx * a_2_o_factor * conj(phase_shift),
-                ws.K_yaw_sig.data_view, False
+                &ws.K_yaw_sig.mtx, False
             )
             # Transmission coupling
             (<SubCCSView>conn.yaw_P2o[yaw_freq_idx][freq.index]).fill_prop_za_zm (
                 (<SubCCSView>car_conn.P1i_P2o[carrier_index]), 0,
                 0.5 * (ws.nr1 - ws.nr2) * wx * a_2_o_factor,
-                ws.K_yaw_sig.data_view, True
+                &ws.K_yaw_sig.mtx, True
             )
 
         # -------------------------------------------------
@@ -545,13 +545,13 @@ cdef void single_pitch_mechanical_frequency_signal_calc (
                 # factor of 2 because misalignment is 2 * x/ybeta, but 0.5 factor from upper/lower SB gain
                 (<SubCCSView>car_conn.P1i_P1o[carrier_index]), 0,
                 2/2 * ws.nr1 * wy * a_2_o_factor * phase_shift,
-                ws.K_pitch_sig.data_view, False
+                &ws.K_pitch_sig.mtx, False
             )
             # Transmission
             (<SubCCSView>conn.pitch_P1o[pitch_freq_idx][freq.index]).fill_prop_za_zm (
                 (<SubCCSView>car_conn.P2i_P1o[carrier_index]), 0,
                 0.5 * (ws.nr1 - ws.nr2) * wy * a_2_o_factor,
-                ws.K_pitch_sig.data_view, True
+                &ws.K_pitch_sig.mtx, True
             )
 
         if conn.pitch_P2o[pitch_freq_idx][freq.index]:
@@ -563,13 +563,13 @@ cdef void single_pitch_mechanical_frequency_signal_calc (
                 # minus because side 2 pitch sends beam upwards
                 (<SubCCSView>car_conn.P2i_P2o[carrier_index]), 0,
                 -2/2 * ws.nr2 * wy * a_2_o_factor * conj(phase_shift),
-                ws.K_pitch_sig.data_view, False
+                &ws.K_pitch_sig.mtx, False
             )
             # Transmission
             (<SubCCSView>conn.pitch_P2o[pitch_freq_idx][freq.index]).fill_prop_za_zm (
                 (<SubCCSView>car_conn.P1i_P2o[carrier_index]), 0,
                 -0.5 * (ws.nr1 - ws.nr2) * wy * a_2_o_factor,
-                ws.K_pitch_sig.data_view, True
+                &ws.K_pitch_sig.mtx, True
             )
         # -------------------------------------------------
         # Optical to mechanical connections
