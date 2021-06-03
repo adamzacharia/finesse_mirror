@@ -1,15 +1,17 @@
+# Conda development environment for Linux and Mac OSX.
+
 channels:
-- default
-- conda
+  - default
+  - conda
 dependencies:
   # NOTE: these are the dependencies required only to be able to build Finesse. The pip
   # call below takes care of installing Python dependencies.
   - make
-  - gcc_linux-64
+  - c-compiler
   - suitesparse
   - python >= 3.8
   - pip
   - pip:
     # Can run arbitrary pip commands here; see e.g.
     # https://stackoverflow.com/a/59056234/2251982.
-    - -e .[test,docs,dev]
+    - -e .[test,docs,lint,inplacebuild]

@@ -19,9 +19,9 @@ JupyterLab
 
 Repository: https://git.ligo.org/finesse/katscript-jupyterlab
 
-The JupyterLab extension is distributed in two places; via ``pip`` and ``npm``.
-New versions should be published at both locations. You need to have `nodejs
-<https://nodejs.org/en/>`_ installed to work with the extension.
+The JupyterLab extension is distributed in two places; via pip and npm. New versions
+should be published at both locations. You need to have `nodejs
+<https://nodejs.org/en/>`__ installed to work with the extension.
 
 pip
 ---

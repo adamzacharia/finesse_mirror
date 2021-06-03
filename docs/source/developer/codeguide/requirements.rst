@@ -32,7 +32,16 @@ some settings are stored also in the former.
 
 In addition to Python dependencies, |Finesse| requires some system dependencies in order
 to be built. These are not required for end users using an appropriate wheel. These are
-independent of Python and are therefore not specified in ``setup.cfg``.
+independent of Python and are therefore not specified in ``setup.cfg``. Currently, these
+are:
+
+- Python 3.8 or higher
+- SuiteSparse 4.0 or higher
+
+Python 3.8 is a hard requirement due to the use of positional-only arguments, walrus
+operators, the use of :class:`functools.singledispatchmethod` and the requirement for
+``dict`` to be reversible in the code. SuiteSparse is used for building and solving
+matrix systems, a core part of |Finesse|'s functionality.
 
 .. note::
 
@@ -42,12 +51,13 @@ independent of Python and are therefore not specified in ``setup.cfg``.
    built package is installed in the user's environment. This is usually beneficial
    because it means build dependencies (such as Cython) don't need to be available in
    the local environment, but when debugging build issues it may be useful to switch
-   this behaviour off. In ``pip`` this can be done with the ``--no-build-isolation``
-   flag when running ``pip install``. Note that you'll need to ensure the build
-   dependencies listed in ``pyproject.toml`` are available.
+   this behaviour off. In pip this can be done with the ``--no-build-isolation`` flag
+   when running ``pip install``. Note that you'll need to ensure the build dependencies
+   listed in ``pyproject.toml`` are available. You can get these by installing the
+   ``inplacebuild`` extras.
 
-Modifying dependencies
-----------------------
+Modifying Python dependencies
+-----------------------------
 
 Runtime dependencies, i.e. those required for running |Finesse| on a user's computer,
 are listed in the ``install_requires`` key of the ``[options]`` section of

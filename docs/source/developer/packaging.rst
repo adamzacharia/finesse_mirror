@@ -3,43 +3,36 @@
 .. _packaging:
 
 Packaging Finesse
------------------
+=================
 
 |Finesse| is currently packaged for `pip <https://pypi.org/>`_ and `conda
-<https://conda.io/>`_. |Finesse| requires the following system dependencies in addition
-to those for pip found in ``requirements.txt``:
+<https://conda.io/>`_. |Finesse| requires some :ref:`system dependencies
+<requirements_guide>` in addition to those defined in the ``setuputils`` configuration.
 
-- Python 3.8 or higher
-- SuiteSparse 4.0 or higher
+Conda
+-----
 
-Python 3.8 is a hard requirement due to the use of positional-only arguments, walrus
-operators, the use of :py:class:`functools.singledispatchmethod` and the requirement for
-``dict`` to be reversible in the code.
+.. todo:: document the packaging procedure for Conda
 
-Pip
-***
+Wheels
+------
 
-Python wheels are built for most Linux platforms (so-called `manylinux` wheels). This
-procedure is automated as part of the CI pipeline (see ``.gitlab-ci.yml`` in the
-source), but it is quite simple. The Red Hat based Docker image ``manylinux2014``
-provided by PyPA is used. The only upstream dependency is currently
+Platform-specific `wheels <https://pythonwheels.com/>`__ are built for most Linux
+platforms (so-called `manylinux` wheels) and Mac OSX. This procedure is automated as
+part of the continuous integration pipeline (see :source:`.gitlab-ci.yml
+</.gitlab-ci.yml>`), but it is quite simple. The Red Hat based Docker image
+``manylinux2014`` provided by PyPA is used. The only upstream dependency is currently
 ``suitesparse-devel`` which provides the KLU C headers used by |Finesse|'s simulation
 module.
 
-The procedure for building a `bdist_wheel` for the `manylinux` target is::
+The procedure for building a `bdist_wheel` for the `manylinux` target is:
+
+.. code-block:: console
 
     $ yum install -y suitesparse-devel
     $ /path/to/pip wheel . --no-deps -w wheelhouse
     $ auditwheel repair wheelhouse/*.whl
 
 These commands should be run from the source code root on the Docker image. The
-``/path/to/pip`` parts should be replaced by the path to `pip` for the Python version
-being targeted.
-
-Conda
-*****
-
-.. todo:: Create and document the packaging procedure for Conda.
-
-The conda environment is defined in ``environment.yml`` for most platforms but
-``environment-win.yml`` for Windows.
+``/path/to/pip`` parts should be replaced by the path to `pip` corresponding to the
+Python version being targeted.
