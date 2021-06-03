@@ -2,7 +2,7 @@
 
 channels:
   - default
-  - conda
+  - conda-forge
   - msys2
 dependencies:
   # NOTE: these are the dependencies required only to be able to build Finesse. The pip
