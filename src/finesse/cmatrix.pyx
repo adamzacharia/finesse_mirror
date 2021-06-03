@@ -692,7 +692,7 @@ cdef class SubCCSView:
     cdef void fill_negative_za_zm(self, complex_t a, complex_t[:,::1] M):
         raise NotImplementedError()
 
-    cdef void fill_negative_za_zm_2(self, complex_t a, const complex_t* M, int s1, int s2):
+    cdef void fill_negative_za_zm_2(self, complex_t a, DenseZMatrix* M):
         raise NotImplementedError()
 
     cdef void fill_negative_za_zmc(self, complex_t a, const complex_t* M, int s1, int s2):
@@ -898,24 +898,6 @@ cdef class SubCCSMatrixView(SubCCSView):
         m.stride2 = M.strides[1]//16
         self.fill_prop_za_zm(V, rhs_idx, a, &m, increment)
 
-    # @cython.boundscheck(False)
-    # @cython.wraparound(False)
-    # @cython.initializedcheck(False)
-    # cdef void fill_prop_za_zm(self, SubCCSView V, Py_ssize_t rhs_idx, complex_t a, complex_t[:,::1] M, bint increment):
-    #     # TODO ddb this can be optimised later once I know it works properly
-    #     # For a given view of a matrix, propagate the current solved solution in it
-    #     # then multiply it by some factor and apply some matrix operator to it
-    #     V_rhs = np.atleast_2d(V.from_rhs_view[rhs_idx]).T
-    #     if self.conjugate_fill:
-    #         if increment:
-    #             self.view[:] += np.conj(M @ (a * V.view @ V_rhs))
-    #         else:
-    #             self.view[:] = np.conj(M @ (a * V.view @ V_rhs))
-    #     else:
-    #         if increment:
-    #             self.view[:] += M @ (a * V.view @ V_rhs)
-    #         else:
-    #             self.view[:] = M @ (a * V.view @ V_rhs)
 
     @cython.boundscheck(False)
     @cython.wraparound(False)
@@ -1071,8 +1053,18 @@ cdef class SubCCSMatrixView(SubCCSView):
     @cython.boundscheck(False)
     @cython.wraparound(False)
     @cython.initializedcheck(False)
-    cdef void fill_negative_za_zm_2(self, complex_t a, const complex_t* M, int s1, int s2):
-        self.fill_za_zm_2(-a, M, s1, s2)
+    cdef void fill_negative_za_zm_2(self, complex_t a, DenseZMatrix* M):
+        a = -a
+        cdef int i, j
+        if self.conjugate_fill:
+            for i in range(self.size1):
+                for j in range(self.size2):
+                    self.ptr[i*self.stride1 + j*self.stride2] = conj(a * M.ptr[i*M.stride1 + j*M.stride2])
+        else:
+            for i in range(self.size1):
+                for j in range(self.size2):
+                    self.ptr[i*self.stride1 + j*self.stride2] = a * M.ptr[i*M.stride1 + j*M.stride2]
+
 
     @cython.boundscheck(False)
     @cython.wraparound(False)
