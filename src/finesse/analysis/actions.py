@@ -1327,7 +1327,7 @@ class SensingMatrixSolution(BaseSolution):
         readouts=None,
         tablefmt="pandas",
         floatfmt=".2G",
-        highlight="dof",
+        highlight=None,
         highlight_color="#FFD54F",
     ):
         """Displays a HTML table of the sensing matrix, with the largest absolute value
@@ -1350,15 +1350,15 @@ class SensingMatrixSolution(BaseSolution):
             falling back to 'html'.
         floatfmt : str, optional
             Format to print numbers in, defaults to '.2G'.
-        highlight : str, optional
+        highlight : str or None, optional
             Either 'dof' to highlight the readout that gives the largest
             output for each dof, or 'readout' to highlight the dof for
             which each readout gives the largest output. Defaults to
-            'dof'.
+            None (no highlighting).
         highlight_color : str, optional
-            Color to highlight the maximum values with, or None for no
-            highlighting. Pandas is required for this to have an effect.
-            Defaults to pale orange.
+            Color to highlight the maximum values with. Pandas is
+            required for this to have an effect. Defaults to pale
+            orange.
         """
         from IPython.display import display
 
@@ -1379,19 +1379,21 @@ class SensingMatrixSolution(BaseSolution):
                     "",
                 )
 
+            B = pd.DataFrame(B, index=dofs, columns=readouts)
+
             if highlight == "dof":
-                axis = 1
+                style = B.style.apply(highlight_max, axis=1)
             elif highlight == "readout":
-                axis = 0
+                style = B.style.apply(highlight_max, axis=0)
+            elif highlight is None:
+                style = B.style
             else:
                 raise ValueError(
-                    "Argument 'highlight' must be one of 'dof' or 'readout'."
+                    "Argument 'highlight' must be one of 'dof', 'readout' or None."
                 )
 
-            B = pd.DataFrame(B, index=dofs, columns=readouts)
-            display(
-                B.style.apply(highlight_max, axis=axis).format("{:" + floatfmt + "}")
-            )
+            display(style.format("{:" + floatfmt + "}"))
+
         elif tablefmt == "html":
             display(
                 tabulate(
