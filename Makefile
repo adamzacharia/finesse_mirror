@@ -30,7 +30,7 @@ clean:
 	find . -name "*.dll" -type f -delete
 
 realclean: clean
-	git clean -dfX
+	git clean -fX
 
 lint:
 	pylint --rcfile=.pylintrc ./finesse/
