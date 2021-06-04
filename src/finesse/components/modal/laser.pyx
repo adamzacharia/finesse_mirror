@@ -157,7 +157,6 @@ cdef object c_laser_fill_signal(ConnectorWorkspace cws):
         complex_t frq_sig
 
         frequency_info_t *f
-        complex_t* car
         DenseZVector c_p1_o
         NodeBeamParam *q_P1o
         double w
@@ -167,28 +166,27 @@ cdef object c_laser_fill_signal(ConnectorWorkspace cws):
     c_p1_o.size = ws.sim.model_data.num_HOMs
     c_p1_o.stride = 1
 
-    for i in range(2):
+    for i in range(2): # Loop over each signal sideband
         f = &ws.sim.signal.optical_frequencies.frequency_info[ws.fcar_sig_sb_idx[i]]
         # NOTE shouldn't need multiplication by corresponding power_coeff
         #      factor as this was taken into account in DC computations
         # Update this so that frequency rhs idx is store in workspace
         j = ws.sim.carrier.field_fast(ws.node_car_id, f.audio_carrier_index, 0)
-        car = <complex_t*>&(ws.sim.carrier.out_view[j])
-        c_p1_o.ptr = car
+        c_p1_o.ptr = <complex_t*>&(ws.sim.carrier.out_view[j])
         # TODO ddb - these are all assuming a single electronic frequency here, hence first 0 index
         if conns.SIGAMP_P1o[0][f.index]:
-            (<SubCCSView>conns.SIGAMP_P1o[0][f.index]).fill_negative_za_zm_2(factor * 0.5 * 0.5, car, 1, 1)
+            (<SubCCSView>conns.SIGAMP_P1o[0][f.index]).fill_negative_za_zv(factor * 0.5 * 0.5, &c_p1_o)
 
         if conns.SIGFRQ_P1o[0][f.index]:
             frq_sig =  0.5 / ws.sim.model_data.fsig * sgn(f.audio_order)
-            (<SubCCSView>conns.SIGFRQ_P1o[0][f.index]).fill_negative_za_zm_2(factor * frq_sig, car, 1, 1)
+            (<SubCCSView>conns.SIGFRQ_P1o[0][f.index]).fill_negative_za_zv(factor * frq_sig, &c_p1_o)
 
         if conns.SIGPHS_P1o[0][f.index]:
             phs_sig = 1j * 0.5
-            (<SubCCSView>conns.SIGPHS_P1o[0][f.index]).fill_negative_za_zm_2(factor * phs_sig, car, 1, 1)
+            (<SubCCSView>conns.SIGPHS_P1o[0][f.index]).fill_negative_za_zv(factor * phs_sig, &c_p1_o)
 
         if conns.dz_P1o[0][f.index]:
-            (<SubCCSView>conns.dz_P1o[0][f.index]).fill_negative_za_zm_2(0.5j * k * factor, car, 1, 1)
+            (<SubCCSView>conns.dz_P1o[0][f.index]).fill_negative_za_zv(0.5j * k * factor, &c_p1_o)
 
         if conns.dx_P1o[0][f.index] or conns.xbeta_P1o[0][f.index]:
             q_P1o = &ws.sim.trace[ws.P1o_id]

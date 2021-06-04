@@ -689,6 +689,9 @@ cdef class SubCCSView:
     cdef void fill_negative_za_zd_2(self, complex_t a, const complex_t* D, int stride) nogil:
         raise NotImplementedError()
 
+    cdef void fill_negative_za_zv(self, complex_t a, DenseZVector*V):
+        raise NotImplementedError()
+
     cdef void fill_negative_za_zm(self, complex_t a, complex_t[:,::1] M):
         raise NotImplementedError()
 
@@ -1037,6 +1040,28 @@ cdef class SubCCSMatrixView(SubCCSView):
     @cython.initializedcheck(False)
     cdef void fill_negative_za(self, complex_t a):
         self.fill_za(-a)
+
+    @cython.boundscheck(False)
+    @cython.wraparound(False)
+    @cython.initializedcheck(False)
+    cdef void fill_negative_za_zv(self, complex_t a, DenseZVector*V):
+        cdef int i, j
+        cdef Py_ssize_t stride
+        assert(self.size1 == 1 or self.size2 == 1) # this view must be a row/col vector
+        if self.size1 == V.size:
+            stride = self.stride1
+        elif self.size2 == V.size:
+            stride = self.stride2
+        else:
+            raise Exception(f"Wrong dimensions for vector fill in {self.name}")
+
+        a = -a # do negative fill
+        if self.conjugate_fill:
+            for i in range(self.size1):
+                self.ptr[i*stride] = conj(a * V.ptr[i*V.stride])
+        else:
+            for i in range(self.size1):
+                self.ptr[i*stride] = a * V.ptr[i*V.stride]
 
     @cython.boundscheck(False)
     @cython.wraparound(False)

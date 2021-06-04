@@ -145,6 +145,9 @@ cdef class SubCCSView:
     cdef void fill_negative_za_dd(self, complex_t a, double[::1] D)
     cdef void fill_negative_zd_2(self, const complex_t* D, int s1) nogil
     cdef void fill_negative_za_zd_2(self, complex_t a, const complex_t* D, int stride) nogil
+
+    cdef void fill_negative_za_zv(self, complex_t a, DenseZVector* V)
+
     cdef void fill_negative_za_zm(self, complex_t a, complex_t[:,::1] M)
     cdef void fill_negative_za_zm_2(self, complex_t a, DenseZMatrix* M)
     cdef void fill_negative_za_zmc(self, complex_t a, const complex_t* M, int s1, int s2)
