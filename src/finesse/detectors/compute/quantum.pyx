@@ -476,7 +476,7 @@ cdef class QShot0Workspace(DetectorWorkspace):
         # carrier frequency, and each signal frequency can only have a maximum of 2 contributing
         # carrier frequencies
         self.Nf = 2 * self.sim.carrier.optical_frequencies.size
-        self.demod_vac_contri = np.empty((self.Nf, 2), dtype=np.int)
+        self.demod_vac_contri = np.empty((self.Nf, 2), dtype=int)
         self.demod_f = np.full(self.Nf, np.nan, dtype=np.float64)
 
         self.nsr = nsr
@@ -604,8 +604,8 @@ cdef class QShotNWorkspace(DetectorWorkspace):
         self.num_demod = num_demod + 1
         self.Ndm = 2**self.num_demod
         self.Nf = self.Ndm * self.sim.carrier.optical_frequencies.size
-        self.demod_vac_contri = np.empty((self.Nf, self.Ndm), dtype=np.int)
-        self.demod_vac_contri_phi = np.empty((self.Nf, self.Ndm), dtype=np.int)
+        self.demod_vac_contri = np.empty((self.Nf, self.Ndm), dtype=int)
+        self.demod_vac_contri_phi = np.empty((self.Nf, self.Ndm), dtype=int)
         self.demod_f = np.full(self.Nf, np.nan, dtype=np.float64)
         self.demod_phi = np.full(self.Ndm, np.nan, dtype=np.float64)
 

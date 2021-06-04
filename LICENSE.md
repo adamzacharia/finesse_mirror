@@ -6,9 +6,8 @@ This file is part of the interferometer simulation Finesse 3
 <http://www.gwoptics.org/finesse>
    
 Copyright (C) 2019 onwards Andreas Freise, Daniel Brown,
-Philip Jones, Sam Rowlinson and Sean Leavey, with
-contributions to earlier versions of Finesse from Paul
-Cochrane, and Gerhard Heinzel.
+Philip Jones, Sam Rowlinson and Sean Leavey. Other contributions
+to the Finesse project are linked in the documentation.
 
 This program is free software: you can redistribute it and/or modify
 it under the terms of the GNU General Public License as published by

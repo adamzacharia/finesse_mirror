@@ -822,7 +822,7 @@ class RunLocks(Action):
             if self.exception_on_fail:
                 raise Exception("Locks failed: max iterations reached")
             else:
-                LOGGER.warn("Locks failed")
+                LOGGER.warning("Locks failed")
                 for lock, value in zip(locks, initial_parameters):
                     lock.feedback.value = value
         return sol
@@ -1327,7 +1327,7 @@ class SensingMatrixSolution(BaseSolution):
         readouts=None,
         tablefmt="pandas",
         floatfmt=".2G",
-        highlight="dof",
+        highlight=None,
         highlight_color="#FFD54F",
     ):
         """Displays a HTML table of the sensing matrix, with the largest absolute value
@@ -1350,15 +1350,15 @@ class SensingMatrixSolution(BaseSolution):
             falling back to 'html'.
         floatfmt : str, optional
             Format to print numbers in, defaults to '.2G'.
-        highlight : str, optional
+        highlight : str or None, optional
             Either 'dof' to highlight the readout that gives the largest
             output for each dof, or 'readout' to highlight the dof for
             which each readout gives the largest output. Defaults to
-            'dof'.
+            None (no highlighting).
         highlight_color : str, optional
-            Color to highlight the maximum values with, or None for no
-            highlighting. Pandas is required for this to have an effect.
-            Defaults to pale orange.
+            Color to highlight the maximum values with. Pandas is
+            required for this to have an effect. Defaults to pale
+            orange.
         """
         from IPython.display import display
 
@@ -1379,19 +1379,21 @@ class SensingMatrixSolution(BaseSolution):
                     "",
                 )
 
+            B = pd.DataFrame(B, index=dofs, columns=readouts)
+
             if highlight == "dof":
-                axis = 1
+                style = B.style.apply(highlight_max, axis=1)
             elif highlight == "readout":
-                axis = 0
+                style = B.style.apply(highlight_max, axis=0)
+            elif highlight is None:
+                style = B.style
             else:
                 raise ValueError(
-                    "Argument 'highlight' must be one of 'dof' or 'readout'."
+                    "Argument 'highlight' must be one of 'dof', 'readout' or None."
                 )
 
-            B = pd.DataFrame(B, index=dofs, columns=readouts)
-            display(
-                B.style.apply(highlight_max, axis=axis).format("{:" + floatfmt + "}")
-            )
+            display(style.format("{:" + floatfmt + "}"))
+
         elif tablefmt == "html":
             display(
                 tabulate(
@@ -1739,7 +1741,8 @@ class OptimizeSolution(BaseSolution):
 
 class Optimize(Action):
     """An action that will optimize the value of `parameter` to either maximize or
-    minimize the output of `detector`.
+    minimize the output of `detector`. Extra keyword arguments are passed on to
+    `scipy.optimize.minimize`.
 
     Parameters
     ----------
@@ -1778,6 +1781,7 @@ class Optimize(Action):
         max_iterations=10000,
         accuracy=None,
         name="maximize",
+        **kwargs,
     ):
         super().__init__(name)
         self.detector = detector
@@ -1787,6 +1791,7 @@ class Optimize(Action):
         self.kind = kind
         self.max_iterations = max_iterations
         self.accuracy = accuracy
+        self.kwargs = kwargs
 
     def _do(self, state):
         from scipy.optimize import minimize
@@ -1835,9 +1840,10 @@ class Optimize(Action):
             func,
             np.array([param.value]),
             tol=self.accuracy,
-            bounds=[self.bounds],
+            bounds=[self.bounds] if self.bounds else None,
             options={"maxiter": self.max_iterations},
             callback=callback,
+            **self.kwargs,
         )
         if self.offset == 0:
             print(
@@ -1856,7 +1862,7 @@ class Optimize(Action):
 
 class Minimize(Optimize):
     """An action that will optimize the value of `parameter` to minimize the output of
-    `detector`.
+    `detector`. Extra keyword arguments are passed on to `scipy.optimize.minimize`.
 
     Parameters
     ----------
@@ -1888,7 +1894,7 @@ class Minimize(Optimize):
 
 class Maximize(Optimize):
     """An action that will optimize the value of `parameter` to maximize the output of
-    `detector`.
+    `detector`. Extra keyword arguments are passed on to `scipy.optimize.minimize`.
 
     Parameters
     ----------
@@ -1940,7 +1946,7 @@ class NoiseProjectionSolution(BaseSolution):
             ax.legend((*np.array(self.noises)[noises_to_plot], "Total"))
             ax.set_ylim(*rng)
         else:
-            LOGGER.warn("No noise data to plot in this solution")
+            LOGGER.warning("No noise data to plot in this solution")
 
         ax.set_ylabel(
             f"ASD [{output_node if not self.scaling else self.scaling}/$\\sqrt{{\\mathrm{{Hz}}}}$]"

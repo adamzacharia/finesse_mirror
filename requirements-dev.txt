@@ -1,0 +1,20 @@
+### NOTE See https://finesse.docs.ligo.org/finesse3/developer/codeguide/requirements.html
+
+# Core
+-r requirements.txt
+
+# Build
+-r requirements-build.txt
+
+# Tests
+-r requirements-test.txt
+
+# Docs
+-r requirements-doc.txt
+
+# Extras
+black
+pre-commit
+pylint
+flake8
+flake8-bugbear

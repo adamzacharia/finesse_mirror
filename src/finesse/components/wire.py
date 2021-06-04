@@ -33,7 +33,7 @@ class Wire(Connector):
 
     def __init__(self, name=None, portA=None, portB=None, delay=0):
         if (portA is None) != (portB is None):
-            LOGGER.warn(
+            LOGGER.warning(
                 "Can't construct a wire with only one port "
                 "connected, ignoring ports."
             )

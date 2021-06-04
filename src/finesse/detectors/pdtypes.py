@@ -46,8 +46,8 @@ def construct_segment_beat_matrix(
     2D Complex matrix of size (N, N) with N=len(mode_index_map) or a
     CSRMatrix if requested.
 
-    Example
-    -------
+    Examples
+    --------
     >>> pdtypes.construct_segment_beat_matrix(model.mode_index_map, pdtype.YSPLIT)
     array([[0.        +0.j, 0.79788456+0.j, 0.        +0.j],
            [0.79788456+0.j, 0.        +0.j, 0.        +0.j],
