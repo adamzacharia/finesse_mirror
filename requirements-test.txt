@@ -1,9 +1,0 @@
-# Requirements for running tests
-### NOTE See https://finesse.docs.ligo.org/finesse3/developer/codeguide/requirements.html
-
-pytest
-pytest-cov
-coverage == 4.5.4  # Can't use latest version due to Cython bug: https://github.com/cython/cython/issues/3515
-pycobertura
-Faker
-hypothesis
