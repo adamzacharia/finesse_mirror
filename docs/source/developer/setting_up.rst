@@ -181,7 +181,7 @@ Setting up the Finesse development environment
 If you're just getting started, it is easiest to set up |Finesse| for development using
 the Conda environment files provided in the git repository. These install system
 prerequisites (such as a C compiler) and install |Finesse| with all of its development
-tools and dependencies. Alternatively you can manage the prerequisites yourself (e.g.
+tools and requirements. Alternatively you can manage the prerequisites yourself (e.g.
 via your system package manager) and set up |Finesse| using the included ``setuptools``
 configuration. Both approaches are described below.
 
@@ -221,7 +221,7 @@ where you should substitute ``<name_of_environment>`` for a suitable name of you
 choice, e.g: ``finesse3``, and ``<environment-spec>`` for either ``environment`` (Linux
 and Mac OSX) or ``environment-win`` (Windows).
 
-The above step should install all necessary dependencies and build and install
+The above step should install all necessary requirements and build and install
 |Finesse|. Depending on your configuration, Conda may or may not activate your new
 environment automatically. If it did not, you can simply run:
 
@@ -276,7 +276,7 @@ requirements <requirements_guide>` are installed and available.
 
 You may wish to install ``finesse`` inside a virtual environment; see the `standard
 installation guide <installation>`__ for more details. If on the other hand you wish to
-manage the |Finesse| dependencies entirely yourself (e.g. using your system package
+manage the |Finesse| requirements entirely yourself (e.g. using your system package
 manager or using the system Python environment), you can ask pip to install only the
 ``finesse`` package itself and not its dependencies by adding the ``--no-deps`` flag.
 
@@ -298,27 +298,20 @@ top level |Finesse| git directory.
 
 .. note::
 
-   The |Finesse| repository contains a :pep:`517` compatible build configuration that
-   separately specifies the dependencies required to *build* and to *run* |Finesse|.
-   Most packaging frontends (such as pip) will install projects that define PEP 517
-   compatible build configurations in an isolated environment with only the explicitly
-   specified build dependencies (defined in ``pyproject.toml``) available, then move the
-   compiled project back to the user's environment. This guarantees that the project is
-   built using explicit, deterministic packages, and helps to catch errors that might
-   not have arisen with a traditional *in-place* build (such as dependency clobbering or
-   implicit use of system packages).
-
-   The default use of isolated build environments presents a small annoyance when
-   quickly trying to rebuild |Finesse| extensions during development, whereupon pip (or
-   whatever build frontend is being used) will first create a new temporary environment
-   then download (or retrieve from cache) and install the build dependencies, then
-   procede to rebuild the full project and extensions without checking what actually
-   needs rebuilt. This process is slow, taking many minutes on some machines. To
-   mitigate this nuisance, the ``Makefile`` in the |Finesse| project root builds
-   in-place, performing recompilation of extensions directly within the local directory
-   without first setting up an isolated build environment. This is far, far faster and
-   only rebuilds files that have actually changed, but, in order for this to work, the
-   build dependencies specified in ``pyproject.toml`` have to *also* be installed in the
-   local development environment. These are available as an optional set of requirements
-   in ``setup.cfg`` named "inplacebuild", installation of which is included in the
-   instructions above.
+   The |Finesse| repository contains a :pep:`517` compatible build configuration (see
+   :ref:`requirements_guide`). Most build frontends (such as pip) will install projects
+   that define PEP 517 compatible build configurations in an isolated environment with
+   only the necessary build requirements available. This default behaviour presents a
+   small annoyance when quickly trying to rebuild |Finesse| extensions during
+   development, whereupon pip (or whatever build frontend is being used) will first
+   create a new temporary environment then download (or retrieve from cache) and install
+   the build requirements, then procede to rebuild the full project and extensions
+   without checking whether anything actually needs rebuilt. This process is slow,
+   taking many minutes on some machines. To mitigate this nuisance, the ``Makefile`` in
+   the |Finesse| project root builds *in-place*, performing recompilation of extensions
+   directly within the local directory without first setting up an isolated build
+   environment. This is far, far faster and only rebuilds files that have actually
+   changed, but, in order for this to work, the build requirements specified in
+   ``pyproject.toml`` have to *also* be installed in the local development environment.
+   These are available as an optional set of requirements in ``setup.cfg`` named
+   "inplacebuild", installation of which is included in the instructions above.
