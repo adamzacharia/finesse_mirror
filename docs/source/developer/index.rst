@@ -6,6 +6,7 @@ Developer guide
 
     setting_up
     codeguide/index
+    tools
     packaging
     documenting
     extensions
