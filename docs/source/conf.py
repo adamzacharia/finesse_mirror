@@ -146,8 +146,8 @@ try:
     html_theme_path = [sphinx_rtd_theme.get_html_theme_path()]
 except ImportError:
     print(
-        "Error: sphinx_rtd_theme not installed, run pip install sphinx_rtd_theme (or similar) to "
-        "acquire."
+        "Error: sphinx_rtd_theme not installed. Ensure you have installed the "
+        "dependencies required for building the documentation."
     )
     exit(-1)
 
@@ -595,9 +595,12 @@ jupyter_execute_data_priority = [
 # The URL template to use for links to the issue tracker.
 finesse_issue_uri = "https://git.ligo.org/finesse/finesse3/-/issues/%d"
 
-# The URL template to use for links to Finesse source code.
+# The URL templates to use for links to Finesse source code.
 # FIXME: figure out the current branch and insert it here instead of 'master', then the
 # built links in the docs will link to the corresponding version's source code.
-finesse_source_uri = (
+# The URL to files within the project root.
+finesse_source_root_uri = "https://git.ligo.org/finesse/finesse3/-/tree/master/%s"
+# The URL to files within the `finesse` Python package.
+finesse_source_package_uri = (
     "https://git.ligo.org/finesse/finesse3/-/tree/master/src/finesse/%s"
 )

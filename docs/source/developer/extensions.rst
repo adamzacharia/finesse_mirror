@@ -19,9 +19,9 @@ JupyterLab
 
 Repository: https://git.ligo.org/finesse/katscript-jupyterlab
 
-The JupyterLab extension is distributed in two places; via ``pip`` and ``npm``.
-New versions should be published at both locations. You need to have `nodejs
-<https://nodejs.org/en/>`_ installed to work with the extension.
+The JupyterLab extension is distributed in two places; via pip and npm. New versions
+should be published at both locations. You need to have `nodejs
+<https://nodejs.org/en/>`__ installed to work with the extension.
 
 pip
 ---
@@ -66,7 +66,7 @@ Your update should then be immediately available from the JupyterLab extension m
 
     Files published to https://npmjs.com are **permanent**; you cannot unpublish a
     package more than 24 hours after it was published, so take care.
- 
+
 
 Visual Studio Code
 ==================
@@ -149,6 +149,6 @@ Pygments
 ========
 
 The Pygments extension is installed along with |Finesse| by defining the
-``pygments.lexers`` entry point in :source:`setup.py <../../setup.py>`, so no further
+``pygments.lexers`` entry point in :source:`setup.py </setup.py>`, so no further
 packaging work needs to be done. The actual extension is defined in
 :source:`script/highlighter.py`, and is described there.
