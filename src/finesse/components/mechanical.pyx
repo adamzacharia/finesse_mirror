@@ -181,7 +181,7 @@ class Joint(Connector):
 
     def __init__(self, name=None, portA=None, portB=None, connections=None):
         if (portA is None) != (portB is None):
-            LOGGER.warn(
+            LOGGER.warning(
                 "Can't construct a joint with only one port "
                 "connected, ignoring ports."
             )

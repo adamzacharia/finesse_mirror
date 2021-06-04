@@ -1814,7 +1814,7 @@ class Model:
             The frequency to add.
         """
         if freq in self.__frequencies:
-            LOGGER.warn(f"Frequency {freq.name} already added to model")
+            LOGGER.warning(f"Frequency {freq.name} already added to model")
         else:
             self.__frequencies.add(freq)
 

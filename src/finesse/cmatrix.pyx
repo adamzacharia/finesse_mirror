@@ -497,7 +497,7 @@ cdef class CCSMatrix:
         print("    (col, row) = value")
         ccol = -1
 
-        longest = np.zeros(2, dtype=np.int)
+        longest = np.zeros(2, dtype=int)
         for i in range(self.__nnz):
             if self.col_ptr[ccol+1] == i:
                 ccol += 1
@@ -541,7 +541,7 @@ cdef class CCSMatrix:
         print(f"Vector {self.name}: neqs={self.num_eqs}")
         print("    (row) = value")
 
-        longest = np.zeros(2, dtype=np.int)
+        longest = np.zeros(2, dtype=int)
         for i in range(self.num_eqs):
             longest[0] = max(longest[0], len(f"({i})"))
             longest[1] = max(longest[1], len(f"{rhs[i]}"))

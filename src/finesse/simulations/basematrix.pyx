@@ -1004,13 +1004,13 @@ cdef class CarrierSignalMatrixSimulation:
         # refs = gc.get_referrers(_ref)
         # Nref = len(refs)
         # if Nref > 0:
-        #     LOGGER.warn(
+        #     LOGGER.warning(
         #         f"Something other than the Simulation object (N={Nref}) is keeping"
         #         f" a reference to the matrix object {repr(self._M)}."
         #         " Could lead to excessive memory usage if not released."
         #     )
         #     for _ in refs:
-        #         LOGGER.warn(f" - {repr(_)}")
+        #         LOGGER.warning(f" - {repr(_)}")
         #del _ref
 
 
