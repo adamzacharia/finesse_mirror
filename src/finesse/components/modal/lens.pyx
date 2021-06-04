@@ -36,12 +36,10 @@ cdef class LensConnections:
 
 
 cdef class LensWorkspace(KnmConnectorWorkspace):
-    def __init__(self, owner, CarrierSignalMatrixSimulation sim, refill):
+    def __init__(self, owner, CarrierSignalMatrixSimulation sim):
         super().__init__(
             owner,
             sim,
-            refill,
-            refill,
             LensConnections(sim),
             None,
             LensValues()

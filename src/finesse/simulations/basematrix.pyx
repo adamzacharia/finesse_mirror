@@ -1,4 +1,4 @@
-# cython profile=True
+# cython: profile=True
 
 import contextlib
 import logging
@@ -283,7 +283,6 @@ cdef class MatrixSystemSolver:
                 else:
                     ws_conn = ws.carrier.connections
                     conn_settings = ws.carrier.connection_settings
-
                 # convert weak ref (input, output)
                 nio = []
                 for _ in owner._registered_connections[name]:
@@ -1674,6 +1673,7 @@ cdef class CarrierSignalMatrixSimulation:
         return fcnt, mechanical_frequencies, electrical_frequencies
 
     cpdef initialise_workspaces(self):
+        cdef ConnectorMatrixSimulationInfo info
         from finesse.components import Connector, Cavity, Variable
         # TODO ddb - probably need to move away from lists as they aren't that fast to iterate
         # over. Maybe once we have all the lists filled we can covert them into some PyObject
@@ -1711,6 +1711,10 @@ cdef class CarrierSignalMatrixSimulation:
                 if isinstance(ws, ConnectorWorkspace):
                     # Determine if we should be adding this workspace to any
                     # todo list for looping over later
+
+                    # Here we grab the information objects from each workspace
+                    # which describes the connections and filling to be done
+                    # for each element for each simulation type
                     if self.signal:
                         x = (
                             (ws.carrier, self.carrier),
@@ -1723,7 +1727,7 @@ cdef class CarrierSignalMatrixSimulation:
                         ws_store = mtx.workspaces
                         if info.callback_flag & ConnectorCallbacks.FILL_MATRIX:
                             ws_store.to_initial_fill.append(ws) # Initial fill all
-                            if info.refill or mtx.forced_refill:
+                            if info.matrix_fills.num_refills > 0 or mtx.forced_refill:
                                 ws_store.to_refill.append(ws)
 
                         if info.callback_flag & ConnectorCallbacks.FILL_RHS:

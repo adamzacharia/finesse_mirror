@@ -182,10 +182,13 @@ class Space(Connector):
         carrier_refill = sim.carrier.any_frequencies_changing and (
             float(self.L.value) > 0 or self.L.is_changing
         )
+        carrier_refill |= sim.is_modal and (
+            self.gouy_x.is_changing or self.gouy_y.is_changing
+        )
         carrier_refill |= len(is_changing)
         carrier_refill |= sim.trace_forest.contains_space(self)
 
-        ws = SpaceWorkspace(self, sim, False)
+        ws = SpaceWorkspace(self, sim)
         ws.set_gouy_function(space_set_gouy)
         # Set the fill function for this simulation
         ws.carrier.add_fill_function(space_carrier_fill, carrier_refill)
@@ -194,11 +197,15 @@ class Space(Connector):
 
         if sim.signal:
             signal_refill = sim.signal.any_frequencies_changing and (
-                float(self.L.value) > 0 or self.L.is_changing
+                # only non-zero spaces which aren't changing need to be added
+                # if signal frequency is changing
+                float(self.L.value) > 0
+                or self.L.is_changing
             )
-            signal_refill |= len(is_changing)
+            signal_refill |= sim.is_modal and (
+                self.gouy_x.is_changing or self.gouy_y.is_changing
+            )
             signal_refill |= sim.trace_forest.contains_space(self)
-
             ws.signal.add_fill_function(space_signal_fill, signal_refill)
 
             ws.signal.connection_settings["P1i_P2o"] = ConnectionSetting.DIAGONAL

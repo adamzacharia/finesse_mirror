@@ -1,3 +1,5 @@
+# cython: profile=True
+
 from finesse.cymath cimport complex_t
 from finesse.cymath.complex cimport conj, cexp, ceq, creal, cimag, cabs
 from finesse.cymath.math cimport fabs, radians, degrees
@@ -73,9 +75,9 @@ cdef class SpaceValues(BaseCValues):
 
 
 cdef class SpaceWorkspace(ConnectorWorkspace):
-    def __init__(self, object owner, CarrierSignalMatrixSimulation sim, bint refill):
+    def __init__(self, object owner, CarrierSignalMatrixSimulation sim):
         super().__init__(
-            owner, sim, refill, refill,
+            owner, sim,
             SpaceOpticalConnections(sim.carrier),
             SpaceSignalConnections(sim.signal) if sim.signal else None,
             SpaceValues()

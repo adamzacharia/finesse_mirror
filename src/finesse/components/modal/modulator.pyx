@@ -101,10 +101,10 @@ cdef void set_coupling_orders(ndarray orders, int set_order, double f, mtx, modu
 
 
 cdef class ModulatorWorkspace(KnmConnectorWorkspace):
-    def __init__(self, object owner, CarrierSignalMatrixSimulation sim, bint refill):
+    def __init__(self, object owner, CarrierSignalMatrixSimulation sim):
         cdef Py_ssize_t i
         super().__init__(owner,
-            sim, refill, refill,
+            sim,
             ModulatorOpticalConnections(sim.carrier),
             ModulatorSignalConnections(sim.signal) if sim.signal else None,
             ModulatorValues()

@@ -1,5 +1,4 @@
-#cython: boundscheck=False, wraparound=False, initializedcheck=False
-
+# cython: boundscheck=False, wraparound=False, initializedcheck=False, profile=True
 cimport cython
 
 cimport numpy as np
@@ -109,13 +108,11 @@ cdef class MirrorSignalConnections(MirrorOpticalConnections):
 
 
 cdef class MirrorWorkspace(KnmConnectorWorkspace):
-    def __init__(self, owner, CarrierSignalMatrixSimulation sim, refill):
+    def __init__(self, owner, CarrierSignalMatrixSimulation sim):
         cdef FrequencyContainer fcnt
         super().__init__(
             owner,
             sim,
-            refill,
-            refill,
             MirrorOpticalConnections(owner, sim.carrier),
             MirrorSignalConnections(owner, sim.signal) if sim.signal else None,
             MirrorValues()
@@ -248,22 +245,14 @@ cdef inline void mirror_fill_optical_2_optical(
 
     # Reflections
     if conn.P1i_P1o[freq.index]:
-        (<SubCCSView>conn.P1i_P1o[freq.index]).fill_negative_za_zm_2(
-            _r1, ws.K11.mtx.ptr, ws.K11.mtx.stride1, ws.K11.mtx.stride2
-        )
+        (<SubCCSView>conn.P1i_P1o[freq.index]).fill_negative_za_zm_2(_r1, &ws.K11.mtx)
     if conn.P2i_P2o[freq.index]:
-        (<SubCCSView>conn.P2i_P2o[freq.index]).fill_negative_za_zm_2(
-            _r2, ws.K22.mtx.ptr, ws.K22.mtx.stride1, ws.K22.mtx.stride2
-        )
+        (<SubCCSView>conn.P2i_P2o[freq.index]).fill_negative_za_zm_2(_r2, &ws.K22.mtx)
     # Transmission
     if conn.P1i_P2o[freq.index]:
-        (<SubCCSView>conn.P1i_P2o[freq.index]).fill_negative_za_zm_2(
-            _t0, ws.K12.mtx.ptr, ws.K12.mtx.stride1, ws.K12.mtx.stride2
-        )
+        (<SubCCSView>conn.P1i_P2o[freq.index]).fill_negative_za_zm_2(_t0, &ws.K12.mtx)
     if conn.P2i_P1o[freq.index]:
-        (<SubCCSView>conn.P2i_P1o[freq.index]).fill_negative_za_zm_2(
-            _t0, ws.K21.mtx.ptr, ws.K21.mtx.stride1, ws.K21.mtx.stride2
-        )
+        (<SubCCSView>conn.P2i_P1o[freq.index]).fill_negative_za_zm_2(_t0, &ws.K21.mtx)
 
 
 mirror_carrier_fill = FillFuncWrapper.make_from_ptr(c_mirror_carrier_fill)

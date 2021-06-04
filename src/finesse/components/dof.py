@@ -9,8 +9,8 @@ from finesse.parameter import float_parameter
 
 
 class DOFWorkspace(ConnectorWorkspace):
-    def __init__(self, owner, sim, refill):
-        super().__init__(owner, sim, refill, refill, Connections(), Connections())
+    def __init__(self, owner, sim):
+        super().__init__(owner, sim, Connections(), Connections())
         self.drives = None
         self.amplitudes = None
 
@@ -112,7 +112,7 @@ class DegreeOfFreedom(Connector):
 
     def _get_workspace(self, sim):
         if sim.signal:
-            ws = DOFWorkspace(self, sim, False)
+            ws = DOFWorkspace(self, sim)
             ws.signal.add_fill_function(self.__fill, False)
             ws.drives = self.drives
             ws.amplitudes = np.array(self.amplitudes)

@@ -349,6 +349,7 @@ class Mirror(Surface):
         return super().ABCD(from_node, to_node, direction, symbolic, copy, retboth)
 
     def _get_workspace(self, sim):
+        """Returns a workspace to use in a simulation."""
         from finesse.simulations.basematrix import CarrierSignalMatrixSimulation
 
         if isinstance(sim, CarrierSignalMatrixSimulation):
@@ -370,7 +371,7 @@ class Mirror(Surface):
                 or len(is_changing)
             )
 
-            ws = MirrorWorkspace(self, sim, refill)
+            ws = MirrorWorkspace(self, sim)
             # This assumes that nr1/nr2 cannot change during a simulation
             ws.nr1 = refractive_index(self.p1)
             ws.nr2 = refractive_index(self.p2)

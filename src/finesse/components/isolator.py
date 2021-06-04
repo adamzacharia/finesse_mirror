@@ -1,12 +1,9 @@
-"""
-Optical components performing directional suppression of beams.
-"""
+"""Optical components performing directional suppression of beams."""
 
 import logging
 
 import numpy as np
 
-from finesse.components.modal.isolator import IsolatorWorkspace
 from finesse.components.general import Connector, InteractionType
 from finesse.components.node import NodeDirection, NodeType
 from finesse.parameter import float_parameter
@@ -56,10 +53,12 @@ class Isolator(Connector):
         )
 
     def _get_workspace(self, sim):
+        from finesse.components.modal.isolator import IsolatorWorkspace
+
         _, is_changing = self._eval_parameters()
         refill = sim.is_component_in_mismatch_couplings(self) or len(is_changing)
 
-        ws = IsolatorWorkspace(self, sim, refill)
+        ws = IsolatorWorkspace(self, sim)
         # This assumes that nr1/nr2 cannot change during a simulation
         ws.nr1 = refractive_index(self.p1)
         ws.nr2 = refractive_index(self.p2)

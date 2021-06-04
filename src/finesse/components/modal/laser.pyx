@@ -59,12 +59,10 @@ cdef class LaserValues(BaseCValues):
 
 
 cdef class LaserWorkspace(ConnectorWorkspace):
-    def __init__(self, object owner, CarrierSignalMatrixSimulation sim, bint refill):
+    def __init__(self, object owner, CarrierSignalMatrixSimulation sim):
         super().__init__(
                 owner,
                 sim,
-                refill,
-                refill,
                 None,
                 LaserConnections(sim.signal) if sim.signal else None,
                 LaserValues()

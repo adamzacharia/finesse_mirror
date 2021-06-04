@@ -149,7 +149,7 @@ class ReadoutDC(_Readout):
             if not has_DC_node:
                 return None  # Don't do anything if no nodes included
 
-            ws = ReadoutWorkspace(self, sim, True, True)
+            ws = ReadoutWorkspace(self, sim)
             ws.prev_carrier_solve_num = -1
             ws.I = np.eye(sim.model_data.num_HOMs, dtype=np.complex128)
             ws.signal.add_fill_function(self._fill_matrix, True)
@@ -277,7 +277,7 @@ class ReadoutRF(_Readout):
             if not (has_I_node or has_Q_node):
                 return None  # Don't do anything if no nodes included
 
-            ws = ReadoutWorkspace(self, sim, True, True)
+            ws = ReadoutWorkspace(self, sim)
             ws.prev_carrier_solve_num = -1
             ws.signal.add_fill_function(self._fill_matrix, True)
             ws.frequencies = sim.signal.electrical_frequencies[

@@ -580,7 +580,7 @@ class Beamsplitter(Surface):
             or (len(is_changing) and is_changing.issubset(self.__changing_check))
         )
 
-        ws = BeamsplitterWorkspace(self, sim, refill)
+        ws = BeamsplitterWorkspace(self, sim)
         ws.carrier.add_fill_function(beamsplitter_carrier_fill, refill)
         ws.signal.add_fill_function(beamsplitter_signal_fill, refill)
 

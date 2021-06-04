@@ -77,17 +77,17 @@ class NoiseSources:
 
 
 cdef class ConnectorMatrixSimulationInfo:
-    def __init__(self, bint refill, object connections=None, object noise_sources=None):
+    def __init__(self, object connections=None, object noise_sources=None):
         self.fn_rhs_c = None
         self.fn_rhs_py = None
         self.fn_quantum_noise_c = None
         self.fn_quantum_noise_py = None
         self.fn_quantum_noise_input_c = None
         self.fn_quantum_noise_input_py = None
-        self.refill = refill
         self.connections = connections or Connections()
         self.connection_settings = {}
         self.noise_sources = noise_sources or NoiseSources()
+        self.is_refilling = False
 
     def __dealloc__(self):
         for i in range(self.matrix_fills.size):
@@ -123,8 +123,9 @@ cdef class ConnectorMatrixSimulationInfo:
             raise ValueError(f"Callback {callback} should be callable or a FillFuncWrapper")
 
         self.matrix_fills.infos[self.matrix_fills.size].refill = refill
-        self.refill |= refill
         self.matrix_fills.size += 1
+        self.matrix_fills.num_refills += 1
+        self.is_refilling |= True
         self.callback_flag = <ConnectorCallbacks> (self.callback_flag | ConnectorCallbacks.FILL_MATRIX)
 
     def set_fill_rhs_fn(self, callback):
@@ -182,8 +183,6 @@ cdef class ConnectorWorkspace(ElementWorkspace):
         self,
         object owner,
         CarrierSignalMatrixSimulation sim,
-        bint carrier_refill,
-        bint signal_refill,
         object carrier_connections=None,
         object signal_connections=None,
         object values=None,
@@ -191,8 +190,8 @@ cdef class ConnectorWorkspace(ElementWorkspace):
     ):
         super().__init__(owner, values)
         self.sim = sim
-        self.carrier = ConnectorMatrixSimulationInfo(carrier_refill, carrier_connections)
-        self.signal = ConnectorMatrixSimulationInfo(signal_refill, signal_connections, noise_sources)
+        self.carrier = ConnectorMatrixSimulationInfo(carrier_connections)
+        self.signal = ConnectorMatrixSimulationInfo(signal_connections, noise_sources)
 
         if sim.signal:
             self.setup_quantum_noise()

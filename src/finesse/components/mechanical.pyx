@@ -49,7 +49,7 @@ cdef class MIMOTFWorkspace(ConnectorWorkspace):
         complex_t curr_denom
         complex_t s
 
-    def __cinit__(self, owner, sim, refill, unsigned int N_numerators):
+    def __cinit__(self, owner, sim, unsigned int N_numerators):
         self.N_num_allocd = N_numerators
         self.numerators = <double**>calloc(N_numerators, sizeof(double*))
         if not self.numerators:
@@ -64,8 +64,6 @@ cdef class MIMOTFWorkspace(ConnectorWorkspace):
         super().__init__(
             owner,
             sim,
-            refill,
-            refill,
             Connections(),
             Connections()
         )
@@ -319,7 +317,7 @@ class FreeMass(Connector):
     def _get_workspace(self, sim):
         if sim.signal:
             refill = sim.model.fsig.f.is_changing or any(p.is_changing for p in self.parameters)
-            ws = FreeMassWorkspace(self, sim, refill, refill)
+            ws = FreeMassWorkspace(self, sim)
             ws.signal.add_fill_function(self.fill, refill)
             return ws
         else:
@@ -405,7 +403,7 @@ class Pendulum(Connector):
     def _get_workspace(self, sim):
         if sim.signal:
             refill = sim.model.fsig.f.is_changing or any(p.is_changing for p in self.parameters)
-            ws = PendulumMassWorkspace(self, sim, refill, refill)
+            ws = PendulumMassWorkspace(self, sim)
             ws.signal.add_fill_function(self.fill, refill)
             return ws
         else:

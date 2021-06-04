@@ -35,12 +35,10 @@ cdef class SqueezerValues(BaseCValues):
         self.setup(params, sizeof(ptr), <double**>&ptr)
 
 cdef class SqueezerWorkspace(ConnectorWorkspace):
-    def __init__(self, object owner, CarrierSignalMatrixSimulation sim, bint refill):
+    def __init__(self, object owner, CarrierSignalMatrixSimulation sim):
         super().__init__(
             owner,
             sim,
-            refill,
-            refill,
             values=SqueezerValues(),
             noise_sources=SqueezerNoiseSources(sim.signal) if sim.signal else None
         )
