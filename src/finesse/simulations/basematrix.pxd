@@ -56,6 +56,7 @@ cdef class MatrixSystemSolver:
         readonly bint forced_refill
         public bint manual_rhs
         readonly MatrixSystemWorkspaces workspaces
+        readonly unsigned int num_solves # number of times solve has been called
 
     cpdef setup_nodes(self, list nodes)
     cpdef clear_rhs(self)
