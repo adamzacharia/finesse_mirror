@@ -7,7 +7,7 @@ Packaging Finesse
 
 |Finesse| is currently packaged for `pip <https://pypi.org/>`_ and `conda
 <https://conda.io/>`_. |Finesse| requires some system dependencies in addition to those
-defined in the ``setuputils`` configuration. See :ref:`requirements_guide` for more
+defined in the ``setuptools`` configuration. See :ref:`requirements_guide` for more
 information on |Finesse| dependencies.
 
 Conda

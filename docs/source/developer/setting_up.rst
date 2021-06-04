@@ -182,7 +182,7 @@ If you're just getting started, it is easiest to set up |Finesse| for developmen
 the Conda environment files provided in the git repository. These install system
 prerequisites (such as a C compiler) and install |Finesse| with all of its development
 tools and dependencies. Alternatively you can manage the prerequisites yourself (e.g.
-via your system package manager) and set up |Finesse| using the included ``setuputils``
+via your system package manager) and set up |Finesse| using the included ``setuptools``
 configuration. Both approaches are described below.
 
 .. note::
