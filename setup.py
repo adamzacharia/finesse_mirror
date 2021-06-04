@@ -1,10 +1,8 @@
 """Setup file.
 
-Also see `setup.cfg`. Ideally all build information would go there such that the
-requirements for building Finesse are entirely declarative (which makes it easier to use
-build systems other than pip), but we've not yet found a way to build Cython extensions
-this way. The `setup` function below therefore just defines the absolute minimum and
-everything else goes in `setup.cfg`.
+This file only contains the setup inforamtion for building Cython extensions. Everything
+else is (and should be) in `setup.cfg`. Eventually it should be possible to get rid of
+`setup.py` and make the build system entirely declarative (see #367).
 """
 
 import os
