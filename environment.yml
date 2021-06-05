@@ -1,14 +1,16 @@
+# Conda development environment for Linux and Mac OSX.
+
 channels:
-- default
-- conda
+  - conda-forge
 dependencies:
-  - python >= 3.8
+  # NOTE: these are the dependencies required only to be able to build Finesse. The pip
+  # call below takes care of installing Python dependencies.
   - make
+  - c-compiler
   - suitesparse
-  - numpy >= 1.11.0
-  - scipy >= 1.4.0
-  - matplotlib >= 3.0.0
+  - python >= 3.8
   - pip
   - pip:
-    # Can run arbitrary pip commands here; see e.g. https://stackoverflow.com/a/59056234/2251982.
-    - -r requirements-dev.txt
+    # Can run arbitrary pip commands here; see e.g.
+    # https://stackoverflow.com/a/59056234/2251982.
+    - -e .[test,docs,lint,inplacebuild]

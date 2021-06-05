@@ -1,6 +1,0 @@
-### NOTE See https://finesse.docs.ligo.org/finesse3/developer/codeguide/requirements.html
-
-# Core
--r requirements.txt
-
-cython == 0.29.23

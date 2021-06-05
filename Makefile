@@ -1,12 +1,29 @@
+# Detect number of threads to build with.
+ifndef CPU_COUNT
+NUM_THREADS = $(shell nproc || 1)
+else
+NUM_THREADS = $(CPU_COUNT)
+endif
+
+# Ideally we should use a packaging tool command like pip here instead of just `python
+# setup.py build_ext` because calling `setup.py` directly does not respect PEP 517 and
+# does not regenerate version.py when it's deleted (e.g. with a `make realclean`) and
+# does not build in an isolated environment. Unfortunately the pip command is far
+# slower, and rebuilds extensions even if nothing has changed, so for now we keep the
+# `setup.py` command and instead just make sure that the build dependencies specified in
+# `pyproject.toml` are present in the local environment, which seems to allow version.py
+# to get rebuilt.
+BUILD_CMD = python setup.py build_ext -j $(NUM_THREADS) --inplace
+
 default:
-	python3 setup.py build_ext -j 4 --inplace
+	$(BUILD_CMD)
 
 debug:
-	python3 setup.py --debug build_ext -j 4 --inplace
+	CYTHON_DEBUG=1 $(BUILD_CMD)
 
 # Build Cython extensions with the CYTHON_TRACE flag enabled to allow coverage tracking.
 coverage:
-	python3 setup.py --coverage build_ext -j 4 --force --inplace
+	CYTHON_COVERAGE=1 $(BUILD_CMD)
 
 clean:
 	find . -name "*.so" -type f -delete

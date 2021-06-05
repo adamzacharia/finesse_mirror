@@ -1,14 +1,20 @@
-"""Setup file."""
-from setuptools import setup, find_packages
+"""Setup file.
+
+This file only contains the setup inforamtion for building Cython extensions. Everything
+else is (and should be) in `setup.cfg`. Eventually it should be possible to get rid of
+`setup.py` and make the build system entirely declarative (see #367).
+"""
+
 import os
 import sys
 import platform
 from pathlib import Path
+from setuptools import setup
 from Cython.Build import build_ext, cythonize
 from Cython.Distutils import Extension
 
 SYS_NAME = platform.system()
-NUM_JOBS = int(os.getenv('CPU_COUNT', os.cpu_count()))
+NUM_JOBS = int(os.getenv("CPU_COUNT", os.cpu_count()))
 
 
 def get_conda_paths():
@@ -17,9 +23,9 @@ def get_conda_paths():
         # library = os.environ["CONDA_PREFIX"]
         if sys.platform == "win32":
             library = os.path.join(library, "Library")
-        return (os.path.join(library, "include"), os.path.join(library, "lib"))
+        return os.path.join(library, "include"), os.path.join(library, "lib")
     except KeyError:
-        return (None, None)
+        return None, None
 
 
 class finesse_build_ext(build_ext):
@@ -143,8 +149,16 @@ def ext_modules():
     # The argument patterns that get passed to all extensions
     default_ext_args = {}
 
-    COVERAGE_MODE = "--coverage" in sys.argv
-    if COVERAGE_MODE:
+    # See https://cython.readthedocs.io/en/latest/src/userguide/source_files_and_compilation.html#compiler-directives
+    # for in-depth details on the options for compiler directives
+    compiler_directives = {
+        # Embeds call signature in docstring of Python visible functions
+        "embedsignature": True,
+        # No checks are performed on division by zero (for big perfomance boost)
+        "cdivision": True,
+    }
+
+    if os.environ.get("CYTHON_COVERAGE", False):
         # If we're in coverage report mode, then add the trace
         # macros to all extensions so that proper line tracing
         # is performed
@@ -152,6 +166,14 @@ def ext_modules():
             ("CYTHON_TRACE", "1"),
             ("CYTHON_TRACE_NOGIL", "1"),
         ]
+
+        # Ensure line tracing is switched on for all extensions.
+        compiler_directives["linetrace"] = True
+
+    # If debug mode is set then ensure profiling
+    # is switched on for all extensions
+    if os.environ.get("CYTHON_DEBUG", False):
+        compiler_directives["profile"] = True
 
     # NOTE (sjr) Pass any extra arguments that a specific extension needs via a
     #            dict of the arg names: values here. See ext_args in make_extension
@@ -193,28 +215,6 @@ def ext_modules():
     for ext_rel_path, args in ext_args:
         exts.append(make_extension(os.path.normpath(ext_rel_path), **args))
 
-    # See https://cython.readthedocs.io/en/latest/src/userguide/source_files_and_compilation.html#compiler-directives
-    # for in-depth details on the options for compiler directives
-    compiler_directives = {
-        # Embeds call signature in docstring of Python visible functions
-        "embedsignature": True,
-        # No checks are performed on division by zero (for big perfomance boost)
-        "cdivision": True,
-    }
-
-    # If coverage mode is set the ensure line tracing
-    # is switched on for all extensions
-    if COVERAGE_MODE:
-        compiler_directives["linetrace"] = True
-        sys.argv.remove("--coverage")
-
-    # If debug mode is set then ensure profiling
-    # is switched on for all extensions
-    DEBUG_MODE = "--debug" in sys.argv
-    if DEBUG_MODE:
-        compiler_directives["profile"] = True
-        sys.argv.remove("--debug")
-
     return cythonize(
         exts,
         # Produces HTML files showing level of CPython interaction
@@ -227,113 +227,5 @@ def ext_modules():
     )
 
 
-# Dependencies for runtime, setup/build and optional extras.
-# NOTE: these should not pin versions unless there are incompatibilities with the latest
-# releases, in which case leave a comment as to why (see
-# https://finesse.readthedocs.io/en/latest/developer/codeguide/requirements.html).
-REQUIREMENTS = [
-    "numpy",
-    "scipy",
-    "matplotlib",
-    "sympy",
-    "networkx",
-    "sly",
-    "h5py",
-    "click",
-    "click-default-group",
-    "tabulate",
-]
-SETUP_REQUIREMENTS = ["setuptools_scm", "numpy", "Cython"]
-EXTRA_REQUIREMENTS = {
-    "dev": [
-        # Documentation.
-        "sphinx",
-        "sphinx_rtd_theme",
-        "sphinxcontrib-bibtex",
-        "sphinxcontrib-katex",
-        "sphinxcontrib-svg2pdfconverter",
-        "sphinxcontrib-programoutput",
-        "jupyter-sphinx",
-        "numpydoc",
-        "reslate",
-        # Testing.
-        "pytest",
-        "pytest-cov",
-        # Can't use latest coverage version due to Cython bug as of 2020-11-26
-        # (https://github.com/cython/cython/issues/3515).
-        "coverage == 4.5.4",
-        "hypothesis",
-        "pycobertura",
-        "Faker",
-        # Linting.
-        "black",
-        "pre-commit",
-        "pylint",
-        "flake8",
-        "flake8-bugbear",
-        "doc8",
-    ],
-    "graphviz": ["pygraphviz",],
-}
-
-CLASSIFIERS = [
-    "Development Status :: 3 - Alpha",
-    "Topic :: Scientific/Engineering :: Physics",
-    "Intended Audience :: Science/Research",
-    "License :: OSI Approved :: GNU General Public License v3 or later (GPLv3+)",
-    "Operating System :: Microsoft :: Windows",
-    "Operating System :: POSIX",
-    "Operating System :: Unix",
-    "Operating System :: MacOS",
-]
-
-
-def read(fname):
-    return open(os.path.join(os.path.dirname(__file__), fname)).read()
-
 if __name__ == "__main__":
-    setup(
-        # package descriptions
-        name="finesse",
-        description=("A simulation tool for modelling laser interferometers"),
-        long_description=read("README.md"),
-        long_description_content_type="text/markdown",
-        url="https://www.gwoptics.org/finesse",
-        author_email="finesse-support@nikhef.nl",
-        project_urls={
-            "Bug Tracker": "https://git.ligo.org/finesse/finesse3/issues",
-            "Documentation": "https://finesse.docs.ligo.org/finesse3",
-            "Source Code": "https://git.ligo.org/finesse/finesse3",
-        },
-        # versioning
-        use_scm_version={"write_to": "src/finesse/version.py"},
-        # packages and extensions
-        packages=find_packages("src"),
-        package_dir={"": "src"},
-        ext_modules=ext_modules(),
-        cmdclass={"build_ext": finesse_build_ext},
-        zip_safe=False,
-        package_data={
-            "finesse": [
-                "plotting/style/*.mplstyle",
-                "finesse.ini",  # Base config file.
-                "usr.ini.dist",  # Barebone user config file.
-            ]
-        },
-        # requirements
-        python_requires=">=3.8",
-        install_requires=REQUIREMENTS,
-        setup_requires=SETUP_REQUIREMENTS,
-        extras_require=EXTRA_REQUIREMENTS,
-        # other
-        license="GPL",
-        classifiers=CLASSIFIERS,
-        # CLI
-        entry_points={
-            "console_scripts": ["kat3 = finesse.__main__:cli"],
-            "pygments.lexers": [
-                "KatScript = finesse.script.highlighter:KatScriptPygmentsLexer",
-                "KatScriptInPython = finesse.script.highlighter:KatScriptSubstringPygmentsLexer",
-            ],
-        },
-    )
+    setup(ext_modules=ext_modules(), cmdclass={"build_ext": finesse_build_ext})

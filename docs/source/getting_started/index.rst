@@ -23,6 +23,7 @@ interferometers will find the :ref:`physics` section useful.
     extensions
     key_concepts
     migrating_from_Finesse_2
+    getting_help
     examples/1_simple_cav
     examples/2_pdh_lock
     examples/3_near_unstable
