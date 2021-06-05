@@ -1,4 +1,4 @@
-# cython: profile=True
+# cython: profile=False
 """
 Sparse matrix objects with factorisation and solving routines performed via KLU.
 """

@@ -1,4 +1,4 @@
-# cython: profile=True
+# cython: profile=False
 
 from finesse.cymath cimport complex_t
 from finesse.cymath.complex cimport conj, cexp, ceq, creal, cimag, cabs

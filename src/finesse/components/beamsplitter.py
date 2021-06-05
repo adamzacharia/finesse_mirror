@@ -572,17 +572,21 @@ class Beamsplitter(Surface):
         _, is_changing = self._eval_parameters()
 
         misaligned = self.xbeta.value != 0 or self.ybeta.value != 0
-        refill = (
-            (sim.signal and sim.model.fsig.f.is_changing)
-            or sim.is_component_in_mismatch_couplings(self)
+        carrier_refill = (
+            sim.is_component_in_mismatch_couplings(self)
             or (misaligned and sim.trace_forest.contains_comp(self))
             or sim.carrier.any_frequencies_changing
             or (len(is_changing) and is_changing.issubset(self.__changing_check))
         )
 
         ws = BeamsplitterWorkspace(self, sim)
-        ws.carrier.add_fill_function(beamsplitter_carrier_fill, refill)
-        ws.signal.add_fill_function(beamsplitter_signal_fill, refill)
+        ws.carrier.add_fill_function(beamsplitter_carrier_fill, carrier_refill)
+
+        if sim.signal:
+            signal_refill = sim.model.fsig.f.is_changing
+            ws.signal.add_fill_function(
+                beamsplitter_signal_fill, carrier_refill or signal_refill
+            )
 
         # Initialise the ABCD matrix memory-views
         if sim.is_modal:

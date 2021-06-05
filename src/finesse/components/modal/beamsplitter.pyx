@@ -1,4 +1,4 @@
-#cython: boundscheck=False, wraparound=False, initializedcheck=False, profile=True
+#cython: boundscheck=False, wraparound=False, initializedcheck=False, profile=False
 
 cimport numpy as np
 import numpy as np
@@ -55,6 +55,7 @@ cdef class BeamsplitterOpticalConnections:
         self.opt_conn_ptrs.P3i_P1o = <PyObject**>self.P3i_P1o.views
         self.opt_conn_ptrs.P2i_P4o = <PyObject**>self.P2i_P4o.views
         self.opt_conn_ptrs.P4i_P2o = <PyObject**>self.P4i_P2o.views
+
 
 cdef class BeamsplitterSignalConnections(BeamsplitterOpticalConnections):
     def __cinit__(self, object bs, MatrixSystemSolver mtx):
@@ -150,6 +151,7 @@ cdef class BeamsplitterValues(BaseCValues):
         cdef ptr_tuple_9 ptr = (&self.R, &self.T, &self.L, &self.phi, &self.Rcx, &self.Rcy, &self.xbeta, &self.ybeta, &self.alpha)
         cdef tuple params = ("R","T","L","phi","Rcx","Rcy","xbeta","ybeta","alpha")
         self.setup(params, sizeof(ptr), <double**>&ptr)
+
 
 cdef class BeamsplitterWorkspace(KnmConnectorWorkspace):
     def __init__(self, owner, CarrierSignalMatrixSimulation sim):

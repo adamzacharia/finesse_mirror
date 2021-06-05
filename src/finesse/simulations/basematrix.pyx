@@ -1,4 +1,4 @@
-# cython: profile=True
+# cython: profile=False
 
 import contextlib
 import logging

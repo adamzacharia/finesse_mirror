@@ -355,7 +355,8 @@ class Mirror(Surface):
         if isinstance(sim, CarrierSignalMatrixSimulation):
             from finesse.components.modal.mirror import (
                 mirror_carrier_fill,
-                mirror_signal_fill,
+                mirror_signal_opt_fill,
+                mirror_signal_mech_fill,
                 mirror_fill_qnoise,
                 MirrorWorkspace,
             )
@@ -363,11 +364,10 @@ class Mirror(Surface):
             _, is_changing = self._eval_parameters()
 
             misaligned = self.xbeta.value != 0 or self.ybeta.value != 0
-            refill = (
+            carrier_refill = (
                 sim.is_component_in_mismatch_couplings(self)
                 or (misaligned and sim.trace_forest.contains_comp(self))
                 or sim.carrier.any_frequencies_changing
-                or (sim.signal.any_frequencies_changing if sim.signal else False)
                 or len(is_changing)
             )
 
@@ -376,8 +376,17 @@ class Mirror(Surface):
             ws.nr1 = refractive_index(self.p1)
             ws.nr2 = refractive_index(self.p2)
 
-            ws.carrier.add_fill_function(mirror_carrier_fill, refill)
-            ws.signal.add_fill_function(mirror_signal_fill, refill)
+            ws.carrier.add_fill_function(mirror_carrier_fill, carrier_refill)
+
+            if sim.signal:
+                signal_refill = carrier_refill or (
+                    sim.model.fsig.f.is_changing
+                    and not (self.phi.value == 0 and self.phi.is_changing)
+                )
+                ws.signal.add_fill_function(mirror_signal_opt_fill, signal_refill)
+
+                signal_refill = carrier_refill or (sim.model.fsig.f.is_changing)
+                ws.signal.add_fill_function(mirror_signal_mech_fill, signal_refill)
 
             # Initialise the ABCD matrix memory-views
             if sim.is_modal:

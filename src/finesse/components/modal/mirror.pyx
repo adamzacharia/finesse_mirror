@@ -1,4 +1,4 @@
-# cython: boundscheck=False, wraparound=False, initializedcheck=False, profile=True
+# cython: boundscheck=False, wraparound=False, initializedcheck=False, profile=False
 cimport cython
 
 cimport numpy as np
@@ -334,8 +334,30 @@ cdef object c_mirror_carrier_fill(ConnectorWorkspace cws):
         mirror_fill_optical_2_optical(conn, ws, &(frequencies[i]), r, t, phi)
 
 
-mirror_signal_fill = FillFuncWrapper.make_from_ptr(c_mirror_signal_fill)
-cdef object c_mirror_signal_fill(ConnectorWorkspace cws):
+mirror_signal_opt_fill = FillFuncWrapper.make_from_ptr(c_mirror_signal_opt_fill)
+cdef object c_mirror_signal_opt_fill(ConnectorWorkspace cws):
+    cdef:
+        MirrorWorkspace ws = <MirrorWorkspace>cws
+        double t = sqrt(ws.mv.T)
+        double r = sqrt(ws.mv.R)
+        double phi = radians(ws.mv.phi)
+        Py_ssize_t i, size
+        mirror_optical_connections *car_conn = &ws.mcc.opt_conn_ptrs
+        mirror_optical_connections *conn = &ws.mcs.opt_conn_ptrs
+        mirror_signal_connections *sconn = &ws.mcs.sig_conn_ptrs
+        frequency_info_t *frequencies
+
+    size = ws.sim.signal.optical_frequencies.size
+    frequencies = ws.sim.signal.optical_frequencies.frequency_info
+    ws.z_to_field = 1j * ws.sim.model_data.k0 * ws.sim.model_data.x_scale
+    ws.field_to_F = 1 / (C_LIGHT * ws.sim.model_data.x_scale)
+
+    for i in range(size):
+        mirror_fill_optical_2_optical(conn, ws, &(frequencies[i]), r, t, phi)
+
+
+mirror_signal_mech_fill = FillFuncWrapper.make_from_ptr(c_mirror_signal_mech_fill)
+cdef object c_mirror_signal_mech_fill(ConnectorWorkspace cws):
     cdef:
         MirrorWorkspace ws = <MirrorWorkspace>cws
         double t = sqrt(ws.mv.T)
@@ -352,9 +374,6 @@ cdef object c_mirror_signal_fill(ConnectorWorkspace cws):
     frequencies = ws.sim.signal.optical_frequencies.frequency_info
     ws.z_to_field = 1j * ws.sim.model_data.k0 * ws.sim.model_data.x_scale
     ws.field_to_F = 1 / (C_LIGHT * ws.sim.model_data.x_scale)
-
-    for i in range(size):
-        mirror_fill_optical_2_optical(conn, ws, &(frequencies[i]), r, t, phi)
 
     if ws.z_signal_enabled:
         for i in range(size):

@@ -1,4 +1,4 @@
-# cython: profile=True
+# cython: profile=False
 
 import logging
 import numpy as np
