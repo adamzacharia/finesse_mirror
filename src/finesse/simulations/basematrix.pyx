@@ -17,7 +17,6 @@ from finesse.detectors.general import NoiseDetector
 from finesse.components.general import NoiseType
 from finesse.components.readout import _Readout
 from finesse.components.node import NodeType
-from finesse.simulations.base cimport NodeInfoEntry
 from finesse.frequency cimport Frequency, frequency_info_t, FrequencyContainer
 from finesse.components.workspace cimport ConnectionSetting
 from finesse.cymath cimport complex_t

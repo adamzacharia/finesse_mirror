@@ -1,18 +1,4 @@
-cimport numpy as np
-from finesse.cymath cimport complex_t
 from finesse.cymath.gaussbeam cimport beam_param
-from finesse.tracing.ctracer cimport TraceForest, TraceTree
-from finesse.frequency cimport frequency_info_t, FrequencyContainer
-from cpython.ref cimport PyObject
-
-
-cdef struct NodeInfoEntry:
-    Py_ssize_t index
-    Py_ssize_t rhs_index
-    Py_ssize_t freq_index
-    Py_ssize_t nfreqs # number of frequencies
-    Py_ssize_t nhoms # number of HOMs
-    frequency_info_t *frequencies # Frequencies present at this node, size nfreqs
 
 
 cdef struct NodeBeamParam:

@@ -1,7 +1,7 @@
 from finesse.cmatrix cimport CCSMatrix
 from finesse.cymath cimport complex_t
 from finesse.tracing.ctracer cimport TraceForest, TraceTree
-from finesse.simulations.base cimport ModelData, NodeBeamParam, NodeInfoEntry, SimConfigData
+from finesse.simulations.base cimport ModelData, NodeBeamParam, SimConfigData
 from finesse.frequency cimport frequency_info_t, FrequencyContainer, Frequency
 from cpython.ref cimport PyObject
 from finesse.components.workspace cimport ConnectorWorkspace
@@ -11,6 +11,17 @@ cdef extern from "constants.h":
     long double PI
     double C_LIGHT
     double complex COMPLEX_0
+
+# Structure to store the various information about each individual node
+# such as where the node sits in the RHS vector, what the unique index is
+# in a given simulation.
+cdef struct NodeInfoEntry:
+    Py_ssize_t index # unique index
+    Py_ssize_t rhs_index # index node starts in RHS vector
+    Py_ssize_t freq_index
+    Py_ssize_t nfreqs # number of frequencies at this node
+    Py_ssize_t nhoms # number of HOMs at this node
+    frequency_info_t *frequencies # Frequencies array present at this node, size nfreqs
 
 
 cdef class MatrixSystemWorkspaces:
