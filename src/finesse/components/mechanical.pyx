@@ -529,7 +529,6 @@ class SuspensionZPK(Connector):
             ws.signal.add_fill_function(self.fill, refill)
             ws.z = np.array(self.z, copy=True)
             ws.p = np.array(self.p, copy=True)
-            ws.k = self.k
             return ws
         else:
             return None
@@ -570,7 +569,7 @@ class SuspensionZPK(Connector):
     def fill(self, ws):
         s = 2j* np.pi * ws.sim.model_data.fsig
         if ws.values.enabled:
-            H = ws.k * np.prod(s - ws.z)/np.prod(s - ws.p)
+            H = ws.values.k * np.prod(s - ws.z)/np.prod(s - ws.p)
         else:
             H = 0
 
