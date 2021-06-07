@@ -1,3 +1,11 @@
+"""Test the sequence number defined for each parse call.
+
+A sequence number is created for each parse call, and parsed items are joined to the
+root node in the syntax graph by an edge with order attribute set to this number. This
+allows the model elements to be later re-sorted into script order even though the parser
+does not build elements into the model in that order.
+"""
+
 import pytest
 from ....diff import assert_graph_matches_def
 
