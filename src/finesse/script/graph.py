@@ -205,7 +205,7 @@ class KatGraph(nx.DiGraph):
     @classmethod
     def is_subpath(cls, path, reference):
         """Check if `path` is a subpath of `reference`."""
-        return path.startswith(reference)
+        return path != reference and path.startswith(reference)
 
     def param_target_element_path(self, target, root_node):
         """The owning element path for `target`.
