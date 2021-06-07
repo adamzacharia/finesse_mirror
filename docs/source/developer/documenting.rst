@@ -6,6 +6,8 @@
 Contributing to the documentation
 =================================
 
+**Source code:** :source:`docs </docs>`
+
 Here we describe the procedure through which to contribute to these |Finesse|
 documentation pages and guidelines for conventions and styles to use. The documentation
 is built with `Sphinx <http://sphinx-doc.org/>`_ and uses reStructured Text (reST) for
@@ -148,8 +150,9 @@ various situations:
 - `:kat:element:\`element_name\`` to create a link to a kat-script element,
 - `:kat:analysis:\`analysis_name\`` to create a link to a kat-script analysis,
 - `:issue:`123`` to create a link to an issue on the tracker,
-- `:source:`script/compiler.py`` to create a link to a source code file (relative to
-  ``/src/finesse/``).
+- `:source:`path/to/script.py`` to create a link to a source code file relative to
+  the |Finesse| package root (i.e. ``/src/finesse/``), or `:source:`/path/to/script.py``
+  to create a link to a source code file relative to the project root.
 
 An example of cross-referencing is shown below for the :meth:`.Model.path` method::
 
@@ -351,8 +354,9 @@ The documentation can be built using the Makefile provided within the ``docs``
 directory. Run ``make`` with no arguments to print a list of available output formats.
 The most common output format is HTML, which can be produced with the command ``make
 html``. Note that in order to compile the documentation certain extra dependencies are
-required. These are automatically installed when the project is installed in ``dev``
-mode, e.g. using ``pip install -e .[dev]``.
+required. These are automatically installed when the project is installed in
+:ref:`developer mode <how_to_contribute>`. If you wish to install just the dependencies
+required for building the documentation, you can use e.g. ``pip install -e .[docs]``.
 
 In order to build the PDF docs (using ``make latexpdf``), you must ensure that a
 comprehensive LaTeX package (such as ``texlive``) and a program that provides the

@@ -26,12 +26,10 @@ cdef class OpticalBandpassConnections:
 
 
 cdef class OpticalBandpassWorkspace(KnmConnectorWorkspace):
-    def __init__(self, owner, CarrierSignalMatrixSimulation sim, bint refill):
+    def __init__(self, owner, CarrierSignalMatrixSimulation sim):
         super().__init__(
             owner,
             sim,
-            refill,
-            refill,
             OpticalBandpassConnections(owner, sim.carrier),
             OpticalBandpassConnections(owner, sim.signal) if sim.signal else None,
             OpticalBandpassValues()
@@ -59,12 +57,12 @@ cdef void fill_optical_matrix(
         H = 1 / (1 + 1j*(2*np.pi*abs(frequencies[i].f-ws.cvalues.fc))/B)
         if connections.P1i_P2o:
             (<SubCCSView>connections.P1i_P2o[frequencies[i].index]).fill_negative_za_zm_2(
-                H, ws.K12.mtx.ptr, ws.K12.mtx.stride1, ws.K12.mtx.stride2
+                H, &ws.K12.mtx
             )
 
         if connections.P2i_P1o:
             (<SubCCSView>connections.P2i_P1o[frequencies[i].index]).fill_negative_za_zm_2(
-                H, ws.K21.mtx.ptr, ws.K21.mtx.stride1, ws.K21.mtx.stride2
+                H, &ws.K21.mtx
             )
 
 

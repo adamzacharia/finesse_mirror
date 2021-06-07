@@ -192,7 +192,9 @@ class KatParser:
             raise KatParserError(errors, text)
 
         for warning in lexer.warnings:
-            LOGGER.warn(f"{warning[1]}:{find_column(text, warning[2])}: {warning[0]}")
+            LOGGER.warning(
+                f"{warning[1]}:{find_column(text, warning[2])}: {warning[0]}"
+            )
 
         return parser
 
@@ -1743,9 +1745,9 @@ class _KatYACC(Parser):
     @_("FTBLOCK_START STRING")
     def instruction(self, p):
         if self.block is not None:
-            LOGGER.warn(f"Already in FTblock {self.block}")
+            LOGGER.warning(f"Already in FTblock {self.block}")
         if p.STRING in self.blocks:
-            LOGGER.warn(f"Duplicate FTblock {p.STRING}")
+            LOGGER.warning(f"Duplicate FTblock {p.STRING}")
         self.block = p.STRING
         self.blocks[self.block] = self._default_components()
 

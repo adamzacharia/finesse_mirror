@@ -108,7 +108,11 @@ class SourceRole(ReferenceRole):
         return [index, target, reference], []
 
     def build_uri(self):
-        return self.config.finesse_source_uri % self.target
+        if self.target.startswith("/"):
+            # This is relative to the project root.
+            return self.config.finesse_source_root_uri % self.target.lstrip("/")
+        # This is relative to the Finesse package root.
+        return self.config.finesse_source_package_uri % self.target
 
 
 class InstructionDirective(SphinxDirective, metaclass=abc.ABCMeta):
@@ -438,7 +442,12 @@ def setup(app):
         "finesse_issue_uri", "https://git.ligo.org/finesse/finesse3/-/issues/%d", "html"
     )
     app.add_config_value(
-        "finesse_source_uri",
+        "finesse_source_root_uri",
+        "https://git.ligo.org/finesse/finesse3/-/tree/master/%s",
+        "html",
+    )
+    app.add_config_value(
+        "finesse_source_package_uri",
         "https://git.ligo.org/finesse/finesse3/-/tree/master/src/finesse/%s",
         "html",
     )

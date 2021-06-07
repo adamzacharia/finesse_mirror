@@ -176,7 +176,7 @@ class Laser(Connector, FrequencyGenerator):
             laser_set_gouy,
         )
 
-        ws = LaserWorkspace(self, sim, True)
+        ws = LaserWorkspace(self, sim)
         ws.node_car_id = sim.carrier.node_id(self.p1.o)
         ws.fsrc_car_idx = -1
 

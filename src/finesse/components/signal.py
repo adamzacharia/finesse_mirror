@@ -80,7 +80,7 @@ class SignalGenerator(Connector):
 
     def _get_workspace(self, sim):
         if sim.signal:
-            ws = SignalGeneratorWorkspace(self, sim, True)
+            ws = SignalGeneratorWorkspace(self, sim)
             ws.rhs_idx = ws.sim.signal.field(self.port.o, 0, 0)
             ws.signal.set_fill_rhs_fn(siggen_fill_rhs)
 

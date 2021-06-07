@@ -1,7 +1,7 @@
 from finesse.cmatrix cimport CCSMatrix
 from finesse.cymath cimport complex_t
 from finesse.tracing.ctracer cimport TraceForest, TraceTree
-from finesse.simulations.base cimport ModelData, NodeBeamParam, NodeInfoEntry, SimConfigData
+from finesse.simulations.base cimport ModelData, NodeBeamParam, SimConfigData
 from finesse.frequency cimport frequency_info_t, FrequencyContainer, Frequency
 from cpython.ref cimport PyObject
 from finesse.components.workspace cimport ConnectorWorkspace
@@ -11,6 +11,17 @@ cdef extern from "constants.h":
     long double PI
     double C_LIGHT
     double complex COMPLEX_0
+
+# Structure to store the various information about each individual node
+# such as where the node sits in the RHS vector, what the unique index is
+# in a given simulation.
+cdef struct NodeInfoEntry:
+    Py_ssize_t index # unique index
+    Py_ssize_t rhs_index # index node starts in RHS vector
+    Py_ssize_t freq_index
+    Py_ssize_t nfreqs # number of frequencies at this node
+    Py_ssize_t nhoms # number of HOMs at this node
+    frequency_info_t *frequencies # Frequencies array present at this node, size nfreqs
 
 
 cdef class MatrixSystemWorkspaces:
@@ -56,6 +67,7 @@ cdef class MatrixSystemSolver:
         readonly bint forced_refill
         public bint manual_rhs
         readonly MatrixSystemWorkspaces workspaces
+        readonly unsigned int num_solves # number of times solve has been called
 
     cpdef setup_nodes(self, list nodes)
     cpdef clear_rhs(self)
@@ -97,9 +109,9 @@ cdef class MatrixSystemSolver:
     cpdef complex_t get_out(self, object node, Py_ssize_t freq=?, Py_ssize_t hom=?)
     cdef complex_t get_out_fast(self, Py_ssize_t node_id, Py_ssize_t freq=?, Py_ssize_t hom=?) nogil
 
-    cdef void set_source_fast(self, Py_ssize_t node_id, Py_ssize_t freq_idx, Py_ssize_t hom_idx, complex_t value, unsigned rhs_index=?)
-    cdef void set_source_fast_2(self, Py_ssize_t rhs_idx, complex_t value)
-    cdef void set_source_fast_3(self, Py_ssize_t rhs_idx, complex_t value, unsigned rhs_index)
+    cdef int set_source_fast(self, Py_ssize_t node_id, Py_ssize_t freq_idx, Py_ssize_t hom_idx, complex_t value, unsigned rhs_index=?) except -1
+    cdef int set_source_fast_2(self, Py_ssize_t rhs_idx, complex_t value) except -1
+    cdef int set_source_fast_3(self, Py_ssize_t rhs_idx, complex_t value, unsigned rhs_index) except -1
 
     cpdef Py_ssize_t node_id(self, object node)
     cpdef get_node_info(self, name)

@@ -33,7 +33,7 @@ class Wire(Connector):
 
     def __init__(self, name=None, portA=None, portB=None, delay=0):
         if (portA is None) != (portB is None):
-            LOGGER.warn(
+            LOGGER.warning(
                 "Can't construct a wire with only one port "
                 "connected, ignoring ports."
             )
@@ -127,7 +127,7 @@ class Wire(Connector):
                 and self.delay != 0
             )
 
-            ws = WireWorkspace(self, sim, refill, refill)
+            ws = WireWorkspace(self, sim)
             ws.frequencies = sim.signal.electrical_frequencies[self.p1.i].frequencies
             # Set the fill function for this simulation
             ws.signal.add_fill_function(self.fill, refill)

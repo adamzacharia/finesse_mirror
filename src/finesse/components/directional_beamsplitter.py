@@ -1,27 +1,17 @@
-"""
-Optical components performing directional redirection of beams.
-"""
+"""Optical components performing directional redirection of beams."""
 
 import logging
 import numpy as np
 
 from finesse.components.general import Connector, InteractionType
 from finesse.components.node import NodeDirection, NodeType
-from finesse.components.workspace import Connections
-from finesse.components.modal.workspace import KnmConnectorWorkspace
 from finesse.utilities import refractive_index
 
 LOGGER = logging.getLogger(__name__)
 
 
-class DBSWorkspace(KnmConnectorWorkspace):
-    def __init__(self, owner, sim, refill):
-        super().__init__(owner, sim, refill, refill)
-
-
 class DirectionalBeamsplitter(Connector):
-    """
-    Represents a directional beamsplitter optical component.
+    """Represents a directional beamsplitter optical component.
 
     Parameters
     ----------
@@ -75,7 +65,13 @@ class DirectionalBeamsplitter(Connector):
         )
 
     def _get_workspace(self, sim):
-        ws = DBSWorkspace(self, sim, False)
+        from finesse.components.modal.workspace import KnmConnectorWorkspace
+
+        class DBSWorkspace(KnmConnectorWorkspace):
+            def __init__(self, owner, sim):
+                super().__init__(owner, sim)
+
+        ws = DBSWorkspace(self, sim)
         ws.I = np.eye(sim.model_data.num_HOMs, dtype=np.complex128)
         ws.carrier.add_fill_function(self._fill_carrier, False)
         if sim.signal:

@@ -149,7 +149,8 @@ class ReadoutDC(_Readout):
             if not has_DC_node:
                 return None  # Don't do anything if no nodes included
 
-            ws = ReadoutWorkspace(self, sim, True, True)
+            ws = ReadoutWorkspace(self, sim)
+            ws.prev_carrier_solve_num = -1
             ws.I = np.eye(sim.model_data.num_HOMs, dtype=np.complex128)
             ws.signal.add_fill_function(self._fill_matrix, True)
             ws.frequencies = sim.signal.electrical_frequencies[self.DC.o].frequencies
@@ -195,6 +196,11 @@ class ReadoutDC(_Readout):
         """
         Computing E.conj() * upper + E * lower.conj()
         """
+        # if the previous fill was done with this carrier then there
+        # is no need to refill it...
+        if ws.prev_carrier_solve_num == ws.sim.carrier.num_solves:
+            return
+
         for freq in ws.sim.signal.optical_frequencies.frequencies:
             # Get the carrier HOMs for this frequency
             cidx = freq.audio_carrier_index
@@ -216,6 +222,8 @@ class ReadoutDC(_Readout):
                             mat[:] = np.dot(ws.K, Ec)
                         else:
                             mat[:] = Ec
+        # store what carrier solve number this fill was done with
+        ws.prev_carrier_solve_num = ws.sim.carrier.num_solves
 
 
 @borrows_nodes()
@@ -269,7 +277,8 @@ class ReadoutRF(_Readout):
             if not (has_I_node or has_Q_node):
                 return None  # Don't do anything if no nodes included
 
-            ws = ReadoutWorkspace(self, sim, True, True)
+            ws = ReadoutWorkspace(self, sim)
+            ws.prev_carrier_solve_num = -1
             ws.signal.add_fill_function(self._fill_matrix, True)
             ws.frequencies = sim.signal.electrical_frequencies[
                 self.I.o if has_I_node else self.Q.o
@@ -329,6 +338,9 @@ class ReadoutRF(_Readout):
         return wss
 
     def _fill_matrix(self, ws):
+        if ws.prev_carrier_solve_num == ws.sim.carrier.num_solves:
+            return
+
         # extra factor of two we do not apply here as we work
         # directly with amplitudes from the matrix solution
         # need one half gain from demod. Other factor of two from
@@ -338,7 +350,11 @@ class ReadoutRF(_Readout):
             * ws.sim.model_data.EPSILON0_C
             * np.exp(-1j * ws.values.phase * finesse.constants.DEG2RAD)
         )
-        # factorQ = 1j * factorI
+        factorQ = (
+            0.5
+            * ws.sim.model_data.EPSILON0_C
+            * np.exp(-1j * (ws.values.phase + 90) * finesse.constants.DEG2RAD)
+        )
         terms = defaultdict(list)
 
         for f1 in ws.sim.carrier.optical_frequencies.frequencies:
@@ -376,6 +392,25 @@ class ReadoutRF(_Readout):
                         )
                         terms[key].append(factorI.conjugate() * E2c)
 
+                    if ws.signal.connections.P1i_Q_idx >= 0:
+                        key = (
+                            ws.owner_id,
+                            ws.signal.connections.P1i_Q_idx,
+                            ws.sim.carrier.optical_frequencies.get_info(f2.index)[
+                                "audio_lower_index"
+                            ],
+                        )
+                        terms[key].append(factorQ * E1c)
+
+                        key = (
+                            ws.owner_id,
+                            ws.signal.connections.P1i_Q_idx,
+                            ws.sim.carrier.optical_frequencies.get_info(f1.index)[
+                                "audio_upper_index"
+                            ],
+                        )
+                        terms[key].append(factorQ.conjugate() * E2c)
+
                 if df == ws.values.f:
                     if ws.signal.connections.P1i_I_idx >= 0:
                         key = (
@@ -397,6 +432,26 @@ class ReadoutRF(_Readout):
 
                         terms[key].append(factorI * E2c)
 
+                    if ws.signal.connections.P1i_Q_idx >= 0:
+                        key = (
+                            ws.owner_id,
+                            ws.signal.connections.P1i_Q_idx,
+                            ws.sim.carrier.optical_frequencies.get_info(f2.index)[
+                                "audio_lower_index"
+                            ],
+                        )
+                        terms[key].append(factorQ.conjugate() * E1c)
+
+                        key = (
+                            ws.owner_id,
+                            ws.signal.connections.P1i_Q_idx,
+                            ws.sim.carrier.optical_frequencies.get_info(f1.index)[
+                                "audio_upper_index"
+                            ],
+                        )
+
+                        terms[key].append(factorQ * E2c)
+
         for key, values in terms.items():
             total = sum(values)
             if ws.is_segmented:
@@ -404,3 +459,6 @@ class ReadoutRF(_Readout):
 
             with ws.sim.signal.component_edge_fill3(*key, 0) as mat:
                 mat[:] = total
+        # store previous carrier solve number this fill was done with
+        # so we don't have to repeat it
+        ws.prev_carrier_solve_num = ws.sim.carrier.num_solves

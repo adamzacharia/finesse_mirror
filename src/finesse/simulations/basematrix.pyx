@@ -1,4 +1,4 @@
-# cython profile=True
+# cython: profile=False
 
 import contextlib
 import logging
@@ -17,7 +17,6 @@ from finesse.detectors.general import NoiseDetector
 from finesse.components.general import NoiseType
 from finesse.components.readout import _Readout
 from finesse.components.node import NodeType
-from finesse.simulations.base cimport NodeInfoEntry
 from finesse.frequency cimport Frequency, frequency_info_t, FrequencyContainer
 from finesse.components.workspace cimport ConnectionSetting
 from finesse.cymath cimport complex_t
@@ -283,7 +282,6 @@ cdef class MatrixSystemSolver:
                 else:
                     ws_conn = ws.carrier.connections
                     conn_settings = ws.carrier.connection_settings
-
                 # convert weak ref (input, output)
                 nio = []
                 for _ in owner._registered_connections[name]:
@@ -748,14 +746,14 @@ cdef class MatrixSystemSolver:
     def set_source(self, object node, int freq_idx, int hom_idx, complex value):
         self._M.set_rhs(self.field_fast(self.node_id(node), freq_idx, hom_idx), value)
 
-    cdef void set_source_fast(self, Py_ssize_t node_id, Py_ssize_t freq_idx, Py_ssize_t hom_idx, complex_t value, unsigned rhs_index=0):
-        self._M.set_rhs(self.field_fast(node_id, freq_idx, hom_idx), value, rhs_index)
+    cdef int set_source_fast(self, Py_ssize_t node_id, Py_ssize_t freq_idx, Py_ssize_t hom_idx, complex_t value, unsigned rhs_index=0) except -1:
+        return self._M.c_set_rhs(self.field_fast(node_id, freq_idx, hom_idx), value, rhs_index)
 
-    cdef void set_source_fast_2(self, Py_ssize_t rhs_idx, complex_t value):
-        self._M.set_rhs(rhs_idx, value, 0)
+    cdef int set_source_fast_2(self, Py_ssize_t rhs_idx, complex_t value) except -1:
+        return self._M.c_set_rhs(rhs_idx, value, 0)
 
-    cdef void set_source_fast_3(self, Py_ssize_t rhs_idx, complex_t value, unsigned rhs_index):
-        self._M.set_rhs(rhs_idx, value, rhs_index)
+    cdef int set_source_fast_3(self, Py_ssize_t rhs_idx, complex_t value, unsigned rhs_index) except -1:
+        return self._M.c_set_rhs(rhs_idx, value, rhs_index)
 
     cpdef Py_ssize_t findex(self, object node, Py_ssize_t freq):
         """
@@ -926,7 +924,7 @@ cdef class CarrierSignalMatrixSimulation:
         from finesse.simulations.KLU import KLUMatrixSystemSolver
 
         if self.model.fsig.f.is_changing and self.model.fsig.f.value is None:
-            #raise Exception(f"Signal frequency is being changed but an initial value has not been set. Set initial value for `fsig` before running.")
+            LOGGER.warning("Signal frequency (fsig) was set to None but simulation needs it. Setting default value of 1 Hz")
             self.model.fsig.f.value = 1
 
         # Keep a list of all the things changing in the simulation
@@ -944,20 +942,22 @@ cdef class CarrierSignalMatrixSimulation:
         # First we sort out the two matrix simulations as required by the model
         cf = self.generate_carrier_frequencies()
         onodes = self.model.optical_nodes
-        self.carrier = KLUMatrixSystemSolver("carrier", onodes, cf, None, None, self.model_data.num_HOMs, False, self.model.force_refill)
 
-        if self.compute_signals:
-            nodes = onodes.copy()
-            nodes.extend(self.model.get_active_elec_mech_nodes())
-            sf, mf, ef = self.generate_signal_frequencies(nodes, cf)
-            self.signal = KLUMatrixSystemSolver("signal", nodes, sf, mf, ef, self.model_data.num_HOMs, True, self.model.force_refill)
-            self.initialise_noise_matrices()
+        if self.do_matrix_solving:
+            self.carrier = KLUMatrixSystemSolver("carrier", onodes, cf, None, None, self.model_data.num_HOMs, False, self.model.force_refill)
+
+            if self.compute_signals:
+                nodes = onodes.copy()
+                nodes.extend(self.model.get_active_elec_mech_nodes())
+                sf, mf, ef = self.generate_signal_frequencies(nodes, cf)
+                self.signal = KLUMatrixSystemSolver("signal", nodes, sf, mf, ef, self.model_data.num_HOMs, True, self.model.force_refill)
+                self.initialise_noise_matrices()
 
         self.initialise_trace_forest(onodes)
         self.initialise_workspaces()
         self.update_all_parameter_values()
 
-        if self.compute_signals:
+        if self.do_matrix_solving and self.compute_signals:
             self.initialise_noise_sources()
             self.initialise_noise_selection_vectors()
 
@@ -1003,13 +1003,13 @@ cdef class CarrierSignalMatrixSimulation:
         # refs = gc.get_referrers(_ref)
         # Nref = len(refs)
         # if Nref > 0:
-        #     LOGGER.warn(
+        #     LOGGER.warning(
         #         f"Something other than the Simulation object (N={Nref}) is keeping"
         #         f" a reference to the matrix object {repr(self._M)}."
         #         " Could lead to excessive memory usage if not released."
         #     )
         #     for _ in refs:
-        #         LOGGER.warn(f" - {repr(_)}")
+        #         LOGGER.warning(f" - {repr(_)}")
         #del _ref
 
 
@@ -1672,6 +1672,7 @@ cdef class CarrierSignalMatrixSimulation:
         return fcnt, mechanical_frequencies, electrical_frequencies
 
     cpdef initialise_workspaces(self):
+        cdef ConnectorMatrixSimulationInfo info
         from finesse.components import Connector, Cavity, Variable
         # TODO ddb - probably need to move away from lists as they aren't that fast to iterate
         # over. Maybe once we have all the lists filled we can covert them into some PyObject
@@ -1709,6 +1710,10 @@ cdef class CarrierSignalMatrixSimulation:
                 if isinstance(ws, ConnectorWorkspace):
                     # Determine if we should be adding this workspace to any
                     # todo list for looping over later
+
+                    # Here we grab the information objects from each workspace
+                    # which describes the connections and filling to be done
+                    # for each element for each simulation type
                     if self.signal:
                         x = (
                             (ws.carrier, self.carrier),
@@ -1721,7 +1726,7 @@ cdef class CarrierSignalMatrixSimulation:
                         ws_store = mtx.workspaces
                         if info.callback_flag & ConnectorCallbacks.FILL_MATRIX:
                             ws_store.to_initial_fill.append(ws) # Initial fill all
-                            if info.refill or mtx.forced_refill:
+                            if info.matrix_fills.num_refills > 0 or mtx.forced_refill:
                                 ws_store.to_refill.append(ws)
 
                         if info.callback_flag & ConnectorCallbacks.FILL_RHS:

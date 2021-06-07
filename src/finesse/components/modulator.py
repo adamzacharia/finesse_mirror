@@ -203,7 +203,7 @@ class Modulator(Connector, FrequencyGenerator):
             modulator_signal_amp_fill,
         )
 
-        ws = ModulatorWorkspace(self, sim, False)
+        ws = ModulatorWorkspace(self, sim)
 
         ws.carrier.add_fill_function(
             modulator_carrier_fill, self.midx.is_changing or self.phase.is_changing

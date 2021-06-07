@@ -1,6 +1,4 @@
-"""
-Squeezer-type optical components for producing squeezed light inputs.
-"""
+"""Squeezer-type optical components for producing squeezed light inputs."""
 from finesse.parameter import float_parameter
 
 from finesse.components.general import (
@@ -18,14 +16,11 @@ from finesse.components.node import NodeType, NodeDirection
 
 
 @float_parameter("db", "dB", units="dB")
-@float_parameter(
-    "f", "Frequency", units="Hz"
-)
+@float_parameter("f", "Frequency", units="Hz")
 @float_parameter("angle", "Angle", units="degrees")
 class Squeezer(Connector, FrequencyGenerator, NoiseGenerator):
-    """
-    Represents a squeezer producing a squeezed-light beam with
-    a given squeezing factor and angle.
+    """Represents a squeezer producing a squeezed-light beam with a given squeezing
+    factor and angle.
 
     Parameters
     ----------
@@ -68,7 +63,7 @@ class Squeezer(Connector, FrequencyGenerator, NoiseGenerator):
         )
 
     def _get_workspace(self, sim):
-        ws = SqueezerWorkspace(self, sim, True)
+        ws = SqueezerWorkspace(self, sim)
         ws.fsrc_car_idx = -1
 
         if not sim.signal:

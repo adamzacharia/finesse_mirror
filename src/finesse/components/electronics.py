@@ -38,7 +38,7 @@ class ZPKNodeActuator(Connector):
             refill = sim.model.fsig.f.is_changing or any(
                 p.is_changing for p in self.parameters
             )
-            ws = FilterWorkspace(self, sim, refill, refill)
+            ws = FilterWorkspace(self, sim)
             ws.signal.add_fill_function(self.fill, refill)
             ws.frequencies = sim.electrical_frequencies[self.p1.i].frequencies
             return ws
@@ -76,7 +76,7 @@ class Amplifier(Connector):
             refill = sim.model.fsig.f.is_changing or any(
                 p.is_changing for p in self.parameters
             )
-            ws = FilterWorkspace(self, sim, refill, refill)
+            ws = FilterWorkspace(self, sim)
             ws.signal.add_fill_function(self.fill, refill)
             ws.frequencies = sim.signal.electrical_frequencies[self.p1.i].frequencies
             return ws
@@ -114,7 +114,7 @@ class Filter(Connector):
             refill = sim.model.fsig.f.is_changing or any(
                 p.is_changing for p in self.parameters
             )
-            ws = FilterWorkspace(self, sim, refill, refill)
+            ws = FilterWorkspace(self, sim)
             ws.signal.add_fill_function(self.fill, refill)
             ws.frequencies = sim.signal.electrical_frequencies[self.p1.i].frequencies
             return ws
@@ -131,8 +131,7 @@ class Filter(Connector):
                     mat[:] = Hz
 
     def bode_plot(self, f=None, n=None, return_axes=False):
-        """
-        Plots Bode for this filter.
+        """Plots Bode for this filter.
 
         Parameters
         ----------
@@ -174,18 +173,21 @@ class ZPKFilter(Filter):
     def __init__(self, name, z, p, k, *, fQ=False, gain=1):
         super().__init__(name, gain)
         import cmath
-        root = lambda f, Q: -2*np.pi*f/(2*Q) + cmath.sqrt((2*np.pi*f/(2*Q))**2 - (2*np.pi*f)**2)
+
+        root = lambda f, Q: -2 * np.pi * f / (2 * Q) + cmath.sqrt(
+            (2 * np.pi * f / (2 * Q)) ** 2 - (2 * np.pi * f) ** 2
+        )
 
         if fQ:
             self.z = []
-            for f,Q in z:
-                r = root(f,Q)
+            for f, Q in z:
+                r = root(f, Q)
                 self.z.append(r)
                 self.z.append(r.conjugate())
-            
+
             self.p = []
-            for f,Q in p:
-                r = root(f,Q)
+            for f, Q in p:
+                r = root(f, Q)
                 self.p.append(r)
                 self.p.append(r.conjugate())
         else:
@@ -199,6 +201,7 @@ class ZPKFilter(Filter):
 
     def eval(self, f):
         import scipy.signal as signal
+
         return (
             float(self.gain)
             * signal.freqs_zpk(self.z, self.p, float(self.k), 2 * np.pi * f)[1]
@@ -208,7 +211,7 @@ class ZPKFilter(Filter):
 @float_parameter("gain", "Gain")
 class ButterFilter(ZPKFilter):
     def __init__(self, name, order, btype, frequency, *, gain=1, analog=True):
-        super().__init__(name, [],[],[], gain=gain)
+        super().__init__(name, [], [], [], gain=gain)
         self.__order = order
         self.__btype = btype
         self.__analog = analog
@@ -217,7 +220,8 @@ class ButterFilter(ZPKFilter):
 
     def set_zpk(self):
         import scipy.signal as signal
-        z,p,k = signal.butter(
+
+        z, p, k = signal.butter(
             self.order,
             2 * np.pi * np.array(self.frequency),
             btype=self.btype,
@@ -263,7 +267,6 @@ class ButterFilter(ZPKFilter):
     def analog(self, value):
         self.__analog = value
         self.set_zpk()
-
 
 
 @float_parameter("gain", "Gain")

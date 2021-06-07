@@ -1,12 +1,9 @@
-"""
-Transmissive optical components which focus or disperse light beams.
-"""
+"""Transmissive optical components which focus or disperse light beams."""
 
 import logging
 
 import numpy as np
 
-from finesse.components.modal.lens import LensWorkspace
 from finesse.components.general import Connector, InteractionType
 from finesse.components.node import NodeDirection, NodeType
 from finesse.parameter import float_parameter
@@ -16,11 +13,7 @@ LOGGER = logging.getLogger(__name__)
 
 
 @float_parameter(
-    "f",
-    "Focal length",
-    validate="_check_f",
-    units="m",
-    is_geometric=True,
+    "f", "Focal length", validate="_check_f", units="m", is_geometric=True,
 )
 class Lens(Connector):
     """Represents a thin lens optical component with an associated focal length.
@@ -189,10 +182,12 @@ class Lens(Connector):
         from finesse.simulations.basematrix import CarrierSignalMatrixSimulation
 
         if isinstance(sim, CarrierSignalMatrixSimulation):
+            from finesse.components.modal.lens import LensWorkspace
+
             _, is_changing = self._eval_parameters()
             refill = sim.is_component_in_mismatch_couplings(self) or len(is_changing)
 
-            ws = LensWorkspace(self, sim, refill)
+            ws = LensWorkspace(self, sim)
             # This assumes that nr1/nr2 cannot change during a simulation
             ws.nr1 = refractive_index(self.p1)
             ws.nr2 = refractive_index(self.p2)

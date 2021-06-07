@@ -1,3 +1,4 @@
+# cython: profile=False
 """Sparse matrix math tools.
 """
 

@@ -39,7 +39,9 @@ cdef double[:,::1] abcd_unity = np.eye(2, dtype=float)
 
 
 cdef class KnmConnectorWorkspace(ConnectorWorkspace):
-    def __init__(self, object owner, CarrierSignalMatrixSimulation sim, *args, **kwargs):
+    def __init__(self, object owner, object sim, *args, **kwargs):
+        from finesse.simulations.basematrix import CarrierSignalMatrixSimulation
+        assert(isinstance(sim, CarrierSignalMatrixSimulation))
         ConnectorWorkspace.__init__(self, owner, sim, *args, **kwargs)
 
         # Here we automatically generate the coupling strings used

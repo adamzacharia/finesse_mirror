@@ -1,7 +1,6 @@
 from finesse.components.workspace cimport ConnectorWorkspace
 from finesse.knm cimport knm_bh_workspace
 from finesse.simulations.base cimport NodeBeamParam
-from finesse.simulations.basematrix cimport CarrierSignalMatrixSimulation
 from finesse.cymath.complex cimport complex_t, DenseZMatrix
 from cpython.ref cimport PyObject
 from finesse.parameter cimport Parameter

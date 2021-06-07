@@ -822,7 +822,7 @@ class RunLocks(Action):
             if self.exception_on_fail:
                 raise Exception("Locks failed: max iterations reached")
             else:
-                LOGGER.warn("Locks failed")
+                LOGGER.warning("Locks failed")
                 for lock, value in zip(locks, initial_parameters):
                     lock.feedback.value = value
         return sol
@@ -1306,28 +1306,37 @@ class OptimiseRFReadoutPhaseDC(Action):
         return memo
 
 
-class SensingMatrixDCSolution(BaseSolution):
-    """Sensing matrix DC solution.
+class SensingMatrixSolution(BaseSolution):
+    """Sensing matrix solution.
 
     The raw sensing matrix information can be accessed using the
-    `SensingMatrixDCSolution.out` member. This is a complex-valued array with dimensions
-    (DOFs, Readouts), which are accessible via `SensingMatrixDCSolution.dofs` and
-    `SensingMatrixDCSolution.readouts`.
+    `SensingMatrixSolution.out` member. This is a complex-valued array with dimensions
+    (DOFs, Readouts), which are accessible via `SensingMatrixSolution.dofs` and
+    `SensingMatrixSolution.readouts`.
 
-    A table can be printed using :meth:`.SensingMatrixDCSolution.display`.
+    A table can be printed using :meth:`.SensingMatrixSolution.display`.
 
-    Polar plot can be generated using :meth:`.SensingMatrixDCSolution.plot`
+    Polar plot can be generated using :meth:`.SensingMatrixSolution.plot`
 
-    Printing :class:`.SensingMatrixDCSolution` will show an ASCII table of the data.
+    Printing :class:`.SensingMatrixSolution` will show an ASCII table of the data.
     """
 
-    def display(self, dofs=None, readouts=None, tablefmt="html", floatfmt=".2G"):
-        """Displays a HTML table of the sensing matrix.
+    def display(
+        self,
+        dofs=None,
+        readouts=None,
+        tablefmt="pandas",
+        floatfmt=".2G",
+        highlight=None,
+        highlight_color="#FFD54F",
+    ):
+        """Displays a HTML table of the sensing matrix, with the largest absolute value
+        for each readout highlighted.
 
         Notes
         -----
-        Only works when called from an IPython environmeny with the `display`
-        method available.
+        Only works when called from an IPython environment with the
+        `display` method available. Pandas is required for highlighting.
 
         Parameters
         ----------
@@ -1335,11 +1344,57 @@ class SensingMatrixDCSolution(BaseSolution):
             Names of degrees of freedom to show, defaults to all if None
         readouts : iterable[str], optional
             Names of readouts to show, defaults to all if None
+        tablefmt : str, optional
+            Either 'pandas' for pandas formatting, or anything else to
+            pass on to tabulate. Defaults to 'pandas' if available,
+            falling back to 'html'.
+        floatfmt : str, optional
+            Format to print numbers in, defaults to '.2G'.
+        highlight : str or None, optional
+            Either 'dof' to highlight the readout that gives the largest
+            output for each dof, or 'readout' to highlight the dof for
+            which each readout gives the largest output. Defaults to
+            None (no highlighting).
+        highlight_color : str, optional
+            Color to highlight the maximum values with. Pandas is
+            required for this to have an effect. Defaults to pale
+            orange.
         """
         from IPython.display import display
 
         B, dofs, readouts = self.matrix_data(dofs, readouts)
-        if tablefmt == "html":
+
+        if tablefmt == "pandas":
+            try:
+                import pandas as pd
+            except ModuleNotFoundError:
+                tablefmt = "html"
+
+        if tablefmt == "pandas":
+
+            def highlight_max(data):
+                return np.where(
+                    abs(data) == abs(data).max(),
+                    f"background-color: {highlight_color}",
+                    "",
+                )
+
+            B = pd.DataFrame(B, index=dofs, columns=readouts)
+
+            if highlight == "dof":
+                style = B.style.apply(highlight_max, axis=1)
+            elif highlight == "readout":
+                style = B.style.apply(highlight_max, axis=0)
+            elif highlight is None:
+                style = B.style
+            else:
+                raise ValueError(
+                    "Argument 'highlight' must be one of 'dof', 'readout' or None."
+                )
+
+            display(style.format("{:" + floatfmt + "}"))
+
+        elif tablefmt == "html":
             display(
                 tabulate(
                     B,
@@ -1486,7 +1541,7 @@ class SensingMatrixDC(Action):
         Nd = len(self.dofs)
         Nr = len(self.readouts)
 
-        sol = SensingMatrixDCSolution(self.name)
+        sol = SensingMatrixSolution(self.name)
         sol.dofs = self.dofs
         sol.readouts = self.readouts
         sol.Ivals = np.zeros((Nd, Nr, 2), dtype=float)
@@ -1514,6 +1569,60 @@ class SensingMatrixDC(Action):
 
     def _requests(self, model, memo, first=True):
         memo["changing_parameters"].extend((f"{_}.DC" for _ in self.dofs))
+        return memo
+
+
+class SensingMatrixAC(Action):
+    """Computes the sensing matrix elements for various degrees of freedom and readouts
+    that should be present in the model. The solution object for this action then
+    contains all the information on the sensing matrix. This can be plotted in polar
+    coordinates, displayed in a table, or directly accessed.
+
+    The sensing gain is computed by calculating the gradient of each readout
+    signal, which means it is a DC measurement. This will not include any
+    suspension or radiation pressure effects.
+
+    This action does not modify the states model.
+
+    Parameters
+    ----------
+    dofs : iterable[str]
+        String names of degrees of freedom
+    readouts : iterable[str]
+        String names of readouts
+    f : float
+        Frequency to measure sensing matrix at
+    """
+
+    def __init__(self, dofs, readouts, f=1e-3, name="sensing_matrix_ac"):
+        super().__init__(name)
+        self.dofs = dofs
+        self.readouts = readouts
+        self.f = f
+
+        self.nodes = []
+        self.nodes.extend([readout + ".I" for readout in self.readouts])
+        self.nodes.extend([readout + ".Q" for readout in self.readouts])
+
+    def _do(self, state):
+        sol = SensingMatrixSolution(self.name)
+        sol.dofs = self.dofs
+        sol.readouts = self.readouts
+
+        sol.freqresp = FrequencyResponse((self.f,), self.dofs, self.nodes)._do(state)
+
+        sol.out = np.zeros((len(self.dofs), len(self.readouts)), dtype=np.complex128)
+        for i, dof in enumerate(self.dofs):
+            for j, readout in enumerate(self.readouts):
+                sol.out[i, j] = np.real(sol.freqresp[dof, readout + ".I"])
+                sol.out[i, j] += 1j * np.real(sol.freqresp[dof, readout + ".Q"])
+
+        return sol
+
+    def _requests(self, model, memo, first=True):
+        memo["changing_parameters"].append("fsig.f")
+        memo["keep_nodes"].extend((dof, ("input",)) for dof in self.dofs)
+        memo["keep_nodes"].extend((node, ("output",)) for node in self.nodes)
         return memo
 
 
@@ -1632,7 +1741,8 @@ class OptimizeSolution(BaseSolution):
 
 class Optimize(Action):
     """An action that will optimize the value of `parameter` to either maximize or
-    minimize the output of `detector`.
+    minimize the output of `detector`. Extra keyword arguments are passed on to
+    `scipy.optimize.minimize`.
 
     Parameters
     ----------
@@ -1671,6 +1781,7 @@ class Optimize(Action):
         max_iterations=10000,
         accuracy=None,
         name="maximize",
+        **kwargs,
     ):
         super().__init__(name)
         self.detector = detector
@@ -1680,6 +1791,7 @@ class Optimize(Action):
         self.kind = kind
         self.max_iterations = max_iterations
         self.accuracy = accuracy
+        self.kwargs = kwargs
 
     def _do(self, state):
         from scipy.optimize import minimize
@@ -1728,9 +1840,10 @@ class Optimize(Action):
             func,
             np.array([param.value]),
             tol=self.accuracy,
-            bounds=[self.bounds],
+            bounds=[self.bounds] if self.bounds else None,
             options={"maxiter": self.max_iterations},
             callback=callback,
+            **self.kwargs,
         )
         if self.offset == 0:
             print(
@@ -1749,7 +1862,7 @@ class Optimize(Action):
 
 class Minimize(Optimize):
     """An action that will optimize the value of `parameter` to minimize the output of
-    `detector`.
+    `detector`. Extra keyword arguments are passed on to `scipy.optimize.minimize`.
 
     Parameters
     ----------
@@ -1781,7 +1894,7 @@ class Minimize(Optimize):
 
 class Maximize(Optimize):
     """An action that will optimize the value of `parameter` to maximize the output of
-    `detector`.
+    `detector`. Extra keyword arguments are passed on to `scipy.optimize.minimize`.
 
     Parameters
     ----------
@@ -1827,10 +1940,14 @@ class NoiseProjectionSolution(BaseSolution):
         total = np.sqrt((self.out[output_node] ** 2).sum(1))
         rng = lower * total.min(), upper * total.max()
         noises_to_plot = np.any(self.out[output_node] > rng[0], 0)
-        ax.loglog(self.f, self.out[output_node][:, noises_to_plot])
-        ax.loglog(self.f, total, c="k", ls="-.", lw=2)
-        ax.legend((*np.array(self.noises)[noises_to_plot], "Total"))
-        ax.set_ylim(*rng)
+        if any(noises_to_plot):
+            ax.loglog(self.f, self.out[output_node][:, noises_to_plot])
+            ax.loglog(self.f, total, c="k", ls="-.", lw=2)
+            ax.legend((*np.array(self.noises)[noises_to_plot], "Total"))
+            ax.set_ylim(*rng)
+        else:
+            LOGGER.warning("No noise data to plot in this solution")
+
         ax.set_ylabel(
             f"ASD [{output_node if not self.scaling else self.scaling}/$\\sqrt{{\\mathrm{{Hz}}}}$]"
         )

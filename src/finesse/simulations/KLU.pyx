@@ -1,4 +1,4 @@
-# cython profile=True
+# cython: profile=False
 
 import logging
 import numpy as np
@@ -67,6 +67,7 @@ cdef class KLUMatrixSystemSolver(MatrixSystemSolver):
 
     cdef solve(self):
         self._M.solve()
+        self.num_solves += 1
         #self._M.print_rhs()
         #self._M.print_matrix()
 

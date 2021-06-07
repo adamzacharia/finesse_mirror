@@ -127,7 +127,7 @@ def ws_phase_space(
     if fig is None:
         fig = plt.figure()
         if ax is not None:
-            LOGGER.warn(
+            LOGGER.warning(
                 "Axes have been specified without figure. Axes will be ignored."
             )
             ax = None
@@ -136,7 +136,7 @@ def ws_phase_space(
         if len(fig.axes) == 0:
             ax = fig.add_subplot()
         else:
-            LOGGER.warn("Axes not specified, using first pair.")
+            LOGGER.warning("Axes not specified, using first pair.")
             ax = fig.axes[0]
 
     if contour_kwargs is None:

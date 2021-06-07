@@ -1,28 +1,14 @@
-import logging
-
-import numpy as np
-
-from finesse.components.modal.lens import LensWorkspace
 from finesse.components.general import Connector, InteractionType
 from finesse.components.node import NodeDirection, NodeType
 from finesse.parameter import float_parameter
 from finesse.utilities import refractive_index
-from finesse.components.modal.workspace import KnmConnectorWorkspace
 
-        
-@float_parameter(
-    "fc",
-    "Central frequency",
-    units="Hz"
-)
-@float_parameter(
-    "bandwidth",
-    "Bandpass bandwidth",
-    units="Hz"
-)
+
+@float_parameter("fc", "Central frequency", units="Hz")
+@float_parameter("bandwidth", "Bandpass bandwidth", units="Hz")
 class OpticalBandpassFilter(Connector):
-    """An idealised optical bandpass filter that will transmit an optical frequency around
-    some central frequency with a 3dB bandwidth.
+    """An idealised optical bandpass filter that will transmit an optical frequency
+    around some central frequency with a 3dB bandwidth.
 
     Parameters
     ----------
@@ -61,7 +47,7 @@ class OpticalBandpassFilter(Connector):
             self.p1.o,
             interaction_type=InteractionType.TRANSMISSION,
         )
-        
+
     def _get_workspace(self, sim):
         from finesse.simulations.basematrix import CarrierSignalMatrixSimulation
 
@@ -72,10 +58,14 @@ class OpticalBandpassFilter(Connector):
                 or len(is_changing)
                 or sim.carrier.any_frequencies_changing
                 or (sim.signal.any_frequencies_changing if sim.signal else False)
-        )
-            from .modal.optical_bandpass import optical_bandpass_carrier_fill, optical_bandpass_signal_fill, OpticalBandpassWorkspace
+            )
+            from .modal.optical_bandpass import (
+                optical_bandpass_carrier_fill,
+                optical_bandpass_signal_fill,
+                OpticalBandpassWorkspace,
+            )
 
-            ws = OpticalBandpassWorkspace(self, sim, refill)
+            ws = OpticalBandpassWorkspace(self, sim)
             # This assumes that nr1/nr2 cannot change during a simulation
             ws.nr1 = refractive_index(self.p1)
             ws.nr2 = refractive_index(self.p2)
@@ -91,19 +81,15 @@ class OpticalBandpassFilter(Connector):
                 # Set the coupling matrix information
                 # ABCDs are same in each direction
                 ws.set_knm_info(
-                    "P1i_P2o",
-                    nr_from=ws.nr1,
-                    nr_to=ws.nr2,
-                    is_transmission=True,
+                    "P1i_P2o", nr_from=ws.nr1, nr_to=ws.nr2, is_transmission=True,
                 )
                 # TODO nr reversed here for now until it's forced to be same on both sides
                 ws.set_knm_info(
-                    "P2i_P1o",
-                    nr_from=ws.nr2,
-                    nr_to=ws.nr1,
-                    is_transmission=True,
+                    "P2i_P1o", nr_from=ws.nr2, nr_to=ws.nr1, is_transmission=True,
                 )
 
             return ws
         else:
-            raise Exception(f"Optical bandpass filter does not handle a simulation of type {sim}")
+            raise Exception(
+                f"Optical bandpass filter does not handle a simulation of type {sim}"
+            )

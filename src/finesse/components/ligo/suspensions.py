@@ -102,6 +102,7 @@ class LIGOQuadSuspension(Connector):
 
     def __init__(self, name, connect_to):
         super().__init__(name)
+
         mech_port = get_mechanical_port(connect_to)
         # Add motion and force nodes to mech port.
         # Here we duplicate the already created mechanical
@@ -223,13 +224,17 @@ class LIGOQuadSuspension(Connector):
                     N += 1
 
             if N > 0:
-                ws = MIMOSSWorkspace(self, sim, refill, refill)
+                ws = MIMOSSWorkspace(self, sim)
+                ws.QUAD_ss_cache = {}
                 ws.signal.add_fill_function(self._signal_fill, refill)
                 ws.N = N
                 ws.iselect = tuple(set(idxs))
                 ws.oselect = tuple(set(odxs))
                 ws.idxs = tuple((ws.iselect.index(_) for _ in idxs))
                 ws.odxs = tuple((ws.oselect.index(_) for _ in odxs))
+                # Here we select a subset of inputs/outputs that we need
+                # from the SS, otherwise we compute a frequency matrix with
+                # a bunch of information we do not need
                 ws.ss = control.ss(
                     self.ss.A,
                     self.ss.B[:, ws.iselect],
@@ -256,6 +261,7 @@ class LIGOQuadSuspension(Connector):
         """
         s = 2j * np.pi * ws.sim.model_data.fsig
         H = ws.ss(s)
+
         for i in range(ws.N):
             with ws.sim.signal.component_edge_fill3(ws.owner_id, i, 0, 0) as mat:
                 mat[:] = H[ws.odxs[i], ws.idxs[i]]

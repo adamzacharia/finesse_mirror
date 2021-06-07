@@ -2,7 +2,8 @@ from finesse.cmatrix cimport SubCCSView, SubCCSView2DArray
 from finesse.cymath cimport complex_t
 from finesse.cymath.complex cimport cexp, crotate, conj
 from finesse.cymath.math cimport radians, cosh, sinh
-from finesse.simulations.base cimport frequency_info_t, NodeBeamParam
+from finesse.frequency cimport frequency_info_t
+from finesse.simulations.base cimport NodeBeamParam
 from finesse.simulations.basematrix cimport MatrixSystemSolver, CarrierSignalMatrixSimulation
 import numpy as np
 cimport numpy as np
@@ -35,12 +36,10 @@ cdef class SqueezerValues(BaseCValues):
         self.setup(params, sizeof(ptr), <double**>&ptr)
 
 cdef class SqueezerWorkspace(ConnectorWorkspace):
-    def __init__(self, object owner, CarrierSignalMatrixSimulation sim, bint refill):
+    def __init__(self, object owner, CarrierSignalMatrixSimulation sim):
         super().__init__(
             owner,
             sim,
-            refill,
-            refill,
             values=SqueezerValues(),
             noise_sources=SqueezerNoiseSources(sim.signal) if sim.signal else None
         )

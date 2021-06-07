@@ -12,7 +12,6 @@ instructions for each of them.
 .. contents:: Table of Contents
     :local:
 
-
 JupyterLab
 ==========
 
@@ -25,8 +24,9 @@ KatScript, or ``#kat2`` for |Finesse| 2 style KatScript.
     :align: center
     :width: 80%
 
-You can install the JupyterLab extension either via ``pip`` or the JupyterLab extension
-manager. To install via ``pip``::
+You can install the JupyterLab extension either via a Python packaging tool such as
+`pip <https://pip.pypa.io/en/stable/installing/>`__ or the JupyterLab extension manager.
+To install via `pip`, run::
 
     pip install katscript-jupyterlab
 
@@ -37,7 +37,6 @@ To install via the JupyterLab extension manager, enable it and search for KatScr
     :align: center
     :width: 80%
 
- 
 Visual Studio Code
 ==================
 
@@ -57,7 +56,6 @@ You can install the Visual Studio Code extension from the built in extension man
     :align: center
     :width: 50%
 
-
 Vim
 ===
 
@@ -72,7 +70,6 @@ KatScript, start the file with the comment ``#kat2``.
 
 You can install the Vim extension using your preferred method of managing extensions
 from the `git repository <https://git.ligo.org/finesse/katscript-vim>`_.
-
 
 Pygments
 ========

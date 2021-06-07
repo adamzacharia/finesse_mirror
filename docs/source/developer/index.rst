@@ -4,8 +4,9 @@ Developer guide
 .. toctree::
     :maxdepth: 3
 
-    get_started/index
+    setting_up
     codeguide/index
+    tools
     packaging
     documenting
     extensions
