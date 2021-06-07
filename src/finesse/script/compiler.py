@@ -130,6 +130,7 @@ class KatCompiler:
         self.build_graph = None
         self._parser = None
         self._parameter_dependencies = None
+        self._element_script_order = None
         self._branch_root = None
 
     @property
@@ -194,6 +195,7 @@ class KatCompiler:
         self.graph = KatGraph()
         self.build_graph = None
         self._parameter_dependencies = []
+        self._element_script_order = {}
 
         # Detect the current sequence number. This is the next highest unused order
         # number for branches from the existing syntax graph's root, and indicates the
@@ -244,6 +246,20 @@ class KatCompiler:
                 else:
                     LOGGER.debug("merging compiled syntax into existing syntax graph")
                     model.syntax_graph.update(self.graph)
+
+                # Sort the model elements back into script order.
+                def script_order_sort(item):
+                    _, obj = item
+
+                    try:
+                        return sequence, self._element_script_order[obj]
+                    except KeyError:
+                        # This object wasn't compiled as part of this call. Leave the
+                        # item alone. We rely on :meth:`.Model.sort_elements` being
+                        # stable to retain the order of existing elements.
+                        return (-1,)
+
+                model.sort_elements(key=script_order_sort)
 
                 return model
 
@@ -736,8 +752,13 @@ class KatCompiler:
 
             for argument_node in self.graph.sorted_dependent_argument_nodes(node):
                 item = self._build(argument_node, model)
-                directive = self.graph.nodes[argument_node]["token"].value
+                directive_token = self.graph.nodes[argument_node]["token"]
+                directive = directive_token.value
                 adapter = self._directive_adapter(directive)
+
+                if self.graph.nodes[argument_node]["type"] is KatNodeType.ELEMENT:
+                    # Remember the item's original order for when we sort the elements.
+                    self._element_script_order[item] = directive_token.lineno
 
                 LOGGER.debug(f"applying {repr(item)} ({argument_node}) to model")
                 try:
