@@ -34,33 +34,28 @@ def compiler(compiler):
                     node [
                         id 0
                         label "kat"
-                        type "GRAPH_ROOT"
+                        type "ROOT"
+                        extra_tokens "['\\n']"
                     ]
                     node [
                         id 1
                         label "kat.0"
-                        type "SCRIPT_ROOT"
-                        extra_tokens "['\\n']"
-                    ]
-                    node [
-                        id 2
-                        label "kat.0.0"
                         type "ELEMENT"
                         token "'fake_element1'"
                         name_token "'myelement1'"
                         extra_tokens "[' ']"
                     ]
                     node [
-                        id 3
-                        label "kat.0.1"
+                        id 2
+                        label "kat.1"
                         type "ELEMENT"
                         token "'fake_element2'"
                         name_token "'myelement2'"
                         extra_tokens "[' ', ' ']"
                     ]
                     node [
-                        id 4
-                        label "kat.0.1.0"
+                        id 3
+                        label "kat.1.0"
                         token "'myelement1.a'"
                         type "PARAMETER"
                     ]
@@ -72,25 +67,19 @@ def compiler(compiler):
                     ]
                     edge [
                         source 2
-                        target 1
-                        type "ARGUMENT"
-                        order "0"
-                    ]
-                    edge [
-                        source 3
-                        target 1
+                        target 0
                         type "ARGUMENT"
                         order "1"
                     ]
                     edge [
-                        source 4
-                        target 3
+                        source 3
+                        target 2
                         type "ARGUMENT"
                         order "0"
                     ]
                     edge [
-                        source 2
-                        target 4
+                        source 1
+                        target 3
                         type "DEPENDENCY"
                     ]
                 ]
@@ -121,33 +110,28 @@ def test_parameter(assert_graphs_match, script, graph_definition):
                     node [
                         id 0
                         label "kat"
-                        type "GRAPH_ROOT"
+                        type "ROOT"
+                        extra_tokens "['\\n']"
                     ]
                     node [
                         id 1
                         label "kat.0"
-                        type "SCRIPT_ROOT"
-                        extra_tokens "['\\n']"
-                    ]
-                    node [
-                        id 2
-                        label "kat.0.0"
                         type "ELEMENT"
                         token "'fake_element1'"
                         name_token "'myelement1'"
                         extra_tokens "[' ']"
                     ]
                     node [
-                        id 3
-                        label "kat.0.1"
+                        id 2
+                        label "kat.1"
                         type "ELEMENT"
                         token "'fake_element2'"
                         name_token "'myelement2'"
                         extra_tokens "[' ', ' ']"
                     ]
                     node [
-                        id 4
-                        label "kat.0.1.0"
+                        id 3
+                        label "kat.1.0"
                         token "'&myelement1.a'"
                         type "PARAMETER_REFERENCE"
                     ]
@@ -159,25 +143,19 @@ def test_parameter(assert_graphs_match, script, graph_definition):
                     ]
                     edge [
                         source 2
-                        target 1
-                        type "ARGUMENT"
-                        order "0"
-                    ]
-                    edge [
-                        source 3
-                        target 1
+                        target 0
                         type "ARGUMENT"
                         order "1"
                     ]
                     edge [
-                        source 4
-                        target 3
+                        source 3
+                        target 2
                         type "ARGUMENT"
                         order "0"
                     ]
                     edge [
-                        source 2
-                        target 4
+                        source 1
+                        target 3
                         type "DEPENDENCY"
                     ]
                 ]

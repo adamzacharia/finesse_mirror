@@ -421,7 +421,7 @@ class Model:
             Specifies a function that takes a single argument - a tuple containing the
             element name and object - and returns a comparison key.
         """
-        LOGGER.debug("sorting model elements (redefining __elements dict")
+        LOGGER.debug("sorting model elements (redefining __elements dict)")
         self.__elements = dict(sorted(self.__elements.items(), key=key))
 
     @property

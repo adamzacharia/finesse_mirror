@@ -23,17 +23,12 @@ def compiler(compiler):
                     node [
                         id 0
                         label "kat"
-                        type "GRAPH_ROOT"
+                        type "ROOT"
+                        extra_tokens "[]"
                     ]
                     node [
                         id 1
                         label "kat.0"
-                        type "SCRIPT_ROOT"
-                        extra_tokens "[]"
-                    ]
-                    node [
-                        id 2
-                        label "kat.0.0"
                         token "'fake_command'"
                         type "FUNCTION"
                         extra_tokens "['(', ')']"
@@ -41,12 +36,6 @@ def compiler(compiler):
                     edge [
                         source 1
                         target 0
-                        type "ARGUMENT"
-                        order "0"
-                    ]
-                    edge [
-                        source 2
-                        target 1
                         type "ARGUMENT"
                         order "0"
                     ]
@@ -64,24 +53,19 @@ def compiler(compiler):
                     node [
                         id 0
                         label "kat"
-                        type "GRAPH_ROOT"
+                        type "ROOT"
+                        extra_tokens "[]"
                     ]
                     node [
                         id 1
                         label "kat.0"
-                        type "SCRIPT_ROOT"
-                        extra_tokens "[]"
-                    ]
-                    node [
-                        id 2
-                        label "kat.0.0"
                         token "'fake_command'"
                         type "FUNCTION"
                         extra_tokens "['(', ')']"
                     ]
                     node [
-                        id 3
-                        label "kat.0.0.0"
+                        id 2
+                        label "kat.0.0"
                         token "'1'"
                         type "VALUE"
                     ]
@@ -94,12 +78,6 @@ def compiler(compiler):
                     edge [
                         source 2
                         target 1
-                        type "ARGUMENT"
-                        order "0"
-                    ]
-                    edge [
-                        source 3
-                        target 2
                         type "ARGUMENT"
                         order "0"
                     ]
@@ -117,30 +95,25 @@ def compiler(compiler):
                     node [
                         id 0
                         label "kat"
-                        type "GRAPH_ROOT"
+                        type "ROOT"
+                        extra_tokens "[]"
                     ]
                     node [
                         id 1
                         label "kat.0"
-                        type "SCRIPT_ROOT"
-                        extra_tokens "[]"
-                    ]
-                    node [
-                        id 2
-                        label "kat.0.0"
                         token "'fake_command'"
                         type "FUNCTION"
                         extra_tokens "['(', ',', ' ', ')']"
                     ]
                     node [
-                        id 3
-                        label "kat.0.0.0"
+                        id 2
+                        label "kat.0.0"
                         token "'1'"
                         type "VALUE"
                     ]
                     node [
-                        id 4
-                        label "kat.0.0.1"
+                        id 3
+                        label "kat.0.1"
                         token "'2'"
                         type "VALUE"
                     ]
@@ -158,13 +131,7 @@ def compiler(compiler):
                     ]
                     edge [
                         source 3
-                        target 2
-                        type "ARGUMENT"
-                        order "0"
-                    ]
-                    edge [
-                        source 4
-                        target 2
+                        target 1
                         type "ARGUMENT"
                         order "1"
                     ]
@@ -182,13 +149,15 @@ def compiler(compiler):
                     node [
                         id 0
                         label "kat"
-                        type "GRAPH_ROOT"
+                        type "ROOT"
+                        extra_tokens "[]"
                     ]
                     node [
                         id 1
                         label "kat.0"
-                        type "SCRIPT_ROOT"
-                        extra_tokens "[]"
+                        token "'fake_command'"
+                        type "FUNCTION"
+                        extra_tokens "['(', ')']"
                     ]
                     node [
                         id 2
@@ -200,13 +169,6 @@ def compiler(compiler):
                     node [
                         id 3
                         label "kat.0.0.0"
-                        token "'fake_command'"
-                        type "FUNCTION"
-                        extra_tokens "['(', ')']"
-                    ]
-                    node [
-                        id 4
-                        label "kat.0.0.0.0"
                         token "'3'"
                         type "VALUE"
                     ]
@@ -225,12 +187,6 @@ def compiler(compiler):
                     edge [
                         source 3
                         target 2
-                        type "ARGUMENT"
-                        order "0"
-                    ]
-                    edge [
-                        source 4
-                        target 3
                         type "ARGUMENT"
                         order "0"
                     ]
@@ -254,31 +210,26 @@ def compiler(compiler):
                     node [
                         id 0
                         label "kat"
-                        type "GRAPH_ROOT"
+                        type "ROOT"
+                        extra_tokens "[]"
                     ]
                     node [
                         id 1
                         label "kat.0"
-                        type "SCRIPT_ROOT"
-                        extra_tokens "[]"
+                        token "'fake_command'"
+                        type "FUNCTION"
+                        extra_tokens "['(', '\\n', '    ', '\\n', ')']"
                     ]
                     node [
                         id 2
                         label "kat.0.0"
                         token "'fake_command'"
                         type "FUNCTION"
-                        extra_tokens "['(', '\\n', '    ', '\\n', ')']"
+                        extra_tokens "['(', ')']"
                     ]
                     node [
                         id 3
                         label "kat.0.0.0"
-                        token "'fake_command'"
-                        type "FUNCTION"
-                        extra_tokens "['(', ')']"
-                    ]
-                    node [
-                        id 4
-                        label "kat.0.0.0.0"
                         token "'3'"
                         type "VALUE"
                     ]
@@ -297,12 +248,6 @@ def compiler(compiler):
                     edge [
                         source 3
                         target 2
-                        type "ARGUMENT"
-                        order "0"
-                    ]
-                    edge [
-                        source 4
-                        target 3
                         type "ARGUMENT"
                         order "0"
                     ]
@@ -325,37 +270,32 @@ def compiler(compiler):
                     node [
                         id 0
                         label "kat"
-                        type "GRAPH_ROOT"
+                        type "ROOT"
+                        extra_tokens "['\\n']"
                     ]
                     node [
                         id 1
                         label "kat.0"
-                        type "SCRIPT_ROOT"
-                        extra_tokens "['\\n']"
+                        token "'fake_command'"
+                        type "FUNCTION"
+                        extra_tokens "['(', ')']"
                     ]
                     node [
                         id 2
                         label "kat.0.0"
-                        token "'fake_command'"
-                        type "FUNCTION"
-                        extra_tokens "['(', ')']"
-                    ]
-                    node [
-                        id 3
-                        label "kat.0.0.0"
                         token "'1'"
                         type "VALUE"
                     ]
                     node [
-                        id 4
-                        label "kat.0.1"
+                        id 3
+                        label "kat.1"
                         token "'fake_command'"
                         type "FUNCTION"
                         extra_tokens "['(', ')']"
                     ]
                     node [
-                        id 5
-                        label "kat.0.1.0"
+                        id 4
+                        label "kat.1.0"
                         token "'2'"
                         type "VALUE"
                     ]
@@ -373,19 +313,13 @@ def compiler(compiler):
                     ]
                     edge [
                         source 3
-                        target 2
-                        type "ARGUMENT"
-                        order "0"
-                    ]
-                    edge [
-                        source 4
-                        target 1
+                        target 0
                         type "ARGUMENT"
                         order "1"
                     ]
                     edge [
-                        source 5
-                        target 4
+                        source 4
+                        target 3
                         type "ARGUMENT"
                         order "0"
                     ]

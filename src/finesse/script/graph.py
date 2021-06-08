@@ -1,8 +1,10 @@
 """Graph represening a parsed kat script file."""
 
 from enum import auto, Flag
+import logging
 import networkx as nx
 
+LOGGER = logging.getLogger(__name__)
 
 # All parsed nodes should descend from this root node. Each subsequent parsed file is
 # appended to a new branch. This node is added by the compiler; having it automatically
@@ -11,8 +13,7 @@ ROOT_NODE_NAME = "kat"
 
 
 class KatNodeType(Flag):
-    GRAPH_ROOT = auto()
-    SCRIPT_ROOT = auto()
+    ROOT = auto()
 
     # Containers.
     ELEMENT = auto()
@@ -60,6 +61,74 @@ class KatGraph(nx.DiGraph):
 
     def is_tree(self):
         return nx.is_tree(self)
+
+    def merge(self, other):
+        """Merge `other` graph into this graph, rewriting paths in `other` if there are
+        name collisions.
+
+        Merging two identical graphs `kat --> kat.0 --> kat.0.1`, the result would be::
+
+            kat --> kat.0 --> kat.0.1
+                --> kat.1 --> kat.1.1
+
+        Notes
+        -----
+        `self` and `other` must be trees (:meth:`.is_tree` returns True).
+        """
+        if not isinstance(other, type(self)):
+            raise NotImplementedError(f"don't know how to merge from {type(other)}")
+
+        LOGGER.debug(f"merging {repr(other)} into {repr(self)}")
+
+        def _merge_branch(root, renames=None):
+            if renames is None:
+                renames = {}
+
+            # Get the renamed root node, if necessary.
+            final_root = renames.get(root, root)
+
+            # The next highest order attribute of the root argument edges.
+            if final_root in self.nodes:
+                try:
+                    maxorder = max(
+                        self.dependent_arguments_edge_data(final_root, "order").values()
+                    )
+                except ValueError:
+                    order = 0
+                else:
+                    order = maxorder + 1
+            else:
+                order = 0
+
+                # Add the node.
+                self.add_node(final_root, **other.nodes[root])
+
+            for node, nodedata in other.sorted_dependent_argument_nodes(
+                root, data=True
+            ):
+                final_node = other.item_node_name(order, final_root)
+                if node != final_node:
+                    renames[node] = final_node
+                    LOGGER.debug(f"renaming {node} to {final_node}")
+
+                # Merge edges.
+                for target, _, edgedata in other.out_edges(node, data=True):
+                    if other.path_parent(target) != root:
+                        # The target is part of a different branch.
+                        raise ValueError(f"{repr(other)} is not a tree")
+
+                    assert "order" in edgedata
+                    edgedata["order"] = order
+
+                    self.add_edge(final_node, final_root, **edgedata)
+
+                # Add the node and its children.
+                self.add_node(final_node, **nodedata)
+                _merge_branch(node, renames=renames)
+
+                order += 1
+
+        _merge_branch(ROOT_NODE_NAME)
 
     def directive_graph(self, node):
         directive_nodes = self.dependent_argument_nodes(node)
@@ -143,8 +212,14 @@ class KatGraph(nx.DiGraph):
         )
 
     def sorted_dependent_argument_nodes(self, node, **kwargs):
+        def argument_order(node):
+            # Deal with presence of data.
+            if kwargs:
+                node, _ = node
+            return self.argument_node_order(node)
+
         return sorted(
-            self.dependent_argument_nodes(node, **kwargs), key=self.argument_node_order,
+            self.dependent_argument_nodes(node, **kwargs), key=argument_order,
         )
 
     def argument_node_order(self, node):
@@ -193,6 +268,10 @@ class KatGraph(nx.DiGraph):
     @classmethod
     def item_node_name(cls, name, parent_path):
         return f"{parent_path}.{name}"
+
+    @classmethod
+    def path_parent(cls, path):
+        return ".".join(path.split(".")[:-1])
 
     @classmethod
     def branch_base(cls, path, reference):

@@ -29,43 +29,38 @@ def compiler(compiler):
                     node [
                         id 0
                         label "kat"
-                        type "GRAPH_ROOT"
+                        type "ROOT"
+                        extra_tokens "[]"
                     ]
                     node [
                         id 1
                         label "kat.0"
-                        type "SCRIPT_ROOT"
-                        extra_tokens "[]"
-                    ]
-                    node [
-                        id 2
-                        label "kat.0.0"
                         type "ELEMENT"
                         token "'fake_element'"
                         name_token "'myelement'"
                         extra_tokens "[' ', ' ', ' ', ' ', ' ']"
                     ]
                     node [
-                        id 3
-                        label "kat.0.0.0"
+                        id 2
+                        label "kat.0.0"
                         token "'A'"
                         type "CONSTANT"
                     ]
                     node [
-                        id 4
-                        label "kat.0.0.1"
+                        id 3
+                        label "kat.0.1"
                         token "'B'"
                         type "CONSTANT"
                     ]
                     node [
-                        id 5
-                        label "kat.0.0.2"
+                        id 4
+                        label "kat.0.2"
                         token "'C'"
                         type "CONSTANT"
                     ]
                     node [
-                        id 6
-                        label "kat.0.0.3"
+                        id 5
+                        label "kat.0.3"
                         token "'D'"
                         type "CONSTANT"
                     ]
@@ -83,25 +78,19 @@ def compiler(compiler):
                     ]
                     edge [
                         source 3
-                        target 2
-                        type "ARGUMENT"
-                        order "0"
-                    ]
-                    edge [
-                        source 4
-                        target 2
+                        target 1
                         type "ARGUMENT"
                         order "1"
                     ]
                     edge [
-                        source 5
-                        target 2
+                        source 4
+                        target 1
                         type "ARGUMENT"
                         order "2"
                     ]
                     edge [
-                        source 6
-                        target 2
+                        source 5
+                        target 1
                         type "ARGUMENT"
                         order "3"
                     ]

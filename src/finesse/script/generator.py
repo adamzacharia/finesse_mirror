@@ -47,7 +47,7 @@ class ElementContainer:
         self.element = element
 
     def __repr__(self):
-        return f"ElementContainer({repr(self.element)})"
+        return f"{self.__class__.__name__}({repr(self.element)})"
 
 
 class CommandContainer:
@@ -58,7 +58,7 @@ class CommandContainer:
         self.params = params
 
     def __repr__(self):
-        return f"CommandContainer({self.adapter.full_name})"
+        return f"{self.__class__.__name__}({self.adapter.full_name})"
 
 
 class KatUnbuilder:
@@ -116,7 +116,7 @@ class KatUnbuilder:
         fobj.seek(0)
         return fobj.read()
 
-    def unbuild_file(self, fobj, item):
+    def unbuild_file(self, fobj, item, reference_graph=None):
         """Generate KatScript for `item` and write to `fobj`.
 
         Parameters
@@ -127,12 +127,26 @@ class KatUnbuilder:
         item : object
             The object to generate KatScript for. This is normally a :class:`.Model` but
             can be any Finesse object.
+
+        reference_graph : :class:`.KatGraph`, optional
+            The reference syntax graph to use during KatScript generation. If specified,
+            the nodes representing `item` and any Finesse objects contained therein will
+            be copied and updated from it. This preserves formatting such as whitespace
+            and comments.
         """
+        root_reference_node = None
+        if reference_graph is not None:
+            LOGGER.debug(f"using {reference_graph} as a reference to unbuild {item}")
+
+            if ROOT_NODE_NAME in reference_graph:
+                root_reference_node = ROOT_NODE_NAME
+
         self.graph = KatGraph()
+        self.reference_graph = reference_graph
         self.position = KatCoordinate(1, 1)
 
         # Fill the graph.
-        self._fill(item, ROOT_NODE_NAME)
+        self._fill(item, ROOT_NODE_NAME, reference_path=root_reference_node)
 
         # Generate KatScript from the graph.
         unfiller = KatUnfiller()
@@ -155,28 +169,30 @@ class KatUnbuilder:
     def index(self):
         return self.position.index
 
-    def _fill(self, value, path, **attributes):
+    def _fill(self, value, path, reference_path=None, **attributes):
         LOGGER.debug(
             f"filling {repr(value)} ({type(value).__name__}) into graph at {path}"
         )
 
         assert path not in self.graph
 
-        attributes = merge_attributes(attributes, self._do_fill(value, path))
+        attributes = merge_attributes(
+            attributes, self._do_fill(value, path, reference_path=reference_path)
+        )
         self.graph.add_node(path, **attributes)
 
         return attributes
 
     @singledispatchmethod
-    def _do_fill(self, item, path):
+    def _do_fill(self, item, path, reference_path=None):
         """Get the attributes for `item` to be added to the corresponding node."""
         # This is the default dispatch when the type isn't recognised.
         raise NotImplementedError(
-            f"don't know how to handle an item with type '{item.__class__.__name__}'"
+            f"don't know how to fill type '{item.__class__.__name__}'"
         )
 
     @_do_fill.register(Model)
-    def _(self, model, path):
+    def _(self, model, path, reference_path=None):
         extra_tokens = []
         order = 0
 
@@ -240,10 +256,10 @@ class KatUnbuilder:
 
             order += 1
 
-        return {"type": KatNodeType.SCRIPT_ROOT, "extra_tokens": extra_tokens}
+        return {"type": KatNodeType.ROOT, "extra_tokens": extra_tokens}
 
     @_do_fill.register(ElementContainer)
-    def _(self, proxy, path):
+    def _(self, proxy, path, reference_path=None):
         """Model element definitions."""
         element = proxy.element
         adapter = self.spec.adapter_by_setter(type(element))
@@ -268,12 +284,12 @@ class KatUnbuilder:
         }
 
     @_do_fill.register(CommandContainer)
-    def _(self, proxy, path):
+    def _(self, proxy, path, reference_path=None):
         """Command definitions."""
         return self._fill_function(proxy.adapter, proxy.params, path)
 
     @_do_fill.register(Action)
-    def _(self, action, path):
+    def _(self, action, path, reference_path=None):
         adapter = self.spec.adapter_by_setter(type(action))
         params = adapter.get(action)
         if not params:
@@ -281,7 +297,7 @@ class KatUnbuilder:
         return self._fill_function(adapter, params, path)
 
     @_do_fill.register(DumpParameter)
-    def _(self, parameter, path):
+    def _(self, parameter, path, reference_path=None):
         """Dump parameters are created by :meth:`.BaseAdapter.get` and wrap the
         attributes of Finesse objects' names, values and type annotations in one object.
 
@@ -306,16 +322,16 @@ class KatUnbuilder:
         return self._fill(parameter.value, path)
 
     @_do_fill.register(Parameter)
-    def _(self, parameter, path):
+    def _(self, parameter, path, reference_path=None):
         return self._fill(parameter.value, path)
 
     @_do_fill.register(ParameterRef)
-    def _(self, reference, path):
+    def _(self, reference, path, reference_path=None):
         value = self._name_token(f"&{reference.name}")
         return {"token": value, "type": KatNodeType.PARAMETER_REFERENCE}
 
     @_do_fill.register(ModelElement)
-    def _(self, value, path):
+    def _(self, value, path, reference_path=None):
         """Reference to a model element.
 
         Model element definitions are matched as :class:`.ElementContainer`.
@@ -324,16 +340,16 @@ class KatUnbuilder:
 
     @_do_fill.register(Port)
     @_do_fill.register(Node)
-    def _(self, value, path):
+    def _(self, value, path, reference_path=None):
         return {"token": self._name_token(value.full_name), "type": KatNodeType.VALUE}
 
     @_do_fill.register(ModulatorType)
-    def _(self, mod_type, path):
+    def _(self, mod_type, path, reference_path=None):
         return {"token": self._name_token(mod_type.name), "type": KatNodeType.VALUE}
 
     @_do_fill.register(int)
     @_do_fill.register(np.integer)
-    def _(self, value, path):
+    def _(self, value, path, reference_path=None):
         value = int(value)
         if value < 0:
             return self._fill(FUNCTIONS["neg"](abs(value)), path)
@@ -341,14 +357,14 @@ class KatUnbuilder:
 
     @_do_fill.register(float)
     @_do_fill.register(np.floating)
-    def _(self, value, path):
+    def _(self, value, path, reference_path=None):
         value = float(value)
         if value < 0:
             return self._fill(FUNCTIONS["neg"](abs(value)), path)
         return {"token": self._number_token(value), "type": KatNodeType.VALUE}
 
     @_do_fill.register(complex)
-    def _(self, value, path):
+    def _(self, value, path, reference_path=None):
         real = value.real
         imag = value.imag
 
@@ -368,7 +384,7 @@ class KatUnbuilder:
             return self._fill(binop(real, complex(f"{abs(imag)}j")), path)
 
     @_do_fill.register(str)
-    def _(self, value, path):
+    def _(self, value, path, reference_path=None):
         if value in self.spec.keywords:
             value = self._name_token(value)
         else:
@@ -377,18 +393,18 @@ class KatUnbuilder:
 
     @_do_fill.register(bool)
     @_do_fill.register(np.bool_)
-    def _(self, value, path):
+    def _(self, value, path, reference_path=None):
         return {
             "token": self._name_token("true" if value else "false"),
             "type": KatNodeType.VALUE,
         }
 
     @_do_fill.register(type(None))
-    def _(self, value, path):
+    def _(self, value, path, reference_path=None):
         return {"token": self._none_token(), "type": KatNodeType.VALUE}
 
     @_do_fill.register(Iterable)
-    def _(self, array, path):
+    def _(self, array, path, reference_path=None):
         extra_tokens = []
         extra_tokens.append(self._literal_token("["))
         extra_tokens.extend(self._fill_function_args(array, {}, path))
@@ -396,11 +412,11 @@ class KatUnbuilder:
         return {"type": KatNodeType.ARRAY, "extra_tokens": extra_tokens}
 
     @_do_fill.register(Constant)
-    def _(self, constant, path):
+    def _(self, constant, path, reference_path=None):
         return self._fill(constant.eval(), path)
 
     @_do_fill.register(Operation)
-    def _(self, operation, path):
+    def _(self, operation, path, reference_path=None):
         op = operation.name
         extra_tokens = []
 
@@ -563,7 +579,7 @@ class KatUnfiller:
 
         if nodetype in KatNodeType.GENERATOR_TERMINAL_NODES:
             value = data["token"]
-        elif nodetype == KatNodeType.SCRIPT_ROOT:
+        elif nodetype == KatNodeType.ROOT:
             value = KatScript(arguments=arguments, extra=extra)
         elif nodetype == KatNodeType.ELEMENT:
             value = KatElement(

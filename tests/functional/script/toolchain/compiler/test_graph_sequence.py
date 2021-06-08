@@ -28,21 +28,24 @@ def test_multiple_parses_have_different_sequences(compiler, model):
             node [
                 id 0
                 label "kat"
-                type "GRAPH_ROOT"
+                type "ROOT"
+                extra_tokens "[]"
             ]
             node [
                 id 1
                 label "kat.0"
-                type "SCRIPT_ROOT"
-                extra_tokens "[]"
+                type "ELEMENT"
+                token "'fake_element'"
+                name_token "'myelement1'"
+                extra_tokens "[' ', ' ']"
             ]
             node [
                 id 2
                 label "kat.0.0"
-                type "ELEMENT"
-                token "'fake_element'"
-                name_token "'myelement1'"
-                extra_tokens "[' ']"
+                type "VALUE"
+                token "'1'"
+                key_token "'a'"
+                extra_tokens "['=']"
             ]
             edge [
                 source 1
@@ -58,7 +61,7 @@ def test_multiple_parses_have_different_sequences(compiler, model):
             ]
         ]
         """
-    compiler.compile("fake_element myelement1", model=model)
+    compiler.compile("fake_element myelement1 a=1", model=model)
     assert_graph_matches_def(model.syntax_graph, refgraph1)
 
     # Graph after second parse.
@@ -68,35 +71,48 @@ def test_multiple_parses_have_different_sequences(compiler, model):
             node [
                 id 0
                 label "kat"
-                type "GRAPH_ROOT"
+                type "ROOT"
+                extra_tokens "[]"
             ]
             node [
                 id 1
                 label "kat.0"
-                type "SCRIPT_ROOT"
-                extra_tokens "[]"
+                type "ELEMENT"
+                token "'fake_element'"
+                name_token "'myelement1'"
+                extra_tokens "[' ', ' ']"
             ]
             node [
                 id 2
                 label "kat.0.0"
-                type "ELEMENT"
-                token "'fake_element'"
-                name_token "'myelement1'"
-                extra_tokens "[' ']"
+                type "VALUE"
+                token "'1'"
+                key_token "'a'"
+                extra_tokens "['=']"
             ]
             node [
                 id 3
                 label "kat.1"
-                type "SCRIPT_ROOT"
-                extra_tokens "[]"
+                type "ELEMENT"
+                token "'fake_element'"
+                name_token "'myelement2'"
+                extra_tokens "[' ', ' ', ' ']"
             ]
             node [
                 id 4
                 label "kat.1.0"
-                type "ELEMENT"
-                token "'fake_element'"
-                name_token "'myelement2'"
-                extra_tokens "[' ']"
+                type "VALUE"
+                token "'2'"
+                key_token "'a'"
+                extra_tokens "['=']"
+            ]
+            node [
+                id 5
+                label "kat.1.1"
+                type "VALUE"
+                token "'3'"
+                key_token "'b'"
+                extra_tokens "['=']"
             ]
             edge [
                 source 1
@@ -122,7 +138,13 @@ def test_multiple_parses_have_different_sequences(compiler, model):
                 type "ARGUMENT"
                 order "0"
             ]
+            edge [
+                source 5
+                target 3
+                type "ARGUMENT"
+                order "1"
+            ]
         ]
         """
-    compiler.compile("fake_element myelement2", model=model)
+    compiler.compile("fake_element myelement2 a=2 b=3", model=model)
     assert_graph_matches_def(model.syntax_graph, refgraph2)
