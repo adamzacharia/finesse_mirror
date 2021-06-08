@@ -16,6 +16,7 @@ from finesse.cymath.math import sgn
 from finesse.constants import values as constants
 from finesse.parameter import info_parameter
 from finesse.gaussian import BeamParam
+from finesse.utilities.components import refractive_index
 
 from .trace_dependency import TraceDependency
 
@@ -414,7 +415,8 @@ class Cavity(TraceDependency):
         if q is None:
             return None
 
-        return BeamParam(q=q, wavelength=self.__get_lambda0())
+        nr = refractive_index(self.source)
+        return BeamParam(q=q * nr, wavelength=self.__get_lambda0(), nr=nr)
 
     @property
     def qy(self):
@@ -430,7 +432,8 @@ class Cavity(TraceDependency):
         if q is None:
             return None
 
-        return BeamParam(q=q, wavelength=self.__get_lambda0())
+        nr = refractive_index(self.source)
+        return BeamParam(q=q * nr, wavelength=self.__get_lambda0(), nr=nr)
 
     @property
     def w0(self):
@@ -1103,6 +1106,29 @@ class Cavity(TraceDependency):
         self.__tree.trace_beam(trace, wavelength, symmetric=True)
 
         return BeamTraceSolution(f"{self.name}_trace", trace, [self.__tree])
+
+    def generate_abcd_str(self):
+        """Generates a string representation of the cavity round-trip ABCD matrix
+        operations.
+
+        This can be useful for debugging purposes as the returned string will
+        correspond exactly to the operation performed internally for calculating
+        the round-trip matrices.
+
+        The format of each matrix symbol will be ``<comp>__<from_port>_<to_port>``,
+        e.g. the reflection at the rear (port two) surface of a mirror named ITM
+        would be represented as ``ITM__p2_p2``. The matrix multiplication is denoted
+        via the ``@`` symbol.
+
+        Returns
+        -------
+        abcd_str : str
+            A string representing the operation to obtain the cavity round-trip
+            ABCD matrix (in either plane).
+        """
+        from finesse.tracing.cytools import generate_rt_abcd_str
+
+        return generate_rt_abcd_str(self.__tree)
 
     def plot(self, direction=None, *args, **kwargs):
         """Plots the beam representing the cavity eigenmode over the path of the cavity.

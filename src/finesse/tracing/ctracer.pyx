@@ -232,7 +232,7 @@ cdef class TraceForest:
             for j in range(i + 1, self.N_trees):
                 tree2 = self.forest[j]
                 for node in tree1_nodes:
-                    if tree2.contains_node(node):
+                    if tree2.contains_node(node) or tree2.contains_node(node.opposite):
                         overlaps.append((tree1, tree2))
                         break
 
@@ -594,8 +594,8 @@ cdef class TraceForest:
             Py_ssize_t tree_idx
             TraceTree tree, found
 
-        for tree_idx in range(self.N_trees):
-            tree = self.forest[tree_idx]
+        for tree_idx in range(self.N_trees, 0, -1):
+            tree = self.forest[tree_idx - 1]
 
             found = tree.find_tree_at_node(node, self.symmetric)
             if found is not None:
