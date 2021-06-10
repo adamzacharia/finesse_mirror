@@ -1,4 +1,4 @@
-"""Kat script command line interface"""
+"""Kat script command line interface."""
 
 import click
 
@@ -81,7 +81,7 @@ def parse(ctx, input_file, raw):
     except KatScriptError as e:
         state.print_error(e)
 
-    state.print("Statements:")
+    state.print("Script statements:")
     if script.arguments:
         for item in script.arguments:
             value = repr(item) if raw else str(item)
@@ -89,7 +89,7 @@ def parse(ctx, input_file, raw):
     else:
         state.print("*none*")
     state.print()
-    state.print("Extra tokens:")
+    state.print("Script extra tokens:")
     if script.extra:
         for extra in script.extra:
             if raw:
