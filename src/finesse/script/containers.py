@@ -441,6 +441,29 @@ class KatToken(KatMetaToken):
             raw_value=tok.raw_value,
         )
 
+    def to_new_position(self, start):
+        """Copy token, updating its start (and stop) position.
+
+        Parameters
+        ----------
+        start : :class:`KatCoordinate`
+            The token's new start position.
+
+        Returns
+        -------
+        :class:`.KatToken`
+            New copy of `self`, with updated start position.
+        """
+        length = self.stop_index - self.start_index
+
+        return self.__class__(
+            lineno=start.lineno,
+            start_index=start.index,
+            stop_index=start.index + length,
+            type=self.type,
+            raw_value=self.raw_value,
+        )
+
     def to_meta(self):
         """Convert token to a meta token.
 

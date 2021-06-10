@@ -39,3 +39,27 @@ def test_element(
         ElementContainer(fake_element_noparam_cls(name, *args, **kwargs))
     )
     assert script == expected
+
+
+@pytest.mark.parametrize(
+    "script,model_path",
+    (
+        # Not arguments, but varying levels of whitespace.
+        ("fake_noparam myelement", "myelement"),
+        ("fake_noparam  myelement", "myelement"),
+        ("fake_noparam       myelement", "myelement"),
+        # Arguments and varying levels of whitespace.
+        ("fake_noparam myelement a=1 b=2", "myelement"),
+        ("fake_noparam myelement a=1.1 b=2", "myelement"),
+        ("fake_noparam myelement a=1. b=2.", "myelement"),
+        ("fake_noparam   myelement    a=1.      b=2.", "myelement"),
+    ),
+)
+def test_element_with_reference(unbuilder, compiler, script, model_path):
+    model = compiler.compile(script)
+    new_script = unbuilder.unbuild(
+        ElementContainer(model.reduce_get_attr(model_path)),
+        ref_graph=model.syntax_graph,
+        ref_node="kat.0",  # Assume provided script contains exactly 1 element.
+    )
+    assert script == new_script
