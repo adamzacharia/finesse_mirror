@@ -910,8 +910,9 @@ cdef class CarrierSignalMatrixSimulation:
     def __init__(self, model, unicode name, bint needs_matrix=True):
         self.model = model
         self.name = name
+        self.initial_trace_sol = None
         self.trace = NULL
-        self.mismatched_node_couplings = ()
+        self.changing_mismatch_couplings = ()
         self.contingent_trace_forests = {}
         self.needs_reflag_changing_q = False
         self.do_matrix_solving = needs_matrix
@@ -1100,16 +1101,16 @@ cdef class CarrierSignalMatrixSimulation:
 
     def is_component_in_mismatch_couplings(self, comp):
         """Determines whether the connector `comp` is associated with any
-        of the node couplings in the stored potential mismatch couplings.
+        of the node couplings in the stored changing mismatch couplings.
 
         .. note::
 
             This method can be replaced if connectors eventually use more
             granular refill flags --- i.e. per coupling refill flags. Then
             the check for refilling that coupling can simply include the
-            condition ``(from_node, to_node) in sim.mismatched_node_couplings``.
+            condition ``(from_node, to_node) in sim.changing_mismatch_couplings``.
         """
-        return any(node.component is comp for node, _ in self.mismatched_node_couplings)
+        return any(node.component is comp for node, _ in self.changing_mismatch_couplings)
 
     cdef void _setup_trace_forest(self, TraceForest forest=None, bint set_tree_node_ids=True):
         cdef:
@@ -1506,7 +1507,8 @@ cdef class CarrierSignalMatrixSimulation:
                 "Performing initial beam trace with configuration options: %s",
                 self.model.sim_trace_config,
             )
-            self.model.beam_trace(**self.model.sim_trace_config)
+            # Plant the model trace_forest and execute initial beam trace
+            self.initial_trace_sol = self.model.beam_trace(**self.model.sim_trace_config)
             model_trace_forest = self.model.trace_forest
             self.retrace = self.model.retrace
             self.trace = <NodeBeamParam*> calloc(len(optical_nodes), sizeof(NodeBeamParam))
@@ -1514,7 +1516,7 @@ cdef class CarrierSignalMatrixSimulation:
                 raise MemoryError()
 
             for i, n in enumerate(optical_nodes):
-                qx, qy = self.model.last_trace[n]
+                qx, qy = self.initial_trace_sol[n]
                 nr = qx.nr
 
                 # NOTE set is_changing to True for all node beam params initially
@@ -1539,17 +1541,17 @@ cdef class CarrierSignalMatrixSimulation:
 
                 # Get the nodes at which trees of the changing forest intersect
                 # with trees of the full forest which have different trace
-                # dependencies. These couplings will be potentially mismatched
-                # during the simulation.
-                self.mismatched_node_couplings = self.trace_forest.find_potential_mismatch_couplings(
+                # dependencies. These couplings will have potentially changing
+                # mode mismatches during the simulation.
+                self.changing_mismatch_couplings = self.trace_forest.find_potential_mismatch_couplings(
                     model_trace_forest
                 )
 
-                if self.mismatched_node_couplings:
+                if self.changing_mismatch_couplings:
                     LOGGER.info(
                         "Found changing mismatched node couplings: %s",
                         [f"{n1.full_name} -> {n2.full_name}"
-                         for n1, n2 in self.mismatched_node_couplings]
+                         for n1, n2 in self.changing_mismatch_couplings]
                     )
             else:
                 self.trace_forest = TraceForest(self.model)
