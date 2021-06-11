@@ -3,6 +3,7 @@
 import logging
 from io import StringIO
 from functools import singledispatchmethod
+from inspect import Parameter as SigParameter
 from collections.abc import Iterable
 
 import numpy as np
@@ -265,7 +266,7 @@ class KatUnbuilder:
 
                 proxy = CommandContainer(adapter, params)
                 command_path = self.graph.item_node_name(order, path)
-                if self._fill(proxy, command_path):
+                if self._fill(proxy, command_path, ref_node=ref_node):
                     self.graph.add_edge(
                         command_path, path, type=KatEdgeType.ARGUMENT, order=order
                     )
@@ -278,7 +279,7 @@ class KatUnbuilder:
                 extra_tokens.append(self._newline_token())
 
             analysis_path = self.graph.item_node_name(order, path)
-            if self._fill(model.analysis, analysis_path):
+            if self._fill(model.analysis, analysis_path, ref_node=ref_node):
                 self.graph.add_edge(
                     analysis_path, path, type=KatEdgeType.ARGUMENT, order=order
                 )
@@ -350,7 +351,7 @@ class KatUnbuilder:
     @_do_fill.register(CommandContainer)
     def _(self, proxy, path, ref_node=None):
         """Command definitions."""
-        return self._fill_function(proxy.adapter, proxy.params, path, ref_node)
+        return self._fill_function(proxy.adapter, proxy.params, path, ref_node=ref_node)
 
     @_do_fill.register(Action)
     def _(self, action, path, ref_node=None):
@@ -358,7 +359,7 @@ class KatUnbuilder:
         params = adapter.get(action)
         if not params:
             return
-        return self._fill_function(adapter, params, path, ref_node)
+        return self._fill_function(adapter, params, path, ref_node=ref_node)
 
     @_do_fill.register(DumpParameter)
     def _(self, parameter, path, ref_node=None):
@@ -378,21 +379,27 @@ class KatUnbuilder:
             LOGGER.debug(
                 f"filling {parameter.value} as a name token as it represents a target"
             )
+
             return {
-                "token": self._name_token(parameter.value.full_name),
+                "token": self._maybe_reuse(
+                    parameter.value.full_name, self._name_token, ref_node=ref_node
+                ),
                 "type": KatNodeType.VALUE,
             }
 
-        return self._fill(parameter.value, path)
+        return self._fill(parameter.value, path, ref_node=ref_node)
 
     @_do_fill.register(Parameter)
     def _(self, parameter, path, ref_node=None):
-        return self._fill(parameter.value, path)
+        return self._fill(parameter.value, path, ref_node=ref_node)
 
     @_do_fill.register(ParameterRef)
     def _(self, reference, path, ref_node=None):
-        value = self._name_token(f"&{reference.name}")
-        return {"token": value, "type": KatNodeType.PARAMETER_REFERENCE}
+        value = f"&{reference.name}"
+        return {
+            "token": self._maybe_reuse(value, self._name_token, ref_node=ref_node),
+            "type": KatNodeType.PARAMETER_REFERENCE,
+        }
 
     @_do_fill.register(ModelElement)
     def _(self, value, path, ref_node=None):
@@ -400,32 +407,53 @@ class KatUnbuilder:
 
         Model element definitions are matched as :class:`.ElementContainer`.
         """
-        return {"token": self._name_token(value.name), "type": KatNodeType.VALUE}
+        return {
+            "token": self._maybe_reuse(value.name, self._name_token, ref_node=ref_node),
+            "type": KatNodeType.VALUE,
+        }
 
     @_do_fill.register(Port)
     @_do_fill.register(Node)
     def _(self, value, path, ref_node=None):
-        return {"token": self._name_token(value.full_name), "type": KatNodeType.VALUE}
+        return {
+            "token": self._maybe_reuse(
+                value.full_name, self._name_token, ref_node=ref_node
+            ),
+            "type": KatNodeType.VALUE,
+        }
 
     @_do_fill.register(ModulatorType)
     def _(self, mod_type, path, ref_node=None):
-        return {"token": self._name_token(mod_type.name), "type": KatNodeType.VALUE}
+        return {
+            "token": self._maybe_reuse(
+                mod_type.name, self._name_token, ref_node=ref_node
+            ),
+            "type": KatNodeType.VALUE,
+        }
 
     @_do_fill.register(int)
     @_do_fill.register(np.integer)
     def _(self, value, path, ref_node=None):
         value = int(value)
         if value < 0:
-            return self._fill(FUNCTIONS["neg"](abs(value)), path)
-        return {"token": self._number_token(value), "type": KatNodeType.VALUE}
+            return self._fill(FUNCTIONS["neg"](abs(value)), path, ref_node=ref_node)
+
+        return {
+            "token": self._maybe_reuse(value, self._number_token, ref_node=ref_node),
+            "type": KatNodeType.VALUE,
+        }
 
     @_do_fill.register(float)
     @_do_fill.register(np.floating)
     def _(self, value, path, ref_node=None):
         value = float(value)
         if value < 0:
-            return self._fill(FUNCTIONS["neg"](abs(value)), path)
-        return {"token": self._number_token(value), "type": KatNodeType.VALUE}
+            return self._fill(FUNCTIONS["neg"](abs(value)), path, ref_node=ref_node)
+
+        return {
+            "token": self._maybe_reuse(value, self._number_token, ref_node=ref_node),
+            "type": KatNodeType.VALUE,
+        }
 
     @_do_fill.register(complex)
     def _(self, value, path, ref_node=None):
@@ -435,37 +463,53 @@ class KatUnbuilder:
         if not real:
             cplx = complex(f"{abs(imag)}j")
             if imag < 0:
-                return self._fill(FUNCTIONS["neg"](cplx), path)
-            return {"token": self._number_token(cplx), "type": KatNodeType.VALUE}
+                return self._fill(FUNCTIONS["neg"](cplx), path, ref_node=ref_node)
+            return {
+                "token": self._maybe_reuse(cplx, self._number_token, ref_node=ref_node),
+                "type": KatNodeType.VALUE,
+            }
         elif not imag:
             if real < 0:
-                return self._fill(FUNCTIONS["neg"](abs(real)), path)
-            return {"token": self._number_token(real), "type": KatNodeType.VALUE}
+                return self._fill(FUNCTIONS["neg"](abs(real)), path, ref_node=ref_node)
+            return {
+                "token": self._maybe_reuse(real, self._number_token, ref_node=ref_node),
+                "type": KatNodeType.VALUE,
+            }
         else:
             if real < 0:
                 real = FUNCTIONS["neg"](abs(real))
             binop = OPERATORS["__add__"] if imag >= 0 else OPERATORS["__sub__"]
-            return self._fill(binop(real, complex(f"{abs(imag)}j")), path)
+            return self._fill(
+                binop(real, complex(f"{abs(imag)}j")), path, ref_node=ref_node
+            )
 
     @_do_fill.register(str)
     def _(self, value, path, ref_node=None):
         if value in self.spec.keywords:
-            value = self._name_token(value)
+            factory = self._name_token
         else:
-            value = self._string_token(value)
-        return {"token": value, "type": KatNodeType.VALUE}
+            factory = self._string_token
+        return {
+            "token": self._maybe_reuse(value, factory, ref_node=ref_node),
+            "type": KatNodeType.VALUE,
+        }
 
     @_do_fill.register(bool)
     @_do_fill.register(np.bool_)
     def _(self, value, path, ref_node=None):
         return {
-            "token": self._name_token("true" if value else "false"),
+            "token": self._maybe_reuse(
+                "true" if value else "false", self._name_token, ref_node=ref_node
+            ),
             "type": KatNodeType.VALUE,
         }
 
     @_do_fill.register(type(None))
     def _(self, value, path, ref_node=None):
-        return {"token": self._none_token(), "type": KatNodeType.VALUE}
+        return {
+            "token": self._maybe_reuse(None, self._none_token, ref_node=ref_node),
+            "type": KatNodeType.VALUE,
+        }
 
     @_do_fill.register(Iterable)
     def _(self, array, path, ref_node=None):
@@ -477,7 +521,7 @@ class KatUnbuilder:
 
     @_do_fill.register(Constant)
     def _(self, constant, path, ref_node=None):
-        return self._fill(constant.eval(), path)
+        return self._fill(constant.eval(), path, ref_node=ref_node)
 
     @_do_fill.register(Operation)
     def _(self, operation, path, ref_node=None):
@@ -486,7 +530,7 @@ class KatUnbuilder:
 
         def make_arg(argument, order):
             argument_path = self.graph.item_node_name(order, path)
-            self._fill(argument, argument_path)
+            self._fill(argument, argument_path, ref_node=ref_node)
             self.graph.add_edge(
                 argument_path, path, type=KatEdgeType.ARGUMENT, order=order
             )
@@ -518,12 +562,28 @@ class KatUnbuilder:
 
         return {"token": token, "type": nodetype, "extra_tokens": extra_tokens}
 
-    @_do_fill.register(KatToken)
-    def _(self, token, path, ref_node=None):
-        # This is only called by the generator when a value is copied from the reference
-        # graph as-is. Tokens set or changed in Python are handled differently,
-        # depending on their Python type.
-        return {"token": token, "type": KatNodeType.VALUE}
+    def _maybe_reuse(self, value, factory, ref_node=None):
+        """Reuse reference value at `ref_node` if it matches `value`, otherwise create a
+        new token using `factory`.
+
+        Returns
+        -------
+        :class:`.KatToken`
+            The token.
+        """
+        if self.ref_graph:
+            data = self.ref_graph.nodes[ref_node]
+
+            # The originally parsed string.
+            ref_value = data["token"].raw_value
+
+            if value == data["token"].value:  # NOT raw value!
+                LOGGER.debug(f"value ({repr(ref_value)}) unchanged")
+                return self._reuse_token(data["token"])
+            else:
+                LOGGER.debug(f"value changed from {repr(ref_value)} to {repr(value)})")
+
+        return factory(value)
 
     def _reuse_token(self, token):
         """Copy and return `token`, updating its start to the current position."""
@@ -559,7 +619,8 @@ class KatUnbuilder:
     def _string_token(self, value):
         return self._token("STRING", repr(value), tokcls=KatStringToken)
 
-    def _none_token(self):
+    def _none_token(self, value):
+        assert value is None
         return self._token("NONE", "none", tokcls=KatNoneToken)
 
     def _literal_token(self, literal):
@@ -571,41 +632,143 @@ class KatUnbuilder:
 
     def _fill_arg(self, value, order, path, ref_node=None):
         argument_path = self.graph.item_node_name(order, path)
-        self._fill(value, argument_path)
+        self._fill(value, argument_path, ref_node=ref_node)
         self.graph.add_edge(argument_path, path, type=KatEdgeType.ARGUMENT, order=order)
 
     def _fill_kwarg(self, key, value, order, path, ref_node=None):
         if ref_node:
             data = self.ref_graph.nodes[ref_node]
 
-            # Reuse at the key and '='.
+            # Reuse the key and '='.
             key_token = self._reuse_token(data["key_token"])
             extra_tokens = [self._reuse_token(tok) for tok in data["extra_tokens"]]
-
-            # The originally parsed string.
-            ref_value = data["token"].raw_value
-            # NOTE: `value` is a DumpParameter.
-            if value.value == data["token"].value:  # NOT raw value!
-                LOGGER.debug(
-                    f"reference argument {repr(key)} still present with same value "
-                    f"({repr(ref_value)})"
-                )
-                # Use the original value.
-                value = self._reuse_token(data["token"])
-            else:
-                LOGGER.debug(
-                    f"reference argument {repr(key)} still present but value has "
-                    f"changed (was {repr(ref_value)}, now {repr(value.value)})"
-                )
         else:
             key_token = self._name_token(key)
             extra_tokens = [self._literal_token("=")]
 
         argument_path = self.graph.item_node_name(order, path)
-        self._fill(value, argument_path, key_token=key_token, extra_tokens=extra_tokens)
+        self._fill(
+            value,
+            argument_path,
+            key_token=key_token,
+            extra_tokens=extra_tokens,
+            ref_node=ref_node,
+        )
         self.graph.add_edge(argument_path, path, type=KatEdgeType.ARGUMENT, order=order)
 
-    def _fill_args(self, args, kwargs, path, delimfunc, ref_node=None, ref_extras=None):
+    def _fill_element_args(
+        self, arguments, path, ref_node=None, ref_extras=None, prefer_keyword=True
+    ):
+        def delim():
+            return [self._space_token()]
+
+        extra_tokens = []
+        ref_args = {}
+        ref_kwargs = {}
+
+        # Check if any of the originally parsed arguments are still present.
+        if ref_node:
+            ref_arguments = self.ref_graph.sorted_dependent_argument_nodes(
+                ref_node, data=True
+            )
+
+            element_name = self.ref_graph.nodes[ref_node]["token"].raw_value
+            adapter = self.spec.elements[element_name]
+
+            for position, (node, data) in enumerate(ref_arguments, start=1):
+                if key_token := data.get("key_token"):
+                    # This is a keyword argument.
+                    name = key_token.raw_value
+                    if name in arguments:
+                        LOGGER.debug(
+                            f"reference keyword argument {repr(name)} still present"
+                        )
+                        ref_kwargs[name] = node, data
+                else:
+                    # This is a positional argument. Figure out the name.
+                    name = self.ref_graph.argument_name(node, adapter)
+                    if name in arguments:
+                        LOGGER.debug(
+                            f"reference positional argument {repr(name)} (position "
+                            f"{position}) still present"
+                        )
+                        ref_args[name] = node, data
+
+        # Figure out the style to dump each parameter.
+        positional_args = {}
+        keyword_args = {}
+        for arg, dump_param in arguments.items():
+            if dump_param.kind is SigParameter.POSITIONAL_ONLY:
+                positional_args[arg] = dump_param
+            elif dump_param.kind is SigParameter.KEYWORD_ONLY:
+                keyword_args[arg] = dump_param
+            elif dump_param.kind is SigParameter.POSITIONAL_OR_KEYWORD:
+                # If the arg was previously parsed with a certain style, use that.
+                # Otherwise use the preferred form.
+                if not prefer_keyword or arg in ref_args:
+                    positional_args[arg] = dump_param
+                elif prefer_keyword or arg in ref_kwargs:
+                    keyword_args[arg] = dump_param
+            else:
+                raise RuntimeError(f"don't know how to handle {repr(dump_param.kind)}")
+
+        order = 0
+
+        # Fill positional arguments.
+        for name, dump_param in positional_args.items():
+            ref_node = None
+
+            if name in ref_args:
+                # Fill conforming to original style.
+                node, data = ref_args[name]
+                token = data["token"]
+
+                # Print extra tokens in the argument container.
+                for ref_extra in ref_extras:
+                    if ref_extra.start >= token.start:
+                        break
+                    ref_extras.pop(0)
+                    extra_tokens.append(self._reuse_token(ref_extra))
+
+                ref_node = node
+            else:
+                if order > 0:
+                    # Add a space from last argument.
+                    extra_tokens.extend(delim())
+
+            self._fill_arg(dump_param, order, path, ref_node=ref_node)
+            order += 1
+
+        # Fill keyword arguments.
+        for name, dump_param in keyword_args.items():
+            ref_node = None
+
+            if name in ref_kwargs:
+                # Fill conforming to original style.
+                node, data = ref_kwargs[name]
+                token = data["token"]
+
+                # Print extra tokens in the argument container.
+                for ref_extra in ref_extras:
+                    if ref_extra.start >= token.start:
+                        break
+                    ref_extras.pop(0)
+                    extra_tokens.append(self._reuse_token(ref_extra))
+
+                ref_node = node
+            else:
+                if order > 0:
+                    extra_tokens.extend(delim())
+
+            self._fill_kwarg(name, dump_param, order, path, ref_node=ref_node)
+            order += 1
+
+        return extra_tokens
+
+    def _fill_function_args(self, args, kwargs, path, ref_node=None, ref_extras=None):
+        def delim():
+            return [self._literal_token(","), self._space_token()]
+
         extra_tokens = []
         ref_args = {}
         ref_kwargs = {}
@@ -663,30 +826,18 @@ class KatUnbuilder:
         # Fill new positional arguments.
         for value in args:
             if order > 0:
-                extra_tokens.extend(delimfunc())
+                extra_tokens.extend(delim())
             self._fill_arg(value, order, path)
             order += 1
 
         # Fill new keyword arguments.
         for key, value in kwargs.items():
             if order > 0:
-                extra_tokens.extend(delimfunc())
+                extra_tokens.extend(delim())
             self._fill_kwarg(key, value, order, path)
             order += 1
 
         return extra_tokens
-
-    def _fill_element_args(self, kwargs, path, ref_node=None, ref_extras=None):
-        def delim():
-            return [self._space_token()]
-
-        return self._fill_args([], kwargs, path, delim, ref_node, ref_extras)
-
-    def _fill_function_args(self, args, kwargs, path, ref_node=None, ref_extras=None):
-        def delim():
-            return [self._literal_token(","), self._space_token()]
-
-        return self._fill_args(args, kwargs, path, delim, ref_node, ref_extras)
 
     def _fill_function(self, adapter, kwargs, path, ref_node):
         extra_tokens = []
@@ -860,8 +1011,6 @@ class KatSyntaxUnparser:
             raise ValueError(f"unrecognised adapter type '{type(adapter)}'")
 
     def _arguments(self, adapter, optional_as_positional):
-        from inspect import Parameter as SigParameter
-
         args = []
         has_var_positional = False
         has_var_keyword = False

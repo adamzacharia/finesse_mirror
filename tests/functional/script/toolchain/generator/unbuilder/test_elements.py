@@ -3,12 +3,12 @@ from finesse.script.generator import ElementContainer
 
 
 @pytest.fixture
-def unbuilder(unbuilder, fake_element_noparam_cls):
-    unbuilder.spec.register_element(
-        ("fake_noparam",),
+def spec(spec, fake_element_noparam_cls):
+    spec.register_element(
+        ("fake_noparam", "fake"),
         {"setter": fake_element_noparam_cls, "getter": fake_element_noparam_cls},
     )
-    return unbuilder
+    return spec
 
 
 @pytest.mark.parametrize(
@@ -44,18 +44,29 @@ def test_element(
 @pytest.mark.parametrize(
     "script,model_path",
     (
-        # Not arguments, but varying levels of whitespace.
+        # Aliases and whitespace.
         ("fake_noparam myelement", "myelement"),
         ("fake_noparam  myelement", "myelement"),
-        ("fake_noparam       myelement", "myelement"),
-        # Arguments and varying levels of whitespace.
+        ("fake myelement", "myelement"),
+        ("fake  myelement", "myelement"),
+        # Positional arguments.
+        ("fake_noparam myelement 1 2", "myelement"),
+        ("fake_noparam myelement 1. 2", "myelement"),
+        ("fake_noparam myelement 1. 2.", "myelement"),
+        ("fake_noparam myelement  1.  2.", "myelement"),
+        # Keyword arguments.
         ("fake_noparam myelement a=1 b=2", "myelement"),
         ("fake_noparam myelement a=1.1 b=2", "myelement"),
         ("fake_noparam myelement a=1. b=2.", "myelement"),
         ("fake_noparam   myelement    a=1.      b=2.", "myelement"),
+        # Mixed arguments.
+        ("fake_noparam myelement 1 b=2", "myelement"),
+        ("fake_noparam myelement 1.1 b=2", "myelement"),
+        ("fake_noparam myelement 1. b=2.", "myelement"),
+        ("fake_noparam   myelement    1.      b=2.", "myelement"),
     ),
 )
-def test_element_with_reference(unbuilder, compiler, script, model_path):
+def test_element__existing_syntax_graph(unbuilder, compiler, script, model_path):
     model = compiler.compile(script)
     new_script = unbuilder.unbuild(
         ElementContainer(model.reduce_get_attr(model_path)),

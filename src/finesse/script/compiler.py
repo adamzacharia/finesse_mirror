@@ -58,40 +58,6 @@ def _production(node, graph):
     return unfiller.production(node, graph)
 
 
-def _user_arg_name(argument_node, adapter, graph):
-    """Get the argument name specified or meant by the user corresponding to the `graph`
-    node `argument_node`.
-
-    If `argument_node` corresponds to a keyword argument, the name specified by the
-    user is simply returned. If `argument_node` corresponds to a positional argument,
-    the argument name is retrieved by looking up the setter signature via `adapter`.
-
-    Raises
-    ------
-    TypeError
-        When `argument_node` corresponds to a positional argument that doesn't exist in
-        the setter signature defined in `adapter`.
-    """
-    data = graph.nodes[argument_node]
-
-    if key_token := data.get("key_token"):
-        # This is a keyword argument, so return the specified name.
-        return key_token.raw_value
-
-    # It's probably a positional argument: look up the setter signature to get the name.
-    sig_values = list(adapter.call_signature(exclude_name=True).parameters.values())
-    arg_index = graph.argument_node_order(argument_node)
-
-    try:
-        return sig_values[arg_index].name
-    except IndexError as e:
-        # There are more arguments than the signature allows.
-        raise TypeError(
-            f"argument node '{argument_node}' has no corresponding parameter in the "
-            f"call signature for {adapter}"
-        ) from e
-
-
 def _user_arg_productions_by_name(name, statement_node, adapter, graph):
     """Get arguments with name `name` specified by the user corresponding to the `graph`
     node `statement_node`.
@@ -107,7 +73,7 @@ def _user_arg_productions_by_name(name, statement_node, adapter, graph):
     """
     for node in graph.sorted_dependent_argument_nodes(statement_node):
         try:
-            arg_name = _user_arg_name(node, adapter, graph)
+            arg_name = graph.argument_name(node, adapter)
         except TypeError:
             # This is an additional, unsupported positional argument.
             continue
@@ -774,8 +740,8 @@ class KatCompiler:
 
                         # Figure out the signature parameter's name and use it to grab
                         # the corresponding element's parameter.
-                        reference_param_name = _user_arg_name(
-                            self_ref_param_path, adapter, self.graph
+                        reference_param_name = self.graph.argument_name(
+                            self_ref_param_path, adapter
                         )
                         param = next(
                             param
@@ -845,10 +811,7 @@ class KatCompiler:
         return args, kwargs
 
     def _element_adapter(self, element):
-        if element := self.spec.elements.get(element):
-            return element
-
-        raise ValueError(f"could not find element corresponding to '{element}'")
+        return self.spec.elements[element]
 
     def _function_adapter(self, function):
         if command := self.spec.commands.get(function):
@@ -856,16 +819,16 @@ class KatCompiler:
         if analysis := self.spec.analyses.get(function):
             return analysis
 
-        raise ValueError(f"could not find function corresponding to '{function}'")
+        raise KeyError(f"could not find function corresponding to '{function}'")
 
     def _directive_adapter(self, directive):
         try:
             return self._element_adapter(directive)
-        except ValueError:
+        except KeyError:
             try:
                 return self._function_adapter(directive)
-            except ValueError:
-                raise ValueError(
+            except KeyError:
+                raise KeyError(
                     f"could not find directive corresponding to '{directive}'"
                 )
 

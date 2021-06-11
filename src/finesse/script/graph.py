@@ -130,6 +130,41 @@ class KatGraph(nx.DiGraph):
 
         _merge_branch(ROOT_NODE_NAME)
 
+    def argument_name(self, argument_node, adapter):
+        """Get argument name corresponding to node `argument_node`.
+
+        This returns the name as specified in the underlying Python object or proxy.
+        While this is particularly useful for retrieving the names for positional
+        arguments, it works for keyword arguments too.
+
+        If `argument_node` corresponds to a positional argument, the argument name is
+        retrieved by looking up the setter signature via `adapter`. If `argument_node`
+        corresponds to a keyword argument, the name specified in the graph node is
+        simply returned.
+
+        Raises
+        ------
+        TypeError
+            When `argument_node` corresponds to a positional argument that doesn't exist
+            in the setter signature defined in `adapter`.
+        """
+        if key_token := self.nodes[argument_node].get("key_token"):
+            # This is a keyword argument, so return the specified name.
+            return key_token.raw_value
+
+        # Probably a positional argument. Look up the setter signature to get name.
+        sig_values = list(adapter.call_signature(exclude_name=True).parameters.values())
+        arg_index = self.argument_node_order(argument_node)
+
+        try:
+            return sig_values[arg_index].name
+        except IndexError as e:
+            # There are more arguments than the signature allows.
+            raise TypeError(
+                f"argument node {repr(argument_node)} has no corresponding parameter "
+                f"in the call signature for {repr(adapter)}"
+            ) from e
+
     def directive_graph(self, node):
         directive_nodes = self.dependent_argument_nodes(node)
 

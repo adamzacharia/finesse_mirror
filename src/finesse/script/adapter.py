@@ -38,6 +38,7 @@ class DumpParameter:
 
     name: str
     value: Any
+    kind: Any = inspect.Parameter.POSITIONAL_OR_KEYWORD
     annotation: Any = None
 
 
@@ -170,16 +171,19 @@ class BaseAdapter(metaclass=abc.ABCMeta):
                     # Try to get the attribute value.
                     value = getattr(container, name)
                 except AttributeError as e:
+                    expected_attrib = f"{container.__class__.__name__}.{name}"
                     raise NotImplementedError(
-                        f"The dump signature (getter) for '{repr(self)}' defines "
-                        f"parameter '{name}' but there is no corresponding attribute "
-                        f"or property present in '{repr(container)}'. Either define "
-                        f"'{container.__class__.__name__}.{name}' as an attribute or "
-                        f"property or set {self.full_name}'s `getter` to a "
+                        f"The dump signature (getter) for {repr(self)} defines "
+                        f"parameter {repr(name)} but there is no corresponding "
+                        f"attribute or property present in {repr(container)}. Either "
+                        f"define {repr(expected_attrib)} as an attribute or property "
+                        f"or set the `getter` of {repr(self.full_name)} to a "
                         f"`GetterProxy` object (see BaseAdapter docstring)."
                     ) from e
 
-                params[name] = DumpParameter(name, value, hints.get(name))
+                params[name] = DumpParameter(
+                    name, value, kind=param.kind, annotation=hints.get(name)
+                )
 
         return params
 
