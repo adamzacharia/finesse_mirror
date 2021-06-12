@@ -117,7 +117,9 @@ class KatUnbuilder:
         fobj.seek(0)
         return fobj.read()
 
-    def unbuild_file(self, fobj, item, ref_graph=None, ref_node=None):
+    def unbuild_file(
+        self, fobj, item, ref_graph=None, ref_node=None, keyword_defaults=False
+    ):
         """Generate KatScript for `item` and write to `fobj`.
 
         Parameters
@@ -138,6 +140,12 @@ class KatUnbuilder:
         ref_node : :class:`str, optional
             The reference node to use when unparsing `item`. This is only used if
             `ref_graph` is specified.
+
+        keyword_defaults : :class:`bool`, optional
+            Generate keyword arguments even if they are set to their signature defaults.
+            If a keyword argument appears in `ref_graph` and is still present, however,
+            it is generated regardless of whether its value is the default or not.
+            Defaults to `False`.
         """
         if ref_graph is not None:
             if ref_node is None:
@@ -157,6 +165,7 @@ class KatUnbuilder:
 
         self.graph = KatGraph()
         self.ref_graph = ref_graph
+        self.keyword_defaults = keyword_defaults
         self.position = KatCoordinate(1, 1)
 
         # Fill the graph.
@@ -185,7 +194,7 @@ class KatUnbuilder:
 
     def _fill(self, value, path, ref_node=None, **attributes):
         LOGGER.debug(
-            f"filling {repr(value)} ({type(value).__name__}) into graph at {path}"
+            f"filling {repr(value)} ({type(value).__name__}) into graph at {repr(path)}"
         )
 
         assert path not in self.graph
@@ -294,7 +303,9 @@ class KatUnbuilder:
         element = proxy.element
         adapter = self.spec.adapter_by_setter(type(element))
         params = adapter.get(element)
+
         if not params:
+            # Adapter indicated not to dump this element.
             return
 
         name, kwargs = params
@@ -303,42 +314,32 @@ class KatUnbuilder:
         if ref_node:
             data = self.ref_graph.nodes[ref_node]
             ref_extras = scriptsorted(data["extra_tokens"])
-
             ref_token = data["token"]
             ref_name_token = data["name_token"]
-            ref_first_arg_node = next(
-                iter(self.ref_graph.sorted_dependent_argument_nodes(ref_node)), None
-            )
 
             token = self._reuse_token(ref_token)
 
             # Fill in extras between directive and name.
-            while ref_extras and ref_extras[0].start < ref_name_token.start:
-                extra_tokens.append(self._reuse_token(ref_extras.pop(0)))
+            extra_tokens.extend(
+                self._maybe_reuse_extras(
+                    ref_extras,
+                    predicate=lambda extra: extra.start < ref_name_token.start,
+                )
+            )
 
             name_token = self._reuse_token(ref_name_token)
 
-            if ref_first_arg_node:
-                # There is at least one argument.
-                ref_data = self.ref_graph.nodes[ref_first_arg_node]
-                ref_first_arg_token = ref_data["token"]
-                # Fill in extras between name and first argument.
-                while ref_extras and ref_extras[0].start < ref_first_arg_token.start:
-                    extra_tokens.append(self._reuse_token(ref_extras.pop(0)))
+            # Fill in the arguments.
+            extra_tokens.extend(
+                self._fill_element_args(kwargs, path, ref_node, ref_extras)
+            )
 
-                # Fill in the arguments.
-                extra_tokens.extend(
-                    self._fill_element_args(kwargs, path, ref_node, ref_extras)
-                )
-
-                # Add any remaining extras.
-                extra_tokens.extend([self._reuse_token(extra) for extra in ref_extras])
+            # Add any remaining extras.
+            extra_tokens.extend(self._maybe_reuse_extras(ref_extras))
         else:
-            extra_tokens = []
             token = self._name_token(adapter.full_name)
             extra_tokens.append(self._space_token())
             name_token = self._name_token(name)
-            extra_tokens.append(self._space_token())
             extra_tokens.extend(self._fill_element_args(kwargs, path))
 
         return {
@@ -381,7 +382,7 @@ class KatUnbuilder:
             )
 
             return {
-                "token": self._maybe_reuse(
+                "token": self._maybe_reuse_value(
                     parameter.value.full_name, self._name_token, ref_node=ref_node
                 ),
                 "type": KatNodeType.VALUE,
@@ -397,7 +398,9 @@ class KatUnbuilder:
     def _(self, reference, path, ref_node=None):
         value = f"&{reference.name}"
         return {
-            "token": self._maybe_reuse(value, self._name_token, ref_node=ref_node),
+            "token": self._maybe_reuse_value(
+                value, self._name_token, ref_node=ref_node
+            ),
             "type": KatNodeType.PARAMETER_REFERENCE,
         }
 
@@ -408,7 +411,9 @@ class KatUnbuilder:
         Model element definitions are matched as :class:`.ElementContainer`.
         """
         return {
-            "token": self._maybe_reuse(value.name, self._name_token, ref_node=ref_node),
+            "token": self._maybe_reuse_value(
+                value.name, self._name_token, ref_node=ref_node
+            ),
             "type": KatNodeType.VALUE,
         }
 
@@ -416,7 +421,7 @@ class KatUnbuilder:
     @_do_fill.register(Node)
     def _(self, value, path, ref_node=None):
         return {
-            "token": self._maybe_reuse(
+            "token": self._maybe_reuse_value(
                 value.full_name, self._name_token, ref_node=ref_node
             ),
             "type": KatNodeType.VALUE,
@@ -425,7 +430,7 @@ class KatUnbuilder:
     @_do_fill.register(ModulatorType)
     def _(self, mod_type, path, ref_node=None):
         return {
-            "token": self._maybe_reuse(
+            "token": self._maybe_reuse_value(
                 mod_type.name, self._name_token, ref_node=ref_node
             ),
             "type": KatNodeType.VALUE,
@@ -439,7 +444,9 @@ class KatUnbuilder:
             return self._fill(FUNCTIONS["neg"](abs(value)), path, ref_node=ref_node)
 
         return {
-            "token": self._maybe_reuse(value, self._number_token, ref_node=ref_node),
+            "token": self._maybe_reuse_value(
+                value, self._number_token, ref_node=ref_node
+            ),
             "type": KatNodeType.VALUE,
         }
 
@@ -451,7 +458,9 @@ class KatUnbuilder:
             return self._fill(FUNCTIONS["neg"](abs(value)), path, ref_node=ref_node)
 
         return {
-            "token": self._maybe_reuse(value, self._number_token, ref_node=ref_node),
+            "token": self._maybe_reuse_value(
+                value, self._number_token, ref_node=ref_node
+            ),
             "type": KatNodeType.VALUE,
         }
 
@@ -465,14 +474,18 @@ class KatUnbuilder:
             if imag < 0:
                 return self._fill(FUNCTIONS["neg"](cplx), path, ref_node=ref_node)
             return {
-                "token": self._maybe_reuse(cplx, self._number_token, ref_node=ref_node),
+                "token": self._maybe_reuse_value(
+                    cplx, self._number_token, ref_node=ref_node
+                ),
                 "type": KatNodeType.VALUE,
             }
         elif not imag:
             if real < 0:
                 return self._fill(FUNCTIONS["neg"](abs(real)), path, ref_node=ref_node)
             return {
-                "token": self._maybe_reuse(real, self._number_token, ref_node=ref_node),
+                "token": self._maybe_reuse_value(
+                    real, self._number_token, ref_node=ref_node
+                ),
                 "type": KatNodeType.VALUE,
             }
         else:
@@ -490,7 +503,7 @@ class KatUnbuilder:
         else:
             factory = self._string_token
         return {
-            "token": self._maybe_reuse(value, factory, ref_node=ref_node),
+            "token": self._maybe_reuse_value(value, factory, ref_node=ref_node),
             "type": KatNodeType.VALUE,
         }
 
@@ -498,7 +511,7 @@ class KatUnbuilder:
     @_do_fill.register(np.bool_)
     def _(self, value, path, ref_node=None):
         return {
-            "token": self._maybe_reuse(
+            "token": self._maybe_reuse_value(
                 "true" if value else "false", self._name_token, ref_node=ref_node
             ),
             "type": KatNodeType.VALUE,
@@ -507,7 +520,7 @@ class KatUnbuilder:
     @_do_fill.register(type(None))
     def _(self, value, path, ref_node=None):
         return {
-            "token": self._maybe_reuse(None, self._none_token, ref_node=ref_node),
+            "token": self._maybe_reuse_value(None, self._none_token, ref_node=ref_node),
             "type": KatNodeType.VALUE,
         }
 
@@ -562,7 +575,7 @@ class KatUnbuilder:
 
         return {"token": token, "type": nodetype, "extra_tokens": extra_tokens}
 
-    def _maybe_reuse(self, value, factory, ref_node=None):
+    def _maybe_reuse_value(self, value, factory, ref_node=None):
         """Reuse reference value at `ref_node` if it matches `value`, otherwise create a
         new token using `factory`.
 
@@ -571,7 +584,7 @@ class KatUnbuilder:
         :class:`.KatToken`
             The token.
         """
-        if self.ref_graph:
+        if self.ref_graph and ref_node:
             data = self.ref_graph.nodes[ref_node]
 
             # The originally parsed string.
@@ -584,6 +597,27 @@ class KatUnbuilder:
                 LOGGER.debug(f"value changed from {repr(ref_value)} to {repr(value)})")
 
         return factory(value)
+
+    def _maybe_reuse_extras(self, extras, predicate=None):
+        """Reuse tokens in `extras` in order while `predicate` is met.
+
+        The `extras` object passed in is mutated by this method.
+
+        Yields
+        ------
+        :class:`.KatToken`
+            Reused extra token.
+        """
+        if not self.ref_graph or not extras:
+            return
+
+        if not predicate:
+            predicate = lambda _: True
+
+        while extras:
+            if not predicate(extras[0]):
+                break
+            yield self._reuse_token(extras.pop(0))
 
     def _reuse_token(self, token):
         """Copy and return `token`, updating its start to the current position."""
@@ -732,9 +766,8 @@ class KatUnbuilder:
 
                 ref_node = node
             else:
-                if order > 0:
-                    # Add a space from last argument.
-                    extra_tokens.extend(delim())
+                # Add a space from last argument.
+                extra_tokens.extend(delim())
 
             self._fill_arg(dump_param, order, path, ref_node=ref_node)
             order += 1
@@ -749,16 +782,23 @@ class KatUnbuilder:
                 token = data["token"]
 
                 # Print extra tokens in the argument container.
-                for ref_extra in ref_extras:
-                    if ref_extra.start >= token.start:
-                        break
-                    ref_extras.pop(0)
-                    extra_tokens.append(self._reuse_token(ref_extra))
+                extra_tokens.extend(
+                    self._maybe_reuse_extras(
+                        ref_extras, predicate=lambda extra: extra.start < token.start
+                    )
+                )
 
                 ref_node = node
             else:
-                if order > 0:
-                    extra_tokens.extend(delim())
+                if not self.keyword_defaults and dump_param.is_default:
+                    LOGGER.debug(
+                        f"ignoring keyword argument {repr(name)} as it is set to its "
+                        f"default value (set `keyword_defaults` to change this "
+                        f"behaviour)"
+                    )
+                    continue
+
+                extra_tokens.extend(delim())
 
             self._fill_kwarg(name, dump_param, order, path, ref_node=ref_node)
             order += 1

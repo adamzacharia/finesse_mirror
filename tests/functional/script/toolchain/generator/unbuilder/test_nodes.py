@@ -13,23 +13,29 @@ def unbuilder(unbuilder, fake_element_cls, fake_detector_cls):
     return unbuilder
 
 
-def test_port(unbuilder, fake_element_cls, fake_detector_cls, model):
+@pytest.mark.parametrize("keyword_defaults", (True, False))
+def test_port(unbuilder, fake_element_cls, fake_detector_cls, model, keyword_defaults):
     model.add(fake_element_cls("myel1"))
     model.add(fake_detector_cls("mydet1", target=model.myel1.p1))
-    assert unbuilder.unbuild(model) == dedent_multiline(
-        """
-        fake_element myel1 a=none b=none
+    script = unbuilder.unbuild(model, keyword_defaults=keyword_defaults)
+    defaults = " a=none b=none" if keyword_defaults else ""
+    assert script == dedent_multiline(
+        f"""
+        fake_element myel1{defaults}
         fake_detector mydet1 target=myel1.p1
         """
     )
 
 
-def test_node(unbuilder, fake_element_cls, fake_detector_cls, model):
+@pytest.mark.parametrize("keyword_defaults", (True, False))
+def test_node(unbuilder, fake_element_cls, fake_detector_cls, model, keyword_defaults):
     model.add(fake_element_cls("myel1"))
     model.add(fake_detector_cls("mydet1", target=model.myel1.p1.o))
-    assert unbuilder.unbuild(model) == dedent_multiline(
-        """
-        fake_element myel1 a=none b=none
+    script = unbuilder.unbuild(model, keyword_defaults=keyword_defaults)
+    defaults = " a=none b=none" if keyword_defaults else ""
+    assert script == dedent_multiline(
+        f"""
+        fake_element myel1{defaults}
         fake_detector mydet1 target=myel1.p1.o
         """
     )

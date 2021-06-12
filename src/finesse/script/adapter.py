@@ -38,8 +38,16 @@ class DumpParameter:
 
     name: str
     value: Any
+    default: Any = inspect.Parameter.empty
     kind: Any = inspect.Parameter.POSITIONAL_OR_KEYWORD
     annotation: Any = None
+
+    @property
+    def is_default(self):
+        """Whether the value is the parameter's default."""
+        return (
+            self.default is not inspect.Parameter.empty and self.value == self.default
+        )
 
 
 class BaseAdapter(metaclass=abc.ABCMeta):
@@ -182,7 +190,11 @@ class BaseAdapter(metaclass=abc.ABCMeta):
                     ) from e
 
                 params[name] = DumpParameter(
-                    name, value, kind=param.kind, annotation=hints.get(name)
+                    name,
+                    value,
+                    default=param.default,
+                    kind=param.kind,
+                    annotation=hints.get(name),
                 )
 
         return params

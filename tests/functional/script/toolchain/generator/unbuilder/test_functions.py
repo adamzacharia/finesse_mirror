@@ -22,6 +22,7 @@ def unbuilder(
     return unbuilder
 
 
+@pytest.mark.parametrize("keyword_defaults", (True, False))
 @pytest.mark.parametrize(
     "function,expected",
     (
@@ -30,6 +31,12 @@ def unbuilder(
         (FUNCTIONS["arctan2"](1, 2), "arctan2(1, 2)"),
     ),
 )
-def test_expression_function(unbuilder, fake_element_cls, model, function, expected):
-    script = unbuilder.unbuild(ElementContainer(fake_element_cls("myel1", a=function)))
-    assert script == f"fake_element myel1 a={expected} b=none"
+def test_expression_function(
+    unbuilder, fake_element_cls, model, function, expected, keyword_defaults
+):
+    script = unbuilder.unbuild(
+        ElementContainer(fake_element_cls("myel1", a=function)),
+        keyword_defaults=keyword_defaults,
+    )
+    defaults = " b=none" if keyword_defaults else ""
+    assert script == f"fake_element myel1 a={expected}{defaults}"

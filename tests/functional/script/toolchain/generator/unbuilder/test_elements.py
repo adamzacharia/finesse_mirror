@@ -3,67 +3,140 @@ from finesse.script.generator import ElementContainer
 
 
 @pytest.fixture
-def spec(spec, fake_element_noparam_cls):
+def spec(spec, fake_element_cls):
     spec.register_element(
-        ("fake_noparam", "fake"),
-        {"setter": fake_element_noparam_cls, "getter": fake_element_noparam_cls},
+        ("fake_element", "fake"),
+        {"setter": fake_element_cls, "getter": fake_element_cls},
     )
     return spec
 
 
+@pytest.mark.parametrize("keyword_defaults", (True, False))
 @pytest.mark.parametrize(
-    "name,args,kwargs,expected",
+    "name,args,kwargs,expected,expected_with_defaults",
     (
-        ("myelement", [], {}, "fake_noparam myelement a=none b=none"),
-        ("myelement", [None], {}, "fake_noparam myelement a=none b=none"),
-        ("myelement", [None, None], {}, "fake_noparam myelement a=none b=none"),
-        ("myelement", [None], {"b": None}, "fake_noparam myelement a=none b=none"),
-        ("myelement", [], {"a": None}, "fake_noparam myelement a=none b=none"),
-        ("myelement", [], {"b": None}, "fake_noparam myelement a=none b=none"),
+        # expected/expected_with_defaults are for when keyword_defaults is False/True.
+        (
+            "myelement",
+            [],
+            {},
+            "fake_element myelement",
+            "fake_element myelement a=none b=none",
+        ),
+        (
+            "myelement",
+            [None],
+            {},
+            "fake_element myelement",
+            "fake_element myelement a=none b=none",
+        ),
+        (
+            "myelement",
+            [None, None],
+            {},
+            "fake_element myelement",
+            "fake_element myelement a=none b=none",
+        ),
+        (
+            "myelement",
+            [None],
+            {"b": None},
+            "fake_element myelement",
+            "fake_element myelement a=none b=none",
+        ),
+        (
+            "myelement",
+            [],
+            {"a": None},
+            "fake_element myelement",
+            "fake_element myelement a=none b=none",
+        ),
+        (
+            "myelement",
+            [],
+            {"b": None},
+            "fake_element myelement",
+            "fake_element myelement a=none b=none",
+        ),
         (
             "myelement",
             [],
             {"a": None, "b": None},
-            "fake_noparam myelement a=none b=none",
+            "fake_element myelement",
+            "fake_element myelement a=none b=none",
         ),
-        ("myelement", [1], {}, "fake_noparam myelement a=1 b=none"),
-        ("myelement", [1, 2], {}, "fake_noparam myelement a=1 b=2"),
-        ("myelement", [], {"a": 1}, "fake_noparam myelement a=1 b=none"),
-        ("myelement", [], {"a": 1, "b": 2}, "fake_noparam myelement a=1 b=2"),
+        (
+            "myelement",
+            [1.0],
+            {},
+            "fake_element myelement a=1.0",
+            "fake_element myelement a=1.0 b=none",
+        ),
+        (
+            "myelement",
+            [1.0, 2.0],
+            {},
+            "fake_element myelement a=1.0 b=2.0",
+            "fake_element myelement a=1.0 b=2.0",
+        ),
+        (
+            "myelement",
+            [],
+            {"a": 1.0},
+            "fake_element myelement a=1.0",
+            "fake_element myelement a=1.0 b=none",
+        ),
+        (
+            "myelement",
+            [],
+            {"a": 1.0, "b": 2.0},
+            "fake_element myelement a=1.0 b=2.0",
+            "fake_element myelement a=1.0 b=2.0",
+        ),
     ),
 )
 def test_element(
-    unbuilder, fake_element_noparam_cls, model, name, args, kwargs, expected
+    unbuilder,
+    fake_element_cls,
+    model,
+    name,
+    args,
+    kwargs,
+    expected,
+    expected_with_defaults,
+    keyword_defaults,
 ):
     script = unbuilder.unbuild(
-        ElementContainer(fake_element_noparam_cls(name, *args, **kwargs))
+        ElementContainer(fake_element_cls(name, *args, **kwargs)),
+        keyword_defaults=keyword_defaults,
     )
-    assert script == expected
+    reference = expected_with_defaults if keyword_defaults else expected
+    assert script == reference
 
 
 @pytest.mark.parametrize(
     "script,model_path",
     (
         # Aliases and whitespace.
-        ("fake_noparam myelement", "myelement"),
-        ("fake_noparam  myelement", "myelement"),
+        ("fake_element myelement", "myelement"),
+        ("fake_element  myelement", "myelement"),
         ("fake myelement", "myelement"),
         ("fake  myelement", "myelement"),
         # Positional arguments.
-        ("fake_noparam myelement 1 2", "myelement"),
-        ("fake_noparam myelement 1. 2", "myelement"),
-        ("fake_noparam myelement 1. 2.", "myelement"),
-        ("fake_noparam myelement  1.  2.", "myelement"),
+        ("fake_element myelement 1 2", "myelement"),
+        ("fake_element myelement 1. 2", "myelement"),
+        ("fake_element myelement 1. 2.", "myelement"),
+        ("fake_element myelement  1.  2.", "myelement"),
         # Keyword arguments.
-        ("fake_noparam myelement a=1 b=2", "myelement"),
-        ("fake_noparam myelement a=1.1 b=2", "myelement"),
-        ("fake_noparam myelement a=1. b=2.", "myelement"),
-        ("fake_noparam   myelement    a=1.      b=2.", "myelement"),
+        ("fake_element myelement a=1 b=2", "myelement"),
+        ("fake_element myelement a=1.1 b=2", "myelement"),
+        ("fake_element myelement a=1. b=2.", "myelement"),
+        ("fake_element   myelement    a=1.      b=2.", "myelement"),
         # Mixed arguments.
-        ("fake_noparam myelement 1 b=2", "myelement"),
-        ("fake_noparam myelement 1.1 b=2", "myelement"),
-        ("fake_noparam myelement 1. b=2.", "myelement"),
-        ("fake_noparam   myelement    1.      b=2.", "myelement"),
+        ("fake_element myelement 1 b=2", "myelement"),
+        ("fake_element myelement 1.1 b=2", "myelement"),
+        ("fake_element myelement 1. b=2.", "myelement"),
+        ("fake_element   myelement    1.      b=2.", "myelement"),
     ),
 )
 def test_element__existing_syntax_graph(unbuilder, compiler, script, model_path):
