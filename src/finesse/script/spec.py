@@ -173,6 +173,16 @@ class BaseSpec(metaclass=abc.ABCMeta):
         return ChainMap(self.analyses, self.commands, self.elements)
 
     @property
+    def function_directives(self):
+        """All top level parser function-style directives.
+
+        :getter: Returns a mapping of top level parser function-style directive aliases
+                 to :class:`adapters <.BaseAdapter>`.
+        :type: :class:`~collections.ChainMap`
+        """
+        return ChainMap(self.analyses, self.commands)
+
+    @property
     def reserved_names(self):
         """All reserved names.
 

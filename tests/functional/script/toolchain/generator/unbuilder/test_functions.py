@@ -4,22 +4,16 @@ from finesse.script.generator import ElementContainer
 
 
 @pytest.fixture
-def unbuilder(
-    unbuilder,
-    fake_element_cls,
-    fake_element_noparam_cls,
-    fake_detector_cls,
-    fake_analysis_cls,
-):
-    unbuilder.spec.register_element(
+def spec(spec, fake_element_cls):
+    spec.register_element(
         ("fake_element",), {"setter": fake_element_cls, "getter": fake_element_cls}
     )
-    unbuilder.spec.binary_operators["-"] = OPERATORS["__sub__"]
-    unbuilder.spec.unary_operators["-"] = FUNCTIONS["neg"]
-    unbuilder.spec.expression_functions["sin"] = FUNCTIONS["sin"]
-    unbuilder.spec.expression_functions["arctan2"] = FUNCTIONS["arctan2"]
+    spec.binary_operators["-"] = OPERATORS["__sub__"]
+    spec.unary_operators["-"] = FUNCTIONS["neg"]
+    spec.expression_functions["sin"] = FUNCTIONS["sin"]
+    spec.expression_functions["arctan2"] = FUNCTIONS["arctan2"]
 
-    return unbuilder
+    return spec
 
 
 @pytest.mark.parametrize("keyword_defaults", (True, False))
