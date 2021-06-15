@@ -1,5 +1,4 @@
 import pytest
-from finesse.script.graph import ROOT_NODE_NAME
 from ......util import dedent_multiline
 
 
@@ -83,5 +82,4 @@ def compiler(compiler, fake_binop_cls, fake_unop_cls):
 )
 def test_build_order(compiler, script, expected):
     compiler.compile(script)
-    build_order = compiler.graph.sorted_dependent_argument_nodes(ROOT_NODE_NAME)
-    assert build_order == expected
+    assert compiler._build_order == expected

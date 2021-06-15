@@ -96,6 +96,7 @@ class KatCompiler:
         self.build_graph = None
         self._parser = None
         self._parameter_dependencies = None
+        self._build_order = None
         self._element_script_order = None
 
     @property
@@ -546,16 +547,8 @@ class KatCompiler:
         second_build_order = node_build_order(
             self.build_graph.subgraph(second_build_nodes)
         )
-        final_build_order = first_build_order + second_build_order
-
-        # Reorder the root edges topologically.
-        root_edges = self.graph.in_edges_by_edge_type(
-            ROOT_NODE_NAME, KatEdgeType.ARGUMENT
-        )
-        for source, target in root_edges:
-            index = final_build_order.index(source)
-            LOGGER.debug(f"{source} has build order {index}")
-            self.graph.edges[(source, target)]["order"] = index
+        self._build_order = first_build_order + second_build_order
+        LOGGER.debug(f"Build order: {self._build_order}")
 
     def _build(self, node, model):
         data = self.graph.nodes[node]
@@ -689,7 +682,8 @@ class KatCompiler:
             else:
                 LOGGER.debug(f"compiling into existing model {repr(model)}")
 
-            for argument_node in self.graph.sorted_dependent_argument_nodes(node):
+            # Use the computed build order, not the argument order.
+            for argument_node in self._build_order:
                 item = self._build(argument_node, model)
                 directive_token = self.graph.nodes[argument_node]["token"]
                 directive = directive_token.value
