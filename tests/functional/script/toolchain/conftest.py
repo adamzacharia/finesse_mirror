@@ -56,7 +56,12 @@ def fake_element_cls():
 @pytest.fixture
 def fake_element_noparam_cls():
     class FakeNoParamElement(Connector):
-        """A fake element with no model parameters."""
+        """A fake element with no model parameters.
+
+        This is used where the behaviour of model parameters might interfere with the
+        functionality under test, for example when testing eager evaluation of arrays
+        (see `test_eager_numerical_array`).
+        """
 
         def __init__(self, name, a=None, b=None):
             super().__init__(name)
@@ -67,12 +72,34 @@ def fake_element_noparam_cls():
             self._add_port("p1", NodeType.OPTICAL)
             self.p1._add_node("i", NodeDirection.INPUT)
             self.p1._add_node("o", NodeDirection.OUTPUT)
-
             self._add_port("p2", NodeType.OPTICAL)
             self.p2._add_node("i", NodeDirection.INPUT)
             self.p2._add_node("o", NodeDirection.OUTPUT)
 
     return FakeNoParamElement
+
+
+@pytest.fixture
+def fake_element_pos_kw_only_param_cls():
+    class FakePosKwOnlyParamElement(Connector):
+        """A fake element with positional-only, positional-or-keyword, and keyword-only
+        parameters (none of which are model parameters)."""
+
+        def __init__(self, name, a, /, b=None, *, c=None):
+            super().__init__(name)
+            self.a = a
+            self.b = b
+            self.c = c
+
+            # Add some ports.
+            self._add_port("p1", NodeType.OPTICAL)
+            self.p1._add_node("i", NodeDirection.INPUT)
+            self.p1._add_node("o", NodeDirection.OUTPUT)
+            self._add_port("p2", NodeType.OPTICAL)
+            self.p2._add_node("i", NodeDirection.INPUT)
+            self.p2._add_node("o", NodeDirection.OUTPUT)
+
+    return FakePosKwOnlyParamElement
 
 
 @pytest.fixture

@@ -3,14 +3,14 @@ from ......util import dedent_multiline
 
 
 @pytest.fixture
-def unbuilder(unbuilder, fake_element_cls, fake_detector_cls):
-    unbuilder.spec.register_element(
+def spec(spec, fake_element_cls, fake_detector_cls):
+    spec.register_element(
         ("fake_element",), {"setter": fake_element_cls, "getter": fake_element_cls}
     )
-    unbuilder.spec.register_element(
+    spec.register_element(
         ("fake_detector",), {"setter": fake_detector_cls, "getter": fake_detector_cls}
     )
-    return unbuilder
+    return spec
 
 
 @pytest.mark.parametrize("keyword_defaults", (True, False))

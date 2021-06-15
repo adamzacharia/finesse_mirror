@@ -45,9 +45,14 @@ class DumpParameter:
     @property
     def is_default(self):
         """Whether the value is the parameter's default."""
-        return (
-            self.default is not inspect.Parameter.empty and self.value == self.default
-        )
+        if self.default is inspect.Parameter.empty:
+            return False
+
+        try:
+            return self.value == self.default
+        except ValueError:
+            # Assume we have a sequence.
+            return all(self.value == self.default)
 
 
 class BaseAdapter(metaclass=abc.ABCMeta):
@@ -148,7 +153,9 @@ class BaseAdapter(metaclass=abc.ABCMeta):
             present in `container`.
         """
         if not self.getter:
-            LOGGER.debug(f"{self!r} has no kat script representation")
+            LOGGER.debug(
+                f"directive {repr(self.full_name)} has no kat script representation"
+            )
             return
 
         if isinstance(self.getter, GetterProxy):

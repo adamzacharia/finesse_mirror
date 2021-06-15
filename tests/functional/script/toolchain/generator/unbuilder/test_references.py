@@ -4,12 +4,12 @@ from ......util import dedent_multiline
 
 
 @pytest.fixture
-def unbuilder(unbuilder, fake_element_cls):
-    unbuilder.spec.register_element(
+def spec(spec, fake_element_cls):
+    spec.register_element(
         ("fake_element",), {"setter": fake_element_cls, "getter": fake_element_cls}
     )
-    unbuilder.spec.binary_operators["-"] = OPERATORS["__sub__"]
-    return unbuilder
+    spec.binary_operators["-"] = OPERATORS["__sub__"]
+    return spec
 
 
 @pytest.mark.parametrize("keyword_defaults", (True, False))

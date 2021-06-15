@@ -118,7 +118,13 @@ class KatUnbuilder:
         return fobj.read()
 
     def unbuild_file(
-        self, fobj, item, ref_graph=None, ref_node=None, keyword_defaults=False
+        self,
+        fobj,
+        item,
+        ref_graph=None,
+        ref_node=None,
+        keyword_defaults=False,
+        prefer_keywords=True,
     ):
         """Generate KatScript for `item` and write to `fobj`.
 
@@ -146,6 +152,14 @@ class KatUnbuilder:
             If a keyword argument appears in `ref_graph` and is still present, however,
             it is generated regardless of whether its value is the default or not.
             Defaults to `False`.
+
+        prefer_keywords : :class:`bool`, optional
+            Prefer generating keyword arguments over positional arguments, where
+            allowed. If a parameter can be a keyword argument, i.e. it is not
+            positional-only, it is dumped as a keyword argument if this is `True`. This
+            setting is ignored if `ref_node` is specified and a reference argument for
+            the parameter is found (whereupon the original style is reused). Defaults to
+            `True`.
         """
         if ref_graph is not None:
             if ref_node is None:
@@ -166,6 +180,7 @@ class KatUnbuilder:
         self.graph = KatGraph()
         self.ref_graph = ref_graph
         self.keyword_defaults = keyword_defaults
+        self.prefer_keywords = prefer_keywords
         self.position = KatCoordinate(1, 1)
 
         # Fill the graph.
@@ -243,7 +258,7 @@ class KatUnbuilder:
                 continue
 
             if order > 0:
-                extra_tokens.append(self._newline_token())
+                extra_tokens.append(self._use_token(self._newline_token()))
 
             # Define a proxy so we can differentiate model element definitions from
             # references to model elements.
@@ -271,7 +286,9 @@ class KatUnbuilder:
             # There are command(s) to dump for this adapter.
             for params in command_params:
                 if order > 0:
-                    extra_tokens.append(self._newline_token())
+                    extra_tokens.append(self._use_token(self._newline_token()))
+
+                print(adapter, params)
 
                 proxy = CommandContainer(adapter, params)
                 command_path = self.graph.item_node_name(order, path)
@@ -285,7 +302,7 @@ class KatUnbuilder:
         # Analysis.
         if model.analysis:
             if order > 0:
-                extra_tokens.append(self._newline_token())
+                extra_tokens.append(self._use_token(self._newline_token()))
 
             analysis_path = self.graph.item_node_name(order, path)
             if self._fill(model.analysis, analysis_path, ref_node=ref_node):
@@ -339,9 +356,9 @@ class KatUnbuilder:
             # Add any remaining extras.
             extra_tokens.extend(self._maybe_reuse_extras(ref_extras))
         else:
-            token = self._name_token(adapter.full_name)
-            extra_tokens.append(self._space_token())
-            name_token = self._name_token(name)
+            token = self._use_token(self._name_token(adapter.full_name))
+            extra_tokens.append(self._use_token(self._space_token()))
+            name_token = self._use_token(self._name_token(name))
             extra_tokens.extend(self._fill_element_args(kwargs, path))
 
         return {
@@ -354,9 +371,7 @@ class KatUnbuilder:
     @_do_fill.register(CommandContainer)
     def _(self, proxy, path, ref_node=None):
         """Command definitions."""
-        return self._fill_function(
-            proxy.adapter, proxy.params, path, ref_node=ref_node, prefer_keyword=False
-        )
+        return self._fill_function(proxy.adapter, proxy.params, path, ref_node=ref_node)
 
     @_do_fill.register(Action)
     def _(self, action, path, ref_node=None):
@@ -364,9 +379,7 @@ class KatUnbuilder:
         params = adapter.get(action)
         if not params:
             return
-        return self._fill_function(
-            adapter, params, path, ref_node=ref_node, prefer_keyword=True
-        )
+        return self._fill_function(adapter, params, path, ref_node=ref_node)
 
     @_do_fill.register(DumpParameter)
     def _(self, parameter, path, ref_node=None):
@@ -532,18 +545,12 @@ class KatUnbuilder:
 
     @_do_fill.register(Iterable)
     def _(self, array, path, ref_node=None):
-        # The function filler expects a dict. Since we set `prefer_keyword` to False
-        # below though, we can inject junk keys.
-        arguments = {index: item for index, item in enumerate(array)}
-
         extra_tokens = []
-        extra_tokens.append(self._literal_token("["))
+        extra_tokens.append(self._use_token(self._literal_token("[")))
         extra_tokens.extend(
-            self._fill_function_args(
-                arguments, path, ref_node=ref_node, prefer_keyword=False
-            )
+            self._fill_inline_function_args(array, path, ref_node=ref_node)
         )
-        extra_tokens.append(self._literal_token("]"))
+        extra_tokens.append(self._use_token(self._literal_token("]")))
         return {"type": KatNodeType.ARRAY, "extra_tokens": extra_tokens}
 
     @_do_fill.register(Constant)
@@ -564,26 +571,26 @@ class KatUnbuilder:
 
         if op in self.spec.binary_operators:
             assert len(operation.args) == 2
-            extra_tokens.append(self._literal_token("("))
+            extra_tokens.append(self._use_token(self._literal_token("(")))
             make_arg(operation.args[0], 0)
-            token = self._literal_token(operation.name)
+            token = self._use_token(self._literal_token(operation.name))
             nodetype = KatNodeType.EXPRESSION
             make_arg(operation.args[1], 1)
-            extra_tokens.append(self._literal_token(")"))
+            extra_tokens.append(self._use_token(self._literal_token(")")))
         elif unary_op := self.UNARY_OPERATORS.get(op):
-            token = self._literal_token(unary_op)
+            token = self._use_token(self._literal_token(unary_op))
             nodetype = KatNodeType.FUNCTION
             make_arg(operation.args[0], 0)
         elif op in self.spec.expression_functions:
-            token = self._name_token(operation.name)
+            token = self._use_token(self._name_token(operation.name))
             nodetype = KatNodeType.FUNCTION
-            extra_tokens.append(self._literal_token("("))
+            extra_tokens.append(self._use_token(self._literal_token("(")))
             for order, argument in enumerate(operation.args):
                 if order > 0:
-                    extra_tokens.append(self._literal_token(","))
-                    extra_tokens.append(self._space_token())
+                    extra_tokens.append(self._use_token(self._literal_token(",")))
+                    extra_tokens.append(self._use_token(self._space_token()))
                 make_arg(argument, order)
-            extra_tokens.append(self._literal_token(")"))
+            extra_tokens.append(self._use_token(self._literal_token(")")))
         else:
             raise NotImplementedError(f"don't know how to handle operation '{op}'")
 
@@ -610,7 +617,7 @@ class KatUnbuilder:
             else:
                 LOGGER.debug(f"value changed from {repr(ref_value)} to {repr(value)})")
 
-        return factory(value)
+        return self._use_token(factory(value))
 
     def _maybe_reuse_extras(self, extras, predicate=None):
         """Reuse tokens in `extras` in order while `predicate` is met.
@@ -633,13 +640,16 @@ class KatUnbuilder:
                 break
             yield self._reuse_token(extras.pop(0))
 
-    def _reuse_token(self, token):
-        """Copy and return `token`, updating its start to the current position."""
+    def _use_token(self, token):
+        """Put a copy of `token` at the current position, updating the current position
+        to the end of the token."""
         out = token.to_new_position(self.position)
-        orig = f" (originally {token.bounds})" if out.bounds != token.bounds else ""
-        LOGGER.debug(f"reusing reference token {out} @ {out.bounds}{orig}")
         self.position = out.stop
         return out
+
+    def _reuse_token(self, token, reused=False):
+        LOGGER.debug(f"reusing reference token {token} originally @ {token.bounds}")
+        return self._use_token(token)
 
     def _token(self, type, raw_value, tokcls=None):
         if tokcls is None:
@@ -651,28 +661,29 @@ class KatUnbuilder:
         tok = tokcls(self.lineno, start_index, stop_index, type, raw_value)
         LOGGER.debug(f"generating new token {tok} @ {tok.bounds}")
 
-        self.position = tok.stop
-
         return tok
 
     def _name_token(self, value):
-        return self._token("NAME", value)
+        return KatToken(0, 0, len(value), "NAME", value)
 
     def _space_token(self, length=1):
-        return self._token("WHITESPACE", " " * length, tokcls=KatWhitespaceToken)
+        return KatWhitespaceToken(0, 0, length, "WHITESPACE", " " * length)
 
     def _number_token(self, value):
-        return self._token("NUMBER", str(value), tokcls=KatNumberToken)
+        value = str(value)
+        return KatNumberToken(0, 0, len(value), "NUMBER", value)
 
     def _string_token(self, value):
-        return self._token("STRING", repr(value), tokcls=KatStringToken)
+        value = repr(value)
+        return KatStringToken(0, 0, len(value), "STRING", value)
 
     def _none_token(self, value):
         assert value is None
-        return self._token("NONE", "none", tokcls=KatNoneToken)
+        value = "none"
+        return KatNoneToken(0, 0, len(value), "NONE", value)
 
     def _literal_token(self, literal):
-        return self._token(self.LITERAL_MAP[literal], literal)
+        return KatToken(0, 0, len(literal), self.LITERAL_MAP[literal], literal)
 
     def _newline_token(self, count=1):
         self.position = KatCoordinate(self.lineno + count, 1)
@@ -680,10 +691,10 @@ class KatUnbuilder:
 
     def _fill_function(self, adapter, arguments, path, **kwargs):
         extra_tokens = []
-        token = self._name_token(adapter.full_name)
-        extra_tokens.append(self._literal_token("("))
+        token = self._use_token(self._name_token(adapter.full_name))
+        extra_tokens.append(self._use_token(self._literal_token("(")))
         extra_tokens.extend(self._fill_function_args(arguments, path, **kwargs))
-        extra_tokens.append(self._literal_token(")"))
+        extra_tokens.append(self._use_token(self._literal_token(")")))
 
         return {
             "token": token,
@@ -691,31 +702,62 @@ class KatUnbuilder:
             "extra_tokens": extra_tokens,
         }
 
-    def _fill_element_args(self, arguments, path, **kwargs):
-        return self._fill_delimited_args(
-            arguments, path, extra_handler=self._handle_element_extras, **kwargs
+    def _fill_element_args(self, parameters, path, ref_node=None, **kwargs):
+        """Fill element directive arguments."""
+        ref_args, ref_kwargs = self._directive_ref_args(parameters, ref_node)
+        arg_map, kwarg_map = self._deal_dump_parameters(
+            parameters,
+            prefer_keywords=self.prefer_keywords,
+            ref_args=ref_args,
+            ref_kwargs=ref_kwargs,
         )
 
-    def _fill_function_args(self, arguments, path, **kwargs):
         return self._fill_delimited_args(
-            arguments, path, extra_handler=self._handle_function_extras, **kwargs
+            arg_map,
+            kwarg_map,
+            path,
+            extra_handler=self._handle_element_extras,
+            ref_args=ref_args,
+            ref_kwargs=ref_kwargs,
+            **kwargs,
         )
 
-    def _fill_delimited_args(
-        self,
-        arguments,
-        path,
-        extra_handler,
-        ref_node=None,
-        ref_extras=None,
-        prefer_keyword=True,
-    ):
-        """Fill arguments, either generating new or reusing existing delimiters.
+    def _fill_function_args(self, parameters, path, ref_node=None, **kwargs):
+        """Fill function directive arguments."""
+        ref_args, ref_kwargs = self._directive_ref_args(parameters, ref_node)
+        arg_map, kwarg_map = self._deal_dump_parameters(
+            parameters,
+            prefer_keywords=self.prefer_keywords,
+            ref_args=ref_args,
+            ref_kwargs=ref_kwargs,
+        )
 
-        If `ref_node` is given, the tokens at this node are reused if unchanged,
-        otherwise those that have changed are generated anew with default formatting.
+        return self._fill_delimited_args(
+            arg_map,
+            kwarg_map,
+            path,
+            extra_handler=self._handle_functional_extras,
+            ref_args=ref_args,
+            ref_kwargs=ref_kwargs,
+            **kwargs,
+        )
+
+    def _fill_inline_function_args(self, items, path, ref_node=None, **kwargs):
+        """Fill inline function arguments, e.g. those of an array or expression
+        function.
+
+        Inline functions always use positional arguments.
         """
-        extra_tokens = []
+        # The function filler expects a dict. Give each item a key that can be used to
+        # determine whether a reference item exists.
+        items = {index: item for index, item in enumerate(items)}
+
+        # Expression functions always use positional arguments.
+        return self._fill_delimited_args(
+            items, {}, path, extra_handler=self._handle_functional_extras, **kwargs
+        )
+
+    def _directive_ref_args(self, parameters, ref_node):
         ref_args = {}
         ref_kwargs = {}
 
@@ -732,7 +774,7 @@ class KatUnbuilder:
                 if key_token := data.get("key_token"):
                     # This is a keyword argument.
                     name = key_token.raw_value
-                    if name in arguments:
+                    if name in parameters:
                         LOGGER.debug(
                             f"reference keyword argument {repr(name)} still present"
                         )
@@ -740,35 +782,105 @@ class KatUnbuilder:
                 else:
                     # This is a positional argument. Figure out the name.
                     name = self.ref_graph.argument_name(node, adapter)
-                    if name in arguments:
+                    if name in parameters:
                         LOGGER.debug(
                             f"reference positional argument {repr(name)} (position "
                             f"{position}) still present"
                         )
                         ref_args[name] = node, data
 
-        # Figure out the style to dump each parameter.
+        return ref_args, ref_kwargs
+
+    def _deal_dump_parameters(
+        self, parameters, prefer_keywords, ref_args=None, ref_kwargs=None
+    ):
+        """Split mapping of parameters to :class:`.DumpParameter` in `parameters` into
+        positional and keyword argument mappings depending on `prefer_keywords`."""
         positional_args = {}
         keyword_args = {}
-        for arg, dump_param in arguments.items():
+
+        if ref_args is None:
+            ref_args = {}
+        if ref_kwargs is None:
+            ref_kwargs = {}
+
+        for arg, dump_param in parameters.items():
             if dump_param.kind is SigParameter.POSITIONAL_ONLY:
                 positional_args[arg] = dump_param
             elif dump_param.kind is SigParameter.KEYWORD_ONLY:
+                # Ignore default values unless they were explicitly defined in the
+                # reference.
+                if (
+                    not self.keyword_defaults
+                    and arg not in ref_kwargs
+                    and dump_param.is_default
+                ):
+                    LOGGER.debug(
+                        f"ignoring keyword-only argument {repr(arg)} as it is set to "
+                        f"its default value (set `keyword_defaults` to change this "
+                        f"behaviour)"
+                    )
+                    continue
+
                 keyword_args[arg] = dump_param
             elif dump_param.kind is SigParameter.POSITIONAL_OR_KEYWORD:
                 # If the arg was previously parsed with a certain style, use that.
-                # Otherwise use the preferred form.
-                if not prefer_keyword or arg in ref_args:
-                    positional_args[arg] = dump_param
-                elif prefer_keyword or arg in ref_kwargs:
+                # Otherwise use the preferred form. Furthermore, ignore default values
+                # unless they were explicitly defined in the reference.
+                if arg in ref_args:
+                    keyword = False
+                elif arg in ref_kwargs:
+                    keyword = True
+                else:
+                    if not self.keyword_defaults and dump_param.is_default:
+                        LOGGER.debug(
+                            f"ignoring argument {repr(arg)} as it is set to its "
+                            f"default value (set `keyword_defaults` to change this "
+                            f"behaviour)"
+                        )
+                        continue
+
+                    keyword = prefer_keywords
+
+                if keyword:
                     keyword_args[arg] = dump_param
+                else:
+                    positional_args[arg] = dump_param
             else:
                 raise RuntimeError(f"don't know how to handle {repr(dump_param.kind)}")
 
+        return positional_args, keyword_args
+
+    def _fill_delimited_args(
+        self,
+        positional_args,
+        keyword_args,
+        path,
+        extra_handler,
+        ref_args=None,
+        ref_kwargs=None,
+        ref_extras=None,
+    ):
+        """Fill arguments, either generating new or reusing existing delimiters.
+
+        If `ref_node` is given, the tokens at this node are reused if unchanged,
+        otherwise those that have changed are generated anew with default formatting.
+        """
+        if ref_args is None:
+            ref_args = {}
+        if ref_kwargs is None:
+            ref_kwargs = {}
+
+        LOGGER.debug(
+            f"Fill delimited argument inputs: {positional_args=}, {keyword_args=}, "
+            f"{ref_args=}, {ref_kwargs=}"
+        )
+
+        extra_tokens = []
         order = 0
 
         # Fill positional arguments.
-        for name, dump_param in positional_args.items():
+        for name, value in positional_args.items():
             ref_node = None
             delim_args = {}
             delim_args["order"] = order
@@ -784,11 +896,11 @@ class KatUnbuilder:
             # `token`, ensuring there is a delimiter.
             extra_tokens.extend(extra_handler(**delim_args))
 
-            self._fill_arg(dump_param, order, path, ref_node=ref_node)
+            self._fill_arg(value, order, path, ref_node=ref_node)
             order += 1
 
         # Fill keyword arguments.
-        for name, dump_param in keyword_args.items():
+        for name, value in keyword_args.items():
             ref_node = None
             delim_args = {}
             delim_args["order"] = order
@@ -799,20 +911,12 @@ class KatUnbuilder:
                 delim_args["last_token"] = data["token"]
                 delim_args["ref_extras"] = ref_extras
                 ref_node = node
-            else:
-                if not self.keyword_defaults and dump_param.is_default:
-                    LOGGER.debug(
-                        f"ignoring keyword argument {repr(name)} as it is set to its "
-                        f"default value (set `keyword_defaults` to change this "
-                        f"behaviour)"
-                    )
-                    continue
 
             # Reuse any extra tokens specified in the argument's parent up until
             # `token`, ensuring there is a delimiter.
             extra_tokens.extend(extra_handler(**delim_args))
 
-            self._fill_kwarg(name, dump_param, order, path, ref_node=ref_node)
+            self._fill_kwarg(name, value, order, path, ref_node=ref_node)
             order += 1
 
         return extra_tokens
@@ -830,8 +934,8 @@ class KatUnbuilder:
             key_token = self._reuse_token(data["key_token"])
             extra_tokens = [self._reuse_token(tok) for tok in data["extra_tokens"]]
         else:
-            key_token = self._name_token(key)
-            extra_tokens = [self._literal_token("=")]
+            key_token = self._use_token(self._name_token(key))
+            extra_tokens = [self._use_token(self._literal_token("="))]
 
         argument_path = self.graph.item_node_name(order, path)
         self._fill(
@@ -844,8 +948,8 @@ class KatUnbuilder:
         self.graph.add_edge(argument_path, path, type=KatEdgeType.ARGUMENT, order=order)
 
     def _handle_element_extras(self, order, last_token=None, ref_extras=None):
-        """Yield element extras, ensuring at least one delimiter is present, creating it
-        if necessary."""
+        """Yield element style extras, ensuring at least one delimiter is present,
+        creating it if necessary."""
         has_delimiter = False
 
         if last_token and ref_extras:
@@ -859,11 +963,11 @@ class KatUnbuilder:
         # Always prepend a delimiter because the whitespace between the name and first
         # argument is not added by the element filler.
         if not has_delimiter:
-            yield self._space_token()
+            yield self._use_token(self._space_token())
 
-    def _handle_function_extras(self, order, last_token=None, ref_extras=None):
-        """Yield function extras, ensuring at least one delimiter is present, creating
-        it if necessary."""
+    def _handle_functional_extras(self, order, last_token=None, ref_extras=None):
+        """Yield functional style extras, ensuring at least one delimiter is present,
+        creating it if necessary."""
         has_delimiter = False
 
         if last_token and ref_extras:
@@ -876,8 +980,8 @@ class KatUnbuilder:
 
         # Only prepend a delimiter if this isn't the first argument.
         if order > 0 and not has_delimiter:
-            yield self._literal_token(",")
-            yield self._space_token()
+            yield self._use_token(self._literal_token(","))
+            yield self._use_token(self._space_token())
 
 
 class KatUnfiller:

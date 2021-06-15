@@ -140,7 +140,7 @@ def parse_legacy_file(path, model=None, ignored_blocks=None):
         return parser.parse(fobj.read(), model=model, ignored_blocks=ignored_blocks)
 
 
-def unparse(item):
+def unparse(item, **kwargs):
     """Serialise a Finesse object (such as a model) to kat script.
 
     Parameters
@@ -156,10 +156,10 @@ def unparse(item):
     from .generator import KatUnbuilder
 
     unbuilder = KatUnbuilder()
-    return unbuilder.unbuild(item)
+    return unbuilder.unbuild(item, **kwargs)
 
 
-def unparse_file(path, item):
+def unparse_file(path, item, **kwargs):
     """Serialise a model to kat script in a file.
 
     Parameters
@@ -179,7 +179,7 @@ def unparse_file(path, item):
 
     unbuilder = KatUnbuilder()
     with opened_file(path, "w") as fobj:
-        return unbuilder.unbuild_file(fobj, item)
+        return unbuilder.unbuild_file(fobj, item, **kwargs)
 
 
 def syntax(directive, spec=None, **kwargs):

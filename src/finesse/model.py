@@ -1725,7 +1725,7 @@ class Model:
 
         parse_legacy_file(path, model=self)
 
-    def unparse(self):
+    def unparse(self, inplace=True):
         """Serialise the model to kat script.
 
         Returns
@@ -1735,9 +1735,9 @@ class Model:
         """
         from .script import unparse
 
-        return unparse(self)
+        return unparse(self, ref_graph=self.syntax_graph if inplace else None)
 
-    def unparse_file(self, path):
+    def unparse_file(self, path, inplace=True):
         """Serialise the model to kat script in a file.
 
         Parameters
@@ -1749,7 +1749,7 @@ class Model:
         """
         from .script import unparse_file
 
-        unparse_file(path, self)
+        unparse_file(path, self, ref_graph=self.syntax_graph if inplace else None)
 
     @locked_when_built
     def merge(

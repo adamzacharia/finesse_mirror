@@ -36,8 +36,8 @@ def compiler(compiler, fake_element_cls, fake_element_noparam_cls):
     ),
 )
 def test_eager_numerical_array(compiler, expression, expected):
-    # NOTE: this uses a fake element with no model parameters because model parameters don't support
-    # ndarray values.
+    # NOTE: this uses a fake element with no model parameters because model parameters
+    # don't support ndarray values.
     model = compiler.compile(f"fake_noparam myel1 {expression}")
     np.testing.assert_array_equal(model.myel1.a, expected)
 

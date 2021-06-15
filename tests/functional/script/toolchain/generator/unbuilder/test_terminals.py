@@ -4,12 +4,12 @@ from ...data import NONE, BOOLEANS, STRINGS, INTEGERS, FLOATS, IMAGINARIES
 
 
 @pytest.fixture
-def unbuilder(unbuilder, fake_element_noparam_cls):
-    unbuilder.spec.register_element(
+def spec(spec, fake_element_noparam_cls):
+    spec.register_element(
         ("fake_noparam",),
         {"setter": fake_element_noparam_cls, "getter": fake_element_noparam_cls},
     )
-    return unbuilder
+    return spec
 
 
 @pytest.mark.parametrize("keyword_defaults", (True, False))

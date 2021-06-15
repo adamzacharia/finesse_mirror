@@ -38,9 +38,10 @@ class _GuassGetterProxy(GetterProxy):
 class _FsigGetterProxy(GetterProxy):
     def __call__(self, model):
         if model.fsig.f.value is None:
+            # Don't dump the fsig command.
             return
 
-        return {"f": model.fsig.f}
+        return {"f": DumpParameter("f", model.fsig.f)}
 
 
 def _set_fsig(model, f):
@@ -56,7 +57,7 @@ def _set_fsig(model, f):
 
 class _LambdaGetterProxy(GetterProxy):
     def __call__(self, model):
-        return {"value": model.lambda0}
+        return {"value": DumpParameter("value", model.lambda0)}
 
 
 def _set_lambda0(model, lambda0):
@@ -75,9 +76,14 @@ class _ModesGetterProxy(GetterProxy):
         modes = model.modes_setting
 
         # Filter out empty values.
-        modes = {key: value for key, value in modes.items() if value is not None}
+        modes = {
+            key: DumpParameter(key, value)
+            for key, value in modes.items()
+            if value is not None
+        }
 
         if not modes:
+            # Don't dump the modes command.
             return
 
         return modes
@@ -112,7 +118,13 @@ class _TEMGetterProxy(GetterProxy):
         for laser in model.get_elements_of_type(components.Laser):
             for (n, m), (factor, phase) in laser.non_default_power_coeffs.items():
                 tems.append(
-                    {"laser": laser, "n": n, "m": m, "factor": factor, "phase": phase}
+                    {
+                        "laser": DumpParameter("laser", laser),
+                        "n": DumpParameter("n", n),
+                        "m": DumpParameter("m", m),
+                        "factor": DumpParameter("factor", factor),
+                        "phase": DumpParameter("phase", phase),
+                    }
                 )
 
         if not tems:
