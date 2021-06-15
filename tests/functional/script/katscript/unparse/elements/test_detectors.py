@@ -22,5 +22,5 @@ def test_power_detector(detector_model, name, node):
 
     # The detector needs wrapped in a :class:`.ElementContainer` to make it unparse.
     script = unparse(ElementContainer(getattr(detector_model, name)))
-    expected = f"power_detector_dc {name} node={node} pdtype=none"
+    expected = f"power_detector_dc {name} node={node}"
     assert script == expected

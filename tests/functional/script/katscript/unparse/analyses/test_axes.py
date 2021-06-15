@@ -13,7 +13,6 @@ axis_sweeps = pytest.mark.parametrize(
     "start,stop,steps",
     ((1, 90, 1000),),  # Not zero to avoid division by zero when used with log scale.
 )
-relative = pytest.mark.parametrize("relative", (True, False))
 
 
 @pytest.fixture
@@ -25,22 +24,15 @@ def sweep_model(model):
 @model_parameters
 @axis_scales
 @axis_sweeps
-@relative
-def test_xaxis(sweep_model, parameter, scale, start, stop, steps, relative):
+def test_xaxis(sweep_model, parameter, scale, start, stop, steps):
     sweep_model.analysis = Xaxis(
-        sweep_model.reduce_get_attr(parameter),
-        scale,
-        start,
-        stop,
-        steps,
-        relative=relative,
+        sweep_model.reduce_get_attr(parameter), scale, start, stop, steps
     )
     script = unparse(sweep_model.analysis)
     expected = (
         f"xaxis("
         f"parameter={parameter}, mode={scale}, start={start}, stop={stop}, "
-        f"steps={steps}, relative={unparse(relative)}, pre_step=none, post_step=none, "
-        f"name='xaxis'"
+        f"steps={steps}"
         f")"
     )
     assert script == expected
