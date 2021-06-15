@@ -214,10 +214,11 @@ class KatUnbuilder:
 
         assert path not in self.graph
 
-        attributes = merge_attributes(
-            attributes, self._do_fill(value, path, ref_node=ref_node)
-        )
-        self.graph.add_node(path, **attributes)
+        if filled_attributes := self._do_fill(value, path, ref_node=ref_node):
+            attributes = merge_attributes(attributes, filled_attributes)
+            self.graph.add_node(path, **attributes)
+        else:
+            LOGGER.debug(f"nothing to add for {value}")
 
         return attributes
 
@@ -231,32 +232,56 @@ class KatUnbuilder:
 
     @_do_fill.register(Model)
     def _(self, model, path, ref_node=None):
+        elements = dict(model.elements)
         extra_tokens = []
         order = 0
 
-        # Map of elements to their reference nodes.
-        ref_element_nodes = {}
-
         if ref_node:
+            data = self.ref_graph.nodes[ref_node]
+            ref_extras = scriptsorted(data["extra_tokens"])
+
             for node, data in self.ref_graph.sorted_dependent_argument_nodes(
                 ref_node, data=True
             ):
                 if data["type"] is KatNodeType.ELEMENT:
                     element_name = data["name_token"].raw_value
-                    if element := model.elements.get(element_name):
+
+                    try:
+                        element = elements.pop(element_name)
+                    except KeyError:
+                        LOGGER.debug(
+                            f"reference element {repr(element_name)} no longer present"
+                        )
+                        continue
+                    else:
                         LOGGER.debug(
                             f"reference element {repr(element_name)} still present"
                         )
-                        ref_element_nodes[element] = node
+                        item = ElementContainer(element)
+                elif data["type"] is KatNodeType.FUNCTION:
+                    pass
+
+                # Reuse any extra tokens specified in the argument's parent up until
+                # `token`, ensuring there is a delimiter.
+                extra_tokens.extend(
+                    self._handle_script_arg_extras(order, data["token"], ref_extras)
+                )
+
+                argument_path = self.graph.item_node_name(order, path)
+                if self._fill(item, argument_path, ref_node=node):
+                    self.graph.add_edge(
+                        argument_path, path, type=KatEdgeType.ARGUMENT, order=order
+                    )
+
+                    order += 1
+        else:
+            ref_extras = []
+
+        # Add any remaining extras.
+        extra_tokens.extend(self._maybe_reuse_extras(ref_extras))
 
         # Components, detectors, etc.
-        for element in model.elements.values():
-            ref_node = ref_element_nodes.get(element)
-            element_type = element.__class__.__name__
-            if element_type in self.IGNORED_ELEMENTS:
-                LOGGER.debug(f"skipping filling of ignored element type {element_type}")
-                continue
-
+        for element in elements.values():
             if order > 0:
                 extra_tokens.append(self._use_token(self._newline_token()))
 
@@ -264,12 +289,12 @@ class KatUnbuilder:
             # references to model elements.
             proxy = ElementContainer(element)
             element_path = self.graph.item_node_name(order, path)
-            if self._fill(proxy, element_path, ref_node=ref_node):
+            if self._fill(proxy, element_path):
                 self.graph.add_edge(
                     element_path, path, type=KatEdgeType.ARGUMENT, order=order
                 )
 
-            order += 1
+                order += 1
 
         # Commands.
         for adapter in self.spec.commands.values():
@@ -288,16 +313,14 @@ class KatUnbuilder:
                 if order > 0:
                     extra_tokens.append(self._use_token(self._newline_token()))
 
-                print(adapter, params)
-
                 proxy = CommandContainer(adapter, params)
                 command_path = self.graph.item_node_name(order, path)
-                if self._fill(proxy, command_path, ref_node=ref_node):
+                if self._fill(proxy, command_path):
                     self.graph.add_edge(
                         command_path, path, type=KatEdgeType.ARGUMENT, order=order
                     )
 
-                order += 1
+                    order += 1
 
         # Analysis.
         if model.analysis:
@@ -305,12 +328,12 @@ class KatUnbuilder:
                 extra_tokens.append(self._use_token(self._newline_token()))
 
             analysis_path = self.graph.item_node_name(order, path)
-            if self._fill(model.analysis, analysis_path, ref_node=ref_node):
+            if self._fill(model.analysis, analysis_path):
                 self.graph.add_edge(
                     analysis_path, path, type=KatEdgeType.ARGUMENT, order=order
                 )
 
-            order += 1
+                order += 1
 
         return {"type": KatNodeType.ROOT, "extra_tokens": extra_tokens}
 
@@ -318,6 +341,11 @@ class KatUnbuilder:
     def _(self, proxy, path, ref_node=None):
         """Model element definitions."""
         element = proxy.element
+
+        if element.__class__.__name__ in self.IGNORED_ELEMENTS:
+            LOGGER.debug(f"skipping filling of ignored element {element}")
+            return
+
         adapter = self.spec.adapter_by_setter(type(element))
         params = adapter.get(element)
 
@@ -644,24 +672,13 @@ class KatUnbuilder:
         """Put a copy of `token` at the current position, updating the current position
         to the end of the token."""
         out = token.to_new_position(self.position)
+        LOGGER.debug(f"adding token {out} @ {out.bounds}")
         self.position = out.stop
         return out
 
     def _reuse_token(self, token, reused=False):
         LOGGER.debug(f"reusing reference token {token} originally @ {token.bounds}")
         return self._use_token(token)
-
-    def _token(self, type, raw_value, tokcls=None):
-        if tokcls is None:
-            tokcls = KatToken
-
-        start_index = self.index
-        stop_index = start_index + len(raw_value)
-
-        tok = tokcls(self.lineno, start_index, stop_index, type, raw_value)
-        LOGGER.debug(f"generating new token {tok} @ {tok.bounds}")
-
-        return tok
 
     def _name_token(self, value):
         return KatToken(0, 0, len(value), "NAME", value)
@@ -686,8 +703,8 @@ class KatUnbuilder:
         return KatToken(0, 0, len(literal), self.LITERAL_MAP[literal], literal)
 
     def _newline_token(self, count=1):
-        self.position = KatCoordinate(self.lineno + count, 1)
-        return self._token("NEWLINE", "\n" * count)
+        value = "\n" * count
+        return KatToken(0, 0, len(value), "NEWLINE", value)
 
     def _fill_function(self, adapter, arguments, path, **kwargs):
         extra_tokens = []
@@ -716,7 +733,7 @@ class KatUnbuilder:
             arg_map,
             kwarg_map,
             path,
-            extra_handler=self._handle_element_extras,
+            extra_handler=self._handle_element_arg_extras,
             ref_args=ref_args,
             ref_kwargs=ref_kwargs,
             **kwargs,
@@ -736,7 +753,7 @@ class KatUnbuilder:
             arg_map,
             kwarg_map,
             path,
-            extra_handler=self._handle_functional_extras,
+            extra_handler=self._handle_functional_arg_extras,
             ref_args=ref_args,
             ref_kwargs=ref_kwargs,
             **kwargs,
@@ -754,7 +771,7 @@ class KatUnbuilder:
 
         # Expression functions always use positional arguments.
         return self._fill_delimited_args(
-            items, {}, path, extra_handler=self._handle_functional_extras, **kwargs
+            items, {}, path, extra_handler=self._handle_functional_arg_extras, **kwargs
         )
 
     def _directive_ref_args(self, parameters, ref_node):
@@ -947,7 +964,24 @@ class KatUnbuilder:
         )
         self.graph.add_edge(argument_path, path, type=KatEdgeType.ARGUMENT, order=order)
 
-    def _handle_element_extras(self, order, last_token=None, ref_extras=None):
+    def _handle_script_arg_extras(self, order, last_token=None, ref_extras=None):
+        """Yield element style extras, ensuring at least one delimiter is present,
+        creating it if necessary."""
+        has_delimiter = False
+
+        if last_token and ref_extras:
+            for extra in self._maybe_reuse_extras(
+                ref_extras, predicate=lambda extra: extra.start < last_token.start
+            ):
+                if extra.type == "NEWLINE":
+                    has_delimiter = True
+                yield self._reuse_token(extra)
+
+        # Only prepend a delimiter if this isn't the first argument.
+        if order > 0 and not has_delimiter:
+            yield self._use_token(self._newline_token())
+
+    def _handle_element_arg_extras(self, order, last_token=None, ref_extras=None):
         """Yield element style extras, ensuring at least one delimiter is present,
         creating it if necessary."""
         has_delimiter = False
@@ -958,14 +992,14 @@ class KatUnbuilder:
             ):
                 if extra.type == "WHITESPACE":
                     has_delimiter = True
-                yield extra
+                yield self._reuse_token(extra)
 
         # Always prepend a delimiter because the whitespace between the name and first
         # argument is not added by the element filler.
         if not has_delimiter:
             yield self._use_token(self._space_token())
 
-    def _handle_functional_extras(self, order, last_token=None, ref_extras=None):
+    def _handle_functional_arg_extras(self, order, last_token=None, ref_extras=None):
         """Yield functional style extras, ensuring at least one delimiter is present,
         creating it if necessary."""
         has_delimiter = False
@@ -976,7 +1010,7 @@ class KatUnbuilder:
             ):
                 if extra.type == "COMMA":
                     has_delimiter = True
-                yield extra
+                yield self._reuse_token(extra)
 
         # Only prepend a delimiter if this isn't the first argument.
         if order > 0 and not has_delimiter:

@@ -49,7 +49,7 @@ class DumpParameter:
             return False
 
         try:
-            return self.value == self.default
+            return bool(self.value == self.default)
         except ValueError:
             # Assume we have a sequence.
             return all(self.value == self.default)
