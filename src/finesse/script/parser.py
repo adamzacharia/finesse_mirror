@@ -249,7 +249,7 @@ class KatParser:
             if hasattr(NEWLINE, "value"):
                 # Newline is a real token.
                 extra.append(NEWLINE)
-            return None, [*script_line_empty, NEWLINE]
+            return None, extra
 
         self.reset(pos)
 
