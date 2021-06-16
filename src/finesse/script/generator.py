@@ -145,7 +145,9 @@ class KatUnbuilder:
 
         ref_node : :class:`str, optional
             The reference node to use when unparsing `item`. This is only used if
-            `ref_graph` is specified.
+            `ref_graph` is specified. If `ref_graph` is given but `ref_node` is not,
+            `ref_node` is assumed to be the graph root. If the graph does not contain
+            a root node, a :class:`ValueError` is raised.
 
         keyword_defaults : :class:`bool`, optional
             Generate keyword arguments even if they are set to their signature defaults.
