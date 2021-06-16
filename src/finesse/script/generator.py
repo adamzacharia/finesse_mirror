@@ -260,7 +260,8 @@ class KatUnbuilder:
                         )
                         item = ElementContainer(element)
                 elif data["type"] is KatNodeType.FUNCTION:
-                    pass
+                    # Not implemented yet.
+                    continue
 
                 # Reuse any extra tokens specified in the argument's parent up until
                 # `token`, ensuring there is a delimiter.
