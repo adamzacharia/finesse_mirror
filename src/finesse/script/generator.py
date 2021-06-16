@@ -239,8 +239,7 @@ class KatUnbuilder:
         order = 0
 
         if ref_node:
-            data = self.ref_graph.nodes[ref_node]
-            ref_extras = scriptsorted(data["extra_tokens"])
+            ref_extras = scriptsorted(self.ref_graph.nodes[ref_node]["extra_tokens"])
 
             for node, data in self.ref_graph.sorted_dependent_argument_nodes(
                 ref_node, data=True
@@ -677,7 +676,7 @@ class KatUnbuilder:
         LOGGER.debug(f"adding token {out} @ {out.bounds}")
 
         if nlines := token.raw_value.count("\n"):
-            self.position = KatCoordinate(self.lineno + nlines, 0)
+            self.position = KatCoordinate(self.lineno + nlines, 1)
         else:
             self.position = out.stop
 
@@ -982,7 +981,9 @@ class KatUnbuilder:
             ):
                 if extra.type == "NEWLINE":
                     has_delimiter = True
-                yield self._reuse_token(extra)
+
+                # Don't call _reuse_token because _maybe_reuse_extras does it already.
+                yield extra
 
         # Only prepend a delimiter if this isn't the first argument.
         if order > 0 and not has_delimiter:
@@ -999,6 +1000,8 @@ class KatUnbuilder:
             ):
                 if extra.type == "WHITESPACE":
                     has_delimiter = True
+
+                # Don't call _reuse_token because _maybe_reuse_extras does it already.
                 yield self._reuse_token(extra)
 
         # Always prepend a delimiter because the whitespace between the name and first
@@ -1017,6 +1020,8 @@ class KatUnbuilder:
             ):
                 if extra.type == "COMMA":
                     has_delimiter = True
+
+                # Don't call _reuse_token because _maybe_reuse_extras does it already.
                 yield self._reuse_token(extra)
 
         # Only prepend a delimiter if this isn't the first argument.
