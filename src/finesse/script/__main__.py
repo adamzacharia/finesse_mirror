@@ -186,8 +186,9 @@ def compile(
         kwargs = {}
 
         if not graphviz:
-            # Apply colours to the nodes.
+            # Apply colours to the nodes and edges.
             kwargs["node_color_key"] = lambda node, data: data["type"]
+            kwargs["edge_color_key"] = lambda edge, data: data["type"]
 
         plot_graph(
             state,
