@@ -675,7 +675,12 @@ class KatUnbuilder:
         to the end of the token."""
         out = token.to_new_position(self.position)
         LOGGER.debug(f"adding token {out} @ {out.bounds}")
-        self.position = out.stop
+
+        if nlines := token.raw_value.count("\n"):
+            self.position = KatCoordinate(self.lineno + nlines, 0)
+        else:
+            self.position = out.stop
+
         return out
 
     def _reuse_token(self, token, reused=False):
