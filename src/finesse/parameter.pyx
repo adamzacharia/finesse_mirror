@@ -245,6 +245,14 @@ cdef class Parameter:
         return self._locked
 
     @property
+    def is_default_for_owner(self):
+        """Whether this parameter is the default for the owning model element."""
+        try:
+            return self.component.default_parameter_name == self.name
+        except AttributeError:
+            return False
+
+    @property
     def changeable_during_simulation(self):
         """True if this parameter cannot be changed during a simulation"""
         return self.__changeable_during_simulation
