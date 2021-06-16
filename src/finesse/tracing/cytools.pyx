@@ -315,3 +315,35 @@ cpdef tuple propagate_beam_symbolic(
         t = t.left
 
     return node_info, comp_info
+
+
+### Debugging tools ###
+
+cpdef generate_rt_abcd_str(TraceTree tree):
+    cdef TraceTree t = tree
+    src_node = t.node
+
+    # Find the bottom first as round-trip matrix is
+    # computed from multiplying each ABCD "upwards"
+    # in the internal tree
+    while t.left is not None:
+        if t.left is None:
+            break
+
+        t = t.left
+
+    M_str = f"{t.node.component.name}__{t.node.port.name}_{src_node.port.name} @"
+    t = t.parent
+    while t is not None:
+        if t.node.is_input:
+            comp = t.node.component
+        else:
+            comp = t.node.space
+
+        M_str += f" {comp.name}__{t.left.node.port.name}_{t.node.port.name} "
+        if t.parent is not None:
+            M_str += "@"
+
+        t = t.parent
+
+    return M_str

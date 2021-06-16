@@ -340,7 +340,7 @@ cdef class ModeMismatchDetectorWorkspace(DetectorWorkspace):
             self.abcd = np.eye(2)
 
         # Determine whether the node coupling is one with changing mismatch
-        self.is_changing = (node1, node2) in self.sim.mismatched_node_couplings
+        self.is_changing = (node1, node2) in self.sim.changing_mismatch_couplings
         cdef complex_t q1_matched = transform_q(self.abcd, self.q1.q, self.q1.nr, self.q2.nr)
         self.initial = self.pscale * (1.0 - overlap(q1_matched, self.q2.q))
 

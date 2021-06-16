@@ -143,13 +143,15 @@ cdef class CarrierSignalMatrixSimulation:
         ### Tracing stuff ###
         public dict cavity_workspaces
         NodeBeamParam* trace
+        # Beam parameters in initial state as a BeamTraceSolution object
+        readonly object initial_trace_sol
         # The TraceForest of geometrically changing branches. This is an
         # empty forest for any simulation in which geometric parameters
         # are not changing.
         readonly TraceForest trace_forest
-        # Node couplings which will have potential mode mismatches,
+        # Node couplings which will have changing mode mismatches,
         # determined from trace_forest via tree intersection searching
-        readonly tuple mismatched_node_couplings
+        readonly tuple changing_mismatch_couplings
         # A dict of {<tuple of newly unstable cavities> : <contingent TraceForest>}
         # required for when a scan results in a geometrically changing cavity becoming
         # unstable -> invalidating self.trace_forest temporarily for that data point
