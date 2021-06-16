@@ -760,11 +760,22 @@ class KatCompiler:
                                 e, self.script, self_ref_param_path, self.graph
                             ) from e
 
-                    LOGGER.debug(f"finished resolving self-refs for {item!r}")
+                    LOGGER.debug(f"finished resolving self-refs for {repr(item)}")
+
+            # Remove dependency edges from the graph. They are no longer needed now that
+            # we've built everything, and if left they can interfere merging of syntax
+            # graphs in the model.
+            self.graph.remove_edges_from(
+                [
+                    (u, v)
+                    for u, v, edgetype in self.graph.edges(data="type")
+                    if edgetype == KatEdgeType.DEPENDENCY
+                ]
+            )
 
             value = model
         else:
-            raise RuntimeError(f"don't know how to compile parameter '{nodetype}'")
+            raise RuntimeError(f"don't know how to compile parameter {repr(nodetype)}")
 
         # Detect kwargs.
         if "key_token" in data:

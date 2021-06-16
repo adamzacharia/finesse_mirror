@@ -80,6 +80,9 @@ class KatGraph(nx.DiGraph):
 
         LOGGER.debug(f"merging {repr(other)} into {repr(self)}")
 
+        if not other.is_tree():
+            raise RuntimeError("cannot merge syntax graph containing cycles")
+
         def _merge_branch(root, renames=None):
             if renames is None:
                 renames = {}
