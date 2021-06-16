@@ -41,6 +41,20 @@ from .util import scriptsorted, merge_attributes
 LOGGER = logging.getLogger(__name__)
 
 
+def _first_token(node_data):
+    """Get the first occurring token in `node_data`.
+
+    This is usually `node_data["token"]` but for e.g. grouped expressions it is the
+    first "(" in `node_data["extra_tokens"]`.
+    """
+    tokens = []
+    if token := node_data.get("token"):
+        tokens.append(token)
+    if extras := node_data.get("extra_tokens"):
+        tokens.extend(extras)
+    return next(iter(scriptsorted(tokens)))
+
+
 class ElementContainer:
     """Container for top level model elements, used by the generator."""
 
@@ -919,7 +933,7 @@ class KatUnbuilder:
             if name in ref_args:
                 # Fill conforming to original style.
                 node, data = ref_args[name]
-                delim_args["last_token"] = data["token"]
+                delim_args["until_token"] = _first_token(data)
                 delim_args["ref_extras"] = ref_extras
                 ref_node = node
 
@@ -939,7 +953,7 @@ class KatUnbuilder:
             if name in ref_kwargs:
                 # Fill conforming to original style.
                 node, data = ref_kwargs[name]
-                delim_args["last_token"] = data["token"]
+                delim_args["until_token"] = _first_token(data)
                 delim_args["ref_extras"] = ref_extras
                 ref_node = node
 
@@ -978,14 +992,14 @@ class KatUnbuilder:
         )
         self.graph.add_edge(argument_path, path, type=KatEdgeType.ARGUMENT, order=order)
 
-    def _handle_script_arg_extras(self, order, last_token=None, ref_extras=None):
+    def _handle_script_arg_extras(self, order, until_token=None, ref_extras=None):
         """Yield element style extras, ensuring at least one delimiter is present,
         creating it if necessary."""
         has_delimiter = False
 
-        if last_token and ref_extras:
+        if until_token and ref_extras:
             for extra in self._maybe_reuse_extras(
-                ref_extras, predicate=lambda extra: extra.start < last_token.start
+                ref_extras, predicate=lambda extra: extra.start < until_token.start
             ):
                 if extra.type == "NEWLINE":
                     has_delimiter = True
@@ -997,14 +1011,14 @@ class KatUnbuilder:
         if order > 0 and not has_delimiter:
             yield self._use_token(self._newline_token())
 
-    def _handle_element_arg_extras(self, order, last_token=None, ref_extras=None):
+    def _handle_element_arg_extras(self, order, until_token=None, ref_extras=None):
         """Yield element style extras, ensuring at least one delimiter is present,
         creating it if necessary."""
         has_delimiter = False
 
-        if last_token and ref_extras:
+        if until_token and ref_extras:
             for extra in self._maybe_reuse_extras(
-                ref_extras, predicate=lambda extra: extra.start < last_token.start
+                ref_extras, predicate=lambda extra: extra.start < until_token.start
             ):
                 if extra.type == "WHITESPACE":
                     has_delimiter = True
@@ -1017,14 +1031,14 @@ class KatUnbuilder:
         if not has_delimiter:
             yield self._use_token(self._space_token())
 
-    def _handle_functional_arg_extras(self, order, last_token=None, ref_extras=None):
+    def _handle_functional_arg_extras(self, order, until_token=None, ref_extras=None):
         """Yield functional style extras, ensuring at least one delimiter is present,
         creating it if necessary."""
         has_delimiter = False
 
-        if last_token and ref_extras:
+        if until_token and ref_extras:
             for extra in self._maybe_reuse_extras(
-                ref_extras, predicate=lambda extra: extra.start < last_token.start
+                ref_extras, predicate=lambda extra: extra.start < until_token.start
             ):
                 if extra.type == "COMMA":
                     has_delimiter = True
