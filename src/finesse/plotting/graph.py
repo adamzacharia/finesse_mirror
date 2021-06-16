@@ -27,6 +27,7 @@ def plot_nx_graph(
     node_attrs=False,
     edge_attrs=False,
     node_color_key=None,
+    edge_color_key=None,
     label_font_size=12,
     attr_font_size=6,
     edge_font_size=6,
@@ -43,23 +44,30 @@ def plot_nx_graph(
         The layout type to use. Any layout algorithm provided by
         :mod:`networkx.drawing.layout` is supported.
 
-    node_labels : :py:class:`bool`, optional
+    node_labels : :class:`bool`, optional
         Show node names; defaults to True.
 
-    node_attrs : :py:class:`bool` or :py:class:`list`, optional
+    node_attrs : :class:`bool` or :class:`list`, optional
         Show node data. This can be `True`, in which case all node data is shown, or a
         list, in which case only the specified keys are shown. Defaults to `True`.
 
-    edge_attrs : :py:class:`bool` or :py:class:`list`, optional
-        Show edge data. This can be `True`, in which case all edge data is shown, or a list, in
-        which case only the specified keys are shown. Defaults to `True`.
+    edge_attrs : :class:`bool` or :class:`list`, optional
+        Show edge data. This can be `True`, in which case all edge data is shown, or a
+        list, in which case only the specified keys are shown. Defaults to `True`.
 
     node_color_key : callable, optional
-        Key function accepting a node and a node attribute dict and returning a group. Each group is
-        assigned a unique color. If not specified, nodes are not colored.
+        Key function accepting a node and its attribute :class:`dict` and returning a
+        group. Each group is assigned a unique color. If not specified, nodes are not
+        colored.
 
-    label_font_size, attr_font_size, edge_font_size : :py:class:`int`, optional
-        Font size for node labels, attributes and edges. Defaults to 12, 6 and 6, respectively.
+    edge_color_key : callable, optional
+        Key function accepting an edge (u, v) and its attribute :class:`dict` and
+        returning a group. Each group is assigned a unique color. If not specified,
+        edges are not colored.
+
+    label_font_size, attr_font_size, edge_font_size : :class:`int`, optional
+        Font size for node labels, attributes and edges. Defaults to 12, 6 and 6,
+        respectively.
 
     Other Parameters
     ----------------
@@ -88,6 +96,20 @@ def plot_nx_graph(
         kwargs["node_color"] = [
             group_colors[node_color_key(node, data)]
             for node, data in network.nodes(data=True)
+        ]
+
+    if edge_color_key is not None:
+        if "edge_color" in kwargs:
+            raise ValueError(
+                "cannot specify both 'edge_color' and 'edge_color_key' arguments"
+            )
+
+        # Assign edge colors.
+        cycler = iter(plt.rcParams["axes.prop_cycle"].by_key()["color"])
+        group_colors = defaultdict(lambda: next(cycler))
+        kwargs["edge_color"] = [
+            group_colors[edge_color_key((u, v), data)]
+            for u, v, data in network.edges(data=True)
         ]
 
     layouts = graph_layouts()
