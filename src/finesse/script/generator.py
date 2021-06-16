@@ -444,7 +444,14 @@ class KatUnbuilder:
 
     @_do_fill.register(ParameterRef)
     def _(self, reference, path, ref_node=None):
-        value = f"&{reference.name}"
+        if reference.parameter.is_default_for_owner:
+            # We can generate without the ".value" part.
+            param = reference.owner.name
+        else:
+            param = reference.name
+
+        value = f"&{param}"
+
         return {
             "token": self._maybe_reuse_value(
                 value, self._name_token, ref_node=ref_node
