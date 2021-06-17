@@ -6,6 +6,7 @@ adapters.
 
 import abc
 import logging
+import inspect
 from collections import ChainMap
 from .. import components, detectors, locks, symbols
 from ..model import Model
@@ -60,31 +61,15 @@ class _LambdaGetterProxy(GetterProxy):
         return {"value": DumpParameter("value", model.lambda0)}
 
 
-def _set_lambda0(model, lambda0):
-    """Reference wavelength.
-
-    Parameters
-    ----------
-    lambda0 : float
-        The reference wavelength.
-    """
-    model.lambda0 = lambda0
-
-
 class _ModesGetterProxy(GetterProxy):
     def __call__(self, model):
-        modes = model.modes_setting
-
-        # Filter out empty values.
+        parameters = inspect.signature(model.modes).parameters
         modes = {
-            key: DumpParameter(key, value)
-            for key, value in modes.items()
-            if value is not None
+            key: DumpParameter(
+                key, value, default=parameters[key].default, kind=parameters[key].kind
+            )
+            for key, value in model.modes_setting.items()
         }
-
-        if not modes:
-            # Don't dump the modes command.
-            return
 
         return modes
 
@@ -115,21 +100,39 @@ class _TEMGetterProxy(GetterProxy):
         """(args, kwargs) tuples for each defined TEM mode."""
         tems = []
 
+        parameters = inspect.signature(components.Laser.tem).parameters
+
         for laser in model.get_elements_of_type(components.Laser):
             for (n, m), (factor, phase) in laser.non_default_power_coeffs.items():
                 tems.append(
                     {
                         "laser": DumpParameter("laser", laser),
-                        "n": DumpParameter("n", n),
-                        "m": DumpParameter("m", m),
-                        "factor": DumpParameter("factor", factor),
-                        "phase": DumpParameter("phase", phase),
+                        "n": DumpParameter(
+                            "n",
+                            n,
+                            default=parameters["n"].default,
+                            kind=parameters["n"].kind,
+                        ),
+                        "m": DumpParameter(
+                            "m",
+                            m,
+                            default=parameters["m"].default,
+                            kind=parameters["m"].kind,
+                        ),
+                        "factor": DumpParameter(
+                            "factor",
+                            factor,
+                            default=parameters["factor"].default,
+                            kind=parameters["factor"].kind,
+                        ),
+                        "phase": DumpParameter(
+                            "phase",
+                            phase,
+                            default=parameters["phase"].default,
+                            kind=parameters["phase"].kind,
+                        ),
                     }
                 )
-
-        if not tems:
-            # Don't generate anything.
-            return
 
         return tems
 
@@ -586,7 +589,11 @@ class KatSpec(BaseSpec):
         ),
         (
             "lambda",
-            {"setter": _set_lambda0, "getter": _LambdaGetterProxy(), "singular": True},
+            {
+                "setter": Model.lambda0.fset,
+                "getter": _LambdaGetterProxy(),
+                "singular": True,
+            },
         ),
         (
             "modes",

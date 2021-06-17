@@ -1,5 +1,4 @@
 import pytest
-from finesse.script import unparse
 from finesse.components.laser import Laser
 
 
@@ -9,31 +8,90 @@ def laser_model(model):
     return model
 
 
-def test_tem_default(laser_model):
-    """No tem() command printed when only default is set."""
-    script = unparse(laser_model)
-    temlines = filter(lambda line: line.startswith("tem("), script.splitlines())
-    assert not list(temlines)
-
-
 @pytest.mark.parametrize(
-    "tems",
+    "kwargs,keyword_defaults,prefer_keywords,expected",
     (
-        # n,m,factor,phase
-        ((0, 0, 0, 0),),
-        ((0, 0, 0, 0), (1, 0, 1, 0)),
-        ((1, 0, 0.5, 45), (0, 1, 0.5, 90)),
+        ## No TEM commands.
+        (None, False, False, ""),
+        (None, False, True, ""),
+        (None, True, False, ""),
+        (None, True, True, ""),
+        ## Non-empty commands.
+        # No phase.
+        ({"n": 0, "m": 0, "factor": 0}, False, False, "tem(l1, 0, 0, 0)"),
+        (
+            {"n": 0, "m": 0, "factor": 0},
+            False,
+            True,
+            "tem(laser=l1, n=0, m=0, factor=0)",
+        ),
+        ({"n": 0, "m": 0, "factor": 0}, True, False, "tem(l1, 0, 0, 0, 0.0)"),
+        (
+            {"n": 0, "m": 0, "factor": 0},
+            True,
+            True,
+            "tem(laser=l1, n=0, m=0, factor=0, phase=0.0)",
+        ),
+        # Phase set to default.
+        ({"n": 0, "m": 0, "factor": 0, "phase": 0.0}, False, False, "tem(l1, 0, 0, 0)"),
+        (
+            {"n": 0, "m": 0, "factor": 0, "phase": 0.0},
+            False,
+            True,
+            "tem(laser=l1, n=0, m=0, factor=0)",
+        ),
+        (
+            {"n": 0, "m": 0, "factor": 0, "phase": 0.0},
+            True,
+            False,
+            "tem(l1, 0, 0, 0, 0.0)",
+        ),
+        (
+            {"n": 0, "m": 0, "factor": 0, "phase": 0.0},
+            True,
+            True,
+            "tem(laser=l1, n=0, m=0, factor=0, phase=0.0)",
+        ),
+        # Phase not set to default.
+        (
+            {"n": 0, "m": 0, "factor": 0, "phase": 45},
+            False,
+            False,
+            "tem(l1, 0, 0, 0, 45)",
+        ),
+        (
+            {"n": 0, "m": 0, "factor": 0, "phase": 45},
+            False,
+            True,
+            "tem(laser=l1, n=0, m=0, factor=0, phase=45)",
+        ),
+        (
+            {"n": 0, "m": 0, "factor": 0, "phase": 45},
+            True,
+            False,
+            "tem(l1, 0, 0, 0, 45)",
+        ),
+        (
+            {"n": 0, "m": 0, "factor": 0, "phase": 45},
+            True,
+            True,
+            "tem(laser=l1, n=0, m=0, factor=0, phase=45)",
+        ),
     ),
 )
-def test_tem(laser_model, tems):
-    expected_script = []
-    for n, m, factor, phase in tems:
-        laser_model.l1.tem(n, m, factor, phase)
-        expected_script.append(
-            f"tem(laser=l1, n={n}, m={m}, factor={factor}, phase={phase})"
-        )
+def test_tem(
+    model, unparse_command, kwargs, keyword_defaults, prefer_keywords, expected
+):
+    model.add(Laser("l1"))
 
-    script = unparse(laser_model)
-    temlines = filter(lambda line: line.startswith("tem("), script.splitlines())
+    if kwargs:
+        model.l1.tem(**kwargs)
 
-    assert set(temlines) == set(expected_script)
+    script = unparse_command(
+        model,
+        "tem",
+        multi=True,
+        keyword_defaults=keyword_defaults,
+        prefer_keywords=prefer_keywords,
+    )
+    assert script == expected

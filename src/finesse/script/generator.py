@@ -200,11 +200,12 @@ class KatUnbuilder:
         self.position = KatCoordinate(1, 1)
 
         # Fill the graph.
-        self._fill(item, ROOT_NODE_NAME, ref_node=ref_node)
-
-        # Generate KatScript from the graph.
-        unfiller = KatUnfiller()
-        unfiller.unfill_file(fobj, ROOT_NODE_NAME, self.graph)
+        if self._fill(item, ROOT_NODE_NAME, ref_node=ref_node):
+            # Generate KatScript from the graph.
+            unfiller = KatUnfiller()
+            unfiller.unfill_file(fobj, ROOT_NODE_NAME, self.graph)
+        else:
+            LOGGER.debug(f"no script generated for {repr(item)}")
 
     @property
     def position(self):
@@ -415,7 +416,14 @@ class KatUnbuilder:
     @_do_fill.register(CommandContainer)
     def _(self, proxy, path, ref_node=None):
         """Command definitions."""
-        return self._fill_function(proxy.adapter, proxy.params, path, ref_node=ref_node)
+        adapter = proxy.adapter
+        params = proxy.params
+
+        if not params:
+            # Adapter indicated not to dump this element.
+            return
+
+        return self._fill_function(adapter, params, path, ref_node=ref_node)
 
     @_do_fill.register(Action)
     def _(self, action, path, ref_node=None):
