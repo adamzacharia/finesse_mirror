@@ -163,12 +163,19 @@ class KatUnbuilder:
             `ref_node` is assumed to be the graph root. If the graph does not contain
             a root node, a :class:`ValueError` is raised.
 
+        function_defaults : :class:`bool`, optional
+            Generate default commands and actions even if they are set to their default
+            values and would therefore generate Finesse objects in the same state when
+            later parsed. If `ref_graph` is specified and a command or action is present
+            as a node, however, it is generated regardless of whether its value is the
+            default or not. Defaults to `False`.
+
         defaults : :class:`bool`, optional
-            Generate default commands and keyword arguments even if they are set to
-            their default values and would therefore generate Finesse objects in the
-            same state when later parsed. If `ref_graph` is specified and a command or
-            keyword argument is present as a node, however, it is generated regardless
-            of whether its value is the default or not. Defaults to `False`.
+            Generate default commands, actions and keyword arguments even if they are
+            set to their default values and would therefore generate Finesse objects in
+            the same state when later parsed. If `ref_graph` is specified and a command
+            or keyword argument is present as a node, however, it is generated
+            regardless of whether its value is the default or not. Defaults to `False`.
 
         prefer_keywords : :class:`bool`, optional
             Prefer generating keyword arguments over positional arguments, where
@@ -420,6 +427,7 @@ class KatUnbuilder:
         adapter = proxy.adapter
         params = proxy.params
 
+        LOGGER.debug(f"{params=}, {adapter=}")
         if not params:
             # Adapter indicated not to dump this element.
             return
@@ -430,8 +438,11 @@ class KatUnbuilder:
     def _(self, action, path, ref_node=None):
         adapter = self.spec.adapter_by_setter(type(action))
         params = adapter.get(action)
+
         if not params:
+            # Adapter indicated not to dump this element.
             return
+
         return self._fill_function(adapter, params, path, ref_node=ref_node)
 
     @_do_fill.register(DumpParameter)
@@ -744,6 +755,19 @@ class KatUnbuilder:
         return KatToken(0, 0, len(value), "NEWLINE", value)
 
     def _fill_function(self, adapter, arguments, path, **kwargs):
+        # Ignore default values unless they were explicitly defined in the reference.
+        if (
+            not self.function_defaults
+            # and arg not in ref_kwargs
+            and all(dump_param.is_default for dump_param in arguments.values())
+        ):
+            LOGGER.debug(
+                f"ignoring function {repr(adapter.full_name)} as its parameters are "
+                f"set to their default values (set `function_defaults` to change this "
+                f"behaviour)"
+            )
+            return
+
         extra_tokens = []
         token = self._use_token(self._name_token(adapter.full_name))
         extra_tokens.append(self._use_token(self._literal_token("(")))

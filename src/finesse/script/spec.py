@@ -64,12 +64,26 @@ class _LambdaGetterProxy(GetterProxy):
 class _ModesGetterProxy(GetterProxy):
     def __call__(self, model):
         parameters = inspect.signature(model.modes).parameters
-        modes = {
-            key: DumpParameter(
+
+        # The `modes` parameter default may be considered either `None` (Python API) or
+        # `"off"` (KatScript). We handle this via a special dump parameter.
+        class ModesDumpParameter(DumpParameter):
+            @property
+            def is_default(self):
+                if super().is_default:
+                    return True
+
+                try:
+                    return self.value.casefold() == "off"
+                except AttributeError:
+                    return False
+
+        modes = {}
+        for key, value in model.modes_setting.items():
+            dump_cls = ModesDumpParameter if key == "modes" else DumpParameter
+            modes[key] = dump_cls(
                 key, value, default=parameters[key].default, kind=parameters[key].kind
             )
-            for key, value in model.modes_setting.items()
-        }
 
         return modes
 

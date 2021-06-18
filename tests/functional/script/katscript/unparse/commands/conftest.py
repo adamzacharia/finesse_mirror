@@ -17,6 +17,12 @@ def unparse_command(spec):
         adapter = spec.commands[command]
         params = adapter.get(container)
 
+        import logging
+
+        logging.getLogger(__name__).info(
+            f"{params=}, {container=}, {container.modes_setting=}"
+        )
+
         if params and multi:
             # Extract the first item in `params`.
             assert isinstance(params, list)

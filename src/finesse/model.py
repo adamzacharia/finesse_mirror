@@ -767,27 +767,20 @@ class Model:
                     e.params = params
                 raise e
 
-        clear_modes_setting = False
         if modes is None:  # maxtem
             if maxtem is None:
                 self.switch_off_homs()
-                clear_modes_setting = True
-            elif isinstance(maxtem, str):  # identifier
-                if maxtem.casefold() == "off":
-                    self.switch_off_homs()
-                    clear_modes_setting = True
             else:
                 self.__homs = do_make_modes(maxtem=maxtem)
 
         elif isinstance(modes, str):  # identifier
             if modes.casefold() == "off":
                 self.switch_off_homs()
-                clear_modes_setting = True
             else:
                 if maxtem is None:
                     raise ValueError(
-                        "Argument maxtem must be specified for "
-                        f"modes argument of {modes}"
+                        f"Argument maxtem must be specified for modes argument of "
+                        f"{modes}"
                     )
 
                 self.__homs = do_make_modes(modes, maxtem)
@@ -801,13 +794,10 @@ class Model:
             self.remove_modes(remove)
 
         # remember the modes setting for use in the unparser
-        if clear_modes_setting:
-            self.__mode_setting.clear()
-        else:
-            self.__mode_setting["modes"] = modes
-            self.__mode_setting["maxtem"] = maxtem
-            self.__mode_setting["include"] = include
-            self.__mode_setting["remove"] = remove
+        self.__mode_setting["modes"] = modes
+        self.__mode_setting["maxtem"] = maxtem
+        self.__mode_setting["include"] = include
+        self.__mode_setting["remove"] = remove
 
     @locked_when_built
     def add_all_ad(self, node, f=0):

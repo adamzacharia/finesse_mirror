@@ -6,11 +6,10 @@ import pytest
     (
         ## modes only
         # string
-        # FIXME: these should generate modes(off) when defaults=True
         ({"modes": "off"}, False, False, ""),
         ({"modes": "off"}, False, True, ""),
-        ({"modes": "off"}, True, False, ""),
-        ({"modes": "off"}, True, True, ""),
+        ({"modes": "off"}, True, False, "modes(off, none, none, none)"),
+        ({"modes": "off"}, True, True, "modes(modes=off)"),
         # array
         ({"modes": [[0, 1], [1, 0]]}, False, False, "modes([[0, 1], [1, 0]])"),
         ({"modes": [[0, 1], [1, 0]]}, False, True, "modes(modes=[[0, 1], [1, 0]])"),
