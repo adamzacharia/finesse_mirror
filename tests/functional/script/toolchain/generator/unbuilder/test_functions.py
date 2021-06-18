@@ -78,7 +78,7 @@ def spec(spec, fake_command_setter, fake_command_getter, fake_element_cls):
 
 
 @pytest.mark.parametrize(
-    "args,kwargs,defaults,prefer_keywords,expected",
+    "args,kwargs,keyword_defaults,prefer_keywords,expected",
     (
         # No optional arguments.
         ([None], {}, False, False, "none"),
@@ -115,7 +115,7 @@ def test_function(
     fake_command_datastore,
     args,
     kwargs,
-    defaults,
+    keyword_defaults,
     prefer_keywords,
     expected,
 ):
@@ -126,13 +126,13 @@ def test_function(
     params = adapter.get(fake_command_datastore)
     script = unbuilder.unbuild(
         CommandContainer(adapter, params),
-        defaults=defaults,
+        keyword_defaults=keyword_defaults,
         prefer_keywords=prefer_keywords,
     )
     assert script == f"fake_command({expected})"
 
 
-@pytest.mark.parametrize("defaults", (True, False))
+@pytest.mark.parametrize("keyword_defaults", (True, False))
 @pytest.mark.parametrize(
     "function,expected",
     (
@@ -142,10 +142,11 @@ def test_function(
     ),
 )
 def test_expression_function(
-    unbuilder, fake_element_cls, model, function, expected, defaults
+    unbuilder, fake_element_cls, model, function, expected, keyword_defaults
 ):
     script = unbuilder.unbuild(
-        ElementContainer(fake_element_cls("myel1", a=function)), defaults=defaults,
+        ElementContainer(fake_element_cls("myel1", a=function)),
+        keyword_defaults=keyword_defaults,
     )
-    defaults = " b=none" if defaults else ""
+    defaults = " b=none" if keyword_defaults else ""
     assert script == f"fake_element myel1 a={expected}{defaults}"

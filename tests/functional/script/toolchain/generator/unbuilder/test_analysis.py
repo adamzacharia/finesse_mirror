@@ -30,7 +30,7 @@ def spec(spec, fake_analysis_cls):
 
 
 @pytest.mark.parametrize(
-    "args,kwargs,defaults,prefer_keywords,expected",
+    "args,kwargs,keyword_defaults,prefer_keywords,expected",
     (
         # No optional arguments.
         ([None], {}, False, False, "none"),
@@ -67,13 +67,13 @@ def test_analysis(
     model,
     args,
     kwargs,
-    defaults,
+    keyword_defaults,
     prefer_keywords,
     expected,
 ):
     script = unbuilder.unbuild(
         fake_analysis_cls(*args, **kwargs),
-        defaults=defaults,
+        keyword_defaults=keyword_defaults,
         prefer_keywords=prefer_keywords,
     )
     assert script == f"fake_analysis({expected})"

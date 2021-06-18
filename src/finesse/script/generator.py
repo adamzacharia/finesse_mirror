@@ -137,7 +137,7 @@ class KatUnbuilder:
         item,
         ref_graph=None,
         ref_node=None,
-        defaults=False,
+        keyword_defaults=False,
         prefer_keywords=True,
     ):
         """Generate KatScript for `item` and write to `fobj`.
@@ -170,12 +170,12 @@ class KatUnbuilder:
             as a node, however, it is generated regardless of whether its value is the
             default or not. Defaults to `False`.
 
-        defaults : :class:`bool`, optional
-            Generate default commands, actions and keyword arguments even if they are
-            set to their default values and would therefore generate Finesse objects in
-            the same state when later parsed. If `ref_graph` is specified and a command
-            or keyword argument is present as a node, however, it is generated
-            regardless of whether its value is the default or not. Defaults to `False`.
+        keyword_defaults : :class:`bool`, optional
+            Generate default keyword arguments even if they are set to their default
+            values and would therefore generate Finesse objects in the same state when
+            later parsed. If `ref_graph` is specified and a keyword argument is present
+            as a node, however, it is generated regardless of whether its value is the
+            default or not. Defaults to `False`.
 
         prefer_keywords : :class:`bool`, optional
             Prefer generating keyword arguments over positional arguments, where
@@ -203,7 +203,7 @@ class KatUnbuilder:
 
         self.graph = KatGraph()
         self.ref_graph = ref_graph
-        self.defaults = defaults
+        self.keyword_defaults = keyword_defaults
         self.prefer_keywords = prefer_keywords
         self.position = KatCoordinate(1, 1)
 
@@ -889,13 +889,14 @@ class KatUnbuilder:
                 # Ignore default values unless they were explicitly defined in the
                 # reference.
                 if (
-                    not self.defaults
+                    not self.keyword_defaults
                     and arg not in ref_kwargs
                     and dump_param.is_default
                 ):
                     LOGGER.debug(
                         f"ignoring keyword-only argument {repr(arg)} as it is set to "
-                        f"its default value (set `defaults` to change this behaviour)"
+                        f"its default value (set `keyword_defaults` to change this "
+                        f"behaviour)"
                     )
                     continue
 
@@ -909,10 +910,11 @@ class KatUnbuilder:
                 elif arg in ref_kwargs:
                     keyword = True
                 else:
-                    if not self.defaults and dump_param.is_default:
+                    if not self.keyword_defaults and dump_param.is_default:
                         LOGGER.debug(
                             f"ignoring argument {repr(arg)} as it is set to its "
-                            f"default value (set `defaults` to change this behaviour)"
+                            f"default value (set `keyword_defaults` to change this "
+                            f"behaviour)"
                         )
                         continue
 

@@ -2,7 +2,7 @@ import pytest
 
 
 @pytest.mark.parametrize(
-    "kwargs,defaults,prefer_keywords,expected",
+    "kwargs,keyword_defaults,prefer_keywords,expected",
     (
         ## modes only
         # string
@@ -48,9 +48,14 @@ import pytest
         ),
     ),
 )
-def test_modes(model, unparse_command, kwargs, defaults, prefer_keywords, expected):
+def test_modes(
+    model, unparse_command, kwargs, keyword_defaults, prefer_keywords, expected
+):
     model.modes(**kwargs)
     script = unparse_command(
-        model, "modes", defaults=defaults, prefer_keywords=prefer_keywords,
+        model,
+        "modes",
+        keyword_defaults=keyword_defaults,
+        prefer_keywords=prefer_keywords,
     )
     assert script == expected

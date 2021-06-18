@@ -9,7 +9,7 @@ def laser_model(model):
 
 
 @pytest.mark.parametrize(
-    "kwargs,defaults,prefer_keywords,expected",
+    "kwargs,keyword_defaults,prefer_keywords,expected",
     (
         ## No TEM commands.
         (None, False, False, ""),
@@ -79,13 +79,19 @@ def laser_model(model):
         ),
     ),
 )
-def test_tem(model, unparse_command, kwargs, defaults, prefer_keywords, expected):
+def test_tem(
+    model, unparse_command, kwargs, keyword_defaults, prefer_keywords, expected
+):
     model.add(Laser("l1"))
 
     if kwargs:
         model.l1.tem(**kwargs)
 
     script = unparse_command(
-        model, "tem", multi=True, defaults=defaults, prefer_keywords=prefer_keywords,
+        model,
+        "tem",
+        multi=True,
+        keyword_defaults=keyword_defaults,
+        prefer_keywords=prefer_keywords,
     )
     assert script == expected
