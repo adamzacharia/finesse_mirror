@@ -21,7 +21,7 @@ pdtypexfail = pytest.mark.xfail(
 
 
 @pytest.mark.parametrize(
-    "name,args,kwargs,keyword_defaults,prefer_keywords,expected",
+    "name,args,kwargs,defaults,prefer_keywords,expected",
     (
         # Optional arguments as positional (note: pdtype is keyword-only).
         ("pd1", ["m1.p1.i"], {}, False, False, "power_detector_dc pd1 m1.p1.i"),
@@ -171,7 +171,7 @@ pdtypexfail = pytest.mark.xfail(
     ),
 )
 def test_power_detector(
-    detector_model, name, args, kwargs, keyword_defaults, prefer_keywords, expected
+    detector_model, name, args, kwargs, defaults, prefer_keywords, expected
 ):
     if "node" in kwargs:
         kwargs["node"] = detector_model.reduce_get_attr(kwargs["node"])
@@ -184,7 +184,7 @@ def test_power_detector(
     # The detector needs wrapped in a :class:`.ElementContainer` to make it unparse.
     script = unparse(
         ElementContainer(getattr(detector_model, name)),
-        keyword_defaults=keyword_defaults,
+        defaults=defaults,
         prefer_keywords=prefer_keywords,
     )
     assert script == expected

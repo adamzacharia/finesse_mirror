@@ -2,11 +2,11 @@ import pytest
 
 
 @pytest.mark.parametrize(
-    "kwargs,keyword_defaults,prefer_keywords,expected",
+    "kwargs,defaults,prefer_keywords,expected",
     (
         ## modes only
         # string
-        # FIXME: these should generate modes(off) when keyword_defaults=True
+        # FIXME: these should generate modes(off) when defaults=True
         ({"modes": "off"}, False, False, ""),
         ({"modes": "off"}, False, True, ""),
         ({"modes": "off"}, True, False, ""),
@@ -49,14 +49,9 @@ import pytest
         ),
     ),
 )
-def test_modes(
-    model, unparse_command, kwargs, keyword_defaults, prefer_keywords, expected
-):
+def test_modes(model, unparse_command, kwargs, defaults, prefer_keywords, expected):
     model.modes(**kwargs)
     script = unparse_command(
-        model,
-        "modes",
-        keyword_defaults=keyword_defaults,
-        prefer_keywords=prefer_keywords,
+        model, "modes", defaults=defaults, prefer_keywords=prefer_keywords,
     )
     assert script == expected

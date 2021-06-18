@@ -12,9 +12,9 @@ def spec(spec, fake_element_cls):
 
 
 @pytest.mark.parametrize(
-    "args,kwargs,keyword_defaults,expected",
+    "args,kwargs,defaults,expected",
     (
-        # expected/expected_with_defaults are for when keyword_defaults is False/True.
+        # expected/expected_with_defaults are for when defaults is False/True.
         ([], {}, False, ""),
         ([], {}, True, "a=none b=none"),
         ([None], {}, False, ""),
@@ -39,12 +39,9 @@ def spec(spec, fake_element_cls):
         ([], {"a": 1.0, "b": 2.0}, True, "a=1.0 b=2.0"),
     ),
 )
-def test_element(
-    unbuilder, fake_element_cls, model, args, kwargs, keyword_defaults, expected
-):
+def test_element(unbuilder, fake_element_cls, model, args, kwargs, defaults, expected):
     script = unbuilder.unbuild(
-        ElementContainer(fake_element_cls("myel", *args, **kwargs)),
-        keyword_defaults=keyword_defaults,
+        ElementContainer(fake_element_cls("myel", *args, **kwargs)), defaults=defaults,
     )
     assert script == f"fake_element myel {expected}".rstrip()
 

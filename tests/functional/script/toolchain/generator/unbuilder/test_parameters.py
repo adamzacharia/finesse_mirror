@@ -15,7 +15,7 @@ def spec(spec, fake_element_pos_kw_only_param_cls):
 
 
 @pytest.mark.parametrize(
-    "args,kwargs,keyword_defaults,prefer_keywords,expected",
+    "args,kwargs,defaults,prefer_keywords,expected",
     (
         # NOTE: fake_element_pos_kw_only_param_cls takes a as positional-only, b as
         # either, and c as keyword-only; b and c default to None.
@@ -53,13 +53,13 @@ def test_parameters(
     fake_element_pos_kw_only_param_cls,
     args,
     kwargs,
-    keyword_defaults,
+    defaults,
     prefer_keywords,
     expected,
 ):
     script = unbuilder.unbuild(
         ElementContainer(fake_element_pos_kw_only_param_cls("myel", *args, **kwargs)),
-        keyword_defaults=keyword_defaults,
+        defaults=defaults,
         prefer_keywords=prefer_keywords,
     )
     assert script == f"fake_element myel {expected}"

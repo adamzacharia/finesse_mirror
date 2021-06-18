@@ -42,7 +42,7 @@ def test_modulator(model, name, f, midx, order, mod_type, phase, positive_only):
     )
 
     # The modulator needs wrapped in a :class:`.ElementContainer` to make it unparse.
-    script = unparse(ElementContainer(getattr(model, name)), keyword_defaults=True)
+    script = unparse(ElementContainer(getattr(model, name)), defaults=True)
     expected = (
         f"modulator {name} f={f} midx={midx} order={order} "
         f"mod_type={unparse(mod_type)} phase={phase} "
