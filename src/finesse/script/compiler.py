@@ -523,12 +523,18 @@ class KatCompiler:
                 raise KatCycleError(self.script, cyclic_parameter_tokens)
 
         # Split the nodes into groups depending on whether they descend from a node with
-        # the "build_last" flag.
+        # the "last" flag.
         first_build_nodes = set(self.build_graph.nodes)
         second_build_nodes = set()
         for node in self.build_graph.nodes():
             adapter = self._directive_adapter(self.graph.nodes[node]["token"].value)
-            if not adapter.build_last or node in second_build_nodes:
+
+            try:
+                last = adapter.factory.last
+            except AttributeError:
+                last = False
+
+            if not last or node in second_build_nodes:
                 # Keep the directive in the first set.
                 continue
 
@@ -617,7 +623,7 @@ class KatCompiler:
             args = [name, *args]
 
             try:
-                value = adapter.compile(args, kwargs)
+                value = adapter.factory(*args, **kwargs)
             except Exception as e:
                 raise KatDirectiveBuildError(
                     e,
@@ -659,9 +665,9 @@ class KatCompiler:
                 adapter = self._function_adapter(data["token"].value)
                 args, kwargs = self._built_directive_params(node, model)
 
-                if hasattr(adapter, "compile"):
+                if adapter.factory is not None:
                     try:
-                        value = adapter.compile(args, kwargs)
+                        value = adapter.factory(*args, **kwargs)
                     except Exception as e:
                         raise KatDirectiveBuildError(
                             e,
@@ -695,7 +701,7 @@ class KatCompiler:
 
                 LOGGER.debug(f"applying {repr(item)} ({argument_node}) to model")
                 try:
-                    adapter.apply(model, item)
+                    adapter.setter(model, item)
                 except Exception as e:
                     raise KatDirectiveBuildError(
                         e,
@@ -939,8 +945,6 @@ class KatDirectiveBuildError(KatDirectiveError):
 
     @_rewrite.register(TypeError)
     def _(self, error, directive, script, statement_node, adapter, graph, spec):
-        data = graph.nodes[statement_node]
-
         # Replace the called Finesse Python API function name, if present, with the
         # directive name.
         msg = re.sub(r"(\<lambda\>|\w+)\(\)", f"'{directive}'", str(error))
@@ -968,10 +972,9 @@ class KatDirectiveBuildError(KatDirectiveError):
             r"takes (\d+) positional arguments but (\d+) were given", msg
         ):
             # Fix the number of arguments.
-            has_name = "name_token" in data
-            params = adapter.call_signature_positional_args(exclude_name=has_name)
+            params = adapter.setter.positional_args()
             nsub = int(matches.group(1)) - len(params)
-            assert nsub > 0
+            assert nsub >= 0
             nnew = [int(n) - nsub for n in matches.groups()]
             nmax = nnew[0]
             arg = ngettext(nnew[0], "argument", "arguments", sub=False)
@@ -988,10 +991,9 @@ class KatDirectiveBuildError(KatDirectiveError):
             r"takes from (\d+) to (\d+) positional arguments but (\d+) were given", msg,
         ):
             # Fix the number of arguments.
-            has_name = "name_token" in data
-            params = adapter.call_signature_positional_args(exclude_name=has_name)
+            params = adapter.setter.positional_args()
             nsub = int(matches.group(2)) - len(params)
-            assert nsub > 0
+            assert nsub >= 0
             nnew = [int(n) - nsub for n in matches.groups()]
             nmax = nnew[1]
 

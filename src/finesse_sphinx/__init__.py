@@ -22,19 +22,16 @@ from sphinx.util.docutils import SphinxDirective, ReferenceRole
 from sphinx.util.nodes import make_refnode, nested_parse_with_titles
 from numpydoc.docscrape_sphinx import get_doc_object
 from finesse.script.spec import KatSpec
-from finesse.script.generator import KatSyntaxUnparser
 
-__version__ = "0.8.0"
+__version__ = "0.8.1"
 
 _SPEC = KatSpec()
-_SYNTAXGEN = KatSyntaxUnparser()
-
 _lines = partial(string2lines, tab_width=4, convert_whitespace=True)
 
 
 def kat_syntax(adapter):
     """Build kat syntax string for `adapter`."""
-    return _SYNTAXGEN.syntax(adapter.short_name)
+    return adapter.documenter.syntax(_SPEC, adapter)
 
 
 class IssueRole(ReferenceRole):

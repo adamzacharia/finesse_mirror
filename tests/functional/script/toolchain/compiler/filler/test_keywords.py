@@ -3,13 +3,11 @@ from ......util import dedent_multiline
 
 
 @pytest.fixture
-def compiler(compiler):
-    element = lambda a=None, b=None, c=None, d=None: None
-    compiler.spec.register_element(
-        "fake_element", {"setter": element, "getter": element}
-    )
-    compiler.spec.keywords = {"E", "F", "G", "H"}
-    return compiler
+def spec(spec, fake_element_adapter):
+    spec.register_element(fake_element_adapter)
+    # Register some keywords.
+    spec.keywords = {"E", "F", "G", "H"}
+    return spec
 
 
 @pytest.mark.parametrize(

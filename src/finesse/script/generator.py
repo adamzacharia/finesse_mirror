@@ -32,9 +32,8 @@ from .containers import (
     KatArray,
 )
 from .tokens import LITERALS
-from .spec import KatSpec
+from .spec import KatSpec, ParameterDump
 from .graph import ROOT_NODE_NAME, KatNodeType, KatEdgeType, KatGraph
-from .adapter import DumpParameter
 from .util import scriptsorted, merge_attributes
 
 
@@ -137,6 +136,7 @@ class KatUnbuilder:
         item,
         ref_graph=None,
         ref_node=None,
+        directive_defaults=False,
         keyword_defaults=False,
         prefer_keywords=True,
     ):
@@ -163,12 +163,12 @@ class KatUnbuilder:
             `ref_node` is assumed to be the graph root. If the graph does not contain
             a root node, a :class:`ValueError` is raised.
 
-        function_defaults : :class:`bool`, optional
-            Generate default commands and actions even if they are set to their default
-            values and would therefore generate Finesse objects in the same state when
-            later parsed. If `ref_graph` is specified and a command or action is present
-            as a node, however, it is generated regardless of whether its value is the
-            default or not. Defaults to `False`.
+        directive_defaults : :class:`bool`, optional
+            Generate default elements, commands and actions even if they are set to
+            their default values and would therefore generate Finesse objects in the
+            same state when later parsed. If `ref_graph` is specified and an element,
+            command or action is present as a node, however, it is generated regardless
+            of whether its value is the default or not. Defaults to `False`.
 
         keyword_defaults : :class:`bool`, optional
             Generate default keyword arguments even if they are set to their default
@@ -203,6 +203,7 @@ class KatUnbuilder:
 
         self.graph = KatGraph()
         self.ref_graph = ref_graph
+        self.directive_defaults = directive_defaults
         self.keyword_defaults = keyword_defaults
         self.prefer_keywords = prefer_keywords
         self.position = KatCoordinate(1, 1)
@@ -445,7 +446,7 @@ class KatUnbuilder:
 
         return self._fill_function(adapter, params, path, ref_node=ref_node)
 
-    @_do_fill.register(DumpParameter)
+    @_do_fill.register(ParameterDump)
     def _(self, parameter, path, ref_node=None):
         """Dump parameters are created by :meth:`.BaseAdapter.get` and wrap the
         attributes of Finesse objects' names, values and type annotations in one object.
@@ -757,13 +758,13 @@ class KatUnbuilder:
     def _fill_function(self, adapter, arguments, path, **kwargs):
         # Ignore default values unless they were explicitly defined in the reference.
         if (
-            not self.function_defaults
+            not self.directive_defaults
             # and arg not in ref_kwargs
             and all(dump_param.is_default for dump_param in arguments.values())
         ):
             LOGGER.debug(
                 f"ignoring function {repr(adapter.full_name)} as its parameters are "
-                f"set to their default values (set `function_defaults` to change this "
+                f"set to their default values (set `directive_defaults` to change this "
                 f"behaviour)"
             )
             return
@@ -872,7 +873,7 @@ class KatUnbuilder:
     def _deal_dump_parameters(
         self, parameters, prefer_keywords, ref_args=None, ref_kwargs=None
     ):
-        """Split mapping of parameters to :class:`.DumpParameter` in `parameters` into
+        """Split mapping of parameters to :class:`.ParameterDump` in `parameters` into
         positional and keyword argument mappings depending on `prefer_keywords`."""
         positional_args = {}
         keyword_args = {}
@@ -1180,103 +1181,3 @@ class KatUntokenizer:
     def untokenize_file(self, fobj, tokens):
         for token in tokens:
             fobj.write(token.raw_value)
-
-
-class KatSyntaxUnparser:
-    """Unparser for kat script meta-language."""
-
-    def __init__(self, spec=None):
-        self.unbuilder = KatUnbuilder(spec=spec)
-
-    def syntax(self, directive, optional_as_positional=False):
-        """Get syntax for `directive`.
-
-        Parameters
-        ----------
-        directive : str
-            The directive to generate syntax for.
-
-        optional_as_positional : bool, optional
-            Show optional parameters in positional form rather than keyword form.
-            Defaults to False.
-
-        Returns
-        -------
-        str
-            The syntax for `directive`.
-
-        Raises
-        ------
-        ValueError
-            If `directive` is not recognised as a valid KatScript directive in `spec`.
-        """
-        from finesse.script.adapter import (
-            ElementAdapter,
-            CommandAdapter,
-            AnalysisAdapter,
-        )
-
-        try:
-            adapter = self.spec.directives[directive]
-        except KeyError as e:
-            raise ValueError(f"directive '{directive}' not recognised") from e
-
-        args, has_var_positional, has_var_keyword = self._arguments(
-            adapter, optional_as_positional
-        )
-
-        if isinstance(adapter, ElementAdapter):
-            if has_var_positional:
-                args.append("{arg1{ arg2{ ...}}}")
-            if has_var_keyword:
-                args.append("{kwarg1=value{ kwarg2=value{ ...}}}")
-
-            return f"{directive} {' '.join(arg for arg in args)}"
-        elif isinstance(adapter, (CommandAdapter, AnalysisAdapter)):
-            if has_var_positional:
-                args.append("{arg1{, arg2{, ...}}}")
-            if has_var_keyword:
-                args.append("{kwarg1=value{, kwarg2=value{, ...}}}")
-
-            return f"{directive}({', '.join(arg for arg in args)})"
-        else:
-            raise ValueError(f"unrecognised adapter type '{type(adapter)}'")
-
-    def _arguments(self, adapter, optional_as_positional):
-        args = []
-        has_var_positional = False
-        has_var_keyword = False
-
-        for arg, parameter in adapter.call_signature().parameters.items():
-            if parameter.kind == SigParameter.VAR_POSITIONAL:
-                # This is the *args variable argument.
-                has_var_positional = True
-            elif parameter.kind == SigParameter.VAR_KEYWORD:
-                # This is the **kwargs variable argument.
-                has_var_keyword = True
-            else:
-                # Generate real kat script for the default value.
-                pos_value = arg
-
-                if parameter.default is parameter.empty:
-                    # The parameter does not have a default.
-                    key_value = arg
-                else:
-                    default = self.unbuilder.unbuild(parameter.default)
-                    key_value = f"{arg}={default}"
-
-                if parameter.kind == SigParameter.POSITIONAL_ONLY:
-                    args.append(pos_value)
-                elif parameter.kind == SigParameter.KEYWORD_ONLY:
-                    args.append(key_value)
-                else:
-                    if optional_as_positional:
-                        args.append(pos_value)
-                    else:
-                        args.append(key_value)
-
-        return args, has_var_positional, has_var_keyword
-
-    @property
-    def spec(self):
-        return self.unbuilder.spec

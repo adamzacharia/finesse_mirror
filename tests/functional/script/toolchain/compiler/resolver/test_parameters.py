@@ -3,18 +3,11 @@ from ......util import dedent_multiline
 
 
 @pytest.fixture
-def compiler(compiler):
-    element = lambda a=None, b=None, c=None, d=None: None
-    compiler.spec.register_element(
-        "fake_element1", {"setter": element, "getter": element}
-    )
-    compiler.spec.register_element(
-        "fake_element2", {"setter": element, "getter": element}
-    )
-    compiler.spec.constants = {"A": 1, "B": "2", "C": object, "D": lambda: "hi"}
-    compiler.spec.keywords = {"E", "F", "G", "H"}
-
-    return compiler
+def spec(spec, fake_element_adapter):
+    spec.register_element(fake_element_adapter)
+    spec.constants = {"A": 1, "B": "2", "C": object, "D": lambda: "hi"}
+    spec.keywords = {"E", "F", "G", "H"}
+    return spec
 
 
 @pytest.mark.parametrize(
@@ -23,8 +16,8 @@ def compiler(compiler):
         pytest.param(
             dedent_multiline(
                 """
-                fake_element1 myelement1
-                fake_element2 myelement2 myelement1.a
+                fake_element myelement1
+                fake_element myelement2 myelement1.a
                 """
             ),
             dedent_multiline(
@@ -41,7 +34,7 @@ def compiler(compiler):
                         id 1
                         label "kat.0"
                         type "ELEMENT"
-                        token "'fake_element1'"
+                        token "'fake_element'"
                         name_token "'myelement1'"
                         extra_tokens "[' ']"
                     ]
@@ -49,7 +42,7 @@ def compiler(compiler):
                         id 2
                         label "kat.1"
                         type "ELEMENT"
-                        token "'fake_element2'"
+                        token "'fake_element'"
                         name_token "'myelement2'"
                         extra_tokens "[' ', ' ']"
                     ]
@@ -99,8 +92,8 @@ def test_parameter(assert_graphs_match, script, graph_definition):
         pytest.param(
             dedent_multiline(
                 """
-                fake_element1 myelement1
-                fake_element2 myelement2 &myelement1.a
+                fake_element myelement1
+                fake_element myelement2 &myelement1.a
                 """
             ),
             dedent_multiline(
@@ -117,7 +110,7 @@ def test_parameter(assert_graphs_match, script, graph_definition):
                         id 1
                         label "kat.0"
                         type "ELEMENT"
-                        token "'fake_element1'"
+                        token "'fake_element'"
                         name_token "'myelement1'"
                         extra_tokens "[' ']"
                     ]
@@ -125,7 +118,7 @@ def test_parameter(assert_graphs_match, script, graph_definition):
                         id 2
                         label "kat.1"
                         type "ELEMENT"
-                        token "'fake_element2'"
+                        token "'fake_element'"
                         name_token "'myelement2'"
                         extra_tokens "[' ', ' ']"
                     ]

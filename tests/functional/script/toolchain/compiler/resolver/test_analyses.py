@@ -4,12 +4,9 @@ from ......util import dedent_multiline, escape_full
 
 
 @pytest.fixture
-def compiler(compiler):
-    analysis = lambda a: None
-    compiler.spec.register_analysis(
-        "fake_analysis", {"setter": analysis, "getter": analysis}
-    )
-    return compiler
+def spec(spec, fake_analysis_adapter):
+    spec.register_analysis(fake_analysis_adapter)
+    return spec
 
 
 @pytest.mark.parametrize(

@@ -5,13 +5,12 @@ from ......util import dedent_multiline, escape_full
 
 
 @pytest.fixture
-def compiler(compiler, fake_element_cls):
-    compiler.spec.register_element(
-        "fake_element", {"setter": fake_element_cls, "getter": fake_element_cls}
-    )
-    # Have to use real Finesse operator here because the builder matches against Finesse operations.
-    compiler.spec.binary_operators["-"] = OPERATORS["__sub__"]
-    return compiler
+def spec(spec, fake_element_adapter):
+    spec.register_element(fake_element_adapter)
+    # Have to use real Finesse operator here because the builder matches against Finesse
+    # operations.
+    spec.binary_operators["-"] = OPERATORS["__sub__"]
+    return spec
 
 
 @pytest.mark.parametrize(

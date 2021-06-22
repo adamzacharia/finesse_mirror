@@ -3,12 +3,9 @@ from ......util import dedent_multiline
 
 
 @pytest.fixture
-def compiler(compiler):
-    cmd = lambda a=None, b=None, c=None, d=None: None
-    compiler.spec.register_command(
-        "fake_command", {"setter": cmd, "getter": cmd, "singular": True},
-    )
-    return compiler
+def spec(spec, fake_command_adapter, fake_binop_cls):
+    spec.register_command(fake_command_adapter)
+    return spec
 
 
 @pytest.mark.parametrize(

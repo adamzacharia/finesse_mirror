@@ -13,18 +13,13 @@ from ......util import dedent_multiline
 
 
 @pytest.fixture
-def compiler(compiler, fake_element_cls, fake_element_noparam_cls):
-    compiler.spec.register_element(
-        "fake_element", {"setter": fake_element_cls, "getter": fake_element_cls}
-    )
-    compiler.spec.register_element(
-        "fake_noparam",
-        {"setter": fake_element_noparam_cls, "getter": fake_element_noparam_cls},
-    )
+def spec(spec, fake_element_adapter, fake_element_nomodelparams_adapter):
+    spec.register_element(fake_element_adapter)
+    spec.register_element(fake_element_nomodelparams_adapter)
     # Have to use real Finesse operator here because the builder matches against Finesse operations.
-    compiler.spec.binary_operators["*"] = OPERATORS["__mul__"]
-    compiler.spec.unary_operators["-"] = FUNCTIONS["neg"]
-    return compiler
+    spec.binary_operators["*"] = OPERATORS["__mul__"]
+    spec.unary_operators["-"] = FUNCTIONS["neg"]
+    return spec
 
 
 @pytest.mark.parametrize(
@@ -38,7 +33,7 @@ def compiler(compiler, fake_element_cls, fake_element_noparam_cls):
 def test_eager_numerical_array(compiler, expression, expected):
     # NOTE: this uses a fake element with no model parameters because model parameters
     # don't support ndarray values.
-    model = compiler.compile(f"fake_noparam myel1 {expression}")
+    model = compiler.compile(f"fake_element_nomodelparams myel1 {expression}")
     np.testing.assert_array_equal(model.myel1.a, expected)
 
 
@@ -51,7 +46,7 @@ def test_lazy_numerical_array(compiler):
         dedent_multiline(
             """
             fake_element myel1 a=1
-            fake_noparam myel2 -2*[1, &myel1.a]
+            fake_element_nomodelparams myel2 -2*[1, &myel1.a]
             """
         )
     )

@@ -1,5 +1,5 @@
-from finesse.analysis.actions import Action
 import pytest
+from finesse.analysis.actions import Action
 
 
 @pytest.fixture
@@ -22,10 +22,8 @@ def fake_analysis_cls():
 
 
 @pytest.fixture
-def spec(spec, fake_analysis_cls):
-    spec.register_analysis(
-        ("fake_analysis",), {"setter": fake_analysis_cls, "getter": fake_analysis_cls}
-    )
+def spec(spec, fake_analysis_adapter):
+    spec.register_analysis(fake_analysis_adapter)
     return spec
 
 

@@ -12,11 +12,9 @@ from finesse.components import Mirror
 
 
 @pytest.fixture
-def compiler(compiler, fake_element_cls):
-    compiler.spec.register_element(
-        "fake_element", {"setter": fake_element_cls, "getter": fake_element_cls}
-    )
-    return compiler
+def spec(spec, fake_element_adapter):
+    spec.register_element(fake_element_adapter)
+    return spec
 
 
 def _element_order(model):

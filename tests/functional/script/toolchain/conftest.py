@@ -1,11 +1,17 @@
 import pytest
 from finesse.model import Model
+from finesse.parameter import float_parameter
 from finesse.components.general import Connector
 from finesse.components.node import NodeDirection, NodeType
 from finesse.detectors.general import Detector
-from finesse.analysis.actions import Action
-from finesse.parameter import float_parameter
+from finesse.script.adapter import (
+    ItemAdapter,
+    ItemFactory,
+    ItemSetter,
+    ItemDocumenter,
+)
 from finesse.script.spec import BaseSpec
+from finesse.script.util import SignatureArgumentMixin
 
 
 @pytest.fixture
@@ -54,8 +60,75 @@ def fake_element_cls():
 
 
 @pytest.fixture
-def fake_element_noparam_cls():
-    class FakeNoParamElement(Connector):
+def fake_element_factory_cls():
+    class FakeElementFactory(ItemFactory):
+        def __init__(self, element_type, last=False, **kwargs):
+            super().__init__(**kwargs)
+            self.element_type = element_type
+            self.last = last
+
+        def __call__(self, *args, **kwargs):
+            return self.element_type(*args, **kwargs)
+
+    return FakeElementFactory
+
+
+@pytest.fixture
+def fake_element_setter_cls():
+    class FakeElementSetter(SignatureArgumentMixin, ItemSetter):
+        def __init__(self, element_type, **kwargs):
+            super().__init__(
+                sigtype=element_type.__init__, sig_exclude=["self", "name"], **kwargs
+            )
+
+        def __call__(self, model, item):
+            model.add(item)
+
+    return FakeElementSetter
+
+
+@pytest.fixture
+def fake_element_documenter_cls():
+    class FakeElementDocumenter(ItemDocumenter):
+        def __init__(self, _, **kwargs):
+            super().__init__(**kwargs)
+
+        def docstring(self, short_names=False):
+            return "__docstring__"
+
+        def _syntax(self, item_name, unbuilder, optional_as_positional):
+            return f"{item_name} name __args__"
+
+    return FakeElementDocumenter
+
+
+@pytest.fixture
+def fake_element_adapter_cls():
+    class FakeElementAdapter(ItemAdapter):
+        pass
+
+    return FakeElementAdapter
+
+
+@pytest.fixture
+def fake_element_adapter(
+    fake_element_cls,
+    fake_element_adapter_cls,
+    fake_element_factory_cls,
+    fake_element_setter_cls,
+    fake_element_documenter_cls,
+):
+    return fake_element_adapter_cls(
+        "fake_element",
+        factory=fake_element_factory_cls(fake_element_cls),
+        setter=fake_element_setter_cls(fake_element_cls),
+        documenter=fake_element_documenter_cls(fake_element_cls),
+    )
+
+
+@pytest.fixture
+def fake_element_nomodelparams_cls():
+    class FakeNoModelParamsElement(Connector):
         """A fake element with no model parameters.
 
         This is used where the behaviour of model parameters might interfere with the
@@ -76,7 +149,39 @@ def fake_element_noparam_cls():
             self.p2._add_node("i", NodeDirection.INPUT)
             self.p2._add_node("o", NodeDirection.OUTPUT)
 
-    return FakeNoParamElement
+    return FakeNoModelParamsElement
+
+
+@pytest.fixture
+def fake_element_nomodelparams_adapter(
+    fake_element_nomodelparams_cls,
+    fake_element_adapter_cls,
+    fake_element_factory_cls,
+    fake_element_setter_cls,
+    fake_element_documenter_cls,
+):
+    return fake_element_adapter_cls(
+        "fake_element_nomodelparams",
+        factory=fake_element_factory_cls(fake_element_nomodelparams_cls),
+        setter=fake_element_setter_cls(fake_element_nomodelparams_cls),
+        documenter=fake_element_documenter_cls(fake_element_nomodelparams_cls),
+    )
+
+
+@pytest.fixture
+def fake_last_element_adapter(
+    fake_element_nomodelparams_cls,
+    fake_element_adapter_cls,
+    fake_element_factory_cls,
+    fake_element_setter_cls,
+    fake_element_documenter_cls,
+):
+    return fake_element_adapter_cls(
+        "fake_element_last",
+        factory=fake_element_factory_cls(fake_element_nomodelparams_cls, last=True),
+        setter=fake_element_setter_cls(fake_element_nomodelparams_cls),
+        documenter=fake_element_documenter_cls(fake_element_nomodelparams_cls),
+    )
 
 
 @pytest.fixture
@@ -147,17 +252,136 @@ def fake_detector_cls():
 
 @pytest.fixture
 def fake_analysis_cls():
-    class FakeAnalysis(Action):
+    class FakeAnalysis:
         """A fake action."""
 
         def __init__(self, a=None, b=None):
             self.a = a
             self.b = b
 
-        def _do(self, state):
-            raise NotImplementedError
-
-        def _requests(self, model, memo, first=True):
-            raise NotImplementedError
-
     return FakeAnalysis
+
+
+@pytest.fixture
+def fake_analysis_factory_cls():
+    class FakeAnalysisFactory(ItemFactory):
+        def __init__(self, analysis_type, **kwargs):
+            super().__init__(**kwargs)
+            self.analysis_type = analysis_type
+
+        def __call__(self, *args, **kwargs):
+            return self.analysis_type(*args, **kwargs)
+
+    return FakeAnalysisFactory
+
+
+@pytest.fixture
+def fake_analysis_setter_cls():
+    class FakeAnalysisSetter(SignatureArgumentMixin, ItemSetter):
+        def __init__(self, analysis_type, **kwargs):
+            super().__init__(
+                sigtype=analysis_type.__init__, sig_exclude=["self"], **kwargs
+            )
+
+        def __call__(self, model, item):
+            model.add(item)
+
+    return FakeAnalysisSetter
+
+
+@pytest.fixture
+def fake_analysis_adapter_cls():
+    class FakeAnalysisAdapter(ItemAdapter):
+        pass
+
+    return FakeAnalysisAdapter
+
+
+@pytest.fixture
+def fake_analysis_documenter_cls():
+    class FakeAnalysisDocumenter(ItemDocumenter):
+        def __init__(self, _, **kwargs):
+            super().__init__(**kwargs)
+
+        def docstring(self, short_names=False):
+            return "__docstring__"
+
+        def _syntax(self, item_name, unbuilder, optional_as_positional):
+            return f"{item_name}(__args__)"
+
+    return FakeAnalysisDocumenter
+
+
+@pytest.fixture
+def fake_analysis_adapter(
+    fake_analysis_cls,
+    fake_analysis_adapter_cls,
+    fake_analysis_factory_cls,
+    fake_analysis_setter_cls,
+    fake_analysis_documenter_cls,
+):
+    return fake_analysis_adapter_cls(
+        "fake_analysis",
+        factory=fake_analysis_factory_cls(fake_analysis_cls),
+        setter=fake_analysis_setter_cls(fake_analysis_cls),
+        documenter=fake_analysis_documenter_cls(fake_analysis_cls),
+    )
+
+
+@pytest.fixture
+def fake_command_func():
+    def fake_command_func(a=None, b=None):
+        pass
+
+    return fake_command_func
+
+
+@pytest.fixture
+def fake_command_setter_cls():
+    class FakeCommandSetter(SignatureArgumentMixin, ItemSetter):
+        def __init__(self, command_func, **kwargs):
+            super().__init__(sigtype=command_func, **kwargs)
+            self.command_func = command_func
+
+        def __call__(self, model, argskwargs):
+            args, kwargs = argskwargs
+            self.command_func(*args, **kwargs)
+
+    return FakeCommandSetter
+
+
+@pytest.fixture
+def fake_command_documenter_cls():
+    class FakeCommandDocumenter(ItemDocumenter):
+        def __init__(self, _, **kwargs):
+            super().__init__(**kwargs)
+
+        def docstring(self, short_names=False):
+            return "__docstring__"
+
+        def _syntax(self, item_name, unbuilder, optional_as_positional):
+            return f"{item_name}(__args__)"
+
+    return FakeCommandDocumenter
+
+
+@pytest.fixture
+def fake_command_adapter_cls():
+    class FakeCommandAdapter(ItemAdapter):
+        pass
+
+    return FakeCommandAdapter
+
+
+@pytest.fixture
+def fake_command_adapter(
+    fake_command_func,
+    fake_command_adapter_cls,
+    fake_command_setter_cls,
+    fake_command_documenter_cls,
+):
+    return fake_command_adapter_cls(
+        "fake_command",
+        setter=fake_command_setter_cls(fake_command_func),
+        documenter=fake_command_documenter_cls(fake_command_func),
+    )

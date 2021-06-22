@@ -3,23 +3,24 @@ from ......util import dedent_multiline
 
 
 @pytest.fixture
-def compiler(compiler, fake_binop_cls, fake_unop_cls):
-    element = lambda a, b: None
-    compiler.spec.register_element(
-        "fake_element", {"setter": element, "getter": element}
-    )
-    compiler.spec.register_element(
-        "fake_build_last", {"setter": element, "getter": element, "build_last": True},
-    )
-    analysis = lambda a: None
-    compiler.spec.register_analysis(
-        "fake_analysis", {"setter": analysis, "getter": analysis}
-    )
-    compiler.spec.binary_operators["+"] = lambda a, b: fake_binop_cls("+", a, b)
-    compiler.spec.binary_operators["-"] = lambda a, b: fake_binop_cls("-", a, b)
-    compiler.spec.unary_operators["-"] = lambda a: fake_unop_cls("-", a)
-
-    return compiler
+def spec(
+    spec,
+    fake_element_adapter,
+    fake_last_element_adapter,
+    fake_command_adapter,
+    fake_analysis_adapter,
+    fake_binop_cls,
+    fake_unop_cls,
+):
+    spec.register_element(fake_element_adapter)
+    spec.register_element(fake_last_element_adapter)
+    spec.register_command(fake_command_adapter)
+    spec.register_analysis(fake_analysis_adapter)
+    # Register some operators.
+    spec.binary_operators["+"] = lambda a, b: fake_binop_cls("+", a, b)
+    spec.binary_operators["-"] = lambda a, b: fake_binop_cls("-", a, b)
+    spec.unary_operators["-"] = lambda a: fake_unop_cls("-", a)
+    return spec
 
 
 @pytest.mark.parametrize(
@@ -71,7 +72,7 @@ def compiler(compiler, fake_binop_cls, fake_unop_cls):
         pytest.param(
             dedent_multiline(
                 """
-                fake_build_last el1
+                fake_element_last el1
                 fake_element el2 1e5
                 """
             ),

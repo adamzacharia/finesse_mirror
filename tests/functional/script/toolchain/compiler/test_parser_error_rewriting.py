@@ -7,21 +7,11 @@ from .....util import escape_full
 
 
 @pytest.fixture
-def compiler(compiler):
-    element = lambda instance, a=None, b=None, c=None, d=None: None
-    compiler.spec.register_element(
-        "fake_element", {"setter": element, "getter": element}
-    )
-    cmd = lambda model, a, b: None
-    compiler.spec.register_command(
-        "fake_command", {"setter": cmd, "getter": cmd, "singular": True},
-    )
-    analysis = lambda instance, a: None
-    compiler.spec.register_analysis(
-        "fake_analysis", {"setter": analysis, "getter": analysis}
-    )
-
-    return compiler
+def spec(spec, fake_element_adapter, fake_command_adapter, fake_analysis_adapter):
+    spec.register_element(fake_element_adapter)
+    spec.register_command(fake_command_adapter)
+    spec.register_analysis(fake_analysis_adapter)
+    return spec
 
 
 @pytest.mark.parametrize(
@@ -29,35 +19,35 @@ def compiler(compiler):
     (
         pytest.param(
             "fake_element myparam=1",
-            "\nline 1: 'fake_element' should be written in the form 'fake_element a b c d'\n"
+            "\nline 1: 'fake_element' should be written in the form 'fake_element name __args__'\n"
             "-->1: fake_element myparam=1\n"
             "      ^^^^^^^^^^^^",
             id="element-without-name",
         ),
         pytest.param(
             "fake_command 1",
-            "\nline 1: 'fake_command' should be written in the form 'fake_command(a, b)'\n"
+            "\nline 1: 'fake_command' should be written in the form 'fake_command(__args__)'\n"
             "-->1: fake_command 1\n"
             "      ^^^^^^^^^^^^",
             id="command-without-opening-parenthesis-arg",
         ),
         pytest.param(
             "fake_command even 4",
-            "\nline 1: 'fake_command' should be written in the form 'fake_command(a, b)'\n"
+            "\nline 1: 'fake_command' should be written in the form 'fake_command(__args__)'\n"
             "-->1: fake_command even 4\n"
             "      ^^^^^^^^^^^^",
             id="command-without-opening-parenthesis-args",
         ),
         pytest.param(
             "fake_command myparam=1",
-            "\nline 1: 'fake_command' should be written in the form 'fake_command(a, b)'\n"
+            "\nline 1: 'fake_command' should be written in the form 'fake_command(__args__)'\n"
             "-->1: fake_command myparam=1\n"
             "      ^^^^^^^^^^^^",
             id="command-without-opening-parenthesis-kwarg",
         ),
         pytest.param(
             "fake_analysis myparam=1",
-            "\nline 1: 'fake_analysis' should be written in the form 'fake_analysis(a)'\n"
+            "\nline 1: 'fake_analysis' should be written in the form 'fake_analysis(__args__)'\n"
             "-->1: fake_analysis myparam=1\n"
             "      ^^^^^^^^^^^^^",
             id="analysis-without-opening-parenthesis",

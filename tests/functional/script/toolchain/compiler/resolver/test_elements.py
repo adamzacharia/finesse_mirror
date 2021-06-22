@@ -5,19 +5,12 @@ from ......util import dedent_multiline, escape_full
 
 
 @pytest.fixture
-def compiler(compiler):
-    element = lambda a=None, b=None, c=None, d=None: None
-    compiler.spec.register_element(
-        "fake_element", {"setter": element, "getter": element}
-    )
-    cmd = lambda a, b: None
-    compiler.spec.register_command(
-        "fake_command", {"setter": cmd, "getter": cmd, "singular": True},
-    )
-    compiler.spec.constants = {"fake_constant": None}
-    compiler.spec.keywords = {"fake_keyword"}
-
-    return compiler
+def spec(spec, fake_element_adapter, fake_command_adapter):
+    spec.register_element(fake_element_adapter)
+    spec.register_command(fake_command_adapter)
+    spec.constants = {"fake_constant": None}
+    spec.keywords = {"fake_keyword"}
+    return spec
 
 
 @pytest.mark.parametrize(

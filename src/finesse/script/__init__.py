@@ -196,17 +196,21 @@ def syntax(directive, spec=None, **kwargs):
     Other Parameters
     ----------------
     kwargs : dict, optional
-        Keyword arguments supported by :meth:`.KatSyntaxUnparser.syntax`.
+        Keyword arguments supported by :meth:`..syntax`.
 
     Returns
     -------
     str
         The syntax for `directive`.
     """
-    from .generator import KatSyntaxUnparser
+    if spec is None:
+        from .spec import KatSpec
 
-    unparser = KatSyntaxUnparser(spec=spec)
-    return unparser.syntax(directive, **kwargs)
+        spec = KatSpec()
+
+    adapter = spec.directives[directive]
+
+    return adapter.documenter.syntax(spec, adapter, **kwargs)
 
 
 __all__ = (

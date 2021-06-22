@@ -35,23 +35,26 @@ def fake_command_setter(fake_command_datastore):
 def fake_command_getter():
     class FakeCommandGetterProxy(GetterProxy):
         def __call__(self, datastore):
-            return {
-                "a": DumpParameter(
-                    "a",
-                    datastore.a,
-                    default=SigParameter.empty,
-                    kind=SigParameter.POSITIONAL_ONLY,
-                ),
-                "b": DumpParameter(
-                    "b",
-                    datastore.b,
-                    default=None,
-                    kind=SigParameter.POSITIONAL_OR_KEYWORD,
-                ),
-                "c": DumpParameter(
-                    "c", datastore.c, default=None, kind=SigParameter.KEYWORD_ONLY
-                ),
-            }
+            return (
+                False,
+                {
+                    "a": DumpParameter(
+                        "a",
+                        datastore.a,
+                        default=SigParameter.empty,
+                        kind=SigParameter.POSITIONAL_ONLY,
+                    ),
+                    "b": DumpParameter(
+                        "b",
+                        datastore.b,
+                        default=None,
+                        kind=SigParameter.POSITIONAL_OR_KEYWORD,
+                    ),
+                    "c": DumpParameter(
+                        "c", datastore.c, default=None, kind=SigParameter.KEYWORD_ONLY
+                    ),
+                },
+            )
 
     return FakeCommandGetterProxy()
 

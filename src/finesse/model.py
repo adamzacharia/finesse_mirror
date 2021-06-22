@@ -726,7 +726,6 @@ class Model:
 
         Examples
         --------
-
         See :ref:`selecting_modes`.
         """
         if (

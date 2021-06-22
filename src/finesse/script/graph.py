@@ -155,12 +155,12 @@ class KatGraph(nx.DiGraph):
             # This is a keyword argument, so return the specified name.
             return key_token.raw_value
 
-        # Probably a positional argument. Look up the setter signature to get name.
-        sig_values = list(adapter.call_signature(exclude_name=True).parameters.values())
+        # Probably a positional argument. Look up the setter to get its name.
+        param_values = list(adapter.setter.positional_args().values())
         arg_index = self.argument_node_order(argument_node)
 
         try:
-            return sig_values[arg_index].name
+            return param_values[arg_index].name
         except IndexError as e:
             # There are more arguments than the signature allows.
             raise TypeError(

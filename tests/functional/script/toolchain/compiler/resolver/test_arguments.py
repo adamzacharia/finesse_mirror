@@ -4,13 +4,9 @@ from ......util import escape_full
 
 
 @pytest.fixture
-def compiler(compiler):
-    # Register an element.
-    element = lambda a=None, b=None, c=None, d=None: None
-    compiler.spec.register_element(
-        "fake_element", {"setter": element, "getter": element}
-    )
-    return compiler
+def spec(spec, fake_element_adapter):
+    spec.register_element(fake_element_adapter)
+    return spec
 
 
 @pytest.mark.parametrize(
@@ -22,7 +18,7 @@ def compiler(compiler):
                 "\nline 1: duplicate arguments with key 'a'\n"
                 "-->1: fake_element myelement a=1 a=2\n"
                 "                             ^   ^\n"
-                "Syntax: fake_element b=none c=none d=none"
+                "Syntax: fake_element name __args__"
             ),
             id="duplicate keyword argument",
         ),
@@ -32,7 +28,7 @@ def compiler(compiler):
                 "\nline 1: duplicate arguments with key 'a'\n"
                 "-->1: fake_element myelement a=1 b=2 a=3\n"
                 "                             ^       ^\n"
-                "Syntax: fake_element b=none c=none d=none"
+                "Syntax: fake_element name __args__"
             ),
             id="duplicate keyword argument, out of order",
         ),
@@ -42,7 +38,7 @@ def compiler(compiler):
                 "\nline 1: duplicate arguments with keys 'a' and 'b'\n"
                 "-->1: fake_element myelement a=1 b=2 a=3 b=4\n"
                 "                             ^   ^   ^   ^\n"
-                "Syntax: fake_element b=none c=none d=none"
+                "Syntax: fake_element name __args__"
             ),
             id="multiple duplicate keyword arguments",
         ),
