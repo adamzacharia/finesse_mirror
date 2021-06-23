@@ -2,7 +2,6 @@ import pytest
 from finesse.components import Mirror
 from finesse.detectors import PowerDetector
 from finesse.script import unparse
-from finesse.script.generator import ElementContainer
 
 
 # names = pytest.mark.parametrize("name", ("pd1", "pd2", "PD0", "_pd_"))
@@ -171,7 +170,14 @@ pdtypexfail = pytest.mark.xfail(
     ),
 )
 def test_power_detector(
-    detector_model, name, args, kwargs, keyword_defaults, prefer_keywords, expected
+    detector_model,
+    element_dumper,
+    name,
+    args,
+    kwargs,
+    keyword_defaults,
+    prefer_keywords,
+    expected,
 ):
     if "node" in kwargs:
         kwargs["node"] = detector_model.reduce_get_attr(kwargs["node"])
@@ -179,11 +185,13 @@ def test_power_detector(
         # Assume node is first arg.
         args[0] = detector_model.reduce_get_attr(args[0])
 
-    detector_model.add(PowerDetector(name, *args, **kwargs))
+    pd = PowerDetector(name, *args, **kwargs)
+    detector_model.add(pd)
+    element_dump = element_dumper("power_detector_dc", PowerDetector, pd)
 
     # The detector needs wrapped in a :class:`.ElementContainer` to make it unparse.
     script = unparse(
-        ElementContainer(getattr(detector_model, name)),
+        element_dump,
         keyword_defaults=keyword_defaults,
         prefer_keywords=prefer_keywords,
     )

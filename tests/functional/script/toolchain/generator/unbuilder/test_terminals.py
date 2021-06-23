@@ -1,30 +1,29 @@
 import pytest
-from finesse.script.generator import ElementContainer
 from ...data import NONE, BOOLEANS, STRINGS, INTEGERS, FLOATS, IMAGINARIES
 
 
+# Override default element to take one argument.
 @pytest.fixture
-def spec(spec, fake_element_noparam_cls):
-    spec.register_element(
-        ("fake_noparam",),
-        {"setter": fake_element_noparam_cls, "getter": fake_element_noparam_cls},
-    )
+def fake_element_cls():
+    class FakeElement:
+        def __init__(self, name, a):
+            self.name = name
+            self.a = a
+
+    return FakeElement
+
+
+@pytest.fixture
+def spec(spec, fake_element_adapter_factory, fake_element_cls):
+    spec.register_element(fake_element_adapter_factory(fake_element_cls))
     return spec
 
 
-@pytest.mark.parametrize("keyword_defaults", (True, False))
 @pytest.mark.parametrize(
     "_,expected,arg", NONE + BOOLEANS + STRINGS + INTEGERS + FLOATS + IMAGINARIES
 )
-def test_terminal_value(
-    unbuilder, fake_element_noparam_cls, model, _, expected, arg, keyword_defaults
-):
+def test_terminal_value(unbuilder, fake_element_dump, _, expected, arg):
     """Values like ints, floats, strings; those without additional dependencies."""
-    script = unbuilder.unbuild(
-        ElementContainer(fake_element_noparam_cls("myelement", arg)),
-        keyword_defaults=keyword_defaults,
-    )
-    # If a is none, it won't get generated if keyword_defaults is False.
-    a = f" a={expected}" if (expected != "none" or keyword_defaults) else ""
-    bdefault = " b=none" if keyword_defaults else ""
-    assert script == f"fake_noparam myelement{a}{bdefault}"
+    script = unbuilder.unbuild(fake_element_dump("fake_element", "myel", a=arg))
+    reference = f"fake_element myel a={expected}"
+    assert script == reference

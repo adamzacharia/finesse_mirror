@@ -363,23 +363,21 @@ class KatUnbuilder:
 
         return {"type": KatNodeType.ROOT, "extra_tokens": extra_tokens}
 
-    @_do_fill.register(ElementContainer)
-    def _(self, proxy, path, ref_node=None):
+    @_do_fill.register(ElementDump)
+    def _(self, dump, path, ref_node=None):
         """Model element definitions."""
-        element = proxy.element
-
-        if element.__class__.__name__ in self.IGNORED_ELEMENTS:
-            LOGGER.debug(f"skipping filling of ignored element {element}")
+        if dump.element.__class__.__name__ in self.IGNORED_ELEMENTS:
+            LOGGER.debug(f"skipping filling of ignored element {dump.element}")
             return
 
-        adapter = self.spec.adapter_by_setter(type(element))
-        params = adapter.get(element)
-
-        if not params:
-            # Adapter indicated not to dump this element.
+        # Ignore default values unless they were explicitly defined in the reference.
+        if not self.directive_defaults and dump.is_default:
+            LOGGER.debug(
+                f"ignoring {repr(dump.item_name)} as its parameters are set to their "
+                f"default values (set `directive_defaults` to change this behaviour)"
+            )
             return
 
-        name, kwargs = params
         extra_tokens = []
 
         if ref_node:
@@ -403,17 +401,17 @@ class KatUnbuilder:
             # Fill in the arguments.
             extra_tokens.extend(
                 self._fill_element_args(
-                    kwargs, path, ref_node=ref_node, ref_extras=ref_extras
+                    dump.parameters, path, ref_node=ref_node, ref_extras=ref_extras
                 )
             )
 
             # Add any remaining extras.
             extra_tokens.extend(self._maybe_reuse_extras(ref_extras))
         else:
-            token = self._use_token(self._name_token(adapter.full_name))
+            token = self._use_token(self._name_token(dump.adapter.full_name))
             extra_tokens.append(self._use_token(self._space_token()))
-            name_token = self._use_token(self._name_token(name))
-            extra_tokens.extend(self._fill_element_args(kwargs, path))
+            name_token = self._use_token(self._name_token(dump.element.name))
+            extra_tokens.extend(self._fill_element_args(dump.parameters, path))
 
         return {
             "token": token,
@@ -421,19 +419,6 @@ class KatUnbuilder:
             "type": KatNodeType.ELEMENT,
             "extra_tokens": extra_tokens,
         }
-
-    @_do_fill.register(CommandContainer)
-    def _(self, proxy, path, ref_node=None):
-        """Command definitions."""
-        adapter = proxy.adapter
-        params = proxy.params
-
-        LOGGER.debug(f"{params=}, {adapter=}")
-        if not params:
-            # Adapter indicated not to dump this element.
-            return
-
-        return self._fill_function(adapter, params, path, ref_node=ref_node)
 
     @_do_fill.register(CommandDump)
     @_do_fill.register(AnalysisDump)

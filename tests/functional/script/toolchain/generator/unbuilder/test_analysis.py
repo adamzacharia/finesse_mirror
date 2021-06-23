@@ -16,8 +16,8 @@ def fake_analysis_cls(fake_analysis_cls):
 
 
 @pytest.fixture
-def spec(spec, fake_analysis_adapter):
-    spec.register_analysis(fake_analysis_adapter)
+def spec(spec, fake_analysis_adapter_factory, fake_analysis_cls):
+    spec.register_analysis(fake_analysis_adapter_factory(fake_analysis_cls))
     return spec
 
 
@@ -54,12 +54,12 @@ def test_default_analysis(
     prefer_keywords,
     expected,
 ):
-    analysis_dump = fake_analysis_dump(1)  # Fake value.
-    analysis_dump.is_default = True
+    dump = fake_analysis_dump("fake_analysis", 1)  # Fake value.
+    dump.is_default = True
 
     _test_analysis_dump(
         unbuilder,
-        analysis_dump,
+        dump,
         expected,
         directive_defaults=directive_defaults,
         keyword_defaults=keyword_defaults,
@@ -101,6 +101,7 @@ def test_default_analysis(
 )
 def test_analysis(
     unbuilder,
+    spec,
     fake_analysis_dump,
     args,
     kwargs,
@@ -110,7 +111,7 @@ def test_analysis(
 ):
     _test_analysis_dump(
         unbuilder,
-        fake_analysis_dump(*args, **kwargs),
+        fake_analysis_dump("fake_analysis", *args, **kwargs),
         expected,
         keyword_defaults=keyword_defaults,
         prefer_keywords=prefer_keywords,

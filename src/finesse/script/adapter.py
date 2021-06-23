@@ -294,12 +294,11 @@ class SignatureAttributeParameterMixin(SignatureArgumentMixin, metaclass=abc.ABC
             except AttributeError as e:
                 expected_attrib = f"{obj.__class__.__name__}.{name}"
                 error_msg = (
-                    f"The signature of {repr(self.func)} defines parameter "
-                    f"{repr(name)} but there is no corresponding attribute or property "
-                    f"present in {repr(obj)}. Ensure that "
-                    f"{repr(expected_attrib)} is defined as an attribute or property "
-                    f"in {repr(self.func.__class__.__name__)} or set a different type "
-                    f"of getter for {repr(adapter)} in the language specification."
+                    f"The signature of {repr(obj)} defines parameter {repr(name)} but "
+                    f"there is no corresponding attribute or property "
+                    f"{repr(expected_attrib)}. Ensure that this is defined or set a "
+                    f"different type of getter for {repr(adapter)} in the language "
+                    f"specification."
                 )
 
                 raise NotImplementedError(error_msg) from e
@@ -329,7 +328,7 @@ class ElementDumper(SignatureAttributeParameterMixin, ItemDumper):
     dumped to represent an object in KatScript."""
 
     def __init__(self, element_type):
-        super().__init__(sigtype=element_type)
+        super().__init__(sigtype=element_type.__init__, sig_exclude=["self", "name"])
 
     def __call__(self, adapter, element):
         """Get parameter names, values and annotations from `container`.
@@ -355,8 +354,11 @@ class ElementDumper(SignatureAttributeParameterMixin, ItemDumper):
 
         return ElementDump(
             element=element,
+            adapter=adapter,
             parameters=parameters,
-            is_default=all(param.is_default for param in parameters.values()),
+            # The only element that is in a model by default is Fsig, which is handled
+            # separately.
+            is_default=False,
         )
 
 
@@ -365,13 +367,14 @@ class ElementDump:
     """A set of parameters and whether they are defaults."""
 
     element: ModelElement
+    adapter: ItemAdapter
     parameters: Union[list[ParameterDump], list[list[ParameterDump]]]
     is_default: bool
 
 
 class AnalysisDumper(SignatureAttributeParameterMixin, ItemDumper):
     def __init__(self, analysis_type):
-        super().__init__(sigtype=analysis_type)
+        super().__init__(sigtype=analysis_type.__init__, sig_exclude=["self"])
 
     def __call__(self, adapter, analysis):
         parameters = self.dump_parameters(adapter, analysis)
@@ -571,17 +574,33 @@ class CommandMethodDocumenter(
         )
 
 
-class CommandMethodDumper(SignatureArgumentMixin, ItemDumper):
-    def __init__(self, method, sig_exclude=("self",)):
-        super().__init__(sigtype=method, sig_exclude=sig_exclude)
+class CommandPropertyDumper(SignatureArgumentMixin, ItemDumper):
+    def __init__(self, prop, **kwargs):
+        super().__init__(sigtype=prop.fget, sig_exclude=("self",), **kwargs)
+        self._prop = prop
 
     def __call__(self, adapter, model):
-        parameters = self.arguments()
+        arguments = self.arguments()
+        assert len(arguments) == 1
+        argument = arguments[0]
+
+        parameter = ParameterDump(
+            argument.name,
+            self._prop(model),
+            default=argument.default,
+            kind=argument.kind,
+        )
 
         return CommandDump(
-            parameters=parameters,
-            is_default=all(param.is_default for param in parameters.values()),
+            adapter=adapter,
+            parameters={argument.name: parameter},
+            is_default=parameter.is_default,
         )
+
+
+class CommandPropertyDocumenter(CommandMethodDocumenter):
+    def __init__(self, prop, **kwargs):
+        super().__init__(method=prop.fset, **kwargs)
 
 
 class CommandMethodSetter(SignatureArgumentMixin, ItemSetter):
@@ -594,9 +613,19 @@ class CommandMethodSetter(SignatureArgumentMixin, ItemSetter):
         self._method(model, *args, **kwargs)
 
 
+class CommandPropertySetter(CommandMethodSetter):
+    def __init__(self, prop, **kwargs):
+        super().__init__(method=prop.fset, **kwargs)
+
+    def __call__(self, model, argskwargs):
+        args, kwargs = argskwargs
+        self._method(model, *args, **kwargs)
+
+
 @dataclass
 class CommandDump:
     """A set of parameters and whether they are defaults."""
 
+    adapter: ItemAdapter
     parameters: Union[list[ParameterDump], list[list[ParameterDump]]]
     is_default: bool

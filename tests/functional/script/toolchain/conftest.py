@@ -1,6 +1,7 @@
 import pytest
 from finesse.model import Model
 from finesse.parameter import float_parameter
+from finesse.symbols import OPERATORS, FUNCTIONS
 from finesse.components.general import Connector
 from finesse.components.node import NodeDirection, NodeType
 from finesse.script.adapter import (
@@ -13,7 +14,6 @@ from finesse.script.adapter import (
     AnalysisFactory,
     AnalysisSetter,
     AnalysisDocumenter,
-    CommandMethodDumper,
     CommandMethodSetter,
     CommandMethodDocumenter,
 )
@@ -164,9 +164,7 @@ def fake_command_adapter_factory(fake_adapter):
     ):
         return fake_adapter(
             full_name,
-            getter=CommandMethodDumper(
-                command_func, sig_exclude=sig_exclude, **getter_kwargs
-            ),
+            # No getter because commands don't typically follow the same pattern.
             setter=CommandMethodSetter(
                 command_func, sig_exclude=sig_exclude, **setter_kwargs
             ),
@@ -262,9 +260,9 @@ def fake_command_adapter_factory(fake_adapter):
 
 @pytest.fixture
 def fake_noop():
-    """A fake operation that should not be called.
+    """A fake operation that should not be called. If called, it triggers an error.
 
-    If called, it triggers an error.
+    This is useful for use in tests where the operator is not expected to be called.
     """
 
     def noop():
@@ -275,6 +273,26 @@ def fake_noop():
         )
 
     return noop
+
+
+@pytest.fixture
+def finesse_binop_add():
+    return OPERATORS["__add__"]
+
+
+@pytest.fixture
+def finesse_binop_sub():
+    return OPERATORS["__sub__"]
+
+
+@pytest.fixture
+def finesse_binop_mul():
+    return OPERATORS["__mul__"]
+
+
+@pytest.fixture
+def finesse_unop_neg():
+    return FUNCTIONS["neg"]
 
 
 # @pytest.fixture

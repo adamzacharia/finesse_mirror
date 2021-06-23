@@ -21,9 +21,11 @@ from .adapter import (
     ElementFactory,
     ElementSetter,
     ElementDocumenter,
-    CommandMethodDumper,
     CommandMethodSetter,
     CommandMethodDocumenter,
+    CommandPropertyDumper,
+    CommandPropertySetter,
+    CommandPropertyDocumenter,
     AnalysisDumper,
     AnalysisFactory,
     AnalysisSetter,
@@ -307,30 +309,6 @@ class BaseSpec(metaclass=abc.ABCMeta):
             Defaults to `False`.
         """
         self._register_adapter(self.analyses, adapter, **kwargs)
-
-    def adapter_by_setter(self, setter):
-        """Get adapter given its Python setter.
-
-        Parameters
-        ----------
-        setter : type
-            The setter to look up the adapter for.
-
-        Returns
-        -------
-        :class:`.ItemAdapter`
-            The adapter corresponding to `setter`.
-
-        Raises
-        ------
-        ValueError
-            If no adapter corresponding to `setter` could be found.
-        """
-        for adapter in self.directives.values():
-            if adapter.setter == setter:
-                return adapter
-
-        raise ValueError(f"could not find adapter for {repr(setter)}")
 
     def match_fuzzy_directive(self, search, limit=3, cutoff=0.5):
         """Get the directives that most closely match the specified string.
@@ -804,9 +782,9 @@ class KatSpec(BaseSpec):
         ),
         ItemAdapter(
             full_name="lambda",
-            getter=CommandMethodDumper(Model.lambda0.fget),
-            setter=CommandMethodSetter(Model.lambda0.fset),
-            documenter=CommandMethodDocumenter(Model.lambda0.fset),
+            getter=CommandPropertyDumper(Model.lambda0),
+            setter=CommandPropertySetter(Model.lambda0),
+            documenter=CommandPropertyDocumenter(Model.lambda0),
             singular=True,
         ),
         ItemAdapter(

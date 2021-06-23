@@ -1,26 +1,26 @@
 import pytest
-from finesse.script.generator import ElementContainer
 from ...data import ARRAYS
 
 
+# Override default element to take one argument.
 @pytest.fixture
-def spec(spec, fake_element_noparam_cls):
-    spec.register_element(
-        ("fake_noparam",),
-        {"setter": fake_element_noparam_cls, "getter": fake_element_noparam_cls},
-    )
+def fake_element_cls():
+    class FakeElement:
+        def __init__(self, name, a):
+            self.name = name
+            self.a = a
+
+    return FakeElement
+
+
+@pytest.fixture
+def spec(spec, fake_element_adapter_factory, fake_element_cls):
+    spec.register_element(fake_element_adapter_factory(fake_element_cls))
     return spec
 
 
-@pytest.mark.parametrize("keyword_defaults", (True, False))
 @pytest.mark.parametrize("expected,array", ARRAYS)
-def test_array(
-    unbuilder, fake_element_noparam_cls, model, array, expected, keyword_defaults
-):
-    script = unbuilder.unbuild(
-        ElementContainer(fake_element_noparam_cls("myel1", a=array)),
-        keyword_defaults=keyword_defaults,
-    )
-    defaults = " b=none" if keyword_defaults else ""
-    reference = f"fake_noparam myel1 a={expected}{defaults}"
+def test_array(unbuilder, fake_element_dump, array, expected):
+    script = unbuilder.unbuild(fake_element_dump("fake_element", "myel", a=array))
+    reference = f"fake_element myel a={expected}"
     assert script == reference

@@ -1,8 +1,10 @@
-from inspect import Parameter as SigParameter
 import pytest
-from finesse.symbols import FUNCTIONS, OPERATORS
-from finesse.script.adapter import DumpParameter, GetterProxy
-from finesse.script.generator import ElementContainer, CommandContainer
+from finesse.symbols import FUNCTIONS
+from finesse.script.adapter import (
+    ItemDumper,
+    SignatureAttributeParameterMixin,
+    CommandDump,
+)
 
 
 @pytest.fixture
@@ -22,61 +24,57 @@ def fake_command_datastore():
 
 
 @pytest.fixture
-def fake_command_setter(fake_command_datastore):
-    def fake_command_setter_wrapper(a, /, b=None, *, c=None):
+def fake_command_datastore_dumper(fake_command_datastore):
+    class FakeCommandDatastoreDumper(SignatureAttributeParameterMixin, ItemDumper):
+        def __call__(self, adapter):
+            parameters = self.dump_parameters(adapter, fake_command_datastore)
+
+            return CommandDump(
+                adapter=adapter,
+                parameters=parameters,
+                is_default=all(param.is_default for param in parameters.values()),
+            )
+
+    return FakeCommandDatastoreDumper
+
+
+# Override default command to take two optional arguments.
+@pytest.fixture
+def fake_command_func(fake_command_datastore):
+    def fake_command(a, /, b=None, *, c=None):
         fake_command_datastore.a = a
         fake_command_datastore.b = b
         fake_command_datastore.c = c
 
-    return fake_command_setter_wrapper
+    return fake_command
+
+
+# Override default element to take one argument.
+@pytest.fixture
+def fake_element_cls(fake_element_cls):
+    class FakeElement(fake_element_cls):
+        def __init__(self, name, a):
+            super().__init__(name)
+            self.a = a
+
+    return FakeElement
 
 
 @pytest.fixture
-def fake_command_getter():
-    class FakeCommandGetterProxy(GetterProxy):
-        def __call__(self, datastore):
-            return (
-                False,
-                {
-                    "a": DumpParameter(
-                        "a",
-                        datastore.a,
-                        default=SigParameter.empty,
-                        kind=SigParameter.POSITIONAL_ONLY,
-                    ),
-                    "b": DumpParameter(
-                        "b",
-                        datastore.b,
-                        default=None,
-                        kind=SigParameter.POSITIONAL_OR_KEYWORD,
-                    ),
-                    "c": DumpParameter(
-                        "c", datastore.c, default=None, kind=SigParameter.KEYWORD_ONLY
-                    ),
-                },
-            )
-
-    return FakeCommandGetterProxy()
-
-
-@pytest.fixture
-def spec(spec, fake_command_setter, fake_command_getter, fake_element_cls):
-    spec.register_command(
-        "fake_command",
-        {
-            "setter": fake_command_setter,
-            "getter": fake_command_getter,
-            "singular": True,
-        },
-    )
-    spec.register_element(
-        ("fake_element",), {"setter": fake_element_cls, "getter": fake_element_cls}
-    )
-    spec.binary_operators["-"] = OPERATORS["__sub__"]
+def spec(
+    spec,
+    fake_command_adapter_factory,
+    fake_command_func,
+    fake_element_adapter_factory,
+    fake_element_cls,
+):
+    spec.register_command(fake_command_adapter_factory(fake_command_func))
+    spec.register_element(fake_element_adapter_factory(fake_element_cls))
+    # These use Finesse functions directly because they are also used like this in a
+    # parametrization below.
     spec.unary_operators["-"] = FUNCTIONS["neg"]
     spec.expression_functions["sin"] = FUNCTIONS["sin"]
     spec.expression_functions["arctan2"] = FUNCTIONS["arctan2"]
-
     return spec
 
 
@@ -114,42 +112,41 @@ def spec(spec, fake_command_setter, fake_command_getter, fake_element_cls):
 )
 def test_function(
     unbuilder,
-    fake_command_setter,
-    fake_command_datastore,
+    spec,
+    fake_command_datastore_dumper,
+    fake_command_func,
     args,
     kwargs,
     keyword_defaults,
     prefer_keywords,
     expected,
 ):
-    # Fill in the values.
-    fake_command_setter(*args, **kwargs)
-
-    adapter = unbuilder.spec.commands["fake_command"]
-    params = adapter.get(fake_command_datastore)
+    fake_command_func(*args, **kwargs)
+    dumper = fake_command_datastore_dumper(sigtype=fake_command_func)
     script = unbuilder.unbuild(
-        CommandContainer(adapter, params),
+        dumper(spec.commands["fake_command"]),
         keyword_defaults=keyword_defaults,
         prefer_keywords=prefer_keywords,
     )
     assert script == f"fake_command({expected})"
 
 
-@pytest.mark.parametrize("keyword_defaults", (True, False))
 @pytest.mark.parametrize(
-    "function,expected",
+    "function,prefer_keywords,expected",
     (
-        (FUNCTIONS["neg"](1), "-1"),
-        (FUNCTIONS["sin"](1), "sin(1)"),
-        (FUNCTIONS["arctan2"](1, 2), "arctan2(1, 2)"),
+        (FUNCTIONS["neg"](1), False, "fake_element myel -1"),
+        (FUNCTIONS["neg"](1), True, "fake_element myel a=-1"),
+        (FUNCTIONS["sin"](1), False, "fake_element myel sin(1)"),
+        (FUNCTIONS["sin"](1), True, "fake_element myel a=sin(1)"),
+        (FUNCTIONS["arctan2"](1, 2), False, "fake_element myel arctan2(1, 2)"),
+        (FUNCTIONS["arctan2"](1, 2), True, "fake_element myel a=arctan2(1, 2)"),
     ),
 )
 def test_expression_function(
-    unbuilder, fake_element_cls, model, function, expected, keyword_defaults
+    unbuilder, fake_element_dump, function, prefer_keywords, expected
 ):
     script = unbuilder.unbuild(
-        ElementContainer(fake_element_cls("myel1", a=function)),
-        keyword_defaults=keyword_defaults,
+        fake_element_dump("fake_element", "myel", function),
+        prefer_keywords=prefer_keywords,
     )
-    defaults = " b=none" if keyword_defaults else ""
-    assert script == f"fake_element myel1 a={expected}{defaults}"
+    assert script == expected
