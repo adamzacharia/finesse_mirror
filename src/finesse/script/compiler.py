@@ -30,7 +30,6 @@ from ..exceptions import (
     ContextualTypeError,
     ContextualValueError,
 )
-from . import syntax
 from .graph import ROOT_NODE_NAME, KatGraph, KatNodeType, KatEdgeType
 from .containers import (
     KatToken,
@@ -880,13 +879,15 @@ class KatIncorrectFormError(KatSyntaxError):
     know which directives use which type of syntax.
     """
 
-    def __init__(self, directive, script, spec):
-        form = syntax(directive.raw_value, spec=spec, optional_as_positional=True)
+    def __init__(self, user_directive_token, script, spec):
+        user_directive = user_directive_token.raw_value
+        adapter = spec.directives[user_directive]
+        form = adapter.documenter.syntax_correction(user_directive, spec=spec)
 
         super().__init__(
-            f"'{directive.raw_value}' should be written in the form '{form}'",
+            f"{repr(user_directive)} should be written in the form {repr(form)}",
             script,
-            directive,
+            user_directive_token,
         )
 
 
@@ -907,8 +908,9 @@ class KatDirectiveError(KatScriptError):
     ):
         extra = None
         if add_syntax_hint:
-            expected = syntax(directive, spec=spec)
-            extra = [f"Syntax: {expected}"]
+            adapter = spec.directives[directive]
+            form = adapter.documenter.syntax(spec, adapter)
+            extra = [f"Syntax: {form}"]
 
         super().__init__(error, script, error_items, extra=extra)
 
@@ -965,6 +967,22 @@ class KatDirectiveBuildError(KatDirectiveError):
         elif matches := re.search(
             r"missing (\d+) required positional arguments?:", msg
         ):
+            params = list(adapter.setter.positional_args(keyword_defaults=False))
+            nmissing = int(matches.group(1))
+            imissingstart = len(params) - nmissing
+            assert nmissing > 0
+            assert imissingstart >= 0
+            description = ngettext(
+                nmissing,
+                "{n} required positional argument",
+                "{n} required positional arguments",
+            )
+            missing = option_list(
+                [repr(arg) for arg in params[imissingstart:]], final_sep="and"
+            )
+
+            msg = f"'{directive}' missing {description}: {missing}"
+
             # Add a marker at the end of the arguments.
             item = _production(statement_node, graph)
             error_items = [[item.missing_argument_meta_token()]]
@@ -973,9 +991,9 @@ class KatDirectiveBuildError(KatDirectiveError):
         ):
             # Fix the number of arguments.
             params = adapter.setter.positional_args()
-            nsub = int(matches.group(1)) - len(params)
-            assert nsub >= 0
-            nnew = [int(n) - nsub for n in matches.groups()]
+            ncorrection = int(matches.group(1)) - len(params)
+            assert ncorrection >= 0
+            nnew = [int(n) - ncorrection for n in matches.groups()]
             nmax = nnew[0]
             arg = ngettext(nnew[0], "argument", "arguments", sub=False)
 
@@ -992,9 +1010,9 @@ class KatDirectiveBuildError(KatDirectiveError):
         ):
             # Fix the number of arguments.
             params = adapter.setter.positional_args()
-            nsub = int(matches.group(2)) - len(params)
-            assert nsub >= 0
-            nnew = [int(n) - nsub for n in matches.groups()]
+            ncorrection = int(matches.group(2)) - len(params)
+            assert ncorrection >= 0
+            nnew = [int(n) - ncorrection for n in matches.groups()]
             nmax = nnew[1]
 
             msg = (

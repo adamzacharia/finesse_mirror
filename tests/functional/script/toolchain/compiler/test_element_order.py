@@ -12,8 +12,8 @@ from finesse.components import Mirror
 
 
 @pytest.fixture
-def spec(spec, fake_element_adapter):
-    spec.register_element(fake_element_adapter)
+def spec(spec, fake_element_adapter_factory, fake_element_cls):
+    spec.register_element(fake_element_adapter_factory(fake_element_cls))
     return spec
 
 

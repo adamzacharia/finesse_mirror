@@ -3,10 +3,21 @@ from finesse.script.exceptions import KatScriptError
 from ......util import dedent_multiline, escape_full
 
 
+# Override default element to take one argument.
 @pytest.fixture
-def spec(spec, fake_element_adapter, fake_binop_cls):
-    spec.register_element(fake_element_adapter)
-    spec.binary_operators["-"] = lambda a, b: fake_binop_cls("-", a, b)
+def fake_element_cls():
+    class FakeElement:
+        def __init__(self, name, a):
+            self.a = a
+
+    return FakeElement
+
+
+@pytest.fixture
+def spec(spec, fake_element_adapter_factory, fake_element_cls, fake_noop):
+    spec.register_element(fake_element_adapter_factory(fake_element_cls))
+    spec.binary_operators["-"] = fake_noop
+    spec.unary_operators["-"] = fake_noop
     return spec
 
 

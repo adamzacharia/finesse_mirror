@@ -7,264 +7,34 @@ adapters.
 import abc
 import logging
 import inspect
-from typing import Any, Union
-from dataclasses import dataclass
 from collections import ChainMap
 from .. import components, detectors, locks, symbols, frequency
 from ..model import Model
-from ..element import ModelElement
 from ..components import mechanical, electronics
 from ..components.ligo import suspensions as ligo
 from ..analysis import actions, noise
-from .adapter import ItemAdapter, ItemDumper, ItemFactory, ItemSetter, ItemDocumenter
-from .util import (
-    ParameterDump,
+from .adapter import (
+    ItemAdapter,
+    ItemDumper,
+    ItemSetter,
+    ElementDumper,
+    ElementFactory,
+    ElementSetter,
+    ElementDocumenter,
+    CommandMethodDumper,
+    CommandMethodSetter,
+    CommandMethodDocumenter,
+    AnalysisDumper,
+    AnalysisFactory,
+    AnalysisSetter,
+    AnalysisDocumenter,
     SignatureArgumentMixin,
-    SignatureAttributeParameterMixin,
-    DocstringGetterMixin,
+    ParameterDump,
+    CommandDump,
 )
 
 
 LOGGER = logging.getLogger(__name__)
-
-
-class ElementDumper(SignatureAttributeParameterMixin, ItemDumper):
-    """An object that when called returns the parameters and values that should be
-    dumped to represent an object in KatScript."""
-
-    def __init__(self, element_type):
-        super().__init__(sigtype=element_type)
-
-    def __call__(self, adapter, element):
-        """Get parameter names, values and annotations from `container`.
-
-        This is similar to :func:`inspect.signature`, but returns resolved annotations
-        and detects when there is a getter proxy defined.
-
-        Parameters
-        ----------
-        adapter : :class:`.ItemAdapter`
-            The adapter corresponding to this getter.
-
-        element : :class:`.ModelElement`
-            The element.
-
-        Returns
-        -------
-        :class:`.ElementDump`
-            Object containing a mapping of keyword argument names to
-            :class:`.ParameterDump` objects and whether they are all default values.
-        """
-        parameters = self.dump_parameters(adapter, element)
-
-        return ElementDump(
-            element=element,
-            parameters=parameters,
-            is_default=all(param.is_default for param in parameters.values()),
-        )
-
-
-@dataclass
-class ElementDump:
-    """A set of parameters and whether they are defaults."""
-
-    element: ModelElement
-    parameters: Union[list[ParameterDump], list[list[ParameterDump]]]
-    is_default: bool
-
-
-class AnalysisDumper(SignatureAttributeParameterMixin, ItemDumper):
-    def __init__(self, analysis_type):
-        super().__init__(sigtype=analysis_type)
-
-    def __call__(self, adapter, analysis):
-        parameters = self.dump_parameters(adapter, analysis)
-
-        # An analysis is considered default if it's a Noxaxis (and for good measure, we
-        # check that any parameters are themselves default, though there shouldn't be
-        # any).
-        is_default = (
-            True
-            and type(analysis) is actions.Noxaxis
-            and all(param.is_default for param in parameters.values())
-        )
-
-        return AnalysisDump(
-            analysis=analysis, parameters=parameters, is_default=is_default
-        )
-
-
-@dataclass
-class AnalysisDump:
-    """A set of parameters and whether they are defaults."""
-
-    analysis: Any  # FIXME: We should have an Analysis type.
-    parameters: Union[list[ParameterDump], list[list[ParameterDump]]]
-    is_default: bool
-
-
-class ElementFactory(ItemFactory):
-    def __init__(self, element_type, last=False, **kwargs):
-        super().__init__(**kwargs)
-        self.element_type = element_type
-        self.last = last
-
-    def __call__(self, *args, **kwargs):
-        return self.element_type(*args, **kwargs)
-
-
-class ElementSetter(SignatureArgumentMixin, ItemSetter):
-    def __init__(self, element_type, **kwargs):
-        super().__init__(
-            sigtype=element_type.__init__, sig_exclude=["self", "name"], **kwargs
-        )
-
-    def __call__(self, model, item):
-        model.add(item)
-
-
-class AnalysisFactory(ItemFactory):
-    def __init__(self, analysis_type, **kwargs):
-        super().__init__(**kwargs)
-        self.analysis_type = analysis_type
-
-    def __call__(self, *args, **kwargs):
-        return self.analysis_type(*args, **kwargs)
-
-
-class AnalysisSetter(SignatureArgumentMixin, ItemSetter):
-    def __init__(self, analysis_type, **kwargs):
-        super().__init__(sigtype=analysis_type.__init__, sig_exclude=["self"], **kwargs)
-
-    def __call__(self, model, item):
-        model.analysis = item
-
-
-# class _GuassGetterProxy(GetterProxy):
-#     def __call__(self, gauss):
-#         # Use the :attr:`.Gauss._specified_params` attribute to dump the `kwargs`
-#         # signature argument.
-#         return (
-#             False,
-#             {
-#                 "name": DumpParameter("name", gauss.name),
-#                 "node": DumpParameter("node", gauss.node),
-#                 **{k: DumpParameter(k, v) for k, v in gauss._specified_params.items()},
-#             }
-#         )
-
-
-class ArgumentSyntaxMixin(SignatureArgumentMixin, metaclass=abc.ABCMeta):
-    def argument_syntax(self, unbuilder, optional_as_positional):
-        parameters = self.arguments()
-        has_var_positional = False
-        has_var_keyword = False
-        pieces = []
-        for name, param in parameters.items():
-            kind = param.kind
-
-            if kind is inspect.Parameter.VAR_POSITIONAL:
-                # We add these as special syntax below.
-                has_var_positional = True
-                continue
-            elif kind is inspect.Parameter.VAR_KEYWORD:
-                # We add these as special syntax below.
-                has_var_keyword = True
-                continue
-            elif kind is inspect.Parameter.POSITIONAL_OR_KEYWORD:
-                if optional_as_positional or param.default is param.empty:
-                    kind = inspect.Parameter.POSITIONAL_ONLY
-                else:
-                    kind = inspect.Parameter.KEYWORD_ONLY
-
-            if kind is inspect.Parameter.POSITIONAL_ONLY:
-                piece = name
-            else:
-                default = unbuilder.unbuild(param.default)
-                piece = f"{name}={default}"
-
-            pieces.append(piece)
-
-        if has_var_positional:
-            pieces.append("{arg1{ arg2{ ...}}}")
-        if has_var_keyword:
-            pieces.append("{kwarg1=value{ kwarg2=value{ ...}}}")
-
-        return pieces
-
-
-class ElementSyntaxMixin(ArgumentSyntaxMixin, metaclass=abc.ABCMeta):
-    def _syntax(self, item_name, unbuilder, optional_as_positional):
-        arguments = self.argument_syntax(
-            unbuilder, optional_as_positional=optional_as_positional
-        )
-        return f"{item_name} name {' '.join(arguments)}"
-
-
-class FunctionalSyntaxMixin(ArgumentSyntaxMixin, metaclass=abc.ABCMeta):
-    def _syntax(self, item_name, unbuilder, optional_as_positional):
-        arguments = self.argument_syntax(
-            unbuilder, optional_as_positional=optional_as_positional
-        )
-        return f"{item_name}({', '.join(arguments)})"
-
-
-class ElementDocumenter(DocstringGetterMixin, ElementSyntaxMixin, ItemDocumenter):
-    def __init__(self, element_type, **kwargs):
-        super().__init__(
-            sigtype=element_type.__init__,
-            sig_exclude=["self", "name"],
-            doctype=element_type,
-            **kwargs,
-        )
-
-
-class AnalysisDocumenter(DocstringGetterMixin, FunctionalSyntaxMixin, ItemDocumenter):
-    def __init__(self, analysis_type, **kwargs):
-        super().__init__(
-            sigtype=analysis_type.__init__,
-            sig_exclude=["self"],
-            doctype=analysis_type,
-            **kwargs,
-        )
-
-
-class CommandMethodDocumenter(
-    DocstringGetterMixin, FunctionalSyntaxMixin, ItemDocumenter
-):
-    def __init__(self, method, **kwargs):
-        super().__init__(sigtype=method, sig_exclude=["self"], doctype=method, **kwargs)
-
-
-class CommandMethodDumper(SignatureArgumentMixin, ItemDumper):
-    def __init__(self, method):
-        super().__init__(sigtype=method)
-
-    def __call__(self, adapter, model):
-        parameters = self.arguments()
-
-        return CommandDump(
-            parameters=parameters,
-            is_default=all(param.is_default for param in parameters.values()),
-        )
-
-
-class CommandMethodSetter(SignatureArgumentMixin, ItemSetter):
-    def __init__(self, method, **kwargs):
-        super().__init__(sigtype=method, sig_exclude=["self"], **kwargs)
-        self._method = method
-
-    def __call__(self, model, argskwargs):
-        args, kwargs = argskwargs
-        self._method(model, *args, **kwargs)
-
-
-@dataclass
-class CommandDump:
-    """A set of parameters and whether they are defaults."""
-
-    parameters: Union[list[ParameterDump], list[list[ParameterDump]]]
-    is_default: bool
 
 
 class FsigArgumentsMixin(metaclass=abc.ABCMeta):

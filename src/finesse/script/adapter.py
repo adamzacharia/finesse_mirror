@@ -7,6 +7,10 @@ objects, and vice versa for the KatScript generator.
 import abc
 import inspect
 import logging
+from typing import get_type_hints, Any, Union
+from dataclasses import dataclass
+from ..element import ModelElement
+from ..analysis.actions import Noxaxis
 
 LOGGER = logging.getLogger(__name__)
 
@@ -126,13 +130,16 @@ class ItemSetter(metaclass=abc.ABCMeta):
     def arguments(self):
         raise NotImplementedError
 
-    def positional_args(self, only=False):
+    def positional_args(self, only=False, keyword_defaults=True):
         """The non-keyword-only arguments of the call signature.
 
         Parameters
         ----------
         only : :class:`bool`, optional
-            Only include positional-only arguments; defaults to `False`.
+            Only include positional-only arguments. Defaults to `False`.
+
+        keyword_defaults : :class:`bool`, optional
+            Include keyword arguments that have default values. Defaults to `True`.
 
         Returns
         -------
@@ -142,7 +149,7 @@ class ItemSetter(metaclass=abc.ABCMeta):
         kinds = [inspect.Parameter.POSITIONAL_ONLY]
         if not only:
             kinds.append(inspect.Parameter.POSITIONAL_OR_KEYWORD)
-        return self._filter_signature(kinds)
+        return self._filter_signature(kinds, keyword_defaults=keyword_defaults)
 
     def keyword_args(self, only=False):
         """The non-positional-only arguments of the call signature.
@@ -160,14 +167,20 @@ class ItemSetter(metaclass=abc.ABCMeta):
         kinds = [inspect.Parameter.KEYWORD_ONLY]
         if not only:
             kinds.append(inspect.Parameter.POSITIONAL_OR_KEYWORD)
-        return self._filter_signature(kinds)
+        return self._filter_signature(kinds, keyword_defaults=True)
 
-    def _filter_signature(self, kinds):
-        return {
-            name: param
-            for name, param in self.arguments().items()
-            if param.kind in kinds
-        }
+    def _filter_signature(self, kinds, keyword_defaults):
+        sig = {}
+        for name, param in self.arguments().items():
+            if param.kind not in kinds:
+                continue
+
+            if not keyword_defaults and param.default is not param.empty:
+                continue
+
+            sig[name] = param
+
+        return sig
 
 
 class ItemDocumenter(metaclass=abc.ABCMeta):
@@ -189,6 +202,401 @@ class ItemDocumenter(metaclass=abc.ABCMeta):
             item_name, unbuilder, optional_as_positional=optional_as_positional
         )
 
+    def syntax_correction(self, user_directive, spec, optional_as_positional=False):
+        """Suggest syntax using the user's directive."""
+        from .generator import KatUnbuilder
+
+        unbuilder = KatUnbuilder(spec=spec)
+
+        return self._syntax(
+            user_directive, unbuilder, optional_as_positional=optional_as_positional
+        )
+
     @abc.abstractmethod
     def _syntax(self, item_name, unbuilder, optional_as_positional):
         raise NotImplementedError
+
+
+@dataclass
+class ParameterDump:
+    """A Finesse object parameter name, its current value and annotation.
+
+    This encapsulates a parameter for a KatScript instruction. It can represent Finesse
+    object parameters like floats, strings and model parameters.
+    """
+
+    name: str
+    value: Any
+    default: Any = inspect.Parameter.empty
+    kind: Any = inspect.Parameter.POSITIONAL_OR_KEYWORD
+    annotation: Any = None
+
+    @property
+    def is_default(self):
+        """Whether the value is the parameter's default."""
+        if self.default is inspect.Parameter.empty:
+            return False
+
+        try:
+            return bool(self.value == self.default)
+        except ValueError:
+            # Assume we have a sequence.
+            return all(self.value == self.default)
+
+
+class SignatureArgumentMixin(metaclass=abc.ABCMeta):
+    def __init__(self, *, sigtype, sig_exclude=None, **kwargs):
+        if sig_exclude is None:
+            sig_exclude = []
+
+        super().__init__(**kwargs)
+        self.sigtype = sigtype
+        self._sig_exclude = sig_exclude
+
+    def arguments(self):
+        parameters = []
+        signature = inspect.signature(self.sigtype)
+
+        for name, parameter in signature.parameters.items():
+            if name in self._sig_exclude:
+                continue
+            parameters.append(parameter)
+
+        return signature.replace(parameters=parameters).parameters
+
+
+class SignatureAttributeParameterMixin(SignatureArgumentMixin, metaclass=abc.ABCMeta):
+    def dump_parameters(self, adapter, obj):
+        """Build parameter mapping by retrieving object attributes using the signature.
+
+        Raises
+        ------
+        NotImplementedError
+            If this adapter's :meth:`.signature` contains parameters that are not
+            present in `obj`.
+        """
+        # Get type hints for the dump signature type.
+        #
+        # NOTE: this information is also included in the :class:`inspect.Parameter`
+        # objects returned by :func:`inspect.signature` below, but these are
+        # potentially unresolved due to Python 3.9+'s lazily evaluation of
+        # annotations (see PEP 563). Instead we use the typing module to grab the
+        # resolved type, which is the way recommended by the Python docs.
+        hints = get_type_hints(self.sigtype)
+        parameters = {}
+
+        for arg, param in self.arguments().items():
+            name = param.name
+
+            try:
+                # Try to get the attribute value.
+                value = getattr(obj, name)
+            except AttributeError as e:
+                expected_attrib = f"{obj.__class__.__name__}.{name}"
+                error_msg = (
+                    f"The signature of {repr(self.func)} defines parameter "
+                    f"{repr(name)} but there is no corresponding attribute or property "
+                    f"present in {repr(obj)}. Ensure that "
+                    f"{repr(expected_attrib)} is defined as an attribute or property "
+                    f"in {repr(self.func.__class__.__name__)} or set a different type "
+                    f"of getter for {repr(adapter)} in the language specification."
+                )
+
+                raise NotImplementedError(error_msg) from e
+
+            parameters[name] = ParameterDump(
+                name,
+                value,
+                default=param.default,
+                kind=param.kind,
+                annotation=hints.get(name),
+            )
+
+        return parameters
+
+
+class DocstringGetterMixin(metaclass=abc.ABCMeta):
+    def __init__(self, *, doctype, **kwargs):
+        super().__init__(**kwargs)
+        self.doctype = doctype
+
+    def docstring(self, short_names=False):
+        return self.doctype.__doc__
+
+
+class ElementDumper(SignatureAttributeParameterMixin, ItemDumper):
+    """An object that when called returns the parameters and values that should be
+    dumped to represent an object in KatScript."""
+
+    def __init__(self, element_type):
+        super().__init__(sigtype=element_type)
+
+    def __call__(self, adapter, element):
+        """Get parameter names, values and annotations from `container`.
+
+        This is similar to :func:`inspect.signature`, but returns resolved annotations
+        and detects when there is a getter proxy defined.
+
+        Parameters
+        ----------
+        adapter : :class:`.ItemAdapter`
+            The adapter corresponding to this getter.
+
+        element : :class:`.ModelElement`
+            The element.
+
+        Returns
+        -------
+        :class:`.ElementDump`
+            Object containing a mapping of keyword argument names to
+            :class:`.ParameterDump` objects and whether they are all default values.
+        """
+        parameters = self.dump_parameters(adapter, element)
+
+        return ElementDump(
+            element=element,
+            parameters=parameters,
+            is_default=all(param.is_default for param in parameters.values()),
+        )
+
+
+@dataclass
+class ElementDump:
+    """A set of parameters and whether they are defaults."""
+
+    element: ModelElement
+    parameters: Union[list[ParameterDump], list[list[ParameterDump]]]
+    is_default: bool
+
+
+class AnalysisDumper(SignatureAttributeParameterMixin, ItemDumper):
+    def __init__(self, analysis_type):
+        super().__init__(sigtype=analysis_type)
+
+    def __call__(self, adapter, analysis):
+        parameters = self.dump_parameters(adapter, analysis)
+
+        # An analysis is considered default if it's a Noxaxis (and for good measure, we
+        # check that any parameters are themselves default, though there shouldn't be
+        # any).
+        is_default = (
+            True
+            and type(analysis) is Noxaxis
+            and all(param.is_default for param in parameters.values())
+        )
+
+        return AnalysisDump(
+            analysis=analysis,
+            adapter=adapter,
+            parameters=parameters,
+            is_default=is_default,
+        )
+
+
+@dataclass
+class AnalysisDump:
+    """A set of parameters and whether they are defaults."""
+
+    analysis: Any  # FIXME: We should have an Analysis type.
+    adapter: ItemAdapter
+    parameters: Union[list[ParameterDump], list[list[ParameterDump]]]
+    is_default: bool
+
+    @property
+    def item_name(self):
+        return self.analysis.__class__.__name__
+
+
+class ElementFactory(ItemFactory):
+    def __init__(self, element_type, last=False, **kwargs):
+        super().__init__(**kwargs)
+        self.element_type = element_type
+        self.last = last
+
+    def __call__(self, *args, **kwargs):
+        return self.element_type(*args, **kwargs)
+
+
+class ElementSetter(SignatureArgumentMixin, ItemSetter):
+    def __init__(self, element_type, **kwargs):
+        super().__init__(
+            sigtype=element_type.__init__, sig_exclude=["self", "name"], **kwargs
+        )
+
+    def __call__(self, model, item):
+        model.add(item)
+
+
+class AnalysisFactory(ItemFactory):
+    def __init__(self, analysis_type, **kwargs):
+        super().__init__(**kwargs)
+        self.analysis_type = analysis_type
+
+    def __call__(self, *args, **kwargs):
+        return self.analysis_type(*args, **kwargs)
+
+
+class AnalysisSetter(SignatureArgumentMixin, ItemSetter):
+    def __init__(self, analysis_type, **kwargs):
+        super().__init__(sigtype=analysis_type.__init__, sig_exclude=["self"], **kwargs)
+
+    def __call__(self, model, item):
+        model.analysis = item
+
+
+class ElementSyntaxMixin(SignatureArgumentMixin, metaclass=abc.ABCMeta):
+    def argument_syntax(self, unbuilder, optional_as_positional):
+        parameters = self.arguments()
+        has_var_positional = False
+        has_var_keyword = False
+        pieces = []
+        for name, param in parameters.items():
+            kind = param.kind
+
+            if kind is inspect.Parameter.VAR_POSITIONAL:
+                # We add these as special syntax below.
+                has_var_positional = True
+                continue
+            elif kind is inspect.Parameter.VAR_KEYWORD:
+                # We add these as special syntax below.
+                has_var_keyword = True
+                continue
+            elif kind is inspect.Parameter.POSITIONAL_OR_KEYWORD:
+                if optional_as_positional or param.default is param.empty:
+                    kind = inspect.Parameter.POSITIONAL_ONLY
+                else:
+                    kind = inspect.Parameter.KEYWORD_ONLY
+
+            if kind is inspect.Parameter.POSITIONAL_ONLY:
+                # Add a delimiter from the last piece if required.
+                piece = f" {name}"
+            else:
+                default = unbuilder.unbuild(param.default)
+                piece = f"{{ {name}={default}}}"
+
+            pieces.append(piece)
+
+        if has_var_positional:
+            piece = "{ *args}" if pieces else "{*args}"
+            pieces.append(piece)
+        if has_var_keyword:
+            piece = "{ **kwargs}" if pieces else "{**kwargs}"
+            pieces.append(piece)
+
+        return pieces
+
+    def _syntax(self, item_name, unbuilder, optional_as_positional):
+        arguments = self.argument_syntax(
+            unbuilder, optional_as_positional=optional_as_positional
+        )
+        return f"{item_name} name{''.join(arguments)}"
+
+
+class FunctionalSyntaxMixin(SignatureArgumentMixin, metaclass=abc.ABCMeta):
+    def argument_syntax(self, unbuilder, optional_as_positional):
+        parameters = self.arguments()
+        has_var_positional = False
+        has_var_keyword = False
+        pieces = []
+        for name, param in parameters.items():
+            kind = param.kind
+
+            if kind is inspect.Parameter.VAR_POSITIONAL:
+                # We add these as special syntax below.
+                has_var_positional = True
+                continue
+            elif kind is inspect.Parameter.VAR_KEYWORD:
+                # We add these as special syntax below.
+                has_var_keyword = True
+                continue
+            elif kind is inspect.Parameter.POSITIONAL_OR_KEYWORD:
+                if optional_as_positional or param.default is param.empty:
+                    kind = inspect.Parameter.POSITIONAL_ONLY
+                else:
+                    kind = inspect.Parameter.KEYWORD_ONLY
+
+            if kind is inspect.Parameter.POSITIONAL_ONLY:
+                # Add a delimiter from the last piece if required.
+                piece = f", {name}" if pieces else name
+            else:
+                default = unbuilder.unbuild(param.default)
+                piece = f"{name}={default}"
+                # Add a delimiter from the last piece if required.
+                piece = f"{{, {piece}}}" if pieces else f"{{{piece}}}"
+
+            pieces.append(piece)
+
+        if has_var_positional:
+            piece = "{, *args}" if pieces else "{*args}"
+            pieces.append(piece)
+        if has_var_keyword:
+            piece = "{, **kwargs}" if pieces else "{**kwargs}"
+            pieces.append(piece)
+
+        return pieces
+
+    def _syntax(self, item_name, unbuilder, optional_as_positional):
+        arguments = self.argument_syntax(
+            unbuilder, optional_as_positional=optional_as_positional
+        )
+        return f"{item_name}({''.join(arguments)})"
+
+
+class ElementDocumenter(DocstringGetterMixin, ElementSyntaxMixin, ItemDocumenter):
+    def __init__(self, element_type, **kwargs):
+        super().__init__(
+            sigtype=element_type.__init__,
+            sig_exclude=["self", "name"],
+            doctype=element_type,
+            **kwargs,
+        )
+
+
+class AnalysisDocumenter(DocstringGetterMixin, FunctionalSyntaxMixin, ItemDocumenter):
+    def __init__(self, analysis_type, **kwargs):
+        super().__init__(
+            sigtype=analysis_type.__init__,
+            sig_exclude=["self"],
+            doctype=analysis_type,
+            **kwargs,
+        )
+
+
+class CommandMethodDocumenter(
+    DocstringGetterMixin, FunctionalSyntaxMixin, ItemDocumenter
+):
+    def __init__(self, method, sig_exclude=("self",), **kwargs):
+        super().__init__(
+            sigtype=method, sig_exclude=sig_exclude, doctype=method, **kwargs
+        )
+
+
+class CommandMethodDumper(SignatureArgumentMixin, ItemDumper):
+    def __init__(self, method, sig_exclude=("self",)):
+        super().__init__(sigtype=method, sig_exclude=sig_exclude)
+
+    def __call__(self, adapter, model):
+        parameters = self.arguments()
+
+        return CommandDump(
+            parameters=parameters,
+            is_default=all(param.is_default for param in parameters.values()),
+        )
+
+
+class CommandMethodSetter(SignatureArgumentMixin, ItemSetter):
+    def __init__(self, method, sig_exclude=("self",), **kwargs):
+        super().__init__(sigtype=method, sig_exclude=sig_exclude, **kwargs)
+        self._method = method
+
+    def __call__(self, model, argskwargs):
+        args, kwargs = argskwargs
+        self._method(model, *args, **kwargs)
+
+
+@dataclass
+class CommandDump:
+    """A set of parameters and whether they are defaults."""
+
+    parameters: Union[list[ParameterDump], list[list[ParameterDump]]]
+    is_default: bool

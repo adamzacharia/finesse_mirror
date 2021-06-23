@@ -2,10 +2,19 @@ import pytest
 from ......util import dedent_multiline
 
 
+# Override default element to take four arguments.
 @pytest.fixture
-def spec(spec, fake_element_adapter):
-    spec.register_element(fake_element_adapter)
-    # Register some keywords.
+def fake_element_cls(fake_element_cls):
+    class FakeElement(fake_element_cls):
+        def __init__(self, name, a, b, c, d):
+            super().__init__(name)
+
+    return FakeElement
+
+
+@pytest.fixture
+def spec(spec, fake_element_adapter_factory, fake_element_cls):
+    spec.register_element(fake_element_adapter_factory(fake_element_cls))
     spec.keywords = {"E", "F", "G", "H"}
     return spec
 

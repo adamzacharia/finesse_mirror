@@ -4,8 +4,8 @@ from ......util import dedent_multiline, escape_full
 
 
 @pytest.fixture
-def spec(spec, fake_analysis_adapter):
-    spec.register_analysis(fake_analysis_adapter)
+def spec(spec, fake_analysis_adapter_factory, fake_analysis_cls):
+    spec.register_analysis(fake_analysis_adapter_factory(fake_analysis_cls))
     return spec
 
 

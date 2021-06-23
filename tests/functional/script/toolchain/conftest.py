@@ -3,15 +3,21 @@ from finesse.model import Model
 from finesse.parameter import float_parameter
 from finesse.components.general import Connector
 from finesse.components.node import NodeDirection, NodeType
-from finesse.detectors.general import Detector
 from finesse.script.adapter import (
     ItemAdapter,
-    ItemFactory,
-    ItemSetter,
-    ItemDocumenter,
+    ElementDumper,
+    ElementFactory,
+    ElementSetter,
+    ElementDocumenter,
+    AnalysisDumper,
+    AnalysisFactory,
+    AnalysisSetter,
+    AnalysisDocumenter,
+    CommandMethodDumper,
+    CommandMethodSetter,
+    CommandMethodDocumenter,
 )
 from finesse.script.spec import BaseSpec
-from finesse.script.util import SignatureArgumentMixin
 
 
 @pytest.fixture
@@ -36,18 +42,29 @@ def model():
 
 
 @pytest.fixture
+def fake_adapter():
+    return ItemAdapter
+
+
+@pytest.fixture
+def fake_float_parameter():
+    return float_parameter
+
+
+@pytest.fixture
 def fake_element_cls():
-    @float_parameter("a", "Fake Parameter A")
-    @float_parameter("b", "Fake Parameter B")
+    """A minimal element.
+
+    Test modules may override this to add more arguments.
+    """
+
     class FakeElement(Connector):
-        """A fake 2-port element."""
+        """A fake element that test modules should override."""
 
-        def __init__(self, name, a=None, b=None):
+        def __init__(self, name):
             super().__init__(name)
-            self.a = a
-            self.b = b
 
-            # Add some ports.
+            # Add some ports (required by the parent class).
             self._add_port("p1", NodeType.OPTICAL)
             self.p1._add_node("i", NodeDirection.INPUT)
             self.p1._add_node("o", NodeDirection.OUTPUT)
@@ -60,328 +77,213 @@ def fake_element_cls():
 
 
 @pytest.fixture
-def fake_element_factory_cls():
-    class FakeElementFactory(ItemFactory):
-        def __init__(self, element_type, last=False, **kwargs):
-            super().__init__(**kwargs)
-            self.element_type = element_type
-            self.last = last
+def fake_command_func():
+    """A minimal command.
 
-        def __call__(self, *args, **kwargs):
-            return self.element_type(*args, **kwargs)
+    Test modules may override this to add more arguments.
+    """
 
-    return FakeElementFactory
-
-
-@pytest.fixture
-def fake_element_setter_cls():
-    class FakeElementSetter(SignatureArgumentMixin, ItemSetter):
-        def __init__(self, element_type, **kwargs):
-            super().__init__(
-                sigtype=element_type.__init__, sig_exclude=["self", "name"], **kwargs
-            )
-
-        def __call__(self, model, item):
-            model.add(item)
-
-    return FakeElementSetter
-
-
-@pytest.fixture
-def fake_element_documenter_cls():
-    class FakeElementDocumenter(ItemDocumenter):
-        def __init__(self, _, **kwargs):
-            super().__init__(**kwargs)
-
-        def docstring(self, short_names=False):
-            return "__docstring__"
-
-        def _syntax(self, item_name, unbuilder, optional_as_positional):
-            return f"{item_name} name __args__"
-
-    return FakeElementDocumenter
-
-
-@pytest.fixture
-def fake_element_adapter_cls():
-    class FakeElementAdapter(ItemAdapter):
+    def fake_command(model):
         pass
 
-    return FakeElementAdapter
-
-
-@pytest.fixture
-def fake_element_adapter(
-    fake_element_cls,
-    fake_element_adapter_cls,
-    fake_element_factory_cls,
-    fake_element_setter_cls,
-    fake_element_documenter_cls,
-):
-    return fake_element_adapter_cls(
-        "fake_element",
-        factory=fake_element_factory_cls(fake_element_cls),
-        setter=fake_element_setter_cls(fake_element_cls),
-        documenter=fake_element_documenter_cls(fake_element_cls),
-    )
-
-
-@pytest.fixture
-def fake_element_nomodelparams_cls():
-    class FakeNoModelParamsElement(Connector):
-        """A fake element with no model parameters.
-
-        This is used where the behaviour of model parameters might interfere with the
-        functionality under test, for example when testing eager evaluation of arrays
-        (see `test_eager_numerical_array`).
-        """
-
-        def __init__(self, name, a=None, b=None):
-            super().__init__(name)
-            self.a = a
-            self.b = b
-
-            # Add some ports.
-            self._add_port("p1", NodeType.OPTICAL)
-            self.p1._add_node("i", NodeDirection.INPUT)
-            self.p1._add_node("o", NodeDirection.OUTPUT)
-            self._add_port("p2", NodeType.OPTICAL)
-            self.p2._add_node("i", NodeDirection.INPUT)
-            self.p2._add_node("o", NodeDirection.OUTPUT)
-
-    return FakeNoModelParamsElement
-
-
-@pytest.fixture
-def fake_element_nomodelparams_adapter(
-    fake_element_nomodelparams_cls,
-    fake_element_adapter_cls,
-    fake_element_factory_cls,
-    fake_element_setter_cls,
-    fake_element_documenter_cls,
-):
-    return fake_element_adapter_cls(
-        "fake_element_nomodelparams",
-        factory=fake_element_factory_cls(fake_element_nomodelparams_cls),
-        setter=fake_element_setter_cls(fake_element_nomodelparams_cls),
-        documenter=fake_element_documenter_cls(fake_element_nomodelparams_cls),
-    )
-
-
-@pytest.fixture
-def fake_last_element_adapter(
-    fake_element_nomodelparams_cls,
-    fake_element_adapter_cls,
-    fake_element_factory_cls,
-    fake_element_setter_cls,
-    fake_element_documenter_cls,
-):
-    return fake_element_adapter_cls(
-        "fake_element_last",
-        factory=fake_element_factory_cls(fake_element_nomodelparams_cls, last=True),
-        setter=fake_element_setter_cls(fake_element_nomodelparams_cls),
-        documenter=fake_element_documenter_cls(fake_element_nomodelparams_cls),
-    )
-
-
-@pytest.fixture
-def fake_element_pos_kw_only_param_cls():
-    class FakePosKwOnlyParamElement(Connector):
-        """A fake element with positional-only, positional-or-keyword, and keyword-only
-        parameters (none of which are model parameters)."""
-
-        def __init__(self, name, a, /, b=None, *, c=None):
-            super().__init__(name)
-            self.a = a
-            self.b = b
-            self.c = c
-
-            # Add some ports.
-            self._add_port("p1", NodeType.OPTICAL)
-            self.p1._add_node("i", NodeDirection.INPUT)
-            self.p1._add_node("o", NodeDirection.OUTPUT)
-            self._add_port("p2", NodeType.OPTICAL)
-            self.p2._add_node("i", NodeDirection.INPUT)
-            self.p2._add_node("o", NodeDirection.OUTPUT)
-
-    return FakePosKwOnlyParamElement
-
-
-@pytest.fixture
-def fake_binop_cls():
-    class FakeBinaryOperation:
-        """A fake binary operation."""
-
-        def __init__(self, operator, lhs, rhs):
-            self.operator = operator
-            self.lhs = lhs
-            self.rhs = rhs
-
-        def eval(self):
-            return eval(f"{self.lhs}{self.operator}{self.rhs}")
-
-    return FakeBinaryOperation
-
-
-@pytest.fixture
-def fake_unop_cls():
-    class FakeUnaryOperation:
-        """A fake unary operation."""
-
-        def __init__(self, operator, argument):
-            self.operator = operator
-            self.argument = argument
-
-        def eval(self):
-            return eval(f"{self.operator}{self.argument}")
-
-    return FakeUnaryOperation
-
-
-@pytest.fixture
-def fake_detector_cls():
-    class FakeDetector(Detector):
-        """A fake detector element."""
-
-        def __init__(self, name, target):
-            super().__init__(name)
-            self.target = target
-
-    return FakeDetector
+    return fake_command
 
 
 @pytest.fixture
 def fake_analysis_cls():
-    class FakeAnalysis:
-        """A fake action."""
+    """A minimal analysis.
 
-        def __init__(self, a=None, b=None):
-            self.a = a
-            self.b = b
+    Test modules may override this to add more arguments.
+    """
+
+    class FakeAnalysis:
+        def __init__(self):
+            pass
 
     return FakeAnalysis
 
 
 @pytest.fixture
-def fake_analysis_factory_cls():
-    class FakeAnalysisFactory(ItemFactory):
-        def __init__(self, analysis_type, **kwargs):
-            super().__init__(**kwargs)
-            self.analysis_type = analysis_type
+def fake_element_adapter_factory(fake_adapter):
+    def _(
+        element_cls,
+        full_name="fake_element",
+        getter_kwargs={},
+        factory_kwargs={},
+        setter_kwargs={},
+        documenter_kwargs={},
+        **adapter_kwargs,
+    ):
+        return fake_adapter(
+            full_name,
+            getter=ElementDumper(element_cls, **getter_kwargs),
+            factory=ElementFactory(element_cls, **factory_kwargs),
+            setter=ElementSetter(element_cls, **setter_kwargs),
+            documenter=ElementDocumenter(element_cls, **documenter_kwargs),
+            **adapter_kwargs,
+        )
 
-        def __call__(self, *args, **kwargs):
-            return self.analysis_type(*args, **kwargs)
-
-    return FakeAnalysisFactory
-
-
-@pytest.fixture
-def fake_analysis_setter_cls():
-    class FakeAnalysisSetter(SignatureArgumentMixin, ItemSetter):
-        def __init__(self, analysis_type, **kwargs):
-            super().__init__(
-                sigtype=analysis_type.__init__, sig_exclude=["self"], **kwargs
-            )
-
-        def __call__(self, model, item):
-            model.add(item)
-
-    return FakeAnalysisSetter
+    return _
 
 
 @pytest.fixture
-def fake_analysis_adapter_cls():
-    class FakeAnalysisAdapter(ItemAdapter):
-        pass
+def fake_analysis_adapter_factory(fake_adapter):
+    def _(
+        analysis_cls,
+        full_name="fake_analysis",
+        getter_kwargs={},
+        factory_kwargs={},
+        setter_kwargs={},
+        documenter_kwargs={},
+        **adapter_kwargs,
+    ):
+        return fake_adapter(
+            full_name,
+            getter=AnalysisDumper(analysis_cls, **getter_kwargs),
+            factory=AnalysisFactory(analysis_cls, **factory_kwargs),
+            setter=AnalysisSetter(analysis_cls, **setter_kwargs),
+            documenter=AnalysisDocumenter(analysis_cls, **documenter_kwargs),
+            **adapter_kwargs,
+        )
 
-    return FakeAnalysisAdapter
-
-
-@pytest.fixture
-def fake_analysis_documenter_cls():
-    class FakeAnalysisDocumenter(ItemDocumenter):
-        def __init__(self, _, **kwargs):
-            super().__init__(**kwargs)
-
-        def docstring(self, short_names=False):
-            return "__docstring__"
-
-        def _syntax(self, item_name, unbuilder, optional_as_positional):
-            return f"{item_name}(__args__)"
-
-    return FakeAnalysisDocumenter
-
-
-@pytest.fixture
-def fake_analysis_adapter(
-    fake_analysis_cls,
-    fake_analysis_adapter_cls,
-    fake_analysis_factory_cls,
-    fake_analysis_setter_cls,
-    fake_analysis_documenter_cls,
-):
-    return fake_analysis_adapter_cls(
-        "fake_analysis",
-        factory=fake_analysis_factory_cls(fake_analysis_cls),
-        setter=fake_analysis_setter_cls(fake_analysis_cls),
-        documenter=fake_analysis_documenter_cls(fake_analysis_cls),
-    )
+    return _
 
 
 @pytest.fixture
-def fake_command_func():
-    def fake_command_func(a=None, b=None):
-        pass
+def fake_command_adapter_factory(fake_adapter):
+    # Assume the passed `command_func` is a function, not method, so we exclude the
+    # first argument `model` by default.
+    def _(
+        command_func,
+        full_name="fake_command",
+        sig_exclude=("model",),
+        getter_kwargs={},
+        setter_kwargs={},
+        documenter_kwargs={},
+        **adapter_kwargs,
+    ):
+        return fake_adapter(
+            full_name,
+            getter=CommandMethodDumper(
+                command_func, sig_exclude=sig_exclude, **getter_kwargs
+            ),
+            setter=CommandMethodSetter(
+                command_func, sig_exclude=sig_exclude, **setter_kwargs
+            ),
+            documenter=CommandMethodDocumenter(
+                command_func, sig_exclude=sig_exclude, **documenter_kwargs
+            ),
+            **adapter_kwargs,
+        )
 
-    return fake_command_func
+    return _
+
+
+# @pytest.fixture
+# def fake_element_nomodelparams_cls():
+#     class FakeNoModelParamsElement(Connector):
+#         """A fake element with no model parameters.
+
+#         This is used where the behaviour of model parameters might interfere with the
+#         functionality under test, for example when testing eager evaluation of arrays
+#         (see `test_eager_numerical_array`).
+#         """
+
+#         def __init__(self, name, a=None, b=None):
+#             super().__init__(name)
+#             self.a = a
+#             self.b = b
+
+#             # Add some ports.
+#             self._add_port("p1", NodeType.OPTICAL)
+#             self.p1._add_node("i", NodeDirection.INPUT)
+#             self.p1._add_node("o", NodeDirection.OUTPUT)
+#             self._add_port("p2", NodeType.OPTICAL)
+#             self.p2._add_node("i", NodeDirection.INPUT)
+#             self.p2._add_node("o", NodeDirection.OUTPUT)
+
+#     return FakeNoModelParamsElement
+
+
+# @pytest.fixture
+# def fake_element_nomodelparams_adapter(
+#     fake_element_nomodelparams_cls,
+#     fake_element_adapter_cls,
+#     fake_element_factory_cls,
+#     fake_element_setter_cls,
+#     fake_element_documenter_cls,
+# ):
+#     return fake_element_adapter_cls(
+#         "fake_element_nomodelparams",
+#         factory=fake_element_factory_cls(fake_element_nomodelparams_cls),
+#         setter=fake_element_setter_cls(fake_element_nomodelparams_cls),
+#         documenter=fake_element_documenter_cls(fake_element_nomodelparams_cls),
+#     )
+
+
+# @pytest.fixture
+# def fake_last_element_adapter(
+#     fake_element_nomodelparams_cls,
+#     fake_element_adapter_cls,
+#     fake_element_factory_cls,
+#     fake_element_setter_cls,
+#     fake_element_documenter_cls,
+# ):
+#     return fake_element_adapter_cls(
+#         "fake_element_last",
+#         factory=fake_element_factory_cls(fake_element_nomodelparams_cls, last=True),
+#         setter=fake_element_setter_cls(fake_element_nomodelparams_cls),
+#         documenter=fake_element_documenter_cls(fake_element_nomodelparams_cls),
+#     )
+
+
+# @pytest.fixture
+# def fake_element_pos_kw_only_param_cls():
+#     class FakePosKwOnlyParamElement(Connector):
+#         """A fake element with positional-only, positional-or-keyword, and keyword-only
+#         parameters (none of which are model parameters)."""
+
+#         def __init__(self, name, a, /, b=None, *, c=None):
+#             super().__init__(name)
+#             self.a = a
+#             self.b = b
+#             self.c = c
+
+#             # Add some ports.
+#             self._add_port("p1", NodeType.OPTICAL)
+#             self.p1._add_node("i", NodeDirection.INPUT)
+#             self.p1._add_node("o", NodeDirection.OUTPUT)
+#             self._add_port("p2", NodeType.OPTICAL)
+#             self.p2._add_node("i", NodeDirection.INPUT)
+#             self.p2._add_node("o", NodeDirection.OUTPUT)
+
+#     return FakePosKwOnlyParamElement
 
 
 @pytest.fixture
-def fake_command_setter_cls():
-    class FakeCommandSetter(SignatureArgumentMixin, ItemSetter):
-        def __init__(self, command_func, **kwargs):
-            super().__init__(sigtype=command_func, **kwargs)
-            self.command_func = command_func
+def fake_noop():
+    """A fake operation that should not be called.
 
-        def __call__(self, model, argskwargs):
-            args, kwargs = argskwargs
-            self.command_func(*args, **kwargs)
+    If called, it triggers an error.
+    """
 
-    return FakeCommandSetter
+    def noop():
+        raise RuntimeError(
+            "This should not have been called, and indicates a test error. "
+            "Make or use a Finesse operation if the results of this function are to be "
+            "read."
+        )
 
-
-@pytest.fixture
-def fake_command_documenter_cls():
-    class FakeCommandDocumenter(ItemDocumenter):
-        def __init__(self, _, **kwargs):
-            super().__init__(**kwargs)
-
-        def docstring(self, short_names=False):
-            return "__docstring__"
-
-        def _syntax(self, item_name, unbuilder, optional_as_positional):
-            return f"{item_name}(__args__)"
-
-    return FakeCommandDocumenter
+    return noop
 
 
-@pytest.fixture
-def fake_command_adapter_cls():
-    class FakeCommandAdapter(ItemAdapter):
-        pass
+# @pytest.fixture
+# def fake_detector_cls():
+#     class FakeDetector(Detector):
+#         """A fake detector element."""
 
-    return FakeCommandAdapter
+#         def __init__(self, name, target):
+#             super().__init__(name)
+#             self.target = target
 
-
-@pytest.fixture
-def fake_command_adapter(
-    fake_command_func,
-    fake_command_adapter_cls,
-    fake_command_setter_cls,
-    fake_command_documenter_cls,
-):
-    return fake_command_adapter_cls(
-        "fake_command",
-        setter=fake_command_setter_cls(fake_command_func),
-        documenter=fake_command_documenter_cls(fake_command_func),
-    )
+#     return FakeDetector

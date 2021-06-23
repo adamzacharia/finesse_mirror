@@ -2,9 +2,18 @@ import pytest
 from ......util import dedent_multiline
 
 
+# Override default command to take two optional arguments.
 @pytest.fixture
-def spec(spec, fake_command_adapter, fake_binop_cls):
-    spec.register_command(fake_command_adapter)
+def fake_command_func():
+    def fake_command(model, a=None, b=None):
+        pass
+
+    return fake_command
+
+
+@pytest.fixture
+def spec(spec, fake_command_adapter_factory, fake_command_func):
+    spec.register_command(fake_command_adapter_factory(fake_command_func))
     return spec
 
 

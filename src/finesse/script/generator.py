@@ -14,7 +14,6 @@ from ..parameter import Parameter, ParameterRef
 from ..symbols import OPERATORS, FUNCTIONS, Operation, Constant
 from ..enums import ModulatorType
 from ..components import Port, Node
-from ..analysis.actions import Action
 from ..utilities.types import issubtype
 from .containers import (
     KatCoordinate,
@@ -32,7 +31,8 @@ from .containers import (
     KatArray,
 )
 from .tokens import LITERALS
-from .spec import KatSpec, ParameterDump
+from .spec import KatSpec
+from .adapter import ParameterDump, ElementDump, CommandDump, AnalysisDump
 from .graph import ROOT_NODE_NAME, KatNodeType, KatEdgeType, KatGraph
 from .util import scriptsorted, merge_attributes
 
@@ -435,16 +435,30 @@ class KatUnbuilder:
 
         return self._fill_function(adapter, params, path, ref_node=ref_node)
 
-    @_do_fill.register(Action)
-    def _(self, action, path, ref_node=None):
-        adapter = self.spec.adapter_by_setter(type(action))
-        params = adapter.get(action)
-
-        if not params:
-            # Adapter indicated not to dump this element.
+    @_do_fill.register(CommandDump)
+    @_do_fill.register(AnalysisDump)
+    def _(self, dump, path, ref_node=None):
+        # Ignore default values unless they were explicitly defined in the reference.
+        if not self.directive_defaults and dump.is_default:
+            LOGGER.debug(
+                f"ignoring {repr(dump.item_name)} as its parameters are set to their "
+                f"default values (set `directive_defaults` to change this behaviour)"
+            )
             return
 
-        return self._fill_function(adapter, params, path, ref_node=ref_node)
+        extra_tokens = []
+        token = self._use_token(self._name_token(dump.adapter.full_name))
+        extra_tokens.append(self._use_token(self._literal_token("(")))
+        extra_tokens.extend(
+            self._fill_function_args(dump.parameters, path, ref_node=ref_node)
+        )
+        extra_tokens.append(self._use_token(self._literal_token(")")))
+
+        return {
+            "token": token,
+            "type": KatNodeType.FUNCTION,
+            "extra_tokens": extra_tokens,
+        }
 
     @_do_fill.register(ParameterDump)
     def _(self, parameter, path, ref_node=None):
@@ -754,32 +768,6 @@ class KatUnbuilder:
     def _newline_token(self, count=1):
         value = "\n" * count
         return KatToken(0, 0, len(value), "NEWLINE", value)
-
-    def _fill_function(self, adapter, arguments, path, **kwargs):
-        # Ignore default values unless they were explicitly defined in the reference.
-        if (
-            not self.directive_defaults
-            # and arg not in ref_kwargs
-            and all(dump_param.is_default for dump_param in arguments.values())
-        ):
-            LOGGER.debug(
-                f"ignoring function {repr(adapter.full_name)} as its parameters are "
-                f"set to their default values (set `directive_defaults` to change this "
-                f"behaviour)"
-            )
-            return
-
-        extra_tokens = []
-        token = self._use_token(self._name_token(adapter.full_name))
-        extra_tokens.append(self._use_token(self._literal_token("(")))
-        extra_tokens.extend(self._fill_function_args(arguments, path, **kwargs))
-        extra_tokens.append(self._use_token(self._literal_token(")")))
-
-        return {
-            "token": token,
-            "type": KatNodeType.FUNCTION,
-            "extra_tokens": extra_tokens,
-        }
 
     def _fill_element_args(self, parameters, path, ref_node=None, **kwargs):
         """Fill element directive arguments."""

@@ -1,15 +1,28 @@
 import pytest
 from finesse.script.exceptions import KatParsingError
-from finesse.symbols import OPERATORS
 from ......util import dedent_multiline, escape_full
 
 
+# Override default element to take two model parameter arguments.
 @pytest.fixture
-def spec(spec, fake_element_adapter):
-    spec.register_element(fake_element_adapter)
+def fake_element_cls(fake_element_cls, fake_float_parameter):
+    @fake_float_parameter("a", "Fake Parameter A")
+    @fake_float_parameter("b", "Fake Parameter B")
+    class FakeElement(fake_element_cls):
+        def __init__(self, name, a=None, b=None):
+            super().__init__(name)
+            self.a = a
+            self.b = b
+
+    return FakeElement
+
+
+@pytest.fixture
+def spec(spec, fake_element_adapter_factory, fake_element_cls, finesse_binop_sub):
+    spec.register_element(fake_element_adapter_factory(fake_element_cls))
     # Have to use real Finesse operator here because the builder matches against Finesse
     # operations.
-    spec.binary_operators["-"] = OPERATORS["__sub__"]
+    spec.binary_operators["-"] = finesse_binop_sub
     return spec
 
 

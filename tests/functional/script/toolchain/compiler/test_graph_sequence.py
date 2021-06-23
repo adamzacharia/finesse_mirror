@@ -10,9 +10,19 @@ import pytest
 from ....diff import assert_graph_matches_def
 
 
+# Override default element to take two arguments.
 @pytest.fixture
-def spec(spec, fake_element_adapter):
-    spec.register_element(fake_element_adapter)
+def fake_element_cls(fake_element_cls):
+    class FakeElement(fake_element_cls):
+        def __init__(self, name, a, b=None):
+            super().__init__(name)
+
+    return FakeElement
+
+
+@pytest.fixture
+def spec(spec, fake_element_adapter_factory, fake_element_cls):
+    spec.register_element(fake_element_adapter_factory(fake_element_cls))
     return spec
 
 

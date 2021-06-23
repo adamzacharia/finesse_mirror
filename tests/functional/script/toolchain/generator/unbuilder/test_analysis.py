@@ -1,22 +1,16 @@
 import pytest
-from finesse.analysis.actions import Action
 
 
+# Override default analysis to take one positional-only, one positional-or-keyword,
+# and one keyword-only argument.
 @pytest.fixture
-def fake_analysis_cls():
-    class FakeAnalysis(Action):
-        """A fake action."""
-
+def fake_analysis_cls(fake_analysis_cls):
+    class FakeAnalysis(fake_analysis_cls):
         def __init__(self, a, /, b=None, *, c=None):
+            super().__init__()
             self.a = a
             self.b = b
             self.c = c
-
-        def _do(self, state):
-            raise NotImplementedError
-
-        def _requests(self, model, memo, first=True):
-            raise NotImplementedError
 
     return FakeAnalysis
 
@@ -27,51 +21,97 @@ def spec(spec, fake_analysis_adapter):
     return spec
 
 
+def _test_analysis_dump(unbuilder, analysis_dump, expected, **kwargs):
+    assert unbuilder.unbuild(analysis_dump, **kwargs) == expected
+
+
+@pytest.mark.parametrize(
+    "directive_defaults,keyword_defaults,prefer_keywords,expected",
+    (
+        (False, False, False, ""),
+        (False, False, True, ""),
+        (False, True, False, ""),
+        (False, True, True, ""),
+        (False, False, False, ""),
+        (False, False, True, ""),
+        (False, True, False, ""),
+        (False, True, True, ""),
+        (True, False, False, "fake_analysis(1)"),
+        (True, False, True, "fake_analysis(1)"),
+        (True, True, False, "fake_analysis(1, none, c=none)"),
+        (True, True, True, "fake_analysis(1, b=none, c=none)"),
+        (True, False, False, "fake_analysis(1)"),
+        (True, False, True, "fake_analysis(1)"),
+        (True, True, False, "fake_analysis(1, none, c=none)"),
+        (True, True, True, "fake_analysis(1, b=none, c=none)"),
+    ),
+)
+def test_default_analysis(
+    unbuilder,
+    fake_analysis_dump,
+    directive_defaults,
+    keyword_defaults,
+    prefer_keywords,
+    expected,
+):
+    analysis_dump = fake_analysis_dump(1)  # Fake value.
+    analysis_dump.is_default = True
+
+    _test_analysis_dump(
+        unbuilder,
+        analysis_dump,
+        expected,
+        directive_defaults=directive_defaults,
+        keyword_defaults=keyword_defaults,
+        prefer_keywords=prefer_keywords,
+    )
+
+
 @pytest.mark.parametrize(
     "args,kwargs,keyword_defaults,prefer_keywords,expected",
     (
         # No optional arguments.
-        ([None], {}, False, False, "none"),
-        ([None], {}, False, True, "none"),
-        ([None], {}, True, False, "none, none, c=none"),
-        ([None], {}, True, True, "none, b=none, c=none"),
-        ([1], {}, False, False, "1"),
-        ([1], {}, False, True, "1"),
-        ([1], {}, True, False, "1, none, c=none"),
-        ([1], {}, True, True, "1, b=none, c=none"),
+        ([None], {}, False, False, "fake_analysis(none)"),
+        ([None], {}, False, True, "fake_analysis(none)"),
+        ([None], {}, True, False, "fake_analysis(none, none, c=none)"),
+        ([None], {}, True, True, "fake_analysis(none, b=none, c=none)"),
+        ([1], {}, False, False, "fake_analysis(1)"),
+        ([1], {}, False, True, "fake_analysis(1)"),
+        ([1], {}, True, False, "fake_analysis(1, none, c=none)"),
+        ([1], {}, True, True, "fake_analysis(1, b=none, c=none)"),
         # Optional-as-positional arguments.
-        ([1, 2], {}, False, False, "1, 2"),
-        ([1, 2], {}, False, True, "1, b=2"),
-        ([1, 2], {}, True, False, "1, 2, c=none"),
-        ([1, 2], {}, True, True, "1, b=2, c=none"),
-        ([1, 2], {"c": 3}, False, False, "1, 2, c=3"),
-        ([1, 2], {"c": 3}, False, True, "1, b=2, c=3"),
-        ([1, 2], {"c": 3}, True, False, "1, 2, c=3"),
-        ([1, 2], {"c": 3}, True, True, "1, b=2, c=3"),
+        ([1, 2], {}, False, False, "fake_analysis(1, 2)"),
+        ([1, 2], {}, False, True, "fake_analysis(1, b=2)"),
+        ([1, 2], {}, True, False, "fake_analysis(1, 2, c=none)"),
+        ([1, 2], {}, True, True, "fake_analysis(1, b=2, c=none)"),
+        ([1, 2], {"c": 3}, False, False, "fake_analysis(1, 2, c=3)"),
+        ([1, 2], {"c": 3}, False, True, "fake_analysis(1, b=2, c=3)"),
+        ([1, 2], {"c": 3}, True, False, "fake_analysis(1, 2, c=3)"),
+        ([1, 2], {"c": 3}, True, True, "fake_analysis(1, b=2, c=3)"),
         # Optional-as-keyword arguments.
-        ([1], {"b": 2}, False, False, "1, 2"),
-        ([1], {"b": 2}, False, True, "1, b=2"),
-        ([1], {"b": 2}, True, False, "1, 2, c=none"),
-        ([1], {"b": 2}, True, True, "1, b=2, c=none"),
-        ([1], {"b": 2, "c": 3}, False, False, "1, 2, c=3"),
-        ([1], {"b": 2, "c": 3}, False, True, "1, b=2, c=3"),
-        ([1], {"b": 2, "c": 3}, True, False, "1, 2, c=3"),
-        ([1], {"b": 2, "c": 3}, True, True, "1, b=2, c=3"),
+        ([1], {"b": 2}, False, False, "fake_analysis(1, 2)"),
+        ([1], {"b": 2}, False, True, "fake_analysis(1, b=2)"),
+        ([1], {"b": 2}, True, False, "fake_analysis(1, 2, c=none)"),
+        ([1], {"b": 2}, True, True, "fake_analysis(1, b=2, c=none)"),
+        ([1], {"b": 2, "c": 3}, False, False, "fake_analysis(1, 2, c=3)"),
+        ([1], {"b": 2, "c": 3}, False, True, "fake_analysis(1, b=2, c=3)"),
+        ([1], {"b": 2, "c": 3}, True, False, "fake_analysis(1, 2, c=3)"),
+        ([1], {"b": 2, "c": 3}, True, True, "fake_analysis(1, b=2, c=3)"),
     ),
 )
 def test_analysis(
     unbuilder,
-    fake_analysis_cls,
-    model,
+    fake_analysis_dump,
     args,
     kwargs,
     keyword_defaults,
     prefer_keywords,
     expected,
 ):
-    script = unbuilder.unbuild(
-        fake_analysis_cls(*args, **kwargs),
+    _test_analysis_dump(
+        unbuilder,
+        fake_analysis_dump(*args, **kwargs),
+        expected,
         keyword_defaults=keyword_defaults,
         prefer_keywords=prefer_keywords,
     )
-    assert script == f"fake_analysis({expected})"

@@ -8,17 +8,54 @@ constructs are required; in such cases the tests should go here.
 
 import pytest
 import numpy as np
-from finesse.symbols import OPERATORS, FUNCTIONS, Constant
+from finesse.parameter import float_parameter
+from finesse.symbols import Constant
 from ......util import dedent_multiline
 
 
+# Override default element to take one model parameter argument.
+# Use different name to fake_element_cls to avoid overwriting the dependency for
+# fake_element_noparam_cls below.
 @pytest.fixture
-def spec(spec, fake_element_adapter, fake_element_nomodelparams_adapter):
-    spec.register_element(fake_element_adapter)
-    spec.register_element(fake_element_nomodelparams_adapter)
-    # Have to use real Finesse operator here because the builder matches against Finesse operations.
-    spec.binary_operators["*"] = OPERATORS["__mul__"]
-    spec.unary_operators["-"] = FUNCTIONS["neg"]
+def fake_element_std_cls(fake_element_cls):
+    @float_parameter("a", "Fake Parameter A")
+    class FakeElement(fake_element_cls):
+        def __init__(self, name, a):
+            super().__init__(name)
+
+    return FakeElement
+
+
+# Fake element without model parameters.
+@pytest.fixture
+def fake_element_noparam_cls(fake_element_cls):
+    class FakeElementNoParam(fake_element_cls):
+        def __init__(self, name, a):
+            super().__init__(name)
+            self.a = a
+
+    return FakeElementNoParam
+
+
+@pytest.fixture
+def spec(
+    spec,
+    fake_element_adapter_factory,
+    fake_element_std_cls,
+    fake_element_noparam_cls,
+    finesse_binop_mul,
+    finesse_unop_neg,
+):
+    spec.register_element(
+        fake_element_adapter_factory(fake_element_std_cls, "fake_element")
+    )
+    spec.register_element(
+        fake_element_adapter_factory(fake_element_noparam_cls, "fake_element_noparam")
+    )
+    # Have to use real Finesse operator here because the builder matches against Finesse
+    # operations.
+    spec.binary_operators["*"] = finesse_binop_mul
+    spec.unary_operators["-"] = finesse_unop_neg
     return spec
 
 
@@ -33,11 +70,11 @@ def spec(spec, fake_element_adapter, fake_element_nomodelparams_adapter):
 def test_eager_numerical_array(compiler, expression, expected):
     # NOTE: this uses a fake element with no model parameters because model parameters
     # don't support ndarray values.
-    model = compiler.compile(f"fake_element_nomodelparams myel1 {expression}")
+    model = compiler.compile(f"fake_element_noparam myel1 {expression}")
     np.testing.assert_array_equal(model.myel1.a, expected)
 
 
-def test_lazy_numerical_array(compiler):
+def test_lazy_numerical_array(compiler, finesse_binop_mul):
     """Test reference inside array.
 
     These are lazily evaluated because they contain symbols.
@@ -46,11 +83,11 @@ def test_lazy_numerical_array(compiler):
         dedent_multiline(
             """
             fake_element myel1 a=1
-            fake_element_nomodelparams myel2 -2*[1, &myel1.a]
+            fake_element_noparam myel2 -2*[1, &myel1.a]
             """
         )
     )
     np.testing.assert_array_equal(
         model.myel2.a.eval(),
-        np.array([-2, OPERATORS["__mul__"](Constant(-2), model.myel1.a.ref)]),
+        np.array([-2, finesse_binop_mul(Constant(-2), model.myel1.a.ref)]),
     )

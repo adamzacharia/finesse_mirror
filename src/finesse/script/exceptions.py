@@ -182,7 +182,7 @@ class KatScriptError(KatParsingError):
                     diff = lineno - lastlineno
                     if diff > 1:
                         missingmsg = ngettext(
-                            diff - 1, "%d skipped line", "%d skipped lines"
+                            diff - 1, "{n} skipped line", "{n} skipped lines"
                         )
                         lines.append(f"{' ' * lcolbuf}*** {missingmsg} ***")
 

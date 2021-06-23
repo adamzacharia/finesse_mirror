@@ -2,24 +2,46 @@ import pytest
 from ......util import dedent_multiline
 
 
+# Override default element to take two arguments.
+@pytest.fixture
+def fake_element_cls():
+    class FakeElement:
+        def __init__(self, name, a, b=None):
+            self.a = a
+            self.b = b
+
+    return FakeElement
+
+
+# Override default analysis to take one argument.
+@pytest.fixture
+def fake_analysis_cls():
+    class FakeAnalysis:
+        def __init__(self, a):
+            self.a = a
+
+    return FakeAnalysis
+
+
 @pytest.fixture
 def spec(
     spec,
-    fake_element_adapter,
-    fake_last_element_adapter,
-    fake_command_adapter,
-    fake_analysis_adapter,
-    fake_binop_cls,
-    fake_unop_cls,
+    fake_element_adapter_factory,
+    fake_element_cls,
+    fake_analysis_adapter_factory,
+    fake_analysis_cls,
+    fake_noop,
 ):
-    spec.register_element(fake_element_adapter)
-    spec.register_element(fake_last_element_adapter)
-    spec.register_command(fake_command_adapter)
-    spec.register_analysis(fake_analysis_adapter)
-    # Register some operators.
-    spec.binary_operators["+"] = lambda a, b: fake_binop_cls("+", a, b)
-    spec.binary_operators["-"] = lambda a, b: fake_binop_cls("-", a, b)
-    spec.unary_operators["-"] = lambda a: fake_unop_cls("-", a)
+    spec.register_element(fake_element_adapter_factory(fake_element_cls))
+    spec.register_element(
+        fake_element_adapter_factory(
+            fake_element_cls, "fake_element_last", factory_kwargs={"last": True}
+        )
+    )
+    spec.register_analysis(fake_analysis_adapter_factory(fake_analysis_cls))
+    spec.binary_operators["+"] = fake_noop
+    spec.binary_operators["-"] = fake_noop
+    spec.unary_operators["-"] = fake_noop
     return spec
 
 
@@ -62,7 +84,7 @@ def spec(
         pytest.param(
             dedent_multiline(
                 """
-                fake_analysis(param=-5000+&el1.a)
+                fake_analysis(a=-5000+&el1.a)
                 fake_element el1 1e5
                 """
             ),
