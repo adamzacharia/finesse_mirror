@@ -189,6 +189,8 @@ cdef class BeamsplitterValues(BaseCValues):
         double Rcy
         double xbeta
         double ybeta
+        double dx
+        double dy
         double alpha
 
 

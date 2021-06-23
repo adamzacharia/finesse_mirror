@@ -22,7 +22,7 @@ from libc.stdlib cimport free, calloc
 
 import logging
 
-ctypedef (double*, double*, double*, double*, double*, double*, double*, double*, double*) ptr_tuple_9
+ctypedef (double*, double*, double*, double*, double*, double*, double*, double*, double*, double*, double*) ptr_tuple_11
 
 cdef extern from "constants.h":
     long double PI
@@ -148,8 +148,8 @@ cdef class BeamsplitterSignalConnections(BeamsplitterOpticalConnections):
 
 cdef class BeamsplitterValues(BaseCValues):
     def __init__(self):
-        cdef ptr_tuple_9 ptr = (&self.R, &self.T, &self.L, &self.phi, &self.Rcx, &self.Rcy, &self.xbeta, &self.ybeta, &self.alpha)
-        cdef tuple params = ("R","T","L","phi","Rcx","Rcy","xbeta","ybeta","alpha")
+        cdef ptr_tuple_11 ptr = (&self.R, &self.T, &self.L, &self.phi, &self.Rcx, &self.Rcy, &self.xbeta, &self.ybeta, &self.dx, &self.dy, &self.alpha)
+        cdef tuple params = ("R","T","L","phi","Rcx","Rcy","xbeta","ybeta","dx","dy","alpha")
         self.setup(params, sizeof(ptr), <double**>&ptr)
 
 

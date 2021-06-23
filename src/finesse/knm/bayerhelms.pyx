@@ -28,8 +28,9 @@ from finesse.knm.matrix cimport KnmMatrix
 
 def compute_bayerhelms_coeff(
     qx1, qx2, qy1, qy2,
-    double xgamma, double ygamma,
-    int n1, int m1, int n2, int m2,
+    double xgamma=0.0, double ygamma=0.0,
+    double dx=0.0, double dy=0.0,
+    int n1=0, int m1=0, int n2=0, int m2=0,
     double nr=1.0, double wavelength=1064e-9,
     bint reverse_gouy=False,
 ):
@@ -55,22 +56,28 @@ def compute_bayerhelms_coeff(
     qy2 : :class:`.BeamParam` or complex
         Output beam parameter in the sagittal plane.
 
-    xgamma : float
+    xgamma : float, optional; default: 0
         Misalignment angle in the tangential plane (in radians).
 
-    ygamma : float
+    ygamma : float, optional; default: 0
         Misalignment angle in the sagittal plane (in radians).
 
-    n1 : int
+    dx : float, optional; default: 0
+        Transversal shift in the tangential plane (in metres).
+
+    dy : float, optional; default: 0
+        Transversal shift in the sagittal plane (in metres).
+
+    n1 : int, optional; default: 0
         Input tangential mode index.
 
-    m1 : int
+    m1 : int, optional; default: 0
         Input sagittal mode index.
 
-    n2 : int
+    n2 : int, optional; default: 0
         Output tangential mode index.
 
-    m2 : int
+    m2 : int, optional; default: 0
         Output sagittal mode index.
 
     nr : float, optional; default: 1.0
@@ -89,8 +96,8 @@ def compute_bayerhelms_coeff(
         knm_bh_workspace kws_y
         int maxtem = nmax(n1 + m1, n2 + m2)
 
-    knm_bh_ws_init(&kws_x, qx1, qx2, xgamma, 1.0, nr, wavelength, maxtem)
-    knm_bh_ws_init(&kws_y, qy1, qy2, ygamma, 1.0, nr, wavelength, maxtem)
+    knm_bh_ws_init(&kws_x, qx1, qx2, xgamma, 1.0, dx, nr, wavelength, maxtem)
+    knm_bh_ws_init(&kws_y, qy1, qy2, ygamma, 1.0, dy, nr, wavelength, maxtem)
 
     cdef complex_t coeff = k_nmnm(&kws_x, &kws_y, n1, m1, n2, m2)
     if reverse_gouy:
@@ -104,7 +111,8 @@ def compute_bayerhelms_coeff(
 
 def make_bayerhelms_matrix(
     qx1, qx2, qy1, qy2,
-    double xgamma, double ygamma,
+    double xgamma=0.0, double ygamma=0.0,
+    double dx=0.0, double dy=0.0,
     double nr=1.0, double wavelength=1064e-9,
     bint reverse_gouy=False,
     bint parallel=True,
@@ -131,11 +139,17 @@ def make_bayerhelms_matrix(
     qy2 : :class:`.BeamParam` or complex
         Output beam parameter in the sagittal plane.
 
-    xgamma : float
+    xgamma : float, optional; default: 0
         Misalignment angle in the tangential plane (in radians).
 
-    ygamma : float
+    ygamma : float, optional; default: 0
         Misalignment angle in the sagittal plane (in radians).
+
+    dx : float, optional; default: 0
+        Transversal shift in the tangential plane (in metres).
+
+    dy : float, optional; default: 0
+        Transversal shift in the sagittal plane (in metres).
 
     nr : float, optional; default: 1.0
         Refractive index of the associated medium.
@@ -173,8 +187,8 @@ def make_bayerhelms_matrix(
 
     cdef KnmMatrix kmat = KnmMatrix(modes_view)
 
-    knm_bh_ws_init(&kws_x, qx1, qx2, xgamma, 1.0, nr, wavelength, maxtem)
-    knm_bh_ws_init(&kws_y, qy1, qy2, ygamma, 1.0, nr, wavelength, maxtem)
+    knm_bh_ws_init(&kws_x, qx1, qx2, xgamma, 1.0, dx, nr, wavelength, maxtem)
+    knm_bh_ws_init(&kws_y, qy1, qy2, ygamma, 1.0, dy, nr, wavelength, maxtem)
 
     compute_knm_matrix_bh(&kws_x, &kws_y, modes_view, kmat.data_view, parallel)
     if reverse_gouy:
@@ -194,6 +208,7 @@ cdef void knm_bh_ws_init(
     complex_t q2,
     double beta,
     double beta_factor,
+    double delta,
     double nr,
     double lambda0,
     int maxtem,
@@ -216,7 +231,7 @@ cdef void knm_bh_ws_init(
     # Compute all of the workspace parameters - i.e. both mismatch
     # and misalignment terms, as well as other quantities like the
     # Gouy phases of q1, q2 required for reverse Gouy operations
-    knm_bh_ws_recompute(kws, q1, q2, beta)
+    knm_bh_ws_recompute(kws, q1, q2, beta, delta)
 
 cdef void knm_bh_ws_free(knm_bh_workspace* kws) nogil:
     if kws.F_pow_cache != NULL: free(kws.F_pow_cache)
@@ -259,11 +274,15 @@ cdef void knm_bh_ws_reset_alignment_cpow_caches(knm_bh_workspace* kws) nogil:
 cdef inline bint knm_bh_ws_is_changing(const knm_bh_workspace* kws) nogil:
     return kws.is_mm_changing or kws.is_alignment_changing
 
-cdef void knm_bh_ws_recompute(knm_bh_workspace* kws, complex_t q1, complex_t q2, double beta) nogil:
+cdef void knm_bh_ws_recompute(
+    knm_bh_workspace* kws, complex_t q1, complex_t q2, double beta, double delta
+) nogil:
     knm_bh_ws_recompute_mismatch(kws, q1, q2)
-    knm_bh_ws_recompute_misalignment(kws, beta)
+    knm_bh_ws_recompute_misalignment(kws, beta, delta)
 
-cdef void knm_bh_ws_recompute_mismatch(knm_bh_workspace* kws, complex_t q1, complex_t q2) nogil:
+cdef void knm_bh_ws_recompute_mismatch(
+    knm_bh_workspace* kws, complex_t q1, complex_t q2
+) nogil:
     cdef:
         double zr
         complex_t K
@@ -297,13 +316,16 @@ cdef void knm_bh_ws_recompute_mismatch(knm_bh_workspace* kws, complex_t q1, comp
 
     knm_bh_ws_reset_mm_cpow_caches(kws)
 
-cdef void knm_bh_ws_recompute_misalignment(knm_bh_workspace* kws, double beta) nogil:
+cdef void knm_bh_ws_recompute_misalignment(
+    knm_bh_workspace* kws, double beta, double delta
+) nogil:
     cdef:
-        double Theta, gg0, z2z0
+        double Theta, gg0, z2z0, w0_2, scaled_d
         complex_t x1, x2, exponent
 
     kws.gamma = kws.beta_factor * beta
-    kws.aligned = kws.gamma == 0.0
+    kws.delta = delta
+    kws.aligned = kws.gamma == 0.0 and kws.delta == 0.0
     if kws.aligned:
         kws.X = COMPLEX_0
         kws.XS = COMPLEX_0
@@ -315,31 +337,33 @@ cdef void knm_bh_ws_recompute_misalignment(knm_bh_workspace* kws, double beta) n
         kws.ex_cos_phase = 1.0
         kws.ex_sin_phase = 0.0
     else:
-        # TODO (sjr) The following should also include lateral displacement
-        #            terms from Bayer-Helms (in X, XS, ex variables), see
-        #            Issue #238 which tracks this
+        # Waist size of second mode
+        w0_2 = waist_size(kws.q2, kws.nr, kws.lambda0)
 
         # The divergence angle of the second mode
-        Theta = waist_size(kws.q2, kws.nr, kws.lambda0) / cimag(kws.q2)
-        # this gives the factor (gamma / w0) * zr
+        Theta = w0_2 / cimag(kws.q2)
+        # this gives the factor (gamma / w0) zr
         gg0 = kws.gamma / Theta
         z2z0 = creal(kws.q2) / cimag(kws.q2)
 
         x1 = z2z0 - 1.0j
         x2 = z2z0 + (1.0 + 2.0 * kws.K_conj) * 1.0j
 
-        # Here we have X  = (gamma / w0) * zr * (z2 / zr +i*(1 + 2K*)) * 1/sqrt(1 + K*)
-        #                 = (gamma / w0) * (z2 + i*zr*(1 + 2K*)) / sqrt(1 + K*)
-        kws.X = gg0 * x2 * kws.k1
-        # And Xbar = (gamma / w0) * zr * (z2 / zr - i) * 1/sqrt(1 + K*)
-        #          = (z2 - i*zr) * (gamma / w0) / sqrt(1 + K*)
-        kws.XS = gg0 * x1 * kws.k1
-        # This is the exponent of the E^(x) equation seen in Bayer-Helms...
-        exponent = 0.5 * kws.XS * kws.X
+        # Shift over waist size
+        scaled_d = kws.delta / w0_2
+
+        # Here we have X  = ((gamma / w0) zr (z2 / zr + i(1 + 2K*)) - delta / w0) / sqrt(1 + K*)
+        #                 = ((gamma / w0) (z2 + i zr (1 + 2K*)) - delta / w0) / sqrt(1 + K*)
+        kws.X = (gg0 * x2 - scaled_d) * kws.k1
+        # And Xbar = ((gamma / w0) zr (z2 / zr - i) - delta / w0) /sqrt(1 + K*)
+        #          = ((z2 - i zr) (gamma / w0) - delta / w0) / sqrt(1 + K*)
+        kws.XS = (gg0 * x1 - scaled_d) * kws.k1
+        # This is the (negative of the) exponent of the E^(x) equation seen in Bayer-Helms...
+        exponent = 0.5 * kws.XS * kws.X + 1.0j * scaled_d * gg0
 
         # ... and these correspond to the terms of E^(x)
-        # i.e. exp(-ex) = exp(-Re(ex)) * exp(-i*Im(ex))
-        #               = exp(-Re(ex)) * (cos(Im(ex)) - i*sin(Im(ex)))
+        # i.e. exp(-ex) = exp(-Re{ex}) exp(-i Im{ex})
+        #               = exp(-Re{ex}) (cos(Im{ex}) - i sin(Im{ex}))
         # we pre-calculate these for efficiency so that crotate2 can be used in k_mm
         kws.ex = exp(-creal(exponent))
         kws.ex_cos_phase = cos(cimag(exponent))
@@ -652,9 +676,6 @@ cdef complex_t k_nmnm(
     int n1, int m1,
     int n2, int m2,
 ) nogil:
-    cdef:
-        complex_t z1, z2
-
     if kws_x.aligned and kws_y.aligned:
         if kws_x.matched and kws_y.matched:
             if n1 == n2 and m1 == m2:
@@ -662,43 +683,32 @@ cdef complex_t k_nmnm(
             else:
                 return 0.0 + 0.0j
 
-    z1 = k_mm(kws_x, n1, n2)
-    z2 = k_mm(kws_y, m1, m2)
-
-    return z1 * z2
+    return k_mm(kws_x, n1, n2) * k_mm(kws_y, m1, m2)
 
 cdef complex_t k_mm(
     const knm_bh_workspace* kws,
     int m1, int m2,
 ) nogil:
-    cdef:
-        double out1
-        complex_t out2
-        complex_t sg, su
-
-        double root_m1f_m2f = sqrt_factorial(m1) * sqrt_factorial(m2)
-
-    # (-1)^{n'}
-    out1 = msign(m2)
-    # sqrt{n! n'!}
-    out2 = root_m1f_m2f
+    # -1^{n'} sqrt{n! n'!}
+    cdef complex_t pre_sum_factor = msign(m2) * sqrt_factorial(m1) * sqrt_factorial(m2)
     if not kws.matched:
-        out2 *= (
+        pre_sum_factor *= (
             # (1 + K*)^{-(n + n' + 1) / 2}
             cpow_re(1.0 + kws.K_conj, -0.5 * (m1 + m2 + 1)) *
             # (1 + K0)^{n/2 + 1/4}
             kws.K0_plus1_pow_cache[m1]
         )
 
-    sg = S_g(kws, m1, m2)
-    su = S_u(kws, m1, m2)
+    # The three-fold finite sums
+    cdef complex_t sg = S_g(kws, m1, m2)
+    cdef complex_t su = S_u(kws, m1, m2)
 
     if kws.aligned:
-        return out1 * out2 * (sg - su)
+        return pre_sum_factor * (sg - su)
 
     # See comments at end of knm_bh_ws_recompute_misalignment for description
-    return out1 * kws.ex * crotate2(
-        out2 * (sg - su), kws.ex_cos_phase, kws.ex_sin_phase
+    return kws.ex * crotate2(
+        pre_sum_factor * (sg - su), kws.ex_cos_phase, kws.ex_sin_phase
     )
 
 cdef complex_t S_g(const knm_bh_workspace* kws, int m1, int m2) nogil:

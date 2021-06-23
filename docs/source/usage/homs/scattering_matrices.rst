@@ -44,14 +44,10 @@ up to a `maxtem` of 5 (see :ref:`selecting_modes`):
     qx1 = qy1 = finesse.BeamParam(w0=1e-3, z=0)
     qx2 = qy2 = finesse.BeamParam(w0=1.2e-3, z=0)
 
-    # No angular misalignments
-    xgamma = ygamma = 0
-
     # Compute the scattering matrix, returning a KnmMatrix object
     kmat = make_scatter_matrix(
         "bayerhelms",
         qx1, qx2, qy1, qy2,
-        xgamma, ygamma,
         maxtem=5,
     )
 
@@ -76,7 +72,6 @@ misalignments are present:
     kmat = make_scatter_matrix(
         "bayerhelms",
         qx1, qx2, qy1, qy2,
-        xgamma, ygamma,
         select="even", maxtem=8,
     )
     kmat.plot(cmap="bone");

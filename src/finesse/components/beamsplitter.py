@@ -42,6 +42,8 @@ LOGGER = logging.getLogger(__name__)
 )
 @float_parameter("xbeta", "Yaw misalignment", units="radians")
 @float_parameter("ybeta", "Pitch misalignment", units="radians")
+@float_parameter("dx", "Tangential shift", units="metres")
+@float_parameter("dy", "Sagittal shift", units="metres")
 class Beamsplitter(Surface):
     """The beamsplitter component represents a thin dielectric surface with associated
     properties such as reflectivity, tuning, and radius of curvature. It has four
@@ -85,12 +87,33 @@ class Beamsplitter(Surface):
     xbeta, ybeta : float, optional
         Angle of misalignment in the yaw plane (xbeta) and pitch
         (ybeta), respectively (in radians); defaults to `0`.
+
+    dx, dy : float, optional
+        Transversal shifts of the mirror in tangential and sagittal planes, in units of metres.
     """
 
     def __init__(
-        self, name, R=None, T=None, L=None, phi=0, alpha=0, Rc=np.inf, xbeta=0, ybeta=0
+        self,
+        name,
+        R=None,
+        T=None,
+        L=None,
+        phi=0,
+        alpha=0,
+        Rc=np.inf,
+        xbeta=0,
+        ybeta=0,
+        dx=0,
+        dy=0,
     ):
-        super().__init__(name, R, T, L, phi, Rc, xbeta, ybeta)
+        if dx or dy:
+            LOGGER.warning(
+                "Beamsplitter displacements (dx, dy) not yet implemented. Ignoring "
+                "specified dx, dy arguments in %s",
+                self.name,
+            )
+
+        super().__init__(name, R, T, L, phi, Rc, xbeta, ybeta, dx, dy)
         self._add_port("p1", NodeType.OPTICAL)
         self.p1._add_node("i", NodeDirection.INPUT)
         self.p1._add_node("o", NodeDirection.OUTPUT)
@@ -571,7 +594,12 @@ class Beamsplitter(Surface):
 
         _, is_changing = self._eval_parameters()
 
-        misaligned = self.xbeta.value != 0 or self.ybeta.value != 0
+        misaligned = (
+            self.xbeta.value != 0
+            or self.ybeta.value != 0
+            or self.dx.value != 0
+            or self.dy.value != 0
+        )
         carrier_refill = (
             sim.is_component_in_mismatch_couplings(self)
             or (misaligned and sim.trace_forest.contains_comp(self))

@@ -37,6 +37,8 @@ LOGGER = logging.getLogger(__name__)
 )
 @float_parameter("xbeta", "Yaw misalignment", units="radians")
 @float_parameter("ybeta", "Pitch misalignment", units="radians")
+@float_parameter("dx", "Tangential shift", units="metres")
+@float_parameter("dy", "Sagittal shift", units="metres")
 @bool_parameter("misaligned", "Misaligns mirror reflection (R=0 when True)")
 class Mirror(Surface):
     """The mirror component represents a thin dielectric surface with associated
@@ -70,7 +72,10 @@ class Mirror(Surface):
         Astigmatic mirrors can also be set with `Rc=(Rcx, Rcy)`.
 
     xbeta, ybeta : float, optional
-        Misalignment of the mirror in yaw and pitch in units of radians
+        Misalignment of the mirror in yaw and pitch, in units of radians.
+
+    dx, dy : float, optional
+        Transversal shifts of the mirror in tangential and sagittal planes, in units of metres.
     """
 
     def __init__(
@@ -83,9 +88,11 @@ class Mirror(Surface):
         Rc=np.inf,
         xbeta=0,
         ybeta=0,
+        dx=0,
+        dy=0,
         misaligned=False,
     ):
-        super().__init__(name, R, T, L, phi, Rc, xbeta, ybeta)
+        super().__init__(name, R, T, L, phi, Rc, xbeta, ybeta, dx, dy)
         self.misaligned = misaligned
 
         self._add_port("p1", NodeType.OPTICAL)
@@ -366,7 +373,12 @@ class Mirror(Surface):
 
             _, is_changing = self._eval_parameters()
 
-            misaligned = self.xbeta.value != 0 or self.ybeta.value != 0
+            misaligned = (
+                self.xbeta.value != 0
+                or self.ybeta.value != 0
+                or self.dx.value != 0
+                or self.dy.value != 0
+            )
             carrier_refill = (
                 sim.is_component_in_mismatch_couplings(self)
                 or (misaligned and sim.trace_forest.contains_comp(self))
@@ -415,6 +427,8 @@ class Mirror(Surface):
                     beta_y=self.ybeta,
                     beta_y_factor=-2,
                     apply_map=self.reflection_map,
+                    dx=self.dx,
+                    dy=self.dy,
                 )
                 ws.set_knm_info(
                     "P2i_P2o",
@@ -428,6 +442,8 @@ class Mirror(Surface):
                     beta_y=self.ybeta,
                     beta_y_factor=2,
                     apply_map=self.reflection_map,
+                    dx=self.dx,
+                    dy=self.dy,
                 )
                 ws.set_knm_info(
                     "P1i_P2o",
@@ -441,6 +457,8 @@ class Mirror(Surface):
                     beta_y=self.ybeta,
                     beta_y_factor=(1 - ws.nr1 / ws.nr2),
                     apply_map=self.transmission_map,
+                    dx=self.dx,
+                    dy=self.dy,
                 )
                 ws.set_knm_info(
                     "P2i_P1o",
@@ -454,6 +472,8 @@ class Mirror(Surface):
                     beta_y=self.ybeta,
                     beta_y_factor=-(1 - ws.nr2 / ws.nr1),
                     apply_map=self.transmission_map,
+                    dx=self.dx,
+                    dy=self.dy,
                 )
 
             if sim.signal:

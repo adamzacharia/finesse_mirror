@@ -26,6 +26,8 @@ cdef struct KnmInfo:
     # misalignment information
     double *beta_x
     double *beta_y
+    double *dx
+    double *dy
     double *alpha
     double beta_y_factor
     double beta_x_factor
@@ -33,6 +35,10 @@ cdef struct KnmInfo:
     bint beta_x_is_changing
     bint beta_y_is_changing
 
+    bint dx_is_changing
+    bint dy_is_changing
+    # Pointer to a KnmMatrix
+    DenseZMatrix *mtx
     # Pointer to bayerhelms scatter matrix function to use
     # -> see end of set_knm_info definition for details
     void (*bhelms_mtx_func)(
@@ -81,4 +87,6 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
         double beta_y_factor = ?,
         Parameter alpha = ?,
         Map apply_map = ?
+        Parameter dx = ?,
+        Parameter dy = ?,
     )

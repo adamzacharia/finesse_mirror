@@ -148,6 +148,8 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
         double beta_y_factor = 0,
         Parameter alpha = None,
         Map apply_map = None
+        Parameter dx = None,
+        Parameter dy = None,
     ):
         """Python facing method to set how Knm calculations should be handled for a
         particular connection. When the workspace is being created this should be called if modal
@@ -218,6 +220,12 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
             conn.alpha_is_changing = alpha.is_changing
             if alpha.is_changing:
                 raise NotImplementedError("Changing angle of incidence not supported yet")
+        if dx:
+            conn.dx = &dx.__cvalue
+            conn.dx_is_changing = dx.is_changing
+        if dy:
+            conn.dy = &dy.__cvalue
+            conn.dy_is_changing = dy.is_changing
 
         # Set the appropriate scatter matrix function to use based on
         # whether this is a transmission or reflection coupling, and
@@ -265,6 +273,7 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
             int maxtem = self.sim.model_data.maxtem
             int i = 0
             double beta_x, beta_y
+            double dx, dy
 
         oconn_names = tuple(self.o2o.keys())
         # Loop over the node ids stored in input, output pairs and get the
@@ -293,12 +302,20 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
             # Get any misalignment factor is one has been set
             beta_x = info.beta_x[0] if info.beta_x else 0
             beta_y = info.beta_y[0] if info.beta_y else 0
+            dx = info.dx[0] if info.dx else 0
+            dy = info.dy[0] if info.dy else 0
             # Initialise the Knm workspaces with the current values
             knm_bh_ws_init(
-                info.K_ws_x, qx_from_trns, q_to.qx.q, beta_x, info.beta_x_factor, info.nr_to, lambda0, maxtem
+                info.K_ws_x,
+                qx_from_trns, q_to.qx.q,
+                beta_x, info.beta_x_factor, dx,
+                info.nr_to, lambda0, maxtem,
             )
             knm_bh_ws_init(
-                info.K_ws_y, qy_from_trns, q_to.qy.q, beta_y, info.beta_y_factor, info.nr_to, lambda0, maxtem,
+                info.K_ws_y,
+                qy_from_trns, q_to.qy.q,
+                beta_y, info.beta_y_factor, dy,
+                info.nr_to, lambda0, maxtem,
             )
 
             if info.has_map:
@@ -337,8 +354,8 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
             )
             info.K_ws_x.is_mm_changing = is_mm_changing
             info.K_ws_y.is_mm_changing = is_mm_changing
-            info.K_ws_x.is_alignment_changing = info.beta_x_is_changing
-            info.K_ws_y.is_alignment_changing = info.beta_y_is_changing
+            info.K_ws_x.is_alignment_changing = info.beta_x_is_changing or info.dx_is_changing
+            info.K_ws_y.is_alignment_changing = info.beta_y_is_changing or info.dy_is_changing
 
             if knm_bh_ws_is_changing(info.K_ws_x) or knm_bh_ws_is_changing(info.K_ws_y):
                 LOGGER.debug(f"{self.owner.name}.K{info.from_port_idx+1}{info.to_port_idx+2} is changing", )
@@ -351,6 +368,9 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
             KnmInfo *info
             complex_t qx_from_trns, qy_from_trns
 
+            double beta_x, dx
+            double beta_y, dy
+
         for i in range(self.N_opt_conns):
             info = &self.oconn_info[i]
             ni_idx = self.onode_ids[2*info.from_port_idx]
@@ -358,27 +378,35 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
             q_from = &self.sim.trace[ni_idx]
             q_to = &self.sim.trace[no_idx]
 
-            # if there's some changing Knm then we need to recompute it. Which parts need
-            # to be recomputed are decided here then performed
+            # If there's some changing Knm then we need to recompute it. Knm workspace
+            # recomputation function is selected based on exactly what is changing.
             if info.K_ws_x.is_mm_changing:
                 qx_from_trns = c_transform_q(info.abcd_x, q_from.qx.q, info.nr_from, info.nr_to)
-                if info.beta_x == NULL:
+                if info.beta_x == NULL and info.dx == NULL:
                     knm_bh_ws_recompute_mismatch(info.K_ws_x, qx_from_trns, q_to.qx.q)
                 else:
-                    knm_bh_ws_recompute(info.K_ws_x, qx_from_trns, q_to.qx.q, info.beta_x[0])
+                    beta_x = info.beta_x[0] if info.beta_x else 0.0
+                    dx = info.dx[0] if info.dx else 0.0
+                    knm_bh_ws_recompute(info.K_ws_x, qx_from_trns, q_to.qx.q, beta_x, dx)
 
-            elif info.K_ws_x.is_alignment_changing and info.beta_x != NULL:
-                knm_bh_ws_recompute_misalignment(info.K_ws_x, info.beta_x[0])
+            elif info.K_ws_x.is_alignment_changing:
+                beta_x = info.beta_x[0] if info.beta_x else 0.0
+                dx = info.dx[0] if info.dx else 0.0
+                knm_bh_ws_recompute_misalignment(info.K_ws_x, beta_x, dx)
 
             if info.K_ws_y.is_mm_changing:
                 qy_from_trns = c_transform_q(info.abcd_y, q_from.qy.q, info.nr_from, info.nr_to)
                 if info.beta_y == NULL:
                     knm_bh_ws_recompute_mismatch(info.K_ws_y, qy_from_trns, q_to.qy.q)
                 else:
-                    knm_bh_ws_recompute(info.K_ws_y, qy_from_trns, q_to.qy.q, info.beta_y[0])
+                    beta_y = info.beta_y[0] if info.beta_y else 0.0
+                    dy = info.dy[0] if info.dy else 0.0
+                    knm_bh_ws_recompute(info.K_ws_y, qy_from_trns, q_to.qy.q, beta_y, dy)
 
-            elif info.K_ws_y.is_alignment_changing and info.beta_y != NULL:
-                knm_bh_ws_recompute_misalignment(info.K_ws_y, info.beta_y[0])
+            elif info.K_ws_y.is_alignment_changing:
+                beta_y = info.beta_y[0] if info.beta_y else 0.0
+                dy = info.dy[0] if info.dy else 0.0
+                knm_bh_ws_recompute_misalignment(info.K_ws_y, beta_y, dy)
 
 
     @cython.boundscheck(False)

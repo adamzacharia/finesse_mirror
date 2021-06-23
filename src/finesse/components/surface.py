@@ -28,6 +28,8 @@ from .general import Connector
 )
 @float_parameter("xbeta", "Misalignment (x)", units="radians")
 @float_parameter("ybeta", "Misalignment (y)", units="radians")
+@float_parameter("dx", "Tangential shift", units="metres")
+@float_parameter("dy", "Sagittal shift", units="metres")
 class Surface(ABC, Connector):
     """Abstract optical surface interface providing an object with common properties for
     :class:`.Mirror` and :class:`.Beamsplitter` to inherit from.
@@ -54,7 +56,7 @@ class Surface(ABC, Connector):
         surface. An astigmatic surface can be set with `Rc = (Rcx, Rcy)`.
     """
 
-    def __init__(self, name, R, T, L, phi, Rc, xbeta, ybeta):
+    def __init__(self, name, R, T, L, phi, Rc, xbeta, ybeta, dx, dy):
         Connector.__init__(self, name)
 
         # only in constructor allow setting of none of R, T, L
@@ -69,6 +71,8 @@ class Surface(ABC, Connector):
         self.Rc = Rc
         self.xbeta = xbeta
         self.ybeta = ybeta
+        self.dx = dx
+        self.dy = dy
 
     def _check_R(self, value):
         if not 0 <= value <= 1:

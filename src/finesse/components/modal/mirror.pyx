@@ -22,7 +22,7 @@ from libc.stdlib cimport free, calloc
 from finesse.cymath.complex cimport DenseZVector
 import logging
 
-ctypedef (double*, double*, double*, double*, double*, double*, double*, double*, double*) ptr_tuple_9
+ctypedef (double*, double*, double*, double*, double*, double*, double*, double*, double*, double*, double*) ptr_tuple_11
 
 cdef extern from "constants.h":
     long double PI
@@ -35,8 +35,8 @@ LOGGER = logging.getLogger(__name__)
 
 cdef class MirrorValues(BaseCValues):
     def __init__(MirrorValues self):
-        cdef ptr_tuple_9 ptr = (&self.R, &self.T, &self.L, &self.phi, &self.Rcx, &self.Rcy, &self.xbeta, &self.ybeta, &self.misaligned)
-        cdef tuple params = ("R","T","L","phi","Rcx","Rcy","xbeta","ybeta","misaligned")
+        cdef ptr_tuple_11 ptr = (&self.R, &self.T, &self.L, &self.phi, &self.Rcx, &self.Rcy, &self.xbeta, &self.ybeta, &self.dx, &self.dy, &self.misaligned)
+        cdef tuple params = ("R","T","L","phi","Rcx","Rcy","xbeta","ybeta","dx","dy","misaligned")
         self.setup(params, sizeof(ptr), <double**>&ptr)
 
 

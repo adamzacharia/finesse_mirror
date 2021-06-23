@@ -21,6 +21,9 @@ cdef struct knm_bh_workspace:
     double beta_factor
     # Misalignment angle between the two systems
     double gamma
+    # Tranversal displacement between the two frames
+    double delta
+
     double nr
     double lambda0
 
@@ -62,6 +65,7 @@ cdef void knm_bh_ws_init(
     complex_t q2,
     double beta,
     double beta_factor,
+    double delta,
     double nr,
     double lambda0,
     int maxtem,
@@ -71,9 +75,9 @@ cdef void knm_bh_ws_init(
 cdef void knm_bh_ws_free(knm_bh_workspace* kws) nogil
 
 cdef bint knm_bh_ws_is_changing(const knm_bh_workspace* kws) nogil
-cdef void knm_bh_ws_recompute(knm_bh_workspace* kws, complex_t q1, complex_t q2, double beta) nogil
+cdef void knm_bh_ws_recompute(knm_bh_workspace* kws, complex_t q1, complex_t q2, double beta, double delta) nogil
 cdef void knm_bh_ws_recompute_mismatch(knm_bh_workspace* kws, complex_t q1, complex_t q2) nogil
-cdef void knm_bh_ws_recompute_misalignment(knm_bh_workspace* kws, double beta) nogil
+cdef void knm_bh_ws_recompute_misalignment(knm_bh_workspace* kws, double beta, double delta) nogil
 
 
 ### Below are the functions to be used in the compute_scattering_matrices ###

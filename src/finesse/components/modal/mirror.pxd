@@ -30,6 +30,8 @@ cdef class MirrorValues(BaseCValues):
         double Rcy
         double xbeta
         double ybeta
+        double dx
+        double dy
         double misaligned
 
 cdef struct PyObject1DArray:
