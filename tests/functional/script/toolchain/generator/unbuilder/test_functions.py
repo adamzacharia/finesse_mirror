@@ -29,7 +29,7 @@ def fake_command_datastore_dumper(fake_command_datastore):
         def __call__(self, adapter):
             parameters = self.dump_parameters(adapter, fake_command_datastore)
 
-            return CommandDump(
+            yield CommandDump(
                 adapter=adapter,
                 parameters=parameters,
                 is_default=all(param.is_default for param in parameters.values()),
@@ -124,7 +124,7 @@ def test_function(
     fake_command_func(*args, **kwargs)
     dumper = fake_command_datastore_dumper(sigtype=fake_command_func)
     script = unbuilder.unbuild(
-        dumper(spec.commands["fake_command"]),
+        next(iter(dumper(spec.commands["fake_command"]))),
         keyword_defaults=keyword_defaults,
         prefer_keywords=prefer_keywords,
     )
@@ -143,12 +143,15 @@ def test_function(
     ),
 )
 def test_expression_function(
-    unbuilder, element_dump, fake_element_cls, function, prefer_keywords, expected
+    unbuilder,
+    model,
+    element_dump,
+    fake_element_cls,
+    function,
+    prefer_keywords,
+    expected,
 ):
-    script = unbuilder.unbuild(
-        element_dump(
-            "fake_element", fake_element_cls, fake_element_cls("myel", function)
-        ),
-        prefer_keywords=prefer_keywords,
-    )
+    model.add(fake_element_cls("myel", function))
+    dump = next(iter(element_dump("fake_element", fake_element_cls, model)))
+    script = unbuilder.unbuild(dump, prefer_keywords=prefer_keywords)
     assert script == expected

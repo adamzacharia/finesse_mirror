@@ -4,10 +4,10 @@ from ...data import ARRAYS
 
 # Override default element to take one argument.
 @pytest.fixture
-def fake_element_cls():
-    class FakeElement:
+def fake_element_cls(fake_element_cls):
+    class FakeElement(fake_element_cls):
         def __init__(self, name, a):
-            self.name = name
+            super().__init__(name)
             self.a = a
 
     return FakeElement
@@ -20,11 +20,9 @@ def spec(spec, fake_element_adapter_factory, fake_element_cls):
 
 
 @pytest.mark.parametrize("expected,array", ARRAYS)
-def test_array(unbuilder, element_dump, fake_element_cls, array, expected):
-    script = unbuilder.unbuild(
-        element_dump(
-            "fake_element", fake_element_cls, fake_element_cls("myel", a=array)
-        )
-    )
+def test_array(unbuilder, model, element_dump, fake_element_cls, array, expected):
+    model.add(fake_element_cls("myel", a=array))
+    dump = next(iter(element_dump("fake_element", fake_element_cls, model)))
+    script = unbuilder.unbuild(dump)
     reference = f"fake_element myel a={expected}"
     assert script == reference

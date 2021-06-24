@@ -24,7 +24,8 @@ def test_port(unbuilder, model, element_dump, fake_element_cls, fake_detector_cl
     model.add(fake_element_cls("myel"))
     mydet = fake_detector_cls("mydet", target=model.myel.p1)
     model.add(mydet)
-    script = unbuilder.unbuild(element_dump("fake_detector", fake_detector_cls, mydet))
+    dump = next(iter(element_dump("fake_detector", fake_detector_cls, model)))
+    script = unbuilder.unbuild(dump)
     assert script == "fake_detector mydet target=myel.p1"
 
 
@@ -32,5 +33,6 @@ def test_node(unbuilder, model, element_dump, fake_element_cls, fake_detector_cl
     model.add(fake_element_cls("myel"))
     mydet = fake_detector_cls("mydet", target=model.myel.p1.o)
     model.add(mydet)
-    script = unbuilder.unbuild(element_dump("fake_detector", fake_detector_cls, mydet))
+    dump = next(iter(element_dump("fake_detector", fake_detector_cls, model)))
+    script = unbuilder.unbuild(dump)
     assert script == "fake_detector mydet target=myel.p1.o"

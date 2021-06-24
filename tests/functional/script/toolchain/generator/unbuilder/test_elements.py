@@ -71,34 +71,28 @@ def spec(spec, fake_element_adapter_factory, fake_element_cls):
             True,
             "fake_element myel a=none b=none",
         ),
-        ("myel", [1.0], {}, False, False, "fake_element myel 1.0"),
-        ("myel", [1.0], {}, False, True, "fake_element myel a=1.0"),
-        ("myel", [1.0], {}, True, False, "fake_element myel 1.0 none"),
-        ("myel", [1.0], {}, True, True, "fake_element myel a=1.0 b=none"),
-        ("myel", [1.0, 2.0], {}, False, False, "fake_element myel 1.0 2.0"),
-        ("myel", [1.0, 2.0], {}, False, True, "fake_element myel a=1.0 b=2.0"),
-        ("myel", [1.0, 2.0], {}, True, False, "fake_element myel 1.0 2.0"),
-        ("myel", [1.0, 2.0], {}, True, True, "fake_element myel a=1.0 b=2.0"),
+        ("myel", [1.0], {}, False, False, "fake_element myel 1"),
+        ("myel", [1.0], {}, False, True, "fake_element myel a=1"),
+        ("myel", [1.0], {}, True, False, "fake_element myel 1 none"),
+        ("myel", [1.0], {}, True, True, "fake_element myel a=1 b=none"),
+        ("myel", [1.0, 2.0], {}, False, False, "fake_element myel 1 2"),
+        ("myel", [1.0, 2.0], {}, False, True, "fake_element myel a=1 b=2"),
+        ("myel", [1.0, 2.0], {}, True, False, "fake_element myel 1 2"),
+        ("myel", [1.0, 2.0], {}, True, True, "fake_element myel a=1 b=2"),
         # Optional arguments as keyword.
-        ("myel", [], {"a": 1.0}, False, False, "fake_element myel 1.0"),
-        ("myel", [], {"a": 1.0}, False, True, "fake_element myel a=1.0"),
-        ("myel", [], {"a": 1.0}, True, False, "fake_element myel 1.0 none"),
-        ("myel", [], {"a": 1.0}, True, True, "fake_element myel a=1.0 b=none"),
-        ("myel", [], {"a": 1.0, "b": 2.0}, False, False, "fake_element myel 1.0 2.0"),
-        (
-            "myel",
-            [],
-            {"a": 1.0, "b": 2.0},
-            False,
-            True,
-            "fake_element myel a=1.0 b=2.0",
-        ),
-        ("myel", [], {"a": 1.0, "b": 2.0}, True, False, "fake_element myel 1.0 2.0"),
-        ("myel", [], {"a": 1.0, "b": 2.0}, True, True, "fake_element myel a=1.0 b=2.0"),
+        ("myel", [], {"a": 1.0}, False, False, "fake_element myel 1"),
+        ("myel", [], {"a": 1.0}, False, True, "fake_element myel a=1"),
+        ("myel", [], {"a": 1.0}, True, False, "fake_element myel 1 none"),
+        ("myel", [], {"a": 1.0}, True, True, "fake_element myel a=1 b=none"),
+        ("myel", [], {"a": 1.0, "b": 2.0}, False, False, "fake_element myel 1 2"),
+        ("myel", [], {"a": 1.0, "b": 2.0}, False, True, "fake_element myel a=1 b=2",),
+        ("myel", [], {"a": 1.0, "b": 2.0}, True, False, "fake_element myel 1 2"),
+        ("myel", [], {"a": 1.0, "b": 2.0}, True, True, "fake_element myel a=1 b=2"),
     ),
 )
 def test_element(
     unbuilder,
+    model,
     element_dump,
     fake_element_cls,
     name,
@@ -108,12 +102,10 @@ def test_element(
     prefer_keywords,
     expected,
 ):
+    model.add(fake_element_cls(name, *args, **kwargs))
+    dump = next(iter(element_dump("fake_element", fake_element_cls, model)))
     script = unbuilder.unbuild(
-        element_dump(
-            "fake_element", fake_element_cls, fake_element_cls(name, *args, **kwargs)
-        ),
-        keyword_defaults=keyword_defaults,
-        prefer_keywords=prefer_keywords,
+        dump, keyword_defaults=keyword_defaults, prefer_keywords=prefer_keywords,
     )
     assert script == expected
 
@@ -147,8 +139,9 @@ def test_element__existing_syntax_graph(
     unbuilder, compiler, element_dump, fake_element_cls, script
 ):
     model = compiler.compile(script)
+    dump = next(iter(element_dump("fake_element", fake_element_cls, model)))
     new_script = unbuilder.unbuild(
-        element_dump("fake_element", fake_element_cls, model.myel),
+        dump,
         ref_graph=model.syntax_graph,
         ref_node="kat.0",  # Assume provided script contains exactly 1 element.
     )

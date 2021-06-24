@@ -18,8 +18,8 @@ def element_dumper():
 
 @pytest.fixture
 def element_dump(spec, element_dumper):
-    def _(directive, element_cls, element):
-        return element_dumper(element_cls)(spec.elements[directive], element)
+    def _(directive, element_cls, model):
+        return element_dumper(element_cls)(spec.elements[directive], model)
 
     return _
 
@@ -34,7 +34,7 @@ def analysis_dumper():
 
 @pytest.fixture
 def analysis_dump(spec, analysis_dumper):
-    def _(directive, analysis_cls, analysis):
-        return analysis_dumper(analysis_cls)(spec.analyses[directive], analysis)
+    def _(directive, analysis_cls, model):
+        return analysis_dumper(analysis_cls)(spec.analyses[directive], model)
 
     return _

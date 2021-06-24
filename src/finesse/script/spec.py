@@ -18,6 +18,7 @@ from .adapter import (
     ItemDumper,
     ItemSetter,
     ElementDumper,
+    ElementDump,
     ElementFactory,
     ElementSetter,
     ElementDocumenter,
@@ -39,6 +40,45 @@ from .adapter import (
 LOGGER = logging.getLogger(__name__)
 
 
+class GaussDumper(ItemDumper):
+    def __call__(self, adapter, model):
+        ANY = inspect.Parameter.POSITIONAL_OR_KEYWORD
+
+        for gauss in model.get_elements_of_type(components.Gauss):
+            parameters = {
+                "node": ParameterDump("node", gauss.node, kind=ANY),
+                "priority": ParameterDump(
+                    "priorty", gauss.priority, default=0, kind=ANY
+                ),
+            }
+
+            # Map of available gauss call parameters to attributes.
+            # FIXME: move these to Gauss itself.
+            gauss_attr_map = {
+                "w0": gauss.qx.w0,
+                "z": gauss.qx.z,
+                "zr": gauss.qx.zr,
+                "w": gauss.qx.w,
+                "Rc": gauss.qx.Rc,
+                "S": gauss.qx.S,
+                "q": gauss.qx.q,
+            }
+
+            # Add additional parameters specified by the user.
+            for param in gauss._specified_params:
+                value = gauss_attr_map[param]
+                parameters[param] = ParameterDump(
+                    param, value, default=None, kind=inspect.Parameter.KEYWORD_ONLY,
+                )
+
+            yield ElementDump(
+                element=gauss,
+                adapter=adapter,
+                parameters=parameters,
+                is_default=all(param.is_default for param in parameters.values()),
+            )
+
+
 class FsigArgumentsMixin(metaclass=abc.ABCMeta):
     def arguments(self, **kwargs):
         # FIXME: these would ideally come from Fsig's constructor, but we can't inspect
@@ -56,7 +96,7 @@ class FsigDumper(ItemDumper):
         is_default = model.fsig.f.value == default
         parameters = {"f": ParameterDump("f", model.fsig.f, default=default)}
 
-        return CommandDump(parameters=parameters, is_default=is_default)
+        yield CommandDump(adapter=adapter, parameters=parameters, is_default=is_default)
 
 
 class FsigSetter(FsigArgumentsMixin, ItemSetter):
@@ -87,18 +127,23 @@ class ModesDumper(SignatureArgumentMixin, ItemDumper):
             for key, value in model.modes_setting.items()
         }
 
+        modes = parameters.get("modes")
+
         # The `modes` parameter accepts "off" via KatScript as the same meaning as the
         # Python default (`None`).
         try:
-            is_off = parameters["modes"].casefold() == "off"
+            is_off = modes.casefold() == "off"
         except AttributeError:
-            is_off = False
+            try:
+                is_off = modes.is_default
+            except AttributeError:
+                is_off = False
 
-        is_default = (is_off or parameters["modes"].is_default) and all(
+        is_default = is_off and all(
             param.is_default for param in parameters if param.name != "modes"
         )
 
-        return CommandDump(parameters=parameters, is_default=is_default)
+        yield CommandDump(adapter=adapter, parameters=parameters, is_default=is_default)
 
 
 class TEMSetter(CommandMethodSetter):
@@ -765,7 +810,7 @@ class KatSpec(BaseSpec):
         ## Gauss.
         ItemAdapter(
             full_name="gauss",
-            getter=ElementDumper(components.Gauss),
+            getter=GaussDumper(),
             factory=ElementFactory(components.Gauss),
             setter=ElementSetter(components.Gauss),
             documenter=ElementDocumenter(components.Gauss),

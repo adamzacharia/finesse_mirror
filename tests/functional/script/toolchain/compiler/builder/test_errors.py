@@ -7,7 +7,9 @@ from ......util import escape_full
 def fake_element_positional_args_cls(fake_element_cls):
     class FakeElementPositionalArgs(fake_element_cls):
         def __init__(self, name, a, b):
-            pass
+            super().__init__(name)
+            self.a = a
+            self.b = b
 
     return FakeElementPositionalArgs
 
@@ -16,7 +18,9 @@ def fake_element_positional_args_cls(fake_element_cls):
 def fake_element_keyword_args_cls(fake_element_cls):
     class FakeElementKeywordArgs(fake_element_cls):
         def __init__(self, name, a=None, b=None):
-            pass
+            super().__init__(name)
+            self.a = a
+            self.b = b
 
     return FakeElementKeywordArgs
 
@@ -25,7 +29,11 @@ def fake_element_keyword_args_cls(fake_element_cls):
 def fake_element_mixed_args_cls(fake_element_cls):
     class FakeElementMixedArgs(fake_element_cls):
         def __init__(self, name, a, b, c, d=None):
-            pass
+            super().__init__(name)
+            self.a = a
+            self.b = b
+            self.c = c
+            self.d = d
 
     return FakeElementMixedArgs
 

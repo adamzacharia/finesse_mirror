@@ -258,9 +258,25 @@ class KatUnbuilder:
 
     @_do_fill.register(Model)
     def _(self, model, path, ref_node=None):
-        elements = dict(model.elements)
         extra_tokens = []
         order = 0
+
+        # Ask each registered adapter for its dumps from this model.
+        element_dumps = {}
+        for adapter in set(self.spec.elements.values()):
+            if adapter.getter is not None:
+                for dump in adapter.getter(adapter, model):
+                    element_dumps[dump.element.name] = dump
+        analysis_dumps = []
+        for adapter in set(self.spec.analyses.values()):
+            if adapter.getter is not None:
+                for dump in adapter.getter(adapter, model):
+                    analysis_dumps.append(dump)
+        command_dumps = []
+        for adapter in set(self.spec.commands.values()):
+            if adapter.getter is not None:
+                for dump in adapter.getter(adapter, model):
+                    command_dumps.append(dump)
 
         if ref_node:
             ref_extras = scriptsorted(self.ref_graph.nodes[ref_node]["extra_tokens"])
@@ -272,7 +288,7 @@ class KatUnbuilder:
                     element_name = data["name_token"].raw_value
 
                     try:
-                        element = elements.pop(element_name)
+                        element_dump = element_dumps.pop(element_name)
                     except KeyError:
                         LOGGER.debug(
                             f"reference element {repr(element_name)} no longer present"
@@ -282,10 +298,11 @@ class KatUnbuilder:
                         LOGGER.debug(
                             f"reference element {repr(element_name)} still present"
                         )
-                        item = ElementContainer(element)
                 elif data["type"] is KatNodeType.FUNCTION:
                     # Not implemented yet.
                     continue
+                else:
+                    raise ValueError("unexpected dependent argument node type")
 
                 # Reuse any extra tokens specified in the argument's parent up until
                 # `token`, ensuring there is a delimiter.
@@ -294,7 +311,7 @@ class KatUnbuilder:
                 )
 
                 argument_path = self.graph.item_node_name(order, path)
-                if self._fill(item, argument_path, ref_node=node):
+                if self._fill(element_dump, argument_path, ref_node=node):
                     self.graph.add_edge(
                         argument_path, path, type=KatEdgeType.ARGUMENT, order=order
                     )
@@ -306,57 +323,63 @@ class KatUnbuilder:
         # Add any remaining extras.
         extra_tokens.extend(self._maybe_reuse_extras(ref_extras))
 
+        ###
+        # Now deal with stuff that was added since the last parse.
+        ###
+
+        if order > 0 and (element_dumps or analysis_dumps or command_dumps):
+            # There were reference items dumped first. Add a comment to say that the
+            # next items are new.
+            extra_tokens.append(self._use_token(self._newline_token()))
+            extra_tokens.append(
+                self._use_token(
+                    self._comment_token(
+                        "Items below were not present when the model was originally "
+                        "parsed."
+                    )
+                )
+            )
+            extra_tokens.append(self._use_token(self._newline_token()))
+
         # Components, detectors, etc.
-        for element in elements.values():
+        # Dump the elements in the order in which they were added to the model.
+        sorted_element_dumps = sorted(
+            element_dumps.values(), key=lambda dump: model.element_order(dump.element)
+        )
+        for element_dump in sorted_element_dumps:
             if order > 0:
                 extra_tokens.append(self._use_token(self._newline_token()))
 
-            # Define a proxy so we can differentiate model element definitions from
-            # references to model elements.
-            proxy = ElementContainer(element)
             element_path = self.graph.item_node_name(order, path)
-            if self._fill(proxy, element_path):
+            if self._fill(element_dump, element_path):
                 self.graph.add_edge(
                     element_path, path, type=KatEdgeType.ARGUMENT, order=order
                 )
 
                 order += 1
 
-        # Commands.
-        for adapter in self.spec.commands.values():
-            command_params = adapter.get(model)
-
-            if command_params is None:
-                # Nothing to dump.
-                continue
-
-            if adapter.singular:
-                # The getter should return a single kwargs dict.
-                command_params = [command_params]
-
-            # There are command(s) to dump for this adapter.
-            for params in command_params:
-                if order > 0:
-                    extra_tokens.append(self._use_token(self._newline_token()))
-
-                proxy = CommandContainer(adapter, params)
-                command_path = self.graph.item_node_name(order, path)
-                if self._fill(proxy, command_path):
-                    self.graph.add_edge(
-                        command_path, path, type=KatEdgeType.ARGUMENT, order=order
-                    )
-
-                    order += 1
-
-        # Analysis.
-        if model.analysis:
+        # (Root) analyses.
+        for analysis_dump in analysis_dumps:
             if order > 0:
                 extra_tokens.append(self._use_token(self._newline_token()))
 
             analysis_path = self.graph.item_node_name(order, path)
-            if self._fill(model.analysis, analysis_path):
+            if self._fill(analysis_dump, analysis_path):
                 self.graph.add_edge(
                     analysis_path, path, type=KatEdgeType.ARGUMENT, order=order
+                )
+
+                order += 1
+
+        # Commands.
+        for command_dump in command_dumps:
+            if order > 0:
+                extra_tokens.append(self._use_token(self._newline_token()))
+
+            command_path = self.graph.item_node_name(order, path)
+            if self._fill(command_dump, command_path):
+                self.graph.add_edge(
+                    command_path, path, type=KatEdgeType.ARGUMENT, order=order
                 )
 
                 order += 1
@@ -420,8 +443,8 @@ class KatUnbuilder:
             "extra_tokens": extra_tokens,
         }
 
-    @_do_fill.register(CommandDump)
     @_do_fill.register(AnalysisDump)
+    @_do_fill.register(CommandDump)
     def _(self, dump, path, ref_node=None):
         # Ignore default values unless they were explicitly defined in the reference.
         if not self.directive_defaults and dump.is_default:
@@ -544,7 +567,10 @@ class KatUnbuilder:
     @_do_fill.register(np.floating)
     def _(self, value, path, ref_node=None):
         value = float(value)
-        if value < 0:
+        if value.is_integer():
+            # Avoid floating point rounding issues.
+            return self._fill(int(value), path, ref_node=ref_node)
+        elif value < 0:
             return self._fill(FUNCTIONS["neg"](abs(value)), path, ref_node=ref_node)
 
         return {
@@ -753,6 +779,10 @@ class KatUnbuilder:
     def _newline_token(self, count=1):
         value = "\n" * count
         return KatToken(0, 0, len(value), "NEWLINE", value)
+
+    def _comment_token(self, comment):
+        value = f"# {comment}"
+        return KatToken(0, 0, len(value), "COMMENT", value)
 
     def _fill_element_args(self, parameters, path, ref_node=None, **kwargs):
         """Fill element directive arguments."""

@@ -21,9 +21,9 @@ def element_dumper_factory():
 
 @pytest.fixture(scope="package")
 def element_dumper(spec, element_dumper_factory):
-    def _(directive, element_type, element):
+    def _(directive, element_type, model):
         adapter = spec.elements[directive]
         element_dumper = element_dumper_factory(element_type)
-        return element_dumper(adapter, element)
+        return element_dumper(adapter, model)
 
     return _

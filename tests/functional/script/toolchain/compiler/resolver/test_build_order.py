@@ -4,9 +4,10 @@ from ......util import dedent_multiline
 
 # Override default element to take two arguments.
 @pytest.fixture
-def fake_element_cls():
-    class FakeElement:
+def fake_element_cls(fake_element_cls):
+    class FakeElement(fake_element_cls):
         def __init__(self, name, a, b=None):
+            super().__init__(name)
             self.a = a
             self.b = b
 
@@ -15,8 +16,8 @@ def fake_element_cls():
 
 # Override default analysis to take one argument.
 @pytest.fixture
-def fake_analysis_cls():
-    class FakeAnalysis:
+def fake_analysis_cls(fake_analysis_cls):
+    class FakeAnalysis(fake_analysis_cls):
         def __init__(self, a):
             self.a = a
 

@@ -424,6 +424,10 @@ class Model:
         LOGGER.debug("sorting model elements (redefining __elements dict)")
         self.__elements = dict(sorted(self.__elements.items(), key=key))
 
+    def element_order(self, element):
+        """Get the order in which `element` was added to the model."""
+        return list(self.elements).index(element.name)
+
     @property
     def input_matrix_dc(self):
         """The DC input matrix is used to relate degrees of freedoms and readouts within

@@ -28,11 +28,6 @@ def test_reference(unbuilder, model, element_dump, fake_element_cls):
     model.myel1.a = 1 - model.myel1.b.ref
     model.myel2.a = model.myel1.a.ref
     model.myel2.b = model.myel1.b.ref
-    el1script = unbuilder.unbuild(
-        element_dump("fake_element", fake_element_cls, model.myel1)
-    )
-    assert el1script == "fake_element myel1 a=(1-&myel1.b)"
-    el2script = unbuilder.unbuild(
-        element_dump("fake_element", fake_element_cls, model.myel2)
-    )
-    assert el2script == "fake_element myel2 a=&myel1.a b=&myel1.b"
+    dumps = iter(element_dump("fake_element", fake_element_cls, model))
+    assert unbuilder.unbuild(next(dumps)) == "fake_element myel1 a=(1-&myel1.b)"
+    assert unbuilder.unbuild(next(dumps)) == "fake_element myel2 a=&myel1.a b=&myel1.b"

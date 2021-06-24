@@ -107,7 +107,7 @@ class ItemDumper(metaclass=abc.ABCMeta):
     """
 
     @abc.abstractmethod
-    def __call__(self, adapter, element):
+    def __call__(self, adapter, container):
         raise NotImplementedError
 
 
@@ -255,7 +255,7 @@ class SignatureArgumentMixin(metaclass=abc.ABCMeta):
 
     def arguments(self):
         parameters = []
-        signature = inspect.signature(self.sigtype)
+        signature = self._signature()
 
         for name, parameter in signature.parameters.items():
             if name in self._sig_exclude:
@@ -263,6 +263,9 @@ class SignatureArgumentMixin(metaclass=abc.ABCMeta):
             parameters.append(parameter)
 
         return signature.replace(parameters=parameters).parameters
+
+    def _signature(self):
+        return inspect.signature(self.sigtype)
 
 
 class SignatureAttributeParameterMixin(SignatureArgumentMixin, metaclass=abc.ABCMeta):
@@ -278,12 +281,28 @@ class SignatureAttributeParameterMixin(SignatureArgumentMixin, metaclass=abc.ABC
         # Get type hints for the dump signature type.
         #
         # NOTE: this information is also included in the :class:`inspect.Parameter`
-        # objects returned by :func:`inspect.signature` below, but these are
+        # objects returned by :func:`inspect.signature` used below, but these are
         # potentially unresolved due to Python 3.9+'s lazily evaluation of
         # annotations (see PEP 563). Instead we use the typing module to grab the
         # resolved type, which is the way recommended by the Python docs.
         hints = get_type_hints(self.sigtype)
-        parameters = {}
+
+        values = self._parameter_values(adapter, obj)
+        parameters = self.arguments().values()
+        dump_parameters = {}
+        for param, value in zip(parameters, values):
+            dump_parameters[param.name] = ParameterDump(
+                param.name,
+                value,
+                default=param.default,
+                kind=param.kind,
+                annotation=hints.get(param.name),
+            )
+
+        return dump_parameters
+
+    def _parameter_values(self, adapter, obj):
+        values = []
 
         for arg, param in self.arguments().items():
             name = param.name
@@ -303,15 +322,9 @@ class SignatureAttributeParameterMixin(SignatureArgumentMixin, metaclass=abc.ABC
 
                 raise NotImplementedError(error_msg) from e
 
-            parameters[name] = ParameterDump(
-                name,
-                value,
-                default=param.default,
-                kind=param.kind,
-                annotation=hints.get(name),
-            )
+            values.append(value)
 
-        return parameters
+        return values
 
 
 class DocstringGetterMixin(metaclass=abc.ABCMeta):
@@ -329,9 +342,10 @@ class ElementDumper(SignatureAttributeParameterMixin, ItemDumper):
 
     def __init__(self, element_type):
         super().__init__(sigtype=element_type.__init__, sig_exclude=["self", "name"])
+        self._element_type = element_type
 
-    def __call__(self, adapter, element):
-        """Get parameter names, values and annotations from `container`.
+    def __call__(self, adapter, model):
+        """Get element dump object(s) from `model`.
 
         This is similar to :func:`inspect.signature`, but returns resolved annotations
         and detects when there is a getter proxy defined.
@@ -341,25 +355,26 @@ class ElementDumper(SignatureAttributeParameterMixin, ItemDumper):
         adapter : :class:`.ItemAdapter`
             The adapter corresponding to this getter.
 
-        element : :class:`.ModelElement`
-            The element.
+        model : :class:`.Model`
+            The model from which to dump element(s) of this type.
 
-        Returns
-        -------
+        Yields
+        ------
         :class:`.ElementDump`
             Object containing a mapping of keyword argument names to
             :class:`.ParameterDump` objects and whether they are all default values.
         """
-        parameters = self.dump_parameters(adapter, element)
+        for element in model.get_elements_of_type(self._element_type):
+            parameters = self.dump_parameters(adapter, element)
 
-        return ElementDump(
-            element=element,
-            adapter=adapter,
-            parameters=parameters,
-            # The only element that is in a model by default is Fsig, which is handled
-            # separately.
-            is_default=False,
-        )
+            yield ElementDump(
+                element=element,
+                adapter=adapter,
+                parameters=parameters,
+                # The only element that is in a model by default is Fsig, which is handled
+                # separately.
+                is_default=False,
+            )
 
 
 @dataclass
@@ -376,20 +391,23 @@ class AnalysisDumper(SignatureAttributeParameterMixin, ItemDumper):
     def __init__(self, analysis_type):
         super().__init__(sigtype=analysis_type.__init__, sig_exclude=["self"])
 
-    def __call__(self, adapter, analysis):
-        parameters = self.dump_parameters(adapter, analysis)
+    def __call__(self, adapter, model):
+        if model.analysis is None:
+            return
+
+        parameters = self.dump_parameters(adapter, model.analysis)
 
         # An analysis is considered default if it's a Noxaxis (and for good measure, we
         # check that any parameters are themselves default, though there shouldn't be
         # any).
         is_default = (
             True
-            and type(analysis) is Noxaxis
+            and type(model.analysis) is Noxaxis
             and all(param.is_default for param in parameters.values())
         )
 
-        return AnalysisDump(
-            analysis=analysis,
+        yield AnalysisDump(
+            analysis=model.analysis,
             adapter=adapter,
             parameters=parameters,
             is_default=is_default,
@@ -576,22 +594,24 @@ class CommandMethodDocumenter(
 
 class CommandPropertyDumper(SignatureArgumentMixin, ItemDumper):
     def __init__(self, prop, **kwargs):
-        super().__init__(sigtype=prop.fget, sig_exclude=("self",), **kwargs)
+        # The sigtype is the setter because we use the setter to add metadata to the
+        # ParameterDump below.
+        super().__init__(sigtype=prop.fset, sig_exclude=("self",), **kwargs)
         self._prop = prop
 
     def __call__(self, adapter, model):
         arguments = self.arguments()
         assert len(arguments) == 1
-        argument = arguments[0]
+        argument = next(iter(arguments.values()))
 
         parameter = ParameterDump(
             argument.name,
-            self._prop(model),
+            self._prop.fget(model),
             default=argument.default,
             kind=argument.kind,
         )
 
-        return CommandDump(
+        yield CommandDump(
             adapter=adapter,
             parameters={argument.name: parameter},
             is_default=parameter.is_default,
@@ -629,3 +649,7 @@ class CommandDump:
     adapter: ItemAdapter
     parameters: Union[list[ParameterDump], list[list[ParameterDump]]]
     is_default: bool
+
+    @property
+    def item_name(self):
+        return self.adapter.full_name

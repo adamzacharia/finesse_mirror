@@ -8,6 +8,7 @@ def fake_element_cls(fake_element_cls):
     class FakeElement(fake_element_cls):
         def __init__(self, name, a):
             super().__init__(name)
+            self.a = a
 
     return FakeElement
 

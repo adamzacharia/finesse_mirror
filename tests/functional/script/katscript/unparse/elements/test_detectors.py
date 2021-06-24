@@ -185,11 +185,9 @@ def test_power_detector(
         # Assume node is first arg.
         args[0] = detector_model.reduce_get_attr(args[0])
 
-    pd = PowerDetector(name, *args, **kwargs)
-    detector_model.add(pd)
-    element_dump = element_dumper("power_detector_dc", PowerDetector, pd)
-
-    # The detector needs wrapped in a :class:`.ElementContainer` to make it unparse.
+    detector_model.add(PowerDetector(name, *args, **kwargs))
+    dumps = element_dumper("power_detector_dc", PowerDetector, detector_model)
+    element_dump = next(iter(dumps))
     script = unparse(
         element_dump,
         keyword_defaults=keyword_defaults,
