@@ -1,5 +1,4 @@
 import pytest
-from ......util import dedent_multiline
 
 
 # Override default element to take two model parameter arguments.
@@ -23,16 +22,17 @@ def spec(spec, fake_element_adapter_factory, fake_element_cls, finesse_binop_sub
     return spec
 
 
-def test_reference(unbuilder, fake_element_cls, model):
+def test_reference(unbuilder, model, element_dump, fake_element_cls):
     model.add(fake_element_cls("myel1"))
     model.add(fake_element_cls("myel2"))
     model.myel1.a = 1 - model.myel1.b.ref
     model.myel2.a = model.myel1.a.ref
     model.myel2.b = model.myel1.b.ref
-    script = unbuilder.unbuild(model)
-    assert script == dedent_multiline(
-        """
-        fake_element myel1 a=(1-&myel1.b)
-        fake_element myel2 a=&myel1.a b=&myel1.b
-        """
+    el1script = unbuilder.unbuild(
+        element_dump("fake_element", fake_element_cls, model.myel1)
     )
+    assert el1script == "fake_element myel1 a=(1-&myel1.b)"
+    el2script = unbuilder.unbuild(
+        element_dump("fake_element", fake_element_cls, model.myel2)
+    )
+    assert el2script == "fake_element myel2 a=&myel1.a b=&myel1.b"

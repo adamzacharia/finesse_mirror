@@ -1,5 +1,4 @@
 import pytest
-from ......util import dedent_multiline
 
 
 @pytest.fixture
@@ -21,25 +20,17 @@ def spec(spec, fake_element_adapter_factory, fake_element_cls):
     return spec
 
 
-def test_port(unbuilder, fake_element_cls, fake_detector_cls, model):
+def test_port(unbuilder, model, element_dump, fake_element_cls, fake_detector_cls):
     model.add(fake_element_cls("myel"))
-    model.add(fake_detector_cls("mydet", target=model.myel1.p1))
-    script = unbuilder.unbuild(model)
-    assert script == dedent_multiline(
-        """
-        fake_element myel
-        fake_detector mydet target=myel.p1
-        """
-    )
+    mydet = fake_detector_cls("mydet", target=model.myel.p1)
+    model.add(mydet)
+    script = unbuilder.unbuild(element_dump("fake_detector", fake_detector_cls, mydet))
+    assert script == "fake_detector mydet target=myel.p1"
 
 
-def test_node(unbuilder, fake_element_cls, fake_detector_cls, model):
+def test_node(unbuilder, model, element_dump, fake_element_cls, fake_detector_cls):
     model.add(fake_element_cls("myel"))
-    model.add(fake_detector_cls("mydet", target=model.myel1.p1.o))
-    script = unbuilder.unbuild(model)
-    assert script == dedent_multiline(
-        """
-        fake_element myel
-        fake_detector mydet target=myel.p1.o
-        """
-    )
+    mydet = fake_detector_cls("mydet", target=model.myel.p1.o)
+    model.add(mydet)
+    script = unbuilder.unbuild(element_dump("fake_detector", fake_detector_cls, mydet))
+    assert script == "fake_detector mydet target=myel.p1.o"

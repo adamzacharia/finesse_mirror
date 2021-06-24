@@ -48,13 +48,15 @@ def _test_analysis_dump(unbuilder, analysis_dump, expected, **kwargs):
 )
 def test_default_analysis(
     unbuilder,
-    fake_analysis_dump,
+    analysis_dump,
+    fake_analysis_cls,
     directive_defaults,
     keyword_defaults,
     prefer_keywords,
     expected,
 ):
-    dump = fake_analysis_dump("fake_analysis", 1)  # Fake value.
+    analysis = fake_analysis_cls(1)  # Fake value.
+    dump = analysis_dump("fake_analysis", fake_analysis_cls, analysis)
     dump.is_default = True
 
     _test_analysis_dump(
@@ -101,17 +103,19 @@ def test_default_analysis(
 )
 def test_analysis(
     unbuilder,
-    spec,
-    fake_analysis_dump,
+    analysis_dump,
+    fake_analysis_cls,
     args,
     kwargs,
     keyword_defaults,
     prefer_keywords,
     expected,
 ):
+    analysis = fake_analysis_cls(*args, **kwargs)
+
     _test_analysis_dump(
         unbuilder,
-        fake_analysis_dump("fake_analysis", *args, **kwargs),
+        analysis_dump("fake_analysis", fake_analysis_cls, analysis),
         expected,
         keyword_defaults=keyword_defaults,
         prefer_keywords=prefer_keywords,

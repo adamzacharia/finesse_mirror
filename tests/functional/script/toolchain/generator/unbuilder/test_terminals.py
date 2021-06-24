@@ -22,8 +22,10 @@ def spec(spec, fake_element_adapter_factory, fake_element_cls):
 @pytest.mark.parametrize(
     "_,expected,arg", NONE + BOOLEANS + STRINGS + INTEGERS + FLOATS + IMAGINARIES
 )
-def test_terminal_value(unbuilder, fake_element_dump, _, expected, arg):
+def test_terminal_value(unbuilder, element_dump, fake_element_cls, _, expected, arg):
     """Values like ints, floats, strings; those without additional dependencies."""
-    script = unbuilder.unbuild(fake_element_dump("fake_element", "myel", a=arg))
+    script = unbuilder.unbuild(
+        element_dump("fake_element", fake_element_cls, fake_element_cls("myel", a=arg))
+    )
     reference = f"fake_element myel a={expected}"
     assert script == reference

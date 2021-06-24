@@ -99,7 +99,8 @@ def spec(spec, fake_element_adapter_factory, fake_element_cls):
 )
 def test_element(
     unbuilder,
-    fake_element_dump,
+    element_dump,
+    fake_element_cls,
     name,
     args,
     kwargs,
@@ -108,7 +109,9 @@ def test_element(
     expected,
 ):
     script = unbuilder.unbuild(
-        fake_element_dump("fake_element", name, *args, **kwargs),
+        element_dump(
+            "fake_element", fake_element_cls, fake_element_cls(name, *args, **kwargs)
+        ),
         keyword_defaults=keyword_defaults,
         prefer_keywords=prefer_keywords,
     )
@@ -141,11 +144,11 @@ def test_element(
     ),
 )
 def test_element__existing_syntax_graph(
-    unbuilder, compiler, existing_fake_element_dump, script
+    unbuilder, compiler, element_dump, fake_element_cls, script
 ):
     model = compiler.compile(script)
     new_script = unbuilder.unbuild(
-        existing_fake_element_dump("fake_element", model.myel),
+        element_dump("fake_element", fake_element_cls, model.myel),
         ref_graph=model.syntax_graph,
         ref_node="kat.0",  # Assume provided script contains exactly 1 element.
     )

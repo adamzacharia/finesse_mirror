@@ -20,7 +20,11 @@ def spec(spec, fake_element_adapter_factory, fake_element_cls):
 
 
 @pytest.mark.parametrize("expected,array", ARRAYS)
-def test_array(unbuilder, fake_element_dump, array, expected):
-    script = unbuilder.unbuild(fake_element_dump("fake_element", "myel", a=array))
+def test_array(unbuilder, element_dump, fake_element_cls, array, expected):
+    script = unbuilder.unbuild(
+        element_dump(
+            "fake_element", fake_element_cls, fake_element_cls("myel", a=array)
+        )
+    )
     reference = f"fake_element myel a={expected}"
     assert script == reference

@@ -143,10 +143,12 @@ def test_function(
     ),
 )
 def test_expression_function(
-    unbuilder, fake_element_dump, function, prefer_keywords, expected
+    unbuilder, element_dump, fake_element_cls, function, prefer_keywords, expected
 ):
     script = unbuilder.unbuild(
-        fake_element_dump("fake_element", "myel", function),
+        element_dump(
+            "fake_element", fake_element_cls, fake_element_cls("myel", function)
+        ),
         prefer_keywords=prefer_keywords,
     )
     assert script == expected
