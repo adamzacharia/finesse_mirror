@@ -386,12 +386,7 @@ cdef void fast_compute_refl_knm_matrix_bh(
     """Compute a reflection Bayer-Helms scattering matrix in a very highly
     optimised way. Does a single pass over the matrix: computing
     the coupling coefficients, reverse Gouy phases in-place and flips sign
-    of all odd couplings in tangential plane.
-
-    Uses a flat pointer to output matrix rather than memory-view such
-    that KnmConnectorWorkspace.compute_scattering_matrices doesn't need
-    to do any slow converting to memory-views from matrix pointers.
-    """
+    of all odd couplings in tangential plane."""
     cdef:
         Py_ssize_t i, j
 
@@ -423,12 +418,7 @@ cdef void fast_compute_trns_knm_matrix_bh(
 ):
     """Compute a transmission Bayer-Helms scattering matrix in a very highly
     optimised way. Does a single pass over the matrix: computing
-    the coupling coefficients and reverse Gouy phases in-place.
-
-    Uses a flat pointer to output matrix rather than memory-view such
-    that KnmConnectorWorkspace.compute_scattering_matrices doesn't need
-    to do any slow converting to memory-views from matrix pointers.
-    """
+    the coupling coefficients and reverse Gouy phases in-place."""
     cdef:
         Py_ssize_t i, j
 
@@ -460,12 +450,7 @@ cdef void fast_compute_refl_knm_matrix_bh__k00_zeroed(
     optimised way. Does a single pass over the matrix: computing
     the coupling coefficients, reverse Gouy phases in-place, zeroes
     the phase of the k0000 coeff and flips sign of all odd couplings
-    in tangential plane.
-
-    Uses a flat pointer to output matrix rather than memory-view such
-    that KnmConnectorWorkspace.compute_scattering_matrices doesn't need
-    to do any slow converting to memory-views from matrix pointers.
-    """
+    in tangential plane."""
     cdef:
         Py_ssize_t i, j
 
@@ -505,12 +490,7 @@ cdef void fast_compute_trns_knm_matrix_bh__k00_zeroed(
     """Compute a transmission Bayer-Helms scattering matrix in a very highly
     optimised way. Does a single pass over the matrix: computing
     the coupling coefficients, reverse Gouy phases in-place and zeroes
-    the phase of the k0000 coeff.
-
-    Uses a flat pointer to output matrix rather than memory-view such
-    that KnmConnectorWorkspace.compute_scattering_matrices doesn't need
-    to do any slow converting to memory-views from matrix pointers.
-    """
+    the phase of the k0000 coeff."""
     cdef:
         Py_ssize_t i, j
 
