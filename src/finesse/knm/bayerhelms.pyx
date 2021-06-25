@@ -227,6 +227,7 @@ cdef void knm_bh_ws_init(
     kws.X_pow_cache = <complex_t*> calloc(kws.pow_cache_size, sizeof(complex_t))
     kws.XS_pow_cache = <complex_t*> calloc(kws.pow_cache_size, sizeof(complex_t))
     kws.K0_plus1_pow_cache = <double*> calloc(kws.pow_cache_size, sizeof(double))
+    kws.K_conj_plus1_pow_cache = <complex_t*> calloc((2 * kws.pow_cache_size - 1), sizeof(complex_t))
 
     # Compute all of the workspace parameters - i.e. both mismatch
     # and misalignment terms, as well as other quantities like the
@@ -239,6 +240,7 @@ cdef void knm_bh_ws_free(knm_bh_workspace* kws) nogil:
     if kws.X_pow_cache != NULL: free(kws.X_pow_cache)
     if kws.XS_pow_cache != NULL: free(kws.XS_pow_cache)
     if kws.K0_plus1_pow_cache != NULL: free(kws.K0_plus1_pow_cache)
+    if kws.K_conj_plus1_pow_cache != NULL: free(kws.K_conj_plus1_pow_cache)
 
 cdef void knm_bh_ws_reset_mm_cpow_caches(knm_bh_workspace* kws) nogil:
     cdef Py_ssize_t i
@@ -246,17 +248,25 @@ cdef void knm_bh_ws_reset_mm_cpow_caches(knm_bh_workspace* kws) nogil:
     memset(kws.F_pow_cache, 0, kws.pow_cache_size * sizeof(complex_t))
     memset(kws.FS_pow_cache, 0, kws.pow_cache_size * sizeof(complex_t))
     memset(kws.K0_plus1_pow_cache, 0, kws.pow_cache_size * sizeof(double))
+    memset(kws.K_conj_plus1_pow_cache, 0, (2 * kws.pow_cache_size - 1) * sizeof(complex_t))
     kws.F_pow_cache[0] = 1.0 + 0.0j
     kws.FS_pow_cache[0] = 1.0 + 0.0j
 
     cdef double root_K0_plus1 = sqrt(1.0 + kws.K0)
     kws.K0_plus1_pow_cache[0] = sqrt(root_K0_plus1)
 
+    # k1 field already stores 1 / sqrt(1 + K*)
+    kws.K_conj_plus1_pow_cache[0] = kws.k1
+
     if not kws.matched:
         for i in range(1, kws.pow_cache_size):
             kws.F_pow_cache[i] = kws.F * kws.F_pow_cache[i - 1]
             kws.FS_pow_cache[i] = kws.FS * kws.FS_pow_cache[i - 1]
             kws.K0_plus1_pow_cache[i] = root_K0_plus1 * kws.K0_plus1_pow_cache[i - 1]
+            kws.K_conj_plus1_pow_cache[i] = kws.k1 * kws.K_conj_plus1_pow_cache[i - 1]
+
+        for i in range(kws.pow_cache_size, 2 * kws.pow_cache_size - 1):
+            kws.K_conj_plus1_pow_cache[i] = kws.k1 * kws.K_conj_plus1_pow_cache[i - 1]
 
 cdef void knm_bh_ws_reset_alignment_cpow_caches(knm_bh_workspace* kws) nogil:
     cdef Py_ssize_t i
@@ -659,9 +669,9 @@ cdef complex_t k_nmnm(
     if kws_x.aligned and kws_y.aligned:
         if kws_x.matched and kws_y.matched:
             if n1 == n2 and m1 == m2:
-                return 1.0 + 0.0j
+                return COMPLEX_1
             else:
-                return 0.0 + 0.0j
+                return COMPLEX_0
 
     return k_mm(kws_x, n1, n2) * k_mm(kws_y, m1, m2)
 
@@ -674,7 +684,7 @@ cdef complex_t k_mm(
     if not kws.matched:
         pre_sum_factor *= (
             # (1 + K*)^{-(n + n' + 1) / 2}
-            cpow_re(1.0 + kws.K_conj, -0.5 * (m1 + m2 + 1)) *
+            kws.K_conj_plus1_pow_cache[m1 + m2] *
             # (1 + K0)^{n/2 + 1/4}
             kws.K0_plus1_pow_cache[m1]
         )

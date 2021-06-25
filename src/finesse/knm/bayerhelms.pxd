@@ -42,7 +42,7 @@ cdef struct knm_bh_workspace:
     # These contain the misaligment parameters
     complex_t X
     complex_t XS
-    double ex # equal to exp(-Re{0.5 * X * XS})
+    double ex # equal to exp(-Re{0.5 X XS})
     # pre-calculated cos and sin phases for application
     # of imag part of E^(x) equation
     double ex_cos_phase
@@ -51,13 +51,24 @@ cdef struct knm_bh_workspace:
     # Size of the below caches, equal to 1 + maxtem where
     # maxtem is highest order mode included
     int pow_cache_size
+    ## NOTE (sjr) For information (and assurance that they are not RAM intensive),
+    ##            total memory footprint of below caches is:
+    ##              Nbytes = 64 (maxtem + 1) + 8 (maxtem + 1) + 16 (2 maxtem + 1)
+    ##                     = 104 maxtem + 88
+    ##            A mirror workspace contains 8 knm_bh_workspace instances giving
+    ##              Nbytes_m = 832 maxtem + 704
+    ##            e.g. maxtem = 10 gives Nbytes_m = 9024 ~ 9 KB
+    ##              -> so a file with 10 mirrors would yield ~ 90 KB of these caches
     # Integer power caches for each of {F, FS, X, XS}
     complex_t* F_pow_cache
     complex_t* FS_pow_cache
     complex_t* X_pow_cache
     complex_t* XS_pow_cache
-    # And cache for (1 + K0)^{n/2 + 1/4}
+    # Cache for (1 + K0)^{n/2 + 1/4}
     double* K0_plus1_pow_cache
+    # Finally, cache for (1 + K*)^{-(n + n' + 1) / 2}
+    # of size 2 maxtem + 1 (i.e. 2 pow_cache_size - 1)
+    complex_t* K_conj_plus1_pow_cache
 
 cdef void knm_bh_ws_init(
     knm_bh_workspace* kws,
