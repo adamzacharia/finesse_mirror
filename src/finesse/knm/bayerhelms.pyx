@@ -96,8 +96,8 @@ def compute_bayerhelms_coeff(
         knm_bh_workspace kws_y
         int maxtem = nmax(n1 + m1, n2 + m2)
 
-    knm_bh_ws_init(&kws_x, qx1, qx2, xgamma, 1.0, dx, nr, wavelength, maxtem)
-    knm_bh_ws_init(&kws_y, qy1, qy2, ygamma, 1.0, dy, nr, wavelength, maxtem)
+    knm_bh_ws_init(&kws_x, qx1, qx2, xgamma, 1.0, dx, 1.0, nr, wavelength, maxtem)
+    knm_bh_ws_init(&kws_y, qy1, qy2, ygamma, 1.0, dy, 1.0, nr, wavelength, maxtem)
 
     cdef complex_t coeff = k_nmnm(&kws_x, &kws_y, n1, m1, n2, m2)
     if reverse_gouy:
@@ -187,8 +187,8 @@ def make_bayerhelms_matrix(
 
     cdef KnmMatrix kmat = KnmMatrix(modes_view)
 
-    knm_bh_ws_init(&kws_x, qx1, qx2, xgamma, 1.0, dx, nr, wavelength, maxtem)
-    knm_bh_ws_init(&kws_y, qy1, qy2, ygamma, 1.0, dy, nr, wavelength, maxtem)
+    knm_bh_ws_init(&kws_x, qx1, qx2, xgamma, 1.0, dx, 1.0, nr, wavelength, maxtem)
+    knm_bh_ws_init(&kws_y, qy1, qy2, ygamma, 1.0, dy, 1.0, nr, wavelength, maxtem)
 
     compute_knm_matrix_bh(&kws_x, &kws_y, modes_view, kmat.data_view, parallel)
     if reverse_gouy:
@@ -209,6 +209,7 @@ cdef void knm_bh_ws_init(
     double beta,
     double beta_factor,
     double delta,
+    double delta_factor,
     double nr,
     double lambda0,
     int maxtem,
@@ -218,6 +219,7 @@ cdef void knm_bh_ws_init(
     kws.nr = nr
     kws.lambda0 = lambda0
     kws.beta_factor = beta_factor
+    kws.delta_factor = delta_factor
     kws.is_mm_changing = is_mismatch_changing
     kws.is_alignment_changing = is_alignment_changing
 
@@ -334,7 +336,7 @@ cdef void knm_bh_ws_recompute_misalignment(
         complex_t x1, x2, exponent
 
     kws.gamma = kws.beta_factor * beta
-    kws.delta = delta
+    kws.delta = kws.delta_factor * delta
     kws.aligned = kws.gamma == 0.0 and kws.delta == 0.0
     if kws.aligned:
         kws.X = COMPLEX_0

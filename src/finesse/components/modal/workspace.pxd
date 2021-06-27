@@ -29,8 +29,10 @@ cdef struct KnmInfo:
     double *dx
     double *dy
     double *alpha
-    double beta_y_factor
     double beta_x_factor
+    double beta_y_factor
+    double dx_factor
+    double dy_factor
     bint alpha_is_changing
     bint beta_x_is_changing
     bint beta_y_is_changing
@@ -68,6 +70,8 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
         KnmInfo *oconn_info
         list __knm_matrices # store references to KnmMatrices used
 
+    cdef _exception_knm_initialise(self, cn, v=?, factor=?)
+
     cdef initialise_knm_workspaces(KnmConnectorWorkspace self)
     cdef void flag_changing_knm_workspaces(KnmConnectorWorkspace self)
     cdef void update_changing_knm_workspaces(KnmConnectorWorkspace self) nogil
@@ -88,5 +92,7 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
         Parameter alpha = ?,
         Map apply_map = ?
         Parameter dx = ?,
+        double dx_factor = ?,
         Parameter dy = ?,
+        double dy_factor = ?,
     )

@@ -63,15 +63,16 @@ def test_mirror_shift_x_coordinates(mirror_model: Model, dx):
     IFO.M.dx = dx
 
     # Detect field distribution in tangential plane on reflection
+    # TODO (sjr) Also detect transmitted field distribution
     IFO.parse("ccdline slice M.p1.o xlim=1 npts=99")
     out = IFO.run()
 
     # Shifting mirror one way in x-direction should result in reflected
-    # beam "moving" the other way. This is due to LH coordinate system
-    # when traversing with beam and RH coordinate system when applying
-    # transversal shifts at surfaces.
+    # beam "moving" to the left of original optical axis (facing mirror).
+    # This is due to LH coordinate system when traversing with beam and RH
+    # coordinate system when applying transversal shifts at surfaces.
     xpeak = IFO.slice.xdata[np.argmax(out["slice"])]
-    assert np.sign(xpeak) != np.sign(dx)
+    assert np.sign(xpeak) == np.sign(dx)
 
 
 @pytest.mark.parametrize("dy", (50e-6, 3.33e-5, -87.2e-6, -9.9e-5))
@@ -84,12 +85,13 @@ def test_mirror_shift_y_coordinates(mirror_model: Model, dy):
     IFO.M.dy = dy
 
     # Detect field distribution in tangential plane on reflection
+    # TODO (sjr) Also detect transmitted field distribution
     IFO.parse("ccdline slice M.p1.o ylim=1 npts=99")
     out = IFO.run()
 
     # Shifting mirror one way in y-direction should result in reflected
-    # beam "moving" the same way. This is due to y-axis in both LH
-    # and RH coordinate systems (beam and surface, respectively) pointing
-    # the same direction.
+    # beam "moving" down relative to original optical axis. This is due to y-axis in
+    # both LH and RH coordinate systems (beam and surface, respectively) pointing
+    # in the same direction.
     ypeak = IFO.slice.ydata[np.argmax(out["slice"])]
-    assert np.sign(ypeak) == np.sign(dy)
+    assert np.sign(ypeak) != np.sign(dy)

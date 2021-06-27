@@ -655,6 +655,8 @@ class Beamsplitter(Surface):
             cos_alpha = np.cos(np.deg2rad(self.alpha.value))
             cos_alpha2 = np.cos(alpha2)
 
+            # TODO (sjr) Apply dx, dy (and dx_factor, dy_factor) to each coupling so
+            #            that tranversal displacement coeffs get computed
             ws.set_knm_info(
                 "P1i_P2o",
                 alpha=self.alpha,

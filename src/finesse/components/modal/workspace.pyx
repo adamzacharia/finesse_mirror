@@ -149,7 +149,9 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
         Parameter alpha = None,
         Map apply_map = None
         Parameter dx = None,
+        double dx_factor = 0,
         Parameter dy = None,
+        double dy_factor = 0,
     ):
         """Python facing method to set how Knm calculations should be handled for a
         particular connection. When the workspace is being created this should be called if modal
@@ -223,9 +225,11 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
         if dx:
             conn.dx = &dx.__cvalue
             conn.dx_is_changing = dx.is_changing
+            conn.dx_factor = dx_factor
         if dy:
             conn.dy = &dy.__cvalue
             conn.dy_is_changing = dy.is_changing
+            conn.dy_factor = dy_factor
 
         # Set the appropriate scatter matrix function to use based on
         # whether this is a transmission or reflection coupling, and
@@ -260,6 +264,18 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
             self.__knm_matrices.append(knm) # keep a reference so doesn't get cleaned up
             set_knm_map_workspace(&conn.map_ws, apply_map, self.sim.model_data.k0)
 
+    cdef _exception_knm_initialise(self, cn, v=None, factor=None):
+        if v:
+            msg = f"Knm info {v} for connection {cn} at {self.owner.name} is NULL"
+            if factor:
+                msg += f" but has a {factor} set"
+        else:
+            msg = (
+                f"Information for connection {cn} at {self.owner.name} has not been "
+                "set with `set_knm_info`!"
+            )
+
+        raise Exception(msg)
 
     cdef initialise_knm_workspaces(KnmConnectorWorkspace self):
         cdef:
@@ -281,16 +297,20 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
         for i in range(self.N_opt_conns):
             info = &self.oconn_info[i]
             if not info.has_been_set:
-                raise Exception(f"Information for connection {oconn_names[i]} at {self.owner.name} has not been set with `set_knm_info`")
+                self._exception_knm_initialise(oconn_names[i])
 
             if info.abcd_x == NULL:
-                raise Exception(f"Knm info ABCDx for connection {oconn_names[i]} at {self.owner.name} is NULL")
+                self._exception_knm_initialise(oconn_names[i], "ABCDx")
             if info.abcd_y == NULL:
-                raise Exception(f"Knm info ABCDy for connection {oconn_names[i]} at {self.owner.name} is NULL")
+                self._exception_knm_initialise(oconn_names[i], "ABCDy")
             if info.beta_x == NULL and info.beta_x_factor != 0:
-                raise Exception(f"Knm info beta_x for connection {oconn_names[i]} at {self.owner.name} is NULL but has a beta_x_factor set")
+                self._exception_knm_initialise(oconn_names[i], "beta_x", "beta_x_factor")
             if info.beta_y == NULL and info.beta_y_factor != 0:
-                raise Exception(f"Knm info beta_y for connection {oconn_names[i]} at {self.owner.name} is NULL but has a beta_y_factor set")
+                self._exception_knm_initialise(oconn_names[i], "beta_y", "beta_y_factor")
+            if info.dx == NULL and info.dx_factor != 0:
+                self._exception_knm_initialise(oconn_names[i], "dx", "dx_factor")
+            if info.dy == NULL and info.dy_factor != 0:
+                self._exception_knm_initialise(oconn_names[i], "dy", "dy_factor")
 
             ni_idx = self.onode_ids[2*info.from_port_idx]
             no_idx = self.onode_ids[2*info.to_port_idx+1]
@@ -308,13 +328,13 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
             knm_bh_ws_init(
                 info.K_ws_x,
                 qx_from_trns, q_to.qx.q,
-                beta_x, info.beta_x_factor, dx,
+                beta_x, info.beta_x_factor, dx, info.dx_factor,
                 info.nr_to, lambda0, maxtem,
             )
             knm_bh_ws_init(
                 info.K_ws_y,
                 qy_from_trns, q_to.qy.q,
-                beta_y, info.beta_y_factor, dy,
+                beta_y, info.beta_y_factor, dy, info.dy_factor,
                 info.nr_to, lambda0, maxtem,
             )
 

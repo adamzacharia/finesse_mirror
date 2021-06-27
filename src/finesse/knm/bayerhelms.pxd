@@ -21,6 +21,9 @@ cdef struct knm_bh_workspace:
     double beta_factor
     # Misalignment angle between the two systems
     double gamma
+    # Factor that applies to a tranversal shift which then
+    # yields the actual displacement delta
+    double delta_factor
     # Tranversal displacement between the two frames
     double delta
 
@@ -77,6 +80,7 @@ cdef void knm_bh_ws_init(
     double beta,
     double beta_factor,
     double delta,
+    double delta_factor,
     double nr,
     double lambda0,
     int maxtem,
