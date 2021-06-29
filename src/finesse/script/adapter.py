@@ -347,8 +347,8 @@ class SignatureAttributeParameterMixin(SignatureArgumentMixin, metaclass=abc.ABC
             except AttributeError as e:
                 expected_attrib = f"{obj.__class__.__name__}.{name}"
                 error_msg = (
-                    f"The signature of {repr(obj)} defines parameter {repr(name)} but "
-                    f"there is no corresponding attribute or property "
+                    f"Signature {repr(self.sigtype)} defines parameter {repr(name)} "
+                    f"but there is no corresponding attribute or property "
                     f"{repr(expected_attrib)}. Ensure that this is defined or set a "
                     f"different type of getter for {repr(adapter)} in the language "
                     f"specification."
@@ -424,18 +424,24 @@ class ElementDump:
 class AnalysisDumper(SignatureAttributeParameterMixin, ItemDumper):
     def __init__(self, analysis_type, **kwargs):
         super().__init__(sigtype=analysis_type.__init__, sig_exclude=["self"], **kwargs)
+        self._analysis_type = analysis_type
 
     def __call__(self, adapter, model):
-        analysis = model.analysis or Noxaxis()
-        parameters = self.dump_parameters(adapter, analysis)
+        analysis = model.analysis
 
-        # An analysis is considered default if it's None or a Noxaxis (and for good
-        # measure, we check that any parameters are themselves default, though there
-        # shouldn't be any).
-        is_default = (
-            True
-            and isinstance(model.analysis, (type(None), Noxaxis))
-            and all(param.is_default for param in parameters.values())
+        if analysis is None:
+            if self._analysis_type is Noxaxis:
+                analysis = Noxaxis()
+                is_default = True
+            else:
+                # Nothing to do.
+                return
+        else:
+            is_default = False
+
+        parameters = self.dump_parameters(adapter, analysis)
+        is_default = is_default and all(
+            param.is_default for param in parameters.values()
         )
 
         yield AnalysisDump(

@@ -196,8 +196,8 @@ class KatUnbuilder:
                 ref_node = ROOT_NODE_NAME
 
             LOGGER.debug(
-                f"using {repr(ref_graph)} at node {ref_node} as a reference to unbuild "
-                f"{repr(item)}"
+                f"using {repr(ref_graph)} at node {repr(ref_node)} as a reference to "
+                f"unbuild {repr(item)}"
             )
 
         self.graph = KatGraph()
