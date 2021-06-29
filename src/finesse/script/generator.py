@@ -914,14 +914,6 @@ class KatUnbuilder:
                 elif arg in ref_kwargs:
                     keyword = True
                 else:
-                    if not self.keyword_defaults and dump_param.is_default:
-                        LOGGER.debug(
-                            f"ignoring argument {repr(arg)} as it is set to its "
-                            f"default value (set `keyword_defaults` to change this "
-                            f"behaviour)"
-                        )
-                        continue
-
                     keyword = prefer_keywords
 
                 if keyword:
@@ -930,6 +922,33 @@ class KatUnbuilder:
                     positional_args[arg] = dump_param
             else:
                 raise RuntimeError(f"don't know how to handle {repr(dump_param.kind)}")
+
+        if not self.keyword_defaults:
+            # Remove any trailing default positional arguments. Looping in reverse
+            # order lets us remove defaults on the end but keep those between
+            # non-defaults.
+            for arg, dump_param in reversed(list(positional_args.items())):
+                if arg not in ref_args and dump_param.is_default:
+                    LOGGER.debug(
+                        f"ignoring trailing positional argument {repr(arg)} as it "
+                        f"is set to its default value (set `keyword_defaults` to "
+                        f"change this behaviour)"
+                    )
+
+                    del positional_args[arg]
+                else:
+                    # We've reached the first non-default positional argument.
+                    break
+
+            for kwarg, dump_param in list(keyword_args.items()):
+                if kwarg not in ref_kwargs and dump_param.is_default:
+                    LOGGER.debug(
+                        f"ignoring keyword argument {repr(kwarg)} as it is set to "
+                        f"its default value (set `keyword_defaults` to change this "
+                        f"behaviour)"
+                    )
+
+                    del keyword_args[kwarg]
 
         return positional_args, keyword_args
 
