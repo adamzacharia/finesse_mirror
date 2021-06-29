@@ -7,7 +7,7 @@ objects, and vice versa for the KatScript generator.
 import abc
 import inspect
 import logging
-from typing import get_type_hints, Any, Union
+from typing import get_type_hints, Any, Union, List
 from dataclasses import dataclass
 from ..parameter import Parameter
 from ..element import ModelElement
@@ -417,7 +417,7 @@ class ElementDump:
 
     element: ModelElement
     adapter: ItemAdapter
-    parameters: Union[list[ParameterDump], list[list[ParameterDump]]]
+    parameters: Union[List[ParameterDump], List[List[ParameterDump]]]
     is_default: bool
 
 
@@ -458,7 +458,7 @@ class AnalysisDump:
 
     analysis: Any  # FIXME: We should have an Analysis type.
     adapter: ItemAdapter
-    parameters: Union[list[ParameterDump], list[list[ParameterDump]]]
+    parameters: Union[List[ParameterDump], List[List[ParameterDump]]]
     is_default: bool
 
     @property
@@ -696,7 +696,7 @@ class CommandDump:
     """A set of parameters and whether they are defaults."""
 
     adapter: ItemAdapter
-    parameters: Union[list[ParameterDump], list[list[ParameterDump]]]
+    parameters: Union[List[ParameterDump], List[List[ParameterDump]]]
     is_default: bool
 
     @property

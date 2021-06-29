@@ -4,7 +4,7 @@
 # requires at least Python 3.9.
 from __future__ import annotations
 
-from typing import Any, Union
+from typing import Any, Union, List
 from functools import total_ordering
 import re
 import abc
@@ -591,7 +591,7 @@ class KatNoneToken(BaseCustomToken):
 class ArgumentContainer(TokenContainer, metaclass=abc.ABCMeta):
     """Mixin for containers that contain arguments."""
 
-    arguments: list[TokenContainer]
+    arguments: List[TokenContainer]
 
     @property
     def tokens(self):
@@ -605,7 +605,7 @@ class ArgumentContainer(TokenContainer, metaclass=abc.ABCMeta):
 class ExtraTokenContainer(TokenContainer, metaclass=abc.ABCMeta):
     """Mixin for containers that contain extra tokens."""
 
-    extra: list[KatToken]
+    extra: List[KatToken]
 
     @property
     def tokens(self):
