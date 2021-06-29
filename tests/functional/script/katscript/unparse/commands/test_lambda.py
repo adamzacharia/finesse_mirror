@@ -2,7 +2,7 @@ import pytest
 
 
 @pytest.mark.parametrize(
-    "args,kwargs,directive_defaults,keyword_defaults,prefer_keywords,expected",
+    "args,kwargs,directive_defaults,argument_defaults,prefer_keywords,expected",
     (
         # No lambda command.
         ([], {}, False, False, False, ""),
@@ -26,7 +26,7 @@ def test_lambda(
     args,
     kwargs,
     directive_defaults,
-    keyword_defaults,
+    argument_defaults,
     prefer_keywords,
     expected,
 ):
@@ -37,7 +37,7 @@ def test_lambda(
         model,
         "lambda",
         directive_defaults=directive_defaults,
-        keyword_defaults=keyword_defaults,
+        argument_defaults=argument_defaults,
         prefer_keywords=prefer_keywords,
     )
     assert script == expected

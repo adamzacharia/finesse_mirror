@@ -2,7 +2,7 @@ import pytest
 
 
 @pytest.mark.parametrize(
-    "kwargs,directive_defaults,keyword_defaults,prefer_keywords,expected",
+    "kwargs,directive_defaults,argument_defaults,prefer_keywords,expected",
     (
         ## modes only
         # empty
@@ -144,7 +144,7 @@ def test_modes(
     unparse_command,
     kwargs,
     directive_defaults,
-    keyword_defaults,
+    argument_defaults,
     prefer_keywords,
     expected,
 ):
@@ -153,7 +153,7 @@ def test_modes(
         model,
         "modes",
         directive_defaults=directive_defaults,
-        keyword_defaults=keyword_defaults,
+        argument_defaults=argument_defaults,
         prefer_keywords=prefer_keywords,
     )
     assert script == expected

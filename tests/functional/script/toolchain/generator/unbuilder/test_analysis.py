@@ -26,7 +26,7 @@ def _test_analysis_dump(unbuilder, analysis_dump, expected, **kwargs):
 
 
 @pytest.mark.parametrize(
-    "directive_defaults,keyword_defaults,prefer_keywords,expected",
+    "directive_defaults,argument_defaults,prefer_keywords,expected",
     (
         (False, False, False, ""),
         (False, False, True, ""),
@@ -52,7 +52,7 @@ def test_default_analysis(
     analysis_dump,
     fake_analysis_cls,
     directive_defaults,
-    keyword_defaults,
+    argument_defaults,
     prefer_keywords,
     expected,
 ):
@@ -65,13 +65,13 @@ def test_default_analysis(
         dump,
         expected,
         directive_defaults=directive_defaults,
-        keyword_defaults=keyword_defaults,
+        argument_defaults=argument_defaults,
         prefer_keywords=prefer_keywords,
     )
 
 
 @pytest.mark.parametrize(
-    "args,kwargs,keyword_defaults,prefer_keywords,expected",
+    "args,kwargs,argument_defaults,prefer_keywords,expected",
     (
         # No optional arguments.
         ([None], {}, False, False, "fake_analysis(none)"),
@@ -109,7 +109,7 @@ def test_analysis(
     fake_analysis_cls,
     args,
     kwargs,
-    keyword_defaults,
+    argument_defaults,
     prefer_keywords,
     expected,
 ):
@@ -119,6 +119,6 @@ def test_analysis(
         unbuilder,
         next(iter(analysis_dump("fake_analysis", fake_analysis_cls, model))),
         expected,
-        keyword_defaults=keyword_defaults,
+        argument_defaults=argument_defaults,
         prefer_keywords=prefer_keywords,
     )

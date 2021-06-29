@@ -21,7 +21,7 @@ from finesse.script import unparse
 
 
 @pytest.mark.parametrize(
-    "f,midx,kwargs,keyword_defaults,prefer_keywords,expected",
+    "f,midx,kwargs,argument_defaults,prefer_keywords,expected",
     (
         (1e6, 0.1, {}, False, False, "modulator mod1 1000000 0.1"),
         (1e6, 0.1, {}, False, True, "modulator mod1 f=1000000 midx=0.1"),
@@ -69,12 +69,14 @@ from finesse.script import unparse
     ),
 )
 def test_modulator(
-    element_dumper, model, f, midx, kwargs, keyword_defaults, prefer_keywords, expected
+    element_dumper, model, f, midx, kwargs, argument_defaults, prefer_keywords, expected
 ):
     model.add(Modulator("mod1", f=f, midx=midx, **kwargs))
     dumps = element_dumper("modulator", Modulator, model)
     element_dump = next(iter(dumps))
     script = unparse(
-        element_dump, keyword_defaults=keyword_defaults, prefer_keywords=prefer_keywords
+        element_dump,
+        argument_defaults=argument_defaults,
+        prefer_keywords=prefer_keywords,
     )
     assert script == expected

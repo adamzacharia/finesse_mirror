@@ -20,7 +20,7 @@ pdtypexfail = pytest.mark.xfail(
 
 
 @pytest.mark.parametrize(
-    "name,args,kwargs,keyword_defaults,prefer_keywords,expected",
+    "name,args,kwargs,argument_defaults,prefer_keywords,expected",
     (
         # Optional arguments as positional (note: pdtype is keyword-only).
         ("pd1", ["m1.p1.i"], {}, False, False, "power_detector_dc pd1 m1.p1.i"),
@@ -175,7 +175,7 @@ def test_power_detector(
     name,
     args,
     kwargs,
-    keyword_defaults,
+    argument_defaults,
     prefer_keywords,
     expected,
 ):
@@ -190,7 +190,7 @@ def test_power_detector(
     element_dump = next(iter(dumps))
     script = unparse(
         element_dump,
-        keyword_defaults=keyword_defaults,
+        argument_defaults=argument_defaults,
         prefer_keywords=prefer_keywords,
     )
     assert script == expected

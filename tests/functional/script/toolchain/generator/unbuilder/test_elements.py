@@ -24,7 +24,7 @@ def spec(spec, fake_element_adapter_factory, fake_element_cls):
 
 
 @pytest.mark.parametrize(
-    "name,args,kwargs,keyword_defaults,prefer_keywords,expected",
+    "name,args,kwargs,argument_defaults,prefer_keywords,expected",
     (
         # No optional arguments.
         ("myel", [], {}, False, False, "fake_element myel"),
@@ -98,14 +98,14 @@ def test_element(
     name,
     args,
     kwargs,
-    keyword_defaults,
+    argument_defaults,
     prefer_keywords,
     expected,
 ):
     model.add(fake_element_cls(name, *args, **kwargs))
     dump = next(iter(element_dump("fake_element", fake_element_cls, model)))
     script = unbuilder.unbuild(
-        dump, keyword_defaults=keyword_defaults, prefer_keywords=prefer_keywords,
+        dump, argument_defaults=argument_defaults, prefer_keywords=prefer_keywords,
     )
     assert script == expected
 

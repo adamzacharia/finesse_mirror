@@ -16,7 +16,7 @@ def gauss_dumper(spec):
 
 
 @pytest.mark.parametrize(
-    "beam_params,keyword_defaults,prefer_keywords,expected",
+    "beam_params,argument_defaults,prefer_keywords,expected",
     (
         ({"w0": 10e-3, "z": -1200}, False, False, "gauss g1 m1.p1.o w0=0.01 z=-1200"),
         (
@@ -77,13 +77,15 @@ def gauss_dumper(spec):
     ),
 )
 def test_gauss(
-    gauss_dumper, model, beam_params, keyword_defaults, prefer_keywords, expected
+    gauss_dumper, model, beam_params, argument_defaults, prefer_keywords, expected
 ):
     model.add(Mirror("m1"))
     model.add(Gauss("g1", model.m1.p1.o, **beam_params))
     dumps = gauss_dumper("gauss", model)
     element_dump = next(iter(dumps))
     script = unparse(
-        element_dump, keyword_defaults=keyword_defaults, prefer_keywords=prefer_keywords
+        element_dump,
+        argument_defaults=argument_defaults,
+        prefer_keywords=prefer_keywords,
     )
     assert script == expected

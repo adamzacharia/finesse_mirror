@@ -79,7 +79,7 @@ def spec(
 
 
 @pytest.mark.parametrize(
-    "args,kwargs,keyword_defaults,prefer_keywords,expected",
+    "args,kwargs,argument_defaults,prefer_keywords,expected",
     (
         # No optional arguments.
         ([None], {}, False, False, "none"),
@@ -117,7 +117,7 @@ def test_function(
     fake_command_func,
     args,
     kwargs,
-    keyword_defaults,
+    argument_defaults,
     prefer_keywords,
     expected,
 ):
@@ -125,7 +125,7 @@ def test_function(
     dumper = fake_command_datastore_dumper(sigtype=fake_command_func)
     script = unbuilder.unbuild(
         next(iter(dumper(spec.commands["fake_command"]))),
-        keyword_defaults=keyword_defaults,
+        argument_defaults=argument_defaults,
         prefer_keywords=prefer_keywords,
     )
     assert script == f"fake_command({expected})"

@@ -34,8 +34,8 @@ class ItemAdapter:
     getter : :class:`.KatInstructionDumper`, optional
         Object handling the retrieval of parameters from the Python object corresponding
         to this adapter. When called with a container (e.g. a :class:`.Mirror`), it
-        should extract parameters and create :class:`.FinesseParameterDump` objects for later
-        retrieval.
+        should extract parameters and create :class:`.FinesseParameterDump` objects for
+        later retrieval.
 
     factory : :class:`.ItemFactory`, optional
 
@@ -371,8 +371,8 @@ class ElementDumper(SignatureAttributeParameterMixin, ItemDumper):
                 element=element,
                 adapter=adapter,
                 parameters=parameters,
-                # The only element that is in a model by default is Fsig, which is handled
-                # separately.
+                # The only element that is in a model by default is Fsig, which is
+                # handled separately.
                 is_default=False,
             )
 
