@@ -645,7 +645,10 @@ class KatUnbuilder:
 
         def make_arg(argument, order):
             argument_path = self.graph.item_node_name(order, path)
-            self._fill(argument, argument_path, ref_node=ref_node)
+
+            # FIXME: add ref_node (should be the argument order child of ref_node, but
+            # this is not guaranteed to exist so needs special handling)
+            self._fill(argument, argument_path)
             self.graph.add_edge(
                 argument_path, path, type=KatEdgeType.ARGUMENT, order=order
             )
