@@ -2,17 +2,6 @@ import pytest
 from finesse.components import Mirror
 from finesse.components.gauss import Gauss
 from finesse.script import unparse
-from finesse.script.spec import GaussDumper
-
-
-@pytest.fixture(scope="module")
-def gauss_dumper(spec):
-    def _(directive, model):
-        adapter = spec.elements[directive]
-        gauss_dumper = GaussDumper()
-        return gauss_dumper(adapter, model)
-
-    return _
 
 
 @pytest.mark.parametrize(
@@ -76,16 +65,12 @@ def gauss_dumper(spec):
         ),
     ),
 )
-def test_gauss(
-    gauss_dumper, model, beam_params, argument_defaults, prefer_keywords, expected
-):
+def test_gauss(spec, model, beam_params, argument_defaults, prefer_keywords, expected):
+    adapter = spec.elements["gauss"]
     model.add(Mirror("m1"))
     model.add(Gauss("g1", model.m1.p1.o, **beam_params))
-    dumps = gauss_dumper("gauss", model)
-    element_dump = next(iter(dumps))
+    dump = next(iter(adapter.getter(adapter, model)))
     script = unparse(
-        element_dump,
-        argument_defaults=argument_defaults,
-        prefer_keywords=prefer_keywords,
+        dump, argument_defaults=argument_defaults, prefer_keywords=prefer_keywords,
     )
     assert script == expected

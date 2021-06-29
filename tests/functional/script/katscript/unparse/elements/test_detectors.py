@@ -170,8 +170,8 @@ pdtypexfail = pytest.mark.xfail(
     ),
 )
 def test_power_detector(
+    spec,
     detector_model,
-    element_dumper,
     name,
     args,
     kwargs,
@@ -179,6 +179,8 @@ def test_power_detector(
     prefer_keywords,
     expected,
 ):
+    adapter = spec.elements["power_detector_dc"]
+
     if "node" in kwargs:
         kwargs["node"] = detector_model.reduce_get_attr(kwargs["node"])
     else:
@@ -186,11 +188,8 @@ def test_power_detector(
         args[0] = detector_model.reduce_get_attr(args[0])
 
     detector_model.add(PowerDetector(name, *args, **kwargs))
-    dumps = element_dumper("power_detector_dc", PowerDetector, detector_model)
-    element_dump = next(iter(dumps))
+    dump = next(iter(adapter.getter(adapter, detector_model)))
     script = unparse(
-        element_dump,
-        argument_defaults=argument_defaults,
-        prefer_keywords=prefer_keywords,
+        dump, argument_defaults=argument_defaults, prefer_keywords=prefer_keywords,
     )
     assert script == expected

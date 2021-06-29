@@ -1,5 +1,6 @@
 import pytest
 from finesse.components.laser import Laser
+from finesse.script import unparse
 
 
 @pytest.fixture
@@ -9,70 +10,89 @@ def laser_model(model):
 
 
 @pytest.mark.parametrize(
-    "kwargs,argument_defaults,prefer_keywords,expected",
+    "kwargs,directive_defaults,argument_defaults,prefer_keywords,expected",
     (
         ## No TEM commands.
-        (None, False, False, ""),
-        (None, False, True, ""),
-        (None, True, False, ""),
-        (None, True, True, ""),
+        (None, False, False, False, ""),
+        (None, False, False, True, ""),
+        (None, False, True, False, ""),
+        (None, False, True, True, ""),
+        (None, True, False, False, "tem(l1, 0, 0, 1)"),
+        (None, True, False, True, "tem(laser=l1, n=0, m=0, factor=1)"),
+        (None, True, True, False, "tem(l1, 0, 0, 1, 0)"),
+        (None, True, True, True, "tem(laser=l1, n=0, m=0, factor=1, phase=0)"),
         ## Non-empty commands.
         # No phase.
-        ({"n": 0, "m": 0, "factor": 0}, False, False, "tem(l1, 0, 0, 0)"),
+        ({"n": 0, "m": 0, "factor": 0}, False, False, False, "tem(l1, 0, 0, 0)"),
         (
             {"n": 0, "m": 0, "factor": 0},
+            False,
             False,
             True,
             "tem(laser=l1, n=0, m=0, factor=0)",
         ),
-        ({"n": 0, "m": 0, "factor": 0}, True, False, "tem(l1, 0, 0, 0, 0.0)"),
+        ({"n": 0, "m": 0, "factor": 0}, False, True, False, "tem(l1, 0, 0, 0, 0)"),
         (
             {"n": 0, "m": 0, "factor": 0},
+            False,
             True,
             True,
-            "tem(laser=l1, n=0, m=0, factor=0, phase=0.0)",
+            "tem(laser=l1, n=0, m=0, factor=0, phase=0)",
         ),
         # Phase set to default.
-        ({"n": 0, "m": 0, "factor": 0, "phase": 0.0}, False, False, "tem(l1, 0, 0, 0)"),
         (
             {"n": 0, "m": 0, "factor": 0, "phase": 0.0},
+            False,
+            False,
+            False,
+            "tem(l1, 0, 0, 0)",
+        ),
+        (
+            {"n": 0, "m": 0, "factor": 0, "phase": 0},
+            False,
             False,
             True,
             "tem(laser=l1, n=0, m=0, factor=0)",
         ),
         (
-            {"n": 0, "m": 0, "factor": 0, "phase": 0.0},
+            {"n": 0, "m": 0, "factor": 0, "phase": 0},
+            False,
             True,
             False,
-            "tem(l1, 0, 0, 0, 0.0)",
+            "tem(l1, 0, 0, 0, 0)",
         ),
         (
-            {"n": 0, "m": 0, "factor": 0, "phase": 0.0},
+            {"n": 0, "m": 0, "factor": 0, "phase": 0},
+            False,
             True,
             True,
-            "tem(laser=l1, n=0, m=0, factor=0, phase=0.0)",
+            "tem(laser=l1, n=0, m=0, factor=0, phase=0)",
         ),
         # Phase not set to default.
         (
             {"n": 0, "m": 0, "factor": 0, "phase": 45},
             False,
             False,
+            False,
             "tem(l1, 0, 0, 0, 45)",
         ),
         (
             {"n": 0, "m": 0, "factor": 0, "phase": 45},
+            False,
             False,
             True,
             "tem(laser=l1, n=0, m=0, factor=0, phase=45)",
         ),
         (
             {"n": 0, "m": 0, "factor": 0, "phase": 45},
+            False,
             True,
             False,
             "tem(l1, 0, 0, 0, 45)",
         ),
         (
             {"n": 0, "m": 0, "factor": 0, "phase": 45},
+            False,
             True,
             True,
             "tem(laser=l1, n=0, m=0, factor=0, phase=45)",
@@ -80,17 +100,23 @@ def laser_model(model):
     ),
 )
 def test_tem(
-    model, unparse_command, kwargs, argument_defaults, prefer_keywords, expected
+    spec,
+    laser_model,
+    kwargs,
+    directive_defaults,
+    argument_defaults,
+    prefer_keywords,
+    expected,
 ):
-    model.add(Laser("l1"))
+    adapter = spec.commands["tem"]
 
     if kwargs:
-        model.l1.tem(**kwargs)
+        laser_model.l1.tem(**kwargs)
 
-    script = unparse_command(
-        model,
-        "tem",
-        multi=True,
+    dump = next(iter(adapter.getter(adapter, laser_model)))
+    script = unparse(
+        dump,
+        directive_defaults=directive_defaults,
         argument_defaults=argument_defaults,
         prefer_keywords=prefer_keywords,
     )

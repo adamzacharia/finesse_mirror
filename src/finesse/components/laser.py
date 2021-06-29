@@ -41,7 +41,7 @@ class Laser(Connector, FrequencyGenerator):
         Phase-offset of the laser from the default, defaults to zero.
     """
 
-    _DEFAULT_POWER_COEFFS = {(0, 0): (1.0, 0.0)}
+    DEFAULT_POWER_COEFFS = {(0, 0): (1.0, 0.0)}
 
     def __init__(self, name, P=1, f=0, phase=0):
         Connector.__init__(self, name)
@@ -87,7 +87,7 @@ class Laser(Connector, FrequencyGenerator):
         self.f = f
         self.P = P
         self.phase = phase
-        self.__power_coeffs = self._DEFAULT_POWER_COEFFS.copy()
+        self.__power_coeffs = self.DEFAULT_POWER_COEFFS.copy()
 
         # Define typical degrees of freedom for this component
         self.dofs = types.SimpleNamespace()
@@ -111,21 +111,6 @@ class Laser(Connector, FrequencyGenerator):
                  the mode indices as keys. Read-only.
         """
         return self.__power_coeffs.copy()
-
-    @property
-    def non_default_power_coeffs(self):
-        """The power factors and phase offsets excluding the default.
-
-        :getter: Returns the non-default mode factors and phase offsets as a
-                 dict with the mode indices as keys. Read-only.
-        """
-        coeffs = self.power_coeffs
-        default_coeffs = self._DEFAULT_POWER_COEFFS
-        if default_coeffs.items() <= coeffs.items():
-            # The current coefficients contain the defaults, so remove them.
-            for key in default_coeffs:
-                coeffs.pop(key)
-        return coeffs
 
     def tem(self, n, m, factor, phase=0.0):
         """Distributes power into the mode HGnm.

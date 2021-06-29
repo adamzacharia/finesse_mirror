@@ -9,6 +9,7 @@ import logging
 import inspect
 from collections import ChainMap
 from .. import components, detectors, locks, symbols, frequency
+from ..config import config_instance
 from ..model import Model
 from ..components import mechanical, electronics
 from ..components.ligo import suspensions as ligo
@@ -127,23 +128,63 @@ class ModesDumper(SignatureArgumentMixin, ItemDumper):
             for key, value in model.modes_setting.items()
         }
 
-        modes = parameters.get("modes")
+        # Ensure the "modes" parameter exists so that, if "default valued" commands are
+        # requested, a modes command with an "off" parameter is dumped.
+        modes_other_defaults = [sigparams["modes"].default]
+        if modes := parameters.get("modes"):
+            # The `modes` parameter accepts "off" via KatScript as the same meaning as
+            # the Python default (`None`).
+            modes.default = "off"
+            modes.other_defaults = modes_other_defaults
+        else:
+            # Ensure there is at least an "off".
+            parameters["modes"] = ParameterDump(
+                "modes",
+                "off",
+                default="off",
+                other_defaults=modes_other_defaults,
+                kind=sigparams["modes"].kind,
+            )
 
-        # The `modes` parameter accepts "off" via KatScript as the same meaning as the
-        # Python default (`None`).
-        try:
-            is_off = modes.casefold() == "off"
-        except AttributeError:
-            try:
-                is_off = modes.is_default
-            except AttributeError:
-                is_off = False
-
-        is_default = is_off and all(
-            param.is_default for param in parameters if param.name != "modes"
+        yield CommandDump(
+            adapter=adapter,
+            parameters=parameters,
+            is_default=all(param.is_default for param in parameters.values()),
         )
 
-        yield CommandDump(adapter=adapter, parameters=parameters, is_default=is_default)
+
+class TEMDumper(SignatureArgumentMixin, ItemDumper):
+    def __init__(self):
+        super().__init__(sigtype=components.Laser.tem)
+
+    def __call__(self, adapter, model):
+        """(args, kwargs) tuples for each defined TEM mode."""
+        sigparams = self.arguments()
+
+        for laser in model.get_elements_of_type(components.Laser):
+            for (n, m), (factor, phase) in laser.power_coeffs.items():
+                otherkv = {"n": n, "m": m, "factor": factor, "phase": phase}
+                other_parameters = {
+                    key: ParameterDump(
+                        key,
+                        value,
+                        default=sigparams[key].default,
+                        kind=sigparams[key].kind,
+                    )
+                    for key, value in otherkv.items()
+                }
+
+                parameters = {
+                    "laser": ParameterDump("laser", laser),
+                    **other_parameters,
+                }
+
+                current = {(n, m): (factor, phase)}
+                yield CommandDump(
+                    adapter=adapter,
+                    parameters=parameters,
+                    is_default=current.items() <= laser.DEFAULT_POWER_COEFFS.items(),
+                )
 
 
 class TEMSetter(CommandMethodSetter):
@@ -152,7 +193,12 @@ class TEMSetter(CommandMethodSetter):
 
     def __call__(self, _, argskwargs):
         args, kwargs = argskwargs
-        laser, *args = args
+
+        if "laser" in kwargs:
+            laser = kwargs.pop("laser")
+        else:
+            laser, *args = args
+
         self._method(laser, *args, **kwargs)
 
 
@@ -185,50 +231,6 @@ class TEMSetter(CommandMethodSetter):
 #         raise Exception("must specify 'factor, readout' pairs")
 #     for factor, readout in zip(factors, readouts):
 #         model.input_matrix_dc[DOF, readout] = factor
-
-
-# class _TEMGetterProxy(GetterProxy):
-#     def __call__(self, model):
-#         """(args, kwargs) tuples for each defined TEM mode."""
-#         tems = []
-
-#         parameters = inspect.signature(components.Laser.tem).parameters
-
-#         for laser in model.get_elements_of_type(components.Laser):
-#             for (n, m), (factor, phase) in laser.non_default_power_coeffs.items():
-#                 tems.append(
-#                     {
-#                         "laser": DumpParameter("laser", laser),
-#                         "n": DumpParameter(
-#                             "n",
-#                             n,
-#                             default=parameters["n"].default,
-#                             kind=parameters["n"].kind,
-#                         ),
-#                         "m": DumpParameter(
-#                             "m",
-#                             m,
-#                             default=parameters["m"].default,
-#                             kind=parameters["m"].kind,
-#                         ),
-#                         "factor": DumpParameter(
-#                             "factor",
-#                             factor,
-#                             default=parameters["factor"].default,
-#                             kind=parameters["factor"].kind,
-#                         ),
-#                         "phase": DumpParameter(
-#                             "phase",
-#                             phase,
-#                             default=parameters["phase"].default,
-#                             kind=parameters["phase"].kind,
-#                         ),
-#                     }
-#                 )
-
-#         is_default = not tems
-
-#         return is_default, tems
 
 
 class BaseSpec(metaclass=abc.ABCMeta):
@@ -827,7 +829,10 @@ class KatSpec(BaseSpec):
         ),
         ItemAdapter(
             full_name="lambda",
-            getter=CommandPropertyDumper(Model.lambda0),
+            getter=CommandPropertyDumper(
+                Model.lambda0,
+                default=config_instance()["constants"].getfloat("lambda0"),
+            ),
             setter=CommandPropertySetter(Model.lambda0),
             documenter=CommandPropertyDocumenter(Model.lambda0),
             singular=True,
@@ -845,9 +850,9 @@ class KatSpec(BaseSpec):
             documenter=CommandMethodDocumenter(Model.link),
         ),
         # ItemAdapter(full_name="intrix"),
-        # TEM command dumping happens in laser getter.
         ItemAdapter(
             full_name="tem",
+            getter=TEMDumper(),
             setter=TEMSetter(),
             documenter=CommandMethodDocumenter(components.Laser.tem),
         ),

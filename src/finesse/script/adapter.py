@@ -228,20 +228,27 @@ class ParameterDump:
     name: str
     value: Any
     default: Any = inspect.Parameter.empty
+    other_defaults: list = None
     kind: Any = inspect.Parameter.POSITIONAL_OR_KEYWORD
     annotation: Any = None
 
     @property
     def is_default(self):
         """Whether the value is the parameter's default."""
-        if self.default is inspect.Parameter.empty:
+        if self.default is inspect.Parameter.empty and self.other_defaults is None:
             return False
 
         try:
-            return bool(self.value == self.default)
+            return any([self.value == default for default in self._defaults])
         except ValueError:
             # Assume we have a sequence.
-            return all(self.value == self.default)
+            return any([all(self.value == default) for default in self._defaults])
+
+    @property
+    def _defaults(self):
+        yield self.default
+        if self.other_defaults:
+            yield from self.other_defaults
 
 
 class SignatureArgumentMixin(metaclass=abc.ABCMeta):
@@ -593,22 +600,33 @@ class CommandMethodDocumenter(
 
 
 class CommandPropertyDumper(SignatureArgumentMixin, ItemDumper):
-    def __init__(self, prop, **kwargs):
+    def __init__(self, prop, default=inspect.Parameter.empty, **kwargs):
         # The sigtype is the setter because we use the setter to add metadata to the
         # ParameterDump below.
         super().__init__(sigtype=prop.fset, sig_exclude=("self",), **kwargs)
         self._prop = prop
+        self._prop_default = default
 
     def __call__(self, adapter, model):
+        empty = inspect.Parameter.empty
         arguments = self.arguments()
         assert len(arguments) == 1
         argument = next(iter(arguments.values()))
 
+        if self._prop_default is not empty:
+            if argument.default is not empty and self._prop_default != argument.default:
+                raise RuntimeError(
+                    f"default specified in spec, {repr(self._prop_default)}, differs "
+                    f"from that specified in the property setter, "
+                    f"{repr(argument.default)}"
+                )
+
+            default = self._prop_default
+        else:
+            default = argument.default
+
         parameter = ParameterDump(
-            argument.name,
-            self._prop.fget(model),
-            default=argument.default,
-            kind=argument.kind,
+            argument.name, self._prop.fget(model), default=default, kind=argument.kind,
         )
 
         yield CommandDump(

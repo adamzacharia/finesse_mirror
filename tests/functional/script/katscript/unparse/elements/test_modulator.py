@@ -69,14 +69,12 @@ from finesse.script import unparse
     ),
 )
 def test_modulator(
-    element_dumper, model, f, midx, kwargs, argument_defaults, prefer_keywords, expected
+    spec, model, f, midx, kwargs, argument_defaults, prefer_keywords, expected
 ):
+    adapter = spec.elements["modulator"]
     model.add(Modulator("mod1", f=f, midx=midx, **kwargs))
-    dumps = element_dumper("modulator", Modulator, model)
-    element_dump = next(iter(dumps))
+    dump = next(iter(adapter.getter(adapter, model)))
     script = unparse(
-        element_dump,
-        argument_defaults=argument_defaults,
-        prefer_keywords=prefer_keywords,
+        dump, argument_defaults=argument_defaults, prefer_keywords=prefer_keywords,
     )
     assert script == expected
