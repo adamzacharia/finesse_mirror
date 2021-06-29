@@ -884,28 +884,32 @@ class KatSpec(BaseSpec):
         ),
         ItemAdapter(
             full_name="xaxis",
-            getter=AnalysisDumper(actions.Xaxis),
+            getter=AnalysisDumper(actions.Xaxis, ref_args=("parameter",)),
             factory=AnalysisFactory(actions.Xaxis),
             setter=AnalysisSetter(actions.Xaxis),
             documenter=AnalysisDocumenter(actions.Xaxis),
         ),
         ItemAdapter(
             full_name="x2axis",
-            getter=AnalysisDumper(actions.X2axis),
+            getter=AnalysisDumper(
+                actions.X2axis, ref_args=("parameter1", "parameter2")
+            ),
             factory=AnalysisFactory(actions.X2axis),
             setter=AnalysisSetter(actions.X2axis),
             documenter=AnalysisDocumenter(actions.X2axis),
         ),
         ItemAdapter(
             full_name="x3axis",
-            getter=AnalysisDumper(actions.X3axis),
+            getter=AnalysisDumper(
+                actions.X3axis, ref_args=("parameter1", "parameter2", "parameter3")
+            ),
             factory=AnalysisFactory(actions.X3axis),
             setter=AnalysisSetter(actions.X3axis),
             documenter=AnalysisDocumenter(actions.X3axis),
         ),
         ItemAdapter(
             full_name="sweep",
-            getter=AnalysisDumper(actions.Sweep),
+            getter=AnalysisDumper(actions.Sweep, ref_args=("*args",)),
             factory=AnalysisFactory(actions.Sweep),
             setter=AnalysisSetter(actions.Sweep),
             documenter=AnalysisDocumenter(actions.Sweep),

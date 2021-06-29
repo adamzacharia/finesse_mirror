@@ -9,7 +9,6 @@ import re
 import logging
 import textwrap
 from collections import defaultdict
-from typing import Union
 import numpy as np
 from tabulate import tabulate
 
@@ -646,7 +645,7 @@ class XNaxis(Sweep):
 class Xaxis(XNaxis):
     def __init__(
         self,
-        parameter: Union[str, Parameter],
+        parameter,
         mode,
         start,
         stop,
@@ -672,12 +671,12 @@ class Xaxis(XNaxis):
 class X2axis(XNaxis):
     def __init__(
         self,
-        parameter1: Union[str, Parameter],
+        parameter1,
         mode1,
         start1,
         stop1,
         steps1,
-        parameter2: Union[str, Parameter],
+        parameter2,
         mode2,
         start2,
         stop2,
@@ -708,17 +707,17 @@ class X2axis(XNaxis):
 class X3axis(XNaxis):
     def __init__(
         self,
-        parameter1: Union[str, Parameter],
+        parameter1,
         mode1,
         start1,
         stop1,
         steps1,
-        parameter2: Union[str, Parameter],
+        parameter2,
         mode2,
         start2,
         stop2,
         steps2,
-        parameter3: Union[str, Parameter],
+        parameter3,
         mode3,
         start3,
         stop3,

@@ -14,7 +14,6 @@ from ..parameter import Parameter, ParameterRef
 from ..symbols import OPERATORS, FUNCTIONS, Operation, Constant
 from ..enums import ModulatorType
 from ..components import Port, Node
-from ..utilities.types import issubtype
 from .containers import (
     KatCoordinate,
     KatToken,
@@ -470,23 +469,8 @@ class KatUnbuilder:
 
     @_do_fill.register(ParameterDump)
     def _(self, parameter, path, ref_node=None):
-        """Dump parameters are created by :meth:`.BaseAdapter.get` and wrap the
-        attributes of Finesse objects' names, values and type annotations in one object.
-
-        For most dump parameters, the contained value is extracted and passed again to
-        the fill method but in the case of :class:`.Parameter` objects annotated as
-        such, the parameter is dumped as a name token. This behaviour is required to
-        dump :class:`.Parameter` objects contained within axes and detectors that would
-        otherwise be dumped by value.
-        """
-        if parameter.annotation and issubtype(Parameter, parameter.annotation):
-            # The type hint for this parameter specifies that it is a
-            # :class:`.Parameter`. Dump it in name form (see #317).
-            assert isinstance(parameter.value, Parameter)
-            LOGGER.debug(
-                f"filling {parameter.value} as a name token as it represents a target"
-            )
-
+        if parameter.reference:
+            # This represents a target that should be dumped by name.
             return {
                 "token": self._maybe_reuse_value(
                     parameter.value.full_name, self._name_token, ref_node=ref_node

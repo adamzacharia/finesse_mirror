@@ -9,6 +9,7 @@ import inspect
 import logging
 from typing import get_type_hints, Any, Union
 from dataclasses import dataclass
+from ..parameter import Parameter
 from ..element import ModelElement
 from ..analysis.actions import Noxaxis
 
@@ -231,6 +232,7 @@ class ParameterDump:
     other_defaults: list = None
     kind: Any = inspect.Parameter.POSITIONAL_OR_KEYWORD
     annotation: Any = None
+    reference: bool = False
 
     @property
     def is_default(self):
@@ -276,6 +278,13 @@ class SignatureArgumentMixin(metaclass=abc.ABCMeta):
 
 
 class SignatureAttributeParameterMixin(SignatureArgumentMixin, metaclass=abc.ABCMeta):
+    def __init__(self, ref_args=None, **kwargs):
+        super().__init__(**kwargs)
+
+        if ref_args is None:
+            ref_args = []
+        self.ref_args = ref_args
+
     def dump_parameters(self, adapter, obj):
         """Build parameter mapping by retrieving object attributes using the signature.
 
@@ -298,12 +307,30 @@ class SignatureAttributeParameterMixin(SignatureArgumentMixin, metaclass=abc.ABC
         parameters = self.arguments().values()
         dump_parameters = {}
         for param, value in zip(parameters, values):
+            ref_name = param.name
+            if param.kind in (
+                inspect.Parameter.VAR_POSITIONAL,
+                inspect.Parameter.VAR_KEYWORD,
+            ):
+                ref_name = f"*{ref_name}"
+
+            if ref_name in self.ref_args:
+                assert isinstance(value, Parameter)
+                LOGGER.debug(
+                    f"dumping parameter {repr(value)} by reference as it represents a "
+                    f"target"
+                )
+                reference = True
+            else:
+                reference = False
+
             dump_parameters[param.name] = ParameterDump(
                 param.name,
                 value,
                 default=param.default,
                 kind=param.kind,
                 annotation=hints.get(param.name),
+                reference=reference,
             )
 
         return dump_parameters
@@ -395,21 +422,19 @@ class ElementDump:
 
 
 class AnalysisDumper(SignatureAttributeParameterMixin, ItemDumper):
-    def __init__(self, analysis_type):
-        super().__init__(sigtype=analysis_type.__init__, sig_exclude=["self"])
+    def __init__(self, analysis_type, **kwargs):
+        super().__init__(sigtype=analysis_type.__init__, sig_exclude=["self"], **kwargs)
 
     def __call__(self, adapter, model):
-        if model.analysis is None:
-            return
+        analysis = model.analysis or Noxaxis()
+        parameters = self.dump_parameters(adapter, analysis)
 
-        parameters = self.dump_parameters(adapter, model.analysis)
-
-        # An analysis is considered default if it's a Noxaxis (and for good measure, we
-        # check that any parameters are themselves default, though there shouldn't be
-        # any).
+        # An analysis is considered default if it's None or a Noxaxis (and for good
+        # measure, we check that any parameters are themselves default, though there
+        # shouldn't be any).
         is_default = (
             True
-            and type(model.analysis) is Noxaxis
+            and isinstance(model.analysis, (type(None), Noxaxis))
             and all(param.is_default for param in parameters.values())
         )
 
