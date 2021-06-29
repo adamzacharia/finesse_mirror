@@ -51,7 +51,6 @@ def syntax(ctx, query, elements, commands, analyses, verbose):
     """
     from ..script import syntax
     from ..script.spec import KatSpec
-    from ..script.adapter import ElementAdapter, CommandAdapter, AnalysisAdapter
 
     state = ctx.ensure_object(KatState)
     spec = KatSpec()
@@ -78,18 +77,19 @@ def syntax(ctx, query, elements, commands, analyses, verbose):
     if not adapters:
         state.print_error("No directives found.")
 
-    # Default colours for each directive type.
-    colors = {ElementAdapter: "green", CommandAdapter: "yellow", AnalysisAdapter: "red"}
-
     # Sort the directives in order they appear in the spec. This is better than alphabetic sort,
     # which puts `x2axis` ahead of `xaxis`.
     order = list(directives)
-    for adapter in sorted(
-        adapters, key=lambda adapter: order.index(adapter.short_name)
-    ):
-        syntax_form = click.style(syntax(adapter.short_name))
+    for adapter in sorted(adapters, key=lambda adapter: order.index(adapter.full_name)):
+        syntax_form = click.style(syntax(adapter.full_name))
         directive = " / ".join(sorted(adapter.aliases, key=lambda alias: len(alias)))
-        fg = colors[type(adapter)]
+
+        if directive in spec.elements:
+            fg = "green"
+        elif directive in spec.commands:
+            fg = "yellow"
+        else:
+            fg = "red"
 
         if verbose:
             if docstring := inspect.getdoc(adapter.docobj_type):
