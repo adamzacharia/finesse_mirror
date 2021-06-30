@@ -23,23 +23,23 @@ Supported :ref:`elements <elements>`, :ref:`commands <commands>` and :ref:`analy
     is also a :ref:`migration guide <migration>`.
 
 
-Syntax reference
-================
+Quick reference
+===============
 
-You can get syntax help in an interactive Python environment by calling the ``finesse.syntax``
-function
+You can quickly get help for particular syntax in an interactive Python environment by
+calling the :func:`~syntax` function:
 
 .. jupyter-execute::
 
     import finesse
-    finesse.syntax("mirror")
+    print(finesse.syntax("mirror"))
 
-From the commandline you can also use
+From the :ref:`cli` you can also use:
 
 .. code-block::
 
     kat3 syntax mirror
-    kat3 syntax pd* # or use wildcards
+    kat3 syntax pd*  # Wildcards are allowed too.
 
 
 A quick example
@@ -85,8 +85,8 @@ Everything including and after ``#`` on the same line is ignored by the parser.
 Whitespace is sometimes important in KatScript, for instance between parameters of
 :ref:`elements <element_definitions>`.
 
-Types, names and keywords
-*************************
+Types, names, and keywords
+**************************
 
 Component types (like :kat:element:`mirror`), names (like ``m1``) and keywords (like
 ``lin``) are written directly, without quotation marks:
@@ -149,9 +149,10 @@ arg3=val3 ...``:
 
 Element definitions cannot span multiple lines.
 
-Most components and detectors will have alias' that can be used instead of longer names.
-For example, ``m`` can be used instead of ``mirror``, or ``bs`` instead of
-``beamsplitter``.
+Many components and detectors have aliases that can be used instead of longer names. For
+example, ``m`` can be used instead of ``mirror``, or ``bs`` instead of ``beamsplitter``.
+Available aliases are listed for each instruction in the syntax references for
+:ref:`elements`, :ref:`commands`, and :ref:`analyses`.
 
 .. _function_syntax:
 
@@ -171,7 +172,7 @@ using syntax in the form ``command(arg1, arg2, ...)``:
     # specify individual modes...
     modes([[1, 0], [0, 1], [2, 0]])
 
-    # ...or odd modes up to 9.
+    # ...or odd modes up to order 9.
     modes(odd, maxtem=9)
 
 The arguments inside the parentheses in command and analysis definitions can span across
@@ -181,7 +182,7 @@ multiple lines, and may contain comments:
 
     modes(
         even,
-        # Set maximum mode.
+        # Set maximum order.
         maxtem=10
     )
 
@@ -212,7 +213,7 @@ below:
 
 .. code-block:: katscript
 
-    # Spaces connect directly to component's ports.
+    # Spaces connect directly to components' ports.
     l l1 P=1
     s s1 l1.p1 m1.p1 L=1
     m m1 0.99 0.01
@@ -290,10 +291,9 @@ parentheses:
 .. code-block:: katscript
 
     # Allowed:
+    l l2 P=&l1.P/10
     l l2 P=(&l1.P / 10)
-
-    # Functions also work:
-    l l2 P=cos(&l1.P / 10)
+    l l2 P=cos(&l1.P / 10)  # Function arguments can also have whitespace.
 
     # NOT allowed:
     # l l2 P=&l1.P / 10
@@ -404,7 +404,7 @@ Arrays
 ======
 
 Some parameters, like the ``Rc`` parameter of a :kat:element:`mirror` or the
-:kat:command:`modes` command support arrays as inputs. Arrays in KatScript are defined
+:kat:command:`modes` command, support arrays as inputs. Arrays in KatScript are defined
 using comma-delimited lists of values contained within square brackets:
 
 .. code-block:: katscript
