@@ -5,3 +5,5 @@
 ==========
 Python API
 ==========
+
+.. todo:: document how to use the Python API
