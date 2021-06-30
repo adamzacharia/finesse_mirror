@@ -133,7 +133,7 @@ class InstructionDirective(SphinxDirective, metaclass=abc.ABCMeta):
     @property
     def doc_obj(self):
         """The numpydoc object."""
-        return get_doc_object(self.adapter.docobj_type)
+        return get_doc_object(self.adapter.documenter.doc_type)
 
     def _description_slug(self):
         """Description type, usable as HTML attribute."""
@@ -173,11 +173,13 @@ class InstructionDirective(SphinxDirective, metaclass=abc.ABCMeta):
         This generates the signature line (directive aliases), description, parameter
         lists and any other content specified in the restructuredText document.
         """
+        doc_type = self.adapter.documenter.doc_type
+
         try:
-            source = getabsfile(self.adapter.call_signature_type)
+            source = getabsfile(doc_type)
         except TypeError:
             # This may be a Cythonised target. Use the string name instead.
-            source = self.adapter.call_signature_type.__name__
+            source = doc_type.__name__
 
         kat = self.env.get_domain("kat")
 

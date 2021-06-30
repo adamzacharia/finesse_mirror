@@ -1,4 +1,3 @@
-import inspect
 import fnmatch
 import click
 from .util import KatState
@@ -7,25 +6,33 @@ from .util import KatState
 @click.command()
 @click.argument("query", required=False, nargs=-1)
 @click.option(
-    "--elements",
+    "--elements/--no-elements",
     is_flag=True,
-    default=False,
+    default=True,
     show_default=True,
-    help="Show only elements.",
+    help="Show elements.",
 )
 @click.option(
-    "--commands",
+    "--commands/--no-commands",
     is_flag=True,
-    default=False,
+    default=True,
     show_default=True,
-    help="Show only commands.",
+    help="Show commands.",
 )
 @click.option(
-    "--analyses",
+    "--analyses/--no-analyses",
     is_flag=True,
-    default=False,
+    default=True,
     show_default=True,
-    help="Show only analyses.",
+    help="Show analyses.",
+)
+@click.option(
+    "--keyword/--positional",
+    "keyword_arguments",
+    is_flag=True,
+    default=True,
+    show_default=True,
+    help="Show keyword arguments where supported.",
 )
 @click.option(
     "-v",
@@ -36,7 +43,7 @@ from .util import KatState
     help="Show extended documentation for each directive.",
 )
 @click.pass_context
-def syntax(ctx, query, elements, commands, analyses, verbose):
+def syntax(ctx, query, elements, commands, analyses, keyword_arguments, verbose):
     """Query the kat script syntax documentation.
 
     \b
@@ -55,17 +62,14 @@ def syntax(ctx, query, elements, commands, analyses, verbose):
     state = ctx.ensure_object(KatState)
     spec = KatSpec()
 
-    if not elements and not commands and not analyses:
-        directives = spec.directives
-    else:
-        directives = {}
+    directives = {}
 
-        if elements:
-            directives.update(spec.elements)
-        if commands:
-            directives.update(spec.commands)
-        if analyses:
-            directives.update(spec.analyses)
+    if elements:
+        directives.update(spec.elements)
+    if commands:
+        directives.update(spec.commands)
+    if analyses:
+        directives.update(spec.analyses)
 
     adapters = set()
     for directive, adapter in directives.items():
@@ -77,11 +81,13 @@ def syntax(ctx, query, elements, commands, analyses, verbose):
     if not adapters:
         state.print_error("No directives found.")
 
-    # Sort the directives in order they appear in the spec. This is better than alphabetic sort,
-    # which puts `x2axis` ahead of `xaxis`.
+    # Sort the directives in order they appear in the spec. This is better than
+    # alphabetic sort, which puts `x2axis` ahead of `xaxis`.
     order = list(directives)
     for adapter in sorted(adapters, key=lambda adapter: order.index(adapter.full_name)):
-        syntax_form = click.style(syntax(adapter.full_name))
+        syntax_form = click.style(
+            syntax(adapter.full_name, optional_as_positional=not keyword_arguments)
+        )
         directive = " / ".join(sorted(adapter.aliases, key=lambda alias: len(alias)))
 
         if directive in spec.elements:
@@ -92,7 +98,7 @@ def syntax(ctx, query, elements, commands, analyses, verbose):
             fg = "red"
 
         if verbose:
-            if docstring := inspect.getdoc(adapter.docobj_type):
+            if docstring := adapter.documenter.docstring:
                 # Grab only the first line of the docstring.
                 doc = docstring.splitlines()[0]
             else:

@@ -41,11 +41,42 @@ from .adapter import (
 LOGGER = logging.getLogger(__name__)
 
 
+def std_element(element_type, full_name, build_last=False, **kwargs):
+    """Standard element adapter builder.
+
+    Use this for elements that follow the normal behaviour: they are of type
+    :class:`.ModelElement`, their constructor signature defines their attributes,
+    and the attributes are available with the same name in the object.
+    """
+    return ItemAdapter(
+        full_name,
+        getter=ElementDumper(item_type=element_type),
+        factory=ElementFactory(item_type=element_type, last=build_last),
+        setter=ElementSetter(item_type=element_type),
+        documenter=ElementDocumenter(item_type=element_type),
+        **kwargs,
+    )
+
+
+def std_analysis(analysis_type, full_name, ref_args=None, **kwargs):
+    return ItemAdapter(
+        full_name,
+        getter=AnalysisDumper(item_type=analysis_type, ref_args=ref_args),
+        factory=AnalysisFactory(item_type=analysis_type),
+        setter=AnalysisSetter(item_type=analysis_type),
+        documenter=AnalysisDocumenter(item_type=analysis_type),
+        **kwargs,
+    )
+
+
 class GaussDumper(ItemDumper):
+    def __init__(self):
+        super().__init__(item_type=components.Gauss)
+
     def __call__(self, adapter, model):
         ANY = inspect.Parameter.POSITIONAL_OR_KEYWORD
 
-        for gauss in model.get_elements_of_type(components.Gauss):
+        for gauss in model.get_elements_of_type(self.item_type):
             parameters = {
                 "node": ParameterDump("node", gauss.node, kind=ANY),
                 "priority": ParameterDump(
@@ -90,6 +121,9 @@ class FsigArgumentsMixin(metaclass=abc.ABCMeta):
 
 
 class FsigDumper(ItemDumper):
+    def __init__(self):
+        super().__init__(item_type=frequency.Fsig)
+
     def __call__(self, adapter, model):
         # FIXME: these would ideally come from Fsig's constructor, but we can't inspect
         # Cython types.
@@ -101,6 +135,9 @@ class FsigDumper(ItemDumper):
 
 
 class FsigSetter(FsigArgumentsMixin, ItemSetter):
+    def __init__(self):
+        super().__init__(item_type=frequency.Fsig)
+
     def __call__(self, model, argskwargs):
         args, kwargs = argskwargs
         allargs = list(args) + list(kwargs.values())
@@ -109,13 +146,13 @@ class FsigSetter(FsigArgumentsMixin, ItemSetter):
 
 
 class FsigDocumenter(FsigArgumentsMixin, CommandMethodDocumenter):
-    def __init__(self, **kwargs):
-        super().__init__(method=frequency.Fsig.__init__, **kwargs)
+    def __init__(self):
+        super().__init__(item_type=frequency.Fsig)
 
 
 class ModesDumper(SignatureArgumentMixin, ItemDumper):
     def __init__(self):
-        super().__init__(sigtype=Model.modes)
+        super().__init__(item_type=Model.modes)
 
     def __call__(self, adapter, model):
         # Grab the values from :meth:`.Model.modes_setting` but grab the defaults from
@@ -155,7 +192,7 @@ class ModesDumper(SignatureArgumentMixin, ItemDumper):
 
 class TEMDumper(SignatureArgumentMixin, ItemDumper):
     def __init__(self):
-        super().__init__(sigtype=components.Laser.tem)
+        super().__init__(item_type=components.Laser.tem)
 
     def __call__(self, adapter, model):
         """(args, kwargs) tuples for each defined TEM mode."""
@@ -188,8 +225,8 @@ class TEMDumper(SignatureArgumentMixin, ItemDumper):
 
 
 class TEMSetter(CommandMethodSetter):
-    def __init__(self, **kwargs):
-        super().__init__(method=components.Laser.tem, **kwargs)
+    def __init__(self):
+        super().__init__(item_type=components.Laser.tem)
 
     def __call__(self, _, argskwargs):
         args, kwargs = argskwargs
@@ -199,38 +236,7 @@ class TEMSetter(CommandMethodSetter):
         else:
             laser, *args = args
 
-        self._method(laser, *args, **kwargs)
-
-
-# class _LambdaGetterProxy(GetterProxy):
-#     def __call__(self, model):
-#         default = config_instance()["constants"].getfloat("lambda0")
-#         is_default = model.lambda0 == default
-#         return (
-#             is_default,
-#             {"value": DumpParameter("value", model.lambda0, default=default)}
-#         )
-
-
-# class _IntrixGetterProxy(GetterProxy):
-#     def __call__(self, model):
-#         if not model.input_matrix_dc:
-#             return
-
-#         # FIXME: implement proper getter
-#         raise NotImplementedError("intrix dumping not yet implemented")
-
-
-# def _set_intrix(model, *args, **kwargs):
-#     """Set input matrix."""
-#     assert not kwargs
-
-#     DOF = args[0]
-#     factors, readouts = args[1::2], args[2::2]
-#     if len(factors) != len(readouts):
-#         raise Exception("must specify 'factor, readout' pairs")
-#     for factor, readout in zip(factors, readouts):
-#         model.input_matrix_dc[DOF, readout] = factor
+        self.item_type(laser, *args, **kwargs)
 
 
 class BaseSpec(metaclass=abc.ABCMeta):
@@ -406,416 +412,119 @@ class KatSpec(BaseSpec):
 
     _DEFAULT_ELEMENTS = [
         ## Components.
-        ItemAdapter(
-            full_name="amplifier",
-            short_name="amp",
-            getter=ElementDumper(electronics.Amplifier),
-            factory=ElementFactory(electronics.Amplifier),
-            setter=ElementSetter(electronics.Amplifier),
-            documenter=ElementDocumenter(electronics.Amplifier),
-        ),
-        ItemAdapter(
-            full_name="beamsplitter",
-            short_name="bs",
-            getter=ElementDumper(components.Beamsplitter),
-            factory=ElementFactory(components.Beamsplitter),
-            setter=ElementSetter(components.Beamsplitter),
-            documenter=ElementDocumenter(components.Beamsplitter),
-        ),
+        std_element(electronics.Amplifier, "amplifier"),
+        std_element(components.Beamsplitter, "beamsplitter", short_name="bs"),
         # The cavity factory's `last` flag is set because cavities implicitly depend on
         # any nodes that appear in paths from their start ports back to themselves, so
         # their dependencies cannot be determined by the time the first set of elements
         # are built into the model. It is moved to the second build pass by this flag.
-        ItemAdapter(
-            full_name="cavity",
-            short_name="cav",
-            getter=ElementDumper(components.Cavity),
-            factory=ElementFactory(components.Cavity, last=True),
-            setter=ElementSetter(components.Cavity),
-            documenter=ElementDocumenter(components.Cavity),
-        ),
-        ItemAdapter(
-            full_name="degree_of_freedom",
-            short_name="dof",
-            getter=ElementDumper(components.DegreeOfFreedom),
-            factory=ElementFactory(components.DegreeOfFreedom),
-            setter=ElementSetter(components.DegreeOfFreedom),
-            documenter=ElementDocumenter(components.DegreeOfFreedom),
-        ),
-        ItemAdapter(
-            full_name="directional_beamsplitter",
+        std_element(components.Cavity, "cavity", short_name="cav", build_last=True),
+        std_element(components.DegreeOfFreedom, "degree_of_freedom", short_name="dof"),
+        std_element(
+            components.DirectionalBeamsplitter,
+            "directional_beamsplitter",
             short_name="dbs",
-            getter=ElementDumper(components.DirectionalBeamsplitter),
-            factory=ElementFactory(components.DirectionalBeamsplitter),
-            setter=ElementSetter(components.DirectionalBeamsplitter),
-            documenter=ElementDocumenter(components.DirectionalBeamsplitter),
         ),
-        ItemAdapter(
-            full_name="filter_zpk",
-            short_name="zpk",
-            getter=ElementDumper(electronics.ZPKFilter),
-            factory=ElementFactory(electronics.ZPKFilter),
-            setter=ElementSetter(electronics.ZPKFilter),
-            documenter=ElementDocumenter(electronics.ZPKFilter),
-        ),
-        ItemAdapter(
-            full_name="filter_butter",
-            short_name="butter",
-            getter=ElementDumper(electronics.ButterFilter),
-            factory=ElementFactory(electronics.ButterFilter),
-            setter=ElementSetter(electronics.ButterFilter),
-            documenter=ElementDocumenter(electronics.ButterFilter),
-        ),
-        ItemAdapter(
-            full_name="filter_cheby1",
-            short_name="cheby1",
-            getter=ElementDumper(electronics.Cheby1Filter),
-            factory=ElementFactory(electronics.Cheby1Filter),
-            setter=ElementSetter(electronics.Cheby1Filter),
-            documenter=ElementDocumenter(electronics.Cheby1Filter),
-        ),
-        ItemAdapter(
-            full_name="isolator",
-            short_name="isol",
-            getter=ElementDumper(components.Isolator),
-            factory=ElementFactory(components.Isolator),
-            setter=ElementSetter(components.Isolator),
-            documenter=ElementDocumenter(components.Isolator),
-        ),
-        ItemAdapter(
-            full_name="laser",
-            short_name="l",
-            getter=ElementDumper(components.Laser),
-            factory=ElementFactory(components.Laser),
-            setter=ElementSetter(components.Laser),
-            documenter=ElementDocumenter(components.Laser),
-        ),
-        ItemAdapter(
-            full_name="lens",
-            getter=ElementDumper(components.Lens),
-            factory=ElementFactory(components.Lens),
-            setter=ElementSetter(components.Lens),
-            documenter=ElementDocumenter(components.Lens),
-        ),
-        ItemAdapter(
-            full_name="mirror",
-            short_name="m",
-            getter=ElementDumper(components.Mirror),
-            factory=ElementFactory(components.Mirror),
-            setter=ElementSetter(components.Mirror),
-            documenter=ElementDocumenter(components.Mirror),
-        ),
-        ItemAdapter(
-            full_name="modulator",
-            short_name="mod",
-            getter=ElementDumper(components.Modulator),
-            factory=ElementFactory(components.Modulator),
-            setter=ElementSetter(components.Modulator),
-            documenter=ElementDocumenter(components.Modulator),
-        ),
-        ItemAdapter(
-            full_name="optical_bandpass",
+        std_element(electronics.ZPKFilter, "filter_zpk", short_name="zpk"),
+        std_element(electronics.ButterFilter, "filter_butter", short_name="butter"),
+        std_element(electronics.Cheby1Filter, "filter_cheby1", short_name="cheby1"),
+        std_element(components.Isolator, "isolator", short_name="isol"),
+        std_element(components.Laser, "laser", short_name="l"),
+        std_element(components.Lens, "lens"),
+        std_element(components.Mirror, "mirror", short_name="m"),
+        std_element(components.Modulator, "modulator", short_name="mod"),
+        std_element(
+            components.optical_bandpass.OpticalBandpassFilter,
+            "optical_bandpass",
             short_name="obp",
-            getter=ElementDumper(components.optical_bandpass.OpticalBandpassFilter),
-            factory=ElementFactory(components.optical_bandpass.OpticalBandpassFilter),
-            setter=ElementSetter(components.optical_bandpass.OpticalBandpassFilter),
-            documenter=ElementDocumenter(
-                components.optical_bandpass.OpticalBandpassFilter
-            ),
         ),
-        ItemAdapter(
-            full_name="squeezer",
-            short_name="sq",
-            getter=ElementDumper(components.Squeezer),
-            factory=ElementFactory(components.Squeezer),
-            setter=ElementSetter(components.Squeezer),
-            documenter=ElementDocumenter(components.Squeezer),
-        ),
-        ItemAdapter(
-            full_name="readout_dc",
-            getter=ElementDumper(components.ReadoutDC),
-            factory=ElementFactory(components.ReadoutDC),
-            setter=ElementSetter(components.ReadoutDC),
-            documenter=ElementDocumenter(components.ReadoutDC),
-        ),
-        ItemAdapter(
-            full_name="readout_rf",
-            getter=ElementDumper(components.ReadoutRF),
-            factory=ElementFactory(components.ReadoutRF),
-            setter=ElementSetter(components.ReadoutRF),
-            documenter=ElementDocumenter(components.ReadoutRF),
-        ),
-        ItemAdapter(
-            full_name="variable",
-            short_name="var",
-            getter=ElementDumper(components.Variable),
-            factory=ElementFactory(components.Variable),
-            setter=ElementSetter(components.Variable),
-            documenter=ElementDocumenter(components.Variable),
-        ),
-        ItemAdapter(
-            full_name="signal_generator",
-            short_name="sgen",
-            getter=ElementDumper(components.SignalGenerator),
-            factory=ElementFactory(components.SignalGenerator),
-            setter=ElementSetter(components.SignalGenerator),
-            documenter=ElementDocumenter(components.SignalGenerator),
-        ),
-        ItemAdapter(
-            full_name="zpk_actuator",
-            short_name="actuator",
-            getter=ElementDumper(electronics.ZPKNodeActuator),
-            factory=ElementFactory(electronics.ZPKNodeActuator),
-            setter=ElementSetter(electronics.ZPKNodeActuator),
-            documenter=ElementDocumenter(electronics.ZPKNodeActuator),
-        ),
+        std_element(components.Squeezer, "squeezer", short_name="sq"),
+        std_element(components.ReadoutDC, "readout_dc"),
+        std_element(components.ReadoutRF, "readout_rf"),
+        std_element(components.Variable, "variable", short_name="var"),
+        std_element(components.SignalGenerator, "signal_generator", short_name="sgen"),
+        std_element(electronics.ZPKNodeActuator, "zpk_actuator", short_name="actuator"),
         ## Detectors.
-        ItemAdapter(
-            full_name="amplitude_detector",
-            short_name="ad",
-            getter=ElementDumper(detectors.AmplitudeDetector),
-            factory=ElementFactory(detectors.AmplitudeDetector),
-            setter=ElementSetter(detectors.AmplitudeDetector),
-            documenter=ElementDocumenter(detectors.AmplitudeDetector),
+        std_element(detectors.AmplitudeDetector, "amplitude_detector", short_name="ad"),
+        std_element(detectors.AstigmatismDetector, "astigd"),
+        std_element(
+            detectors.BeamPropertyDetector, "beam_property_detector", short_name="bp"
         ),
-        ItemAdapter(
-            full_name="astigd",
-            getter=ElementDumper(detectors.AstigmatismDetector),
-            factory=ElementFactory(detectors.AstigmatismDetector),
-            setter=ElementSetter(detectors.AstigmatismDetector),
-            documenter=ElementDocumenter(detectors.AstigmatismDetector),
-        ),
-        ItemAdapter(
-            full_name="beam_property_detector",
-            short_name="bp",
-            getter=ElementDumper(detectors.BeamPropertyDetector),
-            factory=ElementFactory(detectors.BeamPropertyDetector),
-            setter=ElementSetter(detectors.BeamPropertyDetector),
-            documenter=ElementDocumenter(detectors.BeamPropertyDetector),
-        ),
-        ItemAdapter(
-            full_name="ccd",
-            getter=ElementDumper(detectors.CCD),
-            factory=ElementFactory(detectors.CCD),
-            setter=ElementSetter(detectors.CCD),
-            documenter=ElementDocumenter(detectors.CCD),
-        ),
-        ItemAdapter(
-            full_name="ccdline",
-            getter=ElementDumper(detectors.CCDScanLine),
-            factory=ElementFactory(detectors.CCDScanLine),
-            setter=ElementSetter(detectors.CCDScanLine),
-            documenter=ElementDocumenter(detectors.CCDScanLine),
-        ),
-        ItemAdapter(
-            full_name="ccdpx",
-            getter=ElementDumper(detectors.CCDPixel),
-            factory=ElementFactory(detectors.CCDPixel),
-            setter=ElementSetter(detectors.CCDPixel),
-            documenter=ElementDocumenter(detectors.CCDPixel),
-        ),
-        ItemAdapter(
-            full_name="cavity_property_detector",
+        std_element(detectors.CCD, "ccd"),
+        std_element(detectors.CCDScanLine, "ccdline"),
+        std_element(detectors.CCDPixel, "ccdpx"),
+        std_element(
+            detectors.CavityPropertyDetector,
+            "cavity_property_detector",
             short_name="cp",
-            getter=ElementDumper(detectors.CavityPropertyDetector),
-            factory=ElementFactory(detectors.CavityPropertyDetector),
-            setter=ElementSetter(detectors.CavityPropertyDetector),
-            documenter=ElementDocumenter(detectors.CavityPropertyDetector),
         ),
-        ItemAdapter(
-            full_name="fcam",
-            getter=ElementDumper(detectors.FieldCamera),
-            factory=ElementFactory(detectors.FieldCamera),
-            setter=ElementSetter(detectors.FieldCamera),
-            documenter=ElementDocumenter(detectors.FieldCamera),
-        ),
-        ItemAdapter(
-            full_name="fline",
-            getter=ElementDumper(detectors.FieldScanLine),
-            factory=ElementFactory(detectors.FieldScanLine),
-            setter=ElementSetter(detectors.FieldScanLine),
-            documenter=ElementDocumenter(detectors.FieldScanLine),
-        ),
-        ItemAdapter(
-            full_name="fpx",
-            getter=ElementDumper(detectors.FieldPixel),
-            factory=ElementFactory(detectors.FieldPixel),
-            setter=ElementSetter(detectors.FieldPixel),
-            documenter=ElementDocumenter(detectors.FieldPixel),
-        ),
+        std_element(detectors.FieldCamera, "fcam"),
+        std_element(detectors.FieldScanLine, "fline"),
+        std_element(detectors.FieldPixel, "fpx"),
         # The gouy detector factory's `last` flag is set it implicitly depends on any
         # nodes that appear in the path from its start port back to itself, so its
         # dependencies cannot be determined by the time the first set of elements are
         # built into the model. It is moved to the second build pass by this flag.
-        ItemAdapter(
-            full_name="gouy",
-            getter=ElementDumper(detectors.Gouy),
-            factory=ElementFactory(detectors.Gouy, last=True),
-            setter=ElementSetter(detectors.Gouy),
-            documenter=ElementDocumenter(detectors.Gouy),
+        std_element(detectors.Gouy, "gouy", build_last=True),
+        std_element(detectors.KnmDetector, "knmd"),
+        std_element(detectors.ModeMismatchDetector, "mmd"),
+        std_element(detectors.MotionDetector, "motion_detector", short_name="xd"),
+        std_element(detectors.PowerDetector, "power_detector_dc", short_name="pd"),
+        std_element(
+            detectors.PowerDetectorDemod1, "power_detector_demod_1", short_name="pd1"
         ),
-        ItemAdapter(
-            full_name="knmd",
-            getter=ElementDumper(detectors.KnmDetector),
-            factory=ElementFactory(detectors.KnmDetector),
-            setter=ElementSetter(detectors.KnmDetector),
-            documenter=ElementDocumenter(detectors.KnmDetector),
+        std_element(
+            detectors.PowerDetectorDemod2, "power_detector_demod_2", short_name="pd2"
         ),
-        ItemAdapter(
-            full_name="mmd",
-            getter=ElementDumper(detectors.ModeMismatchDetector),
-            factory=ElementFactory(detectors.ModeMismatchDetector),
-            setter=ElementSetter(detectors.ModeMismatchDetector),
-            documenter=ElementDocumenter(detectors.ModeMismatchDetector),
-        ),
-        ItemAdapter(
-            full_name="motion_detector",
-            short_name="xd",
-            getter=ElementDumper(detectors.MotionDetector),
-            factory=ElementFactory(detectors.MotionDetector),
-            setter=ElementSetter(detectors.MotionDetector),
-            documenter=ElementDocumenter(detectors.MotionDetector),
-        ),
-        ItemAdapter(
-            full_name="power_detector_dc",
-            short_name="pd",
-            getter=ElementDumper(detectors.PowerDetector),
-            factory=ElementFactory(detectors.PowerDetector),
-            setter=ElementSetter(detectors.PowerDetector),
-            documenter=ElementDocumenter(detectors.PowerDetector),
-        ),
-        ItemAdapter(
-            full_name="power_detector_demod_1",
-            short_name="pd1",
-            getter=ElementDumper(detectors.PowerDetectorDemod1),
-            factory=ElementFactory(detectors.PowerDetectorDemod1),
-            setter=ElementSetter(detectors.PowerDetectorDemod1),
-            documenter=ElementDocumenter(detectors.PowerDetectorDemod1),
-        ),
-        ItemAdapter(
-            full_name="power_detector_demod_2",
-            short_name="pd2",
-            getter=ElementDumper(detectors.PowerDetectorDemod2),
-            factory=ElementFactory(detectors.PowerDetectorDemod2),
-            setter=ElementSetter(detectors.PowerDetectorDemod2),
-            documenter=ElementDocumenter(detectors.PowerDetectorDemod2),
-        ),
-        ItemAdapter(
-            full_name="quantum_noise_detector",
+        std_element(
+            detectors.QuantumNoiseDetector,
+            "quantum_noise_detector",
             short_name="qnoised",
-            getter=ElementDumper(detectors.QuantumNoiseDetector),
-            factory=ElementFactory(detectors.QuantumNoiseDetector),
-            setter=ElementSetter(detectors.QuantumNoiseDetector),
-            documenter=ElementDocumenter(detectors.QuantumNoiseDetector),
         ),
-        ItemAdapter(
-            full_name="quantum_noise_detector_demod_1",
+        std_element(
+            detectors.QuantumNoiseDetectorDemod1,
+            "quantum_noise_detector_demod_1",
             short_name="qnoised1",
-            getter=ElementDumper(detectors.QuantumNoiseDetectorDemod1),
-            factory=ElementFactory(detectors.QuantumNoiseDetectorDemod1),
-            setter=ElementSetter(detectors.QuantumNoiseDetectorDemod1),
-            documenter=ElementDocumenter(detectors.QuantumNoiseDetectorDemod1),
         ),
-        ItemAdapter(
-            full_name="quantum_noise_detector_demod_2",
+        std_element(
+            detectors.QuantumNoiseDetectorDemod2,
+            "quantum_noise_detector_demod_2",
             short_name="qnoised2",
-            getter=ElementDumper(detectors.QuantumNoiseDetectorDemod2),
-            factory=ElementFactory(detectors.QuantumNoiseDetectorDemod2),
-            setter=ElementSetter(detectors.QuantumNoiseDetectorDemod2),
-            documenter=ElementDocumenter(detectors.QuantumNoiseDetectorDemod2),
         ),
-        ItemAdapter(
-            full_name="quantum_shot_noise_detector",
+        std_element(
+            detectors.QuantumShotNoiseDetector,
+            "quantum_shot_noise_detector",
             short_name="qshot",
-            getter=ElementDumper(detectors.QuantumShotNoiseDetector),
-            factory=ElementFactory(detectors.QuantumShotNoiseDetector),
-            setter=ElementSetter(detectors.QuantumShotNoiseDetector),
-            documenter=ElementDocumenter(detectors.QuantumShotNoiseDetector),
         ),
-        ItemAdapter(
-            full_name="quantum_shot_noise_detector_demod_1",
+        std_element(
+            detectors.QuantumShotNoiseDetectorDemod1,
+            "quantum_shot_noise_detector_demod_1",
             short_name="qshot1",
-            getter=ElementDumper(detectors.QuantumShotNoiseDetectorDemod1),
-            factory=ElementFactory(detectors.QuantumShotNoiseDetectorDemod1),
-            setter=ElementSetter(detectors.QuantumShotNoiseDetectorDemod1),
-            documenter=ElementDocumenter(detectors.QuantumShotNoiseDetectorDemod1),
         ),
-        ItemAdapter(
-            full_name="quantum_shot_noise_detector_demod_2",
+        std_element(
+            detectors.QuantumShotNoiseDetectorDemod2,
+            "quantum_shot_noise_detector_demod_2",
             short_name="qshot2",
-            getter=ElementDumper(detectors.QuantumShotNoiseDetectorDemod2),
-            factory=ElementFactory(detectors.QuantumShotNoiseDetectorDemod2),
-            setter=ElementSetter(detectors.QuantumShotNoiseDetectorDemod2),
-            documenter=ElementDocumenter(detectors.QuantumShotNoiseDetectorDemod2),
         ),
         ## Connectors.
-        ItemAdapter(
-            full_name="space",
-            short_name="s",
-            getter=ElementDumper(components.Space),
-            factory=ElementFactory(components.Space),
-            setter=ElementSetter(components.Space),
-            documenter=ElementDocumenter(components.Space),
-        ),
-        ItemAdapter(
-            full_name="nothing",
-            getter=ElementDumper(components.Nothing),
-            factory=ElementFactory(components.Nothing),
-            setter=ElementSetter(components.Nothing),
-            documenter=ElementDocumenter(components.Nothing),
-        ),
+        std_element(components.Space, "space", short_name="s"),
+        std_element(components.Nothing, "nothing"),
         ## Mechanics.
-        ItemAdapter(
-            full_name="free_mass",
-            getter=ElementDumper(mechanical.FreeMass),
-            factory=ElementFactory(mechanical.FreeMass),
-            setter=ElementSetter(mechanical.FreeMass),
-            documenter=ElementDocumenter(mechanical.FreeMass),
-        ),
-        ItemAdapter(
-            full_name="pendulum",
-            getter=ElementDumper(mechanical.Pendulum),
-            factory=ElementFactory(mechanical.Pendulum),
-            setter=ElementSetter(mechanical.Pendulum),
-            documenter=ElementDocumenter(mechanical.Pendulum),
-        ),
-        ItemAdapter(
-            full_name="ligo_triple",
-            getter=ElementDumper(ligo.LIGOTripleSuspension),
-            factory=ElementFactory(ligo.LIGOTripleSuspension),
-            setter=ElementSetter(ligo.LIGOTripleSuspension),
-            documenter=ElementDocumenter(ligo.LIGOTripleSuspension),
-        ),
-        ItemAdapter(
-            full_name="ligo_quad",
-            getter=ElementDumper(ligo.LIGOQuadSuspension),
-            factory=ElementFactory(ligo.LIGOQuadSuspension),
-            setter=ElementSetter(ligo.LIGOQuadSuspension),
-            documenter=ElementDocumenter(ligo.LIGOQuadSuspension),
-        ),
+        std_element(mechanical.FreeMass, "free_mass"),
+        std_element(mechanical.Pendulum, "pendulum"),
+        std_element(ligo.LIGOTripleSuspension, "ligo_triple"),
+        std_element(ligo.LIGOQuadSuspension, "ligo_quad"),
         ## Lock.
-        ItemAdapter(
-            full_name="lock",
-            getter=ElementDumper(locks.Lock),
-            factory=ElementFactory(locks.Lock),
-            setter=ElementSetter(locks.Lock),
-            documenter=ElementDocumenter(locks.Lock),
-        ),
+        std_element(locks.Lock, "lock"),
         ## Noise.
-        ItemAdapter(
-            full_name="noise",
-            getter=ElementDumper(noise.ClassicalNoise),
-            factory=ElementFactory(noise.ClassicalNoise),
-            setter=ElementSetter(noise.ClassicalNoise),
-            documenter=ElementDocumenter(noise.ClassicalNoise),
-        ),
+        std_element(noise.ClassicalNoise, "noise"),
         ## Gauss.
         ItemAdapter(
             full_name="gauss",
             getter=GaussDumper(),
-            factory=ElementFactory(components.Gauss),
-            setter=ElementSetter(components.Gauss),
-            documenter=ElementDocumenter(components.Gauss),
+            factory=ElementFactory(item_type=components.Gauss),
+            setter=ElementSetter(item_type=components.Gauss),
+            documenter=ElementDocumenter(item_type=components.Gauss),
         ),
     ]
 
@@ -830,198 +539,67 @@ class KatSpec(BaseSpec):
         ItemAdapter(
             full_name="lambda",
             getter=CommandPropertyDumper(
-                Model.lambda0,
+                item_type=Model.lambda0,
                 default=config_instance()["constants"].getfloat("lambda0"),
             ),
-            setter=CommandPropertySetter(Model.lambda0),
-            documenter=CommandPropertyDocumenter(Model.lambda0),
+            setter=CommandPropertySetter(item_type=Model.lambda0),
+            documenter=CommandPropertyDocumenter(item_type=Model.lambda0),
             singular=True,
         ),
         ItemAdapter(
             full_name="modes",
             getter=ModesDumper(),
-            setter=CommandMethodSetter(Model.modes),
-            documenter=CommandMethodDocumenter(Model.modes),
+            setter=CommandMethodSetter(item_type=Model.modes),
+            documenter=CommandMethodDocumenter(item_type=Model.modes),
             singular=True,
         ),
         ItemAdapter(
             full_name="link",
-            setter=CommandMethodSetter(Model.link),
-            documenter=CommandMethodDocumenter(Model.link),
+            setter=CommandMethodSetter(item_type=Model.link),
+            documenter=CommandMethodDocumenter(item_type=Model.link),
         ),
         # ItemAdapter(full_name="intrix"),
         ItemAdapter(
             full_name="tem",
             getter=TEMDumper(),
             setter=TEMSetter(),
-            documenter=CommandMethodDocumenter(components.Laser.tem),
+            documenter=CommandMethodDocumenter(item_type=components.Laser.tem),
         ),
     ]
 
     _DEFAULT_ANALYSES = [
         ## Group actions.
-        ItemAdapter(
-            full_name="parallel",
-            getter=AnalysisDumper(actions.Parallel),
-            factory=AnalysisFactory(actions.Parallel),
-            setter=AnalysisSetter(actions.Parallel),
-            documenter=AnalysisDocumenter(actions.Parallel),
-        ),
-        ItemAdapter(
-            full_name="series",
-            getter=AnalysisDumper(actions.Series),
-            factory=AnalysisFactory(actions.Series),
-            setter=AnalysisSetter(actions.Series),
-            documenter=AnalysisDocumenter(actions.Series),
-        ),
+        std_analysis(actions.Parallel, "parallel"),
+        std_analysis(actions.Series, "series"),
         ## Axes.
-        ItemAdapter(
-            full_name="noxaxis",
-            getter=AnalysisDumper(actions.Noxaxis),
-            factory=AnalysisFactory(actions.Noxaxis),
-            setter=AnalysisSetter(actions.Noxaxis),
-            documenter=AnalysisDocumenter(actions.Noxaxis),
+        std_analysis(actions.Noxaxis, "noxaxis"),
+        std_analysis(actions.Xaxis, "xaxis", ref_args=("parameter",)),
+        std_analysis(actions.X2axis, "x2axis", ref_args=("parameter1", "parameter2")),
+        std_analysis(
+            actions.X3axis,
+            "x3axis",
+            ref_args=("parameter1", "parameter2", "parameter3"),
         ),
-        ItemAdapter(
-            full_name="xaxis",
-            getter=AnalysisDumper(actions.Xaxis, ref_args=("parameter",)),
-            factory=AnalysisFactory(actions.Xaxis),
-            setter=AnalysisSetter(actions.Xaxis),
-            documenter=AnalysisDocumenter(actions.Xaxis),
+        std_analysis(actions.Sweep, "sweep", ref_args=("*args",)),
+        std_analysis(actions.Change, "change"),
+        std_analysis(
+            actions.FrequencyResponse, "frequency_response", short_name="freqresp"
         ),
-        ItemAdapter(
-            full_name="x2axis",
-            getter=AnalysisDumper(
-                actions.X2axis, ref_args=("parameter1", "parameter2")
-            ),
-            factory=AnalysisFactory(actions.X2axis),
-            setter=AnalysisSetter(actions.X2axis),
-            documenter=AnalysisDocumenter(actions.X2axis),
-        ),
-        ItemAdapter(
-            full_name="x3axis",
-            getter=AnalysisDumper(
-                actions.X3axis, ref_args=("parameter1", "parameter2", "parameter3")
-            ),
-            factory=AnalysisFactory(actions.X3axis),
-            setter=AnalysisSetter(actions.X3axis),
-            documenter=AnalysisDocumenter(actions.X3axis),
-        ),
-        ItemAdapter(
-            full_name="sweep",
-            getter=AnalysisDumper(actions.Sweep, ref_args=("*args",)),
-            factory=AnalysisFactory(actions.Sweep),
-            setter=AnalysisSetter(actions.Sweep),
-            documenter=AnalysisDocumenter(actions.Sweep),
-        ),
-        ItemAdapter(
-            full_name="change",
-            getter=AnalysisDumper(actions.Change),
-            factory=AnalysisFactory(actions.Change),
-            setter=AnalysisSetter(actions.Change),
-            documenter=AnalysisDocumenter(actions.Change),
-        ),
-        ItemAdapter(
-            full_name="frequency_response",
-            short_name="freqresp",
-            getter=AnalysisDumper(actions.FrequencyResponse),
-            factory=AnalysisFactory(actions.FrequencyResponse),
-            setter=AnalysisSetter(actions.FrequencyResponse),
-            documenter=AnalysisDocumenter(actions.FrequencyResponse),
-        ),
-        ItemAdapter(
-            full_name="opt_rf_readout_phase",
-            getter=AnalysisDumper(actions.OptimiseRFReadoutPhaseDC),
-            factory=AnalysisFactory(actions.OptimiseRFReadoutPhaseDC),
-            setter=AnalysisSetter(actions.OptimiseRFReadoutPhaseDC),
-            documenter=AnalysisDocumenter(actions.OptimiseRFReadoutPhaseDC),
-        ),
-        ItemAdapter(
-            full_name="sensing_matrix_dc",
-            getter=AnalysisDumper(actions.SensingMatrixDC),
-            factory=AnalysisFactory(actions.SensingMatrixDC),
-            setter=AnalysisSetter(actions.SensingMatrixDC),
-            documenter=AnalysisDocumenter(actions.SensingMatrixDC),
-        ),
+        std_analysis(actions.OptimiseRFReadoutPhaseDC, "opt_rf_readout_phase"),
+        std_analysis(actions.SensingMatrixDC, "sensing_matrix_dc"),
         ## Model physics.
-        ItemAdapter(
-            full_name="abcd",
-            getter=AnalysisDumper(actions.ABCD),
-            factory=AnalysisFactory(actions.ABCD),
-            setter=AnalysisSetter(actions.ABCD),
-            documenter=AnalysisDocumenter(actions.ABCD),
-        ),
-        ItemAdapter(
-            full_name="beam_trace",
-            getter=AnalysisDumper(actions.BeamTrace),
-            factory=AnalysisFactory(actions.BeamTrace),
-            setter=AnalysisSetter(actions.BeamTrace),
-            documenter=AnalysisDocumenter(actions.BeamTrace),
-        ),
-        ItemAdapter(
-            full_name="propagate_beam",
-            getter=AnalysisDumper(actions.PropagateBeam),
-            factory=AnalysisFactory(actions.PropagateBeam),
-            setter=AnalysisSetter(actions.PropagateBeam),
-            documenter=AnalysisDocumenter(actions.PropagateBeam),
-        ),
-        ItemAdapter(
-            full_name="propagate_beam_astig",
-            getter=AnalysisDumper(actions.PropagateAstigmaticBeam),
-            factory=AnalysisFactory(actions.PropagateAstigmaticBeam),
-            setter=AnalysisSetter(actions.PropagateAstigmaticBeam),
-            documenter=AnalysisDocumenter(actions.PropagateAstigmaticBeam),
-        ),
+        std_analysis(actions.ABCD, "abcd"),
+        std_analysis(actions.BeamTrace, "beam_trace"),
+        std_analysis(actions.PropagateBeam, "propagate_beam"),
+        std_analysis(actions.PropagateAstigmaticBeam, "propagate_beam_astig"),
         ## Utilities.
-        ItemAdapter(
-            full_name="debug",
-            getter=AnalysisDumper(actions.Debug),
-            factory=AnalysisFactory(actions.Debug),
-            setter=AnalysisSetter(actions.Debug),
-            documenter=AnalysisDocumenter(actions.Debug),
-        ),
-        ItemAdapter(
-            full_name="plot",
-            getter=AnalysisDumper(actions.Plot),
-            factory=AnalysisFactory(actions.Plot),
-            setter=AnalysisSetter(actions.Plot),
-            documenter=AnalysisDocumenter(actions.Plot),
-        ),
-        ItemAdapter(
-            full_name="print",
-            getter=AnalysisDumper(actions.Printer),
-            factory=AnalysisFactory(actions.Printer),
-            setter=AnalysisSetter(actions.Printer),
-            documenter=AnalysisDocumenter(actions.Printer),
-        ),
-        ItemAdapter(
-            full_name="run_locks",
-            getter=AnalysisDumper(actions.RunLocks),
-            factory=AnalysisFactory(actions.RunLocks),
-            setter=AnalysisSetter(actions.RunLocks),
-            documenter=AnalysisDocumenter(actions.RunLocks),
-        ),
-        ItemAdapter(
-            full_name="noise_projection",
-            getter=AnalysisDumper(actions.NoiseProjection),
-            factory=AnalysisFactory(actions.NoiseProjection),
-            setter=AnalysisSetter(actions.NoiseProjection),
-            documenter=AnalysisDocumenter(actions.NoiseProjection),
-        ),
-        ItemAdapter(
-            full_name="print_model",
-            getter=AnalysisDumper(actions.PrintModel),
-            factory=AnalysisFactory(actions.PrintModel),
-            setter=AnalysisSetter(actions.PrintModel),
-            documenter=AnalysisDocumenter(actions.PrintModel),
-        ),
-        ItemAdapter(
-            full_name="print_model_attr",
-            getter=AnalysisDumper(actions.PrintModelAttr),
-            factory=AnalysisFactory(actions.PrintModelAttr),
-            setter=AnalysisSetter(actions.PrintModelAttr),
-            documenter=AnalysisDocumenter(actions.PrintModelAttr),
-        ),
+        std_analysis(actions.Debug, "debug"),
+        std_analysis(actions.Plot, "plot"),
+        std_analysis(actions.Printer, "print"),
+        std_analysis(actions.RunLocks, "run_locks"),
+        std_analysis(actions.NoiseProjection, "noise_projection"),
+        std_analysis(actions.PrintModel, "print_model"),
+        std_analysis(actions.PrintModelAttr, "print_model_attr"),
     ]
 
     _SUPPORTED_KEYWORDS = {

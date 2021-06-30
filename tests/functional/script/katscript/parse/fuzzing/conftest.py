@@ -36,8 +36,8 @@ def fuzz_value_parse_compare():
     spec.register_element(
         ItemAdapter(
             "fuzz",
-            factory=ElementFactory(FakeNoParamElement),
-            setter=ElementSetter(FakeNoParamElement),
+            factory=ElementFactory(item_type=FakeNoParamElement),
+            setter=ElementSetter(item_type=FakeNoParamElement),
         )
     )
     compiler = KatCompiler(spec=spec)

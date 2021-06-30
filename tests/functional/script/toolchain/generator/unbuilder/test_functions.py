@@ -122,7 +122,7 @@ def test_function(
     expected,
 ):
     fake_command_func(*args, **kwargs)
-    dumper = fake_command_datastore_dumper(sigtype=fake_command_func)
+    dumper = fake_command_datastore_dumper(item_type=fake_command_func)
     script = unbuilder.unbuild(
         next(iter(dumper(spec.commands["fake_command"]))),
         argument_defaults=argument_defaults,
