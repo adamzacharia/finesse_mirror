@@ -11,7 +11,6 @@ from typing import get_type_hints, Any, Union, List
 from dataclasses import dataclass
 from ..parameter import Parameter
 from ..element import ModelElement
-from ..analysis.actions import Noxaxis
 
 LOGGER = logging.getLogger(__name__)
 
@@ -427,28 +426,17 @@ class AnalysisDumper(SignatureAttributeParameterMixin, ItemDumper):
         self._analysis_type = analysis_type
 
     def __call__(self, adapter, model):
-        analysis = model.analysis
+        # Only yield something if the analysis is an exact type match.
+        if model.analysis is None or type(model.analysis) is not self._analysis_type:
+            return
 
-        if analysis is None:
-            if self._analysis_type is Noxaxis:
-                analysis = Noxaxis()
-                is_default = True
-            else:
-                # Nothing to do.
-                return
-        else:
-            is_default = False
-
-        parameters = self.dump_parameters(adapter, analysis)
-        is_default = is_default and all(
-            param.is_default for param in parameters.values()
-        )
+        parameters = self.dump_parameters(adapter, model.analysis)
 
         yield AnalysisDump(
             analysis=model.analysis,
             adapter=adapter,
             parameters=parameters,
-            is_default=is_default,
+            is_default=False,  # There is no default analysis in models.
         )
 
 

@@ -1,6 +1,6 @@
 import pytest
 from finesse.components import Mirror
-from finesse.analysis.actions import Xaxis
+from finesse.analysis.actions import Noxaxis, Xaxis
 from finesse.script import unparse
 
 
@@ -11,29 +11,20 @@ def sweep_model(model):
 
 
 @pytest.mark.parametrize(
-    "directive_defaults,argument_defaults,prefer_keywords,expected",
+    "argument_defaults,prefer_keywords,expected",
     (
-        (False, False, False, ""),
-        (False, False, True, ""),
-        (False, True, False, ""),
-        (False, True, True, ""),
-        (True, False, False, "noxaxis()"),
-        (True, False, True, "noxaxis()"),
-        (True, True, False, "noxaxis(none, none, 'noxaxis')"),
-        (True, True, True, "noxaxis(pre_step=none, post_step=none, name='noxaxis')"),
+        (False, False, "noxaxis()"),
+        (False, True, "noxaxis()"),
+        (True, False, "noxaxis(none, none, 'noxaxis')"),
+        (True, True, "noxaxis(pre_step=none, post_step=none, name='noxaxis')"),
     ),
 )
-def test_noxaxis(
-    spec, sweep_model, directive_defaults, argument_defaults, prefer_keywords, expected
-):
-    assert sweep_model.analysis is None
+def test_noxaxis(spec, sweep_model, argument_defaults, prefer_keywords, expected):
+    sweep_model.analysis = Noxaxis()
     adapter = spec.analyses["noxaxis"]
     dump = next(iter(adapter.getter(adapter, sweep_model)))
     script = unparse(
-        dump,
-        directive_defaults=directive_defaults,
-        argument_defaults=argument_defaults,
-        prefer_keywords=prefer_keywords,
+        dump, argument_defaults=argument_defaults, prefer_keywords=prefer_keywords,
     )
     assert script == expected
 

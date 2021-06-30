@@ -264,16 +264,19 @@ class KatUnbuilder:
         element_dumps = {}
         for adapter in set(self.spec.elements.values()):
             if adapter.getter is not None:
+                LOGGER.debug(f"dumping items for {adapter.full_name}")
                 for dump in adapter.getter(adapter, model):
                     element_dumps[dump.element.name] = dump
         analysis_dumps = []
         for adapter in set(self.spec.analyses.values()):
             if adapter.getter is not None:
+                LOGGER.debug(f"dumping items for {adapter.full_name}")
                 for dump in adapter.getter(adapter, model):
                     analysis_dumps.append(dump)
         command_dumps = []
         for adapter in set(self.spec.commands.values()):
             if adapter.getter is not None:
+                LOGGER.debug(f"dumping items for {adapter.full_name}")
                 for dump in adapter.getter(adapter, model):
                     command_dumps.append(dump)
 
