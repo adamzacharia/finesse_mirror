@@ -1,12 +1,11 @@
-"""Kat script specification.
+"""KatScript specification.
 
-This defines supported kat script syntax and maps it to Finesse Python classes via
-adapters.
+This defines supported KatScript syntax and maps it to Finesse Python classes via
+:class:`.ItemAdapter` objects.
 """
 
 import abc
 import logging
-import inspect
 from collections import ChainMap
 from .. import components, detectors, locks, symbols, frequency
 from ..config import config_instance
@@ -15,6 +14,9 @@ from ..components import mechanical, electronics
 from ..components.ligo import suspensions as ligo
 from ..analysis import actions, noise
 from .adapter import (
+    PARAM_ANY,
+    PARAM_KEYWORD_ONLY,
+    parameter,
     ItemAdapter,
     ItemDumper,
     ItemSetter,
@@ -41,12 +43,12 @@ from .adapter import (
 LOGGER = logging.getLogger(__name__)
 
 
-def std_element(element_type, full_name, build_last=False, **kwargs):
-    """Standard element adapter builder.
+def _make_element(element_type, full_name, build_last=False, **kwargs):
+    """Create a standard element adapter.
 
     Use this for elements that follow the normal behaviour: they are of type
-    :class:`.ModelElement`, their constructor signature defines their attributes,
-    and the attributes are available with the same name in the object.
+    :class:`.ModelElement`, their constructor signature defines their attributes, and
+    the attributes are available with the same name in the object.
     """
     return ItemAdapter(
         full_name,
@@ -58,7 +60,13 @@ def std_element(element_type, full_name, build_last=False, **kwargs):
     )
 
 
-def std_analysis(analysis_type, full_name, ref_args=None, **kwargs):
+def _make_analysis(analysis_type, full_name, ref_args=None, **kwargs):
+    """Create a standard analysis adapter.
+
+    Use this for analyses that follow the normal behaviour: they are of type
+    :class:`.Action`, their constructor signature defines their attributes, and the
+    attributes are available with the same name in the object.
+    """
     return ItemAdapter(
         full_name,
         getter=AnalysisDumper(item_type=analysis_type, ref_args=ref_args),
@@ -70,17 +78,23 @@ def std_analysis(analysis_type, full_name, ref_args=None, **kwargs):
 
 
 class GaussDumper(ItemDumper):
+    """Dumper for the :class:`.Gauss` component.
+
+    Gauss components accept many different forms of argument to define the beam
+    parameter but only store these internally as q parameters. This dumper therefore
+    tries to figure out how the parameters were defined by the user (either via Python
+    or KatScript) and generates parameters based on that.
+    """
+
     def __init__(self):
         super().__init__(item_type=components.Gauss)
 
     def __call__(self, adapter, model):
-        ANY = inspect.Parameter.POSITIONAL_OR_KEYWORD
-
         for gauss in model.get_elements_of_type(self.item_type):
             parameters = {
-                "node": ParameterDump("node", gauss.node, kind=ANY),
+                "node": ParameterDump("node", gauss.node, kind=PARAM_ANY),
                 "priority": ParameterDump(
-                    "priorty", gauss.priority, default=0, kind=ANY
+                    "priorty", gauss.priority, default=0, kind=PARAM_ANY
                 ),
             }
 
@@ -100,7 +114,7 @@ class GaussDumper(ItemDumper):
             for param in gauss._specified_params:
                 value = gauss_attr_map[param]
                 parameters[param] = ParameterDump(
-                    param, value, default=None, kind=inspect.Parameter.KEYWORD_ONLY,
+                    param, value, default=None, kind=PARAM_KEYWORD_ONLY,
                 )
 
             yield ElementDump(
@@ -115,9 +129,7 @@ class FsigArgumentsMixin(metaclass=abc.ABCMeta):
     def arguments(self, **kwargs):
         # FIXME: these would ideally come from Fsig's constructor, but we can't inspect
         # Cython types.
-        return {
-            "f": inspect.Parameter("f", kind=inspect.Parameter.POSITIONAL_OR_KEYWORD)
-        }
+        return {"f": parameter("f", kind=PARAM_ANY)}
 
 
 class FsigDumper(ItemDumper):
@@ -412,112 +424,120 @@ class KatSpec(BaseSpec):
 
     _DEFAULT_ELEMENTS = [
         ## Components.
-        std_element(electronics.Amplifier, "amplifier"),
-        std_element(components.Beamsplitter, "beamsplitter", short_name="bs"),
+        _make_element(electronics.Amplifier, "amplifier"),
+        _make_element(components.Beamsplitter, "beamsplitter", short_name="bs"),
         # The cavity factory's `last` flag is set because cavities implicitly depend on
         # any nodes that appear in paths from their start ports back to themselves, so
         # their dependencies cannot be determined by the time the first set of elements
         # are built into the model. It is moved to the second build pass by this flag.
-        std_element(components.Cavity, "cavity", short_name="cav", build_last=True),
-        std_element(components.DegreeOfFreedom, "degree_of_freedom", short_name="dof"),
-        std_element(
+        _make_element(components.Cavity, "cavity", short_name="cav", build_last=True),
+        _make_element(
+            components.DegreeOfFreedom, "degree_of_freedom", short_name="dof"
+        ),
+        _make_element(
             components.DirectionalBeamsplitter,
             "directional_beamsplitter",
             short_name="dbs",
         ),
-        std_element(electronics.ZPKFilter, "filter_zpk", short_name="zpk"),
-        std_element(electronics.ButterFilter, "filter_butter", short_name="butter"),
-        std_element(electronics.Cheby1Filter, "filter_cheby1", short_name="cheby1"),
-        std_element(components.Isolator, "isolator", short_name="isol"),
-        std_element(components.Laser, "laser", short_name="l"),
-        std_element(components.Lens, "lens"),
-        std_element(components.Mirror, "mirror", short_name="m"),
-        std_element(components.Modulator, "modulator", short_name="mod"),
-        std_element(
+        _make_element(electronics.ZPKFilter, "filter_zpk", short_name="zpk"),
+        _make_element(electronics.ButterFilter, "filter_butter", short_name="butter"),
+        _make_element(electronics.Cheby1Filter, "filter_cheby1", short_name="cheby1"),
+        _make_element(components.Isolator, "isolator", short_name="isol"),
+        _make_element(components.Laser, "laser", short_name="l"),
+        _make_element(components.Lens, "lens"),
+        _make_element(components.Mirror, "mirror", short_name="m"),
+        _make_element(components.Modulator, "modulator", short_name="mod"),
+        _make_element(
             components.optical_bandpass.OpticalBandpassFilter,
             "optical_bandpass",
             short_name="obp",
         ),
-        std_element(components.Squeezer, "squeezer", short_name="sq"),
-        std_element(components.ReadoutDC, "readout_dc"),
-        std_element(components.ReadoutRF, "readout_rf"),
-        std_element(components.Variable, "variable", short_name="var"),
-        std_element(components.SignalGenerator, "signal_generator", short_name="sgen"),
-        std_element(electronics.ZPKNodeActuator, "zpk_actuator", short_name="actuator"),
+        _make_element(components.Squeezer, "squeezer", short_name="sq"),
+        _make_element(components.ReadoutDC, "readout_dc"),
+        _make_element(components.ReadoutRF, "readout_rf"),
+        _make_element(components.Variable, "variable", short_name="var"),
+        _make_element(
+            components.SignalGenerator, "signal_generator", short_name="sgen"
+        ),
+        _make_element(
+            electronics.ZPKNodeActuator, "zpk_actuator", short_name="actuator"
+        ),
         ## Detectors.
-        std_element(detectors.AmplitudeDetector, "amplitude_detector", short_name="ad"),
-        std_element(detectors.AstigmatismDetector, "astigd"),
-        std_element(
+        _make_element(
+            detectors.AmplitudeDetector, "amplitude_detector", short_name="ad"
+        ),
+        _make_element(detectors.AstigmatismDetector, "astigd"),
+        _make_element(
             detectors.BeamPropertyDetector, "beam_property_detector", short_name="bp"
         ),
-        std_element(detectors.CCD, "ccd"),
-        std_element(detectors.CCDScanLine, "ccdline"),
-        std_element(detectors.CCDPixel, "ccdpx"),
-        std_element(
+        _make_element(detectors.CCD, "ccd"),
+        _make_element(detectors.CCDScanLine, "ccdline"),
+        _make_element(detectors.CCDPixel, "ccdpx"),
+        _make_element(
             detectors.CavityPropertyDetector,
             "cavity_property_detector",
             short_name="cp",
         ),
-        std_element(detectors.FieldCamera, "fcam"),
-        std_element(detectors.FieldScanLine, "fline"),
-        std_element(detectors.FieldPixel, "fpx"),
+        _make_element(detectors.FieldCamera, "fcam"),
+        _make_element(detectors.FieldScanLine, "fline"),
+        _make_element(detectors.FieldPixel, "fpx"),
         # The gouy detector factory's `last` flag is set it implicitly depends on any
         # nodes that appear in the path from its start port back to itself, so its
         # dependencies cannot be determined by the time the first set of elements are
         # built into the model. It is moved to the second build pass by this flag.
-        std_element(detectors.Gouy, "gouy", build_last=True),
-        std_element(detectors.KnmDetector, "knmd"),
-        std_element(detectors.ModeMismatchDetector, "mmd"),
-        std_element(detectors.MotionDetector, "motion_detector", short_name="xd"),
-        std_element(detectors.PowerDetector, "power_detector_dc", short_name="pd"),
-        std_element(
+        _make_element(detectors.Gouy, "gouy", build_last=True),
+        _make_element(detectors.KnmDetector, "knmd"),
+        _make_element(detectors.ModeMismatchDetector, "mmd"),
+        _make_element(detectors.MotionDetector, "motion_detector", short_name="xd"),
+        _make_element(detectors.PowerDetector, "power_detector_dc", short_name="pd"),
+        _make_element(
             detectors.PowerDetectorDemod1, "power_detector_demod_1", short_name="pd1"
         ),
-        std_element(
+        _make_element(
             detectors.PowerDetectorDemod2, "power_detector_demod_2", short_name="pd2"
         ),
-        std_element(
+        _make_element(
             detectors.QuantumNoiseDetector,
             "quantum_noise_detector",
             short_name="qnoised",
         ),
-        std_element(
+        _make_element(
             detectors.QuantumNoiseDetectorDemod1,
             "quantum_noise_detector_demod_1",
             short_name="qnoised1",
         ),
-        std_element(
+        _make_element(
             detectors.QuantumNoiseDetectorDemod2,
             "quantum_noise_detector_demod_2",
             short_name="qnoised2",
         ),
-        std_element(
+        _make_element(
             detectors.QuantumShotNoiseDetector,
             "quantum_shot_noise_detector",
             short_name="qshot",
         ),
-        std_element(
+        _make_element(
             detectors.QuantumShotNoiseDetectorDemod1,
             "quantum_shot_noise_detector_demod_1",
             short_name="qshot1",
         ),
-        std_element(
+        _make_element(
             detectors.QuantumShotNoiseDetectorDemod2,
             "quantum_shot_noise_detector_demod_2",
             short_name="qshot2",
         ),
         ## Connectors.
-        std_element(components.Space, "space", short_name="s"),
-        std_element(components.Nothing, "nothing"),
+        _make_element(components.Space, "space", short_name="s"),
+        _make_element(components.Nothing, "nothing"),
         ## Mechanics.
-        std_element(mechanical.FreeMass, "free_mass"),
-        std_element(mechanical.Pendulum, "pendulum"),
-        std_element(ligo.LIGOTripleSuspension, "ligo_triple"),
-        std_element(ligo.LIGOQuadSuspension, "ligo_quad"),
+        _make_element(mechanical.FreeMass, "free_mass"),
+        _make_element(mechanical.Pendulum, "pendulum"),
+        _make_element(ligo.LIGOTripleSuspension, "ligo_triple"),
+        _make_element(ligo.LIGOQuadSuspension, "ligo_quad"),
         ## Lock.
-        std_element(locks.Lock, "lock"),
+        _make_element(locks.Lock, "lock"),
         ## Noise.
-        std_element(noise.ClassicalNoise, "noise"),
+        _make_element(noise.ClassicalNoise, "noise"),
         ## Gauss.
         ItemAdapter(
             full_name="gauss",
@@ -569,37 +589,37 @@ class KatSpec(BaseSpec):
 
     _DEFAULT_ANALYSES = [
         ## Group actions.
-        std_analysis(actions.Parallel, "parallel"),
-        std_analysis(actions.Series, "series"),
+        _make_analysis(actions.Parallel, "parallel"),
+        _make_analysis(actions.Series, "series"),
         ## Axes.
-        std_analysis(actions.Noxaxis, "noxaxis"),
-        std_analysis(actions.Xaxis, "xaxis", ref_args=("parameter",)),
-        std_analysis(actions.X2axis, "x2axis", ref_args=("parameter1", "parameter2")),
-        std_analysis(
+        _make_analysis(actions.Noxaxis, "noxaxis"),
+        _make_analysis(actions.Xaxis, "xaxis", ref_args=("parameter",)),
+        _make_analysis(actions.X2axis, "x2axis", ref_args=("parameter1", "parameter2")),
+        _make_analysis(
             actions.X3axis,
             "x3axis",
             ref_args=("parameter1", "parameter2", "parameter3"),
         ),
-        std_analysis(actions.Sweep, "sweep", ref_args=("*args",)),
-        std_analysis(actions.Change, "change"),
-        std_analysis(
+        _make_analysis(actions.Sweep, "sweep", ref_args=("*args",)),
+        _make_analysis(actions.Change, "change"),
+        _make_analysis(
             actions.FrequencyResponse, "frequency_response", short_name="freqresp"
         ),
-        std_analysis(actions.OptimiseRFReadoutPhaseDC, "opt_rf_readout_phase"),
-        std_analysis(actions.SensingMatrixDC, "sensing_matrix_dc"),
+        _make_analysis(actions.OptimiseRFReadoutPhaseDC, "opt_rf_readout_phase"),
+        _make_analysis(actions.SensingMatrixDC, "sensing_matrix_dc"),
         ## Model physics.
-        std_analysis(actions.ABCD, "abcd"),
-        std_analysis(actions.BeamTrace, "beam_trace"),
-        std_analysis(actions.PropagateBeam, "propagate_beam"),
-        std_analysis(actions.PropagateAstigmaticBeam, "propagate_beam_astig"),
+        _make_analysis(actions.ABCD, "abcd"),
+        _make_analysis(actions.BeamTrace, "beam_trace"),
+        _make_analysis(actions.PropagateBeam, "propagate_beam"),
+        _make_analysis(actions.PropagateAstigmaticBeam, "propagate_beam_astig"),
         ## Utilities.
-        std_analysis(actions.Debug, "debug"),
-        std_analysis(actions.Plot, "plot"),
-        std_analysis(actions.Printer, "print"),
-        std_analysis(actions.RunLocks, "run_locks"),
-        std_analysis(actions.NoiseProjection, "noise_projection"),
-        std_analysis(actions.PrintModel, "print_model"),
-        std_analysis(actions.PrintModelAttr, "print_model_attr"),
+        _make_analysis(actions.Debug, "debug"),
+        _make_analysis(actions.Plot, "plot"),
+        _make_analysis(actions.Printer, "print"),
+        _make_analysis(actions.RunLocks, "run_locks"),
+        _make_analysis(actions.NoiseProjection, "noise_projection"),
+        _make_analysis(actions.PrintModel, "print_model"),
+        _make_analysis(actions.PrintModelAttr, "print_model_attr"),
     ]
 
     _SUPPORTED_KEYWORDS = {

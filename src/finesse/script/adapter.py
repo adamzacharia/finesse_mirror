@@ -1,7 +1,7 @@
-"""Interface between KatScript and Finesse.
+"""Interface between script and Finesse.
 
-Adapters provide various useful information to the KatScript compiler about Finesse
-objects, and vice versa for the KatScript generator.
+Adapters provide various useful information to the script compiler about Finesse
+objects, and vice versa for the script generator.
 """
 
 import abc
@@ -14,50 +14,79 @@ from ..element import ModelElement
 
 LOGGER = logging.getLogger(__name__)
 
+# Parameter types.
+# While we just copy those defined by :mod:`inspect`, note that the definitions here are
+# more abstract than those of :mod:`inspect`: these refer to the different flavours of
+# script argument, which may or may not map directly to or from a Python type's call
+# signature.
+PARAM_POS_ONLY = inspect.Parameter.POSITIONAL_ONLY
+PARAM_ANY = inspect.Parameter.POSITIONAL_OR_KEYWORD
+PARAM_KEYWORD_ONLY = inspect.Parameter.KEYWORD_ONLY
+PARAM_VAR_POS = inspect.Parameter.VAR_POSITIONAL
+PARAM_VAR_KEYWORD = inspect.Parameter.VAR_KEYWORD
+
+# Empty value type.
+# Sometimes `None` is an intended default value, so we define a special field to use for
+# actually empty defaults. For simplicity, we copy that of :mod:`inspect` but this may
+# be changed in the future.
+EMPTY_VALUE = inspect.Parameter.empty
+
+
+def parameter(name, kind, default=EMPTY_VALUE, annotation=EMPTY_VALUE):
+    """Create parameter object representing metadata for a script parameter.
+
+    This uses :class:`inspect.Parameter` internally, but this may change in the future.
+    """
+    return inspect.Parameter(name, kind=kind, default=default, annotation=annotation)
+
 
 class ItemAdapter:
-    """Adapter defining how a KatScript instruction maps to/from a Python type.
+    """Adapter defining how a script instruction maps to/from a Python type.
 
-    This encapsulates the required information to take a KatScript instruction and
-    generate a corresponding Python object (e.g. a :class:`.Laser` from a `laser l1 ...`
+    This encapsulates the required information to take a script instruction and generate
+    a corresponding Python object (e.g. a :class:`.Laser` from a `laser l1 ...`
     instruction), to add it to a :class:`.Model` (or in the case of commands, set some
-    model attribute), to dump that Python object back to KatScript, and to generate
+    model attribute), to dump that Python object back to script, and to generate
     documentation.
 
     Parameters
     ----------
-    aliases : str or sequence
-        The instruction alias(es). The first is considered the full name and is dumped
-        in full archival mode. The last is considered the short form name and used in
-        default dump mode. Any other specified aliases are only supported for parsing.
+    full_name : :class:`str`
+        The instruction's unabbreviated name. This must be alphanumeric and can contain
+        underscores but no spaces.
 
-    getter : :class:`.KatInstructionDumper`, optional
+    short_name : :class:`str`, optional
+        The instruction's short form name, used when generating compact script. If not
+        specified, `full_name` is used in cases where the short form is desired.
+
+    other_names : sequence, optional
+        Any other supported names for this instruction.
+
+    getter : :class:`.ItemDumper`, optional
         Object handling the retrieval of parameters from the Python object corresponding
-        to this adapter. When called with a container (e.g. a :class:`.Mirror`), it
-        should extract parameters and create :class:`.FinesseParameterDump` objects for
-        later retrieval.
+        to this instruction.
 
     factory : :class:`.ItemFactory`, optional
+        Object handling the creation of the Python object corresponding to this
+        instruction.
 
     setter : :class:`.ItemSetter`, optional
         Object handling the setting of parameters in the Python object corresponding to
-        this adapter. When called with parameters, it should set values in the
-        corresponding Python object.
+        this instruction's parameters.
 
     documenter : :class:`Documenter`
-        Object handling the retrieval of docstrings for the KatScript instruction
-        corresponding to this adapter.
+        Object handling the retrieval of docstrings and syntax suggestions for the
+        instruction.
 
-    build_last : bool, optional
+    singular : :class:`bool`, optional
+        Flag indicating that this instruction can be defined only once per script.
+        Defaults to `False`.
+
+    build_last : :class:`bool`, optional
         Whether to build the Python object last, regardless of dependencies. This is
         useful for elements with implicit dependencies (see e.g. the cavity adapter). Be
         careful using this flag because statements for other adapters that depend on
         statements for adapters with this flag will be built first. Defaults to False.
-
-    Raises
-    ------
-    ValueError
-        If `aliases` sequence has less than 1 entry.
     """
 
     def __init__(
@@ -87,6 +116,10 @@ class ItemAdapter:
 
     @property
     def aliases(self):
+        """The instruction alias(es).
+
+        :getter: Sequence of aliases for this instruction.
+        """
         aliases = [self.full_name]
         if self.short_name:
             aliases.append(self.short_name)
@@ -99,18 +132,13 @@ class ItemAdapter:
 
 
 class ItemHandler(metaclass=abc.ABCMeta):
+    """Root class for all dumper, setter, factory and documenter objects."""
+
     def __init__(self, *, item_type):
         self.item_type = item_type
 
 
 class ItemDumper(ItemHandler, metaclass=abc.ABCMeta):
-    """Abstract object getter.
-
-    This defines a common interface to retrieve a sequence of
-    :class:`.FinesseParameterDump` objects from a Finesse object such as a
-    :class:`.Mirror` or :class:`.Model`.
-    """
-
     @abc.abstractmethod
     def __call__(self, adapter, container):
         raise NotImplementedError
@@ -122,11 +150,6 @@ class ItemFactory(ItemHandler, metaclass=abc.ABCMeta):
 
 
 class ItemSetter(ItemHandler, metaclass=abc.ABCMeta):
-    """Abstract Finesse object parameter setter.
-
-    This defines a common interface to create and set parameters in a Finesse object.
-    """
-
     @abc.abstractmethod
     def __call__(self, container, item):
         raise NotImplementedError
@@ -151,9 +174,9 @@ class ItemSetter(ItemHandler, metaclass=abc.ABCMeta):
         :class:`dict`
             The call object's positional parameters.
         """
-        kinds = [inspect.Parameter.POSITIONAL_ONLY]
+        kinds = [PARAM_POS_ONLY]
         if not only:
-            kinds.append(inspect.Parameter.POSITIONAL_OR_KEYWORD)
+            kinds.append(PARAM_ANY)
         return self._filter_signature(kinds, keyword_defaults=keyword_defaults)
 
     def keyword_args(self, only=False):
@@ -169,9 +192,9 @@ class ItemSetter(ItemHandler, metaclass=abc.ABCMeta):
         :class:`dict`
             The call object's keyword parameters.
         """
-        kinds = [inspect.Parameter.KEYWORD_ONLY]
+        kinds = [PARAM_KEYWORD_ONLY]
         if not only:
-            kinds.append(inspect.Parameter.POSITIONAL_OR_KEYWORD)
+            kinds.append(PARAM_ANY)
         return self._filter_signature(kinds, keyword_defaults=True)
 
     def _filter_signature(self, kinds, keyword_defaults):
@@ -220,29 +243,31 @@ class ItemDocumenter(ItemHandler, metaclass=abc.ABCMeta):
 
     @abc.abstractmethod
     def _syntax(self, item_name, unbuilder, optional_as_positional):
+        """Generate syntax for `item_name`."""
         raise NotImplementedError
 
 
 @dataclass
 class ParameterDump:
-    """A Finesse object parameter name, its current value and annotation.
+    """A Finesse object parameter name, its current value, default value, kind,
+    annotation, and whether it should be dumped by value or reference.
 
-    This encapsulates a parameter for a KatScript instruction. It can represent Finesse
+    This encapsulates a parameter for a script instruction. It can represent Finesse
     object parameters like floats, strings and model parameters.
     """
 
     name: str
     value: Any
-    default: Any = inspect.Parameter.empty
+    default: Any = EMPTY_VALUE
     other_defaults: list = None
-    kind: Any = inspect.Parameter.POSITIONAL_OR_KEYWORD
+    kind: Any = PARAM_ANY
     annotation: Any = None
     reference: bool = False
 
     @property
     def is_default(self):
         """Whether the value is the parameter's default."""
-        if self.default is inspect.Parameter.empty and self.other_defaults is None:
+        if self.default is EMPTY_VALUE and self.other_defaults is None:
             return False
 
         try:
@@ -259,14 +284,25 @@ class ParameterDump:
 
 
 class SignatureArgumentMixin(metaclass=abc.ABCMeta):
-    def __init__(self, *, sig_type=None, sig_exclude=None, **kwargs):
+    """Mixin providing ability to retrieve signature arguments from a Python function.
+
+    Parameters
+    ----------
+    sig_type : type, optional
+        The signature type to retrieve arguments from. Defaults to `item_type`.
+
+    sig_ignore : sequence, optional
+        Signature argument names to ignore.
+    """
+
+    def __init__(self, *, sig_type=None, sig_ignore=None, **kwargs):
         super().__init__(**kwargs)
 
-        if sig_exclude is None:
-            sig_exclude = []
+        if sig_ignore is None:
+            sig_ignore = []
 
         self._sig_type = sig_type
-        self._sig_exclude = sig_exclude
+        self._sig_ignore = sig_ignore
 
     @property
     def sig_type(self):
@@ -280,7 +316,7 @@ class SignatureArgumentMixin(metaclass=abc.ABCMeta):
         signature = self._signature()
 
         for name, parameter in signature.parameters.items():
-            if name in self._sig_exclude:
+            if name in self._sig_ignore:
                 continue
             parameters.append(parameter)
 
@@ -291,6 +327,15 @@ class SignatureArgumentMixin(metaclass=abc.ABCMeta):
 
 
 class SignatureAttributeParameterMixin(SignatureArgumentMixin, metaclass=abc.ABCMeta):
+    """Mixin providing the ability to retrieve dump parameters by inspecting the
+    signature arguments and finding equivalently named object attributes.
+
+    Parameters
+    ----------
+    ref_args : sequence, optional
+        Names of arguments that should be considered to be references.
+    """
+
     def __init__(self, ref_args=None, **kwargs):
         super().__init__(**kwargs)
 
@@ -299,14 +344,8 @@ class SignatureAttributeParameterMixin(SignatureArgumentMixin, metaclass=abc.ABC
         self.ref_args = ref_args
 
     def dump_parameters(self, adapter, obj):
-        """Build parameter mapping by retrieving object attributes using the signature.
-
-        Raises
-        ------
-        NotImplementedError
-            If this adapter's :meth:`.signature` contains parameters that are not
-            present in `obj`.
-        """
+        """Build parameter mapping by retrieving object attributes using the
+        signature."""
         # Get type hints for the dump signature type.
         #
         # NOTE: this information is also included in the :class:`inspect.Parameter`
@@ -321,10 +360,7 @@ class SignatureAttributeParameterMixin(SignatureArgumentMixin, metaclass=abc.ABC
         dump_parameters = {}
         for param, value in zip(parameters, values):
             ref_name = param.name
-            if param.kind in (
-                inspect.Parameter.VAR_POSITIONAL,
-                inspect.Parameter.VAR_KEYWORD,
-            ):
+            if param.kind in (PARAM_VAR_POS, PARAM_VAR_KEYWORD):
                 ref_name = f"*{ref_name}"
 
             if ref_name in self.ref_args:
@@ -397,22 +433,16 @@ class DocstringGetterMixin(metaclass=abc.ABCMeta):
 
 
 class ElementDumper(SignatureAttributeParameterMixin, ItemDumper):
-    """An object that when called returns the parameters and values that should be
-    dumped to represent an object in KatScript."""
-
     def __init__(self, *, item_type, **kwargs):
         super().__init__(
             item_type=item_type,
             sig_type=item_type.__init__,
-            sig_exclude=["self", "name"],
+            sig_ignore=["self", "name"],
             **kwargs,
         )
 
     def __call__(self, adapter, model):
         """Get element dump object(s) from `model`.
-
-        This is similar to :func:`inspect.signature`, but returns resolved annotations
-        and detects when there is a getter proxy defined.
 
         Parameters
         ----------
@@ -443,7 +473,7 @@ class ElementDumper(SignatureAttributeParameterMixin, ItemDumper):
 
 @dataclass
 class ElementDump:
-    """A set of parameters and whether they are defaults."""
+    """A set of element parameters and metadata."""
 
     element: ModelElement
     adapter: ItemAdapter
@@ -456,11 +486,27 @@ class AnalysisDumper(SignatureAttributeParameterMixin, ItemDumper):
         super().__init__(
             item_type=item_type,
             sig_type=item_type.__init__,
-            sig_exclude=["self"],
+            sig_ignore=["self"],
             **kwargs,
         )
 
     def __call__(self, adapter, model):
+        """Get analysis dump object(s) from `model`.
+
+        Parameters
+        ----------
+        adapter : :class:`.ItemAdapter`
+            The adapter corresponding to this getter.
+
+        model : :class:`.Model`
+            The model from which to dump analysis (or analyses) of this type.
+
+        Yields
+        ------
+        :class:`.AnalysisDump`
+            Object containing a mapping of keyword argument names to
+            :class:`.ParameterDump` objects and whether they are all default values.
+        """
         # Only yield something if the analysis is an exact type match.
         if model.analysis is None or type(model.analysis) is not self.item_type:
             return
@@ -477,7 +523,7 @@ class AnalysisDumper(SignatureAttributeParameterMixin, ItemDumper):
 
 @dataclass
 class AnalysisDump:
-    """A set of parameters and whether they are defaults."""
+    """A set of analysis parameters and metadata."""
 
     analysis: Any  # FIXME: We should have an Analysis type.
     adapter: ItemAdapter
@@ -503,7 +549,7 @@ class ElementSetter(SignatureArgumentMixin, ItemSetter):
         super().__init__(
             item_type=item_type,
             sig_type=item_type.__init__,
-            sig_exclude=["self", "name"],
+            sig_ignore=["self", "name"],
             **kwargs,
         )
 
@@ -521,7 +567,7 @@ class AnalysisSetter(SignatureArgumentMixin, ItemSetter):
         super().__init__(
             item_type=item_type,
             sig_type=item_type.__init__,
-            sig_exclude=["self"],
+            sig_ignore=["self"],
             **kwargs,
         )
 
@@ -538,21 +584,21 @@ class ElementSyntaxMixin(SignatureArgumentMixin, metaclass=abc.ABCMeta):
         for name, param in parameters.items():
             kind = param.kind
 
-            if kind is inspect.Parameter.VAR_POSITIONAL:
+            if kind is PARAM_VAR_POS:
                 # We add these as special syntax below.
                 has_var_positional = True
                 continue
-            elif kind is inspect.Parameter.VAR_KEYWORD:
+            elif kind is PARAM_VAR_KEYWORD:
                 # We add these as special syntax below.
                 has_var_keyword = True
                 continue
-            elif kind is inspect.Parameter.POSITIONAL_OR_KEYWORD:
+            elif kind is PARAM_ANY:
                 if optional_as_positional or param.default is param.empty:
-                    kind = inspect.Parameter.POSITIONAL_ONLY
+                    kind = PARAM_POS_ONLY
                 else:
-                    kind = inspect.Parameter.KEYWORD_ONLY
+                    kind = PARAM_KEYWORD_ONLY
 
-            if kind is inspect.Parameter.POSITIONAL_ONLY:
+            if kind is PARAM_POS_ONLY:
                 # Add a delimiter from the last piece if required.
                 piece = f" {name}"
             else:
@@ -586,21 +632,21 @@ class FunctionalSyntaxMixin(SignatureArgumentMixin, metaclass=abc.ABCMeta):
         for name, param in parameters.items():
             kind = param.kind
 
-            if kind is inspect.Parameter.VAR_POSITIONAL:
+            if kind is PARAM_VAR_POS:
                 # We add these as special syntax below.
                 has_var_positional = True
                 continue
-            elif kind is inspect.Parameter.VAR_KEYWORD:
+            elif kind is PARAM_VAR_KEYWORD:
                 # We add these as special syntax below.
                 has_var_keyword = True
                 continue
-            elif kind is inspect.Parameter.POSITIONAL_OR_KEYWORD:
+            elif kind is PARAM_ANY:
                 if optional_as_positional or param.default is param.empty:
-                    kind = inspect.Parameter.POSITIONAL_ONLY
+                    kind = PARAM_POS_ONLY
                 else:
-                    kind = inspect.Parameter.KEYWORD_ONLY
+                    kind = PARAM_KEYWORD_ONLY
 
-            if kind is inspect.Parameter.POSITIONAL_ONLY:
+            if kind is PARAM_POS_ONLY:
                 # Add a delimiter from the last piece if required.
                 piece = f", {name}" if pieces else name
             else:
@@ -632,7 +678,7 @@ class ElementDocumenter(DocstringGetterMixin, ElementSyntaxMixin, ItemDocumenter
         super().__init__(
             item_type=item_type,
             sig_type=item_type.__init__,
-            sig_exclude=["self", "name"],
+            sig_ignore=["self", "name"],
             **kwargs,
         )
 
@@ -642,14 +688,14 @@ class AnalysisDocumenter(DocstringGetterMixin, FunctionalSyntaxMixin, ItemDocume
         super().__init__(
             item_type=item_type,
             sig_type=item_type.__init__,
-            sig_exclude=["self"],
+            sig_ignore=["self"],
             **kwargs,
         )
 
 
 class CommandMethodSetter(SignatureArgumentMixin, ItemSetter):
-    def __init__(self, *, sig_exclude=("self",), **kwargs):
-        super().__init__(sig_exclude=sig_exclude, **kwargs)
+    def __init__(self, *, sig_ignore=("self",), **kwargs):
+        super().__init__(sig_ignore=sig_ignore, **kwargs)
 
     def __call__(self, model, argskwargs):
         args, kwargs = argskwargs
@@ -659,12 +705,12 @@ class CommandMethodSetter(SignatureArgumentMixin, ItemSetter):
 class CommandMethodDocumenter(
     DocstringGetterMixin, FunctionalSyntaxMixin, ItemDocumenter
 ):
-    def __init__(self, *, sig_exclude=("self",), **kwargs):
-        super().__init__(sig_exclude=sig_exclude, **kwargs)
+    def __init__(self, *, sig_ignore=("self",), **kwargs):
+        super().__init__(sig_ignore=sig_ignore, **kwargs)
 
 
 class CommandPropertyDumper(SignatureArgumentMixin, ItemDumper):
-    def __init__(self, *, item_type, default=inspect.Parameter.empty, **kwargs):
+    def __init__(self, *, item_type, default=EMPTY_VALUE, **kwargs):
         assert isinstance(item_type, property)
 
         # The sig_type is the setter because we use the setter to add metadata to the
@@ -672,19 +718,21 @@ class CommandPropertyDumper(SignatureArgumentMixin, ItemDumper):
         super().__init__(
             item_type=item_type,
             sig_type=item_type.fset,
-            sig_exclude=("self",),
+            sig_ignore=("self",),
             **kwargs,
         )
         self._prop_default = default
 
     def __call__(self, adapter, model):
-        empty = inspect.Parameter.empty
         arguments = self.arguments()
         assert len(arguments) == 1
         argument = next(iter(arguments.values()))
 
-        if self._prop_default is not empty:
-            if argument.default is not empty and self._prop_default != argument.default:
+        if self._prop_default is not EMPTY_VALUE:
+            if (
+                argument.default is not EMPTY_VALUE
+                and self._prop_default != argument.default
+            ):
                 raise RuntimeError(
                     f"default specified in spec, {repr(self._prop_default)}, differs "
                     f"from that specified in the property setter, "
@@ -732,7 +780,7 @@ class CommandPropertySetter(CommandMethodSetter):
 
 @dataclass
 class CommandDump:
-    """A set of parameters and whether they are defaults."""
+    """A set of command parameters and metadata."""
 
     adapter: ItemAdapter
     parameters: Union[List[ParameterDump], List[List[ParameterDump]]]

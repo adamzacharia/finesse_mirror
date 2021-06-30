@@ -156,7 +156,7 @@ def fake_command_adapter_factory(fake_adapter):
     def _(
         command_func,
         full_name="fake_command",
-        sig_exclude=("model",),
+        sig_ignore=("model",),
         getter_kwargs={},
         setter_kwargs={},
         documenter_kwargs={},
@@ -166,10 +166,10 @@ def fake_command_adapter_factory(fake_adapter):
             full_name,
             # No getter because commands don't typically follow the same pattern.
             setter=CommandMethodSetter(
-                item_type=command_func, sig_exclude=sig_exclude, **setter_kwargs
+                item_type=command_func, sig_ignore=sig_ignore, **setter_kwargs
             ),
             documenter=CommandMethodDocumenter(
-                item_type=command_func, sig_exclude=sig_exclude, **documenter_kwargs
+                item_type=command_func, sig_ignore=sig_ignore, **documenter_kwargs
             ),
             **adapter_kwargs,
         )
