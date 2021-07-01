@@ -73,7 +73,7 @@ def map_scattering_coefficients(q, max_order, x, y, Z):
     Uni, Umi = iHGs.compute_1d_modes(x, y)
 
     if mismatched:
-        oHGs = HGModes(qix, qiy, modes)
+        oHGs = HGModes(qox, qoy, modes)
         Uno, Umo = oHGs.compute_1d_modes(x, y)
 
     Nm = max_order + 1
