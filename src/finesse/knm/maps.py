@@ -12,22 +12,35 @@ def map_scattering_coefficients(q, max_order, x, y, Z):
     """
     Examples
     --------
+    Same input and output beam parameter but computing the scattering
+    from some arbitrary map:
 
-    import finesse
-    from finesse.knm.maps import map_scattering_coefficients
-    import numpy as np
+        import finesse
+        from finesse.knm.maps import map_scattering_coefficients
+        import numpy as np
 
-    maxtem = 10
-    q = finesse.BeamParam(w0=1e-3, z=0)
-    x = np.linspace(-4*q.w, 4*q.w, 201)
-    y = np.linspace(-4*q.w, 4*q.w, 200)
-    X, Y = np.meshgrid(x, y)
-    # Mix of liner and quadratic phase terms to compute scattering coefficients for
-    Z = np.exp(1j * 1e-6 * 2 * np.pi * (0.2*X + 0.1*Y + 1000*X**2 - 1000*Y**2) / 1064e-9)
-    K = map_scattering_coefficients(q, maxtem, x, y, Z)
-    print("HG 10 -> 30", K[1,3,0,0])
-    print("HG 00 -> 00", K[0,0,0,0])
-    print("HG 00 -> 21", K[0,2,0,1])
+        maxtem = 10
+        q = finesse.BeamParam(w0=1e-3, z=0)
+        x = np.linspace(-4*q.w, 4*q.w, 201)
+        y = np.linspace(-4*q.w, 4*q.w, 200)
+        X, Y = np.meshgrid(x, y)
+        # Mix of liner and quadratic phase terms to compute scattering coefficients for
+        Z = np.exp(1j * 1e-6 * 2 * np.pi * (0.2*X + 0.1*Y + 1000*X**2 - 1000*Y**2) / 1064e-9)
+        K = map_scattering_coefficients(q, maxtem, x, y, Z)
+        print("HG 10 -> 30", K[1,3,0,0])
+        print("HG 00 -> 00", K[0,0,0,0])
+        print("HG 00 -> 21", K[0,2,0,1])
+
+    Different input and output beam parameters:
+
+        qx1 = finesse.BeamParam(w0=1e-3, z=0)
+        qy1 = qx1
+        qx2 = finesse.BeamParam(w0=1.2e-3, z=0)
+        qy2 = qx2
+        Z = np.ones_like(Z)
+        K = map_scattering_coefficients((qx1,qy1,qx2,qy2), maxtem, x, y, Z)
+        print("HG 00 -> 20", K[0,2,0,0])
+        print("HG 00 -> 00", K[0,0,0,0])
 
     Returns
     -------
