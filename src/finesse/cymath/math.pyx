@@ -91,6 +91,7 @@ cpdef double factorial(int n) nogil:
 
     return exp(NATLOGS_N[n])
 
+
 cpdef double sqrt_factorial(int n) nogil:
     global SQRT_FACTORIALS
 
@@ -98,6 +99,7 @@ cpdef double sqrt_factorial(int n) nogil:
         return SQRT_FACTORIALS[n]
 
     return sqrt(factorial(n))
+
 
 cpdef double hermite(int n, double x) nogil:
     if n == 0:

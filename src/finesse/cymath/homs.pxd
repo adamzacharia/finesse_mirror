@@ -30,7 +30,7 @@ cdef void unm_ws_recache_from_bp(
     const beam_param* qy,
     int* n=?,
     int* m=?,
-)
+) nogil
 
 cdef void unm_ws_recache(
     unm_workspace* uws,
