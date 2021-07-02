@@ -113,6 +113,7 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
         if self.oconn_info:
             free(self.oconn_info)
         if self.Kws:
+            self.free_knm_workspaces()
             free(self.Kws)
 
     cpdef set_knm_info(self, connection,
