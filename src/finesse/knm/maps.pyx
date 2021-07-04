@@ -197,3 +197,13 @@ def scattering_coefficients_to_KnmMatrix(modes, K):
         for o, (a, b) in enumerate(modes):
             Knm[o, i] = K[n, a, m, b]
     return KnmMatrix.from_buffer(Knm, _modes)
+
+
+cdef class Map:
+    def __init__(self, double[::1] x, double[::1] y, double[:, ::1] phase_map=None):
+        self.x = x
+        self.y = y
+        self.phase_map = phase_map
+
+    cdef complex_t[:, ::1] get_z(self, ):
+        return np.exp(1j * k *)
