@@ -90,13 +90,11 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
             self.oconn_info[i].K_ws_y = &self.Kws[2*i+1]
             self.oconn_info[i].abcd_x = &abcd_unity[0,0]
             self.oconn_info[i].abcd_y = &abcd_unity[0,0]
-
+            # The final matrix to be used for filling
             knm = KnmMatrix(self.sim.model_data.homs_view, self.owner.name, coupling)
-            self.oconn_info[i].mtx = &knm.mtx
-            # Create the actual Knm matrix here based on the optical
-            # port coupling indices
             setattr(self, f"K{coupling}", knm)
-
+            # set the matrix to use for BH result
+            self.oconn_info[i].bh_mtx = &knm.mtx
             # Make the buffer of knm loss data
             scatter_loss = np.zeros(self.sim.model_data.num_HOMs)
             setattr(self, f"K{coupling}_loss", scatter_loss)
@@ -125,12 +123,38 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
         double beta_x_factor = 0,
         Parameter beta_y = None,
         double beta_y_factor = 0,
-        Parameter alpha = None
+        Parameter alpha = None,
+        Map apply_map = None
     ):
         """Python facing method to set how Knm calculations should be handled for a
         particular connection. When the workspace is being created this should be called if modal
         simualtions are being used. This then sets which ABCD matricies to use, various parameters
         required, and whether the connection is a transmission or reflection.
+
+        Parameters
+        ----------
+        abcd_x, abcd_y : double[:,::1]
+            ABCD matrices that transform some input beam parameter to the output
+            of this connection
+
+        nr_from, nr_to : double
+            refractive index at the input and output of this connection
+
+        is_transmission : bool
+            True if this connection represents a transmission through an element
+
+        beta_x, beta_y : Parameter
+            Parameter objects that reference a yaw (beta_x) and pitch (beta_y)
+            misalignment
+
+        beta_x_factor, beta_y_factor : double
+            Scaling factor for misalignment parameters
+
+        alpha : Parameter
+            Macroscopic angle of incidence parameter for the element
+
+        apply_map : Map
+            When set this will apply the map object to this connection
         """
         cdef:
             KnmInfo *conn
@@ -152,6 +176,8 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
         conn.is_transmission = is_transmission
         conn.nr_from = nr_from
         conn.nr_to = nr_to
+        conn.has_map = apply_map is not None
+
         if beta_x:
             conn.beta_x = &beta_x.__cvalue
             conn.beta_x_is_changing = beta_x.is_changing if beta_x else False
@@ -322,10 +348,13 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
                     info.K_ws_x,
                     info.K_ws_y,
                     self.sim.model_data.homs_ptr,
-                    info.mtx.ptr,
+                    info.bh_mtx.ptr,
                     self.sim.model_data.num_HOMs,
                     self.sim.config_data.nthreads_homs,
                 )
+
+            if info.has_map:
+                pass
 
     @cython.boundscheck(False)
     @cython.wraparound(False)
@@ -338,7 +367,7 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
         for i in range(self.N_opt_conns):
             info = &self.oconn_info[i]
             if knm_bh_ws_is_changing(info.K_ws_x) or knm_bh_ws_is_changing(info.K_ws_y):
-                knm_loss(info.mtx.ptr, info.loss, self.sim.model_data.num_HOMs)
+                knm_loss(info.bh_mtx.ptr, info.loss, self.sim.model_data.num_HOMs)
 
 
 # N.B. This function depends on the order of ports / nodes being consistent between

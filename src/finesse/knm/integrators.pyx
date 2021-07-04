@@ -12,6 +12,10 @@ TODO
 Should explore if decomposing compute_map_knm_matrix_riemann_optimised into real and imaginary
 integrals might be faster. In cases where q_in == q_out then integrals are real, apart from
 the map component which can be complex.
+
+Explore use of zgemm3m which is 25% faster than zgemm
+
+Probably look into using CUDA if necessary for more speed.
 """
 import cython
 import numpy as np

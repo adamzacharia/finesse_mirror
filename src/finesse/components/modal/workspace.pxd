@@ -1,5 +1,6 @@
 from finesse.components.workspace cimport ConnectorWorkspace
 from finesse.knm cimport knm_bh_workspace
+from finesse.knm.maps cimport Map
 from finesse.simulations.base cimport NodeBeamParam
 from finesse.cymath.complex cimport complex_t, DenseZMatrix
 from cpython.ref cimport PyObject
@@ -31,7 +32,7 @@ cdef struct KnmInfo:
     bint beta_x_is_changing
     bint beta_y_is_changing
     # Pointer to a KnmMatrix
-    DenseZMatrix *mtx
+    DenseZMatrix *bh_mtx
     # Pointer to bayerhelms scatter matrix function to use
     # -> see end of set_knm_info definition for details
     void (*bhelms_mtx_func)(
@@ -44,6 +45,9 @@ cdef struct KnmInfo:
     )
     # Pointer to buffer of knm loss data
     double* loss
+    # Map info
+    bint has_map
+
 
 
 cdef class KnmConnectorWorkspace(ConnectorWorkspace):
@@ -74,5 +78,6 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
         double beta_x_factor = ?,
         Parameter beta_y = ?,
         double beta_y_factor = ?,
-        Parameter alpha = ?
+        Parameter alpha = ?,
+        Map apply_map = ?
     )
