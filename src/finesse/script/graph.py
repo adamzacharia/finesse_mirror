@@ -59,6 +59,11 @@ class KatEdgeType(Flag):
 class KatGraph(nx.DiGraph):
     """Kat script graph."""
 
+    def plot(self, *args, **kwargs):
+        from ..plotting.graph import plot_graph
+
+        plot_graph(self, *args, **kwargs)
+
     def is_tree(self):
         return nx.is_tree(self)
 
