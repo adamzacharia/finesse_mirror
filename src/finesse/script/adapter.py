@@ -6,6 +6,7 @@ objects, and vice versa for the script generator.
 
 import abc
 import inspect
+from functools import partial
 import logging
 from typing import get_type_hints, Any, Union, List
 from dataclasses import dataclass
@@ -699,7 +700,11 @@ class CommandMethodSetter(SignatureArgumentMixin, ItemSetter):
 
     def __call__(self, model, argskwargs):
         args, kwargs = argskwargs
-        self.item_type(model, *args, **kwargs)
+
+        # Wrap the call in a partial so that invalid argument errors correctly
+        # correspond to those available in the script instruction.
+        setter = partial(self.item_type, model)
+        setter(*args, **kwargs)
 
 
 class CommandMethodDocumenter(
@@ -775,7 +780,11 @@ class CommandPropertySetter(CommandMethodSetter):
 
     def __call__(self, model, argskwargs):
         args, kwargs = argskwargs
-        self.item_type.fset(model, *args, **kwargs)
+
+        # Wrap the call in a partial so that invalid argument errors correctly
+        # correspond to those available in the script instruction.
+        setter = partial(self.item_type.fset, model)
+        setter(*args, **kwargs)
 
 
 @dataclass

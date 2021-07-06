@@ -73,6 +73,7 @@ def _make_analysis(analysis_type, full_name, ref_args=None, **kwargs):
         factory=AnalysisFactory(item_type=analysis_type),
         setter=AnalysisSetter(item_type=analysis_type),
         documenter=AnalysisDocumenter(item_type=analysis_type),
+        singular=True,
         **kwargs,
     )
 
@@ -295,6 +296,16 @@ class BaseSpec(metaclass=abc.ABCMeta):
         # ChainMap yields in LIFO order so key order becomes elements, then commands,
         # then analyses. This order is relied upon by :func:`.syntax`.
         return ChainMap(self.analyses, self.commands, self.elements)
+
+    @property
+    def function_directives(self):
+        """All top level function-style parser directives.
+
+        :getter: Returns a mapping of top level function parser directive aliases to
+                 :class:`adapters <.ItemAdapter>`.
+        :type: :class:`~collections.ChainMap`
+        """
+        return ChainMap(self.analyses, self.commands)
 
     @property
     def reserved_names(self):

@@ -3,6 +3,7 @@
 import logging
 from io import StringIO
 from functools import singledispatchmethod
+from itertools import chain
 from inspect import Parameter as SigParameter
 from collections.abc import Iterable
 
@@ -39,7 +40,14 @@ from .util import scriptsorted, merge_attributes
 LOGGER = logging.getLogger(__name__)
 
 
-def _first_token(node_data):
+class _empty:
+    """Represents an unset value.
+
+    This exists for use when `None` is considered non-default.
+    """
+
+
+def _first_instruction_token(node_data):
     """Get the first occurring token in `node_data`.
 
     This is usually `node_data["token"]` but for e.g. grouped expressions it is the
@@ -267,18 +275,18 @@ class KatUnbuilder:
                 LOGGER.debug(f"dumping items for {adapter.full_name}")
                 for dump in adapter.getter(adapter, model):
                     element_dumps[dump.element.name] = dump
-        analysis_dumps = []
-        for adapter in set(self.spec.analyses.values()):
+        singular_function_dumps = {}
+        nonsingular_function_dumps = []
+        for adapter in set(self.spec.analyses.values()) | set(
+            self.spec.commands.values()
+        ):
             if adapter.getter is not None:
                 LOGGER.debug(f"dumping items for {adapter.full_name}")
                 for dump in adapter.getter(adapter, model):
-                    analysis_dumps.append(dump)
-        command_dumps = []
-        for adapter in set(self.spec.commands.values()):
-            if adapter.getter is not None:
-                LOGGER.debug(f"dumping items for {adapter.full_name}")
-                for dump in adapter.getter(adapter, model):
-                    command_dumps.append(dump)
+                    if adapter.singular:
+                        singular_function_dumps[adapter.full_name] = dump
+                    else:
+                        nonsingular_function_dumps.append(dump)
 
         if ref_node:
             ref_extras = scriptsorted(self.ref_graph.nodes[ref_node]["extra_tokens"])
@@ -290,7 +298,7 @@ class KatUnbuilder:
                     element_name = data["name_token"].raw_value
 
                     try:
-                        element_dump = element_dumps.pop(element_name)
+                        dump = element_dumps.pop(element_name)
                     except KeyError:
                         LOGGER.debug(
                             f"reference element {repr(element_name)} no longer present"
@@ -301,8 +309,27 @@ class KatUnbuilder:
                             f"reference element {repr(element_name)} still present"
                         )
                 elif data["type"] is KatNodeType.FUNCTION:
-                    # Not implemented yet.
-                    continue
+                    function_name = data["token"].raw_value
+                    adapter = self.spec.function_directives[function_name]
+
+                    if adapter.singular:
+                        try:
+                            dump = singular_function_dumps.pop(adapter.full_name)
+                        except KeyError:
+                            LOGGER.debug(
+                                f"reference function {repr(function_name)} no longer "
+                                f"present"
+                            )
+                            continue
+                        else:
+                            LOGGER.debug(
+                                f"reference function {repr(function_name)} still "
+                                f"present"
+                            )
+                    else:
+                        # Handling of nonsingular adapter references not yet
+                        # implemented.
+                        continue
                 else:
                     raise ValueError("unexpected dependent argument node type")
 
@@ -313,7 +340,7 @@ class KatUnbuilder:
                 )
 
                 argument_path = self.graph.item_node_name(order, path)
-                if self._fill(element_dump, argument_path, ref_node=node):
+                if self._fill(dump, argument_path, ref_node=node):
                     self.graph.add_edge(
                         argument_path, path, type=KatEdgeType.ARGUMENT, order=order
                     )
@@ -329,7 +356,9 @@ class KatUnbuilder:
         # Now deal with stuff that was added since the last parse.
         ###
 
-        if order > 0 and (element_dumps or analysis_dumps or command_dumps):
+        if order > 0 and (
+            element_dumps or singular_function_dumps or nonsingular_function_dumps
+        ):
             # There were reference items dumped first. Add a comment to say that the
             # next items are new.
             extra_tokens.append(self._use_token(self._newline_token()))
@@ -360,28 +389,15 @@ class KatUnbuilder:
 
                 order += 1
 
-        # (Root) analyses.
-        for analysis_dump in analysis_dumps:
+        # Function dumps.
+        for dump in chain(singular_function_dumps.values(), nonsingular_function_dumps):
             if order > 0:
                 extra_tokens.append(self._use_token(self._newline_token()))
 
-            analysis_path = self.graph.item_node_name(order, path)
-            if self._fill(analysis_dump, analysis_path):
+            function_path = self.graph.item_node_name(order, path)
+            if self._fill(dump, function_path):
                 self.graph.add_edge(
-                    analysis_path, path, type=KatEdgeType.ARGUMENT, order=order
-                )
-
-                order += 1
-
-        # Commands.
-        for command_dump in command_dumps:
-            if order > 0:
-                extra_tokens.append(self._use_token(self._newline_token()))
-
-            command_path = self.graph.item_node_name(order, path)
-            if self._fill(command_dump, command_path):
-                self.graph.add_edge(
-                    command_path, path, type=KatEdgeType.ARGUMENT, order=order
+                    function_path, path, type=KatEdgeType.ARGUMENT, order=order
                 )
 
                 order += 1
@@ -457,12 +473,58 @@ class KatUnbuilder:
             return
 
         extra_tokens = []
-        token = self._use_token(self._name_token(dump.adapter.full_name))
-        extra_tokens.append(self._use_token(self._literal_token("(")))
-        extra_tokens.extend(
-            self._fill_function_args(dump.parameters, path, ref_node=ref_node)
-        )
-        extra_tokens.append(self._use_token(self._literal_token(")")))
+
+        if ref_node:
+            data = self.ref_graph.nodes[ref_node]
+            ref_extras = scriptsorted(data["extra_tokens"])
+            ref_token = data["token"]
+
+            token = self._reuse_token(ref_token)
+
+            # Fill in extras between directive and arguments, ensuring there's a "(".
+            # Here we figure out the start position of the first argument to use as a
+            # stop position for the filling.
+            try:
+                _, first_arg_data = next(
+                    iter(
+                        self.ref_graph.sorted_dependent_argument_nodes(
+                            ref_node, data=True
+                        )
+                    )
+                )
+            except StopIteration:
+                # There are no reference arguments. Fill until we see a ")".
+                predicate = lambda extra: extra.value != ")"
+            else:
+                stop = _first_instruction_token(first_arg_data).start
+                predicate = lambda extra: extra.start < stop
+            extra_tokens.extend(
+                self._maybe_reuse_extras(
+                    ref_extras,
+                    predicate=predicate,
+                    ensure_value="(",
+                    value_factory=self._literal_token,
+                )
+            )
+
+            # Fill in the arguments.
+            extra_tokens.extend(
+                self._fill_function_args(
+                    dump.parameters, path, ref_node=ref_node, ref_extras=ref_extras
+                )
+            )
+
+            # Fill in any remaining extras, ensuring there's a ")".
+            extra_tokens.extend(
+                self._maybe_reuse_extras(
+                    ref_extras, ensure_value=")", value_factory=self._literal_token
+                )
+            )
+        else:
+            token = self._use_token(self._name_token(dump.adapter.full_name))
+            extra_tokens.append(self._use_token(self._literal_token("(")))
+            extra_tokens.extend(self._fill_function_args(dump.parameters, path))
+            extra_tokens.append(self._use_token(self._literal_token(")")))
 
         return {
             "token": token,
@@ -683,9 +745,9 @@ class KatUnbuilder:
 
         return {"token": token, "type": nodetype, "extra_tokens": extra_tokens}
 
-    def _maybe_reuse_value(self, value, factory, ref_node=None):
-        """Reuse reference value at `ref_node` if it matches `value`, otherwise create a
-        new token using `factory`.
+    def _maybe_reuse_value(self, ensure_value, value_factory, ref_node=None):
+        """Reuse reference value at `ref_node` if it matches `ensure_value`, otherwise
+        create a new token using `value_factory`.
 
         Returns
         -------
@@ -698,16 +760,22 @@ class KatUnbuilder:
             # The originally parsed string.
             ref_value = data["token"].raw_value
 
-            if value == data["token"].value:  # NOT raw value!
+            if ensure_value == data["token"].value:  # NOT raw value!
                 LOGGER.debug(f"value ({repr(ref_value)}) unchanged")
                 return self._reuse_token(data["token"])
             else:
-                LOGGER.debug(f"value changed from {repr(ref_value)} to {repr(value)})")
+                LOGGER.debug(
+                    f"value changed from {repr(ref_value)} to {repr(ensure_value)})"
+                )
 
-        return self._use_token(factory(value))
+        return self._use_token(value_factory(ensure_value))
 
-    def _maybe_reuse_extras(self, extras, predicate=None):
-        """Reuse tokens in `extras` in order while `predicate` is met.
+    def _maybe_reuse_extras(
+        self, extras, predicate=None, ensure_value=_empty, value_factory=None
+    ):
+        """Reuse tokens in `extras` in order while `predicate` is met, optionally
+        ensuring `ensure_value` is present (creating a new token using `value_factory`
+        if not).
 
         The `extras` object passed in is mutated by this method.
 
@@ -717,15 +785,27 @@ class KatUnbuilder:
             Reused extra token.
         """
         if not self.ref_graph or not extras:
-            return
+            extras = []
 
         if not predicate:
             predicate = lambda _: True
 
+        seen_value = False
+
         while extras:
             if not predicate(extras[0]):
                 break
-            yield self._reuse_token(extras.pop(0))
+
+            token = extras.pop(0)
+
+            if ensure_value == token.value:  # NOT raw value!
+                seen_value = True
+
+            yield self._reuse_token(token)
+
+        if ensure_value is not _empty and not seen_value:
+            # We've not seen `ensure_value` yet, so create one.
+            yield self._use_token(value_factory(ensure_value))
 
     def _use_token(self, token):
         """Put a copy of `token` at the current position, updating the current position
@@ -979,7 +1059,7 @@ class KatUnbuilder:
             if name in ref_args:
                 # Fill conforming to original style.
                 node, data = ref_args[name]
-                delim_args["until_token"] = _first_token(data)
+                delim_args["until_token"] = _first_instruction_token(data)
                 delim_args["ref_extras"] = ref_extras
                 ref_node = node
 
@@ -999,7 +1079,7 @@ class KatUnbuilder:
             if name in ref_kwargs:
                 # Fill conforming to original style.
                 node, data = ref_kwargs[name]
-                delim_args["until_token"] = _first_token(data)
+                delim_args["until_token"] = _first_instruction_token(data)
                 delim_args["ref_extras"] = ref_extras
                 ref_node = node
 

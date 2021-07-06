@@ -5,6 +5,7 @@ from finesse.script.adapter import (
     SignatureAttributeParameterMixin,
     CommandDump,
 )
+from ......util import dedent_multiline
 
 
 @pytest.fixture
@@ -24,8 +25,11 @@ def fake_command_datastore():
 
 
 @pytest.fixture
-def fake_command_datastore_dumper(fake_command_datastore):
+def fake_command_datastore_dumper(fake_command_datastore, fake_command_func):
     class FakeCommandDatastoreDumper(SignatureAttributeParameterMixin, ItemDumper):
+        def __init__(self):
+            super().__init__(item_type=fake_command_func, sig_ignore=("model",))
+
         def __call__(self, adapter):
             parameters = self.dump_parameters(adapter, fake_command_datastore)
 
@@ -41,7 +45,7 @@ def fake_command_datastore_dumper(fake_command_datastore):
 # Override default command to take two optional arguments.
 @pytest.fixture
 def fake_command_func(fake_command_datastore):
-    def fake_command(a, /, b=None, *, c=None):
+    def fake_command(model, a, /, b=None, *, c=None):
         fake_command_datastore.a = a
         fake_command_datastore.b = b
         fake_command_datastore.c = c
@@ -64,11 +68,18 @@ def fake_element_cls(fake_element_cls):
 def spec(
     spec,
     fake_command_adapter_factory,
+    fake_command_datastore_dumper,
     fake_command_func,
     fake_element_adapter_factory,
     fake_element_cls,
 ):
-    spec.register_command(fake_command_adapter_factory(fake_command_func))
+    spec.register_command(
+        fake_command_adapter_factory(
+            fake_command_func,
+            short_name="fake_cmd",
+            getter=fake_command_datastore_dumper(),
+        )
+    )
     spec.register_element(fake_element_adapter_factory(fake_element_cls))
     # These use Finesse functions directly because they are also used like this in a
     # parametrization below.
@@ -111,24 +122,71 @@ def spec(
     ),
 )
 def test_function(
-    unbuilder,
-    spec,
-    fake_command_datastore_dumper,
-    fake_command_func,
-    args,
-    kwargs,
-    argument_defaults,
-    prefer_keywords,
-    expected,
+    unbuilder, spec, args, kwargs, argument_defaults, prefer_keywords, expected,
 ):
-    fake_command_func(*args, **kwargs)
-    dumper = fake_command_datastore_dumper(item_type=fake_command_func)
+    adapter = spec.commands["fake_command"]
+    adapter.setter(None, (args, kwargs))
     script = unbuilder.unbuild(
-        next(iter(dumper(spec.commands["fake_command"]))),
+        next(iter(adapter.getter(adapter))),
         argument_defaults=argument_defaults,
         prefer_keywords=prefer_keywords,
     )
     assert script == f"fake_command({expected})"
+
+
+@pytest.mark.parametrize(
+    "script",
+    (
+        # Aliases and whitespace.
+        ("fake_command(1)"),
+        ("fake_command(  1   )"),
+        ("fake_cmd(1)"),
+        ("fake_cmd(  1)"),
+        # Optional-as-positional arguments.
+        ("fake_command(1, 2)"),
+        ("fake_command(1.,  2.)"),
+        ("fake_command(  1.,  2. , c=3)"),
+        # Optional-as-keyword arguments.
+        ("fake_command(1, b=2)"),
+        ("fake_command(1.1, b=2)"),
+        ("fake_command(1.,  b=2.)"),
+        ("fake_command(1.,      b=2.)"),
+        # Multi-line.
+        (
+            dedent_multiline(
+                """
+                fake_command(
+                    1.,
+                    b=2.
+                )
+                """
+            )
+        ),
+        (
+            dedent_multiline(
+                """
+                fake_command(
+                    1.,  # comment
+                      # another comment
+                        b=2.
+                )
+                """
+            )
+        ),
+    ),
+)
+def test_function__existing_syntax_graph(
+    unbuilder, spec, compiler, fake_command_datastore_dumper, script
+):
+    model = compiler.compile(script)
+    dumper = fake_command_datastore_dumper()
+    dump = next(iter(dumper(spec.commands["fake_command"])))
+    new_script = unbuilder.unbuild(
+        dump,
+        ref_graph=model.syntax_graph,
+        ref_node="kat.0",  # Assume provided script contains exactly 1 element.
+    )
+    assert script == new_script
 
 
 @pytest.mark.parametrize(
