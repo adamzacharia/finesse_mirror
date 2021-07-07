@@ -29,8 +29,8 @@ LOGGER = logging.getLogger(__name__)
     is_geometric=True,
     changeable_during_simulation=False,
 )
-@float_parameter("gouy_x", "Gouy phase (x)", units="Degrees")
-@float_parameter("gouy_y", "Gouy phase (y)", units="Degrees")
+@float_parameter("user_gouy_x", "Gouy phase (x)", units="Degrees")
+@float_parameter("user_gouy_y", "Gouy phase (y)", units="Degrees")
 class Space(Connector):
     """Represents a space between two components in the interferometer configuration,
     with a given length and index of refraction.
@@ -52,7 +52,14 @@ class Space(Connector):
     """
 
     def __init__(
-        self, name, portA=None, portB=None, L=0, nr=1.0, gouy_x=None, gouy_y=None
+        self,
+        name,
+        portA=None,
+        portB=None,
+        L=0,
+        nr=1.0,
+        user_gouy_x=None,
+        user_gouy_y=None,
     ):
         if (portA is None) != (portB is None):
             LOGGER.warning(
@@ -94,24 +101,18 @@ class Space(Connector):
         self.L = L
         self.nr = nr
 
-        # set default gouy_x/y values to zero
-        # needed to know if the value is user-defined
-        if gouy_x is None:
-            # gouy_x was not set by the user
-            gouy_x = 0
+        # ---------------------------------
+        # hold user-defined values
+        self.user_gouy_x = user_gouy_x
+        self.user_gouy_y = user_gouy_y
 
-        if gouy_y is None:
-            # gouy_y was not set by the user
-            gouy_y = 0
+        # ensure defaults are set if not set by user
+        self._gouy_x = self.user_gouy_x if self.user_gouy_x is not None else 0
+        self._gouy_y = self.user_gouy_y if self.user_gouy_y is not None else 0
+        # ---------------------------------
 
         self.gouy_x.is_tunable = True
         self.gouy_y.is_tunable = True
-        self.gouy_x = gouy_x
-        self.gouy_y = gouy_y
-
-        # user-defined gouy phase
-        self.user_gouy_x = gouy_x
-        self.user_gouy_y = gouy_y
 
         self._add_port("p1", NodeType.OPTICAL)
         self._add_port("p2", NodeType.OPTICAL)
@@ -135,6 +136,34 @@ class Space(Connector):
         # Strain doesn't have a DC term really in Finesse
         # changing a space length won't generate a signal
         self.dofs.h = DOFDefinition(None, self.h.i, 1)
+
+    @property
+    def gouy_x(self):
+        if self.user_gouy_x is not None:
+            return self.user_gouy_x
+        else:
+            return self._gouy_x
+
+    @property
+    def gouy_y(self):
+        if self.user_gouy_y is not None:
+            return self.user_gouy_y
+        else:
+            return self._gouy_y
+
+    @gouy_x.setter
+    def gouy_x(self, value):
+        if value is not None:
+            self.user_gouy_x = value
+
+        self._gouy_x = value
+
+    @gouy_y.setter
+    def gouy_y(self, value):
+        if value is not None:
+            self.user_gouy_y = value
+
+        self._gouy_y = value
 
     @property
     def portA(self):
