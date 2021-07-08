@@ -12,6 +12,7 @@ from collections import defaultdict
 from typing import Union
 import numpy as np
 from tabulate import tabulate
+import time
 
 import finesse
 from finesse.solutions import ArraySolution
@@ -25,7 +26,6 @@ from finesse.detectors.compute.quantum import QShot0Workspace, QShotNWorkspace
 from finesse.utilities.components import names_to_nodes
 
 LOGGER = logging.getLogger(__name__)
-
 
 def convert_str_to_parameter(model, attr: str):
     """Converts names `component.parameter` or `component` to a parameter object. Will
@@ -840,7 +840,326 @@ class RunLocks(Action):
                     model.elements[name].feedback.full_name
                 )
 
+class RunLocksNewton(Action):
+    
+    """An action that uses Newton's method to iteratively
+    move the system to lock.
+     
 
+    Parameters
+    ----------
+    *locks : list, optional
+        A list of locks to use in each RunLocks step.
+        Acts like *locks parameter in RunLocks:
+        if not provided, all locks in model are used.
+        
+    optimize_phase : boolean
+        When true, optimize readout demodulation phases
+        between lock DOFs and their paired readouts
+        prior to running locks.
+    
+    d_dof_phase : float
+        Step size to use when calculating the gain
+        for each error signal/DOF pair.
+
+    exception_on_fail : boolean
+        When true, raise exception if maximum iterations
+        are surpassed.
+    
+    max_iterations : int
+        The aximum number of locking steps in each execution
+        of RunLocks.
+        
+    display_progress : boolean
+        When true, displays the status of the error signals
+        during locking iterations.
+
+    name : str
+        Name of the action.
+    """
+    
+    def __init__(
+        self, *locks, exception_on_fail=True, max_iterations=10000, 
+        display_progress=True, optimize_phase=True, d_dof_phase=1e-9,
+        name="run locks newton"):
+        super().__init__(name)
+        self.locks = tuple((l if isinstance(l, str) else l.name) for l in locks)
+        self.max_iterations = max_iterations
+        self.exception_on_fail = exception_on_fail
+        self.display_progress = display_progress
+        self.optimize_phase = optimize_phase
+        self.d_dof_phase = d_dof_phase
+
+    def _do(self, state):
+        if state.sim is None:
+            raise Exception("Simulation has not been built")
+        if not isinstance(state.sim, finesse.simulations.CarrierSignalMatrixSimulation):
+            raise NotImplementedError()
+
+        recompute = True
+
+        if len(self.locks) == 0:
+            locks = tuple(lck for lck in state.model.locks if not lck.disabled)
+        else:
+            locks = tuple(state.model.elements[name] for name in self.locks
+                          if not state.model.elements[name].disabled)
+            
+
+        out_wss = set(  # workspaces can be in both lists
+            (*state.sim.readout_workspaces, *state.sim.detector_workspaces)
+        )
+
+        dws = tuple(
+            next(
+                filter(lambda x: x.oinfo.name == lock.error_signal.name, out_wss,),
+                None,
+            )
+            for lock in locks
+        )
+
+        N = len(locks)
+        # Store initial parameters incase of failure so we can reset the model
+        initial_parameters = tuple(float(lock.feedback) for lock in locks)
+
+        sol = RunLocksSolution(self.name)
+        sol.iters = -1
+        sol.results = np.zeros((len(locks), 2, self.max_iterations + 1))
+        sol.lock_names = tuple(lock.name for lock in locks)
+        
+        err_sigs = [lck.error_signal for lck in locks]
+        err_sig_names = [sig.name for sig in err_sigs]
+        readout_names = [sig.readout.name for sig in err_sigs]
+        lock_dof_names = [lck.feedback.component.name for lck in locks]
+        t0 = time.time()
+        # Optimize phases.
+        if self.optimize_phase:
+            readout_names_I = [[lock_dof_names[i], readout_names[i]]
+                                for i in range(len(readout_names))
+                                if '_I' in err_sig_names[i]]
+            lck_rd_pairs = []
+            for i in readout_names_I:
+                lck_rd_pairs.extend(i)
+            state.apply(OptimiseRFReadoutPhaseDC(*lck_rd_pairs,
+                                                 d_dof=self.d_dof_phase))
+        t1 = time.time()
+        
+        # Evaluate the Jacobian matrix, a.k.a. the inverse of the gain matrix.
+        # With the assumption that we stay in the linear region for all 
+        # DOFs/readouts, we evaluate the Jacobian only once, but use it in
+        # all iterations.
+        full_matrix = state.apply(SensingMatrixDC(lock_dof_names, readout_names, d_dof=1e-6))
+        gain_matrix = np.zeros((N,N))
+        for dof_idx, dof in enumerate(lock_dof_names):
+            for rd_idx, rd in enumerate(readout_names):
+                err_sig = err_sig_names[rd_idx]
+                val = full_matrix.out[dof_idx, rd_idx]
+                if "_Q" in err_sig:
+                    gain = val.imag
+                else:
+                    gain = val.real
+                gain_matrix[rd_idx, dof_idx] = gain
+        jacobian_inv = np.linalg.inv(gain_matrix)
+        t2 = time.time()
+        
+        if self.display_progress:
+            GREEN = '\033[92m'
+            RED = '\033[91m'
+            BOLD = '\033[1m'
+            END = '\033[0m'
+            print("Error Signal Residuals at Each Iteration (W):")
+            print(format("", "23s"), end="")
+            for lck in locks:
+                lck_name = lck.name
+                print(format(lck_name,"^15s"), end="")
+            print("\n" + format("", "23s"), end="")
+            for idx in range(len(locks)):
+                print(format(readout_names[idx],"^15s"), end="")
+            
+        while recompute and sol.iters < self.max_iterations:
+            sol.iters += 1
+            if self.display_progress:
+                print()
+                print(format("Iteration Number ", "<20s")
+                      + format(sol.iters, "<3d"), end="")
+            state.sim.run_carrier()
+            recompute = False
+            
+            acc_vect = [lck.accuracy for lck in locks]
+            err_vect = [dws[i].get_output() - locks[i].offset for i in range(N)]
+            feedback_vect = -1*np.matmul(jacobian_inv, err_vect)
+            for i in range(N):
+                acc = acc_vect[i]
+                res = err_vect[i]
+                feedback = feedback_vect[i]
+                sol.results[i, 0, sol.iters] = res
+                locks[i].feedback.value += feedback
+                sol.results[i, 1, sol.iters] = feedback
+                if not (abs(res) < acc):
+                    # We'll need to recompute the carrier sim
+                    recompute = True                    
+                if self.display_progress:
+                    str_color = GREEN if abs(res) < acc else RED
+                    print(str_color + format(err_vect[i],"^ 15.2e") + END, end="")
+        
+        if self.display_progress:
+            print()
+        if recompute is True:
+            if self.exception_on_fail:
+                raise Exception("Locks failed: max iterations reached")
+            else:
+                LOGGER.warning("Locks failed")
+                for lock, value in zip(locks, initial_parameters):
+                    lock.feedback.value = value
+        t3 = time.time()
+#         print("Time to optimize phases:", (t1-t0))
+#         print("Time to find Jacobian:", (t2-t1))
+#         print("Time to iterate:", (t3-t2))
+        return sol
+
+    def _requests(self, model, memo, first=True):
+        if len(self.locks) == 0:
+            # If none given lock everything
+            for lock in model.locks:
+                memo["changing_parameters"].append(lock.feedback.full_name)
+                rd_name = lock.error_signal.name
+                if '_DC' not in rd_name:
+                    memo["changing_parameters"].append(
+                        lock.error_signal.readout.name + ".phase")
+        else:
+            for name in self.locks:
+                if name not in model.elements:
+                    raise Exception(f"Model {model} does not have a lock called {name}")
+                memo["changing_parameters"].append(
+                    model.elements[name].feedback.full_name)
+                rd_name = model.elements[name].error_signal.name
+                if '_DC' not in rd_name:
+                    memo["changing_parameters"].append(
+                        model.elements[name].error_signal.readout.name + ".phase")
+                    
+class DragLocks(Action):
+    """An action that incrementally changes model parameter values,
+    reaching lock at each step, until lock is reached at the
+    desired final parameter values.
+     
+
+    Parameters
+    ----------
+    *locks : list, optional
+        A list of locks to use in each RunLocks step.
+        Acts like *locks parameter in RunLocks:
+        if not provided, all locks in model are used.
+
+    parameters : list
+        A list of strings. Each element should correspond
+        to a parameter in the model.
+
+    stop_points : list
+        The final parameter values that locks move
+        towards incrementally.
+        
+    relative : boolean
+        If true, stop_points are relative to the initial
+        parameter values.
+    
+    num_steps : int
+        The number of locking steps that will be taken from
+        the initial to the final parameter values.
+    
+    exception_on_fail : boolean
+        When true, raise exception if maximum iterations
+        are surpassed.
+    
+    max_iterations : int
+        The aximum number of locking steps in each execution
+        of RunLocks.
+        
+    display_progress : boolean
+        When true, displays the status of the error signals
+        during locking iterations.
+
+    name : str
+        Name of the action.
+    """
+        
+    def __init__(
+        self, *locks, parameters, stop_points, num_steps = 10,
+        exception_on_fail=True, max_iterations=1000, 
+        display_progress=False, relative=False,
+        name="drag locks"
+    ):
+        super().__init__(name)
+        self.locks = tuple((l if isinstance(l, str) else l.name) for l in locks)
+        self.parameters = parameters
+        self.stop_points = np.array(stop_points)
+        if len(self.parameters) != len(self.stop_points):
+            raise ValueError("Unequal number of parameters and stopping points")
+        self.relative = relative
+        self.num_steps = num_steps
+        self.max_iterations = max_iterations
+        self.exception_on_fail = exception_on_fail
+        self.display_progress = display_progress
+        
+    def _do(self, state):
+        # Find the model parameters corresponding to the strings provided
+        p = [convert_str_to_parameter(state.model, param)
+             for param in self.parameters]
+        p_vals = np.array([param.value for param in p])
+        # The parameter values that will be stepped through and locked to.
+        if not self.relative:
+            step_vals = np.linspace(p_vals, self.stop_points, self.num_steps + 1)
+        else:
+            step_vals = np.linspace(p_vals, p_vals + self.stop_points, self.num_steps + 1)
+        print_steps = np.linspace(0, self.num_steps, 11, dtype=int)
+        
+        for step_ind, step_val in enumerate(step_vals):
+            # Change each parameter to its value at this step.
+            for p_ind, param_val in enumerate(step_val):
+                state.apply(Change({self.parameters[p_ind]: param_val}))
+            # Run locks at this step.
+            sol = state.apply(RunLocksNewton(exception_on_fail=self.exception_on_fail,
+                                             max_iterations=self.max_iterations,
+                                             display_progress=self.display_progress))
+            # Occasionally print status of locking steps.
+            if step_ind in print_steps or step_ind == 0:
+                step_val_str = "["
+                for val_ind, val in enumerate(step_val):
+                    step_val_str += format(val, "4.3e")
+                    if val_ind != (len(step_val) - 1):
+                        step_val_str += ", "
+                step_val_str += "]"
+                print("Step " + format(step_ind, "3d") + " of "
+                      + format(self.num_steps, "3d") + ":"
+                      + " Reached lock with", self.parameters, "= "
+                      + step_val_str + " in " + str(sol.iters)
+                      + " iterations.")
+        return sol
+        
+    def _requests(self, model, memo, first=True):
+        for param in self.parameters:
+            p = convert_str_to_parameter(model, param)
+            if isinstance(p, Parameter):
+                memo["changing_parameters"].append(param)
+        if len(self.locks) == 0:
+            # If none given lock everything
+            for lock in model.locks:
+                memo["changing_parameters"].append(lock.feedback.full_name)
+                rd_name = lock.error_signal.name
+                if '_DC' not in rd_name:
+                    memo["changing_parameters"].append(
+                        lock.error_signal.readout.name + ".phase")
+        else:
+            for name in self.locks:
+                if name not in model.elements:
+                    raise Exception(f"Model {model} does not have a lock called {name}")
+                memo["changing_parameters"].append(
+                    model.elements[name].feedback.full_name)
+                rd_name = model.elements[name].error_signal.name
+                if '_DC' not in rd_name:
+                    memo["changing_parameters"].append(
+                        model.elements[name].error_signal.readout.name + ".phase")
+                
+
+                
 class Scale(Action):
     """Action for scaling simulation outputs by some fixed amount. Included for
     compatibility with legacy Finesse code. New users should apply any desired scalings
@@ -1305,7 +1624,6 @@ class OptimiseRFReadoutPhaseDC(Action):
         memo["changing_parameters"].extend((f"{_}.phase" for _ in self.readouts))
         return memo
 
-
 class SensingMatrixSolution(BaseSolution):
     """Sensing matrix solution.
 
@@ -1363,6 +1681,7 @@ class SensingMatrixSolution(BaseSolution):
         from IPython.display import display
 
         B, dofs, readouts = self.matrix_data(dofs, readouts)
+        
 
         if tablefmt == "pandas":
             try:
@@ -1438,19 +1757,45 @@ class SensingMatrixSolution(BaseSolution):
         readouts: list of :class:`str`
         """
         dofs = dofs or self.dofs
-        readouts = readouts or self.readouts
-        hdrs = tuple(rd + iq for rd in readouts for iq in ("_I", "_Q"))
-        sl1 = tuple(dofs.index(_) for _ in dofs)
-        sl2 = tuple(readouts.index(_) for _ in readouts)
-        # Reshaping so that we have extra columns with I and Q signals
-        A = self.out[sl1, :][:, sl2]
-        Nr, Nc = A.shape
-        B = np.zeros(2 * Nr * Nc)
-        B[0::2] = A.real.flat
-        B[1::2] = A.imag.flat
-        B = B.reshape(Nr, 2 * Nc)
+        if readouts is not None:
+            readouts = readouts
+            readouts_rf = [rd for rd in self.readouts_rf if rd in readouts]
+            readouts_dc = [rd for rd in self.readouts_dc if rd in readouts]
+            try:
+                readout_indices = [self.readouts.index(rd) for rd in readouts]
+                A = self.out[:, readout_indices]
+            except:
+                print("ValueError: Some readouts provided "\
+                      "are not present in the sensing matrix.")
+                raise
+        else:
+            readouts = self.readouts
+            readouts_rf = self.readouts_rf
+            readouts_dc = self.readouts_dc
+            A = self.out
+        
+        hdrs = []
+        for rd in readouts:
+            if rd in readouts_rf:
+                hdrs.append(rd + "_I")
+                hdrs.append(rd + "_Q")
+            else:
+                hdrs.append(rd + "_DC")
+        Nd = len(dofs)
+        Nr_rf = len(readouts_rf)
+        Nr_dc = len(readouts_dc)
+        B = np.zeros((Nd, ((2 * Nr_rf) + Nr_dc)))
+        col_num = 0
+        for ind, rd in enumerate(readouts):
+            if rd in readouts_rf:
+                B[:, col_num] = A[:, ind].real
+                B[:, col_num+1] = A[:, ind].imag
+                col_num += 2
+            else:
+                B[:, col_num] = A[:, ind].real
+                col_num += 1
         return B, dofs, hdrs
-
+    
     def plot(self, Nrows, Ncols, figsize=(6, 5), *, dofs=None, readouts=None):
         import matplotlib.pyplot as plt
 
@@ -1487,8 +1832,7 @@ class SensingMatrixSolution(BaseSolution):
         _ax.legend(self.dofs, loc="best", bbox_to_anchor=(0.5, -0.3), fontsize=8)
         plt.tight_layout(pad=1.2)
         return fig, axs
-
-
+    
 class SensingMatrixDC(Action):
     """Computes the sensing matrix elements for various degrees of freedom and readouts
     that should be present in the model. The solution object for this action then
@@ -1518,6 +1862,8 @@ class SensingMatrixDC(Action):
         self.d_dof = d_dof
 
     def _do(self, state):
+        self.readouts_rf = []
+        self.readouts_dc = []
         Idws = tuple(
             next(
                 filter(
@@ -1536,41 +1882,59 @@ class SensingMatrixDC(Action):
             )
             for rd in self.readouts
         )
+        DCws = tuple(
+            next(
+                filter(
+                    lambda x: x.oinfo.name == rd + "_DC", state.sim.readout_workspaces
+                ),
+                None,
+            )
+            for rd in self.readouts
+        )
         dcs = tuple(state.model.reduce_get_attr(f"{dof}.DC") for dof in self.dofs)
-
         Nd = len(self.dofs)
         Nr = len(self.readouts)
 
         sol = SensingMatrixSolution(self.name)
         sol.dofs = self.dofs
         sol.readouts = self.readouts
-        sol.Ivals = np.zeros((Nd, Nr, 2), dtype=float)
-        sol.Qvals = np.zeros((Nd, Nr, 2), dtype=float)
+        sol.readouts_rf = []
+        sol.readouts_dc = []
+        sol.vals = np.zeros((Nd, Nr, 2), dtype=complex)
+        sol.out = np.zeros((Nd, Nr), dtype=complex)
         # Here we compute the gradient of the error signals
         # with respect to some DOF change
         for i in range(Nd):
             dcs[i].value -= self.d_dof
             state.sim.run_carrier()
             for j in range(Nr):
-                sol.Ivals[i, j, 0] = Idws[j].get_output()
-                sol.Qvals[i, j, 0] = Qdws[j].get_output()
+                if Idws[j] is not None:
+                    sol.vals[i, j, 0] += Idws[j].get_output()
+                    sol.vals[i, j, 0] += 1j*Qdws[j].get_output()
+                    if i == 0:
+                        sol.readouts_rf.append(self.readouts[j])
+                else:
+                    sol.vals[i, j, 0] += DCws[j].get_output()
+                    if i == 0:
+                        sol.readouts_dc.append(self.readouts[j])
             dcs[i].value += 2 * self.d_dof
             state.sim.run_carrier()
             for j in range(Nr):
-                sol.Ivals[i, j, 1] = Idws[j].get_output()
-                sol.Qvals[i, j, 1] = Qdws[j].get_output()
+                if Idws[j] is not None:
+                    sol.vals[i, j, 1] += Idws[j].get_output()
+                    sol.vals[i, j, 1] += 1j*Qdws[j].get_output()
+                else:
+                    sol.vals[i, j, 1] += DCws[j].get_output()
             # reset value
             dcs[i].value -= self.d_dof
-        # Compute the gradients in both I and Q
-        sol.Igradients = (sol.Ivals[:, :, 1] - sol.Ivals[:, :, 0]) / (2 * self.d_dof)
-        sol.Qgradients = (sol.Qvals[:, :, 1] - sol.Qvals[:, :, 0]) / (2 * self.d_dof)
-        sol.out = sol.Igradients + 1j * sol.Qgradients
+        
+        # Compute the gradients
+        sol.out = (sol.vals[:, :, 1] - sol.vals[:, :, 0]) / (2 * self.d_dof)
         return sol
 
     def _requests(self, model, memo, first=True):
         memo["changing_parameters"].extend((f"{_}.DC" for _ in self.dofs))
         return memo
-
 
 class SensingMatrixAC(Action):
     """Computes the sensing matrix elements for various degrees of freedom and readouts
@@ -1659,7 +2023,103 @@ class Change(Action):
                 p.value += val
             else:
                 p.value = val
+                
+class SetLockGains(Action):
+    """An action that (optionally) optimizes 
+    phases for lock readouts with
+    OptimiseRFReadoutPhaseDC, then sets optimal
+    lock gains using the sensing matrix found
+    with SensingMatrixDC.  
 
+    Parameters
+    ----------
+    *locks : list, optional
+        A list of locks for which to set the gain.
+        Acts like *locks parameter in RunLocks:
+        if not provided, all locks in model are used.
+        
+    d_dof_phase : float
+        Step size to use when optimizing the RF
+        readout phase.
+        
+    d_dof_gain : float
+        Step size to use when calculating the gain
+        for each error signal/DOF pair.
+        
+    optimize_phase : boolean
+        Whether or not to optimize readout phases.
+
+    name : str
+        Name of the action.
+    """
+    def __init__(
+        self, *locks, d_dof_phase=1e-9, d_dof_gain=1e-9,
+        optimize_phase=True, name="set gains"
+    ):
+        super().__init__(name)
+        self.locks = tuple((l if isinstance(l, str) else l.name) for l in locks)
+        self.d_dof_phase = d_dof_phase
+        self.d_dof_gain = d_dof_gain
+        self.optimize_phase = optimize_phase
+
+    def _do(self, state):
+        if state.sim is None:
+            raise Exception("Simulation has not been built")
+        if not isinstance(state.sim, finesse.simulations.CarrierSignalMatrixSimulation):
+            raise NotImplementedError()
+
+        if len(self.locks) == 0:
+            locks = tuple(lck for lck in state.model.locks)
+        else:
+            locks = tuple(state.model.elements[name] for name in self.locks)
+            
+        err_sigs = [lck.error_signal for lck in locks]
+        err_sig_names = [sig.name for sig in err_sigs]
+        readout_names = [sig.readout.name for sig in err_sigs]
+        lock_dofs = [lck.feedback for lck in locks]
+        lock_dof_names = [dof.component.name for dof in lock_dofs]
+        
+        if self.optimize_phase:
+            readout_names_I = [[lock_dof_names[i], readout_names[i]]
+                                for i in range(len(readout_names))
+                                if '_I' in err_sig_names[i]]
+            lck_rd_pairs = []
+            for i in readout_names_I:
+                lck_rd_pairs.extend(i)
+            state.apply(OptimiseRFReadoutPhaseDC(*lck_rd_pairs,
+                                                 d_dof=self.d_dof_phase))
+        
+        gain_matrix = state.apply(SensingMatrixDC(lock_dof_names, readout_names,
+                                                  d_dof=self.d_dof_gain))
+        for idx, _ in enumerate(lock_dof_names):
+            err_sig = err_sig_names[idx]
+            val = gain_matrix.out[idx,idx]
+            if "_Q" in err_sig:
+                gain = val.imag
+            else:
+                gain = val.real
+            locks[idx].gain = -1/gain
+            
+    def _requests(self, model, memo, first=True):
+        if len(self.locks) == 0:
+            # If none given lock everything
+            for lock in model.locks:
+                memo["changing_parameters"].append(
+                    lock.feedback.full_name)
+                rd_name = lock.error_signal.name
+                if '_DC' not in rd_name:
+                    memo["changing_parameters"].append(
+                        lock.error_signal.readout.name + ".phase")
+        else:
+            for name in self.locks:
+                if name not in model.elements:
+                    raise Exception(f"Model {model} does not have a lock called {name}")
+                memo["changing_parameters"].append(
+                    model.elements[name].feedback.full_name)
+                rd_name = model.elements[name].error_signal.name
+                if '_DC' not in rd_name:
+                    memo["changing_parameters"].append(
+                        model.elements[name].error_signal.readout.name + ".phase")
 
 class Temporary(Action):
     """Make the first action in a series of actions temporary, i.e. restore its
@@ -2154,3 +2614,155 @@ class NoiseProjection(Action):
 
 #     def do(self, ws):
 #         print(*(f"{_}={repr(ws.model.reduce_get_attr(_))}" for _ in self.args))
+
+class CheckLinearSolution(BaseSolution):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.results = None
+        self.lock_names = ()
+        
+class CheckLinearGrid(Action):
+    """An action that shows the relationships between
+    all DOFs and all error signals, to check whether
+    they are related linearly. Plotted for DOFs
+    starting at their initial values and up until
+    their initial values + 2*gain*intial error signal.
+     
+
+    Parameters
+    ----------
+    *locks : list, optional
+        A list of locks to use in each RunLocks step.
+        Acts like *locks parameter in RunLocks:
+        if not provided, all locks in model are used.
+
+    num_points : int
+        Number of points to plot in the DOF range.
+        
+    plot_results : boolean
+        Whether or not to plot results (requires
+        matplotlib)
+        
+    name : str
+        Name of the action.
+    """
+    
+    def __init__(
+        self, *locks, num_points=10, plot_results=True, name="run locks"
+    ):
+        super().__init__(name)
+        self.locks = tuple((l if isinstance(l, str) else l.name) for l in locks)
+        self.num_points = num_points
+        self.plot_results = plot_results
+
+    def _do(self, state):
+        if state.sim is None:
+            raise Exception("Simulation has not been built")
+        if not isinstance(state.sim, finesse.simulations.CarrierSignalMatrixSimulation):
+            raise NotImplementedError()
+            
+        if len(self.locks) == 0:
+            locks = state.model.locks
+        else:
+            locks = tuple(state.model.elements[name] for name in self.locks)
+
+        out_wss = set(  # workspaces can be in both lists
+            (*state.sim.readout_workspaces, *state.sim.detector_workspaces)
+        )
+
+        dws = tuple(
+            next(
+                filter(lambda x: x.oinfo.name == lock.error_signal.name, out_wss,),
+                None,
+            )
+            for lock in locks
+        )
+        sol = CheckLinearSolution(self.name)
+        N = len(locks)
+        # Store initial parameters in case of failure so we can reset the model
+        initial_parameters = tuple(float(lock.feedback) for lock in locks)
+        initial_errors = tuple(float(dw.get_output() - locks[dws.index(dw)].offset)
+                               for dw in dws)
+        sol.results = np.zeros((N, N, 2, self.num_points))
+        sol.lock_names = tuple(lock.name for lock in locks)
+        
+        err_sigs = [lck.error_signal for lck in locks]
+        err_sig_names = [sig.name for sig in err_sigs]
+        readout_names = [sig.readout.name for sig in err_sigs]
+        lock_dof_names = [lck.feedback.component.name for lck in locks]  
+        
+        full_matrix = state.apply(SensingMatrixDC(lock_dof_names, readout_names, d_dof=1e-6))
+        gain_matrix = np.zeros((N,N))
+        for dof_idx, dof in enumerate(lock_dof_names):
+            for rd_idx, rd in enumerate(readout_names):
+                err_sig = err_sig_names[rd_idx]
+                val = full_matrix.out[dof_idx, rd_idx]
+                if "_Q" in err_sig:
+                    gain = val.imag
+                else:
+                    gain = val.real
+                gain_matrix[rd_idx, dof_idx] = gain
+        # Index i runs over error signals
+        for i in range(N):
+            # Index j runs over DOFs
+            initial_error = initial_errors[i]
+            for j in range(N):
+                initial_param = initial_parameters[j]
+                lock_gain = -1 / gain_matrix[i, j]
+                dof_list = np.linspace(initial_param, initial_param
+                                       + 2*lock_gain*initial_error,
+                                       self.num_points)
+                rel_dof_list = dof_list - initial_param
+                sol.results[i, j, 0] = rel_dof_list
+                for idx, dof_val in enumerate(dof_list):
+                    locks[j].feedback.value = dof_val
+                    state.sim.run_carrier()
+                    new_error = dws[i].get_output() - locks[i].offset
+                    sol.results[i, j, 1, idx] = new_error
+                locks[j].feedback.value = initial_param
+
+        if self.plot_results:
+            import matplotlib.pyplot as plt
+            plt.rcParams['figure.figsize'] = [1.5*N, 1.5*N]
+            if N > 1:
+                fig, axs = plt.subplots(N,N)
+                for i in range(N):
+                    for j in range(N):
+                        axs[i][j].plot(sol.results[i, j, 0, 0:], sol.results[i, j, 1, 0:])
+                        axs[i][j].ticklabel_format(axis="y", style="sci", scilimits=(0,0))
+                for ax, name in zip(axs[-1], lock_dof_names):
+                    ax.set_xlabel(name, labelpad=10, fontsize=14)
+                for ax, name in zip(axs[:,0], err_sig_names):
+                    ax.set_ylabel(name, labelpad=10, fontsize=14)
+                plt.tight_layout()
+                plt.subplots_adjust(wspace=0.6, hspace=0.6)
+            elif N == 1:
+                plt.plot(sol.results[0, 0, 0, 0:], sol.results[0, 0, 1, 0:])
+                plt.xlabel(lock_dof_names[0], fontsize=14)
+                plt.ylabel(err_sig_names[0], fontsize=14)
+            else:
+                print("No existing locks to display.")
+            
+            
+            plt.show()
+        return sol
+    
+    def _requests(self, model, memo, first=True):
+        if len(self.locks) == 0:
+            # If none given lock everything
+            for lock in model.locks:
+                memo["changing_parameters"].append(lock.feedback.full_name)
+                rd_name = lock.error_signal.name
+                if '_DC' not in rd_name:
+                    memo["changing_parameters"].append(
+                        lock.error_signal.readout.name + ".phase")
+        else:
+            for name in self.locks:
+                if name not in model.elements:
+                    raise Exception(f"Model {model} does not have a lock called {name}")
+                memo["changing_parameters"].append(
+                    model.elements[name].feedback.full_name)
+                rd_name = model.elements[name].error_signal.name
+                if '_DC' not in rd_name:
+                    memo["changing_parameters"].append(
+                        model.elements[name].error_signal.readout.name + ".phase")
