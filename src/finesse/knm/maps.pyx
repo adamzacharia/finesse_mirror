@@ -1,14 +1,78 @@
+import numpy as np
+cimport numpy as np
+
 from .integrators import (
     outer_conj_product,
     outer_conj_product_2,
-    compute_map_knm_matrix_riemann_optimised,
+    compute_map_scattering_coeffs_riemann_optimised,
 )
+
+from finesse import BeamParam
 from ..cymath.homs import HGModes
-
+from ..cymath.homs cimport unm_ws_recache_from_bp, unm_factor_store_init
+from ..cymath.complex cimport complex_t
 import numpy as np
+from cpython.ref cimport Py_XINCREF, Py_XDECREF
+from libc.stdlib cimport free, malloc
 
 
-def map_scattering_coefficients(q, max_order, x, y, Z):
+cdef class Map:
+    """A simple class that stores a uniformly sampled grid of displacements
+    and amplitude variations over some 2D space.
+
+    The complex value of the map is described:
+
+        z = amplitude * exp(1j * k * factor * displacement)
+
+    Where k is the wavenumber for the wavelength being used, and factor is
+    some arbitrary scaling factor. This scaling is 2 for reflections, and
+    for transmission will be some difference in refractive index between the
+    two surfaces. Multiple `z` arrays can be generated from the same maps.
+    `z` arrays are generated using the `get_z` method.
+
+    Parameters
+    ----------
+    x : double[::1]
+        1D uniformally sample horizontal x array of size Nx
+
+    y : double[::1]
+        1D uniformally sample vertical y array of size Ny
+
+    displacement : double[:, ::1], optional
+        2D array of size [Ny, Nx] which describes a displacement over the
+        grid defined by x and y. Units of meters.
+
+    amplitude : double[:, ::1], optional
+        2D array of size [Ny, Nx] which describes the amplitude of the
+        map, such as apertures.
+    """
+    def __init__(self, double[::1] x, double[::1] y, double[:, ::1] displacement = None, double[:, ::1] amplitude = None):
+        self.x = x
+        self.y = y
+        if displacement is None:
+            self.displacement = np.zeros((y.size, x.size), dtype=float)
+        else:
+            self.displacement = displacement
+
+        if amplitude is None:
+            self.amplitude = np.ones((y.size, x.size), dtype=float)
+        else:
+            self.amplitude = amplitude
+
+        self.z = np.ones((y.size, x.size), dtype=complex)
+
+        if x.size != self.displacement.shape[1] or y.size != self.displacement.shape[0]:
+            raise RuntimeError("2D displacement data and x/y vector shape do not match")
+        if x.size != self.amplitude.shape[1] or y.size != self.amplitude.shape[0]:
+            raise RuntimeError("2D amplitude data and x/y vector shape do not match")
+
+    cpdef np.ndarray get_z(self, double k, double phase_factor):
+        arr_z = np.asarray(self.z)
+        np.exp(1j * k * phase_factor * np.asarray(self.displacement), out=arr_z)
+        np.product(self.amplitude, arr_z, out=arr_z)
+
+
+def map_scattering_coefficients(q : BeamParam, int max_order, double[::1] x, double[::1] y, complex[:,::1] Z):
     r"""Calculates the mode scattering coefficients up to some maximum mode order for a
     uniformly spaced 2-dimensional map. Essentially it is computing multiple overlap
     integrals between each input and output mode for some complex valued abberation map,
@@ -134,7 +198,7 @@ def map_scattering_coefficients(q, max_order, x, y, Z):
         outer_conj_product(Umi, Umm_)
         outer_conj_product(Uni, Unn_)
 
-    compute_map_knm_matrix_riemann_optimised(dx * dy, Z, Unn_, Umm_, tmp, K)
+    compute_map_scattering_coeffs_riemann_optimised(dx * dy, Z, Unn_, Umm_, tmp, K)
 
     return np.transpose(K, (2, 1, 0, 3))  # change to (inx, outx, iny, outy)
 
@@ -199,11 +263,109 @@ def scattering_coefficients_to_KnmMatrix(modes, K):
     return KnmMatrix.from_buffer(Knm, _modes)
 
 
-cdef class Map:
-    def __init__(self, double[::1] x, double[::1] y, double[:, ::1] phase_map=None):
-        self.x = x
-        self.y = y
-        self.phase_map = phase_map
+cdef set_knm_map_workspace(knm_map_workspace *ws, Map _map):
+    """Set the knm map workspace to link to the Map object.
+    Must call free_knm_map_workspace once finished to
+    decrease reference count to _map.
+    """
+    assert(ws != NULL)
+    assert(_map is not None)
+    ws.obj = <PyObject*>_map
+    ws.first = True
+    Py_XINCREF(ws.obj)
+    ws.x = &_map.x[0]
+    ws.y = &_map.y[0]
+    ws.dx = abs(ws.x[1] - ws.x[0])
+    ws.dy = abs(ws.y[1] - ws.y[0])
+    ws.Nx = _map.x.size
+    ws.Ny = _map.y.size
+    ws.z.ptr = &_map.z[0,0]
+    ws.z.size1 = _map.z.shape[0]
+    ws.z.size2 = _map.z.shape[1]
+    ws.z.stride1 = _map.z.strides[0]
+    ws.z.stride2 = _map.z.strides[1]
 
-    cdef complex_t[:, ::1] get_z(self, ):
-        return np.exp(1j * k *)
+
+cdef init_knm_map_workspace(knm_map_workspace *ws, int Nm, NodeBeamParam *q_from, NodeBeamParam *q_to):
+    """Allocates memory for map calculations. Must call
+    free_knm_map_workspace once finished to release memory.
+
+    Nm : int
+        Number of 1D modes to compute, essentially maxtem+1
+    """
+    if Nm <= 0:
+        raise RuntimeError(f"Nm <= 0")
+    ws.Nm = Nm
+    ws.Un = <complex_t*> malloc(Nm * ws.Nx * sizeof(complex_t))
+    if not ws.Un:
+        raise MemoryError()
+    ws.Um = <complex_t*> malloc(Nm * ws.Ny * sizeof(complex_t))
+    if not ws.Um:
+        raise MemoryError()
+    ws.Un_ = <complex_t*> malloc(Nm * ws.Nx * sizeof(complex_t))
+    if not ws.Un_:
+        raise MemoryError()
+    ws.Um_ = <complex_t*> malloc(Nm * ws.Ny * sizeof(complex_t))
+    if not ws.Um_:
+        raise MemoryError()
+    ws.Unn_ = <complex_t*> malloc(Nm * Nm * ws.Nx * sizeof(complex_t))
+    if not ws.Unn_:
+        raise MemoryError()
+    ws.Umm_ = <complex_t*> malloc(Nm * Nm * ws.Ny * sizeof(complex_t))
+    if not ws.Umm_:
+        raise MemoryError()
+    ws.tmp = <complex_t*> malloc(Nm * Nm * ws.Ny * sizeof(complex_t))
+    if not ws.tmp:
+        raise MemoryError()
+    ws.K = <complex_t*> malloc(Nm * Nm * Nm * Nm * sizeof(complex_t))
+    if not ws.K:
+        raise MemoryError()
+    ws.uiws = <unm_workspace*> malloc(sizeof(unm_workspace))
+    if not ws.uiws:
+        raise MemoryError()
+    ws.uows = <unm_workspace*> malloc(sizeof(unm_workspace))
+    if not ws.uows:
+        raise MemoryError()
+    ws.unm_i_factor_ws = <unm_factor_store*> malloc(sizeof(unm_factor_store))
+    if not ws.unm_i_factor_ws:
+        raise MemoryError()
+    ws.unm_o_factor_ws = <unm_factor_store*> malloc(sizeof(unm_factor_store))
+    if not ws.unm_o_factor_ws:
+        raise MemoryError()
+
+    ws.q_to = q_to
+    ws.q_from = q_from
+
+    unm_ws_recache_from_bp(ws.uiws, &ws.q_from.qx, &ws.q_from.qy)
+    unm_ws_recache_from_bp(ws.uows, &ws.q_to.qx, &ws.q_to.qy)
+
+    unm_factor_store_init(ws.unm_i_factor_ws, ws.uiws, Nm, Nm)
+    unm_factor_store_init(ws.unm_o_factor_ws, ws.uows, Nm, Nm)
+
+
+cdef free_knm_map_workspace(knm_map_workspace *ws):
+    Py_XDECREF(ws.obj)
+    if ws.Un:
+        free(ws.Un)
+    if ws.Un_:
+        free(ws.Un_)
+    if ws.Um:
+        free(ws.Um)
+    if ws.Um_:
+        free(ws.Um_)
+    if ws.Unn_:
+        free(ws.Unn_)
+    if ws.Umm_:
+        free(ws.Umm_)
+    if ws.tmp:
+        free(ws.tmp)
+    if ws.K:
+        free(ws.K)
+    if ws.unm_o_factor_ws:
+        free(ws.unm_o_factor_ws)
+    if ws.unm_i_factor_ws:
+        free(ws.unm_i_factor_ws)
+    if ws.uows:
+        free(ws.uows)
+    if ws.uiws:
+        free(ws.uiws)

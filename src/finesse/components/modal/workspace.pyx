@@ -5,6 +5,7 @@ cimport numpy as np
 import logging
 
 from libc.stdlib cimport free, malloc, calloc
+from cpython.ref cimport PyObject, Py_XINCREF, Py_XDECREF
 
 from finesse.knm cimport (
     KnmMatrix,
@@ -29,7 +30,8 @@ from finesse.components.general import NodeType, NoiseType
 from finesse.cymath.gaussbeam cimport c_transform_q
 from finesse.frequency cimport frequency_info_t
 from finesse.simulations.base cimport NodeBeamParam
-
+from finesse.knm.maps cimport set_knm_map_workspace, free_knm_map_workspace, init_knm_map_workspace
+from finesse.knm.integrators cimport c_riemann_optimised, c_outer_conj_product_2, update_U_xy_array
 import finesse.components as components
 
 
@@ -78,6 +80,8 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
             self.onode_ids[2*i+1] = sim.carrier.node_id(p.o)
 
         cdef np.ndarray[double, ndim=1, mode='c'] scatter_loss
+        self.__knm_matrices = []
+
         for i, (conn, (f, t)) in enumerate(self.o2o.items()):
             # TODO ddb should probably use some fixed index rather than a list of the order
             # they are defined in the element definition
@@ -92,11 +96,16 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
             self.oconn_info[i].abcd_y = &abcd_unity[0,0]
             # The final matrix to be used for filling
             knm = KnmMatrix(self.sim.model_data.homs_view, self.owner.name, coupling)
+            self.__knm_matrices.append(knm)
+            # These coupling matrices should be defined by the
+            if not hasattr(self, f"K{coupling}"):
+                raise AttributeError(f"{self} does not have an attribute K{coupling} and K{coupling}_loss defined")
             setattr(self, f"K{coupling}", knm)
-            # set the matrix to use for BH result
-            self.oconn_info[i].bh_mtx = &knm.mtx
             # Make the buffer of knm loss data
             scatter_loss = np.zeros(self.sim.model_data.num_HOMs)
+            # BUG: hasattr on a memoryview throws a segfault
+            #if not hasattr(self, f"K{coupling}_loss"):
+            #    raise AttributeError(f"{self} does not have an attribute K{coupling}_loss defined")
             setattr(self, f"K{coupling}_loss", scatter_loss)
             # Keep ptr to the buffer for use in compute_knm_losses
             self.oconn_info[i].loss = &scatter_loss[0]
@@ -105,14 +114,28 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
         if sim.signal:
             self.signal.set_fill_noise_function(NoiseType.QUANTUM, optical_quantum_noise_knm)
 
+
     def __dealloc__(self):
+        cdef:
+            int i
+
         if self.onode_ids:
             free(self.onode_ids)
+
         if self.oconn_info:
+            for i in range(self.N_opt_conns):
+                if self.oconn_info[i].has_map:
+                    free_knm_map_workspace(&self.oconn_info[i].map_ws)
             free(self.oconn_info)
+
         if self.Kws:
-            self.free_knm_workspaces()
+            for i in range(2*self.N_opt_conns):
+                knm_bh_ws_free(&self.Kws[i])
+
             free(self.Kws)
+
+        self.__knm_matrices.clear()
+
 
     cpdef set_knm_info(self, connection,
         double[:,::1] abcd_x = abcd_unity,
@@ -159,6 +182,7 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
         cdef:
             KnmInfo *conn
             int index
+            KnmMatrix knm
 
         if abcd_x.shape[0] != abcd_x.shape[1] != 2:
             raise Exception("ABCD X is not 2x2")
@@ -170,6 +194,9 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
 
         index = list(self.o2o.keys()).index(connection)
         conn = &self.oconn_info[index]
+        a = conn.from_port_idx
+        b = conn.to_port_idx
+        coupling = f"{a+1}{b+1}"
         conn.has_been_set = True
         conn.abcd_x = &abcd_x[0, 0]
         conn.abcd_y = &abcd_y[0, 0]
@@ -206,6 +233,25 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
                 conn.bhelms_mtx_func = fast_compute_refl_knm_matrix_bh__k00_zeroed
             else:
                 conn.bhelms_mtx_func = fast_compute_refl_knm_matrix_bh
+
+        if not conn.has_map:
+            # if there is no map then just put the bayer-helms result straight into the
+            # main matrix to be used for filling
+            knm = getattr(self, f"K{coupling}")
+            conn.bh_mtx = &knm.mtx
+        else:
+            # if we have a map, then we will probably have both BH and map calcuations.
+            # in this case we need to compute multiple scattering matrices then
+            # multiply them together to get the matrix used for filling.
+            knm = KnmMatrix(self.sim.model_data.homs_view, self.owner.name, coupling + "_bh")
+            conn.bh_mtx = &knm.mtx
+            self.__knm_matrices.append(knm) # keep a reference so doesn't get cleaned up
+            # Same again for map matrix
+            knm = KnmMatrix(self.sim.model_data.homs_view, self.owner.name, coupling + "_map")
+            conn.map_mtx = &knm.mtx
+            self.__knm_matrices.append(knm) # keep a reference so doesn't get cleaned up
+            set_knm_map_workspace(&conn.map_ws, apply_map)
+
 
     cdef initialise_knm_workspaces(KnmConnectorWorkspace self):
         cdef:
@@ -255,13 +301,13 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
                 info.K_ws_y, qy_from_trns, q_to.qy.q, beta_y, info.beta_y_factor, info.nr_to, lambda0, maxtem,
             )
 
-    cdef void free_knm_workspaces(KnmConnectorWorkspace self) nogil:
-        cdef:
-            int i
-            knm_bh_workspace *kws = NULL
+            if info.has_map:
+                init_knm_map_workspace(
+                    &info.map_ws,
+                    max(self.sim.model_data.max_m, self.sim.model_data.max_n)+1,
+                    q_from, q_to,
+                )
 
-        for i in range(2*self.N_opt_conns):
-            knm_bh_ws_free(&self.Kws[i])
 
     cdef void flag_changing_knm_workspaces(KnmConnectorWorkspace self):
         cdef:
@@ -296,6 +342,7 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
 
             if knm_bh_ws_is_changing(info.K_ws_x) or knm_bh_ws_is_changing(info.K_ws_y):
                 LOGGER.debug(f"{self.owner.name}.K{info.from_port_idx+1}{info.to_port_idx+2} is changing", )
+
 
     cdef void update_changing_knm_workspaces(KnmConnectorWorkspace self) nogil:
         cdef:
@@ -333,13 +380,15 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
             elif info.K_ws_y.is_alignment_changing and info.beta_y != NULL:
                 knm_bh_ws_recompute_misalignment(info.K_ws_y, info.beta_y[0])
 
+
     @cython.boundscheck(False)
     @cython.wraparound(False)
     @cython.initializedcheck(False)
     cdef void compute_scattering_matrices(KnmConnectorWorkspace self):
         cdef:
-            KnmInfo *info
-            Py_ssize_t i
+            KnmInfo *info = NULL
+            Py_ssize_t i = 0
+            knm_map_workspace *map_ws = NULL
 
         for i in range(self.N_opt_conns):
             info = &self.oconn_info[i]
@@ -354,7 +403,39 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
                 )
 
             if info.has_map:
-                pass
+                map_ws = &info.map_ws
+                if map_ws.first or map_ws.q_from.is_changing or map_ws.q_to.is_changing:
+                    update_U_xy_array(
+                        map_ws.x, map_ws.Nx,
+                        map_ws.y, map_ws.Ny,
+                        map_ws.Un, map_ws.Um, map_ws.Nm,
+                        map_ws.uiws, map_ws.unm_i_factor_ws
+                    )
+                    update_U_xy_array(
+                        map_ws.x, map_ws.Nx,
+                        map_ws.y, map_ws.Ny,
+                        map_ws.Un_, map_ws.Um_, map_ws.Nm,
+                        map_ws.uows, map_ws.unm_o_factor_ws
+                    )
+                    # update the Umm arrays
+                    c_outer_conj_product_2(map_ws.Nm, map_ws.Nx, map_ws.Um, map_ws.Um_, map_ws.Umm_)
+                    c_outer_conj_product_2(map_ws.Nm, map_ws.Nx, map_ws.Un, map_ws.Un_, map_ws.Unn_)
+
+                if map_ws.first or map_ws.map_is_changing:
+                    # calculate new scattering coefficients
+                    c_riemann_optimised(
+                        map_ws.Nx, map_ws.Ny, map_ws.Nm,
+                        map_ws.dx * map_ws.dy,
+                        map_ws.z.ptr,
+                        map_ws.Unn_,
+                        map_ws.Umm_,
+                        map_ws.tmp,
+                        map_ws.K,
+                    )
+                    #print(map_ws.K[0], map_ws.Nm, self, info.from_port_idx, info.to_port_idx)
+                    map_ws.first = False
+
+
 
     @cython.boundscheck(False)
     @cython.wraparound(False)
