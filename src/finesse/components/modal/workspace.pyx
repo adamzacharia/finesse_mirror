@@ -250,7 +250,7 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
             knm = KnmMatrix(self.sim.model_data.homs_view, self.owner.name, coupling + "_map")
             conn.map_mtx = &knm.mtx
             self.__knm_matrices.append(knm) # keep a reference so doesn't get cleaned up
-            set_knm_map_workspace(&conn.map_ws, apply_map)
+            set_knm_map_workspace(&conn.map_ws, apply_map, self.sim.model_data.k0)
 
 
     cdef initialise_knm_workspaces(KnmConnectorWorkspace self):
@@ -389,6 +389,7 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
             KnmInfo *info = NULL
             Py_ssize_t i = 0
             knm_map_workspace *map_ws = NULL
+            bint compute_map_scatter
 
         for i in range(self.N_opt_conns):
             info = &self.oconn_info[i]
@@ -420,19 +421,20 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
                     # update the Umm arrays
                     c_outer_conj_product_2(map_ws.Nm, map_ws.Nx, map_ws.Um, map_ws.Um_, map_ws.Umm_)
                     c_outer_conj_product_2(map_ws.Nm, map_ws.Nx, map_ws.Un, map_ws.Un_, map_ws.Unn_)
+                    compute_map_scatter = True
 
-                if map_ws.first or map_ws.map_is_changing:
+                if map_ws.first or map_ws.map_is_changing or compute_map_scatter:
                     # calculate new scattering coefficients
                     c_riemann_optimised(
                         map_ws.Nx, map_ws.Ny, map_ws.Nm,
                         map_ws.dx * map_ws.dy,
-                        map_ws.z.ptr,
+                        map_ws.z,
                         map_ws.Unn_,
                         map_ws.Umm_,
                         map_ws.tmp,
                         map_ws.K,
                     )
-                    #print(map_ws.K[0], map_ws.Nm, self, info.from_port_idx, info.to_port_idx)
+                    #print(map_ws.K[0], map_ws.K[1], map_ws.K[2], self, info.from_port_idx, info.to_port_idx)
                     map_ws.first = False
 
 

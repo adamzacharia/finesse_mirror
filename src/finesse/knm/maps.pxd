@@ -14,17 +14,12 @@ cdef class Map:
         double[:, ::1] displacement # meters
         double[:, ::1] amplitude # 0 - 1
 
-    cdef readonly:
-        complex_t[:, ::1] z
-
-    cpdef np.ndarray get_z(self, double k, double phase_factor)
-
 
 cdef struct knm_map_workspace:
     bint first # Is this the first calculation of the map
-    bint beam_is_changing # Should beam be recalculated
     bint map_is_changing # Should map be recalculated
     PyObject *obj # object for reference counting
+    PyObject *z_obj # object for reference counting
     NodeBeamParam *q_from
     NodeBeamParam *q_to
     double* x # x coordinates
@@ -33,7 +28,7 @@ cdef struct knm_map_workspace:
     double* y # y coordinates
     double dy
     int Ny
-    DenseZMatrix z # map values
+    complex_t *z # map values [:, ::1] (Ny, Nx)
     int Nm # number of modes
     complex_t* Un # complex_t[:, ::1]  (Nm, Nx)
     complex_t* Um # complex_t[:, ::1]  (Nm, Ny)
@@ -49,6 +44,6 @@ cdef struct knm_map_workspace:
     unm_factor_store *unm_o_factor_ws
 
 
-cdef set_knm_map_workspace(knm_map_workspace *ws, Map _map)
+cdef set_knm_map_workspace(knm_map_workspace *ws, Map _map, double k)
 cdef init_knm_map_workspace(knm_map_workspace *ws, int Nm, NodeBeamParam *q_from, NodeBeamParam *q_to)
 cdef free_knm_map_workspace(knm_map_workspace *ws)

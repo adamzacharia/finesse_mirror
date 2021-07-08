@@ -59,17 +59,16 @@ cdef class Map:
         else:
             self.amplitude = amplitude
 
-        self.z = np.ones((y.size, x.size), dtype=complex)
-
         if x.size != self.displacement.shape[1] or y.size != self.displacement.shape[0]:
             raise RuntimeError("2D displacement data and x/y vector shape do not match")
         if x.size != self.amplitude.shape[1] or y.size != self.amplitude.shape[0]:
             raise RuntimeError("2D amplitude data and x/y vector shape do not match")
 
-    cpdef np.ndarray get_z(self, double k, double phase_factor):
-        arr_z = np.asarray(self.z)
-        np.exp(1j * k * phase_factor * np.asarray(self.displacement), out=arr_z)
-        np.product(self.amplitude, arr_z, out=arr_z)
+    def get_z(self, double k, double phase_factor):
+        cdef np.ndarray z = np.empty((self.y.size, self.x.size), dtype=complex)
+        np.exp(1j * k * phase_factor * np.asarray(self.displacement), out=z)
+        #np.product(self.amplitude, z, out=z)
+        return z
 
 
 def map_scattering_coefficients(q : BeamParam, int max_order, double[::1] x, double[::1] y, complex[:,::1] Z):
@@ -263,7 +262,7 @@ def scattering_coefficients_to_KnmMatrix(modes, K):
     return KnmMatrix.from_buffer(Knm, _modes)
 
 
-cdef set_knm_map_workspace(knm_map_workspace *ws, Map _map):
+cdef set_knm_map_workspace(knm_map_workspace *ws, Map _map, double k):
     """Set the knm map workspace to link to the Map object.
     Must call free_knm_map_workspace once finished to
     decrease reference count to _map.
@@ -279,11 +278,16 @@ cdef set_knm_map_workspace(knm_map_workspace *ws, Map _map):
     ws.dy = abs(ws.y[1] - ws.y[0])
     ws.Nx = _map.x.size
     ws.Ny = _map.y.size
-    ws.z.ptr = &_map.z[0,0]
-    ws.z.size1 = _map.z.shape[0]
-    ws.z.size2 = _map.z.shape[1]
-    ws.z.stride1 = _map.z.strides[0]
-    ws.z.stride2 = _map.z.strides[1]
+
+    cdef np.ndarray z = _map.get_z(k, 1)
+    cdef complex_t[:, ::1] _z = z
+    ws.z_obj = <PyObject*>z
+    # keep reference so array memory doesn't get
+    # freed whilst we're using it
+    Py_XINCREF(ws.z_obj)
+    ws.z = &_z[0,0]
+    # No changing maps for now...
+    ws.map_is_changing = False
 
 
 cdef init_knm_map_workspace(knm_map_workspace *ws, int Nm, NodeBeamParam *q_from, NodeBeamParam *q_to):
@@ -345,6 +349,7 @@ cdef init_knm_map_workspace(knm_map_workspace *ws, int Nm, NodeBeamParam *q_from
 
 cdef free_knm_map_workspace(knm_map_workspace *ws):
     Py_XDECREF(ws.obj)
+    Py_XDECREF(ws.z_obj)
     if ws.Un:
         free(ws.Un)
     if ws.Un_:
