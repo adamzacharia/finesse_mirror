@@ -1,6 +1,6 @@
 import numpy as np
 cimport numpy as np
-
+import cython
 from .integrators import (
     outer_conj_product,
     outer_conj_product_2,
@@ -11,7 +11,6 @@ from finesse import BeamParam
 from ..cymath.homs import HGModes
 from ..cymath.homs cimport unm_ws_recache_from_bp, unm_factor_store_init
 from ..cymath.complex cimport complex_t
-import numpy as np
 from cpython.ref cimport Py_XINCREF, Py_XDECREF
 from libc.stdlib cimport free, malloc
 
@@ -260,6 +259,44 @@ def scattering_coefficients_to_KnmMatrix(modes, K):
         for o, (a, b) in enumerate(modes):
             Knm[o, i] = K[n, a, m, b]
     return KnmMatrix.from_buffer(Knm, _modes)
+
+
+@cython.boundscheck(False)
+@cython.wraparound(False)
+@cython.initializedcheck(False)
+cdef void c_scattering_coefficients_to_KnmMatrix(int[:,::1] modes, Py_ssize_t Nm, complex_t *K, DenseZMatrix *out) nogil:
+    """Converts a 4-D scattering coefficient array into a 2D KnmMatrix object to be used
+    in simulations.
+
+    Parameters
+    ----------
+    modes : tuple, array
+        Array of 2D modes indicies (n,m) to specify the order in which they
+        appear in the returned matrix.
+
+    Nm : int
+        Number of modes computed in K
+
+    K : *complex_t
+        Flatten 4D array of coefficients [Nm, Nm, Nm, Nm]. Assumes same indexation as computed
+        by compute_map_scattering_coeffs_riemann_optimised. Which of writing is [m, a, n, b]
+        where (a,b) are the output and (n,m) are the input
+
+    out : *DenseZMatrix
+        A view to a KnmMatrix class' DenseZMatrix representing a 2D scattering matrix for
+        the requested modes
+    """
+    cdef:
+        Py_ssize_t i, o, n, m, a, b
+    # We have a flat representation so need to multiply
+    # by strides set by Nm
+    for i in range(out.size2):
+        n = modes[i, 0] * Nm
+        m = modes[i, 1] * Nm*Nm*Nm
+        for o in range(out.size1):
+            a = modes[o, 0] * Nm*Nm
+            b = modes[o, 1]
+            out.ptr[o * out.size2 + i] = K[n + a + m + b]
 
 
 cdef set_knm_map_workspace(knm_map_workspace *ws, Map _map, double k):

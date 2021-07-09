@@ -47,3 +47,5 @@ cdef struct knm_map_workspace:
 cdef set_knm_map_workspace(knm_map_workspace *ws, Map _map, double k)
 cdef init_knm_map_workspace(knm_map_workspace *ws, int Nm, NodeBeamParam *q_from, NodeBeamParam *q_to)
 cdef free_knm_map_workspace(knm_map_workspace *ws)
+
+cdef void c_scattering_coefficients_to_KnmMatrix(int[:,::1] modes, Py_ssize_t Nm, complex_t *K, DenseZMatrix *out) nogil

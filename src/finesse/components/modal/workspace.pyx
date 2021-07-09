@@ -30,7 +30,7 @@ from finesse.components.general import NodeType, NoiseType
 from finesse.cymath.gaussbeam cimport c_transform_q
 from finesse.frequency cimport frequency_info_t
 from finesse.simulations.base cimport NodeBeamParam
-from finesse.knm.maps cimport set_knm_map_workspace, free_knm_map_workspace, init_knm_map_workspace
+from finesse.knm.maps cimport set_knm_map_workspace, free_knm_map_workspace, init_knm_map_workspace, c_scattering_coefficients_to_KnmMatrix
 from finesse.knm.integrators cimport c_riemann_optimised, c_outer_conj_product_2, update_U_xy_array
 import finesse.components as components
 
@@ -247,7 +247,8 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
             conn.bh_mtx = &knm.mtx
             self.__knm_matrices.append(knm) # keep a reference so doesn't get cleaned up
             # Same again for map matrix
-            knm = KnmMatrix(self.sim.model_data.homs_view, self.owner.name, coupling + "_map")
+            #knm = KnmMatrix(self.sim.model_data.homs_view, self.owner.name, coupling + "_map")
+            knm = getattr(self, f"K{coupling}")
             conn.map_mtx = &knm.mtx
             self.__knm_matrices.append(knm) # keep a reference so doesn't get cleaned up
             set_knm_map_workspace(&conn.map_ws, apply_map, self.sim.model_data.k0)
@@ -389,7 +390,7 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
             KnmInfo *info = NULL
             Py_ssize_t i = 0
             knm_map_workspace *map_ws = NULL
-            bint compute_map_scatter
+            bint compute_map_scatter = False
 
         for i in range(self.N_opt_conns):
             info = &self.oconn_info[i]
@@ -405,6 +406,7 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
 
             if info.has_map:
                 map_ws = &info.map_ws
+                compute_map_scatter = False
                 if map_ws.first or map_ws.q_from.is_changing or map_ws.q_to.is_changing:
                     update_U_xy_array(
                         map_ws.x, map_ws.Nx,
@@ -419,7 +421,7 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
                         map_ws.uows, map_ws.unm_o_factor_ws
                     )
                     # update the Umm arrays
-                    c_outer_conj_product_2(map_ws.Nm, map_ws.Nx, map_ws.Um, map_ws.Um_, map_ws.Umm_)
+                    c_outer_conj_product_2(map_ws.Nm, map_ws.Ny, map_ws.Um, map_ws.Um_, map_ws.Umm_)
                     c_outer_conj_product_2(map_ws.Nm, map_ws.Nx, map_ws.Un, map_ws.Un_, map_ws.Unn_)
                     compute_map_scatter = True
 
@@ -434,8 +436,32 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
                         map_ws.tmp,
                         map_ws.K,
                     )
-                    #print(map_ws.K[0], map_ws.K[1], map_ws.K[2], self, info.from_port_idx, info.to_port_idx)
-                    map_ws.first = False
+                    #print("!!", map_ws.q_from.qx, map_ws.q_from.qy)
+                    #print("!!", map_ws.q_to.qx, map_ws.q_to.qy)
+                    # Nm = map_ws.Nm
+                    # for i in range(Nm):
+                    #     for j in range(Nm):
+                    #         for k in range(Nm):
+                    #             for l in range(Nm):
+                    #                 print(i,j,k,l,abs(map_ws.K[i*Nm*Nm*Nm + j*Nm*Nm + k*Nm + l]))
+                    #print(map_ws.K[m*Nm*Nm*Nm + a*Nm*Nm + n*Nm + b])
+                    # Nm = map_ws.Nm
+                    # print(map_ws.K[0*Nm*Nm*Nm + 0*Nm*Nm + 0*Nm + 0])
+                    # print(map_ws.K[0*Nm*Nm*Nm + 0*Nm*Nm + 0*Nm + 1]) #00->01
+                    # print(map_ws.K[0*Nm*Nm*Nm + 1*Nm*Nm + 0*Nm + 0]) #00->10
+                    # print("!!!!!")
+                    map_ws.first = False # mark that we've calculated this at least once
+                    # convert the 4D scattering coefficients into the modal matrix for filling
+                    c_scattering_coefficients_to_KnmMatrix(
+                        self.sim.model_data.homs_view,
+                        map_ws.Nm,
+                        map_ws.K,
+                        info.map_mtx
+                    )
+                    # print("!!@#")
+                    # for i, (n,m) in enumerate(self.sim.model_data.homs_view):
+                    #     for o, (a,b) in enumerate(self.sim.model_data.homs_view):
+                    #         print(n,m,a,b, info.map_mtx.ptr[o*info.map_mtx.size2 + i])
 
 
 
