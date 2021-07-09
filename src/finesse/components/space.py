@@ -33,15 +33,15 @@ LOGGER = logging.getLogger(__name__)
 @float_parameter(
     "gouy_x",
     "Gouy phase (x)",
-    validate="_check_gouy",
     units="Degrees",
+    validate="_check_gouy",
     setter="set_gouy_x",
 )
 @float_parameter(
     "gouy_y",
     "Gouy phase (y)",
-    validate="_check_gouy",
     units="Degrees",
+    validate="_check_gouy",
     setter="set_gouy_y",
 )
 class Space(Connector):
@@ -149,7 +149,7 @@ class Space(Connector):
         # changing a space length won't generate a signal
         self.dofs.h = DOFDefinition(None, self.h.i, 1)
 
-    def set_gouy(self, xy, value=0, is_user=True):
+    def set_gouy_xy(self, xy, value=0, is_user=True):
         """Sets the values for the gouy_x and gouy_y parameters of the space.
 
         If being set by the user, a user flag will be set.
@@ -184,11 +184,11 @@ class Space(Connector):
 
     @calltracker
     def set_gouy_x(self, gouy_x=0, is_user=True):
-        self.set_gouy("x", gouy_x, is_user)
+        self.set_gouy_xy("x", gouy_x, is_user)
 
     @calltracker
     def set_gouy_y(self, gouy_y=0, is_user=True):
-        self.set_gouy("y", gouy_y, is_user)
+        self.set_gouy_xy("y", gouy_y, is_user)
 
     @property
     def portA(self):
