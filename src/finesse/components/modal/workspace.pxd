@@ -80,5 +80,6 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
         Parameter beta_y = ?,
         double beta_y_factor = ?,
         Parameter alpha = ?,
-        Map apply_map = ?
+        Map apply_map = ?,
+        double map_phase_factor = ?,
     )

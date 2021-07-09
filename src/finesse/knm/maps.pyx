@@ -264,7 +264,9 @@ def scattering_coefficients_to_KnmMatrix(modes, K):
 @cython.boundscheck(False)
 @cython.wraparound(False)
 @cython.initializedcheck(False)
-cdef void c_scattering_coefficients_to_KnmMatrix(int[:,::1] modes, Py_ssize_t Nm, complex_t *K, DenseZMatrix *out) nogil:
+cdef void c_scattering_coefficients_to_KnmMatrix(
+        int[:,::1] modes, Py_ssize_t Nm, complex_t *K, DenseZMatrix *out
+    ) nogil:
     """Converts a 4-D scattering coefficient array into a 2D KnmMatrix object to be used
     in simulations.
 
@@ -299,7 +301,7 @@ cdef void c_scattering_coefficients_to_KnmMatrix(int[:,::1] modes, Py_ssize_t Nm
             out.ptr[o * out.size2 + i] = K[n + a + m + b]
 
 
-cdef set_knm_map_workspace(knm_map_workspace *ws, Map _map, double k):
+cdef set_knm_map_workspace(knm_map_workspace *ws, Map _map, double k, double phase_factor):
     """Set the knm map workspace to link to the Map object.
     Must call free_knm_map_workspace once finished to
     decrease reference count to _map.
@@ -316,7 +318,7 @@ cdef set_knm_map_workspace(knm_map_workspace *ws, Map _map, double k):
     ws.Nx = _map.x.size
     ws.Ny = _map.y.size
 
-    cdef np.ndarray z = _map.get_z(k, 1)
+    cdef np.ndarray z = _map.get_z(k, phase_factor)
     cdef complex_t[:, ::1] _z = z
     ws.z_obj = <PyObject*>z
     # keep reference so array memory doesn't get

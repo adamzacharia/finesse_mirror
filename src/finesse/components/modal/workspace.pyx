@@ -28,6 +28,7 @@ from finesse.cmatrix cimport SubCCSView
 from finesse.components.workspace cimport ConnectorWorkspace, FillFuncWrapper, NoiseInfo
 from finesse.components.general import NodeType, NoiseType
 from finesse.cymath.gaussbeam cimport c_transform_q
+from finesse.cymath.homs cimport unm_ws_recache_from_bp, unm_factor_store_recache
 from finesse.frequency cimport frequency_info_t
 from finesse.simulations.base cimport NodeBeamParam
 from finesse.knm.maps cimport set_knm_map_workspace, free_knm_map_workspace, init_knm_map_workspace, c_scattering_coefficients_to_KnmMatrix
@@ -147,7 +148,8 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
         Parameter beta_y = None,
         double beta_y_factor = 0,
         Parameter alpha = None,
-        Map apply_map = None
+        Map apply_map = None,
+        double map_phase_factor = 1,
     ):
         """Python facing method to set how Knm calculations should be handled for a
         particular connection. When the workspace is being created this should be called if modal
@@ -251,7 +253,7 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
             knm = getattr(self, f"K{coupling}")
             conn.map_mtx = &knm.mtx
             self.__knm_matrices.append(knm) # keep a reference so doesn't get cleaned up
-            set_knm_map_workspace(&conn.map_ws, apply_map, self.sim.model_data.k0)
+            set_knm_map_workspace(&conn.map_ws, apply_map, self.sim.model_data.k0, map_phase_factor)
 
 
     cdef initialise_knm_workspaces(KnmConnectorWorkspace self):
@@ -408,6 +410,15 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
                 map_ws = &info.map_ws
                 compute_map_scatter = False
                 if map_ws.first or map_ws.q_from.is_changing or map_ws.q_to.is_changing:
+                    # need to recalculate a bunch of cached terms if the q values
+                    # are changing
+                    if map_ws.q_from.is_changing:
+                        unm_ws_recache_from_bp(map_ws.uiws, &map_ws.q_from.qx, &map_ws.q_from.qy)
+                        unm_factor_store_recache(map_ws.unm_i_factor_ws, map_ws.uiws)
+                    if map_ws.q_to.is_changing:
+                        unm_ws_recache_from_bp(map_ws.uows, &map_ws.q_to.qx, &map_ws.q_to.qy)
+                        unm_factor_store_recache(map_ws.unm_o_factor_ws, map_ws.uows)
+                    # Then update the Un and Um arrays
                     update_U_xy_array(
                         map_ws.x, map_ws.Nx,
                         map_ws.y, map_ws.Ny,
@@ -420,13 +431,14 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
                         map_ws.Un_, map_ws.Um_, map_ws.Nm,
                         map_ws.uows, map_ws.unm_o_factor_ws
                     )
-                    # update the Umm arrays
+                    # update the outer products for all modes for Un and Um
                     c_outer_conj_product_2(map_ws.Nm, map_ws.Ny, map_ws.Um, map_ws.Um_, map_ws.Umm_)
                     c_outer_conj_product_2(map_ws.Nm, map_ws.Nx, map_ws.Un, map_ws.Un_, map_ws.Unn_)
                     compute_map_scatter = True
 
                 if map_ws.first or map_ws.map_is_changing or compute_map_scatter:
-                    # calculate new scattering coefficients
+                    # calculate new scattering coefficients using the optimised
+                    # method using BLAS functions
                     c_riemann_optimised(
                         map_ws.Nx, map_ws.Ny, map_ws.Nm,
                         map_ws.dx * map_ws.dy,
@@ -444,8 +456,8 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
                         map_ws.K,
                         info.map_mtx
                     )
-                    #print("!!", map_ws.q_from.qx, map_ws.q_from.qy)
-                    #print("!!", map_ws.q_to.qx, map_ws.q_to.qy)
+                    # print("!!", map_ws.q_from.qx, map_ws.q_from.qy)
+                    # print("!!", map_ws.q_to.qx, map_ws.q_to.qy)
                     # Nm = map_ws.Nm
                     # for i in range(Nm):
                     #     for j in range(Nm):
@@ -462,7 +474,6 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
                     # for i, (n,m) in enumerate(self.sim.model_data.homs_view):
                     #     for o, (a,b) in enumerate(self.sim.model_data.homs_view):
                     #         print(n,m,a,b, info.map_mtx.ptr[o*info.map_mtx.size2 + i])
-
 
 
     @cython.boundscheck(False)
