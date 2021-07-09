@@ -757,8 +757,7 @@ class RunLocksSolution(BaseSolution):
         self.iters = 0
         self.results = None
         self.lock_names = ()
-
-
+        
 class RunLocks(Action):
     def __init__(
         self, *locks, exception_on_fail=True, max_iterations=10000, name="run locks"
@@ -788,7 +787,7 @@ class RunLocks(Action):
         dws = tuple(
             next(
                 filter(lambda x: x.oinfo.name == lock.error_signal.name, out_wss,),
-                None,
+                None,l
             )
             for lock in locks
         )
@@ -840,18 +839,19 @@ class RunLocks(Action):
                     model.elements[name].feedback.full_name
                 )
 
-class RunLocksNewton(Action):
-    
-    """An action that uses Newton's method to iteratively
-    move the system to lock.
+
+class RunLocksAdvanced(Action):
+    """An action that iteratively moves the system to lock.
      
 
     Parameters
     ----------
     *locks : list, optional
         A list of locks to use in each RunLocks step.
-        Acts like *locks parameter in RunLocks:
-        if not provided, all locks in model are used.
+        If not provided, all locks in model are used.
+    
+    method : str, either "newton" or "original"
+        Which method to use in the locking iterations.
         
     optimize_phase : boolean
         When true, optimize readout demodulation phases
@@ -859,12 +859,25 @@ class RunLocksNewton(Action):
         prior to running locks.
     
     d_dof_phase : float
+        Step size to use when optimizing the demodulation
+        phase for each error signal/DOF pair.
+        
+    set_gains : boolean
+        Only applies if method is "original". When true,
+        sets the gains for each error signal/DOF pair.
+        
+    d_dof_gain : float
         Step size to use when calculating the gain
-        for each error signal/DOF pair.
+        for every pair of error signals and DOFs.
 
     exception_on_fail : boolean
         When true, raise exception if maximum iterations
         are surpassed.
+        
+    no_warning : boolean
+        When true, don't even raise a warning if maximum
+        iterations are reached. Recommended to be false
+        unless repeatedly testing locking.
     
     max_iterations : int
         The aximum number of locking steps in each execution
@@ -872,23 +885,29 @@ class RunLocksNewton(Action):
         
     display_progress : boolean
         When true, displays the status of the error signals
-        during locking iterations.
+        during locking iterations. Applies only if method is
+        "newton".
 
     name : str
         Name of the action.
     """
-    
     def __init__(
-        self, *locks, exception_on_fail=True, max_iterations=10000, 
-        display_progress=True, optimize_phase=True, d_dof_phase=1e-9,
-        name="run locks newton"):
+        self, *locks, exception_on_fail=True, no_warning=False,
+        max_iterations=10000, method="newton", display_progress=True,
+        optimize_phase=True, set_gains=True, d_dof_phase=1e-9, d_dof_gain=1e-9,
+        name="run locks"
+    ):
         super().__init__(name)
         self.locks = tuple((l if isinstance(l, str) else l.name) for l in locks)
         self.max_iterations = max_iterations
         self.exception_on_fail = exception_on_fail
+        self.no_warning = no_warning
+        self.method = method
         self.display_progress = display_progress
         self.optimize_phase = optimize_phase
+        self.set_gains = set_gains
         self.d_dof_phase = d_dof_phase
+        self.d_dof_gain = d_dof_gain
 
     def _do(self, state):
         if state.sim is None:
@@ -899,11 +918,9 @@ class RunLocksNewton(Action):
         recompute = True
 
         if len(self.locks) == 0:
-            locks = tuple(lck for lck in state.model.locks if not lck.disabled)
+            locks = state.model.locks
         else:
-            locks = tuple(state.model.elements[name] for name in self.locks
-                          if not state.model.elements[name].disabled)
-            
+            locks = tuple(state.model.elements[name] for name in self.locks)
 
         out_wss = set(  # workspaces can be in both lists
             (*state.sim.readout_workspaces, *state.sim.detector_workspaces)
@@ -925,12 +942,12 @@ class RunLocksNewton(Action):
         sol.iters = -1
         sol.results = np.zeros((len(locks), 2, self.max_iterations + 1))
         sol.lock_names = tuple(lock.name for lock in locks)
-        
+
         err_sigs = [lck.error_signal for lck in locks]
         err_sig_names = [sig.name for sig in err_sigs]
         readout_names = [sig.readout.name for sig in err_sigs]
         lock_dof_names = [lck.feedback.component.name for lck in locks]
-        t0 = time.time()
+        
         # Optimize phases.
         if self.optimize_phase:
             readout_names_I = [[lock_dof_names[i], readout_names[i]]
@@ -941,79 +958,99 @@ class RunLocksNewton(Action):
                 lck_rd_pairs.extend(i)
             state.apply(OptimiseRFReadoutPhaseDC(*lck_rd_pairs,
                                                  d_dof=self.d_dof_phase))
-        t1 = time.time()
         
-        # Evaluate the Jacobian matrix, a.k.a. the inverse of the gain matrix.
-        # With the assumption that we stay in the linear region for all 
-        # DOFs/readouts, we evaluate the Jacobian only once, but use it in
-        # all iterations.
-        full_matrix = state.apply(SensingMatrixDC(lock_dof_names, readout_names, d_dof=1e-6))
-        gain_matrix = np.zeros((N,N))
-        for dof_idx, dof in enumerate(lock_dof_names):
-            for rd_idx, rd in enumerate(readout_names):
-                err_sig = err_sig_names[rd_idx]
-                val = full_matrix.out[dof_idx, rd_idx]
-                if "_Q" in err_sig:
-                    gain = val.imag
-                else:
-                    gain = val.real
-                gain_matrix[rd_idx, dof_idx] = gain
-        jacobian_inv = np.linalg.inv(gain_matrix)
-        t2 = time.time()
-        
-        if self.display_progress:
-            GREEN = '\033[92m'
-            RED = '\033[91m'
-            BOLD = '\033[1m'
-            END = '\033[0m'
-            print("Error Signal Residuals at Each Iteration (W):")
-            print(format("", "23s"), end="")
-            for lck in locks:
-                lck_name = lck.name
-                print(format(lck_name,"^15s"), end="")
-            print("\n" + format("", "23s"), end="")
-            for idx in range(len(locks)):
-                print(format(readout_names[idx],"^15s"), end="")
-            
-        while recompute and sol.iters < self.max_iterations:
-            sol.iters += 1
+        # Locking algorithm with Newton's method
+        if self.method == "newton":
+            # Evaluate the Jacobian matrix, a.k.a. the inverse of the gain matrix.
+            # With the assumption that we stay in the linear region for all 
+            # DOFs/readouts, we evaluate the Jacobian only once, but use it in
+            # all iterations.
+            full_matrix = state.apply(SensingMatrixDC(lock_dof_names, readout_names, d_dof=1e-6))
+            gain_matrix = np.zeros((N,N))
+            for dof_idx, dof in enumerate(lock_dof_names):
+                for rd_idx, rd in enumerate(readout_names):
+                    err_sig = err_sig_names[rd_idx]
+                    val = full_matrix.out[dof_idx, rd_idx]
+                    if "_Q" in err_sig:
+                        gain = val.imag
+                    else:
+                        gain = val.real
+                    gain_matrix[rd_idx, dof_idx] = gain
+            jacobian_inv = np.linalg.inv(gain_matrix)
+
+            if self.display_progress:
+                GREEN = '\033[92m'
+                RED = '\033[91m'
+                BOLD = '\033[1m'
+                END = '\033[0m'
+                print("Error Signal Residuals at Each Iteration (W):")
+                print(format("", "23s"), end="")
+                for lck in locks:
+                    lck_name = lck.name
+                    print(format(lck_name,"^15s"), end="")
+                print("\n" + format("", "23s"), end="")
+                for idx in range(len(locks)):
+                    print(format(readout_names[idx],"^15s"), end="")
+
+            while recompute and sol.iters < self.max_iterations:
+                sol.iters += 1
+                if self.display_progress:
+                    print()
+                    print(format("Iteration Number ", "<20s")
+                          + format(sol.iters, "<3d"), end="")
+                state.sim.run_carrier()
+                recompute = False
+
+                acc_vect = [lck.accuracy for lck in locks]
+                err_vect = [dws[i].get_output() - locks[i].offset for i in range(N)]
+                feedback_vect = -1*np.matmul(jacobian_inv, err_vect)
+                for i in range(N):
+                    acc = acc_vect[i]
+                    res = err_vect[i]
+                    feedback = feedback_vect[i]
+                    sol.results[i, 0, sol.iters] = res
+                    locks[i].feedback.value += feedback
+                    sol.results[i, 1, sol.iters] = feedback
+                    if not (abs(res) < acc):
+                        # We'll need to recompute the carrier sim
+                        recompute = True                    
+                    if self.display_progress:
+                        str_color = GREEN if abs(res) < acc else RED
+                        print(str_color + format(err_vect[i],"^ 15.2e") + END, end="")
+
             if self.display_progress:
                 print()
-                print(format("Iteration Number ", "<20s")
-                      + format(sol.iters, "<3d"), end="")
-            state.sim.run_carrier()
-            recompute = False
-            
-            acc_vect = [lck.accuracy for lck in locks]
-            err_vect = [dws[i].get_output() - locks[i].offset for i in range(N)]
-            feedback_vect = -1*np.matmul(jacobian_inv, err_vect)
-            for i in range(N):
-                acc = acc_vect[i]
-                res = err_vect[i]
-                feedback = feedback_vect[i]
-                sol.results[i, 0, sol.iters] = res
-                locks[i].feedback.value += feedback
-                sol.results[i, 1, sol.iters] = feedback
-                if not (abs(res) < acc):
-                    # We'll need to recompute the carrier sim
-                    recompute = True                    
-                if self.display_progress:
-                    str_color = GREEN if abs(res) < acc else RED
-                    print(str_color + format(err_vect[i],"^ 15.2e") + END, end="")
+        # Locking algorithm with original method   
+        elif self.method == "original":
+            if self.set_gains:
+                state.apply(SetLockGains())
         
-        if self.display_progress:
-            print()
+            while recompute and sol.iters < self.max_iterations:
+                sol.iters += 1
+                state.sim.run_carrier()
+                recompute = False
+                for i in range(N):
+                    if not locks[i].disabled:
+                        acc = locks[i].accuracy
+                        res = dws[i].get_output() - locks[i].offset
+                        sol.results[i, 0, sol.iters] = res
+                        if not (-acc <= res <= acc):
+                            # We'll need to recompute the carrier sim
+                            recompute = True
+                            feedback = locks[i].gain * res
+                            locks[i].feedback.value += feedback
+                            sol.results[i, 1, sol.iters] = feedback
+        else:
+            raise Exception("Locks failed: invalid method provided")
+            
         if recompute is True:
             if self.exception_on_fail:
                 raise Exception("Locks failed: max iterations reached")
             else:
-                LOGGER.warning("Locks failed")
+                if not self.no_warning:
+                    LOGGER.warning("Locks failed")
                 for lock, value in zip(locks, initial_parameters):
                     lock.feedback.value = value
-        t3 = time.time()
-#         print("Time to optimize phases:", (t1-t0))
-#         print("Time to find Jacobian:", (t2-t1))
-#         print("Time to iterate:", (t3-t2))
         return sol
 
     def _requests(self, model, memo, first=True):
@@ -1035,7 +1072,7 @@ class RunLocksNewton(Action):
                 if '_DC' not in rd_name:
                     memo["changing_parameters"].append(
                         model.elements[name].error_signal.readout.name + ".phase")
-                    
+
 class DragLocks(Action):
     """An action that incrementally changes model parameter values,
     reaching lock at each step, until lock is reached at the
@@ -1064,6 +1101,9 @@ class DragLocks(Action):
     num_steps : int
         The number of locking steps that will be taken from
         the initial to the final parameter values.
+        
+    method : str, either "newton" or "original"
+        The method to use in each locking step.
     
     exception_on_fail : boolean
         When true, raise exception if maximum iterations
@@ -1082,8 +1122,8 @@ class DragLocks(Action):
     """
         
     def __init__(
-        self, *locks, parameters, stop_points, num_steps = 10,
-        exception_on_fail=True, max_iterations=1000, 
+        self, *locks, parameters, stop_points, num_steps=10,
+        exception_on_fail=True, max_iterations=1000, method="newton",
         display_progress=False, relative=False,
         name="drag locks"
     ):
@@ -1096,6 +1136,7 @@ class DragLocks(Action):
         self.relative = relative
         self.num_steps = num_steps
         self.max_iterations = max_iterations
+        self.method = method
         self.exception_on_fail = exception_on_fail
         self.display_progress = display_progress
         
@@ -1116,9 +1157,10 @@ class DragLocks(Action):
             for p_ind, param_val in enumerate(step_val):
                 state.apply(Change({self.parameters[p_ind]: param_val}))
             # Run locks at this step.
-            sol = state.apply(RunLocksNewton(exception_on_fail=self.exception_on_fail,
-                                             max_iterations=self.max_iterations,
-                                             display_progress=self.display_progress))
+            sol = state.apply(RunLocks(exception_on_fail=self.exception_on_fail,
+                                       max_iterations=self.max_iterations,
+                                       display_progress=self.display_progress,
+                                       method=self.method))
             # Occasionally print status of locking steps.
             if step_ind in print_steps or step_ind == 0:
                 step_val_str = "["
