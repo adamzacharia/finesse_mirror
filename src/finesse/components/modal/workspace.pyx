@@ -436,6 +436,14 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
                         map_ws.tmp,
                         map_ws.K,
                     )
+                    map_ws.first = False # mark that we've calculated this at least once
+                    # convert the 4D scattering coefficients into the modal matrix for filling
+                    c_scattering_coefficients_to_KnmMatrix(
+                        self.sim.model_data.homs_view,
+                        map_ws.Nm,
+                        map_ws.K,
+                        info.map_mtx
+                    )
                     #print("!!", map_ws.q_from.qx, map_ws.q_from.qy)
                     #print("!!", map_ws.q_to.qx, map_ws.q_to.qy)
                     # Nm = map_ws.Nm
@@ -450,14 +458,6 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
                     # print(map_ws.K[0*Nm*Nm*Nm + 0*Nm*Nm + 0*Nm + 1]) #00->01
                     # print(map_ws.K[0*Nm*Nm*Nm + 1*Nm*Nm + 0*Nm + 0]) #00->10
                     # print("!!!!!")
-                    map_ws.first = False # mark that we've calculated this at least once
-                    # convert the 4D scattering coefficients into the modal matrix for filling
-                    c_scattering_coefficients_to_KnmMatrix(
-                        self.sim.model_data.homs_view,
-                        map_ws.Nm,
-                        map_ws.K,
-                        info.map_mtx
-                    )
                     # print("!!@#")
                     # for i, (n,m) in enumerate(self.sim.model_data.homs_view):
                     #     for o, (a,b) in enumerate(self.sim.model_data.homs_view):
