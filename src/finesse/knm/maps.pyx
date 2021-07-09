@@ -66,7 +66,7 @@ cdef class Map:
     def get_z(self, double k, double phase_factor):
         cdef np.ndarray z = np.empty((self.y.size, self.x.size), dtype=complex)
         np.exp(1j * k * phase_factor * np.asarray(self.displacement), out=z)
-        #np.product(self.amplitude, z, out=z)
+        z *= np.asarray(self.amplitude)
         return z
 
 
