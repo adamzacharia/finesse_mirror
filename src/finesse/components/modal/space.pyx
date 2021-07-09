@@ -69,8 +69,8 @@ cdef class SpaceSignalConnections(SpaceOpticalConnections):
 
 cdef class SpaceValues(BaseCValues):
     def __init__(self):
-        cdef ptr_tuple_4 ptr = (&self.L, &self.nr, &self.gouy_x, &self.gouy_y)
-        cdef tuple params = ("L","nr","gouy_x","gouy_y")
+        cdef ptr_tuple_4 ptr = (&self.L, &self.nr, &self.user_gouy_x, &self.user_gouy_y)
+        cdef tuple params = ("L","nr","user_gouy_x","user_gouy_y") #
         self.setup(params, sizeof(ptr), <double**>&ptr)
 
 
@@ -187,14 +187,18 @@ cdef object c_space_carrier_fill(ConnectorWorkspace cws):
         double phi
         complex_t factor
 
-        double gouy_x = radians(ws.sv.gouy_x)
-        double gouy_y = radians(ws.sv.gouy_y)
+        double gouy_x
+        double gouy_y
 
         Py_ssize_t field_idx, size
         int n, m, i
         double ni, mi, gouy
         frequency_info_t *frequencies
         frequency_info_t *freq
+
+    # use user gouy phase if set
+    gouy_x = radians(ws.sv.user_gouy_x if ws.use_user_gouy_x else ws.sv._gouy_x)
+    gouy_y = radians(ws.sv.user_gouy_y if ws.use_user_gouy_y else ws.sv._gouy_y)
 
     frequencies = ws.sim.carrier.optical_frequencies.frequency_info
     size = ws.sim.carrier.optical_frequencies.size
@@ -266,13 +270,17 @@ cdef object c_space_signal_fill(ConnectorWorkspace cws):
         double phi
         complex_t factor
 
-        double gouy_x = radians(ws.sv.gouy_x)
-        double gouy_y = radians(ws.sv.gouy_y)
+        double gouy_x
+        double gouy_y
 
         Py_ssize_t field_idx, size
         int n, m, i
         double ni, mi, gouy
         frequency_info_t *frequencies
+
+    # use user gouy phase if set
+    gouy_x = radians(ws.sv.user_gouy_x if ws.use_user_gouy_x else ws.sv._gouy_x)
+    gouy_y = radians(ws.sv.user_gouy_y if ws.use_user_gouy_y else ws.sv._gouy_y)
 
     frequencies = ws.sim.signal.optical_frequencies.frequency_info
     size = ws.sim.signal.optical_frequencies.size
@@ -503,12 +511,17 @@ cdef int c_set_gouy_phase(ConnectorWorkspace cws) except -1:
             )
         )
 
-    ws.owner.gouy_x = degrees(
+    # set workspace values
+    ws.sv._gouy_x = degrees(
         fabs(bp_gouy(&q_p2i.qx) - bp_gouy(&q_p1o.qx))
     )
-    ws.owner.gouy_y = degrees(
+    ws.sv._gouy_y = degrees(
         fabs(bp_gouy(&q_p2i.qy) - bp_gouy(&q_p1o.qy))
     )
+
+    # update model values
+    ws.owner._gouy_x = ws.sv._gouy_x
+    ws.owner._gouy_y = ws.sv._gouy_y
 
     return 0
 

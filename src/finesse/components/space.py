@@ -151,19 +151,19 @@ class Space(Connector):
         else:
             return self._gouy_y
 
-    @gouy_x.setter
-    def gouy_x(self, value):
-        if value is not None:
-            self.user_gouy_x = value
+    # @gouy_x.setter
+    # def gouy_x(self, value):
+    #     if value is not None:
+    #         self.user_gouy_x = value
 
-        self._gouy_x = value
+    #     self._gouy_x = value
 
-    @gouy_y.setter
-    def gouy_y(self, value):
-        if value is not None:
-            self.user_gouy_y = value
+    # @gouy_y.setter
+    # def gouy_y(self, value):
+    #     if value is not None:
+    #         self.user_gouy_y = value
 
-        self._gouy_y = value
+    #     self._gouy_y = value
 
     @property
     def portA(self):
@@ -235,6 +235,11 @@ class Space(Connector):
         carrier_refill |= sim.trace_forest.contains_space(self)
 
         ws = SpaceWorkspace(self, sim)
+
+        # use user gouy if it is defined
+        ws.use_user_gouy_x = self.user_gouy_x is not None
+        ws.use_user_gouy_y = self.user_gouy_y is not None
+
         ws.set_gouy_function(space_set_gouy)
         # Set the fill function for this simulation
         ws.carrier.add_fill_function(space_carrier_fill, carrier_refill)
