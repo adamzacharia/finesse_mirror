@@ -4,6 +4,7 @@ import logging
 import numpy as np
 import types
 from ..parameter import float_parameter
+from ..utilities.misc import calltracker
 from ..exceptions import ContextualTypeError, ContextualValueError
 from ..components.general import (
     Connector,
@@ -29,8 +30,20 @@ LOGGER = logging.getLogger(__name__)
     is_geometric=True,
     changeable_during_simulation=False,
 )
-@float_parameter("user_gouy_x", "Gouy phase (x)", units="Degrees")
-@float_parameter("user_gouy_y", "Gouy phase (y)", units="Degrees")
+@float_parameter(
+    "gouy_x",
+    "Gouy phase (x)",
+    validate="_check_gouy",
+    units="Degrees",
+    setter="set_gouy_x",
+)
+@float_parameter(
+    "gouy_y",
+    "Gouy phase (y)",
+    validate="_check_gouy",
+    units="Degrees",
+    setter="set_gouy_y",
+)
 class Space(Connector):
     """Represents a space between two components in the interferometer configuration,
     with a given length and index of refraction.
@@ -49,17 +62,16 @@ class Space(Connector):
 
     nr : float, optional
         Index of refraction of newly created :class:`.Space` instance; defaults to 1.0.
+
+    gouy_x : float, optional
+        Gouy phase (x) of newly created :class:`.Space` instance; default to 0.
+
+    gouy_y : float, optional
+        Gouy phase (y) of newly created :class:`.Space` instance; default to 0.
     """
 
     def __init__(
-        self,
-        name,
-        portA=None,
-        portB=None,
-        L=0,
-        nr=1.0,
-        user_gouy_x=None,
-        user_gouy_y=None,
+        self, name, portA=None, portB=None, L=0, nr=1.0, gouy_x=0, gouy_y=0,
     ):
         if (portA is None) != (portB is None):
             LOGGER.warning(
@@ -100,16 +112,16 @@ class Space(Connector):
         self._namespace = ".spaces"
         self.L = L
         self.nr = nr
+        self.gouy_x = gouy_x
+        self.gouy_y = gouy_y
 
-        # ---------------------------------
-        # hold user-defined values
-        self.user_gouy_x = user_gouy_x
-        self.user_gouy_y = user_gouy_y
+        self.computed_gouy_x = None
+        self.computed_gouy_y = None
 
-        # ensure defaults are set if not set by user
-        self._gouy_x = self.user_gouy_x if self.user_gouy_x is not None else 0
-        self._gouy_y = self.user_gouy_y if self.user_gouy_y is not None else 0
-        # ---------------------------------
+        # set user flag if value was provided
+        # flag tells setter to ignore non-user values
+        self.use_user_gouy_x = gouy_x > 0
+        self.use_user_gouy_y = gouy_y > 0
 
         self.gouy_x.is_tunable = True
         self.gouy_y.is_tunable = True
@@ -137,33 +149,46 @@ class Space(Connector):
         # changing a space length won't generate a signal
         self.dofs.h = DOFDefinition(None, self.h.i, 1)
 
-    @property
-    def gouy_x(self):
-        if self.user_gouy_x is not None:
-            return self.user_gouy_x
+    def set_gouy(self, xy, value=0, is_user=True):
+        """Sets the values for the gouy_x and gouy_y parameters of the space.
+
+        If being set by the user, a user flag will be set.
+
+        If the user flag is set, only the user can update the gouy values. All other requests will be ignored until the user flag is unset.
+        """
+
+        computed_gouy = getattr(self, f"computed_gouy_{xy}")
+        use_user_gouy = getattr(self, f"use_user_gouy_{xy}")
+
+        # set flag if called by user
+        if is_user:
+            # is user
+            # unset flag only if user sets value to `None`
+            if value is None:
+                # unset flag and revert to computed gouy phase
+                setattr(self, f"use_user_gouy_{xy}", False)
+                setattr(self, f"gouy_{xy}", computed_gouy)
+            else:
+                # set the flag and save the value!
+                setattr(self, f"use_user_gouy_{xy}", True)
+                setattr(self, f"gouy_{xy}", value)
         else:
-            return self._gouy_x
+            # is not user
+            # only set value if no flag is set
+            if not use_user_gouy:
+                setattr(self, f"gouy_{xy}", value)
 
-    @property
-    def gouy_y(self):
-        if self.user_gouy_y is not None:
-            return self.user_gouy_y
-        else:
-            return self._gouy_y
+            # to avoid having to run again if unset
+            # always have record of the computed value
+            setattr(self, f"computed_gouy_{xy}", value)
 
-    @gouy_x.setter
-    def gouy_x(self, value):
-        if value is not None:
-            self.user_gouy_x = value
+    @calltracker
+    def set_gouy_x(self, gouy_x=0, is_user=True):
+        self.set_gouy("x", gouy_x, is_user)
 
-        self._gouy_x = value
-
-    @gouy_y.setter
-    def gouy_y(self, value):
-        if value is not None:
-            self.user_gouy_y = value
-
-        self._gouy_y = value
+    @calltracker
+    def set_gouy_y(self, gouy_y=0, is_user=True):
+        self.set_gouy("y", gouy_y, is_user)
 
     @property
     def portA(self):
@@ -278,6 +303,12 @@ class Space(Connector):
     def _check_nr(self, value):
         if value < 1:
             raise ValueError("Index of refraction must be >= 1")
+
+        return value
+
+    def _check_gouy(self, value):
+        if value < 0:
+            raise ValueError("Gouy phase of a space must not be negative.")
 
         return value
 

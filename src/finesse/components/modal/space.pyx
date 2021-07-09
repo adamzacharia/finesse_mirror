@@ -503,12 +503,12 @@ cdef int c_set_gouy_phase(ConnectorWorkspace cws) except -1:
             )
         )
 
-    ws.owner.gouy_x = degrees(
+    ws.owner.set_gouy_x(degrees(
         fabs(bp_gouy(&q_p2i.qx) - bp_gouy(&q_p1o.qx))
-    )
-    ws.owner.gouy_y = degrees(
+    ), False)
+    ws.owner.set_gouy_y(degrees(
         fabs(bp_gouy(&q_p2i.qy) - bp_gouy(&q_p1o.qy))
-    )
+    ), False)
 
     return 0
 
