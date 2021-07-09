@@ -147,11 +147,11 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
         Parameter beta_y = None,
         double beta_y_factor = 0,
         Parameter alpha = None,
-        Map apply_map = None
         Parameter dx = None,
         double dx_factor = 0,
         Parameter dy = None,
         double dy_factor = 0,
+        Map apply_map = None,
     ):
         """Python facing method to set how Knm calculations should be handled for a
         particular connection. When the workspace is being created this should be called if modal
@@ -175,10 +175,17 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
             misalignment
 
         beta_x_factor, beta_y_factor : double
-            Scaling factor for misalignment parameters
+            Scaling factors for tilt misalignment parameters
 
         alpha : Parameter
             Macroscopic angle of incidence parameter for the element
+
+        dx, dy : Parameter
+            Parameter objects that reference a tangential (dx) and sagittal (dy)
+            lateral shift.
+
+        dx_factor, dy_factor : double
+            Scaling factors for lateral shift misalignment parameters
 
         apply_map : Map
             When set this will apply the map object to this connection

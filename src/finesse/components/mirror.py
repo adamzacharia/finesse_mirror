@@ -426,11 +426,11 @@ class Mirror(Surface):
                     beta_x_factor=2,
                     beta_y=self.ybeta,
                     beta_y_factor=-2,
-                    apply_map=self.reflection_map,
                     dx=self.dx,
                     dx_factor=-1,
                     dy=self.dy,
                     dy_factor=-1,
+                    apply_map=self.reflection_map,
                 )
                 ws.set_knm_info(
                     "P2i_P2o",
@@ -443,11 +443,11 @@ class Mirror(Surface):
                     beta_x_factor=2,
                     beta_y=self.ybeta,
                     beta_y_factor=2,
-                    apply_map=self.reflection_map,
                     dx=self.dx,
                     dx_factor=1,
                     dy=self.dy,
                     dy_factor=-1,
+                    apply_map=self.reflection_map,
                 )
                 ws.set_knm_info(
                     "P1i_P2o",
@@ -460,11 +460,11 @@ class Mirror(Surface):
                     beta_x_factor=-(1 - ws.nr1 / ws.nr2),
                     beta_y=self.ybeta,
                     beta_y_factor=(1 - ws.nr1 / ws.nr2),
-                    apply_map=self.transmission_map,
                     dx=self.dx,
                     dx_factor=1,
                     dy=self.dy,
                     dy_factor=-1,
+                    apply_map=self.transmission_map,
                 )
                 ws.set_knm_info(
                     "P2i_P1o",
@@ -477,11 +477,11 @@ class Mirror(Surface):
                     beta_x_factor=-(1 - ws.nr2 / ws.nr1),
                     beta_y=self.ybeta,
                     beta_y_factor=-(1 - ws.nr2 / ws.nr1),
-                    apply_map=self.transmission_map,
                     dx=self.dx,
                     dx_factor=-1,
                     dy=self.dy,
                     dy_factor=-1,
+                    apply_map=self.transmission_map,
                 )
 
             if sim.signal:
