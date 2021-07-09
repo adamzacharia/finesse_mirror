@@ -787,7 +787,7 @@ class RunLocks(Action):
         dws = tuple(
             next(
                 filter(lambda x: x.oinfo.name == lock.error_signal.name, out_wss,),
-                None,l
+                None,
             )
             for lock in locks
         )
