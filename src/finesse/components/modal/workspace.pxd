@@ -13,6 +13,7 @@ cdef struct KnmInfo:
     int from_port_idx
     int to_port_idx
     bint is_transmission
+    DenseZMatrix *knm_mtx # where final Knm calculations is stored for this connection
     # Refractive indices of adjacent spaces
     double nr_from
     double nr_to

@@ -94,7 +94,11 @@ def compute_bayerhelms_coeff(
 
     cdef complex_t coeff = k_nmnm(&kws_x, &kws_y, n1, m1, n2, m2)
     if reverse_gouy:
-        coeff = rev_gouy(&kws_x, &kws_y, coeff, n1, m1, n2, m2)
+        coeff = rev_gouy(
+            kws_x.gouy1, kws_y.gouy1,
+            kws_x.gouy2, kws_y.gouy2,
+            coeff, n1, m1, n2, m2
+        )
 
     knm_bh_ws_free(&kws_x)
     knm_bh_ws_free(&kws_y)
@@ -178,7 +182,12 @@ def make_bayerhelms_matrix(
 
     compute_knm_matrix_bh(&kws_x, &kws_y, modes_view, kmat.data_view, parallel)
     if reverse_gouy:
-        reverse_gouy_phases(&kws_x, &kws_y, kmat.data_view, modes_view, kmat.data_view)
+        reverse_gouy_phases(
+            kws_x.gouy1, kws_y.gouy1,
+            kws_x.gouy2, kws_y.gouy2,
+            kmat.data_view, modes_view,
+            kmat.data_view
+        )
 
     knm_bh_ws_free(&kws_x)
     knm_bh_ws_free(&kws_y)
@@ -384,7 +393,11 @@ cdef void fast_compute_refl_knm_matrix_bh(
             # Compute the coefficent per BH
             coeff = k_nmnm(kws_x, kws_y, n1, m1, n2, m2)
             # Reverse the Gouy phase in-place
-            coeff_rg = rev_gouy(kws_x, kws_y, coeff, n1, m1, n2, m2)
+            coeff_rg = rev_gouy(
+                kws_x.gouy1, kws_y.gouy1,
+                kws_x.gouy2, kws_y.gouy2,
+                coeff, n1, m1, n2, m2
+            )
             # Flip sign of odd-order tangential modes
             coeff_y_refl = msign(n2) * coeff_rg
 
@@ -421,7 +434,11 @@ cdef void fast_compute_trns_knm_matrix_bh(
             # Compute the coefficent per BH
             coeff = k_nmnm(kws_x, kws_y, n1, m1, n2, m2)
             # Reverse the Gouy phase in-place
-            coeff_rg = rev_gouy(kws_x, kws_y, coeff, n1, m1, n2, m2)
+            coeff_rg = rev_gouy(
+                kws_x.gouy1, kws_y.gouy1,
+                kws_x.gouy2, kws_y.gouy2,
+                coeff, n1, m1, n2, m2
+            )
 
             out[j*Nhoms + i] = coeff_rg
 
@@ -449,7 +466,13 @@ cdef void fast_compute_refl_knm_matrix_bh__k00_zeroed(
         complex_t coeff, coeff_rg, coeff_rotate, coeff_y_refl
 
         complex_t k00 = k_nmnm(kws_x, kws_y, 0, 0, 0, 0)
-        double phase_k00 = carg(rev_gouy(kws_x, kws_y, k00, 0, 0, 0, 0))
+        double phase_k00 = carg(
+            rev_gouy(
+                kws_x.gouy1, kws_y.gouy1,
+                kws_x.gouy2, kws_y.gouy2,
+                k00, 0, 0, 0, 0
+            )
+        )
         double cph = cos(phase_k00)
         double sph = -sin(phase_k00)
 
@@ -463,7 +486,11 @@ cdef void fast_compute_refl_knm_matrix_bh__k00_zeroed(
             # Compute the coefficent per BH
             coeff = k_nmnm(kws_x, kws_y, n1, m1, n2, m2)
             # Reverse the Gouy phase in-place
-            coeff_rg = rev_gouy(kws_x, kws_y, coeff, n1, m1, n2, m2)
+            coeff_rg = rev_gouy(
+                kws_x.gouy1, kws_y.gouy1,
+                kws_x.gouy2, kws_y.gouy2,
+                coeff, n1, m1, n2, m2
+            )
             # Rotate the coefficient by the negative phase of k0000
             coeff_rotate = crotate2(coeff_rg, cph, sph)
             # Flip sign of odd-order tangential modes
@@ -494,7 +521,13 @@ cdef void fast_compute_trns_knm_matrix_bh__k00_zeroed(
         complex_t coeff, coeff_rg, coeff_rotate
 
         complex_t k00 = k_nmnm(kws_x, kws_y, 0, 0, 0, 0)
-        double phase_k00 = carg(rev_gouy(kws_x, kws_y, k00, 0, 0, 0, 0))
+        double phase_k00 = carg(
+            rev_gouy(
+                kws_x.gouy1, kws_y.gouy1,
+                kws_x.gouy2, kws_y.gouy2,
+                k00, 0, 0, 0, 0
+            )
+        )
         double cph = cos(phase_k00)
         double sph = -sin(phase_k00)
 
@@ -508,7 +541,11 @@ cdef void fast_compute_trns_knm_matrix_bh__k00_zeroed(
             # Compute the coefficent per BH
             coeff = k_nmnm(kws_x, kws_y, n1, m1, n2, m2)
             # Reverse the Gouy phase in-place
-            coeff_rg = rev_gouy(kws_x, kws_y, coeff, n1, m1, n2, m2)
+            coeff_rg = rev_gouy(
+                kws_x.gouy1, kws_y.gouy1,
+                kws_x.gouy2, kws_y.gouy2,
+                coeff, n1, m1, n2, m2
+            )
             # Rotate the coefficient by the negative phase of k0000
             coeff_rotate = crotate2(coeff_rg, cph, sph)
 
@@ -599,7 +636,8 @@ cdef void flip_odd_horizontal(
 
 
 cdef void reverse_gouy_phases(
-    const knm_bh_workspace* kws_x, const knm_bh_workspace* kws_y,
+    double x_gouy1, double y_gouy1,
+    double x_gouy2, double y_gouy2,
     const complex_t[:, ::1] knm_mat,
     const int[:, ::1] homs,
     complex_t[:, ::1] out
@@ -626,21 +664,25 @@ cdef void reverse_gouy_phases(
             m2 = homs[j][1]
 
             out[j][i] = rev_gouy(
-                kws_x, kws_y,
+                x_gouy1, y_gouy1,
+                x_gouy2, y_gouy2,
                 knm_mat[j][i],
                 n1, m1, n2, m2,
             )
 
 cdef complex_t rev_gouy(
-    const knm_bh_workspace* kws_x, const knm_bh_workspace* kws_y,
+    double x_gouy1,
+    double y_gouy1,
+    double x_gouy2,
+    double y_gouy2,
     complex_t k,
     int n1, int m1, int n2, int m2,
 ) nogil:
     cdef:
         double phase1, phase2
 
-    phase1 = (n1 + 0.5) * kws_x.gouy1 + (m1 + 0.5) * kws_y.gouy1
-    phase2 = (n2 + 0.5) * kws_x.gouy2 + (m2 + 0.5) * kws_y.gouy2
+    phase1 = (n1 + 0.5) * x_gouy1 + (m1 + 0.5) * y_gouy1
+    phase2 = (n2 + 0.5) * x_gouy2 + (m2 + 0.5) * y_gouy2
 
     return crotate(k, phase2 - phase1)
 

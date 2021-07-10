@@ -382,8 +382,8 @@ cdef init_knm_map_workspace(knm_map_workspace *ws, int Nm, NodeBeamParam *q_from
     unm_ws_recache_from_bp(ws.uiws, &ws.q_from.qx, &ws.q_from.qy)
     unm_ws_recache_from_bp(ws.uows, &ws.q_to.qx, &ws.q_to.qy)
 
-    unm_factor_store_init(ws.unm_i_factor_ws, ws.uiws, Nm, Nm)
-    unm_factor_store_init(ws.unm_o_factor_ws, ws.uows, Nm, Nm)
+    unm_factor_store_init(ws.unm_i_factor_ws, ws.uiws, Nm, Nm, True)
+    unm_factor_store_init(ws.unm_o_factor_ws, ws.uows, Nm, Nm, True)
 
 
 cdef free_knm_map_workspace(knm_map_workspace *ws):

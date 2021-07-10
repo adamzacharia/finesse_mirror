@@ -134,9 +134,9 @@ cdef class CameraWorkspace(MaskedDetectorWorkspace):
         if initial:
             max_n = self.sim.model_data.max_n
             max_m = self.sim.model_data.max_m
-            unm_factor_store_init(&self.ufs, &self.uws, max_n, max_m)
+            unm_factor_store_init(&self.ufs, &self.uws, max_n, max_m, False)
         else:
-            unm_factor_store_recache(&self.ufs, &self.uws)
+            unm_factor_store_recache(&self.ufs, &self.uws, False)
 
         if not self.sim.model_data.zero_tem00_gouy:
             n0 = 0.5

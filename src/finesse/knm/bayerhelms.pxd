@@ -133,7 +133,8 @@ cdef void flip_odd_horizontal(
 ) nogil
 
 cdef void reverse_gouy_phases(
-    const knm_bh_workspace* kws_x, const knm_bh_workspace* kws_y,
+    double x_gouy1, double y_gouy1,
+    double x_gouy2, double y_gouy2,
     const complex_t[:, ::1] knm_mat,
     const int[:, ::1] homs,
     complex_t[:, ::1] out

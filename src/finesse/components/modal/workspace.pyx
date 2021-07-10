@@ -4,6 +4,13 @@ import numpy as np
 cimport numpy as np
 import logging
 
+
+cdef extern from "complex.h" nogil:
+    double carg(double complex z)
+    double complex cexp(double complex z)
+
+from scipy.linalg.cython_blas cimport zscal
+
 from libc.stdlib cimport free, malloc, calloc
 from cpython.ref cimport PyObject, Py_XINCREF, Py_XDECREF
 
@@ -97,7 +104,8 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
             self.oconn_info[i].abcd_y = &abcd_unity[0,0]
             # The final matrix to be used for filling
             knm = KnmMatrix(self.sim.model_data.homs_view, self.owner.name, coupling)
-            self.__knm_matrices.append(knm)
+            self.oconn_info[i].knm_mtx = &knm.mtx
+            self.__knm_matrices.append(knm) # store these objects for access later if needed
             # These coupling matrices should be defined by the
             if not hasattr(self, f"K{coupling}"):
                 raise AttributeError(f"{self} does not have an attribute K{coupling} and K{coupling}_loss defined")
@@ -110,6 +118,7 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
             setattr(self, f"K{coupling}_loss", scatter_loss)
             # Keep ptr to the buffer for use in compute_knm_losses
             self.oconn_info[i].loss = &scatter_loss[0]
+
 
         self.total_losses = np.zeros(self.sim.model_data.num_HOMs)
         if sim.signal:
@@ -393,6 +402,8 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
             Py_ssize_t i = 0
             knm_map_workspace *map_ws = NULL
             bint compute_map_scatter = False
+            complex_t za
+            int N, inc
 
         for i in range(self.N_opt_conns):
             info = &self.oconn_info[i]
@@ -414,10 +425,10 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
                     # are changing
                     if map_ws.q_from.is_changing:
                         unm_ws_recache_from_bp(map_ws.uiws, &map_ws.q_from.qx, &map_ws.q_from.qy)
-                        unm_factor_store_recache(map_ws.unm_i_factor_ws, map_ws.uiws)
+                        unm_factor_store_recache(map_ws.unm_i_factor_ws, map_ws.uiws, True)
                     if map_ws.q_to.is_changing:
                         unm_ws_recache_from_bp(map_ws.uows, &map_ws.q_to.qx, &map_ws.q_to.qy)
-                        unm_factor_store_recache(map_ws.unm_o_factor_ws, map_ws.uows)
+                        unm_factor_store_recache(map_ws.unm_o_factor_ws, map_ws.uows, True)
                     # Then update the Un and Um arrays
                     update_U_xy_array(
                         map_ws.x, map_ws.Nx,
@@ -437,6 +448,7 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
                     compute_map_scatter = True
 
                 if map_ws.first or map_ws.map_is_changing or compute_map_scatter:
+                    map_ws.first = False # mark that we've calculated this at least once
                     # calculate new scattering coefficients using the optimised
                     # method using BLAS functions
                     c_riemann_optimised(
@@ -448,7 +460,6 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
                         map_ws.tmp,
                         map_ws.K,
                     )
-                    map_ws.first = False # mark that we've calculated this at least once
                     # convert the 4D scattering coefficients into the modal matrix for filling
                     c_scattering_coefficients_to_KnmMatrix(
                         self.sim.model_data.homs_view,
@@ -474,6 +485,17 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
                     # for i, (n,m) in enumerate(self.sim.model_data.homs_view):
                     #     for o, (a,b) in enumerate(self.sim.model_data.homs_view):
                     #         print(n,m,a,b, info.map_mtx.ptr[o*info.map_mtx.size2 + i])
+
+                if self.sim.model_data.zero_K00:
+                    # final step zero 00->00 phase, which is just removing a plane
+                    # wave phase from the entire scattering calculation
+                    #  - arg of 00->00 term
+                    #  - create unit complex vector with -1 * arg
+                    #  - apply to all elements in matrix
+                    za = cexp(-1j*carg(info.knm_mtx.ptr[0]))
+                    N = info.knm_mtx.size1 * info.knm_mtx.size2
+                    inc = 1 # DenseZMatrix is memory contiguous
+                    zscal(&N, &za, info.knm_mtx.ptr, &inc)
 
 
     @cython.boundscheck(False)
