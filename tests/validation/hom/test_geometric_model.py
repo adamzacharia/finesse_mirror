@@ -62,8 +62,8 @@ def make_model(L=0.1, RcM2=0.5, T=1e-6):
     mirror M2 R=(1-&M1.T) T=&M1.T L=0.0 phi=0 Rc=[{RcM2}, {RcM2}] xbeta=0 ybeta=0
 
     # Spaces
-    space s0 portA=laser.p1 portB=M1.p1 L=1 nr=1 user_gouy_x=0 user_gouy_y=0
-    space s_cav portA=M1.p2 portB=M2.p1 L=0.1 nr=1 user_gouy_x=0 user_gouy_y=0
+    space s0 portA=laser.p1 portB=M1.p1 L=1 nr=1
+    space s_cav portA=M1.p2 portB=M2.p1 L=0.1 nr=1
 
     # Ampltitude Detectors
     amplitude_detector det00_1 node=M1.p2.i f=0 n=0 m=0
