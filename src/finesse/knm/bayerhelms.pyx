@@ -19,8 +19,7 @@ from finesse.cymath.gaussbeam cimport gouy, waist_size
 
 from finesse.utilities.cyomp cimport determine_nthreads_even
 
-
-from finesse.knm.matrix cimport KnmMatrix
+from finesse.knm.matrix cimport KnmMatrix, rev_gouy, c_reverse_gouy_phases
 
 
 ### Python functions for computing Bayer-Helms coefficients and matrices ###
@@ -147,6 +146,9 @@ def make_bayerhelms_matrix(
     wavelength : float, optional; default: 1064 nm
         Wavelength of the beam (in metres).
 
+    reverse_gouy : bool, optional
+        Removing Gouy phase terms from calculated matrix
+
     parallel : bool, optional; default: True
         Whether to enable multi-threaded execution via OpenMP. The
         number of threads used scales with the number of modes;
@@ -182,7 +184,7 @@ def make_bayerhelms_matrix(
 
     compute_knm_matrix_bh(&kws_x, &kws_y, modes_view, kmat.data_view, parallel)
     if reverse_gouy:
-        reverse_gouy_phases(
+        c_reverse_gouy_phases(
             kws_x.gouy1, kws_y.gouy1,
             kws_x.gouy2, kws_y.gouy2,
             kmat.data_view, modes_view,
@@ -591,100 +593,6 @@ cdef void compute_knm_matrix_bh(
             n2 = homs[j][0]
             m2 = homs[j][1]
             out[j][i] = k_nmnm(kws_x, kws_y, n1, m1, n2, m2)
-
-
-cdef void zero_tem00_phase(
-    const complex_t[:, ::1] knm_mat,
-    complex_t[:, ::1] out
-) nogil:
-    """Rotates all coupling coefficients in the matrix `knm_mat`
-    by the phase of the zeroth (00 -> 00) coupling coefficient.
-
-    This has the effect of zeroing the phase of the 00 -> 00 coupling
-    coefficient, resulting in cavities being resonant for the 00 mode
-    by default if this function (along with zeroing of space Gouy phase
-    for 00 mode) is applied."""
-    cdef:
-        Py_ssize_t i, j
-        Py_ssize_t N = knm_mat.shape[0]
-        double phase_k0000 = carg(knm_mat[0][0])
-        double cph = cos(phase_k0000)
-        double sph = -sin(phase_k0000)
-
-    for i in range(N):
-        for j in range(N):
-            out[i][j] = crotate2(knm_mat[i][j], cph, sph)
-
-
-cdef void flip_odd_horizontal(
-    const complex_t[:, ::1] knm_mat,
-    const int[:, ::1] homs,
-    complex_t[:, ::1] out
-) nogil:
-    """Flips the sign of all odd couplings in the sagittal plane."""
-    cdef:
-        Py_ssize_t i, j
-        int n2
-        Py_ssize_t N = knm_mat.shape[0]
-
-    for i in range(N):
-        for j in range(N):
-            n2 = homs[j][0]
-
-            if msign(n2) == -1:
-                out[j][i] = -knm_mat[j][i]
-
-
-cdef void reverse_gouy_phases(
-    double x_gouy1, double y_gouy1,
-    double x_gouy2, double y_gouy2,
-    const complex_t[:, ::1] knm_mat,
-    const int[:, ::1] homs,
-    complex_t[:, ::1] out
-) nogil:
-    """
-    Adjust the phase of all coupling coefficients in the matrix `knm_mat` with
-    respect to the Gouy phases.
-
-    This is required for :math:`k_{nmn'm'}` calculations because in Finesse the Gouy phase
-    is added explicitly to the amplitude coefficients in a :class:`.Space` whereas
-    the coupling coefficients are derived using a formula in which the Gouy phase
-    resides in the equation for the spatial profile.
-    """
-    cdef:
-        Py_ssize_t i, j
-        int n1, m1, n2, m2
-        Py_ssize_t N = knm_mat.shape[0]
-
-    for i in range(N):
-        n1 = homs[i][0]
-        m1 = homs[i][1]
-        for j in range(N):
-            n2 = homs[j][0]
-            m2 = homs[j][1]
-
-            out[j][i] = rev_gouy(
-                x_gouy1, y_gouy1,
-                x_gouy2, y_gouy2,
-                knm_mat[j][i],
-                n1, m1, n2, m2,
-            )
-
-cdef complex_t rev_gouy(
-    double x_gouy1,
-    double y_gouy1,
-    double x_gouy2,
-    double y_gouy2,
-    complex_t k,
-    int n1, int m1, int n2, int m2,
-) nogil:
-    cdef:
-        double phase1, phase2
-
-    phase1 = (n1 + 0.5) * x_gouy1 + (m1 + 0.5) * y_gouy1
-    phase2 = (n2 + 0.5) * x_gouy2 + (m2 + 0.5) * y_gouy2
-
-    return crotate(k, phase2 - phase1)
 
 
 ### The functions for computing the coefficients themselves ###

@@ -404,6 +404,8 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
             bint compute_map_scatter = False
             complex_t za
             int N, inc
+            Py_ssize_t j
+            int n1, m1, n2, m2
 
         for i in range(self.N_opt_conns):
             info = &self.oconn_info[i]
@@ -467,28 +469,23 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
                         map_ws.K,
                         info.map_mtx
                     )
-                    # print("!!", map_ws.q_from.qx, map_ws.q_from.qy)
-                    # print("!!", map_ws.q_to.qx, map_ws.q_to.qy)
-                    # Nm = map_ws.Nm
-                    # for i in range(Nm):
-                    #     for j in range(Nm):
-                    #         for k in range(Nm):
-                    #             for l in range(Nm):
-                    #                 print(i,j,k,l,abs(map_ws.K[i*Nm*Nm*Nm + j*Nm*Nm + k*Nm + l]))
-                    #print(map_ws.K[m*Nm*Nm*Nm + a*Nm*Nm + n*Nm + b])
-                    # Nm = map_ws.Nm
-                    # print(map_ws.K[0*Nm*Nm*Nm + 0*Nm*Nm + 0*Nm + 0])
-                    # print(map_ws.K[0*Nm*Nm*Nm + 0*Nm*Nm + 0*Nm + 1]) #00->01
-                    # print(map_ws.K[0*Nm*Nm*Nm + 1*Nm*Nm + 0*Nm + 0]) #00->10
-                    # print("!!!!!")
-                    # print("!!@#")
-                    # for i, (n,m) in enumerate(self.sim.model_data.homs_view):
-                    #     for o, (a,b) in enumerate(self.sim.model_data.homs_view):
-                    #         print(n,m,a,b, info.map_mtx.ptr[o*info.map_mtx.size2 + i])
-
+                # # Reverse the gouy phase on the output Knm matrix
+                # N = info.knm_mtx.size1
+                # for i in range(N):
+                #     n1 = homs[i][0]
+                #     m1 = homs[i][1]
+                #     for j in range(N):
+                #         n2 = homs[j][0]
+                #         m2 = homs[j][1]
+                #         out[j][i] = rev_gouy(
+                #             ??x_gouy1, ??y_gouy1,
+                #             ??x_gouy2, ??y_gouy2,
+                #             knm_mat[j][i],
+                #             n1, m1, n2, m2,
+                #         )
+                # final step zero 00->00 phase, which is just removing a plane
+                # wave phase from the entire scattering calculation
                 if self.sim.model_data.zero_K00:
-                    # final step zero 00->00 phase, which is just removing a plane
-                    # wave phase from the entire scattering calculation
                     #  - arg of 00->00 term
                     #  - create unit complex vector with -1 * arg
                     #  - apply to all elements in matrix

@@ -120,22 +120,3 @@ cdef void compute_knm_matrix_bh(
     complex_t[:, ::1] out,
     bint parallel=?
 )
-
-cdef void zero_tem00_phase(
-    const complex_t[:, ::1] knm_mat,
-    complex_t[:, ::1] out
-) nogil
-
-cdef void flip_odd_horizontal(
-    const complex_t[:, ::1] knm_mat,
-    const int[:, ::1] homs,
-    complex_t[:, ::1] out
-) nogil
-
-cdef void reverse_gouy_phases(
-    double x_gouy1, double y_gouy1,
-    double x_gouy2, double y_gouy2,
-    const complex_t[:, ::1] knm_mat,
-    const int[:, ::1] homs,
-    complex_t[:, ::1] out
-) nogil

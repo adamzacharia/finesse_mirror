@@ -140,6 +140,7 @@ cdef void unm_factor_store_init(
 
     unm_factor_store_recache(ufs, uws, remove_gouy)
 
+
 cdef void unm_factor_store_recache(
         unm_factor_store* ufs,
         const unm_workspace* uws,
@@ -153,12 +154,17 @@ cdef void unm_factor_store_recache(
         ufs.xpre_factor_cache[n] = (
             x_const * cpow_re(uws.z2x, n) * 1 / (sqrt(2**n) * sqrt_factorial(n))
         )
+        # if remove_gouy:
+        #     ufs.xpre_factor_cache[n] *= cexp(2j*(0.5+n)*uws.gouyx)
 
     cdef int m
     for m in range(ufs.msize):
         ufs.ypre_factor_cache[m] = (
             y_const * cpow_re(uws.z2y, m) * 1 / (sqrt(2**m) * sqrt_factorial(m))
         )
+        # if remove_gouy:
+        #     ufs.ypre_factor_cache[m] *= cexp(2j*(m)*uws.gouyy)
+
 
 cdef void unm_factor_store_free(unm_factor_store* ufs) nogil:
     if ufs.xpre_factor_cache != NULL: free(ufs.xpre_factor_cache)
