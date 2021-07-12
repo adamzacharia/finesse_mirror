@@ -25,8 +25,6 @@ from finesse.knm cimport (
     knm_bh_ws_recompute_misalignment,
 )
 from finesse.knm.bayerhelms cimport (
-    fast_compute_refl_knm_matrix_bh__k00_zeroed,
-    fast_compute_trns_knm_matrix_bh__k00_zeroed,
     fast_compute_refl_knm_matrix_bh,
     fast_compute_trns_knm_matrix_bh,
 )
@@ -170,6 +168,9 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
         simualtions are being used. This then sets which ABCD matricies to use, various parameters
         required, and whether the connection is a transmission or reflection.
 
+        This method should only be called once with the required settings. Calling it
+        again will rewrite settings for this connection.
+
         Parameters
         ----------
         abcd_x, abcd_y : double[:,::1]
@@ -240,15 +241,9 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
         # also whether the 00->00 coupling coefficient should have
         # zeroed phase (i.e. zero_K00 config flag)
         if conn.is_transmission:
-            if self.sim.model_data.zero_K00:
-                conn.bhelms_mtx_func = fast_compute_trns_knm_matrix_bh__k00_zeroed
-            else:
-                conn.bhelms_mtx_func = fast_compute_trns_knm_matrix_bh
+            conn.bhelms_mtx_func = fast_compute_trns_knm_matrix_bh
         else:
-            if self.sim.model_data.zero_K00:
-                conn.bhelms_mtx_func = fast_compute_refl_knm_matrix_bh__k00_zeroed
-            else:
-                conn.bhelms_mtx_func = fast_compute_refl_knm_matrix_bh
+            conn.bhelms_mtx_func = fast_compute_refl_knm_matrix_bh
 
         if not conn.has_map:
             # if there is no map then just put the bayer-helms result straight into the
@@ -478,16 +473,16 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
                         map_ws.K,
                         info.map_mtx
                     )
-                # final step zero 00->00 phase, which is just removing a plane
-                # wave phase from the entire scattering calculation
-                if self.sim.model_data.zero_K00:
-                    #  - arg of 00->00 term
-                    #  - create unit complex vector with -1 * arg
-                    #  - apply to all elements in matrix
-                    za = cexp(-1j*carg(info.knm_mtx.ptr[0]))
-                    N = info.knm_mtx.size1 * info.knm_mtx.size2
-                    inc = 1 # DenseZMatrix is memory contiguous
-                    zscal(&N, &za, info.knm_mtx.ptr, &inc)
+            # final step zero 00->00 phase, which is just removing a plane
+            # wave phase from the entire scattering calculation
+            if self.sim.model_data.zero_K00:
+                #  - arg of 00->00 term
+                #  - create unit complex vector with -1 * arg
+                #  - apply to all elements in matrix
+                za = cexp(-1j*carg(info.knm_mtx.ptr[0]))
+                N = info.knm_mtx.size1 * info.knm_mtx.size2
+                inc = 1 # DenseZMatrix is memory contiguous
+                zscal(&N, &za, info.knm_mtx.ptr, &inc)
 
 
     @cython.boundscheck(False)
