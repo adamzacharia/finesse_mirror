@@ -10,14 +10,14 @@ DC control loops - 'lock'
 
 DC control loops are used to manually adjust the degrees of freedom (DOFs) in an
 optical system based on error signal measurements, until the error signals are
-smaller than a specified accuracy. Several |Finesse| ``Actions`` have been developed
+within a specified tolerance. Several |Finesse| ``Actions`` have been developed
 to facilitate such locking. In particular, the ``Action`` ``RunLocksAdvanced`` can
 be used to move a system to lock. Below we describe how this ``Action`` works and
 show an example of its use.
 
 **Methods Used for DC Locking**
 
-``RunLocksAdvanced`` provides two algorithms that the user may choose from to attempt
+``RunLocksAdvanced`` provides two methods that the user may choose from to attempt
 to achieve lock in a |Finesse| model. Such a model must include user-defined locks
 specified using the ``lock`` command. These locks specify the error signals that will
 be used in locking, the unique DOF associated with each error signal, and the gain
@@ -30,13 +30,13 @@ named the 'paired method,' each DOF responds only to the error signal with which
 was paired in the model. That is, it is assumed that each error signal :math:`E_i` depends
 only on the DOF :math:`F_i`:
 
-:math:`\frac{\partial{E_i}}{\vec{F}} = \frac{\partial{E_i}}{F_i} = G_i.`
+:math:`\Delta E_i = G_i \Delta F_i.`
 
 Therefore, to attempt to lock the model with this method, the value the DOFs are
 iteratively updated according to the following equation, where :math:`j` is the
 iteration step:
 
-:math:`F_{i, j+1} = \vec{F}_{i,j} - \frac{E_{i,j}}{G_i}.`
+:math:`F_{i, j+1} = F_{i,j} - \frac{E_{i,j}}{G_i}.`
 
 The iteration continues until all error signals are within tolerances or until
 a user-defined maximum number of iterations is reached. This method may be called within
@@ -50,7 +50,7 @@ elements may be even larger than the diagonal elements. Note that when using
 ``RunLocksAdvanced``, we assume that the model is close enough to lock that a change
 in any DOF induces either a linear or a negligible change in all of the error signals;
 i.e., all gains are constant or near zero throughout the locking process. The ``Action``
-``CheckLinearGrid`` may be used to check this assumption. If this assumption holds,
+``CheckLinearity`` may be used to check this assumption. If this assumption holds,
 we can write the sensing matrix as shown below:
 
 .. math::
@@ -74,10 +74,10 @@ multidimensional root-finding. This method is used by default, or explicitly wit
 option ``method="newton"``. At each iteration step, the DOFs are changed all together
 according to the following equation:
     
-:math:`\vec{F}_{j+1} = F_{j} - \textbf{G}^{-1} \vec{E}_{j}.`
+:math:`\vec{F}_{j+1} = \vec{F}_{j} - \textbf{G}^{-1} \vec{E}_{j}.`
 
-Theoretically, this algorithm should achieve lock much faster than the paired method. Below,
-we show this to be true in practice.
+Theoretically, this method should achieve lock for much faster and for a wider range of
+initial conditions than the paired method. Below, we show this to be true in practice.
 
 **Example: Locking a Dual-Recycled Interferometer**
 
@@ -93,7 +93,7 @@ signals.
     import numpy as np
     import matplotlib.pyplot as plt
     import finesse
-    from finesse.analysis.actions import SetLockGains, RunLocksAdvanced, CheckLinearGrid
+    from finesse.analysis.actions import RunLocksAdvanced
     finesse.configure(plotting=True)
     
     kat = finesse.Model()
@@ -216,7 +216,7 @@ to reach a desired phase shift: e.g., a change of :math:`0.01^\circ` for a laser
 of 1064 nm corresponds to a length change of 29.6 pm. For each deviation, we store the
 number of iterations of the locking procedure required to reach lock. If the locking does
 not converge within the maximum number of iterations specified (100), we return ``None``.
-For more complex models, it is often required to set ``max_iterations`` to 1000 or even
+For more complex models, it is often required to set ``max_iterations`` to 1,000 or even
 10,000. But for this simple model, if convergence is not achieved within 100 iterations,
 it will not be achieved within 10,000.
 
