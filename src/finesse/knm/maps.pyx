@@ -8,6 +8,7 @@ from .integrators import (
 )
 
 from finesse import BeamParam
+
 from ..cymath.homs import HGModes
 from ..cymath.homs cimport unm_ws_recache_from_bp, unm_factor_store_init
 from ..cymath.complex cimport complex_t
@@ -143,8 +144,8 @@ def map_scattering_coefficients(q : BeamParam, int max_order, double[::1] x, dou
         print("HG 00 -> 00", K[0,0,0,0])
     """
 
-    assert Z.shape == (y.size, x.size)  # map must be of shape (Ny, Nx)
-
+    if not (Z.shape[0] == y.size and Z.shape[1] == x.size):  # map must be of shape (Ny, Nx)
+        raise RuntimeError("Z must be of size [y.size, x.size]")
     try:
         # Have all four qs
         qix, qiy, qox, qoy = q
