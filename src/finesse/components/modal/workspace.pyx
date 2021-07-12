@@ -137,7 +137,7 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
 
         if self.oconn_info:
             for i in range(self.N_opt_conns):
-                if self.oconn_info[i].has_map:
+                if self.oconn_info[i].use_map:
                     free_knm_map_workspace(&self.oconn_info[i].map_ws)
             free(self.oconn_info)
 
@@ -220,7 +220,10 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
         conn.is_transmission = is_transmission
         conn.nr_from = nr_from
         conn.nr_to = nr_to
-        conn.has_map = apply_map is not None
+        conn.use_map = apply_map is not None
+        # TODO: always false until we implement changable maps
+        conn.map_is_changing = False
+        conn.use_bh = True
 
         if beta_x:
             conn.beta_x = &beta_x.__cvalue
@@ -245,7 +248,7 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
         else:
             conn.bhelms_mtx_func = fast_compute_refl_knm_matrix_bh
 
-        if not conn.has_map:
+        if not conn.use_map:
             # if there is no map then just put the bayer-helms result straight into the
             # main matrix to be used for filling
             knm = getattr(self, f"K{coupling}")
@@ -269,6 +272,8 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
         cdef:
             NodeBeamParam *q_from
             NodeBeamParam *q_to
+            NodeBeamParam *q1
+            NodeBeamParam *q2
             KnmInfo *info
             # From Beam parameters transformed by ABCD
             complex_t qx_from_trns, qy_from_trns
@@ -305,22 +310,60 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
             # Get any misalignment factor is one has been set
             beta_x = info.beta_x[0] if info.beta_x else 0
             beta_y = info.beta_y[0] if info.beta_y else 0
-            # Initialise the Knm workspaces with the current values
-            knm_bh_ws_init(
-                info.K_ws_x, qx_from_trns, q_to.qx.q, beta_x, info.beta_x_factor, info.nr_to, lambda0, maxtem
-            )
-            knm_bh_ws_init(
-                info.K_ws_y, qy_from_trns, q_to.qy.q, beta_y, info.beta_y_factor, info.nr_to, lambda0, maxtem,
-            )
 
-            if info.has_map:
+            # If there is no map then always use BH to compute
+            # mode scattering matrices
+            if not info.use_map:
+                info.use_bh = True
+            # if we are using a map then we can make a choice as to
+            # whether we do use BH or not. We can just do the full
+            # map application and mode projection in one and not
+            # have to compute two matrices and merge them, which
+            # requires extra maxtem than you would expect to be
+            # accurate
+            elif (q_from.is_changing or q_to.is_changing
+                 or info.beta_x_is_changing or info.beta_y_is_changing
+                    and not info.map_is_changing):
+                # if the input or output mode/alignement is
+                # changing and the map is not changing then
+                # compute the mode-mismatch and alignment with BH
+                info.use_bh = True
+            else:
+                # Otherwise the q's are fixed or the map is changing
+                # in which case we have to compute the map scattering
+                # anyway so might as well do it all in there.
+                info.use_bh = False
+
+            if info.use_bh:
+                # Initialise the Knm workspaces with the current values
+                knm_bh_ws_init(
+                    info.K_ws_x, qx_from_trns, q_to.qx.q, beta_x, info.beta_x_factor, info.nr_to, lambda0, maxtem
+                )
+                knm_bh_ws_init(
+                    info.K_ws_y, qy_from_trns, q_to.qy.q, beta_y, info.beta_y_factor, info.nr_to, lambda0, maxtem,
+                )
+
+            if info.use_map:
+                # if we are using BH for the mode-matching/alignment
+                # calculations then we do not duplicate the effects
+                # in the map as well. There is a choice as to using
+                # the input or output mode for the map - it shouldn't
+                # matter. However, we fix this to be the input mode.
+                # So the map is applied from and to the input beam
+                # parameter
+                if info.use_bh:
+                    q1 = q_from
+                    q2 = q_from
+                else:
+                    q1 = q_from
+                    q2 = q_to
+
                 init_knm_map_workspace(
                     &info.map_ws,
                     max(self.sim.model_data.max_m, self.sim.model_data.max_n)+1,
-                    q_from, q_to,
+                    q1, q2,
                     not info.is_transmission
                 )
-
 
     cdef void flag_changing_knm_workspaces(KnmConnectorWorkspace self):
         cdef:
@@ -332,29 +375,30 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
 
         for i in range(self.N_opt_conns):
             info = &self.oconn_info[i]
-            ni_idx = self.onode_ids[2*info.from_port_idx]
-            no_idx = self.onode_ids[2*info.to_port_idx+1]
-            q_from = &self.sim.trace[ni_idx]
-            q_to = &self.sim.trace[no_idx]
+            if info.use_bh:
+                ni_idx = self.onode_ids[2*info.from_port_idx]
+                no_idx = self.onode_ids[2*info.to_port_idx+1]
+                q_from = &self.sim.trace[ni_idx]
+                q_to = &self.sim.trace[no_idx]
 
-            # Mode mismatch is only changing if this node coupling is
-            # in the pre-determined changing_mismatch_couplings of the sim
-            is_mm_changing = (
-                list(self.o2o.values())[i] in self.sim.changing_mismatch_couplings
-                # Or if the component is misaligned and we have changing beam parameters
-                # at this coupling then also need to recompute scatter matrix
-                or (
-                    (not info.K_ws_x.aligned or not info.K_ws_y.aligned)
-                    and (q_from.is_changing or q_to.is_changing)
+                # Mode mismatch is only changing if this node coupling is
+                # in the pre-determined changing_mismatch_couplings of the sim
+                is_mm_changing = (
+                    list(self.o2o.values())[i] in self.sim.changing_mismatch_couplings
+                    # Or if the component is misaligned and we have changing beam parameters
+                    # at this coupling then also need to recompute scatter matrix
+                    or (
+                        (not info.K_ws_x.aligned or not info.K_ws_y.aligned)
+                        and (q_from.is_changing or q_to.is_changing)
+                    )
                 )
-            )
-            info.K_ws_x.is_mm_changing = is_mm_changing
-            info.K_ws_y.is_mm_changing = is_mm_changing
-            info.K_ws_x.is_alignment_changing = info.beta_x_is_changing
-            info.K_ws_y.is_alignment_changing = info.beta_y_is_changing
+                info.K_ws_x.is_mm_changing = is_mm_changing
+                info.K_ws_y.is_mm_changing = is_mm_changing
+                info.K_ws_x.is_alignment_changing = info.beta_x_is_changing
+                info.K_ws_y.is_alignment_changing = info.beta_y_is_changing
 
-            if knm_bh_ws_is_changing(info.K_ws_x) or knm_bh_ws_is_changing(info.K_ws_y):
-                LOGGER.debug(f"{self.owner.name}.K{info.from_port_idx+1}{info.to_port_idx+2} is changing", )
+                if knm_bh_ws_is_changing(info.K_ws_x) or knm_bh_ws_is_changing(info.K_ws_y):
+                    LOGGER.debug(f"{self.owner.name}.K{info.from_port_idx+1}{info.to_port_idx+2} is changing", )
 
 
     cdef void update_changing_knm_workspaces(KnmConnectorWorkspace self) nogil:
@@ -366,32 +410,33 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
 
         for i in range(self.N_opt_conns):
             info = &self.oconn_info[i]
-            ni_idx = self.onode_ids[2*info.from_port_idx]
-            no_idx = self.onode_ids[2*info.to_port_idx+1]
-            q_from = &self.sim.trace[ni_idx]
-            q_to = &self.sim.trace[no_idx]
+            if info.use_bh:
+                ni_idx = self.onode_ids[2*info.from_port_idx]
+                no_idx = self.onode_ids[2*info.to_port_idx+1]
+                q_from = &self.sim.trace[ni_idx]
+                q_to = &self.sim.trace[no_idx]
 
-            # if there's some changing Knm then we need to recompute it. Which parts need
-            # to be recomputed are decided here then performed
-            if info.K_ws_x.is_mm_changing:
-                qx_from_trns = c_transform_q(info.abcd_x, q_from.qx.q, info.nr_from, info.nr_to)
-                if info.beta_x == NULL:
-                    knm_bh_ws_recompute_mismatch(info.K_ws_x, qx_from_trns, q_to.qx.q)
-                else:
-                    knm_bh_ws_recompute(info.K_ws_x, qx_from_trns, q_to.qx.q, info.beta_x[0])
+                # if there's some changing Knm then we need to recompute it. Which parts need
+                # to be recomputed are decided here then performed
+                if info.K_ws_x.is_mm_changing:
+                    qx_from_trns = c_transform_q(info.abcd_x, q_from.qx.q, info.nr_from, info.nr_to)
+                    if info.beta_x == NULL:
+                        knm_bh_ws_recompute_mismatch(info.K_ws_x, qx_from_trns, q_to.qx.q)
+                    else:
+                        knm_bh_ws_recompute(info.K_ws_x, qx_from_trns, q_to.qx.q, info.beta_x[0])
 
-            elif info.K_ws_x.is_alignment_changing and info.beta_x != NULL:
-                knm_bh_ws_recompute_misalignment(info.K_ws_x, info.beta_x[0])
+                elif info.K_ws_x.is_alignment_changing and info.beta_x != NULL:
+                    knm_bh_ws_recompute_misalignment(info.K_ws_x, info.beta_x[0])
 
-            if info.K_ws_y.is_mm_changing:
-                qy_from_trns = c_transform_q(info.abcd_y, q_from.qy.q, info.nr_from, info.nr_to)
-                if info.beta_y == NULL:
-                    knm_bh_ws_recompute_mismatch(info.K_ws_y, qy_from_trns, q_to.qy.q)
-                else:
-                    knm_bh_ws_recompute(info.K_ws_y, qy_from_trns, q_to.qy.q, info.beta_y[0])
+                if info.K_ws_y.is_mm_changing:
+                    qy_from_trns = c_transform_q(info.abcd_y, q_from.qy.q, info.nr_from, info.nr_to)
+                    if info.beta_y == NULL:
+                        knm_bh_ws_recompute_mismatch(info.K_ws_y, qy_from_trns, q_to.qy.q)
+                    else:
+                        knm_bh_ws_recompute(info.K_ws_y, qy_from_trns, q_to.qy.q, info.beta_y[0])
 
-            elif info.K_ws_y.is_alignment_changing and info.beta_y != NULL:
-                knm_bh_ws_recompute_misalignment(info.K_ws_y, info.beta_y[0])
+                elif info.K_ws_y.is_alignment_changing and info.beta_y != NULL:
+                    knm_bh_ws_recompute_misalignment(info.K_ws_y, info.beta_y[0])
 
 
     @cython.boundscheck(False)
@@ -413,7 +458,7 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
             info = &self.oconn_info[i]
             updated = False
 
-            if knm_bh_ws_is_changing(info.K_ws_x) or knm_bh_ws_is_changing(info.K_ws_y):
+            if info.use_bh and (knm_bh_ws_is_changing(info.K_ws_x) or knm_bh_ws_is_changing(info.K_ws_y)):
                 info.bhelms_mtx_func(
                     info.K_ws_x,
                     info.K_ws_y,
@@ -424,7 +469,7 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
                 )
                 updated = True
 
-            if info.has_map:
+            if info.use_map:
                 map_ws = &info.map_ws
                 compute_map_scatter = False
                 if map_ws.first or map_ws.q_from.is_changing or map_ws.q_to.is_changing:
@@ -483,6 +528,8 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
             # this loop is called constantly for every element, regardless of
             # whether it is changing or not
             if updated:
+                # Need to merge matrices.
+
                 # final step zero 00->00 phase, which is just removing a plane
                 # wave phase from the entire scattering calculation
                 if self.sim.model_data.zero_K00:

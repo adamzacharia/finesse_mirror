@@ -21,6 +21,7 @@ cdef struct KnmInfo:
     double* abcd_x
     double* abcd_y
     # references to the Knm workspaces this information is associated with
+    bint use_bh
     knm_bh_workspace *K_ws_x
     knm_bh_workspace *K_ws_y
     DenseZMatrix *bh_mtx # where to store BH calculations
@@ -48,7 +49,8 @@ cdef struct KnmInfo:
     double* loss
     # Map info
     knm_map_workspace map_ws
-    bint has_map
+    bint use_map
+    bint map_is_changing
     DenseZMatrix *map_mtx # where to store map calculations
 
 
