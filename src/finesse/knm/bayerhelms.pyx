@@ -691,6 +691,8 @@ cdef complex_t k_mm(
             kws.K0_plus1_pow_cache[m1]
         )
 
+    # TODO (sjr) If matched then sg, su can be replaced with single sum --- see Eq. (26a) of Bayer-Helms
+
     # The three-fold finite sums
     cdef complex_t sg = S_g(kws, m1, m2)
     cdef complex_t su = S_u(kws, m1, m2)
@@ -707,8 +709,8 @@ cdef complex_t S_g(const knm_bh_workspace* kws, int m1, int m2) nogil:
     cdef:
         int s1, s2
         complex_t z, z1, z2
-        complex_t nom1, nom2
-        double denom1, denom2
+        complex_t XS_n, nom2
+        double minus1_n, m1_fac, denom2
         int i, j, k # loop indices
 
     if m1 == 0 or m1 == 1:
@@ -729,16 +731,15 @@ cdef complex_t S_g(const knm_bh_workspace* kws, int m1, int m2) nogil:
 
     z = COMPLEX_0
     for i in range(1 + s1):
-        for j in range(1 + s2):
-            nom1 = kws.XS_pow_cache[m1 - 2 * i] * kws.X_pow_cache[m2 - 2 * j]
-            if nom1 == COMPLEX_0:
-                continue
+        XS_n = kws.XS_pow_cache[m1 - 2 * i]
+        if XS_n == COMPLEX_0:
+            continue
 
-            denom1 = (
-                factorial(m1 - 2 * i) *
-                factorial(m2 - 2 * j)
-            )
-            z1 = nom1 * msign(i) / denom1
+        minus1_n = msign(i)
+        m1_fac = factorial(m1 - 2 * i)
+
+        for j in range(1 + s2):
+            z1 = minus1_n * XS_n * kws.X_pow_cache[m2 - 2 * j] / (m1_fac * factorial(m2 - 2 * j))
             z2 = COMPLEX_0
             for k in range(1 + nmin(i , j)):
                 nom2 = kws.FS_pow_cache[i - k] * kws.F_pow_cache[j - k]
@@ -760,8 +761,8 @@ cdef complex_t S_u(const knm_bh_workspace* kws, int m1, int m2) nogil:
     cdef:
         int s3, s4
         complex_t z, z1, z2
-        complex_t nom1, nom2
-        double denom1, denom2
+        complex_t XS_n, nom2
+        double minus1_n, m1_fac, denom2
         int i, j, k # loop indices
 
     if m1 == 0 or m2 == 0:
@@ -785,13 +786,15 @@ cdef complex_t S_u(const knm_bh_workspace* kws, int m1, int m2) nogil:
 
     z = COMPLEX_0
     for i in range(1 + s3):
-        for j in range(1 + s4):
-            nom1 = kws.XS_pow_cache[m1 - 2 * i - 1] * kws.X_pow_cache[m2 - 2 * j - 1]
-            if nom1 == COMPLEX_0:
-                continue
+        XS_n = kws.XS_pow_cache[m1 - 2 * i - 1]
+        if XS_n == COMPLEX_0:
+            continue
 
-            denom1 = factorial(m1 - 2 * i - 1) * factorial(m2 - 2 * j - 1)
-            z1 = nom1 * msign(i) / denom1
+        minus1_n = msign(i)
+        m1_fac = factorial(m1 - 2 * i - 1)
+
+        for j in range(1 + s4):
+            z1 = minus1_n * XS_n * kws.X_pow_cache[m2 - 2 * j - 1] / (m1_fac * factorial(m2 - 2 * j - 1))
             z2 = COMPLEX_0
             for k in range(1 + nmin(i, j)):
                 nom2 = kws.FS_pow_cache[i - k] * kws.F_pow_cache[j - k]
