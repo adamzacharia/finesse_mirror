@@ -248,25 +248,6 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
         else:
             conn.bhelms_mtx_func = fast_compute_refl_knm_matrix_bh
 
-        if not conn.use_map:
-            # if there is no map then just put the bayer-helms result straight into the
-            # main matrix to be used for filling
-            knm = getattr(self, f"K{coupling}")
-            conn.bh_mtx = &knm.mtx
-        else:
-            # if we have a map, then we will probably have both BH and map calcuations.
-            # in this case we need to compute multiple scattering matrices then
-            # multiply them together to get the matrix used for filling.
-            knm = KnmMatrix(self.sim.model_data.homs_view, self.owner.name, coupling + "_bh")
-            conn.bh_mtx = &knm.mtx
-            self.__knm_matrices.append(knm) # keep a reference so doesn't get cleaned up
-            # Same again for map matrix
-            #knm = KnmMatrix(self.sim.model_data.homs_view, self.owner.name, coupling + "_map")
-            knm = getattr(self, f"K{coupling}")
-            conn.map_mtx = &knm.mtx
-            self.__knm_matrices.append(knm) # keep a reference so doesn't get cleaned up
-            set_knm_map_workspace(&conn.map_ws, apply_map, self.sim.model_data.k0, map_phase_factor)
-
 
     cdef initialise_knm_workspaces(KnmConnectorWorkspace self):
         cdef:
@@ -334,8 +315,8 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
                 # anyway so might as well do it all in there.
                 info.use_bh = False
 
+            # Initialise the Knm workspaces with the current values
             if info.use_bh:
-                # Initialise the Knm workspaces with the current values
                 knm_bh_ws_init(
                     info.K_ws_x, qx_from_trns, q_to.qx.q, beta_x, info.beta_x_factor, info.nr_to, lambda0, maxtem
                 )
@@ -364,6 +345,29 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
                     q1, q2,
                     not info.is_transmission
                 )
+
+            if info.use_bh and not info.use_map:
+                knm = getattr(self, f"K{coupling}")
+                conn.bh_mtx = &knm.mtx
+                conn.map_mtx = NULL
+            elif not info.use_bh and info.use_map:
+                knm = getattr(self, f"K{coupling}")
+                conn.bh_mtx = NULL
+                conn.map_mtx = &knm.mtx
+            else:
+                # if we have a map, then we will probably have both BH and map calcuations.
+                # in this case we need to compute multiple scattering matrices then
+                # multiply them together to get the matrix used for filling.
+                knm = KnmMatrix(self.sim.model_data.homs_view, self.owner.name, coupling + "_bh")
+                conn.bh_mtx = &knm.mtx
+                self.__knm_matrices.append(knm) # keep a reference so doesn't get cleaned up
+                # Same again for map matrix
+                knm = KnmMatrix(self.sim.model_data.homs_view, self.owner.name, coupling + "_map")
+                conn.map_mtx = &knm.mtx
+                self.__knm_matrices.append(knm) # keep a reference so doesn't get cleaned up
+            # Final seutp for map workspace
+            if info.use_map:
+                set_knm_map_workspace(&conn.map_ws, apply_map, self.sim.model_data.k0, map_phase_factor)
 
     cdef void flag_changing_knm_workspaces(KnmConnectorWorkspace self):
         cdef:
@@ -528,7 +532,8 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
             # this loop is called constantly for every element, regardless of
             # whether it is changing or not
             if updated:
-                # Need to merge matrices.
+                if info.use_bh and info.use_map:
+                    # using two Knm so need to multiply them
 
                 # final step zero 00->00 phase, which is just removing a plane
                 # wave phase from the entire scattering calculation
@@ -540,6 +545,11 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
                     N = info.knm_mtx.size1 * info.knm_mtx.size2
                     inc = 1 # DenseZMatrix is memory contiguous
                     zscal(&N, &za, info.knm_mtx.ptr, &inc)
+
+                # Note: no need for reversing gouy here compared to
+                # Finesse v2. The BH and map calculations do that
+                # themselves - for the map it's essentially free
+                # as it's just not added in the first place
 
 
     @cython.boundscheck(False)
