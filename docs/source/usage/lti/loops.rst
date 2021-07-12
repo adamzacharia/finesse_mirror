@@ -10,13 +10,48 @@ DC control loops - 'lock'
 
 DC control loops are used to manually adjust the degrees of freedom (DOFs) in an
 optical system based on error signal measurements, until the error signals are
-smaller than a specified accuracy. Several |Finesse| Actions have been developed
-to facilitate such locking. In particular, the 
+smaller than a specified accuracy. Several |Finesse| ``Actions`` have been developed
+to facilitate such locking. In particular, the ``Action`` ``RunLocksAdvanced`` can
+be used to move a system to lock. Below we describe how this ``Action`` works and
+show an example of its use.
 
 **Methods Used for DC Locking**
 
-Denote the set of values of the error signals as the vector :math:`\vec{E}` and the
-set of values of the DOFs as the vector :math:`\vec{F}`. 
+``RunLocksAdvanced`` provides two algorithms that the user may choose from to attempt
+to achieve lock in a |Finesse| model. Such a model must include user-defined locks
+specified using the ``lock`` command. These locks specify the error signals that will
+be used in locking, the unique DOF associated with each error signal, and the gain
+relating each error signal/DOF pair. To describe how ``RunLocksAdvanced`` works, let us
+denote the set of values of the error signals as the vector :math:`\vec{E}`, the set
+of values of the DOFs as the vector :math:`\vec{F}`, and the set of gains as :math:`\vec{G}`. 
+
+In the first method that a user may call when running ``RunLocksAdvanced``, henceforth
+named the 'paired method,' each DOF responds only to the error signal with which it
+was paired in the model. That is, it is assumed that each error signal :math:`E_i` depends
+only on the DOF :math:`F_i`:
+
+:math:`\frac{\partial{E_i}}{\vec{F}} = \frac{\partial{E_i}}{F_i} = G_i.`
+
+Therefore, to attempt to lock the model with this method, the value the DOFs are
+iteratively updated according to the following equation, where :math:`j` is the
+iteration step:
+
+:math:`F_{i, j+1} = \vec{F}_{i,j} - \frac{E_{i,j}}{G_i}.`
+
+The iteration continues until all error signals are within tolerances or until
+a user-defined maximum number of iterations is reached. This method may be called within
+``RunLocksAdvanced`` by using the option ``method="paired"``.
+
+However, this method suffers because, in reality, all of the DOFs affect all of the
+error signals. This can be observed by constructing a 'gain matrix,' which shows the
+derivatives of all error signals with respect to all DOFs. This gain matrix should be
+diagonal if the paired method is to be used. For a real system, however, some off-diagonal
+elements may be even larger than the diagonal elements. Note that when using
+``RunLocksAdvanced``, we assume that the model is close enough to lock that a change
+in any DOF induces either a linear or a negligible change in all of the error signals;
+i.e., all gains are constant or near zero throughout the locking process. The ``Action``
+``CheckLinearGrid`` may be used to check this assumption. If this assumption holds,
+we can write the sensing matrix as shown below:
 
 .. math::
     \begin{gather}
@@ -32,11 +67,23 @@ set of values of the DOFs as the vector :math:`\vec{F}`.
         \end{bmatrix}
         .
     \end{gather}
+    
+In this way, the sensing matrix can be thought as a constant Jacobian matrix. Based on this
+intuition, the second method that ``RunLocksAdvanced`` may use applies Newton's method for
+multidimensional root-finding. This method is used by default, or explicitly with the
+option ``method="newton"``. At each iteration step, the DOFs are changed all together
+according to the following equation:
+    
+:math:`\vec{F}_{j+1} = F_{j} - \textbf{G}^{-1} \vec{E}_{j}.`
+
+Theoretically, this algorithm should achieve lock much faster than the paired method. Below,
+we show this to be true in practice.
 
 **Example: Locking a Dual-Recycled Interferometer**
 
 Here, we present a simplified example for locking of a dual-recycled interferometer,
-similar to Advanced Virgo. We seek to lock this interferometer to the dark fringe.
+similar to Advanced Virgo. We compare the performance of the two locking methods of
+``RunLocksAdvanced`` by attempting to lock this interferometer to the dark fringe.
 We'll first set up the optical geometry. This geometry uses the same three
 modulation frequencies as used in Advanced Virgo for the construction of error
 signals.
@@ -121,10 +168,14 @@ signals.
         cav cavSRN srm.p1.o via=itmy.p1.i priority=1
         """
     )
+
 Now we introduce the degrees of freedom (DOFs) that can be adjusted to
 reach lock, the error signals (measured via demodulation at the signal
 recycling and power recycling mirrors), and the locks relating the DOFs
-to the error signals. Gains are initially (naively) set at unity.
+to the error signals. Gains are initially set at unity, but get set to
+appropriate values calculated with finite differences during ``RunLocksAdvanced``
+(in the case of Newton's method, the entire sensing matrix will be calculated).
+
 
 .. jupyter-execute::
 
@@ -153,83 +204,83 @@ to the error signals. Gains are initially (naively) set at unity.
     )
 
 At this point, it would typically be necessary to perform 'pre-tuning' steps to
-move the system close enough to lock for the DC control loops to succeed. Here,
+move the model close enough to lock for the DC control loops to succeed. Here,
 however, because the geometry is relatively simple and higher-order modes are not
-considered, the system is locked as defined. We can therefore kick the system
-away from lock, changing one or more DOFs, and observe whether the control loops
-succeed in bringing the system back to lock. Below, we explore simultaneous deviations
-in the common arm length CARM and the differential arm length DARM, varying them from
-their set points over the ranges (-0.01 m, 0.01 m) and (-0.03 m, 0.03 m), respectively.
-For each deviation, we store the number of iterations of the locking procedure required
-to reach lock---or ``None`` if the locking does not converge within the maximum number
-of iterations (100). We then display the number of iterations required for each
-deviation. Any pixel with 25 or more iterations is the same color, and a white pixel
-indicates that the locking exceeded the maximum number of iterations.
+considered, the model is very close to lock as defined. We can therefore kick the model
+away from lock by changing one or more DOFs and then observe whether the control loops
+succeed in bringing the model back to lock. Below, we explore simultaneous deviations
+in the common arm length CARM and the differential arm length DARM, varying each from
+their set points over the ranges :math:`(-0.08^\circ, 0.08^\circ)`. Here, the units of
+degrees mean that we are deviating the microscopic path lengths of the optical components
+to reach a desired phase shift: e.g., a change of :math:`0.01^\circ` for a laser wavelength
+of 1064 nm corresponds to a length change of 29.6 pm. For each deviation, we store the
+number of iterations of the locking procedure required to reach lock. If the locking does
+not converge within the maximum number of iterations specified (100), we return ``None``.
+For more complex models, it is often required to set ``max_iterations`` to 1000 or even
+10,000. But for this simple model, if convergence is not achieved within 100 iterations,
+it will not be achieved within 10,000.
 
 .. jupyter-execute::
 
-    num_points = 7
-    DARM_values = np.linspace(-0.03, 0.03, num_points)
-    CARM_values = np.linspace(-0.02, 0.02, num_points)
+    num_points = 21
+    DARM_limit, CARM_limit = 0.08, 0.08
+    DARM_values = np.linspace(-1*DARM_limit, DARM_limit, num_points)
+    CARM_values = np.linspace(-1*CARM_limit, CARM_limit, num_points)
     # Array to store results.
     iter_list = np.zeros((2,num_points,num_points))
     for ind_D, val_D in enumerate(DARM_values):
         for ind_C, val_C in enumerate(CARM_values):
             # Reset parameters to their set points
-            kat_original = kat.deepcopy()
+            kat_paired = kat.deepcopy()
             kat_newton = kat.deepcopy()
             # Deviate DARM and CARM from their setpoints
-            kat_original.DARM.DC = val_D
-            kat_original.CARM.DC = val_C
+            kat_paired.DARM.DC = val_D
+            kat_paired.CARM.DC = val_C
             kat_newton.DARM.DC = val_D
             kat_newton.CARM.DC = val_C
-            # Try to lock with the original algorithm
-            sol_original = RunLocksAdvanced(method="original", exception_on_fail=False,
-                                    no_warning=True, max_iterations=100).run(kat_original)
-            if sol_original.iters > 99:
+            # Try to lock with the paired method
+            sol_paired = RunLocksAdvanced(method="paired", exception_on_fail=False,
+                                            no_warning=True, max_iterations=100,
+                                            display_progress=False).run(kat_paired)
+            if sol_paired.iters > 99:
                 iter_list[0, ind_D, ind_C] = None
             else:
-                iter_list[0, ind_D, ind_C] = sol_original.iters
+                iter_list[0, ind_D, ind_C] = sol_paired.iters
 
-            # Try to lock with the Newton's Method algorithm
-            sol_newton = RunLocksAdvanced(method="newton", exception_on_fail=False, display_progress=False,
-                                  no_warning=True, max_iterations=100).run(kat_newton)
+            # Try to lock with Newton's method
+            sol_newton = RunLocksAdvanced(method="newton", exception_on_fail=False,
+                                          no_warning=True, max_iterations=100,
+                                          display_progress=False).run(kat_newton)
             if sol_newton.iters > 99:
                 iter_list[1, ind_D, ind_C] = None
             else:
                 iter_list[1, ind_D, ind_C] = sol_newton.iters
+            
+We then display the number of iterations required for each deviation. A white pixel
+indicates that the locking exceeded the maximum number of iterations.
+
+.. jupyter-execute::
 
     fig, axs = plt.subplots(1,2)
-    im1 = axs[0].imshow(iter_list[0], extent=[-0.02,0.02,-0.03,0.03], aspect=2/3, vmax=25)
-    im2 = axs[1].imshow(iter_list[1], extent=[-0.02,0.02,-0.03,0.03], aspect=2/3, vmax=25)
-    axs[0].set_xlabel("CARM Deviation (m)", fontsize=10)
-    axs[1].set_xlabel("CARM Deviation (m)", fontsize=10)
-    axs[0].set_ylabel("DARM Deviation (m)", fontsize=10)
-    axs[1].set_ylabel("DARM Deviation (m)", fontsize=10)
-    axs[0].set_title("Original Method",fontsize=12)
+    im1 = axs[0].imshow(np.log10(iter_list[0]), extent=[-1*CARM_limit,CARM_limit,-1*DARM_limit,DARM_limit],
+                        aspect=CARM_limit/DARM_limit, vmin=0, vmax=2)
+    im1 = axs[1].imshow(np.log10(iter_list[1]), extent=[-1*CARM_limit,CARM_limit,-1*DARM_limit,DARM_limit],
+                        aspect=CARM_limit/DARM_limit, vmin=0, vmax=2)
+    axs[0].set_xlabel("CARM Deviation (deg)", fontsize=10)
+    axs[1].set_xlabel("CARM Deviation (deg)", fontsize=10)
+    axs[0].set_ylabel("DARM Deviation (deg)", fontsize=10)
+    axs[1].set_ylabel("DARM Deviation (deg)", fontsize=10)
+    axs[0].set_title("Paired Method",fontsize=12)
     axs[1].set_title("Newton's Method")
     fig.subplots_adjust(right=0.8, wspace=0.75)
-    cbar_ax = fig.add_axes([0.1, 0.2, 0.7, 0.5])
+    cbar_ax = fig.add_axes([0.1, 0.1, 0.7, 0.4])
     cbar_ax.axis('off')
-    fig.colorbar(im1,ax=cbar_ax, location="bottom",
-                 orientation="horizontal", label="Number of Iterations to Lock")
+    cbar = fig.colorbar(im1,ax=cbar_ax, location="bottom", orientation="horizontal",
+                 label=r"log$_{10}$(Number of Iterations)")
 
-The resulting plots, with the variable ``num_points`` set to 21, are shown below.
-We observe that locking with Newton's method requires, in general, far fewer iterations
-to converge over this parameter space. In particular, it converges over this entire
-region, whereas the original method fails on the exterior of the region.
-
-.. figure:: images/OriginalVsNewtonLocking.*
-   :align: center
-   
-To observe how much larger the region of convergence is for Newton's method is compared
-to the original method, we repeat this procedure over larger simultaneous deviations of
-DARM and CARM: CARM is varied over (-0.06 m, 0.06 m); DARM over (-0.08 m, 0.08 m).
-As shown below, Newton's method converges for a much larger fraction of this region
-than the original method.
-   
-.. figure:: images/OriginalVsNewtonLockingExtended.*
-   :align: center
+We observe that Newton's method converges for a much larger fraction of this parameter space
+than the paired method. Moreover, for pixels in which the paired method converges,
+Newton's method requires far fewer iterations.
 
 AC control loops
 ****************
