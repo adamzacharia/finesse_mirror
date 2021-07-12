@@ -176,7 +176,6 @@ def map_scattering_coefficients(q : BeamParam, int max_order, double[::1] x, dou
 
     # astigmatic = (qix.q != qiy.q) or (qox.q != qoy.q)
     mismatched = (qix.q != qox.q) or (qiy.q != qoy.q)
-
     iHGs = HGModes(qix, qiy, modes)
     Uni, Umi = iHGs.compute_1d_modes(x, y)
 
@@ -199,7 +198,7 @@ def map_scattering_coefficients(q : BeamParam, int max_order, double[::1] x, dou
 
     compute_map_scattering_coeffs_riemann_optimised(dx * dy, Z, Unn_, Umm_, tmp, K)
 
-    return np.transpose(K, (2, 1, 0, 3))  # change to (inx, outx, iny, outy)
+    return np.transpose(K, (1, 2, 0, 3))   # change to (inx, outx, iny, outy)
 
 
 def scattering_coefficients_to_KnmMatrix(modes, K):
