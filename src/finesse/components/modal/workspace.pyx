@@ -407,9 +407,12 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
             int N, inc
             Py_ssize_t j
             int n1, m1, n2, m2
+            bint updated
 
         for i in range(self.N_opt_conns):
             info = &self.oconn_info[i]
+            updated = False
+
             if knm_bh_ws_is_changing(info.K_ws_x) or knm_bh_ws_is_changing(info.K_ws_y):
                 info.bhelms_mtx_func(
                     info.K_ws_x,
@@ -419,6 +422,7 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
                     self.sim.model_data.num_HOMs,
                     self.sim.config_data.nthreads_homs,
                 )
+                updated = True
 
             if info.has_map:
                 map_ws = &info.map_ws
@@ -455,6 +459,7 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
 
                 if map_ws.first or map_ws.map_is_changing or compute_map_scatter:
                     map_ws.first = False # mark that we've calculated this at least once
+                    updated = True
                     # calculate new scattering coefficients using the optimised
                     # method using BLAS functions
                     c_riemann_optimised(
@@ -473,16 +478,21 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
                         map_ws.K,
                         info.map_mtx
                     )
-            # final step zero 00->00 phase, which is just removing a plane
-            # wave phase from the entire scattering calculation
-            if self.sim.model_data.zero_K00:
-                #  - arg of 00->00 term
-                #  - create unit complex vector with -1 * arg
-                #  - apply to all elements in matrix
-                za = cexp(-1j*carg(info.knm_mtx.ptr[0]))
-                N = info.knm_mtx.size1 * info.knm_mtx.size2
-                inc = 1 # DenseZMatrix is memory contiguous
-                zscal(&N, &za, info.knm_mtx.ptr, &inc)
+
+            # only do these steps if a knm matrix has been updated. Currently
+            # this loop is called constantly for every element, regardless of
+            # whether it is changing or not
+            if updated:
+                # final step zero 00->00 phase, which is just removing a plane
+                # wave phase from the entire scattering calculation
+                if self.sim.model_data.zero_K00:
+                    #  - arg of 00->00 term
+                    #  - create unit complex vector with -1 * arg
+                    #  - apply to all elements in matrix
+                    za = cexp(-1j*carg(info.knm_mtx.ptr[0]))
+                    N = info.knm_mtx.size1 * info.knm_mtx.size2
+                    inc = 1 # DenseZMatrix is memory contiguous
+                    zscal(&N, &za, info.knm_mtx.ptr, &inc)
 
 
     @cython.boundscheck(False)
