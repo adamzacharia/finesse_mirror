@@ -38,7 +38,12 @@ from finesse.cymath.gaussbeam cimport c_transform_q
 from finesse.cymath.homs cimport unm_ws_recache_from_bp, unm_factor_store_recache
 from finesse.frequency cimport frequency_info_t
 from finesse.simulations.base cimport NodeBeamParam
-from finesse.knm.maps cimport set_knm_map_workspace, free_knm_map_workspace, init_knm_map_workspace, c_scattering_coefficients_to_KnmMatrix
+from finesse.knm.maps cimport (
+    set_knm_map_workspace,
+    free_knm_map_workspace,
+    init_knm_map_workspace,
+    c_scattering_coefficients_to_KnmMatrix
+)
 from finesse.knm.integrators cimport c_riemann_optimised, c_outer_conj_product_2, update_U_xy_array
 import finesse.components as components
 
@@ -318,6 +323,7 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
                     &info.map_ws,
                     max(self.sim.model_data.max_m, self.sim.model_data.max_n)+1,
                     q_from, q_to,
+                    not info.is_transmission
                 )
 
 
@@ -427,10 +433,13 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
                     # are changing
                     if map_ws.q_from.is_changing:
                         unm_ws_recache_from_bp(map_ws.uiws, &map_ws.q_from.qx, &map_ws.q_from.qy)
-                        unm_factor_store_recache(map_ws.unm_i_factor_ws, map_ws.uiws, True)
+                        unm_factor_store_recache(map_ws.unm_i_factor_ws, map_ws.uiws, True, False)
                     if map_ws.q_to.is_changing:
                         unm_ws_recache_from_bp(map_ws.uows, &map_ws.q_to.qx, &map_ws.q_to.qy)
-                        unm_factor_store_recache(map_ws.unm_o_factor_ws, map_ws.uows, True)
+                        unm_factor_store_recache(
+                            map_ws.unm_o_factor_ws, map_ws.uows, True,
+                            not info.is_transmission # flip output odd x modes on reflection
+                        )
                     # Then update the Un and Um arrays
                     update_U_xy_array(
                         map_ws.x, map_ws.Nx,
@@ -469,20 +478,6 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
                         map_ws.K,
                         info.map_mtx
                     )
-                # # Reverse the gouy phase on the output Knm matrix
-                # N = info.knm_mtx.size1
-                # for i in range(N):
-                #     n1 = homs[i][0]
-                #     m1 = homs[i][1]
-                #     for j in range(N):
-                #         n2 = homs[j][0]
-                #         m2 = homs[j][1]
-                #         out[j][i] = rev_gouy(
-                #             ??x_gouy1, ??y_gouy1,
-                #             ??x_gouy2, ??y_gouy2,
-                #             knm_mat[j][i],
-                #             n1, m1, n2, m2,
-                #         )
                 # final step zero 00->00 phase, which is just removing a plane
                 # wave phase from the entire scattering calculation
                 if self.sim.model_data.zero_K00:

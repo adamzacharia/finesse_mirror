@@ -71,7 +71,14 @@ cdef class Map:
         return z
 
 
-def map_scattering_coefficients(q : BeamParam, int max_order, double[::1] x, double[::1] y, complex[:,::1] Z):
+def map_scattering_coefficients(
+        q : BeamParam,
+        int max_order,
+        double[::1] x,
+        double[::1] y,
+        complex[:,::1] Z,
+        bint reverse_gouy=False
+    ):
     r"""Calculates the mode scattering coefficients up to some maximum mode order for a
     uniformly spaced 2-dimensional map. Essentially it is computing multiple overlap
     integrals between each input and output mode for some complex valued abberation map,
@@ -102,6 +109,9 @@ def map_scattering_coefficients(q : BeamParam, int max_order, double[::1] x, dou
         2-dimensional array describing the complex abberation being applied to some input
         beam. The shape of this array should be Z[Ny, Nx], where Ny and Nx are the number of
         y and x samples respectively.
+
+    reverse_gouy : bool, optional
+        If true, the gouy phase terms are removed from the scattering coefficients
 
     Returns
     -------
@@ -176,11 +186,11 @@ def map_scattering_coefficients(q : BeamParam, int max_order, double[::1] x, dou
 
     # astigmatic = (qix.q != qiy.q) or (qox.q != qoy.q)
     mismatched = (qix.q != qox.q) or (qiy.q != qoy.q)
-    iHGs = HGModes(qix, qiy, modes)
+    iHGs = HGModes(qix, qiy, modes, reverse_gouy=reverse_gouy)
     Uni, Umi = iHGs.compute_1d_modes(x, y)
 
     if mismatched:
-        oHGs = HGModes(qox, qoy, modes)
+        oHGs = HGModes(qox, qoy, modes, reverse_gouy=reverse_gouy)
         Uno, Umo = oHGs.compute_1d_modes(x, y)
 
     Nm = max_order + 1
@@ -293,12 +303,12 @@ cdef void c_scattering_coefficients_to_KnmMatrix(
     # We have a flat representation so need to multiply
     # by strides set by Nm
     for i in range(out.size2):
-        n = modes[i, 0] * Nm
+        n = modes[i, 0] * Nm*Nm
         m = modes[i, 1] * Nm*Nm*Nm
         for o in range(out.size1):
-            a = modes[o, 0] * Nm*Nm
+            a = modes[o, 0] * Nm
             b = modes[o, 1]
-            out.ptr[o * out.size2 + i] = K[n + a + m + b]
+            out.ptr[o * out.size2 + i] = K[m + n + a + b]
 
 
 cdef set_knm_map_workspace(knm_map_workspace *ws, Map _map, double k, double phase_factor):
@@ -329,7 +339,13 @@ cdef set_knm_map_workspace(knm_map_workspace *ws, Map _map, double k, double pha
     ws.map_is_changing = False
 
 
-cdef init_knm_map_workspace(knm_map_workspace *ws, int Nm, NodeBeamParam *q_from, NodeBeamParam *q_to):
+cdef init_knm_map_workspace(
+        knm_map_workspace *ws,
+        int Nm,
+        NodeBeamParam *q_from,
+        NodeBeamParam *q_to,
+        bint flip_odd_x_output_modes
+    ):
     """Allocates memory for map calculations. Must call
     free_knm_map_workspace once finished to release memory.
 
@@ -382,8 +398,9 @@ cdef init_knm_map_workspace(knm_map_workspace *ws, int Nm, NodeBeamParam *q_from
     unm_ws_recache_from_bp(ws.uiws, &ws.q_from.qx, &ws.q_from.qy)
     unm_ws_recache_from_bp(ws.uows, &ws.q_to.qx, &ws.q_to.qy)
 
-    unm_factor_store_init(ws.unm_i_factor_ws, ws.uiws, Nm, Nm, True)
-    unm_factor_store_init(ws.unm_o_factor_ws, ws.uows, Nm, Nm, True)
+    unm_factor_store_init(ws.unm_i_factor_ws, ws.uiws, Nm, Nm, True, False)
+    # Only flip output x modes
+    unm_factor_store_init(ws.unm_o_factor_ws, ws.uows, Nm, Nm, True, flip_odd_x_output_modes)
 
 
 cdef free_knm_map_workspace(knm_map_workspace *ws):

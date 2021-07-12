@@ -56,13 +56,15 @@ cdef void unm_factor_store_init(
     const unm_workspace* uws,
     int max_n,
     int max_m,
-    bint remove_gouy
+    bint remove_gouy,
+    bint flip_odd_x_modes
 ) nogil
 
 cdef void unm_factor_store_recache(
     unm_factor_store* ufs,
     const unm_workspace* uws,
-    bint remove_gouy
+    bint remove_gouy,
+    bint flip_odd_x_modes
 ) nogil
 
 cdef void unm_factor_store_free(unm_factor_store* ufs) nogil
