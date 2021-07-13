@@ -51,6 +51,7 @@ cdef struct KnmInfo:
     knm_map_workspace map_ws
     bint use_map
     bint map_is_changing
+    double map_phase_factor
     DenseZMatrix *map_mtx # where to store map calculations
 
 

@@ -9,7 +9,7 @@ cdef extern from "complex.h" nogil:
     double carg(double complex z)
     double complex cexp(double complex z)
 
-from scipy.linalg.cython_blas cimport zscal
+from scipy.linalg.cython_blas cimport zscal, zgemm
 
 from libc.stdlib cimport free, malloc, calloc
 from cpython.ref cimport PyObject, Py_XINCREF, Py_XDECREF
@@ -224,6 +224,10 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
         # TODO: always false until we implement changable maps
         conn.map_is_changing = False
         conn.use_bh = True
+        conn.map_phase_factor = map_phase_factor
+        # Final seutp for map workspace
+        if conn.use_map:
+            set_knm_map_workspace(&conn.map_ws, apply_map, self.sim.model_data.k0, map_phase_factor)
 
         if beta_x:
             conn.beta_x = &beta_x.__cvalue
@@ -256,6 +260,7 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
             NodeBeamParam *q1
             NodeBeamParam *q2
             KnmInfo *info
+            KnmMatrix knm
             # From Beam parameters transformed by ABCD
             complex_t qx_from_trns, qy_from_trns
 
@@ -269,6 +274,8 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
         # beam param data
         for i in range(self.N_opt_conns):
             info = &self.oconn_info[i]
+            coupling = f"{info.from_port_idx+1}{info.to_port_idx+1}"
+
             if not info.has_been_set:
                 raise Exception(f"Information for connection {oconn_names[i]} at {self.owner.name} has not been set with `set_knm_info`")
 
@@ -302,8 +309,8 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
             # have to compute two matrices and merge them, which
             # requires extra maxtem than you would expect to be
             # accurate
-            elif (q_from.is_changing or q_to.is_changing
-                 or info.beta_x_is_changing or info.beta_y_is_changing
+            elif ((q_from.is_changing or q_to.is_changing
+                 or info.beta_x_is_changing or info.beta_y_is_changing)
                     and not info.map_is_changing):
                 # if the input or output mode/alignement is
                 # changing and the map is not changing then
@@ -314,7 +321,8 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
                 # in which case we have to compute the map scattering
                 # anyway so might as well do it all in there.
                 info.use_bh = False
-
+            #print(self.owner.name, info.use_bh, info.use_map)
+            #print(q_from.is_changing, q_to.is_changing, info.beta_x_is_changing, info.beta_y_is_changing, info.map_is_changing)
             # Initialise the Knm workspaces with the current values
             if info.use_bh:
                 knm_bh_ws_init(
@@ -348,26 +356,24 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
 
             if info.use_bh and not info.use_map:
                 knm = getattr(self, f"K{coupling}")
-                conn.bh_mtx = &knm.mtx
-                conn.map_mtx = NULL
+                info.bh_mtx = &knm.mtx
+                info.map_mtx = NULL
             elif not info.use_bh and info.use_map:
                 knm = getattr(self, f"K{coupling}")
-                conn.bh_mtx = NULL
-                conn.map_mtx = &knm.mtx
+                info.bh_mtx = NULL
+                info.map_mtx = &knm.mtx
             else:
                 # if we have a map, then we will probably have both BH and map calcuations.
                 # in this case we need to compute multiple scattering matrices then
                 # multiply them together to get the matrix used for filling.
                 knm = KnmMatrix(self.sim.model_data.homs_view, self.owner.name, coupling + "_bh")
-                conn.bh_mtx = &knm.mtx
+                info.bh_mtx = &knm.mtx
                 self.__knm_matrices.append(knm) # keep a reference so doesn't get cleaned up
                 # Same again for map matrix
                 knm = KnmMatrix(self.sim.model_data.homs_view, self.owner.name, coupling + "_map")
-                conn.map_mtx = &knm.mtx
+                info.map_mtx = &knm.mtx
                 self.__knm_matrices.append(knm) # keep a reference so doesn't get cleaned up
-            # Final seutp for map workspace
-            if info.use_map:
-                set_knm_map_workspace(&conn.map_ws, apply_map, self.sim.model_data.k0, map_phase_factor)
+
 
     cdef void flag_changing_knm_workspaces(KnmConnectorWorkspace self):
         cdef:
@@ -452,7 +458,7 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
             Py_ssize_t i = 0
             knm_map_workspace *map_ws = NULL
             bint compute_map_scatter = False
-            complex_t za
+            complex_t alpha, beta
             int N, inc
             Py_ssize_t j
             int n1, m1, n2, m2
@@ -532,19 +538,33 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
             # this loop is called constantly for every element, regardless of
             # whether it is changing or not
             if updated:
+                # alpha is the negative 00->00 phase
+                if self.sim.model_data.zero_K00:
+                    alpha = cexp(-1j*carg(info.knm_mtx.ptr[0]))
+                else:
+                    alpha = 1
+
                 if info.use_bh and info.use_map:
                     # using two Knm so need to multiply them
-
-                # final step zero 00->00 phase, which is just removing a plane
-                # wave phase from the entire scattering calculation
-                if self.sim.model_data.zero_K00:
+                    beta = 0 # rewrite output matrix
+                    N = info.bh_mtx.size1
+                    zgemm(
+                        'T', 'T', # KnmMatrices are C ordered, but zgemm expects F ordered
+                        &N, &N, &N, # Square matrix
+                        &alpha,
+                        info.bh_mtx.ptr, &N,
+                        info.map_mtx.ptr, &N,
+                        &beta, info.knm_mtx.ptr, &N
+                    )
+                elif self.sim.model_data.zero_K00:
+                    # final step zero 00->00 phase, which is just removing a plane
+                    # wave phase from the entire scattering calculation
                     #  - arg of 00->00 term
                     #  - create unit complex vector with -1 * arg
                     #  - apply to all elements in matrix
-                    za = cexp(-1j*carg(info.knm_mtx.ptr[0]))
                     N = info.knm_mtx.size1 * info.knm_mtx.size2
                     inc = 1 # DenseZMatrix is memory contiguous
-                    zscal(&N, &za, info.knm_mtx.ptr, &inc)
+                    zscal(&N, &alpha, info.knm_mtx.ptr, &inc)
 
                 # Note: no need for reversing gouy here compared to
                 # Finesse v2. The BH and map calculations do that
