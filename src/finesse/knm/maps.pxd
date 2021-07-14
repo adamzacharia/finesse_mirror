@@ -8,18 +8,25 @@ from cpython.ref cimport PyObject
 
 
 cdef class Map:
-    cdef:
+    cdef readonly:
         double[::1] x
         double[::1] y
         double[:, ::1] displacement # meters
         double[:, ::1] amplitude # 0 - 1
 
+    cdef:
+        bint has_displacement_function
+        bint has_amplitude_function
+        object displacement_function
+        object amplitude_function
+
 
 cdef struct knm_map_workspace:
     bint first # Is this the first calculation of the map
     bint map_is_changing # Should map be recalculated
-    PyObject *obj # object for reference counting
+    PyObject *map_obj # object for reference counting
     PyObject *z_obj # object for reference counting
+    PyObject *model
     NodeBeamParam *q_from
     NodeBeamParam *q_to
     double* x # x coordinates
@@ -44,7 +51,7 @@ cdef struct knm_map_workspace:
     unm_factor_store *unm_o_factor_ws
 
 
-cdef set_knm_map_workspace(knm_map_workspace *ws, Map _map, double k, double phase_factor)
+cdef set_knm_map_workspace(object model, knm_map_workspace *ws, Map _map, double k, double phase_factor)
 cdef init_knm_map_workspace(
     knm_map_workspace *ws,
     int Nm,
@@ -57,3 +64,5 @@ cdef free_knm_map_workspace(knm_map_workspace *ws)
 cdef void c_scattering_coefficients_to_KnmMatrix(
         int[:,::1] modes, Py_ssize_t Nm, complex_t *K, DenseZMatrix *out
     ) nogil
+
+cdef update_map_in_workspace(knm_map_workspace *ws, double k, double phase_factor)

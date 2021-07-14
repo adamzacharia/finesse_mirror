@@ -40,7 +40,8 @@ from finesse.knm.maps cimport (
     set_knm_map_workspace,
     free_knm_map_workspace,
     init_knm_map_workspace,
-    c_scattering_coefficients_to_KnmMatrix
+    c_scattering_coefficients_to_KnmMatrix,
+    update_map_in_workspace
 )
 from finesse.knm.integrators cimport c_riemann_optimised, c_outer_conj_product_2, update_U_xy_array
 import finesse.components as components
@@ -200,6 +201,7 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
             KnmInfo *conn
             int index
             KnmMatrix knm
+            object model = self.sim.model
 
         if abcd_x.shape[0] != abcd_x.shape[1] != 2:
             raise Exception("ABCD X is not 2x2")
@@ -221,13 +223,11 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
         conn.nr_from = nr_from
         conn.nr_to = nr_to
         conn.use_map = apply_map is not None
-        # TODO: always false until we implement changable maps
-        conn.map_is_changing = False
         conn.use_bh = True
         conn.map_phase_factor = map_phase_factor
-        # Final seutp for map workspace
+
         if conn.use_map:
-            set_knm_map_workspace(&conn.map_ws, apply_map, self.sim.model_data.k0, map_phase_factor)
+            set_knm_map_workspace(model, &conn.map_ws, apply_map, self.sim.model_data.k0, map_phase_factor)
 
         if beta_x:
             conn.beta_x = &beta_x.__cvalue
@@ -309,9 +309,9 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
             # have to compute two matrices and merge them, which
             # requires extra maxtem than you would expect to be
             # accurate
-            elif ((q_from.is_changing or q_to.is_changing
-                 or info.beta_x_is_changing or info.beta_y_is_changing)
-                    and not info.map_is_changing):
+            elif (q_from.is_changing or q_to.is_changing
+                 or info.beta_x_is_changing or info.beta_y_is_changing):
+                    #and (info.use_map and not info.map_ws.map_is_changing)):
                 # if the input or output mode/alignement is
                 # changing and the map is not changing then
                 # compute the mode-mismatch and alignment with BH
@@ -373,6 +373,18 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
                 knm = KnmMatrix(self.sim.model_data.homs_view, self.owner.name, coupling + "_map")
                 info.map_mtx = &knm.mtx
                 self.__knm_matrices.append(knm) # keep a reference so doesn't get cleaned up
+
+
+    cdef update_maps(KnmConnectorWorkspace self):
+        cdef:
+            KnmInfo *info
+        # not the most efficient way to loop over all possible
+        # Knm connections and look for maps, but this doesn't
+        # get called much...
+        for i in range(self.N_opt_conns):
+            info = &self.oconn_info[i]
+            if info.use_map and info.map_ws.map_is_changing:
+                update_map_in_workspace(&info.map_ws, self.sim.model_data.k0, info.map_phase_factor)
 
 
     cdef void flag_changing_knm_workspaces(KnmConnectorWorkspace self):
@@ -457,7 +469,7 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
             KnmInfo *info = NULL
             Py_ssize_t i = 0
             knm_map_workspace *map_ws = NULL
-            bint compute_map_scatter = False
+            bint force_compute_map_scatter = False
             complex_t alpha, beta
             int N, inc
             Py_ssize_t j
@@ -481,13 +493,17 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
 
             if info.use_map:
                 map_ws = &info.map_ws
-                compute_map_scatter = False
+                force_compute_map_scatter = False
                 if map_ws.first or map_ws.q_from.is_changing or map_ws.q_to.is_changing:
                     # need to recalculate a bunch of cached terms if the q values
                     # are changing
                     if map_ws.q_from.is_changing:
                         unm_ws_recache_from_bp(map_ws.uiws, &map_ws.q_from.qx, &map_ws.q_from.qy)
-                        unm_factor_store_recache(map_ws.unm_i_factor_ws, map_ws.uiws, True, False)
+                        unm_factor_store_recache(
+                            map_ws.unm_i_factor_ws, map_ws.uiws,
+                            True, # remove Gouy
+                            False, # no phase flip for odd x modes on input
+                        )
                     if map_ws.q_to.is_changing:
                         unm_ws_recache_from_bp(map_ws.uows, &map_ws.q_to.qx, &map_ws.q_to.qy)
                         unm_factor_store_recache(
@@ -510,9 +526,9 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
                     # update the outer products for all modes for Un and Um
                     c_outer_conj_product_2(map_ws.Nm, map_ws.Ny, map_ws.Um, map_ws.Um_, map_ws.Umm_)
                     c_outer_conj_product_2(map_ws.Nm, map_ws.Nx, map_ws.Un, map_ws.Un_, map_ws.Unn_)
-                    compute_map_scatter = True
+                    force_compute_map_scatter = True
 
-                if map_ws.first or map_ws.map_is_changing or compute_map_scatter:
+                if map_ws.first or force_compute_map_scatter:
                     map_ws.first = False # mark that we've calculated this at least once
                     updated = True
                     # calculate new scattering coefficients using the optimised

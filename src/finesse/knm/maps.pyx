@@ -1,3 +1,4 @@
+from libc.string cimport memcpy, memset
 import numpy as np
 cimport numpy as np
 import cython
@@ -46,25 +47,42 @@ cdef class Map:
         2D array of size [Ny, Nx] which describes the amplitude of the
         map, such as apertures.
     """
-    def __init__(self, double[::1] x, double[::1] y, double[:, ::1] displacement = None, double[:, ::1] amplitude = None):
+    def __init__(self, double[::1] x, double[::1] y, displacement = None, amplitude = None):
         self.x = x
         self.y = y
         if displacement is None:
             self.displacement = np.zeros((y.size, x.size), dtype=float)
+        elif callable(displacement):
+            self.displacement = np.zeros((y.size, x.size), dtype=float)
+            self.has_displacement_function = True
+            self.displacement_function = displacement
         else:
+            self.has_displacement_function = False
             self.displacement = displacement
+            if x.size != self.displacement.shape[1] or y.size != self.displacement.shape[0]:
+                raise RuntimeError("2D displacement data and x/y vector shape do not match")
 
         if amplitude is None:
             self.amplitude = np.ones((y.size, x.size), dtype=float)
+        elif callable(amplitude):
+            self.amplitude = np.ones((y.size, x.size), dtype=float)
+            self.has_amplitude_function = True
+            self.amplitude_function = amplitude
         else:
+            self.has_amplitude_function = False
             self.amplitude = amplitude
 
-        if x.size != self.displacement.shape[1] or y.size != self.displacement.shape[0]:
-            raise RuntimeError("2D displacement data and x/y vector shape do not match")
-        if x.size != self.amplitude.shape[1] or y.size != self.amplitude.shape[0]:
-            raise RuntimeError("2D amplitude data and x/y vector shape do not match")
+            if x.size != self.amplitude.shape[1] or y.size != self.amplitude.shape[0]:
+                raise RuntimeError("2D amplitude data and x/y vector shape do not match")
 
-    def get_z(self, double k, double phase_factor):
+    def get_z(self, model, double k, double phase_factor):
+        cdef np.ndarray A
+        if self.has_displacement_function:
+            A = np.asarray(self.displacement)
+            A[:, :] = self.displacement_function(model)
+        if self.has_amplitude_function:
+            self.amplitude[:, :] = self.amplitude_function(model)
+
         cdef np.ndarray z = np.empty((self.y.size, self.x.size), dtype=complex)
         np.exp(1j * k * phase_factor * np.asarray(self.displacement), out=z)
         z *= np.asarray(self.amplitude)
@@ -311,16 +329,26 @@ cdef void c_scattering_coefficients_to_KnmMatrix(
             out.ptr[o * out.size2 + i] = K[m + n + a + b]
 
 
-cdef set_knm_map_workspace(knm_map_workspace *ws, Map _map, double k, double phase_factor):
+cdef update_map_in_workspace(knm_map_workspace *ws, double k, double phase_factor):
+    cdef Py_ssize_t i, j
+    cdef Map _map = <Map>ws.map_obj
+    cdef complex[:, ::1] z = _map.get_z(<object>ws.model, k, phase_factor)
+    if z.shape[0] != ws.Ny or z.shape[1] != ws.Nx:
+        raise RuntimeError("Map computed has wrong dimensions. Must be the same dimension as original map")
+    # copy map data across
+    memcpy(ws.z, &z[0,0], sizeof(complex_t)*ws.Nx*ws.Ny)
+    ws.first = True # set flag to recompute maps
+
+cdef set_knm_map_workspace(object model, knm_map_workspace *ws, Map _map, double k, double phase_factor):
     """Set the knm map workspace to link to the Map object.
     Must call free_knm_map_workspace once finished to
     decrease reference count to _map.
     """
     assert(ws != NULL)
     assert(_map is not None)
-    ws.obj = <PyObject*>_map
+    ws.map_obj = <PyObject*>_map
     ws.first = True
-    Py_XINCREF(ws.obj)
+    Py_XINCREF(ws.map_obj)
     ws.x = &_map.x[0]
     ws.y = &_map.y[0]
     ws.dx = abs(ws.x[1] - ws.x[0])
@@ -328,15 +356,16 @@ cdef set_knm_map_workspace(knm_map_workspace *ws, Map _map, double k, double pha
     ws.Nx = _map.x.size
     ws.Ny = _map.y.size
 
-    cdef np.ndarray z = _map.get_z(k, phase_factor)
+    ws.model = <PyObject*>model
+
+    cdef np.ndarray z = _map.get_z(<object>ws.model, k, phase_factor)
     cdef complex_t[:, ::1] _z = z
     ws.z_obj = <PyObject*>z
     # keep reference so array memory doesn't get
     # freed whilst we're using it
     Py_XINCREF(ws.z_obj)
     ws.z = &_z[0,0]
-    # No changing maps for now...
-    ws.map_is_changing = False
+    ws.map_is_changing = _map.has_amplitude_function or _map.has_displacement_function
 
 
 cdef init_knm_map_workspace(
@@ -404,7 +433,7 @@ cdef init_knm_map_workspace(
 
 
 cdef free_knm_map_workspace(knm_map_workspace *ws):
-    Py_XDECREF(ws.obj)
+    Py_XDECREF(ws.map_obj)
     Py_XDECREF(ws.z_obj)
     if ws.Un:
         free(ws.Un)
