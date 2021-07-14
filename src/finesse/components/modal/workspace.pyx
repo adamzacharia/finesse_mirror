@@ -351,7 +351,8 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
                     &info.map_ws,
                     max(self.sim.model_data.max_m, self.sim.model_data.max_n)+1,
                     q1, q2,
-                    not info.is_transmission
+                    # BH already includes the reflection minus flip
+                    not info.is_transmission and not info.use_bh
                 )
 
             if info.use_bh and not info.use_map:
@@ -508,7 +509,9 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
                         unm_ws_recache_from_bp(map_ws.uows, &map_ws.q_to.qx, &map_ws.q_to.qy)
                         unm_factor_store_recache(
                             map_ws.unm_o_factor_ws, map_ws.uows, True,
-                            not info.is_transmission # flip output odd x modes on reflection
+                            # flip output odd x modes on reflection unless using
+                            # BH, asalready includes the reflection minus flip
+                            not info.is_transmission and not info.use_bh
                         )
                     # Then update the Un and Um arrays
                     update_U_xy_array(
