@@ -246,8 +246,8 @@ class Space(Connector):
         ws = SpaceWorkspace(self, sim)
 
         # use user gouy if it is defined
-        ws.use_user_gouy_x = self.user_gouy_x is not None
-        ws.use_user_gouy_y = self.user_gouy_y is not None
+        ws.use_user_gouy_x = self.user_gouy_x.value is not None
+        ws.use_user_gouy_y = self.user_gouy_y.value is not None
 
         ws.set_gouy_function(space_set_gouy)
         # Set the fill function for this simulation
