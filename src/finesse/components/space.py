@@ -3,6 +3,7 @@
 import logging
 import numpy as np
 import types
+import copy
 from ..parameter import float_parameter
 from ..exceptions import ContextualTypeError, ContextualValueError
 from ..components.general import (
@@ -29,8 +30,8 @@ LOGGER = logging.getLogger(__name__)
     is_geometric=True,
     changeable_during_simulation=False,
 )
-@float_parameter("gouy_x", "Gouy phase (x)", units="Degrees")
-@float_parameter("gouy_y", "Gouy phase (y)", units="Degrees")
+@float_parameter("user_gouy_x", "Gouy phase (x)", units="Degrees")
+@float_parameter("user_gouy_y", "Gouy phase (y)", units="Degrees")
 class Space(Connector):
     """Represents a space between two components in the interferometer configuration,
     with a given length and index of refraction.
@@ -51,7 +52,16 @@ class Space(Connector):
         Index of refraction of newly created :class:`.Space` instance; defaults to 1.0.
     """
 
-    def __init__(self, name, portA=None, portB=None, L=0, nr=1.0, gouy_x=0, gouy_y=0):
+    def __init__(
+        self,
+        name,
+        portA=None,
+        portB=None,
+        L=0,
+        nr=1.0,
+        user_gouy_x=None,
+        user_gouy_y=None,
+    ):
         if (portA is None) != (portB is None):
             LOGGER.warning(
                 "Can't construct a space with only one port connected; ignoring ports."
@@ -91,10 +101,33 @@ class Space(Connector):
         self._namespace = ".spaces"
         self.L = L
         self.nr = nr
+
+        # ---------------------------------
+        # hold user-defined values
+        self.user_gouy_x = user_gouy_x
+        self.user_gouy_y = user_gouy_y
+
+        print(f"user_gouy_x={self.user_gouy_x}")
+        print(f"user_gouy_y={self.user_gouy_y}")
+
+        # copy the parameter
+        self._gouy_x = copy.copy(self.user_gouy_x)
+        self._gouy_y = copy.copy(self.user_gouy_y)
+
+        # ensure defaults are set if not set by user
+        self._gouy_x.value = (
+            self.user_gouy_x.value if self.user_gouy_x.value is not None else 0
+        )
+        self._gouy_y.value = (
+            self.user_gouy_y.value if self.user_gouy_y.value is not None else 0
+        )
+        # ---------------------------------
+
+        print(f"_gouy_x={self._gouy_x}")
+        print(f"_gouy_y={self._gouy_y}")
+
         self.gouy_x.is_tunable = True
         self.gouy_y.is_tunable = True
-        self.gouy_x = gouy_x
-        self.gouy_y = gouy_y
 
         self._add_port("p1", NodeType.OPTICAL)
         self._add_port("p2", NodeType.OPTICAL)
@@ -118,6 +151,28 @@ class Space(Connector):
         # Strain doesn't have a DC term really in Finesse
         # changing a space length won't generate a signal
         self.dofs.h = DOFDefinition(None, self.h.i, 1)
+
+    @property
+    def gouy_x(self):
+        if self.user_gouy_x.value is not None:
+            return self.user_gouy_x
+        else:
+            # only floats are tunable
+            if self._gouy_x.value is None:
+                self._gouy_x.is_tunable = False
+
+            return self._gouy_x
+
+    @property
+    def gouy_y(self):
+        if self.user_gouy_y.value is not None:
+            return self.user_gouy_y
+        else:
+            # only floats are tunable
+            if self._gouy_x.value is None:
+                self._gouy_x.is_tunable = False
+
+            return self._gouy_y
 
     @property
     def portA(self):
@@ -189,6 +244,11 @@ class Space(Connector):
         carrier_refill |= sim.trace_forest.contains_space(self)
 
         ws = SpaceWorkspace(self, sim)
+
+        # use user gouy if it is defined
+        ws.use_user_gouy_x = self.user_gouy_x.value is not None
+        ws.use_user_gouy_y = self.user_gouy_y.value is not None
+
         ws.set_gouy_function(space_set_gouy)
         # Set the fill function for this simulation
         ws.carrier.add_fill_function(space_carrier_fill, carrier_refill)
