@@ -557,30 +557,27 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
             # this loop is called constantly for every element, regardless of
             # whether it is changing or not
             if updated:
-                # alpha is the negative 00->00 phase
-                if self.sim.model_data.zero_K00:
-                    alpha = cexp(-1j*carg(info.knm_mtx.ptr[0]))
-                else:
-                    alpha = 1
-
                 if info.use_bh and info.use_map:
                     # using two Knm so need to multiply them
+                    alpha = 1
                     beta = 0 # rewrite output matrix
                     N = info.bh_mtx.size1
                     zgemm(
                         'T', 'T', # KnmMatrices are C ordered, but zgemm expects F ordered
                         &N, &N, &N, # Square matrix
-                        &alpha,
+                        &alpha, # include any phase removal
                         info.bh_mtx.ptr, &N,
                         info.map_mtx.ptr, &N,
                         &beta, info.knm_mtx.ptr, &N
                     )
-                elif self.sim.model_data.zero_K00:
+
+                if self.sim.model_data.zero_K00:
                     # final step zero 00->00 phase, which is just removing a plane
                     # wave phase from the entire scattering calculation
                     #  - arg of 00->00 term
                     #  - create unit complex vector with -1 * arg
                     #  - apply to all elements in matrix
+                    alpha = cexp(-1j*carg(info.knm_mtx.ptr[0]))
                     N = info.knm_mtx.size1 * info.knm_mtx.size2
                     inc = 1 # DenseZMatrix is memory contiguous
                     zscal(&N, &alpha, info.knm_mtx.ptr, &inc)
