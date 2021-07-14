@@ -334,10 +334,11 @@ cdef update_map_in_workspace(knm_map_workspace *ws, double k, double phase_facto
     cdef Map _map = <Map>ws.map_obj
     cdef complex[:, ::1] z = _map.get_z(<object>ws.model, k, phase_factor)
     if z.shape[0] != ws.Ny or z.shape[1] != ws.Nx:
-        raise RuntimeError("Map computed has wrong dimensions. Must be the same dimension as original map")
+        raise RuntimeError(f"Updated map has wrong dimensions. Must be the same dimension as original map ({ws.Ny}, {ws.Nx})")
     # copy map data across
     memcpy(ws.z, &z[0,0], sizeof(complex_t)*ws.Nx*ws.Ny)
     ws.first = True # set flag to recompute maps
+
 
 cdef set_knm_map_workspace(object model, knm_map_workspace *ws, Map _map, double k, double phase_factor):
     """Set the knm map workspace to link to the Map object.
