@@ -3,6 +3,7 @@
 import logging
 import numpy as np
 import types
+import copy
 from ..parameter import float_parameter
 from ..exceptions import ContextualTypeError, ContextualValueError
 from ..components.general import (
@@ -106,10 +107,24 @@ class Space(Connector):
         self.user_gouy_x = user_gouy_x
         self.user_gouy_y = user_gouy_y
 
+        print(f"user_gouy_x={self.user_gouy_x}")
+        print(f"user_gouy_y={self.user_gouy_y}")
+
+        # copy the parameter
+        self._gouy_x = copy.copy(self.user_gouy_x)
+        self._gouy_y = copy.copy(self.user_gouy_y)
+
         # ensure defaults are set if not set by user
-        self._gouy_x = self.user_gouy_x if self.user_gouy_x is not None else 0
-        self._gouy_y = self.user_gouy_y if self.user_gouy_y is not None else 0
+        self._gouy_x.value = (
+            self.user_gouy_x.value if self.user_gouy_x.value is not None else 0
+        )
+        self._gouy_y.value = (
+            self.user_gouy_y.value if self.user_gouy_y.value is not None else 0
+        )
         # ---------------------------------
+
+        print(f"_gouy_x={self._gouy_x}")
+        print(f"_gouy_y={self._gouy_y}")
 
         self.gouy_x.is_tunable = True
         self.gouy_y.is_tunable = True
@@ -139,31 +154,25 @@ class Space(Connector):
 
     @property
     def gouy_x(self):
-        if self.user_gouy_x is not None:
+        if self.user_gouy_x.value is not None:
             return self.user_gouy_x
         else:
+            # only floats are tunable
+            if self._gouy_x.value is None:
+                self._gouy_x.is_tunable = False
+
             return self._gouy_x
 
     @property
     def gouy_y(self):
-        if self.user_gouy_y is not None:
+        if self.user_gouy_y.value is not None:
             return self.user_gouy_y
         else:
+            # only floats are tunable
+            if self._gouy_x.value is None:
+                self._gouy_x.is_tunable = False
+
             return self._gouy_y
-
-    # @gouy_x.setter
-    # def gouy_x(self, value):
-    #     if value is not None:
-    #         self.user_gouy_x = value
-
-    #     self._gouy_x = value
-
-    # @gouy_y.setter
-    # def gouy_y(self, value):
-    #     if value is not None:
-    #         self.user_gouy_y = value
-
-    #     self._gouy_y = value
 
     @property
     def portA(self):

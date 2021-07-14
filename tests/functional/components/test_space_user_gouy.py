@@ -24,7 +24,7 @@ def model_with_user_gouy():
     base.parse(
         """
         l l1
-        s s0 l1.p1 m1.p1 user_gouy_x=1 user_gouy_y=1
+        s s0 l1.p1 m1.p1 user_gouy_x=1 user_gouy_y=2
         m m1
         """
     )
@@ -53,22 +53,25 @@ def model_with_stable_cavity():
     return base
 
 
-def test_user_flag_is_not_set(model_without_user_gouy):
+def test_getter_returns_calculated_gouy_without_user(model_without_user_gouy):
     model = model_without_user_gouy
-    assert model.spaces.s0.use_user_gouy_x is False
-    assert model.spaces.s0.use_user_gouy_y is False
+    assert model.spaces.s0.gouy_x is model.spaces.s0._gouy_x
+    assert model.spaces.s0.gouy_y is model.spaces.s0._gouy_y
 
 
-def test_user_flag_is_set(model_with_user_gouy):
+def test_getter_returns_user_gouy_with_user(model_with_user_gouy):
     model = model_with_user_gouy
-    assert model.spaces.s0.use_user_gouy_x is True
-    assert model.spaces.s0.use_user_gouy_y is True
+    assert model.spaces.s0.gouy_x is model.spaces.s0.user_gouy_x
+    assert model.spaces.s0.gouy_y is model.spaces.s0.user_gouy_y
 
 
-def test_user_flag_unsets(model_with_user_gouy):
+def test_user_gouy_is_none_without_user(model_without_user_gouy):
+    model = model_without_user_gouy
+    assert model.spaces.s0.user_gouy_x.value is None
+    assert model.spaces.s0.user_gouy_y.value is None
+
+
+def test_user_gouy_is_none_with_user(model_with_user_gouy):
     model = model_with_user_gouy
-    model.spaces.s0.gouy_x = None
-    model.spaces.s0.gouy_y = None
-
-    assert model.spaces.s0.use_user_gouy_x is False
-    assert model.spaces.s0.use_user_gouy_y is False
+    assert model.spaces.s0.user_gouy_x.value == 1.0
+    assert model.spaces.s0.user_gouy_y.value == 2.0

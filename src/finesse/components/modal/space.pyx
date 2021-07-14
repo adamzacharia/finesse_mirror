@@ -520,8 +520,8 @@ cdef int c_set_gouy_phase(ConnectorWorkspace cws) except -1:
     )
 
     # update model values
-    ws.owner._gouy_x = ws.sv._gouy_x
-    ws.owner._gouy_y = ws.sv._gouy_y
+    ws.owner._gouy_x.value = ws.sv._gouy_x
+    ws.owner._gouy_y.value = ws.sv._gouy_y
 
     return 0
 
