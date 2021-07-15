@@ -1,8 +1,28 @@
-"""Collection of tools for."""
+"""Collection of tools for computing different maps."""
 import numpy as np
 
 
-def surface_point_absorber_2D(
+def circular_aperture(x, y, R_ap, x_offset=0, y_offset=0):
+    """Circular aperture map.
+
+    Parameters
+    ----------
+    x, y : array
+        1D arrays describing uniform 2D grid to compute map
+        over in meters
+    R : double
+        Radius of aperture in meters
+    x_offset, y_offset : double, optional
+        Offset of aperture from origin
+    """
+    X, Y = np.meshgrid(x, y)
+    R = np.sqrt((X - x_offset) ** 2 + (Y - y_offset) ** 2)
+    ap_map = np.ones_like(X)
+    ap_map[R > R_ap] = 0
+    return ap_map
+
+
+def surface_point_absorber(
     xs, ys, w, h, power_absorbed, alpha=0.55e-6, kappa=1.38, zero_min=False
 ):
     """Models the surface deformation from a small point absorber in a coating of a
