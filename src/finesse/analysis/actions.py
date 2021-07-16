@@ -757,6 +757,7 @@ class RunLocksSolution(BaseSolution):
         self.iters = 0
         self.results = None
         self.lock_names = ()
+        self.sensing_matrix = None
         
 class RunLocks(Action):
     def __init__(
@@ -855,6 +856,14 @@ class RunLocksAdvanced(Action):
     method : str, either "newton" or "paired"
         Which method to use in the locking iterations.
         
+    sensing_matrix : SensingMatrixSolution or None
+        Sensing matrix of gains used in locking, of the type
+        that would be returned by
+        state.apply(SensingMatrixDC(lock_dof_names, readout_names)
+        If None, the sensing matrix is recalculated. Recommended
+        to be None except when locking multiple times in a row,
+        e.g. with DragLocks.
+        
     max_iterations : int
         The maximum number of locking steps in each execution
         of RunLocks.
@@ -873,8 +882,9 @@ class RunLocksAdvanced(Action):
         phase for each error signal/DOF pair.
         
     set_gains : boolean
-        Only applies if method is "paired". When true,
+        Only applies if method is "paired". If true,
         sets the gains for each error signal/DOF pair.
+        If false, uses pre-set gains.
         
     d_dof_gain : float
         Step size to use when calculating the gain
@@ -893,14 +903,16 @@ class RunLocksAdvanced(Action):
         Name of the action.
     """
     def __init__(
-        self, *locks, method="newton", max_iterations=10000, display_progress=True,
-        optimize_phase=True, d_dof_phase=1e-9, set_gains=True, d_dof_gain=1e-9,
-        exception_on_fail=True, no_warning=False, name="run locks"
+        self, *locks, method="newton", sensing_matrix=None, max_iterations=10000,
+        display_progress=True, optimize_phase=True, d_dof_phase=1e-9,
+        set_gains=True, d_dof_gain=1e-9, exception_on_fail=True, no_warning=False,
+        name="run locks"
     ):
         super().__init__(name)
         self.locks = tuple((l if isinstance(l, str) else l.name) for l in locks)
         self.max_iterations = max_iterations
         self.method = method
+        self.sensing_matrix = sensing_matrix
         self.display_progress = display_progress
         self.optimize_phase = optimize_phase
         self.d_dof_phase = d_dof_phase
@@ -959,6 +971,15 @@ class RunLocksAdvanced(Action):
                 lck_rd_pairs.extend(i)
             state.apply(OptimiseRFReadoutPhaseDC(*lck_rd_pairs,
                                                  d_dof=self.d_dof_phase))
+        
+        if self.sensing_matrix is not None:
+            if type(self.sensing_matrix) == finesse.analysis.actions.SensingMatrixSolution:
+                sensing_matrix = self.sensing_matrix
+            else:
+                raise Exception("Locks failed: invalid type of sensing matrix specified")
+        else:
+            sensing_matrix = state.apply(SensingMatrixDC(lock_dof_names, readout_names))
+        sol.sensing_matrix = sensing_matrix
             
         if self.display_progress:
             GREEN = '\033[92m'
@@ -972,25 +993,26 @@ class RunLocksAdvanced(Action):
                 print(format(lck_name,"^15s"), end="")
             print("\n" + format("", "23s"), end="")
             for idx in range(len(locks)):
-                print(format(readout_names[idx],"^15s"), end="")
+                print(format(err_sig_names[idx],"^15s"), end="")
         
         # Locking algorithm with Newton's method
         if self.method == "newton":
-            # Evaluate the Jacobian matrix, a.k.a. the inverse of the gain matrix.
-            # With the assumption that we stay in the linear region for all 
-            # DOFs/readouts, we evaluate the Jacobian only once, but use it in
-            # all iterations.
-            full_matrix = state.apply(SensingMatrixDC(lock_dof_names, readout_names, d_dof=1e-6))
+            # Matrix of gains only for readout phases that are actually used in
+            # locks. Also transposes the sensing matrix, so that rows rather than
+            # columns correspond to error signals.
             gain_matrix = np.zeros((N,N))
             for dof_idx, dof in enumerate(lock_dof_names):
                 for rd_idx, rd in enumerate(readout_names):
                     err_sig = err_sig_names[rd_idx]
-                    val = full_matrix.out[dof_idx, rd_idx]
+                    val = sensing_matrix.out[dof_idx, rd_idx]
                     if "_Q" in err_sig:
                         gain = val.imag
                     else:
                         gain = val.real
                     gain_matrix[rd_idx, dof_idx] = gain
+            # Evaluate the inverse of the gain matrix/Jacobian. Assuming
+            # that we stay in the linear region for all DOFs/readouts, we evaluate
+            # the inverted Jacobian only once but use it in all iterations.
             jacobian_inv = np.linalg.inv(gain_matrix)
 
             while recompute and sol.iters < self.max_iterations:
@@ -1018,11 +1040,19 @@ class RunLocksAdvanced(Action):
                     if self.display_progress:
                         str_color = GREEN if abs(res) < acc else RED
                         print(str_color + format(res,"^ 15.2e") + END, end="")
-
+            t4 = time.time()
+            
         # Locking algorithm with paired method   
         elif self.method == "paired":
             if self.set_gains:
-                state.apply(SetLockGains())
+                for idx, _ in enumerate(lock_dof_names):
+                    err_sig = err_sig_names[idx]
+                    val = sensing_matrix.out[idx,idx]
+                    if "_Q" in err_sig:
+                        gain = val.imag
+                    else:
+                        gain = val.real
+                    locks[idx].gain = -1/gain
         
             while recompute and sol.iters < self.max_iterations:
                 sol.iters += 1
@@ -1055,6 +1085,8 @@ class RunLocksAdvanced(Action):
             
         if recompute is True:
             if self.exception_on_fail:
+                for lock, value in zip(locks, initial_parameters):
+                    lock.feedback.value = value
                 raise Exception("Locks failed: max iterations reached")
             else:
                 if not self.no_warning:
@@ -1108,32 +1140,30 @@ class DragLocks(Action):
         If true, stop_points are relative to the initial
         parameter values.
     
-    num_steps : int
-        The number of locking steps that will be taken from
-        the initial to the final parameter values.
+    max_recursions : int
+        The number of times that the step size is allowed to decreased
+        by a factor of ten when locks fail.
         
     method : str, either "newton" or "paired"
         The method to use in each locking step.
     
     exception_on_fail : boolean
-        When true, raise exception if maximum iterations
-        are surpassed.
+        When true, raise exception if max_recursions is surpassed.
     
     max_iterations : int
         The maximum number of locking steps in each execution
-        of RunLocks.
+        of RunLocks. If surpassed, step size is decreased.
         
     display_progress : boolean
-        When true, displays the status of the error signals
-        during locking iterations.
+        When true, displays the status of the lock dragging.
 
     name : str
         Name of the action.
     """
         
     def __init__(self, *locks, parameters, stop_points, relative=False, 
-                 num_steps=10, method="newton", exception_on_fail=True,
-                 max_iterations=1000, display_progress=False, name="drag locks"
+                 method="newton", exception_on_fail=True, max_recursions=5,
+                 max_iterations=1000, display_progress=True, name="drag locks"
     ):
         super().__init__(name)
         self.locks = tuple((l if isinstance(l, str) else l.name) for l in locks)
@@ -1142,7 +1172,7 @@ class DragLocks(Action):
         if len(self.parameters) != len(self.stop_points):
             raise ValueError("Unequal number of parameters and stopping points")
         self.relative = relative
-        self.num_steps = num_steps
+        self.max_recursions = max_recursions
         self.method = method
         self.exception_on_fail = exception_on_fail
         self.max_iterations = max_iterations
@@ -1150,40 +1180,73 @@ class DragLocks(Action):
         
         
     def _do(self, state):
+        
+        def TryLocking(steps, recursion_num=0):
+            sensing_matrix = None
+            optimize_phase = False
+            for step_ind, step_vals in enumerate(steps):
+                # Change each parameter to its value at this step.
+                for p_ind, param_val in enumerate(step_vals):
+                    state.apply(Change({self.parameters[p_ind]: param_val}))
+                # Run locks at this step.
+                try:
+                    if self.display_progress:
+                        print("\t" * recursion_num + "Step " + format(step_ind, "2d")
+                                  + " of " + format(10, "2d") + ":", end="")
+                        step_vals_str = "["
+                        for val_ind, val in enumerate(step_vals):
+                            step_vals_str += format(val, "4.3e")
+                            if val_ind != (len(step_vals) - 1):
+                                step_vals_str += ", "
+                        step_vals_str += "]"
+                    sol = state.apply(RunLocksAdvanced(method=self.method,
+                                                       sensing_matrix=sensing_matrix,
+                                                       exception_on_fail=True,
+                                                       max_iterations=self.max_iterations,
+                                                       optimize_phase=optimize_phase,
+                                                       display_progress=False
+                                                      ))
+                    # Print status of locking steps.
+                    if self.display_progress:
+                        print(" Reached lock with", self.parameters, "= "
+                              + step_vals_str + " in " + str(sol.iters)
+                              + " iterations.")
+
+                    # If the previous step converged very quickly, don't bother
+                    # optimizing phases or recalculating the sensing matrix at
+                    # the next step.
+                    if sol.iters < 10:
+                        sensing_matrix = sol.sensing_matrix
+                        optimize_phase = False
+                    else:
+                        sensing_matrix = None
+                        optimize_phase = True
+                except:
+                    recursion_num += 1
+                    if self.display_progress:
+                        print(" Failed to lock with", self.parameters, "= "
+                              + step_vals_str + ". Decreasing step size.")
+                    if recursion_num >= self.max_recursions:
+                        raise Exception("Maximum recursion level exceeded.")
+                    new_step_vals = np.linspace(steps[step_ind - 1], steps[step_ind], 11)
+                    TryLocking(new_step_vals, recursion_num=recursion_num)
+                    recursion_num -= 1
+                
+            return sol
+        
         # Find the model parameters corresponding to the strings provided
         p = [convert_str_to_parameter(state.model, param)
              for param in self.parameters]
         p_vals = np.array([param.value for param in p])
         # The parameter values that will be stepped through and locked to.
         if not self.relative:
-            step_vals = np.linspace(p_vals, self.stop_points, self.num_steps + 1)
+            step_vals_list = np.linspace(p_vals, self.stop_points, 11)
         else:
-            step_vals = np.linspace(p_vals, p_vals + self.stop_points, self.num_steps + 1)
-        print_steps = np.linspace(0, self.num_steps, 11, dtype=int)
-        
-        for step_ind, step_val in enumerate(step_vals):
-            # Change each parameter to its value at this step.
-            for p_ind, param_val in enumerate(step_val):
-                state.apply(Change({self.parameters[p_ind]: param_val}))
-            # Run locks at this step.
-            sol = state.apply(RunLocksAdvanced(exception_on_fail=self.exception_on_fail,
-                                       max_iterations=self.max_iterations,
-                                       display_progress=self.display_progress,
-                                       method=self.method))
-            # Occasionally print status of locking steps.
-            if step_ind in print_steps or step_ind == 0:
-                step_val_str = "["
-                for val_ind, val in enumerate(step_val):
-                    step_val_str += format(val, "4.3e")
-                    if val_ind != (len(step_val) - 1):
-                        step_val_str += ", "
-                step_val_str += "]"
-                print("Step " + format(step_ind, "3d") + " of "
-                      + format(self.num_steps, "3d") + ":"
-                      + " Reached lock with", self.parameters, "= "
-                      + step_val_str + " in " + str(sol.iters)
-                      + " iterations.")
+            step_vals_list = np.linspace(p_vals, p_vals + self.stop_points, 11)
+            
+        sol = TryLocking(step_vals_list)
         return sol
+
         
     def _requests(self, model, memo, first=True):
         for param in self.parameters:
@@ -1208,7 +1271,6 @@ class DragLocks(Action):
                 if '_DC' not in rd_name:
                     memo["changing_parameters"].append(
                         model.elements[name].error_signal.readout.name + ".phase")
-                
 
                 
 class Scale(Action):
@@ -2666,13 +2728,13 @@ class NoiseProjection(Action):
 #     def do(self, ws):
 #         print(*(f"{_}={repr(ws.model.reduce_get_attr(_))}" for _ in self.args))
 
-class CheckLinearSolution(BaseSolution):
+class CheckLinearitySolution(BaseSolution):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.results = None
         self.lock_names = ()
         
-class CheckLinearGrid(Action):
+class CheckLinearity(Action):
     """An action that shows the relationships between
     all DOFs and all error signals, to check whether
     they are related linearly. Plotted for DOFs
@@ -2694,16 +2756,26 @@ class CheckLinearGrid(Action):
         Whether or not to plot results (requires
         matplotlib)
         
+    xlim : list or None
+        Defines (half of) the range of DOF values
+        over which to plot the error signals. If
+        not specified, gains are used to find a
+        useful range of DOF values to plot over.
+        
     name : str
         Name of the action.
     """
     
     def __init__(
-        self, *locks, num_points=10, plot_results=True, name="run locks"
+        self, *locks, num_points=10, plot_results=True, xlim=None,
+        name="run locks"
     ):
         super().__init__(name)
         self.locks = tuple((l if isinstance(l, str) else l.name) for l in locks)
-        self.num_points = num_points
+        # Round up to the nearest odd integer, so that the plot always
+        # includes the current points.
+        self.num_points = num_points + 1 if num_points % 2 == 0 else num_points
+        self.xlim = xlim
         self.plot_results = plot_results
 
     def _do(self, state):
@@ -2713,9 +2785,17 @@ class CheckLinearGrid(Action):
             raise NotImplementedError()
             
         if len(self.locks) == 0:
-            locks = state.model.locks
+            locks = tuple(lck for lck in state.model.locks if not lck.disabled)
         else:
-            locks = tuple(state.model.elements[name] for name in self.locks)
+            locks = tuple(state.model.elements[name] for name in self.locks
+                          if not state.model.elements[name].disabled)
+            
+            
+        if self.xlim is not None:
+            if len(self.xlim) != len(locks):
+                raise Exception("Number of locks and xlim not equal.")
+            else:
+                xlim = self.xlim
 
         out_wss = set(  # workspaces can be in both lists
             (*state.sim.readout_workspaces, *state.sim.detector_workspaces)
@@ -2728,7 +2808,7 @@ class CheckLinearGrid(Action):
             )
             for lock in locks
         )
-        sol = CheckLinearSolution(self.name)
+        sol = CheckLinearitySolution(self.name)
         N = len(locks)
         # Store initial parameters in case of failure so we can reset the model
         initial_parameters = tuple(float(lock.feedback) for lock in locks)
@@ -2742,27 +2822,35 @@ class CheckLinearGrid(Action):
         readout_names = [sig.readout.name for sig in err_sigs]
         lock_dof_names = [lck.feedback.component.name for lck in locks]  
         
-        full_matrix = state.apply(SensingMatrixDC(lock_dof_names, readout_names, d_dof=1e-6))
+        sensing_matrix = state.apply(SensingMatrixDC(lock_dof_names, readout_names))
         gain_matrix = np.zeros((N,N))
         for dof_idx, dof in enumerate(lock_dof_names):
             for rd_idx, rd in enumerate(readout_names):
                 err_sig = err_sig_names[rd_idx]
-                val = full_matrix.out[dof_idx, rd_idx]
+                val = sensing_matrix.out[dof_idx, rd_idx]
                 if "_Q" in err_sig:
                     gain = val.imag
                 else:
                     gain = val.real
                 gain_matrix[rd_idx, dof_idx] = gain
+                
         # Index i runs over error signals
         for i in range(N):
             # Index j runs over DOFs
             initial_error = initial_errors[i]
             for j in range(N):
-                initial_param = initial_parameters[j]
+                initial_param = initial_parameters[j] 
                 lock_gain = -1 / gain_matrix[i, j]
-                dof_list = np.linspace(initial_param, initial_param
-                                       + 2*lock_gain*initial_error,
-                                       self.num_points)
+
+                if self.xlim is not None:
+                    dof_list = np.linspace(initial_param - self.xlim[j],
+                                           initial_param + self.xlim[j],
+                                           self.num_points)
+                else:
+                    dof_list = np.linspace(initial_param - 0*lock_gain*initial_error,
+                                           initial_param + 2*lock_gain*initial_error,
+                                           self.num_points)
+                    
                 rel_dof_list = dof_list - initial_param
                 sol.results[i, j, 0] = rel_dof_list
                 for idx, dof_val in enumerate(dof_list):
@@ -2779,8 +2867,10 @@ class CheckLinearGrid(Action):
                 fig, axs = plt.subplots(N,N)
                 for i in range(N):
                     for j in range(N):
-                        axs[i][j].plot(sol.results[i, j, 0, 0:], sol.results[i, j, 1, 0:])
+                        axs[i][j].plot(sol.results[i, j, 0, 0:], sol.results[i, j, 1, 0:], zorder=0)
                         axs[i][j].ticklabel_format(axis="y", style="sci", scilimits=(0,0))
+                        axs[i][j].scatter(sol.results[i, j, 0, self.num_points // 2],
+                                          sol.results[i, j, 1, self.num_points // 2], color='r')
                 for ax, name in zip(axs[-1], lock_dof_names):
                     ax.set_xlabel(name, labelpad=10, fontsize=14)
                 for ax, name in zip(axs[:,0], err_sig_names):
@@ -2817,3 +2907,66 @@ class CheckLinearGrid(Action):
                 if '_DC' not in rd_name:
                     memo["changing_parameters"].append(
                         model.elements[name].error_signal.readout.name + ".phase")
+                    
+class GetErrorSignalsSolution(BaseSolution):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.results = None
+        self.lock_names = ()
+        
+class GetErrorSignals(Action):
+    """An action that quickly calculates the error
+    signals for locks in a model.     
+
+    Parameters
+    ----------
+    *locks : list, optional
+        A list of locks to use in each RunLocks step.
+        Acts like *locks parameter in RunLocks:
+        if not provided, all locks in model are used.
+        
+    name : str
+        Name of the action.
+    """
+    def __init__(
+        self, *locks, name="get error signals"
+    ):
+        super().__init__(name)
+        self.locks = tuple((l if isinstance(l, str) else l.name) for l in locks)
+
+    def _do(self, state):
+        if state.sim is None:
+            raise Exception("Simulation has not been built")
+        if not isinstance(state.sim, finesse.simulations.CarrierSignalMatrixSimulation):
+            raise NotImplementedError()
+
+        if len(self.locks) == 0:
+            locks = state.model.locks
+        else:
+            locks = tuple(state.model.elements[name] for name in self.locks)
+
+        out_wss = set(  # workspaces can be in both lists
+            (*state.sim.readout_workspaces, *state.sim.detector_workspaces)
+        )
+
+        dws = tuple(
+            next(
+                filter(lambda x: x.oinfo.name == lock.error_signal.name, out_wss,),
+                None,
+            )
+            for lock in locks
+        )
+        
+        state.sim.run_carrier()
+        N = len(locks)
+        sol = GetErrorSignalsSolution(self.name)
+        sol.results = np.zeros(N)
+        sol.lock_names = tuple(lock.name for lock in locks)
+        for i in range(N):
+            res = dws[i].get_output() - locks[i].offset
+            sol.results[i] = res
+            
+        return sol
+
+    def _requests(self, model, memo, first=True):
+        pass
