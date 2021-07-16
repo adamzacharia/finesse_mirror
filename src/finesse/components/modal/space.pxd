@@ -72,8 +72,8 @@ cdef class SpaceValues(BaseCValues):
         # Holds user and bt gouy values
         double user_gouy_x
         double user_gouy_y
-        double _gouy_x
-        double _gouy_y
+        double computed_gouy_x
+        double computed_gouy_y
 
 
 cdef class SpaceWorkspace(ConnectorWorkspace):

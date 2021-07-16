@@ -3,7 +3,6 @@
 import logging
 import numpy as np
 import types
-import copy
 from ..parameter import float_parameter
 from ..exceptions import ContextualTypeError, ContextualValueError
 from ..components.general import (
@@ -103,28 +102,28 @@ class Space(Connector):
         self.nr = nr
 
         # ---------------------------------
-        # hold user-defined values
+        # store the parameter
         self.user_gouy_x = user_gouy_x
         self.user_gouy_y = user_gouy_y
 
-        print(f"user_gouy_x={self.user_gouy_x}")
-        print(f"user_gouy_y={self.user_gouy_y}")
+        # copy the parameter value
+        self.user_gouy_x_value = user_gouy_x.value
+        self.user_gouy_y_value = user_gouy_y.value
 
-        # copy the parameter
-        self._gouy_x = copy.copy(self.user_gouy_x)
-        self._gouy_y = copy.copy(self.user_gouy_y)
+        # TODO: copied because the getter must return a Parameter
+        # could consider parameter, value1, value2 and getter sets parameter.value = value1|value2 before return
+        # rather than parameter1, parameter2 and getter returns parameter1|parameter2
+        # self._gouy_x = copy.copy(self.user_gouy_x)
+        # self._gouy_y = copy.copy(self.user_gouy_y)
 
         # ensure defaults are set if not set by user
-        self._gouy_x.value = (
-            self.user_gouy_x.value if self.user_gouy_x.value is not None else 0
-        )
-        self._gouy_y.value = (
-            self.user_gouy_y.value if self.user_gouy_y.value is not None else 0
-        )
+        # self._gouy_x.value = (
+        #     self.user_gouy_x.value if self.user_gouy_x.value is not None else 0
+        # )
+        # self._gouy_y.value = (
+        #     self.user_gouy_y.value if self.user_gouy_y.value is not None else 0
+        # )
         # ---------------------------------
-
-        print(f"_gouy_x={self._gouy_x}")
-        print(f"_gouy_y={self._gouy_y}")
 
         self.gouy_x.is_tunable = True
         self.gouy_y.is_tunable = True
@@ -154,25 +153,43 @@ class Space(Connector):
 
     @property
     def gouy_x(self):
-        if self.user_gouy_x.value is not None:
-            return self.user_gouy_x
-        else:
-            # only floats are tunable
-            if self._gouy_x.value is None:
-                self._gouy_x.is_tunable = False
+        if self.user_gouy_x_value is not None:
+            # update the parameter value
+            self.user_gouy_x.value = self.user_gouy_x_value
 
-            return self._gouy_x
+            # user value is not tunable
+            self.user_gouy_x.is_tunable = False
+        else:
+            # if no user value, try to use the calculated gouy phase
+            # otherwise use the default
+            try:
+                self.user_gouy_x.value = float(abs(self.portB.i.qx - self.portA.o.qx))
+            except RuntimeError:
+                # No simulation, use the default value
+                self.user_gouy_x.value = 0.0
+
+        # return the parameter object
+        return self.user_gouy_x
 
     @property
     def gouy_y(self):
-        if self.user_gouy_y.value is not None:
-            return self.user_gouy_y
-        else:
-            # only floats are tunable
-            if self._gouy_x.value is None:
-                self._gouy_x.is_tunable = False
+        if self.user_gouy_y_value is not None:
+            # update the parameter value
+            self.user_gouy_y.value = self.user_gouy_y_value
 
-            return self._gouy_y
+            # user value is not tunable
+            self.user_gouy_y.is_tunable = False
+        else:
+            # if no user value, try to use the calculated gouy phase
+            # otherwise use the default
+            try:
+                self.user_gouy_y.value = float(abs(self.portB.i.qx - self.portA.o.qx))
+            except RuntimeError:
+                # No simulation, use the default value
+                self.user_gouy_y.value = 0.0
+
+        # return the parameter object
+        return self.user_gouy_y
 
     @property
     def portA(self):
