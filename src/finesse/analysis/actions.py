@@ -1180,25 +1180,28 @@ class DragLocks(Action):
         
         
     def _do(self, state):
+        rq = self.get_requests(state.model)
+        changing_params = tuple(
+                convert_str_to_parameter(state.model, _)
+                for _ in rq["changing_parameters"]
+            )
         
-        def TryLocking(steps, recursion_num=0):
+        def TryLocking(state, steps, recursion_num=0):
             sensing_matrix = None
-            optimize_phase = False
+            optimize_phase = True
             for step_ind, step_vals in enumerate(steps):
                 # Change each parameter to its value at this step.
                 for p_ind, param_val in enumerate(step_vals):
                     state.apply(Change({self.parameters[p_ind]: param_val}))
+                state._finished()
+                state._build_model(changing_params, rq["keep_nodes"])
                 # Run locks at this step.
                 try:
+                    step_vals_str = str([format(val, "4.3e") for val in step_vals])
+                    
                     if self.display_progress:
                         print("\t" * recursion_num + "Step " + format(step_ind, "2d")
-                                  + " of " + format(10, "2d") + ":", end="")
-                        step_vals_str = "["
-                        for val_ind, val in enumerate(step_vals):
-                            step_vals_str += format(val, "4.3e")
-                            if val_ind != (len(step_vals) - 1):
-                                step_vals_str += ", "
-                        step_vals_str += "]"
+                                  + " of 10: ", end="")
                     sol = state.apply(RunLocksAdvanced(method=self.method,
                                                        sensing_matrix=sensing_matrix,
                                                        exception_on_fail=True,
@@ -1208,10 +1211,9 @@ class DragLocks(Action):
                                                       ))
                     # Print status of locking steps.
                     if self.display_progress:
-                        print(" Reached lock with", self.parameters, "= "
+                        print("Reached lock with", self.parameters, "= "
                               + step_vals_str + " in " + str(sol.iters)
                               + " iterations.")
-
                     # If the previous step converged very quickly, don't bother
                     # optimizing phases or recalculating the sensing matrix at
                     # the next step.
@@ -1224,14 +1226,14 @@ class DragLocks(Action):
                 except:
                     recursion_num += 1
                     if self.display_progress:
-                        print(" Failed to lock with", self.parameters, "= "
+                        print("Failed to lock with", self.parameters, "= "
                               + step_vals_str + ". Decreasing step size.")
                     if recursion_num >= self.max_recursions:
                         raise Exception("Maximum recursion level exceeded.")
-                    new_step_vals = np.linspace(steps[step_ind - 1], steps[step_ind], 11)
-                    TryLocking(new_step_vals, recursion_num=recursion_num)
+                    new_step_vals = np.linspace(steps[step_ind - 1],
+                                                steps[step_ind], 11)
+                    TryLocking(state, new_step_vals, recursion_num=recursion_num)
                     recursion_num -= 1
-                
             return sol
         
         # Find the model parameters corresponding to the strings provided
@@ -1244,11 +1246,12 @@ class DragLocks(Action):
         else:
             step_vals_list = np.linspace(p_vals, p_vals + self.stop_points, 11)
             
-        sol = TryLocking(step_vals_list)
+        sol = TryLocking(state, step_vals_list)
         return sol
 
         
     def _requests(self, model, memo, first=True):
+        memo["changing_parameters"].append("PR.Rcx")
         for param in self.parameters:
             p = convert_str_to_parameter(model, param)
             if isinstance(p, Parameter):
