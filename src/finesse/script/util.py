@@ -113,7 +113,11 @@ def merge_attributes(attr1, attr2):
         If a dict value in `attr1` or `attr2` is not a list or tuple.
     """
     out = {}
-    secondkeys = set(attr2)
+
+    if attr2 is None:
+        secondkeys = set()
+    else:
+        secondkeys = set(attr2)
 
     # Add keys in attr1 and optionally attr2.
     for key, value in attr1.items():

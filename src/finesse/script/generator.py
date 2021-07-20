@@ -218,6 +218,8 @@ class KatUnbuilder:
         """Model element definitions."""
         element = proxy.element
         adapter = self.spec.adapter_by_setter(type(element))
+        if adapter is None:
+            return None
         params = adapter.get(element)
         if not params:
             return
@@ -246,6 +248,8 @@ class KatUnbuilder:
     @_item_node_attributes.register(Action)
     def _(self, action, path):
         adapter = self.spec.adapter_by_setter(type(action))
+        if adapter is None:
+            return None
         params = adapter.get(action)
         if not params:
             return

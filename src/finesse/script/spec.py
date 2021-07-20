@@ -272,7 +272,7 @@ class BaseSpec(metaclass=abc.ABCMeta):
         for adapter in self.directives.values():
             if adapter.setter == setter:
                 return adapter
-
+        return None
         raise ValueError(f"Could not find adapter for '{setter!r}'")
 
     def match_fuzzy_directive(self, search, limit=3, cutoff=0.5):
