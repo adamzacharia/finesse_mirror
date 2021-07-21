@@ -110,15 +110,9 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
             knm = KnmMatrix(self.sim.model_data.homs_view, self.owner.name, coupling)
             self.oconn_info[i].knm_mtx = &knm.mtx
             self.__knm_matrices.append(knm) # store these objects for access later if needed
-            # These coupling matrices should be defined by the
-            if not hasattr(self, f"K{coupling}"):
-                raise AttributeError(f"{self} does not have an attribute K{coupling} and K{coupling}_loss defined")
             setattr(self, f"K{coupling}", knm)
             # Make the buffer of knm loss data
             scatter_loss = np.zeros(self.sim.model_data.num_HOMs)
-            # BUG: hasattr on a memoryview throws a segfault
-            #if not hasattr(self, f"K{coupling}_loss"):
-            #    raise AttributeError(f"{self} does not have an attribute K{coupling}_loss defined")
             setattr(self, f"K{coupling}_loss", scatter_loss)
             # Keep ptr to the buffer for use in compute_knm_losses
             self.oconn_info[i].loss = &scatter_loss[0]
