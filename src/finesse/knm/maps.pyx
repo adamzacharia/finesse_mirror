@@ -9,10 +9,15 @@ from .integrators import (
 )
 
 from finesse import BeamParam
+from finesse.utilities.maps import (
+    overlap_curvature_coefficients,
+    overlap_tilt_coefficients
+)
 
 from ..cymath.homs import HGModes
 from ..cymath.homs cimport unm_ws_recache_from_bp, unm_factor_store_init
 from ..cymath.complex cimport complex_t
+from finesse.cymath.gaussbeam cimport bp_beamsize
 from cpython.ref cimport Py_XINCREF, Py_XDECREF
 from libc.stdlib cimport free, malloc
 
@@ -39,17 +44,44 @@ cdef class Map:
     y : double[::1]
         1D uniformally sample vertical y array of size Ny
 
-    displacement : double[:, ::1], optional
-        2D array of size [Ny, Nx] which describes a displacement over the
-        grid defined by x and y. Units of meters.
+    displacement : [double[:, ::1] | callable], optional
+        2D array of size [Ny, Nx] which describes a displacement
+        over the grid defined by x and y. Units of meters. If a
+        callable is provided it should accept a `Model` argument
+        and return a displacement array when called.
 
-    amplitude : double[:, ::1], optional
-        2D array of size [Ny, Nx] which describes the amplitude of the
-        map, such as apertures.
+    amplitude : [double[:, ::1] | callable], optional
+        2D array of size [Ny, Nx] which describes a amplitude
+        over the grid defined by x and y. Units of meters. If a
+        callable is provided it should accept a `Model` argument
+        and return a displacement array when called.
+
+    remove_tilts : bool
+        When True any tilts present in the map will be removed when
+        used during simulations. If a callable is specified for
+        `displacement` then the tilts will be removed after each
+        call.
+
+    remove_curvatures : bool
+        When True any curvatures present in the map will be
+        removed when used during simulations. If a callable
+        is specified for `displacement` then the tilts will
+        be removed after each call.
     """
-    def __init__(self, double[::1] x, double[::1] y, displacement = None, amplitude = None):
-        self.x = x
-        self.y = y
+    def __init__(self, np.ndarray[double, ndim=1] x, np.ndarray[double, ndim=1] y, displacement = None,
+        amplitude = None, remove_tilts=False, remove_curvatures=False):
+        self.x = x.copy()
+        self.y = y.copy()
+        self.X, self.Y = np.meshgrid(x, y)
+        # stop user from changing the dimensions of the grid
+        self.x.setflags(write=False)
+        self.y.setflags(write=False)
+        self.X.setflags(write=False)
+        self.Y.setflags(write=False)
+
+        self.do_remove_tilts = remove_tilts
+        self.do_remove_curvatures = remove_curvatures
+
         if displacement is None:
             self.displacement = np.zeros((y.size, x.size), dtype=float)
         elif callable(displacement):
@@ -75,17 +107,86 @@ cdef class Map:
             if x.size != self.amplitude.shape[1] or y.size != self.amplitude.shape[0]:
                 raise RuntimeError("2D amplitude data and x/y vector shape do not match")
 
-    def get_z(self, model, double k, double phase_factor):
-        cdef np.ndarray A
-        if self.has_displacement_function:
-            A = np.asarray(self.displacement)
-            A[:, :] = self.displacement_function(model)
-        if self.has_amplitude_function:
-            self.amplitude[:, :] = self.amplitude_function(model)
+    def remove_tilts(self, spot_size : float):
+        """Removes any tilts from the displacement map data.
+        This corresponds to removing the linear term in the
+        displacement data.
 
+        Parameters
+        ----------
+        spot_size : float
+            spot size to use for weighting during tilt removal
+
+        Returns
+        -------
+        yaw, pitch : (float, float)
+            Removed linear terms
+        """
+        x = np.asarray(self.x)
+        y = np.asarray(self.y)
+        disp = np.asarray(self.displacement)
+        yaw, pitch = overlap_tilt_coefficients(x, y, disp, spot_size)
+        # TODO make this more efficient, could do it with 1D arrays
+        X, Y = np.meshgrid(x, y)
+        disp -= (yaw * X + pitch * Y)
+        return yaw, pitch
+
+    def remove_curvatures(self, spot_size : float):
+        """Removes any curvatures from the displacement map data.
+        This corresponds to removing the quadratic term in the
+        displacement data.
+
+        Parameters
+        ----------
+        spot_size : float
+            spot size to use for weighting during curvature removal
+
+        Returns
+        -------
+        x_curvature, y_curvature : (float, float)
+            Removed quadratic term
+        """
+        x = np.asarray(self.x)
+        y = np.asarray(self.y)
+        disp = np.asarray(self.displacement)
+
+        cx, cy = overlap_curvature_coefficients(x, y, disp, spot_size)
+        # TODO make this more efficient, could do it with 1D arrays
+        X, Y = np.meshgrid(x, y)
+        disp -= (cx * X**2 + cy * Y**2)
+        return cx, cy
+
+    def get_z(self, double k, double phase_factor, model=None, weight_spot_size : float = None):
+        # TODO this can all be made faster using Cython I'm sure
+        # TODO sort out spot size
+        cdef np.ndarray A = np.asarray(self.amplitude)
+        cdef np.ndarray disp = np.asarray(self.displacement)
+
+        # Update the displacements and amplitudes if they are set by
+        # a callable function, which may or may not be changing, we do
+        # not know currently
+        if self.has_displacement_function:
+            disp[:, :] = self.displacement_function(self, model)
+            # if we have a callable for the displacement, we need to remove
+            # any curvature and tilt as required, as a new map might have been
+            # generated.
+            if self.do_remove_tilts:
+                if weight_spot_size is None:
+                    raise RuntimeError("Weight spot size must be defined to remove tilts")
+                self.remove_tilts(weight_spot_size)
+
+            if self.do_remove_curvatures:
+                if weight_spot_size is None:
+                    raise RuntimeError("Weight spot size must be defined to remove curvatures")
+                self.remove_curvatures(weight_spot_size)
+
+        if self.has_amplitude_function:
+            A[:, :] = self.amplitude_function(self, model)
+
+        # Make new array to write complex map data to and return it for user
         cdef np.ndarray z = np.empty((self.y.size, self.x.size), dtype=complex)
-        np.exp(1j * k * phase_factor * np.asarray(self.displacement), out=z)
-        z *= np.asarray(self.amplitude)
+        np.exp(1j * k * phase_factor * disp, out=z)
+        z *= A
         return z
 
 
@@ -330,12 +431,20 @@ cdef void c_scattering_coefficients_to_KnmMatrix(
 
 
 cdef update_map_in_workspace(knm_map_workspace *ws, double k, double phase_factor):
+    """For a given map workspace this method will recalculate the
+    array used for integrations. This will call any map callable
+    methods set.
+    """
     cdef Py_ssize_t i, j
     cdef Map _map = <Map>ws.map_obj
-    cdef complex[:, ::1] z = _map.get_z(<object>ws.model, k, phase_factor)
+    cdef complex[:, ::1] z = _map.get_z(
+        k, phase_factor, <object>ws.model,
+        # use average spot size
+        0.5*(bp_beamsize(&ws.q_from.qx) + bp_beamsize(&ws.q_from.qy))
+    )
     if z.shape[0] != ws.Ny or z.shape[1] != ws.Nx:
         raise RuntimeError(f"Updated map has wrong dimensions. Must be the same dimension as original map ({ws.Ny}, {ws.Nx})")
-    # copy map data across
+    # copy map data across to memory we have already allocated
     memcpy(ws.z, &z[0,0], sizeof(complex_t)*ws.Nx*ws.Ny)
     ws.first = True # set flag to recompute maps
 
@@ -347,19 +456,32 @@ cdef set_knm_map_workspace(object model, knm_map_workspace *ws, Map _map, double
     """
     assert(ws != NULL)
     assert(_map is not None)
+    # Need to set as writeable to make a memoryview of array
+    # not really a problem as this is just to stop the user
+    # messing around with the values after they have been set
+    _map.x.setflags(write=True)
+    _map.y.setflags(write=True)
+    cdef:
+        double[::1] _x = _map.x
+        double[::1] _y = _map.y
+    _map.x.setflags(write=False)
+    _map.y.setflags(write=False)
+
     ws.map_obj = <PyObject*>_map
     ws.first = True
     Py_XINCREF(ws.map_obj)
-    ws.x = &_map.x[0]
-    ws.y = &_map.y[0]
+    ws.x = &_x[0]
+    ws.y = &_y[0]
     ws.dx = abs(ws.x[1] - ws.x[0])
     ws.dy = abs(ws.y[1] - ws.y[0])
     ws.Nx = _map.x.size
     ws.Ny = _map.y.size
-
     ws.model = <PyObject*>model
-
-    cdef np.ndarray z = _map.get_z(<object>ws.model, k, phase_factor)
+    cdef np.ndarray z = _map.get_z(
+        k, phase_factor, <object>ws.model, 0.05
+        # use average spot size
+        #0.5*(bp_beamsize(&ws.q_from.qx) + bp_beamsize(&ws.q_from.qy))
+    )
     cdef complex_t[:, ::1] _z = z
     ws.z_obj = <PyObject*>z
     # keep reference so array memory doesn't get

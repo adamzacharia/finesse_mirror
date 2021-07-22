@@ -72,3 +72,58 @@ def surface_point_absorber(
         out -= np.min(out)
 
     return alpha * power_absorbed / (2 * np.pi * kappa) * out
+
+
+def overlap_tilt_coefficients(x, y, z, weight_spot: float):
+    """Computes the amount of yaw and pitch terms present in a map's displacement data.
+
+    This is computed by evaluating a weighted Hermite polynomial overlap integral in an
+    efficient manner.
+    """
+    weight_spot /= np.sqrt(2)
+
+    dx = (x[1] - x[0]) / weight_spot
+    dy = (y[1] - y[0]) / weight_spot
+
+    Wx = np.exp(-((x / weight_spot) ** 2))
+    Wy = np.exp(-((y / weight_spot) ** 2))
+
+    Hn = 2 * x / weight_spot * Wx
+    Hm = 2 * y / weight_spot * Wy
+
+    k10 = np.dot((z @ Hn), Wy) * dx / (np.sqrt(np.pi) * 2) * dy / (np.sqrt(np.pi) * 2)
+    k01 = np.dot((z @ Wx), Hm) * dx / (np.sqrt(np.pi) * 2) * dy / (np.sqrt(np.pi) * 2)
+
+    return (
+        # convert back to normal x units in displacement map
+        4 * k10 / weight_spot,
+        4 * k01 / weight_spot,
+    )
+
+
+def overlap_curvature_coefficients(x, y, z, weight_spot: float):
+    """Computes the amount of x and y curvature terms present in a map's displacement
+    data.
+
+    This is computed by evaluating a weighted Hermite polynomial overlap integral in an
+    efficient manner.
+    """
+    weight_spot /= np.sqrt(2)
+
+    dx = (x[1] - x[0]) / weight_spot
+    dy = (y[1] - y[0]) / weight_spot
+
+    Wx = np.exp(-((x / weight_spot) ** 2))
+    Wy = np.exp(-((y / weight_spot) ** 2))
+
+    Hn = ((2 * x / weight_spot) ** 2 - 2) * Wx
+    Hm = ((2 * y / weight_spot) ** 2 - 2) * Wy
+
+    k20 = np.dot((z @ Hn), Wy) * dx / (np.sqrt(np.pi) * 2 ** 3) * dy / (np.sqrt(np.pi))
+    k02 = np.dot((z @ Wx), Hm) * dx / (np.sqrt(np.pi) * 2 ** 3) * dy / (np.sqrt(np.pi))
+
+    return (
+        # convert back to normal x units in displacement map
+        4 * k20 / weight_spot / weight_spot,
+        4 * k02 / weight_spot / weight_spot,
+    )
