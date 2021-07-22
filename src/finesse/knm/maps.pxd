@@ -33,6 +33,8 @@ cdef struct knm_map_workspace:
     PyObject *model
     NodeBeamParam *q_from
     NodeBeamParam *q_to
+    double k # wavenumber to use for phase conversion
+    double phase_factor # Phase factor to apply to displacements
     const double* x # x coordinates
     double dx
     int Nx
@@ -69,4 +71,4 @@ cdef void c_scattering_coefficients_to_KnmMatrix(
         int[:,::1] modes, Py_ssize_t Nm, complex_t *K, DenseZMatrix *out
     ) nogil
 
-cdef update_map_in_workspace(knm_map_workspace *ws, double k, double phase_factor)
+cdef update_map_in_workspace(knm_map_workspace *ws)

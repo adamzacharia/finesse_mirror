@@ -430,15 +430,16 @@ cdef void c_scattering_coefficients_to_KnmMatrix(
             out.ptr[o * out.size2 + i] = K[m + n + a + b]
 
 
-cdef update_map_in_workspace(knm_map_workspace *ws, double k, double phase_factor):
+cdef update_map_in_workspace(knm_map_workspace *ws):
     """For a given map workspace this method will recalculate the
     array used for integrations. This will call any map callable
     methods set.
     """
+
     cdef Py_ssize_t i, j
     cdef Map _map = <Map>ws.map_obj
     cdef complex[:, ::1] z = _map.get_z(
-        k, phase_factor, <object>ws.model,
+        ws.k, ws.phase_factor, <object>ws.model,
         # use average spot size
         0.5*(bp_beamsize(&ws.q_from.qx) + bp_beamsize(&ws.q_from.qy))
     )
@@ -470,18 +471,18 @@ cdef set_knm_map_workspace(object model, knm_map_workspace *ws, Map _map, double
     ws.map_obj = <PyObject*>_map
     ws.first = True
     Py_XINCREF(ws.map_obj)
+    ws.phase_factor = phase_factor
+    ws.k = k
     ws.x = &_x[0]
     ws.y = &_y[0]
     ws.dx = abs(ws.x[1] - ws.x[0])
     ws.dy = abs(ws.y[1] - ws.y[0])
     ws.Nx = _map.x.size
     ws.Ny = _map.y.size
+    # need reference to model so later we can update changing maps
     ws.model = <PyObject*>model
-    cdef np.ndarray z = _map.get_z(
-        k, phase_factor, <object>ws.model, 0.05
-        # use average spot size
-        #0.5*(bp_beamsize(&ws.q_from.qx) + bp_beamsize(&ws.q_from.qy))
-    )
+    # create empty array for storing data in
+    cdef np.ndarray z = np.zeros((ws.Ny, ws.Nx), dtype=complex)
     cdef complex_t[:, ::1] _z = z
     ws.z_obj = <PyObject*>z
     # keep reference so array memory doesn't get
@@ -553,7 +554,9 @@ cdef init_knm_map_workspace(
     unm_factor_store_init(ws.unm_i_factor_ws, ws.uiws, Nm, Nm, True, False)
     # Only flip output x modes
     unm_factor_store_init(ws.unm_o_factor_ws, ws.uows, Nm, Nm, True, flip_odd_x_output_modes)
-
+    # as all q values have been set we can compute
+    # the map array and load it into the workspace
+    update_map_in_workspace(ws)
 
 cdef free_knm_map_workspace(knm_map_workspace *ws):
     Py_XDECREF(ws.map_obj)

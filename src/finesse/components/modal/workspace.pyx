@@ -218,7 +218,6 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
         conn.nr_to = nr_to
         conn.use_map = apply_map is not None
         conn.use_bh = True
-        conn.map_phase_factor = map_phase_factor
 
         if conn.use_map:
             set_knm_map_workspace(model, &conn.map_ws, apply_map, self.sim.model_data.k0, map_phase_factor)
@@ -379,7 +378,7 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
         for i in range(self.N_opt_conns):
             info = &self.oconn_info[i]
             if info.use_map and info.map_ws.map_is_changing:
-                update_map_in_workspace(&info.map_ws, self.sim.model_data.k0, info.map_phase_factor)
+                update_map_in_workspace(&info.map_ws)
 
 
     cdef void flag_changing_knm_workspaces(KnmConnectorWorkspace self):
