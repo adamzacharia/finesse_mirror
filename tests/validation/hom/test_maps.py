@@ -26,13 +26,13 @@ def test_changing_map():
     R_ap = 0.4 / 2  # test mass radius
     x = y = np.linspace(-R_ap, R_ap, 400)
 
-    def pabs_map(model):
+    def pabs_map(_map, model):
         h = 200e-3
         w = 20e-6
         power_absorbed = 20e-3
 
         return surface_point_absorber(
-            x - float(model.offset.value), y, w, h, power_absorbed
+            _map.x - float(model.offset.value), _map.y, w, h, power_absorbed
         )
 
     itm_map = Map(x, y, amplitude=circular_aperture(x, y, R_ap))
