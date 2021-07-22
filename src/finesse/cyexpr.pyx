@@ -1,6 +1,8 @@
 # distutils: sources = src/finesse/tinyexpr.c
 # distutils: include_dirs = src/finesse/
 
+from cpython.ref cimport Py_XINCREF, Py_XDECREF
+
 """Compiled symbolic expressions used internally via parameters and element workspaces.
 
 This sub-module only exposes C code so can only be used by other Cython
@@ -19,6 +21,7 @@ cdef cy_expr* cy_expr_new() nogil:
     cdef cy_expr* ce_p = <cy_expr*> malloc(sizeof(cy_expr))
     ce_p.expr = NULL
     ce_p.variables = NULL
+    ce_p.byte_op_str = NULL
     return ce_p
 
 cdef int cy_expr_init(cy_expr* ex, object operation) except -1:
@@ -50,6 +53,8 @@ cdef int cy_expr_init(cy_expr* ex, object operation) except -1:
     # Make byte str of operation expression, and store it in
     # cy_expr instance for info / debugging purposes later
     byte_op_str = op_str.encode("UTF-8")
+    ex.byte_op_str = <PyObject*>byte_op_str
+    Py_XINCREF(ex.byte_op_str)
     ex.expression = byte_op_str
     ex.expr = te_compile(byte_op_str, ex.variables, Nparams, &err)
 
@@ -64,12 +69,14 @@ cdef int cy_expr_init(cy_expr* ex, object operation) except -1:
 
     return 0
 
-cdef void cy_expr_free(cy_expr* ex) nogil:
+cdef void cy_expr_free(cy_expr* ex):
     if ex != NULL:
         if ex.expr != NULL:
             te_free(ex.expr)
         if ex.variables != NULL:
             free(ex.variables)
+
+        Py_XDECREF(ex.byte_op_str)
 
         free(ex)
         ex = NULL
