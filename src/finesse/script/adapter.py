@@ -546,9 +546,9 @@ class SignatureAttributeParameterMixin(SignatureArgumentMixin, metaclass=abc.ABC
         hints = get_type_hints(self.sig_type)
 
         values = self._parameter_values(adapter, item)
-        parameters = self.arguments().values()
+        arguments = self.arguments().values()
         dump_parameters = {}
-        for param, value in zip(parameters, values):
+        for param, value in zip(arguments, values):
             ref_name = param.name
             if param.kind in (ArgumentType.VAR_POS, ArgumentType.VAR_KEYWORD):
                 ref_name = f"*{ref_name}"

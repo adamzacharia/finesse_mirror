@@ -855,7 +855,7 @@ class KatUnbuilder:
     def _fill_element_args(self, parameters, path, ref_node=None, **kwargs):
         """Fill element directive arguments."""
         ref_args, ref_kwargs = self._directive_ref_args(parameters, ref_node)
-        arg_map, kwarg_map = self._deal_dump_parameters(
+        arg_map, var_arg, kwarg_map, var_kwarg = self._deal_dump_parameters(
             parameters,
             prefer_keywords=self.prefer_keywords,
             ref_args=ref_args,
@@ -864,7 +864,9 @@ class KatUnbuilder:
 
         return self._fill_delimited_args(
             arg_map,
+            var_arg,
             kwarg_map,
+            var_kwarg,
             path,
             extra_handler=self._handle_element_arg_extras,
             ref_args=ref_args,
@@ -875,7 +877,7 @@ class KatUnbuilder:
     def _fill_function_args(self, parameters, path, ref_node=None, **kwargs):
         """Fill function directive arguments."""
         ref_args, ref_kwargs = self._directive_ref_args(parameters, ref_node)
-        arg_map, kwarg_map = self._deal_dump_parameters(
+        arg_map, var_arg, kwarg_map, var_kwarg = self._deal_dump_parameters(
             parameters,
             prefer_keywords=self.prefer_keywords,
             ref_args=ref_args,
@@ -884,7 +886,9 @@ class KatUnbuilder:
 
         return self._fill_delimited_args(
             arg_map,
+            var_arg,
             kwarg_map,
+            var_kwarg,
             path,
             extra_handler=self._handle_functional_arg_extras,
             ref_args=ref_args,
@@ -904,7 +908,13 @@ class KatUnbuilder:
 
         # Expression functions always use positional arguments.
         return self._fill_delimited_args(
-            items, {}, path, extra_handler=self._handle_functional_arg_extras, **kwargs
+            items,
+            None,
+            {},
+            None,
+            path,
+            extra_handler=self._handle_functional_arg_extras,
+            **kwargs,
         )
 
     def _directive_ref_args(self, parameters, ref_node):
@@ -946,17 +956,25 @@ class KatUnbuilder:
     ):
         """Split mapping of parameters to :class:`.ArgumentDump` in `parameters` into
         positional and keyword argument mappings depending on `prefer_keywords`."""
-        positional_args = {}
-        keyword_args = {}
+        positional = {}
+        keyword = {}
 
         if ref_args is None:
             ref_args = {}
         if ref_kwargs is None:
             ref_kwargs = {}
 
+        var_pos = None
+        var_keyword = None
+
+        # Check if there is a variadic positional argument. If there is, then any
+        has_var_pos = any(
+            p.kind is ArgumentType.VAR_POS and p.value for p in parameters.values()
+        )
+
         for arg, dump_param in parameters.items():
             if dump_param.kind is ArgumentType.POS_ONLY:
-                positional_args[arg] = dump_param
+                positional[arg] = dump_param
             elif dump_param.kind is ArgumentType.KEYWORD_ONLY:
                 # Ignore default values unless they were explicitly defined in the
                 # reference.
@@ -972,22 +990,29 @@ class KatUnbuilder:
                     )
                     continue
 
-                keyword_args[arg] = dump_param
+                keyword[arg] = dump_param
             elif dump_param.kind is ArgumentType.ANY:
-                # If the arg was previously parsed with a certain style, use that.
-                # Otherwise use the preferred form. Furthermore, ignore default values
-                # unless they were explicitly defined in the reference.
-                if arg in ref_args:
-                    keyword = False
+                # If there is a variadic positional argument, this has to be positional.
+                # Otherwise, if the arg was previously parsed with a certain style, use
+                # that. If not, use the preferred form. Furthermore, ignore default
+                # values unless they were explicitly defined in the reference.
+                if has_var_pos:
+                    use_keyword = False
+                elif arg in ref_args:
+                    use_keyword = False
                 elif arg in ref_kwargs:
-                    keyword = True
+                    use_keyword = True
                 else:
-                    keyword = prefer_keywords
+                    use_keyword = prefer_keywords
 
-                if keyword:
-                    keyword_args[arg] = dump_param
+                if use_keyword:
+                    keyword[arg] = dump_param
                 else:
-                    positional_args[arg] = dump_param
+                    positional[arg] = dump_param
+            elif dump_param.kind is ArgumentType.VAR_POS:
+                var_pos = dump_param
+            elif dump_param.kind is ArgumentType.VAR_KEYWORD:
+                var_keyword = dump_param
             else:
                 raise RuntimeError(f"don't know how to handle {repr(dump_param.kind)}")
 
@@ -995,7 +1020,7 @@ class KatUnbuilder:
             # Remove any trailing default positional arguments. Looping in reverse
             # order lets us remove defaults on the end but keep those between
             # non-defaults.
-            for arg, dump_param in reversed(list(positional_args.items())):
+            for arg, dump_param in reversed(list(positional.items())):
                 if arg not in ref_args and dump_param.is_default:
                     LOGGER.debug(
                         f"ignoring trailing positional argument {repr(arg)} as it "
@@ -1003,12 +1028,12 @@ class KatUnbuilder:
                         f"change this behaviour)"
                     )
 
-                    del positional_args[arg]
+                    del positional[arg]
                 else:
                     # We've reached the first non-default positional argument.
                     break
 
-            for kwarg, dump_param in list(keyword_args.items()):
+            for kwarg, dump_param in list(keyword.items()):
                 if kwarg not in ref_kwargs and dump_param.is_default:
                     LOGGER.debug(
                         f"ignoring keyword argument {repr(kwarg)} as it is set to "
@@ -1016,14 +1041,16 @@ class KatUnbuilder:
                         f"behaviour)"
                     )
 
-                    del keyword_args[kwarg]
+                    del keyword[kwarg]
 
-        return positional_args, keyword_args
+        return positional, var_pos, keyword, var_keyword
 
     def _fill_delimited_args(
         self,
-        positional_args,
-        keyword_args,
+        positional,
+        var_positional,
+        keyword,
+        var_keyword,
         path,
         extra_handler,
         ref_args=None,
@@ -1041,15 +1068,15 @@ class KatUnbuilder:
             ref_kwargs = {}
 
         LOGGER.debug(
-            f"Fill delimited argument inputs: {positional_args=}, {keyword_args=}, "
-            f"{ref_args=}, {ref_kwargs=}"
+            f"Fill delimited argument inputs: {positional=}, {var_positional=}, "
+            f"{keyword=}, {var_keyword=}, {ref_args=}, {ref_kwargs=}"
         )
 
         extra_tokens = []
         order = 0
 
         # Fill positional arguments.
-        for name, value in positional_args.items():
+        for name, value in positional.items():
             ref_node = None
             delim_args = {}
             delim_args["order"] = order
@@ -1068,8 +1095,23 @@ class KatUnbuilder:
             self._fill_arg(value, order, path, ref_node=ref_node)
             order += 1
 
+        if var_positional:
+            for value in var_positional.value:
+                ref_node = None
+                delim_args = {}
+                delim_args["order"] = order
+
+                # FIXME: implement reference dumping for variadic positional arguments.
+
+                # Reuse any extra tokens specified in the argument's parent up until
+                # `token`, ensuring there is a delimiter.
+                extra_tokens.extend(extra_handler(**delim_args))
+
+                self._fill_arg(value, order, path, ref_node=ref_node)
+                order += 1
+
         # Fill keyword arguments.
-        for name, value in keyword_args.items():
+        for name, value in keyword.items():
             ref_node = None
             delim_args = {}
             delim_args["order"] = order
@@ -1087,6 +1129,21 @@ class KatUnbuilder:
 
             self._fill_kwarg(name, value, order, path, ref_node=ref_node)
             order += 1
+
+        if var_keyword:
+            for name, value in var_keyword.value.items():
+                ref_node = None
+                delim_args = {}
+                delim_args["order"] = order
+
+                # FIXME: implement reference dumping for variadic keyword arguments.
+
+                # Reuse any extra tokens specified in the argument's parent up until
+                # `token`, ensuring there is a delimiter.
+                extra_tokens.extend(extra_handler(**delim_args))
+
+                self._fill_kwarg(name, value, order, path, ref_node=ref_node)
+                order += 1
 
         return extra_tokens
 
