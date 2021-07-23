@@ -138,17 +138,17 @@ class KatGraph(nx.DiGraph):
 
         _merge_branch(ROOT_NODE_NAME)
 
-    def argument_name(self, argument_node, adapter):
-        """Get argument name corresponding to node `argument_node`.
+    def argument(self, argument_node, adapter):
+        """Get argument corresponding to node `argument_node`.
 
-        This returns the name as specified in the underlying Python object or proxy.
-        While this is particularly useful for retrieving the names for positional
-        arguments, it works for keyword arguments too.
+        This returns the argument object for a syntax graph node. It is useful for
+        retrieving the names for positional arguments during parsing, but works for
+        keyword arguments too.
 
-        If `argument_node` corresponds to a positional argument, the argument name is
-        retrieved by looking up the setter signature via `adapter`. If `argument_node`
-        corresponds to a keyword argument, the name specified in the graph node is
-        simply returned.
+        Returns
+        -------
+        :class:`.BoundArgument`
+            The argument specified in the script corresponding to `argument_node`.
 
         Raises
         ------
@@ -157,21 +157,13 @@ class KatGraph(nx.DiGraph):
             in the setter signature defined in `adapter`.
         """
         if key_token := self.nodes[argument_node].get("key_token"):
-            # This is a keyword argument, so return the specified name.
-            return key_token.raw_value
+            # This is a keyword argument.
+            name_or_index = key_token.raw_value
+        else:
+            # Probably a positional argument.
+            name_or_index = self.argument_node_order(argument_node)
 
-        # Probably a positional argument. Look up the setter to get its name.
-        param_values = list(adapter.setter.positional_args().values())
-        arg_index = self.argument_node_order(argument_node)
-
-        try:
-            return param_values[arg_index].name
-        except IndexError as e:
-            # There are more arguments than the signature allows.
-            raise TypeError(
-                f"argument node {repr(argument_node)} has no corresponding parameter "
-                f"in the call signature for {repr(adapter)}"
-            ) from e
+        return adapter.setter.bind_argument(name_or_index)
 
     def directive_graph(self, node):
         directive_nodes = self.dependent_argument_nodes(node)

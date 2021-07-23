@@ -72,12 +72,12 @@ def _user_arg_productions_by_name(name, statement_node, adapter, graph):
     """
     for node in graph.sorted_dependent_argument_nodes(statement_node):
         try:
-            arg_name = graph.argument_name(node, adapter)
+            argument = graph.argument(node, adapter)
         except TypeError:
             # This is an additional, unsupported positional argument.
             continue
 
-        if arg_name == name:
+        if argument.name == name:
             yield _production(node, graph)
 
 
@@ -555,7 +555,12 @@ class KatCompiler:
         self._build_order = first_build_order + second_build_order
         LOGGER.debug(f"Build order: {self._build_order}")
 
-    def _build(self, node, model):
+    def _build(self, node, model, kwarg_as_dict=True):
+        """Build the branch at `node` into a model item.
+
+        `kwarg_as_dict` sets whether keyword arguments should be returned as
+        :class:`.dict` instead of just values.
+        """
         data = self.graph.nodes[node]
         nodetype = data["type"]
 
@@ -737,29 +742,27 @@ class KatCompiler:
                             self_ref_path, argument_node
                         )
 
-                        # Figure out the signature parameter's name and use it to grab
-                        # the corresponding element's parameter.
-                        reference_param_name = self.graph.argument_name(
+                        # Figure out the signature argument and use it to grab the
+                        # corresponding element's parameter.
+                        reference_argument = self.graph.argument(
                             self_ref_param_path, adapter
                         )
-                        param = next(
-                            param
-                            for param in item.parameters
-                            if param.name == reference_param_name
+
+                        LOGGER.debug(
+                            f"resolving self-referencing {reference_argument.name}"
+                        )
+                        value = self._build(
+                            self_ref_param_path, model, kwarg_as_dict=False
                         )
 
-                        LOGGER.debug(f"resolving self-referencing {param.full_name}")
-                        value = self._build(self_ref_param_path, model)
-
-                        # Get rid of keys.
-                        if isinstance(value, dict):
-                            assert len(value) == 1
-                            _, value = value.popitem()
-
-                        LOGGER.debug(f"setting {param.full_name} to {type(value)}")
-
+                        LOGGER.debug(
+                            f"setting {reference_argument.name} to {repr(value)} (type "
+                            f"{type(value)})"
+                        )
                         try:
-                            param.value = value
+                            adapter.setter.update_parameter(
+                                item, reference_argument, value
+                            )
                         except Exception as e:
                             raise KatParameterBuildError(
                                 e, self.script, self_ref_param_path, self.graph
@@ -782,8 +785,8 @@ class KatCompiler:
         else:
             raise RuntimeError(f"don't know how to compile parameter {repr(nodetype)}")
 
-        # Detect kwargs.
-        if "key_token" in data:
+        # Create a dictionary for keyword arguments, if requested.
+        if kwarg_as_dict and "key_token" in data:
             value = {data["key_token"].value: value}
 
         LOGGER.debug(f"compiled {nodetype} {node} to {type(value)}")

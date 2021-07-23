@@ -4,7 +4,6 @@ import logging
 from io import StringIO
 from functools import singledispatchmethod
 from itertools import chain
-from inspect import Parameter as SigParameter
 from collections.abc import Iterable
 
 import numpy as np
@@ -32,7 +31,7 @@ from .containers import (
 )
 from .tokens import LITERALS
 from .spec import KatSpec
-from .adapter import ParameterDump, ElementDump, CommandDump, AnalysisDump
+from .adapter import ArgumentDump, ArgumentType, ElementDump, CommandDump, AnalysisDump
 from .graph import ROOT_NODE_NAME, KatNodeType, KatEdgeType, KatGraph
 from .util import scriptsorted, merge_attributes
 
@@ -531,18 +530,18 @@ class KatUnbuilder:
             "extra_tokens": extra_tokens,
         }
 
-    @_do_fill.register(ParameterDump)
-    def _(self, parameter, path, ref_node=None):
-        if parameter.reference:
+    @_do_fill.register(ArgumentDump)
+    def _(self, argument, path, ref_node=None):
+        if argument.reference:
             # This represents a target that should be dumped by name.
             return {
                 "token": self._maybe_reuse_value(
-                    parameter.value.full_name, self._name_token, ref_node=ref_node
+                    argument.value.full_name, self._name_token, ref_node=ref_node
                 ),
                 "type": KatNodeType.VALUE,
             }
 
-        return self._fill(parameter.value, path, ref_node=ref_node)
+        return self._fill(argument.value, path, ref_node=ref_node)
 
     @_do_fill.register(Parameter)
     def _(self, parameter, path, ref_node=None):
@@ -932,20 +931,20 @@ class KatUnbuilder:
                         ref_kwargs[name] = node, data
                 else:
                     # This is a positional argument. Figure out the name.
-                    name = self.ref_graph.argument_name(node, adapter)
-                    if name in parameters:
+                    argument = self.ref_graph.argument(node, adapter)
+                    if argument.name in parameters:
                         LOGGER.debug(
-                            f"reference positional argument {repr(name)} (position "
-                            f"{position}) still present"
+                            f"reference positional argument {repr(argument.name)} "
+                            f"(position {position}) still present"
                         )
-                        ref_args[name] = node, data
+                        ref_args[argument.name] = node, data
 
         return ref_args, ref_kwargs
 
     def _deal_dump_parameters(
         self, parameters, prefer_keywords, ref_args=None, ref_kwargs=None
     ):
-        """Split mapping of parameters to :class:`.ParameterDump` in `parameters` into
+        """Split mapping of parameters to :class:`.ArgumentDump` in `parameters` into
         positional and keyword argument mappings depending on `prefer_keywords`."""
         positional_args = {}
         keyword_args = {}
@@ -956,9 +955,9 @@ class KatUnbuilder:
             ref_kwargs = {}
 
         for arg, dump_param in parameters.items():
-            if dump_param.kind is SigParameter.POSITIONAL_ONLY:
+            if dump_param.kind is ArgumentType.POS_ONLY:
                 positional_args[arg] = dump_param
-            elif dump_param.kind is SigParameter.KEYWORD_ONLY:
+            elif dump_param.kind is ArgumentType.KEYWORD_ONLY:
                 # Ignore default values unless they were explicitly defined in the
                 # reference.
                 if (
@@ -974,7 +973,7 @@ class KatUnbuilder:
                     continue
 
                 keyword_args[arg] = dump_param
-            elif dump_param.kind is SigParameter.POSITIONAL_OR_KEYWORD:
+            elif dump_param.kind is ArgumentType.ANY:
                 # If the arg was previously parsed with a certain style, use that.
                 # Otherwise use the preferred form. Furthermore, ignore default values
                 # unless they were explicitly defined in the reference.

@@ -7,6 +7,7 @@ objects, and vice versa for the script generator.
 import abc
 import inspect
 from functools import partial
+from enum import unique, Enum
 import logging
 from typing import get_type_hints, Any, Union, List
 from dataclasses import dataclass
@@ -15,30 +16,110 @@ from ..element import ModelElement
 
 LOGGER = logging.getLogger(__name__)
 
-# Parameter types.
-# While we just copy those defined by :mod:`inspect`, note that the definitions here are
-# more abstract than those of :mod:`inspect`: these refer to the different flavours of
-# script argument, which may or may not map directly to or from a Python type's call
-# signature.
-PARAM_POS_ONLY = inspect.Parameter.POSITIONAL_ONLY
-PARAM_ANY = inspect.Parameter.POSITIONAL_OR_KEYWORD
-PARAM_KEYWORD_ONLY = inspect.Parameter.KEYWORD_ONLY
-PARAM_VAR_POS = inspect.Parameter.VAR_POSITIONAL
-PARAM_VAR_KEYWORD = inspect.Parameter.VAR_KEYWORD
 
-# Empty value type.
-# Sometimes `None` is an intended default value, so we define a special field to use for
-# actually empty defaults. For simplicity, we copy that of :mod:`inspect` but this may
-# be changed in the future.
-EMPTY_VALUE = inspect.Parameter.empty
+@unique
+class ArgumentType(Enum):
+    """Signature argument types.
 
-
-def parameter(name, kind, default=EMPTY_VALUE, annotation=EMPTY_VALUE):
-    """Create parameter object representing metadata for a script parameter.
-
-    This uses :class:`inspect.Parameter` internally, but this may change in the future.
+    While we just copy those defined by :mod:`inspect`, note that the definitions here
+    are more abstract than those of :mod:`inspect`: these refer to the different
+    flavours of script argument, which may or may not map directly to or from a Python
+    type's call signature.
     """
-    return inspect.Parameter(name, kind=kind, default=default, annotation=annotation)
+
+    POS_ONLY = inspect.Parameter.POSITIONAL_ONLY
+    ANY = inspect.Parameter.POSITIONAL_OR_KEYWORD
+    KEYWORD_ONLY = inspect.Parameter.KEYWORD_ONLY
+    VAR_POS = inspect.Parameter.VAR_POSITIONAL
+    VAR_KEYWORD = inspect.Parameter.VAR_KEYWORD
+
+
+_INSPECT_KIND_CONVERSIONS = {
+    inspect.Parameter.POSITIONAL_ONLY: ArgumentType.POS_ONLY,
+    inspect.Parameter.POSITIONAL_OR_KEYWORD: ArgumentType.ANY,
+    inspect.Parameter.KEYWORD_ONLY: ArgumentType.KEYWORD_ONLY,
+    inspect.Parameter.VAR_POSITIONAL: ArgumentType.VAR_POS,
+    inspect.Parameter.VAR_KEYWORD: ArgumentType.VAR_KEYWORD,
+}
+
+
+class _empty:
+    """Marker object for empty values."""
+
+
+# Sometimes `None` is an intended default value, so we define a special field to use for
+# actually empty defaults.
+# NOTE: this should *not* be set to the same as :attr:`inspect.Parameter.empty`, as
+# doing so would interfere with the construction of dataclasses.
+EMPTY_VALUE = _empty
+
+
+@dataclass
+class Argument:
+    """A generic instruction argument.
+
+    This is similar but not identical to :class:`inspect.Parameter`. Arguments in the
+    Finesse sense are more general than :class:`inspect.Parameter` since they can refer
+    to KatScript arguments, and KatScript instructions may not necessarily define their
+    supported arguments via Python class signatures.
+    """
+
+    name: str
+    kind: ArgumentType = ArgumentType.ANY
+    default: Any = EMPTY_VALUE
+    annotation: Any = EMPTY_VALUE
+
+    @property
+    def has_no_default(self):
+        return self.default is EMPTY_VALUE
+
+
+@dataclass
+class BoundArgument(Argument):
+    """A concrete argument originating from a call to a setter.
+
+    This is the same as :class:`.Argument` except in its handling of variadic arguments.
+    Where this represents a variadic argument, it contains information as to which
+    variadic argument it represents (either the sequence number or keyword). It is used
+    to resolve self-references and to map compilation errors back to the original
+    script.
+    """
+
+    # The sequence number for variadic positional arguments.
+    var_sequence: int = None
+
+
+@dataclass
+class ArgumentDump(Argument):
+    """A Finesse object argument name, its current value, default value, kind,
+    annotation, and whether it should be dumped by value or reference.
+
+    This encapsulates an argument for a script instruction. It can represent Finesse
+    object parameters like floats, strings and model parameters, and is primarily used
+    to generate KatScript representations of Finesse objects.
+    """
+
+    value: Any = EMPTY_VALUE
+    other_defaults: list[Any] = None
+    reference: bool = False
+
+    @property
+    def is_default(self):
+        """Whether the value is the parameter's default."""
+        if self.default is EMPTY_VALUE and self.other_defaults is None:
+            return False
+
+        try:
+            return any([self.value == default for default in self._defaults])
+        except ValueError:
+            # Assume we have a sequence.
+            return any([all(self.value == default) for default in self._defaults])
+
+    @property
+    def _defaults(self):
+        yield self.default
+        if self.other_defaults:
+            yield from self.other_defaults
 
 
 class ItemAdapter:
@@ -155,9 +236,118 @@ class ItemSetter(ItemHandler, metaclass=abc.ABCMeta):
     def __call__(self, container, item):
         raise NotImplementedError
 
+    def update_parameter(self, item, argument, value):
+        """Update the built item's `name` parameter to `value`.
+
+        This is used to update a parameter after the item has been created and added to
+        the model, such as when resolving self-references.
+
+        Parameters
+        ----------
+        item : object
+            The item.
+
+        argument : :class:`.BoundArgument`
+            The item argument corresponding to the value to update.
+
+        value : object
+            The new value.
+        """
+        raise NotImplementedError(
+            f"{self} does not support parameter updates after construction"
+        )
+
     @abc.abstractmethod
     def arguments(self):
+        """The supported constructor arguments for this item.
+
+        Returns
+        -------
+        :class:`dict`
+            Mapping of argument names to :class:`.Argument` objects for this setter.
+        """
         raise NotImplementedError
+
+    @property
+    def var_positional_argument(self):
+        for argument in self.arguments().values():
+            if argument.kind is ArgumentType.VAR_POS:
+                return argument
+
+    @property
+    def var_keyword_argument(self):
+        for argument in self.arguments().values():
+            if argument.kind is ArgumentType.VAR_KEYWORD:
+                return argument
+
+    def bind_argument(self, name_or_index):
+        """Return a bound argument object for `name`.
+
+        Parameters
+        ----------
+        name_or_index : :class:`str` or :class:`int`
+            The argument keyword or index.
+
+        Returns
+        -------
+        :class:`.BoundArgument`
+            The argument metadata corresponding to `name_or_index`.
+        """
+        arguments = self.arguments()
+        kwargs = {}
+
+        if isinstance(name_or_index, int):
+            # This is a positional argument.
+            index = name_or_index
+            args_by_index = list(arguments.values())
+
+            try:
+                argument = args_by_index[index]
+            except IndexError as e:
+                # This could either be a variadic positional argument or invalid.
+                if var_argument := self.var_positional_argument:
+                    argument = var_argument
+                else:
+                    raise TypeError(
+                        f"positional argument at index {repr(index)} does not exist "
+                        f"for {repr(self.item_type)}"
+                    ) from e
+
+                # This is a variadic positional argument. Its sequence is the offset
+                # with respect to the index of the variadic argument.
+                sequence = index - args_by_index.index(argument)
+                assert sequence >= 0
+                kwargs["var_sequence"] = sequence
+
+                # Form the bound name from the variadic positional argument name and the
+                # sequence.
+                name = f"{argument.name}{sequence}"
+            else:
+                name = argument.name
+        else:
+            # This is a keyword argument.
+            try:
+                argument = arguments[name_or_index]
+            except KeyError as e:
+                # This could either be a variadic keyword argument or invalid.
+                if var_argument := self.var_keyword_argument:
+                    argument = var_argument
+                else:
+                    raise TypeError(
+                        f"keyword argument {repr(name)} does not exist for "
+                        f"{repr(self.item_type)}"
+                    ) from e
+
+                name = name_or_index
+            else:
+                name = argument.name
+
+        kwargs["name"] = name
+        kwargs["kind"] = argument.kind
+        kwargs["default"] = argument.default
+        kwargs["annotation"] = argument.annotation
+
+        return BoundArgument(**kwargs)
 
     def positional_args(self, only=False, keyword_defaults=True):
         """The non-keyword-only arguments of the call signature.
@@ -175,9 +365,9 @@ class ItemSetter(ItemHandler, metaclass=abc.ABCMeta):
         :class:`dict`
             The call object's positional parameters.
         """
-        kinds = [PARAM_POS_ONLY]
+        kinds = [ArgumentType.POS_ONLY]
         if not only:
-            kinds.append(PARAM_ANY)
+            kinds.append(ArgumentType.ANY)
         return self._filter_signature(kinds, keyword_defaults=keyword_defaults)
 
     def keyword_args(self, only=False):
@@ -193,21 +383,21 @@ class ItemSetter(ItemHandler, metaclass=abc.ABCMeta):
         :class:`dict`
             The call object's keyword parameters.
         """
-        kinds = [PARAM_KEYWORD_ONLY]
+        kinds = [ArgumentType.KEYWORD_ONLY]
         if not only:
-            kinds.append(PARAM_ANY)
+            kinds.append(ArgumentType.ANY)
         return self._filter_signature(kinds, keyword_defaults=True)
 
     def _filter_signature(self, kinds, keyword_defaults):
         sig = {}
-        for name, param in self.arguments().items():
-            if param.kind not in kinds:
+        for name, argument in self.arguments().items():
+            if argument.kind not in kinds:
                 continue
 
-            if not keyword_defaults and param.default is not param.empty:
+            if not keyword_defaults and not argument.has_no_default:
                 continue
 
-            sig[name] = param
+            sig[name] = argument
 
         return sig
 
@@ -248,42 +438,6 @@ class ItemDocumenter(ItemHandler, metaclass=abc.ABCMeta):
         raise NotImplementedError
 
 
-@dataclass
-class ParameterDump:
-    """A Finesse object parameter name, its current value, default value, kind,
-    annotation, and whether it should be dumped by value or reference.
-
-    This encapsulates a parameter for a script instruction. It can represent Finesse
-    object parameters like floats, strings and model parameters.
-    """
-
-    name: str
-    value: Any
-    default: Any = EMPTY_VALUE
-    other_defaults: list = None
-    kind: Any = PARAM_ANY
-    annotation: Any = None
-    reference: bool = False
-
-    @property
-    def is_default(self):
-        """Whether the value is the parameter's default."""
-        if self.default is EMPTY_VALUE and self.other_defaults is None:
-            return False
-
-        try:
-            return any([self.value == default for default in self._defaults])
-        except ValueError:
-            # Assume we have a sequence.
-            return any([all(self.value == default) for default in self._defaults])
-
-    @property
-    def _defaults(self):
-        yield self.default
-        if self.other_defaults:
-            yield from self.other_defaults
-
-
 class SignatureArgumentMixin(metaclass=abc.ABCMeta):
     """Mixin providing ability to retrieve signature arguments from a Python function.
 
@@ -313,38 +467,73 @@ class SignatureArgumentMixin(metaclass=abc.ABCMeta):
         return sig_type
 
     def arguments(self):
-        parameters = []
-        signature = self._signature()
+        arguments = {}
 
-        for name, parameter in signature.parameters.items():
+        for name, parameter in inspect.signature(self.sig_type).parameters.items():
             if name in self._sig_ignore:
                 continue
-            parameters.append(parameter)
 
-        return signature.replace(parameters=parameters).parameters
+            default = parameter.default
+            if default is inspect.Parameter.empty:
+                default = EMPTY_VALUE
 
-    def _signature(self):
-        return inspect.signature(self.sig_type)
+            annotation = parameter.annotation
+            if annotation is inspect.Parameter.empty:
+                annotation = EMPTY_VALUE
+
+            arguments[name] = Argument(
+                name=name,
+                kind=_INSPECT_KIND_CONVERSIONS[parameter.kind],
+                default=default,
+                annotation=annotation,
+            )
+
+        return arguments
 
 
 class SignatureAttributeParameterMixin(SignatureArgumentMixin, metaclass=abc.ABCMeta):
-    """Mixin providing the ability to retrieve dump parameters by inspecting the
-    signature arguments and finding equivalently named object attributes.
+    """Mixin providing the ability to get and set item parameters by inspecting its
+    constructor signature arguments matching equivalently named object attributes.
 
     Parameters
     ----------
     ref_args : sequence, optional
-        Names of arguments that should be considered to be references.
+        Names of arguments that should be considered to be references. Corresponding
+        :class:`.ArgumentDump` objects produced by this class will have their
+        `reference` flags set to `True` to indicate to the generator that these should
+        be treated as references instead of values.
+
+    var_pos_attr : str or callable, optional
+        The name of the field containing a sequence of variadic positional argument
+        values, or a callable that returns the name of the field to set given the
+        sequence number of the variadic argument, if the signature supports variadic
+        positional arguments. Defaults to `"args"`.
+
+    var_keyword_attr : str or callable, optional
+        The name of the field containing a mapping of variadic keyword arguments to
+        values, or a callable that returns the name of the field to set given the name
+        of the keyword argument, if the signature supports variadic positional
+        arguments. Defaults to the identity function.
     """
 
-    def __init__(self, ref_args=None, **kwargs):
+    def __init__(
+        self, ref_args=None, var_pos_attr=None, var_keyword_attr=None, **kwargs
+    ):
         super().__init__(**kwargs)
 
         if ref_args is None:
             ref_args = []
         self.ref_args = ref_args
 
-    def dump_parameters(self, adapter, obj):
+        if var_pos_attr is None:
+            var_pos_attr = "args"
+        self.var_pos_attr = var_pos_attr
+
+        if var_keyword_attr is None:
+            var_keyword_attr = lambda field: field
+        self.var_keyword_attr = var_keyword_attr
+
+    def dump_parameters(self, adapter, item):
         """Build parameter mapping by retrieving object attributes using the
         signature."""
         # Get type hints for the dump signature type.
@@ -356,12 +545,12 @@ class SignatureAttributeParameterMixin(SignatureArgumentMixin, metaclass=abc.ABC
         # resolved type, which is the way recommended by the Python docs.
         hints = get_type_hints(self.sig_type)
 
-        values = self._parameter_values(adapter, obj)
+        values = self._parameter_values(adapter, item)
         parameters = self.arguments().values()
         dump_parameters = {}
         for param, value in zip(parameters, values):
             ref_name = param.name
-            if param.kind in (PARAM_VAR_POS, PARAM_VAR_KEYWORD):
+            if param.kind in (ArgumentType.VAR_POS, ArgumentType.VAR_KEYWORD):
                 ref_name = f"*{ref_name}"
 
             if ref_name in self.ref_args:
@@ -374,9 +563,9 @@ class SignatureAttributeParameterMixin(SignatureArgumentMixin, metaclass=abc.ABC
             else:
                 reference = False
 
-            dump_parameters[param.name] = ParameterDump(
+            dump_parameters[param.name] = ArgumentDump(
                 param.name,
-                value,
+                value=value,
                 default=param.default,
                 kind=param.kind,
                 annotation=hints.get(param.name),
@@ -385,7 +574,7 @@ class SignatureAttributeParameterMixin(SignatureArgumentMixin, metaclass=abc.ABC
 
         return dump_parameters
 
-    def _parameter_values(self, adapter, obj):
+    def _parameter_values(self, adapter, item):
         values = []
 
         for arg, param in self.arguments().items():
@@ -393,11 +582,11 @@ class SignatureAttributeParameterMixin(SignatureArgumentMixin, metaclass=abc.ABC
 
             try:
                 # Try to get the attribute value.
-                value = getattr(obj, name)
+                value = getattr(item, name)
             except AttributeError as e:
-                expected_attrib = f"{obj.__class__.__name__}.{name}"
+                expected_attrib = f"{item.__class__.__name__}.{name}"
                 error_msg = (
-                    f"Error while generating parameter {repr(name)} from {repr(obj)} "
+                    f"Error while generating parameter {repr(name)} from {repr(item)} "
                     f"for instruction {repr(adapter.full_name)}. The adapter for this "
                     f"object, {repr(adapter)}, specifies that parameters should be "
                     f"generated by looking for attributes or properties in the object "
@@ -414,6 +603,32 @@ class SignatureAttributeParameterMixin(SignatureArgumentMixin, metaclass=abc.ABC
             values.append(value)
 
         return values
+
+    def update_parameter(self, item, argument, value):
+        if argument.kind is ArgumentType.VAR_POS:
+            # This is a variadic positional argument.
+            try:
+                field = self.var_pos_attr(argument.var_index)
+            except TypeError:
+                field = self.var_pos_attr
+        elif argument.kind is ArgumentType.VAR_KEYWORD:
+            # This is a variadic keyword argument.
+            try:
+                field = self.var_keyword_attr(argument.name)
+            except TypeError:
+                field = self.var_keyword_attr
+        else:
+            # This is an ordinary positional or keyword argument.
+            field = argument.name
+
+        if not hasattr(item, field):
+            # The setter is probably incorrectly configured.
+            raise RuntimeError(
+                f"cannot set {repr(argument.name)} for item {repr(item)} "
+                f"(attribute {repr(field)} does not exist)"
+            )
+
+        setattr(item, field, value)
 
 
 class DocstringGetterMixin(metaclass=abc.ABCMeta):
@@ -457,7 +672,7 @@ class ElementDumper(SignatureAttributeParameterMixin, ItemDumper):
         ------
         :class:`.ElementDump`
             Object containing a mapping of keyword argument names to
-            :class:`.ParameterDump` objects and whether they are all default values.
+            :class:`.ArgumentDump` objects and whether they are all default values.
         """
         for element in model.get_elements_of_type(self.item_type):
             parameters = self.dump_parameters(adapter, element)
@@ -478,7 +693,7 @@ class ElementDump:
 
     element: ModelElement
     adapter: ItemAdapter
-    parameters: Union[List[ParameterDump], List[List[ParameterDump]]]
+    parameters: Union[List[ArgumentDump], List[List[ArgumentDump]]]
     is_default: bool
 
 
@@ -506,7 +721,7 @@ class AnalysisDumper(SignatureAttributeParameterMixin, ItemDumper):
         ------
         :class:`.AnalysisDump`
             Object containing a mapping of keyword argument names to
-            :class:`.ParameterDump` objects and whether they are all default values.
+            :class:`.ArgumentDump` objects and whether they are all default values.
         """
         # Only yield something if the analysis is an exact type match.
         if model.analysis is None or type(model.analysis) is not self.item_type:
@@ -528,7 +743,7 @@ class AnalysisDump:
 
     analysis: Any  # FIXME: We should have an Analysis type.
     adapter: ItemAdapter
-    parameters: Union[List[ParameterDump], List[List[ParameterDump]]]
+    parameters: Union[List[ArgumentDump], List[List[ArgumentDump]]]
     is_default: bool
 
     @property
@@ -545,7 +760,7 @@ class ElementFactory(ItemFactory):
         return self.item_type(*args, **kwargs)
 
 
-class ElementSetter(SignatureArgumentMixin, ItemSetter):
+class ElementSetter(SignatureAttributeParameterMixin, ItemSetter):
     def __init__(self, *, item_type, **kwargs):
         super().__init__(
             item_type=item_type,
@@ -563,7 +778,7 @@ class AnalysisFactory(ItemFactory):
         return self.item_type(*args, **kwargs)
 
 
-class AnalysisSetter(SignatureArgumentMixin, ItemSetter):
+class AnalysisSetter(SignatureAttributeParameterMixin, ItemSetter):
     def __init__(self, *, item_type, **kwargs):
         super().__init__(
             item_type=item_type,
@@ -585,21 +800,21 @@ class ElementSyntaxMixin(SignatureArgumentMixin, metaclass=abc.ABCMeta):
         for name, param in parameters.items():
             kind = param.kind
 
-            if kind is PARAM_VAR_POS:
+            if kind is ArgumentType.VAR_POS:
                 # We add these as special syntax below.
                 has_var_positional = True
                 continue
-            elif kind is PARAM_VAR_KEYWORD:
+            elif kind is ArgumentType.VAR_KEYWORD:
                 # We add these as special syntax below.
                 has_var_keyword = True
                 continue
-            elif kind is PARAM_ANY:
-                if optional_as_positional or param.default is param.empty:
-                    kind = PARAM_POS_ONLY
+            elif kind is ArgumentType.ANY:
+                if optional_as_positional or param.has_no_default:
+                    kind = ArgumentType.POS_ONLY
                 else:
-                    kind = PARAM_KEYWORD_ONLY
+                    kind = ArgumentType.KEYWORD_ONLY
 
-            if kind is PARAM_POS_ONLY:
+            if kind is ArgumentType.POS_ONLY:
                 # Add a delimiter from the last piece if required.
                 piece = f" {name}"
             else:
@@ -633,21 +848,21 @@ class FunctionalSyntaxMixin(SignatureArgumentMixin, metaclass=abc.ABCMeta):
         for name, param in parameters.items():
             kind = param.kind
 
-            if kind is PARAM_VAR_POS:
+            if kind is ArgumentType.VAR_POS:
                 # We add these as special syntax below.
                 has_var_positional = True
                 continue
-            elif kind is PARAM_VAR_KEYWORD:
+            elif kind is ArgumentType.VAR_KEYWORD:
                 # We add these as special syntax below.
                 has_var_keyword = True
                 continue
-            elif kind is PARAM_ANY:
-                if optional_as_positional or param.default is param.empty:
-                    kind = PARAM_POS_ONLY
+            elif kind is ArgumentType.ANY:
+                if optional_as_positional or param.has_no_default:
+                    kind = ArgumentType.POS_ONLY
                 else:
-                    kind = PARAM_KEYWORD_ONLY
+                    kind = ArgumentType.KEYWORD_ONLY
 
-            if kind is PARAM_POS_ONLY:
+            if kind is ArgumentType.POS_ONLY:
                 # Add a delimiter from the last piece if required.
                 piece = f", {name}" if pieces else name
             else:
@@ -694,7 +909,7 @@ class AnalysisDocumenter(DocstringGetterMixin, FunctionalSyntaxMixin, ItemDocume
         )
 
 
-class CommandMethodSetter(SignatureArgumentMixin, ItemSetter):
+class CommandMethodSetter(SignatureAttributeParameterMixin, ItemSetter):
     def __init__(self, *, sig_ignore=("self",), **kwargs):
         super().__init__(sig_ignore=sig_ignore, **kwargs)
 
@@ -714,12 +929,12 @@ class CommandMethodDocumenter(
         super().__init__(sig_ignore=sig_ignore, **kwargs)
 
 
-class CommandPropertyDumper(SignatureArgumentMixin, ItemDumper):
+class CommandPropertyDumper(SignatureAttributeParameterMixin, ItemDumper):
     def __init__(self, *, item_type, default=EMPTY_VALUE, **kwargs):
         assert isinstance(item_type, property)
 
         # The sig_type is the setter because we use the setter to add metadata to the
-        # ParameterDump below.
+        # ArgumentDump below.
         super().__init__(
             item_type=item_type,
             sig_type=item_type.fset,
@@ -748,9 +963,9 @@ class CommandPropertyDumper(SignatureArgumentMixin, ItemDumper):
         else:
             default = argument.default
 
-        parameter = ParameterDump(
+        parameter = ArgumentDump(
             argument.name,
-            self.item_type.fget(model),
+            value=self.item_type.fget(model),
             default=default,
             kind=argument.kind,
         )
@@ -792,7 +1007,7 @@ class CommandDump:
     """A set of command parameters and metadata."""
 
     adapter: ItemAdapter
-    parameters: Union[List[ParameterDump], List[List[ParameterDump]]]
+    parameters: Union[List[ArgumentDump], List[List[ArgumentDump]]]
     is_default: bool
 
     @property

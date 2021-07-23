@@ -14,9 +14,9 @@ from ..components import mechanical, electronics
 from ..components.ligo import suspensions as ligo
 from ..analysis import actions, noise
 from .adapter import (
-    PARAM_ANY,
-    PARAM_KEYWORD_ONLY,
-    parameter,
+    Argument,
+    ArgumentDump,
+    ArgumentType,
     ItemAdapter,
     ItemDumper,
     ItemSetter,
@@ -35,7 +35,6 @@ from .adapter import (
     AnalysisSetter,
     AnalysisDocumenter,
     SignatureArgumentMixin,
-    ParameterDump,
     CommandDump,
 )
 
@@ -93,9 +92,9 @@ class GaussDumper(ItemDumper):
     def __call__(self, adapter, model):
         for gauss in model.get_elements_of_type(self.item_type):
             parameters = {
-                "node": ParameterDump("node", gauss.node, kind=PARAM_ANY),
-                "priority": ParameterDump(
-                    "priorty", gauss.priority, default=0, kind=PARAM_ANY
+                "node": ArgumentDump("node", value=gauss.node, kind=ArgumentType.ANY),
+                "priority": ArgumentDump(
+                    "priorty", value=gauss.priority, default=0, kind=ArgumentType.ANY
                 ),
             }
 
@@ -114,8 +113,8 @@ class GaussDumper(ItemDumper):
             # Add additional parameters specified by the user.
             for param in gauss._specified_params:
                 value = gauss_attr_map[param]
-                parameters[param] = ParameterDump(
-                    param, value, default=None, kind=PARAM_KEYWORD_ONLY,
+                parameters[param] = ArgumentDump(
+                    param, value=value, default=None, kind=ArgumentType.KEYWORD_ONLY,
                 )
 
             yield ElementDump(
@@ -130,7 +129,7 @@ class FsigArgumentsMixin(metaclass=abc.ABCMeta):
     def arguments(self, **kwargs):
         # FIXME: these would ideally come from Fsig's constructor, but we can't inspect
         # Cython types.
-        return {"f": parameter("f", kind=PARAM_ANY)}
+        return {"f": Argument("f", ArgumentType.ANY)}
 
 
 class FsigDumper(ItemDumper):
@@ -142,7 +141,7 @@ class FsigDumper(ItemDumper):
         # Cython types.
         default = None
         is_default = model.fsig.f.value == default
-        parameters = {"f": ParameterDump("f", model.fsig.f, default=default)}
+        parameters = {"f": ArgumentDump("f", value=model.fsig.f, default=default)}
 
         yield CommandDump(adapter=adapter, parameters=parameters, is_default=is_default)
 
@@ -172,8 +171,11 @@ class ModesDumper(SignatureArgumentMixin, ItemDumper):
         # the :meth:`.Model.modes` signature.
         sigparams = self.arguments()
         parameters = {
-            key: ParameterDump(
-                key, value, default=sigparams[key].default, kind=sigparams[key].kind
+            key: ArgumentDump(
+                key,
+                value=value,
+                default=sigparams[key].default,
+                kind=sigparams[key].kind,
             )
             for key, value in model.modes_setting.items()
         }
@@ -188,9 +190,9 @@ class ModesDumper(SignatureArgumentMixin, ItemDumper):
             modes.other_defaults = modes_other_defaults
         else:
             # Ensure there is at least an "off".
-            parameters["modes"] = ParameterDump(
+            parameters["modes"] = ArgumentDump(
                 "modes",
-                "off",
+                value="off",
                 default="off",
                 other_defaults=modes_other_defaults,
                 kind=sigparams["modes"].kind,
@@ -215,9 +217,9 @@ class TEMDumper(SignatureArgumentMixin, ItemDumper):
             for (n, m), (factor, phase) in laser.power_coeffs.items():
                 otherkv = {"n": n, "m": m, "factor": factor, "phase": phase}
                 other_parameters = {
-                    key: ParameterDump(
+                    key: ArgumentDump(
                         key,
-                        value,
+                        value=value,
                         default=sigparams[key].default,
                         kind=sigparams[key].kind,
                     )
@@ -225,7 +227,7 @@ class TEMDumper(SignatureArgumentMixin, ItemDumper):
                 }
 
                 parameters = {
-                    "laser": ParameterDump("laser", laser),
+                    "laser": ArgumentDump("laser", value=laser),
                     **other_parameters,
                 }
 
