@@ -182,6 +182,7 @@ def ext_modules():
         ("enums.pyx", default_ext_args),
         ("cymath/*.pyx", {**default_ext_args, **open_mp_args}),
         ("tree.pyx", default_ext_args),
+        ("materials.pyx", default_ext_args),
         ("constants.pyx", default_ext_args),
         ("frequency.pyx", default_ext_args),
         ("symbols.pyx", default_ext_args),
