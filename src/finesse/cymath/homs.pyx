@@ -131,15 +131,23 @@ cdef void unm_factor_store_init(
     const unm_workspace* uws,
     int max_n,
     int max_m,
+    bint remove_gouy,
+    bint flip_odd_x_modes
 ) nogil:
     ufs.nsize = 1 + max_n
     ufs.msize = 1 + max_m
     ufs.xpre_factor_cache = <complex_t*> calloc(ufs.nsize, sizeof(complex_t))
     ufs.ypre_factor_cache = <complex_t*> calloc(ufs.msize, sizeof(complex_t))
 
-    unm_factor_store_recache(ufs, uws)
+    unm_factor_store_recache(ufs, uws, remove_gouy, flip_odd_x_modes)
 
-cdef void unm_factor_store_recache(unm_factor_store* ufs, const unm_workspace* uws) nogil:
+
+cdef void unm_factor_store_recache(
+        unm_factor_store* ufs,
+        const unm_workspace* uws,
+        bint remove_gouy,
+        bint flip_odd_x_modes
+    ) nogil:
     cdef complex_t x_const = TWO_ON_PI_QRT * uws.z1x / uws.root_w0x
     cdef complex_t y_const = TWO_ON_PI_QRT * uws.z1y / uws.root_w0y
 
@@ -148,12 +156,19 @@ cdef void unm_factor_store_recache(unm_factor_store* ufs, const unm_workspace* u
         ufs.xpre_factor_cache[n] = (
             x_const * cpow_re(uws.z2x, n) * 1 / (sqrt(2**n) * sqrt_factorial(n))
         )
+        if remove_gouy:
+            ufs.xpre_factor_cache[n] *= cexp(-1j*(0.5+n)*uws.gouyx)
+        if flip_odd_x_modes and n % 2 == 1:
+            ufs.xpre_factor_cache[n] *= -1
 
     cdef int m
     for m in range(ufs.msize):
         ufs.ypre_factor_cache[m] = (
             y_const * cpow_re(uws.z2y, m) * 1 / (sqrt(2**m) * sqrt_factorial(m))
         )
+        if remove_gouy:
+            ufs.ypre_factor_cache[m] *= cexp(-1j*(m)*uws.gouyy)
+
 
 cdef void unm_factor_store_free(unm_factor_store* ufs) nogil:
     if ufs.xpre_factor_cache != NULL: free(ufs.xpre_factor_cache)
@@ -388,8 +403,10 @@ cdef class HGModes:
 
     cdef readonly:
         bint zero_tem00_gouy
+        bint reverse_gouy
+        bint flip_odd_x_modes
 
-    def __init__(self, qx, qy, modes, bint zero_tem00_gouy=False):
+    def __init__(self, qx, qy, modes, bint zero_tem00_gouy=False, bint reverse_gouy=False, bint flip_odd_x_modes=False):
         from finesse import BeamParam
         cdef Py_ssize_t i
         cdef int n, m
@@ -414,6 +431,8 @@ cdef class HGModes:
         np.asarray(self.unique_map)[:, 1] = b
 
         self.zero_tem00_gouy = zero_tem00_gouy
+        self.reverse_gouy = reverse_gouy
+        self.flip_odd_x_modes = flip_odd_x_modes
 
         if not isinstance(qx, BeamParam):
             qx = BeamParam(q=qx)
@@ -440,7 +459,13 @@ cdef class HGModes:
         _qy.wavelength = self.qy.wavelength
 
         unm_ws_recache_from_bp(&self.unm_ws, &_qx, &_qy)
-        unm_factor_store_init(&self.unm_factor_ws, &self.unm_ws, self.max_n, self.max_m)
+        unm_factor_store_init(
+            &self.unm_factor_ws,
+            &self.unm_ws,
+            self.max_n, self.max_m,
+            self.reverse_gouy,
+            self.flip_odd_x_modes
+        )
 
     def __dealloc__(self):
         unm_factor_store_free(&self.unm_factor_ws)
@@ -459,7 +484,7 @@ cdef class HGModes:
 
     cdef void set_q(self, beam_param* qx, beam_param* qy) nogil:
         unm_ws_recache_from_bp(&self.unm_ws, qx, qy)
-        unm_factor_store_recache(&self.unm_factor_ws, &self.unm_ws)
+        unm_factor_store_recache(&self.unm_factor_ws, &self.unm_ws, self.reverse_gouy, self.flip_odd_x_modes)
 
     cpdef compute_1d_modes(self, double[::1] x, double[::1] y):
         cdef complex_t[:,::1] Un, Um

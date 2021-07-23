@@ -46,7 +46,6 @@ cdef extern from "constants.h":
     double complex COMPLEX_0 # 0 + 0i
     double complex COMPLEX_1 # 1 + 0i
 
-
 cpdef bint ceq(complex_t z1, complex_t z2) nogil:
     cdef:
         double maximum

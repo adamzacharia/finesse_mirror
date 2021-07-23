@@ -189,14 +189,13 @@ def run_axes_scan(
         #for step in range(Ntot):
         #for idx in np.ndindex(*out_shape):
         for step in range(Ntot):
+            for i in range(Np):
+                (<Parameter>ptr_params[i]).set_double_value(ptr_axes[i][IDX[i]] + offsets[i])
             # ------------------------------------------------------
             # PRE STEP
             # ------------------------------------------------------
             if pre_step is not None:
                 pre_step._do(state)
-
-            for i in range(Np):
-                (<Parameter>ptr_params[i]).set_double_value(ptr_axes[i][IDX[i]] + offsets[i])
             # ------------------------------------------------------
             # DO STEP
             # ------------------------------------------------------

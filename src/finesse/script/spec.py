@@ -272,7 +272,7 @@ class BaseSpec(metaclass=abc.ABCMeta):
         for adapter in self.directives.values():
             if adapter.setter == setter:
                 return adapter
-
+        return None
         raise ValueError(f"Could not find adapter for '{setter!r}'")
 
     def match_fuzzy_directive(self, search, limit=3, cutoff=0.5):
@@ -599,6 +599,7 @@ class KatSpec(BaseSpec):
         ("x3axis", {"setter": actions.X3axis, "getter": actions.X3axis}),
         ("sweep", {"setter": actions.Sweep, "getter": actions.Sweep}),
         ("change", {"setter": actions.Change, "getter": actions.Change}),
+        ("update_maps", {"setter": actions.UpdateMaps, "getter": actions.UpdateMaps}),
         (
             ("freqresp", "frequency_response"),
             {"setter": actions.FrequencyResponse, "getter": actions.FrequencyResponse},

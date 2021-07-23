@@ -6,6 +6,7 @@ from finesse.components.workspace import (
 )
 import numpy as np
 from finesse.parameter import float_parameter
+from more_itertools import roundrobin
 
 
 class DOFWorkspace(ConnectorWorkspace):
@@ -17,11 +18,17 @@ class DOFWorkspace(ConnectorWorkspace):
 
 @float_parameter("DC", "DC state of degree of freedom")
 class DegreeOfFreedom(Connector):
-    def __init__(self, name, node, amplitude=1, *node_amp_pairs, DC=0):
+    def __init__(self, name, *node_amplitude_pairs, DC=0):
         Connector.__init__(self, name)
+        if len(node_amplitude_pairs) == 0:
+            raise RuntimeError("Must specify at least one node to define this DOF")
+
         self._add_to_model_namespace = True
-        self.__nodes = tuple((node, *node_amp_pairs[::2]))
-        self.__amplitudes = tuple((amplitude, *node_amp_pairs[1::2]))
+        self.__nodes = tuple(node_amplitude_pairs[::2])
+        if len(node_amplitude_pairs) > 1:
+            self.__amplitudes = tuple(node_amplitude_pairs[1::2])
+        else:
+            self.__amplitudes = tuple((1, *node_amplitude_pairs[1::2]))
         self.DC = DC
 
         if len(self.drives) != len(self.amplitudes):
@@ -66,6 +73,10 @@ class DegreeOfFreedom(Connector):
                 self.out._add_node(f"o{i}", None, node=self.drives[i].AC)
                 self._register_node_coupling(f"AC_out{i}", self.AC.i, self.drives[i].AC)
                 self._register_node_coupling(f"out{i}_AC", self.drives[i].AC, self.AC.o)
+
+    @property
+    def node_amplitude_pairs(self):
+        return tuple(roundrobin(self.nodes, self.amplitudes))
 
     def _on_add(self, model):
         for dof in self.drives:
