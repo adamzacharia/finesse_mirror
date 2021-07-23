@@ -365,12 +365,11 @@ class KatUnbuilder:
             extra_tokens.append(
                 self._use_token(
                     self._comment_token(
-                        "Items below were not present when the model was originally "
-                        "parsed."
+                        "Items below could not be matched to original script, or were "
+                        "not present when the model was originally parsed."
                     )
                 )
             )
-            extra_tokens.append(self._use_token(self._newline_token()))
 
         # Components, detectors, etc.
         # Dump the elements in the order in which they were added to the model.
