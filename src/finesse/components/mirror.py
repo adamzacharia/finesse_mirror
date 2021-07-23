@@ -161,6 +161,9 @@ class Mirror(Surface):
             (self.R, self.T, self.L, self.phi, self.xbeta, self.ybeta)
         )
 
+        self.reflection_map = None
+        self.transmission_map = None
+
         # Define typical degrees of freedom for this component
         self.dofs = types.SimpleNamespace()
         self.dofs.z = DOFDefinition(self.phi, self.mech.z, 1)
@@ -411,6 +414,8 @@ class Mirror(Surface):
                     beta_x_factor=2,
                     beta_y=self.ybeta,
                     beta_y_factor=-2,
+                    apply_map=self.reflection_map,
+                    map_phase_factor=2 * ws.nr1,
                 )
                 ws.set_knm_info(
                     "P2i_P2o",
@@ -423,6 +428,8 @@ class Mirror(Surface):
                     beta_x_factor=2,
                     beta_y=self.ybeta,
                     beta_y_factor=2,
+                    apply_map=self.reflection_map,
+                    map_phase_factor=-2 * ws.nr2,
                 )
                 ws.set_knm_info(
                     "P1i_P2o",
@@ -435,6 +442,8 @@ class Mirror(Surface):
                     beta_x_factor=-(1 - ws.nr1 / ws.nr2),
                     beta_y=self.ybeta,
                     beta_y_factor=(1 - ws.nr1 / ws.nr2),
+                    apply_map=self.transmission_map,
+                    map_phase_factor=ws.nr2 - ws.nr1,
                 )
                 ws.set_knm_info(
                     "P2i_P1o",
@@ -447,6 +456,8 @@ class Mirror(Surface):
                     beta_x_factor=-(1 - ws.nr2 / ws.nr1),
                     beta_y=self.ybeta,
                     beta_y_factor=-(1 - ws.nr2 / ws.nr1),
+                    apply_map=self.transmission_map,
+                    map_phase_factor=ws.nr1 - ws.nr2,
                 )
 
             if sim.signal:

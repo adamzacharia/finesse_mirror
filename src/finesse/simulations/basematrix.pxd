@@ -175,7 +175,7 @@ cdef class CarrierSignalMatrixSimulation:
     cpdef initialise_noise_selection_vectors(self)
     cdef initialise_trace_forest(self, optical_nodes)
     cdef void update_all_parameter_values(self)
-
+    cpdef update_maps(self)
     cdef void update_cavities(self)
     cdef void compute_knm_matrices(self)
     cdef int set_gouy_phases(self) except -1

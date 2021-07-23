@@ -1,5 +1,6 @@
 from finesse.components.workspace cimport ConnectorWorkspace
 from finesse.knm cimport knm_bh_workspace
+from finesse.knm.maps cimport Map, knm_map_workspace
 from finesse.simulations.base cimport NodeBeamParam
 from finesse.cymath.complex cimport complex_t, DenseZMatrix
 from cpython.ref cimport PyObject
@@ -12,6 +13,7 @@ cdef struct KnmInfo:
     int from_port_idx
     int to_port_idx
     bint is_transmission
+    DenseZMatrix *knm_mtx # where final Knm calculations is stored for this connection
     # Refractive indices of adjacent spaces
     double nr_from
     double nr_to
@@ -19,8 +21,10 @@ cdef struct KnmInfo:
     double* abcd_x
     double* abcd_y
     # references to the Knm workspaces this information is associated with
+    bint use_bh
     knm_bh_workspace *K_ws_x
     knm_bh_workspace *K_ws_y
+    DenseZMatrix *bh_mtx # where to store BH calculations
     # misalignment information
     double *beta_x
     double *beta_y
@@ -30,8 +34,7 @@ cdef struct KnmInfo:
     bint alpha_is_changing
     bint beta_x_is_changing
     bint beta_y_is_changing
-    # Pointer to a KnmMatrix
-    DenseZMatrix *mtx
+
     # Pointer to bayerhelms scatter matrix function to use
     # -> see end of set_knm_info definition for details
     void (*bhelms_mtx_func)(
@@ -44,6 +47,11 @@ cdef struct KnmInfo:
     )
     # Pointer to buffer of knm loss data
     double* loss
+    # Map info
+    knm_map_workspace map_ws
+    bint use_map
+    double map_phase_factor
+    DenseZMatrix *map_mtx # where to store map calculations
 
 
 cdef class KnmConnectorWorkspace(ConnectorWorkspace):
@@ -55,13 +63,14 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
         int N_opt_ports
         int N_opt_conns
         KnmInfo *oconn_info
+        list __knm_matrices # store references to KnmMatrices used
 
     cdef initialise_knm_workspaces(KnmConnectorWorkspace self)
-    cdef void free_knm_workspaces(KnmConnectorWorkspace self) nogil
     cdef void flag_changing_knm_workspaces(KnmConnectorWorkspace self)
     cdef void update_changing_knm_workspaces(KnmConnectorWorkspace self) nogil
     cdef void compute_scattering_matrices(KnmConnectorWorkspace self)
     cdef void compute_knm_losses(KnmConnectorWorkspace self) nogil
+    cdef update_maps(KnmConnectorWorkspace self)
 
     cpdef set_knm_info(
         self,
@@ -74,5 +83,7 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
         double beta_x_factor = ?,
         Parameter beta_y = ?,
         double beta_y_factor = ?,
-        Parameter alpha = ?
+        Parameter alpha = ?,
+        Map apply_map = ?,
+        double map_phase_factor = ?,
     )

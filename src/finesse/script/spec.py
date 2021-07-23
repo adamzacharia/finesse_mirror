@@ -613,6 +613,7 @@ class KatSpec(BaseSpec):
         ),
         _make_analysis(actions.Sweep, "sweep", ref_args=("*args",)),
         _make_analysis(actions.Change, "change"),
+        _make_analysis(actions.UpdateMaps, "update_maps"),
         _make_analysis(
             actions.FrequencyResponse, "frequency_response", short_name="freqresp"
         ),

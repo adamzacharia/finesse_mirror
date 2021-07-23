@@ -19,11 +19,9 @@ import numpy as np
 
 from cython.parallel import prange
 
-from finesse.cymath.complex cimport complex_t, inverse_unsafe, ceq, cpow_re, cexp
-from finesse.cymath.gaussbeam cimport waist_size, beam_size, gouy
-from finesse.cymath.math cimport ceil, floor
-from finesse.cymath.math cimport factorial, sqrt_factorial, hermite, nmin
-
+from finesse.cymath.complex cimport complex_t, inverse_unsafe, ceq, cpow_re, cexp, conj, creal, crotate2
+from finesse.cymath.gaussbeam cimport waist_size, bp_waistsize, beam_param, beam_size, gouy
+from finesse.cymath.math cimport factorial, sqrt_factorial, hermite
 from finesse.utilities.cyomp cimport determine_nthreads_even
 
 
@@ -57,7 +55,7 @@ cdef void unm_ws_recache_from_bp(
     const beam_param* qy,
     int* n=NULL,
     int* m=NULL,
-): # Initialise uws from beam_param constructs
+) nogil: # Initialise uws from beam_param constructs
     unm_ws_recache(uws, qx.q, qy.q, qx.nr, qx.wavelength, n, m)
 
 cdef void unm_ws_recache(
@@ -133,15 +131,23 @@ cdef void unm_factor_store_init(
     const unm_workspace* uws,
     int max_n,
     int max_m,
+    bint remove_gouy,
+    bint flip_odd_x_modes
 ) nogil:
     ufs.nsize = 1 + max_n
     ufs.msize = 1 + max_m
     ufs.xpre_factor_cache = <complex_t*> calloc(ufs.nsize, sizeof(complex_t))
     ufs.ypre_factor_cache = <complex_t*> calloc(ufs.msize, sizeof(complex_t))
 
-    unm_factor_store_recache(ufs, uws)
+    unm_factor_store_recache(ufs, uws, remove_gouy, flip_odd_x_modes)
 
-cdef void unm_factor_store_recache(unm_factor_store* ufs, const unm_workspace* uws) nogil:
+
+cdef void unm_factor_store_recache(
+        unm_factor_store* ufs,
+        const unm_workspace* uws,
+        bint remove_gouy,
+        bint flip_odd_x_modes
+    ) nogil:
     cdef complex_t x_const = TWO_ON_PI_QRT * uws.z1x / uws.root_w0x
     cdef complex_t y_const = TWO_ON_PI_QRT * uws.z1y / uws.root_w0y
 
@@ -150,12 +156,19 @@ cdef void unm_factor_store_recache(unm_factor_store* ufs, const unm_workspace* u
         ufs.xpre_factor_cache[n] = (
             x_const * cpow_re(uws.z2x, n) * 1 / (sqrt(2**n) * sqrt_factorial(n))
         )
+        if remove_gouy:
+            ufs.xpre_factor_cache[n] *= cexp(-1j*(0.5+n)*uws.gouyx)
+        if flip_odd_x_modes and n % 2 == 1:
+            ufs.xpre_factor_cache[n] *= -1
 
     cdef int m
     for m in range(ufs.msize):
         ufs.ypre_factor_cache[m] = (
             y_const * cpow_re(uws.z2y, m) * 1 / (sqrt(2**m) * sqrt_factorial(m))
         )
+        if remove_gouy:
+            ufs.ypre_factor_cache[m] *= cexp(-1j*(m)*uws.gouyy)
+
 
 cdef void unm_factor_store_free(unm_factor_store* ufs) nogil:
     if ufs.xpre_factor_cache != NULL: free(ufs.xpre_factor_cache)
@@ -365,3 +378,169 @@ cdef class HGModeWorkspace:
             return out
         else:
             return U_nm
+
+
+cdef class HGModes:
+    """A class that calculates a selection of Hermite-Gaussian modes.
+
+    Parameters
+    ----------
+    q : [complex | BeamParam]
+        Complex valued beam parameter
+    """
+
+    cdef:
+        unm_workspace unm_ws
+        unm_factor_store unm_factor_ws
+        object qx
+        object qy
+        long[:, ::1] modes
+        int max_n
+        int max_m
+        long[::1] unique_n
+        long[::1] unique_m
+        long[:, ::1] unique_map
+
+    cdef readonly:
+        bint zero_tem00_gouy
+        bint reverse_gouy
+        bint flip_odd_x_modes
+
+    def __init__(self, qx, qy, modes, bint zero_tem00_gouy=False, bint reverse_gouy=False, bint flip_odd_x_modes=False):
+        from finesse import BeamParam
+        cdef Py_ssize_t i
+        cdef int n, m
+
+        self.max_n = 0
+        self.max_m = 0
+        self.modes = np.zeros((len(modes), 2), dtype=int)
+
+        for i, (n,m) in enumerate(modes):
+            self.modes[i, 0] = n
+            self.modes[i, 1] = m
+            if n > self.max_n:
+                self.max_n = n
+            if m > self.max_m:
+                self.max_m = m
+
+        self.unique_map = np.zeros_like(self.modes)
+        self.unique_n, a = np.unique(np.array(modes)[:,0], return_inverse=True)
+        self.unique_m, b = np.unique(np.array(modes)[:,1], return_inverse=True)
+        # copy mapping to variables for use later
+        np.asarray(self.unique_map)[:, 0] = a
+        np.asarray(self.unique_map)[:, 1] = b
+
+        self.zero_tem00_gouy = zero_tem00_gouy
+        self.reverse_gouy = reverse_gouy
+        self.flip_odd_x_modes = flip_odd_x_modes
+
+        if not isinstance(qx, BeamParam):
+            qx = BeamParam(q=qx)
+        if not isinstance(qy, BeamParam):
+            qy = BeamParam(q=qy)
+
+        if qx.nr != qy.nr:
+            raise ValueError("Refractive indices associated with qs must be equal.")
+        if qx.wavelength != qy.wavelength:
+            raise ValueError("Wavelengths associated with qs must be equal.")
+
+        self.qx = qx
+        self.qy = qy
+
+        cdef:
+            beam_param _qx
+            beam_param _qy
+
+        _qx.q = self.qx.q
+        _qy.q = self.qy.q
+        _qx.nr = self.qx.nr
+        _qy.nr = self.qy.nr
+        _qx.wavelength = self.qx.wavelength
+        _qy.wavelength = self.qy.wavelength
+
+        unm_ws_recache_from_bp(&self.unm_ws, &_qx, &_qy)
+        unm_factor_store_init(
+            &self.unm_factor_ws,
+            &self.unm_ws,
+            self.max_n, self.max_m,
+            self.reverse_gouy,
+            self.flip_odd_x_modes
+        )
+
+    def __dealloc__(self):
+        unm_factor_store_free(&self.unm_factor_ws)
+
+    @property
+    def unique_n_modes(self):
+        return np.asarray(self.unique_n)
+
+    @property
+    def unique_m_modes(self):
+        return np.asarray(self.unique_m)
+
+    @property
+    def unique_map(self):
+        return np.asarray(self.unique_map)
+
+    cdef void set_q(self, beam_param* qx, beam_param* qy) nogil:
+        unm_ws_recache_from_bp(&self.unm_ws, qx, qy)
+        unm_factor_store_recache(&self.unm_factor_ws, &self.unm_ws, self.reverse_gouy, self.flip_odd_x_modes)
+
+    cpdef compute_1d_modes(self, double[::1] x, double[::1] y):
+        cdef complex_t[:,::1] Un, Um
+        Un, Um = self.c_compute_1d_modes(x, y)
+        return np.asarray(Un), np.asarray(Um)
+
+    cdef c_compute_1d_modes(self, double[::1] x, double[::1] y):
+        cdef Py_ssize_t i, j, Nx, Ny
+        cdef complex_t[:, ::1] Un = np.zeros((len(self.unique_n), len(x)), dtype=np.complex128)
+        cdef complex_t[:, ::1] Um = np.zeros((len(self.unique_m), len(y)), dtype=np.complex128)
+
+        Nx = len(x)
+        Ny = len(y)
+        Nux = len(self.unique_n)
+        Nuy = len(self.unique_m)
+
+        for i in range(Nux):
+            for j in range(Nx):
+                Un[i, j] = u_n__fast(&self.unm_ws, &self.unm_factor_ws, self.unique_n[i], x[j])
+
+        for i in range(Nuy):
+            for j in range(Ny):
+                Um[i, j] = u_m__fast(&self.unm_ws, &self.unm_factor_ws, self.unique_m[i], y[j])
+
+        return Un, Um
+
+    cpdef compute_2d_modes(self, double[::1] x, double[::1] y):
+        cdef complex_t[:, :, ::1] Unm
+        Unm = self.c_compute_2d_modes(x, y)
+        return np.asarray(Unm)
+
+    cdef c_compute_2d_modes(self, double[::1] x, double[::1] y):
+        cdef:
+            complex_t[:, ::1] Un
+            complex_t[:, ::1] Um
+            complex_t[:, :, ::1] Unm = np.empty((len(self.modes), len(x), len(y)), dtype=np.complex128)
+            Py_ssize_t i, j, k
+            np.ndarray arr = np.asarray(Unm)
+
+        Un, Um = self.compute_1d_modes(x, y)
+
+        for i in range(len(self.modes)):
+            j = self.unique_map[i, 0]
+            k = self.unique_map[i, 1]
+            np.outer(Um[k], Un[j], out=arr[i, :, :])
+
+        return Unm
+
+    def Unm(self, int n, int m, double x, double y):
+        return u_nm__fast(&self.unm_ws, &self.unm_factor_ws, n, m, x, y)
+
+    cdef complex_t fast_Unm(self, int n, int m, double x, double y) nogil:
+        return u_nm__fast(&self.unm_ws, &self.unm_factor_ws, n, m, x, y)
+
+    cdef complex_t fast_Un(self, int n, double x) nogil:
+        return u_n__fast(&self.unm_ws, &self.unm_factor_ws, n, x)
+
+    cdef complex_t fast_Um(self, int m, double y) nogil:
+        return u_m__fast(&self.unm_ws, &self.unm_factor_ws, m, y)

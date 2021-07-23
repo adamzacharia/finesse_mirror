@@ -15,6 +15,7 @@ cdef extern from "math.h" nogil:
 
 ctypedef np.complex128_t complex_t
 
+
 """Dense complex matrix, contiguous in memory"""
 cdef struct DenseZMatrix:
     complex_t *ptr
@@ -23,11 +24,13 @@ cdef struct DenseZMatrix:
     Py_ssize_t size1
     Py_ssize_t size2
 
+
 """Dense complex vector, contiguous in memory"""
 cdef struct DenseZVector:
     complex_t *ptr
     Py_ssize_t stride # in units of 16 bytes
     Py_ssize_t size
+
 
 cpdef inline double cnorm(complex_t z) nogil:
     return creal(z) * creal(z) + cimag(z) * cimag(z)
@@ -62,4 +65,3 @@ cpdef inline complex_t crotate2(complex_t z, double cph, double sph) nogil:
 # TODO (sjr) Move to new finesse.cymath.linalg file and use
 #            fused types to make it like a template function
 cpdef void couter(complex_t[::1] x, complex_t[::1] y, complex_t[:, ::1] out) nogil
-
