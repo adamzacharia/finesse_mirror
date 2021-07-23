@@ -100,7 +100,7 @@ class ArgumentDump(Argument):
     """
 
     value: Any = EMPTY_VALUE
-    other_defaults: list[Any] = None
+    other_defaults: List[Any] = None
     reference: bool = False
 
     @property
