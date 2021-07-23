@@ -856,6 +856,10 @@ class RunLocksAdvanced(Action):
     method : str, either "newton" or "paired"
         Which method to use in the locking iterations.
         
+    scale_factor : float
+        Factor by which to multiply all DOF changes. Should be set
+        below 1 if it is desired to minimize overshooting.
+        
     sensing_matrix : SensingMatrixSolution or None
         Sensing matrix of gains used in locking, of the type
         that would be returned by
@@ -903,15 +907,16 @@ class RunLocksAdvanced(Action):
         Name of the action.
     """
     def __init__(
-        self, *locks, method="newton", sensing_matrix=None, max_iterations=10000,
-        display_progress=True, optimize_phase=True, d_dof_phase=1e-9,
-        set_gains=True, d_dof_gain=1e-9, exception_on_fail=True, no_warning=False,
-        name="run locks"
+        self, *locks, method="newton", scale_factor=1, sensing_matrix=None,
+        max_iterations=10000, display_progress=True, optimize_phase=True,
+        d_dof_phase=1e-9, set_gains=True, d_dof_gain=1e-9,
+        exception_on_fail=True, no_warning=False, name="run locks"
     ):
         super().__init__(name)
         self.locks = tuple((l if isinstance(l, str) else l.name) for l in locks)
         self.max_iterations = max_iterations
         self.method = method
+        self.scale_factor = scale_factor
         self.sensing_matrix = sensing_matrix
         self.display_progress = display_progress
         self.optimize_phase = optimize_phase
@@ -1014,6 +1019,7 @@ class RunLocksAdvanced(Action):
             # that we stay in the linear region for all DOFs/readouts, we evaluate
             # the inverted Jacobian only once but use it in all iterations.
             jacobian_inv = np.linalg.inv(gain_matrix)
+            jacobian_inv = jacobian_inv * self.scale_factor
 
             while recompute and sol.iters < self.max_iterations:
                 sol.iters += 1
@@ -1040,7 +1046,6 @@ class RunLocksAdvanced(Action):
                     if self.display_progress:
                         str_color = GREEN if abs(res) < acc else RED
                         print(str_color + format(res,"^ 15.2e") + END, end="")
-            t4 = time.time()
             
         # Locking algorithm with paired method   
         elif self.method == "paired":
@@ -1070,7 +1075,7 @@ class RunLocksAdvanced(Action):
                         if (abs(res) >= acc):
                             # We'll need to recompute the carrier sim
                             recompute = True
-                            feedback = locks[i].gain * res
+                            feedback = locks[i].gain * res * self.scale_factor
                             locks[i].feedback.value += feedback
                             sol.results[i, 1, sol.iters] = feedback
                         if self.display_progress:
@@ -1114,7 +1119,7 @@ class RunLocksAdvanced(Action):
                 if '_DC' not in rd_name:
                     memo["changing_parameters"].append(
                         model.elements[name].error_signal.readout.name + ".phase")
-
+                    
 class DragLocks(Action):
     """An action that incrementally changes model parameter values,
     reaching lock at each step, until lock is reached at the
@@ -1146,6 +1151,15 @@ class DragLocks(Action):
         
     method : str, either "newton" or "paired"
         The method to use in each locking step.
+        
+    scale_factor : float
+        Factor by which to multiply all DOF changes. Should be set
+        below 1 if it is desired to minimize overshooting.
+        
+    never_optimize_phase : boolean
+        When true, never optimize readout phases. When false,
+        phases will be optimized anytime the previous step required
+        more than 10 iterations.
     
     exception_on_fail : boolean
         When true, raise exception if max_recursions is surpassed.
@@ -1162,8 +1176,9 @@ class DragLocks(Action):
     """
         
     def __init__(self, *locks, parameters, stop_points, relative=False, 
-                 method="newton", exception_on_fail=True, max_recursions=5,
-                 max_iterations=1000, display_progress=True, name="drag locks"
+                 method="newton", scale_factor=1, never_optimize_phase=False,
+                 exception_on_fail=True, max_recursions=5, max_iterations=1000,
+                 display_progress=True, name="drag locks"
     ):
         super().__init__(name)
         self.locks = tuple((l if isinstance(l, str) else l.name) for l in locks)
@@ -1174,6 +1189,8 @@ class DragLocks(Action):
         self.relative = relative
         self.max_recursions = max_recursions
         self.method = method
+        self.scale_factor = scale_factor
+        self.never_optimize_phase = never_optimize_phase
         self.exception_on_fail = exception_on_fail
         self.max_iterations = max_iterations
         self.display_progress = display_progress
@@ -1188,7 +1205,7 @@ class DragLocks(Action):
         
         def TryLocking(state, steps, recursion_num=0):
             sensing_matrix = None
-            optimize_phase = True
+            optimize_phase = True if not self.never_optimize_phase else False
             for step_ind, step_vals in enumerate(steps):
                 # Change each parameter to its value at this step.
                 for p_ind, param_val in enumerate(step_vals):
@@ -1203,6 +1220,7 @@ class DragLocks(Action):
                         print("\t" * recursion_num + "Step " + format(step_ind, "2d")
                                   + " of 10: ", end="")
                     sol = state.apply(RunLocksAdvanced(method=self.method,
+                                                       scale_factor=self.scale_factor,
                                                        sensing_matrix=sensing_matrix,
                                                        exception_on_fail=True,
                                                        max_iterations=self.max_iterations,
@@ -1222,7 +1240,7 @@ class DragLocks(Action):
                         optimize_phase = False
                     else:
                         sensing_matrix = None
-                        optimize_phase = True
+                        optimize_phase = True if not self.never_optimize_phase else False
                 except:
                     recursion_num += 1
                     if self.display_progress:
