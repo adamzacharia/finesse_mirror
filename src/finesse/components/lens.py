@@ -13,7 +13,18 @@ LOGGER = logging.getLogger(__name__)
 
 
 @float_parameter(
-    "f", "Focal length", validate="_check_f", units="m", is_geometric=True,
+    "fx",
+    "Focal length (x)",
+    units="m",
+    validate="_check_f",
+    is_geometric=True,
+)
+@float_parameter(
+    "fy",
+    "Focal length (y)",
+    units="m",
+    validate="_check_f",
+    is_geometric=True,
 )
 class Lens(Connector):
     """Represents a thin lens optical component with an associated focal length.
@@ -31,6 +42,7 @@ class Lens(Connector):
 
     f : float, optional
         Focal length of the lens in metres; defaults to infinity.
+        Astigmatic lenses can also be set with `f=[fx, fy]`.
     """
 
     def __init__(self, name, f=np.inf):
@@ -65,15 +77,52 @@ class Lens(Connector):
             raise ValueError("Focal length of lens must be non-zero.")
 
         return value
+    
+    @property
+    def f(self):
+        """The focal length of the lens in metres, for both the tangential and
+        sagittal planes.
+
+        :getter: Returns values of both planes' focal lengths as a
+                 :class:`numpy.ndarray` where the first element is the tangential plane
+                 f and the second element is the sagittal plane f.
+
+        :setter: Sets the focal lengths.
+
+        Examples
+        --------
+        The following sets the focal length of an object `lens1` in both directions to 2.5 m:
+
+        >>> lens1.f = 2.5
+
+        Whilst this would set the focal length in the x-direction (tangential
+        plane) to 2.5 m and the focal length in the y-direction (sagittal plane)
+        to 2.7 m:
+
+        >>> lens1.f = (2.5, 2.7)
+        """
+        return np.array([self.fx.value, self.fy.value])
+
+    @f.setter
+    def f(self, value):
+        try:
+            self.fx = value[0]
+            self.fy = value[1]
+        except (IndexError, TypeError):
+            self.fx = value
+            self.fy = value
 
     def _resymbolise_ABCDs(self):
         self.__symbolise_ABCDs("x")
         self.__symbolise_ABCDs("y")
 
     def __symbolise_ABCDs(self, direction):
-        # TODO (sjr) Not using direction currently but will split
-        #            into fx, fy soon to support astigmatic lenses
-        M_sym = np.array([[1.0, 0.0], [-1.0 / self.f.ref, 1.0]])
+        if direction == "x":
+            f = self.fx.ref
+        else:
+            f = self.fy.ref
+            
+        M_sym = np.array([[1.0, 0.0], [-1.0 / f, 1.0]])
 
         # Matrices same for both node couplings
         self.register_abcd_matrix(
@@ -155,10 +204,10 @@ class Lens(Connector):
             Focal plane to shift, defaults to both tangential and sagittal.
         """
         fnew = lambda x: 1 / (dioptres + 1 / x)
-        if "x" in direction:  # TODO (sjr) Change to fx
-            self.f = fnew(self.f.value)
-        if "y" in direction:  # TODO (sjr) Change to fy
-            self.f = fnew(self.f.value)
+        if "x" in direction:
+            self.fx = fnew(self.fx.value)
+        if "y" in direction:
+            self.fy = fnew(self.fy.value)
 
     def _fill_optical_matrix(self, ws, matrix, connections):
         for freq in matrix.optical_frequencies.frequencies:

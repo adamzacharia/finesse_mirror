@@ -1235,12 +1235,14 @@ class DragLocks(Action):
                     # If the previous step converged very quickly, don't bother
                     # optimizing phases or recalculating the sensing matrix at
                     # the next step.
-                    if sol.iters < 10:
+                    if sol.iters <= 10:
                         sensing_matrix = sol.sensing_matrix
                         optimize_phase = False
                     else:
                         sensing_matrix = None
                         optimize_phase = True if not self.never_optimize_phase else False
+                        print("\t" * recursion_num + "Step required more than 10 iterations."
+                              + " Recalculating sensing matrix in next step.")
                 except:
                     recursion_num += 1
                     if self.display_progress:

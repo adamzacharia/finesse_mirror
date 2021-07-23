@@ -13,7 +13,7 @@ from cpython.ref cimport PyObject
 
 import logging
 
-ctypedef (double*, ) ptr_tuple_1
+ctypedef (double*, double*,) ptr_tuple_2
 
 
 LOGGER = logging.getLogger(__name__)
@@ -21,8 +21,8 @@ LOGGER = logging.getLogger(__name__)
 
 cdef class LensValues(BaseCValues):
     def __init__(LensValues self):
-        cdef ptr_tuple_1 ptr = (&self.f, )
-        cdef tuple params = ("f", )
+        cdef ptr_tuple_2 ptr = (&self.fx, &self.fy, )
+        cdef tuple params = ("fx", "fy", )
         self.setup(params, sizeof(ptr), <double**>&ptr)
 
 

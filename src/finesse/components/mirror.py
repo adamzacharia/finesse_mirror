@@ -67,7 +67,7 @@ class Mirror(Surface):
 
     Rc : float or container of two floats, optional
         The radius of curvature of the mirror (in metres); defaults to a flat mirror (`Rc=np.inf`).
-        Astigmatic mirrors can also be set with `Rc=(Rcx, Rcy)`.
+        Astigmatic mirrors can also be set with `Rc=[Rcx, Rcy]`.
 
     xbeta, ybeta : float, optional
         Misalignment of the mirror in yaw and pitch in units of radians
