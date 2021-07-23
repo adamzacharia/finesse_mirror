@@ -2663,99 +2663,28 @@ class NoiseProjection(Action):
             memo["keep_nodes"].append(self.scaling)
         memo["keep_nodes"].extend((el.node.full_name for n, el in model.noises.items()))
 
+        
+class UpdateMaps(Action):
+    """Update any maps that might be changing in the simulation."""
 
-##########################################################################################
-##########################################################################################
-##########################################################################################
-##########################################################################################
+    def __init__(self, name="update_maps", *args, **kwargs):
+        super().__init__(name)
+        self.args = args
+        self.kwargs = kwargs
 
-# class BeamTrace(Action):
-#     """Action for tracing the beam throughout an entire model."""
+    def _requests(self, model, memo, first=True):
+        return None
 
-#     def __init__(self, name, **kwargs):
-#         super().__init__(name)
-#         self.kwargs = kwargs
-#         self._info.makes_solution = True
+    def _do(self, state):
+        state.sim.update_maps()
 
-#     def do(self, ws):
-#         ws.s_prev.add(ws.model.beam_trace(solution_name=self.name, **self.kwargs))
-
-
-# class ABCD(Action):
-#     """Action to compute a composite ABCD matrix over a given path of a model."""
-
-#     def __init__(self, name, **kwargs):
-#         super().__init__(name)
-#         self.kwargs = kwargs
-#         self._info.makes_solution = True
-
-#     def do(self, ws):
-#         ws.s_prev.add(ws.model.ABCD(solution_name=self.name, **self.kwargs))
-
-
-# class Plot(Action):
-#     def __init__(self, *args, **kwargs):
-#         super().__init__(self.__class__.__name__)
-#         self.args = args
-#         self.kwargs = kwargs
-
-#     def do(self, s_prev, model):
-#         while type(s_prev) is BaseSolution:
-#             s_prev = s_prev.parent
-
-#         if s_prev is not None and hasattr(s_prev, "plot"):
-#             s_prev.plot()
-#         else:
-#             print(f"No plot method found in {s_prev}")
-
-
-# class Printer(Action):
-#     def __init__(self):
-#         super().__init__(self.__class__.__name__,)
-
-#     def do(self, ws):
-#         s_prev, model = ws.s_prev, ws.model
-#         print(s_prev, model)
-
-
-# class PrintModel(Action):
-#     def __init__(self):
-#         super().__init__(self.__class__.__name__)
-
-#     def do(self, ws):
-#         print(ws.model)
-
-
-# class PrintSolution(Action):
-#     def __init__(self):
-#         super().__init__(self.__class__.__name__)
-
-#     def do(self, ws):
-#         print(ws.s_prev)
-
-
-# class PrintAttr(Action):
-#     def __init__(self, *args):
-#         super().__init__(self.__class__.__name__)
-#         self.args = args
-
-#     def do(self, ws):
-#         print(*(f"{_}={ws.model.reduce_get_attr(_)}" for _ in self.args))
-
-
-# class ReprAttr(Action):
-#     def __init__(self, *args):
-#         super().__init__(self.__class__.__name__)
-#         self.args = args
-
-#     def do(self, ws):
-#         print(*(f"{_}={repr(ws.model.reduce_get_attr(_))}" for _ in self.args))
 
 class CheckLinearitySolution(BaseSolution):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.results = None
         self.lock_names = ()
+        
         
 class CheckLinearity(Action):
     """An action that shows the relationships between
