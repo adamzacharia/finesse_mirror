@@ -42,7 +42,7 @@ def test_modes(modes, expected):
             "list to be convertible to non-negative integers.\n"
             "-->1: modes([[[0, 1], [1, 0]], [1, 2], [3, 4], [5, 6]])\n"
             "      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n"
-            "Syntax: modes(modes=none, maxtem=none, include=none, remove=none)",
+            "Syntax: modes({modes=none}{, maxtem=none}{, include=none}{, remove=none})",
             id=">2D nested list",
         ),
         pytest.param(

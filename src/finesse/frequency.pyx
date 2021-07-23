@@ -12,7 +12,7 @@ from libc.stdlib cimport free, malloc
 
 cdef class FrequencyContainer:
     """Contains an array of frequency objects and their associated
-    faster access C struct information. 
+    faster access C struct information.
     """
     def __cinit__(self, *args, **kwargs):
         self.size = 0
@@ -70,7 +70,7 @@ cdef class FrequencyContainer:
                     self.carrier_frequency_info[cidx].audio_lower_index = <Py_ssize_t>self.frequencies[i].index
                 else:
                     raise Exception("Unexpected")
-        
+
         # if self.is_audio:
         #     for i in range(len(self.unique_fcnt)):
         #         fcnt = self.unique_fcnt[i]
