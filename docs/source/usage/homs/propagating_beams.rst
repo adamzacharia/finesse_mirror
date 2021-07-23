@@ -371,7 +371,7 @@ parameters:
 
     # Evaluate w_ZM1 with ITM lens focal length changed to 100 m
     # and telescope length changed to 60 m
-    print(f"w_ZM1 = {w_zm1_sym.eval(subs={IFO.ITM_lens.f: 100, IFO.elements['lZM1_ZM2'].L: 60}) / 1e-3} mm")
+    print(f"w_ZM1 = {w_zm1_sym.eval(subs={IFO.ITM_lens.fx: 100, IFO.ITM_lens.fy: 100, IFO.elements['lZM1_ZM2'].L: 60}) / 1e-3} mm")
 
 These symbolic expressions also support :class:`numpy.ndarray` type arguments, allowing
 for evaluation over N-dimensional arrays. For example, we can evaluate the beam size at
@@ -382,7 +382,7 @@ ZM1 over a range of ITM lens focal lengths and plot the results:
     import matplotlib.pyplot as plt
 
     fs = np.linspace(50, 90, 100)
-    w_zm1s = w_zm1_sym.eval(subs={IFO.ITM_lens.f: fs}) / 1e-3 # scale to mm
+    w_zm1s = w_zm1_sym.eval(subs={IFO.ITM_lens.fx: fs, IFO.ITM_lens.fy: fs}) / 1e-3 # scale to mm
 
     plt.plot(fs, w_zm1s)
     plt.xlabel("ITM lens focal length [m]")
@@ -395,7 +395,7 @@ parameter space:
 
     acc_gouy_zm1_sym = ps_sym.acc_gouy_up_to("ZM1")
 
-    acc_gouys_zm1 = acc_gouy_zm1_sym.eval(subs={IFO.ITM_lens.f: fs})
+    acc_gouys_zm1 = acc_gouy_zm1_sym.eval(subs={IFO.ITM_lens.fx: fs, IFO.ITM_lens.fy: fs})
 
     plt.plot(fs, acc_gouys_zm1)
     plt.xlabel("ITM lens focal length [m]")
