@@ -15,15 +15,34 @@ def ngettext(n, fsingle, fplural, sub=True):
         Single and plural templates.
 
     sub : bool, optional
-        Substitute `n` into the templates; defaults to True.
+        Substitute `n` into the templates. Defaults to `True`.
+
+    Examples
+    --------
+    >>> ngettext(1, "{n} item", "{n} items")
+    '1 item'
+
+    >>> ngettext(5, "{n} item", "{n} items")
+    '5 items'
+
+    The template doesn't have to contain `{n}`:
+    >>> ngettext(5, "item", "items")
+    'items'
+
+    Setting `sub=False` turns off substitution:
+    >>> ngettext(5, "{n} item", "{n} items", sub=False)
+    '{n} items'
     """
     if n == 1:
-        return fsingle % n if sub else fsingle
-    return fplural % n if sub else fplural
+        return fsingle.format(n=n) if sub else fsingle
+    return fplural.format(n=n) if sub else fplural
 
 
 def option_list(sequence, final_sep="or", quotechar=None):
     """Build a list from `sequence` with commas and a final "or".
+
+    As in Python's error messages (e.g. "'func' missing 3 requied positional arguments:
+    'a', 'b', and 'c'"), this function adds an Oxford comma for sequences of length > 2.
 
     Parameters
     ----------
@@ -43,12 +62,10 @@ def option_list(sequence, final_sep="or", quotechar=None):
 
     if len(sequence) <= 1:
         return "".join(sequence)
-
-    if len(sequence) == 2:
+    elif len(sequence) == 2:
         return f"{sequence[0]} {final_sep} {sequence[1]}"
-
-    commasep = ", ".join(sequence[:-1])
-    return f"{commasep} {final_sep} {sequence[-1]}"
+    sequence[-1] = f"{final_sep} {sequence[-1]}"
+    return ", ".join(sequence)
 
 
 def format_section(header, body, ruler=True, ruler_char="="):

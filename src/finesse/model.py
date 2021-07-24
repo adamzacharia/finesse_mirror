@@ -401,7 +401,19 @@ class Model:
         return new
 
     def sort_elements(self, key):
-        """Sort the order of the elements in the model, as used for plotting etc.
+        """Sort the display order of the elements in the model.
+
+        This order is used for determining the order of plot traces and other listings.
+
+        Element sorting is useful for example when parsing KatScript into a model, where
+        adding of elements to the model may not be performed in the same order as the
+        corresponding definitions in the script. To ensure consistency to the user, this
+        method can be used to sort the parsed elements back into their original script
+        order.
+
+        Notes
+        -----
+        The sort performed by this method is stable.
 
         Parameters
         ----------
@@ -409,8 +421,12 @@ class Model:
             Specifies a function that takes a single argument - a tuple containing the
             element name and object - and returns a comparison key.
         """
-        LOGGER.debug("sorting model elements")
+        LOGGER.debug("sorting model elements (redefining __elements dict)")
         self.__elements = dict(sorted(self.__elements.items(), key=key))
+
+    def element_order(self, element):
+        """Get the order in which `element` was added to the model."""
+        return list(self.elements).index(element.name)
 
     @property
     def input_matrix_dc(self):
@@ -714,7 +730,6 @@ class Model:
 
         Examples
         --------
-
         See :ref:`selecting_modes`.
         """
         if (
@@ -755,27 +770,20 @@ class Model:
                     e.params = params
                 raise e
 
-        clear_modes_setting = False
         if modes is None:  # maxtem
             if maxtem is None:
                 self.switch_off_homs()
-                clear_modes_setting = True
-            elif isinstance(maxtem, str):  # identifier
-                if maxtem.casefold() == "off":
-                    self.switch_off_homs()
-                    clear_modes_setting = True
             else:
                 self.__homs = do_make_modes(maxtem=maxtem)
 
         elif isinstance(modes, str):  # identifier
             if modes.casefold() == "off":
                 self.switch_off_homs()
-                clear_modes_setting = True
             else:
                 if maxtem is None:
                     raise ValueError(
-                        "Argument maxtem must be specified for "
-                        f"modes argument of {modes}"
+                        f"Argument maxtem must be specified for modes argument of "
+                        f"{modes}"
                     )
 
                 self.__homs = do_make_modes(modes, maxtem)
@@ -789,13 +797,10 @@ class Model:
             self.remove_modes(remove)
 
         # remember the modes setting for use in the unparser
-        if clear_modes_setting:
-            self.__mode_setting.clear()
-        else:
-            self.__mode_setting["modes"] = modes
-            self.__mode_setting["maxtem"] = maxtem
-            self.__mode_setting["include"] = include
-            self.__mode_setting["remove"] = remove
+        self.__mode_setting["modes"] = modes
+        self.__mode_setting["maxtem"] = maxtem
+        self.__mode_setting["include"] = include
+        self.__mode_setting["remove"] = remove
 
     @locked_when_built
     def add_all_ad(self, node, f=0):
@@ -1712,7 +1717,7 @@ class Model:
 
         parse_legacy_file(path, model=self)
 
-    def unparse(self):
+    def unparse(self, inplace=True):
         """Serialise the model to kat script.
 
         Returns
@@ -1722,9 +1727,9 @@ class Model:
         """
         from .script import unparse
 
-        return unparse(self)
+        return unparse(self, ref_graph=self.syntax_graph if inplace else None)
 
-    def unparse_file(self, path):
+    def unparse_file(self, path, inplace=True):
         """Serialise the model to kat script in a file.
 
         Parameters
@@ -1736,7 +1741,7 @@ class Model:
         """
         from .script import unparse_file
 
-        unparse_file(path, self)
+        unparse_file(path, self, ref_graph=self.syntax_graph if inplace else None)
 
     @locked_when_built
     def merge(

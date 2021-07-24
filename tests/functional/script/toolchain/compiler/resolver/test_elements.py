@@ -4,20 +4,28 @@ from finesse.script.exceptions import KatScriptError
 from ......util import dedent_multiline, escape_full
 
 
+# Override default command to take two arguments.
 @pytest.fixture
-def compiler(compiler):
-    element = lambda a=None, b=None, c=None, d=None: None
-    compiler.spec.register_element(
-        "fake_element", {"setter": element, "getter": element}
-    )
-    cmd = lambda a, b: None
-    compiler.spec.register_command(
-        "fake_command", {"setter": cmd, "getter": cmd, "singular": True},
-    )
-    compiler.spec.constants = {"fake_constant": None}
-    compiler.spec.keywords = {"fake_keyword"}
+def fake_command_func():
+    def fake_command(model, a, b):
+        pass
 
-    return compiler
+    return fake_command
+
+
+@pytest.fixture
+def spec(
+    spec,
+    fake_element_adapter_factory,
+    fake_element_cls,
+    fake_command_adapter_factory,
+    fake_command_func,
+):
+    spec.register_element(fake_element_adapter_factory(fake_element_cls))
+    spec.register_command(fake_command_adapter_factory(fake_command_func))
+    spec.constants = {"fake_constant": None}
+    spec.keywords = {"fake_keyword"}
+    return spec
 
 
 @pytest.mark.parametrize(

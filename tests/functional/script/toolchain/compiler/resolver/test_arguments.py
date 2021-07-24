@@ -3,14 +3,22 @@ from finesse.script.exceptions import KatScriptError
 from ......util import escape_full
 
 
+# Override default element to take two arguments.
 @pytest.fixture
-def compiler(compiler):
-    # Register an element.
-    element = lambda a=None, b=None, c=None, d=None: None
-    compiler.spec.register_element(
-        "fake_element", {"setter": element, "getter": element}
-    )
-    return compiler
+def fake_element_cls(fake_element_cls):
+    class FakeElement(fake_element_cls):
+        def __init__(self, name, a=None, b=None):
+            super().__init__(name)
+            self.a = a
+            self.b = b
+
+    return FakeElement
+
+
+@pytest.fixture
+def spec(spec, fake_element_adapter_factory, fake_element_cls):
+    spec.register_element(fake_element_adapter_factory(fake_element_cls))
+    return spec
 
 
 @pytest.mark.parametrize(
@@ -22,7 +30,7 @@ def compiler(compiler):
                 "\nline 1: duplicate arguments with key 'a'\n"
                 "-->1: fake_element myelement a=1 a=2\n"
                 "                             ^   ^\n"
-                "Syntax: fake_element b=none c=none d=none"
+                "Syntax: fake_element name{ a=none}{ b=none}"
             ),
             id="duplicate keyword argument",
         ),
@@ -32,7 +40,7 @@ def compiler(compiler):
                 "\nline 1: duplicate arguments with key 'a'\n"
                 "-->1: fake_element myelement a=1 b=2 a=3\n"
                 "                             ^       ^\n"
-                "Syntax: fake_element b=none c=none d=none"
+                "Syntax: fake_element name{ a=none}{ b=none}"
             ),
             id="duplicate keyword argument, out of order",
         ),
@@ -42,7 +50,7 @@ def compiler(compiler):
                 "\nline 1: duplicate arguments with keys 'a' and 'b'\n"
                 "-->1: fake_element myelement a=1 b=2 a=3 b=4\n"
                 "                             ^   ^   ^   ^\n"
-                "Syntax: fake_element b=none c=none d=none"
+                "Syntax: fake_element name{ a=none}{ b=none}"
             ),
             id="multiple duplicate keyword arguments",
         ),

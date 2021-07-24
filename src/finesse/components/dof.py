@@ -40,7 +40,7 @@ class DegreeOfFreedom(Connector):
         for node in self.drives:
             if not isinstance(node, DOFDefinition):
                 raise Exception(
-                    f"Degree of freedom ({name}) input `{node}` should be a {DOFDefinition}"
+                    f"Degree of freedom ({name}) input `{node}` should be a {DOFDefinition.__name__}"
                 )
             if not (
                 node.AC.type == NodeType.ELECTRICAL
