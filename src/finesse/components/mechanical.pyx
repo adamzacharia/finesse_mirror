@@ -278,9 +278,10 @@ class FreeMass(Connector):
     nodes z, pitch, and yaw and forces F_z, F_pitch, and F_yaw.
     """
 
-    def __init__(self, name, connect_to, mass=np.inf, I_yaw=np.inf, I_pitch=np.inf):
+    def __init__(self, name, connected_to, mass=np.inf, I_yaw=np.inf, I_pitch=np.inf):
         super().__init__(name)
-        mech_port = get_mechanical_port(connect_to)
+        self.__connected_to = connected_to
+        mech_port = get_mechanical_port(connected_to)
         self.mass = mass
         self.I_yaw = I_yaw
         self.I_pitch = I_pitch
@@ -317,6 +318,10 @@ class FreeMass(Connector):
         self.dofs.F_yaw = DOFDefinition(None, self.mech.F_yaw, 1)
         self.dofs.pitch = DOFDefinition(None, self.mech.pitch, 1)
         self.dofs.F_pitch = DOFDefinition(None, self.mech.F_pitch, 1)
+
+    @property
+    def connected_to(self):
+        return self.__connected_to
 
     def _get_workspace(self, sim):
         if sim.signal:
@@ -368,8 +373,10 @@ class Pendulum(Connector):
     nodes z, pitch, and yaw and forces F_z, F_pitch, and F_yaw.
     """
 
-    def __init__(self, name, mech_port, mass=np.inf, Qz=1000, fz=1, I_yaw=np.inf, Qyaw=1000, fyaw=1, I_pitch=np.inf, Qpitch=1000, fpitch=1):
+    def __init__(self, name, connected_to, mass=np.inf, Qz=1000, fz=1, I_yaw=np.inf, Qyaw=1000, fyaw=1, I_pitch=np.inf, Qpitch=1000, fpitch=1):
         super().__init__(name)
+        self.__connected_to = connected_to
+        mech_port = get_mechanical_port(connected_to)
         self.mass = mass
         self.Qz = Qz
         self.fz = fz
@@ -403,6 +410,10 @@ class Pendulum(Connector):
             "F_to_PITCH", self.mech.F_pitch, self.mech.pitch,
             enabled_check=lambda: float(self.I_pitch) < np.inf and not self.I_pitch.is_changing
         )
+
+    @property
+    def connected_to(self):
+        return self.__connected_to
 
     def _get_workspace(self, sim):
         if sim.signal:
@@ -465,7 +476,7 @@ class SuspensionZPK(Connector):
     ----------
     name : str
         Element name
-    mech_port : Element or mechanical port
+    connected_to : Element or mechanical port
         Mechanical port or element to attach this suspension to
     z, p : array[float] or None
         Zeros and poles of the transfer function
@@ -502,8 +513,10 @@ class SuspensionZPK(Connector):
         out.plot();
     """
 
-    def __init__(self, name, mech_port, z, p, k, enabled=True):
+    def __init__(self, name, connected_to, z, p, k, enabled=True):
         super().__init__(name)
+        self.__connected_to = connected_to
+        mech_port = get_mechanical_port(connected_to)
         self.z = z if z is not None else []
         self.p = p if p is not None else []
         self.k = k
@@ -519,6 +532,10 @@ class SuspensionZPK(Connector):
         self._register_node_coupling(
             "F_to_Z", self.mech.F_z, self.mech.z
         )
+
+    @property
+    def connected_to(self):
+        return self.__connected_to
 
     def _get_workspace(self, sim):
         if sim.signal and (self.enabled or self.enabled.is_changing):
