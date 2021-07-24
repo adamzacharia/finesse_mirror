@@ -479,6 +479,9 @@ class KatSpec(BaseSpec):
         _make_element(
             detectors.AmplitudeDetector, "amplitude_detector", short_name="ad"
         ),
+        _make_element(
+            detectors.FieldDetector, "field_detector", short_name="fd"
+        ),
         _make_element(detectors.AstigmatismDetector, "astigd"),
         _make_element(
             detectors.BeamPropertyDetector, "beam_property_detector", short_name="bp"
