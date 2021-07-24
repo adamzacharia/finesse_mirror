@@ -125,7 +125,7 @@ cpdef double hermite(int n, double x) nogil:
     elif n == 6:
         return (x*x*x*x*x*x - 15*x*x*x*x + 45*x*x - 15) * scale
     elif n == 7:
-        return (x*x*x*x*x*x*x - 21*x*x*x*x*x + 105*x*x - 105*x) * scale
+        return (x*x*x*x*x*x*x - 21*x*x*x*x*x + 105*x*x*x - 105*x) * scale
     elif n == 8:
         return (x*x*x*x*x*x*x*x - 28*x*x*x*x*x*x + 210*x*x*x*x - 420*x*x + 105) * scale
     elif n == 9:
