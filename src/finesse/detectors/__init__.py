@@ -12,6 +12,7 @@ from finesse.detectors.general import (
     SymbolDetector,
 )
 from finesse.detectors.amplitude_detector import AmplitudeDetector
+from finesse.detectors.field_detector import FieldDetector
 from finesse.detectors.bpdetector import BeamProperty, BeamPropertyDetector
 from finesse.detectors.camera import (
     Camera,
@@ -52,6 +53,7 @@ __all__ = (
     "NoiseDetector",
     "SymbolDetector",
     "AmplitudeDetector",
+    "FieldDetector",
     "BeamProperty",
     "BeamPropertyDetector",
     "Camera",
