@@ -166,9 +166,13 @@ class Mirror(Surface):
 
         # Define typical degrees of freedom for this component
         self.dofs = types.SimpleNamespace()
-        self.dofs.z = DOFDefinition(self.phi, self.mech.z, 1)
-        self.dofs.yaw = DOFDefinition(self.xbeta, self.mech.yaw, 1)
-        self.dofs.pitch = DOFDefinition(self.ybeta, self.mech.pitch, 1)
+        self.dofs.z = DOFDefinition(f"{self.name}.dofs.z", self.phi, self.mech.z, 1)
+        self.dofs.yaw = DOFDefinition(
+            f"{self.name}.dofs.yaw", self.xbeta, self.mech.yaw, 1
+        )
+        self.dofs.pitch = DOFDefinition(
+            f"{self.name}.dofs.pitch", self.ybeta, self.mech.pitch, 1
+        )
 
     def _resymbolise_ABCDs(self):
         # -> reflections

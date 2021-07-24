@@ -174,10 +174,14 @@ class LIGOQuadSuspension(Connector):
         import types
 
         self.dofs = types.SimpleNamespace()
-        self.dofs.tst_z = DOFDefinition(None, self.tst.z, 1)
-        self.dofs.tst_F_z = DOFDefinition(None, self.tst.F_z, 1)
-        self.dofs.pum_F_z = DOFDefinition(None, self.pum.F_z, 1)
-        self.dofs.gnd_z = DOFDefinition(None, self.gnd.z, 1)
+        self.dofs.tst_z = DOFDefinition(f"{self.name}.dofs.tst_z", None, self.tst.z, 1)
+        self.dofs.tst_F_z = DOFDefinition(
+            f"{self.name}.dofs.tst_F_z", None, self.tst.F_z, 1
+        )
+        self.dofs.pum_F_z = DOFDefinition(
+            f"{self.name}.dofs.pum_F_z", None, self.pum.F_z, 1
+        )
+        self.dofs.gnd_z = DOFDefinition(f"{self.name}.dofs.gnd_z", None, self.gnd.z, 1)
 
     @property
     def ss(self):
@@ -358,10 +362,14 @@ class LIGOTripleSuspension(Connector):
         import types
 
         self.dofs = types.SimpleNamespace()
-        self.dofs.tst_z = DOFDefinition(None, self.tst.z, 1)
-        self.dofs.tst_F_z = DOFDefinition(None, self.tst.F_z, 1)
-        self.dofs.pum_F_z = DOFDefinition(None, self.pum.F_z, 1)
-        self.dofs.gnd_z = DOFDefinition(None, self.gnd.z, 1)
+        self.dofs.tst_z = DOFDefinition(f"{self.name}.dofs.tst_z", None, self.tst.z, 1)
+        self.dofs.tst_F_z = DOFDefinition(
+            f"{self.name}.dofs.tst_F_z", None, self.tst.F_z, 1
+        )
+        self.dofs.pum_F_z = DOFDefinition(
+            f"{self.name}.dofs.pum_F_z", None, self.pum.F_z, 1
+        )
+        self.dofs.gnd_z = DOFDefinition(f"{self.name}.dofs.gnd_z", None, self.gnd.z, 1)
 
     def _get_workspace(self, sim):
         if sim.signal:

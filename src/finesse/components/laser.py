@@ -91,14 +91,18 @@ class Laser(Connector, FrequencyGenerator):
 
         # Define typical degrees of freedom for this component
         self.dofs = types.SimpleNamespace()
-        self.dofs.amp = DOFDefinition(self.P, self.amp.i, 1)
-        self.dofs.phs = DOFDefinition(self.phase, self.phs.i, 1)
-        self.dofs.frq = DOFDefinition(self.f, self.frq.i, 1)
-        self.dofs.z = DOFDefinition(None, self.mech.z, 1)
-        self.dofs.x = DOFDefinition(None, self.mech.x, 1)
-        self.dofs.y = DOFDefinition(None, self.mech.y, 1)
-        self.dofs.yaw = DOFDefinition(None, self.mech.yaw, 1)
-        self.dofs.pitch = DOFDefinition(None, self.mech.pitch, 1)
+        self.dofs.amp = DOFDefinition(f"{self.name}.dofs.amp", self.P, self.amp.i, 1)
+        self.dofs.phs = DOFDefinition(
+            f"{self.name}.dofs.phs", self.phase, self.phs.i, 1
+        )
+        self.dofs.frq = DOFDefinition(f"{self.name}.dofs.frq", self.f, self.frq.i, 1)
+        self.dofs.z = DOFDefinition(f"{self.name}.dofs.z", None, self.mech.z, 1)
+        self.dofs.x = DOFDefinition(f"{self.name}.dofs.x", None, self.mech.x, 1)
+        self.dofs.y = DOFDefinition(f"{self.name}.dofs.y", None, self.mech.y, 1)
+        self.dofs.yaw = DOFDefinition(f"{self.name}.dofs.yaw", None, self.mech.yaw, 1)
+        self.dofs.pitch = DOFDefinition(
+            f"{self.name}.dofs.pitch", None, self.mech.pitch, 1
+        )
 
     def _source_frequencies(self):
         return [self.f.ref]

@@ -1,7 +1,5 @@
-"""
-Top-level objects which specific optical, and otherwise, components
-should inherit from.
-"""
+"""Top-level objects which specific optical, and otherwise, components should inherit
+from."""
 
 from copy import copy
 from collections import OrderedDict
@@ -20,14 +18,17 @@ from finesse.element import ModelElement
 
 from collections import namedtuple
 
-DOFDefinition = namedtuple("DOFDefinition", ("DC", "AC", "DC_2_AC_scaling"))
+# DOFDefinition name should be the full-name of the
+# definition for a particular element, e.g. m1.dofs.z
+# if this is wrong, then unparsing will not work correctly
+DOFDefinition = namedtuple("DOFDefinition", ("name", "DC", "AC", "DC_2_AC_scaling"))
 
 LOGGER = logging.getLogger(__name__)
 
 
 def borrows_nodes():
-    """Flags that a ModelElement will be making references to nodes
-    owner by other elements, or borrows a reference."""
+    """Flags that a ModelElement will be making references to nodes owner by other
+    elements, or borrows a reference."""
 
     def func(cls):
         cls._borrows_nodes = True
@@ -38,9 +39,7 @@ def borrows_nodes():
 
 @enum.unique
 class CouplingType(enum.Enum):
-    """An enum describing the type of coupling
-    between two nodes.
-    """
+    """An enum describing the type of coupling between two nodes."""
 
     OPTICAL_TO_OPTICAL = 0
     OPTICAL_TO_ELECTRICAL = 1
@@ -61,8 +60,7 @@ class NoiseType(enum.Enum):
 
 
 def determine_coupling_type(from_node, to_node):
-    """Retrieves the type of coupling (see :class:`.CouplingType`)
-    between two nodes.
+    """Retrieves the type of coupling (see :class:`.CouplingType`) between two nodes.
 
     Parameters
     ----------
@@ -105,27 +103,23 @@ def determine_coupling_type(from_node, to_node):
 
 @enum.unique
 class InteractionType(enum.Enum):
-    """An enum describing the type of interaction
-    between two nodes.
-    """
+    """An enum describing the type of interaction between two nodes."""
 
     REFLECTION = 0
     TRANSMISSION = 1
 
 
 class FrequencyGenerator:
-    """
-    The base class for components which generate optical frequencies.
+    """The base class for components which generate optical frequencies.
 
-    A component inheriting from this class will allow the model to query
-    the component to ask what frequencies it wants to use. Frequency generation
-    comes in the form of either a laser or something that modulates.
+    A component inheriting from this class will allow the model to query the component
+    to ask what frequencies it wants to use. Frequency generation comes in the form of
+    either a laser or something that modulates.
     """
 
     def _couples_frequency(self, ws, connection, frequency_in, frequency_out):
-        """
-        This method returns whether this element is coupling frequencies for
-        a particular connection.
+        """This method returns whether this element is coupling frequencies for a
+        particular connection.
 
         For example, a modulator would modulator frequencies when a field
         passes through it. Or a suspended mirror would couple the upper and
@@ -156,10 +150,8 @@ class FrequencyGenerator:
         return []
 
     def _on_response(self, freqWeakRef):
-        """
-        Callback function that model calls to say whether requested
-        frequency was granted or not. If so a weak reference to the
-        frequency object is returned.
+        """Callback function that model calls to say whether requested frequency was
+        granted or not. If so a weak reference to the frequency object is returned.
 
         Parameters
         ----------
@@ -179,11 +171,10 @@ class FrequencyGenerator:
 
 
 class NoiseGenerator:
-    """
-    The base class for components which generate some kind of noise.
+    """The base class for components which generate some kind of noise.
 
-    A component inheriting from this class will allow the model to query
-    the component to ask what noise it generates.
+    A component inheriting from this class will allow the model to query the component
+    to ask what noise it generates.
     """
 
     def __init__(self):
@@ -198,10 +189,8 @@ class NoiseGenerator:
         self.__noises[noise_type].append((name, node))
 
     def _couples_noise(self, ws, node, noise_type, frequency_in, frequency_out):
-        """
-        This method returns whether the noise sidebands this element
-        produces are covariant for the specified frequencies at this
-        node.
+        """This method returns whether the noise sidebands this element produces are
+        covariant for the specified frequencies at this node.
 
         Parameters
         ----------
@@ -286,8 +275,7 @@ class Connector(ModelElement):
 
     @property
     def ports(self):
-        """
-        Retrieves the ports available at the object.
+        """Retrieves the ports available at the object.
 
         Returns
         -------
@@ -297,8 +285,8 @@ class Connector(ModelElement):
         return tuple(self.__ports.values())
 
     def _add_port(self, name, type):
-        """
-        Creates either an electrical, mechanical, or optical port for this component.
+        """Creates either an electrical, mechanical, or optical port for this component.
+
         Each port can then have multiple different nodes associated with - each node
         being an equation to solve for in the linear system.
 
@@ -346,8 +334,8 @@ class Connector(ModelElement):
         }
 
     def coupling_type(self, from_node, to_node):
-        """Obtains the type of coupling (see :class:`.CouplingType`)
-        between the two specified nodes at this component.
+        """Obtains the type of coupling (see :class:`.CouplingType`) between the two
+        specified nodes at this component.
 
         Parameters
         ----------
@@ -368,8 +356,8 @@ class Connector(ModelElement):
             return None
 
     def interaction_type(self, from_node, to_node):
-        """Obtains the type of interaction (see :class:`.InteractionType`)
-        between the two specified nodes at this component.
+        """Obtains the type of interaction (see :class:`.InteractionType`) between the
+        two specified nodes at this component.
 
         Parameters
         ----------
@@ -391,10 +379,8 @@ class Connector(ModelElement):
 
     @property
     def nodes(self):
-        """
-        All the nodes of all the ports at this component. Order is likely to
-        be the order in which the ports and nodes were created, but this is not
-        guaranteed.
+        """All the nodes of all the ports at this component. Order is likely to be the
+        order in which the ports and nodes were created, but this is not guaranteed.
 
         Returns
         -------
@@ -411,9 +397,8 @@ class Connector(ModelElement):
         forced_name=None,
         enabled_check=None,
     ):
-        """
-        Registers that this element will connect the output of
-        one of its nodes to the input of another.
+        """Registers that this element will connect the output of one of its nodes to
+        the input of another.
 
         Each element is responsible for requesting connections
         to be made within a Model. In practice this means the
@@ -502,8 +487,8 @@ class Connector(ModelElement):
         return (from_node.full_name, to_node.full_name) in self.__connections.values()
 
     def check_coupling(self, from_node, to_node):
-        """Checks that a coupling exists between `from_node` -> `to_node` and raises
-        a ``ValueError`` if not."""
+        """Checks that a coupling exists between `from_node` -> `to_node` and raises a
+        ``ValueError`` if not."""
         fname, tname = from_node.full_name, to_node.full_name
         if (fname, tname) not in self.__connections.values():
             raise ValueError(f"No coupling exists between {fname} -> {tname}")
@@ -526,8 +511,8 @@ class Connector(ModelElement):
         pass
 
     def register_abcd_matrix(self, M_sym, *couplings):
-        """Register an ABCD matrix of the given symbolic form for a
-        sequence of coupling(s).
+        """Register an ABCD matrix of the given symbolic form for a sequence of
+        coupling(s).
 
         Specifying several couplings for one `M_sym` means that all these
         node couplings will point to the same reference ABCDs --- i.e. the

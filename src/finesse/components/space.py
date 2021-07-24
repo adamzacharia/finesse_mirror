@@ -117,7 +117,7 @@ class Space(Connector):
         self.dofs = types.SimpleNamespace()
         # Strain doesn't have a DC term really in Finesse
         # changing a space length won't generate a signal
-        self.dofs.h = DOFDefinition(None, self.h.i, 1)
+        self.dofs.h = DOFDefinition(f"{self.name}.dofs.h", None, self.h.i, 1)
 
     @property
     def portA(self):

@@ -312,12 +312,12 @@ class FreeMass(Connector):
         # Define typical degrees of freedom for this component
         import types
         self.dofs = types.SimpleNamespace()
-        self.dofs.z = DOFDefinition(None, self.mech.z, 1)
-        self.dofs.F_z = DOFDefinition(None, self.mech.F_z, 1)
-        self.dofs.yaw = DOFDefinition(None, self.mech.yaw, 1)
-        self.dofs.F_yaw = DOFDefinition(None, self.mech.F_yaw, 1)
-        self.dofs.pitch = DOFDefinition(None, self.mech.pitch, 1)
-        self.dofs.F_pitch = DOFDefinition(None, self.mech.F_pitch, 1)
+        self.dofs.z = DOFDefinition(f"{self.name}.dofs.z",None, self.mech.z, 1)
+        self.dofs.F_z = DOFDefinition(f"{self.name}.dofs.F_z",None, self.mech.F_z, 1)
+        self.dofs.yaw = DOFDefinition(f"{self.name}.dofs.yaw",None, self.mech.yaw, 1)
+        self.dofs.F_yaw = DOFDefinition(f"{self.name}.dofs.F_yaw",None, self.mech.F_yaw, 1)
+        self.dofs.pitch = DOFDefinition(f"{self.name}.dofs.pitch",None, self.mech.pitch, 1)
+        self.dofs.F_pitch = DOFDefinition(f"{self.name}.dofs.F_pitch",None, self.mech.F_pitch, 1)
 
     @property
     def connected_to(self):
