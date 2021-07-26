@@ -2,14 +2,22 @@ import pytest
 from ......util import dedent_multiline
 
 
+# Override default element to take one argument.
 @pytest.fixture
-def compiler(compiler, fake_binop_cls):
-    element = lambda a=None, b=None, c=None, d=None: None
-    compiler.spec.register_element(
-        "fake_element", {"setter": element, "getter": element}
-    )
-    compiler.spec.binary_operators["+"] = lambda a, b: fake_binop_cls("+", a, b)
-    return compiler
+def fake_element_cls(fake_element_cls):
+    class FakeElement(fake_element_cls):
+        def __init__(self, name, a):
+            super().__init__(name)
+            self.a = a
+
+    return FakeElement
+
+
+@pytest.fixture
+def spec(spec, fake_element_adapter_factory, fake_element_cls, fake_noop):
+    spec.register_element(fake_element_adapter_factory(fake_element_cls))
+    spec.binary_operators["+"] = fake_noop
+    return spec
 
 
 @pytest.mark.parametrize(
@@ -23,13 +31,13 @@ def compiler(compiler, fake_binop_cls):
                     directed 1
                     node [
                         id 0
-                        label ".script"
+                        label "kat"
                         type "ROOT"
                         extra_tokens "[]"
                     ]
                     node [
                         id 1
-                        label ".script.0"
+                        label "kat.0"
                         token "'fake_element'"
                         name_token "'el1'"
                         type "ELEMENT"
@@ -37,19 +45,19 @@ def compiler(compiler, fake_binop_cls):
                     ]
                     node [
                         id 2
-                        label ".script.0.0"
+                        label "kat.0.0"
                         token "'+'"
                         type "EXPRESSION"
                     ]
                     node [
                         id 3
-                        label ".script.0.0.0"
+                        label "kat.0.0.0"
                         token "'1'"
                         type "VALUE"
                     ]
                     node [
                         id 4
-                        label ".script.0.0.1"
+                        label "kat.0.0.1"
                         token "'2'"
                         type "VALUE"
                     ]
@@ -90,13 +98,13 @@ def compiler(compiler, fake_binop_cls):
                     directed 1
                     node [
                         id 0
-                        label ".script"
+                        label "kat"
                         type "ROOT"
                         extra_tokens "[]"
                     ]
                     node [
                         id 1
-                        label ".script.0"
+                        label "kat.0"
                         token "'fake_element'"
                         name_token "'el1'"
                         type "ELEMENT"
@@ -104,13 +112,13 @@ def compiler(compiler, fake_binop_cls):
                     ]
                     node [
                         id 2
-                        label ".script.0.0"
+                        label "kat.0.0"
                         type "GROUPED_EXPRESSION"
                         extra_tokens "['(', ')']"
                     ]
                     node [
                         id 3
-                        label ".script.0.0.0"
+                        label "kat.0.0.0"
                         token "'1'"
                         type "VALUE"
                     ]

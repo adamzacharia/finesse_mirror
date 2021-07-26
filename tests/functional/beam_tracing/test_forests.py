@@ -6,7 +6,7 @@ correctly is enough to check beam tracing itself in most cases.
 
 import logging
 import pytest
-import finesse.tracing.ctracer as ctracer
+from finesse.tracing.tree import TraceTree
 from finesse.exceptions import BeamTraceException
 from ...util import assert_trace_trees_equal
 
@@ -35,12 +35,18 @@ def test_fp_single_cavity_forest(model, fp_cavity_script):
 
     model.beam_trace()
 
-    internal_cav_tree = ctracer.TraceTree.from_cavity(model.FP)
-    external_tree_out = ctracer.TraceTree.from_node(
-        model.ETM.p2.o, model.FP, symmetric=True, pre_node=model.ETM.p1.i,
+    internal_cav_tree = TraceTree.from_cavity(model.FP)
+    external_tree_out = TraceTree.from_node(
+        model.ETM.p2.o,
+        model.FP,
+        symmetric=True,
+        pre_node=model.ETM.p1.i,
     )
-    external_tree_back = ctracer.TraceTree.from_node(
-        model.ITM.p1.o, model.FP, symmetric=True, pre_node=model.ITM.p2.i,
+    external_tree_back = TraceTree.from_node(
+        model.ITM.p1.o,
+        model.FP,
+        symmetric=True,
+        pre_node=model.ITM.p2.i,
     )
 
     forest = [internal_cav_tree, external_tree_out, external_tree_back]
@@ -59,8 +65,11 @@ def test_fp_single_gauss_at_laser_forest(model, fp_cavity_script):
 
     model.beam_trace()
 
-    gauss_tree = ctracer.TraceTree.from_node(
-        model.L0.p1.o, model.gL0, symmetric=True, is_gauss=True,
+    gauss_tree = TraceTree.from_node(
+        model.L0.p1.o,
+        model.gL0,
+        symmetric=True,
+        is_source=True,
     )
 
     forest = [gauss_tree]
@@ -79,11 +88,17 @@ def test_fp_single_gauss_at_laser_reversed_forest(model, fp_cavity_script):
 
     model.beam_trace()
 
-    gauss_tree_single = ctracer.TraceTree.from_node(
-        model.L0.p1.i, model.gL0, symmetric=True, is_gauss=True,
+    gauss_tree_single = TraceTree.from_node(
+        model.L0.p1.i,
+        model.gL0,
+        symmetric=True,
+        is_source=True,
     )
-    gauss_tree_forward = ctracer.TraceTree.from_node(
-        model.L0.p1.o, model.gL0, symmetric=True, is_gauss=True,
+    gauss_tree_forward = TraceTree.from_node(
+        model.L0.p1.o,
+        model.gL0,
+        symmetric=True,
+        is_source=True,
     )
 
     forest = [gauss_tree_single, gauss_tree_forward]
@@ -110,15 +125,18 @@ def test_fp_cavity_with_laser_gauss_forest__implicit_order(model, fp_cavity_scri
 
     model.beam_trace()
 
-    internal_cav_tree = ctracer.TraceTree.from_cavity(model.FP)
-    external_tree_out = ctracer.TraceTree.from_node(
-        model.ETM.p2.o, model.FP, symmetric=True, pre_node=model.ETM.p1.i,
+    internal_cav_tree = TraceTree.from_cavity(model.FP)
+    external_tree_out = TraceTree.from_node(
+        model.ETM.p2.o,
+        model.FP,
+        symmetric=True,
+        pre_node=model.ETM.p1.i,
     )
-    gauss_tree = ctracer.TraceTree.from_node(
+    gauss_tree = TraceTree.from_node(
         model.L0.p1.o,
         model.gL0,
         symmetric=True,
-        is_gauss=True,
+        is_source=True,
         exclude=model.FP.path.nodes_only,
     )
 
@@ -146,15 +164,18 @@ def test_fp_cavity_with_laser_gauss_forest__explicit_order(model, fp_cavity_scri
 
     model.beam_trace()
 
-    internal_cav_tree = ctracer.TraceTree.from_cavity(model.FP)
-    external_tree_out = ctracer.TraceTree.from_node(
-        model.ETM.p2.o, model.FP, symmetric=True, pre_node=model.ETM.p1.i,
+    internal_cav_tree = TraceTree.from_cavity(model.FP)
+    external_tree_out = TraceTree.from_node(
+        model.ETM.p2.o,
+        model.FP,
+        symmetric=True,
+        pre_node=model.ETM.p1.i,
     )
-    gauss_tree = ctracer.TraceTree.from_node(
+    gauss_tree = TraceTree.from_node(
         model.L0.p1.o,
         model.gL0,
         symmetric=True,
-        is_gauss=True,
+        is_source=True,
         exclude=model.FP.path.nodes_only,
     )
 
@@ -174,8 +195,11 @@ def test_fp_single_gauss_at_back_of_cavity(model, fp_cavity_script):
 
     model.beam_trace()
 
-    gauss_tree = ctracer.TraceTree.from_node(
-        model.ETM.p2.i, model.gL0, symmetric=True, is_gauss=True,
+    gauss_tree = TraceTree.from_node(
+        model.ETM.p2.i,
+        model.gL0,
+        symmetric=True,
+        is_source=True,
     )
 
     forest = [gauss_tree]
@@ -202,15 +226,18 @@ def test_fp_cavity_with_gauss_at_back(model, fp_cavity_script):
 
     model.beam_trace()
 
-    internal_cav_tree = ctracer.TraceTree.from_cavity(model.FP)
-    external_tree_back = ctracer.TraceTree.from_node(
-        model.ITM.p1.o, model.FP, symmetric=True, pre_node=model.ITM.p2.i,
+    internal_cav_tree = TraceTree.from_cavity(model.FP)
+    external_tree_back = TraceTree.from_node(
+        model.ITM.p1.o,
+        model.FP,
+        symmetric=True,
+        pre_node=model.ITM.p2.i,
     )
-    gauss_tree = ctracer.TraceTree.from_node(
+    gauss_tree = TraceTree.from_node(
         model.ETM.p2.i,
         model.gL0,
         symmetric=True,
-        is_gauss=True,
+        is_source=True,
         exclude=model.FP.path.nodes_only,
     )
 
@@ -238,12 +265,18 @@ def test_fp_cavity_with_gauss_in_cavity_logs_error(model, fp_cavity_script, capl
 
         assert "Ignoring this Gauss." in caplog.text
 
-    internal_cav_tree = ctracer.TraceTree.from_cavity(model.FP)
-    external_tree_out = ctracer.TraceTree.from_node(
-        model.ETM.p2.o, model.FP, symmetric=True, pre_node=model.ETM.p1.i,
+    internal_cav_tree = TraceTree.from_cavity(model.FP)
+    external_tree_out = TraceTree.from_node(
+        model.ETM.p2.o,
+        model.FP,
+        symmetric=True,
+        pre_node=model.ETM.p1.i,
     )
-    external_tree_back = ctracer.TraceTree.from_node(
-        model.ITM.p1.o, model.FP, symmetric=True, pre_node=model.ITM.p2.i,
+    external_tree_back = TraceTree.from_node(
+        model.ITM.p1.o,
+        model.FP,
+        symmetric=True,
+        pre_node=model.ITM.p2.i,
     )
 
     forest = [internal_cav_tree, external_tree_out, external_tree_back]
@@ -282,8 +315,11 @@ def test_fp_gauss_at_laser_and_unstable_cavity_forest(model, fp_cavity_script, c
 
         assert "The cavities ['FP'] are unstable" in caplog.text
 
-    gauss_tree = ctracer.TraceTree.from_node(
-        model.L0.p1.o, model.gL0, symmetric=True, is_gauss=True,
+    gauss_tree = TraceTree.from_node(
+        model.L0.p1.o,
+        model.gL0,
+        symmetric=True,
+        is_source=True,
     )
 
     forest = [gauss_tree]
@@ -333,20 +369,29 @@ def test_mfp_forest_xy_arm_cavities__implicit_order(model, michelson_fp_script):
     )
     model.beam_trace()
 
-    internal_Xcav_tree = ctracer.TraceTree.from_cavity(model.FPX)
-    internal_Ycav_tree = ctracer.TraceTree.from_cavity(model.FPY)
+    internal_Xcav_tree = TraceTree.from_cavity(model.FPX)
+    internal_Ycav_tree = TraceTree.from_cavity(model.FPY)
 
-    external_Xcav_out = ctracer.TraceTree.from_node(
-        model.ETMX.p2.o, model.FPX, symmetric=True, pre_node=model.ETMX.p1.i,
+    external_Xcav_out = TraceTree.from_node(
+        model.ETMX.p2.o,
+        model.FPX,
+        symmetric=True,
+        pre_node=model.ETMX.p1.i,
     )
-    external_Xcav_back = ctracer.TraceTree.from_node(
-        model.ITMX.p1.o, model.FPX, symmetric=True, pre_node=model.ITMX.p2.i,
+    external_Xcav_back = TraceTree.from_node(
+        model.ITMX.p1.o,
+        model.FPX,
+        symmetric=True,
+        pre_node=model.ITMX.p2.i,
     )
 
-    external_Ycav_out = ctracer.TraceTree.from_node(
-        model.ETMY.p2.o, model.FPY, symmetric=True, pre_node=model.ETMY.p1.i,
+    external_Ycav_out = TraceTree.from_node(
+        model.ETMY.p2.o,
+        model.FPY,
+        symmetric=True,
+        pre_node=model.ETMY.p1.i,
     )
-    external_Ycav_back = ctracer.TraceTree.from_node(
+    external_Ycav_back = TraceTree.from_node(
         model.ITMY.p1.o,
         model.FPY,
         symmetric=True,
@@ -383,13 +428,16 @@ def test_mfp_forest_xy_arm_cavities__explicit_order(model, michelson_fp_script):
     )
     model.beam_trace()
 
-    internal_Xcav_tree = ctracer.TraceTree.from_cavity(model.FPX)
-    internal_Ycav_tree = ctracer.TraceTree.from_cavity(model.FPY)
+    internal_Xcav_tree = TraceTree.from_cavity(model.FPX)
+    internal_Ycav_tree = TraceTree.from_cavity(model.FPY)
 
-    external_Xcav_out = ctracer.TraceTree.from_node(
-        model.ETMX.p2.o, model.FPX, symmetric=True, pre_node=model.ETMX.p1.i,
+    external_Xcav_out = TraceTree.from_node(
+        model.ETMX.p2.o,
+        model.FPX,
+        symmetric=True,
+        pre_node=model.ETMX.p1.i,
     )
-    external_Xcav_back = ctracer.TraceTree.from_node(
+    external_Xcav_back = TraceTree.from_node(
         model.ITMX.p1.o,
         model.FPX,
         symmetric=True,
@@ -397,11 +445,17 @@ def test_mfp_forest_xy_arm_cavities__explicit_order(model, michelson_fp_script):
         exclude=[model.BS.p1.o, model.BS.p4.o],
     )
 
-    external_Ycav_out = ctracer.TraceTree.from_node(
-        model.ETMY.p2.o, model.FPY, symmetric=True, pre_node=model.ETMY.p1.i,
+    external_Ycav_out = TraceTree.from_node(
+        model.ETMY.p2.o,
+        model.FPY,
+        symmetric=True,
+        pre_node=model.ETMY.p1.i,
     )
-    external_Ycav_back = ctracer.TraceTree.from_node(
-        model.ITMY.p1.o, model.FPY, symmetric=True, pre_node=model.ITMY.p2.i,
+    external_Ycav_back = TraceTree.from_node(
+        model.ITMY.p1.o,
+        model.FPY,
+        symmetric=True,
+        pre_node=model.ITMY.p2.i,
     )
 
     forest = [
@@ -426,11 +480,19 @@ def test_mfp_forest_gauss_laser(model, michelson_fp_script):
     model.parse("gauss gL0 L0.p1.o w0=1.2m z=-1.2")
     model.beam_trace()
 
-    gauss_tree = ctracer.TraceTree.from_node(
-        model.L0.p1.o, model.gL0, symmetric=True, is_gauss=True,
+    gauss_tree = TraceTree.from_node(
+        model.L0.p1.o,
+        model.gL0,
+        symmetric=True,
+        is_source=True,
     )
-    gauss_bs_branch_tree = ctracer.TraceTree.from_node(
-        model.BS.p3.i, model.gL0, symmetric=True, exclude=[model.BS.p1.o,],
+    gauss_bs_branch_tree = TraceTree.from_node(
+        model.BS.p3.i,
+        model.gL0,
+        symmetric=True,
+        exclude=[
+            model.BS.p1.o,
+        ],
     )
 
     forest = [
@@ -462,13 +524,16 @@ def test_mfp_forest_xy_arm_cavities_gauss_laser__implicit_order(
     )
     model.beam_trace()
 
-    internal_Xcav_tree = ctracer.TraceTree.from_cavity(model.FPX)
-    internal_Ycav_tree = ctracer.TraceTree.from_cavity(model.FPY)
+    internal_Xcav_tree = TraceTree.from_cavity(model.FPX)
+    internal_Ycav_tree = TraceTree.from_cavity(model.FPY)
 
-    external_Xcav_out = ctracer.TraceTree.from_node(
-        model.ETMX.p2.o, model.FPX, symmetric=True, pre_node=model.ETMX.p1.i,
+    external_Xcav_out = TraceTree.from_node(
+        model.ETMX.p2.o,
+        model.FPX,
+        symmetric=True,
+        pre_node=model.ETMX.p1.i,
     )
-    external_Xcav_back = ctracer.TraceTree.from_node(
+    external_Xcav_back = TraceTree.from_node(
         model.ITMX.p1.o,
         model.FPX,
         symmetric=True,
@@ -476,10 +541,13 @@ def test_mfp_forest_xy_arm_cavities_gauss_laser__implicit_order(
         exclude=[model.BS.p1.o],
     )
 
-    external_Ycav_out = ctracer.TraceTree.from_node(
-        model.ETMY.p2.o, model.FPY, symmetric=True, pre_node=model.ETMY.p1.i,
+    external_Ycav_out = TraceTree.from_node(
+        model.ETMY.p2.o,
+        model.FPY,
+        symmetric=True,
+        pre_node=model.ETMY.p1.i,
     )
-    external_Ycav_back = ctracer.TraceTree.from_node(
+    external_Ycav_back = TraceTree.from_node(
         model.ITMY.p1.o,
         model.FPY,
         symmetric=True,
@@ -488,8 +556,12 @@ def test_mfp_forest_xy_arm_cavities_gauss_laser__implicit_order(
     )
     gtree_exclude = model.FPX.path.nodes_only + model.FPY.path.nodes_only
     gtree_exclude += [model.BS.p2.o, model.ITMY.p1.i, model.BS.p3.o, model.ITMX.p1.i]
-    gauss_tree = ctracer.TraceTree.from_node(
-        model.L0.p1.o, model.gL0, symmetric=True, is_gauss=True, exclude=gtree_exclude,
+    gauss_tree = TraceTree.from_node(
+        model.L0.p1.o,
+        model.gL0,
+        symmetric=True,
+        is_source=True,
+        exclude=gtree_exclude,
     )
 
     forest = [
@@ -526,23 +598,38 @@ def test_mfp_forest_xy_arm_cavities_gauss_laser__explicit_order1(
     )
     model.beam_trace()
 
-    internal_Xcav_tree = ctracer.TraceTree.from_cavity(model.FPX)
-    internal_Ycav_tree = ctracer.TraceTree.from_cavity(model.FPY)
+    internal_Xcav_tree = TraceTree.from_cavity(model.FPX)
+    internal_Ycav_tree = TraceTree.from_cavity(model.FPY)
 
-    external_Xcav_out = ctracer.TraceTree.from_node(
-        model.ETMX.p2.o, model.FPX, symmetric=True, pre_node=model.ETMX.p1.i,
+    external_Xcav_out = TraceTree.from_node(
+        model.ETMX.p2.o,
+        model.FPX,
+        symmetric=True,
+        pre_node=model.ETMX.p1.i,
     )
 
-    external_Ycav_out = ctracer.TraceTree.from_node(
-        model.ETMY.p2.o, model.FPY, symmetric=True, pre_node=model.ETMY.p1.i,
+    external_Ycav_out = TraceTree.from_node(
+        model.ETMY.p2.o,
+        model.FPY,
+        symmetric=True,
+        pre_node=model.ETMY.p1.i,
     )
 
     gtree_exclude = model.FPX.path.nodes_only + model.FPY.path.nodes_only
-    gauss_tree = ctracer.TraceTree.from_node(
-        model.L0.p1.o, model.gL0, symmetric=True, is_gauss=True, exclude=gtree_exclude,
+    gauss_tree = TraceTree.from_node(
+        model.L0.p1.o,
+        model.gL0,
+        symmetric=True,
+        is_source=True,
+        exclude=gtree_exclude,
     )
-    gauss_bs_branch_tree = ctracer.TraceTree.from_node(
-        model.BS.p3.i, model.gL0, symmetric=True, exclude=[model.BS.p1.o,],
+    gauss_bs_branch_tree = TraceTree.from_node(
+        model.BS.p3.i,
+        model.gL0,
+        symmetric=True,
+        exclude=[
+            model.BS.p1.o,
+        ],
     )
 
     forest = [
@@ -578,13 +665,16 @@ def test_mfp_forest_xy_arm_cavities_gauss_laser__explicit_order2(
     )
     model.beam_trace()
 
-    internal_Xcav_tree = ctracer.TraceTree.from_cavity(model.FPX)
-    internal_Ycav_tree = ctracer.TraceTree.from_cavity(model.FPY)
+    internal_Xcav_tree = TraceTree.from_cavity(model.FPX)
+    internal_Ycav_tree = TraceTree.from_cavity(model.FPY)
 
-    external_Xcav_out = ctracer.TraceTree.from_node(
-        model.ETMX.p2.o, model.FPX, symmetric=True, pre_node=model.ETMX.p1.i,
+    external_Xcav_out = TraceTree.from_node(
+        model.ETMX.p2.o,
+        model.FPX,
+        symmetric=True,
+        pre_node=model.ETMX.p1.i,
     )
-    external_Xcav_back = ctracer.TraceTree.from_node(
+    external_Xcav_back = TraceTree.from_node(
         model.ITMX.p1.o,
         model.FPX,
         symmetric=True,
@@ -592,16 +682,23 @@ def test_mfp_forest_xy_arm_cavities_gauss_laser__explicit_order2(
         exclude=[model.BS.p1.o],
     )
 
-    external_Ycav_out = ctracer.TraceTree.from_node(
-        model.ETMY.p2.o, model.FPY, symmetric=True, pre_node=model.ETMY.p1.i,
+    external_Ycav_out = TraceTree.from_node(
+        model.ETMY.p2.o,
+        model.FPY,
+        symmetric=True,
+        pre_node=model.ETMY.p1.i,
     )
 
     gtree_exclude = model.FPX.path.nodes_only + model.FPY.path.nodes_only
     gtree_exclude += [
         model.BS.p3.o,
     ]
-    gauss_tree = ctracer.TraceTree.from_node(
-        model.L0.p1.o, model.gL0, symmetric=True, is_gauss=True, exclude=gtree_exclude,
+    gauss_tree = TraceTree.from_node(
+        model.L0.p1.o,
+        model.gL0,
+        symmetric=True,
+        is_source=True,
+        exclude=gtree_exclude,
     )
 
     forest = [
@@ -632,16 +729,25 @@ def test_mfp_forest_only_xarm(model, michelson_fp_script):
     )
     model.beam_trace()
 
-    internal_Xcav_tree = ctracer.TraceTree.from_cavity(model.FPX)
+    internal_Xcav_tree = TraceTree.from_cavity(model.FPX)
 
-    external_Xcav_out = ctracer.TraceTree.from_node(
-        model.ETMX.p2.o, model.FPX, symmetric=True, pre_node=model.ETMX.p1.i,
+    external_Xcav_out = TraceTree.from_node(
+        model.ETMX.p2.o,
+        model.FPX,
+        symmetric=True,
+        pre_node=model.ETMX.p1.i,
     )
-    external_Xcav_back = ctracer.TraceTree.from_node(
-        model.ITMX.p1.o, model.FPX, symmetric=True, pre_node=model.ITMX.p2.i,
+    external_Xcav_back = TraceTree.from_node(
+        model.ITMX.p1.o,
+        model.FPX,
+        symmetric=True,
+        pre_node=model.ITMX.p2.i,
     )
-    branch_to_yarm_tree = ctracer.TraceTree.from_node(
-        model.BS.p1.i, model.FPX, symmetric=True, exclude=[model.BS.p3.o],
+    branch_to_yarm_tree = TraceTree.from_node(
+        model.BS.p1.i,
+        model.FPX,
+        symmetric=True,
+        exclude=[model.BS.p3.o],
     )
 
     forest = [
@@ -670,16 +776,25 @@ def test_mfp_forest_only_yarm(model, michelson_fp_script):
     )
     model.beam_trace()
 
-    internal_Ycav_tree = ctracer.TraceTree.from_cavity(model.FPY)
+    internal_Ycav_tree = TraceTree.from_cavity(model.FPY)
 
-    external_Ycav_out = ctracer.TraceTree.from_node(
-        model.ETMY.p2.o, model.FPY, symmetric=True, pre_node=model.ETMY.p1.i,
+    external_Ycav_out = TraceTree.from_node(
+        model.ETMY.p2.o,
+        model.FPY,
+        symmetric=True,
+        pre_node=model.ETMY.p1.i,
     )
-    external_Ycav_back = ctracer.TraceTree.from_node(
-        model.ITMY.p1.o, model.FPY, symmetric=True, pre_node=model.ITMY.p2.i,
+    external_Ycav_back = TraceTree.from_node(
+        model.ITMY.p1.o,
+        model.FPY,
+        symmetric=True,
+        pre_node=model.ITMY.p2.i,
     )
-    branch_to_xarm_tree = ctracer.TraceTree.from_node(
-        model.BS.p4.i, model.FPY, symmetric=True, exclude=[model.BS.p2.o],
+    branch_to_xarm_tree = TraceTree.from_node(
+        model.BS.p4.i,
+        model.FPY,
+        symmetric=True,
+        exclude=[model.BS.p2.o],
     )
 
     forest = [
@@ -725,14 +840,20 @@ def test_linear_coupled_cavity_implicit_ordering(model, linear_coupled_cav_scrip
     )
     model.beam_trace()
 
-    internal_sub1_tree = ctracer.TraceTree.from_cavity(model.SUB1)
-    internal_sub2_tree = ctracer.TraceTree.from_cavity(model.SUB2)
+    internal_sub1_tree = TraceTree.from_cavity(model.SUB1)
+    internal_sub2_tree = TraceTree.from_cavity(model.SUB2)
 
-    external_sub1_back = ctracer.TraceTree.from_node(
-        model.ITM.p1.o, model.SUB1, symmetric=True, pre_node=model.ITM.p2.i,
+    external_sub1_back = TraceTree.from_node(
+        model.ITM.p1.o,
+        model.SUB1,
+        symmetric=True,
+        pre_node=model.ITM.p2.i,
     )
-    external_sub2_out = ctracer.TraceTree.from_node(
-        model.ETM.p2.o, model.SUB2, symmetric=True, pre_node=model.ETM.p1.i,
+    external_sub2_out = TraceTree.from_node(
+        model.ETM.p2.o,
+        model.SUB2,
+        symmetric=True,
+        pre_node=model.ETM.p1.i,
     )
 
     forest = [
@@ -760,14 +881,20 @@ def test_linear_coupled_cavity_explicit_ordering(model, linear_coupled_cav_scrip
     )
     model.beam_trace()
 
-    internal_sub1_tree = ctracer.TraceTree.from_cavity(model.SUB1)
-    internal_sub2_tree = ctracer.TraceTree.from_cavity(model.SUB2)
+    internal_sub1_tree = TraceTree.from_cavity(model.SUB1)
+    internal_sub2_tree = TraceTree.from_cavity(model.SUB2)
 
-    external_sub1_back = ctracer.TraceTree.from_node(
-        model.ITM.p1.o, model.SUB1, symmetric=True, pre_node=model.ITM.p2.i,
+    external_sub1_back = TraceTree.from_node(
+        model.ITM.p1.o,
+        model.SUB1,
+        symmetric=True,
+        pre_node=model.ITM.p2.i,
     )
-    external_sub2_out = ctracer.TraceTree.from_node(
-        model.ETM.p2.o, model.SUB2, symmetric=True, pre_node=model.ETM.p1.i,
+    external_sub2_out = TraceTree.from_node(
+        model.ETM.p2.o,
+        model.SUB2,
+        symmetric=True,
+        pre_node=model.ETM.p1.i,
     )
 
     forest = [

@@ -166,9 +166,13 @@ class Mirror(Surface):
 
         # Define typical degrees of freedom for this component
         self.dofs = types.SimpleNamespace()
-        self.dofs.z = DOFDefinition(self.phi, self.mech.z, 1)
-        self.dofs.yaw = DOFDefinition(self.xbeta, self.mech.yaw, 1)
-        self.dofs.pitch = DOFDefinition(self.ybeta, self.mech.pitch, 1)
+        self.dofs.z = DOFDefinition(f"{self.name}.dofs.z", self.phi, self.mech.z, 1)
+        self.dofs.yaw = DOFDefinition(
+            f"{self.name}.dofs.yaw", self.xbeta, self.mech.yaw, 1
+        )
+        self.dofs.pitch = DOFDefinition(
+            f"{self.name}.dofs.pitch", self.ybeta, self.mech.pitch, 1
+        )
 
     def _resymbolise_ABCDs(self):
         # -> reflections
@@ -443,7 +447,7 @@ class Mirror(Surface):
                     beta_y=self.ybeta,
                     beta_y_factor=(1 - ws.nr1 / ws.nr2),
                     apply_map=self.transmission_map,
-                    map_phase_factor=ws.nr2 - ws.nr1,
+                    map_phase_factor=1,  # ws.nr2 - ws.nr1,
                 )
                 ws.set_knm_info(
                     "P2i_P1o",
@@ -457,7 +461,7 @@ class Mirror(Surface):
                     beta_y=self.ybeta,
                     beta_y_factor=-(1 - ws.nr2 / ws.nr1),
                     apply_map=self.transmission_map,
-                    map_phase_factor=ws.nr1 - ws.nr2,
+                    map_phase_factor=1,  # ws.nr1 - ws.nr2,
                 )
 
             if sim.signal:

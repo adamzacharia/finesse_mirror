@@ -4,8 +4,6 @@ from finesse.cymath.complex cimport csqrt, creal, cimag
 from finesse.cymath.math cimport acos, sqrt, PI
 from finesse.cymath.math cimport sgn
 
-from finesse.tracing.ctracer cimport update_rt_abcd
-
 from finesse.symbols import Symbol
 
 
@@ -22,7 +20,7 @@ cdef class CavityWorkspace(ElementWorkspace):
         super().__init__(owner)
 
         self.tree = None
-        for tree_idx in range(sim.trace_forest.N_trees):
+        for tree_idx in range(sim.trace_forest.size()):
             tree = sim.trace_forest.forest[tree_idx]
 
             if tree.dependency == owner and tree.is_source:
@@ -158,7 +156,7 @@ cdef class CavityWorkspace(ElementWorkspace):
 
         # Update round-trip ABCD and dependent params if necessary
         if self.is_changing:
-            update_rt_abcd(self.tree, self.abcd_x, self.abcd_y)
+            self.tree.compute_rt_abcd(self.abcd_x, self.abcd_y)
             self.__update_geometric()
 
     cdef bint update_eigenmode(self, cavity_plane plane):

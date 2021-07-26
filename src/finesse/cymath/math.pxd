@@ -21,6 +21,7 @@ cdef extern from "constants.h":
     long double PI
     double DEG2RAD
     double RAD2DEG
+    double ROOT2
 
 ## TODO (sjr) Used the fused type below on some functions
 ##            in this file for template-like behaviour

@@ -67,7 +67,14 @@ class Modulator(Connector, FrequencyGenerator):
     """
 
     def __init__(
-        self, name, f, midx, order=1, mod_type="pm", phase=0, positive_only=False
+        self,
+        name,
+        f,
+        midx,
+        order=1,
+        mod_type=ModulatorType.pm,
+        phase=0,
+        positive_only=False,
     ):
         Connector.__init__(self, name)
         FrequencyGenerator.__init__(self)

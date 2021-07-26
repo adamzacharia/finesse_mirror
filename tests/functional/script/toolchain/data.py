@@ -1,8 +1,8 @@
 """Data for use in tests.
 
-Most data contains tuples with 3 values: the input (parsed) string, the output (generated) string
-and the Python representation. This allows the same data to be used for both parser and generator
-tests.
+Most data contains tuples with 3 values: the input (parsed) string, the output
+(generated) string and the Python representation. This allows the same data to be used
+for both parser and generator tests.
 """
 
 
@@ -54,14 +54,14 @@ INTEGERS = (
 
 # No signs allowed!
 FLOATS_STD = (
-    ("0.0", "0.0", 0.0),
+    ("0.0", "0", 0.0),
     ("15.151", "15.151", 15.151),
 )
 FLOATS_SCIENTIFIC = (
-    ("0.e7", "0.0", 0e7),
-    ("0.0e7", "0.0", 0e7),
-    ("1.23e7", "12300000.0", 1.23e7),
-    ("1.23e+7", "12300000.0", 1.23e7),
+    ("0.e7", "0", 0e7),
+    ("0.0e7", "0", 0e7),
+    ("1.23e7", "12300000", 1.23e7),
+    ("1.23e+7", "12300000", 1.23e7),
     ("1.23e-7", "1.23e-07", 1.23e-7),
 )
 FLOATS_INF = (("inf", "inf", float("inf")),)

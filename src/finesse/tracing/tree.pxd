@@ -1,56 +1,7 @@
-
-cdef class TraceForest:
-    cdef public:
-        bint symmetric # Should beam traces on this forest set opposite node q to -q*?
-
-    cdef readonly:
-        list forest
-        Py_ssize_t N_trees
-
-        list dependencies # the Cavities and Gausses in order of tracing priority
-
-        object model
-
-    cdef:
-        list node_coverage
-        list internal_cavity_nodes
-
-    cpdef void clear(self)
-
-    cdef int _add_internal_cavity_trees(self, list cavities) except -1
-    cdef int _handle_overlapping_cavities(self) except -1
-    cdef int _add_external_cavity_tree(self, object cav) except -1
-    cdef int _add_gauss_tree(self, object gauss) except -1
-
-    cdef int _add_beamsplitter_branch_trees(self) except -1
-    cdef int _add_backwards_nonsymm_trees(self) except -1
-
-    cpdef set find_untraversed_nodes(self)
-
-    cpdef TraceTree find_tree_from_node(self, object node)
-    cpdef object find_dependency_from_node(self, object node, bint raise_not_found=?)
-    cpdef set gather_nodes(self)
-
-    cdef object node_from_name(self, name)
-
-    cdef TraceForest make_changing_forest(self)
-
-    cpdef bint contains_space(self, object space)
-    cpdef bint contains_comp(self, object comp)
-
-    cpdef tuple find_potential_mismatch_couplings(self, TraceForest other=?)
-    cpdef tuple find_intersection_couplings(self, TraceForest other=?)
-    cpdef tuple get_mirror_reflection_couplings(
-        self,
-        bint ignore_internal_cavities=?,
-        list skip_dependencies=?,
-    )
-
-    cdef void trim(self)
-
-    cpdef draw_by_dependency(self)
-    cpdef draw(self)
-
+cdef enum DependencyType:
+    CAVITY,
+    GAUSS,
+    NONE
 
 cdef class TraceTree:
     cdef readonly:
@@ -58,15 +9,16 @@ cdef class TraceTree:
         TraceTree left
         TraceTree right
 
-        # Either a Cavity or a Gauss
+        # The TraceDependency object that the tree relies on
         object dependency
         object node
 
         bint is_x_changing
         bint is_y_changing
 
-        # Is this tree an internal cavity representation or directly
-        # froma Gauss command node?
+        # Flag for whether tree is directly from a TraceDependency source
+        # (this is True when the tree is an internal cavity tree or a tree
+        #  from a Gauss node)
         bint is_source
 
         # Numeric views on the component ABCD matrices - the initial
@@ -91,6 +43,14 @@ cdef class TraceTree:
         double nr
 
     cdef:
+        DependencyType dep_type
+
+        # C pointers (1D contiguous arrays of size 4) to ABCD matrix values
+        double* c_left_abcd_x
+        double* c_left_abcd_y
+        double* c_right_abcd_x
+        double* c_right_abcd_y
+
         # Indices of the node (and opposite for symmetric tracing) to be
         # set and used by a BaseSimulation
         Py_ssize_t node_id
@@ -114,51 +74,61 @@ cdef class TraceTree:
         object node, object dependency, bint* is_dependency_changing=?
     )
 
+    ### Modifying the tree ###
+
     cpdef TraceTree add_left(self, TraceTree sub_tree)
     cpdef TraceTree add_right(self, TraceTree sub_tree)
 
     cpdef bint remove_left(self)
     cpdef bint remove_right(self)
 
-    cdef void trim_at_nodes(
-        self, list nodes, bint include_opposite=?
-    )
+    # Set memory views and C pointers to return of ABCD method calls
+    cdef void set_left_abcd_x_memory(self, tuple Ms)
+    cdef void set_left_abcd_y_memory(self, tuple Ms)
+    cdef void set_right_abcd_x_memory(self, tuple Ms)
+    cdef void set_right_abcd_y_memory(self, tuple Ms)
 
-    cdef TraceTree _propagate_find_tree_at_node(
-        self,
-        TraceTree tree,
-        object node,
-        bint include_opposite,
-    )
-    cpdef TraceTree find_tree_at_node(self, object node, bint include_opposite=?)
+    cpdef trim_at_nodes(self, nodes, bint include_opposite=?)
 
-    cdef _get_last_input_nodes(self, list last_nodes)
-    cpdef list get_last_input_nodes(self)
+    ### Tree searching ###
+
+    cdef _get_all_nodes(self, set nodes)
+    cpdef set get_all_nodes(self)
 
     cpdef bint contains_node(self, object node)
     cpdef bint contains_space(self, object space)
     cpdef bint contains_comp(self, object comp)
+    cpdef TraceTree find_tree_at_node(self, object node, bint include_opposite=?)
+
+    ### Retrieving specific nodes, couplings etc. ###
+
+    cdef _get_last_input_nodes(self, list last_nodes)
+    cpdef list get_last_input_nodes(self)
+
+    cpdef TraceTree get_last_left_branch(self)
 
     cdef __append_mirror_refl_coupling(self, list couplings)
     cdef _get_mirror_refl_couplings(self, list couplings)
     cpdef list get_mirror_reflection_couplings(self)
 
-    @staticmethod
-    cdef bint subtrees_changing(TraceTree sub_tree)
-    cpdef bint is_changing(self, bint recursive=?)
+    ### Changing geometric parameter tree algorithms ###
 
-    cdef list get_broadest_changing_subtrees(self)
+    cpdef bint is_changing(self, bint recursive=?)
+    cdef _get_broadest_changing_subtrees(self, list trees)
+    cpdef list get_broadest_changing_subtrees(self)
+
+    ### Drawing trees ###
+
+    cdef _draw_tree(self, unicode lpad, list lines)
     cpdef draw(self, unicode left_pad=?)
 
-    cpdef trace_beam(self, dict trace, double lambda0, bint symmetric)
+    ### Propagating beams ###
+
+    cdef void c_compute_rt_abcd(self, double* abcdx, double* abcdy)
+    cpdef compute_rt_abcd(self, double[:, ::1] abcdx=?, double[:, ::1] abcdy=?)
+
+    cpdef dict trace_beam(self, double lambda0, bint symmetric)
+    cpdef propagate(self, dict trace, double lambda0, bint symmetric)
 
 
-cpdef TraceTree get_last_left_branch(TraceTree tree)
-
-cpdef bint is_abcd_changing(object[:, ::1] M)
-
-cpdef void update_rt_abcd(
-    TraceTree tree,
-    double[:, ::1] ABCDx,
-    double[:, ::1] ABCDy
-)
+cdef bint is_surface_refl(comp, parent_node, sub_node)

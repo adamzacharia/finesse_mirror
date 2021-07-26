@@ -13,7 +13,7 @@ from finesse.components import Cavity
 from finesse.components.general import InteractionType
 from finesse.gaussian import BeamParam
 from finesse.paths import OpticalPath
-from finesse.tracing.ctracer import TraceTree, get_last_left_branch
+from finesse.tracing.tree import TraceTree
 from finesse.solutions import (
     ABCDSolution,
     PropagationSolution,
@@ -79,7 +79,7 @@ def compute_abcd(
     # ... then get the last branch as full ABCD is
     #     computed from multiplying each ABCD upwards
     #     through the full tree (i.e. correct multiplication order)
-    t = get_last_left_branch(t_initial)
+    t = t_initial.get_last_left_branch()
 
     t.node._model._update_symbolic_abcds()
 
@@ -502,7 +502,9 @@ def _make_input_q(q_in, node, direction, **kwargs):
 
         if not isinstance(q_in, BeamParam):
             q_in = BeamParam(
-                q=q_in, wavelength=model.lambda0, nr=refractive_index(node),
+                q=q_in,
+                wavelength=model.lambda0,
+                nr=refractive_index(node),
             )
 
     return q_in

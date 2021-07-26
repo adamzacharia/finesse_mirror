@@ -1,6 +1,7 @@
 from finesse.cmatrix cimport CCSMatrix
 from finesse.cymath cimport complex_t
-from finesse.tracing.ctracer cimport TraceForest, TraceTree
+from finesse.tracing.tree cimport TraceTree
+from finesse.tracing.forest cimport TraceForest
 from finesse.simulations.base cimport ModelData, NodeBeamParam, SimConfigData
 from finesse.frequency cimport frequency_info_t, FrequencyContainer, Frequency
 from cpython.ref cimport PyObject
@@ -48,6 +49,7 @@ cdef class MatrixSystemWorkspaces:
 cdef class MatrixSystemSolver:
     cdef:
         CCSMatrix _M
+        readonly dict connections
         readonly dict _noise_matrices
         readonly dict _submatrices
         readonly dict _noise_submatrices

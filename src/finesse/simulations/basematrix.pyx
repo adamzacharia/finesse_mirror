@@ -245,6 +245,7 @@ cdef class MatrixSystemSolver:
             raise Exception("Submatrices already assigned")
 
         self._submatrices  = {}
+        self.connections  = {}
 
         from finesse.components import FrequencyGenerator, Space
 
@@ -269,7 +270,6 @@ cdef class MatrixSystemSolver:
 
             idx_connection = -1
             N_connections = owner._registered_connections
-            SMs = []
 
             # For each connection this element wants...
             for name in owner._registered_connections:
@@ -367,6 +367,9 @@ cdef class MatrixSystemSolver:
                     # as that will describe what can actually be coupled or not
                     dim = getattr(ws_conn, name).dimensions
 
+                # keep references for the matrices for each connection
+                self.connections[nio] = getattr(ws_conn, name)
+
                 # Loop over all the frequencies we can couple between and add
                 # submatrixes to the overall model
                 for ifreq in ifreqs:
@@ -457,11 +460,10 @@ cdef class MatrixSystemSolver:
 
                             setattr(ws_conn, name + "_idx", idx_connection)
                             self._submatrices[tuple(key)] = SM
-                            SMs.append(SM)
                         else:
                             # Check if we've just requested the same submatrix.
-                            sm = self._submatrices[tuple(key)]
-                            if sm.from_idx != iodx[0] or sm.to_idx != iodx[1]:
+                            SM = self._submatrices[tuple(key)]
+                            if SM.from_idx != iodx[0] or SM.to_idx != iodx[1]:
                                 raise Exception(
                                     "Requested submatrix has already been requested,"
                                     "but new one has different indices"
@@ -1130,7 +1132,7 @@ cdef class CarrierSignalMatrixSimulation:
         if forest is None:
             forest = self.trace_forest
 
-        for tree_idx in range(forest.N_trees):
+        for tree_idx in range(forest.size()):
             tree = forest.forest[tree_idx]
             self._setup_single_trace_tree(tree, set_tree_node_ids)
 
@@ -1164,7 +1166,7 @@ cdef class CarrierSignalMatrixSimulation:
 
             list ch_unstable_cavities = []
 
-        for tree_idx in range(self.trace_forest.N_trees):
+        for tree_idx in range(self.trace_forest.size()):
             tree = self.trace_forest.forest[tree_idx]
 
             if tree.is_source:
@@ -1192,13 +1194,16 @@ cdef class CarrierSignalMatrixSimulation:
                                 gy,
                             )
 
+        if not ch_unstable_cavities:
+            return ()
+
         # Return tuple of the unstable cavities sorted by name so that
         # all permutations of the same combination of cavities give same
         # tuple --- important for look-ups in contingent_trace_forests dict
         return tuple(sorted(ch_unstable_cavities, key=lambda x: x.name))
 
     cdef TraceForest _initialise_contingent_forest(self, tuple unstable_cavities):
-        cdef TraceForest contingent_forest = TraceForest(self.model)
+        cdef TraceForest contingent_forest = TraceForest(self.model, self.trace_forest.symmetric)
         cdef TraceForest model_trace_forest = self.model.trace_forest
         cdef list order = model_trace_forest.dependencies.copy()
         for uc in unstable_cavities:
@@ -1214,7 +1219,6 @@ cdef class CarrierSignalMatrixSimulation:
             )
             return None
 
-        contingent_forest.symmetric = self.trace_forest.symmetric
         contingent_forest.plant(order)
 
         self._determine_changing_beam_params(contingent_forest)
@@ -1293,7 +1297,7 @@ cdef class CarrierSignalMatrixSimulation:
             TraceForest contingent_forest
 
         # No changing beam parameters, do nothing
-        if not self.trace_forest.N_trees:
+        if not self.trace_forest.size():
             return True
 
         # First we loop over the source trees and find any changing
@@ -1363,7 +1367,7 @@ cdef class CarrierSignalMatrixSimulation:
 
         # Now do the actual beam tracing by simply traversing the forest
         # and propagating the beam through each tree
-        for tree_idx in range(trace_forest.N_trees):
+        for tree_idx in range(trace_forest.size()):
             tree = trace_forest.forest[tree_idx]
 
             if tree.is_source:
@@ -1544,7 +1548,7 @@ cdef class CarrierSignalMatrixSimulation:
                 # they need the changing forest to be present for refill flag
                 self.trace_forest = model_trace_forest.make_changing_forest()
 
-                if self.trace_forest.N_trees:
+                if self.trace_forest.size():
                     LOGGER.info(
                         "Determined changing trace trees:%s", self.trace_forest
                     )
@@ -1564,10 +1568,10 @@ cdef class CarrierSignalMatrixSimulation:
                          for n1, n2 in self.changing_mismatch_couplings]
                     )
             else:
-                self.trace_forest = TraceForest(self.model)
+                self.trace_forest = TraceForest(self.model, self.model.sim_trace_config["symmetric"])
         else:
             # just make an empty TraceForest
-            self.trace_forest = TraceForest(self.model)
+            self.trace_forest = TraceForest(self.model, self.model.sim_trace_config["symmetric"])
 
     cdef initialise_model_data(self):
         self.model_data = ModelData()

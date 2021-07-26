@@ -48,7 +48,7 @@ from finesse.locks import Lock
 from finesse.paths import OpticalPath
 from finesse.tree import TreeNode
 from finesse.solutions import BaseSolution, BeamTraceSolution
-import finesse.tracing.ctracer as ctracer
+from finesse.tracing.forest import TraceForest
 import finesse.tracing.tools as tracetools
 from finesse.utilities import valid_name, pairwise, ngettext, is_iterable
 from finesse.utilities.components import refractive_index
@@ -223,8 +223,6 @@ class Model:
         )
 
         # Beam tracing attributes.
-        self.__trace_forest = ctracer.TraceForest(self)
-        self._rebuild_trace_forest = True
         self.__gauss_commands = {}
         self.__last_trace = None
         self.__sim_retrace = True
@@ -236,6 +234,8 @@ class Model:
             "symmetric": True,
         }
         self.__sim_trace_config = self.__default_sim_trace_config.copy()
+        self.__trace_forest = TraceForest(self, self.sim_trace_config["symmetric"])
+        self._rebuild_trace_forest = True
 
         # The root action.
         self.__analysis = None
@@ -266,7 +266,12 @@ class Model:
         self._freeze()
 
     def info(
-        self, modes=True, components=True, detectors=True, cavities=True, locks=True,
+        self,
+        modes=True,
+        components=True,
+        detectors=True,
+        cavities=True,
+        locks=True,
     ):
         """Get string containing information about this model.
 
@@ -384,7 +389,7 @@ class Model:
             filter_edge=lambda i, o: new.network[i][o]["coupling_type"]
             == CouplingType.OPTICAL_TO_OPTICAL,
         )
-        new.__trace_forest = ctracer.TraceForest(new)
+        new.__trace_forest = TraceForest(new, self.sim_trace_config["symmetric"])
         new._rebuild_trace_forest = True
         new.__last_trace = None
 
@@ -401,7 +406,19 @@ class Model:
         return new
 
     def sort_elements(self, key):
-        """Sort the order of the elements in the model, as used for plotting etc.
+        """Sort the display order of the elements in the model.
+
+        This order is used for determining the order of plot traces and other listings.
+
+        Element sorting is useful for example when parsing KatScript into a model, where
+        adding of elements to the model may not be performed in the same order as the
+        corresponding definitions in the script. To ensure consistency to the user, this
+        method can be used to sort the parsed elements back into their original script
+        order.
+
+        Notes
+        -----
+        The sort performed by this method is stable.
 
         Parameters
         ----------
@@ -409,8 +426,12 @@ class Model:
             Specifies a function that takes a single argument - a tuple containing the
             element name and object - and returns a comparison key.
         """
-        LOGGER.debug("sorting model elements")
+        LOGGER.debug("sorting model elements (redefining __elements dict)")
         self.__elements = dict(sorted(self.__elements.items(), key=key))
+
+    def element_order(self, element):
+        """Get the order in which `element` was added to the model."""
+        return list(self.elements).index(element.name)
 
     @property
     def input_matrix_dc(self):
@@ -714,7 +735,6 @@ class Model:
 
         Examples
         --------
-
         See :ref:`selecting_modes`.
         """
         if (
@@ -755,27 +775,20 @@ class Model:
                     e.params = params
                 raise e
 
-        clear_modes_setting = False
         if modes is None:  # maxtem
             if maxtem is None:
                 self.switch_off_homs()
-                clear_modes_setting = True
-            elif isinstance(maxtem, str):  # identifier
-                if maxtem.casefold() == "off":
-                    self.switch_off_homs()
-                    clear_modes_setting = True
             else:
                 self.__homs = do_make_modes(maxtem=maxtem)
 
         elif isinstance(modes, str):  # identifier
             if modes.casefold() == "off":
                 self.switch_off_homs()
-                clear_modes_setting = True
             else:
                 if maxtem is None:
                     raise ValueError(
-                        "Argument maxtem must be specified for "
-                        f"modes argument of {modes}"
+                        f"Argument maxtem must be specified for modes argument of "
+                        f"{modes}"
                     )
 
                 self.__homs = do_make_modes(modes, maxtem)
@@ -789,13 +802,10 @@ class Model:
             self.remove_modes(remove)
 
         # remember the modes setting for use in the unparser
-        if clear_modes_setting:
-            self.__mode_setting.clear()
-        else:
-            self.__mode_setting["modes"] = modes
-            self.__mode_setting["maxtem"] = maxtem
-            self.__mode_setting["include"] = include
-            self.__mode_setting["remove"] = remove
+        self.__mode_setting["modes"] = modes
+        self.__mode_setting["maxtem"] = maxtem
+        self.__mode_setting["include"] = include
+        self.__mode_setting["remove"] = remove
 
     @locked_when_built
     def add_all_ad(self, node, f=0):
@@ -1353,7 +1363,9 @@ class Model:
 
         # Set the final attribute.
         setattr(
-            self._do_reduce_attr(attrs[:-1]), attrs[-1], value,
+            self._do_reduce_attr(attrs[:-1]),
+            attrs[-1],
+            value,
         )
 
     def _do_reduce_attr(self, attrs):
@@ -1712,7 +1724,7 @@ class Model:
 
         parse_legacy_file(path, model=self)
 
-    def unparse(self):
+    def unparse(self, inplace=True):
         """Serialise the model to kat script.
 
         Returns
@@ -1722,9 +1734,9 @@ class Model:
         """
         from .script import unparse
 
-        return unparse(self)
+        return unparse(self, ref_graph=self.syntax_graph if inplace else None)
 
-    def unparse_file(self, path):
+    def unparse_file(self, path, inplace=True):
         """Serialise the model to kat script in a file.
 
         Parameters
@@ -1736,7 +1748,7 @@ class Model:
         """
         from .script import unparse_file
 
-        unparse_file(path, self)
+        unparse_file(path, self, ref_graph=self.syntax_graph if inplace else None)
 
     @locked_when_built
     def merge(
@@ -3094,7 +3106,15 @@ class Model:
         """
         fn, tn, vn = self.__parse_path_nodes(from_node, to_node, via_node)
         return tracetools.acc_gouy(
-            fn, tn, vn, path, q_in, direction, symbolic, degrees, **kwargs,
+            fn,
+            tn,
+            vn,
+            path,
+            q_in,
+            direction,
+            symbolic,
+            degrees,
+            **kwargs,
         )
 
     def propagate_beam(
@@ -3118,7 +3138,15 @@ class Model:
         """
         fn, tn, vn = self.__parse_path_nodes(from_node, to_node, via_node)
         return tracetools.propagate_beam(
-            fn, tn, vn, path, q_in, direction, symbolic, solution_name, **kwargs,
+            fn,
+            tn,
+            vn,
+            path,
+            q_in,
+            direction,
+            symbolic,
+            solution_name,
+            **kwargs,
         )
 
     def propagate_beam_astig(
@@ -3142,7 +3170,15 @@ class Model:
         """
         fn, tn, vn = self.__parse_path_nodes(from_node, to_node, via_node)
         return tracetools.propagate_beam_astig(
-            fn, tn, vn, path, qx_in, qy_in, symbolic, solution_name, **kwargs,
+            fn,
+            tn,
+            vn,
+            path,
+            qx_in,
+            qy_in,
+            symbolic,
+            solution_name,
+            **kwargs,
         )
 
     def beam_trace(
@@ -3291,11 +3327,13 @@ class Model:
                         order.remove(item_obj)
                     except ValueError:
                         LOGGER.warning(
-                            "Ignoring duplicate item %s in disable sequence", item,
+                            "Ignoring duplicate item %s in disable sequence",
+                            item,
                         )
                 else:
                     LOGGER.warning(
-                        "Ignoring unrecognised item %s in disable sequence", item,
+                        "Ignoring unrecognised item %s in disable sequence",
+                        item,
                     )
 
         # Filter order to just contain dependencies in enable_only
@@ -3361,7 +3399,7 @@ class Model:
             LOGGER.info("Planted the full model trace forest: %s", self.trace_forest)
             self._rebuild_trace_forest = False
 
-        trace_results = self.trace_forest.full_beam_trace()
+        trace_results = self.trace_forest.trace_beam()
         trace = BeamTraceSolution(solution_name, trace_results)
 
         LOGGER.debug("\n%s", trace)

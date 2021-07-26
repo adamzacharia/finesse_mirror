@@ -2,7 +2,8 @@ import math
 import cmath
 import pytest
 from finesse.components.general import Connector
-from finesse.script.spec import KatSpec
+from finesse.script.adapter import ItemAdapter
+from finesse.script.spec import KatSpec, ElementFactory, ElementSetter
 from finesse.script.compiler import KatCompiler
 
 
@@ -32,7 +33,13 @@ def fuzz_value_parse_compare():
 
     # Register special fuzz component.
     spec = KatSpec()
-    spec.register_element(("fuzz",), {"setter": FakeNoParamElement})
+    spec.register_element(
+        ItemAdapter(
+            "fuzz",
+            factory=ElementFactory(item_type=FakeNoParamElement),
+            setter=ElementSetter(item_type=FakeNoParamElement),
+        )
+    )
     compiler = KatCompiler(spec=spec)
 
     def _(value, expected, exact=True):
