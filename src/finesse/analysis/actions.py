@@ -2678,6 +2678,7 @@ class UpdateMaps(Action):
     def _do(self, state):
         state.sim.update_maps()
         
+        
 class EigenmodesSolution(BaseSolution):
     """Contains the result of an Eigenmodes action. The start node is defined by the
     Cavity starting point.
