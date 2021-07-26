@@ -2745,7 +2745,6 @@ class Eigenmodes(Action):
         return sol
 
 
-
 class CheckLinearitySolution(BaseSolution):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
