@@ -2112,9 +2112,8 @@ class Eigenmodes(Action):
     """
 
     def __init__(self, cavity: Cavity, *, name="eigenmode"):
-        super().__init__(None)
+        super().__init__(name)
         self.cavity = cavity
-        self.name = name
 
     def _requests(self, model, memo, first=True):
         pass
@@ -2122,8 +2121,11 @@ class Eigenmodes(Action):
     def _do(self, state):
         sim = state.sim
         model = state.model
+        cav = model.elements[
+            self.cavity if isinstance(self.cavity, str) else self.cavity.name
+        ]
         # Get the connections (node) forming this cavity
-        nodes = model.arm.path.nodes_only
+        nodes = cav.path.nodes_only
         # need to complete the loop by adding the first element
         # to the end again
         nodes.append(nodes[0])
@@ -2146,5 +2148,5 @@ class Eigenmodes(Action):
         sol.roundtrip_matrix = rt_matrix
         sol.connections = connections
         # Find eigen values and vectors of roundtrip
-        sol.eigvalues, sol.eigvectors = np.linalg.eig(sol.matrix)
+        sol.eigvalues, sol.eigvectors = np.linalg.eig(sol.roundtrip_matrix)
         return sol
