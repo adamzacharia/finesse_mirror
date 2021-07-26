@@ -25,22 +25,28 @@ results.
 
 .. todo:: add preferred citation method
 
-.. todo:: update list below
-
-
-
-119. `Modeling circulating cavity fields using the discrete linear canonical transform`, 
+121. `Modeling circulating cavity fields using the discrete linear canonical transform`, 
      A.A. Ciobanu, D.D. Brown, P.J. Veitch, D.J. Ottaway (2021)
 
-118. `Optimizing Gravitational-Wave Detector Design for Squeezed Light`.
+120. `Optimizing Gravitational-Wave Detector Design for Squeezed Light`.
      J.W. Richardson, S. Pandey, E. Bytyqi, T. Edo and R.X. Adhikari (2021)
 
-117. `Point absorbers in Advanced LIGO <https://www.osapublishing.org/ao/abstract.cfm?uri=ao-60-13-4047>`__,
+119. `Two-Carrier Scheme: Evading the 3 dB Quantum Penalty of Heterodyne Readout in Gravitational-Wave Detectors
+     <https://journals.aps.org/prl/abstract/10.1103/PhysRevLett.126.221301>`__, 
+     T. Zhang, P. Jones, J. Smetana, H. Miao, D. Martynov, A. Freise, and S. W. Ballmer, Phys. Rev. Lett. 126, 
+     221301 (2021)
+
+118. `Point absorbers in Advanced LIGO <https://www.osapublishing.org/ao/abstract.cfm?uri=ao-60-13-4047>`__,
      Aidan F. Brooks et al. (2021)
 
-116. `An Experiment for Observing Quantum Gravity Phenomena using Twin Table-Top 3D Interferometers
+117. `An Experiment for Observing Quantum Gravity Phenomena using Twin Table-Top 3D Interferometers
      <https://arxiv.org/abs/2008.04957>`__,  S. M. Vermeulen, L. Aiello, A. Ejlli, W. L. Griffiths, 
      A. L. James, K. L. Dooley, H. Grote (2021)
+
+116. `Temperature Control for an Intra-Mirror Etalon in Interferometric Gravitational Wave Detector Fabry–Perot 
+     Cavities <https://doi.org/10.3390/galaxies8040080>`__, J. Brooks, M. Mantovani, A. Allocca, 
+     J. C. Diaz, V. Dattilo, A. Masserot and P. Ruggi, Galaxies 2020, 8(4), 80 
+     (2020)
 
 115. `Angular response of a triangular optical cavity analyzed by a linear approximation method 
      <https://arxiv.org/abs/2002.02703>`__, Satoshi Tanioka, Gui-guo Ge, Keiko Kokeyama, Masayuki Nakano, 
